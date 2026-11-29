@@ -246,6 +246,23 @@ fn the_checkouts_are_what_the_look_found() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// CORE-1, CLAUDE-46: whether a path that the screen names is there is a fact of the last look; a
+// path that no look told about counts as there, and a new path asks for a look.
+#[test]
+fn a_named_path_is_there_until_a_look_says_no() {
+    let (root, mut f) = repo("named");
+    let (a, b) = (root.join("a.png"), root.join("b.png"));
+    assert!(f.is_there(&a) && !f.has_structure_file());
+    assert!(f.watch(std::slice::from_ref(&a)), "a new path: a look goes now");
+    assert!(!f.watch(std::slice::from_ref(&a)), "the looks ask about it already");
+    f.seen(Seen { absent: [a.clone()].into(), ..Seen::default() }, 0);
+    assert!(!f.is_there(&a) && f.is_there(&b) && f.absent().contains(&a));
+    assert!(f.watch(&[a.clone(), b.clone()]), "one more path");
+    f.seen(Seen { structure: Some(std::time::SystemTime::UNIX_EPOCH), ..Seen::default() }, 0);
+    assert!(f.is_there(&a) && f.has_structure_file(), "the file is back");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // FAIL-1, FAIL-6: a structure that does not parse leaves zendo working and names the fix; its
 // reason stays. A changed structure file shows in the next look.
 #[test]

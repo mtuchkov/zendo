@@ -41,7 +41,7 @@ fn the_question_takes_the_context_and_the_files_of_its_chips() {
     let kept = c.input().text().replace("⟦gone⟧ ", "");
     c.input_mut().take();
     c.input_mut().type_str(&format!("{kept}why?"));
-    let q = c.take_question();
+    let q = c.take_question(&Default::default());
     assert_eq!(q.text, "⟦selected text⟧ ⟦img⟧ why?");
     assert_eq!(q.shown, format!("⟦sel\u{2063}selected text⟧ ⟦img\u{2063}@{}⟧ why?", dir.join("a.png").display()));
     assert!(c.sends_image());
@@ -58,12 +58,12 @@ fn only_chips_send_the_default_question() {
     c.set_context("the delta".into());
     c.set_default("What changed?".into(), "the changes");
     assert_eq!(c.about(), "the changes");
-    assert_eq!(c.take_question().text, "What changed?");
+    assert_eq!(c.take_question(&Default::default()).text, "What changed?");
     c.add_chip("sel".into(), Some("text".into()), None, false);
-    assert_eq!(c.take_question().text, format!("⟦text⟧ {}", crate::app::DELTA_QUESTION), "no default left: the question of the delta");
+    assert_eq!(c.take_question(&Default::default()).text, format!("⟦text⟧ {}", crate::app::DELTA_QUESTION), "no default left: the question of the delta");
     assert_eq!(c.take_context().as_deref(), Some("the delta"));
     c.input_mut().type_str("plain");
-    assert_eq!(c.take_question().text, "plain", "no context: the text as it is");
+    assert_eq!(c.take_question(&Default::default()).text, "plain", "no context: the text as it is");
 }
 
 // ADR 0008, CLAUDE-28: `/` and a part of a name open the commands; tab takes the selected one.
@@ -196,7 +196,7 @@ fn a_recalled_message_brings_its_text_chips_back() {
     assert_eq!(c.chips().len(), 1);
     assert!(c.chips()[0].label.starts_with("⟦draft text"), "the draft has its own chip again");
     assert!(c.recall_back(&h));
-    assert_eq!(c.take_question().text, "why ⟦fn main() {}⟧");
+    assert_eq!(c.take_question(&Default::default()).text, "why ⟦fn main() {}⟧");
     assert_eq!(c.take_context(), None);
 }
 

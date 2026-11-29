@@ -72,10 +72,10 @@ fn a_text_with_a_chip_goes_before_the_draft() {
     assert!(text.starts_with("/new The task. ") && text.ends_with("\ndraft"), "{text:?}");
     assert_eq!(c.chips().len(), 1);
     assert!(text.contains(&c.chips()[0].label) && c.chips()[0].attach.is_none(), "a text chip in the input: {:?}", c.chips());
-    let q = c.take_question();
+    let q = c.take_question(&Default::default());
     assert!(q.text.starts_with("/new The task. ") && q.text.contains("Rule one.\n@not a file\nA mark"), "the text of the chip goes: {:?}", q.text);
     c.put_first("/new The task.", "note to spec", &rules);
     c.input_mut().clear_text();
     c.input_mut().type_str("another question");
-    assert_eq!(c.take_question().text, "another question", "a chip that is not in the input does not go");
+    assert_eq!(c.take_question(&Default::default()).text, "another question", "a chip that is not in the input does not go");
 }

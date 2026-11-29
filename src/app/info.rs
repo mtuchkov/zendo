@@ -152,7 +152,7 @@ impl App {
 
     /// The repository has no project structure file, and zendo init can make one.
     pub fn structure_missing(&self) -> bool {
-        self.files.structure().is_none() && self.files.structure_error().is_none() && crate::repo::is_repo(&self.cfg.root) && !self.cfg.root.join(crate::docs::structure::FILE).exists()
+        self.files.structure().is_none() && self.files.structure_error().is_none() && self.files.in_repo() && !self.files.has_structure_file()
     }
 
     /// The width of the code column: the one of this repository, else 120.

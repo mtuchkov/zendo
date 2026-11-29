@@ -43,11 +43,17 @@ impl App {
             self.toggle_step();
             return;
         };
-        let path = self.cfg.root.join(&place);
-        if !path.is_file() {
+        // The runtime tells whether the place is a file here; the file opens with its answer.
+        let source = crate::docs::disk::Source::File(self.cfg.root.join(&place));
+        self.out.push(Cmd::Read { why: Why::Step { place, line }, source });
+    }
+
+    /// The file of a step was read: it opens at its line, or the place is no file here.
+    pub(crate) fn step_read(&mut self, place: String, line: Option<u32>, there: bool) {
+        if !there {
             return self.flash(format!("{place} is not a file here"));
         }
-        self.open_file(path);
+        self.open_file(self.cfg.root.join(&place));
         if let Some(l) = line {
             self.when_open(Place::Row(l.saturating_sub(1) as usize));
         }

@@ -102,14 +102,15 @@ impl App {
     fn session_doc(&self) -> Option<(PathBuf, LastDoc)> {
         let last = self.state.session_docs.get(&self.state.session)?;
         let p = self.session_path(&self.cfg.root.join(&last.path));
-        p.exists().then(|| (p, last.clone()))
+        self.files.is_there(&p).then(|| (p, last.clone()))
     }
 
     /// A file on the screen is the last document of the active session, and in read mode the place
     /// in it too. The state file changes with a new document; the place goes to it with the next
     /// save (FILES-50, FILES-52, FILES-54).
     pub(crate) fn track_session_doc(&mut self, p: &Path) {
-        if !p.exists() {
+        // A document without a file is the last document of no session.
+        if self.files.body_of(p).is_none() {
             return;
         }
         let (doc, read) = (self.doc_key(p), self.mode == Mode::Read);
@@ -158,7 +159,7 @@ impl App {
             Other::Disk => crate::docs::disk::Source::File(self.cfg.root.join(&doc)),
             Other::Main => crate::docs::disk::Source::Main { root: self.cfg.root.clone(), doc },
         };
-        self.out.push(Cmd::Read { why: Why::Peek(other), ticket, source });
+        self.out.push(Cmd::Read { why: Why::Peek(other, ticket), source });
     }
 
     /// The other version came, for the key that is still held.

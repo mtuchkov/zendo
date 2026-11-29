@@ -150,7 +150,7 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     assert!(a.composer().is_blank(), "an input without the task is empty");
     a.focus = Focus::Claude;
     typ(&mut a, "another question");
-    let q = a.composer_mut().take_question();
+    let q = a.composer_mut().take_question(&Default::default());
     assert!(q.text == "another question" && !a.composer().has_context(), "the next question goes alone: {q:?}");
     a.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
