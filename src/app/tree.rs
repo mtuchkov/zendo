@@ -30,10 +30,9 @@ impl App {
         self.files.apply_tree_view(&self.state.tree_view, self.state.tree_all);
     }
 
-    /// Read `project-structure.toml` again; keep the reason when it does not parse.
+    /// Ask for `project-structure.toml` again.
     pub fn load_structure(&mut self) {
-        let said = self.files.load_structure(&self.cfg.root, &self.state.tree_view, self.state.tree_all);
-        self.apply(said);
+        self.out.push(Cmd::LoadStructure { root: self.cfg.root.clone() });
     }
 
     pub fn toggle_tree_filter(&mut self) {

@@ -83,16 +83,8 @@ impl App {
 
     /// Δ marks for the tree: files whose text differs from the last visit that counted.
     pub fn mark_tree(&mut self) {
-        let root = self.cfg.root.clone();
-        let changed = self
-            .state
-            .files
-            .iter()
-            .filter_map(|(rel, f)| f.seen.as_ref().map(|s| (rel, s)))
-            .filter(|(rel, s)| std::fs::read_to_string(root.join(rel)).is_ok_and(|t| state::hash(&t) != s.hash))
-            .map(|(rel, _)| std::path::PathBuf::from(rel))
-            .collect();
-        self.files.mark_changed(changed);
+        let known: Vec<(String, String)> = self.state.files.iter().filter_map(|(rel, f)| f.seen.as_ref().map(|s| (rel.clone(), s.hash.clone()))).collect();
+        self.out.push(crate::app::Cmd::HashFiles { root: self.cfg.root.clone(), known });
     }
 
     // ----- delta -------------------------------------------------------------

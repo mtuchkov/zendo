@@ -43,6 +43,15 @@ pub struct Files {
     /// Why `project-structure.toml` does not parse, if it does not.
     structure_error: Option<String>,
     structure_seen: Option<SystemTime>,
+    /// The root is a git repository, as the last look at the disk found it.
+    repo: bool,
+    /// The agent sessions whose worktree is there (SESSIONS-23).
+    worktrees: std::collections::BTreeSet<usize>,
+    /// The branch of the checkout of each path that a look named; none: no branch, or not told
+    /// yet (FILES-65).
+    branches: std::collections::HashMap<PathBuf, Option<String>>,
+    /// The open document, while its file is not there (FILES-40).
+    missing: Option<PathBuf>,
     /// Notes folder fingerprint (count and newest change), checked every second.
     disk: (usize, Option<SystemTime>),
     /// The day of the message that `update` handles: the Notes view groups the notes by their
@@ -267,7 +276,7 @@ impl Files {
 #[path = "files_tree.rs"]
 mod tree;
 #[path = "files_disk.rs"]
-mod disk;
+pub(crate) mod disk;
 #[path = "files_new.rs"]
 pub(crate) mod new;
 #[path = "files_ops.rs"]

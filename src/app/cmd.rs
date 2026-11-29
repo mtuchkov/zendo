@@ -15,6 +15,12 @@ pub enum Cmd {
     WriteNote { path: PathBuf, body: String, base: Option<String> },
     /// Read the notes of the folder `dir` and the files `extra` from outside it.
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
+    /// Look at the disk beside the documents: the notes folder, the checkouts, the structure file.
+    LookAtDisk(crate::docs::disk::Look),
+    /// Read `project-structure.toml` of `root`.
+    LoadStructure { root: PathBuf },
+    /// Tell which files of `known` (path from `root`, hash of the text) have a different text now.
+    HashFiles { root: PathBuf, known: Vec<(String, String)> },
     /// Walk the files of the view of the file tree, or ask git for the changes of a worktree.
     ScanTree(crate::docs::tree::Scan),
     /// One operation on a file of the repository; the answer gives the operation back.
@@ -83,7 +89,8 @@ impl Cmd {
             // A read comes after the writes that were asked for before it.
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
-            Cmd::ScanTree(_) => false,
+            Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } => false,
+            Cmd::LoadStructure { .. } => true,
         }
     }
 }

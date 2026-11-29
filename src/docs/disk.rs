@@ -1,0 +1,81 @@
+//! Looks at the disk beside the documents themselves: whether the notes changed, which checkouts
+//! are there and on which branch, the structure file, and which files differ from a known text.
+//! Each function here reads the disk, so the runtime calls it away from the UI loop (ADR 0028).
+use super::notes::git_branch;
+use super::structure::{self, Structure};
+use super::tree::worktree;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+/// What to look at.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Look {
+    pub root: PathBuf,
+    /// The notes folder.
+    pub notes: PathBuf,
+    /// The open document.
+    pub open: Option<PathBuf>,
+    /// The paths whose branch the screen can show.
+    pub branches: Vec<PathBuf>,
+    /// The number of agent sessions: each one can have a worktree.
+    pub sessions: usize,
+}
+
+/// What the look found.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Seen {
+    /// The root has a `.git`.
+    pub repo: bool,
+    /// When the structure file changed last; none: no file.
+    pub structure: Option<SystemTime>,
+    /// The number of the notes, and the newest change of a note or of the open document.
+    pub notes: (usize, Option<SystemTime>),
+    /// The open document of the look, and whether its file is there.
+    pub open: Option<(PathBuf, bool)>,
+    /// The branch of the checkout of each path that the look named.
+    pub branches: Vec<(PathBuf, Option<String>)>,
+    /// The agent sessions whose worktree is there.
+    pub worktrees: BTreeSet<usize>,
+}
+
+pub fn look(look: &Look) -> Seen {
+    let modified = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
+    let notes: Vec<Option<SystemTime>> = std::fs::read_dir(&look.notes)
+        .map(|dir| dir.flatten().filter(|e| e.path().extension().is_some_and(|x| x == "md")).map(|e| e.metadata().and_then(|m| m.modified()).ok()).collect())
+        .unwrap_or_default();
+    let open = look.open.as_deref().and_then(modified);
+    Seen {
+        repo: look.root.join(".git").exists(),
+        structure: modified(&look.root.join(structure::FILE)),
+        notes: (notes.len(), notes.iter().copied().chain([open]).max().flatten()),
+        open: look.open.clone().map(|path| (path.clone(), path.exists())),
+        branches: look.branches.iter().map(|path| (path.clone(), git_branch(path))).collect(),
+        worktrees: (1..look.sessions).filter(|n| worktree::of(&look.root, *n).is_some()).collect(),
+    }
+}
+
+/// The structure file of `root` as it is now.
+#[derive(Clone, Debug, Default)]
+pub struct StructureNow {
+    /// None: no file. An error: the first line of why it does not parse.
+    pub structure: Option<Result<Structure, String>>,
+    /// The things in the file that zendo does not understand.
+    pub issues: usize,
+    pub seen: Option<SystemTime>,
+}
+
+pub fn load_structure(root: &Path) -> StructureNow {
+    let structure = Structure::load(root);
+    let issues = match (&structure, crate::setup::doctor::structure_problem(root)) {
+        (Some(Ok(_)), Some(crate::setup::doctor::Problem::Issues(list))) => list.len(),
+        _ => 0,
+    };
+    StructureNow { structure, issues, seen: std::fs::metadata(root.join(structure::FILE)).and_then(|m| m.modified()).ok() }
+}
+
+/// The files of `known`, relative to `root`, whose text has a different hash now.
+pub fn changed_files(root: &Path, known: &[(String, String)]) -> BTreeSet<PathBuf> {
+    let differs = |rel: &str, hash: &str| std::fs::read_to_string(root.join(rel)).is_ok_and(|text| crate::setup::state::hash(&text) != hash);
+    known.iter().filter(|(rel, hash)| differs(rel, hash)).map(|(rel, _)| PathBuf::from(rel)).collect()
+}

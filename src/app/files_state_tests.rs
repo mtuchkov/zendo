@@ -2,7 +2,9 @@
 use super::*;
 use std::time::Instant;
 use crate::keys::Pane;
+use crate::docs::disk::{Seen, StructureNow};
 use crate::docs::structure;
+use super::disk::Changed;
 use crate::docs::tree::View;
 use crate::app::{FileOp, FilterKey, TreeAct};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -208,34 +210,56 @@ fn a_file_action_waits_for_the_popup_while_the_agent_works() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// ADR 0008: the files look at the disk at most once a second, and tell a change after the first look.
+// CORE-4: the files ask for a look at the disk at most once a second, and tell from the looks what
+// changed. The first look only takes the state of the notes folder.
 #[test]
 fn a_change_on_disk_shows_after_the_first_look() {
     let (root, mut f) = repo("disk");
-    assert_eq!(f.disk_due(&root, Instant::now()), None, "the first second has no look");
+    let now = Instant::now();
+    assert!(!f.look_due(now), "the first second has no look");
     f.look_again();
-    assert_eq!(f.disk_due(&root, Instant::now()), Some(false));
-    assert!(!f.disk_changed(), "the first look only takes the state of the folder");
-    assert!(!f.disk_changed());
-    std::fs::write(root.join("docs/new.md"), "# New\n").unwrap();
-    assert!(f.disk_changed());
+    assert!(f.look_due(now) && !f.look_due(now), "one look, then the wait of a second");
+    let at = |secs: u64| Some(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(secs));
+    let seen = |notes: (usize, Option<std::time::SystemTime>)| Seen { repo: true, notes, ..Seen::default() };
+    assert_eq!(f.seen(seen((2, at(10))), 0), Changed::default(), "the first look");
+    assert_eq!(f.seen(seen((2, at(10))), 0), Changed::default(), "nothing new");
+    assert!(f.seen(seen((3, at(20))), 0).notes, "a new note");
+    assert!(f.in_repo());
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// ADR 0008: a structure file that does not parse leaves its reason, and a message for the user.
-// FAIL-1, FAIL-6: a structure that does not parse leaves zendo working and names the fix.
+// FILES-38, FILES-65: the worktrees and the branches are what the last look found; the worktree
+// of the active agent session that comes or goes is a change.
+#[test]
+fn the_checkouts_are_what_the_look_found() {
+    let (root, mut f) = repo("checkouts");
+    let wt = root.join(".worktrees/2");
+    assert_eq!((f.worktree_of(2), f.branch_at(&wt)), (None, None));
+    assert_eq!(f.unknown_branches(vec![root.clone(), wt.clone()]), vec![root.clone(), wt.clone()]);
+    assert!(f.unknown_branches(vec![root.clone(), wt.clone()]).is_empty(), "asked once");
+    let seen = Seen { worktrees: [2].into(), branches: vec![(wt.clone(), Some("feature".into())), (root.clone(), Some("main".into()))], ..Seen::default() };
+    assert!(f.seen(seen.clone(), 2).worktree, "the worktree of the active session came");
+    assert_eq!((f.worktree_of(2), f.worktree_of(1)), (Some(".worktrees/2".into()), None));
+    assert_eq!((f.branch_at(&wt).as_deref(), f.branch_at(&root).as_deref()), (Some("feature"), Some("main")));
+    assert!(!f.seen(seen, 1).worktree, "the worktree of a different session is no change of this one");
+    assert!(f.seen(Seen::default(), 2).worktree, "it went");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FAIL-1, FAIL-6: a structure that does not parse leaves zendo working and names the fix; its
+// reason stays. A changed structure file shows in the next look.
 #[test]
 fn a_structure_that_does_not_parse_leaves_its_reason() {
     let (root, mut f) = repo("structure");
-    assert_eq!(f.load_structure(&root, "", false), None);
+    assert_eq!(f.structure_loaded(StructureNow::default(), "", false), None);
     assert!(f.structure().is_none() && f.structure_error().is_none());
     assert!(f.tree().view == View::Docs);
-    std::fs::write(root.join(structure::FILE), "[[entry\n").unwrap();
-    f.look_again();
-    assert_eq!(f.disk_due(&root, Instant::now()), Some(true), "the file changed");
-    assert!(matches!(f.load_structure(&root, "", false), Some(Effect::Flash(t)) if t.contains("does not parse")));
-    assert!(f.structure_error().is_some());
-    assert_eq!(f.disk_due(&root, Instant::now()), None);
+    let changed = Some(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(5));
+    assert!(f.seen(Seen { structure: changed, ..Seen::default() }, 0).structure, "the file changed");
+    let broken = StructureNow { structure: Some(Err("expected `]]`\nat line 1".into())), issues: 0, seen: changed };
+    assert!(matches!(f.structure_loaded(broken, "", false), Some(Effect::Flash(t)) if t.contains("does not parse")));
+    assert_eq!(f.structure_error(), Some("expected `]]`"));
+    assert!(!f.seen(Seen { structure: changed, ..Seen::default() }, 0).structure, "the same file is no change");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -245,13 +269,13 @@ fn a_structure_that_does_not_parse_leaves_its_reason() {
 fn the_first_view_is_the_structure_when_there_are_main_materials() {
     let (root, mut f) = repo("first-view");
     std::fs::write(root.join(structure::FILE), "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\n").unwrap();
-    f.load_structure(&root, "", false);
+    f.structure_loaded(crate::docs::disk::load_structure(&root), "", false);
     assert!(f.tree().view == View::Docs, "no main materials: docs first");
     std::fs::write(root.join(structure::FILE), "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\nmain = true\n").unwrap();
-    f.load_structure(&root, "", false);
+    f.structure_loaded(crate::docs::disk::load_structure(&root), "", false);
     assert!(f.tree().view == View::Structure, "main materials: the structure first");
     std::fs::remove_file(root.join(structure::FILE)).unwrap();
-    f.load_structure(&root, "structure", false);
+    f.structure_loaded(crate::docs::disk::load_structure(&root), "structure", false);
     assert!(f.tree().view == View::Docs, "a saved structure view without main materials gives docs");
     let _ = std::fs::remove_dir_all(&root);
 }

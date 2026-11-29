@@ -49,10 +49,15 @@ impl App {
         // The chat input of each session, as the user left it (CLAUDE-45).
         let drafts = app.state.drafts.clone();
         app.chat.load(&drafts);
+        // The start reads the facts of the disk at once: the first screen needs the checkouts and
+        // the structure file.
+        let look = app.look(app.branch_paths());
+        app.files.seen(crate::docs::disk::look(&look), app.state.session);
         // The last document of the active session, where the user left it (FILES-55).
         app.open_session_doc();
         app.files.find.seen = app.files.current().cloned();
-        app.load_structure();
+        let said = app.files.structure_loaded(crate::docs::disk::load_structure(&app.cfg.root), &app.state.tree_view, app.state.tree_all);
+        app.apply(said);
         // The tree was open last time: fill it; with no note on screen, start in it.
         if app.state.tree {
             app.scan_tree();

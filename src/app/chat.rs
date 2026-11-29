@@ -35,6 +35,8 @@ impl App {
         self.track_recent();
         self.cli.pane = None;
         self.state.session = n % SESSIONS;
+        // The worktree of the session can be new: the look tells it, and the screen follows.
+        self.look_now();
         self.save_drafts();
         self.follow_session();
         if self.state.tree {

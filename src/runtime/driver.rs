@@ -21,7 +21,9 @@ pub struct Driver {
 impl Driver {
     pub fn new(config: Config) -> anyhow::Result<Self> {
         let context = Context { root: config.root.clone() };
-        Ok(Self { app: App::new(config)?, context })
+        let mut driver = Self { app: App::new(config)?, context };
+        driver.settle();
+        Ok(driver)
     }
 
     /// The scans of the file tree are done: the driver does each command before a call returns.
