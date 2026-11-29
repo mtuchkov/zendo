@@ -36,7 +36,8 @@ impl Files {
         self.tree.main_checkout = on;
     }
 
-    /// Scan, and wait for the walk of the text files (FILES-79): for tests.
+    /// Scan, and wait for the walk of the text files (FILES-79): for the unit tests.
+    #[cfg(test)]
     pub fn scan_wait(&mut self, root: &Path, notes: Option<PathBuf>, worktree: Option<PathBuf>) {
         self.tree.notes = notes;
         self.tree.worktree = worktree;

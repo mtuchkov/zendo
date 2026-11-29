@@ -1,16 +1,8 @@
 # The old patterns that tests/core_source.rs still finds in the code of the TUI (src/app, src/ui,
 # src/agent/work), during the move to the core and the runtime (ADR 0028). Each number is the
 # exact count: a new use fails the check, and a removed use fails it until its number here goes
-# down. Each number is 0 at the end of the move.
-
-# Lines that do IO or name a channel, a thread or a process (CORE-1). Stage 2.
-io_lines = 52
-
-# Lines that read a clock (CORE-1, MSG-3). Stage 1.
-clock_reads = 0
-
-# Default values of the state that take the time from `At::default()` (CORE-6). Stage 2.
-default_times = 0
+# down. Each number is 0 at the end of the move. The checks of stage 1 and stage 2 (IO, clock,
+# handles) have no number: they are strict in tests/core_source.rs.
 
 # Lines of src/ui where a function takes `&mut App` (VIEW-1). Stage 4.
 view_takes_mut_app = 22
