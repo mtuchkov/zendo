@@ -34,12 +34,13 @@ pub struct Peek {
     pub on: Option<Other>,
     pub last: Instant,
     repeated: bool,
-    pub note: Option<Note>,
+    /// The other version, when the runtime read it; none while it comes, and when there is none.
+    pub note: Latest<Option<Note>>,
 }
 
 impl Default for Peek {
     fn default() -> Self {
-        Peek { on: None, last: At::default().instant, repeated: false, note: None }
+        Peek { on: None, last: At::default().instant, repeated: false, note: Latest::new(None) }
     }
 }
 
@@ -146,30 +147,34 @@ impl App {
             self.files.peek.repeated = true;
             return;
         }
-        let doc = self.files.current().and_then(|p| self.doc_rel(p));
-        self.files.peek.note = doc.and_then(|d| self.other_version(other, &d));
+        *self.files.peek.note.edit() = None;
         self.files.peek.on = Some(other);
         self.files.peek.repeated = false;
+        // The note of the document in the last commit of `main`, or in the main checkout on disk
+        // (FILES-48): the runtime reads it.
+        let Some(doc) = self.files.current().and_then(|p| self.doc_rel(p)) else { return };
+        let (ticket, _) = self.files.peek.note.start();
+        let source = match other {
+            Other::Disk => crate::docs::disk::Source::File(self.cfg.root.join(&doc)),
+            Other::Main => crate::docs::disk::Source::Main { root: self.cfg.root.clone(), doc },
+        };
+        self.out.push(Cmd::Read { why: Why::Peek(other), ticket, source });
     }
 
-    /// The note of `doc` in the last commit of `main` or in the main checkout on disk (FILES-48).
-    fn other_version(&self, other: Other, doc: &str) -> Option<Note> {
-        let path = self.cfg.root.join(doc);
-        match other {
-            Other::Disk => notes::load(&path).ok(),
-            Other::Main => {
-                let out = std::process::Command::new("git").args(["show", &format!("main:{doc}")]).current_dir(&self.cfg.root).stderr(std::process::Stdio::null()).output().ok()?;
-                let body = out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())?;
-                let title = notes::title_of(&body).unwrap_or_else(|| doc.to_string());
-                Some(Note { path, title, created: None, modified: self.now.local, body })
-            }
-        }
+    /// The other version came, for the key that is still held.
+    pub(crate) fn peeked(&mut self, other: Other, ticket: Ticket, text: Option<String>) {
+        let doc = self.files.current().and_then(|p| self.doc_rel(p)).filter(|_| self.files.peek.on == Some(other));
+        let note = doc.zip(text).map(|(doc, body)| {
+            let title = notes::title_of(&body).unwrap_or_else(|| doc.clone());
+            Note { path: self.cfg.root.join(&doc), title, created: None, modified: self.now.local, body }
+        });
+        self.files.peek.note.resolve(ticket, note);
     }
 
     /// The held key went up, or another key came: the version of the session again.
     pub(crate) fn peek_end(&mut self) {
         self.files.peek.on = None;
-        self.files.peek.note = None;
+        *self.files.peek.note.edit() = None;
     }
 
     /// A key event while `m` or `u` is held: its release or another key ends the hold. True when

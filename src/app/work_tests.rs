@@ -98,3 +98,22 @@ fn a_review_needs_two_presses_and_goes_with_its_file() {
     w.keep_review_of(Some("b.md"));
     assert!(w.review().is_none());
 }
+
+// TICKET-4, TICKET-5: the model asks once for the file of the delta in git HEAD, again after a
+// look at the disk, and takes only the answer to its last question.
+#[test]
+fn the_head_of_the_delta_is_asked_once_and_takes_the_last_answer() {
+    let mut w = Work::default();
+    let first = w.ask_head("a.md").expect("asked");
+    assert!(w.ask_head("a.md").is_none() && w.head_of("a.md").is_none(), "one question for a document");
+    w.head_again();
+    let second = w.ask_head("a.md").expect("asked again after a look");
+    w.head_read(first, "a.md".into(), Some("old".into()));
+    assert!(w.head_of("a.md").is_none(), "the answer to an older question");
+    w.head_read(second, "a.md".into(), Some("new".into()));
+    assert_eq!(w.head_of("a.md"), Some(&Some("new".to_string())));
+    assert!(w.head_of("b.md").is_none(), "a different document");
+    let third = w.ask_head("b.md").expect("a new document");
+    w.head_read(third, "b.md".into(), None);
+    assert_eq!(w.head_of("b.md"), Some(&None), "not in git");
+}

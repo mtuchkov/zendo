@@ -91,7 +91,7 @@ fn the_reads_of_a_clock_are_the_baseline() {
 #[test]
 fn the_core_does_not_name_the_runtime() {
     // CORE-8, MSG-3: the clock of the runtime is one way back to a read of the time.
-    let named = lines_with(&code(&CORE), &["runtime::"]);
+    let named = lines_with(&code(&CORE), &["runtime::", "crate::runtime"]);
     assert!(named.is_empty(), "the code of the core names the runtime: {named:?}");
 }
 

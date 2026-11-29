@@ -80,7 +80,7 @@ pub use board::BoardLink;
 pub use background::{Background, Bg, ran};
 pub use questions::Ask;
 pub use effect::Effect;
-pub use cmd::{Cmd, FileOp, Own, Refusal, Setting};
+pub use cmd::{Cmd, FileOp, Own, Refusal, Setting, Why};
 pub use msg::{At, KeysNow, Msg};
 pub use file_prompt::FilePrompt;
 pub use files_state::{Files, Place};

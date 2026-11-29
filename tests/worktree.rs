@@ -215,7 +215,8 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
     let title = screen.iter().find(|r| r.contains("worktree 1")).expect("the worktree in the head of the note");
     assert!(title.trim_end().ends_with("worktree 1") && title.contains('a'), "at the right end of the title: {title}");
     // The delta compares with the HEAD of the worktree, not of the main checkout.
-    assert_eq!(a.git_head(".worktrees/1/a.md").as_deref(), Some("# a\n"));
+    let head = zendo::docs::disk::Source::Head { root: root.clone(), rel: ".worktrees/1/a.md".into() };
+    assert_eq!(zendo::docs::disk::read(&head).as_deref(), Some("# a\n"));
 }
 
 // FILES-37
@@ -434,6 +435,39 @@ async fn holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up() {
     a.open_file(root.join(".worktrees/1/new.md"));
     key(&mut a, KeyCode::Char('m'));
     assert!(screen(&mut a).contains("This document does not exist in main."));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// TICKET-5, FILES-46: the answer for a version comes after its key went up, or after the other
+// key came down: the screen does not take it.
+#[tokio::test]
+async fn a_late_answer_for_a_held_key_is_dropped() {
+    use ratatui::crossterm::event::{KeyEvent, KeyEventKind, KeyModifiers};
+    use zendo::app::{Cmd, Msg};
+    let root = two_worktrees("peek-late");
+    let mut a = app(&root);
+    a.switch_session(1);
+    a.settle_tree();
+    a.open_file(root.join("a.md"));
+    a.focus = Focus::Note;
+    let at = zendo::runtime::clock::now();
+    let down = |c: char| Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+    let asked = |commands: Vec<Cmd>| {
+        let read = commands.into_iter().find_map(|c| match c {
+            Cmd::Read { why, ticket, .. } => Some((why, ticket)),
+            _ => None,
+        });
+        read.expect("the key asks for a version")
+    };
+    let late = || Some("# a\n\nlate text\n".to_string());
+    let (why, ticket) = asked(a.core().update(down('m'), at));
+    a.core().update(Msg::Key(KeyEvent::new_with_kind(KeyCode::Char('m'), KeyModifiers::NONE, KeyEventKind::Release)), at);
+    a.core().update(Msg::WasRead { why, ticket, text: late() }, at);
+    assert!(screen(&mut a).contains("body one"), "the key is up: the version of the session stays");
+    let (why, ticket) = asked(a.core().update(down('m'), at));
+    asked(a.core().update(down('u'), at));
+    a.core().update(Msg::WasRead { why, ticket, text: late() }, at);
+    assert!(!screen(&mut a).contains("late text"), "`u` is held: the answer for `m` is dropped");
     let _ = std::fs::remove_dir_all(&root);
 }
 

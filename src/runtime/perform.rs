@@ -25,6 +25,7 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             let (notes, gone) = load_notes(&dir, &extra);
             vec![Msg::NotesLoaded { ticket, notes, gone }]
         }
+        Cmd::Read { why, ticket, source } => vec![Msg::WasRead { why, ticket, text: crate::docs::disk::read(&source) }],
         Cmd::LookAtDisk(look) => vec![Msg::DiskSeen(Box::new(crate::docs::disk::look(&look)))],
         Cmd::LoadStructure { root } => vec![Msg::StructureLoaded(Box::new(crate::docs::disk::load_structure(&root)))],
         Cmd::HashFiles { root, known } => vec![Msg::FilesMarked(crate::docs::disk::changed_files(&root, &known))],
