@@ -47,9 +47,7 @@ impl App {
     /// Show terminal `i` in the chat pane; start its shell first if it does not run (TERM-12,
     /// TERM-37, TERM-42). Offline there is no chat pane: the terminal takes the full screen.
     pub(crate) fn open_terminal(&mut self, i: usize) {
-        if let Err(e) = self.cli.open_shell(i, &self.cfg.root) {
-            return self.flash(format!("could not start the shell: {e}"));
-        }
+        self.cli.open_shell(i, &self.cfg.root);
         self.cli.view = None;
         if self.cfg.offline {
             self.cli.view = Some(shell(i));

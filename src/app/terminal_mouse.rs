@@ -24,8 +24,9 @@ impl App {
         if !pressed && !area.contains(Position::new(m.column, m.row)) {
             return false;
         }
-        let modes = |s: &vt100::Screen| (s.mouse_protocol_mode(), s.mouse_protocol_encoding(), s.alternate_screen(), s.application_cursor());
-        let Some((mode, encoding, alternate, app_cursor)) = self.cli.with_screen(n, modes) else { return false };
+        let modes = |s: &vt100::Screen| (s.mouse_protocol_mode(), s.mouse_protocol_encoding(), s.application_cursor());
+        let Some((mode, encoding, app_cursor)) = self.cli.with_screen(n, modes) else { return false };
+        let alternate = self.cli.alternate(n);
         let column = m.column.clamp(area.x, area.right().saturating_sub(1)) - area.x;
         let row = m.row.clamp(area.y, area.bottom().saturating_sub(1)) - area.y;
         let bytes = mouse::encode(&MouseEvent { column, row, ..m }, mode, encoding);

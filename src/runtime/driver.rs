@@ -99,12 +99,15 @@ impl Driver {
 
     /// One frame, at the time of now.
     pub fn draw(&mut self, frame: &mut ratatui::Frame) {
-        self.settle();
-        self.app.draw(frame, clock::now());
+        self.draw_at(frame, clock::now());
     }
 
     pub fn draw_at(&mut self, frame: &mut ratatui::Frame, at: At) {
         self.settle_at(at);
+        // A terminal that printed wakes the loop, and its screen comes before the frame.
+        if let Some(msg) = self.services.screens() {
+            self.send_at(msg, at);
+        }
         self.app.draw(frame, at);
     }
 
@@ -132,7 +135,22 @@ impl Driver {
     /// agent do not come with a tick: a test decides when the core gets them.
     pub fn tick(&mut self) {
         self.poll_find();
+        self.poll_terminals();
         self.send(Msg::Tick);
+    }
+
+    /// Scan the process tree now, with the terminals as they are now.
+    pub fn scan_background_now(&mut self) {
+        self.settle();
+        self.poll_terminals();
+        self.app.scan_background_now();
+        self.settle();
+    }
+
+    /// Take what is new in the terminals, and the screens that changed, as the loop does.
+    pub fn poll_terminals(&mut self) {
+        let news = [self.services.term_news(), self.services.screens()];
+        news.into_iter().flatten().for_each(|msg| self.send(msg));
     }
 
     /// Give the core the messages that came from the agent and the light model, without a wait.

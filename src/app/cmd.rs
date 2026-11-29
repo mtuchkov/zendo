@@ -17,6 +17,8 @@ pub enum Cmd {
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
+    /// A command for the service of the terminals: the Claude Code sessions and the shells.
+    Term(TermCmd),
     /// Start the process of the agent `command` in `root`, with its log in the file `log`.
     StartAgent { command: String, env: std::collections::BTreeMap<String, String>, root: PathBuf, log: PathBuf },
     /// A command for the agent process.
@@ -62,6 +64,26 @@ pub enum Cmd {
     SetConfig { config: PathBuf, setting: Setting },
     /// Write the keys of one action, and read the keymap again (REKEY-2).
     WriteKeys { config: PathBuf, target: rekey::KeyTarget, keys: Vec<Key>, word: String },
+}
+
+/// What the model asks of the service of the terminals. `n` is a slot: an agent session, or
+/// `shell(i)` for terminal `i`. A size is rows, columns.
+#[derive(Clone, Debug)]
+pub enum TermCmd {
+    /// Start the Claude Code session of agent session `n` with the session ID `id` and the
+    /// first prompt `prompt`.
+    Open { n: usize, command: crate::session::Command, id: String, prompt: Option<String>, root: PathBuf, size: (u16, u16) },
+    /// Start the shell of terminal `i`; `shell`: its program, `home`: its home directory.
+    OpenShell { i: usize, root: PathBuf, shell: Option<String>, home: Option<PathBuf>, size: (u16, u16) },
+    /// Input for the program of slot `n`.
+    Write { n: usize, bytes: Vec<u8> },
+    /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
+    /// `enter`.
+    Put { i: usize, command: String, run: bool },
+    /// Scroll the screen of slot `n` through the lines that left it.
+    Scroll { n: usize, up: bool },
+    Size { n: usize, size: (u16, u16) },
+    StopAll,
 }
 
 /// What the find panel asks of its service.
@@ -159,6 +181,7 @@ impl Cmd {
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } => false,
             Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
+            Cmd::Term(_) => false,
             Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::CheckApi(_) | Cmd::AskApi { .. } | Cmd::WorktreeDiff { .. } => false,
             // The text of a paste comes before the keys after it are done with.
             Cmd::ReadClipboard { .. } => true,

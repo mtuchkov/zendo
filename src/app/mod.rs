@@ -16,6 +16,7 @@ mod chat_pane;
 mod count;
 mod cli;
 mod terminal;
+mod terms;
 mod terminal_mouse;
 pub mod cursor_map;
 mod composer;
@@ -80,7 +81,8 @@ pub use board::BoardLink;
 pub use background::{Background, Bg, ran};
 pub use questions::Ask;
 pub use effect::Effect;
-pub use cmd::{Cmd, FileOp, FindCmd, Own, PasteInto, Refusal, Setting, Why};
+pub use cmd::{Cmd, FileOp, FindCmd, Own, PasteInto, Refusal, Setting, TermCmd, Why};
+pub use terms::Terminals;
 pub use msg::{At, KeysNow, Msg};
 pub use file_prompt::FilePrompt;
 pub use files_state::{Files, Place};
@@ -205,7 +207,7 @@ pub struct App {
     pub responsiveness: crate::responsiveness::Responsiveness,
     pub quit: bool,
     /// The Claude Code sessions of the agent sessions, in terminals that zendo owns.
-    pub cli: crate::session::Sessions,
+    pub cli: Terminals,
     /// `ctrl-o` while the chat answers: the session view waits for the end of the turn (HANDOFF-1).
     pub hold: Option<Hold>,
     /// The bell and the blinking buttons when a turn ends, and the sound button (ATTN-1 to ATTN-11).
