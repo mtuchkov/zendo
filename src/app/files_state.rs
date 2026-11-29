@@ -6,7 +6,6 @@ use super::version::Peek;
 use super::{At, Cmd, Effect, FilePrompt, Find, Latest, Ticket, WorktreeUi};
 use crate::docs::notes::{Note, Store};
 use crate::docs::tree::Tree;
-use crate::setup::sync::Syncer;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
@@ -73,8 +72,8 @@ pub struct Files {
     pub(super) peek: Peek,
     /// The git branch of the repository at the start.
     branch: Option<String>,
-    /// Commits and pushes the notes repo in the background.
-    syncer: Option<Syncer>,
+    /// What the sync of the notes repository wants the user to know, as the runtime told last.
+    sync: Option<String>,
     /// The open document that the tree showed last (FILES-58); none: the tree shows it again.
     followed: Option<PathBuf>,
     /// The note of a spec task: it shows as the user wrote it in each agent session, not in the
@@ -153,18 +152,14 @@ impl Files {
         self.branch = branch;
     }
 
-    pub fn set_syncer(&mut self, syncer: Option<Syncer>) {
-        self.syncer = syncer;
-    }
-
-    /// The syncer, for its last run at the quit.
-    pub fn take_syncer(&mut self) -> Option<Syncer> {
-        self.syncer.take()
+    /// The runtime told what the notes sync wants the user to know, if anything.
+    pub fn set_sync(&mut self, label: Option<String>) {
+        self.sync = label;
     }
 
     /// What the notes sync wants the user to know, if anything.
     pub fn sync_label(&self) -> Option<String> {
-        self.syncer.as_ref().and_then(|s| s.state().label())
+        self.sync.clone()
     }
 
     pub fn structure_error(&self) -> Option<&str> {

@@ -51,11 +51,16 @@ fn the_synth_follows_the_control() {
     let mut m = Music::default();
     m.start(Output::Test);
     m.chime();
+    // The runtime gives what the model asked to the player.
+    let mut player = Player::default();
+    m.take_asks().into_iter().for_each(|ask| player.ask(ask));
+    assert_eq!(player.news(), Some(true), "the output of a test plays");
+    assert!(player.control().playing());
     let mut s = synth::Synth::new(8000, 1);
     let mut seen = 0;
-    follow(&m.control, &mut s, &mut seen);
+    follow(player.control(), &mut s, &mut seen);
     assert_eq!(seen, 1);
-    follow(&m.control, &mut s, &mut seen);
+    follow(player.control(), &mut s, &mut seen);
     assert_eq!(seen, 1);
 }
 

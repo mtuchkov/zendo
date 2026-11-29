@@ -38,17 +38,21 @@ impl FontTip {
 }
 
 impl App {
-    /// The picker opens: the fonts on the machine and the recipe of the terminal.
+    /// The picker opens: the runtime looks at the fonts on the machine and at the recipe of the
+    /// terminal; the list shows with its answer.
     pub(crate) fn look_at_fonts(&mut self) {
         let tip = &mut self.font_tip;
-        let missing = fonts::missing(fonts::FONTS, &tip.dirs);
-        tip.missing = !missing.is_empty();
-        tip.installed = fonts::FONTS.iter().filter(|f| !missing.iter().any(|m| m.name == f.name)).collect();
-        let recipes = recipe::Recipes::load(&tip.recipes).unwrap_or_default();
-        let own = recipes.get(&tip.terminal);
-        tip.works = own.is_some_and(|r| r.check(&recipe::on_path).is_ok());
-        tip.current = own.and_then(|r| r.font.clone());
         tip.list = None;
+        self.out.push(Cmd::LookAtFonts { dirs: tip.dirs.clone(), recipes: tip.recipes.clone(), terminal: tip.terminal.clone() });
+    }
+
+    /// What the runtime found: the names of the recommended fonts that are not on the machine,
+    /// whether the recipe of the terminal works, and the font that it set last (FONT-34).
+    pub(crate) fn fonts_seen(&mut self, missing: &[String], works: bool, current: Option<String>) {
+        let tip = &mut self.font_tip;
+        tip.missing = !missing.is_empty();
+        tip.installed = fonts::FONTS.iter().filter(|f| !missing.iter().any(|name| name == f.name)).collect();
+        (tip.works, tip.current) = (works, current);
     }
 
     /// `f` or a click on the font list: the list opens at the current font (FONT-36).
@@ -78,33 +82,25 @@ impl App {
         hit.inspect(|i| self.set_font(*i)).is_some()
     }
 
-    /// Set the font in the terminal by the recipe, without the agent (FONT-35); a failure goes to
-    /// the flash line with the repair (FONT-38).
+    /// Ask the runtime to set the font in the terminal by the recipe, without the agent
+    /// (FONT-35).
     pub fn set_font(&mut self, i: usize) {
         self.font_tip.list = None;
         let Some(font) = self.font_tip.installed.get(i).copied() else { return };
         let tip = &self.font_tip;
-        let done = recipe::Recipes::load(&tip.recipes)
-            .and_then(|r| r.get(&tip.terminal).ok_or_else(|| format!("no font recipe for {}", tip.terminal)).and_then(|r| r.set(font.family, &recipe::System)))
-            .and_then(|escape| {
-                if let Some(e) = escape {
-                    write_escape(&e);
-                }
-                recipe::remember(&tip.recipes, &tip.terminal, font.family)
-            });
-        match done {
-            Ok(()) => {
-                self.font_tip.current = Some(font.family.to_string());
-                self.flash(format!("Font: {}", font.name));
+        self.out.push(Cmd::SetFont { recipes: tip.recipes.clone(), terminal: tip.terminal.clone(), family: font.family.to_string(), name: font.name.to_string() });
+    }
+
+    /// The recipe set the font, with an escape sequence that the terminal has to get, or it
+    /// failed: the failure goes to the flash line with the repair (FONT-38).
+    pub(crate) fn font_set(&mut self, family: String, name: &str, result: Result<Option<String>, String>) {
+        match result {
+            Ok(escape) => {
+                self.font_tip.current = Some(family);
+                self.flash(format!("Font: {name}"));
+                self.out.extend(escape.map(Cmd::Escape));
             }
             Err(e) => self.flash(format!("The font recipe failed: {e}. Run `zendo doctor --fix --agent`.")),
         }
     }
-}
-
-/// An escape sequence of a recipe goes to the terminal at once.
-fn write_escape(text: &str) {
-    use std::io::Write;
-    let mut out = std::io::stdout();
-    let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
 }

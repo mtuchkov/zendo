@@ -29,11 +29,13 @@ pub struct Services {
     /// The log of the actions of the user; off until the start of the program turns it on
     /// (USAGE-1, TELEM-12).
     pub telemetry: crate::telemetry::Telemetry,
+    /// The player of the lofi music, with its audio thread.
+    player: crate::music::Player,
 }
 
 impl Services {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, wake: Arc::new(Notify::new()), finder: None, agent: None, terms: Sessions::default(), procs: Arc::default(), scans: false, telemetry: Default::default() }
+        Self { sink, wake: Arc::new(Notify::new()), finder: None, agent: None, terms: Sessions::default(), procs: Arc::default(), scans: false, telemetry: Default::default(), player: Default::default() }
     }
 
     /// An agent process that runs: its commands go to it, and its events come as messages.
@@ -112,6 +114,9 @@ impl Services {
     /// Each tick of the loop: the log of the actions goes to its writer when it is due (TELEM-8).
     pub fn tick(&mut self) {
         self.telemetry.tick(std::time::Instant::now());
+        if let Some(open) = self.player.news() {
+            let _ = self.sink.send(Msg::MusicOutput(open));
+        }
     }
 
     /// At the exit: the log of the actions is written (TELEM-9).
@@ -153,6 +158,10 @@ impl Services {
             }
             Cmd::Record(event) => {
                 self.telemetry.record(event);
+                return None;
+            }
+            Cmd::Music(ask) => {
+                self.player.ask(ask);
                 return None;
             }
             other => other,

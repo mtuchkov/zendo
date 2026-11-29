@@ -149,7 +149,7 @@ async fn main() -> Result<()> {
     };
     // The path of this binary, before an upgrade replaces it.
     let exe = std::env::current_exe().ok();
-    let (mut app, start) = open_app(cfg).await?;
+    let (mut app, mut start) = open_app(cfg).await?;
     // The message board between the sessions, in the folder of the user (ADR 0021).
     if let Some(dir) = zendo::board::default_dir() {
         app.board = zendo::app::BoardLink::open(dir, &app.cfg.root);
@@ -160,12 +160,12 @@ async fn main() -> Result<()> {
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     zendo::tui::spawn_input(keys_tx.clone());
 
-    let result = zendo::tui::run(&mut term, &mut app, &mut keys, start).await;
+    let result = zendo::tui::run(&mut term, &mut app, &mut keys, &mut start).await;
 
     app.board_quit();
     zendo::tui::terminal_off();
     ratatui::restore();
-    if let Some(s) = app.files.take_syncer()
+    if let Some(s) = start.syncer.take()
         && let Some(label) = s.finish().label() {
             eprintln!("zendo: {label}");
         }
@@ -213,7 +213,6 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
         0
     };
     let mut app = App::new(cfg)?;
-    app.files.set_syncer(syncer);
     let stats = zendo::setup::config::UserConfig::load().stats();
     let telemetry = zendo::telemetry::Telemetry::for_process(stats);
     app.responsiveness = zendo::responsiveness::Responsiveness::for_process(stats);
@@ -225,7 +224,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
         app.link.set_name(l.name);
         (l.handle, l.events)
     });
-    Ok((app, zendo::tui::Start { agent, update: Some(update_rx), telemetry: Some(telemetry) }))
+    Ok((app, zendo::tui::Start { agent, update: Some(update_rx), telemetry: Some(telemetry), syncer }))
 }
 
 /// What zendo says once at the start, a message for each problem: of the keys, of the agent

@@ -63,6 +63,8 @@ impl App {
             Msg::ConfigSet { setting, failure } => self.config_set(setting, failure),
             Msg::KeysWritten { word, result } => self.keys_written(word, result),
             Msg::TipsLoaded(wanted) => self.tips_loaded(wanted),
+            Msg::FontsSeen { missing, works, current } => self.fonts_seen(&missing, works, current),
+            Msg::FontSet { family, name, result } => self.font_set(family, &name, result),
             other => return Some(other),
         }
         None
@@ -80,6 +82,11 @@ impl App {
                 if self.update.found(found) {
                     self.flash("a new version of zendo is available".to_string());
                 }
+            }
+            Msg::SyncLabel(label) => self.files.set_sync(label),
+            Msg::MusicOutput(open) => {
+                self.music.output(open);
+                self.music_tick();
             }
             Msg::Procs { me, procs, exist } => self.on_procs(me, &procs, &exist),
             Msg::StopRefused { pgid, label } => self.stop_refused(pgid, &label),
@@ -104,6 +111,7 @@ impl App {
         self.out.append(&mut self.files.asks);
         self.out.append(&mut self.link.take_out());
         self.out.append(&mut self.cli.take_out());
+        self.out.extend(self.music.take_asks().into_iter().map(Cmd::Music));
         std::mem::take(&mut self.out)
     }
 

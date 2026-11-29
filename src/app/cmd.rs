@@ -17,6 +17,15 @@ pub enum Cmd {
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
+    /// Look at the fonts in `dirs` and at the recipe of `terminal` in the file `recipes`
+    /// (FONT-34).
+    LookAtFonts { dirs: Vec<PathBuf>, recipes: PathBuf, terminal: String },
+    /// Set the font `family` in `terminal` by its recipe (FONT-35).
+    SetFont { recipes: PathBuf, terminal: String, family: String, name: String },
+    /// An escape sequence for the terminal of zendo: the loop writes it between two frames.
+    Escape(String),
+    /// A command for the player of the lofi music.
+    Music(crate::music::Ask),
     /// One event of an action of the user for the telemetry log (TELEM-1).
     Record(crate::telemetry::Event),
     /// Put the text on the clipboard of the system.
@@ -195,7 +204,8 @@ impl Cmd {
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } => false,
             Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
-            Cmd::Term(_) | Cmd::WatchProcs { .. } | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) => false,
+            Cmd::Term(_) | Cmd::WatchProcs { .. } | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) => false,
+            Cmd::SetFont { .. } => true,
             // The last copy is the one that the clipboard keeps.
             Cmd::Copy(_) => true,
             // The signals of a quit go out before the program ends.
