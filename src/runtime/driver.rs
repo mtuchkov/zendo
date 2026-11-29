@@ -12,17 +12,21 @@ use super::perform::{Context, perform};
 use crate::agent::Event;
 use crate::app::{App, At, Cmd, Config, Msg};
 
-#[derive(Default)]
 pub struct Driver {
     app: App,
     context: Context,
     services: super::services::Services,
+    /// The messages of the services and of the commands that take long: the events of the
+    /// agent, the answers of the light model.
+    inbox: tokio::sync::mpsc::UnboundedReceiver<Msg>,
+    sink: tokio::sync::mpsc::UnboundedSender<Msg>,
 }
 
 impl Driver {
     pub fn new(config: Config) -> anyhow::Result<Self> {
         let context = Context::new(config.root.clone());
-        let mut driver = Self { app: App::new(config)?, context, services: Default::default() };
+        let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
+        let mut driver = Self { app: App::new(config)?, context, services: super::services::Services::new(sink.clone()), inbox, sink };
         driver.settle();
         Ok(driver)
     }
@@ -71,6 +75,13 @@ impl Driver {
         let mut waiting: VecDeque<Cmd> = commands.into();
         while let Some(command) = waiting.pop_front() {
             let Some(command) = self.services.take(command) else { continue };
+            // A question to the light model takes its time: its answer comes later, as in the
+            // program, and the step that asked does not wait (REKEY-4).
+            if matches!(command, Cmd::AskApi { .. } | Cmd::CheckApi(_)) {
+                let (sink, context) = (self.sink.clone(), self.context.clone());
+                std::thread::spawn(move || perform(command, &context).into_iter().for_each(|msg| drop(sink.send(msg))));
+                continue;
+            }
             for msg in perform(command, &self.context) {
                 waiting.extend(self.app.update(msg, at));
             }
@@ -117,10 +128,30 @@ impl Driver {
         self.send(Msg::Agent(event));
     }
 
-    /// A tick; the messages that the services have come first, as the loop takes them.
+    /// A tick; what the find service has comes first, as the loop takes it. The events of the
+    /// agent do not come with a tick: a test decides when the core gets them.
     pub fn tick(&mut self) {
         self.poll_find();
         self.send(Msg::Tick);
+    }
+
+    /// Give the core the messages that came from the agent and the light model, without a wait.
+    pub fn take_messages(&mut self) {
+        while let Ok(msg) = self.inbox.try_recv() {
+            self.send(msg);
+        }
+    }
+
+    /// Wait at most `wait` for the next message of a service, an event of the agent, and give
+    /// it to the core. False when none came.
+    pub async fn next_message(&mut self, wait: std::time::Duration) -> bool {
+        match tokio::time::timeout(wait, self.inbox.recv()).await {
+            Ok(Some(msg)) => {
+                self.send(msg);
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Take what the find service has now.

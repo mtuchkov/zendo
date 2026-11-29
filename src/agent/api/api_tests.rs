@@ -65,21 +65,9 @@ fn the_media_type_comes_from_the_extension() {
     assert_eq!(media_type(std::path::Path::new("a")), "image/png");
 }
 
-// FLOAT-19, FLOAT-23: the asker knows the questions without an answer, so a closed float does not
-// ask again while its question runs.
+// NAMES-21: a question to a `claude` that is not there gives its error, not a panic.
 #[test]
-fn the_asker_keeps_the_open_questions_until_their_answers() {
-    let mut asker = Asker::default();
+fn a_question_without_the_cli_gives_an_error() {
     let api = Api { path: "/no/such/claude".into(), model: "m".into(), effort: None, env: Default::default() };
-    let q = Question::Image("/tmp/a.png".into());
-    asker.ask(&api, q.clone(), "name it".into(), None);
-    assert_eq!(asker.open(), std::slice::from_ref(&q));
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    let mut got = Vec::new();
-    while got.is_empty() && std::time::Instant::now() < end {
-        got = asker.answers();
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    assert!(matches!(&got[..], [(a, Err(_))] if *a == q), "{got:?}");
-    assert!(asker.open().is_empty());
+    assert!(ask(&api, "name it", None).is_err());
 }

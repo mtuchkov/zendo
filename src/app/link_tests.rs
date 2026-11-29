@@ -1,12 +1,22 @@
 //! The link without an app and without an agent process (ADR 0008).
 use super::*;
 
-// ADR 0008: before the agent starts, the link has no handle, and a command goes nowhere.
+// ADR 0008, COMMAND-1: before the agent starts, a command for it goes nowhere; the start and
+// each later command are commands for the runtime, in their order.
 #[test]
 fn a_link_without_an_agent_sends_nothing() {
+    use crate::app::Cmd as Ask;
     let mut l = AgentLink::with_name_model(Some("light".into()));
-    assert!(!l.running() && !l.ready() && l.handle().is_none() && l.events_mut().is_none());
+    assert!(!l.running() && !l.ready());
     l.send(Cmd::Cancel { key: "k".into() });
+    assert!(l.take_out().is_empty());
+    l.start("agent".into(), Default::default(), "/repo".into(), "/repo/.zendo/agent.log".into());
+    l.send(Cmd::Cancel { key: "k".into() });
+    assert!(l.running());
+    assert!(matches!(l.take_out()[..], [Ask::StartAgent { .. }, Ask::Agent(Cmd::Cancel { .. })]));
+    l.disconnect("the agent ended".into());
+    l.send(Cmd::Cancel { key: "k".into() });
+    assert!(!l.running() && l.take_out().is_empty());
     assert_eq!(l.name_model().as_deref(), Some("light"));
     l.set_name_model(None);
     assert_eq!(l.name_model(), None);
@@ -47,4 +57,24 @@ fn the_name_of_an_image_comes_in_parts() {
     assert!(!l.no_image_waits());
     assert_eq!(l.take_image("k"), Some(("/tmp/a.png".into(), "sunset".to_string())));
     assert!(l.take_image("k").is_none() && l.no_image_waits());
+}
+
+// NAMES-15, NAMES-21: the light model counts after the runtime checked its login; a question
+// to it is open until its answer comes.
+#[test]
+fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
+    use crate::app::Cmd as Ask;
+    let api = Api { path: "claude".into(), model: "haiku".into(), effort: None };
+    let mut l = AgentLink::default();
+    l.ask_api(Question::Keys(1), "no api yet".into(), None);
+    assert!(l.take_out().is_empty() && l.api_asks().is_empty());
+    l.start_api(Some(api.clone()));
+    assert!(l.api_pending() && l.api().is_none());
+    assert!(matches!(l.take_out()[..], [Ask::CheckApi(_)]));
+    l.set_api(Some(api));
+    l.ask_api(Question::Keys(1), "which key".into(), None);
+    assert_eq!(l.api_asks(), [Question::Keys(1)]);
+    assert!(matches!(l.take_out()[..], [Ask::AskApi { .. }]));
+    l.api_answered(&Question::Keys(1));
+    assert!(l.api_asks().is_empty());
 }

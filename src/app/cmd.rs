@@ -17,6 +17,16 @@ pub enum Cmd {
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
+    /// Start the process of the agent `command` in `root`, with its log in the file `log`.
+    StartAgent { command: String, env: std::collections::BTreeMap<String, String>, root: PathBuf, log: PathBuf },
+    /// A command for the agent process.
+    Agent(crate::agent::Cmd),
+    /// Check that the light model `api` can be used: the `claude` login (NAMES-21).
+    CheckApi(crate::agent::api::Api),
+    /// One question to the light model.
+    AskApi { api: crate::agent::api::Api, question: crate::agent::api::Question, prompt: String, image: Option<PathBuf> },
+    /// The changes of the worktree `wt` against the merge base with main, for its recap.
+    WorktreeDiff { root: PathBuf, wt: PathBuf },
     /// List the files of the repository for the `@` suggestions of agent session `session`.
     ListFiles { root: PathBuf, session: usize },
     /// List the folders in the folder `parent` of the repository, for the completion of a path.
@@ -149,6 +159,7 @@ impl Cmd {
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } => false,
             Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
+            Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::CheckApi(_) | Cmd::AskApi { .. } | Cmd::WorktreeDiff { .. } => false,
             // The text of a paste comes before the keys after it are done with.
             Cmd::ReadClipboard { .. } => true,
             Cmd::LoadStructure { .. } => true,

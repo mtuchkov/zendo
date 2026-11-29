@@ -33,6 +33,12 @@ pub enum Msg {
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
+    /// The light model can be used, or not: the answer of the check.
+    ApiChecked(Option<crate::agent::api::Api>),
+    /// The answer of the light model to one question, or its error.
+    ApiAnswer { question: crate::agent::api::Question, result: Result<String, String> },
+    /// The changes of a worktree, for its recap.
+    WorktreeDiff { wt: PathBuf, diff: String },
     /// The files of the repository, for the `@` suggestions of an agent session.
     FilesListed { session: usize, files: Vec<PathBuf> },
     /// The folders in a folder of the repository.
@@ -89,6 +95,9 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::WasRead { .. } => "WasRead",
+            Msg::ApiChecked(_) => "ApiChecked",
+            Msg::ApiAnswer { .. } => "ApiAnswer",
+            Msg::WorktreeDiff { .. } => "WorktreeDiff",
             Msg::FilesListed { .. } => "FilesListed",
             Msg::FoldersListed { .. } => "FoldersListed",
             Msg::Clipboard { .. } => "Clipboard",
@@ -148,6 +157,9 @@ impl App {
             Msg::WasRead { why: Why::Peek(other, ticket), text } => self.peeked(other, ticket, text),
             Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => self.work.head_read(ticket, rel, text),
             Msg::WasRead { why: Why::Step { place, line }, text } => self.step_read(place, line, text.is_some()),
+            Msg::ApiChecked(api) => self.link.set_api(api),
+            Msg::ApiAnswer { question, result } => self.api_answer(question, result),
+            Msg::WorktreeDiff { wt, diff } => self.worktree_diff(wt, diff),
             Msg::FilesListed { session, files } => self.files_listed(session, files),
             Msg::FoldersListed { parent, names } => self.files.folders_listed(parent, names),
             Msg::Clipboard { into, image, text } => self.clipboard(into, image, text),
@@ -174,6 +186,7 @@ impl App {
         self.ask_folders();
         self.ask_delta_head();
         self.out.append(&mut self.files.asks);
+        self.out.append(&mut self.link.take_out());
         std::mem::take(&mut self.out)
     }
 

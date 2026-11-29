@@ -1,19 +1,20 @@
-//! The connection to the agent: its handle and events, its name and what it can do, and the
+//! What the model knows of the agent: whether it runs, its name and what it can do, and the
 //! questions for the names of sessions and images, through the agent or its API (ADR 0008,
-//! ADR 0010). The link does not see the app.
-use crate::agent::api::{Answer, Api, Asker, Question};
+//! ADR 0010). The runtime has the process of the agent: the link asks it with commands
+//! (ADR 0028). The link does not see the app.
+use crate::agent::Cmd;
+use crate::agent::api::{Api, Question};
 use crate::agent::work::Asked;
-use crate::agent::{AgentHandle, Cmd, Event};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
-use std::sync::mpsc::Receiver;
 use std::time::Instant;
-use tokio::sync::mpsc::UnboundedReceiver;
 
 #[derive(Default)]
 pub struct AgentLink {
-    handle: Option<AgentHandle>,
-    events: Option<UnboundedReceiver<Event>>,
+    /// The model asked the runtime to start the agent, and no message said that it went down.
+    running: bool,
+    /// The commands that the next step of the model gives to the runtime, in their order.
+    out: Vec<crate::app::Cmd>,
     /// The name of the agent, from the time it is ready.
     name: Option<String>,
     /// Why the agent went down.
@@ -29,15 +30,16 @@ pub struct AgentLink {
     /// The light model that names sessions and images, or the check of the `claude` login (NAMES-15,
     /// NAMES-21).
     api: ApiState,
-    asker: Asker,
+    /// The questions to the API without an answer yet.
+    open: Vec<Question>,
     /// An error of the API has shown in the flash line (NAMES-19).
     api_failed: bool,
 }
 
-/// The light model: known, or the check of the `claude` login on a thread.
+/// The light model: known, or the runtime checks the `claude` login.
 enum ApiState {
     Ready(Option<Api>),
-    Pending(Receiver<Option<Api>>),
+    Pending,
 }
 
 impl Default for ApiState {
@@ -52,34 +54,38 @@ impl AgentLink {
         Self { name_model, ..Self::default() }
     }
 
-    /// The agent process runs.
+    /// The agent process runs, as far as the model knows.
     pub fn running(&self) -> bool {
-        self.handle.is_some()
-    }
-
-    pub fn handle(&self) -> Option<&AgentHandle> {
-        self.handle.as_ref()
+        self.running
     }
 
     /// Send a command to the agent, when it runs.
-    pub fn send(&self, cmd: Cmd) {
-        if let Some(a) = &self.handle {
-            a.send(cmd);
+    pub fn send(&mut self, cmd: Cmd) {
+        if self.running {
+            self.out.push(crate::app::Cmd::Agent(cmd));
         }
     }
 
-    /// A new agent process: its handle and its events. What made the last one go down is past.
-    pub fn connect(&mut self, handle: AgentHandle, events: UnboundedReceiver<Event>) {
-        (self.handle, self.events, self.down) = (Some(handle), Some(events), None);
+    /// Ask the runtime for a new agent process, with its log in the file `log`. What made the
+    /// last one go down is past.
+    pub fn start(&mut self, command: String, env: BTreeMap<String, String>, root: PathBuf, log: PathBuf) {
+        self.connected();
+        self.out.push(crate::app::Cmd::StartAgent { command, env, root, log });
+    }
+
+    /// The runtime has an agent process: the start check of the program gave it one.
+    pub fn connected(&mut self) {
+        (self.running, self.down) = (true, None);
     }
 
     /// The agent process is gone, for the reason `why`.
     pub fn disconnect(&mut self, why: String) {
-        (self.handle, self.events, self.down) = (None, None, Some(why));
+        (self.running, self.down) = (false, Some(why));
     }
 
-    pub fn events_mut(&mut self) -> Option<&mut UnboundedReceiver<Event>> {
-        self.events.as_mut()
+    /// The commands for the runtime that the link collected.
+    pub(crate) fn take_out(&mut self) -> Vec<crate::app::Cmd> {
+        std::mem::take(&mut self.out)
     }
 
     /// The agent is ready: its name.
@@ -126,62 +132,52 @@ impl AgentLink {
         self.asked.insert(id.to_string(), Asked { size, at: now });
     }
 
-    /// The light model that `find` gave: it counts after a check of the `claude` login on a thread,
+    /// The light model that `find` gave: it counts after the runtime checked the `claude` login,
     /// since the CLI may refresh its login over the network (NAMES-21).
     pub fn start_api(&mut self, api: Option<Api>) {
         self.api = match api {
-            Some(a) => {
-                let (tx, rx) = std::sync::mpsc::channel();
-                std::thread::spawn(move || drop(tx.send(Some(a).filter(Api::usable))));
-                ApiState::Pending(rx)
+            Some(api) => {
+                self.out.push(crate::app::Cmd::CheckApi(api));
+                ApiState::Pending
             }
             None => ApiState::Ready(None),
         };
     }
 
-    /// Use `api` for the names from now on; none: the throwaway sessions (NAMES-16).
+    /// Use `api` for the names from now on; none: the throwaway sessions (NAMES-16). The check
+    /// of the `claude` login ends with this too.
     pub fn set_api(&mut self, api: Option<Api>) {
         self.api = ApiState::Ready(api);
-    }
-
-    /// The check of the `claude` login ended: its answer.
-    pub fn poll_api(&mut self) {
-        if let ApiState::Pending(rx) = &self.api {
-            match rx.try_recv() {
-                Ok(a) => self.api = ApiState::Ready(a),
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => self.api = ApiState::Ready(None),
-                Err(std::sync::mpsc::TryRecvError::Empty) => {}
-            }
-        }
     }
 
     pub fn api(&self) -> Option<&Api> {
         match &self.api {
             ApiState::Ready(a) => a.as_ref(),
-            ApiState::Pending(_) => None,
+            ApiState::Pending => None,
         }
     }
 
     /// zendo does not know yet whether the agent has an API.
     pub fn api_pending(&self) -> bool {
-        matches!(self.api, ApiState::Pending(_))
+        matches!(self.api, ApiState::Pending)
     }
 
     /// Ask the API, when there is one, with `prompt` and the image at `image`.
-    pub fn ask_api(&mut self, q: Question, prompt: String, image: Option<PathBuf>) {
-        if let ApiState::Ready(Some(a)) = &self.api {
-            self.asker.ask(a, q, prompt, image);
+    pub fn ask_api(&mut self, question: Question, prompt: String, image: Option<PathBuf>) {
+        if let ApiState::Ready(Some(api)) = &self.api {
+            self.open.push(question.clone());
+            self.out.push(crate::app::Cmd::AskApi { api: api.clone(), question, prompt, image });
         }
     }
 
-    /// The answers of the API that came.
-    pub fn api_answers(&mut self) -> Vec<Answer> {
-        self.asker.answers()
+    /// The answer to `question` came.
+    pub fn api_answered(&mut self, question: &Question) {
+        self.open.retain(|open| open != question);
     }
 
     /// The questions to the API without an answer yet.
     pub fn api_asks(&self) -> &[Question] {
-        self.asker.open()
+        &self.open
     }
 
     /// True the first time only: an error of the API shows once (NAMES-19).

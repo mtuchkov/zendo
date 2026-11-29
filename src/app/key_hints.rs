@@ -11,21 +11,20 @@ impl App {
         self.rekey.keymap_text = keymap_text(&self.keys);
     }
 
-    /// A key clashed: one question to the model, on a thread; the float does not wait (REKEY-3,
+    /// A key clashed: one question to the model, as a command; the float does not wait (REKEY-3,
     /// REKEY-4, REKEY-6).
     pub(super) fn hints_ask(&mut self, pressed: Key) {
         self.rekey.generation += 1;
         let (Some(api), Some(f)) = (self.rekey.api.as_ref(), self.rekey.float()) else { return };
         let prompt = prompt(&self.rekey.keymap_text, f.target, pressed, f.message().unwrap_or_default());
-        let q = Question::Keys(self.rekey.generation);
-        self.rekey.asker.ask(api, q, prompt, None);
+        let question = Question::Keys(self.rekey.generation);
+        self.out.push(Cmd::AskApi { api: api.clone(), question, prompt, image: None });
     }
 
-    /// Each tick: the answer of the current question gives the checked keys of the model; an
-    /// answer of an older question, or an error, changes nothing (REKEY-5, REKEY-7, REKEY-13).
-    pub(crate) fn hints_tick(&mut self) {
-        let current = self.rekey.generation;
-        let text = self.rekey.asker.answers().into_iter().filter_map(|(q, a)| (q == Question::Keys(current)).then_some(a.ok()).flatten()).next_back();
+    /// The answer of the current question gives the checked keys of the model; an answer of an
+    /// older question, or an error, changes nothing (REKEY-5, REKEY-7, REKEY-13).
+    pub(crate) fn hints_answer(&mut self, generation: u64, text: Option<String>) {
+        let text = text.filter(|_| generation == self.rekey.generation);
         let (Some(text), Some(t)) = (text, self.rekey.float().map(|f| f.target)) else { return };
         let words: Vec<&str> = text.split(|c: char| c.is_whitespace() || c == ',').map(|w| w.trim_matches(|c| matches!(c, '`' | '"' | '\'' | '.'))).filter(|w| !w.is_empty()).collect();
         let keys = crate::keys::checked(&self.keys, t.pane, t.action, &words);

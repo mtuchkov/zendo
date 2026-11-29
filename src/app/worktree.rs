@@ -1,12 +1,9 @@
 //! The worktree views of the file tree in the app: a popup before a file action while the agent of the
 //! session answers (FILES-37), and the recap of the worktree diff (FILES-28, FILES-29, FILES-36).
 use super::*;
-use crate::docs::tree::worktree;
 
 /// zendo looks this often whether the changes of the worktree differ from its last recap.
 pub const RECAP_EVERY: Duration = Duration::from_secs(10 * 60);
-/// The diff goes to the agent up to this many chars.
-const DIFF_MAX: usize = 60_000;
 const PROMPT: &str = "Recap the changes of the worktree below, for me to read at a glance.\n\
     Rules: at most 5 short markdown bullets, no preamble, no heading. Do not use tools and do not edit files.\n\
     Say what the changes do as a whole and why they matter. No open questions.\n\n";
@@ -73,13 +70,21 @@ impl App {
             return;
         }
         self.files.worktree.recap_check = Some(self.now.instant);
-        let diff = worktree::diff(&self.cfg.root.join(&wt), DIFF_MAX);
+        // The runtime reads the changes from git; the recap starts with its answer.
+        self.out.push(Cmd::WorktreeDiff { root: self.cfg.root.clone(), wt });
+    }
+
+    /// The changes of the worktree `wt` came: the recap starts when they differ from those of
+    /// the last recap, and the agent still has time for it.
+    pub(crate) fn worktree_diff(&mut self, wt: PathBuf, diff: String) {
         let rel = wt.display().to_string();
         let hash = state::hash(&diff);
         let fresh = self.state.files.get(&rel).and_then(|f| f.recap.as_ref()).is_some_and(|r| r.of_hash == hash);
-        let Some(a) = self.link.handle().filter(|_| !fresh && !diff.trim().is_empty()) else { return };
+        if fresh || diff.trim().is_empty() || !self.work.free() || !self.link.ready() {
+            return;
+        }
         let text = format!("{PROMPT}Worktree: {rel}\n--- the changes against the merge base with main ---\n{diff}\n");
-        a.send(agent::Cmd::Prompt { key: format!("{RECAP_PREFIX}{rel}"), known: None, text, attach: vec![] });
+        self.link.send(agent::Cmd::Prompt { key: format!("{RECAP_PREFIX}{rel}"), known: None, text, attach: vec![] });
         self.work.start(RecapJob { rel, hash, text: String::new(), buf: String::new(), auto: true, failed: None, meta: None, review: false, name: None, title: None });
     }
 }

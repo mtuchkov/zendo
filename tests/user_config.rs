@@ -59,7 +59,7 @@ fn the_settings_go_to_the_config_file_that_config_names() {
 // never writes `~/.zendo/config.toml`.
 #[test]
 fn a_default_app_names_no_config_file() {
-    let a = App::default();
+    let a = zendo::app::App::default();
     let none = std::path::PathBuf::new();
     assert_eq!([&a.attention.config, &a.music.config, &a.tips.config, &a.rekey.config], [&none; 4]);
     let saved = zendo::setup::config::UserConfig::update(&none, |u| u.sound = Some(false));

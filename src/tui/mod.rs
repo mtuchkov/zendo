@@ -55,11 +55,14 @@ fn take_pointer(app: &mut App) -> bool {
     true
 }
 
+/// An agent process that runs when the loop starts: its handle and its events.
+pub type Live = (crate::agent::AgentHandle, mpsc::UnboundedReceiver<crate::agent::Event>);
+
 pub async fn run(
     term: &mut ratatui::DefaultTerminal,
     app: &mut App,
     keys: &mut mpsc::UnboundedReceiver<Input>,
-    _keys_tx: mpsc::UnboundedSender<Input>,
+    live: Option<Live>,
 ) -> Result<()> {
     let mut tick = tokio::time::interval(Duration::from_millis(250));
     // While a button blinks: a frame each 100 ms, 20 shades in each period (ATTN-3).
@@ -73,6 +76,9 @@ pub async fn run(
     let mut executor = Executor::start(Context::new(app.cfg.root.clone()), results_tx);
     // A service of the runtime has messages: the find panel has results (ADR 0017).
     let served = executor.wake();
+    if let Some((handle, events)) = live {
+        executor.adopt_agent(handle, events);
+    }
     loop {
         term.draw(|f| app.draw(f, clock::now()))?;
         app.drawn_at(Instant::now());
@@ -87,7 +93,17 @@ pub async fn run(
             return Ok(());
         }
         tokio::select! {
-            Some(msg) = results.recv() => send(app, &executor, msg),
+            Some(msg) = results.recv() => {
+                send(app, &executor, msg);
+                // Take what else is here, so that the text that the agent streams draws in one
+                // frame.
+                for _ in 0..RESULTS_AT_ONCE {
+                    match results.try_recv() {
+                        Ok(msg) => send(app, &executor, msg),
+                        Err(_) => break,
+                    }
+                }
+            },
             Some(e) = keys.recv() => {
                 on_input(app, &executor, e);
                 // A trackpad sends a burst of scroll events: take all that are here, then draw once.
@@ -95,21 +111,6 @@ pub async fn run(
                 while !app.quit && app.pointer.clip().is_none() && Instant::now() < until {
                     match keys.try_recv() {
                         Ok(e) => on_input(app, &executor, e),
-                        Err(_) => break,
-                    }
-                }
-            },
-            Some(e) = async {
-                match app.link.events_mut() {
-                    Some(rx) => rx.recv().await,
-                    None => std::future::pending().await,
-                }
-            } => {
-                send(app, &executor, Msg::Agent(e));
-                // Drain what else arrived so streaming text draws in one frame.
-                while let Some(rx) = app.link.events_mut() {
-                    match rx.try_recv() {
-                        Ok(e) => send(app, &executor, Msg::Agent(e)),
                         Err(_) => break,
                     }
                 }
@@ -149,6 +150,9 @@ pub fn message(event: Event) -> Option<Msg> {
 fn send(app: &mut App, executor: &Executor, msg: Msg) {
     executor_run(executor, app.update(msg, clock::now()));
 }
+
+/// The most results that the loop takes before it draws again.
+const RESULTS_AT_ONCE: usize = 256;
 
 /// The time that the exit gives to the writes that wait (WRITE-7).
 const EXIT_LIMIT: Duration = Duration::from_secs(2);

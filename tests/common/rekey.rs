@@ -77,6 +77,8 @@ pub fn tick_until(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) -> bool {
     let end = std::time::Instant::now() + std::time::Duration::from_secs(secs);
     while std::time::Instant::now() < end {
         a.tick();
+        // The answer of the light model is a message of the runtime.
+        a.take_messages();
         if done(a) {
             return true;
         }

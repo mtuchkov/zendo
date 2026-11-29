@@ -81,13 +81,6 @@ pub async fn until(app: &mut App, done: impl Fn(&App) -> bool) {
     while !done(app) {
         assert!(Instant::now() < end, "timeout");
         app.tick();
-        match app.link.events_mut() {
-            Some(rx) => {
-                if let Ok(Some(e)) = tokio::time::timeout(Duration::from_millis(50), rx.recv()).await {
-                    app.on_agent(e);
-                }
-            }
-            None => tokio::time::sleep(Duration::from_millis(50)).await,
-        }
+        app.next_message(Duration::from_millis(50)).await;
     }
 }
