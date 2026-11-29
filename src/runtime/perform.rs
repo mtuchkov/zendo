@@ -45,7 +45,8 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
         Cmd::FindPreview { ticket, path } => vec![Msg::FindPreview { ticket, note: crate::docs::notes::load(&path).ok().map(Box::new) }],
         // The services of the runtime take these; without them there is no answer.
-        Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) => Vec::new(),
+        Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::WatchProcs { .. } => Vec::new(),
+        Cmd::StopGroup { pgid, force, label } => stop_group(&context.root, pgid, force, label),
         Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
         Cmd::AskApi { api, question, prompt, image } => {
             let result = crate::agent::api::ask(&api, &prompt, image.as_deref());
@@ -151,6 +152,21 @@ fn load_notes(dir: &Path, extra: &[PathBuf]) -> (Vec<Note>, Vec<PathBuf>) {
     all.extend(more);
     all.sort_by_key(|note| std::cmp::Reverse(note.modified));
     (all, extra.iter().filter(|path| !path.exists()).cloned().collect())
+}
+
+/// Send the signal to the group `pgid` and write it into `.zendo/agent.log`. A group that
+/// `procs::may_stop` refuses gets no signal (BG-3, BG-9).
+fn stop_group(root: &std::path::Path, pgid: u32, force: bool, label: String) -> Vec<Msg> {
+    use std::io::Write;
+    let sent = crate::procs::stop(pgid, force);
+    let (sig, what) = (if force { "KILL" } else { "TERM" }, if sent { "sent" } else { "refused" });
+    let line = format!("zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}", std::process::id());
+    // The log of the agent is a file of zendo itself.
+    let log = crate::setup::state::dir(root).join("agent.log");
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(log) {
+        let _ = writeln!(file, "{line}");
+    }
+    if sent { Vec::new() } else { vec![Msg::StopRefused { pgid, label }] }
 }
 
 /// The most chars of the changes of a worktree that go into its recap.

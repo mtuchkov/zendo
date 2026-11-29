@@ -35,6 +35,11 @@ fn screen(a: &mut App) -> String {
     draw(a, 400, 40).join("\n")
 }
 
+/// The screen has `before`, a number of seconds under ten, and `after`.
+fn shows_with_seconds(screen: &str, before: &str, after: &str) -> bool {
+    (0..10).any(|secs| screen.contains(&format!("{before}{secs}{after}")))
+}
+
 /// Scan until `done` holds, at most 5 s.
 fn scan_until(a: &mut App, done: impl Fn(&App) -> bool) {
     let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -55,7 +60,8 @@ async fn a_background_process_shows_after_the_turn() {
     ask(&mut a, "background 6101").await;
     scan_until(&mut a, |a| a.bg.list.len() == 1);
     let s = screen(&mut a);
-    assert!(s.contains("⏵ 1 running · sleep 6101 0 s ×"), "{s}");
+    // The time is the age of the process: a few seconds at most on a busy machine.
+    assert!(shows_with_seconds(&s, "⏵ 1 running · sleep 6101 ", " s ×"), "{s}");
     assert!(screen(&mut a).contains("sleep 6101"), "the next draw still shows it");
     clean(&["6101"]);
     let _ = std::fs::remove_dir_all(&root);
@@ -107,7 +113,8 @@ async fn one_process_stops_and_the_turn_goes_on() {
     assert_eq!(a.bg.list.len(), 1, "only the first one ended");
     assert_ne!(a.bg.list[0].pgid, first);
     assert!(a.threads.get(&session_key(0)).unwrap().busy.is_some(), "the turn still runs");
-    assert!(screen(&mut a).contains("sleep 6301 ended · 0 s"));
+    let s = screen(&mut a);
+    assert!(shows_with_seconds(&s, "sleep 6301 ended · ", " s"), "{s}");
     clean(&["6301", "6302"]);
     let _ = std::fs::remove_dir_all(&root);
 }
