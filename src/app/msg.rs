@@ -29,6 +29,8 @@ pub enum Msg {
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
+    /// The clipboard of the system, for the paste key: an image as a file, or text.
+    Clipboard { into: PasteInto, image: Option<PathBuf>, text: Option<String> },
     /// What the file of a chip gave.
     ChipOpened { session: usize, ticket: Ticket, label: String, opened: crate::docs::disk::Opened },
     /// The input of a recap; none: no file needs one, or its file is not there.
@@ -77,6 +79,7 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::WasRead { .. } => "WasRead",
+            Msg::Clipboard { .. } => "Clipboard",
             Msg::ChipOpened { .. } => "ChipOpened",
             Msg::RecapInput { .. } => "RecapInput",
             Msg::DiskSeen(_) => "DiskSeen",
@@ -131,6 +134,7 @@ impl App {
             Msg::WasRead { why: Why::Peek(other, ticket), text } => self.peeked(other, ticket, text),
             Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => self.work.head_read(ticket, rel, text),
             Msg::WasRead { why: Why::Step { place, line }, text } => self.step_read(place, line, text.is_some()),
+            Msg::Clipboard { into, image, text } => self.clipboard(into, image, text),
             Msg::ChipOpened { session, ticket, label, opened } => self.chip_opened(session, ticket, label, opened),
             Msg::RecapInput { auto, input } => self.recap_input(auto, input.map(|input| *input)),
             Msg::DiskSeen(seen) => self.disk_seen(*seen),

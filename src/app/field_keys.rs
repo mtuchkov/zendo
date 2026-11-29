@@ -37,12 +37,9 @@ impl App {
                 Some(true)
             }
             Typed::Paste => {
-                let Some(t) = crate::text::select::paste().or_else(|| self.pointer.last_copy()) else {
-                    self.flash("the clipboard is empty, or zendo cannot read it here");
-                    return Some(false);
-                };
-                field(self)?.paste(&t);
-                Some(true)
+                // The text goes into the field when the runtime has read the clipboard.
+                self.out.push(Cmd::ReadClipboard { into: PasteInto::Field });
+                Some(false)
             }
         }
     }
@@ -58,6 +55,25 @@ impl App {
             _ => self.files.filter_changed(),
         }
         true
+    }
+
+    /// The clipboard came for the paste key. Without a clipboard of the system, the last text
+    /// that zendo copied goes (TEXT-2).
+    pub(crate) fn clipboard(&mut self, into: PasteInto, image: Option<PathBuf>, text: Option<String>) {
+        let text = text.or_else(|| self.pointer.last_copy());
+        match (into, image, text) {
+            // An image on the clipboard is an attachment; text may be dropped files.
+            (PasteInto::Chat, Some(path), _) => self.attach_pasted_image(path),
+            (PasteInto::Chat, None, Some(text)) => self.paste_into_chat(&text),
+            (PasteInto::Chat, None, None) => {}
+            (PasteInto::Editor, _, Some(text)) => {
+                self.writer.editor_mut().type_str(&text);
+                self.writer.touch(self.now.instant);
+            }
+            (PasteInto::Field, _, Some(text)) => drop(self.paste_into_field(&text)),
+            (_, _, None) => self.flash("the clipboard is empty, or zendo cannot read it here"),
+        }
+        self.commit_edits();
     }
 
     /// The field that has the keys now: a file name, the find panel, the tree filter.
