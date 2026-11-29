@@ -33,7 +33,7 @@ impl App {
     }
 
     /// A tick of the edge scroll: the selection grows by a row, and the view follows it (PANES-52).
-    pub fn edge_scroll(&mut self) {
+    pub(crate) fn edge_scroll(&mut self) {
         if let Some(by) = self.edge_drag() {
             self.threads.transcript_mut().move_rows(by);
         }

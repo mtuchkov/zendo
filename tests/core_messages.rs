@@ -46,3 +46,26 @@ fn the_same_messages_give_the_same_screen() {
     assert_eq!(first, second);
     assert_ne!(first, run("messages-none", Vec::new()), "the keys changed nothing, so the test shows nothing");
 }
+
+// MSG-3, VIEW-11: time is data of the messages. A message of the status bar shows for four
+// seconds of message time, with times that are ten days away from the clock of the machine: a
+// core that read a clock would keep it, or drop it at once.
+#[test]
+fn the_time_of_the_core_is_the_time_of_its_messages() {
+    // With a structure file, the status bar has room for the message.
+    let root = repo("messages-time", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n"), ("project-structure.toml", "")]);
+    let mut app = app(&root);
+    let mut at = clock::now();
+    at.instant += Duration::from_secs(10 * 24 * 3600);
+    at.local += chrono::Duration::days(10);
+    app.send_at(Msg::Tick, at);
+    app.flash("the time is data");
+    let shows = |app: &mut App, at| screen(app, at).content().iter().map(|cell| cell.symbol()).collect::<String>().contains("the time is data");
+    at.instant += Duration::from_secs(3);
+    app.send_at(Msg::Tick, at);
+    assert!(shows(&mut app, at), "three seconds of message time: the message still shows");
+    at.instant += Duration::from_secs(2);
+    app.send_at(Msg::Tick, at);
+    assert!(!shows(&mut app, at), "five seconds of message time: the message is gone");
+    let _ = std::fs::remove_dir_all(root);
+}

@@ -45,22 +45,27 @@ impl Driver {
     /// One message with a time that the caller gives: a test of what the time changes.
     pub fn send_at(&mut self, msg: Msg, at: At) {
         let commands = self.app.update(msg, at);
-        self.perform(commands);
+        self.perform(commands, at);
     }
 
     /// Does the commands that a direct call of a test left in the core, as `send` does for a
     /// message.
     pub fn settle(&mut self) {
-        let commands = self.app.take_out();
-        self.perform(commands);
+        self.settle_at(clock::now());
     }
 
-    /// Each command at once, and the messages of its result, until none is left.
-    fn perform(&mut self, commands: Vec<Cmd>) {
+    fn settle_at(&mut self, at: At) {
+        let commands = self.app.take_out();
+        self.perform(commands, at);
+    }
+
+    /// Each command at once, and the messages of its result, until none is left. The results
+    /// come at the time `at` of the message that asked for them: the driver takes no time.
+    fn perform(&mut self, commands: Vec<Cmd>, at: At) {
         let mut waiting: VecDeque<Cmd> = commands.into();
         while let Some(command) = waiting.pop_front() {
             for msg in perform(command, &self.context) {
-                waiting.extend(self.app.update(msg, clock::now()));
+                waiting.extend(self.app.update(msg, at));
             }
         }
     }
@@ -81,7 +86,7 @@ impl Driver {
     }
 
     pub fn draw_at(&mut self, frame: &mut ratatui::Frame, at: At) {
-        self.settle();
+        self.settle_at(at);
         self.app.draw(frame, at);
     }
 
