@@ -122,7 +122,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             lines.iter().for_each(|line| log_line(&context.root, line));
             Vec::new()
         }
-        Cmd::Board { dir, repo, at, asks } => vec![Msg::Board(Box::new(board(&dir, &repo, at, asks)))],
+        Cmd::Board { dir, at, asks, .. } => vec![Msg::Board(Box::new(board(&dir, at, asks)))],
         Cmd::LookAtFonts { dirs, recipes, terminal } => vec![fonts_seen(&dirs, &recipes, &terminal)],
         Cmd::SetFont { recipes, terminal, family, name } => {
             let result = set_font(&recipes, &terminal, &family);
@@ -207,28 +207,28 @@ fn load_notes(dir: &Path, extra: &[PathBuf]) -> (Vec<Note>, Vec<PathBuf>) {
 
 /// Do what the model asks of the journal of the message board, in its order, and read the
 /// journal from the place `at` that the model read to (ADR 0021).
-fn board(dir: &std::path::Path, repo: &str, at: (u64, u64), asks: Vec<crate::app::BoardAsk>) -> crate::app::BoardNews {
+fn board(dir: &std::path::Path, at: (u64, u64), asks: Vec<crate::app::BoardAsk>) -> crate::app::BoardNews {
     use crate::app::BoardAsk;
-    use crate::board::{Beat, How, Journal, now_ms, proc_alive};
+    use crate::board::{How, Journal};
     let journal = Journal::at(dir);
-    let (mut alive, mut won) = (None, Vec::new());
+    let mut won = Vec::new();
     for ask in asks {
         match ask {
-            BoardAsk::Poll { posts } => alive = Some(posts.into_iter().filter(|(_, pid, start)| proc_alive(*pid, *start)).map(|(id, ..)| id).collect()),
+            // The read at the end is the poll.
+            BoardAsk::Poll => {}
             BoardAsk::Claim(claims) => {
                 let mine = |(session, ids): (usize, Vec<String>)| (session, ids.into_iter().filter(|id| journal.claim(id, session, How::Delivered)).collect::<Vec<_>>());
                 won.extend(claims.into_iter().map(mine).filter(|(_, ids)| !ids.is_empty()));
             }
             BoardAsk::Append(events) => drop(journal.append(&events)),
             BoardAsk::Land { session, ids } => journal.land(&ids, session),
-            BoardAsk::Beat(sessions) => drop(journal.beat(&Beat { pid: std::process::id(), repo: repo.to_string(), at: now_ms(), sessions })),
             BoardAsk::Unbeat => journal.unbeat(std::process::id()),
         }
     }
     let (file, len) = journal.stamp();
     let reset = file != at.1 || len < at.0;
     let (lines, offset) = journal.read_from(if reset { 0 } else { at.0 });
-    crate::app::BoardNews { file, offset, reset, lines, now: now_ms(), beat: journal.last_beat(repo), alive, won }
+    crate::app::BoardNews { file, offset, reset, lines, won }
 }
 
 /// The fonts on the machine, and the recipe of the terminal (FONT-34).

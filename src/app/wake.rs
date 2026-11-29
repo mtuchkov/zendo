@@ -60,7 +60,7 @@ impl App {
         let autosave = unsaved.then(|| self.writer.last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
         let hold = self.hold.and_then(|h| h.stopped).map(|at| at + crate::app::HOLD_AGAIN + MOMENT);
         let late = self.agent_late_at();
-        let timed = [trailing, edge, flash, autosave, self.chat.due_at(), hold, self.peek_ends_at(), self.tree_stale_at(), self.worktree_recap_at(), self.recap_at(), self.name_at(), self.board_at(), late];
+        let timed = [trailing, edge, flash, autosave, self.chat.due_at(), hold, self.peek_ends_at(), self.tree_stale_at(), self.worktree_recap_at(), self.recap_at(), self.name_at(), late];
         timed.into_iter().flatten().min()
     }
 

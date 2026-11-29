@@ -13,16 +13,13 @@ pub(crate) const BOARD_REQUEST: u64 = 1 << 62;
 /// their order, under the lock of the journal where it counts (BOARD-28).
 #[derive(Clone, Debug)]
 pub enum BoardAsk {
-    /// Tell which of the posts run: the ID of the post, its process, and the start of the
-    /// process.
-    Poll { posts: Vec<(String, u32, Option<u64>)> },
+    /// Read the new lines of the journal: its source told that it changed.
+    Poll,
     /// Claim each message for its session; only one zendo wins a message.
     Claim(Vec<(usize, Vec<String>)>),
     Append(Vec<Event>),
     /// The messages that the session took land: its turn ended (BOARD-9).
     Land { session: usize, ids: Vec<String> },
-    /// The heartbeat of this zendo with the state of each session (BOARD-22).
-    Beat(Vec<SessionInfo>),
     /// zendo quits: no heartbeat stays behind.
     Unbeat,
 }
@@ -36,14 +33,20 @@ pub struct BoardNews {
     /// The journal is a new file, or shorter: `lines` are all its lines (ADR 0021).
     pub reset: bool,
     pub lines: Vec<Line>,
-    /// The time of the answer on the clock of the wall, in milliseconds.
-    pub now: u64,
-    /// The newest heartbeat of a zendo of this repository.
-    pub beat: Option<u64>,
-    /// For a poll: the posts whose process runs.
-    pub alive: Option<Vec<String>>,
     /// The messages that this zendo won for each session.
     pub won: Vec<(usize, Vec<String>)>,
+}
+
+/// What the source of the board watches: the journal in `dir`, and the processes of the posts
+/// of this repository. The source writes the heartbeat of this zendo each second, with the
+/// state of each session (BOARD-10, BOARD-22).
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoardWatch {
+    pub dir: PathBuf,
+    pub repo: String,
+    /// The ID of each live post of this repository, its process, and the start of the process.
+    pub posts: Vec<(String, u32, Option<u64>)>,
+    pub sessions: Vec<SessionInfo>,
 }
 
 #[derive(Default)]
@@ -55,10 +58,10 @@ pub struct BoardLink {
     /// The id of the journal file that `offset` is in: a compaction makes a new one.
     file: u64,
     pub state: State,
-    polled: Option<Instant>,
-    beat: Option<Instant>,
-    /// The time of the last answer of the journal, and the newest heartbeat that it told.
-    told: (u64, Option<u64>),
+    /// The source told that the journal changed, and the model has not read it since.
+    stirred: bool,
+    /// The posts whose process runs, as the source told last.
+    alive: Vec<String>,
     /// A command of the board runs: the next one goes when its answer came.
     busy: bool,
     /// What the next command asks.
@@ -109,7 +112,7 @@ impl BoardLink {
         if news.reset {
             self.state = State::default();
         }
-        (self.file, self.offset, self.told) = (news.file, news.offset, (news.now, news.beat));
+        (self.file, self.offset) = (news.file, news.offset);
         std::mem::take(&mut news.lines).into_iter().for_each(|line| self.state.apply(line));
     }
 }
@@ -120,26 +123,40 @@ impl App {
         self.cli.running(n) || self.threads.get(&session_key(n)).is_some_and(|t| t.session.is_some())
     }
 
-    /// The time of the next poll of the journal.
-    pub(crate) fn board_at(&self) -> Option<Instant> {
-        let open = self.board.dir.is_some() && !self.board.busy;
-        open.then(|| self.board.polled.map_or(self.now.instant, |at| at + Duration::from_millis(250)))
+    /// The board is a subscription while zendo has one: the source watches the journal and the
+    /// processes of the posts, and beats.
+    pub(crate) fn board_sub(&self) -> Option<Sub> {
+        let dir = self.board.dir.clone()?;
+        let repo = self.board.repo.clone();
+        let posts = self.board.state.live_posts().filter(|p| p.post.repo == repo).filter_map(|p| Some((p.post.id.clone(), p.post.pid?, p.post.start))).collect();
+        let sessions = (0..SESSIONS).map(|n| SessionInfo { id: n, name: self.session_name(n).unwrap_or_default(), state: self.board_state(n).into() }).collect();
+        Some(Sub::Board(BoardWatch { dir, repo, posts, sessions }))
     }
 
-    /// Each tick: ask the journal for its new lines, and which posts run. What follows from
-    /// them is in `board_news`.
+    /// The source of the board told that the journal changed, or that a process of a post came
+    /// or went: `alive` are the posts whose process runs.
+    pub(crate) fn board_stirred(&mut self, alive: Vec<String>) {
+        (self.board.stirred, self.board.alive) = (true, alive);
+    }
+
+    /// After a message: read the journal when its source told a change, and decide what
+    /// follows from the board and from the sessions as they are now. One command runs at a
+    /// time: while one runs, the state of the board is not the newest.
     pub fn board_tick(&mut self) {
-        if self.board.dir.is_none() || self.board.busy || self.board.polled.is_some_and(|t| self.now.since(t) < Duration::from_millis(250)) {
+        if self.board.dir.is_none() || self.board.busy {
             return;
         }
-        self.board.polled = Some(self.now.instant);
-        let repo = &self.board.repo;
-        let posts = self.board.state.live_posts().filter(|p| p.post.repo == *repo).filter_map(|p| Some((p.post.id.clone(), p.post.pid?, p.post.start))).collect();
-        self.board.ask(BoardAsk::Poll { posts });
+        if std::mem::take(&mut self.board.stirred) {
+            return self.board.ask(BoardAsk::Poll);
+        }
+        self.board_deliver();
+        self.board_watched();
+        self.board_choose();
+        self.board_threads();
+        self.board_leases();
     }
 
-    /// The journal answered. After a poll: deliver, show the watched messages, ask the user to
-    /// choose; each second: beat, see new threads, keep the leases. The messages that this zendo
+    /// The journal answered: the model folds its new lines, and the messages that this zendo
     /// won go to their sessions.
     pub(crate) fn board_news(&mut self, mut news: BoardNews) {
         self.board.fold(&mut news);
@@ -150,23 +167,6 @@ impl App {
                 self.board_send(session, &won);
             }
         }
-        let Some(alive) = news.alive else { return };
-        self.board_deliver();
-        self.board_watched();
-        self.board_choose();
-        if self.board.beat.is_some_and(|t| self.now.since(t) < Duration::from_secs(1)) {
-            return;
-        }
-        self.board.beat = Some(self.now.instant);
-        self.board_beat();
-        self.board_threads();
-        self.board_leases(&alive);
-    }
-
-    /// The heartbeat with the state of each session (BOARD-10, BOARD-22).
-    fn board_beat(&mut self) {
-        let sessions = (0..SESSIONS).map(|n| SessionInfo { id: n, name: self.session_name(n).unwrap_or_default(), state: self.board_state(n).into() }).collect();
-        self.board.ask(BoardAsk::Beat(sessions));
     }
 
     pub(crate) fn board_state_name(&self, n: usize) -> &'static str {
@@ -208,9 +208,9 @@ impl App {
     }
 
     /// The lease of a post ends with its process, and goes on when the process runs again after a
-    /// restart (BOARD-30, BOARD-31). `alive` are the posts whose process runs, as the runtime
-    /// told.
-    fn board_leases(&mut self, alive: &[String]) {
+    /// restart (BOARD-30, BOARD-31): the source told which posts have a running process.
+    fn board_leases(&mut self) {
+        let alive = self.board.alive.clone();
         let repo = self.board.repo.clone();
         let ev: Vec<Event> = self
             .board
@@ -249,11 +249,10 @@ impl App {
     /// The posts that session `n` did not see yet, and the posts whose lease expired since it saw
     /// them, as context of its next question (BOARD-17).
     pub fn board_posts_context(&mut self, n: usize) -> String {
-        // The time and the newest heartbeat of the repository, as the last answer of the
-        // journal told them; before the first answer, the time of this step.
-        let step = self.now.local.timestamp_millis().max(0) as u64;
-        let now = self.board.told.0.max(step);
-        let beat = self.board.told.1.or(Some(now));
+        // The source of the board beats each second for this repository: its newest heartbeat
+        // is of now.
+        let now = self.now.local.timestamp_millis().max(0) as u64;
+        let beat = Some(now);
         let seen = self.board.seen.entry(n).or_default();
         let mut lines = Vec::new();
         for p in self.board.state.live_posts() {

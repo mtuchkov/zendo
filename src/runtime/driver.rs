@@ -26,6 +26,8 @@ pub struct Driver {
     scanned: Option<std::time::Instant>,
     /// The time at which the input thread read the next input event, when a test gives it.
     read: Option<std::time::Instant>,
+    /// The source of the board, which the driver steps at a tick.
+    board: super::sources::BoardEye,
 }
 
 impl Driver {
@@ -39,7 +41,7 @@ impl Driver {
         let at = clock::now();
         let (app, first) = App::init(config, &user, at, false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None };
+        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default() };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -156,6 +158,7 @@ impl Driver {
         self.poll_find();
         self.poll_terminals();
         self.scan_if_due();
+        self.look_at_board();
         self.send(Msg::Tick);
     }
 
@@ -176,6 +179,14 @@ impl Driver {
         if now.duration_since(since) >= std::time::Duration::from_secs(1) {
             self.scanned = Some(now);
             self.send(super::sources::scan(&groups));
+        }
+    }
+
+    /// The source of the board looks now, as its thread does in the program.
+    fn look_at_board(&mut self) {
+        let watch = self.app.subscriptions().into_iter().find_map(|sub| if let crate::app::Sub::Board(watch) = sub { Some(watch) } else { None });
+        if let Some(msg) = watch.and_then(|watch| self.board.look(&watch)) {
+            self.send(msg);
         }
     }
 

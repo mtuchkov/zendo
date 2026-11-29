@@ -69,6 +69,7 @@ impl App {
             Msg::ConfigSet { setting, failure } => self.config_set(setting, failure),
             Msg::KeysWritten { word, result } => self.keys_written(word, result),
             Msg::StateLoaded(saved) => self.state_loaded(saved),
+            Msg::BoardStirred { alive } => self.board_stirred(alive),
             Msg::Board(news) => self.board_news(*news),
             Msg::TipsLoaded(wanted) => self.tips_loaded(wanted),
             Msg::FontsSeen { missing, works, current } => self.fonts_seen(&missing, works, current),

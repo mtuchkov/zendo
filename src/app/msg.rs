@@ -39,6 +39,9 @@ pub enum Msg {
     StateLoaded(Saved),
     /// The light models on the machine: the one of the names, the one of the key hints.
     ApiFound { names: Option<crate::agent::api::Api>, hints: Option<crate::agent::api::Api> },
+    /// The source of the board: the journal changed, or a process of a post came or went; the
+    /// posts whose process runs.
+    BoardStirred { alive: Vec<String> },
     /// The answer of the journal of the message board.
     Board(Box<board::BoardNews>),
     /// The recommended fonts that are not on the machine, whether the font recipe of the
@@ -131,6 +134,7 @@ impl Msg {
             Msg::WasRead { .. } => "WasRead",
             Msg::StateLoaded(_) => "StateLoaded",
             Msg::ApiFound { .. } => "ApiFound",
+            Msg::BoardStirred { .. } => "BoardStirred",
             Msg::Board(_) => "Board",
             Msg::FontsSeen { .. } => "FontsSeen",
             Msg::FontSet { .. } => "FontSet",
