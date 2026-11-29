@@ -1,9 +1,8 @@
 //! Find (find.md, find-modes.md, find-background.md, find-regex.md): the panel, its modes and keys;
 //! the worker searches off the UI thread (ADR 0017), and `find_list.rs` makes the lists.
 use super::*;
-use crate::docs::grep::{self, Ask, Hit, Out, Worker};
+use crate::docs::grep::{self, Ask, Hit, Out};
 pub use find_list::FindMode;
-use std::sync::Arc;
 
 #[path = "find_list.rs"]
 mod find_list;
@@ -27,8 +26,11 @@ pub struct Find {
     pub query: crate::text::field::Field,
     pub items: Vec<FindItem>,
     pub sel: usize,
-    /// The selected file, read for the preview.
-    pub preview: Option<Note>,
+    /// The file of the selected row, read for the preview; the last one shows while the next
+    /// one comes.
+    pub preview: Latest<Option<Note>>,
+    /// The file whose preview the model asked for last.
+    previewed: Option<PathBuf>,
     /// The file that zendo saw last in the note pane.
     pub(crate) seen: Option<PathBuf>,
     /// What the panel stands over: the mode, the focus, a session on the full screen (FIND-12).
@@ -50,19 +52,31 @@ pub struct Find {
     hits: Vec<Hit>,
     /// The number of the query; the worker drops older ones (FIND-40).
     seq: u64,
-    worker: Option<Worker>,
-    /// The worker wakes the event loop when it sends results.
-    pub wake: Arc<tokio::sync::Notify>,
     /// The forms of a requirement ID: the tag patterns (FIND-34).
     id_patterns: Vec<regex::Regex>,
     /// Titles and the text test of files, read once while the panel is open.
-    meta: std::cell::RefCell<std::collections::HashMap<PathBuf, (String, bool)>>,
+    meta: std::collections::HashMap<PathBuf, (String, bool)>,
+    /// The files of the list whose title the model does not know, and the ones it asked for.
+    wanted: std::cell::RefCell<std::collections::BTreeSet<PathBuf>>,
+    asked: std::collections::BTreeSet<PathBuf>,
 }
 
 impl Find {
+    /// The panel opens or closes: the titles are read again the next time.
+    fn forget_meta(&mut self) {
+        self.meta.clear();
+        self.asked.clear();
+        self.wanted.borrow_mut().clear();
+    }
+
     /// The number of the query whose search runs.
     pub(crate) fn searching(&self) -> Option<u64> {
         self.running.then_some(self.seq)
+    }
+
+    /// The file of the preview.
+    pub fn preview(&self) -> Option<&Note> {
+        self.preview.value().as_ref()
     }
 
     /// The walk of the files of an open panel has not ended.
@@ -91,10 +105,9 @@ impl App {
         f.query.set(&seed);
         f.mode = FindMode::Docs;
         (f.files, f.hits) = (None, Vec::new());
-        f.meta.borrow_mut().clear();
-        let wake = f.wake.clone();
+        f.forget_meta();
         let roots: Vec<PathBuf> = std::iter::once(self.cfg.root.clone()).chain(self.repo_notes_outside()).collect();
-        self.files.find.worker.get_or_insert_with(|| Worker::start(wake)).walk(roots);
+        self.out.push(Cmd::Find(FindCmd::Walk(roots)));
         self.files.find.id_patterns = self.id_patterns();
         self.mode = Mode::Find;
         self.run_find();
@@ -103,7 +116,7 @@ impl App {
     /// The forms of a requirement ID: the `tag_patterns` of `project-structure.toml` that compile,
     /// or the default when none is left (FIND-34, FIND-35).
     fn id_patterns(&self) -> Vec<regex::Regex> {
-        let set = crate::docs::structure::Structure::load(&self.cfg.root).and_then(Result::ok).and_then(|s| s.project.tag_patterns);
+        let set = self.files.structure().and_then(|s| s.project.tag_patterns.clone());
         let ok: Vec<regex::Regex> = set.into_iter().flatten().filter_map(|p| regex::Regex::new(&p).ok()).collect();
         if ok.is_empty() { vec![regex::Regex::new(grep::DEFAULT_ID).expect("the default compiles")] } else { ok }
     }
@@ -114,11 +127,11 @@ impl App {
         (self.mode, self.focus, self.cli.view) = (mode, focus, view);
         let f = &mut self.files.find;
         f.seq += 1;
-        if let Some(w) = &f.worker {
-            w.stop(f.seq);
-        }
-        (f.files, f.hits, f.items, f.preview, f.running) = (None, Vec::new(), Vec::new(), None, false);
-        f.meta.borrow_mut().clear();
+        (f.files, f.hits, f.items, f.running) = (None, Vec::new(), Vec::new(), false);
+        f.forget_meta();
+        let stop = Cmd::Find(FindCmd::Stop { seq: f.seq });
+        self.out.push(stop);
+        self.load_preview();
     }
 
     /// A key in the find panel: the keys of `[list]`, then the field; `esc` is fixed (PANES-48).
@@ -195,13 +208,12 @@ impl App {
         f.hits.clear();
         f.mark = ask.as_ref().and_then(Ask::mark);
         f.running = ask.is_some();
-        if let Some(w) = &f.worker {
-            match ask {
-                Some(a) => w.search(f.seq, a),
-                None => w.stop(f.seq),
-            }
-        }
+        let seq = f.seq;
         f.sel = 0;
+        self.out.push(Cmd::Find(match ask {
+            Some(ask) => FindCmd::Search { seq, ask },
+            None => FindCmd::Stop { seq },
+        }));
         self.make_find_list();
     }
 
@@ -223,42 +235,6 @@ impl App {
             }
             _ => Some(Ask::Text { query: q.to_string(), regex: self.files.find.regex }),
         }
-    }
-
-    /// Take what the worker sent: the list of files, the matches of the query (FIND-36).
-    pub(crate) fn poll_find(&mut self) {
-        let Some(w) = &self.files.find.worker else { return };
-        let outs = w.poll();
-        if !outs.is_empty() {
-            outs.into_iter().for_each(|o| self.take_find(o));
-            self.make_find_list();
-        }
-    }
-
-    fn take_find(&mut self, out: Out) {
-        let f = &mut self.files.find;
-        match out {
-            Out::Files(files) if self.mode == Mode::Find => f.files = Some(files),
-            Out::Hits { seq, hits } if seq == f.seq => (f.hits, f.running) = (hits, false),
-            _ => {}
-        }
-    }
-
-    /// Wait until the walk and the search of the query end: for tests and benchmarks.
-    pub fn settle_find(&mut self) {
-        // At most 200 waits of 50 ms: ten seconds.
-        for _ in 0..200 {
-            if !((self.files.find.running || self.files.find.files.is_none()) && self.mode == Mode::Find) {
-                break;
-            }
-            let Some(out) = self.files.find.worker.as_ref().and_then(|w| w.wait(std::time::Duration::from_millis(50))) else { continue };
-            self.take_find(out);
-            self.make_find_list();
-        }
-    }
-
-    fn load_preview(&mut self) {
-        self.files.find.preview = self.files.find.items.get(self.files.find.sel).and_then(|i| notes::load(&i.path).ok());
     }
 
     /// After a key or a tick: the file in the note pane is the most recent file, unless the float,

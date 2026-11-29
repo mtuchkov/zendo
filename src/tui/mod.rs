@@ -66,13 +66,13 @@ pub async fn run(
     let mut pulse = tokio::time::interval(Duration::from_millis(100));
     pulse.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let printed = app.cli.notify.clone();
-    // The worker of the find panel sent results (ADR 0017).
-    let found = app.files.find().wake.clone();
     // The lofi music opens its output here, not in App::new, so tests play nothing (LOFI-11).
     app.start_music(crate::music::Output::System);
     app.start_tips();
     let (results_tx, mut results) = mpsc::unbounded_channel();
     let mut executor = Executor::start(Context::new(app.cfg.root.clone()), results_tx);
+    // A service of the runtime has messages: the find panel has results (ADR 0017).
+    let served = executor.wake();
     loop {
         term.draw(|f| app.draw(f, clock::now()))?;
         app.drawn_at(Instant::now());
@@ -116,7 +116,7 @@ pub async fn run(
             },
             // A Claude Code session printed: draw its screen.
             _ = printed.notified() => {},
-            _ = found.notified() => send(app, &executor, Msg::Found),
+            _ = served.notified() => executor.service_messages().into_iter().for_each(|msg| send(app, &executor, msg)),
             _ = tick.tick() => send(app, &executor, Msg::Tick),
             // A drag at the edge of the transcript scrolls it (PANES-52).
             _ = pulse.tick(), if app.attention.blinking() || app.edge_drag().is_some() => send(app, &executor, Msg::Pulse),

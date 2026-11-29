@@ -44,6 +44,34 @@ fn find_app(name: &str) -> (PathBuf, App) {
     (root, a)
 }
 
+// FIND-3, TICKET-5: the preview is of the selected row. The runtime reads its file; an answer
+// for a row that the selection left is dropped, and the last preview shows until the next comes.
+#[tokio::test]
+async fn the_preview_takes_the_answer_for_the_selected_row() {
+    use zendo::app::{Cmd, Msg};
+    let (root, mut a) = find_app("find-preview-late");
+    open(&mut a, &root, A);
+    open(&mut a, &root, B);
+    open(&mut a, &root, C);
+    alt(&mut a, '/');
+    a.settle_find();
+    let first = a.files.find().preview().map(|n| n.title.clone()).expect("the preview of the first row");
+    // One step alone, without the runtime: the selection moves, and the model asks for a file.
+    let at = zendo::runtime::clock::now();
+    let down = Msg::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+    let asked = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::FindPreview { ticket, path } = c { Some((ticket, path)) } else { None });
+    let (old, _) = asked(a.core().update(down, at)).expect("a move asks for the preview");
+    assert_eq!(a.files.find().preview().map(|n| n.title.clone()), Some(first), "the last preview shows");
+    let up = Msg::Key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+    let (new, path) = asked(a.core().update(up, at)).expect("the move back asks again");
+    let note = |title: &str| Some(Box::new(zendo::docs::notes::Note::of(&path, format!("# {title}\n"), chrono::Local::now())));
+    a.core().update(Msg::FindPreview { ticket: old, note: note("Late") }, at);
+    assert_ne!(a.files.find().preview().map(|n| n.title.as_str()), Some("Late"), "the answer for the row that the selection left");
+    a.core().update(Msg::FindPreview { ticket: new, note: note("Now") }, at);
+    assert_eq!(a.files.find().preview().map(|n| n.title.as_str()), Some("Now"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // FIND-1: alt-/ opens the find panel in write mode (no `/` is typed), in the chat, in the file
 // tree, and `/` in read mode.
 #[tokio::test]
