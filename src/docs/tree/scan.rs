@@ -101,6 +101,9 @@ fn notes_in(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// The rows of the tree are this long good without a new scan.
+const STALE: Duration = Duration::from_secs(5);
+
 impl Tree {
     /// The scan of the view that shows now, to give to the runtime; none while the same scan
     /// runs. The tree keeps the rows of the same view until the answer comes.
@@ -212,7 +215,13 @@ impl Tree {
 
     /// Older than the scan interval at `now`, or never filled; not while a scan runs (ADR 0009).
     pub fn stale(&self, now: Instant) -> bool {
-        self.pending.is_none() && self.scanned.is_none_or(|t| now.saturating_duration_since(t) > Duration::from_secs(5))
+        self.pending.is_none() && self.scanned.is_none_or(|t| now.saturating_duration_since(t) > STALE)
+    }
+
+    /// The time at which the tree is stale; none while a scan runs. A tree that was never filled
+    /// is stale at `now`.
+    pub fn stale_at(&self, now: Instant) -> Option<Instant> {
+        self.pending.is_none().then(|| self.scanned.map_or(now, |at| at + STALE + Duration::from_millis(1)))
     }
 
     /// The files whose path has every word of `q`, in any case; more words in the file name come first.

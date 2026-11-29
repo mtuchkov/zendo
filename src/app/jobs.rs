@@ -15,8 +15,8 @@ pub const IDLE: Duration = Duration::from_secs(45);
 /// At most this many automatic recaps per hour.
 pub const AUTO_PER_HOUR: usize = 6;
 /// The wait before the model asks again which file needs an automatic recap, after the answer
-/// that none does.
-pub const AUTO_REST: std::time::Duration = std::time::Duration::from_secs(2);
+/// that none does. A change of a document that zendo sees ends the wait at once.
+pub const AUTO_REST: std::time::Duration = std::time::Duration::from_secs(300);
 
 #[derive(Default)]
 pub struct RecapJob {

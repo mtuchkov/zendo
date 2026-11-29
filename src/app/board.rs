@@ -120,6 +120,12 @@ impl App {
         self.cli.running(n) || self.threads.get(&session_key(n)).is_some_and(|t| t.session.is_some())
     }
 
+    /// The time of the next poll of the journal.
+    pub(crate) fn board_at(&self) -> Option<Instant> {
+        let open = self.board.dir.is_some() && !self.board.busy;
+        open.then(|| self.board.polled.map_or(self.now.instant, |at| at + Duration::from_millis(250)))
+    }
+
     /// Each tick: ask the journal for its new lines, and which posts run. What follows from
     /// them is in `board_news`.
     pub fn board_tick(&mut self) {

@@ -189,6 +189,12 @@ impl App {
         up
     }
 
+    /// The time at which the held key counts as up, when no auto-repeat comes before.
+    pub(crate) fn peek_ends_at(&self) -> Option<Instant> {
+        let wait = if self.files.peek.repeated { NEXT_REPEAT } else { FIRST_REPEAT };
+        self.files.peek.on.map(|_| self.files.peek.last.map_or(self.now.instant, |last| last + wait + Duration::from_millis(1)))
+    }
+
     /// No auto-repeat of the held key came for a while: it is up (FILES-46).
     pub(crate) fn peek_tick(&mut self) {
         let wait = if self.files.peek.repeated { NEXT_REPEAT } else { FIRST_REPEAT };

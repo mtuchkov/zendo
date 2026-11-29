@@ -58,6 +58,15 @@ impl App {
         candidates.into_iter().map(|(_, rel, of)| (rel, of)).collect()
     }
 
+    /// The time at which an automatic recap can start, while the agent is idle and a file was
+    /// worked on in the last week.
+    pub(crate) fn recap_at(&self) -> Option<Instant> {
+        let week = chrono::Duration::days(7);
+        let worked = self.state.files.values().any(|f| f.worked_at.is_some_and(|t| self.now.local - t < week));
+        let ready = !self.cfg.offline && self.agent_idle() && (worked || self.visit_counts());
+        ready.then(|| self.work.auto_at(self.now.instant))
+    }
+
     /// Called on every tick: start a requested recap, or an automatic one when all is idle. A
     /// question for a name does not wait for the turns of the chat (NAMES-1).
     pub fn recap_tick(&mut self) {

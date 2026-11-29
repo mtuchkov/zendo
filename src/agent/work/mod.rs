@@ -82,6 +82,7 @@ impl App {
         f.seen = Some(Snapshot { hash: state::hash(&text), text, at: self.now.local });
         self.save_state();
         self.mark_tree();
+        self.work.stir();
     }
 
     /// Δ marks for the tree: files whose text differs from the last visit that counted.

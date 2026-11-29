@@ -208,3 +208,40 @@ fn a_replayed_log_gives_the_same_state() {
     assert!(first.0.iter().any(|c| c.contains("WriteNote")), "the scenario writes a document: {:#?}", first.0);
     assert_eq!(first.1, second.1, "the two models give the same screen");
 }
+
+/// The time `ms` after `at`.
+fn later(at: zendo::app::At, ms: u64) -> zendo::app::At {
+    zendo::app::At { instant: at.instant + Duration::from_millis(ms), local: at.local + chrono::Duration::milliseconds(ms as i64) }
+}
+
+// SUB-3, VIEW-11, KEYMAP-9, SUB-9: a model at rest waits for no time, asks for no frame, and
+// listens only to the disk: no message comes while nothing changes. A timed change names its
+// time, the timer message at that time does it, and then the model is at rest again.
+#[test]
+fn nothing_runs_while_nothing_changes() {
+    use zendo::app::{Cmd, Sub};
+    let (mut core, at, root) = bare("rest");
+    core.reload();
+    let ticket = core.take_out().into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load");
+    core.update(Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n\nfirst line\n", at)], gone: Vec::new() }, at);
+    let rest = later(at, 1000);
+    core.update(Msg::Tick, rest);
+    assert_eq!((core.next_wake(), core.frame_wait()), (None, None), "at rest: no timer and no frame");
+    assert!(matches!(&core.subscriptions()[..], [Sub::Disk(_)]), "the disk is the only source");
+    // A message of the status bar goes after its time.
+    core.flash("a message");
+    let end = core.next_wake().expect("the message has an end");
+    let shows = end.duration_since(rest.instant);
+    assert!(shows > Duration::from_secs(3) && shows < Duration::from_secs(5), "{shows:?}");
+    core.update(Msg::Tick, later(rest, shows.as_millis() as u64 + 1));
+    assert!(core.flash.is_none() && core.next_wake().is_none(), "the timer message ended it");
+    // A change of the text in write mode is saved after a pause, with no key.
+    let typed = later(rest, 10_000);
+    core.update(Msg::Key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE)), typed);
+    core.update(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), typed);
+    core.update(Msg::Tick, later(typed, 300));
+    let save = core.next_wake().expect("the pause before the save has an end").duration_since(typed.instant);
+    assert!(save > Duration::from_millis(1400) && save < Duration::from_millis(1700), "{save:?}");
+    let commands = core.update(Msg::Tick, later(typed, save.as_millis() as u64 + 1));
+    assert!(commands.iter().any(|c| matches!(c, Cmd::WriteNote { .. })), "the timer message saves: {commands:?}");
+}

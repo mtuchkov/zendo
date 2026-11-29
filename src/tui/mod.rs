@@ -2,14 +2,17 @@
 //! Claude Code sessions, and the terminal modes.
 
 mod caret;
+mod modes;
 mod sound;
+
+pub use modes::{kitty, terminal_off, terminal_on};
+use modes::cursor_shape;
 
 use crate::app::{App, Msg};
 use crate::runtime::perform::Context;
 use crate::runtime::{Executor, clock};
 use anyhow::Result;
-use ratatui::crossterm::event::{self, DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste, EnableFocusChange, EnableMouseCapture, Event};
-use ratatui::crossterm::execute;
+use ratatui::crossterm::event::{self, Event};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
@@ -64,11 +67,11 @@ pub async fn run(
     keys: &mut mpsc::UnboundedReceiver<Input>,
     start: &mut Start,
 ) -> Result<()> {
-    let mut tick = tokio::time::interval(Duration::from_millis(250));
-    // While a button blinks: a frame each 100 ms, 20 shades in each period (ATTN-3).
-    let mut pulse = tokio::time::interval(Duration::from_millis(100));
-    pulse.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    // The lofi music opens its output here, not in App::new, so tests play nothing (LOFI-11).
+    // The services of the runtime are asked for their news this often; the core hears of a
+    // change only (SUB-3).
+    let mut poll = tokio::time::interval(POLL);
+    poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    // The lofi music opens its output here, not in `init`, so tests play nothing (LOFI-11).
     app.start_music(crate::music::Output::System);
     app.start_tips();
     let (results_tx, mut results) = mpsc::unbounded_channel();
@@ -78,43 +81,77 @@ pub async fn run(
     // A service of the runtime has messages: the find panel has results (ADR 0017).
     let served = executor.wake();
     let printed = executor.printed();
+    // The screen draws after a message, and when the view asked for one more frame (ASYNC-2).
+    let (mut dirty, mut frame_at, mut ticked) = (true, None, tokio::time::Instant::now());
     loop {
-        term.draw(|f| app.draw(f, clock::now()))?;
-        // The draw ended: the measurements of the actions take its time (RESP-1).
-        send(app, &executor, Msg::Drawn);
-        cursor_shape(app);
-        // What the mouse left after the draw: text for the chat, or a copy for the clipboard;
-        // the screen draws again with it.
-        if app.pointer_done() {
-            executor_run(&executor, app.take_out());
-            continue;
+        if std::mem::take(&mut dirty) {
+            dirty = draw(term, app, &executor)?;
+            frame_at = app.frame_wait().map(|wait| tokio::time::Instant::now() + wait);
         }
         if leaves(app, &mut executor, &mut results).await {
             return Ok(());
         }
+        if dirty {
+            continue;
+        }
         // The sources follow the subscriptions of the model as it is now (SUB-2).
         executor.subscribe(&app.subscriptions());
+        // The time of the next timed change of the model; two timer messages are never closer
+        // than `TIMER_GAP`.
+        let wake = app.next_wake().map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));
         tokio::select! {
-            Some(msg) = results.recv() => on_results(app, &executor, msg, &mut results),
-            Some(e) = keys.recv() => on_inputs(app, &executor, e, keys),
+            Some(msg) = results.recv() => dirty = on_results(app, &executor, msg, &mut results),
+            Some(e) = keys.recv() => dirty = on_inputs(app, &executor, e, keys),
             // A terminal printed: the model gets its screen.
-            _ = printed.notified() => executor.screens().into_iter().for_each(|msg| send(app, &executor, msg)),
-            _ = served.notified() => executor.service_messages().into_iter().for_each(|msg| send(app, &executor, msg)),
-            _ = tick.tick() => {
-                // The states of the terminals and of the notes sync come with the tick.
-                let label = start.syncer.as_ref().map(|syncer| syncer.state().label());
-                let sync = label.filter(|label| std::mem::replace(&mut synced, label.clone()) != *label).map(Msg::SyncLabel);
-                executor.term_news().into_iter().chain(sync).chain([Msg::Tick]).for_each(|msg| send(app, &executor, msg));
+            _ = printed.notified() => dirty = send_all(app, &executor, executor.screens()),
+            _ = served.notified() => dirty = send_all(app, &executor, executor.service_messages()),
+            _ = poll.tick() => dirty = send_all(app, &executor, runtime_news(&executor, start, &mut synced)),
+            // The model waits for this time: one timer message (VIEW-11, KEYMAP-9).
+            _ = tokio::time::sleep_until(wake.unwrap_or(ticked)), if wake.is_some() => {
+                ticked = tokio::time::Instant::now();
+                dirty = send_all(app, &executor, [Msg::Tick]);
             },
-            // A drag at the edge of the transcript scrolls it (PANES-52).
-            _ = pulse.tick(), if app.attention.blinking() || app.edge_drag().is_some() => send(app, &executor, Msg::Pulse),
+            // Something on the screen moves with the time: one more frame, with no message
+            // (VIEW-9, SUB-9).
+            _ = tokio::time::sleep_until(frame_at.unwrap_or(ticked)), if frame_at.is_some() => dirty = true,
         }
     }
 }
 
+/// The runtime asks its services for news this often.
+const POLL: Duration = Duration::from_millis(250);
+/// The least time between two timer messages: a deadline that the core does not move cannot
+/// make the loop spin.
+const TIMER_GAP: Duration = Duration::from_millis(20);
+
+/// One frame, and what the draw left. True when the screen has to draw again at once: the mouse
+/// left text for the chat or a copy for the clipboard.
+fn draw(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &Executor) -> Result<bool> {
+    term.draw(|f| app.draw(f, clock::now()))?;
+    // The draw ended: the measurements of the actions take its time (RESP-1).
+    send(app, executor, Msg::Drawn);
+    cursor_shape(app);
+    let again = app.pointer_done();
+    executor_run(executor, app.take_out());
+    Ok(again)
+}
+
+/// The news of the services that the loop asks: the states of the terminals, and what the notes
+/// sync wants the user to know when it changed.
+fn runtime_news(executor: &Executor, start: &Start, synced: &mut Option<String>) -> Vec<Msg> {
+    let label = start.syncer.as_ref().map(|syncer| syncer.state().label());
+    let sync = label.filter(|label| std::mem::replace(synced, label.clone()) != *label).map(Msg::SyncLabel);
+    executor.term_news().into_iter().chain(sync).collect()
+}
+
+/// Each message goes to the core. True when there was one: the screen draws again.
+fn send_all(app: &mut App, executor: &Executor, messages: impl IntoIterator<Item = Msg>) -> bool {
+    messages.into_iter().map(|msg| send(app, executor, msg)).count() > 0
+}
+
 /// One result, and what else is here, so that the text that the agent streams draws in one
 /// frame.
-fn on_results(app: &mut App, executor: &Executor, first: Msg, results: &mut mpsc::UnboundedReceiver<Msg>) {
+fn on_results(app: &mut App, executor: &Executor, first: Msg, results: &mut mpsc::UnboundedReceiver<Msg>) -> bool {
     send(app, executor, first);
     for _ in 0..RESULTS_AT_ONCE {
         match results.try_recv() {
@@ -122,11 +159,12 @@ fn on_results(app: &mut App, executor: &Executor, first: Msg, results: &mut mpsc
             Err(_) => break,
         }
     }
+    true
 }
 
 /// One input event, and the ones that are here within 12 ms: a trackpad sends a burst of scroll
 /// events, and the screen draws once for them.
-fn on_inputs(app: &mut App, executor: &Executor, first: Input, keys: &mut mpsc::UnboundedReceiver<Input>) {
+fn on_inputs(app: &mut App, executor: &Executor, first: Input, keys: &mut mpsc::UnboundedReceiver<Input>) -> bool {
     on_input(app, executor, first);
     let until = Instant::now() + Duration::from_millis(12);
     while !app.quit && app.pointer.clip().is_none() && Instant::now() < until {
@@ -135,6 +173,7 @@ fn on_inputs(app: &mut App, executor: &Executor, first: Input, keys: &mut mpsc::
             Err(_) => break,
         }
     }
+    true
 }
 
 /// The executor with its services, and what the start of the program hands over: the first
@@ -218,48 +257,5 @@ fn executor_run(executor: &Executor, commands: Vec<crate::app::Cmd>) {
             }
             other => executor.run(other),
         }
-    }
-}
-
-/// Paste, mouse, and the kitty keyboard protocol where the terminal has it: then ctrl-i is not tab,
-/// and shift-enter is not enter.
-pub fn terminal_on() {
-    use ratatui::crossterm::event::{KeyboardEnhancementFlags, PushKeyboardEnhancementFlags};
-    let _ = execute!(std::io::stdout(), EnableBracketedPaste, EnableMouseCapture, EnableFocusChange);
-    if ratatui::crossterm::terminal::supports_keyboard_enhancement().unwrap_or(false) {
-        let _ = execute!(std::io::stdout(), PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES | KeyboardEnhancementFlags::REPORT_EVENT_TYPES));
-        KITTY.store(true, std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
-pub fn terminal_off() {
-    use ratatui::crossterm::cursor::SetCursorStyle;
-    use ratatui::crossterm::event::PopKeyboardEnhancementFlags;
-    if KITTY.swap(false, std::sync::atomic::Ordering::Relaxed) {
-        let _ = execute!(std::io::stdout(), PopKeyboardEnhancementFlags);
-    }
-    let _ = execute!(std::io::stdout(), DisableBracketedPaste, DisableMouseCapture, DisableFocusChange, SetCursorStyle::DefaultUserShape, ratatui::crossterm::style::Print(caret::RESET_COLOR));
-    *SHAPE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
-}
-
-/// The terminal has the kitty keyboard protocol: ctrl-shift-s is not ctrl-s.
-pub fn kitty() -> bool {
-    KITTY.load(std::sync::atomic::Ordering::Relaxed)
-}
-
-static KITTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static SHAPE: std::sync::Mutex<Option<caret::Caret>> = std::sync::Mutex::new(None);
-
-/// The cursor: its shape and color for the pane with the keys and the float (FLOAT-16); written
-/// only when it changes.
-fn cursor_shape(app: &App) {
-    use crate::keys::Pane;
-    use std::io::Write;
-    let read = app.key_pane() == Pane::Read && app.mode == crate::app::Mode::Read;
-    let want = caret::look(read, app.writer.float().is_some());
-    let mut last = SHAPE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if last.replace(want) != Some(want) {
-        let mut out = std::io::stdout();
-        let _ = out.write_all(caret::seq(want).as_bytes()).and_then(|()| out.flush());
     }
 }

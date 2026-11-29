@@ -10,9 +10,14 @@ impl App {
     pub fn update(&mut self, msg: Msg, at: At) -> Vec<Cmd> {
         self.now = at;
         self.files.today = at.today();
+        let (timer, drawn) = (matches!(msg, Msg::Tick), matches!(msg, Msg::Drawn));
         // Each group takes its messages and gives the others back.
         let rest = self.on_input(msg).and_then(|msg| self.on_disk(msg)).and_then(|msg| self.on_service(msg));
         debug_assert!(rest.is_none(), "a message without a handler: {rest:?}");
+        // The end of a draw changes no state that the steps after a message follow.
+        if !drawn {
+            self.after(timer);
+        }
         self.take_out()
     }
 
@@ -28,7 +33,8 @@ impl App {
             Msg::Mouse(event) => self.on_mouse(event),
             Msg::Focus(focused) => self.on_focus(focused),
             Msg::Agent(event) => self.on_agent(event),
-            Msg::Tick => self.tick(),
+            // A timer message: `after` runs what the time changes.
+            Msg::Tick => {}
             Msg::Pulse => self.edge_scroll(),
             Msg::Clipboard { into, image, text } => self.clipboard(into, image, text),
             other => return Some(other),

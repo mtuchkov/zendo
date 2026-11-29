@@ -92,6 +92,11 @@ impl AgentLink {
         self.running && self.name.is_none() && self.asked_at.is_some_and(|at| now.saturating_duration_since(at) > limit)
     }
 
+    /// The time at which the agent counts as late, while it has not told its name.
+    pub fn late_at(&self, limit: std::time::Duration) -> Option<Instant> {
+        self.asked_at.filter(|_| self.running && self.name.is_none()).map(|at| at + limit + std::time::Duration::from_millis(1))
+    }
+
     /// The commands for the runtime that the link collected.
     pub(crate) fn take_out(&mut self) -> Vec<crate::app::Cmd> {
         std::mem::take(&mut self.out)

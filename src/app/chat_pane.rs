@@ -68,6 +68,11 @@ impl ChatPane {
         self.seen = self.saved.clone();
     }
 
+    /// The time at which the drafts that changed are due for their save.
+    pub fn due_at(&self) -> Option<Instant> {
+        self.changed.filter(|_| self.seen != self.saved).map(|at| at + DRAFT_PAUSE)
+    }
+
     /// True when the drafts changed and then stayed for `DRAFT_PAUSE`: time to save them.
     pub fn due(&mut self, now: Instant) -> bool {
         let drafts = self.drafts();

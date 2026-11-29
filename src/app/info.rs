@@ -51,6 +51,12 @@ impl App {
         self.link.late(self.now.instant, limit)
     }
 
+    /// The time at which the agent that has not answered counts as late, for the status bar.
+    pub(crate) fn agent_late_at(&self) -> Option<Instant> {
+        let limit = Duration::from_secs(if self.cfg.agent.starts_with("npx") { 180 } else { 60 });
+        self.link.late_at(limit).filter(|at| *at > self.now.instant)
+    }
+
     pub fn agent_label(&self) -> &'static str {
         self.profile().map_or("this agent", |p| p.name)
     }
