@@ -205,10 +205,6 @@ async fn main() -> Result<()> {
 
     let result = zendo::tui::run(&mut term, &mut app, &mut keys, keys_tx).await;
 
-    if app.mode == zendo::app::Mode::Write {
-        app.save();
-    }
-    app.end_visit();
     app.board_quit();
     app.end_telemetry();
     zendo::tui::terminal_off();

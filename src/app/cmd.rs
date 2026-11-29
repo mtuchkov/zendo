@@ -10,10 +10,37 @@ use crate::setup::config::UserConfig;
 pub enum Cmd {
     /// Write the text of a file of zendo itself in `.zendo`.
     Write { file: Own, text: String },
+    /// Write `body` to the document `path` if the file still holds `base` (none: no file); else
+    /// answer with what it holds, and write nothing (WRITE-13, WRITE-15).
+    WriteNote { path: PathBuf, body: String, base: Option<String> },
+    /// One operation on a file of the repository; the answer gives the operation back.
+    File(FileOp),
     /// Change one setting in the config file of the user; only its line changes (CMD-19).
     SetConfig { config: PathBuf, setting: Setting },
     /// Write the keys of one action, and read the keymap again (REKEY-2).
     WriteKeys { config: PathBuf, target: rekey::KeyTarget, keys: Vec<Key>, word: String },
+}
+
+/// An operation on a file of the repository, from the file tree or the notes list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FileOp {
+    Delete { path: PathBuf },
+    /// Rename or move: the runtime makes the folder of `target`, and refuses a target that is
+    /// there. `done` is the word for the message, "renamed" or "moved"; none for a move that the
+    /// model made by itself and shows already.
+    Move { old: PathBuf, target: PathBuf, done: Option<&'static str> },
+    /// A new file: a markdown note gets `title` in the text of `template`, or alone; a file with
+    /// no title is empty. The runtime refuses a path that is there.
+    Make { path: PathBuf, title: Option<String>, template: Option<PathBuf> },
+    MakeFolder { path: PathBuf },
+}
+
+/// Why the runtime did not do a file operation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// A file with the name of the target is there.
+    Exists,
+    Failed(String),
 }
 
 /// A file of zendo itself in `.zendo`, whole in one write.
@@ -49,7 +76,7 @@ impl Cmd {
     /// one file end in the order in which the core asked for them.
     pub fn in_order(&self) -> bool {
         match self {
-            Cmd::Write { .. } | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
+            Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
         }
     }
 }

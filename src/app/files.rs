@@ -25,12 +25,9 @@ impl App {
         self.focus = Focus::Note;
     }
 
-    /// Save the editor. A change of the file from outside comes first: the save does not write
-    /// over it (UNDO-6).
+    /// Save the editor. The runtime does not write over a change of the file from outside: it
+    /// answers with that change, and `note_outside` merges it (UNDO-6, WRITE-10).
     pub fn save(&mut self) {
-        if let Some(body) = self.writer.path().and_then(|p| std::fs::read_to_string(p).ok()) {
-            self.writer.editor_mut().external(body.trim_end_matches('\n'));
-        }
         self.write_note();
     }
 
@@ -49,17 +46,51 @@ impl App {
                 self.new_note_path(&title)
             }
         };
-        match notes::save(&path, &body) {
-            Ok(()) => {
-                // The loglet of the document takes what is on disk now (UNDO-16).
-                self.writer.editor_mut().flush(text.trim_end());
-                self.keep_log(&path);
-                self.writer.saved(path.clone(), self.now.local);
-                self.files.saved(path);
-                self.mark_edited();
+        // The model takes the text as saved now: the loglet of the document has it as the text
+        // on disk (UNDO-16), and a write that fails comes back as a message.
+        self.writer.editor_mut().flush(text.trim_end());
+        self.keep_log(&path);
+        self.writer.saved(path.clone(), self.now.local);
+        self.write_doc(path, body);
+        self.mark_edited();
+    }
+
+    /// Ask for the write of `body` to the document `path`. The list of the documents has the
+    /// text at once; the command holds what the file had before (WRITE-13).
+    pub(crate) fn write_doc(&mut self, path: PathBuf, body: String) {
+        let known = self.files.text_of(&path);
+        let base = self.writes.ask(&path, body.trim_end_matches('\n'), known.as_deref());
+        self.files.saved(path.clone(), &body, self.now.local);
+        self.out.push(Cmd::WriteNote { path, body, base });
+    }
+
+    /// The runtime wrote the document, or could not.
+    pub(crate) fn note_written(&mut self, path: PathBuf, result: Result<String, String>) {
+        match result {
+            Ok(disk) => self.writes.written(&path, &disk).into_iter().for_each(|step| self.after_write(step)),
+            Err(error) => {
+                self.writes.failed(&path);
+                self.flash(format!("not saved: {error}"));
+                // WRITE-3: the text stays in the editor, marked as not saved.
+                if self.writer.path() == Some(&path) {
+                    self.writer.editor_mut().dirty = true;
+                }
             }
-            Err(e) => self.flash(format!("not saved: {e}")),
         }
+    }
+
+    /// The file changed outside zendo since the model knew it: the change is merged into the
+    /// last text that the model asked to write, and that text is written over the file as it is
+    /// now. In write mode the editor takes the change as one external operation of its loglet,
+    /// with the text that is not saved yet moved over it (UNDO-6, UNDO-13, WRITE-12).
+    pub(crate) fn note_outside(&mut self, path: PathBuf, disk: String) {
+        let Some(merged) = self.writes.outside(&path, &disk) else { return };
+        if self.mode == Mode::Write && self.writer.path() == Some(&path) {
+            self.writer.editor_mut().external(&merged);
+        }
+        let body = format!("{merged}\n");
+        self.files.saved(path.clone(), &body, self.now.local);
+        self.out.push(Cmd::WriteNote { path, body, base: Some(disk) });
     }
 
     pub fn finish_write(&mut self) {

@@ -1,6 +1,8 @@
 //! Delete, rename and move a file, from the file tree or the notes list. The files do the work on
 //! disk; the thread and the session of the file follow through an `Effect`.
 use super::{Effect, FilePrompt, Files};
+use crate::app::FileOp;
+use crate::docs::notes::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::{Path, PathBuf};
 
@@ -60,16 +62,19 @@ impl Files {
     }
 
     fn delete(&mut self, root: &Path, rel: &Path) -> Option<Effect> {
-        let path = root.join(rel);
-        if let Err(e) = std::fs::remove_file(&path) {
-            return Effect::flash(format!("delete failed: {e}"));
-        }
-        let key = self.rel(&path);
-        if self.current.as_ref() == Some(&path) {
+        Some(Effect::Do(FileOp::Delete { path: root.join(rel) }))
+    }
+
+    /// The runtime deleted `path`: the lists have it no more. Gives the key of its thread.
+    pub fn deleted(&mut self, path: &Path) -> String {
+        let key = self.rel(path);
+        if self.current.as_deref() == Some(path) {
             self.current = None;
         }
-        self.reload();
-        Some(Effect::Deleted(key))
+        self.notes.retain(|n| n.path != path);
+        self.extra.retain(|p| p != path);
+        self.fill_notes_view(self.today);
+        key
     }
 
     fn rename(&mut self, root: &Path, rel: &Path, name: &str) -> Option<Effect> {
@@ -87,31 +92,20 @@ impl Files {
         if folder.split('/').any(|p| p == "..") {
             return Effect::flash("give a folder inside the repository");
         }
-        let dir = root.join(folder);
-        if let Err(e) = std::fs::create_dir_all(&dir) {
-            return Effect::flash(format!("move failed: {e}"));
-        }
-        let target = dir.join(old.file_name().unwrap_or_default());
+        let target = root.join(folder).join(old.file_name().unwrap_or_default());
         self.relocate(&old, &target, "moved")
     }
 
-    /// Rename or move a file on disk; `done` is the word for the message.
+    /// Ask for the rename or the move of a file; `done` is the word for the message.
     fn relocate(&mut self, old: &Path, target: &Path, done: &'static str) -> Option<Effect> {
         if target == old {
             return None;
         }
-        if target.exists() {
-            return Effect::flash("a file with that name exists");
-        }
-        match self.move_file(old, target) {
-            Ok(()) => Some(Effect::Moved { old: old.to_path_buf(), target: target.to_path_buf(), done }),
-            Err(e) => Effect::flash(format!("{done} failed: {e}")),
-        }
+        Some(Effect::Do(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: Some(done) }))
     }
 
-    /// Move a file on disk; the open document follows it.
-    pub fn move_file(&mut self, old: &Path, target: &Path) -> std::io::Result<()> {
-        std::fs::rename(old, target)?;
+    /// The file `old` is `target` now: the open document and the lists follow it, with no read.
+    pub fn moved(&mut self, old: &Path, target: &Path) {
         if self.current.as_deref() == Some(old) {
             self.current = Some(target.to_path_buf());
         }
@@ -119,8 +113,27 @@ impl Files {
         if self.as_is.as_deref() == Some(old) {
             self.as_is = Some(target.to_path_buf());
         }
-        self.reload();
-        Ok(())
+        for path in self.extra.iter_mut().filter(|p| *p == old) {
+            *path = target.to_path_buf();
+        }
+        if let Some(note) = self.notes.iter_mut().find(|n| n.path == old) {
+            *note = Note::of(target, std::mem::take(&mut note.body), note.modified);
+        }
+        // A file that left the notes folder stays in the lists as a file opened from outside it.
+        if !target.starts_with(&self.store.dir) && !self.extra.iter().any(|p| p == target) {
+            self.extra.push(target.to_path_buf());
+        }
+        self.fill_notes_view(self.today);
+    }
+
+    /// A path for a note with `title` in `dir` that no document of the lists has:
+    /// `<dir>/<date>-<slug>.md`. The runtime gives a file that is there a different name (NOTE-7).
+    pub fn free_path(&self, dir: &Path, title: &str, date: chrono::NaiveDate) -> PathBuf {
+        let slug = Some(crate::docs::notes::slug(title)).filter(|s| !s.is_empty()).unwrap_or_else(|| "note".to_string());
+        let base = format!("{}-{slug}", date.format("%Y-%m-%d"));
+        let taken = |path: &Path| self.notes.iter().any(|n| n.path == path);
+        let names = std::iter::once(format!("{base}.md")).chain((2..).map(|n| format!("{base}-{n}.md")));
+        names.map(|name| dir.join(name)).find(|path| !taken(path)).expect("a free name")
     }
 }
 

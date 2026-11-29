@@ -202,13 +202,27 @@ impl Files {
 
     /// The editor saved the file: it is the open document. A note in a worktree is not in the
     /// notes of the store (FILES-49).
-    pub fn saved(&mut self, path: PathBuf) {
+    /// The document `path` has the text `body` since `at`: zendo asked for its write. It is the
+    /// open document now.
+    pub fn saved(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
         if !path.starts_with(&self.store.dir) && !self.extra.contains(&path) {
             self.extra.push(path.clone());
         }
         self.as_is = self.as_is.take().filter(|p| *p == path);
+        let note = Note::of(&path, body.to_string(), at);
+        match self.notes.iter_mut().find(|n| n.path == path) {
+            Some(known) => *known = note,
+            None => self.notes.push(note),
+        }
+        self.notes.sort_by_key(|n| std::cmp::Reverse(n.modified));
+        self.fill_notes_view(self.today);
         self.current = Some(path);
-        self.reload();
+    }
+
+    /// The text of the document `path` as the model knows its file, without the new lines at
+    /// its end; none: the model knows no file.
+    pub fn text_of(&self, path: &Path) -> Option<String> {
+        self.notes.iter().find(|n| n.path == path).map(|n| n.body.trim_end_matches('\n').to_string())
     }
 
     /// The float and the screen behind it each have an open document, or none, and its mark
@@ -225,7 +239,7 @@ mod tree;
 #[path = "files_disk.rs"]
 mod disk;
 #[path = "files_new.rs"]
-mod new;
+pub(crate) mod new;
 #[path = "files_ops.rs"]
 pub(crate) mod ops;
 #[path = "tree_keys.rs"]

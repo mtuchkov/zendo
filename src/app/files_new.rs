@@ -1,6 +1,7 @@
 //! `f3` a new file and `f4` a new folder, from the file tree. The field starts with the folder of the
 //! selection; `tab` completes a folder name.
 use super::{Effect, FilePrompt, Files};
+use crate::app::FileOp;
 use crate::docs::tree::{Kind, View};
 use std::path::{Path, PathBuf};
 
@@ -31,15 +32,20 @@ impl Files {
             Err(e) => return Effect::flash(e),
         };
         let path = if path.extension().is_none() { path.with_extension("md") } else { path };
-        if path.exists() {
-            return Effect::flash("a file with that name exists");
-        }
-        let body = self.new_text(root, &path);
-        if let Err(e) = path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| crate::atomic::write(&path, body)) {
-            return Effect::flash(format!("could not make the file: {e}"));
-        }
-        self.reload();
-        Some(Effect::MadeFile(path))
+        // The first text of the file: the template of its folder with the title in it, a title,
+        // or nothing for a file that is not markdown.
+        let markdown = path.extension().is_some_and(|e| e == "md");
+        let rel = path.strip_prefix(root).unwrap_or(&path);
+        let template = self.tree.structure.as_ref().filter(|_| markdown).and_then(|st| st.template_for(rel)).map(|t| root.join(t));
+        let title = markdown.then(|| title_of_name(&path));
+        Some(Effect::Do(FileOp::Make { path, title, template }))
+    }
+
+    /// The runtime made the file `path` with the text `body`: the lists have it, with no read.
+    pub fn made(&mut self, path: &Path, body: &str, at: chrono::DateTime<chrono::Local>) {
+        let open = self.current.clone();
+        self.saved(path.to_path_buf(), body, at);
+        self.current = open;
     }
 
     /// A new folder. The text view shows it, also while it is empty (FILES-17).
@@ -48,31 +54,25 @@ impl Files {
             Ok(p) => p,
             Err(e) => return Effect::flash(e),
         };
-        if let Err(e) = std::fs::create_dir_all(&path) {
-            return Effect::flash(format!("could not make the folder: {e}"));
-        }
-        // A worktree view stays: its files show the new folder when a file is in it.
+        Some(Effect::Do(FileOp::MakeFolder { path }))
+    }
+
+    /// The runtime made a folder. A worktree view stays: its files show the new folder when a
+    /// file is in it.
+    pub fn folder_made(&mut self) {
         if !self.tree.view.is_worktree() {
             self.tree.view = View::Text;
         }
-        Some(Effect::MadeFolder(path))
     }
+}
 
-    /// The first text of a new file: the template of its folder with the title in it, a title, or
-    /// nothing for a file that is not markdown.
-    fn new_text(&self, root: &Path, path: &Path) -> String {
-        if path.extension().is_none_or(|e| e != "md") {
-            return String::new();
-        }
-        let title = title_of_name(path);
-        let rel = path.strip_prefix(root).unwrap_or(path);
-        let template = self.tree.structure.as_ref().and_then(|st| st.template_for(rel)).and_then(|t| std::fs::read_to_string(root.join(t)).ok());
-        let Some(t) = template else { return format!("# {title}\n\n") };
-        // The first heading of the template becomes the title.
-        match t.lines().position(|l| l.starts_with("# ")) {
-            Some(h) => t.lines().enumerate().map(|(i, l)| if i == h { format!("# {title}") } else { l.to_string() }).collect::<Vec<_>>().join("\n") + "\n",
-            None => format!("# {title}\n\n{t}"),
-        }
+/// The first text of a new markdown file: `title` in the text of the template of its folder,
+/// where the first heading becomes the title, or the title alone.
+pub fn new_text(title: &str, template: Option<&str>) -> String {
+    let Some(t) = template else { return format!("# {title}\n\n") };
+    match t.lines().position(|l| l.starts_with("# ")) {
+        Some(h) => t.lines().enumerate().map(|(i, l)| if i == h { format!("# {title}") } else { l.to_string() }).collect::<Vec<_>>().join("\n") + "\n",
+        None => format!("# {title}\n\n{t}"),
     }
 }
 
