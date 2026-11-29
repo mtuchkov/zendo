@@ -2,9 +2,6 @@
 //! ADR 0016): zendo finds them in its own process tree, shows them, stops one, and asks at quit.
 use super::*;
 use crate::procs::{self, Proc};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, channel};
-use std::sync::Arc;
 
 /// A background process that the chat shows.
 #[derive(Clone, Debug)]
@@ -22,9 +19,9 @@ pub struct Bg {
 #[derive(Default)]
 pub struct Background {
     pub list: Vec<Bg>,
-    scans: Option<Receiver<Vec<Proc>>>,
-    /// The scanner reads the tree only while this is on (ADR 0023).
-    wanted: Arc<AtomicBool>,
+    /// What the model told the runtime last: whether the scans of the process tree are wanted
+    /// (ADR 0023), and the groups of the list.
+    told: (bool, Vec<u32>),
     /// The quit asked about the background processes at this time (BG-4).
     pub quit_asked: Option<Instant>,
     /// The next key answers the question of the quit: `enter` or `esc` (BG-4).
@@ -50,35 +47,11 @@ const SLACK: Duration = Duration::from_secs(2);
 /// (BG-1, ADR 0023).
 const SCAN_AFTER: Duration = Duration::from_secs(10);
 
-/// The scans of the process tree, off the UI thread, once a second while `wanted` is on (ADR 0009,
-/// ADR 0016, ADR 0023).
-fn scanner(wanted: Arc<AtomicBool>) -> Receiver<Vec<Proc>> {
-    let (tx, rx) = channel();
-    std::thread::spawn(move || {
-        loop {
-            if wanted.load(Ordering::Relaxed) && tx.send(procs::list()).is_err() {
-                return;
-            }
-            std::thread::sleep(Duration::from_secs(1));
-        }
-    });
-    rx
-}
-
 /// True while zendo shall read its process tree: a command step of `threads` runs or started less
 /// than `SCAN_AFTER` ago, or the background line is not `empty` (ADR 0023).
 fn scan_wanted<'a>(threads: impl IntoIterator<Item = &'a Thread>, empty: bool, now: Instant) -> bool {
     let recent = |t: &Thread| exec_step(t, now, false).is_some_and(|s| now.saturating_duration_since(s) < SCAN_AFTER);
     !empty || threads.into_iter().any(|t| exec_step(t, now, true).is_some() || recent(t))
-}
-
-/// Add `line` to `.zendo/agent.log` of `root`.
-fn log_line(root: &std::path::Path, line: &str) {
-    use std::io::Write;
-    let path = state::dir(root).join("agent.log");
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(f, "{line}");
-    }
 }
 
 /// How long a process ran, as a line says it: `40 s`, `14 min`.
@@ -101,27 +74,24 @@ fn exec_step(t: &Thread, at: Instant, running: bool) -> Option<Instant> {
 }
 
 impl App {
-    /// Take the last scan of the process tree; the first call starts the scans. The scanner reads
-    /// the tree only while a command can have gone to the background (ADR 0023).
+    /// The runtime scans the process tree once a second, only while a command can have gone to
+    /// the background (ADR 0023): the model tells it when that changes, and which groups it
+    /// lists.
     pub(crate) fn background_tick(&mut self) {
-        let want = scan_wanted(self.threads.values(), self.bg.list.is_empty(), self.now.instant);
-        self.bg.wanted.store(want, Ordering::Relaxed);
-        let wanted = self.bg.wanted.clone();
-        let rx = self.bg.scans.get_or_insert_with(|| scanner(wanted));
-        if let Some(p) = rx.try_iter().last() {
-            self.on_procs(&p);
+        let wanted = scan_wanted(self.threads.values(), self.bg.list.is_empty(), self.now.instant);
+        let groups: Vec<u32> = self.bg.list.iter().map(|b| b.pgid).collect();
+        if self.bg.told != (wanted, groups.clone()) {
+            self.bg.told = (wanted, groups.clone());
+            self.out.push(Cmd::WatchProcs { wanted, groups });
         }
     }
 
-    /// Scan the process tree now, on this thread.
-    pub fn scan_background_now(&mut self) {
-        self.on_procs(&procs::list());
-    }
-
-    fn on_procs(&mut self, procs: &[Proc]) {
+    /// A scan of the process tree came: `me` is the process of zendo, `exist` are the groups of
+    /// the list that are still there.
+    pub(crate) fn on_procs(&mut self, me: u32, procs: &[Proc], exist: &[u32]) {
         let terminals: Vec<u32> = (SESSIONS..SESSIONS + crate::session::TERMINALS).filter_map(|n| self.cli.pid(n)).collect();
         let now = self.now.instant;
-        for g in procs::groups(procs, std::process::id(), &terminals) {
+        for g in procs::groups(procs, me, &terminals) {
             let started = now.checked_sub(Duration::from_secs(g.secs)).unwrap_or(now);
             let key = self.owner(g.under, started);
             let seen = self.bg.list.iter().any(|b| b.pgid == g.pgid);
@@ -131,7 +101,7 @@ impl App {
                 self.bg.list.push(Bg { pgid: g.pgid, label: g.label, started, key, stopping: None });
             }
         }
-        let (alive, ended): (Vec<Bg>, Vec<Bg>) = std::mem::take(&mut self.bg.list).into_iter().partition(|b| procs::alive(procs, b.pgid) || procs::group_exists(b.pgid));
+        let (alive, ended): (Vec<Bg>, Vec<Bg>) = std::mem::take(&mut self.bg.list).into_iter().partition(|b| procs::alive(procs, b.pgid) || exist.contains(&b.pgid));
         self.bg.list = alive;
         for b in ended {
             let time = ran(self.now.since(b.started));
@@ -141,17 +111,17 @@ impl App {
         late.into_iter().for_each(|pgid| self.signal(pgid, true));
     }
 
-    /// Send the signal to the group `pgid` and write it into `.zendo/agent.log`. A group that
-    /// `procs::may_stop` refuses gets no signal and leaves the list (BG-3, BG-9).
+    /// Ask the runtime to send the signal to the group `pgid`; it writes the signal into
+    /// `.zendo/agent.log` (BG-3, BG-9).
     fn signal(&mut self, pgid: u32, force: bool) {
         let label = self.bg.list.iter().find(|b| b.pgid == pgid).map(|b| b.label.clone()).unwrap_or_default();
-        let sent = procs::stop(pgid, force);
-        let (sig, what) = (if force { "KILL" } else { "TERM" }, if sent { "sent" } else { "refused" });
-        log_line(&self.cfg.root, &format!("zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}", std::process::id()));
-        if !sent {
-            self.bg.list.retain(|b| b.pgid != pgid);
-            self.flash(format!("zendo did not stop {label}: its group {pgid} is not a background process"));
-        }
+        self.out.push(Cmd::StopGroup { pgid, force, label });
+    }
+
+    /// `procs::may_stop` refused the group: it got no signal, and it leaves the list (BG-3).
+    pub(crate) fn stop_refused(&mut self, pgid: u32, label: &str) {
+        self.bg.list.retain(|b| b.pgid != pgid);
+        self.flash(format!("zendo did not stop {label}: its group {pgid} is not a background process"));
     }
 
     /// The thread of a process: the Claude Code session that it runs under, or the agent session

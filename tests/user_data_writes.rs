@@ -5,14 +5,13 @@
 use std::path::{Path, PathBuf};
 
 /// The files of `src` that write files of zendo itself, with what they write.
-const OWN: [(&str, &str); 16] = [
+const OWN: [(&str, &str); 15] = [
     ("src/atomic.rs", "the atomic write itself"),
     ("src/telemetry/log.rs", "the telemetry log: whole lines appended to the files of this process (ADR 0025)"),
-    ("src/app/background.rs", "the log of the background mode"),
     ("src/agent/acp.rs", "the log of the agent"),
     ("src/session/pty.rs", "the hook settings and the MCP config of a session"),
     ("src/setup/state.rs", "the .gitignore of .zendo"),
-    ("src/runtime/perform.rs", "the files of zendo itself in .zendo: the state and the index of the logs, each to a temporary file and a rename"),
+    ("src/runtime/perform.rs", "the files of zendo itself in .zendo: the state and the index of the logs, each to a temporary file and a rename, and the lines of the log of the background mode"),
     ("src/setup/logs.rs", "the index of the logs"),
     ("src/setup/doctor/upgrade.rs", "the cache of the update check"),
     ("src/setup/fonts/mod.rs", "the list of the recommended fonts that zendo named"),

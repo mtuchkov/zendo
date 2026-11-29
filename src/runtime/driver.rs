@@ -20,13 +20,17 @@ pub struct Driver {
     /// agent, the answers of the light model.
     inbox: tokio::sync::mpsc::UnboundedReceiver<Msg>,
     sink: tokio::sync::mpsc::UnboundedSender<Msg>,
+    /// The scans of the process tree that the core wants, and the time of the last one: the
+    /// driver scans at a tick, at most once a second, so that a test gets no old scan.
+    procs: (bool, Vec<u32>),
+    scanned: Option<std::time::Instant>,
 }
 
 impl Driver {
     pub fn new(config: Config) -> anyhow::Result<Self> {
         let context = Context::new(config.root.clone());
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { app: App::new(config)?, context, services: super::services::Services::new(sink.clone()), inbox, sink };
+        let mut driver = Self { app: App::new(config)?, context, services: super::services::Services::new(sink.clone()), inbox, sink, procs: Default::default(), scanned: None };
         driver.settle();
         Ok(driver)
     }
@@ -74,6 +78,15 @@ impl Driver {
     fn perform(&mut self, commands: Vec<Cmd>, at: At) {
         let mut waiting: VecDeque<Cmd> = commands.into();
         while let Some(command) = waiting.pop_front() {
+            if let Cmd::WatchProcs { wanted, groups } = command {
+                // As the scanner of the program: the first scan comes a second after the core
+                // wanted it.
+                if wanted && !self.procs.0 {
+                    self.scanned = Some(std::time::Instant::now());
+                }
+                self.procs = (wanted, groups);
+                continue;
+            }
             let Some(command) = self.services.take(command) else { continue };
             // A question to the light model takes its time: its answer comes later, as in the
             // program, and the step that asked does not wait (REKEY-4).
@@ -136,6 +149,11 @@ impl Driver {
     pub fn tick(&mut self) {
         self.poll_find();
         self.poll_terminals();
+        let due = self.scanned.is_none_or(|at| at.elapsed() >= std::time::Duration::from_secs(1));
+        if self.procs.0 && due {
+            self.scanned = Some(std::time::Instant::now());
+            self.send(super::services::scan(&self.procs.1.clone()));
+        }
         self.send(Msg::Tick);
     }
 
@@ -143,8 +161,8 @@ impl Driver {
     pub fn scan_background_now(&mut self) {
         self.settle();
         self.poll_terminals();
-        self.app.scan_background_now();
-        self.settle();
+        let groups: Vec<u32> = self.app.bg.list.iter().map(|b| b.pgid).collect();
+        self.send(super::services::scan(&groups));
     }
 
     /// Take what is new in the terminals, and the screens that changed, as the loop does.

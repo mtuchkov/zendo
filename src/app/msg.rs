@@ -33,6 +33,11 @@ pub enum Msg {
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
+    /// A scan of the process tree: the process of zendo, the processes, and the groups that
+    /// the model lists and that are still there.
+    Procs { me: u32, procs: Vec<crate::procs::Proc>, exist: Vec<u32> },
+    /// A process group got no stop signal: it is not a background process.
+    StopRefused { pgid: u32, label: String },
     /// What is new in the terminals: their facts, the ones that ended, the messages of Claude
     /// Code.
     Terms(Box<crate::session::News>),
@@ -102,6 +107,8 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::WasRead { .. } => "WasRead",
+            Msg::Procs { .. } => "Procs",
+            Msg::StopRefused { .. } => "StopRefused",
             Msg::Terms(_) => "Terms",
             Msg::Screens(_) => "Screens",
             Msg::TermFailed { .. } => "TermFailed",
@@ -167,6 +174,8 @@ impl App {
             Msg::WasRead { why: Why::Peek(other, ticket), text } => self.peeked(other, ticket, text),
             Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => self.work.head_read(ticket, rel, text),
             Msg::WasRead { why: Why::Step { place, line }, text } => self.step_read(place, line, text.is_some()),
+            Msg::Procs { me, procs, exist } => self.on_procs(me, &procs, &exist),
+            Msg::StopRefused { pgid, label } => self.stop_refused(pgid, &label),
             Msg::Terms(news) => {
                 self.cli.news(*news);
                 self.cli_tick();
