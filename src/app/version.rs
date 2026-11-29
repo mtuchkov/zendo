@@ -65,7 +65,7 @@ impl App {
     /// The file of a new note: in the notes folder of the checkout of the session; the notes of a
     /// notes repo outside the repo stay there (FILES-49).
     pub fn new_note_path(&self, title: &str) -> PathBuf {
-        notes::Store::new(self.cfg.root.clone(), self.session_path(&self.files.store().dir)).path_for(title, self.now.today())
+        self.files.free_path(&self.session_path(&self.files.store().dir), title, self.now.today())
     }
 
     /// The open document has no version in the checkout of the session (FILES-40).

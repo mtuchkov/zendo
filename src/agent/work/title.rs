@@ -224,12 +224,12 @@ impl App {
         let stem = path.file_stem()?.to_string_lossy().into_owned();
         let date = stem.get(..10).and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()).unwrap_or_else(|| self.now.today());
         let slug = Some(notes::slug(title)).filter(|s| !s.is_empty()).unwrap_or_else(|| "note".to_string());
-        let want = dir.join(format!("{}-{slug}.md", date.format("%Y-%m-%d")));
-        if want == path {
+        if dir.join(format!("{}-{slug}.md", date.format("%Y-%m-%d"))) == path {
             return None;
         }
-        let target = if want.exists() { notes::Store::new(self.cfg.root.clone(), dir).path_for(title, date) } else { want };
-        self.move_file(path, &target).ok().map(|()| target)
+        let target = self.files.free_path(&dir, title, date);
+        self.move_file(path, &target);
+        Some(target)
     }
 }
 

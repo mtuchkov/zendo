@@ -20,6 +20,12 @@ pub enum Msg {
     Pulse,
     /// The write of a file of zendo ended; the failure, if it failed (COMMAND-2).
     Wrote { file: Own, failure: Option<String> },
+    /// The write of a document ended: the text that the file holds now, or the failure.
+    NoteWritten { path: PathBuf, result: Result<String, String> },
+    /// A document was not written: its file holds `disk`, a change from outside zendo.
+    NoteOutside { path: PathBuf, disk: String },
+    /// A file operation ended. A new file comes with its first text.
+    FileDone { op: FileOp, result: Result<Option<String>, Refusal> },
     /// The change of a setting in the config ended.
     ConfigSet { setting: Setting, failure: Option<String> },
     /// The write of the keys of an action ended: the keymap as it is now, or the failure.
@@ -50,6 +56,9 @@ impl Msg {
             Msg::Found => "Found",
             Msg::Pulse => "Pulse",
             Msg::Wrote { .. } => "Wrote",
+            Msg::NoteWritten { .. } => "NoteWritten",
+            Msg::NoteOutside { .. } => "NoteOutside",
+            Msg::FileDone { .. } => "FileDone",
             Msg::ConfigSet { .. } => "ConfigSet",
             Msg::KeysWritten { .. } => "KeysWritten",
         }
@@ -91,6 +100,9 @@ impl App {
             Msg::Found => self.poll_find(),
             Msg::Pulse => self.edge_scroll(),
             Msg::Wrote { file, failure } => self.wrote(file, failure),
+            Msg::NoteWritten { path, result } => self.note_written(path, result),
+            Msg::NoteOutside { path, disk } => self.note_outside(path, disk),
+            Msg::FileDone { op, result } => self.file_done(op, result),
             Msg::ConfigSet { setting, failure } => self.config_set(setting, failure),
             Msg::KeysWritten { word, result } => self.keys_written(word, result),
         }

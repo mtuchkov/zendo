@@ -11,6 +11,7 @@ impl App {
             Some(Effect::Deleted(key)) => self.file_deleted(key),
             Some(Effect::Moved { old, target, done }) => self.file_moved(&old, &target, done),
             Some(Effect::MadeFile(path)) => self.file_made(path),
+            Some(Effect::Do(op)) => self.out.push(Cmd::File(op)),
             Some(Effect::MadeFolder(path)) => {
                 self.scan_tree();
                 let rel = path.strip_prefix(&self.cfg.root).unwrap_or(&path).to_path_buf();
@@ -78,10 +79,60 @@ impl App {
         self.threads.rename(&ok, nk);
     }
 
-    /// Move a file, and its thread and session with it.
-    pub(crate) fn move_file(&mut self, old: &Path, target: &Path) -> std::io::Result<()> {
-        self.files.move_file(old, target)?;
+    /// Move a file, and its thread and session with it. The model has the new path at once; the
+    /// runtime moves the file after the writes of the old path that wait.
+    pub(crate) fn move_file(&mut self, old: &Path, target: &Path) {
+        self.files.moved(old, target);
         self.keys_moved(old, target);
-        Ok(())
+        self.out.push(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }));
+    }
+
+    /// The runtime did a file operation, or refused it.
+    pub(crate) fn file_done(&mut self, op: FileOp, result: Result<Option<String>, Refusal>) {
+        match (op, result) {
+            (FileOp::Delete { path }, Ok(_)) => {
+                let key = self.files.deleted(&path);
+                self.file_deleted(key);
+            }
+            (FileOp::Move { old, target, done: Some(done) }, Ok(_)) => {
+                self.files.moved(&old, &target);
+                self.file_moved(&old, &target, done);
+            }
+            (FileOp::Move { done: None, .. }, Ok(_)) => {}
+            (FileOp::Make { path, .. }, Ok(body)) => {
+                self.files.made(&path, &body.unwrap_or_default(), self.now.local);
+                self.file_made(path);
+            }
+            (FileOp::MakeFolder { path }, Ok(_)) => {
+                self.files.folder_made();
+                self.apply(Some(Effect::MadeFolder(path)));
+            }
+            (op, Err(refusal)) => self.file_refused(op, refusal),
+        }
+    }
+
+    /// A file operation that the runtime did not do shows why (FAIL-1). A move that the model
+    /// made by itself goes back to the old path.
+    fn file_refused(&mut self, op: FileOp, refusal: Refusal) {
+        let why = match refusal {
+            Refusal::Exists => return self.undo_move(&op, "a file with that name exists".to_string()),
+            Refusal::Failed(error) => error,
+        };
+        let text = match &op {
+            FileOp::Delete { .. } => format!("delete failed: {why}"),
+            FileOp::Move { done, .. } => format!("{} failed: {why}", done.unwrap_or("rename")),
+            FileOp::Make { .. } => format!("could not make the file: {why}"),
+            FileOp::MakeFolder { .. } => format!("could not make the folder: {why}"),
+        };
+        self.undo_move(&op, text);
+    }
+
+    fn undo_move(&mut self, op: &FileOp, text: String) {
+        if let FileOp::Move { old, target, done: None } = op {
+            self.files.moved(target, old);
+            self.keys_moved(target, old);
+            self.writer.moved(target, old);
+        }
+        self.flash(text);
     }
 }

@@ -4,7 +4,7 @@ use std::time::Instant;
 use crate::keys::Pane;
 use crate::docs::structure;
 use crate::docs::tree::View;
-use crate::app::{FilterKey, TreeAct};
+use crate::app::{FileOp, FilterKey, TreeAct};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// The action of a key in `pane` of the default keymap.
@@ -60,57 +60,64 @@ fn a_file_outside_the_notes_is_read_when_it_opens() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// ADR 0008, FILES-13: a rename moves the file on disk; the open document follows it, and the app
-// gets the old and the new path for the thread and the session.
+// COMP-3, FILES-13: a rename asks the runtime for the move and changes nothing on disk. When the
+// answer comes, the open document and the lists follow the file, with no read.
 #[test]
-fn a_rename_moves_the_file_and_returns_the_paths() {
+fn a_rename_asks_for_the_move_and_the_lists_follow() {
     let (root, mut f) = repo("rename");
     f.open(root.join("docs/a.md"));
     assert_eq!(f.ask_file(None, 'r'), Effect::flash("select a file first"));
     assert_eq!(f.ask_file(Some("docs/a.md".into()), 'r'), None);
     assert_eq!(f.prompt(), Some(&FilePrompt::Rename("docs/a.md".into(), "a.md".into())));
     (0..4).for_each(|_| drop(f.key_prompt(key(KeyCode::Backspace), action_of(Pane::Question, key(KeyCode::Backspace)), &root)));
-    let moved = typ(&mut f, &root, "c");
-    assert_eq!(moved, Some(Effect::Moved { old: root.join("docs/a.md"), target: root.join("docs/c.md"), done: "renamed" }));
-    assert!(root.join("docs/c.md").exists() && !root.join("docs/a.md").exists() && f.prompt().is_none());
-    assert_eq!(f.current_path(), Some(root.join("docs/c.md").as_path()));
-    f.ask(FilePrompt::Rename("docs/c.md".into(), "b.md".into()));
-    assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of(Pane::Question, key(KeyCode::Enter)), &root), Effect::flash("a file with that name exists"));
+    let (old, target) = (root.join("docs/a.md"), root.join("docs/c.md"));
+    assert_eq!(typ(&mut f, &root, "c"), Some(Effect::Do(FileOp::Move { old: old.clone(), target: target.clone(), done: Some("renamed") })));
+    assert!(old.exists() && f.prompt().is_none(), "the files change nothing on disk");
+    f.moved(&old, &target);
+    assert_eq!(f.current_path(), Some(target.as_path()));
+    assert!(f.notes().iter().any(|n| n.path == target && n.title == "A") && !f.notes().iter().any(|n| n.path == old));
     f.ask(FilePrompt::Move("docs/c.md".into(), "../out".into()));
     assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of(Pane::Question, key(KeyCode::Enter)), &root), Effect::flash("give a folder inside the repository"));
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// ADR 0008: `y` deletes the file, and the app gets its key; another key drops the question.
+// COMP-3: `y` asks the runtime for the delete; another key drops the question. When the answer
+// comes, the lists have the file no more, and the app gets its key.
 #[test]
-fn a_delete_removes_the_file_and_returns_its_key() {
+fn a_delete_asks_the_runtime_and_gives_the_key() {
     let (root, mut f) = repo("delete");
-    f.open(root.join("docs/a.md"));
+    let path = root.join("docs/a.md");
+    f.open(path.clone());
     f.ask(FilePrompt::Delete("docs/a.md".into()));
     assert_eq!(f.key_prompt(key(KeyCode::Char('n')), action_of(Pane::Question, key(KeyCode::Char('n'))), &root), None);
-    assert!(f.prompt().is_none() && root.join("docs/a.md").exists());
+    assert!(f.prompt().is_none());
     f.ask(FilePrompt::Delete("docs/a.md".into()));
-    assert_eq!(f.key_prompt(key(KeyCode::Char('y')), action_of(Pane::Question, key(KeyCode::Char('y'))), &root), Some(Effect::Deleted("docs/a.md".into())));
-    assert!(!root.join("docs/a.md").exists());
+    assert_eq!(f.key_prompt(key(KeyCode::Char('y')), action_of(Pane::Question, key(KeyCode::Char('y'))), &root), Some(Effect::Do(FileOp::Delete { path: path.clone() })));
+    assert!(path.exists(), "the files change nothing on disk");
+    assert_eq!(f.deleted(&path), "docs/a.md");
     assert_eq!((f.notes().len(), f.current()), (1, None), "no document is open");
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// ADR 0008: a new file gets the title of its name; a new folder shows in the folders view.
+// COMP-3: a new file asks for a note with the title of its name; a new folder shows in the
+// folders view when the runtime made it.
 #[test]
-fn a_new_file_and_a_new_folder_come_back_as_effects() {
+fn a_new_file_and_a_new_folder_ask_the_runtime() {
     let (root, mut f) = repo("new");
     select(&mut f, &root, "docs/a.md");
     f.ask_new(false);
     assert_eq!(f.prompt(), Some(&FilePrompt::NewFile("docs/".into())), "the folder of the selection");
-    assert_eq!(typ(&mut f, &root, "audit-log"), Some(Effect::MadeFile(root.join("docs/audit-log.md"))));
-    assert_eq!(std::fs::read_to_string(root.join("docs/audit-log.md")).unwrap(), "# Audit log\n\n");
-    assert_eq!(f.notes().len(), 3);
+    let path = root.join("docs/audit-log.md");
+    assert_eq!(typ(&mut f, &root, "audit-log"), Some(Effect::Do(FileOp::Make { path: path.clone(), title: Some("Audit log".into()), template: None })));
+    f.made(&path, "# Audit log\n\n", chrono::Local::now());
+    assert_eq!((f.notes().len(), f.notes().iter().any(|n| n.path == path && n.title == "Audit log")), (3, true));
     f.ask(FilePrompt::NewFile("../x".into()));
     assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of(Pane::Question, key(KeyCode::Enter)), &root), Effect::flash("give a path inside the repository"));
     f.ask(FilePrompt::NewFolder("docs/de".into()));
-    assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of(Pane::Question, key(KeyCode::Enter)), &root), Some(Effect::MadeFolder(root.join("docs/de"))));
-    assert!(root.join("docs/de").is_dir() && f.tree().view == View::Text, "the text view shows a new folder (FILES-17)");
+    assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of(Pane::Question, key(KeyCode::Enter)), &root), Some(Effect::Do(FileOp::MakeFolder { path: root.join("docs/de") })));
+    f.folder_made();
+    assert!(f.tree().view == View::Text, "the text view shows a new folder (FILES-17)");
+    std::fs::create_dir_all(root.join("docs/de")).unwrap();
     f.ask(FilePrompt::NewFile("docs/d".into()));
     assert_eq!(f.key_prompt(key(KeyCode::Tab), action_of(Pane::Question, key(KeyCode::Tab)), &root), None);
     assert_eq!(f.prompt(), Some(&FilePrompt::NewFile("docs/de/".into())), "tab completes the folder");

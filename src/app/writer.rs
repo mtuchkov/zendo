@@ -113,6 +113,13 @@ impl Writer {
         self.draft.path = Some(path);
     }
 
+    /// The file of the draft has a new path.
+    pub fn moved(&mut self, old: &Path, target: &Path) {
+        if self.draft.path.as_deref() == Some(old) {
+            self.draft.path = Some(target.to_path_buf());
+        }
+    }
+
     /// Write mode starts: the status bar shows no save yet.
     pub fn not_saved(&mut self) {
         self.draft.saved_at = None;

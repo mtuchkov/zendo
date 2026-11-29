@@ -20,10 +20,7 @@ impl App {
         let hit = (0..lines.len()).find(|i| self.frame.read_rows().get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
         let Some(i) = hit else { return false };
         lines[i] = toggle_task(&lines[i]).unwrap_or_default();
-        match crate::docs::notes::save(&path, &format!("{}\n", lines.join("\n").trim_end())) {
-            Ok(()) => self.files.saved(path),
-            Err(e) => self.flash(format!("could not save: {e}")),
-        }
+        self.write_doc(path, format!("{}\n", lines.join("\n").trim_end()));
         true
     }
 

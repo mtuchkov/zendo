@@ -213,7 +213,8 @@ async fn the_note_of_the_user_stays_after_a_float_and_a_rename() {
     assert_eq!(a.files.current(), Some(&note), "the screen behind the float shows the note again");
     assert_eq!(a.session_path(&note), note, "a question still names the note of the user");
     let moved = root.join("docs/notes/2026-11-17-green-tea.md");
-    a.files.move_file(&note, &moved).unwrap();
+    std::fs::rename(&note, &moved).unwrap();
+    a.files.moved(&note, &moved);
     assert_eq!(a.files.current(), Some(&moved));
     assert_eq!(a.session_path(&moved), moved, "the note of the user under its new name");
     a.cli.stop_all();

@@ -2,7 +2,7 @@
 //! result as messages (COMMAND-2). A call can block; the caller chooses its thread (ASYNC-3).
 use std::path::{Path, PathBuf};
 
-use crate::app::{Cmd, KeysNow, Msg, Own};
+use crate::app::{Cmd, FileOp, KeysNow, Msg, Own, Refusal};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::state;
 
@@ -18,6 +18,11 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         Cmd::Write { file, text } => {
             let failure = write_own(&context.root, file, &text).err().map(|error| error.to_string());
             vec![Msg::Wrote { file, failure }]
+        }
+        Cmd::WriteNote { path, body, base } => vec![write_note(path, body, base)],
+        Cmd::File(op) => {
+            let result = file_op(&op);
+            vec![Msg::FileDone { op, result }]
         }
         Cmd::SetConfig { config, setting } => {
             let failure = UserConfig::update(&config, |user| setting.apply(user)).err();
@@ -50,3 +55,36 @@ fn keys_now(config: &Path, path: PathBuf) -> KeysNow {
     let (keys, problems) = user.keymap();
     KeysNow { path, keys, problems, file: user.keymap.clone() }
 }
+
+/// WRITE-15: the file is read directly before the write. If it holds what the core knows, or
+/// there is no file, `body` is written; else nothing is written, and the core gets the file.
+fn write_note(path: PathBuf, body: String, base: Option<String>) -> Msg {
+    let trim = |text: &str| text.trim_end_matches('\n').to_string();
+    let disk = std::fs::read_to_string(&path).ok().map(|text| trim(&text));
+    let known = base.or_else(|| disk.clone().filter(|disk| *disk == trim(&body)));
+    if let Some(disk) = disk.filter(|disk| Some(disk) != known.as_ref()) {
+        return Msg::NoteOutside { path, disk };
+    }
+    let result = crate::docs::notes::save(&path, &body).map(|()| trim(&body)).map_err(|error| error.to_string());
+    Msg::NoteWritten { path, result }
+}
+
+fn file_op(op: &FileOp) -> Result<Option<String>, Refusal> {
+    let failed = |error: std::io::Error| Refusal::Failed(error.to_string());
+    let folder_of = |path: &Path| path.parent().map_or(Ok(()), std::fs::create_dir_all);
+    match op {
+        FileOp::Delete { path } => std::fs::remove_file(path).map(|()| None).map_err(failed),
+        FileOp::Move { target, .. } | FileOp::Make { path: target, .. } if target.exists() => Err(Refusal::Exists),
+        FileOp::Move { old, target, .. } => folder_of(target).and_then(|()| std::fs::rename(old, target)).map(|()| None).map_err(failed),
+        FileOp::Make { path, title, template } => {
+            let template = template.as_ref().and_then(|file| std::fs::read_to_string(file).ok());
+            let body = title.as_ref().map(|title| crate::app::new_text(title, template.as_deref())).unwrap_or_default();
+            folder_of(path).and_then(|()| crate::atomic::write(path, &body)).map(|()| Some(body)).map_err(failed)
+        }
+        FileOp::MakeFolder { path } => std::fs::create_dir_all(path).map(|()| None).map_err(failed),
+    }
+}
+
+#[cfg(test)]
+#[path = "perform_tests.rs"]
+mod tests;

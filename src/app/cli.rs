@@ -170,11 +170,22 @@ impl App {
         true
     }
 
-    /// zendo quits: the state keeps the place in the last document of the session (FILES-54).
+    /// zendo quits: the text of write mode is saved, the visit of the open document ends, and
+    /// the state keeps the place in the last document of the session (FILES-54). The runtime
+    /// does these writes before the program ends (WRITE-7).
     fn quit_now(&mut self) -> bool {
+        if self.mode == Mode::Write {
+            self.save();
+        }
+        self.end_visit();
         self.track_recent();
         self.save_drafts();
         true
+    }
+
+    /// No write of a document waits for its answer: the program can end.
+    pub fn writes_done(&self) -> bool {
+        self.writes.is_empty()
     }
 
     /// True when zendo can quit now. While Claude Code sessions run, the first quit asks, and a

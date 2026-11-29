@@ -100,6 +100,12 @@ pub fn load(path: &Path) -> Result<Note> {
         .and_then(|m| m.modified())
         .unwrap_or(SystemTime::now())
         .into();
+    Ok(Note::of(path, body, modified))
+}
+
+impl Note {
+    /// The note of the file `path` with the text `body`, changed last at `modified`: no read.
+    pub fn of(path: &Path, body: String, modified: DateTime<Local>) -> Note {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let created = stem
         .get(..10)
@@ -108,7 +114,8 @@ pub fn load(path: &Path) -> Result<Note> {
     let is_md = path.extension().is_some_and(|e| e == "md");
     let title = if is_md { title_of(&body) } else { None }
         .unwrap_or_else(|| if is_md { strip_date(&stem).replace('-', " ") } else { path.file_name().unwrap_or_default().to_string_lossy().into_owned() });
-    Ok(Note { path: path.to_path_buf(), title, created, modified, body })
+    Note { path: path.to_path_buf(), title, created, modified, body }
+    }
 }
 
 pub fn save(path: &Path, body: &str) -> Result<()> {

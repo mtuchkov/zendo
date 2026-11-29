@@ -15,6 +15,8 @@ pub enum Effect {
     MadeFile(PathBuf),
     /// A new folder: the tree shows it.
     MadeFolder(PathBuf),
+    /// Ask the runtime for an operation on a file; its answer comes as a message.
+    Do(super::FileOp),
 }
 
 impl Effect {

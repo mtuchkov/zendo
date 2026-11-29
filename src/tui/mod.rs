@@ -83,7 +83,7 @@ pub async fn run(
         if take_pointer(app) {
             continue;
         }
-        if leaves(app, &mut executor) {
+        if leaves(app, &mut executor, &mut results).await {
             return Ok(());
         }
         tokio::select! {
@@ -150,14 +150,25 @@ fn send(app: &mut App, executor: &Executor, msg: Msg) {
     executor_run(executor, app.update(msg, clock::now()));
 }
 
+/// The time that the exit gives to the writes that wait (WRITE-7).
+const EXIT_LIMIT: Duration = Duration::from_secs(2);
+
 /// The commands that the steps of the loop outside `update` left go to the executor. At the
-/// exit, the commands in order are done before the loop ends.
-fn leaves(app: &mut App, executor: &mut Executor) -> bool {
+/// exit, the loop takes the answers of the writes of documents until none waits, within the
+/// limit, and the commands in order are done before the loop ends (WRITE-7).
+async fn leaves(app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>) -> bool {
     executor_run(executor, std::mem::take(&mut app.out));
     if !(app.quit && app.settle_quit()) {
         return false;
     }
     executor_run(executor, std::mem::take(&mut app.out));
+    let limit = tokio::time::Instant::now() + EXIT_LIMIT;
+    while !app.writes_done() {
+        match tokio::time::timeout_at(limit, results.recv()).await {
+            Ok(Some(msg)) => send(app, executor, msg),
+            _ => break,
+        }
+    }
     executor.finish();
     true
 }
