@@ -17,6 +17,9 @@ pub enum Cmd {
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
+    /// Open the file of a chip of agent session `session`: its text for the chip window, or the
+    /// program of the system for an image and for a file that is not text (CLAUDE-49, CLAUDE-52).
+    OpenChip { session: usize, ticket: Ticket, label: String, path: PathBuf, image: bool },
     /// Read what the recap of the first file of `candidates` that needs one takes: its text,
     /// and what git has of it. A candidate: the path from `root`, and the hash of the text that
     /// its recap is of. `auto`: a recap that the user did not ask for.
@@ -107,7 +110,7 @@ impl Cmd {
             // A read comes after the writes that were asked for before it.
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
-            Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } => false,
+            Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
             Cmd::LoadStructure { .. } => true,
         }
     }

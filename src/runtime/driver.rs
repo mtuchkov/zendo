@@ -20,7 +20,7 @@ pub struct Driver {
 
 impl Driver {
     pub fn new(config: Config) -> anyhow::Result<Self> {
-        let context = Context { root: config.root.clone() };
+        let context = Context::new(config.root.clone());
         let mut driver = Self { app: App::new(config)?, context };
         driver.settle();
         Ok(driver)
@@ -33,6 +33,11 @@ impl Driver {
 
     /// The core alone: a step on it leaves its commands waiting until `settle`, as while the
     /// executor of the program still works on them.
+    /// A test opens files with `opener`, not in the program of the system.
+    pub fn set_opener(&mut self, opener: fn(&std::path::Path) -> std::io::Result<()>) {
+        self.context.opener = opener;
+    }
+
     pub fn core(&mut self) -> &mut App {
         &mut self.app
     }

@@ -36,6 +36,8 @@ pub struct Composer {
     /// The chip window, the last click on a chip, and the open document that the user unselected
     /// with the stamp of its text (CLAUDE-48, CLAUDE-55).
     view: Option<ChipView>,
+    /// The file of a chip that the runtime opens: the answer for the last one counts.
+    opening: super::Latest<()>,
     last_click: Option<(String, std::time::Instant)>,
     doc_skip: Option<(String, u64)>,
 }
@@ -56,6 +58,7 @@ impl Default for Composer {
             pick: None,
             recall: None,
             view: None,
+            opening: super::Latest::new(()),
             last_click: None,
             doc_skip: None,
         }

@@ -72,7 +72,7 @@ pub async fn run(
     app.start_music(crate::music::Output::System);
     app.start_tips();
     let (results_tx, mut results) = mpsc::unbounded_channel();
-    let mut executor = Executor::start(Context { root: app.cfg.root.clone() }, results_tx);
+    let mut executor = Executor::start(Context::new(app.cfg.root.clone()), results_tx);
     loop {
         term.draw(|f| app.draw(f, clock::now()))?;
         app.drawn_at(Instant::now());
