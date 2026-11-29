@@ -1,6 +1,6 @@
 //! The work on a document: the delta and its base, the visit that counts, and the jobs that the
 //! agent does in the background: recaps and reviews (ADR 0008). The work does not see the app.
-use super::{AUTO_PER_HOUR, At, Base, ENGAGED, IDLE, RecapJob, Visit};
+use super::{AUTO_PER_HOUR, At, Base, ENGAGED, IDLE, Latest, RecapJob, Ticket, Visit};
 use crate::agent::work::{Review, Reviews};
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -19,6 +19,10 @@ pub struct Work {
     reviews: Reviews,
     /// The times of the automatic recaps of the last hour.
     auto: Vec<Instant>,
+    /// The file of the delta pane in git HEAD: its path, and its text there; none: a new file.
+    head: Latest<Option<(String, Option<String>)>>,
+    /// The path whose text in git HEAD the model asked for last.
+    head_asked: Option<String>,
     /// The time of the last key or click: recaps wait until the user is idle.
     #[default(At::default().instant)]
     last_input: Instant,
@@ -41,6 +45,29 @@ impl Work {
     }
 
     /// What the delta compares the note with.
+    /// The text of `rel` in git HEAD, when the runtime told it: none inside for a new file.
+    pub fn head_of(&self, rel: &str) -> Option<&Option<String>> {
+        self.head.value().as_ref().filter(|(of, _)| of == rel).map(|(_, text)| text)
+    }
+
+    /// A ticket to ask for the text of `rel` in git HEAD, when the model did not ask for it yet.
+    pub fn ask_head(&mut self, rel: &str) -> Option<Ticket> {
+        if self.head_asked.as_deref() == Some(rel) {
+            return None;
+        }
+        self.head_asked = Some(rel.to_string());
+        Some(self.head.start().0)
+    }
+
+    /// The next step of the model asks for the head again: the file or git can be different.
+    pub fn head_again(&mut self) {
+        self.head_asked = None;
+    }
+
+    pub(crate) fn head_read(&mut self, ticket: Ticket, rel: String, text: Option<String>) {
+        self.head.resolve(ticket, Some((rel, text)));
+    }
+
     pub fn base(&self) -> Base {
         self.delta_base
     }

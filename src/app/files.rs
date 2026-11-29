@@ -171,6 +171,7 @@ impl App {
     /// What a look at the disk found, and what follows from a change.
     pub(crate) fn disk_seen(&mut self, seen: crate::docs::disk::Seen) {
         let changed = self.files.seen(seen, self.state.session);
+        self.work.head_again();
         if changed.worktree {
             // The checkout of the active agent session came or went: its version of the open
             // document shows, and the tree lists it (FILES-38, FILES-32).

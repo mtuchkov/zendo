@@ -27,6 +27,8 @@ pub enum Msg {
     /// The documents as they are on the disk, the newest first; `gone` are the files from outside
     /// the notes folder that are there no more.
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
+    /// A text that the core asked for; none when there is no such file or commit.
+    WasRead { why: Why, ticket: Ticket, text: Option<String> },
     /// What a look at the disk found.
     DiskSeen(Box<crate::docs::disk::Seen>),
     /// `project-structure.toml` as it is now.
@@ -70,6 +72,7 @@ impl Msg {
             Msg::NoteWritten { .. } => "NoteWritten",
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotesLoaded { .. } => "NotesLoaded",
+            Msg::WasRead { .. } => "WasRead",
             Msg::DiskSeen(_) => "DiskSeen",
             Msg::StructureLoaded(_) => "StructureLoaded",
             Msg::FilesMarked(_) => "FilesMarked",
@@ -119,6 +122,8 @@ impl App {
             Msg::NoteWritten { path, result } => self.note_written(path, result),
             Msg::NoteOutside { path, disk } => self.note_outside(path, disk),
             Msg::NotesLoaded { ticket, notes, gone } => self.notes_loaded(ticket, notes, &gone),
+            Msg::WasRead { why: Why::Peek(other), ticket, text } => self.peeked(other, ticket, text),
+            Msg::WasRead { why: Why::DeltaHead(rel), ticket, text } => self.work.head_read(ticket, rel, text),
             Msg::DiskSeen(seen) => self.disk_seen(*seen),
             Msg::StructureLoaded(now) => self.structure_loaded(*now),
             Msg::FilesMarked(changed) => self.files.mark_changed(changed),
@@ -137,6 +142,7 @@ impl App {
     /// The commands that the state asked for since the last call, those of the files with them.
     pub fn take_out(&mut self) -> Vec<Cmd> {
         self.look_for_new_branches();
+        self.ask_delta_head();
         self.out.append(&mut self.files.asks);
         std::mem::take(&mut self.out)
     }

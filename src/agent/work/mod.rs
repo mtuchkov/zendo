@@ -113,9 +113,25 @@ impl App {
                 return (format!("since your last visit · {}", s.at.format("%a %-d %b %H:%M")), s.text.clone());
             }
         let label = if self.work.base() == Base::LastVisit { "vs git HEAD (no visit saved yet)" } else { "vs git HEAD" };
-        match self.git_head(&rel) {
-            Some(t) => (label.into(), t),
-            None => (format!("{label} · new file"), String::new()),
+        match self.work.head_of(&rel) {
+            Some(Some(text)) => (label.into(), text.clone()),
+            Some(None) => (format!("{label} · new file"), String::new()),
+            // The runtime reads git, and the text comes with a later message: until then the
+            // delta is empty, not the whole document.
+            None => (label.into(), self.note_text().unwrap_or_default()),
+        }
+    }
+
+    /// While the delta pane shows, the model asks for the open document in git HEAD: once for a
+    /// document, and again after each look at the disk.
+    pub(crate) fn ask_delta_head(&mut self) {
+        if !self.work.delta_open() {
+            return;
+        }
+        let Some(rel) = self.files.current().map(|p| self.rel(p)) else { return };
+        if let Some(ticket) = self.work.ask_head(&rel) {
+            let source = crate::docs::disk::Source::Head { root: self.cfg.root.clone(), rel: rel.clone() };
+            self.out.push(crate::app::Cmd::Read { why: crate::app::Why::DeltaHead(rel), ticket, source });
         }
     }
 

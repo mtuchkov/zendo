@@ -79,3 +79,30 @@ pub fn changed_files(root: &Path, known: &[(String, String)]) -> BTreeSet<PathBu
     let differs = |rel: &str, hash: &str| std::fs::read_to_string(root.join(rel)).is_ok_and(|text| crate::setup::state::hash(&text) != hash);
     known.iter().filter(|(rel, hash)| differs(rel, hash)).map(|(rel, _)| PathBuf::from(rel)).collect()
 }
+
+/// Where a text comes from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Source {
+    File(PathBuf),
+    /// The file `rel`, from the root, in the last commit of its checkout: of its worktree when
+    /// it is in one (FILES-34).
+    Head { root: PathBuf, rel: String },
+    /// The document `doc`, from the root, in the last commit of `main` (FILES-48).
+    Main { root: PathBuf, doc: String },
+}
+
+/// The text of `source`; none when there is no such file or commit. Git runs as a process.
+pub fn read(source: &Source) -> Option<String> {
+    let show = |dir: &Path, spec: String| {
+        let out = std::process::Command::new("git").args(["show", &spec]).current_dir(dir).stderr(std::process::Stdio::null()).output().ok()?;
+        out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    match source {
+        Source::File(path) => std::fs::read_to_string(path).ok(),
+        Source::Head { root, rel } => match worktree::split(rel) {
+            Some((wt, rest)) => show(&root.join(wt), format!("HEAD:{rest}")),
+            None => show(root, format!("HEAD:{rel}")),
+        },
+        Source::Main { root, doc } => show(root, format!("main:{doc}")),
+    }
+}

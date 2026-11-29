@@ -15,6 +15,8 @@ pub enum Cmd {
     WriteNote { path: PathBuf, body: String, base: Option<String> },
     /// Read the notes of the folder `dir` and the files `extra` from outside it.
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
+    /// Read one text for `why`: a file, or a file in a commit of git.
+    Read { why: Why, ticket: Ticket, source: crate::docs::disk::Source },
     /// Look at the disk beside the documents: the notes folder, the checkouts, the structure file.
     LookAtDisk(crate::docs::disk::Look),
     /// Read `project-structure.toml` of `root`.
@@ -29,6 +31,15 @@ pub enum Cmd {
     SetConfig { config: PathBuf, setting: Setting },
     /// Write the keys of one action, and read the keymap again (REKEY-2).
     WriteKeys { config: PathBuf, target: rekey::KeyTarget, keys: Vec<Key>, word: String },
+}
+
+/// What a text that the runtime reads is for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// `m` or `u` held in read mode: the other version of the open document (FILES-45, FILES-47).
+    Peek(version::Other),
+    /// The delta pane: the file of this path in git HEAD.
+    DeltaHead(String),
 }
 
 /// An operation on a file of the repository, from the file tree or the notes list.
@@ -89,7 +100,7 @@ impl Cmd {
             // A read comes after the writes that were asked for before it.
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
-            Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } => false,
+            Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } => false,
             Cmd::LoadStructure { .. } => true,
         }
     }
