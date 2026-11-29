@@ -1,7 +1,7 @@
 //! Looks at the disk beside the documents themselves: whether the notes changed, which checkouts
 //! are there and on which branch, the structure file, and which files differ from a known text.
 //! Each function here reads the disk, so the runtime calls it away from the UI loop (ADR 0028).
-use super::notes::git_branch;
+use super::notes::{git_branch, git_moved};
 use super::structure::{self, Structure};
 use super::tree::worktree;
 use std::collections::BTreeSet;
@@ -43,6 +43,8 @@ pub struct Seen {
     pub absent: BTreeSet<PathBuf>,
     /// The text of the prompt file of the repository; none: no file.
     pub prompt: Option<String>,
+    /// When the head of git moved last, in the checkout of the open document, else of the root.
+    pub git: Option<SystemTime>,
 }
 
 pub fn look(look: &Look) -> Seen {
@@ -60,6 +62,7 @@ pub fn look(look: &Look) -> Seen {
         worktrees: (1..look.sessions).filter(|n| worktree::of(&look.root, *n).is_some()).collect(),
         absent: look.exist.iter().filter(|path| !path.exists()).cloned().collect(),
         prompt: std::fs::read_to_string(crate::setup::state::prompt_file(&look.root)).ok(),
+        git: git_moved(look.open.as_deref().unwrap_or(&look.root)),
     }
 }
 

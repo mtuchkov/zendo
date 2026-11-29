@@ -92,6 +92,8 @@ pub async fn run(
         if leaves(app, &mut executor, &mut results).await {
             return Ok(());
         }
+        // The sources follow the subscriptions of the model as it is now (SUB-2).
+        executor.subscribe(&app.subscriptions());
         tokio::select! {
             Some(msg) = results.recv() => on_results(app, &executor, msg, &mut results),
             Some(e) = keys.recv() => on_inputs(app, &executor, e, keys),

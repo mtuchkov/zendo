@@ -385,8 +385,7 @@ async fn a_missing_document_says_so_and_comes_back() {
     a.switch_session(2);
     a.settle_tree();
     write(root.join(".worktrees/2/new.md"), "# new\n\nnow in two\n");
-    a.files.look_again();
-    a.tick();
+    a.look();
     assert!(screen(&mut a).contains("now in two"), "it shows as soon as it exists");
     let _ = std::fs::remove_dir_all(&root);
 }

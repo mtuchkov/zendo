@@ -77,8 +77,7 @@ async fn a_red_chip_goes_without_its_file() {
     a.on_paste(root.join(B).display().to_string());
     std::fs::remove_file(root.join(B)).unwrap();
     // The next look at the disk tells that the file is gone; zendo looks once a second.
-    a.files.look_again();
-    a.tick();
+    a.look();
     typ(&mut a, "what is in it");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.threads.get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
@@ -221,8 +220,7 @@ async fn the_open_document_can_stay_out_of_the_question() {
     assert!(line(&mut a).contains("[ ] open document"));
     std::fs::write(root.join(A), "# A\n\na longer text now\n").unwrap();
     // The next look at the disk brings the new text; zendo looks once a second.
-    a.files.look_again();
-    a.tick();
+    a.look();
     assert!(line(&mut a).contains("[x] open document"), "the text changed");
     let answer = ask(&mut a, "and now").await;
     assert!(answer.contains("file link"), "{answer}");

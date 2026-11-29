@@ -5,6 +5,7 @@ mod driver;
 mod executor;
 pub mod perform;
 pub mod services;
+pub mod sources;
 
 pub use driver::Driver;
 pub use executor::Executor;

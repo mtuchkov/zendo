@@ -43,8 +43,7 @@ async fn the_save_keeps_the_empty_lines_at_the_end() {
     let root = repo("flow-keep-end", &files());
     let mut a = app(&root);
     // The first look at the disk: the next look sees what changed since.
-    a.files.look_again();
-    a.tick();
+    a.look();
     draw(&mut a, 120, 30);
     let at = a.frame.read_text().iter().position(|r| r.starts_with("The first")).unwrap();
     a.reader.to_row(at);
@@ -58,8 +57,7 @@ async fn the_save_keeps_the_empty_lines_at_the_end() {
     a.writer.edited_at(Instant::now() - Duration::from_secs(2));
     a.tick();
     assert!(std::fs::read_to_string(root.join(NOTE)).unwrap().contains(" New"), "saved");
-    a.files.look_again();
-    a.tick();
+    a.look();
     let after = (a.writer.editor().text(), a.writer.editor().row, a.writer.editor().col);
     assert_eq!(after, before);
     let _ = std::fs::remove_dir_all(&root);

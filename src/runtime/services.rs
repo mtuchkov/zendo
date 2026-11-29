@@ -23,9 +23,6 @@ pub struct Services {
     agent: Option<AgentHandle>,
     /// The Claude Code sessions and the shells in their terminals.
     terms: Sessions,
-    /// The scanner of the process tree: whether it reads now, and the groups of the model.
-    procs: Arc<std::sync::Mutex<(bool, Vec<u32>)>>,
-    scans: bool,
     /// The log of the actions of the user; off until the start of the program turns it on
     /// (USAGE-1, TELEM-12).
     pub telemetry: crate::telemetry::Telemetry,
@@ -35,7 +32,7 @@ pub struct Services {
 
 impl Services {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, wake: Arc::new(Notify::new()), finder: None, agent: None, terms: Sessions::default(), procs: Arc::default(), scans: false, telemetry: Default::default(), player: Default::default() }
+        Self { sink, wake: Arc::new(Notify::new()), finder: None, agent: None, terms: Sessions::default(), telemetry: Default::default(), player: Default::default() }
     }
 
     /// An agent process that runs: its commands go to it, and its events come as messages.
@@ -63,29 +60,6 @@ impl Services {
             other => return Some(other),
         }
         None
-    }
-
-    /// The model wants the scans of the process tree, or not, and lists `groups`. The scanner
-    /// reads the tree once a second on a thread of its own while the scans are wanted, and
-    /// sends each scan as a message (ADR 0009, ADR 0016, ADR 0023).
-    fn watch_procs(&mut self, wanted: bool, groups: Vec<u32>) {
-        *self.procs.lock().unwrap_or_else(|e| e.into_inner()) = (wanted, groups);
-        if std::mem::replace(&mut self.scans, true) {
-            return;
-        }
-        let (told, sink) = (self.procs.clone(), self.sink.clone());
-        std::thread::spawn(move || {
-            loop {
-                // A process that started a moment ago has no child yet: the scan waits first,
-                // so that its label is the command that it runs (BG-1).
-                std::thread::sleep(Duration::from_secs(1));
-                let (wanted, groups) = told.lock().unwrap_or_else(|e| e.into_inner()).clone();
-                // The loop is gone: the scanner ends.
-                if sink.is_closed() || (wanted && sink.send(scan(&groups)).is_err()) {
-                    return;
-                }
-            }
-        });
     }
 
     /// A command for the terminals. A program that does not start says so with a message.
@@ -152,10 +126,6 @@ impl Services {
                 self.term(term);
                 return None;
             }
-            Cmd::WatchProcs { wanted, groups } => {
-                self.watch_procs(wanted, groups);
-                return None;
-            }
             Cmd::Record(event) => {
                 self.telemetry.record(event);
                 return None;
@@ -186,12 +156,6 @@ impl Services {
     pub fn wait(&mut self, timeout: Duration) -> Option<Msg> {
         self.finder.as_ref()?.wait(timeout).map(Msg::Found)
     }
-}
-
-/// One scan of the process tree, with the groups of `groups` that are still there.
-pub fn scan(groups: &[u32]) -> Msg {
-    let exist = groups.iter().copied().filter(|pgid| crate::procs::group_exists(*pgid)).collect();
-    Msg::Procs { me: std::process::id(), procs: crate::procs::list(), exist }
 }
 
 #[cfg(test)]
