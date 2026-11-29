@@ -89,7 +89,9 @@ impl App {
         self.writer.editor_mut().flush(text.trim_end());
         self.keep_log(&path);
         self.writer.saved(path.clone(), self.now.local);
-        self.write_doc(path, body);
+        self.write_doc(path.clone(), body.clone());
+        // The document of the editor is the open one.
+        self.files.saved(path, &body, self.now.local);
         self.mark_edited();
     }
 
@@ -98,8 +100,17 @@ impl App {
     pub(crate) fn write_doc(&mut self, path: PathBuf, body: String) {
         let known = self.files.text_of(&path);
         let base = self.writes.ask(&path, body.trim_end_matches('\n'), known.as_deref());
-        self.files.saved(path.clone(), &body, self.now.local);
+        self.files.has_text(path.clone(), &body, self.now.local);
         self.out.push(Cmd::WriteNote { path, body, base });
+    }
+
+    /// A job of zendo gave the document `path` the text `body`: the model has it at once, and
+    /// an editor that holds the document takes it as a change from outside (SPEC-7, UNDO-13).
+    pub(crate) fn change_doc(&mut self, path: PathBuf, body: String) {
+        if self.mode == Mode::Write && self.writer.path() == Some(&path) {
+            self.writer.editor_mut().external(body.trim_end_matches('\n'));
+        }
+        self.write_doc(path, body);
     }
 
     /// The runtime wrote the document, or could not.
@@ -127,7 +138,7 @@ impl App {
             self.writer.editor_mut().external(&merged);
         }
         let body = format!("{merged}\n");
-        self.files.saved(path.clone(), &body, self.now.local);
+        self.files.has_text(path.clone(), &body, self.now.local);
         self.out.push(Cmd::WriteNote { path, body, base: Some(disk) });
     }
 

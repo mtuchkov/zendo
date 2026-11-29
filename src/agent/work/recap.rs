@@ -9,27 +9,6 @@ const RECAP_PROMPT: &str = "Write a recap of this file, for me to read tomorrow 
 pub const GIT_CHANGES: &str = "--- changes against git HEAD, not committed ---";
 pub const LAST_COMMIT: &str = "--- no changes against git HEAD; the last commit of the file ---";
 /// The last commit goes to the agent up to this many chars.
-const COMMIT_MAX: usize = 8000;
-
-impl App {
-    /// The last commit that changed the file: its id, date, message and diff, shortened.
-    pub fn last_commit(&self, rel: &str) -> Option<String> {
-        // A file of a worktree: the branch of the worktree (FILES-34).
-        let (dir, rel) = match crate::docs::tree::worktree::split(rel) {
-            Some((wt, rest)) => (self.cfg.root.join(wt), rest),
-            None => (self.cfg.root.clone(), rel),
-        };
-        let out = std::process::Command::new("git")
-            .args(["log", "-1", "--date=short", "--format=%h %ad %s%n%b", "-p", "--", rel])
-            .current_dir(dir)
-            .stderr(std::process::Stdio::null())
-            .output()
-            .ok()?;
-        let text = String::from_utf8_lossy(&out.stdout);
-        (out.status.success() && !text.trim().is_empty()).then(|| text.chars().take(COMMIT_MAX).collect())
-    }
-}
-
 impl App {
     /// Recap the note on screen now.
     pub fn recap_now(&mut self) {
@@ -58,30 +37,25 @@ impl App {
         self.agent_free() && self.threads.values().all(|t| t.busy.is_none())
     }
 
-    /// The next file for an automatic recap: worked on in the last week, changed since its recap.
-    /// Any markdown file counts, also files opened from the tree.
-    pub(super) fn next_auto(&self) -> Option<String> {
+    /// The files for an automatic recap, the last one worked on first: worked on in the last
+    /// week, each with the hash of the text that its recap is of. Any markdown file counts, also
+    /// files opened from the tree (WORK-10).
+    pub(super) fn auto_candidates(&self) -> Vec<(String, Option<String>)> {
         let week = chrono::Duration::days(7);
-        let mut cands: Vec<(chrono::DateTime<Local>, String)> = Vec::new();
         let here = self.work.visit().filter(|_| self.visit_counts()).map(|v| self.rel(&v.path));
-        let mut rels: Vec<String> = self.state.files.keys().cloned().collect();
-        if let Some(h) = &here
-            && !rels.contains(h) {
-                rels.push(h.clone());
-            }
-        for rel in rels {
-            let f = self.state.files.get(&rel);
-            let worked = f.and_then(|f| f.worked_at).filter(|t| self.now.local - *t < week);
-            let when = if here.as_deref() == Some(rel.as_str()) { Some(self.now.local) } else { worked };
-            let Some(when) = when else { continue };
-            let Ok(body) = std::fs::read_to_string(self.cfg.root.join(&rel)) else { continue };
-            let fresh = f.and_then(|f| f.recap.as_ref()).is_some_and(|r| r.of_hash == state::hash(&body));
-            if !fresh && !body.trim().is_empty() {
-                cands.push((when, rel));
-            }
-        }
-        cands.sort();
-        cands.pop().map(|(_, r)| r)
+        let known = self.state.files.keys().cloned();
+        let rels = known.chain(here.clone().filter(|h| !self.state.files.contains_key(h)));
+        let mut candidates: Vec<(chrono::DateTime<Local>, String, Option<String>)> = rels
+            .filter_map(|rel| {
+                let file = self.state.files.get(&rel);
+                let worked = file.and_then(|f| f.worked_at).filter(|t| self.now.local - *t < week);
+                let when = if here.as_deref() == Some(rel.as_str()) { Some(self.now.local) } else { worked }?;
+                let of = file.and_then(|f| f.recap.as_ref()).map(|r| r.of_hash.clone());
+                Some((when, rel, of))
+            })
+            .collect();
+        candidates.sort_by(|a, b| (&b.0, &b.1).cmp(&(&a.0, &a.1)));
+        candidates.into_iter().map(|(_, rel, of)| (rel, of)).collect()
     }
 
     /// Called on every tick: start a requested recap, or an automatic one when all is idle. A
@@ -103,40 +77,42 @@ impl App {
         if self.title_tick() || self.name_tick() || !idle {
             return;
         }
-        let (rel, auto) = if let Some(r) = self.work.next_recap() {
-            (r, false)
-        } else {
-            if !self.work.auto_allowed(self.now.instant) {
-                return;
-            }
-            match self.next_auto() {
-                Some(r) => {
-                    self.work.count_auto(self.now.instant);
-                    (r, true)
-                }
-                None => return,
-            }
+        // The runtime reads the file and git; the recap starts when the input comes.
+        let asked = self.work.next_recap();
+        let candidates = match &asked {
+            Some(rel) => vec![(rel.clone(), None)],
+            None if self.work.auto_allowed(self.now.instant) => self.auto_candidates(),
+            None => return,
         };
-        let path = self.cfg.root.join(&rel);
-        let Ok(text) = std::fs::read_to_string(&path) else { return };
-        let prompt = self.recap_prompt(&rel, &path, &text);
-        let key = format!("{RECAP_PREFIX}{rel}");
-        self.work.start(RecapJob { rel, hash: state::hash(&text), text, buf: String::new(), auto, failed: None, meta: None, review: false, name: None, title: None });
-        self.link.send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] });
+        if candidates.is_empty() {
+            return;
+        }
+        let auto = asked.is_none();
+        self.work.read_input(asked);
+        self.out.push(crate::app::Cmd::RecapInput { root: self.cfg.root.clone(), candidates, auto });
     }
 
-    /// The recap prompt: the file, and its changes against git HEAD, or else its last commit.
-    fn recap_prompt(&self, rel: &str, path: &std::path::Path, text: &str) -> String {
-        let mut prompt = String::from(RECAP_PROMPT);
-        prompt.push_str(&format!("File: {}\n--- file ---\n{text}\n", path.display()));
-        let head = self.git_head(rel);
-        let d = head.as_deref().map(|h| delta::unified(h, text, rel)).unwrap_or_default();
-        match (head, self.last_commit(rel)) {
-            (Some(_), _) if !d.trim().is_empty() => prompt.push_str(&format!("{GIT_CHANGES}\n{d}\n")),
-            (Some(_), Some(c)) => prompt.push_str(&format!("{LAST_COMMIT}\n{c}\n")),
-            _ => prompt.push_str("--- the file is not in git yet ---\n"),
+    /// The input of a recap came: the recap starts, when the agent still has time for it.
+    pub(crate) fn recap_input(&mut self, auto: bool, input: Option<RecapInput>) {
+        let asked = self.work.input_read();
+        let Some(input) = input else {
+            if auto {
+                self.work.rest(self.now.instant);
+            }
+            return;
+        };
+        if !self.agent_free() {
+            // The recap that the user asked for waits; an automatic one comes again by itself.
+            asked.into_iter().for_each(|rel| self.work.recap_first(rel));
+            return;
         }
-        prompt
+        if auto {
+            self.work.count_auto(self.now.instant);
+        }
+        let prompt = recap_prompt(&self.cfg.root.join(&input.rel), &input);
+        let key = format!("{RECAP_PREFIX}{}", input.rel);
+        self.work.start(RecapJob { rel: input.rel, hash: state::hash(&input.text), text: input.text, auto, ..RecapJob::default() });
+        self.link.send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] });
     }
 
     /// The recap turn ended: keep the text, drop the throwaway session.
@@ -169,4 +145,17 @@ impl App {
         let title = self.files.notes().iter().find(|n| self.rel(&n.path) == rel).map(|n| n.title.clone()).unwrap_or(rel);
         self.flash(format!("recap ready: {title}"));
     }
+}
+
+/// The recap prompt: the file, and its changes against git HEAD, or else its last commit (WORK-12).
+fn recap_prompt(path: &std::path::Path, input: &RecapInput) -> String {
+    let mut prompt = String::from(RECAP_PROMPT);
+    prompt.push_str(&format!("File: {}\n--- file ---\n{}\n", path.display(), input.text));
+    let d = input.head.as_deref().map(|h| delta::unified(h, &input.text, &input.rel)).unwrap_or_default();
+    match (&input.head, &input.commit) {
+        (Some(_), _) if !d.trim().is_empty() => prompt.push_str(&format!("{GIT_CHANGES}\n{d}\n")),
+        (Some(_), Some(c)) => prompt.push_str(&format!("{LAST_COMMIT}\n{c}\n")),
+        _ => prompt.push_str("--- the file is not in git yet ---\n"),
+    }
+    prompt
 }

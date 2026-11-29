@@ -238,15 +238,12 @@ impl Files {
         }
     }
 
-    /// The editor saved the file: it is the open document. A note in a worktree is not in the
-    /// notes of the store (FILES-49).
-    /// The document `path` has the text `body` since `at`: zendo asked for its write. It is the
-    /// open document now.
-    pub fn saved(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
+    /// The document `path` has the text `body` since `at`: zendo asked for its write. The open
+    /// document stays. A note in a worktree is not in the notes of the store (FILES-49).
+    pub fn has_text(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
         if !path.starts_with(&self.store.dir) && !self.extra.contains(&path) {
             self.extra.push(path.clone());
         }
-        self.as_is = self.as_is.take().filter(|p| *p == path);
         let note = Note::of(&path, body.to_string(), at);
         let notes = self.notes.edit();
         match notes.iter_mut().find(|n| n.path == path) {
@@ -255,13 +252,25 @@ impl Files {
         }
         notes.sort_by_key(|n| std::cmp::Reverse(n.modified));
         self.fill_notes_view(self.today);
+    }
+
+    /// The editor saved the document `path` with the text `body`: it is the open document.
+    pub fn saved(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
+        self.has_text(path.clone(), body, at);
+        self.as_is = self.as_is.take().filter(|p| *p == path);
         self.current = Some(path);
     }
 
     /// The text of the document `path` as the model knows its file, without the new lines at
     /// its end; none: the model knows no file.
     pub fn text_of(&self, path: &Path) -> Option<String> {
-        self.notes().iter().find(|n| n.path == path).map(|n| n.body.trim_end_matches('\n').to_string())
+        self.body_of(path).map(|body| body.trim_end_matches('\n').to_string())
+    }
+
+    /// The whole text of the document `path` as the model knows its file: a note, or a file that
+    /// was open in this run.
+    pub fn body_of(&self, path: &Path) -> Option<&str> {
+        self.notes().iter().find(|n| n.path == path).map(|n| n.body.as_str())
     }
 
     /// The float and the screen behind it each have an open document, or none, and its mark

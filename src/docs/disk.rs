@@ -106,3 +106,53 @@ pub fn read(source: &Source) -> Option<String> {
         Source::Main { root, doc } => show(root, format!("main:{doc}")),
     }
 }
+
+/// The last commit that changed the file `rel`, from the root: its id, date, message and diff,
+/// at most `max` chars. A file of a worktree: the branch of the worktree (FILES-34).
+pub fn last_commit(root: &Path, rel: &str, max: usize) -> Option<String> {
+    let (dir, rel) = match worktree::split(rel) {
+        Some((wt, rest)) => (root.join(wt), rest),
+        None => (root.to_path_buf(), rel),
+    };
+    let out = std::process::Command::new("git")
+        .args(["log", "-1", "--date=short", "--format=%h %ad %s%n%b", "-p", "--", rel])
+        .current_dir(dir)
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    (out.status.success() && !text.trim().is_empty()).then(|| text.chars().take(max).collect())
+}
+
+/// The longest text of a commit in the input of a recap.
+const COMMIT_MAX: usize = 8000;
+
+/// What a recap of a file needs from the disk and from git.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RecapInput {
+    /// The path of the file, from the root.
+    pub rel: String,
+    pub text: String,
+    /// The file in git HEAD; none: git does not have it.
+    pub head: Option<String>,
+    /// The last commit that changed the file.
+    pub commit: Option<String>,
+}
+
+/// The input for the recap of the first file of `candidates` that needs one. A candidate is a
+/// path from `root` and the hash of the text that its recap is of. With `auto`, a file without
+/// text and a file whose recap is of its text need none.
+pub fn recap_input(root: &Path, candidates: &[(String, Option<String>)], auto: bool, hash: impl Fn(&str) -> String) -> Option<RecapInput> {
+    let needs = |text: &str, of: &Option<String>| !auto || (!text.trim().is_empty() && of.as_deref() != Some(hash(text).as_str()));
+    let (rel, text) = candidates.iter().find_map(|(rel, of)| {
+        let text = std::fs::read_to_string(root.join(rel)).ok()?;
+        needs(&text, of).then(|| (rel.clone(), text))
+    })?;
+    let head = read(&Source::Head { root: root.to_path_buf(), rel: rel.clone() });
+    let commit = head.as_ref().and_then(|_| last_commit(root, &rel, COMMIT_MAX));
+    Some(RecapInput { rel, text, head, commit })
+}
+
+#[cfg(test)]
+#[path = "disk_tests.rs"]
+mod tests;

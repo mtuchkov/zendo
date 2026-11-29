@@ -1,6 +1,6 @@
 //! The work on a document: the delta and its base, the visit that counts, and the jobs that the
 //! agent does in the background: recaps and reviews (ADR 0008). The work does not see the app.
-use super::{AUTO_PER_HOUR, At, Base, ENGAGED, IDLE, Latest, RecapJob, Ticket, Visit};
+use super::{AUTO_PER_HOUR, AUTO_REST, At, Base, ENGAGED, IDLE, Latest, RecapJob, Ticket, Visit};
 use crate::agent::work::{Review, Reviews};
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -16,6 +16,11 @@ pub struct Work {
     job: Option<RecapJob>,
     /// The files whose recap the user asked for.
     queue: VecDeque<String>,
+    /// The runtime reads the input of a recap: of this file, which the user asked for, or of
+    /// the file that needs an automatic one.
+    input: Option<Option<String>>,
+    /// The time of the last answer that no file needs an automatic recap.
+    rested: Option<Instant>,
     reviews: Reviews,
     /// The times of the automatic recaps of the last hour.
     auto: Vec<Instant>,
@@ -143,7 +148,27 @@ impl Work {
 
     /// The agent has no job in the background.
     pub fn free(&self) -> bool {
-        self.job.is_none()
+        self.job.is_none() && self.input.is_none()
+    }
+
+    /// The model asks for the input of a recap: of `asked`, or of an automatic one.
+    pub fn read_input(&mut self, asked: Option<String>) {
+        self.input = Some(asked);
+    }
+
+    /// The input came. The file that the user asked for, when the answer has none to give.
+    pub fn input_read(&mut self) -> Option<String> {
+        self.input.take().flatten()
+    }
+
+    /// The recap of `rel` goes first: its input came while the agent had no time for it.
+    pub fn recap_first(&mut self, rel: String) {
+        self.queue.push_front(rel);
+    }
+
+    /// No file needs an automatic recap now: the model asks again after `AUTO_REST`.
+    pub fn rest(&mut self, now: Instant) {
+        self.rested = Some(now);
     }
 
     pub fn start(&mut self, job: RecapJob) {
@@ -156,7 +181,8 @@ impl Work {
 
     /// A recap of the file is in work, or waits.
     pub fn recap_waits(&self, rel: &str) -> bool {
-        self.job.as_ref().is_some_and(|j| j.rel == rel) || self.queue.iter().any(|r| r == rel)
+        let read = self.input.as_ref().is_some_and(|asked| asked.as_deref() == Some(rel));
+        read || self.job.as_ref().is_some_and(|j| j.rel == rel) || self.queue.iter().any(|r| r == rel)
     }
 
     /// The user asked for a recap of the file.
@@ -181,7 +207,8 @@ impl Work {
     /// An automatic recap can start: the user is idle long enough, and the hour has room.
     pub fn auto_allowed(&mut self, now: Instant) -> bool {
         self.auto.retain(|t| now.saturating_duration_since(*t) < Duration::from_secs(3600));
-        now.saturating_duration_since(self.last_input) >= IDLE && self.auto.len() < AUTO_PER_HOUR
+        let rests = self.rested.is_some_and(|t| now.saturating_duration_since(t) < AUTO_REST);
+        !rests && now.saturating_duration_since(self.last_input) >= IDLE && self.auto.len() < AUTO_PER_HOUR
     }
 
     /// An automatic recap starts now.
