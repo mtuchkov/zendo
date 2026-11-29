@@ -40,29 +40,28 @@ pub fn spawn_input(tx: mpsc::UnboundedSender<Input>) {
     });
 }
 
-/// What the mouse left after the draw: text for the chat, or a copy for the clipboard. True when
-/// there was some, so that the screen draws again.
-fn take_pointer(app: &mut App) -> bool {
-    if let Some(text) = app.pointer.take_to_chat() {
-        app.mouse_to_chat(text);
-        return true;
-    }
-    let Some(text) = app.pointer.take_clip() else { return false };
-    crate::text::select::copy(&text);
-    app.pointer.copied(text.clone());
-    let n = text.chars().count();
-    app.flash(format!("copied {n} character{}", if n == 1 { "" } else { "s" }));
-    true
+/// Ring the bell of the terminal.
+pub fn ring() {
+    sound::ring();
 }
 
 /// An agent process that runs when the loop starts: its handle and its events.
 pub type Live = (crate::agent::AgentHandle, mpsc::UnboundedReceiver<crate::agent::Event>);
 
+/// What the start of the program hands to the loop.
+#[derive(Default)]
+pub struct Start {
+    /// The agent process that the start check left running.
+    pub agent: Option<Live>,
+    /// The check for a newer zendo runs: its answer comes here.
+    pub update: Option<tokio::sync::oneshot::Receiver<Option<String>>>,
+}
+
 pub async fn run(
     term: &mut ratatui::DefaultTerminal,
     app: &mut App,
     keys: &mut mpsc::UnboundedReceiver<Input>,
-    live: Option<Live>,
+    start: Start,
 ) -> Result<()> {
     let mut tick = tokio::time::interval(Duration::from_millis(250));
     // While a button blinks: a frame each 100 ms, 20 shades in each period (ATTN-3).
@@ -72,21 +71,18 @@ pub async fn run(
     app.start_music(crate::music::Output::System);
     app.start_tips();
     let (results_tx, mut results) = mpsc::unbounded_channel();
-    let mut executor = Executor::start(Context::new(app.cfg.root.clone()), results_tx);
+    let mut executor = begin(app, start, results_tx);
     // A service of the runtime has messages: the find panel has results (ADR 0017).
     let served = executor.wake();
     let printed = executor.printed();
-    if let Some((handle, events)) = live {
-        executor.adopt_agent(handle, events);
-    }
     loop {
         term.draw(|f| app.draw(f, clock::now()))?;
         app.drawn_at(Instant::now());
         cursor_shape(app);
-        if std::mem::take(&mut app.attention.bells) > 0 {
-            sound::ring();
-        }
-        if take_pointer(app) {
+        // What the mouse left after the draw: text for the chat, or a copy for the clipboard;
+        // the screen draws again with it.
+        if app.pointer_done() {
+            executor_run(&executor, app.take_out());
             continue;
         }
         if leaves(app, &mut executor, &mut results).await {
@@ -127,6 +123,23 @@ pub async fn run(
             _ = pulse.tick(), if app.attention.blinking() || app.edge_drag().is_some() => send(app, &executor, Msg::Pulse),
         }
     }
+}
+
+/// The executor with its services, and what the start of the program hands over: the agent
+/// process goes to its service, and the answer of the update check comes as a message.
+fn begin(app: &App, start: Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+    let executor = Executor::start(Context::new(app.cfg.root.clone()), results.clone());
+    if let Some((handle, events)) = start.agent {
+        executor.adopt_agent(handle, events);
+    }
+    if let Some(update) = start.update {
+        tokio::spawn(async move {
+            if let Ok(found) = update.await {
+                let _ = results.send(Msg::UpdateFound(found));
+            }
+        });
+    }
+    executor
 }
 
 /// An input event becomes a message with the time at which the input thread read it: the time

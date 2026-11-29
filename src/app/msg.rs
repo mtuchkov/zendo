@@ -33,6 +33,10 @@ pub enum Msg {
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
+    /// The answer of the check for a newer zendo: the newer commit, or none.
+    UpdateFound(Option<String>),
+    /// The user wants the tips, as the config file says.
+    TipsLoaded(bool),
     /// A scan of the process tree: the process of zendo, the processes, and the groups that
     /// the model lists and that are still there.
     Procs { me: u32, procs: Vec<crate::procs::Proc>, exist: Vec<u32> },
@@ -107,6 +111,8 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::WasRead { .. } => "WasRead",
+            Msg::UpdateFound(_) => "UpdateFound",
+            Msg::TipsLoaded(_) => "TipsLoaded",
             Msg::Procs { .. } => "Procs",
             Msg::StopRefused { .. } => "StopRefused",
             Msg::Terms(_) => "Terms",
@@ -147,104 +153,5 @@ impl At {
 
     pub fn today(&self) -> chrono::NaiveDate {
         self.local.date_naive()
-    }
-}
-
-impl App {
-    /// The only way into the state: the message changes it, and the commands that it asks for go
-    /// back to the runtime (MSG-2, COMMAND-6).
-    pub fn update(&mut self, msg: Msg, at: At) -> Vec<Cmd> {
-        self.now = at;
-        self.files.today = at.today();
-        match msg {
-            Msg::Key(key) => self.on_key(key),
-            Msg::Paste(text) => self.on_paste(text),
-            Msg::Mouse(event) => self.on_mouse(event),
-            Msg::Focus(focused) => self.on_focus(focused),
-            Msg::Agent(event) => self.on_agent(event),
-            Msg::Tick => self.tick(),
-            Msg::Found(out) => self.found(out),
-            Msg::FindMeta(metas) => self.find_meta_read(metas),
-            Msg::FindPreview { ticket, note } => drop(self.files.find.preview.resolve(ticket, note.map(|note| *note))),
-            Msg::Pulse => self.edge_scroll(),
-            Msg::Wrote { file, failure } => self.wrote(file, failure),
-            Msg::NoteWritten { path, result } => self.note_written(path, result),
-            Msg::NoteOutside { path, disk } => self.note_outside(path, disk),
-            Msg::NotesLoaded { ticket, notes, gone } => self.notes_loaded(ticket, notes, &gone),
-            Msg::WasRead { why: Why::Peek(other, ticket), text } => self.peeked(other, ticket, text),
-            Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => self.work.head_read(ticket, rel, text),
-            Msg::WasRead { why: Why::Step { place, line }, text } => self.step_read(place, line, text.is_some()),
-            Msg::Procs { me, procs, exist } => self.on_procs(me, &procs, &exist),
-            Msg::StopRefused { pgid, label } => self.stop_refused(pgid, &label),
-            Msg::Terms(news) => {
-                self.cli.news(*news);
-                self.cli_tick();
-            }
-            Msg::Screens(snaps) => self.cli.screens(snaps),
-            Msg::TermFailed { n, error } => self.term_failed(n, &error),
-            Msg::ApiChecked(api) => self.link.set_api(api),
-            Msg::ApiAnswer { question, result } => self.api_answer(question, result),
-            Msg::WorktreeDiff { wt, diff } => self.worktree_diff(wt, diff),
-            Msg::FilesListed { session, files } => self.files_listed(session, files),
-            Msg::FoldersListed { parent, names } => self.files.folders_listed(parent, names),
-            Msg::Clipboard { into, image, text } => self.clipboard(into, image, text),
-            Msg::ChipOpened { session, ticket, label, opened } => self.chip_opened(session, ticket, label, opened),
-            Msg::RecapInput { auto, input } => self.recap_input(auto, input.map(|input| *input)),
-            Msg::DiskSeen(seen) => self.disk_seen(*seen),
-            Msg::StructureLoaded(now) => self.structure_loaded(*now),
-            Msg::FilesMarked(changed) => self.files.mark_changed(changed),
-            Msg::TreeScanned(answer) => {
-                if self.files.tree_scanned(*answer, at.instant) {
-                    self.mark_tree();
-                }
-            }
-            Msg::FileDone { op, result } => self.file_done(op, result),
-            Msg::ConfigSet { setting, failure } => self.config_set(setting, failure),
-            Msg::KeysWritten { word, result } => self.keys_written(word, result),
-        }
-        self.take_out()
-    }
-
-    /// The commands that the state asked for since the last call, those of the files with them.
-    pub fn take_out(&mut self) -> Vec<Cmd> {
-        self.look_for_new_paths();
-        self.ask_folders();
-        self.ask_delta_head();
-        self.out.append(&mut self.files.asks);
-        self.out.append(&mut self.link.take_out());
-        self.out.append(&mut self.cli.take_out());
-        std::mem::take(&mut self.out)
-    }
-
-    /// FAIL-1: a write of a file of zendo that fails shows once, until a write passes again.
-    fn wrote(&mut self, file: Own, failure: Option<String>) {
-        let failed = failure.is_some();
-        let name = match file {
-            Own::State => "the state of zendo",
-            Own::Logs => "the undo history",
-        };
-        if let Some(error) = failure.filter(|_| !self.write_failed.contains(&file)) {
-            self.flash(format!("{name} is not saved: {error}"));
-        }
-        self.write_failed.retain(|f| *f != file);
-        if failed {
-            self.write_failed.push(file);
-        }
-    }
-
-    /// The status bar says what the button changed, and whether the config has it (CMD-19).
-    fn config_set(&mut self, setting: Setting, failure: Option<String>) {
-        let word = match &setting {
-            Setting::Sound(on) => format!("sound {}", if *on { "on" } else { "off" }),
-            Setting::Music { word, .. } => word.clone(),
-            Setting::TipsOff => match failure {
-                Some(error) => return self.flash(format!("tips: not saved: {error}")),
-                None => return,
-            },
-        };
-        match failure {
-            None => self.flash(word),
-            Some(error) => self.flash(format!("{word}; not saved: {error}")),
-        }
     }
 }

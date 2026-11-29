@@ -78,6 +78,10 @@ impl Driver {
     fn perform(&mut self, commands: Vec<Cmd>, at: At) {
         let mut waiting: VecDeque<Cmd> = commands.into();
         while let Some(command) = waiting.pop_front() {
+            // A test rings no bell and does not change the clipboard of the machine.
+            if matches!(command, Cmd::Ring | Cmd::Copy(_)) {
+                continue;
+            }
             if let Cmd::WatchProcs { wanted, groups } = command {
                 // As the scanner of the program: the first scan comes a second after the core
                 // wanted it.
@@ -244,6 +248,7 @@ settled! {
     fn reload_after_agent(&mut self);
     fn scan_tree(&mut self);
     fn load_structure(&mut self);
+    fn start_tips(&mut self);
 }
 
 /// A test reads the state as the user sees it, and sets up a state that no key reaches.

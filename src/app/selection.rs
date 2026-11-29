@@ -63,6 +63,21 @@ impl App {
         format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1)
     }
 
+    /// What the mouse left after the draw: text for the chat, or a copy for the clipboard, which
+    /// the runtime writes. True when there was some: the screen draws again.
+    pub fn pointer_done(&mut self) -> bool {
+        if let Some(text) = self.pointer.take_to_chat() {
+            self.mouse_to_chat(text);
+            return true;
+        }
+        let Some(text) = self.pointer.take_clip() else { return false };
+        self.out.push(Cmd::Copy(text.clone()));
+        let n = text.chars().count();
+        self.pointer.copied(text);
+        self.flash(format!("copied {n} character{}", if n == 1 { "" } else { "s" }));
+        true
+    }
+
     /// Alt and a drag of the mouse: the text goes to the chat input as a chip, with where it comes
     /// from, and the focus goes to the input (PANES-44).
     pub fn mouse_to_chat(&mut self, text: String) {

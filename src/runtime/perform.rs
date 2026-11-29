@@ -28,56 +28,19 @@ impl Default for Context {
     }
 }
 
+/// Does one command: each group takes its commands and gives the others back.
 pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
-    match command {
+    writes(command, context).or_else(|command| reads(*command, context)).or_else(|command| system(*command, context)).unwrap_or_default()
+}
+
+/// The commands that change a file: of zendo itself, a document, the config.
+fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
+    Ok(match command {
         Cmd::Write { file, text } => {
             let failure = write_own(&context.root, file, &text).err().map(|error| error.to_string());
             vec![Msg::Wrote { file, failure }]
         }
         Cmd::WriteNote { path, body, base } => vec![write_note(path, body, base)],
-        Cmd::LoadNotes { ticket, dir, extra } => {
-            let (notes, gone) = load_notes(&dir, &extra);
-            vec![Msg::NotesLoaded { ticket, notes, gone }]
-        }
-        Cmd::Read { why, source } => vec![Msg::WasRead { why, text: crate::docs::disk::read(&source) }],
-        // The find service of the runtime takes these; without it there is no answer.
-        Cmd::Find(_) => Vec::new(),
-        Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
-        Cmd::FindPreview { ticket, path } => vec![Msg::FindPreview { ticket, note: crate::docs::notes::load(&path).ok().map(Box::new) }],
-        // The services of the runtime take these; without them there is no answer.
-        Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::WatchProcs { .. } => Vec::new(),
-        Cmd::StopGroup { pgid, force, label } => stop_group(&context.root, pgid, force, label),
-        Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
-        Cmd::AskApi { api, question, prompt, image } => {
-            let result = crate::agent::api::ask(&api, &prompt, image.as_deref());
-            vec![Msg::ApiAnswer { question, result }]
-        }
-        Cmd::WorktreeDiff { root, wt } => {
-            let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX);
-            vec![Msg::WorktreeDiff { wt, diff }]
-        }
-        Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: crate::docs::disk::repo_files(&root) }],
-        Cmd::ListFolders { root, parent } => {
-            let names = crate::docs::disk::folders_in(&root, &parent);
-            vec![Msg::FoldersListed { parent, names }]
-        }
-        Cmd::ReadClipboard { into } => {
-            let image = (into == crate::app::PasteInto::Chat).then(crate::text::select::paste_image).flatten();
-            let text = image.is_none().then(crate::text::select::paste).flatten();
-            vec![Msg::Clipboard { into, image, text }]
-        }
-        Cmd::OpenChip { session, ticket, label, path, image } => {
-            let opened = crate::docs::disk::open_chip(&path, image, context.opener);
-            vec![Msg::ChipOpened { session, ticket, label, opened }]
-        }
-        Cmd::RecapInput { root, candidates, auto } => {
-            let input = crate::docs::disk::recap_input(&root, &candidates, auto, crate::setup::state::hash);
-            vec![Msg::RecapInput { auto, input: input.map(Box::new) }]
-        }
-        Cmd::LookAtDisk(look) => vec![Msg::DiskSeen(Box::new(crate::docs::disk::look(&look)))],
-        Cmd::LoadStructure { root } => vec![Msg::StructureLoaded(Box::new(crate::docs::disk::load_structure(&root)))],
-        Cmd::HashFiles { root, known } => vec![Msg::FilesMarked(crate::docs::disk::changed_files(&root, &known))],
-        Cmd::ScanTree(scan) => vec![Msg::TreeScanned(Box::new(crate::docs::tree::perform(scan)))],
         Cmd::File(op) => {
             let result = file_op(&op);
             vec![Msg::FileDone { op, result }]
@@ -90,7 +53,74 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             let result = config::write_keys(&config, target.pane, target.action, &keys).map(|path| Box::new(keys_now(&config, path)));
             vec![Msg::KeysWritten { word, result }]
         }
-    }
+        other => return Err(Box::new(other)),
+    })
+}
+
+/// The commands that read the disk or git.
+fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
+    use crate::docs::disk;
+    Ok(match command {
+        Cmd::LoadNotes { ticket, dir, extra } => {
+            let (notes, gone) = load_notes(&dir, &extra);
+            vec![Msg::NotesLoaded { ticket, notes, gone }]
+        }
+        Cmd::Read { why, source } => vec![Msg::WasRead { why, text: disk::read(&source) }],
+        Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
+        Cmd::FindPreview { ticket, path } => vec![Msg::FindPreview { ticket, note: crate::docs::notes::load(&path).ok().map(Box::new) }],
+        Cmd::LoadTips { config } => vec![Msg::TipsLoaded(UserConfig::load_from(&config).tips != Some(false))],
+        Cmd::WorktreeDiff { root, wt } => {
+            let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX);
+            vec![Msg::WorktreeDiff { wt, diff }]
+        }
+        Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
+        Cmd::ListFolders { root, parent } => {
+            let names = disk::folders_in(&root, &parent);
+            vec![Msg::FoldersListed { parent, names }]
+        }
+        Cmd::OpenChip { session, ticket, label, path, image } => {
+            let opened = disk::open_chip(&path, image, context.opener);
+            vec![Msg::ChipOpened { session, ticket, label, opened }]
+        }
+        Cmd::RecapInput { root, candidates, auto } => {
+            let input = disk::recap_input(&root, &candidates, auto, crate::setup::state::hash);
+            vec![Msg::RecapInput { auto, input: input.map(Box::new) }]
+        }
+        Cmd::LookAtDisk(look) => vec![Msg::DiskSeen(Box::new(disk::look(&look)))],
+        Cmd::LoadStructure { root } => vec![Msg::StructureLoaded(Box::new(disk::load_structure(&root)))],
+        Cmd::HashFiles { root, known } => vec![Msg::FilesMarked(disk::changed_files(&root, &known))],
+        Cmd::ScanTree(scan) => vec![Msg::TreeScanned(Box::new(crate::docs::tree::perform(scan)))],
+        other => return Err(Box::new(other)),
+    })
+}
+
+/// The commands for the system around zendo: the clipboard, the bell, the light model, the
+/// signals. The commands of the services have no answer here: the services of the runtime take
+/// them before.
+fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
+    Ok(match command {
+        Cmd::Find(_) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::WatchProcs { .. } => Vec::new(),
+        Cmd::Copy(text) => {
+            crate::text::select::copy(&text);
+            Vec::new()
+        }
+        Cmd::Ring => {
+            crate::tui::ring();
+            Vec::new()
+        }
+        Cmd::ReadClipboard { into } => {
+            let image = (into == crate::app::PasteInto::Chat).then(crate::text::select::paste_image).flatten();
+            let text = image.is_none().then(crate::text::select::paste).flatten();
+            vec![Msg::Clipboard { into, image, text }]
+        }
+        Cmd::StopGroup { pgid, force, label } => stop_group(&context.root, pgid, force, label),
+        Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
+        Cmd::AskApi { api, question, prompt, image } => {
+            let result = crate::agent::api::ask(&api, &prompt, image.as_deref());
+            vec![Msg::ApiAnswer { question, result }]
+        }
+        other => return Err(Box::new(other)),
+    })
 }
 
 /// A file of zendo in `.zendo`: to a file beside it first, so that a stop leaves the old one whole.

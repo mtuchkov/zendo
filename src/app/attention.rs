@@ -13,7 +13,7 @@ pub struct Attention {
     pub config: PathBuf,
     /// The terminal has the focus; without focus events, always (ATTN-11).
     pub focused: bool,
-    /// The bells to ring after the next frame.
+    /// The bells that zendo rang.
     pub bells: usize,
     /// For each session slot: since when its button blinks.
     blink: Vec<Option<Instant>>,
@@ -96,6 +96,7 @@ impl App {
         // While the music plays, the call is a chime in the music (LOFI-13).
         if self.attention.sound && !self.music.chime() {
             self.attention.bells += 1;
+            self.out.push(Cmd::Ring);
         }
         self.attention.start(n, self.now.instant);
     }
