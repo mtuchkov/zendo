@@ -17,6 +17,12 @@ pub enum Cmd {
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
+    /// Put the text on the clipboard of the system.
+    Copy(String),
+    /// Ring the bell of the terminal (ATTN-1).
+    Ring,
+    /// Read from the config file whether the user wants the tips (TIPS-7).
+    LoadTips { config: PathBuf },
     /// The scans of the process tree: whether they are wanted now, and the groups whose end
     /// the model waits for (ADR 0023).
     WatchProcs { wanted: bool, groups: Vec<u32> },
@@ -187,7 +193,9 @@ impl Cmd {
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } => false,
             Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
-            Cmd::Term(_) | Cmd::WatchProcs { .. } => false,
+            Cmd::Term(_) | Cmd::WatchProcs { .. } | Cmd::Ring | Cmd::LoadTips { .. } => false,
+            // The last copy is the one that the clipboard keeps.
+            Cmd::Copy(_) => true,
             // The signals of a quit go out before the program ends.
             Cmd::StopGroup { .. } => true,
             Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::CheckApi(_) | Cmd::AskApi { .. } | Cmd::WorktreeDiff { .. } => false,

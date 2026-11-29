@@ -11,6 +11,7 @@ mod branch;
 mod chat;
 mod cmd;
 mod msg;
+mod step;
 mod chat_keys;
 mod chat_pane;
 mod count;

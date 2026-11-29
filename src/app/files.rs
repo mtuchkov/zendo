@@ -220,10 +220,6 @@ impl App {
         self.music_tick();
         self.tips_tick();
         self.peek_tick();
-        // CMD-11: the message names no commit and no key; the top line has the button.
-        if self.update.poll().is_some() {
-            self.flash("a new version of zendo is available".to_string());
-        }
         self.telemetry.tick(self.now.instant);
         self.background_tick();
         self.check_disk();

@@ -1,7 +1,6 @@
 //! The tips (docs/zendo/tips.md): the tip menu at start, after the music question at the first
 //! start, and a tip in the status bar.
 use super::*;
-use crate::setup::config::UserConfig;
 use std::path::PathBuf;
 
 /// The tips of zendo (TIPS-2).
@@ -39,7 +38,12 @@ impl Tips {
 impl App {
     /// The start: the tip menu comes unless the config has `tips = false` (TIPS-1, TIPS-7).
     pub fn start_tips(&mut self) {
-        self.tips.pending = UserConfig::load_from(&self.tips.config).tips != Some(false);
+        self.out.push(Cmd::LoadTips { config: self.tips.config.clone() });
+    }
+
+    /// The config file says whether the user wants the tips.
+    pub(crate) fn tips_loaded(&mut self, wanted: bool) {
+        self.tips.pending = wanted;
         self.tips_tick();
     }
 

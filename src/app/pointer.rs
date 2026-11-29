@@ -131,7 +131,7 @@ impl Pointer {
         if fast { 1 } else { 3 }
     }
 
-    /// Text for the clipboard: the event loop takes it.
+    /// Text for the clipboard: the step after the draw takes it.
     pub fn copy(&mut self, text: String) {
         self.clip = Some(text);
     }

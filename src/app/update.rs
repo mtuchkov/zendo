@@ -1,36 +1,20 @@
-//! A newer zendo: the check that runs at the start, what it found, and the upgrade at the quit
-//! (ADR 0008).
-use tokio::sync::oneshot::{Receiver, error::TryRecvError};
+//! A newer zendo: what the check of the start found, and the upgrade at the quit (ADR 0008).
+//! The runtime runs the check; its answer comes as a message.
 
 #[derive(Default)]
 pub struct Update {
     /// A newer commit on main (short sha), found on start.
     latest: Option<String>,
-    rx: Option<Receiver<Option<String>>>,
     /// Quit, upgrade, and start again.
     now: bool,
 }
 
 impl Update {
-    /// The check runs: its answer comes through `rx`.
-    pub fn watch(&mut self, rx: Receiver<Option<String>>) {
-        self.rx = Some(rx);
-    }
-
-    /// The answer of the check, once: the newer commit that it found.
-    pub fn poll(&mut self) -> Option<String> {
-        match self.rx.as_mut()?.try_recv() {
-            Ok(found) => {
-                self.rx = None;
-                self.latest = found.clone().or(self.latest.take());
-                found
-            }
-            Err(TryRecvError::Closed) => {
-                self.rx = None;
-                None
-            }
-            Err(TryRecvError::Empty) => None,
-        }
+    /// The answer of the check: the newer commit that it found, or none. True when it found one.
+    pub fn found(&mut self, found: Option<String>) -> bool {
+        let newer = found.is_some();
+        self.latest = found.or(self.latest.take());
+        newer
     }
 
     pub fn latest(&self) -> Option<&String> {
