@@ -64,6 +64,9 @@ Until that step, each conflict gets the choice between the two versions.
 | WRITE-12 | Unwanted | If the file of a document with unsaved changes changes on the disk, and OT can move the unsaved text over the change, then the system shall merge the two and shall ask no question. | User, 2026-11-21; UNDO-13 |
 | WRITE-18 | Unwanted | If the unsaved text of a document and a change of its file on the disk conflict, then the system shall lose neither text, and the user shall decide. | User, 2026-11-21 |
 | WRITE-26 | State | While a file has a `name~` that is not reconciled, from a conflict or from a write that did not end, the system shall not write that file. | User, 2026-11-21 |
+| WRITE-27 | Unwanted | If a file has a backup `name~` and neither of the two holds valid content, then the system shall show a failure that names the backup and the step for the user, and shall write and delete neither file. | User, 2026-11-28 |
+| WRITE-28 | Event | When the file changes while the failure of WRITE-27 shows, the system shall look at the file and its backup again as at the start. | User, 2026-11-28 |
+| WRITE-29 | Unwanted | If the file or its backup does not hold the version that the conflict showed when the user chooses, then the system shall change neither file and shall show the conflict again. | User, 2026-11-28 |
 
 ### Acceptance tests
 

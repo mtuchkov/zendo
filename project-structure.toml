@@ -120,6 +120,10 @@ path = "docs/zendo/internals/file-writes"
 about = "The writes of user data: file-writes.md is the parent; its children are the file that a different program changes, and the conflicts with unsaved text."
 
 [[entry]]
+path = "docs/zendo/tea-demo"
+about = "The tea demo, `zendo tea-demo`: tea-demo.md is the parent; its child names the test of each rule that the demo keeps."
+
+[[entry]]
 path = "docs/zendo/internals/document"
 about = "The document: document.md is the parent; its children are the open, edit and parse, and the annotations."
 

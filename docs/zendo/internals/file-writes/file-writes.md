@@ -32,8 +32,6 @@ parallel can finish in any order, and the disk can have B. So each path has its 
 write runs, and of the waiting requests only the last one stays. A was written, B and C waited:
 the runtime writes C and skips B.
 
-Until a write is complete, the status bar shows it.
-
 ## How a file is written
 
 1. The executor copies the file to a backup, `name~`.
@@ -45,19 +43,13 @@ Until a write is complete, the status bar shows it.
 A write changes only the content of the one file that its command names (FAIL-3). The file keeps
 its identity: its links, its owner and its permissions stay, and a watcher of the file sees the
 change. The cost: a reader can see a partial file during the write, and the backup
-stays on the disk if zendo stops during the write. That backup is not lost: zendo uses it for the
-reconcile at the recovery (User, 2026-11-21).
+stays on the disk if zendo stops during the write. The recovery uses that backup
+(User, 2026-11-21).
 
 ## A failure, the saved state, the exit
 
-If a write fails, the model keeps the data marked as not saved. The text stays in the editor, and
-the user can try again.
-
-The saved part of the model has a version. When the version changes, the runtime writes the file
-after a small delay, so that ten changes in sequence give one write.
-
-When the user exits, the runtime completes the waiting writes, with a time limit. During this
-time, the screen draws and shows "saving…".
+A write that fails loses no text (WRITE-3). Ten changes in sequence give one write (WRITE-9). The
+exit waits for the writes, and the screen shows "saving…" (WRITE-7).
 
 ## Architecturally significant requirements
 
@@ -67,9 +59,9 @@ time, the screen draws and shows "saving…".
 | WRITE-2 | State | While a write of a path runs, the runtime shall keep only the last new request for that path, and shall write it when the running write ends. | User, 2026-11-20 |
 | WRITE-3 | Unwanted | If a write fails, then the runtime shall send the message of the failure, the model shall keep the data marked as not saved, and the status bar shall show the failure. | User, 2026-11-20; FAIL-1 |
 | WRITE-4 | State | While a write runs or waits, the status bar shall show it. | User, 2026-11-20 |
-| WRITE-5 | Ubiquitous | A write shall keep the identity of the file: its links, its owner and its permissions. | User, 2026-11-20 |
+| WRITE-5 | Ubiquitous | A write shall keep the identity of the file: its links, its owner and its permissions; its backup shall have the permissions of the file. | User, 2026-11-20; User, 2026-11-28 |
 | WRITE-6 | Unwanted | If the write of the new content fails, then the executor shall restore the file from its backup. | User, 2026-11-20; FAIL-2 |
-| WRITE-7 | Event | When the user exits, the runtime shall complete the waiting writes, with a time limit, and the screen shall draw during that time. | User, 2026-11-20 |
+| WRITE-7 | Event | When the user exits, the runtime shall complete the waiting writes, with a time limit, and the screen shall draw during that time; a waiting write is a write in the queue, a version that is not saved, also after a write that failed, which gets one more try, and the write of a choice in a conflict. | User, 2026-11-20; User, 2026-11-28 |
 
 ### Acceptance tests
 
@@ -110,6 +102,8 @@ time, the screen draws and shows "saving…".
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
 | WRITE-8 | Event | When the executor writes a file, it shall copy the file to the backup `name~`, write the new content in place and to the disk, and then delete the backup. | User, 2026-11-20 |
+| WRITE-30 | Ubiquitous | A write shall remove only the backup that it made. | User, 2026-11-28 |
 | WRITE-9 | Ubiquitous | The saved part of the model shall have a version; when the version changes, the runtime shall write the file after a debounce, and no component shall start the save. | User, 2026-11-20 |
+| WRITE-32 | Ubiquitous | A change that only fits loaded data to the screen shall not count as a change of the saved part of the model. | User, 2026-11-28 |
 | WRITE-23 | Event | When zendo finds the backup `name~` of a write that did not end, the system shall reconcile the file and the backup as the two versions of a conflict (WRITE-18 to WRITE-20). | User, 2026-11-21 |
 | WRITE-24 | Ubiquitous | The file tree, find, the git status and the watch of the folder shall not show a backup `name~`, and shall not take it as a change from outside. | User, 2026-11-21 |

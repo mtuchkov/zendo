@@ -73,4 +73,4 @@ gives the same defect on another computer.
 | -- | ------- | ----------- | ------ |
 | MSG-5 | Ubiquitous | The messages shall be one enum, so that the enum lists each event that can change the state. | User, 2026-11-20 |
 | MSG-6 | Ubiquitous | A message shall hold data only: no function, no handle and no channel. | User, 2026-11-20 |
-| MSG-7 | Unwanted | If an operation of the runtime fails, then the failure shall come to the core as a message, as each other event does. | User, 2026-11-20 |
+| MSG-7 | Unwanted | If an operation of the runtime or a source fails, then the failure shall come to the core as a message, as each other event does. | User, 2026-11-20; User, 2026-11-28 |

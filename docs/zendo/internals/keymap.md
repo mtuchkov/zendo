@@ -101,3 +101,4 @@ comparison in `update`.
 | KEYMAP-8 | Ubiquitous | A sequence of keys with time shall be state of its panel in the model, and `update` shall compare the time of the key message with the time of the last key. | User, 2026-11-20 |
 | KEYMAP-9 | Unwanted | If something must occur at the end of a pause, with no new key, then a timer message shall do it. | User, 2026-11-20 |
 | KEYMAP-10 | Unwanted | If the keymap gives a printable symbol to a global action, and no key with `ctrl` or `alt` for the panels that take text, then the system shall keep the default keys of that action and tell the user (PANES-19). | Design |
+| KEYMAP-11 | Ubiquitous | Each name of a key on the screen shall come from the keymap. | User, 2026-11-28 |

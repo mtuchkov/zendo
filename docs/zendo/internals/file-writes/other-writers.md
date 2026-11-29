@@ -71,6 +71,8 @@ for them, only the check of the hash remains.
 | -- | ------- | ----------- | ------ |
 | WRITE-13 | Event | When the core reads a file, the model shall keep the hash of the file on the disk as the base, and each write command of that file shall hold the base. | User, 2026-11-20 |
 | WRITE-14 | Event | When a write of zendo ends, the model shall set the base to the hash of the written content, so that the event about that write changes nothing. | User, 2026-11-20 |
+| WRITE-31 | Event | When a write of zendo ends, the core shall take each read of that file that started earlier as old, and shall read the file again. | User, 2026-11-28 |
+| WRITE-33 | Unwanted | If the first read of a file fails, then the system shall show the reason and shall not write that file until a read of it succeeds. | User, 2026-11-29 |
 | WRITE-15 | Ubiquitous | The executor shall read the hash of the file again directly before each write. | User, 2026-11-20 |
 | WRITE-16 | Ubiquitous | The subscription to a file shall watch the folder of the file, so that it sees a file that a rename replaced. | User, 2026-11-20 |
 | WRITE-17 | Ubiquitous | An advisory lock shall prevent two zendo processes from writing one file at the same time. | User, 2026-11-20 |

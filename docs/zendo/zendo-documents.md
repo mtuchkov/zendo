@@ -67,3 +67,4 @@ part of zendo.
 | [Responsiveness of actions](responsiveness.md) | The time that the user waits for the result of each action, measured in one place |
 | [Telemetry log](telemetry.md)                | The events of the actions in rolling files in the data folder, for a later analytics service |
 | [Internals of the TUI](internals/internals.md) | The core and the runtime of the TUI: one specification for each chapter of the zendo book |
+| [The tea demo](tea-demo/tea-demo.md)                 | `zendo tea-demo`: the example of the architecture of the book |

@@ -81,6 +81,7 @@ its own setting (CMD-17).
 | FAIL-5 | Unwanted   | If a dependency that holds user data is not valid, then the system shall not write values that it did not read from the dependency in place of its content. | Design |
 | FAIL-6 | Ubiquitous | The message of a failure shall name the dependency and, where one exists, the command or the key that fixes it. | Design |
 | FAIL-7 | Unwanted   | If zendo stops during a write of user data, then the backup of the write shall stay beside the file, with the content that the file had before the write. | User, 2026-11-21 |
+| FAIL-8 | Unwanted | If the TUI ends by an error or a panic, then the system shall give the terminal back as it got it, before it prints the failure. | User, 2026-11-28 |
 
 Tests that verify detailed requirements: `offline_clears_when_the_network_comes_back` (FAIL-4),
 `a_saved_setting_changes_one_line` (FAIL-5); `a_link_stays_a_link`,

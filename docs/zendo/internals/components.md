@@ -6,7 +6,7 @@ parent: "internals.md"
 prev: "layout-and-mouse.md"
 next: "active-panel-and-overlays.md"
 level: "the division of the model into components, their isolation, and the messages between them through the parent"
-note: "Draft from the chapter Components of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "Draft from the chapter Components of the zendo book, the target architecture (User, 2026-11-20). COMP-9 and COMP-10 come from the decision of the user of 2026-11-21 on the nesting of the components of the tea demo. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
 ---
 
 # Components
@@ -43,14 +43,17 @@ wraps the result in `Msg::Tree(..)`, and the result goes to the tree.
 
 **A balanced tree.** Each level of depth costs one more wrapper for each message. Components that
 often send messages to each other go under the same parent, so that an out-message goes only to
-the nearest common parent, not to the root.
+the nearest common parent, not to the root. A parent is of one of two kinds. A parent with a rule
+across its children, such as their number or their order, holds that rule; it is always needed. A
+parent that only passes messages is a cost, added only to keep out-messages away from the root or
+to take related children off a parent with too many (User, 2026-11-21).
 
 ## Architecturally significant requirements
 
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
 | COMP-1 | Ubiquitous | The model shall be a tree of components, and each component shall have its own model, messages, `update` and `view`. | User, 2026-11-20 |
-| COMP-2 | Ubiquitous | A component shall not read and shall not change the model of a different component. | User, 2026-11-20 |
+| COMP-2 | Ubiquitous | A component shall not read and shall not change the model of a different component, and shall not name a type of its parent or of a sibling. | User, 2026-11-20; User, 2026-11-28 |
 | COMP-3 | Event | When an action in a component needs a change in a different component, the component shall return an out-message to its parent, and the parent shall decide which messages its other children get. | User, 2026-11-20 |
 | COMP-4 | Ubiquitous | A component shall be testable alone: a test shall give its model and a message, and shall check its model, its commands and its out-messages, with no other component. | User, 2026-11-20 |
 
@@ -81,6 +84,9 @@ the nearest common parent, not to the root.
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
 | COMP-5 | Ubiquitous | The message of a parent shall wrap the message of each child, and `update` of the parent shall give the content to that child and do nothing more with it. | User, 2026-11-20 |
-| COMP-6 | Event | When a command of a component ends, the parent shall wrap the result as a message of that component, so that the result comes to the component that asked. | User, 2026-11-20 |
+| COMP-6 | Event | When a command of a component ends, the runtime shall give the result as a message of that component and shall not know where the component is in the tree, and the parent shall wrap the result, so that it comes to the component that asked. | User, 2026-11-20; User, 2026-11-28 |
 | COMP-7 | Ubiquitous | The links between components shall be only in the code of their nearest common parent. | User, 2026-11-20 |
 | COMP-8 | Ubiquitous | Components that send out-messages to each other shall have the same parent, so that no out-message goes through the root for two components of one group. | User, 2026-11-20 |
+| COMP-9 | Optional | Where a rule holds across children, such as their number, their order or their common source, their parent shall hold that rule and its state, and only the parent shall change it. | User, 2026-11-21 |
+| COMP-10 | Ubiquitous | A parent that only passes messages between its children shall be added only when it keeps their out-messages away from the root, or when the parent above it has too many children. | User, 2026-11-21 |
+| COMP-11 | Ubiquitous | A parent shall change a child component only with a message to the `update` of the child. | User, 2026-11-28 |

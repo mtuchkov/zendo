@@ -58,6 +58,7 @@ children:
   - "fonts-recipe-format.md"
   - "failures.md"
   - "responsiveness.md"
+  - "tea-demo/tea-demo.md"
   - "telemetry.md"
   - "internals/internals.md"
 level: "what zendo is, its parts, and the qualities that hold for all parts"

@@ -44,6 +44,10 @@ The project structure is the set of top-level folders, the folders of `docs/`, a
 
 - The agent shall limit each architecture or design document that it writes or revises to two pages,
   about 1,000 words.
+- `tests/doc_limits.rs` checks in `cargo test` the documents of `docs/zendo` and `docs/milestones`:
+  at most 1,000 words after the front matter, and each requirement starts with the word of its
+  pattern. The gaps that exist are counted in `tests/doc-limits-baseline.toml`; WHEN the agent
+  closes a gap, the agent shall lower the number in the same commit.
 - The agent may split a document by topic into sibling documents. If a document does not fit into
   two pages, then the agent shall keep in it only content of one level of detail and shall move more
   detailed content into child documents (the Keep the Altitude rule).

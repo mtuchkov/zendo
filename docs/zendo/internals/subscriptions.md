@@ -82,3 +82,4 @@ frames ([VIEW-9](view.md)).
 | SUB-7 | Ubiquitous | The runtime shall put an event of a source into the message queue and shall not wait until a component handles it. | User, 2026-11-20 |
 | SUB-8 | Ubiquitous | The runtime shall keep the channels of the sources. | User, 2026-11-20 |
 | SUB-9 | Ubiquitous | An animation shall not be a subscription. | User, 2026-11-20 |
+| SUB-10 | Ubiquitous | The start and the stop of a source shall not block the UI loop. | User, 2026-11-28 |

@@ -1,9 +1,9 @@
 ---
 review:
-  date: "2026-11-21"
+  date: "2026-11-29"
   passes: 1
   result: "pass"
-  hash: "sha256:45be174ef6ac50c73f70f282028399f8603ba5ac441eea56a2edd5276992c042"
+  hash: "sha256:9f175108e4788a545c44f4ca1831046e1191000a1a29cfaf8383a1cb526a8848"
 ---
 # Chapter 6: Layout and the mouse
 
@@ -49,7 +49,7 @@ element that the user sees. When a click comes at the point (x, y), the runtime 
 sends the message of its element to `update`. The core gets `Msg::Music(Toggle)` and does not know
 the coordinates.
 
-A modal overlay draws an invisible background on all of the screen, with its own message for a
+A modal overlay draws a dimming background on all of the screen, with its own message for a
 click outside.
 
 For text, where the exact position is important, the element does not give a finished message. It

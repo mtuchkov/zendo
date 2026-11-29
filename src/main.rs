@@ -179,6 +179,8 @@ async fn main() -> Result<()> {
     if let Some(code) = board_watch()? {
         std::process::exit(code);
     }
+    // TEA-1: the command is the only place where zendo and the tea demo meet.
+    if std::env::args().nth(1).as_deref() == Some("tea-demo") { return zendo::tea_demo::run().await; }
     let cfg = match parse()? {
         Run::Tui(cfg) => cfg,
         Run::Setup(paths, agent, notes_repo) => std::process::exit(if doctor::setup(&paths, agent, notes_repo).await { 0 } else { 1 }),

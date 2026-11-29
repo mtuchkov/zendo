@@ -6,7 +6,7 @@ parent: "internals.md"
 prev: "model.md"
 next: "layout-and-mouse.md"
 level: "the view as a function of the model: read only, the whole frame, the cache of expensive results, animation"
-note: "Draft from the chapter The view of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "Draft from the chapter The view of the zendo book, the target architecture (User, 2026-11-20). VIEW-12 comes from a defect of the tea demo, where a tile showed the border of the tile under it (User, 2026-11-21). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
 ---
 
 # The view
@@ -95,3 +95,4 @@ changes it.
 | VIEW-9 | Ubiquitous | The view shall tell the runtime the time of the next frame that it needs, and shall ask for no frame while nothing moves. | User, 2026-11-20 |
 | VIEW-10 | Event | When the time of the next frame comes, the runtime shall draw again, shall send no message, and shall not call `update`. | User, 2026-11-20 |
 | VIEW-11 | Unwanted | If time changes the behavior of zendo and not only its look, then the state shall be in the model, and a timer message shall change it. | User, 2026-11-20 |
+| VIEW-12 | Event | When the view draws an element, it shall write each cell of the area of the element, so that no cell of a lower layer shows through, and the frame shows in each cell the element that the hit map names (MOUSE-4); the background of a modal overlay (MOUSE-5) shall change the style of each cell and may keep its symbol. | User, 2026-11-21; User, 2026-11-28 |

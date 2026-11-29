@@ -59,6 +59,7 @@ The form of an event is in [Messages](messages.md), the form of an order to the 
 | CORE-4 | Ubiquitous | The core shall be testable with values only: a test shall give a model and an event, and shall check the new model and the orders to the runtime, with no file, no agent and no wait. | User, 2026-11-20 |
 | CORE-6 | Event | When zendo starts, the runtime shall read the config synchronously, and `init` shall give the first model and the first commands from the config, with no IO. | User, 2026-11-21 |
 | CORE-7 | Ubiquitous | The first frame shall not wait for Claude, for the saved state or for a document: each of them shall come through a command. | User, 2026-11-21; Design |
+| CORE-8 | Ubiquitous | The core and its tests shall not name the runtime. | User, 2026-11-28 |
 
 ### Acceptance tests
 

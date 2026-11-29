@@ -63,7 +63,7 @@ For a stream, the runtime stops the source when its subscription is gone
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
 | TICKET-1 | Ubiquitous | The core shall apply the result of a command only if the model still waits for that result. | User, 2026-11-20 |
-| TICKET-2 | Ubiquitous | Each field of the model that a command fills shall have the one generic type of the core that keeps only the result of the latest request, and no other code shall be able to write the value of the field. | User, 2026-11-20 |
+| TICKET-2 | Ubiquitous | Each field of the model that a command fills shall have the one generic type of the core that keeps only the result of the latest request, and no other code shall be able to replace the value of the field. | User, 2026-11-20; User, 2026-11-28 |
 | TICKET-3 | Ubiquitous | The correctness of the screen shall not depend on a cancellation: the ticket shall discard the answer of a cancelled task that comes all the same. | User, 2026-11-20 |
 
 ### Acceptance tests
@@ -98,3 +98,5 @@ For a stream, the runtime stops the source when its subscription is gone
 | TICKET-8 | Ubiquitous | The runtime shall cancel a task through the abort handle of the task. | User, 2026-11-20 |
 | TICKET-9 | Ubiquitous | A result for the cache of the view shall need no ticket: its key shall be the hash of its input. | User, 2026-11-20 |
 | TICKET-10 | Ubiquitous | A blocking call that can run long shall check a stop flag between its steps, and the cancellation of its ticket shall set that flag. | User, 2026-11-21 |
+| TICKET-11 | Event | When a value for a field of TICKET-2 comes from a second source, such as a saved file, the core shall take it as the answer to a new request, so that each earlier request is old. | User, 2026-11-28 |
+| TICKET-12 | Optional | Where events edit a value that a command gave, the edited data shall be inside the value of that field, and `update` shall edit it in place through the generic type. | User, 2026-11-28 |
