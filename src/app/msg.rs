@@ -35,6 +35,8 @@ pub enum Msg {
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
+    /// The answer of the journal of the message board.
+    Board(Box<board::BoardNews>),
     /// The recommended fonts that are not on the machine, whether the font recipe of the
     /// terminal works, and the font that it set last.
     FontsSeen { missing: Vec<String>, works: bool, current: Option<String> },
@@ -123,6 +125,7 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::WasRead { .. } => "WasRead",
+            Msg::Board(_) => "Board",
             Msg::FontsSeen { .. } => "FontsSeen",
             Msg::FontSet { .. } => "FontSet",
             Msg::SyncLabel(_) => "SyncLabel",

@@ -28,7 +28,7 @@ fn app_on(root: &Path, dir: &Path) -> App {
 /// The MCP server of session `s` of the repository of `a`. It waits for the choice of the user
 /// longer than a test drives the app, so that a slow machine does not end the wait first.
 fn server(a: &App, s: usize) -> Ctx {
-    Ctx { journal: a.board.journal.clone().unwrap(), repo: a.board.repo.clone(), session: s, exe: "zendo".into(), choose_for: Duration::from_secs(60) }
+    Ctx { journal: zendo::board::Journal::at(a.board.dir.clone().unwrap()), repo: a.board.repo.clone(), session: s, exe: "zendo".into(), choose_for: Duration::from_secs(60) }
 }
 
 fn tool(c: &Ctx, name: &str, args: Value) -> Value {
@@ -238,7 +238,7 @@ async fn a_watched_message_shows_as_watched() {
     let dir = board_dir("watched");
     let mut a = app_on(&root, &dir);
     let id = tool(&server(&a, 3), "ask", json!({ "to": "session:2", "text": "port?" }))["id"].as_str().unwrap().to_string();
-    assert!(a.board.journal.as_ref().unwrap().claim(&id, 2, zendo::board::How::Watched));
+    assert!(zendo::board::Journal::at(a.board.dir.clone().unwrap()).claim(&id, 2, zendo::board::How::Watched));
     drive(&mut [&mut a], 5, |x| from_board(x[0], 2).len() == 1).await;
     assert_eq!(from_board(&a, 2), ["from 3 · question: port? · watched"]);
     assert!(a.threads[&session_key(2)].busy.is_none(), "no turn for it");
@@ -253,7 +253,7 @@ async fn the_author_hears_of_a_tombstone_once() {
     let dir = board_dir("tomb");
     let mut a = app_on(&root, &dir);
     let p = tool(&server(&a, 2), "post", json!({ "resource": "docker:foo", "text": "kind" }))["id"].as_str().unwrap().to_string();
-    let j = a.board.journal.clone().unwrap();
+    let j = zendo::board::Journal::at(a.board.dir.clone().unwrap());
     j.append(&[zendo::board::Event::Expired { post: p.clone() }, zendo::board::Event::Tombstone { post: p, repo: "/other".into(), session: 1 }]).unwrap();
     drive(&mut [&mut a], 5, |x| x[0].board.state.history().count() == 1).await;
     let text = a.board_posts_context(2);

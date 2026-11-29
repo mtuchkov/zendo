@@ -205,7 +205,6 @@ async fn main() -> Result<()> {
 
     let result = zendo::tui::run(&mut term, &mut app, &mut keys, &mut start).await;
 
-    app.board_quit();
     zendo::tui::terminal_off();
     ratatui::restore();
     if let Some(s) = start.syncer.take()
