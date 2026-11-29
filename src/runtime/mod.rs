@@ -4,6 +4,7 @@ pub mod clock;
 mod driver;
 mod executor;
 pub mod perform;
+pub mod services;
 
 pub use driver::Driver;
 pub use executor::Executor;

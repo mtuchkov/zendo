@@ -14,8 +14,12 @@ pub enum Msg {
     Agent(Event),
     /// The poll of the services, until each of them is a subscription.
     Tick,
-    /// The find worker has results.
-    Found,
+    /// The find service has a result: the files of the repository, or the matches of a query.
+    Found(crate::docs::grep::Out),
+    /// The titles of files, and whether each is text, for the rows of the find panel.
+    FindMeta(Vec<(PathBuf, String, bool)>),
+    /// The file of the selected row of the find panel; none: it does not read.
+    FindPreview { ticket: Ticket, note: Option<Box<Note>> },
     /// The short timer of a drag at the edge of the transcript.
     Pulse,
     /// The write of a file of zendo ended; the failure, if it failed (COMMAND-2).
@@ -72,7 +76,9 @@ impl Msg {
             Msg::Focus(_) => "Focus",
             Msg::Agent(_) => "Agent",
             Msg::Tick => "Tick",
-            Msg::Found => "Found",
+            Msg::Found(_) => "Found",
+            Msg::FindMeta(_) => "FindMeta",
+            Msg::FindPreview { .. } => "FindPreview",
             Msg::Pulse => "Pulse",
             Msg::Wrote { .. } => "Wrote",
             Msg::NoteWritten { .. } => "NoteWritten",
@@ -125,7 +131,9 @@ impl App {
             Msg::Focus(focused) => self.on_focus(focused),
             Msg::Agent(event) => self.on_agent(event),
             Msg::Tick => self.tick(),
-            Msg::Found => self.poll_find(),
+            Msg::Found(out) => self.found(out),
+            Msg::FindMeta(metas) => self.find_meta_read(metas),
+            Msg::FindPreview { ticket, note } => drop(self.files.find.preview.resolve(ticket, note.map(|note| *note))),
             Msg::Pulse => self.edge_scroll(),
             Msg::Wrote { file, failure } => self.wrote(file, failure),
             Msg::NoteWritten { path, result } => self.note_written(path, result),

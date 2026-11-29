@@ -40,6 +40,10 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             vec![Msg::NotesLoaded { ticket, notes, gone }]
         }
         Cmd::Read { why, source } => vec![Msg::WasRead { why, text: crate::docs::disk::read(&source) }],
+        // The find service of the runtime takes these; without it there is no answer.
+        Cmd::Find(_) => Vec::new(),
+        Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
+        Cmd::FindPreview { ticket, path } => vec![Msg::FindPreview { ticket, note: crate::docs::notes::load(&path).ok().map(Box::new) }],
         Cmd::ReadClipboard { into } => {
             let image = (into == crate::app::PasteInto::Chat).then(crate::text::select::paste_image).flatten();
             let text = image.is_none().then(crate::text::select::paste).flatten();
@@ -131,6 +135,16 @@ fn load_notes(dir: &Path, extra: &[PathBuf]) -> (Vec<Note>, Vec<PathBuf>) {
     all.extend(more);
     all.sort_by_key(|note| std::cmp::Reverse(note.modified));
     (all, extra.iter().filter(|path| !path.exists()).cloned().collect())
+}
+
+/// The title of a file for a row of the find panel, and whether the file is text.
+fn file_meta(path: PathBuf) -> (PathBuf, String, bool) {
+    let md = path.extension().is_some_and(|e| e == "md");
+    let (title, text) = match md {
+        true => (crate::docs::notes::load(&path).map(|n| n.title).unwrap_or_default(), true),
+        false => (path.file_name().unwrap_or_default().to_string_lossy().into_owned(), crate::docs::tree::is_text(&path)),
+    };
+    (path, title, text)
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ use std::thread::JoinHandle;
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::perform::{Context, perform};
+use super::services::Services;
 use crate::app::{Cmd, Msg};
 
 /// Does one command; the executor of the program uses `perform`, a test a function of its own.
@@ -19,6 +20,8 @@ pub struct Executor {
     /// The commands whose order counts go to one thread, which does them one by one.
     ordered: Option<Sender<Cmd>>,
     worker: Option<JoinHandle<()>>,
+    /// The workers that live as long as the program; only the loop uses them.
+    services: std::cell::RefCell<Services>,
 }
 
 impl Executor {
@@ -35,11 +38,12 @@ impl Executor {
                 send(&out, perform(command, &cx));
             }
         });
-        Self { perform, context, results, ordered: Some(ordered), worker: worker.ok() }
+        Self { perform, context, results, ordered: Some(ordered), worker: worker.ok(), services: Default::default() }
     }
 
     /// Starts one command and returns at once (COMMAND-6).
     pub fn run(&self, command: Cmd) {
+        let Some(command) = self.services.borrow_mut().take(command) else { return };
         if command.in_order() {
             if let Some(ordered) = &self.ordered {
                 let _ = ordered.send(command);
@@ -48,6 +52,16 @@ impl Executor {
         }
         let (perform, cx, out) = (self.perform, Arc::clone(&self.context), self.results.clone());
         tokio::task::spawn_blocking(move || send(&out, perform(command, &cx)));
+    }
+
+    /// Wakes the loop when a service has messages.
+    pub fn wake(&self) -> Arc<tokio::sync::Notify> {
+        self.services.borrow().wake()
+    }
+
+    /// The messages that the services have now.
+    pub fn service_messages(&self) -> Vec<Msg> {
+        self.services.borrow_mut().poll()
     }
 
     /// At the exit: the commands in order that still wait are done before this returns.

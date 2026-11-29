@@ -139,7 +139,7 @@ fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
 /// The selected file as read mode shows it; a match in the text near the top, marked (FIND-3,
 /// FIND-10).
 fn draw_preview(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
-    let Some(note) = app.files.find().preview.as_ref() else { return };
+    let Some(note) = app.files.find().preview() else { return };
     let inner = Rect { x: area.x + 2, width: area.width.saturating_sub(4).min(app.column_width()), ..area };
     let (mut lines, rows, _) = read_lines(app, note, inner.width as usize, t);
     let line = app.files.find().items.get(app.files.find().sel).and_then(|i| i.snippets.first()).map(|s| s.line);

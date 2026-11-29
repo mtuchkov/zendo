@@ -217,7 +217,6 @@ impl App {
     }
 
     pub(crate) fn tick(&mut self) {
-        self.poll_find();
         self.music_tick();
         self.tips_tick();
         self.hints_tick();

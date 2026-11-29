@@ -17,6 +17,14 @@ pub enum Cmd {
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
+    /// The find panel asks its service, which walks and searches away from the UI loop
+    /// (ADR 0017).
+    Find(FindCmd),
+    /// Read the title of each file of `paths`, and whether it is text, for the rows of the find
+    /// panel.
+    FindMeta { paths: Vec<PathBuf> },
+    /// Read the file of the selected row of the find panel, for its preview.
+    FindPreview { ticket: Ticket, path: PathBuf },
     /// Read the clipboard of the system for a paste into `into`.
     ReadClipboard { into: PasteInto },
     /// Open the file of a chip of agent session `session`: its text for the chip window, or the
@@ -40,6 +48,17 @@ pub enum Cmd {
     SetConfig { config: PathBuf, setting: Setting },
     /// Write the keys of one action, and read the keymap again (REKEY-2).
     WriteKeys { config: PathBuf, target: rekey::KeyTarget, keys: Vec<Key>, word: String },
+}
+
+/// What the find panel asks of its service.
+#[derive(Clone, Debug)]
+pub enum FindCmd {
+    /// Walk the files of the roots again: the panel opens (FIND-39).
+    Walk(Vec<PathBuf>),
+    /// Search for the query with the number `seq`; the search of an older number stops (FIND-40).
+    Search { seq: u64, ask: crate::docs::grep::Ask },
+    /// No search for now: the running one stops.
+    Stop { seq: u64 },
 }
 
 /// Where the paste key puts the clipboard.
@@ -124,6 +143,7 @@ impl Cmd {
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
+            Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } => false,
             // The text of a paste comes before the keys after it are done with.
             Cmd::ReadClipboard { .. } => true,
             Cmd::LoadStructure { .. } => true,

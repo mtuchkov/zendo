@@ -64,6 +64,46 @@ impl App {
         }
     }
 
+    /// What the find service sent: the list of files, the matches of the query (FIND-36).
+    pub(crate) fn found(&mut self, out: Out) {
+        let f = &mut self.files.find;
+        match out {
+            Out::Files(files) if self.mode == Mode::Find => f.files = Some(files),
+            Out::Hits { seq, hits } if seq == f.seq => (f.hits, f.running) = (hits, false),
+            _ => return,
+        }
+        self.make_find_list();
+    }
+
+    /// The walk or the search of an open panel has not ended: a test waits for it.
+    pub fn finding(&self) -> bool {
+        (self.files.find.running || self.files.find.files.is_none()) && self.mode == Mode::Find
+    }
+
+    /// The titles of files came: the rows that waited for them show.
+    pub(crate) fn find_meta_read(&mut self, metas: Vec<(PathBuf, String, bool)>) {
+        self.files.find.meta.extend(metas.into_iter().map(|(path, title, text)| (path, (title, text))));
+        if self.mode == Mode::Find {
+            self.make_find_list();
+        }
+    }
+
+    /// The preview follows the selected row: the runtime reads its file, and the last preview
+    /// shows until the answer comes. No row: no preview.
+    pub(crate) fn load_preview(&mut self) {
+        let f = &mut self.files.find;
+        let path = f.items.get(f.sel).map(|item| item.path.clone());
+        if path == f.previewed {
+            return;
+        }
+        f.previewed = path.clone();
+        let (ticket, _) = f.preview.start();
+        match path {
+            Some(path) => self.out.push(Cmd::FindPreview { ticket, path }),
+            None => drop(f.preview.resolve(ticket, None)),
+        }
+    }
+
     /// The lists of every mode for the query: the counts, and the rows of the active mode.
     pub(crate) fn make_find_list(&mut self) {
         let rows = self.find_rows();
@@ -75,7 +115,12 @@ impl App {
         let f = &mut self.files.find;
         (f.counts, f.items) = (counts, items);
         f.sel = f.sel.min(f.items.len().saturating_sub(1));
-        self.files.find.preview = self.files.find.items.get(self.files.find.sel).and_then(|i| notes::load(&i.path).ok());
+        // The titles that the rows lack: the runtime reads them, and the list is made again.
+        let wanted: Vec<PathBuf> = std::mem::take(&mut *f.wanted.borrow_mut()).into_iter().filter(|path| f.asked.insert(path.clone())).collect();
+        if !wanted.is_empty() {
+            self.out.push(Cmd::FindMeta { paths: wanted });
+        }
+        self.load_preview();
     }
 
     /// Every row, with the modes that show it.
@@ -126,9 +171,14 @@ impl App {
             }
             let kind = self.find_kind(p);
             let n = &mut per_kind[kind as usize];
-            if *n < BY_PATH && (kind != FindMode::Code || self.find_meta(p).1) {
+            // A code file shows when it is text. One that the model does not know yet has a
+            // place in the count, and its row comes with the answer of the runtime.
+            let text = if kind == FindMode::Code { self.find_meta(p).map(|(_, text)| text) } else { Some(true) };
+            if *n < BY_PATH && text != Some(false) {
                 *n += 1;
-                out.push((kind, Row { path: p.clone(), key: (0, rank(&shown), Reverse(0)), at: None, snippets: Vec::new() }));
+                if text == Some(true) {
+                    out.push((kind, Row { path: p.clone(), key: (0, rank(&shown), Reverse(0)), at: None, snippets: Vec::new() }));
+                }
             }
         }
         out
@@ -159,22 +209,27 @@ impl App {
         out
     }
 
-    /// The title of a file and whether it is text, read once while the panel is open.
-    fn find_meta(&self, p: &Path) -> (String, bool) {
-        if let Some(m) = self.files.find.meta.borrow().get(p) {
-            return m.clone();
+    /// The title of a file and whether it is text: from the documents of the model, or as the
+    /// runtime read it once while the panel is open. None: the model asks for it.
+    fn find_meta(&self, p: &Path) -> Option<(String, bool)> {
+        if let Some(note) = self.files.notes().iter().find(|n| n.path == p) {
+            return Some((note.title.clone(), true));
         }
-        let md = p.extension().is_some_and(|e| e == "md");
-        let m = match md {
-            true => (notes::load(p).map(|n| n.title).unwrap_or_default(), true),
-            false => (p.file_name().unwrap_or_default().to_string_lossy().into_owned(), crate::docs::tree::is_text(p)),
-        };
-        self.files.find.meta.borrow_mut().insert(p.to_path_buf(), m.clone());
-        m
+        let known = self.files.find.meta.get(p).cloned();
+        if known.is_none() {
+            self.files.find.wanted.borrow_mut().insert(p.to_path_buf());
+        }
+        known
     }
 
+    /// The row with its title. A file that is not markdown has its name as the title; with a
+    /// match in its text it is text. None: the file is not text, or its title has not come.
     fn find_item(&self, r: Row) -> Option<FindItem> {
-        let (title, text) = self.find_meta(&r.path);
+        let md = r.path.extension().is_some_and(|e| e == "md");
+        let (title, text) = match md || r.snippets.is_empty() {
+            true => self.find_meta(&r.path)?,
+            false => (r.path.file_name().unwrap_or_default().to_string_lossy().into_owned(), true),
+        };
         (text || !r.snippets.is_empty()).then_some(FindItem { path: r.path, title, at: r.at, snippets: r.snippets })
     }
 }

@@ -16,12 +16,13 @@ use crate::app::{App, At, Cmd, Config, Msg};
 pub struct Driver {
     app: App,
     context: Context,
+    services: super::services::Services,
 }
 
 impl Driver {
     pub fn new(config: Config) -> anyhow::Result<Self> {
         let context = Context::new(config.root.clone());
-        let mut driver = Self { app: App::new(config)?, context };
+        let mut driver = Self { app: App::new(config)?, context, services: Default::default() };
         driver.settle();
         Ok(driver)
     }
@@ -69,6 +70,7 @@ impl Driver {
     fn perform(&mut self, commands: Vec<Cmd>, at: At) {
         let mut waiting: VecDeque<Cmd> = commands.into();
         while let Some(command) = waiting.pop_front() {
+            let Some(command) = self.services.take(command) else { continue };
             for msg in perform(command, &self.context) {
                 waiting.extend(self.app.update(msg, at));
             }
@@ -115,12 +117,28 @@ impl Driver {
         self.send(Msg::Agent(event));
     }
 
+    /// A tick; the messages that the services have come first, as the loop takes them.
     pub fn tick(&mut self) {
+        self.poll_find();
         self.send(Msg::Tick);
     }
 
+    /// Take what the find service has now.
     pub fn poll_find(&mut self) {
-        self.send(Msg::Found);
+        self.services.poll().into_iter().for_each(|msg| self.send(msg));
+    }
+
+    /// Wait until the walk and the search of the find panel end, at most ten seconds.
+    pub fn settle_find(&mut self) {
+        self.settle();
+        for _ in 0..200 {
+            if !self.app.finding() {
+                break;
+            }
+            if let Some(msg) = self.services.wait(std::time::Duration::from_millis(50)) {
+                self.send(msg);
+            }
+        }
     }
 
     pub fn edge_scroll(&mut self) {
