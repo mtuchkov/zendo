@@ -1,0 +1,96 @@
+//! The program in a pseudo-terminal: the real UI loop with the executor and the services of the
+//! runtime. The other tests of the TUI drive the core with `runtime::Driver`, which does each
+//! command at once; this test shows that the loop of the program does the same work (CORE-6,
+//! CORE-7, ASYNC-1, WRITE-7, ADR 0028).
+
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use portable_pty::{CommandBuilder, PtySize, native_pty_system};
+
+const NOTE: &str = "docs/notes/2026-11-20-a.md";
+
+/// A folder of its own for the test, with a repository and the folders of the user; what an
+/// earlier run left is gone.
+fn place(name: &str) -> (PathBuf, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("zendo-program-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let root = dir.join("repo");
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::write(root.join(NOTE), "# A\n\nfirst line\n").unwrap();
+    // No music, no sound, no tips and no telemetry: the test is silent and asks no question.
+    std::fs::create_dir_all(dir.join("home/.zendo")).unwrap();
+    std::fs::write(dir.join("home/.zendo/config.toml"), "music = false\nsound = false\ntips = false\nstats = false\n").unwrap();
+    (dir, root)
+}
+
+/// The program in its terminal: the process, the keys that go to it, and the screen that it
+/// draws.
+struct Program {
+    child: Box<dyn portable_pty::Child + Send + Sync>,
+    keys: Box<dyn Write + Send>,
+    screen: Arc<Mutex<vt100::Parser>>,
+}
+
+/// zendo without an agent in a terminal of 120 by 40, in `root`.
+fn start(dir: &Path, root: &Path) -> Program {
+    let pair = native_pty_system().openpty(PtySize { rows: 40, cols: 120, pixel_width: 0, pixel_height: 0 }).unwrap();
+    let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_zendo"));
+    command.arg("--offline");
+    command.cwd(root);
+    command.env("HOME", dir.join("home"));
+    command.env("XDG_CONFIG_HOME", dir.join("config"));
+    command.env("XDG_DATA_HOME", dir.join("data"));
+    command.env("XDG_CACHE_HOME", dir.join("cache"));
+    command.env("ZENDO_NO_UPDATE_CHECK", "1");
+    command.env("TERM", "xterm-256color");
+    let child = pair.slave.spawn_command(command).unwrap();
+    drop(pair.slave);
+    let screen = Arc::new(Mutex::new(vt100::Parser::new(40.try_into().unwrap(), 120.try_into().unwrap(), 0)));
+    let (mut reader, seen) = (pair.master.try_clone_reader().unwrap(), screen.clone());
+    std::thread::spawn(move || {
+        let mut bytes = [0u8; 4096];
+        while let Ok(n @ 1..) = reader.read(&mut bytes) {
+            seen.lock().unwrap().process(&bytes[..n]);
+        }
+    });
+    let writer = pair.master.take_writer().unwrap();
+    // The terminal lives as long as the test: the child reads from it.
+    std::mem::forget(pair.master);
+    Program { child, keys: writer, screen }
+}
+
+/// Wait at most 20 s until `done` holds; the timeout shows the screen.
+fn until(what: &str, screen: &Mutex<vt100::Parser>, mut done: impl FnMut() -> bool) {
+    let end = Instant::now() + Duration::from_secs(20);
+    while !done() {
+        assert!(Instant::now() < end, "timeout: {what}\n{}", screen.lock().unwrap().screen().contents());
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+// CORE-6, CORE-7, ASYNC-1, WRITE-7: the program opens the newest note through the commands of
+// its start, takes keys while it runs commands, writes the note through the executor, and at the
+// quit it waits for the write and saves its state.
+#[test]
+fn the_program_opens_a_note_writes_it_and_quits() {
+    let (dir, root) = place("write");
+    let Program { mut child, mut keys, screen } = start(&dir, &root);
+    let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
+    until("the note of the start shows", &screen, || shows("first line"));
+    // Write mode, two chars at the cursor, and back to read mode: the text is saved.
+    keys.write_all(b"izz\x1b").unwrap();
+    keys.flush().unwrap();
+    until("the note is written", &screen, || std::fs::read_to_string(root.join(NOTE)).is_ok_and(|text| text.contains("zz")));
+    // `ctrl-q` quits.
+    keys.write_all(b"\x11").unwrap();
+    keys.flush().unwrap();
+    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    assert!(child.wait().unwrap().success(), "the program ended with a failure:\n{}", screen.lock().unwrap().screen().contents());
+    let state = std::fs::read_dir(root.join(".zendo")).map(|d| d.flatten().count()).unwrap_or(0);
+    assert!(state > 0, "the quit saved the state of zendo in .zendo");
+    let _ = std::fs::remove_dir_all(dir);
+}
