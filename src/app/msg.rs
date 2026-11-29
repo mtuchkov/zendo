@@ -33,6 +33,10 @@ pub enum Msg {
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
+    /// The files of the repository, for the `@` suggestions of an agent session.
+    FilesListed { session: usize, files: Vec<PathBuf> },
+    /// The folders in a folder of the repository.
+    FoldersListed { parent: String, names: Vec<PathBuf> },
     /// The clipboard of the system, for the paste key: an image as a file, or text.
     Clipboard { into: PasteInto, image: Option<PathBuf>, text: Option<String> },
     /// What the file of a chip gave.
@@ -85,6 +89,8 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::WasRead { .. } => "WasRead",
+            Msg::FilesListed { .. } => "FilesListed",
+            Msg::FoldersListed { .. } => "FoldersListed",
             Msg::Clipboard { .. } => "Clipboard",
             Msg::ChipOpened { .. } => "ChipOpened",
             Msg::RecapInput { .. } => "RecapInput",
@@ -142,6 +148,8 @@ impl App {
             Msg::WasRead { why: Why::Peek(other, ticket), text } => self.peeked(other, ticket, text),
             Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => self.work.head_read(ticket, rel, text),
             Msg::WasRead { why: Why::Step { place, line }, text } => self.step_read(place, line, text.is_some()),
+            Msg::FilesListed { session, files } => self.files_listed(session, files),
+            Msg::FoldersListed { parent, names } => self.files.folders_listed(parent, names),
             Msg::Clipboard { into, image, text } => self.clipboard(into, image, text),
             Msg::ChipOpened { session, ticket, label, opened } => self.chip_opened(session, ticket, label, opened),
             Msg::RecapInput { auto, input } => self.recap_input(auto, input.map(|input| *input)),
@@ -163,6 +171,7 @@ impl App {
     /// The commands that the state asked for since the last call, those of the files with them.
     pub fn take_out(&mut self) -> Vec<Cmd> {
         self.look_for_new_paths();
+        self.ask_folders();
         self.ask_delta_head();
         self.out.append(&mut self.files.asks);
         std::mem::take(&mut self.out)

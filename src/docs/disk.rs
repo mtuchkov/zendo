@@ -158,6 +158,23 @@ pub fn recap_input(root: &Path, candidates: &[(String, Option<String>)], auto: b
     Some(RecapInput { rel, text, head, commit })
 }
 
+/// The files of the repository, from its root; what git ignores is left out.
+pub fn repo_files(root: &Path) -> Vec<PathBuf> {
+    let walk = ignore::WalkBuilder::new(root).hidden(true).git_ignore(true).require_git(false).build();
+    walk.flatten()
+        .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
+        .filter_map(|e| e.path().strip_prefix(root).ok().map(Path::to_path_buf))
+        .take(20_000)
+        .collect()
+}
+
+/// The names of the folders in the folder `parent` of the repository, without the hidden ones.
+pub fn folders_in(root: &Path, parent: &str) -> Vec<PathBuf> {
+    let Ok(dir) = std::fs::read_dir(root.join(parent)) else { return Vec::new() };
+    let names = dir.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| PathBuf::from(e.file_name()));
+    names.filter(|name| !name.to_string_lossy().starts_with('.')).collect()
+}
+
 /// What the file of a chip gave.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Opened {

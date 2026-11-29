@@ -91,7 +91,11 @@ fn at_suggests_files_and_enter_takes_one() {
     std::fs::write(root.join("docs/other.md"), "# other\n").unwrap();
     let mut c = Composer::default();
     c.input_mut().type_str("see @pla");
-    c.update_at(&root, &[]);
+    assert!(c.update_at(&[]), "the model asks for the files of the repository");
+    assert_eq!(c.at().map(|p| p.hits.clone()), Some(Vec::new()), "no files yet");
+    c.input_mut().type_str("n");
+    assert!(!c.update_at(&[]), "asked once");
+    c.files_listed(crate::docs::disk::repo_files(&root), &[]);
     assert_eq!(c.at().map(|p| p.hits.clone()), Some(vec![PathBuf::from("docs/plan.md")]));
     assert_eq!(c.key_at(key(KeyCode::Char('x'))), AtKey::Unused);
     assert_eq!(c.key_at(key(KeyCode::Enter)), AtKey::Taken("docs/plan.md".into(), false));
@@ -99,7 +103,8 @@ fn at_suggests_files_and_enter_takes_one() {
     assert!(c.at().is_none());
     c.pick_template();
     assert_eq!(c.input().text(), "see @");
-    c.update_at(&root, &["docs/other.md".into()]);
+    assert!(c.update_at(&["docs/other.md".into()]), "the suggestions opened again: the files are read again");
+    c.files_listed(crate::docs::disk::repo_files(&root), &["docs/other.md".into()]);
     assert_eq!(c.at().map(|p| (p.templates, p.hits.clone())), Some((true, vec![PathBuf::from("docs/other.md")])));
     c.close_picks();
     assert!(c.at().is_none());

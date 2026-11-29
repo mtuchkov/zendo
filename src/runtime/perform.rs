@@ -44,6 +44,11 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         Cmd::Find(_) => Vec::new(),
         Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
         Cmd::FindPreview { ticket, path } => vec![Msg::FindPreview { ticket, note: crate::docs::notes::load(&path).ok().map(Box::new) }],
+        Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: crate::docs::disk::repo_files(&root) }],
+        Cmd::ListFolders { root, parent } => {
+            let names = crate::docs::disk::folders_in(&root, &parent);
+            vec![Msg::FoldersListed { parent, names }]
+        }
         Cmd::ReadClipboard { into } => {
             let image = (into == crate::app::PasteInto::Chat).then(crate::text::select::paste_image).flatten();
             let text = image.is_none().then(crate::text::select::paste).flatten();

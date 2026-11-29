@@ -34,7 +34,7 @@ impl App {
 
     /// The best folder for the last part of a typed path: `docs/zen` → `docs/zendo/`.
     pub fn complete_folder(&self, text: &str) -> Option<String> {
-        files_state::ops::complete_folder(&self.cfg.root, text)
+        self.files.complete_folder(text)
     }
 
     /// The thread and the session of a deleted file go with it.

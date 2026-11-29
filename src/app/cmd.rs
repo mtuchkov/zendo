@@ -17,6 +17,10 @@ pub enum Cmd {
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
+    /// List the files of the repository for the `@` suggestions of agent session `session`.
+    ListFiles { root: PathBuf, session: usize },
+    /// List the folders in the folder `parent` of the repository, for the completion of a path.
+    ListFolders { root: PathBuf, parent: String },
     /// The find panel asks its service, which walks and searches away from the UI loop
     /// (ADR 0017).
     Find(FindCmd),
@@ -144,6 +148,7 @@ impl Cmd {
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } => false,
+            Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
             // The text of a paste comes before the keys after it are done with.
             Cmd::ReadClipboard { .. } => true,
             Cmd::LoadStructure { .. } => true,
