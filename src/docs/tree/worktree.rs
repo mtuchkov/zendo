@@ -63,6 +63,7 @@ fn untracked(wt: &Path) -> Result<Vec<String>, String> {
 }
 
 /// A file that differs from the base, from the worktree.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Change {
     pub rel: PathBuf,
     pub deleted: bool,
@@ -102,23 +103,6 @@ impl Tree {
         self.worktree.clone().or_else(|| self.main_checkout.then(PathBuf::new))
     }
 
-    /// Fill a worktree view: every text file of the worktree, or the files that differ from the base.
-    /// Git reads the changes on a thread, and `poll` takes them (ADR 0009). The paths stay relative
-    /// to `root`, so a row opens the file of the worktree.
-    pub(super) fn scan_worktree(&mut self, root: &Path) {
-        self.dirs.clear();
-        match self.changes_dir() {
-            Some(wt) if self.view == View::WorktreeChanged => self.scan_changes(root, wt),
-            wt => {
-                self.drop_changes();
-                self.deleted.clear();
-                self.files = wt.map(|wt| text_files(&root.join(&wt)).into_iter().map(|p| wt.join(p)).collect()).unwrap_or_default();
-            }
-        }
-        self.root = root.to_path_buf();
-        self.scanned = Some(Instant::now());
-    }
-
     /// The rows of a worktree view: the folders and files in the worktree, without the folder of the
     /// worktree itself.
     pub(super) fn worktree_rows(&self) -> Vec<Row> {
@@ -130,7 +114,7 @@ impl Tree {
 }
 
 /// The text files of a worktree, from it, in path order; its own `.gitignore` holds.
-fn text_files(dir: &Path) -> Vec<PathBuf> {
+pub(super) fn text_files(dir: &Path) -> Vec<PathBuf> {
     let walk = ignore::WalkBuilder::new(dir).hidden(true).git_ignore(true).git_global(true).git_exclude(true).require_git(false).parents(false).build();
     let mut out: Vec<PathBuf> = walk
         .flatten()

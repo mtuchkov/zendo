@@ -166,11 +166,8 @@ impl App {
         self.telemetry.tick(self.now.instant);
         self.background_tick();
         self.check_disk();
-        if self.state.tree && self.files.tree_stale() {
+        if self.state.tree && self.files.tree_stale(self.now.instant) {
             self.scan_tree();
-            self.mark_tree();
-        }
-        if self.files.poll_tree() {
             self.mark_tree();
         }
         self.sync_visit();

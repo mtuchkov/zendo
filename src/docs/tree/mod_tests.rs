@@ -272,8 +272,8 @@ fn a_worktree_path_names_its_worktree() {
     assert_eq!(worktree::split(".worktrees/12"), None);
 }
 
-// FILES-79, ADR 0009: the text view walks the files on a thread: a scan returns at once, and
-// `poll` takes the files when the walk ends.
+// FILES-79, ADR 0009, TICKET-1: the text view asks for a walk and does not wait for it; the tree
+// takes the files when the answer comes, and only for the view that still shows.
 #[test]
 fn the_text_view_walks_off_the_ui_thread() {
     let root = std::env::temp_dir().join(format!("zendo-tree-text-walk-{}", std::process::id()));
@@ -282,16 +282,21 @@ fn the_text_view_walks_off_the_ui_thread() {
     std::fs::write(root.join("src/a.rs"), "fn a() {}\n").unwrap();
     std::fs::write(root.join("b.bin"), [0u8, 1, 2]).unwrap();
     let mut t = Tree { view: View::Text, ..Default::default() };
-    t.scan(&root);
-    assert!(t.walking(), "the walk runs on its thread");
+    let scan = t.scan(&root).expect("a scan to do");
+    assert!(t.walking(), "the walk runs away from the tree");
     assert!(t.files.is_empty(), "the scan does not wait for the walk");
-    let end = Instant::now() + Duration::from_secs(10);
-    while !t.poll() {
-        assert!(Instant::now() < end, "timeout");
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    assert_eq!(t.scan(&root), None, "the same scan runs already");
+    assert!(t.scanned(perform(scan.clone()), Instant::now()));
     assert_eq!(t.files, vec![PathBuf::from("src/a.rs")], "text files only");
-    assert!(!t.walking());
+    assert!(!t.walking() && !t.stale(Instant::now()));
+    // The view changed while a walk ran: its answer is for a scan that the tree waits for no more.
+    t.scanned = None;
+    let old = t.scan(&root).expect("a scan to do");
+    t.view = View::Docs;
+    let docs = t.scan(&root).expect("the scan of the new view");
+    assert!(!t.scanned(perform(old), Instant::now()), "an old answer is discarded");
+    assert!(t.scanned(perform(docs), Instant::now()));
+    assert!(t.files.is_empty(), "the docs view has no markdown file here");
     let _ = std::fs::remove_dir_all(&root);
 }
 

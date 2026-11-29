@@ -25,6 +25,7 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             let (notes, gone) = load_notes(&dir, &extra);
             vec![Msg::NotesLoaded { ticket, notes, gone }]
         }
+        Cmd::ScanTree(scan) => vec![Msg::TreeScanned(Box::new(crate::docs::tree::perform(scan)))],
         Cmd::File(op) => {
             let result = file_op(&op);
             vec![Msg::FileDone { op, result }]

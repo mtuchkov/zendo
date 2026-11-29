@@ -15,6 +15,8 @@ pub enum Cmd {
     WriteNote { path: PathBuf, body: String, base: Option<String> },
     /// Read the notes of the folder `dir` and the files `extra` from outside it.
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
+    /// Walk the files of the view of the file tree, or ask git for the changes of a worktree.
+    ScanTree(crate::docs::tree::Scan),
     /// One operation on a file of the repository; the answer gives the operation back.
     File(FileOp),
     /// Change one setting in the config file of the user; only its line changes (CMD-19).
@@ -80,6 +82,8 @@ impl Cmd {
         match self {
             // A read comes after the writes that were asked for before it.
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
+            // A walk of a large repository or git must not hold a write (ADR 0009).
+            Cmd::ScanTree(_) => false,
         }
     }
 }
