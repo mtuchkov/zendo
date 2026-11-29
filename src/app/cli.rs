@@ -81,8 +81,7 @@ impl App {
 
     /// Paste in the session view.
     pub(crate) fn paste_cli(&mut self, n: usize, s: &str) {
-        let bracketed = self.cli.with_screen(n, |s| s.bracketed_paste()).unwrap_or(false);
-        self.cli.write(n, &keys::paste(s, bracketed));
+        self.cli.paste(n, s, false, false);
     }
 
     /// The states, and the sessions that ended: zendo goes back, and opens the agent session again,
@@ -149,12 +148,9 @@ impl App {
         if text.is_empty() {
             return;
         }
-        let bracketed = self.cli.with_screen(n, |s| s.bracketed_paste()).unwrap_or(false);
         // Without bracketed paste a new line would send the question: alt-enter is a new line.
         let sent = crate::session::plain(&text);
-        let body = if bracketed { text } else { text.replace('\n', "\x1b\r") };
-        self.cli.write(n, &keys::paste(&body, bracketed));
-        self.cli.write(n, b"\r");
+        self.cli.paste(n, &text, true, true);
         self.board_user_asked();
         let (key, now) = (self.key(), self.now.instant);
         let t = self.thread(&key);

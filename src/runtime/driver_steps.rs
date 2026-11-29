@@ -13,6 +13,12 @@ impl Driver {
         self.send_at(Msg::Drawn, clock::at(at));
     }
 
+    /// The text on the screen of the terminal in slot `n`, as its program printed it: the model
+    /// has a snapshot only of a screen that shows.
+    pub fn terminal_text(&self, n: usize) -> String {
+        self.services.terminal_text(n)
+    }
+
     /// The log of the actions of a test.
     pub fn set_telemetry(&mut self, telemetry: crate::telemetry::Telemetry) {
         self.services.telemetry = telemetry;

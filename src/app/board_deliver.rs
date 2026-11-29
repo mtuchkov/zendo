@@ -73,10 +73,7 @@ impl App {
 
     /// The messages go to Claude Code, which queues them while it works (BOARD-8).
     fn board_send_cli(&mut self, r: usize, shown: &str, text: &str) {
-        let bracketed = self.cli.with_screen(r, |s| s.bracketed_paste()).unwrap_or(false);
-        let body = if bracketed { text.to_string() } else { text.replace('\n', "\x1b\r") };
-        self.cli.write(r, &crate::session::keys::paste(&body, bracketed));
-        self.cli.write(r, b"\r");
+        self.cli.paste(r, text, true, true);
         let now = self.now.instant;
         let t = self.thread(&session_key(r));
         t.sent_to_cli.push(crate::session::plain(text));

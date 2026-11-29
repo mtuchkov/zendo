@@ -72,7 +72,7 @@ async fn a_claude_code_session_gets_the_server_of_its_session() {
 fn wait_args(a: &mut App, n: usize) -> String {
     let end = Instant::now() + Duration::from_secs(10);
     loop {
-        let text: String = a.cli.text(n).lines().collect();
+        let text: String = a.terminal_text(n).lines().collect();
         if let Some((_, rest)) = text.split_once("mock cli:") {
             return rest.split("tick ").next().unwrap_or(rest).to_string();
         }

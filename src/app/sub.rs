@@ -14,6 +14,9 @@ pub enum Sub {
     /// The scans of the process tree, once a second, with the groups whose end the model waits
     /// for (ADR 0023).
     Procs(Vec<u32>),
+    /// The screen of the terminal in slot `n`, while it shows: a snapshot comes when the
+    /// program prints.
+    Pty(usize),
     /// The journal of the message board and the processes of its posts; the source also writes
     /// the heartbeat of this zendo.
     Board(BoardWatch),
@@ -23,6 +26,7 @@ impl App {
     /// What the core listens to now.
     pub fn subscriptions(&self) -> Vec<Sub> {
         let disk = Sub::Disk(self.look(self.branch_paths()));
-        std::iter::once(disk).chain(self.background_sub()).chain(self.board_sub()).collect()
+        let screens = self.cli.shown().map(Sub::Pty);
+        std::iter::once(disk).chain(self.background_sub()).chain(self.board_sub()).chain(screens).collect()
     }
 }

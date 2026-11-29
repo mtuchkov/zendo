@@ -82,6 +82,8 @@ pub struct Sessions {
     snapped: Vec<Option<Instant>>,
     /// The facts that the service told last.
     told: Vec<Option<Fact>>,
+    /// The slots whose screen the model listens to: the service makes snapshots of them only.
+    watched: Vec<bool>,
 }
 
 impl Default for Sessions {
@@ -89,7 +91,7 @@ impl Default for Sessions {
         fn none<T>() -> Vec<Option<T>> {
             (0..SLOTS).map(|_| None).collect()
         }
-        Sessions { notify: Arc::default(), slots: none(), pending: none(), snapped: none(), told: none() }
+        Sessions { notify: Arc::default(), slots: none(), pending: none(), snapped: none(), told: none(), watched: vec![false; SLOTS] }
     }
 }
 
@@ -152,9 +154,30 @@ impl Sessions {
         self.notify.notify_one();
     }
 
-    /// The snapshots of the screens that changed since the last call.
+    /// The model listens to the screen of slot `n`, or no more. A new listener gets a snapshot
+    /// at once.
+    pub fn watch(&mut self, n: usize, on: bool) {
+        if n < SLOTS && std::mem::replace(&mut self.watched[n], on) != on && on {
+            self.redraw(n);
+        }
+    }
+
+    /// Paste `text` into the program of slot `n`, bracketed where the program asks for it now.
+    /// `soft`: without bracketed paste, a new line goes as alt-enter, so that it does not send
+    /// the text. `submit`: press enter after it.
+    pub fn paste(&self, n: usize, text: &str, soft: bool, submit: bool) {
+        let Some(c) = self.cli(n) else { return };
+        let bracketed = c.with_screen(|s| s.bracketed_paste());
+        let body = if soft && !bracketed { text.replace('\n', "\x1b\r") } else { text.to_string() };
+        self.write(n, &keys::paste(&body, bracketed));
+        if submit {
+            self.write(n, b"\r");
+        }
+    }
+
+    /// The snapshots of the watched screens that changed since the last call.
     pub fn screens(&mut self) -> Vec<(usize, Snap)> {
-        let due = |(n, c): (usize, &Cli)| (self.snapped[n] != Some(c.last_output())).then(|| (n, c.last_output(), c.with_screen(Snap::of)));
+        let due = |(n, c): (usize, &Cli)| (self.watched[n] && self.snapped[n] != Some(c.last_output())).then(|| (n, c.last_output(), c.with_screen(Snap::of)));
         let new: Vec<(usize, Instant, Snap)> = self.slots.iter().enumerate().filter_map(|(n, c)| c.as_ref().map(|c| (n, c))).filter_map(due).collect();
         new.into_iter().map(|(n, at, snap)| {
             self.snapped[n] = Some(at);

@@ -158,7 +158,7 @@ async fn named_in_claude_code(name: &str) -> (std::path::PathBuf, App) {
     a.cli.command = Some(mock_cli());
     a.focus = Focus::Claude;
     ctrl(&mut a, 'o');
-    wait(&mut a, 10, |a| a.cli.text(0).contains("tick 1"));
+    wait(&mut a, 10, |a| a.terminal_text(0).contains("tick 1"));
     (root, a)
 }
 

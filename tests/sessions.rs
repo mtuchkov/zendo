@@ -36,7 +36,7 @@ fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
 
 /// The last counter on the screen of Claude Code session `n`.
 fn counter(a: &App, n: usize) -> u64 {
-    a.cli.text(n).lines().filter_map(|l| l.trim().strip_prefix("tick ")?.parse().ok()).max().unwrap_or(0)
+    a.terminal_text(n).lines().filter_map(|l| l.trim().strip_prefix("tick ")?.parse().ok()).max().unwrap_or(0)
 }
 
 fn leave(a: &mut App) {
@@ -58,7 +58,7 @@ async fn left_sessions_keep_running() {
     ctrl(&mut a, 'o');
     assert_eq!(a.cli.view, Some(0), "ctrl-o shows the Claude Code session");
     wait(&mut a, 10, |a| counter(a, 0) >= 2);
-    assert!(a.cli.text(0).contains("--resume s1"), "started with the session ID: {}", a.cli.text(0));
+    assert!(a.terminal_text(0).contains("--resume s1"), "started with the session ID: {}", a.terminal_text(0));
     leave(&mut a);
     assert_eq!(a.cli.view, None, "alt-q goes back to zendo");
     chat_on(&mut a, 1);
@@ -101,7 +101,7 @@ async fn chat_of_an_open_session_goes_to_claude_code() {
     key(&mut a, KeyCode::Enter);
     let t = &a.threads[&session_key(0)];
     assert!(t.busy.is_none(), "no prompt went to the agent");
-    wait(&mut a, 5, |a| a.cli.text(0).contains("got: hello"));
+    wait(&mut a, 5, |a| a.terminal_text(0).contains("got: hello"));
     a.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -121,8 +121,8 @@ async fn claude_code_gets_the_chips_at_their_places() {
     a.on_paste(root.join("docs/notes/2026-11-12-a.md").display().to_string());
     typ(&mut a, "now");
     key(&mut a, KeyCode::Enter);
-    wait(&mut a, 5, |a| a.cli.text(0).contains("now"));
-    let got = a.cli.text(0);
+    wait(&mut a, 5, |a| a.terminal_text(0).contains("now"));
+    let got = a.terminal_text(0);
     assert!(got.contains("see ⟦Text that the user pasted:"), "{got}");
     assert!(got.contains("> two⟧ @docs/notes/2026-11-12-a.md now"), "{got}");
     a.cli.stop_all();
@@ -218,7 +218,7 @@ async fn ctrl_o_resumes_the_codex_thread() {
     ctrl(&mut a, 'o');
     assert_eq!(a.cli.view, Some(0), "ctrl-o shows the session");
     wait(&mut a, 10, |a| counter(a, 0) >= 1);
-    let text = a.cli.text(0);
+    let text = a.terminal_text(0);
     assert!(text.lines().any(|l| l.trim_end() == "mock cli: resume s1"), "the thread ID after `resume`: {text}");
     assert!(!text.contains("--settings") && !text.contains("--mcp-config"), "no options of Claude Code: {text}");
     a.cli.stop_all();

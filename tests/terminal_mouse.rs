@@ -19,7 +19,7 @@ fn mouse(a: &mut App, kind: MouseEventKind, column: u16, row: u16) {
 fn wait(a: &mut App, done: impl Fn(&App) -> bool) {
     let end = Instant::now() + Duration::from_secs(10);
     while !done(a) {
-        assert!(Instant::now() < end, "timeout:\n{}", a.cli.text(shell(0)));
+        assert!(Instant::now() < end, "timeout:\n{}", a.terminal_text(shell(0)));
         a.tick();
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -44,7 +44,7 @@ fn open(name: &str, full: bool) -> (std::path::PathBuf, App) {
 fn terminal(name: &str, full: bool) -> (std::path::PathBuf, App) {
     let (root, mut a) = open(name, full);
     a.cli.write(shell(0), b"seq -f 'line-%g' 1 200\r");
-    wait(&mut a, |a| a.cli.text(shell(0)).contains("line-200"));
+    wait(&mut a, |a| a.terminal_text(shell(0)).contains("line-200"));
     std::thread::sleep(Duration::from_millis(200));
     (root, a)
 }
@@ -55,7 +55,7 @@ fn program(name: &str, full: bool, modes: &str) -> (std::path::PathBuf, App, (u1
     let (root, mut a) = open(name, full);
     let command = format!("printf '{modes}\\033[2J\\033[HMARK'; stty -icanon -echo; cat -v\r");
     a.cli.write(shell(0), command.as_bytes());
-    wait(&mut a, |a| a.cli.text(shell(0)).starts_with("MARK"));
+    wait(&mut a, |a| a.terminal_text(shell(0)).starts_with("MARK"));
     std::thread::sleep(Duration::from_millis(400));
     let at = find(&draw(&mut a, W, H), "MARK");
     (root, a, at)
@@ -67,7 +67,7 @@ fn got(a: &mut App, want: &str) -> String {
     let text = |a: &mut App| {
         // The screen of the terminal comes to the model as a message of the runtime.
         a.poll_terminals();
-        a.cli.text(shell(0)).replace('\n', "")
+        a.terminal_text(shell(0)).replace('\n', "")
     };
     while !text(a).contains(want) && Instant::now() < end {
         std::thread::sleep(Duration::from_millis(20));

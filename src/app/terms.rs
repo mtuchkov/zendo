@@ -164,6 +164,21 @@ impl Terminals {
         }
     }
 
+    /// Paste `text` into the program of session `n`. The service brackets the paste where the
+    /// program asks for it at that moment. `soft`: else a new line goes as alt-enter and does
+    /// not send the text. `submit`: press enter after it.
+    pub fn paste(&mut self, n: usize, text: &str, soft: bool, submit: bool) {
+        if self.running(n) {
+            self.out.push(Cmd::Term(TermCmd::Paste { n, text: text.to_string(), soft, submit }));
+        }
+    }
+
+    /// The slots whose screen shows: the full screen and the chat pane (SUB-1).
+    pub fn shown(&self) -> impl Iterator<Item = usize> + '_ {
+        let both = [self.view, self.pane.filter(|pane| self.view != Some(*pane))];
+        both.into_iter().flatten().filter(|n| self.running(*n))
+    }
+
     /// Scroll the screen of session `n` back (`up`) or forward through the lines that left it.
     pub fn scroll(&mut self, n: usize, up: bool) {
         if self.running(n) {

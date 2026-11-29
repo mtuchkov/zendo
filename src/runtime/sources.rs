@@ -18,8 +18,33 @@ type Watched<T> = Arc<Mutex<Option<T>>>;
 /// A source looks this often at what it watches.
 const EVERY: Duration = Duration::from_secs(1);
 
+/// The service that has the screens of the terminals: a source of a screen starts and stops
+/// there.
+pub trait Ptys {
+    fn start(&mut self, n: usize);
+    fn stop(&mut self, n: usize);
+}
+
+/// The sources of the screens that run: one for each `Sub::Pty` of the model.
+#[derive(Default)]
+pub struct PtySubs {
+    on: std::collections::BTreeSet<usize>,
+}
+
+impl PtySubs {
+    /// Start the source of each new subscription, stop the one of each subscription that is
+    /// gone, and do not touch the others (SUB-2, SUB-4).
+    pub fn sync(&mut self, wanted: &[Sub], ptys: &mut dyn Ptys) {
+        let now: std::collections::BTreeSet<usize> = wanted.iter().filter_map(|sub| if let Sub::Pty(n) = sub { Some(*n) } else { None }).collect();
+        self.on.difference(&now).for_each(|n| ptys.stop(*n));
+        now.difference(&self.on).for_each(|n| ptys.start(*n));
+        self.on = now;
+    }
+}
+
 pub struct Sources {
     sink: UnboundedSender<Msg>,
+    ptys: PtySubs,
     disk: Option<Watched<Look>>,
     procs: Option<Watched<Vec<u32>>>,
     board: Option<Watched<BoardWatch>>,
@@ -27,11 +52,12 @@ pub struct Sources {
 
 impl Sources {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, disk: None, procs: None, board: None }
+        Self { sink, ptys: PtySubs::default(), disk: None, procs: None, board: None }
     }
 
-    /// Start, keep or stop each source for the subscriptions `wanted`.
-    pub fn sync(&mut self, wanted: &[Sub]) {
+    /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens.
+    pub fn sync(&mut self, wanted: &[Sub], ptys: &mut dyn Ptys) {
+        self.ptys.sync(wanted, ptys);
         let look = wanted.iter().find_map(|sub| if let Sub::Disk(look) = sub { Some(look.clone()) } else { None });
         let groups = wanted.iter().find_map(|sub| if let Sub::Procs(groups) = sub { Some(groups.clone()) } else { None });
         follow(&mut self.disk, look, &self.sink, watch_disk);

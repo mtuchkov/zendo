@@ -134,8 +134,8 @@ async fn assign_without_a_target_asks_the_user() {
 /// looks at each tick.
 async fn screen(a: &mut App, text: &str) {
     let end = Instant::now() + Duration::from_secs(10);
-    while !a.cli.text(0).contains(text) {
-        assert!(Instant::now() < end, "no {text:?} on the screen: {}", a.cli.text(0));
+    while !a.terminal_text(0).contains(text) {
+        assert!(Instant::now() < end, "no {text:?} on the screen: {}", a.terminal_text(0));
         a.tick();
         tokio::time::sleep(Duration::from_millis(20)).await;
     }

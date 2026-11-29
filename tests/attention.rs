@@ -69,13 +69,13 @@ fn leave(a: &mut App) {
 fn start_cli(a: &mut App) {
     chat_on(a, 0);
     ctrl(a, 'o');
-    wait(a, 10, |a| a.cli.text(0).contains("tick "));
+    wait(a, 10, |a| a.terminal_text(0).contains("tick "));
 }
 
 /// One turn of the mock command line: the hooks report *works*, then *idle*.
 fn turn(a: &mut App) {
     a.cli.write(0, b"r");
-    wait(a, 5, |a| a.cli.state(0) == Some(State::Works) && a.cli.text(0).contains("tick "));
+    wait(a, 5, |a| a.cli.state(0) == Some(State::Works) && a.terminal_text(0).contains("tick "));
     idle(a, 100);
     a.cli.write(0, b"i");
     wait(a, 5, |a| a.cli.state(0) == Some(State::Idle));
@@ -153,7 +153,7 @@ async fn the_end_of_a_terminal_command_rings_and_blinks() {
     let (root, mut a) = app_here("attn-term");
     key(&mut a, KeyCode::F(5));
     assert_eq!(a.cli.pane, Some(shell(0)), "F5 shows the F5 terminal");
-    wait(&mut a, 10, |a| a.cli.text(shell(0)).contains('$') || a.cli.text(shell(0)).contains('#'));
+    wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains('$') || a.terminal_text(shell(0)).contains('#'));
     a.cli.write(shell(0), b"sleep 1\r");
     wait(&mut a, 5, |a| a.cli.busy(0));
     leave(&mut a);

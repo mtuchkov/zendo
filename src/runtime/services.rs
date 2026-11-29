@@ -78,6 +78,7 @@ impl Services {
                 }
             }
             TermCmd::Write { n, bytes } => self.terms.write(n, &bytes),
+            TermCmd::Paste { n, text, soft, submit } => self.terms.paste(n, &text, soft, submit),
             TermCmd::Put { i, command, run } => self.terms.put(i, &command, run),
             TermCmd::Scroll { n, up } => self.terms.scroll(n, up),
             TermCmd::Size { n, size } => self.terms.size(n, size),
@@ -96,6 +97,12 @@ impl Services {
     /// At the exit: the log of the actions is written (TELEM-9).
     pub fn finish(&mut self) {
         self.telemetry.finish();
+    }
+
+    /// The text on the screen of the terminal in slot `n` as it is now in the service: for a
+    /// test, which asks what the program did, also while its screen does not show.
+    pub fn terminal_text(&self, n: usize) -> String {
+        self.terms.text(n)
     }
 
     /// Wakes the loop when a terminal printed: its screen is due.
@@ -155,6 +162,17 @@ impl Services {
     /// The next message of a service, after a wait of at most `timeout`: for a test.
     pub fn wait(&mut self, timeout: Duration) -> Option<Msg> {
         self.finder.as_ref()?.wait(timeout).map(Msg::Found)
+    }
+}
+
+/// The service starts and stops the source of a screen (SUB-2).
+impl super::sources::Ptys for Services {
+    fn start(&mut self, n: usize) {
+        self.terms.watch(n, true);
+    }
+
+    fn stop(&mut self, n: usize) {
+        self.terms.watch(n, false);
     }
 }
 
