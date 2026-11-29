@@ -152,15 +152,9 @@ impl App {
         self.reader.keep_screen_row();
     }
 
-    /// At most once a second: ask for a look at the disk, to pick up changes made outside
-    /// zendo: Claude Code, git pull, another editor.
-    pub(crate) fn check_disk(&mut self) {
-        if self.files.look_due(self.now.instant) {
-            self.look_now();
-        }
-    }
-
-    /// Ask for a look at the disk now.
+    /// Ask for a look at the disk now: an event of the user needs the facts of this moment. The
+    /// changes made outside zendo (Claude Code, git pull, another editor) come by themselves: the
+    /// disk is a subscription (`App::subscriptions`).
     pub(crate) fn look_now(&mut self) {
         let look = self.look(self.branch_paths());
         self.out.push(Cmd::LookAtDisk(look));
@@ -185,7 +179,10 @@ impl App {
     /// What a look at the disk found, and what follows from a change.
     pub(crate) fn disk_seen(&mut self, seen: crate::docs::disk::Seen) {
         let changed = self.files.seen(seen, self.state.session);
-        self.work.head_again();
+        // The file of the delta pane in git HEAD can be different now.
+        if changed.git || changed.notes {
+            self.work.head_again();
+        }
         if changed.worktree || changed.follow {
             // The checkout of the active agent session came or went, or the session is a
             // different one: its version of the open document shows, and the tree lists the
@@ -224,8 +221,6 @@ impl App {
         self.music_tick();
         self.tips_tick();
         self.peek_tick();
-        self.background_tick();
-        self.check_disk();
         if self.state.tree && self.files.tree_stale(self.now.instant) {
             self.scan_tree();
             self.mark_tree();

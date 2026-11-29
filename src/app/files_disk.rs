@@ -5,7 +5,6 @@ use crate::docs::disk::{Seen, StructureNow};
 use crate::docs::structure;
 use crate::docs::tree::View;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
 
 impl Files {
     /// The saved tree view, else the structure when the repo has one, else docs.
@@ -46,26 +45,13 @@ impl Files {
         said
     }
 
-    /// The next tick looks at the disk, without the wait of a second.
-    pub fn look_again(&mut self) {
-        self.disk_checked = None;
-    }
-
-    /// At most once a second, the model asks for a look at the disk.
-    pub(crate) fn look_due(&mut self, now: Instant) -> bool {
-        if self.disk_checked.is_some_and(|t| now.saturating_duration_since(t) < Duration::from_secs(1)) {
-            return false;
-        }
-        self.disk_checked = Some(now);
-        true
-    }
-
     /// What a look at the disk found: the facts that the screen shows from it, and what changed
     /// since the last look. Changes made outside zendo come this way: Claude Code, git pull,
     /// another editor. The notes do not count as changed at the first look.
     pub(crate) fn seen(&mut self, seen: Seen, session: usize) -> Changed {
         let worktree = self.worktrees.contains(&session) != seen.worktrees.contains(&session);
         let absent = self.absent != seen.absent;
+        let git = std::mem::replace(&mut self.git, seen.git) != seen.git;
         self.repo = seen.repo;
         self.worktrees = seen.worktrees;
         self.absent = seen.absent;
@@ -82,7 +68,7 @@ impl Files {
         let first = self.disk.1.is_none() && self.disk.0 == 0;
         let notes = seen.notes != self.disk && !first;
         self.disk = seen.notes;
-        Changed { structure, notes, worktree, follow: std::mem::take(&mut self.follow), absent }
+        Changed { structure, notes, worktree, follow: std::mem::take(&mut self.follow), absent, git }
     }
 
     /// The worktree of agent session `n`, from the repo root, when the last look found it
@@ -169,4 +155,6 @@ pub struct Changed {
     pub follow: bool,
     /// A path that the screen names came or went.
     pub absent: bool,
+    /// The head of git moved: a commit, a checkout.
+    pub git: bool,
 }

@@ -85,8 +85,7 @@ async fn the_tag_patterns_are_configurable() {
     key(&mut a, KeyCode::Esc);
     std::fs::write(root.join("project-structure.toml"), "[project]\ntag_patterns = [\"REQ_[0-9\"]\n").unwrap();
     // The next look at the disk brings the new structure file; zendo looks once a second.
-    a.files.look_again();
-    a.tick();
+    a.look();
     alt(&mut a, '/');
     to_mode(&mut a, FindMode::Code);
     query(&mut a, "#FIND-1");

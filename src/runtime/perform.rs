@@ -103,7 +103,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 /// them before.
 fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     Ok(match command {
-        Cmd::Find(_) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::WatchProcs { .. } | Cmd::Record(_) | Cmd::Music(_) => Vec::new(),
+        Cmd::Find(_) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::Record(_) | Cmd::Music(_) => Vec::new(),
         Cmd::Copy(text) => {
             crate::text::select::copy(&text);
             Vec::new()

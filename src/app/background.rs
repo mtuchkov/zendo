@@ -19,9 +19,6 @@ pub struct Bg {
 #[derive(Default)]
 pub struct Background {
     pub list: Vec<Bg>,
-    /// What the model told the runtime last: whether the scans of the process tree are wanted
-    /// (ADR 0023), and the groups of the list.
-    told: (bool, Vec<u32>),
     /// The quit asked about the background processes at this time (BG-4).
     pub quit_asked: Option<Instant>,
     /// The next key answers the question of the quit: `enter` or `esc` (BG-4).
@@ -75,15 +72,10 @@ fn exec_step(t: &Thread, at: Instant, running: bool) -> Option<Instant> {
 
 impl App {
     /// The runtime scans the process tree once a second, only while a command can have gone to
-    /// the background (ADR 0023): the model tells it when that changes, and which groups it
-    /// lists.
-    pub(crate) fn background_tick(&mut self) {
+    /// the background (ADR 0023): the subscription exists then, with the groups of the list.
+    pub(crate) fn background_sub(&self) -> Option<Sub> {
         let wanted = scan_wanted(self.threads.values(), self.bg.list.is_empty(), self.now.instant);
-        let groups: Vec<u32> = self.bg.list.iter().map(|b| b.pgid).collect();
-        if self.bg.told != (wanted, groups.clone()) {
-            self.bg.told = (wanted, groups.clone());
-            self.out.push(Cmd::WatchProcs { wanted, groups });
-        }
+        wanted.then(|| Sub::Procs(self.bg.list.iter().map(|b| b.pgid).collect()))
     }
 
     /// A scan of the process tree came: `me` is the process of zendo, `exist` are the groups of

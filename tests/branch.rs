@@ -68,8 +68,7 @@ async fn the_top_line_names_the_branch_of_the_session() {
     assert!(names(&mut a, "main") && !names(&mut a, "agent"), "session 2 has no worktree: the main checkout\n{}", top(&mut a));
     git(&root, &["checkout", "-q", "-b", "trunk"]);
     // The next look at the disk tells the new branch; zendo looks once a second.
-    a.files.look_again();
-    a.tick();
+    a.look();
     assert!(names(&mut a, "trunk"), "a new branch shows without a restart\n{}", top(&mut a));
     a.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);

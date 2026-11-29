@@ -20,9 +20,9 @@ pub struct Driver {
     /// agent, the answers of the light model.
     inbox: tokio::sync::mpsc::UnboundedReceiver<Msg>,
     sink: tokio::sync::mpsc::UnboundedSender<Msg>,
-    /// The scans of the process tree that the core wants, and the time of the last one: the
-    /// driver scans at a tick, at most once a second, so that a test gets no old scan.
-    procs: (bool, Vec<u32>),
+    /// When the driver scanned the process tree last, and since when the core wants the scans:
+    /// the driver has no source threads. It scans at a tick, at most once a second and first a
+    /// second after the subscription came, as the source of the program does.
     scanned: Option<std::time::Instant>,
     /// The time at which the input thread read the next input event, when a test gives it.
     read: Option<std::time::Instant>,
@@ -39,7 +39,7 @@ impl Driver {
         let at = clock::now();
         let (app, first) = App::init(config, &user, at, false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, procs: Default::default(), scanned: None, read: None };
+        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -92,15 +92,6 @@ impl Driver {
         while let Some(command) = waiting.pop_front() {
             // A test rings no bell and does not change the clipboard of the machine.
             if matches!(command, Cmd::Ring | Cmd::Copy(_) | Cmd::Escape(_)) {
-                continue;
-            }
-            if let Cmd::WatchProcs { wanted, groups } = command {
-                // As the scanner of the program: the first scan comes a second after the core
-                // wanted it.
-                if wanted && !self.procs.0 {
-                    self.scanned = Some(std::time::Instant::now());
-                }
-                self.procs = (wanted, groups);
                 continue;
             }
             let Some(command) = self.services.take(command) else { continue };
@@ -164,11 +155,7 @@ impl Driver {
     pub fn tick(&mut self) {
         self.poll_find();
         self.poll_terminals();
-        let due = self.scanned.is_none_or(|at| at.elapsed() >= std::time::Duration::from_secs(1));
-        if self.procs.0 && due {
-            self.scanned = Some(std::time::Instant::now());
-            self.send(super::services::scan(&self.procs.1.clone()));
-        }
+        self.scan_if_due();
         self.send(Msg::Tick);
     }
 
@@ -177,7 +164,29 @@ impl Driver {
         self.settle();
         self.poll_terminals();
         let groups: Vec<u32> = self.app.bg.list.iter().map(|b| b.pgid).collect();
-        self.send(super::services::scan(&groups));
+        self.send(super::sources::scan(&groups));
+    }
+
+    /// The subscription of the process scans, as the source of the program serves it: no scan
+    /// in the first second, then one each second.
+    fn scan_if_due(&mut self) {
+        let groups = self.app.subscriptions().into_iter().find_map(|sub| if let crate::app::Sub::Procs(groups) = sub { Some(groups) } else { None });
+        let (Some(groups), now) = (groups, std::time::Instant::now()) else { return self.scanned = None };
+        let since = *self.scanned.get_or_insert(now);
+        if now.duration_since(since) >= std::time::Duration::from_secs(1) {
+            self.scanned = Some(now);
+            self.send(super::sources::scan(&groups));
+        }
+    }
+
+    /// The disk source looks now, and the core gets what it sees: a test changed a file, and
+    /// does not wait for the next look of the source.
+    pub fn look(&mut self) {
+        self.settle();
+        let look = self.app.subscriptions().into_iter().find_map(|sub| if let crate::app::Sub::Disk(look) = sub { Some(look) } else { None });
+        if let Some(look) = look {
+            self.send(Msg::DiskSeen(Box::new(crate::docs::disk::look(&look))));
+        }
     }
 
     /// Take what is new in the terminals, and the screens that changed, as the loop does.

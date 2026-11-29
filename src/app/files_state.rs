@@ -7,7 +7,7 @@ use super::{At, Cmd, Effect, FilePrompt, Find, Latest, Ticket, WorktreeUi};
 use crate::docs::notes::{Note, Store};
 use crate::docs::tree::Tree;
 use std::path::{Path, PathBuf};
-use std::time::{Instant, SystemTime};
+use std::time::SystemTime;
 
 /// A place in the open document for the reader.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,8 +66,8 @@ pub struct Files {
     /// The day of the message that `update` handles: the Notes view groups the notes by their
     /// age (FILES-69).
     pub(crate) today: chrono::NaiveDate,
-    /// When the disk was checked last; none: the next tick checks it.
-    disk_checked: Option<Instant>,
+    /// When the head of git moved last, as the last look found it.
+    git: Option<SystemTime>,
     /// No documents came yet: the newest note of the first ones is the open document.
     first: bool,
     /// `m` or `u` held in read mode: the version of `main` or of the disk (FILES-45, FILES-47).
@@ -87,7 +87,7 @@ impl Files {
     /// The files of the store at the time `at`, before a document came: the runtime loads
     /// them, and the newest note is the open document then.
     pub fn blank(store: Store, at: At) -> Self {
-        Self { store, today: at.today(), disk_checked: Some(at.instant), first: true, ..Self::default() }
+        Self { store, today: at.today(), first: true, ..Self::default() }
     }
 
     pub fn store(&self) -> &Store {

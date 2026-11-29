@@ -45,9 +45,6 @@ pub enum Cmd {
     Ring,
     /// Read from the config file whether the user wants the tips (TIPS-7).
     LoadTips { config: PathBuf },
-    /// The scans of the process tree: whether they are wanted now, and the groups whose end
-    /// the model waits for (ADR 0023).
-    WatchProcs { wanted: bool, groups: Vec<u32> },
     /// Send the stop signal to the process group `pgid`, or the kill signal with `force`.
     StopGroup { pgid: u32, force: bool, label: String },
     /// A command for the service of the terminals: the Claude Code sessions and the shells.
@@ -215,7 +212,7 @@ impl Cmd {
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } => false,
             Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
-            Cmd::Term(_) | Cmd::WatchProcs { .. } | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) => false,
+            Cmd::Term(_) | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) => false,
             Cmd::SetFont { .. } | Cmd::Board { .. } | Cmd::LoadState { .. } => true,
             Cmd::FindApi { .. } => false,
             // The last copy is the one that the clipboard keeps.

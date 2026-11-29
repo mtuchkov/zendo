@@ -183,6 +183,14 @@ pub fn tags_in(body: &str) -> Vec<String> {
     tags
 }
 
+/// When the head of the checkout that holds `path` moved last: a commit, a checkout, a reset.
+/// Reads the files of git and starts no git.
+pub fn git_moved(path: &Path) -> Option<std::time::SystemTime> {
+    let dir = crate::repo::git_dir(&crate::repo::root(path)?)?;
+    let modified = |file: &str| fs::metadata(dir.join(file)).and_then(|m| m.modified()).ok();
+    modified("logs/HEAD").max(modified("HEAD"))
+}
+
 /// The git branch of the checkout that holds `path`: of the nearest repository at or above it,
 /// a main checkout or a worktree (ZENDO-9). A detached head gives its first 7 chars. Reads the
 /// files of git and starts no git (FILES-65).

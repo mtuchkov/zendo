@@ -22,6 +22,8 @@ pub struct Executor {
     worker: Option<JoinHandle<()>>,
     /// The workers that live as long as the program; only the loop uses them.
     services: std::cell::RefCell<Services>,
+    /// The sources of the subscriptions of the core.
+    sources: std::cell::RefCell<super::sources::Sources>,
 }
 
 impl Executor {
@@ -39,7 +41,8 @@ impl Executor {
             }
         });
         let services = std::cell::RefCell::new(Services::new(results.clone()));
-        Self { perform, context, results, ordered: Some(ordered), worker: worker.ok(), services }
+        let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
+        Self { perform, context, results, ordered: Some(ordered), worker: worker.ok(), services, sources }
     }
 
     /// Starts one command and returns at once (COMMAND-6).
@@ -53,6 +56,11 @@ impl Executor {
         }
         let (perform, cx, out) = (self.perform, Arc::clone(&self.context), self.results.clone());
         tokio::task::spawn_blocking(move || send(&out, perform(command, &cx)));
+    }
+
+    /// After a step of the core: its subscriptions; the sources follow them (SUB-2).
+    pub fn subscribe(&self, wanted: &[crate::app::Sub]) {
+        self.sources.borrow_mut().sync(wanted);
     }
 
     /// Wakes the loop when a terminal printed.

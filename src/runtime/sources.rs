@@ -1,0 +1,104 @@
+//! The sources of the subscriptions (chapter 10 of the zendo book). After each step of the core,
+//! the loop gives the list of `App::subscriptions`: a new subscription starts its source, a
+//! subscription that is gone stops it, and one that stays keeps its source, with what it
+//! watches as the model says it now (SUB-2, SUB-4). A source runs on a thread of its own and
+//! pushes its events into the queue of the loop; nothing asks it for news (SUB-3, SUB-7,
+//! SUB-10). The runtime keeps the sources (SUB-8).
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use tokio::sync::mpsc::UnboundedSender;
+
+use crate::app::{Msg, Sub};
+use crate::docs::disk::{self, Look, Seen};
+
+/// What a source watches now; none: the subscription is gone, and the thread of the source ends.
+type Watched<T> = Arc<Mutex<Option<T>>>;
+
+/// A source looks this often at what it watches.
+const EVERY: Duration = Duration::from_secs(1);
+
+pub struct Sources {
+    sink: UnboundedSender<Msg>,
+    disk: Option<Watched<Look>>,
+    procs: Option<Watched<Vec<u32>>>,
+}
+
+impl Sources {
+    pub fn new(sink: UnboundedSender<Msg>) -> Self {
+        Self { sink, disk: None, procs: None }
+    }
+
+    /// Start, keep or stop each source for the subscriptions `wanted`.
+    pub fn sync(&mut self, wanted: &[Sub]) {
+        let look = wanted.iter().find_map(|sub| if let Sub::Disk(look) = sub { Some(look.clone()) } else { None });
+        let groups = wanted.iter().find_map(|sub| if let Sub::Procs(groups) = sub { Some(groups.clone()) } else { None });
+        follow(&mut self.disk, look, &self.sink, watch_disk);
+        follow(&mut self.procs, groups, &self.sink, watch_procs);
+    }
+}
+
+/// One source: start its thread for a new subscription, tell a running one what to watch now,
+/// and let it end when the subscription is gone.
+fn follow<T: Clone + PartialEq + Send + 'static>(source: &mut Option<Watched<T>>, wanted: Option<T>, sink: &UnboundedSender<Msg>, run: fn(Watched<T>, UnboundedSender<Msg>)) {
+    match (source.as_ref(), wanted) {
+        (Some(watched), Some(now)) => {
+            let mut held = watched.lock().unwrap_or_else(|e| e.into_inner());
+            if held.as_ref() != Some(&now) {
+                *held = Some(now);
+            }
+        }
+        (None, Some(now)) => {
+            let watched: Watched<T> = Arc::new(Mutex::new(Some(now)));
+            let (theirs, sink) = (Arc::clone(&watched), sink.clone());
+            std::thread::spawn(move || run(theirs, sink));
+            *source = Some(watched);
+        }
+        (Some(watched), None) => {
+            *watched.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            *source = None;
+        }
+        (None, None) => {}
+    }
+}
+
+/// What the source watches now; none ends the source.
+fn watched<T: Clone>(watched: &Watched<T>) -> Option<T> {
+    watched.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// The disk: a look each second, and a message when what it sees is different from the last
+/// message. Changes made outside zendo come this way: Claude Code, git pull, another editor.
+fn watch_disk(look: Watched<Look>, sink: UnboundedSender<Msg>) {
+    let mut told: Option<Seen> = None;
+    loop {
+        std::thread::sleep(EVERY);
+        let Some(look) = watched(&look).filter(|_| !sink.is_closed()) else { return };
+        let seen = disk::look(&look);
+        if told.as_ref() != Some(&seen) {
+            told = Some(seen.clone());
+            let _ = sink.send(Msg::DiskSeen(Box::new(seen)));
+        }
+    }
+}
+
+/// The process tree: a scan each second (ADR 0009, ADR 0016, ADR 0023). A process that started
+/// a moment ago has no child yet: the first scan comes after the wait, so that the label of a
+/// new shell is the command that it runs (BG-1).
+fn watch_procs(groups: Watched<Vec<u32>>, sink: UnboundedSender<Msg>) {
+    loop {
+        std::thread::sleep(EVERY);
+        let Some(groups) = watched(&groups).filter(|_| !sink.is_closed()) else { return };
+        let _ = sink.send(scan(&groups));
+    }
+}
+
+/// One scan of the process tree, with the groups of `groups` that are still there.
+pub fn scan(groups: &[u32]) -> Msg {
+    let exist = groups.iter().copied().filter(|pgid| crate::procs::group_exists(*pgid)).collect();
+    Msg::Procs { me: std::process::id(), procs: crate::procs::list(), exist }
+}
+
+#[cfg(test)]
+#[path = "sources_tests.rs"]
+mod tests;

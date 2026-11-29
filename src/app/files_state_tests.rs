@@ -223,15 +223,11 @@ fn a_file_action_waits_for_the_popup_while_the_agent_works() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// CORE-4: the files ask for a look at the disk at most once a second, and tell from the looks what
-// changed. The first look only takes the state of the notes folder.
+// SUB-3, CORE-4: the files tell from the looks of the disk source what changed. The first look
+// only takes the state of the notes folder.
 #[test]
 fn a_change_on_disk_shows_after_the_first_look() {
     let (root, mut f) = repo("disk");
-    let now = Instant::now();
-    assert!(!f.look_due(now), "the first second has no look");
-    f.look_again();
-    assert!(f.look_due(now) && !f.look_due(now), "one look, then the wait of a second");
     let at = |secs: u64| Some(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(secs));
     let seen = |notes: (usize, Option<std::time::SystemTime>)| Seen { repo: true, notes, ..Seen::default() };
     assert_eq!(f.seen(seen((2, at(10))), 0), Changed::default(), "the first look");
