@@ -97,7 +97,7 @@ impl App {
         }
         let Some(job) = self.writer.next_title() else { return false };
         let Some(path) = self.writer.closed_note(job.opened).cloned() else { return true };
-        let Ok(text) = std::fs::read_to_string(&path) else { return true };
+        let Some(text) = self.files.body_of(&path).map(str::to_string) else { return true };
         let rel = self.rel(&path);
         self.send_title(job, rel, text)
     }
@@ -201,19 +201,16 @@ impl App {
     /// takes the title as a change from outside (SPEC-7).
     fn title_into_file(&mut self, tj: &TitleJob, title: &str) {
         let Some(path) = self.writer.closed_note(tj.opened).cloned() else { return };
-        let Ok(now) = std::fs::read_to_string(&path) else { return };
+        let Some(now) = self.files.body_of(&path).map(str::to_string) else { return };
         // A note that went to spec gets a title only where it has none (SPEC-7).
         let kept = self.writer.keeps_name(tj.opened);
         let Some(new) = with_title(&now, title, tj.old.as_deref().filter(|_| !kept)) else { return };
-        if let Err(e) = crate::atomic::write(&path, new) {
-            self.flash(format!("cannot write the title into {}: {e}", path.display()));
-            return;
-        }
+        // The model has the text at once; a write that fails says so by itself (WRITE-3).
+        self.change_doc(path.clone(), new);
         let target = if kept { None } else { self.name_by_title(&path, title) };
         if let Some(t) = &target {
             self.writer.closed_moved(tj.opened, t.clone());
         }
-        self.reload_after_agent();
         self.flash(format!("added a title to {}", self.rel(target.as_ref().unwrap_or(&path))));
     }
 

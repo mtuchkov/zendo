@@ -26,6 +26,10 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             vec![Msg::NotesLoaded { ticket, notes, gone }]
         }
         Cmd::Read { why, ticket, source } => vec![Msg::WasRead { why, ticket, text: crate::docs::disk::read(&source) }],
+        Cmd::RecapInput { root, candidates, auto } => {
+            let input = crate::docs::disk::recap_input(&root, &candidates, auto, crate::setup::state::hash);
+            vec![Msg::RecapInput { auto, input: input.map(Box::new) }]
+        }
         Cmd::LookAtDisk(look) => vec![Msg::DiskSeen(Box::new(crate::docs::disk::look(&look)))],
         Cmd::LoadStructure { root } => vec![Msg::StructureLoaded(Box::new(crate::docs::disk::load_structure(&root)))],
         Cmd::HashFiles { root, known } => vec![Msg::FilesMarked(crate::docs::disk::changed_files(&root, &known))],

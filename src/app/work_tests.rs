@@ -117,3 +117,32 @@ fn the_head_of_the_delta_is_asked_once_and_takes_the_last_answer() {
     w.head_read(third, "b.md".into(), None);
     assert_eq!(w.head_of("b.md"), Some(&None), "not in git");
 }
+
+// WORK-2, WORK-9: while the runtime reads the input of a recap, no other job starts and the
+// recap counts as waiting. A recap whose input came when the agent had no time goes first.
+#[test]
+fn the_input_of_a_recap_holds_the_work() {
+    let mut w = Work::default();
+    w.read_input(Some("a.md".into()));
+    assert!(!w.free() && w.recap_waits("a.md") && !w.recap_waits("b.md"));
+    assert_eq!(w.input_read().as_deref(), Some("a.md"));
+    assert!(w.free() && !w.recap_waits("a.md"));
+    w.ask_recap("b.md".into());
+    w.recap_first("a.md".into());
+    assert_eq!(w.next_recap().as_deref(), Some("a.md"));
+    w.read_input(None);
+    assert!(!w.free(), "the input of an automatic recap");
+    assert_eq!(w.input_read(), None);
+}
+
+// WORK-2: after the answer that no file needs an automatic recap, the model asks again only
+// after a rest.
+#[test]
+fn no_file_for_an_automatic_recap_gives_a_rest() {
+    let mut w = Work::default();
+    let now = Instant::now() + crate::app::IDLE + Duration::from_secs(1);
+    assert!(w.auto_allowed(now));
+    w.rest(now);
+    assert!(!w.auto_allowed(now + Duration::from_millis(500)));
+    assert!(w.auto_allowed(now + crate::app::AUTO_REST));
+}

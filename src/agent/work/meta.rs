@@ -4,16 +4,17 @@ use super::*;
 pub const META_PROMPT: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/add-metadata.md"));
 
 impl App {
-    /// What a file needs from the agent: a title, front matter. Notes get no front matter.
+    /// What a document needs from the agent: a title, front matter. Notes get no front matter.
+    /// The text is the one of the model: the document was open in this run.
     pub fn meta_needs(&self, path: &std::path::Path) -> Option<Meta> {
         if path.extension().is_none_or(|e| e != "md") {
             return None;
         }
-        let text = std::fs::read_to_string(path).ok()?;
+        let text = self.files.body_of(path)?;
         if text.trim().is_empty() {
             return None;
         }
-        let (front, body) = split_front(&text);
+        let (front, body) = split_front(text);
         let title = !body.lines().find(|l| !l.trim().is_empty()).is_some_and(|l| l.starts_with("# "));
         let note = path.starts_with(&self.files.store().dir);
         let meta = Meta { title, front: front.is_none() && !note };
@@ -37,7 +38,7 @@ impl App {
         let Some(rel) = self.writer.next_meta() else { return false };
         let path = self.cfg.root.join(&rel);
         let Some(meta) = self.meta_needs(&path) else { return true };
-        let Ok(text) = std::fs::read_to_string(&path) else { return true };
+        let Some(text) = self.files.body_of(&path).map(str::to_string) else { return true };
         let mut parts = String::new();
         if meta.title {
             parts.push_str("TITLE: <the title>\n");
@@ -60,7 +61,7 @@ impl App {
     pub(super) fn meta_done(&mut self, job: RecapJob) {
         let Some(meta) = job.meta else { return };
         let path = self.cfg.root.join(&job.rel);
-        let Ok(now) = std::fs::read_to_string(&path) else { return };
+        let Some(now) = self.files.body_of(&path).map(str::to_string) else { return };
         let (title, front) = parse_meta(&job.buf);
         let Some(new) = with_meta(&now, meta, title.as_deref(), front.as_deref()) else {
             if let Some(e) = job.failed {
@@ -68,17 +69,14 @@ impl App {
             }
             return;
         };
-        if let Err(e) = crate::atomic::write(&path, &new) {
-            self.flash(format!("cannot write the front matter into {}: {e}", job.rel));
-        } else {
-            self.reload();
-            let what = match (title.is_some() && meta.title, front.is_some() && meta.front) {
-                (true, true) => "a title and front matter",
-                (true, false) => "a title",
-                _ => "front matter",
-            };
-            self.flash(format!("added {what} to {}", job.rel));
-        }
+        // The model has the text at once; a write that fails says so by itself (WRITE-3).
+        self.change_doc(path, new);
+        let what = match (title.is_some() && meta.title, front.is_some() && meta.front) {
+            (true, true) => "a title and front matter",
+            (true, false) => "a title",
+            _ => "front matter",
+        };
+        self.flash(format!("added {what} to {}", job.rel));
     }
 }
 

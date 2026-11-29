@@ -17,6 +17,10 @@ pub enum Cmd {
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, ticket: Ticket, source: crate::docs::disk::Source },
+    /// Read what the recap of the first file of `candidates` that needs one takes: its text,
+    /// and what git has of it. A candidate: the path from `root`, and the hash of the text that
+    /// its recap is of. `auto`: a recap that the user did not ask for.
+    RecapInput { root: PathBuf, candidates: Vec<(String, Option<String>)>, auto: bool },
     /// Look at the disk beside the documents: the notes folder, the checkouts, the structure file.
     LookAtDisk(crate::docs::disk::Look),
     /// Read `project-structure.toml` of `root`.
@@ -100,7 +104,7 @@ impl Cmd {
             // A read comes after the writes that were asked for before it.
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
-            Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } => false,
+            Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } => false,
             Cmd::LoadStructure { .. } => true,
         }
     }

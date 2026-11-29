@@ -29,6 +29,8 @@ pub enum Msg {
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, ticket: Ticket, text: Option<String> },
+    /// The input of a recap; none: no file needs one, or its file is not there.
+    RecapInput { auto: bool, input: Option<Box<crate::docs::disk::RecapInput>> },
     /// What a look at the disk found.
     DiskSeen(Box<crate::docs::disk::Seen>),
     /// `project-structure.toml` as it is now.
@@ -73,6 +75,7 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::WasRead { .. } => "WasRead",
+            Msg::RecapInput { .. } => "RecapInput",
             Msg::DiskSeen(_) => "DiskSeen",
             Msg::StructureLoaded(_) => "StructureLoaded",
             Msg::FilesMarked(_) => "FilesMarked",
@@ -124,6 +127,7 @@ impl App {
             Msg::NotesLoaded { ticket, notes, gone } => self.notes_loaded(ticket, notes, &gone),
             Msg::WasRead { why: Why::Peek(other), ticket, text } => self.peeked(other, ticket, text),
             Msg::WasRead { why: Why::DeltaHead(rel), ticket, text } => self.work.head_read(ticket, rel, text),
+            Msg::RecapInput { auto, input } => self.recap_input(auto, input.map(|input| *input)),
             Msg::DiskSeen(seen) => self.disk_seen(*seen),
             Msg::StructureLoaded(now) => self.structure_loaded(*now),
             Msg::FilesMarked(changed) => self.files.mark_changed(changed),

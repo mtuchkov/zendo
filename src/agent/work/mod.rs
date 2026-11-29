@@ -16,6 +16,7 @@ pub use title::{TitleJob, Titling, body_of, ripe, with_title};
 use crate::agent::Cmd;
 use crate::app::{App, Base, ENGAGED, Focus, Mode, RecapJob};
 use crate::docs::delta;
+use crate::docs::disk::RecapInput;
 use crate::setup::state::{self, Recap, Snapshot};
 use chrono::Local;
 use std::time::{Duration, Instant};
@@ -68,7 +69,9 @@ impl App {
             return;
         }
         let rel = self.rel(&v.path);
-        let text = std::fs::read_to_string(&v.path).unwrap_or_default();
+        // The text of the document as the model has it: the file has it, or gets it with a
+        // write that waits.
+        let text = self.files.body_of(&v.path).unwrap_or_default().to_string();
         let f = self.state.file(&rel);
         f.visits += 1;
         f.interactions += v.interactions;
@@ -88,21 +91,6 @@ impl App {
     }
 
     // ----- delta -------------------------------------------------------------
-
-    pub fn git_head(&self, rel: &str) -> Option<String> {
-        // A file of a worktree: the HEAD of the worktree (FILES-34).
-        let (dir, rel) = match crate::docs::tree::worktree::split(rel) {
-            Some((wt, rest)) => (self.cfg.root.join(wt), rest),
-            None => (self.cfg.root.clone(), rel),
-        };
-        let out = std::process::Command::new("git")
-            .args(["show", &format!("HEAD:{rel}")])
-            .current_dir(dir)
-            .stderr(std::process::Stdio::null())
-            .output()
-            .ok()?;
-        out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
-    }
 
     /// The text the delta starts from, and a label for it.
     pub fn delta_base(&self) -> (String, String) {
