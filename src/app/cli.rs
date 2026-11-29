@@ -188,6 +188,7 @@ impl App {
         self.track_recent();
         self.save_drafts();
         self.end_actions();
+        self.board_quit();
         true
     }
 

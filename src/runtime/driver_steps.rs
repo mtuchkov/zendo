@@ -66,4 +66,5 @@ settled! {
     fn scan_tree(&mut self);
     fn load_structure(&mut self);
     fn start_tips(&mut self);
+    fn board_quit(&mut self);
 }

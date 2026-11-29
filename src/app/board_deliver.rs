@@ -1,17 +1,20 @@
 //! The delivery of the messages of the board to the sessions, and the choice of the session of a
 //! task without a target (BOARD-1 to BOARD-3, BOARD-6, BOARD-10, BOARD-11, BOARD-37).
-use super::board::BOARD_REQUEST;
+use super::board::{BOARD_REQUEST, BoardAsk};
 use super::*;
 use crate::agent::{Pick, Question};
 use crate::board::{Event, FUSE, How, Msg, label, tagged};
 
 impl App {
-    /// Each session that waits for nothing gets its waiting messages, squashed into one question.
+    /// Each session that waits for nothing claims its waiting messages; the ones that this
+    /// zendo wins come back with the answer of the journal, squashed into one question
+    /// (`board_news`).
     pub(crate) fn board_deliver(&mut self) {
         // Offline, no agent runs: the messages wait for a zendo that can deliver them.
         if self.cfg.offline {
             return;
         }
+        let mut claims = Vec::new();
         for r in 0..SESSIONS {
             let key = session_key(r);
             let busy = self.threads.get(&key).is_some_and(|t| t.busy.is_some() || t.asking().is_some());
@@ -20,17 +23,12 @@ impl App {
             }
             let running = |n: usize| self.board_running(n);
             let ids: Vec<String> = self.board.state.pending(&self.board.repo, r, &running).iter().map(|m| m.id.clone()).collect();
-            if ids.is_empty() || self.board_fused(r) {
-                continue;
+            if !ids.is_empty() && !self.board_fused(r) {
+                claims.push((r, ids));
             }
-            let Some(j) = self.board.journal.clone() else { return };
-            let won: Vec<String> = ids.into_iter().filter(|id| j.claim(id, r, How::Delivered)).collect();
-            self.board.append(&[]);
-            let won: Vec<Msg> = won.iter().filter_map(|id| self.board.state.msg(id).cloned()).collect();
-            if !won.is_empty() {
-                self.board.turns += 1;
-                self.board_send(r, &won);
-            }
+        }
+        if !claims.is_empty() {
+            self.board.ask(BoardAsk::Claim(claims));
         }
     }
 
@@ -51,7 +49,7 @@ impl App {
 
     /// Send `msgs` to session `r` as one question: to Claude Code while it runs, else to the
     /// current thread of the chat, which opens if no agent runs (BOARD-2, BOARD-8, BOARD-9).
-    fn board_send(&mut self, r: usize, msgs: &[Msg]) {
+    pub(crate) fn board_send(&mut self, r: usize, msgs: &[Msg]) {
         let shown = msgs.iter().map(|m| label(m, &self.session_name(m.from).unwrap_or_default())).collect::<Vec<_>>().join("\n");
         let tags = msgs.iter().map(tagged).collect::<Vec<_>>().join("\n\n");
         let key = session_key(r);
@@ -124,7 +122,7 @@ impl App {
     pub(crate) fn board_reply(&mut self, request: u64, picks: Option<&[Pick]>) -> bool {
         let Some(msg) = self.board.choices.remove(&request) else { return request >= BOARD_REQUEST };
         let to = picks.and_then(|p| p.first()).and_then(|p| p.values.first()).and_then(|v| v.parse().ok());
-        self.board.append(&[Event::Choice { msg, to }]);
+        self.board.append(vec![Event::Choice { msg, to }]);
         true
     }
 }

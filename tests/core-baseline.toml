@@ -4,7 +4,7 @@
 # down. Each number is 0 at the end of the move.
 
 # Lines that do IO or name a channel, a thread or a process (CORE-1). Stage 2.
-io_lines = 57
+io_lines = 55
 
 # Lines that read a clock (CORE-1, MSG-3). Stage 1.
 clock_reads = 0
@@ -22,4 +22,4 @@ frame_reads = 74
 key_literals = 52
 
 # Methods of `impl App` (COMP-1). Stage 5.
-app_methods = 477
+app_methods = 478

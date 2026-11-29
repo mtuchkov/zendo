@@ -62,6 +62,7 @@ impl App {
             Msg::FileDone { op, result } => self.file_done(op, result),
             Msg::ConfigSet { setting, failure } => self.config_set(setting, failure),
             Msg::KeysWritten { word, result } => self.keys_written(word, result),
+            Msg::Board(news) => self.board_news(*news),
             Msg::TipsLoaded(wanted) => self.tips_loaded(wanted),
             Msg::FontsSeen { missing, works, current } => self.fonts_seen(&missing, works, current),
             Msg::FontSet { family, name, result } => self.font_set(family, &name, result),
@@ -112,6 +113,7 @@ impl App {
         self.out.append(&mut self.link.take_out());
         self.out.append(&mut self.cli.take_out());
         self.out.extend(self.music.take_asks().into_iter().map(Cmd::Music));
+        self.out.extend(self.board.take_command());
         std::mem::take(&mut self.out)
     }
 
