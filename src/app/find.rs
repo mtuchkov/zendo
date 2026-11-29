@@ -224,7 +224,7 @@ impl App {
     }
 
     /// Take what the worker sent: the list of files, the matches of the query (FIND-36).
-    pub fn poll_find(&mut self) {
+    pub(crate) fn poll_find(&mut self) {
         let Some(w) = &self.files.find.worker else { return };
         let outs = w.poll();
         if !outs.is_empty() {

@@ -19,7 +19,7 @@ const IO: [&str; 31] = [
 ];
 
 /// Reads of a clock (CORE-1, MSG-3).
-const CLOCK: [&str; 5] = ["Instant::now", "Local::now", "SystemTime::now", "Utc::now", ".elapsed()"];
+const CLOCK: [&str; 6] = ["Instant::now", "Local::now", "SystemTime::now", "Utc::now", ".elapsed()", "::elapsed("];
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap().flatten() {
@@ -86,6 +86,13 @@ fn the_lines_with_io_are_the_baseline() {
 #[test]
 fn the_reads_of_a_clock_are_the_baseline() {
     check("clock_reads", &lines_with(&code(&CORE), &CLOCK));
+}
+
+#[test]
+fn the_core_does_not_name_the_runtime() {
+    // CORE-8, MSG-3: the clock of the runtime is one way back to a read of the time.
+    let named = lines_with(&code(&CORE), &["runtime::"]);
+    assert!(named.is_empty(), "the code of the core names the runtime: {named:?}");
 }
 
 #[test]
