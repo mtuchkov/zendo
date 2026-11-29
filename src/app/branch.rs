@@ -3,7 +3,6 @@
 //! and of the view while the file tree has the focus; the float names the branch of its note.
 use super::version::Other;
 use super::*;
-use crate::docs::notes::git_branch;
 use crate::docs::tree::worktree;
 
 impl App {
@@ -19,8 +18,8 @@ impl App {
     /// The branch of the checkout of the active agent session: its worktree, or the main checkout
     /// while it has none (FILES-59).
     pub fn session_branch(&self) -> Option<String> {
-        match worktree::of(&self.cfg.root, self.state.session) {
-            Some(wt) => git_branch(&self.cfg.root.join(wt)),
+        match self.files.worktree_of(self.state.session) {
+            Some(wt) => self.files.branch_at(&self.cfg.root.join(wt)),
             None => self.main_branch(),
         }
     }
@@ -43,7 +42,7 @@ impl App {
     fn view_branch(&self) -> Option<String> {
         let tree = self.files.tree();
         match tree.view.is_worktree() {
-            true => tree.worktree.as_ref().and_then(|wt| git_branch(&self.cfg.root.join(wt))),
+            true => tree.worktree.as_ref().and_then(|wt| self.files.branch_at(&self.cfg.root.join(wt))),
             false => self.main_branch(),
         }
     }
@@ -53,13 +52,24 @@ impl App {
         let rel = p.strip_prefix(&self.cfg.root).ok().map(|r| r.to_string_lossy().into_owned());
         match rel {
             Some(r) if worktree::split(&r).is_none() => self.main_branch(),
-            _ => git_branch(p),
+            _ => self.files.branch_at(p),
         }
     }
 
-    /// The branch of the main checkout, read again at each frame; the branch of the start where git
-    /// does not say it (FILES-65).
+    /// The branch of the main checkout, as the last look at the disk found it; the branch of the
+    /// start where git does not say it (FILES-65).
     fn main_branch(&self) -> Option<String> {
-        git_branch(&self.cfg.root).or_else(|| self.files.branch().filter(|b| !b.is_empty()).map(str::to_string))
+        self.files.branch_at(&self.cfg.root).or_else(|| self.files.branch().filter(|b| !b.is_empty()).map(str::to_string))
+    }
+
+    /// The paths whose branch the screen can show: the main checkout, the worktree of each agent
+    /// session and of the tree view, and a document in a worktree or outside the repository.
+    pub(crate) fn branch_paths(&self) -> Vec<PathBuf> {
+        let root = &self.cfg.root;
+        let sessions = (1..SESSIONS).map(|n| root.join(worktree::rel(n)));
+        let view = self.files.tree().worktree.as_ref().map(|wt| root.join(wt));
+        let docs = [self.writer.path().cloned(), self.files.current().cloned()];
+        let outside = |p: &PathBuf| p.strip_prefix(root).map_or(true, |rel| worktree::split(&rel.to_string_lossy()).is_some());
+        std::iter::once(root.clone()).chain(sessions).chain(view).chain(docs.into_iter().flatten().filter(outside)).collect()
     }
 }

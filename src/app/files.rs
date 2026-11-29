@@ -140,17 +140,61 @@ impl App {
         self.reader.keep_screen_row();
     }
 
-    /// Pick up changes made outside zendo: Claude Code, git pull, another editor.
+    /// At most once a second: ask for a look at the disk, to pick up changes made outside
+    /// zendo: Claude Code, git pull, another editor.
     pub(crate) fn check_disk(&mut self) {
-        let Some(structure) = self.files.disk_due(&self.cfg.root, self.now.instant) else { return };
-        if structure {
-            self.load_structure();
-            self.files.scan_again();
+        if self.files.look_due(self.now.instant) {
+            self.look_now();
         }
-        if self.files.disk_changed() {
+    }
+
+    /// Ask for a look at the disk now.
+    pub(crate) fn look_now(&mut self) {
+        let look = self.look(self.branch_paths());
+        self.out.push(Cmd::LookAtDisk(look));
+    }
+
+    pub(crate) fn look(&self, branches: Vec<PathBuf>) -> crate::docs::disk::Look {
+        let (notes, open) = self.files.look_at();
+        crate::docs::disk::Look { root: self.cfg.root.clone(), notes, open, branches, sessions: SESSIONS }
+    }
+
+    /// A path came on the screen whose branch no look has told: ask for it.
+    pub(crate) fn look_for_new_branches(&mut self) {
+        let unknown = self.files.unknown_branches(self.branch_paths());
+        if !unknown.is_empty() {
+            let look = self.look(unknown);
+            self.out.push(Cmd::LookAtDisk(look));
+        }
+    }
+
+    /// What a look at the disk found, and what follows from a change.
+    pub(crate) fn disk_seen(&mut self, seen: crate::docs::disk::Seen) {
+        let changed = self.files.seen(seen, self.state.session);
+        if changed.worktree {
+            // The checkout of the active agent session came or went: its version of the open
+            // document shows, and the tree lists it (FILES-38, FILES-32).
+            self.follow_session();
+            if self.state.tree {
+                self.scan_tree();
+            }
+            self.follow_open_file();
+        }
+        if changed.structure {
+            self.load_structure();
+        }
+        if changed.notes {
             self.reload_after_agent();
             self.mark_tree();
         }
+    }
+
+    /// `project-structure.toml` as the runtime read it: the tree view follows it, and the next
+    /// tick fills the tree again.
+    pub(crate) fn structure_loaded(&mut self, now: crate::docs::disk::StructureNow) {
+        let said = self.files.structure_loaded(now, &self.state.tree_view, self.state.tree_all);
+        self.apply(said);
+        self.files.scan_again();
     }
 
     pub(crate) fn tick(&mut self) {

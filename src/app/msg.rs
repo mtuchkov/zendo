@@ -27,6 +27,12 @@ pub enum Msg {
     /// The documents as they are on the disk, the newest first; `gone` are the files from outside
     /// the notes folder that are there no more.
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
+    /// What a look at the disk found.
+    DiskSeen(Box<crate::docs::disk::Seen>),
+    /// `project-structure.toml` as it is now.
+    StructureLoaded(Box<crate::docs::disk::StructureNow>),
+    /// The files whose text differs from the last visit that counted.
+    FilesMarked(std::collections::BTreeSet<PathBuf>),
     /// The answer to a scan of the file tree.
     TreeScanned(Box<crate::docs::tree::Scanned>),
     /// A file operation ended. A new file comes with its first text.
@@ -64,6 +70,9 @@ impl Msg {
             Msg::NoteWritten { .. } => "NoteWritten",
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotesLoaded { .. } => "NotesLoaded",
+            Msg::DiskSeen(_) => "DiskSeen",
+            Msg::StructureLoaded(_) => "StructureLoaded",
+            Msg::FilesMarked(_) => "FilesMarked",
             Msg::TreeScanned(_) => "TreeScanned",
             Msg::FileDone { .. } => "FileDone",
             Msg::ConfigSet { .. } => "ConfigSet",
@@ -110,6 +119,9 @@ impl App {
             Msg::NoteWritten { path, result } => self.note_written(path, result),
             Msg::NoteOutside { path, disk } => self.note_outside(path, disk),
             Msg::NotesLoaded { ticket, notes, gone } => self.notes_loaded(ticket, notes, &gone),
+            Msg::DiskSeen(seen) => self.disk_seen(*seen),
+            Msg::StructureLoaded(now) => self.structure_loaded(*now),
+            Msg::FilesMarked(changed) => self.files.mark_changed(changed),
             Msg::TreeScanned(answer) => {
                 if self.files.tree_scanned(*answer, at.instant) {
                     self.mark_tree();
@@ -124,6 +136,7 @@ impl App {
 
     /// The commands that the state asked for since the last call, those of the files with them.
     pub fn take_out(&mut self) -> Vec<Cmd> {
+        self.look_for_new_branches();
         self.out.append(&mut self.files.asks);
         std::mem::take(&mut self.out)
     }

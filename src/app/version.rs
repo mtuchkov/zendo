@@ -56,7 +56,7 @@ impl App {
     /// so does the note of a spec task while it is the open document (SPEC-11).
     pub fn session_path(&self, p: &Path) -> PathBuf {
         let Some(doc) = self.doc_rel(p).filter(|_| !self.files.as_is(p)) else { return p.to_path_buf() };
-        match worktree::of(&self.cfg.root, self.state.session) {
+        match self.files.worktree_of(self.state.session) {
             Some(wt) => self.cfg.root.join(wt).join(doc),
             None => self.cfg.root.join(doc),
         }
@@ -70,7 +70,7 @@ impl App {
 
     /// The open document has no version in the checkout of the session (FILES-40).
     pub fn doc_missing(&self) -> bool {
-        self.files.peek.on.is_none() && self.files.current().is_some_and(|p| !p.exists())
+        self.files.peek.on.is_none() && self.files.open_missing()
     }
 
     /// After a change of the agent session: the last document of that session, else the open

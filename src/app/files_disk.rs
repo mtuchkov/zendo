@@ -1,10 +1,11 @@
 //! The files and the disk: `project-structure.toml` and the tree view that follows it, the fit of
 //! the tree to the screen, and the changes that come from outside zendo.
 use super::{Effect, Files};
-use crate::docs::structure::{self, Structure};
+use crate::docs::disk::{Seen, StructureNow};
+use crate::docs::structure;
 use crate::docs::tree::View;
-use std::path::Path;
-use std::time::{Duration, Instant, SystemTime};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 impl Files {
     /// The saved tree view, else the structure when the repo has one, else docs.
@@ -19,16 +20,16 @@ impl Files {
         };
     }
 
-    /// Read `project-structure.toml` again; keep the reason when it does not parse. `saved` and
-    /// `all` are the tree view that the state keeps.
-    pub fn load_structure(&mut self, root: &Path, saved: &str, all: bool) -> Option<Effect> {
+    /// `project-structure.toml` as the runtime read it; the reason stays when it does not parse.
+    /// `saved` and `all` are the tree view that the state keeps.
+    pub fn structure_loaded(&mut self, now: StructureNow, saved: &str, all: bool) -> Option<Effect> {
         let mut said = None;
-        match Structure::load(root) {
+        match now.structure {
             Some(Ok(s)) => {
                 self.tree.structure = Some(s);
                 self.structure_error = None;
-                if let Some(crate::setup::doctor::Problem::Issues(list)) = crate::setup::doctor::structure_problem(root) {
-                    said = Effect::flash(format!("{}: {} thing(s) zendo does not understand · zendo doctor --fix", structure::FILE, list.len()));
+                if now.issues > 0 {
+                    said = Effect::flash(format!("{}: {} thing(s) zendo does not understand · zendo doctor --fix", structure::FILE, now.issues));
                 }
             }
             Some(Err(e)) => {
@@ -40,7 +41,7 @@ impl Files {
                 self.structure_error = None;
             }
         }
-        self.structure_seen = std::fs::metadata(root.join(structure::FILE)).and_then(|m| m.modified()).ok();
+        self.structure_seen = now.seen;
         self.apply_tree_view(saved, all);
         said
     }
@@ -50,32 +51,78 @@ impl Files {
         self.disk_checked = None;
     }
 
-    /// At most once a second: `project-structure.toml` changed on disk.
-    pub(crate) fn disk_due(&mut self, root: &Path, now: Instant) -> Option<bool> {
+    /// At most once a second, the model asks for a look at the disk.
+    pub(crate) fn look_due(&mut self, now: Instant) -> bool {
         if self.disk_checked.is_some_and(|t| now.saturating_duration_since(t) < Duration::from_secs(1)) {
-            return None;
-        }
-        self.disk_checked = Some(now);
-        let st = std::fs::metadata(root.join(structure::FILE)).and_then(|m| m.modified()).ok();
-        Some(st != self.structure_seen)
-    }
-
-    /// Changes made outside zendo: Claude Code, git pull, another editor. True when the notes
-    /// folder or the open document changed since the last look, but not at the first look.
-    pub(crate) fn disk_changed(&mut self) -> bool {
-        // The open document came into being in the checkout of the session (FILES-44).
-        if self.current.as_ref().is_some_and(|p| p.exists()) && self.peek.on.is_none() && self.note().is_none() {
-            self.reload();
-        }
-        let Ok(dir) = std::fs::read_dir(&self.store.dir) else { return false };
-        let md: Vec<Option<SystemTime>> = dir.flatten().filter(|e| e.path().extension().is_some_and(|x| x == "md")).map(|e| e.metadata().and_then(|m| m.modified()).ok()).collect();
-        let open = self.current.as_ref().and_then(|p| std::fs::metadata(p).ok()).and_then(|m| m.modified().ok());
-        let now = (md.len(), md.iter().copied().chain([open]).max().flatten());
-        if now == self.disk {
             return false;
         }
-        let first = self.disk.1.is_none() && self.disk.0 == 0;
-        self.disk = now;
-        !first
+        self.disk_checked = Some(now);
+        true
     }
+
+    /// What a look at the disk found: the facts that the screen shows from it, and what changed
+    /// since the last look. Changes made outside zendo come this way: Claude Code, git pull,
+    /// another editor. The notes do not count as changed at the first look.
+    pub(crate) fn seen(&mut self, seen: Seen, session: usize) -> Changed {
+        let worktree = self.worktrees.contains(&session) != seen.worktrees.contains(&session);
+        self.repo = seen.repo;
+        self.worktrees = seen.worktrees;
+        self.branches.extend(seen.branches);
+        let here = seen.open.filter(|(path, _)| self.current.as_ref() == Some(path));
+        self.missing = here.as_ref().filter(|(_, there)| !there).map(|(path, _)| path.clone());
+        // The open document came into being in the checkout of the session (FILES-44).
+        if here.is_some_and(|(_, there)| there) && self.peek.on.is_none() && self.note().is_none() {
+            self.reload();
+        }
+        let structure = seen.structure != self.structure_seen;
+        self.structure_seen = seen.structure;
+        let first = self.disk.1.is_none() && self.disk.0 == 0;
+        let notes = seen.notes != self.disk && !first;
+        self.disk = seen.notes;
+        Changed { structure, notes, worktree }
+    }
+
+    /// The worktree of agent session `n`, from the repo root, when the last look found it
+    /// (SESSIONS-23).
+    pub fn worktree_of(&self, n: usize) -> Option<PathBuf> {
+        self.worktrees.contains(&n).then(|| crate::docs::tree::worktree::rel(n))
+    }
+
+    /// The branch of the checkout that holds `path`, as the last look found it (FILES-65).
+    pub fn branch_at(&self, path: &Path) -> Option<String> {
+        self.branches.get(path).cloned().flatten()
+    }
+
+    /// The paths of `wanted` whose branch no look has told yet; the model counts them as asked.
+    pub(crate) fn unknown_branches(&mut self, wanted: Vec<PathBuf>) -> Vec<PathBuf> {
+        let unknown: Vec<PathBuf> = wanted.into_iter().filter(|path| !self.branches.contains_key(path)).collect();
+        self.branches.extend(unknown.iter().map(|path| (path.clone(), None)));
+        unknown
+    }
+
+    /// The root is a git repository.
+    pub fn in_repo(&self) -> bool {
+        self.repo
+    }
+
+    /// The file of the open document is not there, as the last look found it (FILES-40).
+    pub fn open_missing(&self) -> bool {
+        self.missing.is_some() && self.missing == self.current
+    }
+
+    /// The folder of the notes and the open document, for a look.
+    pub(crate) fn look_at(&self) -> (PathBuf, Option<PathBuf>) {
+        (self.store.dir.clone(), self.current.clone())
+    }
+}
+
+/// What differs from the look before.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Changed {
+    /// `project-structure.toml` changed.
+    pub structure: bool,
+    /// The notes folder or the open document changed.
+    pub notes: bool,
+    /// The worktree of the active agent session came or went.
+    pub worktree: bool,
 }

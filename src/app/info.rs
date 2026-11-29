@@ -4,11 +4,11 @@ use super::*;
 impl App {
     /// Fill the file tree. In a repo: the repo. Outside a repo (the home folder): only the notes.
     pub fn scan_tree(&mut self) {
-        if self.cfg.root.join(".git").exists() {
+        if self.files.in_repo() {
             // FILES-25: the notes of the notes repo live outside the repository.
             let notes = self.repo_notes_outside();
             // FILES-32: the worktree views show the worktree of the active agent session.
-            let worktree = crate::docs::tree::worktree::of(&self.cfg.root, self.state.session);
+            let worktree = self.files.worktree_of(self.state.session);
             // SESSIONS-23: agent session 0 works in the main checkout.
             self.files.set_main_checkout(self.state.session == 0);
             self.files.scan(&self.cfg.root, notes, worktree);
