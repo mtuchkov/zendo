@@ -158,6 +158,40 @@ pub fn recap_input(root: &Path, candidates: &[(String, Option<String>)], auto: b
     Some(RecapInput { rel, text, head, commit })
 }
 
+/// What the file of a chip gave.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Opened {
+    /// The text of the file, for the chip window.
+    Text(String),
+    /// The file is open in the program of the system (CLAUDE-52).
+    Outside,
+    /// The file is gone, or does not open: the words for the chip window (CLAUDE-53).
+    Failed(String),
+}
+
+/// The most bytes of a file that the chip window reads.
+const MOST: u64 = 1 << 20;
+
+/// Open the file of a chip: its text, or, for an image and a file that is not text, the program
+/// of the system through `outside`.
+pub fn open_chip(path: &Path, image: bool, outside: fn(&Path) -> std::io::Result<()>) -> Opened {
+    use std::io::Read;
+    let failed = |error: std::io::Error| Opened::Failed(format!("{} does not open: {error}", path.display()));
+    let in_system = || outside(path).map_or_else(failed, |()| Opened::Outside);
+    if !path.exists() {
+        return Opened::Failed(format!("{} is gone", path.display()));
+    }
+    if image {
+        return in_system();
+    }
+    let mut bytes = Vec::new();
+    match std::fs::File::open(path).and_then(|file| file.take(MOST).read_to_end(&mut bytes)) {
+        Err(error) => failed(error),
+        Ok(_) if bytes.contains(&0) => in_system(),
+        Ok(_) => String::from_utf8(bytes).map_or_else(|_| in_system(), Opened::Text),
+    }
+}
+
 #[cfg(test)]
 #[path = "disk_tests.rs"]
 mod tests;

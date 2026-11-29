@@ -159,7 +159,7 @@ async fn a_double_click_on_an_image_chip_opens_it_outside() {
     std::fs::write(&png, b"png").unwrap();
     std::fs::write(&bin, [0u8, 159, 146, 150]).unwrap();
     let mut a = chat(&root);
-    a.opener = record;
+    a.set_opener(record);
     a.composer_mut().add_chip("Image #1".into(), None, Some(Attachment::Image(png.clone())), false);
     a.on_paste(bin.display().to_string());
     double_click_chip(&mut a, 0);
@@ -178,7 +178,7 @@ async fn a_gone_file_shows_its_error_in_the_chip_window() {
     let png = root.join("shot.png");
     std::fs::write(&png, b"png").unwrap();
     let mut a = chat(&root);
-    a.opener = fail;
+    a.set_opener(fail);
     a.on_paste(root.join(B).display().to_string());
     a.composer_mut().add_chip("Image #1".into(), None, Some(Attachment::Image(png)), false);
     std::fs::remove_file(root.join(B)).unwrap();
@@ -220,6 +220,8 @@ async fn the_open_document_can_stay_out_of_the_question() {
     click(&mut a, r.x, r.y);
     assert!(line(&mut a).contains("[ ] open document"));
     std::fs::write(root.join(A), "# A\n\na longer text now\n").unwrap();
+    // The next look at the disk brings the new text; zendo looks once a second.
+    a.files.look_again();
     a.tick();
     assert!(line(&mut a).contains("[x] open document"), "the text changed");
     let answer = ask(&mut a, "and now").await;

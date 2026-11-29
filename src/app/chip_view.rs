@@ -3,11 +3,10 @@
 use super::Composer;
 use super::super::*;
 use super::chips;
+use crate::docs::disk::Opened;
 
 /// Two clicks on one chip within this time are a double-click.
 pub const DOUBLE_CLICK: Duration = Duration::from_millis(500);
-/// The most bytes of a file that the chip window reads.
-const MOST: u64 = 1 << 20;
 
 /// The chip window: the label of the chip, its lines (the text, and true for a dim line), the
 /// scroll, and the style of the chip: 0 a text or a file, 1 text from the chat, 2 an error.
@@ -27,19 +26,12 @@ pub fn context_lines(ctx: &str) -> Vec<(String, bool)> {
     }).collect()
 }
 
-/// The text of a file, or None when it is not text.
-fn text_of(p: &Path) -> std::io::Result<Option<String>> {
-    use std::io::Read;
-    let mut bytes = Vec::new();
-    std::fs::File::open(p)?.take(MOST).read_to_end(&mut bytes)?;
-    Ok(if bytes.contains(&0) { None } else { String::from_utf8(bytes).ok() })
-}
-
-/// A stamp of the text of a file: it changes when the file changes.
-fn stamp_of(p: &Path) -> u64 {
-    let m = std::fs::metadata(p).ok();
-    let nanos = m.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos() as u64);
-    nanos ^ m.map_or(0, |m| m.len()).rotate_left(32)
+/// A stamp of a text: it changes when the text changes.
+fn text_stamp(text: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut h);
+    h.finish()
 }
 
 impl Composer {
@@ -49,6 +41,17 @@ impl Composer {
 
     pub fn close_view(&mut self) {
         self.view = None;
+    }
+
+    /// The ticket for the file of a chip that the runtime opens now (TICKET-4).
+    pub(crate) fn open_view(&mut self) -> Ticket {
+        self.opening.start().0
+    }
+
+    /// The answer for the file of a chip: true when it is for the chip that was opened last
+    /// (TICKET-5).
+    pub(crate) fn view_opened(&mut self, ticket: Ticket) -> bool {
+        self.opening.resolve(ticket, ())
     }
 
     /// Scroll the text of the chip window by `by` lines.
@@ -124,34 +127,35 @@ impl App {
         self.open_source(name, chip.attach, chip.context);
     }
 
-    /// The window of a chip with its file or its text; the text shows without its escapes
+    /// The window of a chip with its text; the runtime opens its file, and the window or the
+    /// program of the system shows it with the answer. The text shows without its escapes
     /// (CLAUDE-61).
     fn open_source(&mut self, name: String, attach: Option<Attachment>, context: Option<String>) {
+        if let Some(a) = attach {
+            let (session, image) = (self.state.session, matches!(a, Attachment::Image(_)));
+            let ticket = self.composer_mut().open_view();
+            return self.out.push(Cmd::OpenChip { session, ticket, label: name, path: a.path().to_path_buf(), image });
+        }
         let style = usize::from(name.starts_with(CHAT_MARK));
-        let lines = match (&attach, &context) {
-            (Some(a), _) if !a.path().exists() => return self.chip_error(name, format!("{} is gone", a.path().display())),
-            (Some(Attachment::Image(p)), _) => return self.open_outside(name, p),
-            (Some(a), _) => match text_of(a.path()) {
-                Ok(Some(t)) => t.lines().map(|l| (l.to_string(), false)).collect(),
-                Ok(None) => return self.open_outside(name, a.path()),
-                Err(e) => return self.chip_error(name, format!("{} does not open: {e}", a.path().display())),
-            },
-            (None, Some(ctx)) => context_lines(&chips::unescape(ctx)),
-            (None, None) => Vec::new(),
-        };
+        let lines = context.map(|ctx| context_lines(&chips::unescape(&ctx))).unwrap_or_default();
         self.composer_mut().view = Some(ChipView { label: name, lines, scroll: 0, style });
     }
 
-    /// The file in the program of the system; its error in the chip window (CLAUDE-52, CLAUDE-53).
-    fn open_outside(&mut self, name: String, p: &Path) {
-        match (self.opener)(p) {
-            Ok(()) => self.flash(format!("{name} opens in the program of the system")),
-            Err(e) => self.chip_error(name, format!("{} does not open: {e}", p.display())),
+    /// The file of a chip gave its text, opened in the program of the system, or did neither
+    /// (CLAUDE-49, CLAUDE-52, CLAUDE-53).
+    pub(crate) fn chip_opened(&mut self, session: usize, ticket: Ticket, label: String, opened: Opened) {
+        if !self.chat.composer_mut(session).view_opened(ticket) {
+            return;
         }
-    }
-
-    fn chip_error(&mut self, label: String, text: String) {
-        self.composer_mut().view = Some(ChipView { label, lines: vec![(text, false)], scroll: 0, style: 2 });
+        let view = |lines, style| Some(ChipView { label: label.clone(), lines, scroll: 0, style });
+        match opened {
+            Opened::Text(text) => {
+                let lines = text.lines().map(|l| (l.to_string(), false)).collect();
+                self.chat.composer_mut(session).view = view(lines, usize::from(label.starts_with(CHAT_MARK)));
+            }
+            Opened::Outside => self.flash(format!("{label} opens in the program of the system")),
+            Opened::Failed(text) => self.chat.composer_mut(session).view = view(vec![(text, false)], 2),
+        }
     }
 
     /// The keys while the chip window is open: the scroll keys and `esc`; the others do nothing
@@ -184,8 +188,10 @@ impl App {
             self.writer.editor().lines.hash(&mut h);
             return Some((NEW_KEY.to_string(), h.finish()));
         }
-        let p = self.files.current().map(|p| self.session_path(p)).filter(|p| p.exists())?;
-        Some((p.display().to_string(), stamp_of(&p)))
+        // The stamp is of the text of the model: it changes when the file changes.
+        let p = self.files.current().map(|p| self.session_path(p))?;
+        let stamp = text_stamp(self.files.body_of(&p)?);
+        Some((p.display().to_string(), stamp))
     }
 
     /// The line of the open document: Some(true) for `[x]`, Some(false) for `[ ]`, None for no line.

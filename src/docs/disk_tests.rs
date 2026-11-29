@@ -62,3 +62,29 @@ fn the_input_of_a_recap_is_of_the_first_file_that_needs_one() {
     assert_eq!((asked.rel.as_str(), asked.head, asked.commit), ("docs/empty.md", None, None), "not in git");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn outside(_: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
+fn no_program(_: &Path) -> std::io::Result<()> {
+    Err(std::io::Error::other("no program for it"))
+}
+
+// CLAUDE-49, CLAUDE-52, CLAUDE-53: the file of a chip gives its text; an image and a file that
+// is not text open in the program of the system; a gone file and a program that does not start
+// give their error.
+#[test]
+fn the_file_of_a_chip_opens_as_text_or_outside() {
+    let root = repo("chip");
+    let (text, bin, png) = (root.join("a.md"), root.join("data.bin"), root.join("shot.png"));
+    std::fs::write(&text, "# a\n").unwrap();
+    std::fs::write(&bin, [0u8, 159, 146, 150]).unwrap();
+    std::fs::write(&png, b"png").unwrap();
+    assert_eq!(open_chip(&text, false, no_program), Opened::Text("# a\n".into()));
+    assert_eq!(open_chip(&bin, false, outside), Opened::Outside);
+    assert_eq!(open_chip(&png, true, outside), Opened::Outside);
+    assert!(matches!(open_chip(&png, true, no_program), Opened::Failed(t) if t.ends_with("does not open: no program for it")));
+    assert!(matches!(open_chip(&root.join("no.md"), false, outside), Opened::Failed(t) if t.ends_with("no.md is gone")));
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -8,10 +8,24 @@ use crate::setup::config::{self, UserConfig};
 use crate::setup::state;
 
 /// What the runtime knows from the start of zendo, and no command has to repeat.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Context {
     /// The root of the repository.
     pub root: PathBuf,
+    /// Opens a file in the program of the system (CLAUDE-52); a test puts its own here.
+    pub opener: fn(&std::path::Path) -> std::io::Result<()>,
+}
+
+impl Context {
+    pub fn new(root: PathBuf) -> Self {
+        Self { root, opener: crate::text::clipboard::open_outside }
+    }
+}
+
+impl Default for Context {
+    fn default() -> Self {
+        Self::new(PathBuf::new())
+    }
 }
 
 pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
@@ -26,6 +40,10 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             vec![Msg::NotesLoaded { ticket, notes, gone }]
         }
         Cmd::Read { why, source } => vec![Msg::WasRead { why, text: crate::docs::disk::read(&source) }],
+        Cmd::OpenChip { session, ticket, label, path, image } => {
+            let opened = crate::docs::disk::open_chip(&path, image, context.opener);
+            vec![Msg::ChipOpened { session, ticket, label, opened }]
+        }
         Cmd::RecapInput { root, candidates, auto } => {
             let input = crate::docs::disk::recap_input(&root, &candidates, auto, crate::setup::state::hash);
             vec![Msg::RecapInput { auto, input: input.map(Box::new) }]
