@@ -165,10 +165,20 @@ fn a_new_file_and_a_new_folder_ask_the_runtime() {
     assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of(Pane::Question, key(KeyCode::Enter)), &root), Some(Effect::Do(FileOp::MakeFolder { path: root.join("docs/de") })));
     f.folder_made();
     assert!(f.tree().view == View::Text, "the text view shows a new folder (FILES-17)");
-    std::fs::create_dir_all(root.join("docs/de")).unwrap();
+    // FILES-18: the model asks once for the folders that the typed path can go on with, and
+    // `tab` completes the path from the answer of the runtime.
     f.ask(FilePrompt::NewFile("docs/d".into()));
+    assert_eq!(f.complete_folder("docs/d"), None, "the folders have not come");
+    assert_eq!((f.folders_wanted().as_deref(), f.folders_wanted()), (Some("docs"), None));
+    f.folders_listed("docs".into(), vec!["de".into(), "notes".into()]);
+    assert_eq!(f.complete_folder("docs/d").as_deref(), Some("docs/de/"));
     assert_eq!(f.key_prompt(key(KeyCode::Tab), action_of(Pane::Question, key(KeyCode::Tab)), &root), None);
     assert_eq!(f.prompt(), Some(&FilePrompt::NewFile("docs/de/".into())), "tab completes the folder");
+    assert_eq!(f.folders_wanted().as_deref(), Some("docs/de"), "the next part of the path");
+    assert_eq!(f.key_prompt(key(KeyCode::Esc), None, &root), None);
+    assert_eq!(f.folders_wanted(), None);
+    f.ask(FilePrompt::NewFile("docs/d".into()));
+    assert_eq!(f.complete_folder("docs/d"), None, "a new question reads the folders again");
     let _ = std::fs::remove_dir_all(&root);
 }
 

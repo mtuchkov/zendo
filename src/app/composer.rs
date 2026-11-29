@@ -20,6 +20,8 @@ pub struct Composer {
     at: Option<AtPick>,
     /// The files of the repository while the suggestions are open.
     at_files: Option<Vec<PathBuf>>,
+    /// The model asked the runtime for the files of the repository.
+    at_asked: bool,
     /// `ctrl-t`: the next suggestions show only templates.
     at_templates: bool,
     /// Text attached to the next question, e.g. the delta.
@@ -51,6 +53,7 @@ impl Default for Composer {
             slash: Slash { commands: slash::with_own(Vec::new()), ..Slash::default() },
             at: None,
             at_files: None,
+            at_asked: false,
             at_templates: false,
             context: None,
             default: None,

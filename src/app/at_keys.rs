@@ -4,8 +4,29 @@ use super::*;
 impl App {
     /// After a key in the chat input: open, update or close the file suggestions.
     pub(crate) fn update_at(&mut self) {
-        let named: Vec<PathBuf> = self.files.structure().map(|st| st.templates().map(|(t, _)| PathBuf::from(t)).collect()).unwrap_or_default();
-        self.chat.composer_mut(self.state.session).update_at(&self.cfg.root, &named);
+        let (named, session) = (self.named_templates(), self.state.session);
+        if self.chat.composer_mut(session).update_at(&named) {
+            self.out.push(Cmd::ListFiles { root: self.cfg.root.clone(), session });
+        }
+    }
+
+    /// The files of the repository came for the suggestions of agent session `session`.
+    pub(crate) fn files_listed(&mut self, session: usize, files: Vec<PathBuf>) {
+        let named = self.named_templates();
+        self.chat.composer_mut(session).files_listed(files, &named);
+    }
+
+    /// The templates that project-structure.toml names.
+    fn named_templates(&self) -> Vec<PathBuf> {
+        self.files.structure().map(|st| st.templates().map(|(t, _)| PathBuf::from(t)).collect()).unwrap_or_default()
+    }
+
+    /// While a question about a file is open, the model asks for the folders that the typed
+    /// path can go on with; they are forgotten when the question closes.
+    pub(crate) fn ask_folders(&mut self) {
+        if let Some(parent) = self.files.folders_wanted() {
+            self.out.push(Cmd::ListFolders { root: self.cfg.root.clone(), parent });
+        }
     }
 
     /// A key of the open file suggestions. A file that the user takes goes into the chat as an

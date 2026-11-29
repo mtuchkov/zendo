@@ -38,6 +38,8 @@ pub struct Files {
     pub(super) find: Find,
     /// `delete`, `f2` or `m` on a file: the question in the status bar.
     prompt: Option<FilePrompt>,
+    /// The folders that the path of the question can go on with, as the runtime listed them.
+    folders: ops::Folders,
     /// The worktree views: the popup before a file action, the recap timer.
     pub(super) worktree: WorktreeUi,
     /// Why `project-structure.toml` does not parse, if it does not.

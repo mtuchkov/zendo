@@ -70,16 +70,6 @@ pub fn template_files(named: &[PathBuf], files: &[PathBuf]) -> Vec<PathBuf> {
     all
 }
 
-/// The files of the repository, from its root; what git ignores is left out.
-pub(crate) fn repo_files(root: &Path) -> Vec<PathBuf> {
-    let walk = ignore::WalkBuilder::new(root).hidden(true).git_ignore(true).require_git(false).build();
-    walk.flatten()
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
-        .filter_map(|e| e.path().strip_prefix(root).ok().map(Path::to_path_buf))
-        .take(20_000)
-        .collect()
-}
-
 /// What a key did in the open suggestions.
 #[derive(Debug, PartialEq)]
 pub enum AtKey {
@@ -100,25 +90,38 @@ impl Composer {
         (starts && !word.contains(char::is_whitespace)).then_some((at, word))
     }
 
-    /// After a key in the chat input: open, update or close the suggestions. `root` is the
-    /// repository, `named` the templates that project-structure.toml names.
-    pub fn update_at(&mut self, root: &Path, named: &[PathBuf]) {
+    /// After a key in the chat input: open, update or close the suggestions. `named` are the
+    /// templates that project-structure.toml names. The files of the repository come from the
+    /// runtime; until then the suggestions are empty. True when the model has to ask for them.
+    pub fn update_at(&mut self, named: &[PathBuf]) -> bool {
         let Some((at, query)) = self.at_token() else {
             self.at = None;
-            self.at_files = None;
-            self.at_templates = false;
-            return;
+            (self.at_files, self.at_asked, self.at_templates) = (None, false, false);
+            return false;
         };
         if self.at.as_ref().is_some_and(|p| p.at == at && p.query == query) {
-            return;
+            return false;
         }
         let templates = self.at.as_ref().map_or(self.at_templates, |p| p.templates);
-        let files = self.at_files.get_or_insert_with(|| {
-            let all = repo_files(root);
-            if templates { template_files(named, &all) } else { all }
-        });
-        let hits = rank(files, &query);
+        let hits = match (&self.at_files, templates) {
+            (None, _) => Vec::new(),
+            (Some(files), true) => rank(&template_files(named, files), &query),
+            (Some(files), false) => rank(files, &query),
+        };
         self.at = Some(AtPick { query, hits, sel: 0, at, templates });
+        self.at_files.is_none() && !std::mem::replace(&mut self.at_asked, true)
+    }
+
+    /// The files of the repository came: the open suggestions take them.
+    pub fn files_listed(&mut self, files: Vec<PathBuf>, named: &[PathBuf]) {
+        if !self.at_asked {
+            return;
+        }
+        (self.at_files, self.at_asked) = (Some(files), false);
+        if let Some(pick) = self.at.take() {
+            self.at_templates = pick.templates;
+            self.update_at(named);
+        }
     }
 
     /// The keys of the open suggestions: the arrows choose, tab or enter takes one, esc closes.
@@ -141,8 +144,7 @@ impl Composer {
         let line = &mut self.input.lines[self.input.row];
         *line = line.chars().take(p.at).chain(line.chars().skip(self.input.col)).collect();
         self.input.col = p.at;
-        self.at_files = None;
-        self.at_templates = false;
+        (self.at_files, self.at_asked, self.at_templates) = (None, false, false);
         Some((rel, p.templates))
     }
 
@@ -153,8 +155,7 @@ impl Composer {
             self.input.type_str(" ");
         }
         self.at = None;
-        self.at_files = None;
-        self.at_templates = true;
+        (self.at_files, self.at_asked, self.at_templates) = (None, false, true);
         self.input.type_str("@");
     }
 }

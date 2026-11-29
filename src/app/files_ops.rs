@@ -41,7 +41,7 @@ impl Files {
             (KeyCode::Esc, _) => return None,
             (_, Some("ok")) => return self.finish(prompt, root),
             (_, Some("complete")) => {
-                if let Some(t) = complete_folder(root, text.text()) {
+                if let Some(t) = complete_folder(&self.folders, text.text()) {
                     text.set(&t);
                 }
             }
@@ -137,22 +137,54 @@ impl Files {
     }
 }
 
-/// The best folder for the last part of a typed path: `docs/zen` → `docs/zendo/`.
-pub fn complete_folder(root: &Path, text: &str) -> Option<String> {
-    let (parent, part) = text.rsplit_once('/').unwrap_or(("", text));
+/// The folder of a typed path, and its last part: `docs/zen` → (`docs`, `zen`).
+fn parent_and_part(text: &str) -> (&str, &str) {
+    text.rsplit_once('/').unwrap_or(("", text))
+}
+
+/// The best folder for the last part of a typed path: `docs/zen` → `docs/zendo/`. `folders` has
+/// the names of the folders in each folder that the runtime listed.
+pub fn complete_folder(folders: &Folders, text: &str) -> Option<String> {
+    let (parent, part) = parent_and_part(text);
     if part.is_empty() {
         return None;
     }
-    let names: Vec<PathBuf> = std::fs::read_dir(root.join(parent))
-        .ok()?
-        .flatten()
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .map(|e| PathBuf::from(e.file_name()))
-        .filter(|n| !n.to_string_lossy().starts_with('.'))
-        .collect();
-    let best = crate::app::at::rank(&names, part).into_iter().next()?;
+    let names = folders.get(parent)?.as_ref()?;
+    let best = crate::app::at::rank(names, part).into_iter().next()?;
     let best = best.display();
     Some(if parent.is_empty() { format!("{best}/") } else { format!("{parent}/{best}/") })
+}
+
+/// The folders in each folder of the repository that a question about a file asked for; none:
+/// the answer of the runtime has not come.
+pub(crate) type Folders = std::collections::HashMap<String, Option<Vec<PathBuf>>>;
+
+impl Files {
+    /// The folder of the typed path of the open question, when the model does not know its
+    /// folders and has not asked: it counts as asked. Without a question the folders are
+    /// forgotten: the next question reads them again.
+    pub(crate) fn folders_wanted(&mut self) -> Option<String> {
+        let Some(text) = self.prompt.as_ref().and_then(FilePrompt::field) else {
+            self.folders.clear();
+            return None;
+        };
+        let parent = parent_and_part(text.text()).0.to_string();
+        (!self.folders.contains_key(&parent)).then(|| {
+            self.folders.insert(parent.clone(), None);
+            parent
+        })
+    }
+
+    pub(crate) fn folders_listed(&mut self, parent: String, names: Vec<PathBuf>) {
+        if self.prompt.is_some() {
+            self.folders.insert(parent, Some(names));
+        }
+    }
+
+    /// The best folder for the last part of a typed path, from the folders that the model knows.
+    pub fn complete_folder(&self, text: &str) -> Option<String> {
+        complete_folder(&self.folders, text)
+    }
 }
 
 /// The new path of `old` for a typed name: in the same folder, with the old extension when the
