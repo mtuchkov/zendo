@@ -1,0 +1,95 @@
+//! The terminals of the model without a process (MODEL-2, MODEL-5).
+use super::*;
+
+fn fact(state: State, busy: bool) -> Fact {
+    Fact { state, pid: Some(7), busy, pending: None, result: None }
+}
+
+fn command() -> Command {
+    Command { program: "claude".into(), args: vec!["--resume".into()], claude: true }
+}
+
+fn term_commands(t: &mut Terminals) -> Vec<TermCmd> {
+    t.take_out().into_iter().filter_map(|c| if let Cmd::Term(term) = c { Some(term) } else { None }).collect()
+}
+
+// COMMAND-1, SESSIONS-7: the model counts a session as running from its start, and asks the
+// service with commands; input for a slot without a program goes nowhere.
+#[test]
+fn a_session_runs_from_its_start_and_takes_commands() {
+    let mut t = Terminals::default();
+    t.write(0, b"x");
+    assert!(!t.running(0) && term_commands(&mut t).is_empty());
+    t.open(0, &command(), "id-1", Some("go on"), Path::new("/repo"));
+    t.open(0, &command(), "id-1", None, Path::new("/repo"));
+    t.write(0, b"x");
+    assert!(t.running(0) && t.any_running() && t.state(0) == Some(State::Works));
+    let asked = term_commands(&mut t);
+    assert!(matches!(&asked[..], [TermCmd::Open { n: 0, id, prompt: Some(_), .. }, TermCmd::Write { n: 0, .. }] if id == "id-1"), "{asked:?}");
+    t.view = Some(0);
+    t.failed(0);
+    assert!(!t.running(0) && t.view.is_none(), "a program that did not start shows no terminal");
+}
+
+// MODEL-5, SESSIONS-12, ATTN-1: the facts of the service are what the model knows; a session
+// that ended leaves the full screen, and the model takes each end once.
+#[test]
+fn the_news_of_the_service_are_the_facts_of_the_model() {
+    let mut t = Terminals::default();
+    t.open(1, &command(), "id", None, Path::new("/repo"));
+    t.open_shell(0, Path::new("/repo"));
+    t.view = Some(1);
+    let mut facts: Vec<Option<Fact>> = vec![None; SLOTS];
+    (facts[1], facts[shell(0)]) = (Some(fact(State::Waits, false)), Some(fact(State::Works, true)));
+    t.news(News { facts: facts.clone(), ..News::default() });
+    assert_eq!((t.state(1), t.pid(1), t.busy(0), t.count()), (Some(State::Waits), Some(7), true, 2));
+    assert_eq!(t.free_terminal(), Some(1), "`F5` runs a command: a new `[>]`");
+    facts[1] = None;
+    t.news(News { facts, ended: vec![1], finished: vec![1], messages: vec![(1, Message::Answer("done".into()))] });
+    assert_eq!(t.tick(), vec![1]);
+    assert!(t.tick().is_empty() && t.view.is_none() && !t.running(1));
+    assert_eq!((t.finished(), t.finished().len(), t.messages().len()), (vec![1], 0, 1));
+}
+
+// TERM-40, SESSIONS-16: the model asks for a new size of a terminal only when its size changes,
+// and the terminal of the chat pane has the size of the pane.
+#[test]
+fn a_terminal_gets_a_size_when_its_size_changes() {
+    let mut t = Terminals::default();
+    t.open(0, &command(), "id", None, Path::new("/repo"));
+    t.open_shell(0, Path::new("/repo"));
+    term_commands(&mut t);
+    t.pane = Some(shell(0));
+    t.resize(40, 120);
+    t.resize(40, 120);
+    t.resize_pane(30, 50);
+    let sizes: Vec<(usize, (u16, u16))> = term_commands(&mut t).into_iter().filter_map(|c| if let TermCmd::Size { n, size } = c { Some((n, size)) } else { None }).collect();
+    assert_eq!(sizes, vec![(0, (40, 120)), (shell(0), (30, 50))]);
+}
+
+// TERM-44: a snapshot shows the screen of the program as text, with its input modes; the model
+// reads them without the process.
+#[test]
+fn a_snapshot_is_the_screen_of_the_model() {
+    let mut t = Terminals::default();
+    t.open(0, &command(), "id", None, Path::new("/repo"));
+    assert_eq!(t.text(0), "", "no snapshot yet");
+    let mut parser = vt100::Parser::new(5.try_into().unwrap(), 20.try_into().unwrap(), 100);
+    parser.process(b"one\r\ntwo\x1b[?2004h\x1b[?1h");
+    t.screens(vec![(0, Snap::of(parser.screen())), (3, Snap::of(parser.screen()))]);
+    assert_eq!(t.text(0), "one\ntwo");
+    assert_eq!(t.with_screen(0, |s| (s.bracketed_paste(), s.application_cursor(), s.cursor_position())), Some((true, true, (1, 3))));
+    assert!(!t.alternate(0) && t.text(3).is_empty(), "a slot without a program keeps no screen");
+}
+
+// TERM-45: a snapshot of a screen that the user scrolled back shows the earlier lines.
+#[test]
+fn a_snapshot_of_a_scrolled_screen_shows_earlier_lines() {
+    let mut parser = vt100::Parser::new(5.try_into().unwrap(), 20.try_into().unwrap(), 100);
+    let lines: String = (1..=50).map(|i| format!("line-{i}\r\n")).collect();
+    parser.process(lines.as_bytes());
+    assert!(Snap::of(parser.screen()).screen.contents().contains("line-50"));
+    parser.screen_mut().set_scrollback(30);
+    let text = Snap::of(parser.screen()).screen.contents();
+    assert!(text.contains("line-20") && !text.contains("line-50"), "{text}");
+}

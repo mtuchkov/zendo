@@ -60,6 +60,21 @@ impl Executor {
         self.services.borrow_mut().adopt_agent(handle, events);
     }
 
+    /// Wakes the loop when a terminal printed.
+    pub fn printed(&self) -> Arc<tokio::sync::Notify> {
+        self.services.borrow().printed()
+    }
+
+    /// The screens of the terminals that changed.
+    pub fn screens(&self) -> Option<Msg> {
+        self.services.borrow_mut().screens()
+    }
+
+    /// What is new in the terminals.
+    pub fn term_news(&self) -> Option<Msg> {
+        self.services.borrow_mut().term_news()
+    }
+
     /// Wakes the loop when a service has messages.
     pub fn wake(&self) -> Arc<tokio::sync::Notify> {
         self.services.borrow().wake()

@@ -33,6 +33,13 @@ pub enum Msg {
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
+    /// What is new in the terminals: their facts, the ones that ended, the messages of Claude
+    /// Code.
+    Terms(Box<crate::session::News>),
+    /// The screens of the terminals that changed.
+    Screens(Vec<(usize, crate::session::Snap)>),
+    /// The program of a terminal did not start.
+    TermFailed { n: usize, error: String },
     /// The light model can be used, or not: the answer of the check.
     ApiChecked(Option<crate::agent::api::Api>),
     /// The answer of the light model to one question, or its error.
@@ -95,6 +102,9 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::WasRead { .. } => "WasRead",
+            Msg::Terms(_) => "Terms",
+            Msg::Screens(_) => "Screens",
+            Msg::TermFailed { .. } => "TermFailed",
             Msg::ApiChecked(_) => "ApiChecked",
             Msg::ApiAnswer { .. } => "ApiAnswer",
             Msg::WorktreeDiff { .. } => "WorktreeDiff",
@@ -157,6 +167,12 @@ impl App {
             Msg::WasRead { why: Why::Peek(other, ticket), text } => self.peeked(other, ticket, text),
             Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => self.work.head_read(ticket, rel, text),
             Msg::WasRead { why: Why::Step { place, line }, text } => self.step_read(place, line, text.is_some()),
+            Msg::Terms(news) => {
+                self.cli.news(*news);
+                self.cli_tick();
+            }
+            Msg::Screens(snaps) => self.cli.screens(snaps),
+            Msg::TermFailed { n, error } => self.term_failed(n, &error),
             Msg::ApiChecked(api) => self.link.set_api(api),
             Msg::ApiAnswer { question, result } => self.api_answer(question, result),
             Msg::WorktreeDiff { wt, diff } => self.worktree_diff(wt, diff),
@@ -187,6 +203,7 @@ impl App {
         self.ask_delta_head();
         self.out.append(&mut self.files.asks);
         self.out.append(&mut self.link.take_out());
+        self.out.append(&mut self.cli.take_out());
         std::mem::take(&mut self.out)
     }
 

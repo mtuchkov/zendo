@@ -64,7 +64,11 @@ fn program(name: &str, full: bool, modes: &str) -> (std::path::PathBuf, App, (u1
 /// What the program got: the text on its screen after `MARK`, when it has `want` in it.
 fn got(a: &mut App, want: &str) -> String {
     let end = Instant::now() + Duration::from_secs(3);
-    let text = |a: &App| a.cli.text(shell(0)).replace('\n', "");
+    let text = |a: &mut App| {
+        // The screen of the terminal comes to the model as a message of the runtime.
+        a.poll_terminals();
+        a.cli.text(shell(0)).replace('\n', "")
+    };
     while !text(a).contains(want) && Instant::now() < end {
         std::thread::sleep(Duration::from_millis(20));
     }

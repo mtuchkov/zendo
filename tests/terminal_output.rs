@@ -130,7 +130,7 @@ async fn alt_o_takes_the_terminal_viewed_last() {
 #[tokio::test(flavor = "multi_thread")]
 async fn alt_o_again_goes_through_the_terminals() {
     let (root, mut a) = two_results("out-again");
-    a.cli.open_shell(2, &root).unwrap();
+    a.cli.open_shell(2, &root);
     for want in ["first", "second", "first"] {
         alt(&mut a, 'o');
         let text = input(&a);

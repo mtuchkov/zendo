@@ -8,8 +8,9 @@ use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use crate::agent::{AgentHandle, Event};
-use crate::app::{Cmd, FindCmd, Msg};
+use crate::app::{Cmd, FindCmd, Msg, TermCmd};
 use crate::docs::grep::Worker;
+use crate::session::{Resume, Sessions};
 
 pub struct Services {
     /// Where the messages of the services go: the loop reads the other end.
@@ -20,11 +21,13 @@ pub struct Services {
     finder: Option<Worker>,
     /// The process of the agent, while one was started.
     agent: Option<AgentHandle>,
+    /// The Claude Code sessions and the shells in their terminals.
+    terms: Sessions,
 }
 
 impl Services {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, wake: Arc::new(Notify::new()), finder: None, agent: None }
+        Self { sink, wake: Arc::new(Notify::new()), finder: None, agent: None, terms: Sessions::default() }
     }
 
     /// An agent process that runs: its commands go to it, and its events come as messages.
@@ -54,6 +57,45 @@ impl Services {
         None
     }
 
+    /// A command for the terminals. A program that does not start says so with a message.
+    fn term(&mut self, command: TermCmd) {
+        let failed = |sink: &UnboundedSender<Msg>, n: usize, error: std::io::Error| drop(sink.send(Msg::TermFailed { n, error: error.to_string() }));
+        match command {
+            TermCmd::Open { n, command, env, id, prompt, root, size } => {
+                let resume = Resume { id: &id, prompt: prompt.as_deref() };
+                if let Err(error) = self.terms.open(n, (&command, &env), resume, &root, size) {
+                    failed(&self.sink, n, error);
+                }
+            }
+            TermCmd::OpenShell { i, root, shell, env, home, size } => {
+                if let Err(error) = self.terms.open_shell(i, &root, (shell, &env), home.as_deref(), size) {
+                    failed(&self.sink, crate::session::shell(i), error);
+                }
+            }
+            TermCmd::Write { n, bytes } => self.terms.write(n, &bytes),
+            TermCmd::Put { i, command, run } => self.terms.put(i, &command, run),
+            TermCmd::Scroll { n, up } => self.terms.scroll(n, up),
+            TermCmd::Size { n, size } => self.terms.size(n, size),
+            TermCmd::StopAll => self.terms.stop_all(),
+        }
+    }
+
+    /// Wakes the loop when a terminal printed: its screen is due.
+    pub fn printed(&self) -> Arc<Notify> {
+        self.terms.notify.clone()
+    }
+
+    /// The screens of the terminals that changed, as a message; none: no screen changed.
+    pub fn screens(&mut self) -> Option<Msg> {
+        Some(self.terms.screens()).filter(|snaps| !snaps.is_empty()).map(Msg::Screens)
+    }
+
+    /// What is new in the terminals since the last call, as a message; the loop asks at each
+    /// tick.
+    pub fn term_news(&mut self) -> Option<Msg> {
+        self.terms.news().map(|news| Msg::Terms(Box::new(news)))
+    }
+
     /// Wakes the loop when a service has messages.
     pub fn wake(&self) -> Arc<Notify> {
         self.wake.clone()
@@ -61,7 +103,13 @@ impl Services {
 
     /// Gives a command to its service; the command back when no service takes it.
     pub fn take(&mut self, command: Cmd) -> Option<Cmd> {
-        let command = self.agent(command)?;
+        let command = match self.agent(command)? {
+            Cmd::Term(term) => {
+                self.term(term);
+                return None;
+            }
+            other => other,
+        };
         let Cmd::Find(find) = command else { return Some(command) };
         let wake = self.wake.clone();
         let finder = self.finder.get_or_insert_with(|| Worker::start(wake));

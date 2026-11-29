@@ -37,10 +37,17 @@ impl App {
         let Some(id) = id else {
             return self.flash("no thread yet: ask something first");
         };
-        match self.cli.open(n, &cmd, crate::session::Resume { id: &id, prompt }, &self.cfg.root) {
-            Ok(()) => self.cli.view = Some(n),
-            Err(e) => self.flash(format!("could not start {}: {e}", cmd.program)),
-        }
+        // The model counts the session as running at once; a start that fails comes back as a
+        // message (`term_failed`).
+        self.cli.open(n, &cmd, &id, prompt, &self.cfg.root);
+        self.cli.view = Some(n);
+    }
+
+    /// The program of slot `n` did not start: the model shows no terminal for it.
+    pub(crate) fn term_failed(&mut self, n: usize, error: &str) {
+        self.cli.failed(n);
+        let what = if n < SESSIONS { self.handoff_cli().map_or_else(|| "Claude Code".to_string(), |cmd| cmd.program) } else { "the shell".to_string() };
+        self.flash(format!("could not start {what}: {error}"));
     }
 
     /// A key in the session view: leave, another session, or a key for Claude Code (SESSIONS-9 to
@@ -131,10 +138,10 @@ impl App {
     pub(crate) fn send_to_cli(&mut self) {
         let n = self.active();
         let (q, chips) = self.composer_mut().take_message();
-        let root = self.cfg.root.clone();
+        let (root, absent) = (self.cfg.root.clone(), self.files.absent().clone());
         let cli_chip = |c: &Chip| match (&c.context, &c.attach) {
             (Some(ctx), _) => format!("{}{ctx}{}", chips::OPEN, chips::CLOSE),
-            (None, Some(a)) if a.path().exists() => format!("@{}", a.path().strip_prefix(&root).unwrap_or(a.path()).display()),
+            (None, Some(a)) if !absent.contains(a.path()) => format!("@{}", a.path().strip_prefix(&root).unwrap_or(a.path()).display()),
             _ => c.label.clone(),
         };
         let text = chips::inline(&q, &chips, cli_chip).trim().to_string();

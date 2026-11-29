@@ -44,8 +44,8 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         Cmd::Find(_) => Vec::new(),
         Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
         Cmd::FindPreview { ticket, path } => vec![Msg::FindPreview { ticket, note: crate::docs::notes::load(&path).ok().map(Box::new) }],
-        // The agent service of the runtime takes these; without it there is no answer.
-        Cmd::StartAgent { .. } | Cmd::Agent(_) => Vec::new(),
+        // The services of the runtime take these; without them there is no answer.
+        Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) => Vec::new(),
         Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
         Cmd::AskApi { api, question, prompt, image } => {
             let result = crate::agent::api::ask(&api, &prompt, image.as_deref());

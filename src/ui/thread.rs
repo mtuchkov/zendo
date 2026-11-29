@@ -110,7 +110,7 @@ fn cli_line(app: &App, t: &Theme) -> Option<Line<'static>> {
     use crate::session::State;
     let state = app.cli.state(app.state.session.min(crate::app::SESSIONS - 1))?;
     let shows = app.keys.key(crate::keys::Pane::Chat, "handoff").map(|k| format!(" · {k} shows it")).unwrap_or_default();
-    let spin = SPIN[(app.cli.since().as_millis() / 300) as usize % 4];
+    let spin = SPIN[(app.cli.since(app.now.instant).as_millis() / 300) as usize % 4];
     let (text, color) = match state {
         State::Works => (format!("Claude Code works {spin}"), t.dim),
         State::Waits => ("Claude Code waits for you".to_string(), t.acc),

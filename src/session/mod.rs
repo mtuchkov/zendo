@@ -5,6 +5,7 @@
 //! while the user is in zendo. The rest of zendo sees only this type: open, write, resize, stop, the
 //! screen, and the state.
 
+mod facts;
 mod hooks;
 mod messages;
 mod transcript;
@@ -14,6 +15,7 @@ pub mod mouse;
 mod pty;
 mod shells;
 
+pub use facts::{Fact, News, Snap};
 pub use messages::{Message, plain};
 pub use pty::Cli;
 pub use shells::{TERMINALS, shell};
@@ -63,49 +65,31 @@ impl State {
 /// The time to quit again after the question (SESSIONS-19).
 pub const QUIT_AGAIN: Duration = Duration::from_secs(5);
 
-/// The Claude Code sessions of the five agent sessions, then the shells of the five terminals
-/// (docs/zendo/terminal/terminal.md): slot `n` of a terminal is `shell(i)`.
+/// The slots of the terminals: the Claude Code sessions of the five agent sessions, then the
+/// shells of the five terminals (docs/zendo/terminal/terminal.md): slot `n` of a terminal is
+/// `shell(i)`.
+pub const SLOTS: usize = SESSIONS + TERMINALS;
+
+/// The processes of the terminals: a service of the runtime (ADR 0028). The model has what is
+/// known of them (`app::Terminals`).
 pub struct Sessions {
-    /// The command line; `None`: the one of the agent profile.
-    pub command: Option<Command>,
-    /// The session on the full screen, if the session view is open.
-    pub view: Option<usize>,
-    /// The terminal in the chat pane, in place of the transcript (TERM-37).
-    pub pane: Option<usize>,
-    /// The session whose program got the press of a mouse button: it gets the release too.
-    pub pressed: Option<usize>,
-    /// When zendo asked whether to stop the sessions on quit.
-    pub quit_asked: Option<Instant>,
     /// Wakes the terminal loop when a session prints.
     pub notify: Arc<tokio::sync::Notify>,
-    /// The shell of the terminals; `None`: `$SHELL`, else `/bin/sh`.
-    pub shell: Option<String>,
-    /// The home directory of the shells; `None`: the one of the user.
-    pub home: Option<std::path::PathBuf>,
-    /// The variables of the agents over the environment of zendo (ENV-1).
-    pub env: std::collections::BTreeMap<String, String>,
-    /// The same for the shell of a terminal: without the system CA of the agents (ENV-5).
-    pub shell_env: std::collections::BTreeMap<String, String>,
-    /// The terminals that the user viewed, the last one first (TERM-24).
-    viewed: Vec<usize>,
     slots: Vec<Option<Cli>>,
     /// Text for a shell when its prompt is ready, and whether `enter` runs it.
     pending: Vec<Option<(String, bool)>>,
-    /// The size of the screen of a session: rows, columns.
-    size: (u16, u16),
-    /// The size of a terminal in the chat pane.
-    pane_size: (u16, u16),
-    /// The size of each slot now.
-    sizes: Vec<(u16, u16)>,
-    /// For the spinners.
-    born: Instant,
+    /// The time of the output that the last snapshot of each slot shows; none: a snapshot is due.
+    snapped: Vec<Option<Instant>>,
+    /// The facts that the service told last.
+    told: Vec<Option<Fact>>,
 }
 
 impl Default for Sessions {
     fn default() -> Self {
-        let all = SESSIONS + TERMINALS;
-        let size = (23, 80);
-        Sessions { command: None, view: None, pane: None, pressed: None, quit_asked: None, notify: Arc::default(), shell: None, home: None, env: Default::default(), shell_env: Default::default(), viewed: Vec::new(), slots: (0..all).map(|_| None).collect(), pending: vec![None; all], size, pane_size: size, sizes: vec![size; all], born: Instant::now() }
+        fn none<T>() -> Vec<Option<T>> {
+            (0..SLOTS).map(|_| None).collect()
+        }
+        Sessions { notify: Arc::default(), slots: none(), pending: none(), snapped: none(), told: none() }
     }
 }
 
@@ -114,31 +98,8 @@ impl Sessions {
         self.slots.get(n).and_then(Option::as_ref)
     }
 
-    /// The time since zendo started, for the spinners.
-    pub fn since(&self) -> Duration {
-        self.born.elapsed()
-    }
-
     pub fn running(&self, n: usize) -> bool {
         self.cli(n).is_some()
-    }
-
-    /// A Claude Code session runs, or a terminal runs a command: quit asks first (SESSIONS-6, TERM-18).
-    pub fn any_running(&self) -> bool {
-        self.count() > 0
-    }
-
-    /// The Claude Code sessions that run, and the terminals that run a command.
-    pub fn count(&self) -> usize {
-        self.slots.iter().enumerate().filter(|(n, s)| s.as_ref().is_some_and(|c| *n < SESSIONS || c.busy())).count()
-    }
-
-    pub fn state(&self, n: usize) -> Option<State> {
-        self.cli(n).map(Cli::state)
-    }
-
-    pub fn pid(&self, n: usize) -> Option<u32> {
-        self.cli(n).and_then(Cli::pid)
     }
 
     /// The text on the screen of session `n`.
@@ -146,20 +107,15 @@ impl Sessions {
         self.cli(n).map(|c| c.with_screen(|s| s.contents())).unwrap_or_default()
     }
 
-    /// Run `f` with the screen of session `n`.
-    pub fn with_screen<T>(&self, n: usize, f: impl FnOnce(&vt100::Screen) -> T) -> Option<T> {
-        self.cli(n).map(|c| c.with_screen(f))
-    }
-
     /// Start the Claude Code session of agent session `n` with its session ID, if it does not run.
-    pub fn open(&mut self, n: usize, cmd: &Command, resume: Resume, root: &Path) -> std::io::Result<()> {
+    pub fn open(&mut self, n: usize, cmd: (&Command, &std::collections::BTreeMap<String, String>), resume: Resume, root: &Path, size: (u16, u16)) -> std::io::Result<()> {
         if self.running(n) {
             return Ok(());
         }
         let dir = root.join(".zendo").join("sessions");
-        let cli = Cli::spawn((cmd, &self.env), resume, root, &dir, n, self.size, self.notify.clone())?;
+        let cli = Cli::spawn(cmd, resume, root, &dir, n, size, self.notify.clone())?;
         self.slots[n] = Some(cli);
-        self.sizes[n] = self.size;
+        self.snapped[n] = None;
         Ok(())
     }
 
@@ -175,45 +131,59 @@ impl Sessions {
     }
 
     /// Scroll the screen of session `n` back (`up`) or forward through the lines that left it.
-    pub fn scroll(&self, n: usize, up: bool) {
+    pub fn scroll(&mut self, n: usize, up: bool) {
         if let Some(c) = self.cli(n) {
             c.scroll(up);
+            self.redraw(n);
         }
     }
 
-    /// The terminal in the chat pane, unless it is on the full screen.
-    fn in_pane(&self) -> Option<usize> {
-        self.pane.filter(|p| self.view != Some(*p))
-    }
-
-    /// The size of the screen of each session that is not in the chat pane (SESSIONS-16, TERM-40).
-    pub fn resize(&mut self, rows: u16, cols: u16) {
-        self.size = (rows.max(2), cols.max(10));
-        let pane = self.in_pane();
-        (0..self.slots.len()).filter(|n| Some(*n) != pane).for_each(|n| self.fit(n, self.size));
-    }
-
-    /// The size of a terminal in the chat pane (TERM-40).
-    pub fn resize_pane(&mut self, rows: u16, cols: u16) {
-        self.pane_size = (rows.max(2), cols.max(10));
-        if let Some(n) = self.in_pane() {
-            self.fit(n, self.pane_size);
-        }
-    }
-
-    /// Give slot `n` the size `size`, if it has another one.
-    fn fit(&mut self, n: usize, size: (u16, u16)) {
-        if self.sizes[n] == size {
-            return;
-        }
-        self.sizes[n] = size;
+    /// Give the screen of slot `n` the size `size`: rows, columns (SESSIONS-16, TERM-40).
+    pub fn size(&mut self, n: usize, size: (u16, u16)) {
         if let Some(c) = self.cli(n) {
             c.resize(size);
+            self.redraw(n);
         }
+    }
+
+    /// The screen of slot `n` changed without output of its program: a snapshot is due.
+    fn redraw(&mut self, n: usize) {
+        self.snapped[n] = None;
+        self.notify.notify_one();
+    }
+
+    /// The snapshots of the screens that changed since the last call.
+    pub fn screens(&mut self) -> Vec<(usize, Snap)> {
+        let due = |(n, c): (usize, &Cli)| (self.snapped[n] != Some(c.last_output())).then(|| (n, c.last_output(), c.with_screen(Snap::of)));
+        let new: Vec<(usize, Instant, Snap)> = self.slots.iter().enumerate().filter_map(|(n, c)| c.as_ref().map(|c| (n, c))).filter_map(due).collect();
+        new.into_iter().map(|(n, at, snap)| {
+            self.snapped[n] = Some(at);
+            (n, snap)
+        }).collect()
+    }
+
+    /// What the model does not know yet: the facts of the slots, the programs that ended, the
+    /// turns that ended, the messages of Claude Code. None: nothing is new.
+    pub fn news(&mut self) -> Option<News> {
+        let ended = self.tick();
+        let (messages, finished) = (self.messages(), self.finished());
+        let facts: Vec<Option<Fact>> = (0..SLOTS).map(|n| self.fact(n)).collect();
+        let same = facts == self.told && ended.is_empty() && finished.is_empty() && messages.is_empty();
+        (!same).then(|| {
+            self.told.clone_from(&facts);
+            News { facts, ended, finished, messages }
+        })
+    }
+
+    fn fact(&self, n: usize) -> Option<Fact> {
+        let c = self.cli(n)?;
+        let shell = n >= SESSIONS;
+        let pending = self.pending[n].as_ref().map(|(text, _)| text.clone());
+        Some(Fact { state: c.state(), pid: c.pid(), busy: shell && c.busy(), pending, result: shell.then(|| c.with_recorder(|r| r.result())).flatten() })
     }
 
     /// Read the states, and take the sessions that ended: their numbers.
-    pub fn tick(&mut self) -> Vec<usize> {
+    fn tick(&mut self) -> Vec<usize> {
         let ended: Vec<usize> = self.slots.iter_mut().enumerate().filter_map(|(n, s)| s.as_mut().is_some_and(Cli::ended).then_some(n)).collect();
         for n in &ended {
             self.slots[*n] = None;
@@ -222,30 +192,22 @@ impl Sessions {
         self.slots.iter_mut().flatten().for_each(Cli::read_state);
         self.free_shells();
         self.write_pending();
-        if self.view.is_some_and(|n| !self.running(n)) {
-            self.view = None;
-        }
-        if self.pane.is_some_and(|n| !self.running(n)) {
-            self.pane = None;
-        }
         ended
     }
 
     /// The prompts and answers of each Claude Code session since the last call (CLIMSG-1).
-    pub fn messages(&mut self) -> Vec<(usize, Message)> {
+    fn messages(&mut self) -> Vec<(usize, Message)> {
         self.slots[..SESSIONS].iter_mut().enumerate().filter_map(|(n, s)| s.as_mut().map(|c| (n, c))).flat_map(|(n, c)| c.messages().into_iter().map(move |m| (n, m))).collect()
     }
 
     /// The sessions whose turn or command ended since the last call (ATTN-1).
-    pub fn finished(&mut self) -> Vec<usize> {
+    fn finished(&mut self) -> Vec<usize> {
         self.slots.iter_mut().enumerate().filter_map(|(n, s)| s.as_mut().is_some_and(Cli::finished).then_some(n)).collect()
     }
 
     /// Stop each session.
     pub fn stop_all(&mut self) {
         self.slots.iter_mut().filter_map(Option::take).for_each(Cli::stop);
-        self.view = None;
-        self.pane = None;
     }
 }
 
