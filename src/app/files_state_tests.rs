@@ -25,6 +25,16 @@ fn repo(name: &str) -> (PathBuf, Files) {
     (root, files)
 }
 
+/// Answers the last load that the files asked for, as the runtime does: the notes of the folder
+/// and the files from outside it that are there.
+fn load(f: &mut Files) {
+    let Some(Cmd::LoadNotes { ticket, dir, extra }) = f.asks.pop() else { panic!("no load asked") };
+    let mut notes = Store::new(PathBuf::new(), dir).load_all().unwrap();
+    notes.extend(extra.iter().filter_map(|p| crate::docs::notes::load(p).ok()));
+    let gone: Vec<PathBuf> = extra.into_iter().filter(|p| !p.exists()).collect();
+    assert!(f.loaded(ticket, notes, &gone, |_| false));
+}
+
 fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
 }
@@ -49,14 +59,50 @@ fn a_file_outside_the_notes_is_read_when_it_opens() {
     assert_eq!(f.notes().len(), 2);
     assert!(f.current().is_some() && f.note().is_some());
     f.open(root.join("code.rs"));
-    assert_eq!((f.notes().len(), f.rel(f.current().unwrap())), (3, "code.rs".to_string()));
+    assert_eq!((f.note().is_none(), f.rel(f.current().unwrap())), (true, "code.rs".to_string()), "the file is open, and its text comes with the load");
+    load(&mut f);
+    assert_eq!(f.notes().len(), 3);
     assert_eq!(f.note().map(|n| n.body.as_str()), Some("fn main() {}\n"));
     std::fs::remove_file(root.join("code.rs")).unwrap();
     f.open(root.join("docs/a.md"));
     f.reload();
+    load(&mut f);
     assert_eq!(f.notes().len(), 2);
     f.show_note(1);
     assert_eq!(f.note_index(), Some(1));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// TICKET-1, TICKET-5: the answer to an older load does not show; the latest one does.
+#[test]
+fn a_late_answer_of_an_old_request_does_not_show() {
+    let (root, mut f) = repo("late-load");
+    f.reload();
+    f.reload();
+    let (Some(Cmd::LoadNotes { ticket: latest, .. }), Some(Cmd::LoadNotes { ticket: old, .. })) = (f.asks.pop(), f.asks.pop()) else { panic!("two loads") };
+    let note = |text: &str| vec![Note::of(&root.join("docs/a.md"), text.to_string(), chrono::Local::now())];
+    assert!(!f.loaded(old, note("old answer"), &[], |_| false), "an old answer is discarded");
+    assert_eq!(f.notes().len(), 2, "the list is as before");
+    assert!(f.loaded(latest, note("latest answer"), &[], |_| false));
+    assert_eq!(f.notes().iter().map(|n| n.body.as_str()).collect::<Vec<_>>(), ["latest answer"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-13: a load that comes while a write of a document waits does not put the old file in the
+// place of the text that zendo wrote; a new document that is not on the disk yet stays too.
+#[test]
+fn a_load_keeps_the_text_of_a_write_that_waits() {
+    let (root, mut f) = repo("load-waits");
+    let (a, new) = (root.join("docs/a.md"), root.join("docs/new.md"));
+    f.saved(a.clone(), "# A\n\nmine\n", chrono::Local::now());
+    f.saved(new.clone(), "# New\n", chrono::Local::now());
+    f.reload();
+    let Some(Cmd::LoadNotes { ticket, .. }) = f.asks.pop() else { panic!("a load") };
+    let disk = vec![Note::of(&a, "# A\n\nfirst\n".to_string(), chrono::Local::now()), Note::of(&root.join("docs/b.md"), "# B\n".to_string(), chrono::Local::now())];
+    let waits = |p: &Path| p == a || p == new;
+    assert!(f.loaded(ticket, disk, &[], waits));
+    assert_eq!(f.text_of(&a).as_deref(), Some("# A\n\nmine"));
+    assert_eq!((f.notes().len(), f.text_of(&new).as_deref()), (3, Some("# New")));
     let _ = std::fs::remove_dir_all(&root);
 }
 

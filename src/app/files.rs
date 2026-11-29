@@ -6,6 +6,44 @@ impl App {
         self.files.reload();
     }
 
+    /// The documents came from the disk. In write mode the editor takes a change of its file
+    /// from outside as one external operation of the loglet, merged with the text that is not
+    /// saved yet (UNDO-6, UNDO-13); a file whose write waits has no news here. What waited for
+    /// the text of the open document goes on.
+    pub(crate) fn notes_loaded(&mut self, ticket: Ticket, notes: Vec<Note>, gone: &[PathBuf]) {
+        let writes = &self.writes;
+        if !self.files.loaded(ticket, notes, gone, |path| writes.waits(path)) {
+            return;
+        }
+        let open = self.writer.path().filter(|path| self.mode == Mode::Write && !self.writes.waits(path));
+        if let Some(disk) = open.and_then(|path| self.files.text_of(path)) {
+            self.writer.editor_mut().external(&disk);
+        }
+        self.place_when_open();
+    }
+
+    /// Put the reader where `place` says, now or when the text of the open document comes: a
+    /// file from outside the notes is read first (DOC-9).
+    pub(crate) fn when_open(&mut self, place: Place) {
+        self.files.place = Some(place);
+        self.place_when_open();
+    }
+
+    fn place_when_open(&mut self) {
+        if self.note().is_none() {
+            return;
+        }
+        match self.files.place.take() {
+            None => {}
+            Some(Place::Row(row)) => self.reader.jump(row),
+            Some(Place::Line(line)) => {
+                let rows = crate::ui::source_rows(self, self.column_width() as usize);
+                self.reader.jump(rows.get(line).copied().unwrap_or(0));
+            }
+            Some(Place::At { scroll, row, col }) => self.reader.set_place(scroll, row, col),
+        }
+    }
+
     pub fn start_write(&mut self, new: bool) {
         self.threads.unpin();
         if new {

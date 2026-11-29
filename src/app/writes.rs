@@ -80,6 +80,11 @@ impl Writes {
         self.waiting.remove(path);
     }
 
+    /// A write of `path` waits for its answer.
+    pub fn waits(&self, path: &Path) -> bool {
+        self.waiting.contains_key(path)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.waiting.is_empty()
     }

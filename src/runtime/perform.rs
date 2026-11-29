@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::app::{Cmd, FileOp, KeysNow, Msg, Own, Refusal};
+use crate::docs::notes::{self, Note};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::state;
 
@@ -20,6 +21,10 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             vec![Msg::Wrote { file, failure }]
         }
         Cmd::WriteNote { path, body, base } => vec![write_note(path, body, base)],
+        Cmd::LoadNotes { ticket, dir, extra } => {
+            let (notes, gone) = load_notes(&dir, &extra);
+            vec![Msg::NotesLoaded { ticket, notes, gone }]
+        }
         Cmd::File(op) => {
             let result = file_op(&op);
             vec![Msg::FileDone { op, result }]
@@ -65,7 +70,7 @@ fn write_note(path: PathBuf, body: String, base: Option<String>) -> Msg {
     if let Some(disk) = disk.filter(|disk| Some(disk) != known.as_ref()) {
         return Msg::NoteOutside { path, disk };
     }
-    let result = crate::docs::notes::save(&path, &body).map(|()| trim(&body)).map_err(|error| error.to_string());
+    let result = notes::save(&path, &body).map(|()| trim(&body)).map_err(|error| error.to_string());
     Msg::NoteWritten { path, result }
 }
 
@@ -83,6 +88,17 @@ fn file_op(op: &FileOp) -> Result<Option<String>, Refusal> {
         }
         FileOp::MakeFolder { path } => std::fs::create_dir_all(path).map(|()| None).map_err(failed),
     }
+}
+
+/// The notes of `dir` and the files `extra` that can be read, the newest first, and the files of
+/// `extra` that are there no more.
+fn load_notes(dir: &Path, extra: &[PathBuf]) -> (Vec<Note>, Vec<PathBuf>) {
+    let store = notes::Store::new(PathBuf::new(), dir.to_path_buf());
+    let mut all = store.load_all().unwrap_or_default();
+    let more: Vec<Note> = extra.iter().filter(|path| !all.iter().any(|note| &note.path == *path)).filter_map(|path| notes::load(path).ok()).collect();
+    all.extend(more);
+    all.sort_by_key(|note| std::cmp::Reverse(note.modified));
+    (all, extra.iter().filter(|path| !path.exists()).cloned().collect())
 }
 
 #[cfg(test)]

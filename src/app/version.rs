@@ -92,7 +92,7 @@ impl App {
             self.open_file(p);
         }
         if self.mode == Mode::Read {
-            self.reader.set_place(last.scroll, last.row, last.col);
+            self.when_open(Place::At { scroll: last.scroll, row: last.row, col: last.col });
         }
         true
     }

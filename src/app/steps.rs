@@ -49,7 +49,7 @@ impl App {
         }
         self.open_file(path);
         if let Some(l) = line {
-            self.reader.jump(l.saturating_sub(1) as usize);
+            self.when_open(Place::Row(l.saturating_sub(1) as usize));
         }
     }
 

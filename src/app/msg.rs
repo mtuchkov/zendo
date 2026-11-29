@@ -24,6 +24,9 @@ pub enum Msg {
     NoteWritten { path: PathBuf, result: Result<String, String> },
     /// A document was not written: its file holds `disk`, a change from outside zendo.
     NoteOutside { path: PathBuf, disk: String },
+    /// The documents as they are on the disk, the newest first; `gone` are the files from outside
+    /// the notes folder that are there no more.
+    NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// A file operation ended. A new file comes with its first text.
     FileDone { op: FileOp, result: Result<Option<String>, Refusal> },
     /// The change of a setting in the config ended.
@@ -58,6 +61,7 @@ impl Msg {
             Msg::Wrote { .. } => "Wrote",
             Msg::NoteWritten { .. } => "NoteWritten",
             Msg::NoteOutside { .. } => "NoteOutside",
+            Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::FileDone { .. } => "FileDone",
             Msg::ConfigSet { .. } => "ConfigSet",
             Msg::KeysWritten { .. } => "KeysWritten",
@@ -102,10 +106,17 @@ impl App {
             Msg::Wrote { file, failure } => self.wrote(file, failure),
             Msg::NoteWritten { path, result } => self.note_written(path, result),
             Msg::NoteOutside { path, disk } => self.note_outside(path, disk),
+            Msg::NotesLoaded { ticket, notes, gone } => self.notes_loaded(ticket, notes, &gone),
             Msg::FileDone { op, result } => self.file_done(op, result),
             Msg::ConfigSet { setting, failure } => self.config_set(setting, failure),
             Msg::KeysWritten { word, result } => self.keys_written(word, result),
         }
+        self.take_out()
+    }
+
+    /// The commands that the state asked for since the last call, those of the files with them.
+    pub fn take_out(&mut self) -> Vec<Cmd> {
+        self.out.append(&mut self.files.asks);
         std::mem::take(&mut self.out)
     }
 
