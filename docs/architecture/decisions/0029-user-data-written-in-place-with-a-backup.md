@@ -1,7 +1,8 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-11-29"
 date: "2026-11-21"
-note: "Draft. The decision is of the user (2026-11-21): the zendo book takes priority over the failure default of 2026-11-18. The record, its options and its consequences wait for the review of the user."
+note: "The decision is of the user (2026-11-21): the zendo book takes priority over the failure default of 2026-11-18."
 sources:
   - "The user, 2026-11-21: the book takes priority; this is a redesign."
   - "../../book/14-file-writes.md (How a file is written)"

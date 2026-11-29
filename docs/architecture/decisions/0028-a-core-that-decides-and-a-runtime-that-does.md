@@ -1,7 +1,8 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-11-29"
 date: "2026-11-21"
-note: "Draft. The decision is of the user (2026-11-20); the record, its options and its consequences wait for the review of the user."
+note: "The decision is of the user (2026-11-20)."
 sources:
   - "The user, 2026-11-20: the TUI follows The Elm Architecture; all IO is asynchronous and never blocks the UI."
   - "The user, 2026-11-20: docs/book is the target architecture; specifications take the place of docs/architecture/tui-architecture."

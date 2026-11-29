@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "async-io.md"
 next: "frame-and-budget.md"
 level: "answers that come late or in the wrong order: the ticket for correctness, the cancellation for speed"
-note: "Draft from the chapter Tickets and cancellations of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter Tickets and cancellations of the zendo book, the target architecture (User, 2026-11-20)."
 ---
 
 # Tickets and cancellations

@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "core-and-runtime.md"
 next: "commands.md"
 level: "the message as the one input of the core: what a message is, the time in it, and the replay of messages"
-note: "Draft from the chapter Messages (Msg) of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter Messages (Msg) of the zendo book, the target architecture (User, 2026-11-20)."
 ---
 
 # Messages
