@@ -1,0 +1,71 @@
+//! The executor of the UI loop (chapter 11 of the zendo book): each command runs away from the
+//! loop, and its result comes back as a message (ASYNC-1, ASYNC-5).
+use std::sync::Arc;
+use std::sync::mpsc::{Sender, channel};
+use std::thread::JoinHandle;
+
+use tokio::sync::mpsc::UnboundedSender;
+
+use super::perform::{Context, perform};
+use crate::app::{Cmd, Msg};
+
+/// Does one command; the executor of the program uses `perform`, a test a function of its own.
+type Perform = fn(Cmd, &Context) -> Vec<Msg>;
+
+pub struct Executor {
+    perform: Perform,
+    context: Arc<Context>,
+    results: UnboundedSender<Msg>,
+    /// The commands whose order counts go to one thread, which does them one by one.
+    ordered: Option<Sender<Cmd>>,
+    worker: Option<JoinHandle<()>>,
+}
+
+impl Executor {
+    pub fn start(context: Context, results: UnboundedSender<Msg>) -> Self {
+        Self::start_with(perform, context, results)
+    }
+
+    fn start_with(perform: Perform, context: Context, results: UnboundedSender<Msg>) -> Self {
+        let context = Arc::new(context);
+        let (ordered, commands) = channel::<Cmd>();
+        let (cx, out) = (Arc::clone(&context), results.clone());
+        let worker = std::thread::Builder::new().name("zendo-ordered".into()).spawn(move || {
+            for command in commands {
+                send(&out, perform(command, &cx));
+            }
+        });
+        Self { perform, context, results, ordered: Some(ordered), worker: worker.ok() }
+    }
+
+    /// Starts one command and returns at once (COMMAND-6).
+    pub fn run(&self, command: Cmd) {
+        if command.in_order() {
+            if let Some(ordered) = &self.ordered {
+                let _ = ordered.send(command);
+            }
+            return;
+        }
+        let (perform, cx, out) = (self.perform, Arc::clone(&self.context), self.results.clone());
+        tokio::task::spawn_blocking(move || send(&out, perform(command, &cx)));
+    }
+
+    /// At the exit: the commands in order that still wait are done before this returns.
+    pub fn finish(&mut self) {
+        self.ordered = None;
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
+/// The loop can be gone at the exit; its results then have no reader.
+fn send(results: &UnboundedSender<Msg>, messages: Vec<Msg>) {
+    for message in messages {
+        let _ = results.send(message);
+    }
+}
+
+#[cfg(test)]
+#[path = "executor_tests.rs"]
+mod tests;

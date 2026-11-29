@@ -5,7 +5,8 @@ mod caret;
 mod sound;
 
 use crate::app::{App, Msg};
-use crate::runtime::clock;
+use crate::runtime::perform::Context;
+use crate::runtime::{Executor, clock};
 use anyhow::Result;
 use ratatui::crossterm::event::{self, DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste, EnableFocusChange, EnableMouseCapture, Event};
 use ratatui::crossterm::execute;
@@ -70,6 +71,8 @@ pub async fn run(
     // The lofi music opens its output here, not in App::new, so tests play nothing (LOFI-11).
     app.start_music(crate::music::Output::System);
     app.start_tips();
+    let (results_tx, mut results) = mpsc::unbounded_channel();
+    let mut executor = Executor::start(Context { root: app.cfg.root.clone() }, results_tx);
     loop {
         term.draw(|f| app.draw(f, clock::now()))?;
         app.drawn_at(Instant::now());
@@ -80,17 +83,18 @@ pub async fn run(
         if take_pointer(app) {
             continue;
         }
-        if app.quit && app.settle_quit() {
+        if leaves(app, &mut executor) {
             return Ok(());
         }
         tokio::select! {
+            Some(msg) = results.recv() => send(app, &executor, msg),
             Some(e) = keys.recv() => {
-                on_input(app, e);
+                on_input(app, &executor, e);
                 // A trackpad sends a burst of scroll events: take all that are here, then draw once.
                 let until = Instant::now() + Duration::from_millis(12);
                 while !app.quit && app.pointer.clip().is_none() && Instant::now() < until {
                     match keys.try_recv() {
-                        Ok(e) => on_input(app, e),
+                        Ok(e) => on_input(app, &executor, e),
                         Err(_) => break,
                     }
                 }
@@ -101,50 +105,66 @@ pub async fn run(
                     None => std::future::pending().await,
                 }
             } => {
-                send(app, Msg::Agent(e));
+                send(app, &executor, Msg::Agent(e));
                 // Drain what else arrived so streaming text draws in one frame.
                 while let Some(rx) = app.link.events_mut() {
                     match rx.try_recv() {
-                        Ok(e) => send(app, Msg::Agent(e)),
+                        Ok(e) => send(app, &executor, Msg::Agent(e)),
                         Err(_) => break,
                     }
                 }
             },
             // A Claude Code session printed: draw its screen.
             _ = printed.notified() => {},
-            _ = found.notified() => send(app, Msg::Found),
-            _ = tick.tick() => send(app, Msg::Tick),
+            _ = found.notified() => send(app, &executor, Msg::Found),
+            _ = tick.tick() => send(app, &executor, Msg::Tick),
             // A drag at the edge of the transcript scrolls it (PANES-52).
-            _ = pulse.tick(), if app.attention.blinking() || app.edge_drag().is_some() => send(app, Msg::Pulse),
+            _ = pulse.tick(), if app.attention.blinking() || app.edge_drag().is_some() => send(app, &executor, Msg::Pulse),
         }
     }
 }
 
 /// An input event becomes a message with the time at which the input thread read it: the time
 /// of its actions starts there (RESP-1, MSG-3).
-pub fn on_input(app: &mut App, input: Input) {
+fn on_input(app: &mut App, executor: &Executor, input: Input) {
     app.input_at(input.read);
-    let msg = match input.event {
+    let Some(msg) = message(input.event) else { return };
+    executor_run(executor, app.update(msg, clock::at(input.read)));
+}
+
+/// The message of an event of the terminal; none for an event that zendo does not use.
+pub fn message(event: Event) -> Option<Msg> {
+    Some(match event {
         // A key that goes up ends `m` or `u` held in read mode (FILES-45, FILES-47).
         Event::Key(k) => Msg::Key(k),
         Event::Paste(s) => Msg::Paste(s),
         Event::Mouse(m) => Msg::Mouse(m),
         Event::FocusGained => Msg::Focus(true),
         Event::FocusLost => Msg::Focus(false),
-        _ => return,
-    };
-    perform(app.update(msg, clock::at(input.read)));
+        _ => return None,
+    })
 }
 
 /// A message of the runtime itself, with the time of now.
-fn send(app: &mut App, msg: Msg) {
-    perform(app.update(msg, clock::now()));
+fn send(app: &mut App, executor: &Executor, msg: Msg) {
+    executor_run(executor, app.update(msg, clock::now()));
 }
 
-/// The commands of one message. The core has none yet: each stage of the move adds a kind
-/// (docs/milestones/tea-architecture.md).
-fn perform(commands: Vec<crate::app::Cmd>) {
-    debug_assert!(commands.is_empty());
+/// The commands that the steps of the loop outside `update` left go to the executor. At the
+/// exit, the commands in order are done before the loop ends.
+fn leaves(app: &mut App, executor: &mut Executor) -> bool {
+    executor_run(executor, std::mem::take(&mut app.out));
+    if !(app.quit && app.settle_quit()) {
+        return false;
+    }
+    executor_run(executor, std::mem::take(&mut app.out));
+    executor.finish();
+    true
+}
+
+/// The commands of one message go to the executor, and the loop goes on (COMMAND-6, ASYNC-1).
+fn executor_run(executor: &Executor, commands: Vec<crate::app::Cmd>) {
+    commands.into_iter().for_each(|command| executor.run(command));
 }
 
 /// Paste, mouse, and the kitty keyboard protocol where the terminal has it: then ctrl-i is not tab,
