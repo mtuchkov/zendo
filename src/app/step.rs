@@ -18,7 +18,11 @@ impl App {
 
     /// The input of the user, the clock, and the events of the agent.
     fn on_input(&mut self, msg: Msg) -> Option<Msg> {
+        if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Mouse(_) | Msg::Focus(_)) {
+            self.input_read();
+        }
         match msg {
+            Msg::Drawn => self.drawn(),
             Msg::Key(key) => self.on_key(key),
             Msg::Paste(text) => self.on_paste(text),
             Msg::Mouse(event) => self.on_mouse(event),

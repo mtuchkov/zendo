@@ -206,7 +206,6 @@ async fn main() -> Result<()> {
     let result = zendo::tui::run(&mut term, &mut app, &mut keys, start).await;
 
     app.board_quit();
-    app.end_telemetry();
     zendo::tui::terminal_off();
     ratatui::restore();
     if let Some(s) = app.files.take_syncer()
@@ -259,7 +258,8 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
     let mut app = App::new(cfg)?;
     app.files.set_syncer(syncer);
     let stats = zendo::setup::config::UserConfig::load().stats();
-    (app.telemetry, app.responsiveness) = (zendo::telemetry::Telemetry::for_process(stats), zendo::responsiveness::Responsiveness::for_process(stats));
+    let telemetry = zendo::telemetry::Telemetry::for_process(stats);
+    app.responsiveness = zendo::responsiveness::Responsiveness::for_process(stats);
     app.keys.legacy = !zendo::tui::kitty();
     if !app.key_help.problems().is_empty() {
         app.flash(format!("[keys] {} problem(s) · zendo doctor", app.key_help.problems().len()));
@@ -272,7 +272,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
         app.link.set_name(l.name);
         (l.handle, l.events)
     });
-    Ok((app, zendo::tui::Start { agent, update: Some(update_rx) }))
+    Ok((app, zendo::tui::Start { agent, update: Some(update_rx), telemetry: Some(telemetry) }))
 }
 
 /// `U` in the app: upgrade, then start the new zendo in place of this one, with the same arguments.

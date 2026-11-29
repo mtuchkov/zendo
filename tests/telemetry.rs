@@ -20,7 +20,8 @@ async fn an_action_becomes_one_event() {
     let _ = std::fs::remove_dir_all(&data);
     let mut a = app(&root);
     a.keys = zendo::keys::Keymap::defaults();
-    (a.telemetry, a.responsiveness) = (Telemetry::start(&data, std::process::id()), Responsiveness::on());
+    a.set_telemetry(Telemetry::start(&data, std::process::id()));
+    a.responsiveness = Responsiveness::on();
     draw(&mut a, 140, 30);
     let t0 = Instant::now();
     a.drawn_at(t0);

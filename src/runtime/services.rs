@@ -26,11 +26,14 @@ pub struct Services {
     /// The scanner of the process tree: whether it reads now, and the groups of the model.
     procs: Arc<std::sync::Mutex<(bool, Vec<u32>)>>,
     scans: bool,
+    /// The log of the actions of the user; off until the start of the program turns it on
+    /// (USAGE-1, TELEM-12).
+    pub telemetry: crate::telemetry::Telemetry,
 }
 
 impl Services {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, wake: Arc::new(Notify::new()), finder: None, agent: None, terms: Sessions::default(), procs: Arc::default(), scans: false }
+        Self { sink, wake: Arc::new(Notify::new()), finder: None, agent: None, terms: Sessions::default(), procs: Arc::default(), scans: false, telemetry: Default::default() }
     }
 
     /// An agent process that runs: its commands go to it, and its events come as messages.
@@ -106,6 +109,16 @@ impl Services {
         }
     }
 
+    /// Each tick of the loop: the log of the actions goes to its writer when it is due (TELEM-8).
+    pub fn tick(&mut self) {
+        self.telemetry.tick(std::time::Instant::now());
+    }
+
+    /// At the exit: the log of the actions is written (TELEM-9).
+    pub fn finish(&mut self) {
+        self.telemetry.finish();
+    }
+
     /// Wakes the loop when a terminal printed: its screen is due.
     pub fn printed(&self) -> Arc<Notify> {
         self.terms.notify.clone()
@@ -136,6 +149,10 @@ impl Services {
             }
             Cmd::WatchProcs { wanted, groups } => {
                 self.watch_procs(wanted, groups);
+                return None;
+            }
+            Cmd::Record(event) => {
+                self.telemetry.record(event);
                 return None;
             }
             other => other,

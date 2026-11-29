@@ -27,6 +27,14 @@ pub enum Work {
     Answer(usize),
 }
 
+/// The time of a step of the app: on the clock that only goes forward, and on the clock of the
+/// wall. The measurements read no clock: the caller brings the time (MSG-3).
+#[derive(Clone, Copy, Debug)]
+pub struct Stamp {
+    pub instant: Instant,
+    pub wall: chrono::DateTime<Utc>,
+}
+
 /// One run of an action, from the read of its input event.
 struct Run {
     pane: Pane,
@@ -37,9 +45,9 @@ struct Run {
 
 impl Run {
     /// The event of the run, with the time of its input event on the clock of the wall.
-    fn event(&self, wait: Option<Duration>) -> Event {
-        let ago = chrono::Duration::from_std(Instant::now().saturating_duration_since(self.from)).unwrap_or_default();
-        Event { at: Utc::now() - ago, pane: self.pane, action: self.name, trigger: self.trigger, wait }
+    fn event(&self, wait: Option<Duration>, now: Stamp) -> Event {
+        let ago = chrono::Duration::from_std(now.instant.saturating_duration_since(self.from)).unwrap_or_default();
+        Event { at: now.wall - ago, pane: self.pane, action: self.name, trigger: self.trigger, wait }
     }
 }
 
@@ -97,36 +105,36 @@ impl Responsiveness {
 
     /// The action `name` of `pane` ran for the last input. Only an action of the keymap counts
     /// (USAGE-8). An action without an input gets its event at once, with no time.
-    pub fn ran(&mut self, pane: Pane, name: &str, trigger: Trigger) {
+    pub fn ran(&mut self, pane: Pane, name: &str, trigger: Trigger, now: Stamp) {
         let Some(act) = ACTIONS.iter().find(|a| self.on && a.pane == pane && a.name == name) else { return };
-        let run = Run { pane, name: act.name, trigger, from: self.input.unwrap_or_else(Instant::now) };
+        let run = Run { pane, name: act.name, trigger, from: self.input.unwrap_or(now.instant) };
         match self.input {
             Some(_) => self.waiting.push(run),
-            None => self.ready.push(run.event(None)),
+            None => self.ready.push(run.event(None, now)),
         }
     }
 
-    /// The draw of the screen ended at `at`, while the work `now` runs in the background. A run
+    /// The draw of the screen ended at `at`, while the work `works` runs in the background. A run
     /// gets its event at the first draw after the end of its work, or with no time when it waited
     /// longer than 512 seconds (RESP-1, RESP-9).
-    pub fn drawn(&mut self, at: Instant, now: &BTreeSet<Work>) {
+    pub fn drawn(&mut self, at: Stamp, works: &BTreeSet<Work>) {
         if !self.on {
             return;
         }
-        self.close(now);
+        self.close(works);
         self.input = None;
-        let waited = |h: &Held| at.saturating_duration_since(h.run.from);
-        let (done, held): (Vec<Held>, Vec<Held>) = std::mem::take(&mut self.held).into_iter().partition(|h| h.works.is_disjoint(now) || waited(h) > LONGEST);
-        let events = done.iter().map(|h| h.run.event(Some(waited(h)).filter(|w| *w <= LONGEST)));
+        let waited = |h: &Held| at.instant.saturating_duration_since(h.run.from);
+        let (done, held): (Vec<Held>, Vec<Held>) = std::mem::take(&mut self.held).into_iter().partition(|h| h.works.is_disjoint(works) || waited(h) > LONGEST);
+        let events = done.iter().map(|h| h.run.event(Some(waited(h)).filter(|w| *w <= LONGEST), at));
         self.ready.extend(events);
         self.held = held;
     }
 
     /// At the exit: each run that still waits gets its event with no time (RESP-9).
-    pub fn end(&mut self) {
+    pub fn end(&mut self, now: Stamp) {
         let seen = self.seen.clone();
         self.close(&seen);
-        let events = std::mem::take(&mut self.held).into_iter().map(|h| h.run.event(None));
+        let events = std::mem::take(&mut self.held).into_iter().map(|h| h.run.event(None, now));
         self.ready.extend(events);
     }
 

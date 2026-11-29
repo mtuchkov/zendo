@@ -22,6 +22,8 @@ pub enum Msg {
     FindPreview { ticket: Ticket, note: Option<Box<Note>> },
     /// The short timer of a drag at the edge of the transcript.
     Pulse,
+    /// The draw of the screen ended at the time of this message (RESP-1).
+    Drawn,
     /// The write of a file of zendo ended; the failure, if it failed (COMMAND-2).
     Wrote { file: Own, failure: Option<String> },
     /// The write of a document ended: the text that the file holds now, or the failure.
@@ -106,6 +108,7 @@ impl Msg {
             Msg::FindMeta(_) => "FindMeta",
             Msg::FindPreview { .. } => "FindPreview",
             Msg::Pulse => "Pulse",
+            Msg::Drawn => "Drawn",
             Msg::Wrote { .. } => "Wrote",
             Msg::NoteWritten { .. } => "NoteWritten",
             Msg::NoteOutside { .. } => "NoteOutside",

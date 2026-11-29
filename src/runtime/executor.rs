@@ -70,9 +70,17 @@ impl Executor {
         self.services.borrow_mut().screens()
     }
 
-    /// What is new in the terminals.
+    /// What is new in the terminals, at a tick of the loop; the services that write at
+    /// intervals do so.
     pub fn term_news(&self) -> Option<Msg> {
-        self.services.borrow_mut().term_news()
+        let mut services = self.services.borrow_mut();
+        services.tick();
+        services.term_news()
+    }
+
+    /// The log of the actions of the user that the start of the program opened.
+    pub fn set_telemetry(&self, telemetry: crate::telemetry::Telemetry) {
+        self.services.borrow_mut().telemetry = telemetry;
     }
 
     /// Wakes the loop when a service has messages.
@@ -87,6 +95,7 @@ impl Executor {
 
     /// At the exit: the commands in order that still wait are done before this returns.
     pub fn finish(&mut self) {
+        self.services.borrow_mut().finish();
         self.ordered = None;
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();

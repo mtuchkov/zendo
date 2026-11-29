@@ -17,6 +17,8 @@ pub enum Cmd {
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
+    /// One event of an action of the user for the telemetry log (TELEM-1).
+    Record(crate::telemetry::Event),
     /// Put the text on the clipboard of the system.
     Copy(String),
     /// Ring the bell of the terminal (ATTN-1).
@@ -192,7 +194,7 @@ impl Cmd {
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } => false,
             Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
-            Cmd::Term(_) | Cmd::WatchProcs { .. } | Cmd::Ring | Cmd::LoadTips { .. } => false,
+            Cmd::Term(_) | Cmd::WatchProcs { .. } | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) => false,
             // The last copy is the one that the clipboard keeps.
             Cmd::Copy(_) => true,
             // The signals of a quit go out before the program ends.
