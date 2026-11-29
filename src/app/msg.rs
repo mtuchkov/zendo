@@ -18,6 +18,8 @@ pub enum Msg {
     Found,
     /// The short timer of a drag at the edge of the transcript.
     Pulse,
+    /// The write of the saved state ended; the failure, if it failed (COMMAND-2).
+    StateSaved(Option<String>),
 }
 
 impl Msg {
@@ -32,6 +34,7 @@ impl Msg {
             Msg::Tick => "Tick",
             Msg::Found => "Found",
             Msg::Pulse => "Pulse",
+            Msg::StateSaved(_) => "StateSaved",
         }
     }
 }
@@ -70,7 +73,17 @@ impl App {
             Msg::Tick => self.tick(),
             Msg::Found => self.poll_find(),
             Msg::Pulse => self.edge_scroll(),
+            Msg::StateSaved(failure) => self.state_saved(failure),
         }
         std::mem::take(&mut self.out)
+    }
+
+    /// FAIL-1: a write of the saved state that fails shows once, until a write passes again.
+    fn state_saved(&mut self, failure: Option<String>) {
+        let failed = failure.is_some();
+        if let Some(error) = failure.filter(|_| !self.state_failed) {
+            self.flash(format!("the state of zendo is not saved: {error}"));
+        }
+        self.state_failed = failed;
     }
 }

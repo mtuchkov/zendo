@@ -77,7 +77,7 @@ impl App {
         }
         f.worked_at = Some(self.now.local);
         f.seen = Some(Snapshot { hash: state::hash(&text), text, at: self.now.local });
-        self.state.save(&self.cfg.root);
+        self.save_state();
         self.mark_tree();
     }
 
@@ -144,7 +144,7 @@ impl App {
             return;
         }
         self.state.tree = false;
-        self.state.save(&self.cfg.root);
+        self.save_state();
         if self.focus == Focus::Tree {
             self.focus = Focus::Note;
         }

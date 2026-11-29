@@ -150,7 +150,7 @@ impl App {
         if text.split_whitespace().next() == Some("/clear") {
             self.state.history.merge(session, self.now.local);
         }
-        self.state.save(&self.cfg.root);
+        self.save_state();
     }
 
     /// `up` on the first row or `down` on the last row: the history of the session (HISTORY-5).

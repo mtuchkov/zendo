@@ -39,7 +39,7 @@ impl App {
     /// The thread and the session of a deleted file go with it.
     fn file_deleted(&mut self, key: String) {
         self.state.forget_note(&key);
-        self.state.save(&self.cfg.root);
+        self.save_state();
         self.threads.remove(&key);
         self.scan_tree();
         self.flash(format!("deleted {key}"));
@@ -71,7 +71,7 @@ impl App {
     fn keys_moved(&mut self, old: &Path, target: &Path) {
         let (ok, nk) = (self.rel(old), self.rel(target));
         if self.state.move_note(&ok, &nk) {
-            self.state.save(&self.cfg.root);
+            self.save_state();
         }
         self.rename_session_docs(old, target);
         self.rename_recent(&ok, &nk);

@@ -2,5 +2,8 @@
 //! to `update` as a message with its time, and does the commands that `update` returns.
 pub mod clock;
 mod driver;
+mod executor;
+pub mod perform;
 
 pub use driver::Driver;
+pub use executor::Executor;

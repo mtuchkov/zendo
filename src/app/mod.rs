@@ -244,6 +244,8 @@ pub struct App {
     pub now: At,
     /// The commands of the message that `update` handles; `update` returns them (COMMAND-6).
     pub(crate) out: Vec<Cmd>,
+    /// The last write of the saved state failed, and the user saw it (FAIL-1).
+    state_failed: bool,
 }
 
 impl App {

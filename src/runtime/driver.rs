@@ -1,22 +1,27 @@
 //! A core with a runtime on the calling thread: a message goes into `update`, and its commands
 //! are done at once, before the call returns. The tests use it: after a key, the state is what
 //! the user would see when each command ended.
+use std::collections::VecDeque;
 use std::ops::{Deref, DerefMut};
+use std::path::PathBuf;
 
 use ratatui::crossterm::event::{KeyEvent, MouseEvent};
 
 use super::clock;
+use super::perform::{Context, perform};
 use crate::agent::Event;
 use crate::app::{App, At, Cmd, Config, Msg};
 
 #[derive(Default)]
 pub struct Driver {
     app: App,
+    context: Context,
 }
 
 impl Driver {
     pub fn new(config: Config) -> anyhow::Result<Self> {
-        Ok(Self { app: App::new(config)? })
+        let context = Context { root: config.root.clone() };
+        Ok(Self { app: App::new(config)?, context })
     }
 
     /// One message with the time of now, and each command that it asks for.
@@ -26,18 +31,44 @@ impl Driver {
 
     /// One message with a time that the caller gives: a test of what the time changes.
     pub fn send_at(&mut self, msg: Msg, at: At) {
-        let commands: Vec<Cmd> = self.app.update(msg, at);
-        // The core has no command yet: each stage of the move adds a kind
-        // (docs/milestones/tea-architecture.md).
-        debug_assert!(commands.is_empty());
+        let commands = self.app.update(msg, at);
+        self.perform(commands);
+    }
+
+    /// Does the commands that a direct call of a test left in the core, as `send` does for a
+    /// message.
+    pub fn settle(&mut self) {
+        let commands = std::mem::take(&mut self.app.out);
+        self.perform(commands);
+    }
+
+    /// Each command at once, and the messages of its result, until none is left.
+    fn perform(&mut self, commands: Vec<Cmd>) {
+        let mut waiting: VecDeque<Cmd> = commands.into();
+        while let Some(command) = waiting.pop_front() {
+            for msg in perform(command, &self.context) {
+                waiting.extend(self.app.update(msg, clock::now()));
+            }
+        }
+    }
+
+    /// An event of the terminal that the input thread read at `read`: the time of its actions
+    /// starts there (RESP-1), and its message has that time (MSG-3).
+    pub fn input(&mut self, event: ratatui::crossterm::event::Event, read: std::time::Instant) {
+        self.app.input_at(read);
+        if let Some(msg) = crate::tui::message(event) {
+            self.send_at(msg, clock::at(read));
+        }
     }
 
     /// One frame, at the time of now.
     pub fn draw(&mut self, frame: &mut ratatui::Frame) {
+        self.settle();
         self.app.draw(frame, clock::now());
     }
 
     pub fn draw_at(&mut self, frame: &mut ratatui::Frame, at: At) {
+        self.settle();
         self.app.draw(frame, at);
     }
 
@@ -72,6 +103,32 @@ impl Driver {
     pub fn edge_scroll(&mut self) {
         self.send(Msg::Pulse);
     }
+}
+
+/// A step that a test takes with no key: the method of the state, and then each command that it
+/// asked for, as after a message.
+macro_rules! settled {
+    ($(fn $name:ident(&mut self $(, $arg:ident: $kind:ty)*) $(-> $out:ty)?;)*) => {
+        impl Driver {
+            $(pub fn $name(&mut self $(, $arg: $kind)*) $(-> $out)? {
+                let out = self.app.$name($($arg),*);
+                self.settle();
+                out
+            })*
+        }
+    };
+}
+
+settled! {
+    fn save(&mut self);
+    fn open_file(&mut self, path: PathBuf);
+    fn toggle_tree(&mut self);
+    fn open_find(&mut self);
+    fn open_panel(&mut self);
+    fn switch_session(&mut self, n: usize);
+    fn sync_visit(&mut self);
+    fn end_visit(&mut self);
+    fn settle_quit(&mut self) -> bool;
 }
 
 /// A test reads the state as the user sees it, and sets up a state that no key reaches.

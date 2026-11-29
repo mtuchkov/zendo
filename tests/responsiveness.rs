@@ -90,12 +90,13 @@ async fn an_action_waits_for_the_work_that_it_started() {
 }
 
 /// The files of `src`, outside the module of the measurements, that use it, with their reason.
-const HOOKS: [(&str, &str); 7] = [
+const HOOKS: [(&str, &str); 8] = [
     ("src/lib.rs", "declares the module"),
     ("src/main.rs", "turns the measurements and the log on at the start"),
     ("src/app/mod.rs", "the field of the app"),
     ("src/app/count.rs", "the one place where the actions of the keymap are counted and timed, with the input, the draw and the work in the background"),
     ("src/app/files.rs", "the tick that writes the log"),
+    ("src/runtime/driver.rs", "the driver of the tests: the read of an input event, as the terminal loop marks it"),
     ("src/telemetry/mod.rs", "deletes the old folder `responsiveness/` of the data folder (TELEM-14)"),
     ("src/tui/mod.rs", "the terminal loop: the read of each input event and the end of each draw"),
 ];
@@ -149,7 +150,7 @@ async fn the_time_starts_at_the_read_of_the_event() {
     a.drawn_at(read);
     // The loop takes the key 400 ms after the input thread read it.
     let key = ratatui::crossterm::event::Event::Key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
-    zendo::tui::on_input(&mut a, zendo::tui::Input { event: key, read });
+    a.input(key, read);
     draw(&mut a, 140, 30);
     a.drawn_at(read + Duration::from_millis(410));
     assert_eq!(waits(&a, Pane::Global, "toggle_tree"), [Some(410)], "410 ms from the read");

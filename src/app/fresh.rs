@@ -17,7 +17,7 @@ impl App {
         if let Some(id) = self.state.take_session(&self.cfg.threads_key(), key) {
             self.state.names.remove(&id);
         }
-        self.state.save(&self.cfg.root);
+        self.save_state();
         self.threads.remove(key);
     }
 

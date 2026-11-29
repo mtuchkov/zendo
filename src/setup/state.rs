@@ -218,19 +218,21 @@ impl State {
             .unwrap_or(State { focus_dim: true, show_recap: true, ..Default::default() })
     }
 
-    pub fn save(&self, root: &Path) {
-        let d = dir(root);
-        if fs::create_dir_all(&d).is_err() {
-            return;
-        }
-        ignore(&d);
-        if let Ok(s) = serde_json::to_string_pretty(self) {
-            let tmp = d.join("db.json.tmp");
-            if fs::write(&tmp, s).is_ok() {
-                let _ = fs::rename(&tmp, d.join("db.json"));
-            }
-        }
+    /// The state as the text of its file.
+    pub fn text(&self) -> String {
+        serde_json::to_string_pretty(self).unwrap_or_default()
     }
+}
+
+/// Writes the text of the state to `.zendo/db.json`: to a file beside it first, so that a stop
+/// leaves the old state whole.
+pub fn write(root: &Path, text: &str) -> std::io::Result<()> {
+    let d = dir(root);
+    fs::create_dir_all(&d)?;
+    ignore(&d);
+    let tmp = d.join("db.json.tmp");
+    fs::write(&tmp, text)?;
+    fs::rename(&tmp, d.join("db.json"))
 }
 
 pub const DEFAULT_PROMPT: &str = "\
