@@ -80,7 +80,7 @@ pub use composer::{Composer, Question};
 pub use composer::chips;
 pub(crate) use composer::{at, slash};
 pub use attention::Attention;
-pub use board::{BoardAsk, BoardLink, BoardNews};
+pub use board::{BoardAsk, BoardLink, BoardNews, BoardWatch};
 pub use background::{Background, Bg, ran};
 pub use questions::Ask;
 pub use effect::Effect;

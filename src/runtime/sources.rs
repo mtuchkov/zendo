@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::app::{Msg, Sub};
+use crate::app::{BoardWatch, Msg, Sub};
 use crate::docs::disk::{self, Look, Seen};
 
 /// What a source watches now; none: the subscription is gone, and the thread of the source ends.
@@ -22,11 +22,12 @@ pub struct Sources {
     sink: UnboundedSender<Msg>,
     disk: Option<Watched<Look>>,
     procs: Option<Watched<Vec<u32>>>,
+    board: Option<Watched<BoardWatch>>,
 }
 
 impl Sources {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, disk: None, procs: None }
+        Self { sink, disk: None, procs: None, board: None }
     }
 
     /// Start, keep or stop each source for the subscriptions `wanted`.
@@ -34,7 +35,9 @@ impl Sources {
         let look = wanted.iter().find_map(|sub| if let Sub::Disk(look) = sub { Some(look.clone()) } else { None });
         let groups = wanted.iter().find_map(|sub| if let Sub::Procs(groups) = sub { Some(groups.clone()) } else { None });
         follow(&mut self.disk, look, &self.sink, watch_disk);
+        let board = wanted.iter().find_map(|sub| if let Sub::Board(watch) = sub { Some(watch.clone()) } else { None });
         follow(&mut self.procs, groups, &self.sink, watch_procs);
+        follow(&mut self.board, board, &self.sink, watch_board);
     }
 }
 
@@ -90,6 +93,45 @@ fn watch_procs(groups: Watched<Vec<u32>>, sink: UnboundedSender<Msg>) {
         std::thread::sleep(EVERY);
         let Some(groups) = watched(&groups).filter(|_| !sink.is_closed()) else { return };
         let _ = sink.send(scan(&groups));
+    }
+}
+
+/// The board: a look at the journal and at the processes of the posts four times a second.
+fn watch_board(watch: Watched<BoardWatch>, sink: UnboundedSender<Msg>) {
+    let mut eye = BoardEye::default();
+    loop {
+        std::thread::sleep(Duration::from_millis(250));
+        let Some(watch) = watched(&watch).filter(|_| !sink.is_closed()) else { return };
+        if let Some(msg) = eye.look(&watch) {
+            let _ = sink.send(msg);
+        }
+    }
+}
+
+/// What the source of the board saw last: the journal file with its size, and the posts whose
+/// process runs; and the time of its last heartbeat.
+#[derive(Default)]
+pub struct BoardEye {
+    seen: Option<((u64, u64), Vec<String>)>,
+    beat: Option<std::time::Instant>,
+}
+
+impl BoardEye {
+    /// One look: the heartbeat of this zendo each second (BOARD-22), and a message when the
+    /// journal or the processes of the posts are different from the last look (BOARD-30).
+    pub fn look(&mut self, watch: &BoardWatch) -> Option<Msg> {
+        use crate::board::{Beat, Journal, now_ms, proc_alive};
+        let journal = Journal::at(&watch.dir);
+        if self.beat.is_none_or(|at| at.elapsed() >= EVERY) {
+            self.beat = Some(std::time::Instant::now());
+            let _ = journal.beat(&Beat { pid: std::process::id(), repo: watch.repo.clone(), at: now_ms(), sessions: watch.sessions.clone() });
+        }
+        let alive: Vec<String> = watch.posts.iter().filter(|(_, pid, start)| proc_alive(*pid, *start)).map(|(id, ..)| id.clone()).collect();
+        let now = (journal.stamp(), alive.clone());
+        (self.seen.as_ref() != Some(&now)).then(|| {
+            self.seen = Some(now);
+            Msg::BoardStirred { alive }
+        })
     }
 }
 
