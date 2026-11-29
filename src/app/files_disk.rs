@@ -69,6 +69,7 @@ impl Files {
         self.repo = seen.repo;
         self.worktrees = seen.worktrees;
         self.absent = seen.absent;
+        self.first_words = seen.prompt;
         self.branches.extend(seen.branches);
         let here = seen.open.filter(|(path, _)| self.current.as_ref() == Some(path));
         self.missing = here.as_ref().filter(|(_, there)| !there).map(|(path, _)| path.clone());
@@ -126,6 +127,12 @@ impl Files {
             self.asked = paths.iter().cloned().collect();
         }
         new
+    }
+
+    /// The text that starts each new thread: the prompt file of the repository as the last look
+    /// found it, else the prompt of zendo.
+    pub fn prompt_text(&self) -> &str {
+        self.first_words.as_deref().unwrap_or(crate::setup::state::DEFAULT_PROMPT)
     }
 
     /// The project structure file is there, as the last look found it.

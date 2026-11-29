@@ -71,6 +71,8 @@ fn a_recap_waits_in_the_queue_or_in_the_job() {
 fn automatic_recaps_wait_for_an_idle_user_and_have_a_limit() {
     let mut w = Work::default();
     let now = Instant::now();
+    // The start of zendo counts as the last input.
+    w.input_now(now);
     assert!(!w.auto_allowed(now), "a key came now");
     w.input_at(now - IDLE - Duration::from_secs(1));
     assert!(w.auto_allowed(now));

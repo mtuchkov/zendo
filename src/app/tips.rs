@@ -16,7 +16,6 @@ pub struct Tips {
     /// `Do not show tips at start` is on (TIPS-4).
     pub off: bool,
     /// The tip of the status bar, chosen at random at the start (TIPS-8).
-    #[default(pick(TIPS.len(), At::default()))]
     pub tip: usize,
     /// The config file that the option writes (TIPS-7).
     /// `App::new` names it (`Config::user_config`).
@@ -29,6 +28,11 @@ fn pick(n: usize, at: At) -> usize {
 }
 
 impl Tips {
+    /// Choose the tip of the status bar from the time of the start (TIPS-8).
+    pub(crate) fn pick(&mut self, at: At) {
+        self.tip = pick(TIPS.len(), at);
+    }
+
     /// The tip of the status bar.
     pub fn status(&self) -> &'static str {
         TIPS[self.tip % TIPS.len()]

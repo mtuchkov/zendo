@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 use std::thread::JoinHandle;
 
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use tokio::sync::mpsc::UnboundedSender;
 
 use super::perform::{Context, perform};
 use super::services::Services;
@@ -53,11 +53,6 @@ impl Executor {
         }
         let (perform, cx, out) = (self.perform, Arc::clone(&self.context), self.results.clone());
         tokio::task::spawn_blocking(move || send(&out, perform(command, &cx)));
-    }
-
-    /// An agent process that the start check of the program left running.
-    pub fn adopt_agent(&self, handle: crate::agent::AgentHandle, events: UnboundedReceiver<crate::agent::Event>) {
-        self.services.borrow_mut().adopt_agent(handle, events);
     }
 
     /// Wakes the loop when a terminal printed.

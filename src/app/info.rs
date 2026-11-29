@@ -44,6 +44,13 @@ impl App {
         }
     }
 
+    /// The agent process does not answer: zendo asked for it, and it has not told its name
+    /// within its time limit. An adapter that `npx` downloads first has more time (ZENDO-2).
+    pub fn agent_late(&self) -> bool {
+        let limit = Duration::from_secs(if self.cfg.agent.starts_with("npx") { 180 } else { 60 });
+        self.link.late(self.now.instant, limit)
+    }
+
     pub fn agent_label(&self) -> &'static str {
         self.profile().map_or("this agent", |p| p.name)
     }
@@ -141,7 +148,7 @@ impl App {
     pub fn flash_each(&mut self, messages: impl IntoIterator<Item = String>) {
         self.said_later.extend(messages);
         if self.flash.is_none() {
-            self.flash = self.said_later.pop_front().map(|m| (m, Instant::now()));
+            self.flash = self.said_later.pop_front().map(|m| (m, self.now.instant));
         }
     }
 

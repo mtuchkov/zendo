@@ -62,6 +62,7 @@ impl App {
             Msg::FileDone { op, result } => self.file_done(op, result),
             Msg::ConfigSet { setting, failure } => self.config_set(setting, failure),
             Msg::KeysWritten { word, result } => self.keys_written(word, result),
+            Msg::StateLoaded(saved) => self.state_loaded(saved),
             Msg::Board(news) => self.board_news(*news),
             Msg::TipsLoaded(wanted) => self.tips_loaded(wanted),
             Msg::FontsSeen { missing, works, current } => self.fonts_seen(&missing, works, current),
@@ -97,6 +98,7 @@ impl App {
             }
             Msg::Screens(snaps) => self.cli.screens(snaps),
             Msg::TermFailed { n, error } => self.term_failed(n, &error),
+            Msg::ApiFound { names, hints } => self.api_found(names, hints),
             Msg::ApiChecked(api) => self.link.set_api(api),
             Msg::ApiAnswer { question, result } => self.api_answer(question, result),
             other => return Some(other),

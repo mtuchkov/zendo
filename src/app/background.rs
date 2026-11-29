@@ -54,15 +54,6 @@ fn scan_wanted<'a>(threads: impl IntoIterator<Item = &'a Thread>, empty: bool, n
     !empty || threads.into_iter().any(|t| exec_step(t, now, true).is_some() || recent(t))
 }
 
-/// Add `line` to `.zendo/agent.log` of `root`.
-pub(super) fn log_line(root: &std::path::Path, line: &str) {
-    use std::io::Write;
-    let path = state::dir(root).join("agent.log");
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(f, "{line}");
-    }
-}
-
 /// How long a process ran, as a line says it: `40 s`, `14 min`.
 pub fn ran(d: Duration) -> String {
     let s = d.as_secs();

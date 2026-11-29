@@ -59,7 +59,7 @@ impl App {
         self.ensure_agent();
         let mut text = String::new();
         if !self.threads.get(&key).is_some_and(|t| t.primed) {
-            text.push_str(&state::prompt(&self.cfg.root));
+            text.push_str(self.files.prompt_text());
             text.push_str("\n\n");
         }
         text.push_str(&self.board_posts_context(r));

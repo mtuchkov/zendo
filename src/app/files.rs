@@ -20,6 +20,7 @@ impl App {
             self.writer.editor_mut().external(&disk);
         }
         self.place_when_open();
+        self.start_has_notes();
     }
 
     /// Put the reader where `place` says, now or when the text of the open document comes: a
@@ -194,6 +195,9 @@ impl App {
                 self.scan_tree();
             }
             self.follow_open_file();
+        }
+        if changed.follow {
+            self.start_has_disk();
         }
         if changed.absent && self.mode == Mode::Find {
             // A recent file that is gone does not show (FIND-7).

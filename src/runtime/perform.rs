@@ -61,6 +61,10 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     use crate::docs::disk;
     Ok(match command {
+        Cmd::LoadState { root } => {
+            let (state, logs) = (crate::setup::state::State::load(&root), crate::setup::logs::Logs::load(&root));
+            vec![Msg::StateLoaded(crate::app::Saved { state: Box::new(state), logs: Box::new(logs) })]
+        }
         Cmd::LoadNotes { ticket, dir, extra } => {
             let (notes, gone) = load_notes(&dir, &extra);
             vec![Msg::NotesLoaded { ticket, notes, gone }]
@@ -114,6 +118,10 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::Clipboard { into, image, text }]
         }
         Cmd::StopGroup { pgid, force, label } => stop_group(&context.root, pgid, force, label),
+        Cmd::Log(lines) => {
+            lines.iter().for_each(|line| log_line(&context.root, line));
+            Vec::new()
+        }
         Cmd::Board { dir, repo, at, asks } => vec![Msg::Board(Box::new(board(&dir, &repo, at, asks)))],
         Cmd::LookAtFonts { dirs, recipes, terminal } => vec![fonts_seen(&dirs, &recipes, &terminal)],
         Cmd::SetFont { recipes, terminal, family, name } => {
@@ -122,6 +130,11 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         // The loop writes an escape sequence itself, between two frames.
         Cmd::Escape(_) => Vec::new(),
+        Cmd::FindApi { kind, names, hints, env } => {
+            use crate::agent::api::Api;
+            let find = |model| Api::find(kind, model, &crate::agent::api::on_path).map(|api| Api { env: env.clone(), ..api });
+            vec![Msg::ApiFound { names: find(names), hints: find(hints) }]
+        }
         Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
         Cmd::AskApi { api, question, prompt, image } => {
             let result = crate::agent::api::ask(&api, &prompt, image.as_deref());
@@ -241,16 +254,20 @@ fn set_font(recipes: &std::path::Path, terminal: &str, family: &str) -> Result<O
 /// Send the signal to the group `pgid` and write it into `.zendo/agent.log`. A group that
 /// `procs::may_stop` refuses gets no signal (BG-3, BG-9).
 fn stop_group(root: &std::path::Path, pgid: u32, force: bool, label: String) -> Vec<Msg> {
-    use std::io::Write;
     let sent = crate::procs::stop(pgid, force);
     let (sig, what) = (if force { "KILL" } else { "TERM" }, if sent { "sent" } else { "refused" });
-    let line = format!("zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}", std::process::id());
-    // The log of the agent is a file of zendo itself.
-    let log = crate::setup::state::dir(root).join("agent.log");
-    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(log) {
+    log_line(root, &format!("zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}", std::process::id()));
+    if sent { Vec::new() } else { vec![Msg::StopRefused { pgid, label }] }
+}
+
+/// Add `line` to `.zendo/agent.log` of `root`: the log of the agent is a file of zendo itself.
+fn log_line(root: &std::path::Path, line: &str) {
+    use std::io::Write;
+    let dir = crate::setup::state::dir(root);
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("agent.log")) {
         let _ = writeln!(file, "{line}");
     }
-    if sent { Vec::new() } else { vec![Msg::StopRefused { pgid, label }] }
 }
 
 /// The most chars of the changes of a worktree that go into its recap.

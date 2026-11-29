@@ -1,7 +1,7 @@
 //! The font list of the theme picker (docs/zendo/fonts-tip.md): the recommended fonts on the
 //! machine, set in the terminal by the recipe of the terminal, without the agent.
 use super::*;
-use crate::setup::fonts::{self, Font, recipe};
+use crate::setup::fonts::{self, Font};
 
 /// The state of the font list.
 pub struct FontTip {
@@ -24,13 +24,18 @@ pub struct FontTip {
 }
 
 impl Default for FontTip {
+    /// No folder and no terminal: the start of the program tells them (`FontTip::place`).
     fn default() -> Self {
-        let (dirs, recipes, terminal) = (fonts::search_dirs(), recipe::path(), recipe::current_terminal());
-        Self { dirs, recipes, terminal, installed: Vec::new(), missing: false, works: false, current: None, list: None }
+        Self { dirs: Vec::new(), recipes: PathBuf::new(), terminal: String::new(), installed: Vec::new(), missing: false, works: false, current: None, list: None }
     }
 }
 
 impl FontTip {
+    /// Where the fonts and the recipes are on this machine, and the name of its terminal.
+    pub fn place(&mut self, dirs: Vec<PathBuf>, recipes: PathBuf, terminal: String) {
+        (self.dirs, self.recipes, self.terminal) = (dirs, recipes, terminal);
+    }
+
     /// The font list shows: a working recipe and a recommended font on the machine (FONT-34).
     pub fn shows_list(&self) -> bool {
         self.works && !self.installed.is_empty()

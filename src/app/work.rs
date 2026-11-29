@@ -1,6 +1,6 @@
 //! The work on a document: the delta and its base, the visit that counts, and the jobs that the
 //! agent does in the background: recaps and reviews (ADR 0008). The work does not see the app.
-use super::{AUTO_PER_HOUR, AUTO_REST, At, Base, ENGAGED, IDLE, Latest, RecapJob, Ticket, Visit};
+use super::{AUTO_PER_HOUR, AUTO_REST, Base, ENGAGED, IDLE, Latest, RecapJob, Ticket, Visit};
 use crate::agent::work::{Review, Reviews};
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -29,8 +29,7 @@ pub struct Work {
     /// The path whose text in git HEAD the model asked for last.
     head_asked: Option<String>,
     /// The time of the last key or click: recaps wait until the user is idle.
-    #[default(At::default().instant)]
-    last_input: Instant,
+    last_input: Option<Instant>,
 }
 
 impl Work {
@@ -196,19 +195,20 @@ impl Work {
 
     /// A key or a click came now.
     pub fn input_now(&mut self, now: Instant) {
-        self.last_input = now;
+        self.last_input = Some(now);
     }
 
     /// The last key or click came at `at`.
     pub fn input_at(&mut self, at: Instant) {
-        self.last_input = at;
+        self.last_input = Some(at);
     }
 
     /// An automatic recap can start: the user is idle long enough, and the hour has room.
     pub fn auto_allowed(&mut self, now: Instant) -> bool {
         self.auto.retain(|t| now.saturating_duration_since(*t) < Duration::from_secs(3600));
         let rests = self.rested.is_some_and(|t| now.saturating_duration_since(t) < AUTO_REST);
-        !rests && now.saturating_duration_since(self.last_input) >= IDLE && self.auto.len() < AUTO_PER_HOUR
+        let idle = self.last_input.is_none_or(|at| now.saturating_duration_since(at) >= IDLE);
+        !rests && idle && self.auto.len() < AUTO_PER_HOUR
     }
 
     /// An automatic recap starts now.

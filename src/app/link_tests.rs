@@ -10,7 +10,11 @@ fn a_link_without_an_agent_sends_nothing() {
     assert!(!l.running() && !l.ready());
     l.send(Cmd::Cancel { key: "k".into() });
     assert!(l.take_out().is_empty());
-    l.start("agent".into(), Default::default(), "/repo".into(), "/repo/.zendo/agent.log".into());
+    let asked = Instant::now();
+    l.start("agent".into(), Default::default(), "/repo".into(), "/repo/.zendo/agent.log".into(), asked);
+    // ZENDO-2: an agent that has not told its name after the limit does not answer.
+    let limit = std::time::Duration::from_secs(60);
+    assert!(!l.late(asked + limit, limit) && l.late(asked + limit * 2, limit));
     l.send(Cmd::Cancel { key: "k".into() });
     assert!(l.running());
     assert!(matches!(l.take_out()[..], [Ask::StartAgent { .. }, Ask::Agent(Cmd::Cancel { .. })]));

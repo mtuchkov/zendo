@@ -166,6 +166,10 @@ fn mouse_selection(t: &Theme) -> (&'static str, Color, Hints) {
 /// The right side: a flash, the sync, the agent, or the words of the note.
 /// The right side without a message: the sync, the agent, or the words of the note.
 fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
+    // ZENDO-2: the screen is open with no wait for the agent; its failure shows here.
+    if app.agent_late() {
+        return format!("{} does not answer · zendo doctor", app.agent_label());
+    }
     if let Some(s) = app.sync_label() {
         return s;
     }

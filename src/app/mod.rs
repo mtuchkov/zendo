@@ -87,6 +87,7 @@ pub use terms::Terminals;
 pub use msg::{At, KeysNow, Msg};
 pub use file_prompt::FilePrompt;
 pub use files_state::{Files, Place};
+pub use new::Saved;
 pub use files_state::new::new_text;
 pub use files_state::tree_keys::{FilterKey, Picked};
 pub use find::{Find, FindItem, FindMode};
@@ -244,6 +245,8 @@ pub struct App {
     pub frame: crate::ui::frame::Frame,
     /// The time of the message that `update` handles; the core reads no clock (MSG-3).
     pub now: At,
+    /// What the start waits for: the first documents, the first look at the disk.
+    start_waits: u8,
     /// The commands of the message that `update` handles; `update` returns them (COMMAND-6).
     pub(crate) out: Vec<Cmd>,
     /// The writes of documents that the runtime has not confirmed (WRITE-13).

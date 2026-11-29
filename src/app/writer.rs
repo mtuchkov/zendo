@@ -1,6 +1,6 @@
 //! Write mode: the draft in the editor, the new note in a float, the mark of "say it here", and the
 //! files that wait for a title or front matter (ADR 0008). The writer does not see the app.
-use super::{At, Float, Say};
+use super::{Float, Say};
 use crate::agent::work::TitleJob;
 use crate::text::editor::Editor;
 use chrono::{DateTime, Local};
@@ -13,7 +13,7 @@ pub struct Draft {
     editor: Editor,
     /// The file of the text; none before the first save of a new note.
     path: Option<PathBuf>,
-    last_edit: Instant,
+    last_edit: Option<Instant>,
     saved_at: Option<DateTime<Local>>,
     /// The question before the undo of a change of another writer is open (UNDO-12).
     asks_external: bool,
@@ -22,7 +22,7 @@ pub struct Draft {
 impl Draft {
     /// An empty editor, as before write mode.
     fn empty() -> Self {
-        Self { editor: document(""), path: None, last_edit: At::default().instant, saved_at: None, asks_external: false }
+        Self { editor: document(""), path: None, last_edit: None, saved_at: None, asks_external: false }
     }
 
     /// A new note: an empty title line, the cursor on the first line of the body (FLOAT-17).
@@ -147,17 +147,18 @@ impl Writer {
 
     /// A key changed the text now.
     pub fn touch(&mut self, now: Instant) {
-        self.draft.last_edit = now;
+        self.draft.last_edit = Some(now);
     }
 
     /// The last edit was at `at`.
     pub fn edited_at(&mut self, at: Instant) {
-        self.draft.last_edit = at;
+        self.draft.last_edit = Some(at);
     }
 
     /// The time since the last edit.
     pub fn idle(&self, now: Instant) -> Duration {
-        now.saturating_duration_since(self.draft.last_edit)
+        // A text that no key changed is idle since ever.
+        self.draft.last_edit.map_or(Duration::MAX, |at| now.saturating_duration_since(at))
     }
 
     /// The float and the screen behind it swap their drafts.

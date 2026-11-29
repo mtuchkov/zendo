@@ -152,7 +152,7 @@ async fn main() -> Result<()> {
     let (mut app, mut start) = open_app(cfg).await?;
     // The message board between the sessions, in the folder of the user (ADR 0021).
     if let Some(dir) = zendo::board::default_dir() {
-        app.board = zendo::app::BoardLink::open(dir, &app.cfg.root);
+        app.board = zendo::app::BoardLink::open(dir, zendo::board::repo_of(&app.cfg.root));
     }
 
     let mut term = ratatui::init();
@@ -175,26 +175,19 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-/// The app, after the start check of the agent, with the notes repo and the update check.
-/// The app, and what the runtime takes over: the agent process that the start check left
-/// running, and the check for a newer zendo.
+/// The first model with the notes repo and the update check, and what the runtime takes over.
+/// The screen opens with no wait for the agent: its start is one of the first commands, and the
+/// status bar shows when it does not answer (ZENDO-2, CORE-6, CORE-7).
 async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
-    // Ask GitHub for a newer zendo while the start check runs; the answer arrives in the app.
+    // Ask GitHub for a newer zendo; the answer arrives in the app as a message.
     let (update_tx, update_rx) = tokio::sync::oneshot::channel();
     tokio::spawn(async move {
         let _ = update_tx.send(doctor::update_available().await);
     });
-    // Invariant: when zendo is up, Claude works. Check before the screen opens.
-    let live = if cfg.offline {
-        None
-    } else {
-        let log = zendo::setup::state::dir(&cfg.root);
-        let _ = std::fs::create_dir_all(&log);
-        match doctor::preflight(&cfg.agent, &cfg.agent_env.vars, &cfg.root, log.join("agent.log")).await {
-            Some(l) => Some(l),
-            None => std::process::exit(1),
-        }
-    };
+    // The log of the agent starts new with each start of zendo.
+    if !cfg.offline {
+        let _ = std::fs::remove_file(zendo::setup::state::dir(&cfg.root).join("agent.log"));
+    }
     // The notes repo: this folder, its location file, and the sync in the background.
     let syncer = match &cfg.notes_repo {
         Some(n) => match n.prepare(&cfg.root) {
@@ -211,19 +204,20 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
     } else {
         0
     };
-    let mut app = App::new(cfg)?;
+    // The config is the one read before the screen (CORE-6).
+    let user = zendo::setup::config::UserConfig::load_from(&cfg.user_config);
+    zendo::text::highlight::init(user.highlight.as_ref());
+    let connect = !cfg.offline;
+    let (mut app, first) = App::init(cfg, &user, zendo::runtime::clock::now(), connect);
+    let fonts = (zendo::setup::fonts::search_dirs(), zendo::setup::fonts::recipe::path(), zendo::setup::fonts::recipe::current_terminal());
+    app.font_tip.place(fonts.0, fonts.1, fonts.2);
     let stats = zendo::setup::config::UserConfig::load().stats();
     let telemetry = zendo::telemetry::Telemetry::for_process(stats);
     app.responsiveness = zendo::responsiveness::Responsiveness::for_process(stats);
     app.keys.legacy = !zendo::tui::kitty();
     let said = start_notices(app.key_help.problems().len(), &app.cfg.agent_env.problems, old_notes);
     app.flash_each(said);
-    let agent = live.map(|l| {
-        app.link.connected();
-        app.link.set_name(l.name);
-        (l.handle, l.events)
-    });
-    Ok((app, zendo::tui::Start { agent, update: Some(update_rx), telemetry: Some(telemetry), syncer }))
+    Ok((app, zendo::tui::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer }))
 }
 
 /// What zendo says once at the start, a message for each problem: of the keys, of the agent

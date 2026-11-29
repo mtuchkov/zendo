@@ -22,7 +22,6 @@ const KNOWN: [(&str, &[&str], &str); 23] = [
     ("src/session/pty.rs", &[], "Claude Code, Codex and the shell of the user in a terminal of zendo"),
     ("src/setup/doctor/mod.rs", &[], "the helper `run` of the checks; its callers name the programs"),
     ("src/setup/doctor/agent_checks.rs", &["node", "npm", "claude"], "the checks of the agent"),
-    ("src/setup/doctor/preflight.rs", &["claude"], "the login check before the first message"),
     ("src/setup/doctor/setup.rs", &["node", "npm"], "the install of the adapter of the agent"),
     ("src/setup/doctor/upgrade.rs", &["git", "cargo"], "`zendo upgrade`, and zendo itself after it"),
     ("src/setup/doctor/fonts.rs", &["fc-cache"], "the font cache, and Claude Code or Codex for a font recipe"),

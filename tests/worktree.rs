@@ -428,7 +428,7 @@ async fn holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up() {
     key(&mut a, KeyCode::Char('u'));
     let s = screen(&mut a);
     assert!(s.contains("body on disk") && s.contains("disk · a.md"), "u: the main checkout on disk\n{s}");
-    a.files.peek_mut().last = Instant::now() - Duration::from_secs(5);
+    a.files.peek_mut().last = Some(Instant::now() - Duration::from_secs(5));
     a.tick();
     assert!(screen(&mut a).contains("body one"), "the auto-repeat stopped: the key is up");
     a.open_file(root.join(".worktrees/1/new.md"));
