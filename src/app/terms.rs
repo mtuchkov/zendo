@@ -2,7 +2,7 @@
 //! the shells (docs/zendo/sessions.md, docs/zendo/terminal/terminal.md). The processes are a
 //! service of the runtime; the model asks it with commands, and keeps the facts and the
 //! snapshots of the screens that come as messages (MODEL-2, MODEL-5, ADR 0028).
-use super::{At, Cmd, SESSIONS, TermCmd};
+use super::{Cmd, SESSIONS, TermCmd};
 use crate::session::{Command, Fact, Message, News, SLOTS, Snap, State, TERMINALS, shell};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -46,7 +46,7 @@ pub struct Terminals {
     /// The commands that the next step of the model gives to the runtime, in their order.
     out: Vec<Cmd>,
     /// For the spinners.
-    born: Instant,
+    born: Option<Instant>,
 }
 
 impl Default for Terminals {
@@ -69,7 +69,7 @@ impl Default for Terminals {
             finished: Vec::new(),
             messages: Vec::new(),
             out: Vec::new(),
-            born: At::default().instant,
+            born: None,
         }
     }
 }
@@ -81,7 +81,12 @@ impl Terminals {
 
     /// The time since zendo started, for the spinners.
     pub fn since(&self, now: Instant) -> Duration {
-        now.saturating_duration_since(self.born)
+        self.born.map_or(Duration::ZERO, |born| now.saturating_duration_since(born))
+    }
+
+    /// zendo started at `at`.
+    pub(crate) fn born_at(&mut self, at: Instant) {
+        self.born = Some(at);
     }
 
     pub fn running(&self, n: usize) -> bool {

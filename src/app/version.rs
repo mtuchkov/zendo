@@ -32,7 +32,7 @@ impl Other {
 /// `m` or `u` held in read mode: the version it shows, and when its last auto-repeat came.
 pub struct Peek {
     pub on: Option<Other>,
-    pub last: Instant,
+    pub last: Option<Instant>,
     repeated: bool,
     /// The other version, when the runtime read it; none while it comes, and when there is none.
     pub note: Latest<Option<Note>>,
@@ -40,7 +40,7 @@ pub struct Peek {
 
 impl Default for Peek {
     fn default() -> Self {
-        Peek { on: None, last: At::default().instant, repeated: false, note: Latest::new(None) }
+        Peek { on: None, last: None, repeated: false, note: Latest::new(None) }
     }
 }
 
@@ -143,7 +143,7 @@ impl App {
 
     /// `m` or `u` in read mode: show the other version, or note one more auto-repeat of the key.
     pub(crate) fn peek_at(&mut self, other: Other) {
-        self.files.peek.last = self.now.instant;
+        self.files.peek.last = Some(self.now.instant);
         if self.files.peek.on == Some(other) {
             self.files.peek.repeated = true;
             return;
@@ -192,7 +192,7 @@ impl App {
     /// No auto-repeat of the held key came for a while: it is up (FILES-46).
     pub(crate) fn peek_tick(&mut self) {
         let wait = if self.files.peek.repeated { NEXT_REPEAT } else { FIRST_REPEAT };
-        if self.files.peek.on.is_some() && self.now.since(self.files.peek.last) > wait {
+        if self.files.peek.on.is_some() && self.files.peek.last.is_none_or(|last| self.now.since(last) > wait) {
             self.peek_end();
         }
     }

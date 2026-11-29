@@ -94,3 +94,33 @@ async fn the_clipboard_comes_as_a_message() {
     assert!(app.composer().input().text().contains("a question"));
     let _ = std::fs::remove_dir_all(root);
 }
+
+// CORE-6, CORE-7, ZENDO-2: `init` gives the first model and the first commands with no IO: the
+// first frame draws while no command is done, here for a repository that is not on the disk.
+// The commands bring the saved state, the documents and the agent; when the agent has not
+// answered after its time limit, the status bar says so.
+#[test]
+fn the_first_frame_does_not_wait() {
+    use zendo::app::{App as Core, Cmd, Config};
+    let root = std::env::temp_dir().join(format!("zendo-no-such-repository-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let config = Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Config::default() };
+    let at = clock::now();
+    let (mut core, first) = Core::init(config, &zendo::setup::config::UserConfig::default(), at, true);
+    let asks = |want: fn(&Cmd) -> bool| first.iter().any(want);
+    assert!(asks(|c| matches!(c, Cmd::LoadState { .. })), "the saved state: {first:?}");
+    assert!(asks(|c| matches!(c, Cmd::LoadNotes { .. })), "the documents: {first:?}");
+    assert!(asks(|c| matches!(c, Cmd::StartAgent { .. })), "the agent: {first:?}");
+    let frame = |core: &mut Core, at| {
+        let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
+        term.draw(|f| core.draw(f, at)).unwrap();
+        term.backend().buffer().content().iter().map(|cell| cell.symbol()).collect::<String>()
+    };
+    assert!(!frame(&mut core, at).contains("does not answer"), "the first frame, with no answer of a command");
+    assert!(!root.exists(), "no step of the core made a file");
+    let mut late = at;
+    late.instant += Duration::from_secs(61);
+    late.local += chrono::Duration::seconds(61);
+    core.update(Msg::Tick, late);
+    assert!(frame(&mut core, late).contains("does not answer"), "after the time limit, the status bar says that the agent does not answer");
+}

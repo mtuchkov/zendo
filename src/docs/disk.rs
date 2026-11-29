@@ -41,6 +41,8 @@ pub struct Seen {
     pub worktrees: BTreeSet<usize>,
     /// The paths of `exist` that are not there.
     pub absent: BTreeSet<PathBuf>,
+    /// The text of the prompt file of the repository; none: no file.
+    pub prompt: Option<String>,
 }
 
 pub fn look(look: &Look) -> Seen {
@@ -57,6 +59,7 @@ pub fn look(look: &Look) -> Seen {
         branches: look.branches.iter().map(|path| (path.clone(), git_branch(path))).collect(),
         worktrees: (1..look.sessions).filter(|n| worktree::of(&look.root, *n).is_some()).collect(),
         absent: look.exist.iter().filter(|path| !path.exists()).cloned().collect(),
+        prompt: std::fs::read_to_string(crate::setup::state::prompt_file(&look.root)).ok(),
     }
 }
 

@@ -15,6 +15,8 @@ pub struct AgentLink {
     running: bool,
     /// The commands that the next step of the model gives to the runtime, in their order.
     out: Vec<crate::app::Cmd>,
+    /// When the model asked for the agent process.
+    asked_at: Option<Instant>,
     /// The name of the agent, from the time it is ready.
     name: Option<String>,
     /// Why the agent went down.
@@ -68,19 +70,26 @@ impl AgentLink {
 
     /// Ask the runtime for a new agent process, with its log in the file `log`. What made the
     /// last one go down is past.
-    pub fn start(&mut self, command: String, env: BTreeMap<String, String>, root: PathBuf, log: PathBuf) {
+    pub fn start(&mut self, command: String, env: BTreeMap<String, String>, root: PathBuf, log: PathBuf, now: Instant) {
         self.connected();
+        self.asked_at = Some(now);
         self.out.push(crate::app::Cmd::StartAgent { command, env, root, log });
     }
 
-    /// The runtime has an agent process: the start check of the program gave it one.
-    pub fn connected(&mut self) {
+    /// The model counts the agent process as running.
+    fn connected(&mut self) {
         (self.running, self.down) = (true, None);
     }
 
     /// The agent process is gone, for the reason `why`.
     pub fn disconnect(&mut self, why: String) {
         (self.running, self.down) = (false, Some(why));
+    }
+
+    /// The agent process was asked for more than `limit` ago, and it has not told its name: it
+    /// does not answer (ZENDO-2).
+    pub fn late(&self, now: Instant, limit: std::time::Duration) -> bool {
+        self.running && self.name.is_none() && self.asked_at.is_some_and(|at| now.saturating_duration_since(at) > limit)
     }
 
     /// The commands for the runtime that the link collected.

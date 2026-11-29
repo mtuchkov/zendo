@@ -29,10 +29,18 @@ pub struct Driver {
 }
 
 impl Driver {
+    /// The app of `config`, started as the program starts it: the runtime reads the config file,
+    /// `init` gives the first model, and each first command is done before this returns. No
+    /// agent starts: a test starts it with its first question.
     pub fn new(config: Config) -> anyhow::Result<Self> {
+        let user = crate::setup::config::UserConfig::load_from(&config.user_config);
+        crate::text::highlight::init(user.highlight.as_ref());
         let context = Context::new(config.root.clone());
+        let at = clock::now();
+        let (app, first) = App::init(config, &user, at, false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { app: App::new(config)?, context, services: super::services::Services::new(sink.clone()), inbox, sink, procs: Default::default(), scanned: None, read: None };
+        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, procs: Default::default(), scanned: None, read: None };
+        driver.perform(first, at);
         driver.settle();
         Ok(driver)
     }

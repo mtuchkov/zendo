@@ -21,7 +21,7 @@ fn board_dir(name: &str) -> PathBuf {
 /// An app on the repository `name` with the board in `dir`.
 fn app_on(root: &Path, dir: &Path) -> App {
     let mut a = app(root);
-    a.board = BoardLink::open(dir, root);
+    a.board = BoardLink::open(dir, zendo::board::repo_of(root));
     a
 }
 

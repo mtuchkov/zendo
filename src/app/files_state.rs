@@ -57,17 +57,19 @@ pub struct Files {
     absent: std::collections::BTreeSet<PathBuf>,
     /// The next answer of a look makes the screen follow the active agent session.
     follow: bool,
+    /// The text of the prompt file of the repository, as the last look found it.
+    first_words: Option<String>,
     /// The paths that a look was asked about.
     asked: std::collections::BTreeSet<PathBuf>,
     /// Notes folder fingerprint (count and newest change), checked every second.
     disk: (usize, Option<SystemTime>),
     /// The day of the message that `update` handles: the Notes view groups the notes by their
     /// age (FILES-69).
-    #[default(At::default().today())]
     pub(crate) today: chrono::NaiveDate,
     /// When the disk was checked last; none: the next tick checks it.
-    #[default(Some(At::default().instant))]
     disk_checked: Option<Instant>,
+    /// No documents came yet: the newest note of the first ones is the open document.
+    first: bool,
     /// `m` or `u` held in read mode: the version of `main` or of the disk (FILES-45, FILES-47).
     pub(super) peek: Peek,
     /// The git branch of the repository at the start.
@@ -82,11 +84,10 @@ pub struct Files {
 }
 
 impl Files {
-    /// The notes of the store; the newest one is the open document.
-    pub fn start(store: Store) -> anyhow::Result<Self> {
-        let notes = store.load_all()?;
-        let current = notes.first().map(|n| n.path.clone());
-        Ok(Self { store, notes: Latest::new(notes), current, ..Self::default() })
+    /// The files of the store at the time `at`, before a document came: the runtime loads
+    /// them, and the newest note is the open document then.
+    pub fn blank(store: Store, at: At) -> Self {
+        Self { store, today: at.today(), disk_checked: Some(at.instant), first: true, ..Self::default() }
     }
 
     pub fn store(&self) -> &Store {
@@ -209,8 +210,9 @@ impl Files {
         let open = self.current.clone();
         self.extra.retain(|p| !gone.contains(p) || open.as_ref() == Some(p));
         self.fill_notes_view(self.today);
+        let first = std::mem::take(&mut self.first) && self.current.is_none();
         let known = |p: &PathBuf| self.extra.contains(p) || self.notes().iter().any(|n| &n.path == p);
-        if self.current.as_ref().is_some_and(|p| !known(p)) {
+        if first || self.current.as_ref().is_some_and(|p| !known(p)) {
             self.current = self.notes().first().map(|n| n.path.clone());
         }
         true

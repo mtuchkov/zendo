@@ -6,7 +6,6 @@ mod checks;
 mod fix;
 mod fonts;
 mod notes;
-mod preflight;
 mod project;
 mod setup;
 mod upgrade;
@@ -16,7 +15,6 @@ pub use checks::*;
 pub use fix::*;
 pub use fonts::setup_fonts;
 pub use notes::*;
-pub use preflight::*;
 pub use project::*;
 pub use setup::*;
 pub use upgrade::*;
@@ -167,8 +165,6 @@ pub const MOVE_PROMPT: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "
 pub const CONSOLIDATE_PROMPT: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/consolidate-notes.md"));
 
 // ----- doctor -----------------------------------------------------------------
-
-// ----- preflight --------------------------------------------------------------
 
 // ----- fix project-structure.toml ---------------------------------------------
 

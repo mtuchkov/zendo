@@ -17,6 +17,11 @@ pub enum Cmd {
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
+    /// Read the saved state of zendo and the undo history of the repository `root`.
+    LoadState { root: PathBuf },
+    /// Find the light models on the machine: the one that names sessions and images, and the
+    /// one of the key hints (NAMES-15, REKEY-6).
+    FindApi { kind: crate::setup::config::Kind, names: Option<String>, hints: Option<String> },
     /// What the model asks of the journal of the message board in `dir`, for the repository
     /// `repo`; `at` is the place that the model read to: the journal file and the offset in it.
     Board { dir: PathBuf, repo: String, at: (u64, u64), asks: Vec<board::BoardAsk> },
@@ -207,7 +212,8 @@ impl Cmd {
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } => false,
             Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
             Cmd::Term(_) | Cmd::WatchProcs { .. } | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) => false,
-            Cmd::SetFont { .. } | Cmd::Board { .. } => true,
+            Cmd::SetFont { .. } | Cmd::Board { .. } | Cmd::LoadState { .. } => true,
+            Cmd::FindApi { .. } => false,
             // The last copy is the one that the clipboard keeps.
             Cmd::Copy(_) => true,
             // The signals of a quit go out before the program ends.

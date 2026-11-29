@@ -1,66 +1,119 @@
-//! Start: the app state from the config.
+//! Start: the first model and the first commands from the config, with no IO (CORE-6); the
+//! saved state, the documents and the facts of the disk come as messages (CORE-7).
 use super::*;
+use crate::agent::api::Api;
+use crate::setup::config::UserConfig;
+
+/// The saved state of zendo and the undo history, as the runtime read them.
+pub struct Saved {
+    pub state: Box<State>,
+    pub logs: Box<crate::setup::logs::Logs>,
+}
+
+impl std::fmt::Debug for Saved {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Saved")
+    }
+}
+
+/// What the start still waits for before the first document counts as seen.
+const NOTES: u8 = 1;
+const DISK: u8 = 2;
 
 impl App {
-    pub fn new(cfg: Config) -> anyhow::Result<Self> {
-        let store = Store::new(cfg.root.clone(), cfg.notes_dir.clone());
-        let mut files = Files::start(store)?;
-        files.set_branch(notes::git_branch(&cfg.root));
-        let mut state = State::load(&cfg.root);
-        // Each start shows the structure view, else docs; the view of the last run goes (FILES-66).
-        state.tree_view.clear();
-        state.tree_all = false;
-        let theme = theme::index_of(&state.theme);
-        let user = crate::setup::config::UserConfig::load_from(&cfg.user_config);
+    /// The first model, and the commands that bring the rest: the saved state, the documents,
+    /// the light model, and with `connect` the agent. `user` is the config file as the runtime
+    /// read it, `at` the time of the start. The first frame draws from this model and waits for
+    /// none of them (CORE-6, CORE-7, ZENDO-2).
+    pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (Self, Vec<Cmd>) {
+        let files = Files::blank(Store::new(cfg.root.clone(), cfg.notes_dir.clone()), at);
         let (keys, key_problems) = user.keymap();
         let kind = crate::setup::config::kind_of(&cfg.agent);
         let name_model = user.name_model(kind);
-        let api = crate::agent::api::Api::find(kind, name_model.clone(), &crate::agent::api::on_path);
-        let hints = crate::agent::api::Api::find(kind, user.hint_model(kind), &crate::agent::api::on_path);
-        crate::text::highlight::init(user.highlight.as_ref());
-        let logs = crate::setup::logs::Logs::load(&cfg.root);
         let mut app = Self {
-            logs,
+            now: at,
             cfg,
             files,
-            theme,
-            theme_before: theme,
-            state,
             keys,
             key_help: KeyHelp::new(key_problems, user.keymap.clone()),
             frame: crate::ui::frame::Frame::sized(20, 70, DEFAULT_WORDS),
             width_default: user.width.unwrap_or(crate::ui::COLUMN).clamp(30, 300),
-            attention: Attention::from_config(&user),
+            attention: Attention::from_config(user),
             bg: Background::default(),
-            music: crate::music::Music::from_config(&user),
-            link: AgentLink::with_name_model(name_model),
+            music: crate::music::Music::from_config(user),
+            link: AgentLink::with_name_model(name_model.clone()),
+            start_waits: NOTES | DISK,
             ..Default::default()
         };
         // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
         for config in [&mut app.attention.config, &mut app.music.config, &mut app.tips.config, &mut app.rekey.config] {
             config.clone_from(&app.cfg.user_config);
         }
-        app.link.start_api(api);
-        app.rekey.api = hints.map(|a| crate::agent::api::Api { effort: Some("low".into()), ..a });
-        // The chat input of each session, as the user left it (CLAUDE-45).
-        let drafts = app.state.drafts.clone();
-        app.chat.load(&drafts);
-        // The start reads the facts of the disk at once: the first screen needs the checkouts and
-        // the structure file.
-        let look = app.look(app.branch_paths());
-        app.files.seen(crate::docs::disk::look(&look), app.state.session);
-        // The last document of the active session, where the user left it (FILES-55).
-        app.open_session_doc();
-        app.files.find.seen = app.files.current().cloned();
-        let said = app.files.structure_loaded(crate::docs::disk::load_structure(&app.cfg.root), &app.state.tree_view, app.state.tree_all);
-        app.apply(said);
-        // The tree was open last time: fill it; with no note on screen, start in it.
-        if app.state.tree {
-            app.scan_tree();
-            if app.files.current().is_none() {
-                app.focus = Focus::Tree;
+        app.work.input_now(at.instant);
+        app.cli.born_at(at.instant);
+        app.tips.pick(at);
+        app.out.push(Cmd::LoadState { root: app.cfg.root.clone() });
+        app.out.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind) });
+        app.reload();
+        if connect {
+            app.ensure_agent();
+        }
+        let first = app.take_out();
+        (app, first)
+    }
+
+    /// The saved state came: the theme, the agent session, the chat inputs as the user left
+    /// them (CLAUDE-45). The look at the disk that follows opens the last document of the
+    /// session (FILES-55), and the structure file gives the tree its view.
+    pub(crate) fn state_loaded(&mut self, saved: Saved) {
+        let Saved { mut state, logs } = saved;
+        // Each start shows the structure view, else docs; the view of the last run goes (FILES-66).
+        state.tree_view.clear();
+        state.tree_all = false;
+        self.theme = theme::index_of(&state.theme);
+        self.theme_before = self.theme;
+        (self.state, self.logs) = (*state, *logs);
+        let drafts = self.state.drafts.clone();
+        self.chat.load(&drafts);
+        self.files.follow_at_look();
+        self.look_now();
+        self.load_structure();
+    }
+
+    /// The first documents came.
+    pub(crate) fn start_has_notes(&mut self) {
+        self.start_step(NOTES);
+    }
+
+    /// The first look at the disk with the saved state came.
+    pub(crate) fn start_has_disk(&mut self) {
+        self.start_step(DISK);
+    }
+
+    /// One thing of the start came. With the documents and the look: the document on the screen
+    /// is not a new recent file, and the tree that was open last time fills; with no document,
+    /// zendo starts in it.
+    fn start_step(&mut self, came: u8) {
+        if self.start_waits & came == 0 {
+            return;
+        }
+        self.start_waits &= !came;
+        if self.start_waits != 0 {
+            return;
+        }
+        self.files.find.seen = self.files.current().cloned();
+        if self.state.tree {
+            self.scan_tree();
+            if self.files.current().is_none() {
+                self.focus = Focus::Tree;
             }
         }
-        Ok(app)
+    }
+
+    /// The light models that the runtime found on the machine: the one of the names counts after
+    /// its check, the one of the key hints asks with low effort (REKEY-6).
+    pub(crate) fn api_found(&mut self, names: Option<Api>, hints: Option<Api>) {
+        self.link.start_api(names);
+        self.rekey.api = hints.map(|a| Api { effort: Some("low".into()), ..a });
     }
 }

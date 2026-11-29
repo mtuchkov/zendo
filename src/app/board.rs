@@ -78,9 +78,10 @@ pub struct BoardLink {
 }
 
 impl BoardLink {
-    /// The board in the folder `dir`, for the repository at `root`.
-    pub fn open(dir: impl Into<PathBuf>, root: &Path) -> BoardLink {
-        BoardLink { dir: Some(dir.into()), repo: crate::board::repo_of(root), threads: vec![None; SESSIONS], ..Default::default() }
+    /// The board in the folder `dir`, for the repository with the name `repo` on the board
+    /// (`board::repo_of`).
+    pub fn open(dir: impl Into<PathBuf>, repo: String) -> BoardLink {
+        BoardLink { dir: Some(dir.into()), repo, threads: vec![None; SESSIONS], ..Default::default() }
     }
 
     /// Ask the journal for one more thing with the next command.

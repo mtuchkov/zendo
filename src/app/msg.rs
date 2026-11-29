@@ -35,6 +35,10 @@ pub enum Msg {
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
+    /// The saved state of zendo and the undo history.
+    StateLoaded(Saved),
+    /// The light models on the machine: the one of the names, the one of the key hints.
+    ApiFound { names: Option<crate::agent::api::Api>, hints: Option<crate::agent::api::Api> },
     /// The answer of the journal of the message board.
     Board(Box<board::BoardNews>),
     /// The recommended fonts that are not on the machine, whether the font recipe of the
@@ -125,6 +129,8 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::WasRead { .. } => "WasRead",
+            Msg::StateLoaded(_) => "StateLoaded",
+            Msg::ApiFound { .. } => "ApiFound",
             Msg::Board(_) => "Board",
             Msg::FontsSeen { .. } => "FontsSeen",
             Msg::FontSet { .. } => "FontSet",

@@ -7,7 +7,7 @@ impl App {
             return;
         }
         let log = state::dir(&self.cfg.root).join("agent.log");
-        self.link.start(self.cfg.agent.clone(), self.cfg.agent_env.clone(), self.cfg.root.clone(), log);
+        self.link.start(self.cfg.agent.clone(), self.cfg.agent_env.clone(), self.cfg.root.clone(), log, self.now.instant);
     }
 
     pub fn open_panel(&mut self) {
@@ -140,7 +140,7 @@ impl App {
     fn prompt_text(&mut self, question: &str, scope: &str, key: &str, fresh: bool, doc: Option<PathBuf>) -> (String, Option<PathBuf>) {
         let mut text = String::new();
         if fresh || !self.threads.get(key).is_some_and(Thread::primed_for_next) {
-            text.push_str(&state::prompt(&self.cfg.root));
+            text.push_str(self.files.prompt_text());
             text.push_str("\n\n");
         }
         let mut file = None;

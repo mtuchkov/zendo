@@ -45,14 +45,11 @@ pub fn ring() {
     sound::ring();
 }
 
-/// An agent process that runs when the loop starts: its handle and its events.
-pub type Live = (crate::agent::AgentHandle, mpsc::UnboundedReceiver<crate::agent::Event>);
-
 /// What the start of the program hands to the loop.
 #[derive(Default)]
 pub struct Start {
-    /// The agent process that the start check left running.
-    pub agent: Option<Live>,
+    /// The first commands of the core, from `App::init`.
+    pub first: Vec<crate::app::Cmd>,
     /// The check for a newer zendo runs: its answer comes here.
     pub update: Option<tokio::sync::oneshot::Receiver<Option<String>>>,
     /// The log of the actions of the user, when the config has it on (TELEM-12).
@@ -138,13 +135,10 @@ fn on_inputs(app: &mut App, executor: &Executor, first: Input, keys: &mut mpsc::
     }
 }
 
-/// The executor with its services, and what the start of the program hands over: the agent
-/// process goes to its service, and the answer of the update check comes as a message.
+/// The executor with its services, and what the start of the program hands over: the first
+/// commands of the core start, and the answer of the update check comes as a message.
 fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start(Context::new(app.cfg.root.clone()), results.clone());
-    if let Some((handle, events)) = start.agent.take() {
-        executor.adopt_agent(handle, events);
-    }
     if let Some(telemetry) = start.telemetry.take() {
         executor.set_telemetry(telemetry);
     }
@@ -155,6 +149,7 @@ fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> E
             }
         });
     }
+    executor_run(&executor, std::mem::take(&mut start.first));
     executor
 }
 

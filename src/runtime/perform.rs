@@ -61,6 +61,10 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     use crate::docs::disk;
     Ok(match command {
+        Cmd::LoadState { root } => {
+            let (state, logs) = (crate::setup::state::State::load(&root), crate::setup::logs::Logs::load(&root));
+            vec![Msg::StateLoaded(crate::app::Saved { state: Box::new(state), logs: Box::new(logs) })]
+        }
         Cmd::LoadNotes { ticket, dir, extra } => {
             let (notes, gone) = load_notes(&dir, &extra);
             vec![Msg::NotesLoaded { ticket, notes, gone }]
@@ -122,6 +126,10 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         // The loop writes an escape sequence itself, between two frames.
         Cmd::Escape(_) => Vec::new(),
+        Cmd::FindApi { kind, names, hints } => {
+            let find = |model| crate::agent::api::Api::find(kind, model, &crate::agent::api::on_path);
+            vec![Msg::ApiFound { names: find(names), hints: find(hints) }]
+        }
         Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
         Cmd::AskApi { api, question, prompt, image } => {
             let result = crate::agent::api::ask(&api, &prompt, image.as_deref());
