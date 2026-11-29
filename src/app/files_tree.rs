@@ -1,5 +1,7 @@
 //! The file tree of the files: the app reads the tree, and changes it only through these methods.
 use super::Files;
+use crate::app::Cmd;
+use crate::docs::tree::Scanned;
 use crate::docs::structure::Structure;
 use crate::docs::notes::Note;
 use crate::docs::tree::{Kind, Row, Tree, View, worktree};
@@ -24,7 +26,8 @@ impl Files {
     pub fn scan(&mut self, root: &Path, notes: Option<PathBuf>, worktree: Option<PathBuf>) {
         self.tree.notes = notes;
         self.tree.worktree = worktree;
-        self.tree.scan(root);
+        let scan = self.tree.scan(root);
+        self.asks.extend(scan.map(Cmd::ScanTree));
         self.fill_notes_view(self.today);
     }
 
@@ -35,11 +38,10 @@ impl Files {
 
     /// Scan, and wait for the walk of the text files (FILES-79): for tests.
     pub fn scan_wait(&mut self, root: &Path, notes: Option<PathBuf>, worktree: Option<PathBuf>) {
-        self.scan(root, notes, worktree);
-        while self.tree.walking() {
-            std::thread::sleep(std::time::Duration::from_millis(2));
-            self.poll_tree();
-        }
+        self.tree.notes = notes;
+        self.tree.worktree = worktree;
+        self.tree.scan_wait(root);
+        self.fill_notes_view(self.today);
     }
 
     /// The rows of the Notes view: the notes of the notes folder by age, under the heads Today,
@@ -65,19 +67,20 @@ impl Files {
 
     /// Outside a repository: fill the tree with the files under `under` only.
     pub fn scan_in(&mut self, root: &Path, under: &Path) {
-        self.tree.scan_in(root, under);
+        let scan = self.tree.scan_in(root, under);
+        self.asks.extend(scan.map(Cmd::ScanTree));
     }
 
-    /// The tree is older than its scan interval, or was never filled.
-    pub fn tree_stale(&self) -> bool {
-        self.tree.stale()
+    /// The tree is older than its scan interval at `now`, or was never filled.
+    pub fn tree_stale(&self, now: Instant) -> bool {
+        self.tree.stale(now)
     }
 
-    /// Take the answer of git for the worktree changed view, when it came (ADR 0009). True when the
-    /// rows changed. The first rows of the view select the open file, as a scan does.
-    pub fn poll_tree(&mut self) -> bool {
+    /// The answer to a scan of the tree (ADR 0009). True when the rows changed. The first rows
+    /// of the view select the open file.
+    pub fn tree_scanned(&mut self, answer: Scanned, now: Instant) -> bool {
         let first = self.tree.files.is_empty();
-        let changed = self.tree.poll();
+        let changed = self.tree.scanned(answer, now);
         if changed && first {
             self.reveal_current();
         }

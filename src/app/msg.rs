@@ -27,6 +27,8 @@ pub enum Msg {
     /// The documents as they are on the disk, the newest first; `gone` are the files from outside
     /// the notes folder that are there no more.
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
+    /// The answer to a scan of the file tree.
+    TreeScanned(Box<crate::docs::tree::Scanned>),
     /// A file operation ended. A new file comes with its first text.
     FileDone { op: FileOp, result: Result<Option<String>, Refusal> },
     /// The change of a setting in the config ended.
@@ -62,6 +64,7 @@ impl Msg {
             Msg::NoteWritten { .. } => "NoteWritten",
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotesLoaded { .. } => "NotesLoaded",
+            Msg::TreeScanned(_) => "TreeScanned",
             Msg::FileDone { .. } => "FileDone",
             Msg::ConfigSet { .. } => "ConfigSet",
             Msg::KeysWritten { .. } => "KeysWritten",
@@ -107,6 +110,11 @@ impl App {
             Msg::NoteWritten { path, result } => self.note_written(path, result),
             Msg::NoteOutside { path, disk } => self.note_outside(path, disk),
             Msg::NotesLoaded { ticket, notes, gone } => self.notes_loaded(ticket, notes, &gone),
+            Msg::TreeScanned(answer) => {
+                if self.files.tree_scanned(*answer, at.instant) {
+                    self.mark_tree();
+                }
+            }
             Msg::FileDone { op, result } => self.file_done(op, result),
             Msg::ConfigSet { setting, failure } => self.config_set(setting, failure),
             Msg::KeysWritten { word, result } => self.keys_written(word, result),

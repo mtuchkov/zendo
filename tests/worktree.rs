@@ -118,10 +118,13 @@ async fn the_changed_view_reads_git_off_the_ui_thread() {
     write(root.join(".worktrees/1/a.md"), "# a\n\nchanged\n");
     let mut a = tree_in(&root, View::WorktreeChanged);
     a.switch_session(2);
-    a.switch_session(1);
-    assert!(a.files.tree().scanning(), "git runs on its own thread");
+    // The step alone: the scan is a command that the runtime has not done yet.
+    a.core().switch_session(1);
+    assert!(a.files.tree().scanning(), "git runs away from the UI loop");
     assert!(a.files.tree().files.is_empty(), "{:?}", a.files.tree().files);
-    let screen = draw(&mut a, 120, 30).join("\n");
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+    term.draw(|f| a.core().draw(f, zendo::runtime::clock::now())).unwrap();
+    let screen: String = term.backend().buffer().content().iter().map(|cell| cell.symbol()).collect();
     assert!(screen.contains("Reading the changes"), "{screen}");
     settle(&mut a);
     assert_eq!(files(&a), [".worktrees/1/a.md"]);

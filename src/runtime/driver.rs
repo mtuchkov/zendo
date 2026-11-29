@@ -24,6 +24,17 @@ impl Driver {
         Ok(Self { app: App::new(config)?, context })
     }
 
+    /// The scans of the file tree are done: the driver does each command before a call returns.
+    pub fn settle_tree(&mut self) {
+        self.settle();
+    }
+
+    /// The core alone: a step on it leaves its commands waiting until `settle`, as while the
+    /// executor of the program still works on them.
+    pub fn core(&mut self) -> &mut App {
+        &mut self.app
+    }
+
     /// One message with the time of now, and each command that it asks for.
     pub fn send(&mut self, msg: Msg) {
         self.send_at(msg, clock::now());
