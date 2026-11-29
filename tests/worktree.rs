@@ -453,19 +453,19 @@ async fn a_late_answer_for_a_held_key_is_dropped() {
     let down = |c: char| Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
     let asked = |commands: Vec<Cmd>| {
         let read = commands.into_iter().find_map(|c| match c {
-            Cmd::Read { why, ticket, .. } => Some((why, ticket)),
+            Cmd::Read { why, .. } => Some(why),
             _ => None,
         });
         read.expect("the key asks for a version")
     };
     let late = || Some("# a\n\nlate text\n".to_string());
-    let (why, ticket) = asked(a.core().update(down('m'), at));
+    let why = asked(a.core().update(down('m'), at));
     a.core().update(Msg::Key(KeyEvent::new_with_kind(KeyCode::Char('m'), KeyModifiers::NONE, KeyEventKind::Release)), at);
-    a.core().update(Msg::WasRead { why, ticket, text: late() }, at);
+    a.core().update(Msg::WasRead { why, text: late() }, at);
     assert!(screen(&mut a).contains("body one"), "the key is up: the version of the session stays");
-    let (why, ticket) = asked(a.core().update(down('m'), at));
+    let why = asked(a.core().update(down('m'), at));
     asked(a.core().update(down('u'), at));
-    a.core().update(Msg::WasRead { why, ticket, text: late() }, at);
+    a.core().update(Msg::WasRead { why, text: late() }, at);
     assert!(!screen(&mut a).contains("late text"), "`u` is held: the answer for `m` is dropped");
     let _ = std::fs::remove_dir_all(&root);
 }

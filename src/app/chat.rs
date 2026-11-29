@@ -35,15 +35,15 @@ impl App {
         self.track_recent();
         self.cli.pane = None;
         self.state.session = n % SESSIONS;
-        // The worktree of the session can be new: the look tells it, and the screen follows.
+        // The checkout of the session and its last document can be new or gone: the look tells,
+        // and the screen follows the session with its answer (`disk_seen`).
+        self.files.follow_at_look();
         self.look_now();
         self.save_drafts();
-        self.follow_session();
+        // The tree lists the checkout of the session at once, as the model knows it (FILES-32).
         if self.state.tree {
             self.scan_tree();
         }
-        // FILES-58: the tree shows the open document of the session.
-        self.follow_open_file();
         self.composer_mut().close_picks();
         self.open_panel();
         let f = self.keys.hint(crate::keys::Pane::Global, &format!("session_{}", self.state.session), "");
@@ -152,7 +152,7 @@ impl App {
             text.push_str(&format!("Notes folder: {}\nSearch across all notes in that folder.\n", self.cfg.notes_dir.display()));
         } else if self.doc_line() == Some(false) {
             // The user unselected the open document: nothing of it goes (CLAUDE-55).
-        } else if self.files.current().is_some_and(|p| !p.exists()) {
+        } else if self.files.open_missing() {
             // No version of the document in this session: no note file (FILES-40).
         } else if let Some(p) = self.files.current().map(|p| self.session_path(p)).filter(|_| scope != NEW_KEY) {
             file = self.file_lines(&p, key, fresh, &mut text);
@@ -268,7 +268,8 @@ impl App {
 
     /// Send the chat input: the chips in it bring their text as context.
     pub(crate) fn send_input(&mut self) {
-        let q = self.composer_mut().take_question();
+        let absent = self.files.absent().clone();
+        let q = self.composer_mut().take_question(&absent);
         if !self.link.images() && self.composer().sends_image() {
             self.flash(format!("{} takes no images here: they go as file links", self.agent_label()));
         }

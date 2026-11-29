@@ -1,0 +1,42 @@
+//! The texts of the documents as the model knows them: what a write of zendo gave, and what a
+//! job or the screen reads without the disk.
+use super::Files;
+use crate::docs::notes::Note;
+use std::path::{Path, PathBuf};
+
+impl Files {
+    /// The document `path` has the text `body` since `at`: zendo asked for its write. The open
+    /// document stays. A note in a worktree is not in the notes of the store (FILES-49).
+    pub fn has_text(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
+        if !path.starts_with(&self.store.dir) && !self.extra.contains(&path) {
+            self.extra.push(path.clone());
+        }
+        let note = Note::of(&path, body.to_string(), at);
+        let notes = self.notes.edit();
+        match notes.iter_mut().find(|n| n.path == path) {
+            Some(known) => *known = note,
+            None => notes.push(note),
+        }
+        notes.sort_by_key(|n| std::cmp::Reverse(n.modified));
+        self.fill_notes_view(self.today);
+    }
+
+    /// The editor saved the document `path` with the text `body`: it is the open document.
+    pub fn saved(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
+        self.has_text(path.clone(), body, at);
+        self.as_is = self.as_is.take().filter(|p| *p == path);
+        self.current = Some(path);
+    }
+
+    /// The text of the document `path` as the model knows its file, without the new lines at
+    /// its end; none: the model knows no file.
+    pub fn text_of(&self, path: &Path) -> Option<String> {
+        self.body_of(path).map(|body| body.trim_end_matches('\n').to_string())
+    }
+
+    /// The whole text of the document `path` as the model knows its file: a note, or a file that
+    /// was open in this run.
+    pub fn body_of(&self, path: &Path) -> Option<&str> {
+        self.notes().iter().find(|n| n.path == path).map(|n| n.body.as_str())
+    }
+}

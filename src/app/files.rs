@@ -167,13 +167,15 @@ impl App {
 
     pub(crate) fn look(&self, branches: Vec<PathBuf>) -> crate::docs::disk::Look {
         let (notes, open) = self.files.look_at();
-        crate::docs::disk::Look { root: self.cfg.root.clone(), notes, open, branches, sessions: SESSIONS }
+        crate::docs::disk::Look { root: self.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: self.named_paths() }
     }
 
-    /// A path came on the screen whose branch no look has told: ask for it.
-    pub(crate) fn look_for_new_branches(&mut self) {
+    /// A path came on the screen that no look has told about, or whose branch none has told:
+    /// ask for it.
+    pub(crate) fn look_for_new_paths(&mut self) {
         let unknown = self.files.unknown_branches(self.branch_paths());
-        if !unknown.is_empty() {
+        let new = self.files.watch(&self.named_paths());
+        if new || !unknown.is_empty() {
             let look = self.look(unknown);
             self.out.push(Cmd::LookAtDisk(look));
         }
@@ -183,14 +185,19 @@ impl App {
     pub(crate) fn disk_seen(&mut self, seen: crate::docs::disk::Seen) {
         let changed = self.files.seen(seen, self.state.session);
         self.work.head_again();
-        if changed.worktree {
-            // The checkout of the active agent session came or went: its version of the open
-            // document shows, and the tree lists it (FILES-38, FILES-32).
+        if changed.worktree || changed.follow {
+            // The checkout of the active agent session came or went, or the session is a
+            // different one: its version of the open document shows, and the tree lists the
+            // checkout and shows the open document (FILES-38, FILES-32, FILES-58).
             self.follow_session();
-            if self.state.tree {
+            if changed.worktree && self.state.tree {
                 self.scan_tree();
             }
             self.follow_open_file();
+        }
+        if changed.absent && self.mode == Mode::Find {
+            // A recent file that is gone does not show (FIND-7).
+            self.run_find();
         }
         if changed.structure {
             self.load_structure();

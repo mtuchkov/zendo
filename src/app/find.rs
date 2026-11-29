@@ -79,6 +79,8 @@ impl App {
             return;
         }
         self.track_recent();
+        // The recent files can be gone: the look tells, and the list follows its answer.
+        self.look_now();
         let seed = self.find_seed();
         if self.mode == Mode::Write {
             self.save();

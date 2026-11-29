@@ -27,8 +27,8 @@ impl Composer {
     }
 
     /// The labels of the chips whose file or image is gone: they show in red (CLAUDE-46).
-    pub fn gone(&self) -> Vec<String> {
-        self.chips.iter().filter(|c| c.attach.as_ref().is_some_and(|a| !a.path().exists())).map(|c| c.label.clone()).collect()
+    pub fn gone(&self, absent: &std::collections::BTreeSet<std::path::PathBuf>) -> Vec<String> {
+        self.chips.iter().filter(|c| c.attach.as_ref().is_some_and(|a| absent.contains(a.path()))).map(|c| c.label.clone()).collect()
     }
 
     /// Nothing in the input and no context. A chip that the input does not show any more goes

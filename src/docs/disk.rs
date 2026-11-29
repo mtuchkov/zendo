@@ -20,6 +20,8 @@ pub struct Look {
     pub branches: Vec<PathBuf>,
     /// The number of agent sessions: each one can have a worktree.
     pub sessions: usize,
+    /// The paths that the screen names: the look tells which ones are not there.
+    pub exist: Vec<PathBuf>,
 }
 
 /// What the look found.
@@ -37,6 +39,8 @@ pub struct Seen {
     pub branches: Vec<(PathBuf, Option<String>)>,
     /// The agent sessions whose worktree is there.
     pub worktrees: BTreeSet<usize>,
+    /// The paths of `exist` that are not there.
+    pub absent: BTreeSet<PathBuf>,
 }
 
 pub fn look(look: &Look) -> Seen {
@@ -52,6 +56,7 @@ pub fn look(look: &Look) -> Seen {
         open: look.open.clone().map(|path| (path.clone(), path.exists())),
         branches: look.branches.iter().map(|path| (path.clone(), git_branch(path))).collect(),
         worktrees: (1..look.sessions).filter(|n| worktree::of(&look.root, *n).is_some()).collect(),
+        absent: look.exist.iter().filter(|path| !path.exists()).cloned().collect(),
     }
 }
 

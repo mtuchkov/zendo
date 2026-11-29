@@ -65,8 +65,10 @@ impl Files {
     /// another editor. The notes do not count as changed at the first look.
     pub(crate) fn seen(&mut self, seen: Seen, session: usize) -> Changed {
         let worktree = self.worktrees.contains(&session) != seen.worktrees.contains(&session);
+        let absent = self.absent != seen.absent;
         self.repo = seen.repo;
         self.worktrees = seen.worktrees;
+        self.absent = seen.absent;
         self.branches.extend(seen.branches);
         let here = seen.open.filter(|(path, _)| self.current.as_ref() == Some(path));
         self.missing = here.as_ref().filter(|(_, there)| !there).map(|(path, _)| path.clone());
@@ -79,7 +81,7 @@ impl Files {
         let first = self.disk.1.is_none() && self.disk.0 == 0;
         let notes = seen.notes != self.disk && !first;
         self.disk = seen.notes;
-        Changed { structure, notes, worktree }
+        Changed { structure, notes, worktree, follow: std::mem::take(&mut self.follow), absent }
     }
 
     /// The worktree of agent session `n`, from the repo root, when the last look found it
@@ -98,6 +100,37 @@ impl Files {
         let unknown: Vec<PathBuf> = wanted.into_iter().filter(|path| !self.branches.contains_key(path)).collect();
         self.branches.extend(unknown.iter().map(|path| (path.clone(), None)));
         unknown
+    }
+
+    /// The file or folder `path` is there, as the last look found it. A path that no look told
+    /// about counts as there: the next look tells.
+    pub fn is_there(&self, path: &Path) -> bool {
+        !self.absent.contains(path)
+    }
+
+    /// The paths that the screen names and that the last look did not find.
+    pub fn absent(&self) -> &std::collections::BTreeSet<PathBuf> {
+        &self.absent
+    }
+
+    /// The active agent session is a different one: the answer of the next look makes the screen
+    /// follow it, with the checkouts and the files as they are now (FILES-38, FILES-51).
+    pub(crate) fn follow_at_look(&mut self) {
+        self.follow = true;
+    }
+
+    /// The looks ask about `paths` from now on. True when a path is new: a look has to go now.
+    pub(crate) fn watch(&mut self, paths: &[PathBuf]) -> bool {
+        let new = paths.iter().any(|path| !self.asked.contains(path));
+        if new {
+            self.asked = paths.iter().cloned().collect();
+        }
+        new
+    }
+
+    /// The project structure file is there, as the last look found it.
+    pub fn has_structure_file(&self) -> bool {
+        self.structure_seen.is_some()
     }
 
     /// The root is a git repository.
@@ -125,4 +158,8 @@ pub struct Changed {
     pub notes: bool,
     /// The worktree of the active agent session came or went.
     pub worktree: bool,
+    /// The active agent session is a different one since the look before: the screen follows it.
+    pub follow: bool,
+    /// A path that the screen names came or went.
+    pub absent: bool,
 }

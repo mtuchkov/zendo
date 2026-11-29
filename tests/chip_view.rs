@@ -76,6 +76,9 @@ async fn a_red_chip_goes_without_its_file() {
     a.focus = Focus::Claude;
     a.on_paste(root.join(B).display().to_string());
     std::fs::remove_file(root.join(B)).unwrap();
+    // The next look at the disk tells that the file is gone; zendo looks once a second.
+    a.files.look_again();
+    a.tick();
     typ(&mut a, "what is in it");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.threads.get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;

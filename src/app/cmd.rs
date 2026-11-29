@@ -16,7 +16,7 @@ pub enum Cmd {
     /// Read the notes of the folder `dir` and the files `extra` from outside it.
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
-    Read { why: Why, ticket: Ticket, source: crate::docs::disk::Source },
+    Read { why: Why, source: crate::docs::disk::Source },
     /// Read what the recap of the first file of `candidates` that needs one takes: its text,
     /// and what git has of it. A candidate: the path from `root`, and the hash of the text that
     /// its recap is of. `auto`: a recap that the user did not ask for.
@@ -37,13 +37,16 @@ pub enum Cmd {
     WriteKeys { config: PathBuf, target: rekey::KeyTarget, keys: Vec<Key>, word: String },
 }
 
-/// What a text that the runtime reads is for.
+/// What a text that the runtime reads is for, with the ticket of the request where a later
+/// request replaces it (TICKET-4).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
     /// `m` or `u` held in read mode: the other version of the open document (FILES-45, FILES-47).
-    Peek(version::Other),
+    Peek(version::Other, Ticket),
     /// The delta pane: the file of this path in git HEAD.
-    DeltaHead(String),
+    DeltaHead(String, Ticket),
+    /// A click on the file of a step in the transcript: the file opens at its line (INTER-9).
+    Step { place: String, line: Option<u32> },
 }
 
 /// An operation on a file of the repository, from the file tree or the notes list.

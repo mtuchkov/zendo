@@ -119,7 +119,7 @@ impl App {
         let Some(rel) = self.files.current().map(|p| self.rel(p)) else { return };
         if let Some(ticket) = self.work.ask_head(&rel) {
             let source = crate::docs::disk::Source::Head { root: self.cfg.root.clone(), rel: rel.clone() };
-            self.out.push(crate::app::Cmd::Read { why: crate::app::Why::DeltaHead(rel), ticket, source });
+            self.out.push(crate::app::Cmd::Read { why: crate::app::Why::DeltaHead(rel, ticket), source });
         }
     }
 

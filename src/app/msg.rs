@@ -28,7 +28,7 @@ pub enum Msg {
     /// the notes folder that are there no more.
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// A text that the core asked for; none when there is no such file or commit.
-    WasRead { why: Why, ticket: Ticket, text: Option<String> },
+    WasRead { why: Why, text: Option<String> },
     /// The input of a recap; none: no file needs one, or its file is not there.
     RecapInput { auto: bool, input: Option<Box<crate::docs::disk::RecapInput>> },
     /// What a look at the disk found.
@@ -125,8 +125,9 @@ impl App {
             Msg::NoteWritten { path, result } => self.note_written(path, result),
             Msg::NoteOutside { path, disk } => self.note_outside(path, disk),
             Msg::NotesLoaded { ticket, notes, gone } => self.notes_loaded(ticket, notes, &gone),
-            Msg::WasRead { why: Why::Peek(other), ticket, text } => self.peeked(other, ticket, text),
-            Msg::WasRead { why: Why::DeltaHead(rel), ticket, text } => self.work.head_read(ticket, rel, text),
+            Msg::WasRead { why: Why::Peek(other, ticket), text } => self.peeked(other, ticket, text),
+            Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => self.work.head_read(ticket, rel, text),
+            Msg::WasRead { why: Why::Step { place, line }, text } => self.step_read(place, line, text.is_some()),
             Msg::RecapInput { auto, input } => self.recap_input(auto, input.map(|input| *input)),
             Msg::DiskSeen(seen) => self.disk_seen(*seen),
             Msg::StructureLoaded(now) => self.structure_loaded(*now),
@@ -145,7 +146,7 @@ impl App {
 
     /// The commands that the state asked for since the last call, those of the files with them.
     pub fn take_out(&mut self) -> Vec<Cmd> {
-        self.look_for_new_branches();
+        self.look_for_new_paths();
         self.ask_delta_head();
         self.out.append(&mut self.files.asks);
         std::mem::take(&mut self.out)

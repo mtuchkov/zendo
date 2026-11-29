@@ -52,6 +52,12 @@ pub struct Files {
     branches: std::collections::HashMap<PathBuf, Option<String>>,
     /// The open document, while its file is not there (FILES-40).
     missing: Option<PathBuf>,
+    /// The paths that the screen names and that the last look did not find.
+    absent: std::collections::BTreeSet<PathBuf>,
+    /// The next answer of a look makes the screen follow the active agent session.
+    follow: bool,
+    /// The paths that a look was asked about.
+    asked: std::collections::BTreeSet<PathBuf>,
     /// Notes folder fingerprint (count and newest change), checked every second.
     disk: (usize, Option<SystemTime>),
     /// The day of the message that `update` handles: the Notes view groups the notes by their
@@ -238,41 +244,6 @@ impl Files {
         }
     }
 
-    /// The document `path` has the text `body` since `at`: zendo asked for its write. The open
-    /// document stays. A note in a worktree is not in the notes of the store (FILES-49).
-    pub fn has_text(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
-        if !path.starts_with(&self.store.dir) && !self.extra.contains(&path) {
-            self.extra.push(path.clone());
-        }
-        let note = Note::of(&path, body.to_string(), at);
-        let notes = self.notes.edit();
-        match notes.iter_mut().find(|n| n.path == path) {
-            Some(known) => *known = note,
-            None => notes.push(note),
-        }
-        notes.sort_by_key(|n| std::cmp::Reverse(n.modified));
-        self.fill_notes_view(self.today);
-    }
-
-    /// The editor saved the document `path` with the text `body`: it is the open document.
-    pub fn saved(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
-        self.has_text(path.clone(), body, at);
-        self.as_is = self.as_is.take().filter(|p| *p == path);
-        self.current = Some(path);
-    }
-
-    /// The text of the document `path` as the model knows its file, without the new lines at
-    /// its end; none: the model knows no file.
-    pub fn text_of(&self, path: &Path) -> Option<String> {
-        self.body_of(path).map(|body| body.trim_end_matches('\n').to_string())
-    }
-
-    /// The whole text of the document `path` as the model knows its file: a note, or a file that
-    /// was open in this run.
-    pub fn body_of(&self, path: &Path) -> Option<&str> {
-        self.notes().iter().find(|n| n.path == path).map(|n| n.body.as_str())
-    }
-
     /// The float and the screen behind it each have an open document, or none, and its mark
     /// that it shows as it is (SPEC-11).
     pub(crate) fn swap_current(&mut self, other: &mut Option<PathBuf>, as_is: &mut Option<PathBuf>) {
@@ -284,6 +255,8 @@ impl Files {
 
 #[path = "files_tree.rs"]
 mod tree;
+#[path = "files_text.rs"]
+mod text;
 #[path = "files_disk.rs"]
 pub(crate) mod disk;
 #[path = "files_new.rs"]

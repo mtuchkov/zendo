@@ -25,7 +25,7 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             let (notes, gone) = load_notes(&dir, &extra);
             vec![Msg::NotesLoaded { ticket, notes, gone }]
         }
-        Cmd::Read { why, ticket, source } => vec![Msg::WasRead { why, ticket, text: crate::docs::disk::read(&source) }],
+        Cmd::Read { why, source } => vec![Msg::WasRead { why, text: crate::docs::disk::read(&source) }],
         Cmd::RecapInput { root, candidates, auto } => {
             let input = crate::docs::disk::recap_input(&root, &candidates, auto, crate::setup::state::hash);
             vec![Msg::RecapInput { auto, input: input.map(Box::new) }]

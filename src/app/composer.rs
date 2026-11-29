@@ -214,10 +214,10 @@ impl Composer {
     /// CLAUDE-60), as the transcript shows it and as it goes to the agent. The files of the chips go
     /// to the attachments. Only chips, or nothing, with a context: the default question goes after
     /// the chips.
-    pub fn take_question(&mut self) -> Question {
+    pub fn take_question(&mut self, absent: &std::collections::BTreeSet<PathBuf>) -> Question {
         let (q, chips) = self.take_message();
         // The file of a red chip is gone: the label goes without it (CLAUDE-57).
-        self.attach = chips.iter().filter_map(|c| c.attach.clone()).filter(|a| a.path().exists()).collect();
+        self.attach = chips.iter().filter_map(|c| c.attach.clone()).filter(|a| !absent.contains(a.path())).collect();
         let (mut shown, mut text) = (chips::inline(&q, &chips, shown_chip), chips::inline(&q, &chips, sent_chip));
         let bare = chips::chip_ranges(&q).into_iter().rev().fold(q.clone(), |t, (a, b)| t.chars().take(a).chain(t.chars().skip(b)).collect());
         if bare.trim().is_empty() && (self.context.is_some() || chips.iter().any(|c| c.context.is_some())) {
