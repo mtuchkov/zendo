@@ -40,6 +40,11 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             vec![Msg::NotesLoaded { ticket, notes, gone }]
         }
         Cmd::Read { why, source } => vec![Msg::WasRead { why, text: crate::docs::disk::read(&source) }],
+        Cmd::ReadClipboard { into } => {
+            let image = (into == crate::app::PasteInto::Chat).then(crate::text::select::paste_image).flatten();
+            let text = image.is_none().then(crate::text::select::paste).flatten();
+            vec![Msg::Clipboard { into, image, text }]
+        }
         Cmd::OpenChip { session, ticket, label, path, image } => {
             let opened = crate::docs::disk::open_chip(&path, image, context.opener);
             vec![Msg::ChipOpened { session, ticket, label, opened }]

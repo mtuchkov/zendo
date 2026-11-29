@@ -17,6 +17,8 @@ pub enum Cmd {
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
+    /// Read the clipboard of the system for a paste into `into`.
+    ReadClipboard { into: PasteInto },
     /// Open the file of a chip of agent session `session`: its text for the chip window, or the
     /// program of the system for an image and for a file that is not text (CLAUDE-49, CLAUDE-52).
     OpenChip { session: usize, ticket: Ticket, label: String, path: PathBuf, image: bool },
@@ -38,6 +40,17 @@ pub enum Cmd {
     SetConfig { config: PathBuf, setting: Setting },
     /// Write the keys of one action, and read the keymap again (REKEY-2).
     WriteKeys { config: PathBuf, target: rekey::KeyTarget, keys: Vec<Key>, word: String },
+}
+
+/// Where the paste key puts the clipboard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PasteInto {
+    /// The chat input: an image is an attachment, text can be dropped files.
+    Chat,
+    /// The text field that has the keys when the clipboard comes.
+    Field,
+    /// The editor of write mode.
+    Editor,
 }
 
 /// What a text that the runtime reads is for, with the ticket of the request where a later
@@ -111,6 +124,8 @@ impl Cmd {
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
+            // The text of a paste comes before the keys after it are done with.
+            Cmd::ReadClipboard { .. } => true,
             Cmd::LoadStructure { .. } => true,
         }
     }

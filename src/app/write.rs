@@ -40,13 +40,11 @@ impl App {
     /// The actions that change the text, then the moves.
     fn write_edit(&mut self, a: &str) -> Option<bool> {
         match a {
-            "paste" => match crate::text::select::paste().or_else(|| self.pointer.last_copy()) {
-                Some(t) => self.writer.editor_mut().type_str(&t),
-                None => {
-                    self.flash("the clipboard is empty, or zendo cannot read it here");
-                    return None;
-                }
-            },
+            "paste" => {
+                // The text goes into the editor when the runtime has read the clipboard.
+                self.out.push(Cmd::ReadClipboard { into: PasteInto::Editor });
+                return None;
+            }
             "indent" => self.writer.editor_mut().type_str("  "),
             "undo" => return self.write_undo(),
             "redo" => return self.write_redo(),
