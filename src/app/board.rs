@@ -70,18 +70,18 @@ impl App {
     /// Each tick: read the journal, deliver, ask the user to choose; each second: beat, see new
     /// threads, keep the leases.
     pub fn board_tick(&mut self) {
-        if self.board.journal.is_none() || self.board.polled.is_some_and(|t| t.elapsed() < Duration::from_millis(250)) {
+        if self.board.journal.is_none() || self.board.polled.is_some_and(|t| self.now.since(t) < Duration::from_millis(250)) {
             return;
         }
-        self.board.polled = Some(Instant::now());
+        self.board.polled = Some(self.now.instant);
         self.board.poll();
         self.board_deliver();
         self.board_watched();
         self.board_choose();
-        if self.board.beat.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
+        if self.board.beat.is_some_and(|t| self.now.since(t) < Duration::from_secs(1)) {
             return;
         }
-        self.board.beat = Some(Instant::now());
+        self.board.beat = Some(self.now.instant);
         self.board_beat();
         self.board_threads();
         self.board_leases();

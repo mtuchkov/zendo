@@ -49,7 +49,7 @@ impl App {
     /// and an agent message, and it is due (NAMES-1, NAMES-10, NAMES-17). Its number, session ID,
     /// size and messages.
     fn to_name(&self) -> Option<(usize, String, usize, String)> {
-        let now = Instant::now();
+        let now = self.now.instant;
         (0..SESSIONS).filter(|n| self.session_name(*n).is_none()).find_map(|n| {
             let id = self.claude_session(n)?;
             let t = self.threads.get(&session_key(n))?;
@@ -66,7 +66,7 @@ impl App {
             return false;
         }
         let Some((n, id, size, messages)) = self.to_name() else { return false };
-        self.link.ask_name(&id, size);
+        self.link.ask_name(&id, size, self.now.instant);
         let prompt = NAME_PROMPT.replace("{{TAKEN}}", &self.taken_names(n).join(", ")).replace("{{MESSAGES}}", &messages);
         if self.link.api().is_some() {
             self.link.ask_api(Question::Name { n, id }, prompt, None);

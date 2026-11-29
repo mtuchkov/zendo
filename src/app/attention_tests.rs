@@ -14,7 +14,7 @@ fn a_blink_keeps_its_start() {
     let mut at = Attention::default();
     let then = Instant::now() - std::time::Duration::from_secs(1);
     at.blink_since(3, then);
-    at.start(3);
+    at.start(3, Instant::now());
     assert_eq!(at.since(3), Some(then), "a second end does not start the pulse again");
     at.stop(3);
     assert_eq!(at.since(3), None);

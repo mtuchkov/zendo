@@ -4,7 +4,8 @@
 mod caret;
 mod sound;
 
-use crate::app::App;
+use crate::app::{App, Msg};
+use crate::runtime::clock;
 use anyhow::Result;
 use ratatui::crossterm::event::{self, DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste, EnableFocusChange, EnableMouseCapture, Event};
 use ratatui::crossterm::execute;
@@ -70,7 +71,7 @@ pub async fn run(
     app.start_music(crate::music::Output::System);
     app.start_tips();
     loop {
-        term.draw(|f| app.draw(f))?;
+        term.draw(|f| app.draw(f, clock::now()))?;
         app.drawn_at(Instant::now());
         cursor_shape(app);
         if std::mem::take(&mut app.attention.bells) > 0 {
@@ -100,37 +101,50 @@ pub async fn run(
                     None => std::future::pending().await,
                 }
             } => {
-                app.on_agent(e);
+                send(app, Msg::Agent(e));
                 // Drain what else arrived so streaming text draws in one frame.
                 while let Some(rx) = app.link.events_mut() {
                     match rx.try_recv() {
-                        Ok(e) => app.on_agent(e),
+                        Ok(e) => send(app, Msg::Agent(e)),
                         Err(_) => break,
                     }
                 }
             },
             // A Claude Code session printed: draw its screen.
             _ = printed.notified() => {},
-            _ = found.notified() => app.poll_find(),
-            _ = tick.tick() => app.tick(),
+            _ = found.notified() => send(app, Msg::Found),
+            _ = tick.tick() => send(app, Msg::Tick),
             // A drag at the edge of the transcript scrolls it (PANES-52).
-            _ = pulse.tick(), if app.attention.blinking() || app.edge_drag().is_some() => app.edge_scroll(),
+            _ = pulse.tick(), if app.attention.blinking() || app.edge_drag().is_some() => send(app, Msg::Pulse),
         }
     }
 }
 
-/// Handle one input event; the time of its actions starts at its read (RESP-1).
+/// An input event becomes a message with the time at which the input thread read it: the time
+/// of its actions starts there (RESP-1, MSG-3).
 pub fn on_input(app: &mut App, input: Input) {
     app.input_at(input.read);
-    match input.event {
+    let msg = match input.event {
         // A key that goes up ends `m` or `u` held in read mode (FILES-45, FILES-47).
-        Event::Key(k) => app.on_key(k),
-        Event::Paste(s) => app.on_paste(s),
-        Event::Mouse(m) => app.on_mouse(m),
-        Event::FocusGained => app.on_focus(true),
-        Event::FocusLost => app.on_focus(false),
-        _ => {}
-    }
+        Event::Key(k) => Msg::Key(k),
+        Event::Paste(s) => Msg::Paste(s),
+        Event::Mouse(m) => Msg::Mouse(m),
+        Event::FocusGained => Msg::Focus(true),
+        Event::FocusLost => Msg::Focus(false),
+        _ => return,
+    };
+    perform(app.update(msg, clock::at(input.read)));
+}
+
+/// A message of the runtime itself, with the time of now.
+fn send(app: &mut App, msg: Msg) {
+    perform(app.update(msg, clock::now()));
+}
+
+/// The commands of one message. The core has none yet: each stage of the move adds a kind
+/// (docs/milestones/tea-architecture.md).
+fn perform(commands: Vec<crate::app::Cmd>) {
+    debug_assert!(commands.is_empty());
 }
 
 /// Paste, mouse, and the kitty keyboard protocol where the terminal has it: then ctrl-i is not tab,

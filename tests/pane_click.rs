@@ -5,7 +5,8 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
-use zendo::app::{App, Focus, Mode};
+use zendo::app::{Focus, Mode};
+use zendo::runtime::Driver as App;
 use zendo::keys::Pane;
 use zendo::text::select::Region;
 

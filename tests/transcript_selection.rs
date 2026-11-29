@@ -5,7 +5,8 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
-use zendo::app::{App, Focus, Item};
+use zendo::app::{Focus, Item};
+use zendo::runtime::Driver as App;
 use zendo::text::select::Region;
 
 fn mouse(a: &mut App, kind: MouseEventKind, x: u16, y: u16) {

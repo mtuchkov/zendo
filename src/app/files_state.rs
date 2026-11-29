@@ -3,7 +3,7 @@
 //! sessions or the focus goes back as an `Effect`. The file actions are in `files_ops.rs` and
 //! `files_new.rs`, the tree in `files_tree.rs`, its keys in `tree_keys.rs`.
 use super::version::Peek;
-use super::{Effect, FilePrompt, Find, WorktreeUi};
+use super::{At, Effect, FilePrompt, Find, WorktreeUi};
 use crate::docs::notes::{self, Note, Store};
 use crate::docs::tree::Tree;
 use crate::setup::sync::Syncer;
@@ -29,8 +29,12 @@ pub struct Files {
     structure_seen: Option<SystemTime>,
     /// Notes folder fingerprint (count and newest change), checked every second.
     disk: (usize, Option<SystemTime>),
+    /// The day of the message that `update` handles: the Notes view groups the notes by their
+    /// age (FILES-69).
+    #[default(At::default().today())]
+    pub(crate) today: chrono::NaiveDate,
     /// When the disk was checked last; none: the next tick checks it.
-    #[default(Some(Instant::now()))]
+    #[default(Some(At::default().instant))]
     disk_checked: Option<Instant>,
     /// `m` or `u` held in read mode: the version of `main` or of the disk (FILES-45, FILES-47).
     pub(super) peek: Peek,
@@ -163,7 +167,7 @@ impl Files {
             n.extend(more);
             n.sort_by_key(|b| std::cmp::Reverse(b.modified));
             self.notes = n;
-            self.fill_notes_view();
+            self.fill_notes_view(self.today);
         }
         if self.current.as_ref().is_some_and(|p| !p.exists() && !self.extra.contains(p)) {
             self.current = self.notes.first().map(|n| n.path.clone());

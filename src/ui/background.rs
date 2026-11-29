@@ -56,7 +56,7 @@ pub(crate) fn line(app: &App, w: usize) -> Option<(String, Spots)> {
     // Each name gets an equal share while all fit; else the first names take the room.
     let share = w.saturating_sub(s.chars().count()) / n;
     for (i, b) in list.iter().enumerate() {
-        let time = ran(b.started.elapsed());
+        let time = ran(app.now.since(b.started));
         let more = if i + 1 < n { format!(" · +{}", n - i - 1).chars().count() } else { 0 };
         // ` · `, the spaces around the time, and `×`.
         let fixed = 3 + 1 + time.len() + 1 + 1;
@@ -82,7 +82,7 @@ pub(crate) fn rows(app: &App, w: usize) -> Vec<(String, Spots)> {
         .of(&key)
         .take(LIST_ROWS)
         .map(|b| {
-            let time = ran(b.started.elapsed());
+            let time = ran(app.now.since(b.started));
             let name = cut(&b.label, w.saturating_sub(2 + 1 + time.len() + 2).max(1));
             let (mut s, mut spots) = ("  ".to_string(), Vec::new());
             push_item(&mut s, &mut spots, &name, &time, b.pgid);

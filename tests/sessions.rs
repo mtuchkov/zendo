@@ -5,7 +5,8 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};
-use zendo::app::{App, Focus, session_key};
+use zendo::app::{Focus, session_key};
+use zendo::runtime::Driver as App;
 use zendo::session::{Command, State};
 
 fn mock() -> Command {

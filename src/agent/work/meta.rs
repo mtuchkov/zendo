@@ -47,7 +47,7 @@ impl App {
         }
         let prompt = META_PROMPT
             .replace("{{PARTS}}", &parts)
-            .replace("{{TODAY}}", &Local::now().format("%Y-%m-%d").to_string())
+            .replace("{{TODAY}}", &self.now.local.format("%Y-%m-%d").to_string())
             .replace("{{FILE}}", &rel)
             .replace("{{TEXT}}", &text);
         let key = format!("{RECAP_PREFIX}meta {rel}");

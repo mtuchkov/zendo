@@ -3,7 +3,8 @@
 
 mod common;
 use common::*;
-use zendo::app::{App, Config};
+use zendo::app::Config;
+use zendo::runtime::Driver as App;
 
 fn app_with_config(root: &std::path::Path, user_config: std::path::PathBuf) -> App {
     App::new(Config {

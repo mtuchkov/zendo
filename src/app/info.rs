@@ -133,7 +133,7 @@ impl App {
     }
 
     pub fn flash(&mut self, s: impl Into<String>) {
-        self.flash = Some((s.into(), Instant::now()));
+        self.flash = Some((s.into(), self.now.instant));
     }
 
     /// Show `messages` one after another, each for the time of a flash, so that no message hides

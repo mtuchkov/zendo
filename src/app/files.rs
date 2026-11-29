@@ -54,7 +54,7 @@ impl App {
                 // The loglet of the document takes what is on disk now (UNDO-16).
                 self.writer.editor_mut().flush(text.trim_end());
                 self.keep_log(&path);
-                self.writer.saved(path.clone());
+                self.writer.saved(path.clone(), self.now.local);
                 self.files.saved(path);
                 self.mark_edited();
             }
@@ -73,7 +73,7 @@ impl App {
 
     /// Pick up changes made outside zendo: Claude Code, git pull, another editor.
     pub(crate) fn check_disk(&mut self) {
-        let Some(structure) = self.files.disk_due(&self.cfg.root) else { return };
+        let Some(structure) = self.files.disk_due(&self.cfg.root, self.now.instant) else { return };
         if structure {
             self.load_structure();
             self.files.scan_again();
@@ -84,7 +84,7 @@ impl App {
         }
     }
 
-    pub fn tick(&mut self) {
+    pub(crate) fn tick(&mut self) {
         self.poll_find();
         self.music_tick();
         self.tips_tick();
@@ -94,7 +94,7 @@ impl App {
         if self.update.poll().is_some() {
             self.flash("a new version of zendo is available".to_string());
         }
-        self.telemetry.tick(Instant::now());
+        self.telemetry.tick(self.now.instant);
         self.background_tick();
         self.check_disk();
         if self.state.tree && self.files.tree_stale() {
@@ -114,15 +114,15 @@ impl App {
         self.hold_tick();
         self.attention_tick();
         self.doc_tick();
-        if self.chat.due(Instant::now()) {
+        if self.chat.due(self.now.instant) {
             self.save_drafts();
         }
-        if self.mode == Mode::Write && self.writer.editor().dirty && self.writer.idle() > Duration::from_millis(1500) {
+        if self.mode == Mode::Write && self.writer.editor().dirty && self.writer.idle(self.now.instant) > Duration::from_millis(1500) {
             self.save();
         }
-        if self.flash.as_ref().is_some_and(|(_, t)| t.elapsed() > Duration::from_secs(4)) {
+        if self.flash.as_ref().is_some_and(|(_, t)| self.now.since(*t) > Duration::from_secs(4)) {
             // The next message that waits, if there is one (ENV-7).
-            self.flash = self.said_later.pop_front().map(|m| (m, Instant::now()));
+            self.flash = self.said_later.pop_front().map(|m| (m, self.now.instant));
         }
     }
 

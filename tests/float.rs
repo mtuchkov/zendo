@@ -5,7 +5,8 @@ mod common;
 use common::claude::{MockClaude, mock_claude};
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::app::{App, Focus, Mode};
+use zendo::app::{Focus, Mode};
+use zendo::runtime::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
 const DESIGN: &str = "docs/design.md";

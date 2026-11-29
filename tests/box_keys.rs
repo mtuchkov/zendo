@@ -5,7 +5,8 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::app::{App, Mode};
+use zendo::app::Mode;
+use zendo::runtime::Driver as App;
 use zendo::keys::{KeyConfig, Keymap};
 
 const KEYS: &str = r#"

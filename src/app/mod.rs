@@ -9,6 +9,8 @@ mod questions;
 mod steps;
 mod branch;
 mod chat;
+mod cmd;
+mod msg;
 mod chat_keys;
 mod chat_pane;
 mod count;
@@ -76,6 +78,8 @@ pub use board::BoardLink;
 pub use background::{Background, Bg, ran};
 pub use questions::Ask;
 pub use effect::Effect;
+pub use cmd::Cmd;
+pub use msg::{At, Msg};
 pub use file_prompt::FilePrompt;
 pub use files_state::Files;
 pub use files_state::tree_keys::{FilterKey, Picked};
@@ -104,7 +108,7 @@ pub use work::Work;
 pub use writer::{Draft, Writer};
 pub use worktree::{RECAP_EVERY, TreeAct, WorktreeUi};
 
-use crate::agent::{self, Attachment, Cmd, Event};
+use crate::agent::{self, Attachment, Event};
 use crate::text::editor::Editor;
 use crate::docs::notes::{self, Note, Store};
 use crate::setup::state::{self, State};
@@ -236,11 +240,18 @@ pub struct App {
     pub pointer: Pointer,
     /// What the last draw left for the mouse and the keys; `ui` builds it, the app only reads it.
     pub frame: crate::ui::frame::Frame,
+    /// The time of the message that `update` handles; the core reads no clock (MSG-3).
+    pub now: At,
+    /// The commands of the message that `update` handles; `update` returns them (COMMAND-6).
+    pub(crate) out: Vec<Cmd>,
 }
 
 impl App {
-    /// Draw the screen, and keep what the draw leaves for the mouse and the keys.
-    pub fn draw(&mut self, f: &mut ratatui::Frame) {
+    /// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8),
+    /// and keep what the draw leaves for the mouse and the keys.
+    pub fn draw(&mut self, f: &mut ratatui::Frame, at: At) {
+        self.now = at;
+        self.files.today = at.today();
         // FILES-58: while the tree shows, it shows the open document, whatever changed it.
         if self.state.tree {
             self.files.follow_current();

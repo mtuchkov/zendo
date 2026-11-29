@@ -5,7 +5,8 @@ mod common;
 use common::*;
 use std::time::{Duration, Instant};
 use zendo::agent::{Event, ToolInfo, ToolState};
-use zendo::app::{App, Focus, session_key};
+use zendo::app::{Focus, session_key};
+use zendo::runtime::Driver as App;
 
 fn busy_chat(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/a.md", "# A\n")]);

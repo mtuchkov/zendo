@@ -12,10 +12,10 @@ use syn::visit::Visit;
 const CORE: [&str; 3] = ["src/app", "src/ui", "src/agent/work"];
 
 /// Marks of IO in a line of code (CORE-1).
-const IO: [&str; 30] = [
+const IO: [&str; 31] = [
     "std::fs", "fs::", "File::", "read_to_string", "std::process", "Command::new", "std::thread", "thread::spawn", "mpsc", "tokio::",
     "Notify", "std::env", "env::var", "crate::atomic", ".save(", "notes::load", "load_all", "UserConfig::", ".exists()", ".is_file()",
-    "metadata(", "read_dir", "git_branch", "git_head", ".send(", "cli.write", "paste(", "select::copy", "load_from(", "try_recv",
+    "metadata(", "read_dir", "git_branch", "git_head", ".send(", "cli.write", "paste()", "paste_image(", "select::copy", "load_from(", "try_recv",
 ];
 
 /// Reads of a clock (CORE-1, MSG-3).
@@ -89,6 +89,13 @@ fn the_reads_of_a_clock_are_the_baseline() {
 }
 
 #[test]
+fn the_times_that_a_default_reads_are_the_baseline() {
+    // CORE-1, CORE-6: until `init` gets the time from the runtime, a default value of the state
+    // takes it from `At::default()`, which the runtime implements.
+    check("default_times", &lines_with(&code(&CORE), &["At::default()"]));
+}
+
+#[test]
 fn the_draw_functions_that_change_state_are_the_baseline() {
     // VIEW-1: a function of the view takes the app only to read it.
     check("view_takes_mut_app", &lines_with(&code(&["src/ui"]), &["&mut App"]));
@@ -112,4 +119,12 @@ fn the_keys_in_the_code_are_the_baseline() {
 fn the_methods_of_the_one_large_state_are_the_baseline() {
     // COMP-1: each component has its own `update`; the state has no method that reaches each part.
     check("app_methods", &app_methods(&code(&CORE)));
+}
+
+#[test]
+fn each_event_goes_through_update() {
+    // MSG-2: the loop gives each event to `update` as a message, and calls no handler itself.
+    let handlers = ["app.on_key(", "app.on_paste(", "app.on_mouse(", "app.on_focus(", "app.on_agent(", "app.tick()", "app.poll_find(", "app.edge_scroll("];
+    let direct = lines_with(&code(&["src/tui"]), &handlers);
+    assert!(direct.is_empty(), "the loop calls a handler of the state directly: {direct:?}");
 }

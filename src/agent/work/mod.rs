@@ -75,8 +75,8 @@ impl App {
         if v.edited {
             f.edits += 1;
         }
-        f.worked_at = Some(Local::now());
-        f.seen = Some(Snapshot { hash: state::hash(&text), text, at: Local::now() });
+        f.worked_at = Some(self.now.local);
+        f.seen = Some(Snapshot { hash: state::hash(&text), text, at: self.now.local });
         self.state.save(&self.cfg.root);
         self.mark_tree();
     }

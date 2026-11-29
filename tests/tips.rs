@@ -6,7 +6,8 @@ use common::rekey::{find, frame, screen};
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
-use zendo::app::{App, Focus};
+use zendo::app::Focus;
+use zendo::runtime::Driver as App;
 use zendo::music::{Music, Output};
 use zendo::setup::config::UserConfig;
 
@@ -119,7 +120,8 @@ fn the_status_bar_is_one_line_in_every_pane() {
     }
     a.focus = Focus::Tree;
     a.files.expand_all();
-    a.files.select_row(a.files.tree().rows().iter().position(|r| r.rel.ends_with("2026-11-18-a.md")).expect("the note in the tree"));
+    let row = a.files.tree().rows().iter().position(|r| r.rel.ends_with("2026-11-18-a.md")).expect("the note in the tree");
+    a.files.select_row(row);
     key(&mut a, KeyCode::Char('m'));
     let rows = draw(&mut a, 100, 30);
     assert_eq!(rule(&rows), 28, "a question of a file takes the line of the status bar");

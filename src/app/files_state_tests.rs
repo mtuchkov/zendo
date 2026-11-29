@@ -1,5 +1,6 @@
 //! The files without an app (ADR 0008).
 use super::*;
+use std::time::Instant;
 use crate::keys::Pane;
 use crate::docs::structure;
 use crate::docs::tree::View;
@@ -158,9 +159,9 @@ fn a_file_action_waits_for_the_popup_while_the_agent_works() {
 #[test]
 fn a_change_on_disk_shows_after_the_first_look() {
     let (root, mut f) = repo("disk");
-    assert_eq!(f.disk_due(&root), None, "the first second has no look");
+    assert_eq!(f.disk_due(&root, Instant::now()), None, "the first second has no look");
     f.look_again();
-    assert_eq!(f.disk_due(&root), Some(false));
+    assert_eq!(f.disk_due(&root, Instant::now()), Some(false));
     assert!(!f.disk_changed(), "the first look only takes the state of the folder");
     assert!(!f.disk_changed());
     std::fs::write(root.join("docs/new.md"), "# New\n").unwrap();
@@ -178,10 +179,10 @@ fn a_structure_that_does_not_parse_leaves_its_reason() {
     assert!(f.tree().view == View::Docs);
     std::fs::write(root.join(structure::FILE), "[[entry\n").unwrap();
     f.look_again();
-    assert_eq!(f.disk_due(&root), Some(true), "the file changed");
+    assert_eq!(f.disk_due(&root, Instant::now()), Some(true), "the file changed");
     assert!(matches!(f.load_structure(&root, "", false), Some(Effect::Flash(t)) if t.contains("does not parse")));
     assert!(f.structure_error().is_some());
-    assert_eq!(f.disk_due(&root), None);
+    assert_eq!(f.disk_due(&root, Instant::now()), None);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -227,7 +228,7 @@ fn the_tree_changes_through_the_files() {
     assert!(f.tree().changed.contains(Path::new("docs/a.md")));
 
     f.select_row(1);
-    let name = f.next_view();
+    let name = f.next_view(Instant::now());
     assert_eq!((name, f.tree().sel, f.tree().scroll), (f.tree().view.name(), 0, 0), "the next view starts from its first row");
     assert!(!f.filtering());
     let _ = std::fs::remove_dir_all(&root);

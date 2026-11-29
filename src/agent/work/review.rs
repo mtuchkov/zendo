@@ -50,7 +50,7 @@ pub fn parse_review(s: &str) -> (String, Vec<(usize, String)>) {
 impl App {
     /// `ctrl-r`, or the review key of the keymap: the first press waits for the second; the second asks for the review.
     pub fn review_key(&mut self) {
-        if self.work.review_chord(REVIEW_CHORD) {
+        if self.work.review_chord(REVIEW_CHORD, self.now.instant) {
             return self.review_now();
         }
         let pane = if self.mode == crate::app::Mode::Write { crate::keys::Pane::Write } else { crate::keys::Pane::Read };
@@ -96,7 +96,7 @@ impl App {
             return self.flash(format!("review failed: {why}"));
         }
         let n = lines.len();
-        self.work.show_review(Review { rel: job.rel, summary, lines, at: Local::now() });
+        self.work.show_review(Review { rel: job.rel, summary, lines, at: self.now.local });
         self.flash(format!("review ready: {n} confusing line{}", if n == 1 { "" } else { "s" }));
     }
 

@@ -18,13 +18,14 @@ fn files() -> Vec<(&'static str, &'static str)> {
 
 /// An app with the file tree open and in focus, every folder open (FILES-57), and the row of
 /// `rel` selected.
-fn in_tree(root: &std::path::Path, rel: &str) -> zendo::app::App {
+fn in_tree(root: &std::path::Path, rel: &str) -> zendo::runtime::Driver {
     let mut a = app(root);
     a.toggle_tree();
     draw(&mut a, 140, 30);
     a.focus = Focus::Tree;
     a.files.expand_all();
-    a.files.select_row(a.files.tree().rows().iter().position(|r| r.rel.ends_with(rel)).unwrap_or_else(|| panic!("{rel} in the tree")));
+    let at = a.files.tree().rows().iter().position(|r| r.rel.ends_with(rel)).unwrap_or_else(|| panic!("{rel} in the tree"));
+    a.files.select_row(at);
     a
 }
 
@@ -167,7 +168,8 @@ async fn say_marks_the_place_until_the_answer_ends() {
     let root = repo("flow-say", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    a.reader.to_row(a.frame.read_text().iter().position(|r| r.starts_with("The first")).unwrap());
+    let at = a.frame.read_text().iter().position(|r| r.starts_with("The first")).unwrap();
+    a.reader.to_row(at);
     ctrl_shift(&mut a, 's');
     assert_eq!(a.composer().input().text(), "⟦write here :3⟧ ", "a chip with the line of the mark");
     assert!(a.composer().chips()[0].context.as_deref().is_some_and(|c| c.contains("line 3")));
@@ -219,7 +221,8 @@ fn typing_past_the_column_breaks_the_line() {
     let root = repo("flow-wrap", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    a.reader.to_row(a.frame.read_text().iter().position(|r| r.starts_with("The first")).unwrap());
+    let at = a.frame.read_text().iter().position(|r| r.starts_with("The first")).unwrap();
+    a.reader.to_row(at);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     a.writer.editor_mut().end();
@@ -259,7 +262,7 @@ fn write_mode_wraps_as_read_mode_and_keeps_the_head() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-fn ctrl_shift(app: &mut zendo::app::App, c: char) {
+fn ctrl_shift(app: &mut zendo::runtime::Driver, c: char) {
     app.on_key(KeyEvent::new(KeyCode::Char(c.to_ascii_uppercase()), KeyModifiers::CONTROL | KeyModifiers::SHIFT));
 }
 
@@ -269,7 +272,8 @@ async fn say_and_add_to_chat_work_in_write_mode() {
     let root = repo("flow-write-keys", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    a.reader.to_row(a.frame.read_text().iter().position(|r| r.starts_with("The first")).unwrap());
+    let at = a.frame.read_text().iter().position(|r| r.starts_with("The first")).unwrap();
+    a.reader.to_row(at);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     ctrl_shift(&mut a, 's');

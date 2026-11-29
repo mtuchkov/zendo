@@ -4,7 +4,8 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::app::{App, Focus};
+use zendo::app::Focus;
+use zendo::runtime::Driver as App;
 
 fn files() -> Vec<(&'static str, &'static str)> {
     vec![("docs/notes/2026-11-17-a.md", "# A\n"), ("docs/adr/0001-x.md", "# X\n"), ("docs/guides/howto.md", "# How\n")]

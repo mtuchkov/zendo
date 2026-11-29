@@ -8,7 +8,8 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::agent::Event;
-use zendo::app::{App, session_key};
+use zendo::app::session_key;
+use zendo::runtime::Driver as App;
 use zendo::music::{Music, Output, State};
 use zendo::setup::config::UserConfig;
 

@@ -9,7 +9,7 @@ use super::*;
 pub const EXTERNAL_QUESTION: &str = "The next undo takes back a change of the file from outside zendo: the agent, git or another editor. Undo it? n keeps it and undoes your change before it; esc does nothing.";
 
 impl App {
-    pub fn on_key(&mut self, k: KeyEvent) {
+    pub(crate) fn on_key(&mut self, k: KeyEvent) {
         if self.background_quit_key(&k) {
             return;
         }
@@ -17,12 +17,12 @@ impl App {
         self.commit_edits();
     }
 
-    pub fn on_paste(&mut self, s: String) {
+    pub(crate) fn on_paste(&mut self, s: String) {
         self.paste_in(s);
         self.commit_edits();
     }
 
-    pub fn on_mouse(&mut self, m: MouseEvent) {
+    pub(crate) fn on_mouse(&mut self, m: MouseEvent) {
         self.mouse_in(m);
         self.commit_edits();
     }

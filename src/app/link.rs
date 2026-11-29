@@ -122,8 +122,8 @@ impl AgentLink {
     }
 
     /// zendo asks for the name of session `id` now, at a conversation of `size`.
-    pub fn ask_name(&mut self, id: &str, size: usize) {
-        self.asked.insert(id.to_string(), Asked { size, at: Instant::now() });
+    pub fn ask_name(&mut self, id: &str, size: usize, now: Instant) {
+        self.asked.insert(id.to_string(), Asked { size, at: now });
     }
 
     /// The light model that `find` gave: it counts after a check of the `claude` login on a thread,

@@ -7,7 +7,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::app::{App, BoardLink, Focus, Item, session_key};
+use zendo::app::{BoardLink, Focus, Item, session_key};
+use zendo::runtime::Driver as App;
 use zendo::board::tools::{Ctx, call};
 
 /// The folder of the board of a test: an interrupted earlier run leaves nothing behind.

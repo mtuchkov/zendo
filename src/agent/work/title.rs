@@ -107,7 +107,7 @@ impl App {
     fn send_title(&mut self, job: TitleJob, rel: String, text: String) -> bool {
         let prompt = META_PROMPT
             .replace("{{PARTS}}", "TITLE: <the title>\n")
-            .replace("{{TODAY}}", &Local::now().format("%Y-%m-%d").to_string())
+            .replace("{{TODAY}}", &self.now.local.format("%Y-%m-%d").to_string())
             .replace("{{FILE}}", &rel)
             .replace("{{TEXT}}", &text);
         if self.link.api().is_some() {
@@ -192,7 +192,7 @@ impl App {
         }
         self.save();
         if let Some(target) = self.writer.path().cloned().and_then(|p| self.name_by_title(&p, title)) {
-            self.writer.saved(target);
+            self.writer.saved(target, self.now.local);
         }
     }
 
@@ -222,7 +222,7 @@ impl App {
     fn name_by_title(&mut self, path: &Path, title: &str) -> Option<PathBuf> {
         let dir = path.parent()?.to_path_buf();
         let stem = path.file_stem()?.to_string_lossy().into_owned();
-        let date = stem.get(..10).and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()).unwrap_or_else(|| Local::now().date_naive());
+        let date = stem.get(..10).and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()).unwrap_or_else(|| self.now.today());
         let slug = Some(notes::slug(title)).filter(|s| !s.is_empty()).unwrap_or_else(|| "note".to_string());
         let want = dir.join(format!("{}-{slug}.md", date.format("%Y-%m-%d")));
         if want == path {

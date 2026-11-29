@@ -45,7 +45,7 @@ impl App {
     /// The agent asks: the question goes into its thread, and the user who does not see the
     /// session hears the bell and sees the blink (ACT-4, ACT-11).
     pub(crate) fn on_question(&mut self, key: String, request: u64, questions: Vec<Question>) {
-        self.thread(&key).push(Item::Question(Box::new(Ask::new(request, questions))));
+        self.add_item(&key, Item::Question(Box::new(Ask::new(request, questions))));
         if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
             self.turn_ended(n);
         }
@@ -87,7 +87,7 @@ impl App {
         a.done = true;
         let (request, picks) = (a.request, a.picks.clone());
         if !self.board_reply(request, Some(&picks)) {
-            self.link.send(Cmd::Reply { request, picks: Some(picks) });
+            self.link.send(agent::Cmd::Reply { request, picks: Some(picks) });
         }
         true
     }
@@ -98,7 +98,7 @@ impl App {
             a.done = true;
             let request = a.request;
             if !self.board_reply(request, None) {
-                self.link.send(Cmd::Reply { request, picks: None });
+                self.link.send(agent::Cmd::Reply { request, picks: None });
             }
         }
     }

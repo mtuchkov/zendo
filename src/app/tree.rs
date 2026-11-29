@@ -37,7 +37,7 @@ impl App {
     }
 
     pub fn toggle_tree_filter(&mut self) {
-        self.state.tree_view = self.files.next_view().to_string();
+        self.state.tree_view = self.files.next_view(self.now.instant).to_string();
         self.state.save(&self.cfg.root);
         self.scan_tree();
         self.files.reveal_current();
@@ -46,8 +46,11 @@ impl App {
     /// Wait until the walk of the text files and git end, and take their rows: for tests (FILES-79,
     /// ADR 0009).
     pub fn settle_tree(&mut self) {
-        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
-        while (self.files.tree().walking() || self.files.tree().scanning()) && std::time::Instant::now() < until {
+        // At most 4000 waits of 5 ms: twenty seconds.
+        for _ in 0..4000 {
+            if !(self.files.tree().walking() || self.files.tree().scanning()) {
+                break;
+            }
             std::thread::sleep(std::time::Duration::from_millis(5));
             self.files.poll_tree();
         }

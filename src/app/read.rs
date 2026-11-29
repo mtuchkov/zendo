@@ -22,7 +22,7 @@ impl App {
         }
         let before = self.reader.cursor();
         self.read_action(act, page);
-        self.reader.soft_stop(self.frame.read_text(), act, before);
+        self.reader.soft_stop(self.frame.read_text(), act, before, self.now.instant);
     }
 
     fn read_action(&mut self, act: &str, page: isize) {

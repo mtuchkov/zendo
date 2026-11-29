@@ -48,7 +48,7 @@ pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>
                 out.extend(lines);
             }
             Item::Tools { uses, started, took } => {
-                let (lines, rows) = super::steps::tool_lines(app, uses, took.unwrap_or_else(|| started.elapsed()), dim, w);
+                let (lines, rows) = super::steps::tool_lines(app, uses, took.unwrap_or_else(|| app.now.since(*started)), dim, w);
                 steps.extend(rows.into_iter().map(|(r, u)| (r + out.len(), i, u)));
                 out.extend(lines);
             }
@@ -60,7 +60,7 @@ pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>
         out.push(Line::raw(""));
     }
     if let Some(start) = th.busy {
-        out.push(Line::styled(super::steps::status_line(th, start), dim));
+        out.push(Line::styled(super::steps::status_line(th, start, app.now), dim));
     }
     for q in &th.queue {
         out.extend(markdown::wrap(vec![Span::styled(format!("queued › {}", with_labels(question_of(&q.question))), dim)], w, "", "         "));

@@ -70,13 +70,14 @@ fn a_recap_waits_in_the_queue_or_in_the_job() {
 #[test]
 fn automatic_recaps_wait_for_an_idle_user_and_have_a_limit() {
     let mut w = Work::default();
-    assert!(!w.auto_allowed(), "a key came now");
-    w.input_at(Instant::now() - IDLE - Duration::from_secs(1));
-    assert!(w.auto_allowed());
-    (0..AUTO_PER_HOUR).for_each(|_| w.count_auto());
-    assert!(!w.auto_allowed(), "the hour is full");
-    w.input_now();
-    assert!(!w.auto_allowed());
+    let now = Instant::now();
+    assert!(!w.auto_allowed(now), "a key came now");
+    w.input_at(now - IDLE - Duration::from_secs(1));
+    assert!(w.auto_allowed(now));
+    (0..AUTO_PER_HOUR).for_each(|_| w.count_auto(now));
+    assert!(!w.auto_allowed(now), "the hour is full");
+    w.input_now(now);
+    assert!(!w.auto_allowed(now));
 }
 
 // ADR 0008: the second press of the review key within the chord asks; one review of a file waits
@@ -84,9 +85,10 @@ fn automatic_recaps_wait_for_an_idle_user_and_have_a_limit() {
 #[test]
 fn a_review_needs_two_presses_and_goes_with_its_file() {
     let mut w = Work::default();
-    assert!(!w.review_chord(Duration::from_secs(2)), "the first press waits");
-    assert!(w.review_chord(Duration::from_secs(2)));
-    assert!(!w.review_chord(Duration::ZERO) && !w.review_chord(Duration::ZERO), "too late: a first press again");
+    let now = Instant::now();
+    assert!(!w.review_chord(Duration::from_secs(2), now), "the first press waits");
+    assert!(w.review_chord(Duration::from_secs(2), now));
+    assert!(!w.review_chord(Duration::ZERO, now) && !w.review_chord(Duration::ZERO, now), "too late: a first press again");
     assert!(w.ask_review("a.md".into()) && !w.ask_review("a.md".into()));
     assert!(w.review_waits("a.md"));
     assert_eq!((w.next_review().as_deref(), w.next_review()), (Some("a.md"), None));

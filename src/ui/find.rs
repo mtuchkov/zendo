@@ -101,7 +101,7 @@ fn snippet_line(s: &crate::docs::grep::Snippet, t: &Theme) -> Line<'static> {
 /// A row: the title, the path, and when the user opened the file (FIND-5).
 fn item_row(app: &App, t: &Theme, item: &FindItem, sel: bool, w: usize) -> Line<'static> {
     let path = app.rel(&item.path);
-    let when = item.at.map(when_label).unwrap_or_default();
+    let when = item.at.map(|at| when_label(at, app.now.today())).unwrap_or_default();
     let pad = w.saturating_sub(item.title.width() + path.width() + when.width() + 8);
     let line = Line::from(vec![
         Span::styled(if sel { "  › " } else { "    " }, Style::new().fg(t.acc)),
@@ -114,8 +114,8 @@ fn item_row(app: &App, t: &Theme, item: &FindItem, sel: bool, w: usize) -> Line<
 }
 
 /// The time today, the day this week, the date before.
-fn when_label(at: chrono::DateTime<Local>) -> String {
-    let days = (Local::now().date_naive() - at.date_naive()).num_days();
+fn when_label(at: chrono::DateTime<Local>, today: chrono::NaiveDate) -> String {
+    let days = (today - at.date_naive()).num_days();
     let fmt = match days {
         0 => "%H:%M",
         1..=6 => "%a",

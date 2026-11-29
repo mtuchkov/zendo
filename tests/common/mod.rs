@@ -9,7 +9,8 @@ use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::app::{App, Config};
+use zendo::app::Config;
+use zendo::runtime::Driver as App;
 
 /// Make `dir` a git repository as git sees one, with no program: a `.git` folder with `HEAD`,
 /// `objects` and `refs` (ZENDO-8).

@@ -167,7 +167,7 @@ impl App {
         }
         self.pointer.copy(text);
         if pane == Pane::Write && act == "cut" {
-            self.writer.touch();
+            self.writer.touch(self.now.instant);
         }
         self.did(Pane::Selected, act);
         true

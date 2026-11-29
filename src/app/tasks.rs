@@ -45,7 +45,7 @@ impl App {
         let e = self.writer.editor_mut();
         e.lines[line] = toggle_task(&e.lines[line]).unwrap_or_default();
         e.dirty = true;
-        self.writer.touch();
+        self.writer.touch(self.now.instant);
         true
     }
 }

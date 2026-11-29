@@ -71,8 +71,8 @@ impl App {
             }
         for rel in rels {
             let f = self.state.files.get(&rel);
-            let worked = f.and_then(|f| f.worked_at).filter(|t| Local::now() - *t < week);
-            let when = if here.as_deref() == Some(rel.as_str()) { Some(Local::now()) } else { worked };
+            let worked = f.and_then(|f| f.worked_at).filter(|t| self.now.local - *t < week);
+            let when = if here.as_deref() == Some(rel.as_str()) { Some(self.now.local) } else { worked };
             let Some(when) = when else { continue };
             let Ok(body) = std::fs::read_to_string(self.cfg.root.join(&rel)) else { continue };
             let fresh = f.and_then(|f| f.recap.as_ref()).is_some_and(|r| r.of_hash == state::hash(&body));
@@ -106,12 +106,12 @@ impl App {
         let (rel, auto) = if let Some(r) = self.work.next_recap() {
             (r, false)
         } else {
-            if !self.work.auto_allowed() {
+            if !self.work.auto_allowed(self.now.instant) {
                 return;
             }
             match self.next_auto() {
                 Some(r) => {
-                    self.work.count_auto();
+                    self.work.count_auto(self.now.instant);
                     (r, true)
                 }
                 None => return,
@@ -164,7 +164,7 @@ impl App {
             return;
         }
         let rel = job.rel.clone();
-        self.state.file(&rel).recap = Some(Recap { text, of_hash: job.hash, of_text: job.text, at: Local::now(), auto: job.auto });
+        self.state.file(&rel).recap = Some(Recap { text, of_hash: job.hash, of_text: job.text, at: self.now.local, auto: job.auto });
         self.state.save(&self.cfg.root);
         let title = self.files.notes().iter().find(|n| self.rel(&n.path) == rel).map(|n| n.title.clone()).unwrap_or(rel);
         self.flash(format!("recap ready: {title}"));

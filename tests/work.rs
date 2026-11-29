@@ -1,6 +1,7 @@
 //! Visits, delta and recaps through the app, with the mock agent and no terminal.
 
-use zendo::app::{App, Config, ENGAGED, Mode};
+use zendo::app::{Config, ENGAGED, Mode};
+use zendo::runtime::Driver as App;
 use zendo::docs::delta;
 use std::time::{Duration, Instant};
 

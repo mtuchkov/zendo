@@ -84,7 +84,7 @@ impl App {
         self.cli_messages();
         for n in self.cli.tick().into_iter().filter(|n| *n < SESSIONS) {
             let key = session_key(n);
-            self.link.send(Cmd::Forget { key: key.clone() });
+            self.link.send(agent::Cmd::Forget { key: key.clone() });
             self.threads.remove(&key);
             if self.threads.shown() && self.active() == n {
                 self.open_session();
@@ -102,21 +102,22 @@ impl App {
                 self.claude_session_started(n, id, clear);
                 continue;
             }
+            let now = self.now.instant;
             let t = self.thread(&session_key(n));
             match m {
                 Message::Prompt(p) => match t.sent_to_cli.iter().position(|s| *s == plain(&p)) {
                     Some(i) => drop(t.sent_to_cli.remove(i)),
-                    None => t.push(Item::User(plain(&p))),
+                    None => t.push(Item::User(plain(&p)), now),
                 },
                 Message::Answer(a) => {
-                    t.push(Item::Agent(a));
+                    t.push(Item::Agent(a), now);
                     self.board_turn_ended(n);
                 }
-                Message::Text(a) => t.push(Item::Agent(a)),
+                Message::Text(a) => t.push(Item::Agent(a), now),
                 // The tool calls between two texts are one item, as the tools of the agent (CLIMSG-9).
                 Message::Tool { id, title, kind } => match t.items.last_mut() {
                     Some(Item::Tools { uses, .. }) => uses.push(cli_tool(id, title, kind)),
-                    _ => t.push(Item::Tools { uses: vec![cli_tool(id, title, kind)], started: Instant::now(), took: None }),
+                    _ => t.push(Item::Tools { uses: vec![cli_tool(id, title, kind)], started: now, took: None }, now),
                 },
                 Message::Session { .. } => {}
             }
@@ -148,11 +149,11 @@ impl App {
         self.cli.write(n, &keys::paste(&body, bracketed));
         self.cli.write(n, b"\r");
         self.board_user_asked();
-        let key = self.key();
+        let (key, now) = (self.key(), self.now.instant);
         let t = self.thread(&key);
         t.sent_to_cli.push(sent);
-        t.push(Item::User(shown));
-        t.push(Item::Info("sent to Claude Code; it queues the message while it works".into()));
+        t.push(Item::User(shown), now);
+        t.push(Item::Info("sent to Claude Code; it queues the message while it works".into()), now);
         self.threads.to_end();
         self.save_drafts();
     }
@@ -165,7 +166,7 @@ impl App {
         }
         let shows = self.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();
         let key = self.key();
-        self.thread(&key).push(Item::Info(format!("this agent session is open in Claude Code{shows}")));
+        self.add_item(&key, Item::Info(format!("this agent session is open in Claude Code{shows}")));
         true
     }
 
@@ -185,12 +186,12 @@ impl App {
         if !self.cli.any_running() {
             return self.quit_now();
         }
-        if self.cli.quit_asked.is_some_and(|t| t.elapsed() < QUIT_AGAIN) {
+        if self.cli.quit_asked.is_some_and(|t| self.now.since(t) < QUIT_AGAIN) {
             self.cli.stop_all();
             return self.quit_now();
         }
         self.quit = false;
-        self.cli.quit_asked = Some(Instant::now());
+        self.cli.quit_asked = Some(self.now.instant);
         let n = self.cli.count();
         let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
         self.flash(format!("{n} Claude Code session{s} or terminal command{s} {run}: quit again to stop {them}"));

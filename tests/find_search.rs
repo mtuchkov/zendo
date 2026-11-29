@@ -6,7 +6,8 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::Path;
 use std::time::Instant;
-use zendo::app::{App, FindMode};
+use zendo::app::FindMode;
+use zendo::runtime::Driver as App;
 
 fn alt(a: &mut App, c: char) {
     a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));

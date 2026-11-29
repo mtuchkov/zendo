@@ -18,7 +18,7 @@ impl App {
             return self.composer_mut().scroll_view(by);
         }
         if !matches!(m.kind, MouseEventKind::Moved) {
-            self.work.input_now();
+            self.work.input_now(self.now.instant);
             self.tab_run.end();
         }
         // The tip menu and the key float take the mouse: only their buttons count (TIPS-3,
@@ -225,7 +225,7 @@ impl App {
     /// The wheel scrolls the pane under the pointer.
     fn wheel(&mut self, x: u16, y: u16, up: bool) {
         self.pointer.clear();
-        let n = self.pointer.scroll_step(Instant::now());
+        let n = self.pointer.scroll_step(self.now.instant);
         let ni = n as isize;
         if self.frame.tree_rows().iter().any(|(r, _)| r.contains(ratatui::layout::Position::new(x, y))) {
             self.files.scroll_tree(up, n);

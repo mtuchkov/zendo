@@ -7,7 +7,7 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::app::App;
+use zendo::runtime::Driver as App;
 use zendo::keys::Pane;
 use zendo::responsiveness::Responsiveness;
 use zendo::telemetry::Telemetry;
@@ -78,7 +78,8 @@ async fn an_action_waits_for_the_work_that_it_started() {
     assert!(waits(&a, Pane::Global, "toggle_tree").is_empty(), "the screen shows the turn, the answer is not there");
     // The note moves while the agent answers: the thread moves to the new key, the answer is the same.
     let key = format!("{key}-moved");
-    a.threads.rename(&a.key(), key.clone());
+    let old = a.key();
+    a.threads.rename(&old, key.clone());
     a.drawn_at(t0 + Duration::from_millis(20));
     assert!(waits(&a, Pane::Global, "toggle_tree").is_empty(), "the move does not end the wait");
     a.thread(&key).busy = None;

@@ -35,7 +35,7 @@ impl App {
             return true;
         }
         self.track_recent();
-        self.work.input_now();
+        self.work.input_now(self.now.instant);
         self.tab_run.key();
         // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
         if self.keys.local(crate::keys::Pane::Chat, k) != Some("insert_output") {

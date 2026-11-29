@@ -5,7 +5,8 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
-use zendo::app::{App, Focus, Mode};
+use zendo::app::{Focus, Mode};
+use zendo::runtime::Driver as App;
 
 const A: &str = "docs/a.md";
 const BODY: &str = "# Alpha\n\nFirst line of para\nsecond line of para\n\n- item one\n- item two\n\nThis is a very long line that should wrap around the narrow column for sure because it is long enough.\n";
@@ -36,8 +37,8 @@ fn row(a: &App, text: &str) -> usize {
 fn select_and_find(a: &mut App, from: usize, to: usize) {
     a.reader.place(from, 0);
     a.reader.select();
-    a.reader
-        .place(to, a.frame.read_text()[to].trim_end().chars().count() - 1);
+    let end = a.frame.read_text()[to].trim_end().chars().count() - 1;
+    a.reader.place(to, end);
     key(a, KeyCode::Char('/'));
     // The search in the text runs on the worker (ADR 0017).
     a.settle_find();

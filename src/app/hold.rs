@@ -26,7 +26,7 @@ impl App {
     /// `ctrl-o` while the chat of agent session `n` answers: the session view waits (HANDOFF-1,
     /// HANDOFF-2).
     pub fn hold_cli(&mut self, n: usize) {
-        self.hold = Some(Hold { n, pressed: Instant::now(), stopped: None });
+        self.hold = Some(Hold { n, pressed: self.now.instant, stopped: None });
     }
 
     /// A key in the waiting view: `ctrl-o`, the leave key, the keys of the sessions and the
@@ -52,12 +52,12 @@ impl App {
     /// the first (HANDOFF-4).
     fn hold_again(&mut self) {
         let Some(h) = self.hold.as_mut().filter(|h| h.stopped.is_none()) else { return };
-        if h.pressed.elapsed() > HOLD_AGAIN {
-            h.pressed = Instant::now();
+        if self.now.since(h.pressed) > HOLD_AGAIN {
+            h.pressed = self.now.instant;
             return;
         }
-        h.stopped = Some(Instant::now());
-        self.link.send(Cmd::Cancel { key: session_key(h.n) });
+        h.stopped = Some(self.now.instant);
+        self.link.send(agent::Cmd::Cancel { key: session_key(h.n) });
     }
 
     /// The waiting view is on the thread `key`.
@@ -75,12 +75,13 @@ impl App {
 
     /// Each tick: a stopped turn that did not end within 5 s; Claude Code starts anyway (HANDOFF-6).
     pub(crate) fn hold_tick(&mut self) {
-        let Some(h) = self.hold.filter(|h| h.stopped.is_some_and(|t| t.elapsed() > HOLD_AGAIN)) else { return };
+        let Some(h) = self.hold.filter(|h| h.stopped.is_some_and(|t| self.now.since(t) > HOLD_AGAIN)) else { return };
+        let now = self.now.instant;
         let t = self.thread(&session_key(h.n));
         t.busy = None;
         t.thinking = false;
         t.dropped = true;
-        t.push(Item::Info("stopped".into()));
+        t.push(Item::Info("stopped".into()), now);
         self.hold_turn_ended(&session_key(h.n));
         self.flash("the turn did not stop within 5 s: Claude Code started anyway");
     }

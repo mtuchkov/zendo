@@ -36,9 +36,9 @@ impl Attention {
     }
 
     /// Start the blink of slot `n`; a blink that runs keeps its start.
-    pub fn start(&mut self, n: usize) {
+    pub fn start(&mut self, n: usize, now: Instant) {
         if let Some(b) = self.blink.get_mut(n) {
-            b.get_or_insert_with(Instant::now);
+            b.get_or_insert(now);
         }
     }
 
@@ -83,7 +83,7 @@ impl App {
 
     /// The pulse of the button of slot `n`, 0 to 1, while it blinks (ATTN-3).
     pub fn blink(&self, n: usize) -> Option<f32> {
-        let now = self.attention.clock.unwrap_or_else(Instant::now);
+        let now = self.attention.clock.unwrap_or(self.now.instant);
         self.attention.since(n).map(|t| crate::ui::theme::pulse(now.saturating_duration_since(t)))
     }
 
@@ -97,7 +97,7 @@ impl App {
         if self.attention.sound && !self.music.chime() {
             self.attention.bells += 1;
         }
-        self.attention.start(n);
+        self.attention.start(n, self.now.instant);
     }
 
     /// The end of an answer in the chat of an agent session. An answer that the user stopped, or
@@ -122,7 +122,7 @@ impl App {
     /// The terminal got or lost the focus (ATTN-11); the music pauses without it (LOFI-15).
     /// The terminal gets or loses the focus. Back in write mode, zendo looks at the file at once:
     /// a change outside zendo goes into the loglet (UNDO-15).
-    pub fn on_focus(&mut self, focused: bool) {
+    pub(crate) fn on_focus(&mut self, focused: bool) {
         self.attention.focused = focused;
         self.music.focus(focused);
         if focused && self.mode == Mode::Write {

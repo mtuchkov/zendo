@@ -87,7 +87,8 @@ impl App {
     /// A click on a chip of the chat input; the second one of a double-click opens it.
     pub(crate) fn click_chip(&mut self, label: String) {
         self.focus = Focus::Claude;
-        if self.composer_mut().double_click(&label, Instant::now()) {
+        let now = self.now.instant;
+        if self.composer_mut().double_click(&label, now) {
             self.open_chip(&label);
         }
     }
@@ -95,7 +96,8 @@ impl App {
     /// A click on a chip of a message in the transcript; the second one of a double-click opens it
     /// (CLAUDE-63).
     pub(crate) fn click_message_chip(&mut self, content: String) {
-        if self.composer_mut().double_click(&content, Instant::now()) {
+        let now = self.now.instant;
+        if self.composer_mut().double_click(&content, now) {
             self.open_message_chip(&content);
         }
     }

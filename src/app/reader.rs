@@ -182,9 +182,9 @@ impl Reader {
 
     /// A selection in a table: the cursor stops at the edge of its cell, and two quick presses go
     /// on to the next cell (PANES-42). `before` is the cursor before the key `act`.
-    pub fn soft_stop(&mut self, text: &[String], act: &str, before: Pos) {
+    pub fn soft_stop(&mut self, text: &[String], act: &str, before: Pos, now: Instant) {
         let (Some(dir), Some(anchor)) = (Dir::of(act), self.anchor) else { return };
-        (self.row, self.col) = self.stop.step(text, anchor, before, self.cursor(), dir, Instant::now());
+        (self.row, self.col) = self.stop.step(text, anchor, before, self.cursor(), dir, now);
         if dir.horizontal() {
             self.want = self.col;
         }

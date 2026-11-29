@@ -4,7 +4,8 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::app::{App, CHAT_KEY, Focus, Item};
+use zendo::app::{CHAT_KEY, Focus, Item};
+use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/2026-11-12-a.md";
 const B: &str = "docs/notes/2026-11-12-b.md";
@@ -183,7 +184,8 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     draw(&mut a, 140, 30);
-    a.reader.to_row(a.frame.read_text().iter().position(|r| r.contains("one")).unwrap());
+    let at = a.frame.read_text().iter().position(|r| r.contains("one")).unwrap();
+    a.reader.to_row(at);
     a.on_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::ALT));
     assert_eq!(a.composer().input().text(), "⟦write here :3⟧ ");
     key(&mut a, KeyCode::Enter);
@@ -412,7 +414,8 @@ async fn marks_in_a_pasted_or_added_text_are_escaped() {
     assert!(a.composer().chips().is_empty() && zendo::app::chips::chip_ranges(&a.composer().input().text()).is_empty(), "an escaped mark is no chip");
     a.focus = Focus::Note;
     draw(&mut a, 120, 30);
-    a.reader.to_row(a.frame.read_text().iter().position(|r| r.starts_with("The ")).unwrap());
+    let at = a.frame.read_text().iter().position(|r| r.starts_with("The ")).unwrap();
+    a.reader.to_row(at);
     a.on_key(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::ALT));
     let chip = a.composer().chips().last().cloned().expect("a chip of the line");
     assert!(chip.context.as_deref().is_some_and(|c| c.contains("> The \\⟦y\\⟧ mark")), "{chip:?}");

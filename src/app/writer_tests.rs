@@ -11,7 +11,7 @@ fn a_new_note_has_no_file_until_the_save() {
     assert_eq!((w.editor().text().as_str(), w.editor().row, w.editor().col), ("# \n\n", 2, 0));
     w.editor_mut().type_str("Plan");
     assert!(w.editor().dirty && w.saved_at().is_none());
-    w.saved("/r/docs/plan.md".into());
+    w.saved("/r/docs/plan.md".into(), chrono::Local::now());
     assert!(!w.editor().dirty && w.saved_at().is_some());
     assert_eq!(w.file(), Some(Path::new("/r/docs/plan.md")));
     w.not_saved();
@@ -33,10 +33,11 @@ fn write_mode_on_a_file_takes_its_text() {
 #[test]
 fn the_time_since_the_last_edit_counts_from_the_touch() {
     let mut w = Writer::default();
-    w.edited_at(Instant::now() - Duration::from_secs(5));
-    assert!(w.idle() >= Duration::from_secs(5));
-    w.touch();
-    assert!(w.idle() < Duration::from_secs(1));
+    let now = Instant::now();
+    w.edited_at(now - Duration::from_secs(5));
+    assert!(w.idle(now) >= Duration::from_secs(5));
+    w.touch(now);
+    assert!(w.idle(now) < Duration::from_secs(1));
 }
 
 // ADR 0008, FLOAT-1, FLOAT-17: the float and the screen behind it swap their drafts, and swap back.

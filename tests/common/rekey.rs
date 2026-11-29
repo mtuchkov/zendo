@@ -3,7 +3,7 @@
 use super::*;
 pub use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-pub use zendo::app::App;
+pub use zendo::runtime::Driver as App;
 
 /// An app with its config in the repository, a keymap file with a comment, and the music question
 /// answered.

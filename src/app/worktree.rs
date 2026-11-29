@@ -69,17 +69,17 @@ impl App {
     pub fn worktree_recap_tick(&mut self) {
         let ready = self.state.tree && self.files.tree().view.is_worktree() && self.work.free() && self.link.ready() && !self.cfg.offline;
         let Some(wt) = self.files.tree().worktree.clone().filter(|_| ready) else { return };
-        if self.files.worktree.recap_check.is_some_and(|t| t.elapsed() < RECAP_EVERY) {
+        if self.files.worktree.recap_check.is_some_and(|t| self.now.since(t) < RECAP_EVERY) {
             return;
         }
-        self.files.worktree.recap_check = Some(Instant::now());
+        self.files.worktree.recap_check = Some(self.now.instant);
         let diff = worktree::diff(&self.cfg.root.join(&wt), DIFF_MAX);
         let rel = wt.display().to_string();
         let hash = state::hash(&diff);
         let fresh = self.state.files.get(&rel).and_then(|f| f.recap.as_ref()).is_some_and(|r| r.of_hash == hash);
         let Some(a) = self.link.handle().filter(|_| !fresh && !diff.trim().is_empty()) else { return };
         let text = format!("{PROMPT}Worktree: {rel}\n--- the changes against the merge base with main ---\n{diff}\n");
-        a.send(Cmd::Prompt { key: format!("{RECAP_PREFIX}{rel}"), known: None, text, attach: vec![] });
+        a.send(agent::Cmd::Prompt { key: format!("{RECAP_PREFIX}{rel}"), known: None, text, attach: vec![] });
         self.work.start(RecapJob { rel, hash, text: String::new(), buf: String::new(), auto: true, failed: None, meta: None, review: false, name: None, title: None });
     }
 }
