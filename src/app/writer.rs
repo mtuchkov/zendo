@@ -1,6 +1,6 @@
 //! Write mode: the draft in the editor, the new note in a float, the mark of "say it here", and the
 //! files that wait for a title or front matter (ADR 0008). The writer does not see the app.
-use super::{Float, Say};
+use super::{At, Float, Say};
 use crate::agent::work::TitleJob;
 use crate::text::editor::Editor;
 use chrono::{DateTime, Local};
@@ -22,7 +22,7 @@ pub struct Draft {
 impl Draft {
     /// An empty editor, as before write mode.
     fn empty() -> Self {
-        Self { editor: document(""), path: None, last_edit: Instant::now(), saved_at: None, asks_external: false }
+        Self { editor: document(""), path: None, last_edit: At::default().instant, saved_at: None, asks_external: false }
     }
 
     /// A new note: an empty title line, the cursor on the first line of the body (FLOAT-17).
@@ -119,9 +119,9 @@ impl Writer {
     }
 
     /// The text is on disk in `path`.
-    pub fn saved(&mut self, path: PathBuf) {
+    pub fn saved(&mut self, path: PathBuf, at: chrono::DateTime<Local>) {
         self.draft.editor.dirty = false;
-        self.draft.saved_at = Some(Local::now());
+        self.draft.saved_at = Some(at);
         self.draft.path = Some(path);
     }
 
@@ -139,8 +139,8 @@ impl Writer {
     }
 
     /// A key changed the text now.
-    pub fn touch(&mut self) {
-        self.draft.last_edit = Instant::now();
+    pub fn touch(&mut self, now: Instant) {
+        self.draft.last_edit = now;
     }
 
     /// The last edit was at `at`.
@@ -149,8 +149,8 @@ impl Writer {
     }
 
     /// The time since the last edit.
-    pub fn idle(&self) -> Duration {
-        self.draft.last_edit.elapsed()
+    pub fn idle(&self, now: Instant) -> Duration {
+        now.saturating_duration_since(self.draft.last_edit)
     }
 
     /// The float and the screen behind it swap their drafts.

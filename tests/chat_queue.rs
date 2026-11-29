@@ -3,7 +3,8 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::KeyCode;
-use zendo::app::{App, CHAT_KEY, Focus, Item};
+use zendo::app::{CHAT_KEY, Focus, Item};
+use zendo::runtime::Driver as App;
 
 fn users(a: &App) -> usize {
     a.threads.get(CHAT_KEY).map_or(0, |t| t.items.iter().filter(|i| matches!(i, Item::User(_))).count())

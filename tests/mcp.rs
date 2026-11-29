@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Command as Process, Stdio};
 use std::time::{Duration, Instant};
-use zendo::app::{App, Focus, session_key};
+use zendo::app::{Focus, session_key};
+use zendo::runtime::Driver as App;
 use zendo::session::Command;
 
 /// The answers of the server that `program args` starts, to an initialize and a call of `session`.

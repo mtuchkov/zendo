@@ -5,7 +5,8 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::time::{Duration, Instant};
-use zendo::app::{App, Focus};
+use zendo::app::Focus;
+use zendo::runtime::Driver as App;
 use zendo::session::shell;
 
 const W: u16 = 160;

@@ -6,7 +6,8 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::crossterm::event::KeyEvent;
 use std::path::{Path, PathBuf};
-use zendo::app::{App, Focus, Item, Mode, session_key, spec_question};
+use zendo::app::{Focus, Item, Mode, session_key, spec_question};
+use zendo::runtime::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-17-tea.md";
 const DESIGN: &str = "docs/design.md";

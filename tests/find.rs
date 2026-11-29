@@ -6,7 +6,8 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
-use zendo::app::{App, FilePrompt, Focus, Mode};
+use zendo::app::{FilePrompt, Focus, Mode};
+use zendo::runtime::Driver as App;
 
 const A: &str = "docs/a.md";
 const B: &str = "docs/b.md";

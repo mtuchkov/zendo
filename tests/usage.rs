@@ -7,7 +7,7 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-use zendo::app::App;
+use zendo::runtime::Driver as App;
 use zendo::keys::Pane;
 use zendo::responsiveness::Responsiveness;
 use zendo::telemetry::{Telemetry, Trigger};

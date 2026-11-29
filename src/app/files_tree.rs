@@ -5,6 +5,7 @@ use crate::docs::notes::Note;
 use crate::docs::tree::{Kind, Row, Tree, View, worktree};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 /// How long the hint of the view strip shows after `v` (FILES-74).
 const VIEW_HINT: std::time::Duration = std::time::Duration::from_millis(2500);
@@ -24,7 +25,7 @@ impl Files {
         self.tree.notes = notes;
         self.tree.worktree = worktree;
         self.tree.scan(root);
-        self.fill_notes_view();
+        self.fill_notes_view(self.today);
     }
 
     /// The active agent session works in the main checkout (SESSIONS-23).
@@ -43,8 +44,7 @@ impl Files {
 
     /// The rows of the Notes view: the notes of the notes folder by age, under the heads Today,
     /// This week and Older (FILES-69).
-    pub(super) fn fill_notes_view(&mut self) {
-        let today = chrono::Local::now().date_naive();
+    pub(super) fn fill_notes_view(&mut self, today: chrono::NaiveDate) {
         let head = |n: &Note| match (today - n.modified.date_naive()).num_days() {
             0 => "TODAY",
             1..=6 => "THIS WEEK",
@@ -95,9 +95,9 @@ impl Files {
 
     /// `v`: the next view of the tree, from its first row, and the hint of the strip for 2.5 s
     /// (FILES-4, FILES-74). Gives the name that the state keeps.
-    pub fn next_view(&mut self) -> &'static str {
+    pub fn next_view(&mut self, now: Instant) -> &'static str {
         self.tree.next_view();
-        self.tree.hint_until = Some(std::time::Instant::now() + VIEW_HINT);
+        self.tree.hint_until = Some(now + VIEW_HINT);
         (self.tree.sel, self.tree.scroll) = (0, 0);
         self.tree.view.name()
     }
@@ -111,8 +111,8 @@ impl Files {
     }
 
     /// The hint of the strip shows now (FILES-74).
-    pub fn view_hint(&self) -> bool {
-        self.tree.hint_until.is_some_and(|t| std::time::Instant::now() < t)
+    pub fn view_hint(&self, now: Instant) -> bool {
+        self.tree.hint_until.is_some_and(|t| now < t)
     }
 
     /// After a change of the view: the selection is on a row that can have it.

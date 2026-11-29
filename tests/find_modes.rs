@@ -7,7 +7,8 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
-use zendo::app::{App, FindMode, Focus, Mode};
+use zendo::app::{FindMode, Focus, Mode};
+use zendo::runtime::Driver as App;
 
 const FILES: [(&str, &str); 4] = [
     ("docs/find.md", "# Find\n\nThe find panel.\n"),

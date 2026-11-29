@@ -245,8 +245,11 @@ impl App {
 
     /// Wait until the walk and the search of the query end: for tests and benchmarks.
     pub fn settle_find(&mut self) {
-        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
-        while (self.files.find.running || self.files.find.files.is_none()) && self.mode == Mode::Find && std::time::Instant::now() < until {
+        // At most 200 waits of 50 ms: ten seconds.
+        for _ in 0..200 {
+            if !((self.files.find.running || self.files.find.files.is_none()) && self.mode == Mode::Find) {
+                break;
+            }
             let Some(out) = self.files.find.worker.as_ref().and_then(|w| w.wait(std::time::Duration::from_millis(50))) else { continue };
             self.take_find(out);
             self.make_find_list();
@@ -273,7 +276,7 @@ impl App {
     pub(crate) fn add_recent(&mut self, path: &Path) {
         let rel = self.rel(path);
         self.state.recent.retain(|o| o.path != rel);
-        self.state.recent.insert(0, crate::setup::state::Opened { path: rel, at: Local::now() });
+        self.state.recent.insert(0, crate::setup::state::Opened { path: rel, at: self.now.local });
         self.state.recent.truncate(RECENT);
         self.state.save(&self.cfg.root);
     }

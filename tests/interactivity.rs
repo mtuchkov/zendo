@@ -6,7 +6,8 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::time::Instant;
 use zendo::agent::{Event, ToolInfo, ToolState};
-use zendo::app::{App, Focus, session_key};
+use zendo::app::{Focus, session_key};
+use zendo::runtime::Driver as App;
 
 fn chat(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/a.md", "# A\n\none\n\ntwo\n\nthree\n")]);

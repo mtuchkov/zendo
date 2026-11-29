@@ -4,7 +4,8 @@
 mod common;
 use common::*;
 use std::time::Instant;
-use zendo::app::{App, Focus, session_key};
+use zendo::app::{Focus, session_key};
+use zendo::runtime::Driver as App;
 use zendo::docs::tree::View;
 use zendo::keys::{KeyConfig, Keymap, Pane};
 

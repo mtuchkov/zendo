@@ -6,7 +6,8 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::app::{App, Focus, Item, session_key};
+use zendo::app::{Focus, Item, session_key};
+use zendo::runtime::Driver as App;
 use zendo::session::shell;
 
 /// An app with `program` for the terminals, a home directory with `bashrc`, and the chat open.

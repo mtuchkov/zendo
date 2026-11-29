@@ -13,7 +13,7 @@ impl App {
     /// The thread of `key` ends: the next question starts a new Claude session, and the name of
     /// the old one goes (HISTORY-2, NAMES-4).
     pub(crate) fn fresh_thread(&mut self, key: &str) {
-        self.link.send(Cmd::Forget { key: key.to_string() });
+        self.link.send(agent::Cmd::Forget { key: key.to_string() });
         if let Some(id) = self.state.take_session(&self.cfg.agent, key) {
             self.state.names.remove(&id);
         }

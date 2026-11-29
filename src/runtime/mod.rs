@@ -1,0 +1,6 @@
+//! The runtime: what does the IO for the core (chapter 1 of the zendo book). It gives each event
+//! to `update` as a message with its time, and does the commands that `update` returns.
+pub mod clock;
+mod driver;
+
+pub use driver::Driver;

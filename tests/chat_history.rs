@@ -4,7 +4,8 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::KeyCode;
-use zendo::app::{App, Focus, Item, session_key};
+use zendo::app::{Focus, Item, session_key};
+use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/2026-11-18-a.md";
 

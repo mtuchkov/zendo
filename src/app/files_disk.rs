@@ -51,11 +51,11 @@ impl Files {
     }
 
     /// At most once a second: `project-structure.toml` changed on disk.
-    pub(crate) fn disk_due(&mut self, root: &Path) -> Option<bool> {
-        if self.disk_checked.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
+    pub(crate) fn disk_due(&mut self, root: &Path, now: Instant) -> Option<bool> {
+        if self.disk_checked.is_some_and(|t| now.saturating_duration_since(t) < Duration::from_secs(1)) {
             return None;
         }
-        self.disk_checked = Some(Instant::now());
+        self.disk_checked = Some(now);
         let st = std::fs::metadata(root.join(structure::FILE)).and_then(|m| m.modified()).ok();
         Some(st != self.structure_seen)
     }

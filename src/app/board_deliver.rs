@@ -43,7 +43,7 @@ impl App {
         if !self.board.held_shown {
             self.board.held_shown = true;
             let key = session_key(r);
-            self.thread(&key).push(Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")));
+            self.add_item(&key, Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")));
             self.turn_ended(r);
         }
         true
@@ -69,7 +69,7 @@ impl App {
         let n = self.threads.number();
         self.dispatch(key, Outgoing { question: shown, text, attach: Vec::new(), sent: None, command: false, n, fresh: false });
         if !self.sees(r) {
-            self.attention.start(r);
+            self.attention.start(r, self.now.instant);
         }
     }
 
@@ -79,9 +79,10 @@ impl App {
         let body = if bracketed { text.to_string() } else { text.replace('\n', "\x1b\r") };
         self.cli.write(r, &crate::session::keys::paste(&body, bracketed));
         self.cli.write(r, b"\r");
+        let now = self.now.instant;
         let t = self.thread(&session_key(r));
         t.sent_to_cli.push(crate::session::plain(text));
-        t.push(Item::User(shown.to_string()));
+        t.push(Item::User(shown.to_string()), now);
     }
 
     /// The messages that a watch printed show in the chat of their session, once (BOARD-21).
@@ -92,7 +93,7 @@ impl App {
             for m in new {
                 self.board.shown.insert(m.id.clone());
                 let shown = format!("{} · watched", label(&m, &self.session_name(m.from).unwrap_or_default()));
-                self.thread(&session_key(r)).push(Item::User(shown));
+                self.add_item(&session_key(r), Item::User(shown));
             }
         }
     }
@@ -108,7 +109,7 @@ impl App {
             self.board.choices.insert(request, m.id.clone());
             let choices = (0..SESSIONS).filter(|n| *n != m.from).map(|n| (n.to_string(), self.board_choice_title(n))).collect();
             let q = Question { field: "session".into(), text: format!("Session {} hands off a task. Which session takes it?\n\n{}", m.from, m.text), choices, many: false, other: None };
-            self.thread(&session_key(m.from)).push(Item::Question(Box::new(Ask::new(request, vec![q]))));
+            self.add_item(&session_key(m.from), Item::Question(Box::new(Ask::new(request, vec![q]))));
             self.turn_ended(m.from);
         }
     }

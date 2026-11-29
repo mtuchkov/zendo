@@ -77,7 +77,7 @@ impl App {
         if self.mode == Mode::Write {
             self.save();
         }
-        let mut fl = Float { opened: Local::now(), rect: Rect::default(), title: Default::default(), behind: Behind::new_note() };
+        let mut fl = Float { opened: self.now.local, rect: Rect::default(), title: Default::default(), behind: Behind::new_note() };
         fl.swap(self);
         fl.swap_rows(&mut self.frame);
         self.writer.set_float(fl);

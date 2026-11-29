@@ -5,7 +5,8 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
-use zendo::app::{App, CHAT_KEY, Item, Mode};
+use zendo::app::{CHAT_KEY, Item, Mode};
+use zendo::runtime::Driver as App;
 
 /// A font folder with the Regular style of the fonts `with`.
 fn fonts(root: &Path, with: &[&str]) -> Vec<PathBuf> {

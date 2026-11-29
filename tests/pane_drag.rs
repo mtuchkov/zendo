@@ -4,11 +4,11 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-fn mouse(a: &mut zendo::app::App, kind: MouseEventKind, x: u16) {
+fn mouse(a: &mut zendo::runtime::Driver, kind: MouseEventKind, x: u16) {
     a.on_mouse(MouseEvent { kind, column: x, row: 5, modifiers: KeyModifiers::NONE });
 }
 
-fn chat_width(a: &zendo::app::App) -> u16 {
+fn chat_width(a: &zendo::runtime::Driver) -> u16 {
     a.frame.pane_rects().iter().find(|(p, _)| *p == zendo::app::Focus::Claude).map(|(_, r)| r.width).expect("the chat pane")
 }
 

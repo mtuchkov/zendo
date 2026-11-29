@@ -11,7 +11,7 @@ impl App {
             None => self.write_key(k),
         };
         if edited {
-            self.writer.touch();
+            self.writer.touch(self.now.instant);
         }
     }
 
@@ -74,12 +74,13 @@ impl App {
             return false;
         }
         let prose = !self.writer.file().is_some_and(crate::text::code::is_code);
+        let today = self.now.today();
         let e = self.writer.editor_mut();
         match k.code {
             KeyCode::Char(c) if !ctrl => {
                 e.type_over(c);
                 if prose && c == '/' {
-                    Self::slashes_to_date(e);
+                    Self::slashes_to_date(e, today);
                 }
                 // A line of prose longer than the text column breaks at a word; code only wraps.
                 if prose {

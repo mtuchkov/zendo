@@ -17,17 +17,16 @@ pub struct Tips {
     /// `Do not show tips at start` is on (TIPS-4).
     pub off: bool,
     /// The tip of the status bar, chosen at random at the start (TIPS-8).
-    #[default(pick(TIPS.len()))]
+    #[default(pick(TIPS.len(), At::default()))]
     pub tip: usize,
     /// The config file that the option writes (TIPS-7).
     /// `App::new` names it (`Config::user_config`).
     pub config: PathBuf,
 }
 
-/// A number below `n`, from the clock.
-fn pick(n: usize) -> usize {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos() as usize);
-    nanos % n.max(1)
+/// A number below `n`, from the time of the message.
+fn pick(n: usize, at: At) -> usize {
+    at.local.timestamp_subsec_nanos() as usize % n.max(1)
 }
 
 impl Tips {

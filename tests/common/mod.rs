@@ -9,7 +9,8 @@ use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::app::{App, Config};
+use zendo::app::Config;
+use zendo::runtime::Driver as App;
 
 /// A repository with the given files.
 pub fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {

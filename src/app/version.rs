@@ -39,7 +39,7 @@ pub struct Peek {
 
 impl Default for Peek {
     fn default() -> Self {
-        Peek { on: None, last: Instant::now(), repeated: false, note: None }
+        Peek { on: None, last: At::default().instant, repeated: false, note: None }
     }
 }
 
@@ -65,7 +65,7 @@ impl App {
     /// The file of a new note: in the notes folder of the checkout of the session; the notes of a
     /// notes repo outside the repo stay there (FILES-49).
     pub fn new_note_path(&self, title: &str) -> PathBuf {
-        notes::Store::new(self.cfg.root.clone(), self.session_path(&self.files.store().dir)).path_for(title, Local::now().date_naive())
+        notes::Store::new(self.cfg.root.clone(), self.session_path(&self.files.store().dir)).path_for(title, self.now.today())
     }
 
     /// The open document has no version in the checkout of the session (FILES-40).
@@ -141,7 +141,7 @@ impl App {
 
     /// `m` or `u` in read mode: show the other version, or note one more auto-repeat of the key.
     pub(crate) fn peek_at(&mut self, other: Other) {
-        self.files.peek.last = Instant::now();
+        self.files.peek.last = self.now.instant;
         if self.files.peek.on == Some(other) {
             self.files.peek.repeated = true;
             return;
@@ -161,7 +161,7 @@ impl App {
                 let out = std::process::Command::new("git").args(["show", &format!("main:{doc}")]).current_dir(&self.cfg.root).stderr(std::process::Stdio::null()).output().ok()?;
                 let body = out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())?;
                 let title = notes::title_of(&body).unwrap_or_else(|| doc.to_string());
-                Some(Note { path, title, created: None, modified: chrono::Local::now(), body })
+                Some(Note { path, title, created: None, modified: self.now.local, body })
             }
         }
     }
@@ -186,7 +186,7 @@ impl App {
     /// No auto-repeat of the held key came for a while: it is up (FILES-46).
     pub(crate) fn peek_tick(&mut self) {
         let wait = if self.files.peek.repeated { NEXT_REPEAT } else { FIRST_REPEAT };
-        if self.files.peek.on.is_some() && self.files.peek.last.elapsed() > wait {
+        if self.files.peek.on.is_some() && self.now.since(self.files.peek.last) > wait {
             self.peek_end();
         }
     }

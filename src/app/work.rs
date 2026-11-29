@@ -1,6 +1,6 @@
 //! The work on a document: the delta and its base, the visit that counts, and the jobs that the
 //! agent does in the background: recaps and reviews (ADR 0008). The work does not see the app.
-use super::{AUTO_PER_HOUR, Base, ENGAGED, IDLE, RecapJob, Visit};
+use super::{AUTO_PER_HOUR, At, Base, ENGAGED, IDLE, RecapJob, Visit};
 use crate::agent::work::{Review, Reviews};
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -20,7 +20,7 @@ pub struct Work {
     /// The times of the automatic recaps of the last hour.
     auto: Vec<Instant>,
     /// The time of the last key or click: recaps wait until the user is idle.
-    #[default(Instant::now())]
+    #[default(At::default().instant)]
     last_input: Instant,
 }
 
@@ -142,8 +142,8 @@ impl Work {
     }
 
     /// A key or a click came now.
-    pub fn input_now(&mut self) {
-        self.last_input = Instant::now();
+    pub fn input_now(&mut self, now: Instant) {
+        self.last_input = now;
     }
 
     /// The last key or click came at `at`.
@@ -152,22 +152,22 @@ impl Work {
     }
 
     /// An automatic recap can start: the user is idle long enough, and the hour has room.
-    pub fn auto_allowed(&mut self) -> bool {
-        self.auto.retain(|t| t.elapsed() < Duration::from_secs(3600));
-        self.last_input.elapsed() >= IDLE && self.auto.len() < AUTO_PER_HOUR
+    pub fn auto_allowed(&mut self, now: Instant) -> bool {
+        self.auto.retain(|t| now.saturating_duration_since(*t) < Duration::from_secs(3600));
+        now.saturating_duration_since(self.last_input) >= IDLE && self.auto.len() < AUTO_PER_HOUR
     }
 
     /// An automatic recap starts now.
-    pub fn count_auto(&mut self) {
-        self.auto.push(Instant::now());
+    pub fn count_auto(&mut self, now: Instant) {
+        self.auto.push(now);
     }
 
     /// The review key: the first press waits for the second. True at a second press within `chord`.
-    pub fn review_chord(&mut self, chord: Duration) -> bool {
-        if self.reviews.armed.take().is_some_and(|t| t.elapsed() < chord) {
+    pub fn review_chord(&mut self, chord: Duration, now: Instant) -> bool {
+        if self.reviews.armed.take().is_some_and(|t| now.saturating_duration_since(t) < chord) {
             return true;
         }
-        self.reviews.armed = Some(Instant::now());
+        self.reviews.armed = Some(now);
         false
     }
 

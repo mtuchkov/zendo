@@ -133,7 +133,7 @@ impl App {
     }
 
     pub fn flash(&mut self, s: impl Into<String>) {
-        self.flash = Some((s.into(), Instant::now()));
+        self.flash = Some((s.into(), self.now.instant));
     }
 
     /// The width of the text column: the one of this repository, else the one of the config.

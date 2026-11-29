@@ -7,7 +7,8 @@ use common::{app, draw, key, until};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::app::{App, Focus};
+use zendo::app::Focus;
+use zendo::runtime::Driver as App;
 use zendo::docs::tree::View;
 
 /// Run git in `dir`, as a test user.

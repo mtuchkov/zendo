@@ -26,13 +26,13 @@ impl App {
         };
         let took = e.date_key(key);
         if took && pane == Pane::Write {
-            self.writer.touch();
+            self.writer.touch(self.now.instant);
         }
         took
     }
 
     /// `/` was typed: `//` at the start of a word becomes the date of today (TEXT-15).
-    pub(crate) fn slashes_to_date(e: &mut crate::text::editor::Editor) {
-        e.slashes_to_date(chrono::Local::now().date_naive(), DateFormat::system());
+    pub(crate) fn slashes_to_date(e: &mut crate::text::editor::Editor, today: chrono::NaiveDate) {
+        e.slashes_to_date(today, DateFormat::system());
     }
 }

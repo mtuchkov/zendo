@@ -58,7 +58,7 @@ impl App {
             return;
         }
         t.opened = true;
-        self.link.send(Cmd::Open { key, known });
+        self.link.send(agent::Cmd::Open { key, known });
     }
 
     pub fn thread(&mut self, key: &str) -> &mut Thread {
@@ -120,16 +120,17 @@ impl App {
             return self.dispatch_fresh(key, out);
         }
         let known = self.state.session(&self.cfg.agent, &key);
+        let now = self.now.instant;
         let t = self.thread(&key);
-        t.push(Item::User(out.question));
-        t.busy = Some(Instant::now());
+        t.push(Item::User(out.question), now);
+        t.busy = Some(now);
         t.turn = Some(out.n);
         t.news = t.busy;
         t.dropped = false;
         t.primed |= !out.command;
         t.files.push(out.sent);
         self.keep_session(&key);
-        self.link.send(Cmd::Prompt { key, known, text: out.text, attach: out.attach });
+        self.link.send(agent::Cmd::Prompt { key, known, text: out.text, attach: out.attach });
     }
 
     /// The text of a question with its context, and the file to attach: the file on screen when
@@ -252,7 +253,7 @@ impl App {
             self.paste_into_chat(&s);
         } else if self.mode == Mode::Write {
             self.writer.editor_mut().type_str(&s);
-            self.writer.touch();
+            self.writer.touch(self.now.instant);
         }
     }
 

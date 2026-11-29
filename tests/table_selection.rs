@@ -14,7 +14,7 @@ fn files() -> Vec<(&'static str, &'static str)> {
     ]
 }
 
-fn mouse(a: &mut zendo::app::App, kind: MouseEventKind, x: usize, y: usize) {
+fn mouse(a: &mut zendo::runtime::Driver, kind: MouseEventKind, x: usize, y: usize) {
     a.on_mouse(MouseEvent { kind, column: x as u16, row: y as u16, modifiers: KeyModifiers::NONE });
 }
 
@@ -95,7 +95,7 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-fn mouse_with(a: &mut zendo::app::App, kind: MouseEventKind, x: usize, y: usize, modifiers: KeyModifiers) {
+fn mouse_with(a: &mut zendo::runtime::Driver, kind: MouseEventKind, x: usize, y: usize, modifiers: KeyModifiers) {
     a.on_mouse(MouseEvent { kind, column: x as u16, row: y as u16, modifiers });
 }
 

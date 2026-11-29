@@ -104,7 +104,7 @@ impl App {
     /// Take the last scan of the process tree; the first call starts the scans. The scanner reads
     /// the tree only while a command can have gone to the background (ADR 0023).
     pub(crate) fn background_tick(&mut self) {
-        let want = scan_wanted(self.threads.values(), self.bg.list.is_empty(), Instant::now());
+        let want = scan_wanted(self.threads.values(), self.bg.list.is_empty(), self.now.instant);
         self.bg.wanted.store(want, Ordering::Relaxed);
         let wanted = self.bg.wanted.clone();
         let rx = self.bg.scans.get_or_insert_with(|| scanner(wanted));
@@ -120,7 +120,7 @@ impl App {
 
     fn on_procs(&mut self, procs: &[Proc]) {
         let terminals: Vec<u32> = (SESSIONS..SESSIONS + crate::session::TERMINALS).filter_map(|n| self.cli.pid(n)).collect();
-        let now = Instant::now();
+        let now = self.now.instant;
         for g in procs::groups(procs, std::process::id(), &terminals) {
             let started = now.checked_sub(Duration::from_secs(g.secs)).unwrap_or(now);
             let key = self.owner(g.under, started);
@@ -134,9 +134,10 @@ impl App {
         let (alive, ended): (Vec<Bg>, Vec<Bg>) = std::mem::take(&mut self.bg.list).into_iter().partition(|b| procs::alive(procs, b.pgid) || procs::group_exists(b.pgid));
         self.bg.list = alive;
         for b in ended {
-            self.thread(&b.key).push(Item::Info(format!("{} ended · {}", b.label, ran(b.started.elapsed()))));
+            let time = ran(self.now.since(b.started));
+            self.add_item(&b.key, Item::Info(format!("{} ended · {time}", b.label)));
         }
-        let late: Vec<u32> = self.bg.list.iter().filter(|b| b.stopping.is_some_and(|t| t.elapsed() >= FORCE_AFTER)).map(|b| b.pgid).collect();
+        let late: Vec<u32> = self.bg.list.iter().filter(|b| b.stopping.is_some_and(|t| self.now.since(t) >= FORCE_AFTER)).map(|b| b.pgid).collect();
         late.into_iter().for_each(|pgid| self.signal(pgid, true));
     }
 
@@ -169,7 +170,7 @@ impl App {
     /// Stop one background process and the processes that it started (BG-3).
     pub fn stop_background(&mut self, pgid: u32) {
         if let Some(b) = self.bg.list.iter_mut().find(|b| b.pgid == pgid && b.stopping.is_none()) {
-            b.stopping = Some(Instant::now());
+            b.stopping = Some(self.now.instant);
             self.signal(pgid, false);
         }
     }
@@ -177,20 +178,21 @@ impl App {
     /// The whole command of a background process, in its chat (BG-8).
     pub fn show_background(&mut self, pgid: u32) {
         if let Some(b) = self.bg.list.iter().find(|b| b.pgid == pgid).cloned() {
-            self.thread(&b.key).push(Item::Info(format!("runs in the background since {} ago: {}", ran(b.started.elapsed()), b.label)));
+            let time = ran(self.now.since(b.started));
+            self.add_item(&b.key, Item::Info(format!("runs in the background since {time} ago: {}", b.label)));
         }
     }
 
     /// True when the quit may go on. While background processes run, the first quit asks; a second
     /// quit or `enter` stops them, `esc` leaves them running (BG-4).
     pub(crate) fn settle_background_quit(&mut self) -> bool {
-        if self.bg.list.is_empty() || self.bg.quit_asked.is_some_and(|t| t.elapsed() < crate::session::QUIT_AGAIN) {
+        if self.bg.list.is_empty() || self.bg.quit_asked.is_some_and(|t| self.now.since(t) < crate::session::QUIT_AGAIN) {
             let all: Vec<u32> = self.bg.list.iter().map(|b| b.pgid).collect();
             all.into_iter().for_each(|pgid| self.signal(pgid, false));
             return true;
         }
         self.quit = false;
-        self.bg.quit_asked = Some(Instant::now());
+        self.bg.quit_asked = Some(self.now.instant);
         self.bg.quit_open = true;
         let n = self.bg.list.len();
         let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("es", "run", "them") };
@@ -201,7 +203,7 @@ impl App {
     /// `enter` or `esc` right after the question of BG-4. True when the key went to the question.
     /// Another key, such as the quit key again, goes on as usual, and a second quit stops them.
     pub(crate) fn background_quit_key(&mut self, k: &KeyEvent) -> bool {
-        if !std::mem::take(&mut self.bg.quit_open) || self.bg.quit_asked.is_none_or(|t| t.elapsed() >= crate::session::QUIT_AGAIN) {
+        if !std::mem::take(&mut self.bg.quit_open) || self.bg.quit_asked.is_none_or(|t| self.now.since(t) >= crate::session::QUIT_AGAIN) {
             return false;
         }
         match k.code {

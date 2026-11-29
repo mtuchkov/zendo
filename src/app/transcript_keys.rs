@@ -11,7 +11,7 @@ impl App {
         if act == "bottom" {
             return self.threads.refreeze(Refreeze::End);
         }
-        if self.threads.transcript_mut().key(act, page, Instant::now()) {
+        if self.threads.transcript_mut().key(act, page, self.now.instant) {
             return;
         }
         match act {

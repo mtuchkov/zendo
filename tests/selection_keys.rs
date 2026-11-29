@@ -13,13 +13,13 @@ fn files() -> Vec<(&'static str, &'static str)> {
     vec![(NOTE, "# Sel\n\nThe first paragraph.\n"), ("docs/zendo/zendo.md", "# Zendo\n")]
 }
 
-fn shift_right(a: &mut zendo::app::App, n: usize) {
+fn shift_right(a: &mut zendo::runtime::Driver, n: usize) {
     for _ in 0..n {
         a.on_key(KeyEvent::new(KeyCode::Right, KeyModifiers::SHIFT));
     }
 }
 
-fn writing(name: &str) -> (std::path::PathBuf, zendo::app::App) {
+fn writing(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
     let root = repo(name, &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);

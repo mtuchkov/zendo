@@ -65,7 +65,7 @@ impl App {
     /// (CLAUDE-34).
     fn stop_answer(&mut self, key: String) {
         self.cancel_question(&key);
-        self.link.send(Cmd::Cancel { key: key.clone() });
+        self.link.send(agent::Cmd::Cancel { key: key.clone() });
         self.queue_to_input(&key);
     }
 
@@ -80,7 +80,7 @@ impl App {
 
     fn new_thread(&mut self, key: String) {
         // The messages of the old thread go into the common history (HISTORY-2).
-        self.state.history.merge(self.state.session.min(SESSIONS - 1), chrono::Local::now());
+        self.state.history.merge(self.state.session.min(SESSIONS - 1), self.now.local);
         self.fresh_thread(&key);
         self.flash("new thread");
     }
@@ -117,12 +117,13 @@ impl App {
             return;
         }
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        let today = self.now.today();
         let e = self.composer_mut().input_mut();
         match k.code {
             KeyCode::Char(c) if !ctrl => {
                 e.type_over(c);
                 if c == '/' {
-                    Self::slashes_to_date(e);
+                    Self::slashes_to_date(e, today);
                 }
             }
             KeyCode::Backspace => e.delete_selection_or(Editor::backspace),
@@ -143,11 +144,11 @@ impl App {
         let (text, chips) = self.composer_mut().history_entry();
         let session = self.state.session.min(SESSIONS - 1);
         if fresh::strip_new(text.trim_start()).is_some() {
-            self.state.history.merge(session, chrono::Local::now());
+            self.state.history.merge(session, self.now.local);
         }
-        self.state.history.push(session, &text, chips, chrono::Local::now());
+        self.state.history.push(session, &text, chips, self.now.local);
         if text.split_whitespace().next() == Some("/clear") {
-            self.state.history.merge(session, chrono::Local::now());
+            self.state.history.merge(session, self.now.local);
         }
         self.state.save(&self.cfg.root);
     }

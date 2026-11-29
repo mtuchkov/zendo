@@ -7,7 +7,8 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use serial_test::serial;
-use zendo::app::{App, Focus, session_key};
+use zendo::app::{Focus, session_key};
+use zendo::runtime::Driver as App;
 use zendo::session::Command;
 
 /// Stop the `sleep` processes that an interrupted run of a test left behind.
@@ -192,7 +193,8 @@ async fn a_process_without_room_shows_as_more() {
     a.open_panel();
     let long = "/home/u/.nvm/versions/node/v24.15.0/bin/node /home/u/.local/lib/node_modules/@x/codegraph/dist/very/long/path/server.js --stdio --watch --verbose".to_string();
     for (pgid, label) in [(1, long), (2, "npm run dev".to_string())] {
-        a.bg.list.push(zendo::app::Bg { pgid, label, started: std::time::Instant::now(), key: a.key(), stopping: None });
+        let key = a.key();
+        a.bg.list.push(zendo::app::Bg { pgid, label, started: std::time::Instant::now(), key, stopping: None });
     }
     let s = draw(&mut a, 200, 30).join("\n");
     let line = s.lines().find(|l| l.contains("2 running")).expect("the background line").to_string();

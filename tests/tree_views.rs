@@ -8,7 +8,8 @@ use ratatui::buffer::Buffer;
 use ratatui::style::Color;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::time::{Duration, SystemTime};
-use zendo::app::{App, Focus, Mode};
+use zendo::app::{Focus, Mode};
+use zendo::runtime::Driver as App;
 use zendo::docs::tree::View;
 
 const STRUCTURE: &str = "[project]\nname = \"x\"\n[[entry]]\npath = \"docs/design\"\nmain = true\n";

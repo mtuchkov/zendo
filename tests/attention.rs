@@ -10,7 +10,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, Mo
 use ratatui::style::{Color, Modifier};
 use std::time::{Duration, Instant};
 use zendo::agent::Event;
-use zendo::app::{App, Focus, session_key};
+use zendo::app::{Focus, session_key};
+use zendo::runtime::Driver as App;
 use zendo::session::{Command, State, shell};
 
 fn mock() -> Command {

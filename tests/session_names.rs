@@ -10,7 +10,8 @@ use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::style::Color;
 use std::time::{Duration, Instant};
-use zendo::app::{App, Focus, Item, session_key};
+use zendo::app::{Focus, Item, session_key};
+use zendo::runtime::Driver as App;
 use zendo::session::Command;
 
 /// Ask in the chat of agent session `n` and wait until the turn ends.

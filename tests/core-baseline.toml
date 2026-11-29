@@ -4,10 +4,13 @@
 # down. Each number is 0 at the end of the move.
 
 # Lines that do IO or name a channel, a thread or a process (CORE-1). Stage 2.
-io_lines = 179
+io_lines = 177
 
 # Lines that read a clock (CORE-1, MSG-3). Stage 1.
-clock_reads = 96
+clock_reads = 0
+
+# Default values of the state that take the time from `At::default()` (CORE-6). Stage 2.
+default_times = 6
 
 # Lines of src/ui where a function takes `&mut App` (VIEW-1). Stage 4.
 view_takes_mut_app = 22
@@ -19,4 +22,4 @@ frame_reads = 74
 key_literals = 52
 
 # Methods of `impl App` (COMP-1). Stage 5.
-app_methods = 438
+app_methods = 440

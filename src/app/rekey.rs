@@ -126,7 +126,7 @@ impl App {
 
     fn open_key_float(&mut self, target: KeyTarget) {
         self.rekey.generation += 1;
-        self.rekey.float = Some(KeyFloat { target, choice: Choice::Replace, message: None, suggestions: Vec::new(), from_model: false, opened: Instant::now() });
+        self.rekey.float = Some(KeyFloat { target, choice: Choice::Replace, message: None, suggestions: Vec::new(), from_model: false, opened: self.now.instant });
         self.hints_open();
     }
 

@@ -44,7 +44,7 @@ impl App {
         if !alternate || mode != vt100::MouseProtocolMode::None {
             return false;
         }
-        let lines = self.pointer.scroll_step(Instant::now());
+        let lines = self.pointer.scroll_step(self.now.instant);
         self.cli.write(n, &keys::encode(&KeyEvent::new(key, KeyModifiers::NONE), app_cursor).repeat(lines));
         true
     }

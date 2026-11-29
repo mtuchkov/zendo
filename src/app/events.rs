@@ -2,10 +2,10 @@
 use super::*;
 
 impl App {
-    pub fn on_agent(&mut self, e: Event) {
+    pub(crate) fn on_agent(&mut self, e: Event) {
         // Each event of a turn is news (ACT-2).
         if let Some(t) = event_key(&e).and_then(|k| self.threads.get_mut(&k)).filter(|t| t.busy.is_some()) {
-            t.news = Some(Instant::now());
+            t.news = Some(self.now.instant);
         }
         // Recaps run in throwaway sessions and never reach the chat.
         if event_key(&e).as_deref().is_some_and(|k| k.starts_with(RECAP_PREFIX)) {
@@ -25,17 +25,19 @@ impl App {
             Event::Session { key, id, resumed } => self.on_session(key, id, resumed),
             Event::Replay { key, user, text } => self.on_replay(key, user, text),
             Event::UserText { key, text } => {
+                let now = self.now.instant;
                 let t = self.thread(&key);
                 if t.busy.is_none() || matches!(t.items.last(), Some(Item::Info(_))) {
-                    t.push(Item::User(text));
+                    t.push(Item::User(text), now);
                 }
             }
             Event::Text { key, text } => {
+                let now = self.now.instant;
                 let t = self.thread(&key);
                 t.thinking = false;
                 match t.items.last_mut() {
                     Some(Item::Agent(s)) => s.push_str(&text),
-                    _ => t.push(Item::Agent(text.trim_start().to_string())),
+                    _ => t.push(Item::Agent(text.trim_start().to_string()), now),
                 }
             }
             Event::Thought { key } => self.thread(&key).thinking = true,
@@ -48,9 +50,9 @@ impl App {
             // The agent edits without a question to the user (CLAUDE-33); the tool line shows it.
             Event::Permission { request, choices, .. } => {
                 let allow = choices.iter().find(|c| c.allow && !c.always).or_else(|| choices.iter().find(|c| c.allow));
-                self.link.send(Cmd::Answer { request, option: allow.map(|c| c.id.clone()) });
+                self.link.send(agent::Cmd::Answer { request, option: allow.map(|c| c.id.clone()) });
             }
-            Event::Blocked { key, title } => self.thread(&key).push(Item::Blocked(title)),
+            Event::Blocked { key, title } => self.add_item(&key, Item::Blocked(title)),
             Event::TurnEnd { key, stop } => self.on_turn_end(key, stop),
             Event::Error { key, text } => {
                 let key = key.unwrap_or_else(|| self.key());
@@ -59,7 +61,7 @@ impl App {
                 } else {
                     text
                 };
-                self.thread(&key).push(Item::Error(text));
+                self.add_item(&key, Item::Error(text));
             }
             Event::Exited { text } => self.on_exited(text),
             Event::Commands { list } => {
@@ -76,7 +78,7 @@ impl App {
                 }
             }
             Event::Permission { request, .. } => {
-                self.link.send(Cmd::Answer { request, option: None });
+                self.link.send(agent::Cmd::Answer { request, option: None });
             }
             Event::Error { text, .. } => {
                 if let Some(j) = self.work.job_mut() {
@@ -131,7 +133,8 @@ impl App {
 
     fn on_tool(&mut self, key: String, mut new: ToolUse) {
         let done = new.state == crate::agent::ToolState::Done;
-        new.started = Some(Instant::now());
+        let now = self.now.instant;
+        new.started = Some(now);
         let t = self.thread(&key);
         let known = t.items.iter_mut().rev().find_map(|it| match it {
             Item::Tools { uses, .. } => uses.iter_mut().find(|u| u.id == new.id),
@@ -155,7 +158,7 @@ impl App {
             None if new.title.is_empty() => {}
             None => match t.items.last_mut() {
                 Some(Item::Tools { uses, .. }) => uses.push(new),
-                _ => t.push(Item::Tools { uses: vec![new], started: Instant::now(), took: None }),
+                _ => t.push(Item::Tools { uses: vec![new], started: now, took: None }, now),
             },
         }
         if done {
@@ -168,16 +171,17 @@ impl App {
             self.writer.end_say();
         }
         let held = self.holds(&key);
+        let now = self.now;
         let t = self.thread(&key);
         t.busy = None;
         t.thinking = false;
         for it in t.items.iter_mut().rev() {
             if let Item::Tools { took: took @ None, started: s, .. } = it {
-                *took = Some(s.elapsed());
+                *took = Some(now.since(*s));
             }
         }
         if stop == "cancelled" {
-            t.push(Item::Info("stopped".into()));
+            t.push(Item::Info("stopped".into()), now.instant);
         }
         if held {
             self.reload_after_agent();
@@ -201,7 +205,7 @@ impl App {
     fn on_dropped(&mut self, e: Event) {
         match e {
             Event::Permission { request, .. } => {
-                self.link.send(Cmd::Answer { request, option: None });
+                self.link.send(agent::Cmd::Answer { request, option: None });
             }
             Event::TurnEnd { key, .. } => self.thread(&key).dropped = false,
             _ => {}

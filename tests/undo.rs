@@ -4,7 +4,8 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::app::{App, Focus, Mode};
+use zendo::app::{Focus, Mode};
+use zendo::runtime::Driver as App;
 use zendo::keys::{Keymap, Pane};
 
 const NOTE: &str = "docs/notes/2026-11-18-undo.md";

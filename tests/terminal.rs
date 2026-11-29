@@ -5,7 +5,8 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};
-use zendo::app::{App, Focus, Item, SESSIONS, session_key};
+use zendo::app::{Focus, Item, SESSIONS, session_key};
+use zendo::runtime::Driver as App;
 use zendo::session::shell;
 
 /// An app with `/bin/sh` for the terminals and the chat open on agent session 1.

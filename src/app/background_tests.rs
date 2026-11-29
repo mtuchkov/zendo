@@ -13,7 +13,7 @@ fn a_running_step_holds_its_command() {
     let now = Instant::now();
     let mut t = Thread::default();
     let u = ToolUse { id: "b".into(), kind: "execute".into(), state: crate::agent::ToolState::Running, started: Some(now), ..Default::default() };
-    t.push(Item::Tools { uses: vec![u], started: now, took: None });
+    t.push(Item::Tools { uses: vec![u], started: now, took: None }, now);
     assert_eq!(exec_step(&t, now + Duration::from_secs(1), true), Some(now));
     if let Some(Item::Tools { uses, .. }) = t.items.last_mut() {
         uses[0].state = crate::agent::ToolState::Done;
@@ -32,7 +32,7 @@ fn the_tree_is_read_only_around_commands() {
     assert!(scan_wanted([&idle], false, now), "a background process in the line");
     let mut t = Thread::default();
     let u = ToolUse { id: "b".into(), kind: "execute".into(), state: crate::agent::ToolState::Done, started: Some(now), ..Default::default() };
-    t.push(Item::Tools { uses: vec![u], started: now, took: None });
+    t.push(Item::Tools { uses: vec![u], started: now, took: None }, now);
     assert!(scan_wanted([&t], true, now + Duration::from_secs(1)), "just after a command");
     assert!(!scan_wanted([&t], true, now + SCAN_AFTER + Duration::from_secs(1)), "long after it");
     if let Some(Item::Tools { uses, .. }) = t.items.last_mut() {

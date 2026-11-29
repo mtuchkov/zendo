@@ -9,7 +9,8 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use zendo::agent::Attachment;
-use zendo::app::{App, CHAT_KEY, Focus, Item};
+use zendo::app::{CHAT_KEY, Focus, Item};
+use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/a.md";
 const B: &str = "docs/notes/b.md";

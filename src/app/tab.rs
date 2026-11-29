@@ -31,11 +31,11 @@ impl TabRun {
 
     /// A `tab` in `pane`: continue the run, or start a new one there. True when the run started
     /// in the transcript.
-    fn step(&mut self, pane: Pane) -> bool {
-        if self.last.is_none_or(|t| t.elapsed() >= TAB_PAUSE) {
+    fn step(&mut self, pane: Pane, now: Instant) -> bool {
+        if self.last.is_none_or(|t| now.saturating_duration_since(t) >= TAB_PAUSE) {
             self.from_transcript = pane == Pane::Transcript;
         }
-        self.at = Some(Instant::now());
+        self.at = Some(now);
         self.from_transcript
     }
 }
@@ -43,7 +43,7 @@ impl TabRun {
 impl App {
     /// `tab` in `pane`.
     pub(crate) fn tab(&mut self, pane: Pane) {
-        let from_transcript = self.tab_run.step(pane);
+        let from_transcript = self.tab_run.step(pane, self.now.instant);
         let in_chat = matches!(pane, Pane::Chat | Pane::Transcript);
         // The pane of the pair where the run comes into the chat goes on to its sister.
         if in_chat && (pane == Pane::Transcript) == from_transcript {
