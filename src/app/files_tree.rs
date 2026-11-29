@@ -52,7 +52,7 @@ impl Files {
         };
         let mut rows = Vec::new();
         let mut last = "";
-        for n in self.notes.iter().filter(|n| n.path.starts_with(&self.store.dir)) {
+        for n in self.notes.value().iter().filter(|n| n.path.starts_with(&self.store.dir)) {
             if head(n) != last {
                 last = head(n);
                 rows.push(Row { rel: PathBuf::new(), name: last.to_string(), depth: 0, kind: Kind::Head, section: false });

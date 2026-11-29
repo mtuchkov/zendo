@@ -71,7 +71,7 @@ impl Files {
         if self.current.as_deref() == Some(path) {
             self.current = None;
         }
-        self.notes.retain(|n| n.path != path);
+        self.notes.edit().retain(|n| n.path != path);
         self.extra.retain(|p| p != path);
         self.fill_notes_view(self.today);
         key
@@ -116,7 +116,7 @@ impl Files {
         for path in self.extra.iter_mut().filter(|p| *p == old) {
             *path = target.to_path_buf();
         }
-        if let Some(note) = self.notes.iter_mut().find(|n| n.path == old) {
+        if let Some(note) = self.notes.edit().iter_mut().find(|n| n.path == old) {
             *note = Note::of(target, std::mem::take(&mut note.body), note.modified);
         }
         // A file that left the notes folder stays in the lists as a file opened from outside it.
@@ -131,7 +131,7 @@ impl Files {
     pub fn free_path(&self, dir: &Path, title: &str, date: chrono::NaiveDate) -> PathBuf {
         let slug = Some(crate::docs::notes::slug(title)).filter(|s| !s.is_empty()).unwrap_or_else(|| "note".to_string());
         let base = format!("{}-{slug}", date.format("%Y-%m-%d"));
-        let taken = |path: &Path| self.notes.iter().any(|n| n.path == path);
+        let taken = |path: &Path| self.notes().iter().any(|n| n.path == path);
         let names = std::iter::once(format!("{base}.md")).chain((2..).map(|n| format!("{base}-{n}.md")));
         names.map(|name| dir.join(name)).find(|path| !taken(path)).expect("a free name")
     }

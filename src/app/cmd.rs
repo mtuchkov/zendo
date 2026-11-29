@@ -13,6 +13,8 @@ pub enum Cmd {
     /// Write `body` to the document `path` if the file still holds `base` (none: no file); else
     /// answer with what it holds, and write nothing (WRITE-13, WRITE-15).
     WriteNote { path: PathBuf, body: String, base: Option<String> },
+    /// Read the notes of the folder `dir` and the files `extra` from outside it.
+    LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// One operation on a file of the repository; the answer gives the operation back.
     File(FileOp),
     /// Change one setting in the config file of the user; only its line changes (CMD-19).
@@ -76,7 +78,8 @@ impl Cmd {
     /// one file end in the order in which the core asked for them.
     pub fn in_order(&self) -> bool {
         match self {
-            Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
+            // A read comes after the writes that were asked for before it.
+            Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
         }
     }
 }

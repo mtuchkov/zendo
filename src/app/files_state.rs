@@ -3,17 +3,33 @@
 //! sessions or the focus goes back as an `Effect`. The file actions are in `files_ops.rs` and
 //! `files_new.rs`, the tree in `files_tree.rs`, its keys in `tree_keys.rs`.
 use super::version::Peek;
-use super::{At, Effect, FilePrompt, Find, WorktreeUi};
-use crate::docs::notes::{self, Note, Store};
+use super::{At, Cmd, Effect, FilePrompt, Find, Latest, Ticket, WorktreeUi};
+use crate::docs::notes::{Note, Store};
 use crate::docs::tree::Tree;
 use crate::setup::sync::Syncer;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
+/// A place in the open document for the reader.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// A row of the screen text.
+    Row(usize),
+    /// A line of the source.
+    Line(usize),
+    At { scroll: usize, row: usize, col: usize },
+}
+
 #[derive(smart_default::SmartDefault)]
 pub struct Files {
     store: Store,
-    notes: Vec<Note>,
+    /// The documents as the last load from the disk gave them, with the texts that zendo wrote
+    /// since then (TICKET-2, TICKET-12).
+    notes: Latest<Vec<Note>>,
+    /// The commands that the files ask for; the app gives them to the runtime with its own.
+    pub(crate) asks: Vec<Cmd>,
+    /// Where the reader goes when the text of the open document comes.
+    pub(crate) place: Option<Place>,
     current: Option<PathBuf>,
     /// Files opened from the tree outside the notes folder.
     extra: Vec<PathBuf>,
@@ -54,7 +70,7 @@ impl Files {
     pub fn start(store: Store) -> anyhow::Result<Self> {
         let notes = store.load_all()?;
         let current = notes.first().map(|n| n.path.clone());
-        Ok(Self { store, notes, current, ..Self::default() })
+        Ok(Self { store, notes: Latest::new(notes), current, ..Self::default() })
     }
 
     pub fn store(&self) -> &Store {
@@ -62,7 +78,7 @@ impl Files {
     }
 
     pub fn notes(&self) -> &[Note] {
-        &self.notes
+        self.notes.value()
     }
 
     /// The open document.
@@ -149,35 +165,48 @@ impl Files {
             return self.peek.note.as_ref();
         }
         let p = self.current.as_ref()?;
-        self.notes.iter().find(|n| &n.path == p)
+        self.notes().iter().find(|n| &n.path == p)
     }
 
     pub fn note_index(&self) -> Option<usize> {
         let p = self.current.as_ref()?;
-        self.notes.iter().position(|n| &n.path == p)
+        self.notes().iter().position(|n| &n.path == p)
     }
 
     /// Read the notes again, and the files opened outside the notes folder that still exist.
+    /// Ask the runtime for the documents as they are on the disk: the notes of the notes folder,
+    /// and the files opened from outside it. An answer to an older request is discarded
+    /// (TICKET-1).
     pub fn reload(&mut self) {
-        if let Ok(mut n) = self.store.load_all() {
-            // The open document stays, also while it has no version in the session (FILES-40).
-            let cur = self.current.clone();
-            self.extra.retain(|p| p.exists() || cur.as_ref() == Some(p));
-            let more: Vec<Note> = self.extra.iter().filter(|p| !n.iter().any(|x| &x.path == *p)).filter_map(|p| notes::load(p).ok()).collect();
-            n.extend(more);
-            n.sort_by_key(|b| std::cmp::Reverse(b.modified));
-            self.notes = n;
-            self.fill_notes_view(self.today);
-        }
-        if self.current.as_ref().is_some_and(|p| !p.exists() && !self.extra.contains(p)) {
-            self.current = self.notes.first().map(|n| n.path.clone());
-        }
+        let (ticket, _) = self.notes.start();
+        self.asks.push(Cmd::LoadNotes { ticket, dir: self.store.dir.clone(), extra: self.extra.clone() });
     }
 
-    /// Note `i` of the list is the open document.
+    /// The answer to `reload`: `loaded` is sorted, the newest first, and `gone` are the files
+    /// from outside the notes folder that are there no more. A document whose write waits keeps
+    /// the text of the model: the disk has it later. False for an answer that is old.
+    pub fn loaded(&mut self, ticket: Ticket, mut loaded: Vec<Note>, gone: &[PathBuf], waits: impl Fn(&Path) -> bool) -> bool {
+        let mine: Vec<Note> = self.notes().iter().filter(|n| waits(&n.path)).cloned().collect();
+        loaded.retain(|n| !mine.iter().any(|m| m.path == n.path));
+        loaded.extend(mine);
+        loaded.sort_by_key(|n| std::cmp::Reverse(n.modified));
+        if !self.notes.resolve(ticket, loaded) {
+            return false;
+        }
+        // The open document stays, also while it has no version in the session (FILES-40).
+        let open = self.current.clone();
+        self.extra.retain(|p| !gone.contains(p) || open.as_ref() == Some(p));
+        self.fill_notes_view(self.today);
+        let known = |p: &PathBuf| self.extra.contains(p) || self.notes().iter().any(|n| &n.path == p);
+        if self.current.as_ref().is_some_and(|p| !known(p)) {
+            self.current = self.notes().first().map(|n| n.path.clone());
+        }
+        true
+    }
+
     pub fn show_note(&mut self, i: usize) {
-        self.as_is = self.as_is.take().filter(|p| *p == self.notes[i].path);
-        self.current = Some(self.notes[i].path.clone());
+        self.as_is = self.as_is.take().filter(|p| *p == self.notes()[i].path);
+        self.current = Some(self.notes()[i].path.clone());
     }
 
     /// `path` shows as it is in each agent session, until another document opens (SPEC-11).
@@ -194,7 +223,7 @@ impl Files {
     pub fn open(&mut self, path: PathBuf) {
         self.as_is = self.as_is.take().filter(|p| *p == path);
         self.current = Some(path.clone());
-        if !self.notes.iter().any(|n| n.path == path) && !self.extra.contains(&path) {
+        if !self.notes().iter().any(|n| n.path == path) && !self.extra.contains(&path) {
             self.extra.push(path);
             self.reload();
         }
@@ -210,11 +239,12 @@ impl Files {
         }
         self.as_is = self.as_is.take().filter(|p| *p == path);
         let note = Note::of(&path, body.to_string(), at);
-        match self.notes.iter_mut().find(|n| n.path == path) {
+        let notes = self.notes.edit();
+        match notes.iter_mut().find(|n| n.path == path) {
             Some(known) => *known = note,
-            None => self.notes.push(note),
+            None => notes.push(note),
         }
-        self.notes.sort_by_key(|n| std::cmp::Reverse(n.modified));
+        notes.sort_by_key(|n| std::cmp::Reverse(n.modified));
         self.fill_notes_view(self.today);
         self.current = Some(path);
     }
@@ -222,7 +252,7 @@ impl Files {
     /// The text of the document `path` as the model knows its file, without the new lines at
     /// its end; none: the model knows no file.
     pub fn text_of(&self, path: &Path) -> Option<String> {
-        self.notes.iter().find(|n| n.path == path).map(|n| n.body.trim_end_matches('\n').to_string())
+        self.notes().iter().find(|n| n.path == path).map(|n| n.body.trim_end_matches('\n').to_string())
     }
 
     /// The float and the screen behind it each have an open document, or none, and its mark

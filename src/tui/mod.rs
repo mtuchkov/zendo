@@ -157,11 +157,11 @@ const EXIT_LIMIT: Duration = Duration::from_secs(2);
 /// exit, the loop takes the answers of the writes of documents until none waits, within the
 /// limit, and the commands in order are done before the loop ends (WRITE-7).
 async fn leaves(app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>) -> bool {
-    executor_run(executor, std::mem::take(&mut app.out));
+    executor_run(executor, app.take_out());
     if !(app.quit && app.settle_quit()) {
         return false;
     }
-    executor_run(executor, std::mem::take(&mut app.out));
+    executor_run(executor, app.take_out());
     let limit = tokio::time::Instant::now() + EXIT_LIMIT;
     while !app.writes_done() {
         match tokio::time::timeout_at(limit, results.recv()).await {

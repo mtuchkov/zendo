@@ -38,7 +38,7 @@ impl Driver {
     /// Does the commands that a direct call of a test left in the core, as `send` does for a
     /// message.
     pub fn settle(&mut self) {
-        let commands = std::mem::take(&mut self.app.out);
+        let commands = self.app.take_out();
         self.perform(commands);
     }
 
@@ -132,6 +132,10 @@ settled! {
     fn toggle_sound(&mut self);
     fn toggle_music(&mut self);
     fn answer_music(&mut self, keep: bool);
+    fn reload(&mut self);
+    fn reload_after_agent(&mut self);
+    fn scan_tree(&mut self);
+    fn load_structure(&mut self);
 }
 
 /// A test reads the state as the user sees it, and sets up a state that no key reaches.

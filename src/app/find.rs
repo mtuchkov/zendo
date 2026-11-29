@@ -175,8 +175,7 @@ impl App {
         self.open_file(item.path);
         (self.mode, self.focus) = (Mode::Read, Focus::Note);
         if let Some(line) = item.snippets.first().map(|s| s.line) {
-            let rows = crate::ui::source_rows(self, self.column_width() as usize);
-            self.reader.jump(rows.get(line).copied().unwrap_or(0));
+            self.when_open(Place::Line(line));
         }
         self.track_recent();
     }
