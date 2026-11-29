@@ -47,11 +47,7 @@ async fn drive(apps: &mut [&mut App], secs: u64, done: impl Fn(&[&mut App]) -> b
         assert!(Instant::now() < end, "timeout");
         for a in apps.iter_mut() {
             a.tick();
-            if let Some(rx) = a.link.events_mut()
-                && let Ok(Some(e)) = tokio::time::timeout(Duration::from_millis(20), rx.recv()).await
-            {
-                a.on_agent(e);
-            }
+            a.next_message(Duration::from_millis(20)).await;
         }
         tokio::time::sleep(Duration::from_millis(20)).await;
     }

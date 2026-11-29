@@ -44,6 +44,17 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         Cmd::Find(_) => Vec::new(),
         Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
         Cmd::FindPreview { ticket, path } => vec![Msg::FindPreview { ticket, note: crate::docs::notes::load(&path).ok().map(Box::new) }],
+        // The agent service of the runtime takes these; without it there is no answer.
+        Cmd::StartAgent { .. } | Cmd::Agent(_) => Vec::new(),
+        Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
+        Cmd::AskApi { api, question, prompt, image } => {
+            let result = crate::agent::api::ask(&api, &prompt, image.as_deref());
+            vec![Msg::ApiAnswer { question, result }]
+        }
+        Cmd::WorktreeDiff { root, wt } => {
+            let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX);
+            vec![Msg::WorktreeDiff { wt, diff }]
+        }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: crate::docs::disk::repo_files(&root) }],
         Cmd::ListFolders { root, parent } => {
             let names = crate::docs::disk::folders_in(&root, &parent);
@@ -141,6 +152,9 @@ fn load_notes(dir: &Path, extra: &[PathBuf]) -> (Vec<Note>, Vec<PathBuf>) {
     all.sort_by_key(|note| std::cmp::Reverse(note.modified));
     (all, extra.iter().filter(|path| !path.exists()).cloned().collect())
 }
+
+/// The most chars of the changes of a worktree that go into its recap.
+const DIFF_MAX: usize = 60_000;
 
 /// The title of a file for a row of the find panel, and whether the file is text.
 fn file_meta(path: PathBuf) -> (PathBuf, String, bool) {

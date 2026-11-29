@@ -10,7 +10,8 @@ fn a_find_command_goes_to_the_find_service() {
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
     std::fs::write(root.join("docs/a.md"), "# A\n\nneedle\n").unwrap();
-    let mut services = Services::default();
+    let (sink, _inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut services = Services::new(sink);
     assert!(services.poll().is_empty(), "no service runs yet");
     let other = Cmd::LoadStructure { root: root.clone() };
     assert!(matches!(services.take(other), Some(Cmd::LoadStructure { .. })));

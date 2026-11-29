@@ -73,8 +73,6 @@ pub struct Rekey {
     pub config: PathBuf,
     /// The API of the light model of the hints, with low effort (REKEY-6, ADR 0013).
     pub api: Option<crate::agent::api::Api>,
-    /// The questions to the model on their threads.
-    pub(super) asker: crate::agent::api::Asker,
     /// The keymap in effect, as text, for the model; it comes when the float opens (REKEY-10).
     pub(super) keymap_text: String,
 }

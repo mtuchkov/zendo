@@ -192,7 +192,7 @@ async fn main() -> Result<()> {
     };
     // The path of this binary, before an upgrade replaces it.
     let exe = std::env::current_exe().ok();
-    let mut app = open_app(cfg).await?;
+    let (mut app, live) = open_app(cfg).await?;
     // The message board between the sessions, in the folder of the user (ADR 0021).
     if let Some(dir) = zendo::board::default_dir() {
         app.board = zendo::app::BoardLink::open(dir, &app.cfg.root);
@@ -203,7 +203,7 @@ async fn main() -> Result<()> {
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     zendo::tui::spawn_input(keys_tx.clone());
 
-    let result = zendo::tui::run(&mut term, &mut app, &mut keys, keys_tx).await;
+    let result = zendo::tui::run(&mut term, &mut app, &mut keys, live).await;
 
     app.board_quit();
     app.end_telemetry();
@@ -221,7 +221,8 @@ async fn main() -> Result<()> {
 }
 
 /// The app, after the start check of the agent, with the notes repo and the update check.
-async fn open_app(cfg: Config) -> Result<App> {
+/// The app, and the agent process that the start check left running: the runtime takes it.
+async fn open_app(cfg: Config) -> Result<(App, Option<zendo::tui::Live>)> {
     // Ask GitHub for a newer zendo while the start check runs; the answer arrives in the app.
     let (update_tx, update_rx) = tokio::sync::oneshot::channel();
     tokio::spawn(async move {
@@ -266,11 +267,12 @@ async fn open_app(cfg: Config) -> Result<App> {
         app.flash(format!("{old_notes} note(s) in docs/notes are not in your notes repo · zendo notes move"));
     }
     app.update.watch(update_rx);
-    if let Some(l) = live {
-        app.link.connect(l.handle, l.events);
+    let live = live.map(|l| {
+        app.link.connected();
         app.link.set_name(l.name);
-    }
-    Ok(app)
+        (l.handle, l.events)
+    });
+    Ok((app, live))
 }
 
 /// `U` in the app: upgrade, then start the new zendo in place of this one, with the same arguments.

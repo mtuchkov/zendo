@@ -20,12 +20,14 @@ impl App {
         if self.link.api().is_some() {
             return self.link.ask_api(Question::Image(path.clone()), IMAGE_PROMPT.into(), Some(path));
         }
-        let Some(a) = self.link.handle().filter(|_| self.link.images()) else { return };
+        if !(self.link.running() && self.link.images()) {
+            return;
+        }
         let key = format!("{IMAGE_PREFIX}{}", path.display());
         if let Some(model) = self.link.name_model() {
-            a.send(Cmd::Model { key: key.clone(), model });
+            self.link.send(Cmd::Model { key: key.clone(), model });
         }
-        a.send(Cmd::Prompt { key: key.clone(), known: None, text: IMAGE_PROMPT.into(), attach: vec![Attachment::Image(path.clone())] });
+        self.link.send(Cmd::Prompt { key: key.clone(), known: None, text: IMAGE_PROMPT.into(), attach: vec![Attachment::Image(path.clone())] });
         self.link.name_image(key, path);
     }
 
