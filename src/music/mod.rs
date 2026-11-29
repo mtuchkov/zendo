@@ -95,7 +95,61 @@ pub(crate) fn follow(control: &Control, synth: &mut synth::Synth, chimes: &mut u
     }
 }
 
-/// The music setting, the question at the first start, the focus, and the output.
+/// What the model asks of the player of the runtime.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ask {
+    /// Open the output.
+    Start(Output),
+    /// The music shall sound, or be silent.
+    Play(bool),
+    /// One chime in the music (LOFI-13).
+    Chime,
+}
+
+/// The player of the runtime: it has the audio thread, and the model asks it with `Ask`
+/// (ADR 0028).
+#[derive(Default)]
+pub struct Player {
+    control: Arc<Control>,
+    /// Whether the output plays, as the player told last.
+    told: bool,
+}
+
+impl Player {
+    pub fn ask(&mut self, ask: Ask) {
+        match ask {
+            // The system output opens on its own thread and does not keep the screen waiting
+            // (LOFI-4).
+            Ask::Start(output) => {
+                let playing = self.control.playing();
+                self.control = Arc::new(Control::default());
+                self.control.playing.store(playing, Ordering::Relaxed);
+                match output {
+                    Output::System => output::start(self.control.clone()),
+                    Output::Test => self.control.report(true),
+                    Output::Missing => self.control.report(false),
+                }
+            }
+            Ask::Play(on) => self.control.playing.store(on, Ordering::Relaxed),
+            Ask::Chime => drop(self.control.chimes.fetch_add(1, Ordering::Relaxed)),
+        }
+    }
+
+    /// The output plays now, or does not, when that is new since the last call (LOFI-3).
+    pub fn news(&mut self) -> Option<bool> {
+        let open = self.control.open();
+        (std::mem::replace(&mut self.told, open) != open).then_some(open)
+    }
+
+    /// The commands of the player, for the audio thread.
+    pub fn control(&self) -> &Control {
+        &self.control
+    }
+}
+
+/// The music setting, the question at the first start, the focus, and what the model knows of
+/// the output: data only (MODEL-2).
+#[derive(Clone, Debug)]
 pub struct Music {
     /// The user wants the music (LOFI-8, LOFI-11).
     pub on: bool,
@@ -109,18 +163,18 @@ pub struct Music {
     pub focused: bool,
     /// The config file that the button and the question write.
     pub config: PathBuf,
-    control: Arc<Control>,
+    /// The output plays, as the runtime told last.
+    open: bool,
+    /// The chimes that the model asked for.
+    chimes: u32,
+    /// What the next step of the model asks of the player.
+    asks: Vec<Ask>,
 }
-
 
 impl Default for Music {
     fn default() -> Self {
-        // No config file: `App::new` names it (`Config::user_config`).
-        let config = PathBuf::new();
-        let control = Arc::new(Control::default());
-        // Not started: no output yet.
-        control.report(false);
-        Music { on: true, asked: true, ask_pending: false, asking: false, focused: true, config, control }
+        // No config file: `App::new` names it (`Config::user_config`). Not started: no output.
+        Music { on: true, asked: true, ask_pending: false, asking: false, focused: true, config: PathBuf::new(), open: false, chimes: 0, asks: Vec::new() }
     }
 }
 
@@ -130,20 +184,21 @@ impl Music {
         Music { on: user.music.unwrap_or(true), asked: user.music.is_some(), ..Default::default() }
     }
 
-    /// Open `output`: the system output opens on its own thread and does not keep the screen
-    /// waiting (LOFI-4); the music plays if the user wants it.
+    /// Ask for `output`; the music plays if the user wants it. The output of the system opens
+    /// later: the runtime tells when it plays. The output of a test plays at once.
     pub fn start(&mut self, output: Output) {
-        self.control = Arc::new(Control::default());
-        match output {
-            Output::System => output::start(self.control.clone()),
-            Output::Test => self.control.report(true),
-            Output::Missing => self.control.report(false),
-        }
+        self.open = output == Output::Test;
+        self.asks.push(Ask::Start(output));
         self.sync();
     }
 
+    /// The runtime told that the output plays, or that it died (LOFI-3).
+    pub fn output(&mut self, open: bool) {
+        self.open = open;
+    }
+
     pub fn state(&self) -> State {
-        match (self.control.open(), self.on) {
+        match (self.open, self.on) {
             (false, _) => State::Unavailable,
             (true, true) => State::Plays,
             (true, false) => State::Stopped,
@@ -152,7 +207,7 @@ impl Music {
 
     /// The music sounds now: on, with an open output, and with the focus (LOFI-15).
     pub fn sounds(&self) -> bool {
-        self.control.open() && self.control.playing()
+        self.open && self.on && self.focused
     }
 
     /// Turn the music on or off (LOFI-8).
@@ -169,26 +224,32 @@ impl Music {
 
     /// A chime in the music, if the music sounds; false otherwise, so the system sound rings
     /// (LOFI-13).
-    pub fn chime(&self) -> bool {
+    pub fn chime(&mut self) -> bool {
         let sounds = self.sounds();
         if sounds {
-            self.control.chimes.fetch_add(1, Ordering::Relaxed);
+            self.chimes += 1;
+            self.asks.push(Ask::Chime);
         }
         sounds
     }
 
     /// The chimes asked for so far, for the tests.
     pub fn chimes(&self) -> u32 {
-        self.control.chimes()
+        self.chimes
     }
 
-    /// The output died, as the audio thread reports it; the tests call it too (LOFI-3).
-    pub fn lose_output(&self) {
-        self.control.report(false);
+    /// The output died, as the runtime reports it; the tests call it too (LOFI-3).
+    pub fn lose_output(&mut self) {
+        self.open = false;
     }
 
-    fn sync(&self) {
-        self.control.playing.store(self.on && self.focused, Ordering::Relaxed);
+    fn sync(&mut self) {
+        self.asks.push(Ask::Play(self.on && self.focused));
+    }
+
+    /// What the model asked of the player since the last call.
+    pub fn take_asks(&mut self) -> Vec<Ask> {
+        std::mem::take(&mut self.asks)
     }
 }
 

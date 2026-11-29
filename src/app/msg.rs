@@ -35,6 +35,15 @@ pub enum Msg {
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
+    /// The recommended fonts that are not on the machine, whether the font recipe of the
+    /// terminal works, and the font that it set last.
+    FontsSeen { missing: Vec<String>, works: bool, current: Option<String> },
+    /// The font recipe set a font, with an escape sequence for the terminal, or failed.
+    FontSet { family: String, name: String, result: Result<Option<String>, String> },
+    /// What the sync of the notes repository wants the user to know now; none: nothing.
+    SyncLabel(Option<String>),
+    /// The audio output of the music plays, or it died (LOFI-3).
+    MusicOutput(bool),
     /// The answer of the check for a newer zendo: the newer commit, or none.
     UpdateFound(Option<String>),
     /// The user wants the tips, as the config file says.
@@ -114,6 +123,10 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::WasRead { .. } => "WasRead",
+            Msg::FontsSeen { .. } => "FontsSeen",
+            Msg::FontSet { .. } => "FontSet",
+            Msg::SyncLabel(_) => "SyncLabel",
+            Msg::MusicOutput(_) => "MusicOutput",
             Msg::UpdateFound(_) => "UpdateFound",
             Msg::TipsLoaded(_) => "TipsLoaded",
             Msg::Procs { .. } => "Procs",

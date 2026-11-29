@@ -22,4 +22,4 @@ frame_reads = 74
 key_literals = 52
 
 # Methods of `impl App` (COMP-1). Stage 5.
-app_methods = 475
+app_methods = 477

@@ -99,7 +99,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 /// them before.
 fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     Ok(match command {
-        Cmd::Find(_) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::WatchProcs { .. } | Cmd::Record(_) => Vec::new(),
+        Cmd::Find(_) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::WatchProcs { .. } | Cmd::Record(_) | Cmd::Music(_) => Vec::new(),
         Cmd::Copy(text) => {
             crate::text::select::copy(&text);
             Vec::new()
@@ -114,6 +114,13 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::Clipboard { into, image, text }]
         }
         Cmd::StopGroup { pgid, force, label } => stop_group(&context.root, pgid, force, label),
+        Cmd::LookAtFonts { dirs, recipes, terminal } => vec![fonts_seen(&dirs, &recipes, &terminal)],
+        Cmd::SetFont { recipes, terminal, family, name } => {
+            let result = set_font(&recipes, &terminal, &family);
+            vec![Msg::FontSet { family, name, result }]
+        }
+        // The loop writes an escape sequence itself, between two frames.
+        Cmd::Escape(_) => Vec::new(),
         Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
         Cmd::AskApi { api, question, prompt, image } => {
             let result = crate::agent::api::ask(&api, &prompt, image.as_deref());
@@ -182,6 +189,26 @@ fn load_notes(dir: &Path, extra: &[PathBuf]) -> (Vec<Note>, Vec<PathBuf>) {
     all.extend(more);
     all.sort_by_key(|note| std::cmp::Reverse(note.modified));
     (all, extra.iter().filter(|path| !path.exists()).cloned().collect())
+}
+
+/// The fonts on the machine, and the recipe of the terminal (FONT-34).
+fn fonts_seen(dirs: &[PathBuf], recipes: &std::path::Path, terminal: &str) -> Msg {
+    use crate::setup::fonts::{self, recipe};
+    let missing = fonts::missing(fonts::FONTS, dirs).iter().map(|font| font.name.to_string()).collect();
+    let all = recipe::Recipes::load(recipes).unwrap_or_default();
+    let own = all.get(terminal);
+    Msg::FontsSeen { missing, works: own.is_some_and(|r| r.check(&recipe::on_path).is_ok()), current: own.and_then(|r| r.font.clone()) }
+}
+
+/// Set the font by the recipe of the terminal, and keep it in the file of the recipes; the
+/// escape sequence that the terminal has to get, if the recipe has one (FONT-35).
+fn set_font(recipes: &std::path::Path, terminal: &str, family: &str) -> Result<Option<String>, String> {
+    use crate::setup::fonts::recipe;
+    let all = recipe::Recipes::load(recipes)?;
+    let own = all.get(terminal).ok_or_else(|| format!("no font recipe for {terminal}"))?;
+    let escape = own.set(family, &recipe::System)?;
+    recipe::remember(recipes, terminal, family)?;
+    Ok(escape)
 }
 
 /// Send the signal to the group `pgid` and write it into `.zendo/agent.log`. A group that

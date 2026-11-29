@@ -57,13 +57,15 @@ pub struct Start {
     pub update: Option<tokio::sync::oneshot::Receiver<Option<String>>>,
     /// The log of the actions of the user, when the config has it on (TELEM-12).
     pub telemetry: Option<crate::telemetry::Telemetry>,
+    /// The sync of the notes repository; it stays here for its last run after the loop.
+    pub syncer: Option<crate::setup::sync::Syncer>,
 }
 
 pub async fn run(
     term: &mut ratatui::DefaultTerminal,
     app: &mut App,
     keys: &mut mpsc::UnboundedReceiver<Input>,
-    start: Start,
+    start: &mut Start,
 ) -> Result<()> {
     let mut tick = tokio::time::interval(Duration::from_millis(250));
     // While a button blinks: a frame each 100 ms, 20 shades in each period (ATTN-3).
@@ -74,6 +76,8 @@ pub async fn run(
     app.start_tips();
     let (results_tx, mut results) = mpsc::unbounded_channel();
     let mut executor = begin(app, start, results_tx);
+    // What the notes sync wanted the user to know when the model heard of it last.
+    let mut synced: Option<String> = None;
     // A service of the runtime has messages: the find panel has results (ADR 0017).
     let served = executor.wake();
     let printed = executor.printed();
@@ -92,35 +96,16 @@ pub async fn run(
             return Ok(());
         }
         tokio::select! {
-            Some(msg) = results.recv() => {
-                send(app, &executor, msg);
-                // Take what else is here, so that the text that the agent streams draws in one
-                // frame.
-                for _ in 0..RESULTS_AT_ONCE {
-                    match results.try_recv() {
-                        Ok(msg) => send(app, &executor, msg),
-                        Err(_) => break,
-                    }
-                }
-            },
-            Some(e) = keys.recv() => {
-                on_input(app, &executor, e);
-                // A trackpad sends a burst of scroll events: take all that are here, then draw once.
-                let until = Instant::now() + Duration::from_millis(12);
-                while !app.quit && app.pointer.clip().is_none() && Instant::now() < until {
-                    match keys.try_recv() {
-                        Ok(e) => on_input(app, &executor, e),
-                        Err(_) => break,
-                    }
-                }
-            },
+            Some(msg) = results.recv() => on_results(app, &executor, msg, &mut results),
+            Some(e) = keys.recv() => on_inputs(app, &executor, e, keys),
             // A terminal printed: the model gets its screen.
             _ = printed.notified() => executor.screens().into_iter().for_each(|msg| send(app, &executor, msg)),
             _ = served.notified() => executor.service_messages().into_iter().for_each(|msg| send(app, &executor, msg)),
             _ = tick.tick() => {
-                // The states of the terminals come with the tick.
-                executor.term_news().into_iter().for_each(|msg| send(app, &executor, msg));
-                send(app, &executor, Msg::Tick);
+                // The states of the terminals and of the notes sync come with the tick.
+                let label = start.syncer.as_ref().map(|syncer| syncer.state().label());
+                let sync = label.filter(|label| std::mem::replace(&mut synced, label.clone()) != *label).map(Msg::SyncLabel);
+                executor.term_news().into_iter().chain(sync).chain([Msg::Tick]).for_each(|msg| send(app, &executor, msg));
             },
             // A drag at the edge of the transcript scrolls it (PANES-52).
             _ = pulse.tick(), if app.attention.blinking() || app.edge_drag().is_some() => send(app, &executor, Msg::Pulse),
@@ -128,17 +113,42 @@ pub async fn run(
     }
 }
 
+/// One result, and what else is here, so that the text that the agent streams draws in one
+/// frame.
+fn on_results(app: &mut App, executor: &Executor, first: Msg, results: &mut mpsc::UnboundedReceiver<Msg>) {
+    send(app, executor, first);
+    for _ in 0..RESULTS_AT_ONCE {
+        match results.try_recv() {
+            Ok(msg) => send(app, executor, msg),
+            Err(_) => break,
+        }
+    }
+}
+
+/// One input event, and the ones that are here within 12 ms: a trackpad sends a burst of scroll
+/// events, and the screen draws once for them.
+fn on_inputs(app: &mut App, executor: &Executor, first: Input, keys: &mut mpsc::UnboundedReceiver<Input>) {
+    on_input(app, executor, first);
+    let until = Instant::now() + Duration::from_millis(12);
+    while !app.quit && app.pointer.clip().is_none() && Instant::now() < until {
+        match keys.try_recv() {
+            Ok(e) => on_input(app, executor, e),
+            Err(_) => break,
+        }
+    }
+}
+
 /// The executor with its services, and what the start of the program hands over: the agent
 /// process goes to its service, and the answer of the update check comes as a message.
-fn begin(app: &App, start: Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start(Context::new(app.cfg.root.clone()), results.clone());
-    if let Some((handle, events)) = start.agent {
+    if let Some((handle, events)) = start.agent.take() {
         executor.adopt_agent(handle, events);
     }
-    if let Some(telemetry) = start.telemetry {
+    if let Some(telemetry) = start.telemetry.take() {
         executor.set_telemetry(telemetry);
     }
-    if let Some(update) = start.update {
+    if let Some(update) = start.update.take() {
         tokio::spawn(async move {
             if let Ok(found) = update.await {
                 let _ = results.send(Msg::UpdateFound(found));
@@ -201,7 +211,17 @@ async fn leaves(app: &mut App, executor: &mut Executor, results: &mut mpsc::Unbo
 
 /// The commands of one message go to the executor, and the loop goes on (COMMAND-6, ASYNC-1).
 fn executor_run(executor: &Executor, commands: Vec<crate::app::Cmd>) {
-    commands.into_iter().for_each(|command| executor.run(command));
+    use std::io::Write;
+    for command in commands {
+        match command {
+            // An escape sequence goes to the terminal here, between two frames.
+            crate::app::Cmd::Escape(text) => {
+                let mut out = std::io::stdout();
+                let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
+            }
+            other => executor.run(other),
+        }
+    }
 }
 
 /// Paste, mouse, and the kitty keyboard protocol where the terminal has it: then ctrl-i is not tab,
