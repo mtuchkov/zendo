@@ -28,6 +28,8 @@ pub struct Driver {
     read: Option<std::time::Instant>,
     /// The source of the board, which the driver steps at a tick.
     board: super::sources::BoardEye,
+    /// The sources of the screens of the terminals that show.
+    ptys: super::sources::PtySubs,
 }
 
 impl Driver {
@@ -41,7 +43,7 @@ impl Driver {
         let at = clock::now();
         let (app, first) = App::init(config, &user, at, false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default() };
+        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default() };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -126,6 +128,7 @@ impl Driver {
     pub fn draw_at(&mut self, frame: &mut ratatui::Frame, at: At) {
         self.settle_at(at);
         // A terminal that printed wakes the loop, and its screen comes before the frame.
+        self.ptys.sync(&self.app.subscriptions(), &mut self.services);
         if let Some(msg) = self.services.screens() {
             self.send_at(msg, at);
         }
@@ -202,6 +205,8 @@ impl Driver {
 
     /// Take what is new in the terminals, and the screens that changed, as the loop does.
     pub fn poll_terminals(&mut self) {
+        // The screens follow the subscriptions of the model, as after each step of the loop.
+        self.ptys.sync(&self.app.subscriptions(), &mut self.services);
         let news = [self.services.term_news(), self.services.screens()];
         news.into_iter().flatten().for_each(|msg| self.send(msg));
     }

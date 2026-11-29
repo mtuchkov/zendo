@@ -113,3 +113,36 @@ fn the_program_saves_after_a_pause_with_no_key() {
     assert!(child.wait().unwrap().success());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+// ASYNC-1, BUDGET-1: a terminal that floods its screen does not hold the keys. The `F5` terminal
+// runs `yes`; the key that leaves the terminal shows the note again within the time limit of
+// `until`, and two quits stop the command and end the program.
+#[test]
+fn keys_change_the_screen_while_a_terminal_floods() {
+    let (dir, root) = place("flood");
+    let Program { mut child, mut keys, screen } = start(&dir, &root);
+    let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
+    until("the note of the start shows", &screen, || shows("first line"));
+    // `F5`: the terminal, on the full screen without an agent. Then a command that never stops
+    // printing.
+    keys.write_all(b"\x1b[15~").unwrap();
+    keys.flush().unwrap();
+    until("the terminal shows", &screen, || !shows("first line"));
+    keys.write_all(b"yes\r").unwrap();
+    keys.flush().unwrap();
+    until("the command floods the screen", &screen, || screen.lock().unwrap().screen().contents().matches("\ny").count() > 10);
+    // `alt-q` leaves the terminal: the note shows while the command still prints.
+    let pressed = Instant::now();
+    keys.write_all(b"\x1bq").unwrap();
+    keys.flush().unwrap();
+    until("the key leaves the terminal", &screen, || shows("first line"));
+    assert!(pressed.elapsed() < Duration::from_secs(3), "the key waited behind the output: {:?}", pressed.elapsed());
+    // The quit asks while a command runs; the second quit stops it.
+    keys.write_all(b"\x11").unwrap();
+    keys.flush().unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    keys.write_all(b"\x11").unwrap();
+    keys.flush().unwrap();
+    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    let _ = std::fs::remove_dir_all(dir);
+}

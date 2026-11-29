@@ -245,3 +245,73 @@ fn nothing_runs_while_nothing_changes() {
     let commands = core.update(Msg::Tick, later(typed, save.as_millis() as u64 + 1));
     assert!(commands.iter().any(|c| matches!(c, Cmd::WriteNote { .. })), "the timer message saves: {commands:?}");
 }
+
+/// A fake service of the screens: it records each start and each stop of a source.
+#[derive(Default)]
+struct Screens(Vec<String>);
+
+impl zendo::runtime::sources::Ptys for Screens {
+    fn start(&mut self, n: usize) {
+        self.0.push(format!("start {n}"));
+    }
+
+    fn stop(&mut self, n: usize) {
+        self.0.push(format!("stop {n}"));
+    }
+}
+
+fn claude() -> zendo::session::Command {
+    zendo::session::Command { program: "claude".into(), args: Vec::new(), claude: true }
+}
+
+// SUB-1, SUB-2: the model alone decides which sources run. The user opens the session of
+// agent session 1 on the full screen and a terminal in the chat pane, closes the first and then
+// the second: each screen has its source while it shows, and the source of the terminal is not
+// started again when the session closes.
+#[test]
+fn the_model_decides_which_sources_run() {
+    use zendo::runtime::sources::PtySubs;
+    let (mut core, at, root) = bare("sources");
+    let (mut subs, mut service) = (PtySubs::default(), Screens::default());
+    let terminal = zendo::session::shell(0);
+    let mut step = |core: &mut zendo::app::App, service: &mut Screens| {
+        core.update(Msg::Tick, at);
+        subs.sync(&core.subscriptions(), service);
+    };
+    step(&mut core, &mut service);
+    core.cli.open(1, &claude(), "id-1", None, &root);
+    core.cli.view = Some(1);
+    step(&mut core, &mut service);
+    core.cli.open_shell(0, &root);
+    core.cli.pane = Some(terminal);
+    step(&mut core, &mut service);
+    core.cli.view = None;
+    step(&mut core, &mut service);
+    core.cli.pane = None;
+    step(&mut core, &mut service);
+    assert_eq!(service.0, ["start 1".to_string(), format!("start {terminal}"), "stop 1".to_string(), format!("stop {terminal}")]);
+}
+
+// SUB-3: the core does not poll a source. While the source of an open session is quiet, timers
+// and keys give it no call and the core gets no message of the session; when the source sends
+// one output, one message comes, and the model has the screen.
+#[test]
+fn a_source_pushes_its_events() {
+    use zendo::runtime::sources::PtySubs;
+    let (mut core, at, root) = bare("push");
+    let (mut subs, mut service) = (PtySubs::default(), Screens::default());
+    core.cli.open(1, &claude(), "id-1", None, &root);
+    core.cli.view = Some(1);
+    subs.sync(&core.subscriptions(), &mut service);
+    for ms in [300, 600, 900] {
+        core.update(Msg::Tick, later(at, ms));
+        core.update(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), later(at, ms + 10));
+        subs.sync(&core.subscriptions(), &mut service);
+    }
+    assert_eq!(service.0, ["start 1"], "the quiet source got no call after its start");
+    assert_eq!(core.cli.text(1), "", "the core got no message of the session");
+    let mut printed = vt100::Parser::new(5.try_into().unwrap(), 40.try_into().unwrap(), 0);
+    printed.process(b"one output");
+    core.update(Msg::Screens(vec![(1, zendo::session::Snap::of(printed.screen()))]), later(at, 1000));
+    assert_eq!(core.cli.text(1), "one output");
+}

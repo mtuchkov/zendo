@@ -31,7 +31,7 @@ fn alt(a: &mut App, c: char) {
 fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
     let end = Instant::now() + Duration::from_secs(secs);
     while !done(a) {
-        assert!(Instant::now() < end, "timeout:\n{}", (5..10).map(|n| a.cli.text(n)).collect::<Vec<_>>().join("\n----\n"));
+        assert!(Instant::now() < end, "timeout:\n{}", (5..10).map(|n| a.terminal_text(n)).collect::<Vec<_>>().join("\n----\n"));
         a.tick();
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -194,7 +194,7 @@ fn the_shell_starts_as_it_is(name: &str, program: &str, file: &str, rc: &str) {
     run(&mut a, 0, "echo \"rc=$ZENDO_RC z=$ZDOTDIR e=$ENV\"");
     let o = a.cli.result(shell(0)).unwrap();
     assert_eq!(o.text.as_str(), "rc=from-rc z= e=", "{program}: only the files of the user");
-    let screen = a.cli.text(shell(0));
+    let screen = a.terminal_text(shell(0));
     assert!(screen.contains("PROMPT>"), "{program}: the prompt of the user:\n{screen}");
     assert!(!root.join(".zendo/shell").exists(), "{program}: zendo wrote no file of a shell");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), rc);

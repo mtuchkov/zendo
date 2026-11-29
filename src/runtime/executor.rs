@@ -60,7 +60,7 @@ impl Executor {
 
     /// After a step of the core: its subscriptions; the sources follow them (SUB-2).
     pub fn subscribe(&self, wanted: &[crate::app::Sub]) {
-        self.sources.borrow_mut().sync(wanted);
+        self.sources.borrow_mut().sync(wanted, &mut *self.services.borrow_mut());
     }
 
     /// Wakes the loop when a terminal printed.

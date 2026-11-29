@@ -49,8 +49,8 @@ fn alt_q(a: &mut App) {
 /// The size of the screen of the shell of slot `n`, as `stty size` gives it: `rows cols`.
 fn stty_size(a: &mut App, n: usize) -> String {
     a.cli.write(n, b"echo size=$(stty size)=\r");
-    let tag = |a: &App| a.cli.text(n).rsplit("size=").next().and_then(|t| t.split_once('=')).map(|(v, _)| v.to_string());
-    wait(a, 10, |a| a.cli.text(n).matches("size=").count() >= 2 && tag(a).is_some_and(|v| !v.contains('$')));
+    let tag = |a: &App| a.terminal_text(n).rsplit("size=").next().and_then(|t| t.split_once('=')).map(|(v, _)| v.to_string());
+    wait(a, 10, |a| a.terminal_text(n).matches("size=").count() >= 2 && tag(a).is_some_and(|v| !v.contains('$')));
     tag(a).unwrap()
 }
 
@@ -58,7 +58,7 @@ fn stty_size(a: &mut App, n: usize) -> String {
 fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
     let end = Instant::now() + Duration::from_secs(secs);
     while !done(a) {
-        assert!(Instant::now() < end, "timeout:\n{}", (0..10).map(|n| a.cli.text(n)).collect::<String>());
+        assert!(Instant::now() < end, "timeout:\n{}", (0..10).map(|n| a.terminal_text(n)).collect::<String>());
         a.tick();
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -77,7 +77,7 @@ async fn f5_puts_the_block_into_the_shell_and_does_not_run_it() {
     answer(&mut a, "touch ran");
     f5(&mut a, false);
     assert_eq!(a.cli.pane, Some(shell(0)), "the F5 terminal shows in the chat pane");
-    wait(&mut a, 10, |a| a.cli.text(shell(0)).contains("touch ran"));
+    wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains("touch ran"));
     std::thread::sleep(Duration::from_millis(300));
     assert!(!root.join("ran").exists(), "F5 does not run the command");
     #[cfg(target_os = "linux")]
@@ -97,7 +97,7 @@ async fn alt_f5_runs_the_block() {
     let (root, mut a) = app_with_shell("term-alt-f5");
     answer(&mut a, "echo zendo-$((40+2))");
     f5(&mut a, true);
-    wait(&mut a, 10, |a| a.cli.text(shell(0)).contains("zendo-42"));
+    wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains("zendo-42"));
     done(&root, &mut a);
 }
 
@@ -129,7 +129,7 @@ async fn a_busy_f5_terminal_opens_a_new_one() {
     answer(&mut a, "echo two-$((1+1))");
     f5(&mut a, true);
     assert_eq!(a.cli.pane, Some(shell(1)), "a [>] terminal");
-    wait(&mut a, 10, |a| a.cli.text(shell(1)).contains("two-2"));
+    wait(&mut a, 10, |a| a.terminal_text(shell(1)).contains("two-2"));
     assert!(a.cli.busy(0), "sleep still runs");
     done(&root, &mut a);
 }
@@ -297,11 +297,11 @@ async fn slash_goes_to_a_full_screen_session() {
     ctrl(&mut a, 'o');
     assert_eq!(a.cli.view, Some(shell(0)));
     // Keys typed before the prompt echo in front of it ("e$ cho a/b"): wait for the prompt first.
-    wait(&mut a, 10, |a| a.cli.text(shell(0)).contains('$'));
+    wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains('$'));
     typ(&mut a, "echo a/b");
     key(&mut a, KeyCode::Enter);
     assert_ne!(a.mode, zendo::app::Mode::Find, "the panel does not open");
-    wait(&mut a, 10, |a| a.cli.text(shell(0)).lines().any(|l| l.trim_end() == "a/b"));
+    wait(&mut a, 10, |a| a.terminal_text(shell(0)).lines().any(|l| l.trim_end() == "a/b"));
     done(&root, &mut a);
 }
 

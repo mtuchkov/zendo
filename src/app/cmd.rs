@@ -108,6 +108,9 @@ pub enum TermCmd {
     OpenShell { i: usize, root: PathBuf, shell: Option<String>, env: std::collections::BTreeMap<String, String>, home: Option<PathBuf>, size: (u16, u16) },
     /// Input for the program of slot `n`.
     Write { n: usize, bytes: Vec<u8> },
+    /// Paste `text` into the program of slot `n`, bracketed where the program asks for it.
+    /// `soft`: without bracketed paste a new line goes as alt-enter. `submit`: then enter.
+    Paste { n: usize, text: String, soft: bool, submit: bool },
     /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
     /// `enter`.
     Put { i: usize, command: String, run: bool },
