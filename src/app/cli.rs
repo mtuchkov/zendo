@@ -187,6 +187,7 @@ impl App {
         self.end_visit();
         self.track_recent();
         self.save_drafts();
+        self.end_actions();
         true
     }
 

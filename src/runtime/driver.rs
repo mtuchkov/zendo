@@ -24,13 +24,15 @@ pub struct Driver {
     /// driver scans at a tick, at most once a second, so that a test gets no old scan.
     procs: (bool, Vec<u32>),
     scanned: Option<std::time::Instant>,
+    /// The time at which the input thread read the next input event, when a test gives it.
+    read: Option<std::time::Instant>,
 }
 
 impl Driver {
     pub fn new(config: Config) -> anyhow::Result<Self> {
         let context = Context::new(config.root.clone());
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { app: App::new(config)?, context, services: super::services::Services::new(sink.clone()), inbox, sink, procs: Default::default(), scanned: None };
+        let mut driver = Self { app: App::new(config)?, context, services: super::services::Services::new(sink.clone()), inbox, sink, procs: Default::default(), scanned: None, read: None };
         driver.settle();
         Ok(driver)
     }
@@ -53,7 +55,39 @@ impl Driver {
 
     /// One message with the time of now, and each command that it asks for.
     pub fn send(&mut self, msg: Msg) {
-        self.send_at(msg, clock::now());
+        let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Mouse(_) | Msg::Focus(_));
+        let read = self.read.take_if(|_| input);
+        self.send_at(msg, read.map_or_else(clock::now, clock::at));
+    }
+
+    /// The input thread read the next input event at `read`: its message has that time (RESP-1).
+    pub fn input_at(&mut self, read: std::time::Instant) {
+        self.read = Some(read);
+    }
+
+    /// The draw of the screen ended at `at`.
+    pub fn drawn_at(&mut self, at: std::time::Instant) {
+        self.send_at(Msg::Drawn, clock::at(at));
+    }
+
+    /// The log of the actions of a test.
+    pub fn set_telemetry(&mut self, telemetry: crate::telemetry::Telemetry) {
+        self.services.telemetry = telemetry;
+    }
+
+    pub fn telemetry(&self) -> &crate::telemetry::Telemetry {
+        &self.services.telemetry
+    }
+
+    pub fn telemetry_mut(&mut self) -> &mut crate::telemetry::Telemetry {
+        &mut self.services.telemetry
+    }
+
+    /// The exit: the actions that wait get their events, and the log is written.
+    pub fn end_telemetry(&mut self) {
+        self.app.end_actions();
+        self.settle();
+        self.services.finish();
     }
 
     /// One message with a time that the caller gives: a test of what the time changes.
@@ -108,7 +142,6 @@ impl Driver {
     /// An event of the terminal that the input thread read at `read`: the time of its actions
     /// starts there (RESP-1), and its message has that time (MSG-3).
     pub fn input(&mut self, event: ratatui::crossterm::event::Event, read: std::time::Instant) {
-        self.app.input_at(read);
         if let Some(msg) = crate::tui::message(event) {
             self.send_at(msg, clock::at(read));
         }

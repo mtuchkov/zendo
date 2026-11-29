@@ -220,7 +220,6 @@ impl App {
         self.music_tick();
         self.tips_tick();
         self.peek_tick();
-        self.telemetry.tick(self.now.instant);
         self.background_tick();
         self.check_disk();
         if self.state.tree && self.files.tree_stale(self.now.instant) {

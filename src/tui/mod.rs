@@ -55,6 +55,8 @@ pub struct Start {
     pub agent: Option<Live>,
     /// The check for a newer zendo runs: its answer comes here.
     pub update: Option<tokio::sync::oneshot::Receiver<Option<String>>>,
+    /// The log of the actions of the user, when the config has it on (TELEM-12).
+    pub telemetry: Option<crate::telemetry::Telemetry>,
 }
 
 pub async fn run(
@@ -77,7 +79,8 @@ pub async fn run(
     let printed = executor.printed();
     loop {
         term.draw(|f| app.draw(f, clock::now()))?;
-        app.drawn_at(Instant::now());
+        // The draw ended: the measurements of the actions take its time (RESP-1).
+        send(app, &executor, Msg::Drawn);
         cursor_shape(app);
         // What the mouse left after the draw: text for the chat, or a copy for the clipboard;
         // the screen draws again with it.
@@ -132,6 +135,9 @@ fn begin(app: &App, start: Start, results: mpsc::UnboundedSender<Msg>) -> Execut
     if let Some((handle, events)) = start.agent {
         executor.adopt_agent(handle, events);
     }
+    if let Some(telemetry) = start.telemetry {
+        executor.set_telemetry(telemetry);
+    }
     if let Some(update) = start.update {
         tokio::spawn(async move {
             if let Ok(found) = update.await {
@@ -145,7 +151,6 @@ fn begin(app: &App, start: Start, results: mpsc::UnboundedSender<Msg>) -> Execut
 /// An input event becomes a message with the time at which the input thread read it: the time
 /// of its actions starts there (RESP-1, MSG-3).
 fn on_input(app: &mut App, executor: &Executor, input: Input) {
-    app.input_at(input.read);
     let Some(msg) = message(input.event) else { return };
     executor_run(executor, app.update(msg, clock::at(input.read)));
 }

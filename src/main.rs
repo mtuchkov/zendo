@@ -163,7 +163,6 @@ async fn main() -> Result<()> {
     let result = zendo::tui::run(&mut term, &mut app, &mut keys, start).await;
 
     app.board_quit();
-    app.end_telemetry();
     zendo::tui::terminal_off();
     ratatui::restore();
     if let Some(s) = app.files.take_syncer()
@@ -216,7 +215,8 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
     let mut app = App::new(cfg)?;
     app.files.set_syncer(syncer);
     let stats = zendo::setup::config::UserConfig::load().stats();
-    (app.telemetry, app.responsiveness) = (zendo::telemetry::Telemetry::for_process(stats), zendo::responsiveness::Responsiveness::for_process(stats));
+    let telemetry = zendo::telemetry::Telemetry::for_process(stats);
+    app.responsiveness = zendo::responsiveness::Responsiveness::for_process(stats);
     app.keys.legacy = !zendo::tui::kitty();
     let said = start_notices(app.key_help.problems().len(), &app.cfg.agent_env.problems, old_notes);
     app.flash_each(said);
@@ -225,7 +225,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
         app.link.set_name(l.name);
         (l.handle, l.events)
     });
-    Ok((app, zendo::tui::Start { agent, update: Some(update_rx) }))
+    Ok((app, zendo::tui::Start { agent, update: Some(update_rx), telemetry: Some(telemetry) }))
 }
 
 /// What zendo says once at the start, a message for each problem: of the keys, of the agent

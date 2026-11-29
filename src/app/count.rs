@@ -13,32 +13,37 @@ pub(crate) fn session_action(act: &str) -> bool {
 }
 
 impl App {
-    /// The input thread read an input event at `at`: the time of its actions starts (RESP-1).
-    pub fn input_at(&mut self, at: Instant) {
-        let now = self.in_flight();
-        self.responsiveness.input(at, &now);
+    /// The time of this step for the measurements.
+    fn stamp(&self) -> crate::responsiveness::Stamp {
+        crate::responsiveness::Stamp { instant: self.now.instant, wall: self.now.local.with_timezone(&chrono::Utc) }
     }
 
-    /// The draw of the screen ended at `at`: the actions whose work ended get their times (RESP-1).
-    pub fn drawn_at(&mut self, at: Instant) {
-        let now = self.in_flight();
-        self.responsiveness.drawn(at, &now);
+    /// An input event came; the time of its message is the time at which the input thread read
+    /// it: the time of its actions starts there (RESP-1).
+    pub(crate) fn input_read(&mut self) {
+        let works = self.in_flight();
+        self.responsiveness.input(self.now.instant, &works);
+    }
+
+    /// The draw of the screen ended at the time of this message: the actions whose work ended
+    /// get their times (RESP-1).
+    pub(crate) fn drawn(&mut self) {
+        let works = self.in_flight();
+        self.responsiveness.drawn(self.stamp(), &works);
         self.record();
     }
 
-    /// The events of the actions that ended go to the log (TELEM-1).
+    /// The events of the actions that ended go to the log, which the runtime writes (TELEM-1).
     fn record(&mut self) {
-        for e in self.responsiveness.take() {
-            self.telemetry.record(e);
-        }
+        let events = self.responsiveness.take().into_iter().map(Cmd::Record);
+        self.out.extend(events);
     }
 
-    /// At the exit: the actions that still wait get their events, and the log gets its last write
-    /// (RESP-9, TELEM-9).
-    pub fn end_telemetry(&mut self) {
-        self.responsiveness.end();
+    /// At the exit: the actions that still wait get their events, with no time (RESP-9); the
+    /// runtime writes the log (TELEM-9).
+    pub fn end_actions(&mut self) {
+        self.responsiveness.end(self.stamp());
         self.record();
-        self.telemetry.finish();
     }
 
     /// The work in the background that the user waits for: the walk and the search of the find
@@ -59,7 +64,7 @@ impl App {
     /// The one place that every action of the keymap passes: its event and its time (USAGE-1,
     /// RESP-1, RESP-2).
     fn ran(&mut self, pane: Pane, act: &str, trigger: Trigger) {
-        self.responsiveness.ran(pane, act, trigger);
+        self.responsiveness.ran(pane, act, trigger, self.stamp());
         self.record();
     }
 

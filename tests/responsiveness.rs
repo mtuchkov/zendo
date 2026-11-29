@@ -19,13 +19,14 @@ fn timing(root: &Path, data: &Path) -> App {
     let _ = std::fs::remove_dir_all(data);
     let mut a = app(root);
     a.keys = zendo::keys::Keymap::defaults();
-    (a.telemetry, a.responsiveness) = (Telemetry::start(data, std::process::id()), Responsiveness::on());
+    a.set_telemetry(Telemetry::start(data, std::process::id()));
+    a.responsiveness = Responsiveness::on();
     a
 }
 
 /// The waits of the events of `name` of `pane`, in milliseconds; `None` for an event without a time.
 fn waits(a: &App, pane: Pane, name: &str) -> Vec<Option<u128>> {
-    a.telemetry.waiting().iter().filter(|e| e.pane == pane && e.action == name).map(|e| e.wait.map(|w| w.as_millis())).collect()
+    a.telemetry().waiting().iter().filter(|e| e.pane == pane && e.action == name).map(|e| e.wait.map(|w| w.as_millis())).collect()
 }
 
 /// The key `alt-c` read at `t`, and the draw of its screen 10 ms later.
@@ -90,15 +91,13 @@ async fn an_action_waits_for_the_work_that_it_started() {
 }
 
 /// The files of `src`, outside the module of the measurements, that use it, with their reason.
-const HOOKS: [(&str, &str); 8] = [
+const HOOKS: [(&str, &str); 6] = [
     ("src/lib.rs", "declares the module"),
     ("src/main.rs", "turns the measurements and the log on at the start"),
     ("src/app/mod.rs", "the field of the app"),
     ("src/app/count.rs", "the one place where the actions of the keymap are counted and timed, with the input, the draw and the work in the background"),
-    ("src/app/files.rs", "the tick that writes the log"),
     ("src/runtime/driver.rs", "the driver of the tests: the read of an input event, as the terminal loop marks it"),
     ("src/telemetry/mod.rs", "deletes the old folder `responsiveness/` of the data folder (TELEM-14)"),
-    ("src/tui/mod.rs", "the terminal loop: the read of each input event and the end of each draw"),
 ];
 
 /// The words that use the measurements: the module, and the marks of the input and of the draw.
@@ -134,8 +133,8 @@ fn actions_hold_no_measurement_code() {
     assert!(other.is_empty(), "these files measure time outside the one place (RESP-2); measure in App::did:\n{other:#?}");
     let count = std::fs::read_to_string(root.join("src/app/count.rs")).unwrap();
     assert_eq!(count.matches("self.responsiveness.ran(").count(), 1, "one call, in the hook that every action passes");
-    let tui = std::fs::read_to_string(root.join("src/tui/mod.rs")).unwrap();
-    assert_eq!((tui.matches(".input_at(").count(), tui.matches(".drawn_at(").count()), (1, 1), "the loop marks each input and each draw once");
+    let (step, tui) = (std::fs::read_to_string(root.join("src/app/step.rs")).unwrap(), std::fs::read_to_string(root.join("src/tui/mod.rs")).unwrap());
+    assert_eq!((step.matches("self.input_read()").count(), tui.matches("Msg::Drawn").count()), (1, 1), "the step of the core marks each input once, and the loop each draw once");
 }
 
 // RESP-1: the time starts when the input thread reads the event, not when the loop takes it from
