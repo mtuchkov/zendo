@@ -1,0 +1,94 @@
+//! Time in the core (VIEW-11, KEYMAP-9): the model tells the time of its next timed change, and
+//! the runtime sends one timer message then. No message comes while nothing changes (SUB-3):
+//! the core has no interval and does not poll.
+use super::*;
+
+/// While messages come, the steps that follow the state run at most this often; a timer runs
+/// them after the last message of a burst.
+pub const SETTLE_EVERY: Duration = Duration::from_millis(250);
+/// A message of the status bar shows this long.
+const FLASH: Duration = Duration::from_secs(4);
+/// The editor saves this long after the last change of the text.
+const AUTOSAVE: Duration = Duration::from_millis(1500);
+/// A drag at the edge of the transcript scrolls one row in this time (PANES-52).
+const EDGE: Duration = Duration::from_millis(100);
+
+/// What the model keeps of its timed steps.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Wakes {
+    /// The time of the last run of the steps that follow the state.
+    settled: Option<Instant>,
+    /// A message came since then.
+    unsettled: bool,
+    /// The last row that a drag at the edge scrolled.
+    edged: Option<Instant>,
+    /// The change of the text that the editor tried to save after its pause: a text that cannot
+    /// be saved, such as an empty new note, is not tried again until it changes.
+    autosaved: Option<Option<Instant>>,
+}
+
+/// A step that compares with "later than" is due one moment after its time.
+const MOMENT: Duration = Duration::from_millis(1);
+
+impl App {
+    /// After each message: the steps that follow the state and the time. A timer message runs
+    /// them always; other messages run them at most each `SETTLE_EVERY`, and the timer of
+    /// `next_wake` runs them after the last one.
+    pub(crate) fn after(&mut self, timer: bool) {
+        let now = self.now.instant;
+        if timer && self.edge_drag().is_some() && self.wakes.edged.is_none_or(|at| now.saturating_duration_since(at) >= EDGE) {
+            self.wakes.edged = Some(now);
+            self.edge_scroll();
+        }
+        if !timer && self.wakes.settled.is_some_and(|at| now.saturating_duration_since(at) < SETTLE_EVERY) {
+            self.wakes.unsettled = true;
+            return;
+        }
+        (self.wakes.settled, self.wakes.unsettled) = (Some(now), false);
+        self.settle();
+    }
+
+    /// The time of the next change of the model that no other message brings; none: the model
+    /// waits for no time. The runtime sends `Msg::Tick` at that time.
+    pub fn next_wake(&self) -> Option<Instant> {
+        let now = self.now.instant;
+        let w = &self.wakes;
+        let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
+        let edge = self.edge_drag().map(|_| w.edged.map_or(now, |at| at + EDGE));
+        let flash = self.flash.as_ref().map(|(_, at)| *at + FLASH + MOMENT);
+        let unsaved = self.mode == Mode::Write && self.writer.editor().dirty && w.autosaved != Some(self.writer.last_edit());
+        let autosave = unsaved.then(|| self.writer.last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
+        let hold = self.hold.and_then(|h| h.stopped).map(|at| at + crate::app::HOLD_AGAIN + MOMENT);
+        let late = self.agent_late_at();
+        let timed = [trailing, edge, flash, autosave, self.chat.due_at(), hold, self.peek_ends_at(), self.tree_stale_at(), self.worktree_recap_at(), self.recap_at(), self.name_at(), self.board_at(), late];
+        timed.into_iter().flatten().min()
+    }
+
+    /// The editor saves after a pause; the message of the status bar goes after its time.
+    pub(crate) fn settle_times(&mut self) {
+        if self.chat.due(self.now.instant) {
+            self.save_drafts();
+        }
+        if self.mode == Mode::Write && self.writer.editor().dirty && self.writer.idle(self.now.instant) > AUTOSAVE {
+            self.wakes.autosaved = Some(self.writer.last_edit());
+            self.save();
+        }
+        if self.flash.as_ref().is_some_and(|(_, at)| self.now.since(*at) > FLASH) {
+            // The next message that waits, if there is one (ENV-7).
+            self.flash = self.said_later.pop_front().map(|m| (m, self.now.instant));
+        }
+    }
+
+    /// While something on the screen moves with the time and no message comes for it, the
+    /// runtime draws again after this wait (VIEW-9): a blinking button, a spinner, the seconds
+    /// of a turn, of a step or of a background process.
+    pub fn frame_wait(&self) -> Option<Duration> {
+        if self.attention.blinking() {
+            return Some(Duration::from_millis(100));
+        }
+        let works = (0..crate::session::SLOTS).any(|n| self.cli.state(n) == Some(crate::session::State::Works));
+        let waits = self.link.running() && !self.link.ready();
+        let moves = works || waits || self.hold.is_some() || !self.bg.list.is_empty() || self.rekey.float().is_some() || self.threads.values().any(|t| t.busy.is_some());
+        moves.then_some(Duration::from_millis(250))
+    }
+}

@@ -156,6 +156,11 @@ impl Writer {
     }
 
     /// The time since the last edit.
+    /// The time of the last change of the text by a key.
+    pub fn last_edit(&self) -> Option<Instant> {
+        self.draft.last_edit
+    }
+
     pub fn idle(&self, now: Instant) -> Duration {
         // A text that no key changed is idle since ever.
         self.draft.last_edit.map_or(Duration::MAX, |at| now.saturating_duration_since(at))

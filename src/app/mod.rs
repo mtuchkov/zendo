@@ -13,6 +13,7 @@ mod cmd;
 mod msg;
 mod step;
 mod sub;
+mod wake;
 mod chat_keys;
 mod chat_pane;
 mod count;
@@ -249,6 +250,8 @@ pub struct App {
     pub now: At,
     /// What the start waits for: the first documents, the first look at the disk.
     start_waits: u8,
+    /// The timed steps of the model.
+    wakes: wake::Wakes,
     /// The commands of the message that `update` handles; `update` returns them (COMMAND-6).
     pub(crate) out: Vec<Cmd>,
     /// The writes of documents that the runtime has not confirmed (WRITE-13).

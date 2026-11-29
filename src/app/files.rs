@@ -117,7 +117,10 @@ impl App {
     /// The runtime wrote the document, or could not.
     pub(crate) fn note_written(&mut self, path: PathBuf, result: Result<String, String>) {
         match result {
-            Ok(disk) => self.writes.written(&path, &disk).into_iter().for_each(|step| self.after_write(step)),
+            Ok(disk) => {
+                self.work.stir();
+                self.writes.written(&path, &disk).into_iter().for_each(|step| self.after_write(step));
+            }
             Err(error) => {
                 self.writes.failed(&path);
                 self.flash(format!("not saved: {error}"));
@@ -182,6 +185,7 @@ impl App {
         // The file of the delta pane in git HEAD can be different now.
         if changed.git || changed.notes {
             self.work.head_again();
+            self.work.stir();
         }
         if changed.worktree || changed.follow {
             // The checkout of the active agent session came or went, or the session is a
@@ -217,7 +221,8 @@ impl App {
         self.files.scan_again();
     }
 
-    pub(crate) fn tick(&mut self) {
+    /// The steps that follow the state and the time, after a message (`App::after`).
+    pub(crate) fn settle(&mut self) {
         self.music_tick();
         self.tips_tick();
         self.peek_tick();
@@ -234,16 +239,7 @@ impl App {
         self.hold_tick();
         self.attention_tick();
         self.doc_tick();
-        if self.chat.due(self.now.instant) {
-            self.save_drafts();
-        }
-        if self.mode == Mode::Write && self.writer.editor().dirty && self.writer.idle(self.now.instant) > Duration::from_millis(1500) {
-            self.save();
-        }
-        if self.flash.as_ref().is_some_and(|(_, t)| self.now.since(*t) > Duration::from_secs(4)) {
-            // The next message that waits, if there is one (ENV-7).
-            self.flash = self.said_later.pop_front().map(|m| (m, self.now.instant));
-        }
+        self.settle_times();
     }
 
     /// Leave, build the newest zendo, and start again (see main.rs).

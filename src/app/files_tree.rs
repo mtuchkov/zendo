@@ -72,6 +72,11 @@ impl Files {
         self.asks.extend(scan.map(Cmd::ScanTree));
     }
 
+    /// The time at which the tree is due for a new scan.
+    pub fn tree_stale_at(&self, now: Instant) -> Option<Instant> {
+        self.tree.stale_at(now)
+    }
+
     /// The tree is older than its scan interval at `now`, or was never filled.
     pub fn tree_stale(&self, now: Instant) -> bool {
         self.tree.stale(now)

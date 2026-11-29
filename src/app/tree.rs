@@ -30,6 +30,11 @@ impl App {
         self.files.apply_tree_view(&self.state.tree_view, self.state.tree_all);
     }
 
+    /// The time of the next scan of the open tree.
+    pub(crate) fn tree_stale_at(&self) -> Option<Instant> {
+        self.files.tree_stale_at(self.now.instant).filter(|_| self.state.tree)
+    }
+
     /// Ask for `project-structure.toml` again.
     pub fn load_structure(&mut self) {
         self.out.push(Cmd::LoadStructure { root: self.cfg.root.clone() });

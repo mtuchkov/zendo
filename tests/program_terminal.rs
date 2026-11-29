@@ -94,3 +94,22 @@ fn the_program_opens_a_note_writes_it_and_quits() {
     assert!(state > 0, "the quit saved the state of zendo in .zendo");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+// VIEW-11, KEYMAP-9, SUB-3: the loop has no interval for the core: the model names the time of
+// its next timed change, and the timer message of the loop does it. The editor saves the text
+// after a pause with no key, and the message of the status bar goes after its time.
+#[test]
+fn the_program_saves_after_a_pause_with_no_key() {
+    let (dir, root) = place("pause");
+    let Program { mut child, mut keys, screen } = start(&dir, &root);
+    let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
+    until("the note of the start shows", &screen, || shows("first line"));
+    keys.write_all(b"iyy").unwrap();
+    keys.flush().unwrap();
+    until("the pause saves the note", &screen, || std::fs::read_to_string(root.join(NOTE)).is_ok_and(|text| text.contains("yy")));
+    keys.write_all(b"\x11").unwrap();
+    keys.flush().unwrap();
+    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    assert!(child.wait().unwrap().success());
+    let _ = std::fs::remove_dir_all(dir);
+}

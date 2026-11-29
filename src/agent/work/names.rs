@@ -59,6 +59,16 @@ impl App {
         })
     }
 
+    /// The time at which a running turn is long enough for the next question for a name
+    /// (NAMES-10); none when no turn of a session without a name runs, or the time is over.
+    pub(crate) fn name_at(&self) -> Option<Instant> {
+        let at = |n: usize| {
+            let (id, t) = (self.claude_session(n)?, self.threads.get(&session_key(n))?);
+            Some(t.busy?.max(self.link.asked(&id)?.at) + STEP_TIME)
+        };
+        (0..SESSIONS).filter(|n| self.session_name(*n).is_none()).filter_map(at).filter(|at| *at > self.now.instant).min()
+    }
+
     /// Ask for the name of an agent session, if one is due: through the API of the agent, else in a
     /// throwaway session (NAMES-15, NAMES-16). True when it asked.
     pub(super) fn name_tick(&mut self) -> bool {

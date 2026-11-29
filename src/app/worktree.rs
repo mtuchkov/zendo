@@ -60,6 +60,12 @@ impl App {
         self.files.confirm_text(self.state.session)
     }
 
+    /// The time of the next look at the changes of the worktree for its recap.
+    pub(crate) fn worktree_recap_at(&self) -> Option<Instant> {
+        let ready = self.state.tree && self.files.tree().view.is_worktree() && self.work.free() && self.link.ready() && !self.cfg.offline;
+        (ready && self.files.tree().worktree.is_some()).then(|| self.files.worktree.recap_check.map_or(self.now.instant, |at| at + RECAP_EVERY))
+    }
+
     /// Called on every tick: while a worktree view shows, write the recap of the worktree again when
     /// its changes differ from those of the last recap, at most every 10 minutes. The agent does not
     /// need to be idle (FILES-29); the recap goes in a separate session without tools (FILES-36).

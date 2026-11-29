@@ -211,6 +211,21 @@ impl Work {
         !rests && idle && self.auto.len() < AUTO_PER_HOUR
     }
 
+    /// The time at which an automatic recap can start: the user is idle long enough, the rest
+    /// after "no file" is over, and the hour has room.
+    pub fn auto_at(&self, now: Instant) -> Instant {
+        let idle = self.last_input.map_or(now, |at| at + IDLE);
+        let rest = self.rested.map_or(now, |at| at + AUTO_REST);
+        let full = self.auto.len() >= AUTO_PER_HOUR;
+        let room = self.auto.iter().min().filter(|_| full).map_or(now, |first| *first + Duration::from_secs(3600));
+        idle.max(rest).max(room)
+    }
+
+    /// Something changed that can give a file a new text: the rest after "no file" ends.
+    pub fn stir(&mut self) {
+        self.rested = None;
+    }
+
     /// An automatic recap starts now.
     pub fn count_auto(&mut self, now: Instant) {
         self.auto.push(now);
