@@ -78,8 +78,8 @@ pub use board::BoardLink;
 pub use background::{Background, Bg, ran};
 pub use questions::Ask;
 pub use effect::Effect;
-pub use cmd::Cmd;
-pub use msg::{At, Msg};
+pub use cmd::{Cmd, Own, Setting};
+pub use msg::{At, KeysNow, Msg};
 pub use file_prompt::FilePrompt;
 pub use files_state::Files;
 pub use files_state::tree_keys::{FilterKey, Picked};
@@ -230,8 +230,8 @@ pub struct App {
     pub now: At,
     /// The commands of the message that `update` handles; `update` returns them (COMMAND-6).
     pub(crate) out: Vec<Cmd>,
-    /// The last write of the saved state failed, and the user saw it (FAIL-1).
-    state_failed: bool,
+    /// The files of zendo whose last write failed, and the user saw it (FAIL-1).
+    write_failed: Vec<Own>,
 }
 
 impl App {

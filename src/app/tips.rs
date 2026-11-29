@@ -80,8 +80,6 @@ impl App {
         if !self.tips.off {
             return;
         }
-        if let Err(e) = UserConfig::update(&self.tips.config, |u| u.tips = Some(false)) {
-            self.flash(format!("tips: not saved: {e}"));
-        }
+        self.out.push(Cmd::SetConfig { config: self.tips.config.clone(), setting: Setting::TipsOff });
     }
 }
