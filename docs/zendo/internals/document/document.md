@@ -1,5 +1,6 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "../internals.md"
@@ -8,7 +9,7 @@ children:
   - "document-edits.md"
   - "annotations.md"
 level: "the layers of a document and the part that owns each layer: the text and the geometry in the model, the decoration in the cache of the view"
-note: "Draft from the chapter The document of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter The document of the zendo book, the target architecture (User, 2026-11-20)."
 ---
 
 # The document

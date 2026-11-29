@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "commands.md"
 next: "view.md"
 level: "the model as the one place of the state: what it holds, who changes it, and its shape"
-note: "Draft from the chapter The model (Model) of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter The model (Model) of the zendo book, the target architecture (User, 2026-11-20)."
 ---
 
 # The model

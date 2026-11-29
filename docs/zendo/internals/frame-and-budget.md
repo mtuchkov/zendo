@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "tickets-and-cancellations.md"
 next: "frame-and-budget-measurements.md"
 level: "the two last places where the UI can stop: the write of the frame to the terminal, and a slow update"
-note: "Draft from the chapter The frame and the time budget of the zendo book, the target architecture (User, 2026-11-20), and from the decisions of the user of 2026-11-21 on the end of the frame, the cycle and the measurement of the write. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter The frame and the time budget of the zendo book, the target architecture (User, 2026-11-20), and from the decisions of the user of 2026-11-21 on the end of the frame, the cycle and the measurement of the write."
 ---
 
 # The frame and the time budget

@@ -1,11 +1,12 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 next: "messages.md"
 level: "the division of the TUI into a core that decides and a runtime that does"
-note: "Draft from the chapter Core and Runtime of the zendo book, the target architecture (User, 2026-11-20), and from the decisions of the user of 2026-11-21 on the start. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter Core and Runtime of the zendo book, the target architecture (User, 2026-11-20), and from the decisions of the user of 2026-11-21 on the start."
 ---
 
 # Core and runtime

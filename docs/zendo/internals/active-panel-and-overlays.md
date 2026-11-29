@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "components.md"
 next: "keymap.md"
 level: "the one active panel, the mode as a part of its panel, and the stack of overlays"
-note: "Draft from the chapter The active panel and overlays of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter The active panel and overlays of the zendo book, the target architecture (User, 2026-11-20)."
 ---
 
 # The active panel and overlays

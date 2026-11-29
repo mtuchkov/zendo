@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "frame-and-budget.md"
 next: "file-writes/file-writes.md"
 level: "what the runtime measures of a cycle, of an update and of the write of a frame, and which records go to the telemetry"
-note: "Draft from the decisions of the user of 2026-11-21 on the measurements, and from the chapter The frame and the time budget of the zendo book. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the decisions of the user of 2026-11-21 on the measurements, and from the chapter The frame and the time budget of the zendo book."
 ---
 
 # The frame and the time budget: measurements

@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "keymap.md"
 next: "async-io.md"
 level: "the streams of events: the model tells which sources run, and the runtime starts and stops them"
-note: "Draft from the chapter Subscriptions of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter Subscriptions of the zendo book, the target architecture (User, 2026-11-20)."
 ---
 
 # Subscriptions

@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "layout-and-mouse.md"
 next: "active-panel-and-overlays.md"
 level: "the division of the model into components, their isolation, and the messages between them through the parent"
-note: "Draft from the chapter Components of the zendo book, the target architecture (User, 2026-11-20). COMP-9 and COMP-10 come from the decision of the user of 2026-11-21 on the nesting of the components of the tea demo. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter Components of the zendo book, the target architecture (User, 2026-11-20). COMP-9 and COMP-10 come from the decision of the user of 2026-11-21 on the nesting of the components of the tea demo."
 ---
 
 # Components
