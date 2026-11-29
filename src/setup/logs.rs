@@ -62,12 +62,13 @@ impl Logs {
 
     /// The loglet of the document `rel` and the text at its head. An empty loglet takes the
     /// document out; over MAX_DOCS, the document saved first goes.
-    pub fn put(&mut self, rel: &str, log: Loglet, text: String) {
+    /// `at` is the time of the save: the caller brings it (MSG-3).
+    pub fn put(&mut self, rel: &str, log: Loglet, text: String, at: chrono::DateTime<Local>) {
         if log.is_empty() {
             self.docs.remove(rel);
             return;
         }
-        self.docs.insert(rel.to_string(), DocLog { text, log, at: Local::now() });
+        self.docs.insert(rel.to_string(), DocLog { text, log, at });
         while self.docs.len() > MAX_DOCS {
             let oldest = self.docs.iter().min_by_key(|(_, d)| d.at).map(|(k, _)| k.clone());
             oldest.map(|k| self.docs.remove(&k));

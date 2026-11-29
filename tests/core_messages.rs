@@ -124,3 +124,87 @@ fn the_first_frame_does_not_wait() {
     core.update(Msg::Tick, late);
     assert!(frame(&mut core, late).contains("does not answer"), "after the time limit, the status bar says that the agent does not answer");
 }
+
+/// A core that no runtime serves, for a repository that is not on the disk, and its first time.
+fn bare(name: &str) -> (zendo::app::App, zendo::app::At, std::path::PathBuf) {
+    let root = std::env::temp_dir().join(format!("zendo-bare-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let config = zendo::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Default::default() };
+    let at = clock::now();
+    let (core, _) = zendo::app::App::init(config, &zendo::setup::config::UserConfig::default(), at, false);
+    (core, at, root)
+}
+
+fn note(root: &std::path::Path, name: &str, body: &str, at: zendo::app::At) -> zendo::docs::notes::Note {
+    zendo::docs::notes::Note::of(&root.join("docs/notes").join(name), body.to_string(), at.local)
+}
+
+// TICKET-1, TICKET-5: the core applies the result of a command only if the model still waits
+// for it: the answer of an older load of the documents does not show after a newer load.
+#[test]
+fn a_late_answer_of_an_old_request_does_not_show() {
+    use zendo::app::Cmd;
+    let (mut core, at, root) = bare("late");
+    let ticket = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None });
+    core.reload();
+    let old = ticket(core.take_out()).expect("the first load");
+    core.reload();
+    let new = ticket(core.take_out()).expect("the second load");
+    core.update(Msg::NotesLoaded { ticket: new, notes: vec![note(&root, "2026-11-20-new.md", "# New\n", at)], gone: Vec::new() }, at);
+    core.update(Msg::NotesLoaded { ticket: old, notes: vec![note(&root, "2026-11-19-old.md", "# Old\n", at)], gone: Vec::new() }, at);
+    let titles: Vec<&str> = core.files.notes().iter().map(|n| n.title.as_str()).collect();
+    assert_eq!(titles, ["New"], "the answer of the older load is dropped");
+}
+
+/// The messages of a short scenario, made new for each play: the documents come, the user
+/// writes into a note and leaves write mode, the agent tells its name and says something, and
+/// ticks pass. Each message has its time.
+fn scenario(root: &std::path::Path, start: zendo::app::At, notes: zendo::app::Ticket) -> Vec<(Msg, zendo::app::At)> {
+    use zendo::agent::Event;
+    let after = |ms: u64| {
+        let mut at = start;
+        at.instant += Duration::from_millis(ms);
+        at.local += chrono::Duration::milliseconds(ms as i64);
+        at
+    };
+    let key = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
+    let mut log = vec![(Msg::NotesLoaded { ticket: notes, notes: vec![note(root, "2026-11-20-a.md", "# A\n\nfirst line\n", start)], gone: Vec::new() }, after(1))];
+    log.push((key(KeyCode::Char('i')), after(100)));
+    log.extend("more".chars().enumerate().map(|(i, c)| (key(KeyCode::Char(c)), after(200 + 50 * i as u64))));
+    log.push((Msg::Tick, after(2500)));
+    log.push((key(KeyCode::Esc), after(2600)));
+    log.push((Msg::Agent(Event::Ready { agent: "mock".into(), can_load: false, can_image: false }), after(2700)));
+    log.push((Msg::Agent(Event::Text { key: zendo::app::session_key(0), text: "an answer".into() }), after(2800)));
+    log.push((Msg::Tick, after(9000)));
+    log
+}
+
+// MSG-4: the same first model and the same sequence of messages give the same model and the
+// same commands: a record of keys, answers of the agent and timers, played two times.
+#[test]
+fn a_replayed_log_gives_the_same_state() {
+    use zendo::app::Cmd;
+    let play = || {
+        let (mut core, at, root) = bare("replay");
+        core.reload();
+        let ticket = core.take_out().into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load");
+        (core, at, root, ticket)
+    };
+    let (mut one, at, root, ticket) = play();
+    let (mut two, _, _, same) = play();
+    assert_eq!(ticket, same, "the same first model gives the same ticket");
+    let run = |core: &mut zendo::app::App| {
+        let commands: Vec<String> = scenario(&root, at, ticket).into_iter().map(|(msg, at)| format!("{:?}", core.update(msg, at))).collect();
+        let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
+        let end = scenario(&root, at, ticket).last().map(|(_, at)| *at).unwrap();
+        term.draw(|f| core.draw(f, end)).unwrap();
+        (commands, term.backend().buffer().clone())
+    };
+    // The second core starts at the time of the first one: `init` took the time of its own start.
+    two.update(Msg::Tick, at);
+    one.update(Msg::Tick, at);
+    let (first, second) = (run(&mut one), run(&mut two));
+    assert_eq!(first.0, second.0, "the two lists of commands are equal");
+    assert!(first.0.iter().any(|c| c.contains("WriteNote")), "the scenario writes a document: {:#?}", first.0);
+    assert_eq!(first.1, second.1, "the two models give the same screen");
+}

@@ -1,8 +1,8 @@
-//! The move to the core and the runtime (ADR 0028, docs/milestones/tea-architecture.md): the
-//! number of each old pattern that is still in the code of the TUI. Each number is equal to its
-//! baseline in `tests/core-baseline.toml`: a new use of an old pattern fails, and a stage that
-//! removes uses lowers the number. At the end of the move each number is 0, and the strict checks
-//! of `tests/tea_demo_source.rs` take the place of this file.
+//! The move to the core and the runtime (ADR 0028, docs/milestones/tea-architecture.md). The
+//! checks of the stages that are done are strict: the core does no IO, reads no clock, holds no
+//! handle and does not name the runtime. For the stages to come, the number of each old pattern
+//! that is still in the code of the TUI is equal to its baseline in `tests/core-baseline.toml`:
+//! a new use of an old pattern fails, and a stage that removes uses lowers the number.
 
 use std::path::{Path, PathBuf};
 
@@ -11,15 +11,21 @@ use syn::visit::Visit;
 /// The code that becomes the core.
 const CORE: [&str; 3] = ["src/app", "src/ui", "src/agent/work"];
 
-/// Marks of IO in a line of code (CORE-1).
-const IO: [&str; 31] = [
-    "std::fs", "fs::", "File::", "read_to_string", "std::process", "Command::new", "std::thread", "thread::spawn", "mpsc", "tokio::",
-    "Notify", "std::env", "env::var", "crate::atomic", ".save(", "notes::load", "load_all", "UserConfig::", ".exists()", ".is_file()",
-    "metadata(", "read_dir", "git_branch", "git_head", ".send(", "cli.write", "paste()", "paste_image(", "select::copy", "load_from(", "try_recv",
+/// Marks of IO in a line of code (CORE-1): the file system, a process, a thread, the network,
+/// the environment, the clipboard, and the functions of the services that read or write.
+const IO: [&str; 46] = [
+    "std::fs", "fs::", "File::", "read_to_string", "std::process", "Command::new", "std::thread", "thread::spawn", "tokio::", "std::env",
+    "env::var", "crate::atomic", "notes::load", "load_all", "UserConfig::load", "load_from(", ".exists()", ".is_file()", ".is_dir()", "metadata(",
+    "read_dir", "git_branch", "select::copy", "select::paste", "paste_image(", "procs::list", "procs::stop", "group_exists", "Journal", "now_ms",
+    "proc_alive", "repo_of(", "State::load", "Logs::load", "Structure::load", "worktree::of(", "worktree::diff", "agent::spawn", "disk::look(", "disk::read(",
+    "search_dirs", "current_terminal", "::on_path", "stdout()", "println!", "try_recv",
 ];
 
 /// Reads of a clock (CORE-1, MSG-3).
-const CLOCK: [&str; 6] = ["Instant::now", "Local::now", "SystemTime::now", "Utc::now", ".elapsed()", "::elapsed("];
+const CLOCK: [&str; 7] = ["Instant::now", "Local::now", "SystemTime::now", "Utc::now", ".elapsed()", "::elapsed(", "At::default()"];
+
+/// Types that hold a channel, a thread, a process or shared memory of another thread (MODEL-2).
+const HANDLES: [&str; 12] = ["Receiver", "Sender<", "JoinHandle", "Arc<", "Mutex", "RwLock", "AtomicBool", "AtomicU", "Notify", "mpsc", "oneshot", "Child"];
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap().flatten() {
@@ -78,28 +84,37 @@ fn check(key: &str, found: &[(String, usize)]) {
     assert_eq!(total, baseline, "`{key}` in tests/core-baseline.toml is {baseline}, the code has {total}:\n{}", list.join("\n"));
 }
 
-#[test]
-fn the_lines_with_io_are_the_baseline() {
-    check("io_lines", &lines_with(&code(&CORE), &IO));
+/// No line of the core has one of `marks`.
+fn none(what: &str, marks: &[&str]) {
+    let found = lines_with(&code(&CORE), marks);
+    let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
+    assert!(found.is_empty(), "the code of the core {what}:\n{}", list.join("\n"));
 }
 
+// CORE-1: the core does no IO: it uses no file system, no network, no process and no thread.
 #[test]
-fn the_reads_of_a_clock_are_the_baseline() {
-    check("clock_reads", &lines_with(&code(&CORE), &CLOCK));
+fn the_core_uses_no_io() {
+    none("does IO", &IO);
+}
+
+// CORE-1, MSG-3, CORE-6: the core reads no clock: the time comes with each message, and `init`
+// gets the time of the start.
+#[test]
+fn the_core_reads_no_clock() {
+    none("reads a clock", &CLOCK);
+}
+
+// MODEL-2: the model is data only: it holds no channel, no handle of a task, a thread or a
+// process, and no memory that another thread writes.
+#[test]
+fn the_model_holds_no_handle() {
+    none("holds a handle", &HANDLES);
 }
 
 #[test]
 fn the_core_does_not_name_the_runtime() {
     // CORE-8, MSG-3: the clock of the runtime is one way back to a read of the time.
-    let named = lines_with(&code(&CORE), &["runtime::", "crate::runtime"]);
-    assert!(named.is_empty(), "the code of the core names the runtime: {named:?}");
-}
-
-#[test]
-fn the_times_that_a_default_reads_are_the_baseline() {
-    // CORE-1, CORE-6: until `init` gets the time from the runtime, a default value of the state
-    // takes it from `At::default()`, which the runtime implements.
-    check("default_times", &lines_with(&code(&CORE), &["At::default()"]));
+    none("names the runtime", &["runtime::", "crate::runtime"]);
 }
 
 #[test]

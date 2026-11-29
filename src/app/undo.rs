@@ -120,7 +120,7 @@ impl App {
     pub(crate) fn keep_log(&mut self, path: &Path) {
         let (log, text) = self.writer.editor_mut().history();
         let rel = self.rel(path);
-        self.logs.put(&rel, log, text);
+        self.logs.put(&rel, log, text, self.now.local);
         self.out.push(Cmd::Write { file: Own::Logs, text: self.logs.text() });
     }
 }

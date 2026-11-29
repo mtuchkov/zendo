@@ -197,7 +197,8 @@ impl Tree {
         true
     }
 
-    /// A scan, done at once on the calling thread: for tests and for a caller off the UI thread.
+    /// A scan, done at once on the calling thread: for the unit tests.
+    #[cfg(test)]
     pub fn scan_wait(&mut self, root: &Path) {
         if let Some(scan) = self.scan(root) {
             self.scanned(perform(scan), Instant::now());
