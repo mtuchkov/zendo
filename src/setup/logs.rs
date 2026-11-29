@@ -11,7 +11,7 @@ use std::path::Path;
 /// The most documents that the file keeps; the documents that the user changed last stay.
 pub const MAX_DOCS: usize = 64;
 
-const FILE: &str = "db.log.json";
+pub const FILE: &str = "db.log.json";
 
 #[derive(Default, Serialize, Deserialize)]
 pub struct Logs {
@@ -34,6 +34,11 @@ impl Logs {
     /// The loglets of the repository; none when the file is not there or is broken (UNDO-11).
     pub fn load(root: &Path) -> Self {
         fs::read_to_string(super::state::dir(root).join(FILE)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    }
+
+    /// The loglets as the text of their file.
+    pub fn text(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
     }
 
     /// Write the file atomically: a temp file, then a rename.

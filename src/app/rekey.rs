@@ -199,22 +199,22 @@ impl App {
     /// Write the keys, apply the keymap at once and say what changed; a failed write keeps the
     /// float open with the error (REKEY-2, REKEY-16, REKEY-27).
     fn save_keys(&mut self, t: KeyTarget, keys: &[Key], word: &str) {
-        match crate::setup::config::write_keys(&self.rekey.config, t.pane, t.action, keys) {
-            Ok(path) => {
-                self.reload_keys();
+        self.out.push(Cmd::WriteKeys { config: self.rekey.config.clone(), target: t, keys: keys.to_vec(), word: word.to_string() });
+    }
+
+    /// The keys are in their file: the keymap that the runtime read again applies at once, so
+    /// the hints, the help and the keys show the change. A failed write keeps the float open.
+    pub(crate) fn keys_written(&mut self, word: String, result: Result<Box<KeysNow>, String>) {
+        match result {
+            Ok(now) => {
+                let KeysNow { path, mut keys, problems, file } = *now;
+                keys.legacy = self.keys.legacy;
+                self.keys = keys;
+                self.key_help = KeyHelp::new(problems, file);
                 self.rekey.close();
                 self.flash(format!("{word}, saved in {}", path.display()));
             }
             Err(e) => self.rekey.float.iter_mut().for_each(|f| f.message = Some(e.clone())),
         }
-    }
-
-    /// The keymap again from the config: the hints, the help and the keys show the change.
-    fn reload_keys(&mut self) {
-        let user = crate::setup::config::UserConfig::load_from(&self.rekey.config);
-        let (mut keys, problems) = user.keymap();
-        keys.legacy = self.keys.legacy;
-        self.keys = keys;
-        self.key_help = KeyHelp::new(problems, user.keymap.clone());
     }
 }

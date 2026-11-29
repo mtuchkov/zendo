@@ -18,8 +18,23 @@ pub enum Msg {
     Found,
     /// The short timer of a drag at the edge of the transcript.
     Pulse,
-    /// The write of the saved state ended; the failure, if it failed (COMMAND-2).
-    StateSaved(Option<String>),
+    /// The write of a file of zendo ended; the failure, if it failed (COMMAND-2).
+    Wrote { file: Own, failure: Option<String> },
+    /// The change of a setting in the config ended.
+    ConfigSet { setting: Setting, failure: Option<String> },
+    /// The write of the keys of an action ended: the keymap as it is now, or the failure.
+    KeysWritten { word: String, result: Result<Box<KeysNow>, String> },
+}
+
+/// The keymap after a write of keys, read again from the config.
+#[derive(Debug)]
+pub struct KeysNow {
+    /// The file that got the keys.
+    pub path: PathBuf,
+    pub keys: crate::keys::Keymap,
+    pub problems: Vec<String>,
+    /// The keymap file that the config names.
+    pub file: Option<String>,
 }
 
 impl Msg {
@@ -34,7 +49,9 @@ impl Msg {
             Msg::Tick => "Tick",
             Msg::Found => "Found",
             Msg::Pulse => "Pulse",
-            Msg::StateSaved(_) => "StateSaved",
+            Msg::Wrote { .. } => "Wrote",
+            Msg::ConfigSet { .. } => "ConfigSet",
+            Msg::KeysWritten { .. } => "KeysWritten",
         }
     }
 }
@@ -73,17 +90,42 @@ impl App {
             Msg::Tick => self.tick(),
             Msg::Found => self.poll_find(),
             Msg::Pulse => self.edge_scroll(),
-            Msg::StateSaved(failure) => self.state_saved(failure),
+            Msg::Wrote { file, failure } => self.wrote(file, failure),
+            Msg::ConfigSet { setting, failure } => self.config_set(setting, failure),
+            Msg::KeysWritten { word, result } => self.keys_written(word, result),
         }
         std::mem::take(&mut self.out)
     }
 
-    /// FAIL-1: a write of the saved state that fails shows once, until a write passes again.
-    fn state_saved(&mut self, failure: Option<String>) {
+    /// FAIL-1: a write of a file of zendo that fails shows once, until a write passes again.
+    fn wrote(&mut self, file: Own, failure: Option<String>) {
         let failed = failure.is_some();
-        if let Some(error) = failure.filter(|_| !self.state_failed) {
-            self.flash(format!("the state of zendo is not saved: {error}"));
+        let name = match file {
+            Own::State => "the state of zendo",
+            Own::Logs => "the undo history",
+        };
+        if let Some(error) = failure.filter(|_| !self.write_failed.contains(&file)) {
+            self.flash(format!("{name} is not saved: {error}"));
         }
-        self.state_failed = failed;
+        self.write_failed.retain(|f| *f != file);
+        if failed {
+            self.write_failed.push(file);
+        }
+    }
+
+    /// The status bar says what the button changed, and whether the config has it (CMD-19).
+    fn config_set(&mut self, setting: Setting, failure: Option<String>) {
+        let word = match &setting {
+            Setting::Sound(on) => format!("sound {}", if *on { "on" } else { "off" }),
+            Setting::Music { word, .. } => word.clone(),
+            Setting::TipsOff => match failure {
+                Some(error) => return self.flash(format!("tips: not saved: {error}")),
+                None => return,
+            },
+        };
+        match failure {
+            None => self.flash(word),
+            Some(error) => self.flash(format!("{word}; not saved: {error}")),
+        }
     }
 }

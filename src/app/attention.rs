@@ -133,13 +133,8 @@ impl App {
     /// The sound button: turn the bell off or on, and save it in the config (ATTN-8).
     pub fn toggle_sound(&mut self) {
         self.attention.sound = !self.attention.sound;
-        let sound = self.attention.sound;
-        let word = if sound { "on" } else { "off" };
-        // Only the line of the sound changes (CMD-19).
-        match UserConfig::update(&self.attention.config, |user| user.sound = Some(sound)) {
-            Ok(()) => self.flash(format!("sound {word}")),
-            Err(e) => self.flash(format!("sound {word}; not saved: {e}")),
-        }
+        let setting = Setting::Sound(self.attention.sound);
+        self.out.push(Cmd::SetConfig { config: self.attention.config.clone(), setting });
     }
 }
 

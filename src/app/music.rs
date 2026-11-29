@@ -2,7 +2,6 @@
 //! question at the first start, and the focus.
 use super::*;
 use crate::music::{Output, State};
-use crate::setup::config::UserConfig;
 
 impl App {
     /// Open the audio output; the music plays where the user wants it (LOFI-11). Without the
@@ -60,10 +59,7 @@ impl App {
 
     /// Save the setting in the config: only its line changes (CMD-19).
     fn save_music(&mut self, word: &str) {
-        let on = self.music.on;
-        match UserConfig::update(&self.music.config, |user| user.music = Some(on)) {
-            Ok(()) => self.flash(word.to_string()),
-            Err(e) => self.flash(format!("{word}; not saved: {e}")),
-        }
+        let setting = Setting::Music { on: self.music.on, word: word.to_string() };
+        self.out.push(Cmd::SetConfig { config: self.music.config.clone(), setting });
     }
 }

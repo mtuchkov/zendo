@@ -129,6 +129,9 @@ settled! {
     fn sync_visit(&mut self);
     fn end_visit(&mut self);
     fn settle_quit(&mut self) -> bool;
+    fn toggle_sound(&mut self);
+    fn toggle_music(&mut self);
+    fn answer_music(&mut self, keep: bool);
 }
 
 /// A test reads the state as the user sees it, and sets up a state that no key reaches.

@@ -4,22 +4,22 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc::unbounded_channel;
 
 use super::{Context, Executor};
-use crate::app::{Cmd, Msg};
+use crate::app::{Cmd, Msg, Own};
 
 /// A write that takes the milliseconds that its text names, and answers with its text.
 fn slow(command: Cmd, _: &Context) -> Vec<Msg> {
-    let Cmd::SaveState(text) = command;
+    let Cmd::Write { file, text } = command else { panic!("not a write: {command:?}") };
     std::thread::sleep(Duration::from_millis(text.parse().unwrap_or(0)));
-    vec![Msg::StateSaved(Some(text))]
+    vec![Msg::Wrote { file, failure: Some(text) }]
 }
 
 fn write(millis: u64) -> Cmd {
-    Cmd::SaveState(millis.to_string())
+    Cmd::Write { file: Own::State, text: millis.to_string() }
 }
 
 fn text(msg: Option<Msg>) -> String {
     match msg {
-        Some(Msg::StateSaved(Some(text))) => text,
+        Some(Msg::Wrote { failure: Some(text), .. }) => text,
         other => panic!("not the answer of a write: {other:?}"),
     }
 }

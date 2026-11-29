@@ -224,17 +224,6 @@ impl State {
     }
 }
 
-/// Writes the text of the state to `.zendo/db.json`: to a file beside it first, so that a stop
-/// leaves the old state whole.
-pub fn write(root: &Path, text: &str) -> std::io::Result<()> {
-    let d = dir(root);
-    fs::create_dir_all(&d)?;
-    ignore(&d);
-    let tmp = d.join("db.json.tmp");
-    fs::write(&tmp, text)?;
-    fs::rename(&tmp, d.join("db.json"))
-}
-
 pub const DEFAULT_PROMPT: &str = "\
 You are helping me think through architecture notes in this repository.
 I am working with the specifications and want a sharp second opinion.
