@@ -57,6 +57,12 @@ claude = "For each code review, write a report here. Name it <YYYY-MM-DD>-<scope
 template = "docs/guides/templates/code-review.md"
 
 [[entry]]
+path = ".agents/handoffs"
+label = "Handoffs"
+about = "The handoff of unfinished work for the next agent: the files of one work branch, named after the branch. In git on the work branch; empty on main."
+claude = "To hand unfinished work over, write <branch>.md here: what is done, what is next, what to watch. Delete the files of the branch in the last commit of the work: main has no handoff."
+
+[[entry]]
 path = ".worktrees"
 label = "Worktrees"
 about = "One git worktree for each zendo session: .worktrees/<zendo session id>. Not in git."
