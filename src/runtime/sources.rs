@@ -11,6 +11,7 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use crate::app::{BoardWatch, Msg, Sub};
 use crate::docs::disk::{self, Look, Seen};
+use crate::docs::tree::{Scan, Scanned};
 
 /// What a source watches now; none: the subscription is gone, and the thread of the source ends.
 type Watched<T> = Arc<Mutex<Option<T>>>;
@@ -48,11 +49,12 @@ pub struct Sources {
     disk: Option<Watched<Look>>,
     procs: Option<Watched<Vec<u32>>>,
     board: Option<Watched<BoardWatch>>,
+    tree: Option<Watched<Scan>>,
 }
 
 impl Sources {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, ptys: PtySubs::default(), disk: None, procs: None, board: None }
+        Self { sink, ptys: PtySubs::default(), disk: None, procs: None, board: None, tree: None }
     }
 
     /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens.
@@ -64,6 +66,8 @@ impl Sources {
         let board = wanted.iter().find_map(|sub| if let Sub::Board(watch) = sub { Some(watch.clone()) } else { None });
         follow(&mut self.procs, groups, &self.sink, watch_procs);
         follow(&mut self.board, board, &self.sink, watch_board);
+        let tree = wanted.iter().find_map(|sub| if let Sub::Tree(scan) = sub { Some(scan.clone()) } else { None });
+        follow(&mut self.tree, tree, &self.sink, watch_tree);
     }
 }
 
@@ -107,6 +111,28 @@ fn watch_disk(look: Watched<Look>, sink: UnboundedSender<Msg>) {
         if told.as_ref() != Some(&seen) {
             told = Some(seen.clone());
             let _ = sink.send(Msg::DiskSeen(Box::new(seen)));
+        }
+    }
+}
+
+/// The rows of the tree are this long good without a new scan.
+pub const TREE_EVERY: Duration = Duration::from_secs(5);
+
+/// The files of the open tree: a scan each five seconds, and a message when its result is
+/// different from the last message (FILES-9).
+fn watch_tree(scan: Watched<Scan>, sink: UnboundedSender<Msg>) {
+    watch_tree_each(TREE_EVERY, scan, sink);
+}
+
+fn watch_tree_each(every: Duration, scan: Watched<Scan>, sink: UnboundedSender<Msg>) {
+    let mut told: Option<Scanned> = None;
+    loop {
+        std::thread::sleep(every);
+        let Some(scan) = watched(&scan).filter(|_| !sink.is_closed()) else { return };
+        let found = crate::docs::tree::perform(scan);
+        if told.as_ref() != Some(&found) {
+            told = Some(found.clone());
+            let _ = sink.send(Msg::TreeScanned(Box::new(found)));
         }
     }
 }

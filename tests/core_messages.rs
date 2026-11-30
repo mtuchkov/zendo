@@ -307,6 +307,36 @@ fn nothing_runs_while_nothing_changes() {
     assert!(commands.iter().any(|c| matches!(c, Cmd::WriteNote { .. })), "the timer message saves: {commands:?}");
 }
 
+// SUB-1, SUB-3: the open tree is a subscription: the core asks for one scan when the tree opens,
+// and for no timed scan after it. A change of the files comes from the source, as a message.
+#[test]
+fn the_open_tree_is_a_source_and_not_a_timer() {
+    use zendo::app::{Cmd, Sub};
+    use zendo::docs::tree::Scanned;
+    let (mut core, at, _root) = bare("tree-source");
+    let scans = |commands: &[Cmd]| commands.iter().filter_map(|c| if let Cmd::ScanTree(scan) = c { Some(scan.clone()) } else { None }).collect::<Vec<_>>();
+    let closed = core.subscriptions();
+    assert!(!closed.iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree is closed: no source");
+    core.toggle_tree();
+    let mut asked = scans(&core.take_out());
+    asked.extend(scans(&core.update(Msg::Tick, later(at, 10))));
+    let [scan] = &asked[..] else { panic!("one scan when the tree opens: {asked:?}") };
+    let found = |files: &[&str]| Scanned { scan: scan.clone(), files: files.iter().map(Into::into).collect(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: None };
+    core.update(Msg::TreeScanned(Box::new(found(&["docs/notes/a.md"]))), later(at, 20));
+    assert!(core.subscriptions().iter().any(|sub| matches!(sub, Sub::Tree(watched) if watched == scan)), "the source scans what the tree shows");
+    // A minute with no event: no timer of the tree, and no scan.
+    let rest = later(at, 1000);
+    let commands = core.update(Msg::Tick, rest);
+    assert!(scans(&commands).is_empty() && core.next_wake().is_none(), "{commands:?} {:?}", core.next_wake());
+    let commands = core.update(Msg::Tick, later(at, 60_000));
+    assert!(scans(&commands).is_empty() && core.next_wake().is_none(), "no timed scan: {commands:?}");
+    // The source found one more file.
+    core.update(Msg::TreeScanned(Box::new(found(&["docs/notes/a.md", "docs/notes/b.md"]))), later(at, 61_000));
+    assert_eq!(core.files.tree().files.len(), 2, "the answer of the source shows");
+    core.toggle_tree();
+    assert!(!core.subscriptions().iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree closed: the source stops");
+}
+
 /// A fake service of the screens: it records each start and each stop of a source.
 #[derive(Default)]
 struct Screens(Vec<String>);

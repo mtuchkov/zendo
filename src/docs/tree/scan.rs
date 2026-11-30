@@ -29,7 +29,7 @@ pub enum Want {
 }
 
 /// The answer to a scan; the paths are relative to the root.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Scanned {
     pub scan: Scan,
     pub files: Vec<PathBuf>,
@@ -106,9 +106,6 @@ fn notes_in(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// The rows of the tree are this long good without a new scan.
-const STALE: Duration = Duration::from_secs(5);
-
 impl Tree {
     /// The scan of the view that shows now, to give to the runtime; none while the same scan
     /// runs. The tree keeps the rows of the same view until the answer comes.
@@ -161,13 +158,17 @@ impl Tree {
         }
         self.root = root.to_path_buf();
         self.pending = Some(scan.clone());
+        self.watched = Some(scan.clone());
         Some(scan)
     }
 
     /// The answer to a scan, at the time `now`. False for the answer to a scan that the tree
     /// does not wait for any more: the view or the session changed since (TICKET-1).
     pub fn scanned(&mut self, answer: Scanned, now: Instant) -> bool {
-        if self.pending.as_ref() != Some(&answer.scan) {
+        // The answer to the scan that the tree waits for, or a later result of the same scan
+        // from the source that watches the files.
+        let waited = self.pending.as_ref() == Some(&answer.scan);
+        if !waited && (self.pending.is_some() || self.watched.as_ref() != Some(&answer.scan)) {
             return false;
         }
         self.pending = None;
@@ -219,15 +220,21 @@ impl Tree {
         matches!(&self.pending, Some(Scan { want: Want::Text { .. }, .. }))
     }
 
-    /// Older than the scan interval at `now`, or never filled; not while a scan runs (ADR 0009).
-    pub fn stale(&self, now: Instant) -> bool {
-        self.pending.is_none() && self.scanned.is_none_or(|t| now.saturating_duration_since(t) > STALE)
+    /// Never filled, or asked to fill again; not while a scan runs (ADR 0009). The changes of
+    /// the files after the first scan come from the source of the tree (SUB-3).
+    pub fn stale(&self) -> bool {
+        self.pending.is_none() && self.scanned.is_none()
     }
 
-    /// The time at which the tree is stale; none while a scan runs. A tree that was never filled
-    /// is stale at `now`.
+    /// The scan that the tree shows: the source of the tree does it again from time to time.
+    pub fn watched(&self) -> Option<&Scan> {
+        self.watched.as_ref()
+    }
+
+    /// The time at which the tree is stale: `now` for a tree that was never filled, and none
+    /// while a scan runs or the tree is filled.
     pub fn stale_at(&self, now: Instant) -> Option<Instant> {
-        self.pending.is_none().then(|| self.scanned.map_or(now, |at| at + STALE + Duration::from_millis(1)))
+        self.stale().then_some(now)
     }
 
     /// The files whose path has every word of `q`, in any case; more words in the file name come first.

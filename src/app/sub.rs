@@ -20,6 +20,9 @@ pub enum Sub {
     /// The journal of the message board and the processes of its posts; the source also writes
     /// the heartbeat of this zendo.
     Board(BoardWatch),
+    /// The files of the open tree: the source does the scan again from time to time, and tells
+    /// when the result is different.
+    Tree(crate::docs::tree::Scan),
 }
 
 impl App {
@@ -27,6 +30,7 @@ impl App {
     pub fn subscriptions(&self) -> Vec<Sub> {
         let disk = Sub::Disk(self.look(self.branch_paths()));
         let screens = self.cli.shown().map(Sub::Pty);
-        std::iter::once(disk).chain(self.background_sub()).chain(self.board_sub()).chain(screens).collect()
+        let tree = self.files.tree_watched().filter(|_| self.state.tree).cloned().map(Sub::Tree);
+        std::iter::once(disk).chain(self.background_sub()).chain(self.board_sub()).chain(tree).chain(screens).collect()
     }
 }
