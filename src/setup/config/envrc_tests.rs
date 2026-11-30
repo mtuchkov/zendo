@@ -129,3 +129,14 @@ fn only_a_space_and_a_tab_are_blanks() {
     assert_eq!(read("A=1\u{a0}#x\nB=\u{a0}\nC=2 \t# c\n").0, pairs(&[("A", "1\u{a0}#x"), ("B", "\u{a0}"), ("C", "2")]));
     assert_eq!(read("A=1\r\nB=2\r\n"), (pairs(&[]), Some(1)), "a file with CRLF line ends");
 }
+
+// ENV-8: a value of the environment that is no text has bytes that zendo cannot give on: the
+// caller marks them, and a line that uses such a variable needs the shell.
+#[test]
+fn a_value_that_is_no_text_needs_the_shell() {
+    let env = |k: &str| matches!(k, "X" | "HOME").then(|| "a\u{fffd}b".to_string());
+    for line in ["B=$X", "B=\"$X\"", "B=${X}y", "B=$HOME", "B=~/x"] {
+        let (vars, stopped) = read_envrc(&format!("A=1\n{line}\n"), &env);
+        assert_eq!((vars.len(), stopped), (1, Some(2)), "{line}");
+    }
+}

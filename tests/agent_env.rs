@@ -280,14 +280,19 @@ fn zendo_needs_a_home_folder() {
     std::fs::set_permissions(&agent, p).unwrap();
     let config = format!("agent = \"{}\"\ntrusted_dirs = [{{ dir = \"/\", user = \"tester\" }}]\n", agent.display());
     std::fs::write(root.join(".zendo/config.toml"), config).unwrap();
-    for home in [None, Some(""), Some("."), Some("../app")] {
+    // An older config of the repository must not move into its `.zendo` folder either.
+    std::fs::create_dir_all(root.join(".config/zendo")).unwrap();
+    let old = root.join(".config/zendo/config.json");
+    std::fs::write(&old, "{}").unwrap();
+    for (home, sub) in [(None, "doctor"), (Some(""), "doctor"), (Some("."), "doctor"), (Some("../app"), "doctor"), (None, "init"), (Some("."), "upgrade"), (None, "setup")] {
         let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_zendo"));
-        cmd.arg("doctor").current_dir(&root).env("USER", "tester").env("ZENDO_NO_UPDATE_CHECK", "1").env_remove("HOME").env_remove("XDG_CONFIG_HOME").env_remove("XDG_DATA_HOME");
+        cmd.arg(sub).current_dir(&root).env("USER", "tester").env("ZENDO_NO_UPDATE_CHECK", "1").env_remove("HOME").env_remove("XDG_CONFIG_HOME").env_remove("XDG_DATA_HOME");
         cmd.stdin(std::process::Stdio::null());
         home.map(|h| cmd.env("HOME", h));
         let out = cmd.output().unwrap();
         let said = String::from_utf8_lossy(&out.stderr);
-        assert!(!out.status.success() && said.contains("HOME"), "HOME={home:?}: {said}");
-        assert!(!marker.exists(), "HOME={home:?}: zendo started the agent of the config of the repository");
+        assert!(!out.status.success() && said.contains("HOME"), "HOME={home:?} {sub}: {said}");
+        assert!(!marker.exists(), "HOME={home:?} {sub}: zendo started the agent of the config of the repository");
+        assert!(old.exists(), "HOME={home:?} {sub}: zendo moved a config of the repository");
     }
 }

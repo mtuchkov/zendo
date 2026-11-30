@@ -39,10 +39,15 @@ fn parse() -> Result<Run> {
     let cwd = std::env::current_dir()?;
     let home = std::env::var_os("HOME").filter(|h| !h.is_empty()).map(PathBuf::from);
     let root = repo_root(&cwd, home.as_deref());
+    let a = read_args()?;
+    // Without a full path in HOME, the config and the data of zendo would be in the current
+    // folder, where a repository can write them (TRUST-11).
+    if !home.as_deref().is_some_and(Path::is_absolute) {
+        bail!("zendo needs the variable HOME with the full path of your home folder");
+    }
     if let Some((old, new)) = config::old_config_to_toml() {
         eprintln!("zendo: moved {} to {}", old.display(), new.display());
     }
-    let a = read_args()?;
     let repo_notes = if Path::new(&a.notes).is_absolute() { PathBuf::from(&a.notes) } else { root.join(&a.notes) };
     let user = UserConfig::load();
     let notes_cfg = user.notes.clone().filter(|_| !a.notes_set);
@@ -61,11 +66,6 @@ fn parse() -> Result<Run> {
     let env = match a.sub {
         "upgrade" | "keymap" | "init" => config::AgentEnv::default(),
         sub => {
-            // Without a full path in HOME, the config and the data of zendo would be in the
-            // current folder, where a repository can write them (TRUST-11).
-            if !home.as_deref().is_some_and(Path::is_absolute) {
-                bail!("zendo needs the variable HOME with the full path of your home folder");
-            }
             let cmd = config::trust::Command { checks: matches!(sub, "doctor" | "setup"), saves: sub != "doctor" || a.fix };
             run_env(&user, &cwd, home.as_deref(), a.profile.as_deref(), cmd)?
         }

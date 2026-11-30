@@ -29,7 +29,7 @@ folders hold it.
 
 **The home folder.** The config file is in the home folder. Without a full path in `HOME`, the
 config file and the data folder of zendo would be in the current folder, where a repository can
-write them. So `zendo`, `zendo notes`, `zendo doctor` and `zendo setup` stop then.
+write them. So every command of zendo that reads them stops then.
 
 **By hand.** The user can write a record by hand, also without a time. A record without a user,
 as a plain folder, belongs to nobody: it trusts nothing, and `zendo doctor` names it. So does
@@ -54,7 +54,7 @@ when it is a folder above.
 | -------- | ---------- | ----------- | ------ |
 | TRUST-9  | Ubiquitous | A record of `trusted_dirs` shall hold the folder, the name of the user who answered and the time of the answer, and shall count only for that user. | User, 2026-11-30 |
 | TRUST-10 | Event      | When zendo finds a record of the user for a folder of the location, the system shall say which folder is trusted, by which user and since when: in the output of `zendo doctor` and `zendo setup`, and in `.zendo/agent.log` for `zendo`. | User, 2026-11-30 |
-| TRUST-11 | Unwanted  | If `HOME` is not set or is no full path, then `zendo`, `zendo notes`, `zendo doctor` and `zendo setup` shall stop, and shall name the variable. | Design, 2026-11-30 |
+| TRUST-11 | Unwanted  | If `HOME` is not set or is no full path, then each command that reads the config file or the data folder shall stop before it reads them, and shall name the variable. | Design, 2026-11-30 |
 
 The tests `the_trust_belongs_to_the_user`, `a_record_without_a_user_trusts_nothing`,
 `a_new_record_keeps_the_list`, `a_list_that_zendo_did_not_read_whole_stays`,

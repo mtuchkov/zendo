@@ -105,7 +105,7 @@ pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd
         None if cmd.checks => Some(how_to_trust(&missing)),
         None => return Err(how_to_trust(&missing)),
     };
-    let mut env = with_profile(cfg, profile, refused.is_none().then_some(at.as_path()), home, &|k| std::env::var(k).ok());
+    let mut env = with_profile(cfg, profile, refused.is_none().then_some(at.as_path()), home, &|k| std::env::var_os(k).map(|v| v.to_string_lossy().into_owned()));
     env.problems.extend(unknown);
     env.problems.extend(cfg.trusted_dirs.iter().filter_map(|r| odd(r, home)));
     // TRUST-10: the records that zendo found for the folders of the location.
