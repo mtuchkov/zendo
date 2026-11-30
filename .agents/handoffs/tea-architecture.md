@@ -7,10 +7,11 @@ level: "the state of unfinished work for the next agent: what is done, what is n
 
 # Handoff: the move of zendo to the core and the runtime (TEA)
 
-The state of the code is commit `196cf53` (version `0.127.44`) of the branch `tea-architecture`.
-The commit after it adds only this handoff and its check. This file is a working note of the
-branch, not project documentation: the last commit of the work deletes it (AGENTS.md,
-"Handoffs").
+The branch `tea-architecture` was rebased on `main` (`2190318`, version `0.131.4`) on 2026-11-30:
+the commit hashes in the notes are the ones after the rebase. The last commit of stage 4 is
+`802b79a`; the commits after it add this handoff, its check, and the fit of the tests of `main`
+to the core and the runtime. This file is a working note of the branch, not project
+documentation: the last commit of the work deletes it (AGENTS.md, "Handoffs").
 
 Read this file first. Then read the plan, [tea-architecture-plan.md](tea-architecture-plan.md).
 
@@ -27,9 +28,11 @@ The decisions of the user, in the user's words:
 - "should be done as one long task with milistones as needed. main must remain stable. but
   entire work is one long session. until done."
 - Approach: rework in place, one mechanism at a time. "how - plan it first. it will be one giant
-  commit". The end result is one squashed commit on `main`, version `0.128.0`.
+  commit". The end result is one squashed commit on `main`. The plan named version `0.128.0`;
+  `main` is at `0.131.4` now, so the commit takes a version above `main` (VERSION.md).
 - "work autonomously"
 - 2026-11-30, about the remote: "push to public one. to a branch. no prs yet."
+- 2026-11-30: "work in the repo checkout", and "start from rebase to main".
 
 ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the status `approved`.
 
@@ -37,19 +40,20 @@ ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the sta
 
 | Item | Value |
 | ---- | ----- |
-| Worktree | `.worktrees/1` of the checkout where the work was done |
-| Branch | `tea-architecture`, 44 commits ahead of `origin/main`, 0 behind |
-| HEAD | `196cf53 refactor(app)!: make the mouse a source of messages` |
-| Version | `0.127.44` in `Cargo.toml` |
+| Checkout | the main checkout of the repository, on the branch `tea-architecture` (decision of the user, 2026-11-30) |
+| Branch | `tea-architecture`, on top of `main` at `2190318`, 0 behind |
+| Version | `0.131.52` in `Cargo.toml` |
 | Working tree | clean |
-| Remote | `origin` = `github.com/mtuchkov/zendo` (public). The branch tracks `origin/tea-architecture` and is pushed up to `196cf53`. No pull request. |
-| Main checkout | on `main` (`50457bd`). Do not change it. |
-| Other branch | `cli-intermediate-wip` (`d8d95ec`): 16 old files of the user that were in the worktree. Do not touch it. |
+| Remote | `origin` = `github.com/mtuchkov/zendo` (public). The branch tracks `origin/tea-architecture`. No pull request. |
+| Before the rebase | the local tag `tea-architecture-before-rebase` (`e385989`), on the machine of the rebase only |
 
-zendo runs each agent session with a session number, and a session changes code only in
-`.worktrees/<number>`. This work is in the worktree of session 1. If your zendo session has a
-different number, the branch cannot be checked out in your worktree while `.worktrees/1` has it.
-Ask the user one question before you move anything.
+zendo runs each agent session with a session number. Session 0 is the session of the main
+checkout; another session changes code only in `.worktrees/<number>`. The worktrees of the
+other sessions hold other branches: do not touch them.
+
+WHEN `main` moves, rebase the branch on it again, or merge `main` into it, before more work:
+the code of `main` that came after the start of the move still has the old patterns. What the
+rebase of 2026-11-30 had to fit is in the journal.
 
 The notes of the work are in git beside this file:
 
@@ -106,7 +110,7 @@ Read `AGENTS.md` at the root of the repository. The rules that matter most here:
 
 ```sh
 cargo clippy --all-targets -- -D warnings
-cargo test --no-fail-fast          # cargo nextest is not installed on this machine
+cargo nextest run --no-fail-fast   # `cargo test --no-fail-fast` where nextest is not installed
 cargo test --doc
 ```
 
@@ -114,10 +118,11 @@ cargo test --doc
   runs: a build replaces the test binaries.
 - Before a run of the `background` tests, remove processes that an old run left:
   `pkill -f '^sleep 6[0-9][0-9][0-9]$'`.
-- The full suite passed with no failure (81 groups) on the tree of `196cf53` before its last
-  two small edits (the removal of unused accessors of `Frame`, and one new test). After these
-  edits, clippy and the tests of the mouse, the layout, the sizes and the source checks passed.
-  Run the full suite one time before you change code.
+- The full suite passed with no failure after the rebase: 1,341 tests with nextest, on Linux,
+  with `TMPDIR` set to a folder outside a repository.
+- Seven tests of `main` need a temporary folder outside a repository and say so when they fail.
+  On the machine of the rebase `/tmp/.git` exists (an empty folder, not made by this work):
+  run with `TMPDIR=<a folder outside a repository>`.
 - Known tests that fail by chance, not from this work: the `setup::sync` tests under
   `cargo test` (the tests are threads of one process, and a child of another test inherits the
   lock file), and `session::output::tests::a_c_mark_without_d_ends_when_the_terminal_is_quiet`
@@ -132,7 +137,7 @@ cargo test --doc
   | `view_takes_mut_app` | 0 | done |
   | `frame_reads` | 0 | done |
   | `key_literals` | 52 | stage 5 |
-  | `app_methods` | 510 | stage 5 |
+  | `app_methods` | 511 | stage 5 |
 
 - `tests/code_size.rs`, `tests/traceability.rs`, `tests/doc_limits.rs` and
   `tests/user_data_writes.rs` also run in `cargo test`.
@@ -240,9 +245,9 @@ Spawn a critic with a new context. Give it the commit range and the places to lo
 conclusions. Ask it to work in a copy outside the repository and to prove each defect with an
 experiment.
 
-- Stage 3: `8ff0053..482a2ea` and `b9be46d`.
-- Stage 4: `3f38e5b..196cf53`, without the fix commits of the stage 2 review.
-- Also give it commit `950c845`. It holds two fixes that have no critic review: the editor and
+- Stage 3: `e41871b..f52b9d4` and `b994247`.
+- Stage 4: `ef3230b..802b79a`, without the fix commits of the stage 2 review.
+- Also give it commit `31c9a22`. It holds two fixes that have no critic review: the editor and
   the visit follow a renamed document (R-15 and R-16 of the stage 2 report).
 
 Things that I am least sure of, to name in the request:
@@ -345,7 +350,7 @@ specification with the status `implemented`, so write the named test or rename b
 - Stage 1 (`tea-architecture/review-2026-11-29-tea-stage1.md`): completed.
 - Stage 2 (`tea-architecture/review-2026-11-29-tea-stage2.md`): status `draft`. Sixteen findings. R-1 to R-11 are
   `fixed` with critic re-checks. R-12 is `no change needed`. R-13 and R-14 are `skipped` (see
-  7.2). R-15 and R-16 have no outcome: commit `950c845` fixes them, and a critic has to check
+  7.2). R-15 and R-16 have no outcome: commit `31c9a22` fixes them, and a critic has to check
   it. Set the status to `completed` after that.
 - The critic agents of the last session were named `critic-stage1` and `critic-stage2`. They
   belonged to that session and are gone. Spawn a new one.

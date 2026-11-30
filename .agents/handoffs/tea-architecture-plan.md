@@ -30,7 +30,8 @@ book, `docs/milestones/tea-architecture.md`. Maps of the code before the move:
 ## Global Constraints
 
 - Branch `tea-architecture`; small commits, each with a patch version; one squashed commit on
-  `main` at the end, version `0.128.0` (decision of the user: one commit).
+  `main` at the end (decision of the user: one commit), with a version above `main` at that
+  time: the plan named `0.128.0`, and `main` passed it.
 - `main` stays as it is until that commit. The branch is pushed to `origin`; no pull request
   before the user asks.
 - AGENTS.md: file ≤ 300 lines, function ≤ 70 lines, tests in `*_tests.rs`, tests name requirement

@@ -1,7 +1,7 @@
 ---
 status: "draft"
 date: "2026-11-29"
-scope: "branch tea-architecture, stage 2 (commands, IO out of the core): 8ff0053; re-checks at 53cdd8f and 54891c5"
+scope: "branch tea-architecture, stage 2 (commands, IO out of the core): e41871b; re-checks at fc9cadc and b84f9d3"
 reviewer: "a critic with a new context that did not write the code"
 level: "the findings of one code review, the suggested fixes, and the critic review of each fix"
 ---
@@ -43,12 +43,12 @@ and `session/mod.rs` branch by branch; music, syncer, fonts, telemetry; Linux.
 
 ## Fixes
 
-- R-1 to R-5, R-10, R-11: commit 53cdd8f (NOTE-35, TEXT-18, numbered looks, `Held`, plain
-  threads, `Machine`, `Scan.named`). Critic re-check of 53cdd8f: closed, with experiments.
-- R-6, R-7, R-9: commit 54891c5. Critic re-check of 54891c5: closed, with experiments.
-- R-8: commit f738023 (a delete drops the history, a move takes it along, a document that is
-  gone keeps no visit). Critic check of f738023: closed, with experiments.
-- R-15, R-16: commit 950c845 (`Work::visit_moved`, `writer.moved` in `file_moved`; tests in
+- R-1 to R-5, R-10, R-11: commit fc9cadc (NOTE-35, TEXT-18, numbered looks, `Held`, plain
+  threads, `Machine`, `Scan.named`). Critic re-check of fc9cadc: closed, with experiments.
+- R-6, R-7, R-9: commit b84f9d3. Critic re-check of b84f9d3: closed, with experiments.
+- R-8: commit 30e031c (a delete drops the history, a move takes it along, a document that is
+  gone keeps no visit). Critic check of 30e031c: closed, with experiments.
+- R-15, R-16: commit 31c9a22 (`Work::visit_moved`, `writer.moved` in `file_moved`; tests in
   `tests/rename.rs`). No critic review yet: the outcome stays empty until a critic checks the
   commit.
 - R-12: the note keeps its name and the status bar says why; no data is lost.

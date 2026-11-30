@@ -126,7 +126,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   Baseline: io_lines 119, app_methods 461.
   Left of the git reads: `git show` (version.rs:161 for `m`, work/mod.rs:106 for the delta, per
   draw), `git log` (recap.rs:22), the worktree diff (worktree.rs:76).
-- 2026-11-29 Stage 1 review (critic, commit e351e00): rejected for two tests, no defect in the
+- 2026-11-29 Stage 1 review (critic, commit acf36ae): rejected for two tests, no defect in the
   code. Fixed: `the_time_of_the_core_is_the_time_of_its_messages` (tests/core_messages.rs: a
   flash shows four seconds of message time, ten days away from the clock; MSG-3, VIEW-11);
   the clock marks have `::elapsed(`, and `the_core_does_not_name_the_runtime` (CORE-8) is
@@ -342,7 +342,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `src/session`, `src/board`, `src/keys`): the marks see only `src/app`, `src/ui`,
   `src/agent/work`. The move of the core into `src/core` (stage 5) makes the border a module
   border; until then the replay test is the net.
-  STAGE 2 IS DONE (commits e351e00..this). Next: the critic review of stage 2, then stage 3.
+  STAGE 2 IS DONE (commits acf36ae..this). Next: the critic review of stage 2, then stage 3.
 - 2026-11-29 `tests/program_terminal.rs`: the real program in a pseudo-terminal (`--offline`,
   config in `$HOME/.zendo/config.toml` with music, sound, tips and stats off,
   `ZENDO_NO_UPDATE_CHECK=1`): the note of the start shows, `izz<esc>` writes the file through
@@ -406,7 +406,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `a_source_pushes_its_events` (core_messages.rs), `a_source_starts_and_stops_with_its_
   subscription` (sources_tests.rs), `keys_change_the_screen_while_a_terminal_floods`
   (program_terminal.rs).
-- 2026-11-29 STAGE 2 REVIEW (critic-stage2, commit 8ff0053): REJECTED. Defects to fix:
+- 2026-11-29 STAGE 2 REVIEW (critic-stage2, commit e41871b): REJECTED. Defects to fix:
   D1 high: a new note is merged into a file that has its name (`free_path` checks the model
   only; `write_note` with `base: None` and a file there answers `NoteOutside`).
   D2 medium: the process does not end while a `spawn_blocking` command runs (up to 60 s).
@@ -485,14 +485,14 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
     paints. `Frame` is gone (74 -> 0). Test `the_view_does_not_change_the_model`,
     `the_same_model_gives_the_same_screen`.
   - 4g the cache of the view for markdown, highlight, diff, filled by commands (VIEW-4..7).
-- 2026-11-29 Re-check of the critic (53cdd8f): D1, D2, D4, purity closed. Fixed after it:
+- 2026-11-29 Re-check of the critic (fc9cadc): D1, D2, D4, purity closed. Fixed after it:
   D3 for a session with a worktree (`disk_seen` also defers the follow when the worktree came
   with the look and the named paths are new; test in tests/start.rs); N1 (`App::name_known`:
   a name that zendo has a history for is taken, `free_path(.., known)`; test in
   tests/new_note.rs); the quit asks the terminals first, then signals the background
   processes one time. Remark left: a title rename onto a file that the model does not list is
   refused (the note keeps its name). `app_methods` 499.
-- 2026-11-29 4a done (3f38e5b): `Msg::Resize`, `App.screen`, `tui::message` is total.
+- 2026-11-29 4a done (ef3230b): `Msg::Resize`, `App.screen`, `tui::message` is total.
   Design for 4b/4c: each pane gets a pure `plan_*(app, area)` (rects, rows, max scroll) and a
   paint from the plan; `layout(&App)` calls the plans; `App::fit()` at the end of `update`
   applies the corrections from the layout; heavy renders (markdown, code, delta) get a memo
@@ -515,7 +515,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   and `App::fit`; the real fix is the editor component in stage 5 (debt). Frame fields move to
   accessors that read the plans (`read_text`, `read_rows`, `write_rows`, `text_width`,
   `view_height`, `input_width`, `visible`, word counts), then the rect fields become hits (4e).
-- 2026-11-29 Third check of the critic (f738023): closed. Its two new items are fixed in the
+- 2026-11-29 Third check of the critic (30e031c): closed. Its two new items are fixed in the
   commit "let the editor and the visit follow a renamed document" (tests/rename.rs); they have
   no critic review yet: give them to the stage 3/4 critic (R-15, R-16 of the stage 2 report).
 - 2026-11-29 4c reader slice done: `src/ui/memo.rs` (`memo(kind, stamp, make) -> Rc<V>`,
@@ -597,7 +597,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
     works); E2 the core handles `Msg::Pointer`, `App.frame` is removed, tests move from
     `a.frame.*` to `a.shown()`, `layout()`, `Driver::place_of(target)`.
 - 2026-11-30 Remote: for a short time the branch had a private copy; the user gave it up the same day (see below).
-- 2026-11-30 4e done (196cf53): `src/app/target.rs` (`Target`, `Under`,
+- 2026-11-30 4e done (802b79a): `src/app/target.rs` (`Target`, `Under`,
   `Pointed` with `find`, `on`, `region`); `Msg::Pointer(Pointed)` replaces `Msg::Mouse`;
   `src/runtime/pointer.rs` (`Mouse { hits, pressed }`: `show(hits)`, `message(event)`,
   `place_of`, `places`; `screen_text(frame, &mouse, &selection)`); `src/ui/hits.rs`
@@ -633,3 +633,23 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (their own folder `.agents/code-reviews` is not in git). The entry "Handoffs" of
   `project-structure.toml` and the section "Handoffs" of AGENTS.md name the folder of the
   notes. The last commit of the work deletes the handoff, the plan and this folder.
+- 2026-11-30 Rebase on `main` (`2190318`, 0.131.4), in the main checkout (the user: "work in the
+  repo checkout", "start from rebase to main"). The 46 commits have new hashes and the versions
+  0.131.5 to 0.131.50; the notes name the new hashes. `main` had brought the agent environment,
+  the profiles and the trust of a folder, in the old patterns. What the rebase fitted:
+  - The variables of the agents (ENV-1, ENV-5) are data: `Terminals.env` and `.shell_env` go in
+    `TermCmd::Open { env }` and `TermCmd::OpenShell { env }`; `Sessions::open` and `open_shell`
+    take them as an argument; `Cmd::FindApi { env }` gives them to the light model.
+  - TRUST-10: the lines of the found trust are `Cmd::Log(lines)`; `perform::log_line` writes
+    `.zendo/agent.log` (also for the stop signals). `background::log_line` is gone.
+  - ENV-7: `settle_times` shows the next message of `said_later`; `flash_each` takes the time
+    from `self.now`.
+  - `src/setup/doctor/preflight.rs` is gone, as on the branch; the change of `main` in it was in
+    the login check that the start does not run any more.
+  - The threads are kept under `cfg.threads_key()` (PROFILE-4): `name_known` (NOTE-35) uses it;
+    test `a_name_with_a_thread_of_the_profile_is_known`.
+  - Tests: `tests/agent_env.rs` runs on `Driver` (the question to the light model is
+    `agent::api::ask`; the state is written as the runtime writes it); `tests/external_programs.rs`
+    has `src/docs/disk.rs` for the git calls that left `agent/work` and `app/version.rs`;
+    `tests/program_terminal.rs` trusts its folder (TRUST-2) and uses `/bin/sh`; `app_methods` 511
+    (`flash_each` of `main`).
