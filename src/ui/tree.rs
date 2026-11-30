@@ -2,24 +2,44 @@
 use super::*;
 use crate::docs::tree::{Kind, Row, View};
 
+/// Where the parts of the tree pane are in its area, and its rows: the same for `update`, which
+/// keeps the selection in the rows and in the view, and for the draw (LAYOUT-2).
+pub struct TreePlan {
+    /// The area right of the strip of the view letters.
+    pub inner: Rect,
+    pub head: Rect,
+    pub tools: Rect,
+    pub body: Rect,
+    pub foot_area: Rect,
+    pub foot: Vec<Line<'static>>,
+    pub rows: Vec<Row>,
+}
+
+pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
+    let t = app.theme();
+    // FILES-68: the strip of view letters on the left edge; the hint stands over the tree.
+    let inner = Rect { x: area.x + super::tree_strip::STRIP_W, y: area.y, width: area.width.saturating_sub(super::tree_strip::STRIP_W + 1), height: area.height };
+    let w = inner.width as usize;
+    let foot = if app.files.tree().view.is_worktree() { worktree_foot(app, t, w) } else { tree_foot(app, t, w) };
+    let foot_h = if foot.is_empty() { 0 } else { foot.len() as u16 + 1 };
+    let [head, tools, body, foot_area] = Layout::vertical([Constraint::Length(1), Constraint::Length(1), Constraint::Min(1), Constraint::Length(foot_h)]).areas(inner);
+    TreePlan { inner, head, tools, body, foot_area, foot, rows: app.files.tree().rows() }
+}
+
 pub(crate) fn draw_tree(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) {
     fr.tree_rows.clear();
     fr.tree_fold.clear();
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), area);
-    // FILES-68: the strip of view letters on the left edge; the hint stands over the tree.
-    let inner = Rect { x: area.x + super::tree_strip::STRIP_W, y: area.y, width: area.width.saturating_sub(super::tree_strip::STRIP_W + 1), height: area.height };
-    draw_tree_body(f, app, fr, t, inner);
+    draw_tree_body(f, app, fr, t, tree_plan(app, area));
     super::tree_strip::draw_strip(f, app, fr, t, area);
 }
 
 /// The head, the rows, and the bottom of the tree.
-fn draw_tree_body(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, inner: Rect) {
+fn draw_tree_body(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, plan: TreePlan) {
+    let TreePlan { inner, head, tools, body, foot_area, foot, rows } = plan;
     let w = inner.width as usize;
     let dim = Style::new().fg(t.dim);
-    let foot = if app.files.tree().view.is_worktree() { worktree_foot(app, t, w) } else { tree_foot(app, t, w) };
-    let foot_h = if foot.is_empty() { 0 } else { foot.len() as u16 + 1 };
-    let [head, tools, body, foot_area] = Layout::vertical([Constraint::Length(1), Constraint::Length(1), Constraint::Min(1), Constraint::Length(foot_h)]).areas(inner);
-    if foot_h > 0 {
+    if !foot.is_empty() {
         let mut lines = vec![Line::styled("─".repeat(w), Style::new().fg(t.line))];
         lines.extend(foot);
         f.render_widget(Paragraph::new(lines), foot_area);
@@ -30,7 +50,6 @@ fn draw_tree_body(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, inner
         fold_buttons(f, fr, t, Rect { x: tools.right().saturating_sub(7), width: 7, ..tools });
     }
 
-    let rows = app.files.tree().rows();
     if rows.is_empty() && app.files.tree().find.as_deref().is_some_and(|q| !q.trim().is_empty()) {
         f.render_widget(Paragraph::new(Line::styled(" No file name matches.", dim)), body);
         return;
@@ -59,9 +78,8 @@ fn draw_tree_body(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, inner
         f.render_widget(Paragraph::new(markdown::wrap(vec![Span::styled(msg, dim)], w.saturating_sub(1), " ", " ")), body);
         return;
     }
+    // `update` kept the selection in the rows, and in the view (LAYOUT-3).
     let h = body.height as usize;
-    // Keep the selection in the rows, and in view.
-    app.files.fit_tree(rows.len(), h);
     let current = app.files.current_in_tree();
     for (i, row) in rows.iter().enumerate().skip(app.files.tree().scroll).take(h) {
         let r = Rect { x: inner.x, y: body.y + (i - app.files.tree().scroll) as u16, width: inner.width, height: 1 };

@@ -187,6 +187,8 @@ pub struct App {
     /// A message told the size of the terminal: before it, `screen` is a size to start with,
     /// and `update` corrects no scroll for it.
     pub sized: bool,
+    /// Events of the agent came since the last correction of the model for its screen (`fit`).
+    unfit: bool,
     /// The documents and the open one, the file tree, the find panel, the questions about a file.
     pub files: Files,
     pub mode: Mode,

@@ -13,6 +13,13 @@ impl App {
         // A key that comes while the model waits for the clipboard plays after the paste.
         let Some(msg) = self.held.back(msg, at) else { return self.take_out() };
         let (timer, drawn) = (matches!(msg, Msg::Tick), matches!(msg, Msg::Drawn));
+        // The events of the agent come in bursts. One that changes no geometry needs no
+        // correction: the transcript keeps its view by itself (PANES-58). The input of the user
+        // gets a model that is corrected for all of them.
+        if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Mouse(_)) && std::mem::take(&mut self.unfit) {
+            self.fit();
+        }
+        let before = matches!(msg, Msg::Agent(_)).then(|| crate::ui::layout(self));
         // Each group takes its messages and gives the others back.
         let rest = self.on_input(msg).and_then(|msg| self.on_disk(msg)).and_then(|msg| self.on_service(msg));
         debug_assert!(rest.is_none(), "a message without a handler: {rest:?}");
@@ -20,7 +27,10 @@ impl App {
         if !drawn {
             self.after(timer);
             // The model is correct for its screen before the draw (LAYOUT-3).
-            self.fit();
+            self.unfit = before.is_some_and(|before| before == crate::ui::layout(self));
+            if !self.unfit {
+                self.fit();
+            }
         }
         self.take_out()
     }

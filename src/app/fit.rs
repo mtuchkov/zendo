@@ -33,12 +33,13 @@ impl App {
             self.keep_focus_in(&visible);
         }
         let lay = crate::ui::layout(self);
+        // The terminals have the size of their areas (TERM-40), once the size of the screen is
+        // known: a terminal does not start in a size that the screen does not have.
         let (rows, cols) = lay.terminal_size();
-        self.cli.resize(rows, cols);
-        // The terminal in the chat pane has the size of its area (TERM-40).
-        if let Some(area) = lay.pane(Focus::Claude) {
-            let terminal = crate::ui::chat_places(self, area).terminal;
-            self.cli.resize_pane(terminal.height, terminal.width);
+        let pane = lay.pane(Focus::Claude).map(|area| crate::ui::chat_places(self, area).terminal);
+        if self.sized {
+            self.cli.resize(rows, cols);
+            pane.into_iter().for_each(|terminal| self.cli.resize_pane(terminal.height, terminal.width));
         }
         self.rekey.follow(self.focus, self.mode);
         // The cursor of the reader stays in the text, and the view follows it, with a margin.
@@ -50,6 +51,26 @@ impl App {
         }
         if self.mode == Mode::Write {
             self.fit_editor(&lay);
+        }
+        self.fit_panes(&lay);
+    }
+
+    /// The tree keeps its selection in its rows and in its view, the delta keeps its scroll in
+    /// its rows, and the transcript freezes its rows while it has the keys and follows its
+    /// cursor.
+    fn fit_panes(&mut self, lay: &crate::ui::ScreenLayout) {
+        if let Some(plan) = lay.pane(Focus::Tree).map(|area| crate::ui::tree_plan(self, area)).filter(|plan| !plan.rows.is_empty()) {
+            self.files.fit_tree(plan.rows.len(), usize::from(plan.body.height));
+        }
+        if let Some(plan) = lay.pane(Focus::Delta).map(|area| crate::ui::delta_plan(self, area)).filter(|plan| plan.shown.lines.is_some()) {
+            self.work.fit_delta(plan.max());
+        }
+        let chat = lay.pane(Focus::Claude).map(|area| crate::ui::chat_places(self, area));
+        if let Some(body) = chat.and_then(|places| places.rows.map(|rows| rows.body)) {
+            let (w, hold) = (usize::from(body.width), crate::ui::transcript_holds(self));
+            let live = crate::ui::transcript_live(self, self.theme(), w);
+            let (rows, _) = self.threads.view_rows(&self.key(), w, hold, live);
+            self.threads.fit(rows.lines.len(), usize::from(body.height), hold);
         }
     }
 

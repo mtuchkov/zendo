@@ -141,6 +141,20 @@ impl Threads {
         start
     }
 
+    /// The first row that `fit` chooses for `total` rows in a view of `h` rows, with no change
+    /// of the state. Rows that came below a view away from the end since the last `fit` do not
+    /// move it (PANES-58): the events of the agent need no correction of the scroll.
+    pub fn start(&self, total: usize, h: usize, on: bool) -> usize {
+        let scroll = match self.total {
+            Some(before) if self.scroll > 0 => (self.scroll + total).saturating_sub(before),
+            _ => self.scroll,
+        };
+        let max = total.saturating_sub(h);
+        let bottom = max - scroll.min(max);
+        let row = self.transcript.cursor().0;
+        if on { bottom.min(row).max((row + 1).saturating_sub(h)).min(max) } else { bottom }
+    }
+
     /// The first row of the view that `fit` chose for `total` rows in a view of `h` rows.
     pub fn view_start(&self, total: usize, h: usize) -> usize {
         let max = total.saturating_sub(h);
@@ -172,6 +186,11 @@ impl Threads {
     /// While `hold`, the rows stay as they were (PANES-51); the transcript gets them.
     pub fn view_rows(&mut self, key: &str, width: usize, hold: bool, live: Rows) -> (Rows, usize) {
         self.freeze.view((key, width), hold, live, &mut self.transcript)
+    }
+
+    /// What `view_rows` gives for the same input, with no change of the state.
+    pub fn peek_rows(&self, key: &str, width: usize, hold: bool, live: Rows) -> (Rows, usize) {
+        self.freeze.peek((key, width), hold, live)
     }
 
     /// The next draw freezes the rows again (PANES-54, PANES-56).
