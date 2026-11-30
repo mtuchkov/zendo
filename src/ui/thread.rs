@@ -35,17 +35,20 @@ pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>
     let mut chips = MessageChips::new();
     for (i, it) in th.items.iter().enumerate() {
         match it {
+            // A message is rendered one time: its rows are in the cache of the view under the
+            // hash of its text, and the transcript is built for `update` and for the draw (VIEW-6).
             Item::User(s) => {
-                let (lines, places) = user_lines_chips(question_of(s), t, w);
+                let question = question_of(s);
+                let made = memo::memo("user-message", memo::stamp((question, w, t)), || user_lines_chips(question, t, w));
                 let base = out.len();
-                chips.extend(places.into_iter().map(|(r, x, w, c)| (r + base, x, w, c)));
-                out.extend(lines);
+                chips.extend(made.1.iter().cloned().map(|(r, x, w, c)| (r + base, x, w, c)));
+                out.extend(made.0.iter().cloned());
             }
             Item::Agent(s) => {
-                let (lines, b) = agent_blocks(s, t, w);
+                let made = memo::memo("agent-message", memo::stamp((s, w, t)), || agent_blocks(s, t, w));
                 let base = out.len();
-                blocks.extend(b.into_iter().map(|(a, z, c)| (a + base, z + base, c)));
-                out.extend(lines);
+                blocks.extend(made.1.iter().cloned().map(|(a, z, c)| (a + base, z + base, c)));
+                out.extend(made.0.iter().cloned());
             }
             Item::Tools { uses, started, took } => {
                 let (lines, rows) = super::steps::tool_lines(app, uses, took.unwrap_or_else(|| app.now.since(*started)), dim, w);
