@@ -46,7 +46,7 @@ fn rows(b: &Buffer) -> Vec<String> {
 /// The letters of the strip, top to bottom, with their places.
 fn strip(a: &mut App) -> Vec<(char, u16, u16)> {
     let b = screen(a);
-    let tree = a.frame.pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).expect("the tree pane");
+    let tree = a.screen().pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).expect("the tree pane");
     (tree.y..tree.bottom()).filter_map(|y| b[(tree.x, y)].symbol().chars().next().filter(|c| "SDTW∆N".contains(*c)).map(|c| (c, tree.x, y))).collect()
 }
 
@@ -119,14 +119,14 @@ async fn a_click_on_a_letter_keeps_the_view() {
 #[tokio::test]
 async fn v_shows_the_hint_for_2_5_seconds() {
     let (root, mut a) = tree_app("tree-hint");
-    let width = |a: &App| a.frame.pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| r.width).unwrap();
+    let width = |a: &App| a.screen().pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| r.width).unwrap();
     screen(&mut a);
     let before = width(&a);
     key(&mut a, KeyCode::Char('v'));
     let shown = rows(&screen(&mut a)).join("\n");
     assert!(shown.contains("S structure") && shown.contains("N notes"), "{shown}");
     assert_eq!(width(&a), before, "the tree keeps its width");
-    let r = a.frame.view_buttons().iter().find(|(_, v)| *v == View::Text).map(|(r, _)| *r).unwrap();
+    let r = a.screen().view_buttons().iter().find(|(_, v)| *v == View::Text).map(|(r, _)| *r).unwrap();
     click(&mut a, r.x + 3, r.y);
     assert_eq!(a.files.tree().view, View::Text, "a click on a name");
     assert!(rows(&screen(&mut a)).join("\n").contains("S structure"), "a click does not close the hint");
@@ -151,7 +151,7 @@ async fn the_notes_view_lists_the_notes_by_age() {
     key(&mut a, KeyCode::Char('o'));
     assert_eq!((a.files.tree().view, a.focus, a.mode), (View::Notes, Focus::Tree, Mode::Read));
     let b = screen(&mut a);
-    let tree = a.frame.pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).unwrap();
+    let tree = a.screen().pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).unwrap();
     let text: String = (tree.y..tree.bottom()).map(|y| (tree.x..tree.right()).map(|x| b[(x, y)].symbol().to_string()).collect::<String>() + "\n").collect();
     let (today, older) = (text.find("TODAY").expect("Today"), text.find("OLDER").expect("Older"));
     let (t, o) = (text.find("Today note").unwrap(), text.find("Old note").unwrap());
@@ -178,7 +178,7 @@ async fn the_notes_view_has_no_fold_buttons() {
     let (root, mut a) = tree_app("tree-notes-fold");
     key(&mut a, KeyCode::Char('o'));
     screen(&mut a);
-    assert!(a.frame.tree_fold().is_empty());
+    assert!(a.screen().tree_fold().is_empty());
     key(&mut a, KeyCode::Char('*'));
     key(&mut a, KeyCode::Char('n'));
     assert!(a.writer.float().is_some(), "n writes a new note");
@@ -188,7 +188,7 @@ async fn the_notes_view_has_no_fold_buttons() {
 /// The chars on the screen inside a pane, row by row.
 fn pane_text(a: &mut App, pane: Focus) -> Vec<String> {
     let b = screen(a);
-    let r = a.frame.pane_rects().iter().find(|(f, _)| *f == pane).map(|(_, r)| *r).expect("the pane");
+    let r = a.screen().pane_rects().iter().find(|(f, _)| *f == pane).map(|(_, r)| *r).expect("the pane");
     (r.y..r.bottom()).map(|y| (r.x..r.right()).map(|x| b[(x, y)].symbol().to_string()).collect()).collect()
 }
 
@@ -230,7 +230,7 @@ async fn a_low_tree_keeps_every_letter() {
     let mut term = Terminal::new(TestBackend::new(100, 13)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let b = term.backend().buffer().clone();
-    let tree = a.frame.pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).unwrap();
+    let tree = a.screen().pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).unwrap();
     let letters: String = (tree.y..tree.bottom()).filter_map(|y| b[(tree.x, y)].symbol().chars().next().filter(|c| "SDTW∆N".contains(*c))).collect();
     assert_eq!(letters, "SDTW∆N");
     let _ = std::fs::remove_dir_all(&root);
@@ -244,7 +244,7 @@ async fn the_hint_dims_the_tree() {
     key(&mut a, KeyCode::Char('v'));
     let b = screen(&mut a);
     let t = *a.theme();
-    let names = a.frame.view_buttons().to_vec();
+    let names = a.screen().view_buttons().to_vec();
     let right = names.iter().map(|(r, _)| r.right()).max().unwrap() + 1;
     let bottom = names.iter().map(|(r, _)| r.bottom()).max().unwrap();
     let x0 = names[0].0.x;

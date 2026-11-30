@@ -65,9 +65,9 @@ impl App {
     }
 
     /// A drag moves the end of the selection, until the button is up.
-    pub(crate) fn drag_selection(&mut self, x: u16, y: u16, m: KeyModifiers) {
-        self.pointer.drag(x, y, m);
-        self.drag_rows(x, y);
+    pub(crate) fn drag_selection(&mut self, p: &Pointed) {
+        self.pointer.drag_by(p.moved, p.mods);
+        self.drag_rows();
     }
 
     /// The button is up: the selection is final and goes to the clipboard, or with alt to the chat;

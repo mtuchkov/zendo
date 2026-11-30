@@ -8,7 +8,8 @@ use super::*;
 pub enum Msg {
     Key(KeyEvent),
     Paste(String),
-    Mouse(MouseEvent),
+    /// A mouse event, with the elements under the pointer in the last frame (MOUSE-1).
+    Pointer(Pointed),
     /// The terminal got or lost the focus.
     Focus(bool),
     /// The terminal has this size now (LAYOUT-4).
@@ -129,7 +130,7 @@ impl Msg {
         match self {
             Msg::Key(_) => "Key",
             Msg::Paste(_) => "Paste",
-            Msg::Mouse(_) => "Mouse",
+            Msg::Pointer(_) => "Pointer",
             Msg::Focus(_) => "Focus",
             Msg::Resize { .. } => "Resize",
             Msg::Agent(_) => "Agent",

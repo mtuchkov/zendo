@@ -16,7 +16,7 @@ impl App {
         // The events of the agent come in bursts. One that changes no geometry needs no
         // correction: the transcript keeps its view by itself (PANES-58). The input of the user
         // gets a model that is corrected for all of them.
-        if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Mouse(_)) && std::mem::take(&mut self.unfit) {
+        if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) && std::mem::take(&mut self.unfit) {
             self.fit();
         }
         let before = matches!(msg, Msg::Agent(_)).then(|| crate::ui::layout(self));
@@ -37,14 +37,14 @@ impl App {
 
     /// The input of the user, the clock, and the events of the agent.
     fn on_input(&mut self, msg: Msg) -> Option<Msg> {
-        if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Mouse(_) | Msg::Focus(_)) {
+        if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_)) {
             self.input_read();
         }
         match msg {
             Msg::Drawn => self.drawn(),
             Msg::Key(key) => self.on_key(key),
             Msg::Paste(text) => self.on_paste(text),
-            Msg::Mouse(event) => self.on_mouse(event),
+            Msg::Pointer(pointed) => self.on_mouse(pointed),
             Msg::Focus(focused) => self.on_focus(focused),
             Msg::Resize { width, height } => (self.screen, self.sized) = (ratatui::layout::Size::new(width, height), true),
             Msg::Agent(event) => self.on_agent(event),

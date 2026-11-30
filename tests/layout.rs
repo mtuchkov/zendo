@@ -112,3 +112,30 @@ async fn no_scroll_is_corrected_before_the_size_is_known() {
     assert_eq!((a.reader.scroll(), a.reader.row()), left, "the same terminal: the same place");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// MOUSE-2, MOUSE-7: a model, and no frame drawn. The click message names the text of the note
+// and the cell inside it; `update` moves the cursor of the reader to that row and column. The
+// message holds no place of the screen.
+#[tokio::test]
+async fn the_core_handles_a_click_without_a_frame() {
+    use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEventKind};
+    use zendo::app::{Pointed, Target, Under};
+    use zendo::text::select::Region;
+    let body: String = (0..30).map(|n| format!("line {n} of the note\n\n")).collect();
+    let root = repo("layout-click", &[(A, &format!("# A\n\n{body}"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 100, height: 30 });
+    let rows = a.shown().text.clone();
+    let row = rows.iter().position(|text| text.starts_with("line 3 ")).expect("the row of line 3");
+    let under = |target: Target, x: u16, y: u16| Under { target, x, y, width: 76, height: 26 };
+    let click = Pointed {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        mods: KeyModifiers::NONE,
+        under: vec![under(Target::Region(Region::Note), 5, row as u16), under(Target::Pane(Focus::Note), 17, row as u16)],
+        moved: (0, 0),
+    };
+    a.send(Msg::Pointer(click));
+    assert_eq!((a.reader.row(), a.reader.col()), (row, 5), "the cursor is on the cell of the click");
+    assert_eq!(a.focus, Focus::Note);
+    let _ = std::fs::remove_dir_all(&root);
+}

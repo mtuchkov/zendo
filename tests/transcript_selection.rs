@@ -14,7 +14,7 @@ fn mouse(a: &mut App, kind: MouseEventKind, x: u16, y: u16) {
 }
 
 fn body(a: &App) -> Rect {
-    a.frame.regions().iter().find(|(r, _)| *r == Region::Panel).map(|(_, r)| *r).expect("the transcript is on the screen")
+    a.screen().regions().iter().find(|(r, _)| *r == Region::Panel).map(|(_, r)| *r).expect("the transcript is on the screen")
 }
 
 /// The rows of the transcript on the screen.

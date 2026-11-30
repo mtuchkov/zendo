@@ -22,7 +22,7 @@ async fn writing_saves_after_a_pause() {
     let root = repo("flow-autosave", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = a.frame.read_text().iter().position(|r| r.starts_with("The first")).unwrap();
+    let at = a.shown().text.iter().position(|r| r.starts_with("The first")).unwrap();
     a.reader.to_row(at);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
@@ -45,7 +45,7 @@ async fn the_save_keeps_the_empty_lines_at_the_end() {
     // The first look at the disk: the next look sees what changed since.
     a.look();
     draw(&mut a, 120, 30);
-    let at = a.frame.read_text().iter().position(|r| r.starts_with("The first")).unwrap();
+    let at = a.shown().text.iter().position(|r| r.starts_with("The first")).unwrap();
     a.reader.to_row(at);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
@@ -71,7 +71,7 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
     for write in [false, true] {
         let mut a = app(&root);
         draw(&mut a, 120, 30);
-        let at = a.frame.read_text().iter().position(|r| r.starts_with("The first")).unwrap();
+        let at = a.shown().text.iter().position(|r| r.starts_with("The first")).unwrap();
         a.reader.to_row(at);
         if write {
             key(&mut a, KeyCode::Char('i'));
@@ -105,7 +105,7 @@ async fn the_cursor_row_keeps_its_words() {
     let root = repo("flow-cursor-row", &[(rel, long)]);
     let mut a = app(&root);
     let read = draw(&mut a, 100, 30);
-    let at = a.frame.read_text().iter().position(|r| r.contains("architecture")).unwrap();
+    let at = a.shown().text.iter().position(|r| r.contains("architecture")).unwrap();
     a.reader.to_row(at);
     key(&mut a, KeyCode::Char('i'));
     let write = draw(&mut a, 100, 30);

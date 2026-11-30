@@ -38,7 +38,7 @@ fn click(a: &mut App, x: u16, y: u16) {
 /// Draw, then double-click the chip `n` of the chat input.
 fn double_click_chip(a: &mut App, n: usize) {
     draw_buf(a, 160, 30);
-    let (r, _) = a.frame.chip_rects()[n].clone();
+    let (r, _) = a.screen().chip_rects()[n].clone();
     click(a, r.x + 1, r.y);
     click(a, r.x + 1, r.y);
 }
@@ -99,14 +99,14 @@ async fn a_double_click_on_a_chip_shows_its_text_over_the_input() {
     let mut a = chat(&root);
     a.on_paste("first line\nsecond line\nthird line\n".into());
     draw_buf(&mut a, 160, 30);
-    let (r, _) = a.frame.chip_rects()[0].clone();
+    let (r, _) = a.screen().chip_rects()[0].clone();
     click(&mut a, r.x + 1, r.y);
     assert!(a.composer().view().is_none(), "one click changes nothing");
     click(&mut a, r.x + 1, r.y);
     assert!(a.composer().view().is_some(), "a double-click opens the window");
     let (rows, buf) = draw_buf(&mut a, 160, 30);
-    let v = a.frame.chip_view_rect().expect("the chip window");
-    let input = a.frame.input_rect().expect("the chat input");
+    let v = a.screen().chip_view_rect().expect("the chip window");
+    let input = a.screen().input_rect().expect("the chat input");
     assert_eq!((v.right(), v.bottom()), (input.right(), input.y), "{v:?} {input:?}");
     assert!(v.width <= a.column_width() + 4, "at most the text column wide");
     let top = &rows[v.y as usize];
@@ -203,7 +203,7 @@ async fn the_open_document_can_stay_out_of_the_question() {
     a.focus = Focus::Claude;
     let line = |a: &mut App| draw_buf(a, 160, 30).0.into_iter().find(|r| r.contains("open document")).unwrap_or_default();
     assert!(line(&mut a).contains("[x] open document"));
-    let r = a.frame.doc_line().expect("the line of the open document");
+    let r = a.screen().doc_line().expect("the line of the open document");
     click(&mut a, r.x, r.y);
     assert!(line(&mut a).contains("[ ] open document"));
     let answer = ask(&mut a, "what is it").await;
@@ -215,7 +215,7 @@ async fn the_open_document_can_stay_out_of_the_question() {
     a.open_file(root.join(A));
     a.tick();
     assert!(line(&mut a).contains("[x] open document"), "back to the first one: selected again");
-    let r = a.frame.doc_line().unwrap();
+    let r = a.screen().doc_line().unwrap();
     click(&mut a, r.x, r.y);
     assert!(line(&mut a).contains("[ ] open document"));
     std::fs::write(root.join(A), "# A\n\na longer text now\n").unwrap();
@@ -240,7 +240,7 @@ async fn the_transcript_shows_chips_and_opens_them() {
     // A screen that is high enough for the answer of the agent, whose length follows the path of
     // the test folder: the question with its chip stays in the view.
     let (rows, _) = draw_buf(&mut a, 160, 60);
-    let (r, _) = a.frame.transcript_chips().last().cloned().expect("a chip in the transcript");
+    let (r, _) = a.screen().transcript_chips().last().cloned().expect("a chip in the transcript");
     let on_screen: String = rows[r.y as usize].chars().skip(r.x as usize).take(r.width as usize).collect();
     assert!(on_screen.contains("first line") || rows[r.y as usize].contains("first line"), "the chip shows its label: {rows:#?}");
     click(&mut a, r.x + 1, r.y);
@@ -250,8 +250,8 @@ async fn the_transcript_shows_chips_and_opens_them() {
     key(&mut a, KeyCode::Esc);
     a.on_agent(zendo::agent::Event::Replay { key: CHAT_KEY.into(), user: true, text: "see ⟦ates/specificat⟧ there".into() });
     draw_buf(&mut a, 160, 60);
-    let n = a.frame.transcript_chips().len();
-    let (r, _) = a.frame.transcript_chips()[n - 1].clone();
+    let n = a.screen().transcript_chips().len();
+    let (r, _) = a.screen().transcript_chips()[n - 1].clone();
     click(&mut a, r.x + 1, r.y);
     click(&mut a, r.x + 1, r.y);
     let (rows, _) = draw_buf(&mut a, 160, 60);

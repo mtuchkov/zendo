@@ -4,26 +4,26 @@
 use super::*;
 
 impl App {
-    /// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8),
-    /// and keep what the draw leaves for the mouse and the keys. A frame of another size than
-    /// the model has stays empty: the message with the new size is on its way (LAYOUT-4).
-    pub fn draw(&mut self, f: &mut ratatui::Frame, at: At) {
+    /// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8).
+    /// The result names the elements of the frame for the mouse: the runtime keeps them, and
+    /// the model holds no place of a frame (MOUSE-2). A frame of another size than the model
+    /// has stays empty: the message with the new size is on its way (LAYOUT-4).
+    pub fn draw(&mut self, f: &mut ratatui::Frame, at: At) -> Vec<(Rect, Target)> {
         self.now = at;
         self.files.today = at.today();
         if f.area().as_size() != self.screen {
-            return;
+            return Vec::new();
         }
-        let last = std::mem::take(&mut self.frame);
         // The screen behind a float shows with its own state, which the float holds while it is
         // open, and without the mouse selection of the float. The view itself changes nothing.
-        let Some(mut float) = self.writer.take_float() else { return self.frame = crate::ui::draw(f, self, last) };
+        let Some(mut float) = self.writer.take_float() else { return crate::ui::draw(f, self).hits() };
         let aside = self.pointer.set_aside();
         float.swap(self);
-        let behind = crate::ui::draw(f, self, last);
+        let behind = crate::ui::draw(f, self);
         float.swap(self);
         self.pointer.bring_back(aside);
         self.writer.set_float(float);
-        self.frame = crate::ui::draw_over(f, self, behind);
+        crate::ui::draw_over(f, self, behind).hits()
     }
 
     /// Correct the model for the screen as it is now. With a float open, the screen behind it
@@ -126,7 +126,7 @@ impl App {
     }
 
     /// The width of the text column of the document on the screen.
-    pub(crate) fn text_width(&self) -> usize {
+    pub fn text_width(&self) -> usize {
         let lay = crate::ui::layout(self);
         let area = lay.note_area().unwrap_or_else(|| lay.main());
         let read = self.mode != Mode::Write && self.writer.float().is_none();
@@ -147,7 +147,7 @@ impl App {
 
     /// The read view of the open document as the screen has it now: its rows for the keys and
     /// the mouse. While the note pane does not show, the rows are the ones of the main area.
-    pub(crate) fn shown(&self) -> std::rc::Rc<crate::ui::ReadRows> {
+    pub fn shown(&self) -> std::rc::Rc<crate::ui::ReadRows> {
         let lay = crate::ui::layout(self);
         let area = lay.note_area().unwrap_or_else(|| lay.main());
         crate::ui::read_plan(self, area).shown.unwrap_or_default()

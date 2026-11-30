@@ -27,7 +27,7 @@ fn long_document(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
 
 /// One frame of the view of `app` on `terminal`.
 fn frame(terminal: &mut Terminal<TestBackend>, app: &zendo::app::App) -> Vec<String> {
-    terminal.draw(|f| drop(zendo::ui::draw(f, app, Default::default()))).unwrap();
+    terminal.draw(|f| drop(zendo::ui::draw(f, app))).unwrap();
     let buffer = terminal.backend().buffer();
     let width = usize::from(buffer.area.width);
     buffer.content().chunks(width).map(|row| row.iter().map(|cell| cell.symbol()).collect()).collect()
@@ -65,7 +65,9 @@ async fn the_same_model_gives_the_same_screen() {
     used.draw(|f| {
         let area = f.area();
         f.buffer_mut().set_style(area, ratatui::style::Style::new().bg(ratatui::style::Color::Red));
-        area.positions().for_each(|at| drop(f.buffer_mut()[at].set_symbol("X")));
+        for at in area.positions() {
+            f.buffer_mut()[at].set_symbol("X");
+        }
     })
     .unwrap();
     let (on_new, on_used) = (frame(&mut new, &a), frame(&mut used, &a));

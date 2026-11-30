@@ -26,8 +26,8 @@ fn open(name: &str) -> (PathBuf, App) {
 
 /// The row of read mode that starts with `text`.
 fn row(a: &App, text: &str) -> usize {
-    a.frame
-        .read_text()
+    a.shown()
+        .text
         .iter()
         .position(|l| l.trim_start().starts_with(text))
         .unwrap_or_else(|| panic!("no row {text}"))
@@ -37,7 +37,7 @@ fn row(a: &App, text: &str) -> usize {
 fn select_and_find(a: &mut App, from: usize, to: usize) {
     a.reader.place(from, 0);
     a.reader.select();
-    let end = a.frame.read_text()[to].trim_end().chars().count() - 1;
+    let end = a.shown().text[to].trim_end().chars().count() - 1;
     a.reader.place(to, end);
     key(a, KeyCode::Char('/'));
     // The search in the text runs on the worker (ADR 0017).

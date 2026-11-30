@@ -27,7 +27,7 @@ impl Held {
     /// An input event while the model waits is kept: none comes back. Each other message, and
     /// each one while the model does not wait, comes back to be handled now.
     pub fn back(&mut self, msg: Msg, at: At) -> Option<Msg> {
-        if self.waits > 0 && matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Mouse(_)) {
+        if self.waits > 0 && matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) {
             self.input.push((msg, at));
             return None;
         }

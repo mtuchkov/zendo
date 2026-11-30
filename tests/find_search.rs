@@ -218,7 +218,7 @@ async fn the_mode_row_shows_counts_and_running_searches() {
 
 /// A click on `[.*]`.
 fn click_regex(a: &mut App) {
-    let r = a.frame.find_regex().expect("the button");
+    let r = a.screen().find_regex().expect("the button");
     a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: r.x + 1, row: r.y, modifiers: KeyModifiers::NONE });
 }
 
