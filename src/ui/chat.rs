@@ -3,42 +3,25 @@ use super::*;
 
 pub(crate) fn draw_panel(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) {
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), area);
-    // A thin rule on the left edge separates the panel from the note. The buttons of the agent
-    // sessions are in the first row, also above a terminal; on the right edge above the ones of
-    // the terminals only when the row does not fit the width of the chat (NAMES-8).
-    let width = area.width.saturating_sub(5 + BUTTON_W + 1);
-    let side = Rect { x: area.right().saturating_sub(BUTTON_W + 1), width: BUTTON_W, ..area };
-    let rows = match agent_row(app, width as usize) {
-        Some(labels) => draw_agent_row(f, app, fr, t, labels, Rect { x: area.x + 3, width, height: 1, ..area }),
+    // A thin rule on the left edge separates the panel from the note.
+    let places = chat_places(app, area);
+    let (side, inner) = (places.side, places.inner);
+    let in_row = places.agents.is_some();
+    match places.agents {
+        Some(labels) => draw_agent_row(f, app, fr, t, labels, Rect { x: area.x + 3, width: inner.width, height: 1, ..area }),
         None => draw_agent_column(f, app, fr, t, side),
     };
-    draw_terminals(f, app, fr, t, side, rows == 0);
-    let inner = Rect { x: area.x + 3, y: area.y + rows, width, height: area.height.saturating_sub(rows) };
-    // A terminal shows in place of the thread and the input (TERM-37, TERM-40).
-    let body = Rect { y: inner.y + 2, height: inner.height.saturating_sub(2), ..inner };
-    app.cli.resize_pane(body.height, body.width);
-    if let Some(n) = app.cli.pane {
-        return draw_pane_terminal(f, app, fr, t, n, Rect { height: 1, ..inner }, body);
-    }
+    draw_terminals(f, app, fr, t, side, !in_row);
+    // A terminal shows in place of the thread and the input (TERM-37, TERM-40); `update` gave
+    // it the size of its area (LAYOUT-3).
+    let (Some(rows), None) = (places.rows, app.cli.pane) else {
+        let n = app.cli.pane.unwrap_or_default();
+        return draw_pane_terminal(f, app, fr, t, n, Rect { height: 1, ..inner }, places.terminal);
+    };
     let w = inner.width as usize;
-    // The input grows with its text, up to a quarter of the panel; then it scrolls.
-    let in_w = (inner.width as usize).saturating_sub(4).max(10);
+    let (in_w, in_h) = (rows.in_w, rows.in_h);
     fr.input_width = in_w;
-    let in_rows = app.composer().input().segments(in_w).len().max(1);
-    let in_h = in_rows.min((inner.height as usize / 4).max(1)) as u16;
-    let slash_h = if app.composer().slash().open { app.composer().slash().hits.len().clamp(1, crate::app::AT_ROWS) } else { 0 };
-    let at_h = app.composer().at().map_or(slash_h, |p| p.hits.len().clamp(1, crate::app::AT_ROWS)) as u16;
-    let bg_h = super::background::height(app);
-    let [head, _, body, bg, doc, input, picks] = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Length(1),
-        Constraint::Min(1),
-        Constraint::Length(bg_h),
-        Constraint::Length(1),
-        Constraint::Length(in_h + 2),
-        Constraint::Length(at_h),
-    ])
-    .areas(inner);
+    let (head, body, bg, doc, input, picks) = (rows.head, rows.body, rows.bg, rows.doc, rows.input, rows.picks);
     (fr.input_rect, fr.doc_line) = (Some(input), draw_doc_line(f, app, t, doc));
     if let Some(p) = app.composer().at() {
         draw_at(f, t, picks, p);
@@ -204,7 +187,7 @@ fn draw_slash(f: &mut Frame, t: &Theme, area: Rect, s: &crate::app::Slash) {
 }
 
 /// The width of a session button: ` F6 `.
-const BUTTON_W: u16 = 4;
+pub(super) const BUTTON_W: u16 = 4;
 
 /// The shortest part of a name on a button in the row (NAMES-8).
 const SHORTEST_NAME: usize = 3;
@@ -212,7 +195,7 @@ const SHORTEST_NAME: usize = 3;
 /// The texts of the buttons of the agent sessions in one row of `room` columns: the key, the name
 /// and the mark of the state; the names as long as the row lets them be, not shorter than
 /// `SHORTEST_NAME`. None: the row does not fit (NAMES-6, NAMES-8).
-fn agent_row(app: &App, room: usize) -> Option<Vec<String>> {
+pub(super) fn agent_row(app: &App, room: usize) -> Option<Vec<String>> {
     use crate::app::SESSIONS;
     let names: Vec<String> = (0..SESSIONS).map(|n| app.session_name(n).unwrap_or_default()).collect();
     let labels = |k: usize| -> Vec<String> { (0..SESSIONS).map(|n| format!(" {} ", agent_label(app, n, &names[n].chars().take(k).collect::<String>()))).collect() };

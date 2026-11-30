@@ -21,11 +21,12 @@ impl App {
 
     /// Tab: the next pane on screen.
     pub(crate) fn next_pane(&mut self) {
-        if self.frame.visible().len() < 2 {
+        let visible = self.visible();
+        if visible.len() < 2 {
             return;
         }
-        let i = self.frame.visible().iter().position(|f| *f == self.focus).unwrap_or(0);
-        self.focus = self.frame.visible()[(i + 1) % self.frame.visible().len()];
+        let i = visible.iter().position(|f| *f == self.focus).unwrap_or(0);
+        self.focus = visible[(i + 1) % visible.len()];
     }
 
     /// What any key ends: `m` or `u` held in read mode, a run of `alt-o` or `tab`, a mouse

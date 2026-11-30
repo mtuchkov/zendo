@@ -108,6 +108,11 @@ impl ScreenLayout {
         }
     }
 
+    /// The area of the pane `pane`, while it is on the screen.
+    pub fn pane(&self, pane: Focus) -> Option<Rect> {
+        self.panes().iter().find(|(shown, _)| *shown == pane).map(|(_, area)| *area)
+    }
+
     /// The area of the text of the editor: in the float while one is open, else the note pane.
     pub fn editor_area(&self) -> Option<Rect> {
         match self.float {
