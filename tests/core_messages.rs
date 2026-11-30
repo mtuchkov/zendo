@@ -79,7 +79,7 @@ async fn the_clipboard_comes_as_a_message() {
     let root = repo("messages-clipboard", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
     let mut app = app(&root);
     let at = clock::now();
-    let pasted = |into, text: &str| Msg::Clipboard { into, image: None, text: Some(text.to_string()) };
+    let pasted = |into, text: &str| Msg::Clipboard { into, image: None, text: Some(text.to_string()), files: None };
     app.start_write(true);
     let commands = app.core().update(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Editor })), "{commands:?}");
@@ -92,6 +92,67 @@ async fn the_clipboard_comes_as_a_message() {
     app.open_panel();
     app.send_at(pasted(PasteInto::Chat, "a question"), at);
     assert!(app.composer().input().text().contains("a question"));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// TEXT-18, TEXT-2: the answer of the clipboard takes time, and the user goes on. The keys that
+// come after the paste key act after the paste, as they were typed.
+#[tokio::test]
+async fn the_keys_after_the_paste_key_come_after_the_paste() {
+    use zendo::app::{Cmd, Focus, PasteInto};
+    let root = repo("messages-paste-order", &[("docs/notes/2026-11-18-a.md", "# A\n\nfirst\n")]);
+    let mut app = app(&root);
+    let at = clock::now();
+    let paste_key = || Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL));
+    let pasted = |into| Msg::Clipboard { into, image: None, text: Some("PASTED".to_string()), files: None };
+    app.open_panel();
+    app.focus = Focus::Claude;
+    typ(&mut app, "look at ");
+    let commands = app.core().update(paste_key(), at);
+    assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Chat })), "{commands:?}");
+    typ(&mut app, "x");
+    assert_eq!(app.composer().input().text(), "look at ", "the key waits for the paste");
+    app.send_at(pasted(PasteInto::Chat), at);
+    assert_eq!(app.composer().input().text(), "look at PASTEDx");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// TEXT-18: the paste key in write mode, then `esc`, then the clipboard comes: the text
+// is in the document and in its file, not in an editor that no file has.
+#[tokio::test]
+async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
+    use zendo::app::{Focus, Mode, PasteInto};
+    const A: &str = "docs/notes/2026-11-18-a.md";
+    let root = repo("messages-paste-esc", &[(A, "# A\n\nfirst\n")]);
+    let mut app = app(&root);
+    let at = clock::now();
+    app.focus = Focus::Note;
+    app.start_write(false);
+    let _ = app.core().update(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.mode, Mode::Write, "esc waits for the paste");
+    app.send_at(Msg::Clipboard { into: PasteInto::Editor, image: None, text: Some("PASTED".into()), files: None }, at);
+    assert_eq!(app.mode, Mode::Read);
+    app.tick();
+    assert!(std::fs::read_to_string(root.join(A)).unwrap().contains("PASTED"), "the pasted text is in the file");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// TEXT-18: the clipboard gives no answer: after two seconds the keys go on without it.
+#[tokio::test]
+async fn the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer() {
+    use zendo::app::Focus;
+    let root = repo("messages-paste-late", &[("docs/notes/2026-11-18-a.md", "# A\n\nfirst\n")]);
+    let mut app = app(&root);
+    let at = clock::now();
+    app.open_panel();
+    app.focus = Focus::Claude;
+    let _ = app.core().update(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
+    app.send_at(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), later(at, 10));
+    assert_eq!(app.composer().input().text(), "");
+    assert!(app.core().next_wake().is_some_and(|wake| wake <= later(at, 2000).instant), "the core asks for a wake at the limit");
+    app.send_at(Msg::Tick, later(at, 2100));
+    assert_eq!(app.composer().input().text(), "x");
     let _ = std::fs::remove_dir_all(root);
 }
 

@@ -37,6 +37,7 @@ mod jobs;
 mod key_help;
 mod link;
 mod hold;
+mod held;
 mod file_prompt;
 mod info;
 mod input;
@@ -150,6 +151,16 @@ pub enum Base {
     GitHead,
 }
 
+/// What the runtime read from the machine at the start, and the core cannot read itself: the
+/// core reads no environment variable and no file (CORE-1).
+#[derive(Default)]
+pub struct Machine {
+    /// The version line of the help; empty: the version of the package.
+    pub version: String,
+    /// The date format of the locale of the system.
+    pub dates: crate::text::editor::DateFormat,
+}
+
 #[derive(Default)]
 pub struct Config {
     pub root: PathBuf,
@@ -168,6 +179,7 @@ pub struct Config {
 #[derive(smart_default::SmartDefault)]
 pub struct App {
     pub cfg: Config,
+    pub machine: Machine,
     /// The documents and the open one, the file tree, the find panel, the questions about a file.
     pub files: Files,
     pub mode: Mode,
@@ -238,6 +250,8 @@ pub struct App {
     start_waits: u8,
     /// The timed steps of the model.
     wakes: wake::Wakes,
+    /// The input that waits for an answer of the runtime.
+    held: held::Held,
     /// The commands of the message that `update` handles; `update` returns them (COMMAND-6).
     pub(crate) out: Vec<Cmd>,
     /// The writes of documents that the runtime has not confirmed (WRITE-13).

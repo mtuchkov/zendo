@@ -75,6 +75,12 @@ impl Logs {
         }
     }
 
+    /// The document `old` is `new` now. True when it had a loglet.
+    pub fn rename(&mut self, old: &str, new: &str) -> bool {
+        let log = self.docs.remove(old);
+        log.map(|log| self.docs.insert(new.to_string(), log)).is_some()
+    }
+
     pub fn len(&self) -> usize {
         self.docs.len()
     }

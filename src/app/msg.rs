@@ -30,6 +30,8 @@ pub enum Msg {
     NoteWritten { path: PathBuf, result: Result<String, String> },
     /// A document was not written: its file holds `disk`, a change from outside zendo.
     NoteOutside { path: PathBuf, disk: String },
+    /// A new note got the file `at`: a file with the name `asked` was there (NOTE-35).
+    NotePlaced { asked: PathBuf, at: PathBuf },
     /// The documents as they are on the disk, the newest first; `gone` are the files from outside
     /// the notes folder that are there no more.
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
@@ -79,8 +81,12 @@ pub enum Msg {
     FilesListed { session: usize, files: Vec<PathBuf> },
     /// The folders in a folder of the repository.
     FoldersListed { parent: String, names: Vec<PathBuf> },
-    /// The clipboard of the system, for the paste key: an image as a file, or text.
-    Clipboard { into: PasteInto, image: Option<PathBuf>, text: Option<String> },
+    /// The clipboard of the system, for the paste key: an image as a file, or text; for the
+    /// chat also the files that the text names (`Dropped`).
+    Clipboard { into: PasteInto, image: Option<PathBuf>, text: Option<String>, files: Option<Vec<PathBuf>> },
+    /// The files that a text pasted into the chat names, when it is nothing but paths of files
+    /// that are there: what a terminal pastes when files are dropped on it.
+    Dropped { text: String, files: Option<Vec<PathBuf>> },
     /// What the file of a chip gave.
     ChipOpened { session: usize, ticket: Ticket, label: String, opened: crate::docs::disk::Opened },
     /// The input of a recap; none: no file needs one, or its file is not there.
@@ -130,6 +136,7 @@ impl Msg {
             Msg::Wrote { .. } => "Wrote",
             Msg::NoteWritten { .. } => "NoteWritten",
             Msg::NoteOutside { .. } => "NoteOutside",
+            Msg::NotePlaced { .. } => "NotePlaced",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::WasRead { .. } => "WasRead",
             Msg::StateLoaded(_) => "StateLoaded",
@@ -153,6 +160,7 @@ impl Msg {
             Msg::FilesListed { .. } => "FilesListed",
             Msg::FoldersListed { .. } => "FoldersListed",
             Msg::Clipboard { .. } => "Clipboard",
+            Msg::Dropped { .. } => "Dropped",
             Msg::ChipOpened { .. } => "ChipOpened",
             Msg::RecapInput { .. } => "RecapInput",
             Msg::DiskSeen(_) => "DiskSeen",

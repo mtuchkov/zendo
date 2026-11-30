@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 /// A terminal that runs, as far as the model knows.
 #[derive(Clone, Debug)]
-struct Slot {
+pub(super) struct Slot {
     fact: Fact,
     screen: Option<Snap>,
 }
@@ -31,7 +31,7 @@ pub struct Terminals {
     pub home: Option<PathBuf>,
     /// The terminals that the user viewed, the last one first (TERM-24).
     viewed: Vec<usize>,
-    slots: Vec<Option<Slot>>,
+    pub(super) slots: Vec<Option<Slot>>,
     /// The size of the screen of a session: rows, columns.
     size: (u16, u16),
     /// The size of a terminal in the chat pane.
@@ -44,7 +44,10 @@ pub struct Terminals {
     finished: Vec<usize>,
     messages: Vec<(usize, Message)>,
     /// The commands that the next step of the model gives to the runtime, in their order.
-    out: Vec<Cmd>,
+    pub(super) out: Vec<Cmd>,
+    /// The quit asked the service for the facts of this moment: false while their answer has
+    /// not come.
+    pub(super) told: Option<bool>,
     /// For the spinners.
     born: Option<Instant>,
 }
@@ -69,6 +72,7 @@ impl Default for Terminals {
             finished: Vec::new(),
             messages: Vec::new(),
             out: Vec::new(),
+            told: None,
             born: None,
         }
     }
@@ -220,6 +224,7 @@ impl Terminals {
     /// The service told what is new: the facts of each slot. A screen stays until its next
     /// snapshot; the screen of a program that ended goes.
     pub(crate) fn news(&mut self, news: News) {
+        self.told = self.told.map(|_| true);
         for (n, fact) in news.facts.into_iter().enumerate().take(SLOTS) {
             let screen = self.slots[n].take().and_then(|slot| slot.screen);
             self.slots[n] = fact.map(|fact| Slot { fact, screen });

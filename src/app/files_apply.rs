@@ -80,12 +80,30 @@ impl App {
         self.threads.rename(&ok, nk);
     }
 
+    /// The runtime gave a new note the file `at`: a file with the name `asked` was there, of a
+    /// worktree or of another program. The document, its writes that wait, its undo history and
+    /// its keys follow the file (NOTE-35).
+    pub(crate) fn note_placed(&mut self, asked: &Path, at: &Path) {
+        self.writes.renamed(asked, at);
+        self.files.moved(asked, at);
+        self.keys_moved(asked, at);
+        self.writer.moved(asked, at);
+        if self.logs.rename(&self.rel(asked), &self.rel(at)) {
+            self.out.push(Cmd::Write { file: Own::Logs, text: self.logs.text() });
+        }
+        self.out.push(Cmd::NoteFollowed { asked: asked.to_path_buf() });
+        self.flash(format!("saved as {}: a file with the first name is there", self.rel(at)));
+    }
+
     /// Move a file, and its thread and session with it. The model has the new path at once; the
     /// runtime moves the file after the writes of the old path that wait.
     pub(crate) fn move_file(&mut self, old: &Path, target: &Path) {
         self.files.moved(old, target);
         self.keys_moved(old, target);
         self.out.push(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }));
+        // A load of the notes that runs now has the file under its old name: one more load,
+        // after the move, makes its answer old (TICKET-1).
+        self.files.reload();
     }
 
     /// The runtime did a file operation, or refused it.
@@ -137,3 +155,7 @@ impl App {
         self.flash(text);
     }
 }
+
+#[cfg(test)]
+#[path = "files_apply_tests.rs"]
+mod tests;

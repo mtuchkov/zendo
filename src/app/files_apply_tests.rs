@@ -1,0 +1,37 @@
+//! A move of a file and the answers that are on their way.
+use super::*;
+
+/// The ticket of the load of the notes among `commands`.
+fn load_in(commands: &[Cmd]) -> Option<Ticket> {
+    commands.iter().find_map(|command| match command {
+        Cmd::LoadNotes { ticket, .. } => Some(*ticket),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
+    // TICKET-1: the model has the new name at once. A load of the notes that ran before the
+    // move has the file under its old name: its answer is old, and one more load follows the
+    // move.
+    let mut app = App::default();
+    let (old, new) = (PathBuf::from("/r/docs/notes/2026-11-20-a.md"), PathBuf::from("/r/docs/notes/2026-11-20-b.md"));
+    let note = |path: &Path| Note::of(path, "# A\n".to_string(), app_time());
+    app.files.reload();
+    let first = load_in(&app.take_out()).expect("a load");
+    app.notes_loaded(first, vec![note(&old)], &[]);
+    app.files.reload();
+    let flying = load_in(&app.take_out()).expect("a load that runs");
+    app.move_file(&old, &new);
+    let commands = app.take_out();
+    let moved = commands.iter().position(|command| matches!(command, Cmd::File(FileOp::Move { .. }))).expect("the move");
+    let load = commands.iter().position(|command| matches!(command, Cmd::LoadNotes { .. })).expect("a load after the move");
+    assert!(moved < load, "the load runs after the move");
+    app.notes_loaded(flying, vec![note(&old)], &[]);
+    let paths: Vec<&PathBuf> = app.files.notes().iter().map(|n| &n.path).collect();
+    assert_eq!(paths, vec![&new], "the answer from before the move changes nothing");
+}
+
+fn app_time() -> chrono::DateTime<Local> {
+    chrono::DateTime::from_timestamp(1_795_000_000, 0).expect("a time").with_timezone(&Local)
+}

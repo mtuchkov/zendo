@@ -38,6 +38,8 @@ impl App {
             }
             Typed::Paste => {
                 // The text goes into the field when the runtime has read the clipboard.
+                // The input that comes before the answer waits, so that it acts after the paste.
+                self.held.hold(self.now.instant);
                 self.out.push(Cmd::ReadClipboard { into: PasteInto::Field });
                 Some(false)
             }
@@ -58,13 +60,16 @@ impl App {
     }
 
     /// The clipboard came for the paste key. Without a clipboard of the system, the last text
-    /// that zendo copied goes (TEXT-2).
-    pub(crate) fn clipboard(&mut self, into: PasteInto, image: Option<PathBuf>, text: Option<String>) {
+    /// that zendo copied goes (TEXT-2). `files`: the files that the text names, for the chat.
+    pub(crate) fn clipboard(&mut self, into: PasteInto, image: Option<PathBuf>, text: Option<String>, files: Option<Vec<PathBuf>>) {
+        let own = text.is_none();
         let text = text.or_else(|| self.pointer.last_copy());
         match (into, image, text) {
             // An image on the clipboard is an attachment; text may be dropped files.
             (PasteInto::Chat, Some(path), _) => self.attach_pasted_image(path),
-            (PasteInto::Chat, None, Some(text)) => self.paste_into_chat(&text),
+            // The text that zendo copied itself: the runtime tells whether it names files.
+            (PasteInto::Chat, None, Some(text)) if own => self.paste_into_chat(text),
+            (PasteInto::Chat, None, Some(text)) => self.pasted_into_chat(&text, files),
             (PasteInto::Chat, None, None) => {}
             (PasteInto::Editor, _, Some(text)) => {
                 self.writer.editor_mut().type_str(&text);
@@ -74,6 +79,9 @@ impl App {
             (_, _, None) => self.flash("the clipboard is empty, or zendo cannot read it here"),
         }
         self.commit_edits();
+        if self.held.answered() {
+            self.play_held();
+        }
     }
 
     /// The field that has the keys now: a file name, the find panel, the tree filter.

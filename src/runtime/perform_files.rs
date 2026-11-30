@@ -1,0 +1,64 @@
+//! The commands that write, move and delete the documents of the user.
+use std::path::{Path, PathBuf};
+
+use super::perform::Context;
+use crate::app::{FileOp, Msg, Refusal};
+use crate::docs::notes;
+
+/// WRITE-15: the file is read directly before the write. If it holds what the core knows, or
+/// there is no file, `body` is written; else nothing is written, and the core gets the file.
+/// A new note, for which the core knows no file, does not take a file that is there: it gets
+/// the next free name beside it, and the core hears of it (NOTE-35).
+pub(super) fn write_note(context: &Context, path: PathBuf, body: String, base: Option<String>, new: bool) -> Vec<Msg> {
+    let trim = |text: &str| text.trim_end_matches('\n').to_string();
+    let path = context.real(path);
+    let disk = std::fs::read_to_string(&path).ok().map(|text| trim(&text));
+    let written = |path: PathBuf| {
+        let result = notes::save(&path, &body).map(|()| trim(&body)).map_err(|error| error.to_string());
+        Msg::NoteWritten { path, result }
+    };
+    // The file holds what the core knows, or what the core writes: the write goes on.
+    let known = base.or_else(|| disk.clone().filter(|disk| *disk == trim(&body)));
+    match disk.filter(|disk| Some(disk) != known.as_ref()) {
+        Some(_) if new => {
+            let free = free_beside(&path);
+            context.placed.lock().unwrap_or_else(|e| e.into_inner()).insert(path.clone(), free.clone());
+            vec![Msg::NotePlaced { asked: path, at: free.clone() }, written(free)]
+        }
+        Some(disk) => vec![Msg::NoteOutside { path, disk }],
+        None => vec![written(path)],
+    }
+}
+
+/// The first name beside `path` that no file has: `name-2.md`, `name-3.md`.
+fn free_beside(path: &Path) -> PathBuf {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let names = (2..).map(|n| path.with_file_name(format!("{stem}-{n}{ext}")));
+    names.take(10_000).find(|name| !name.exists()).unwrap_or_else(|| path.to_path_buf())
+}
+
+/// The operation on the files as they are: a note that got a different name is under that name.
+pub(super) fn in_place(context: &Context, op: FileOp) -> FileOp {
+    match op {
+        FileOp::Delete { path } => FileOp::Delete { path: context.real(path) },
+        FileOp::Move { old, target, done } => FileOp::Move { old: context.real(old), target, done },
+        other => other,
+    }
+}
+
+pub(super) fn file_op(op: &FileOp) -> Result<Option<String>, Refusal> {
+    let failed = |error: std::io::Error| Refusal::Failed(error.to_string());
+    let folder_of = |path: &Path| path.parent().map_or(Ok(()), std::fs::create_dir_all);
+    match op {
+        FileOp::Delete { path } => std::fs::remove_file(path).map(|()| None).map_err(failed),
+        FileOp::Move { target, .. } | FileOp::Make { path: target, .. } if target.exists() => Err(Refusal::Exists),
+        FileOp::Move { old, target, .. } => folder_of(target).and_then(|()| std::fs::rename(old, target)).map(|()| None).map_err(failed),
+        FileOp::Make { path, title, template } => {
+            let template = template.as_ref().and_then(|file| std::fs::read_to_string(file).ok());
+            let body = title.as_ref().map(|title| crate::app::new_text(title, template.as_deref())).unwrap_or_default();
+            folder_of(path).and_then(|()| crate::atomic::write(path, &body)).map(|()| Some(body)).map_err(failed)
+        }
+        FileOp::MakeFolder { path } => std::fs::create_dir_all(path).map(|()| None).map_err(failed),
+    }
+}

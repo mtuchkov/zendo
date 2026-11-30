@@ -32,7 +32,7 @@ impl App {
     }
 
     /// `/` was typed: `//` at the start of a word becomes the date of today (TEXT-15).
-    pub(crate) fn slashes_to_date(e: &mut crate::text::editor::Editor, today: chrono::NaiveDate) {
-        e.slashes_to_date(today, DateFormat::system());
+    pub(crate) fn slashes_to_date(e: &mut crate::text::editor::Editor, today: chrono::NaiveDate, dates: DateFormat) {
+        e.slashes_to_date(today, dates);
     }
 }

@@ -199,6 +199,11 @@ impl App {
         if !self.quit || !self.settle_background_quit() {
             return false;
         }
+        // The quit stays asked for until the service told the terminals as they are now.
+        if !self.cli.fresh_for_quit() {
+            return false;
+        }
+        self.cli.quit_decided();
         if !self.cli.any_running() {
             return self.quit_now();
         }

@@ -19,6 +19,18 @@ impl Driver {
         self.services.terminal_text(n)
     }
 
+    /// The quit, as the loop runs it: with a terminal that runs, the first step asks the
+    /// service for the facts of this moment, and the step after their answer decides.
+    pub fn settle_quit(&mut self) -> bool {
+        let mut quits = self.app.settle_quit();
+        self.settle();
+        if !quits && self.app.quit {
+            quits = self.app.settle_quit();
+            self.settle();
+        }
+        quits
+    }
+
     /// The log of the actions of a test.
     pub fn set_telemetry(&mut self, telemetry: crate::telemetry::Telemetry) {
         self.services.telemetry = telemetry;
@@ -63,7 +75,6 @@ settled! {
     fn switch_session(&mut self, n: usize);
     fn sync_visit(&mut self);
     fn end_visit(&mut self);
-    fn settle_quit(&mut self) -> bool;
     fn toggle_sound(&mut self);
     fn toggle_music(&mut self);
     fn answer_music(&mut self, keep: bool);

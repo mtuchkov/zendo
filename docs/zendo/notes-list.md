@@ -34,7 +34,9 @@ finds a tag, and one that starts with `?` asks the agent about all notes.
 | NOTE-14 | Event      | When the search starts with `?`, the system shall ask Claude the question about all notes.                                          | Design           |
 | NOTE-15 | —          | Retired on 2026-11-18: the Notes view has no rename to the title (FILES-69).                                                          | User, 2026-11-18 |
 | NOTE-24 | Event      | When the user presses `f2` or `delete` on a note in the Notes view of the tree, the system shall rename or delete the file as in the file tree. | User, 2026-11-12 |
+| NOTE-35 | Unwanted   | If a file with the name of a new note exists, then the system shall save the note with the next free name (`-2`, `-3`) and shall not change the file that exists. | Design |
 
 Tests that verify detailed requirements: `title_and_tags` (NOTE-10), `slug_is_short_and_clean`
 (NOTE-7), `a_missing_notes_folder_is_not_created_on_load` (NOTE-8),
-`finds_case_insensitive_with_ranges` (NOTE-12), `tag_filter` (NOTE-13).
+`finds_case_insensitive_with_ranges` (NOTE-12), `tag_filter` (NOTE-13),
+`a_new_note_does_not_go_into_a_file_that_is_there` (NOTE-35).

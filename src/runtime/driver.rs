@@ -41,7 +41,8 @@ impl Driver {
         crate::text::highlight::init(user.highlight.as_ref());
         let context = Context::new(config.root.clone());
         let at = clock::now();
-        let (app, first) = App::init(config, &user, at, false);
+        let (mut app, first) = App::init(config, &user, at, false);
+        app.machine = super::machine();
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
         let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default() };
         driver.perform(first, at);
@@ -96,6 +97,12 @@ impl Driver {
         while let Some(command) = waiting.pop_front() {
             // A test rings no bell and does not change the clipboard of the machine.
             if matches!(command, Cmd::Ring | Cmd::Copy(_) | Cmd::Escape(_)) {
+                continue;
+            }
+            // The facts of the terminals for the quit come at once, not through the inbox.
+            if matches!(command, Cmd::Term(crate::app::TermCmd::Tell)) {
+                let told = self.services.tell_terms();
+                waiting.extend(self.app.update(told, at));
                 continue;
             }
             let Some(command) = self.services.take(command) else { continue };

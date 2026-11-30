@@ -83,6 +83,8 @@ pub async fn run(
     let printed = executor.printed();
     // The screen draws after a message, and when the view asked for one more frame (ASYNC-2).
     let (mut dirty, mut frame_at, mut ticked) = (true, None, tokio::time::Instant::now());
+    // A terminal printed: its screen comes to the model at this time, at most each `SCREEN_GAP`.
+    let (mut screens_at, mut screened) = (None, ticked);
     loop {
         if std::mem::take(&mut dirty) {
             dirty = draw(term, app, &executor)?;
@@ -102,8 +104,13 @@ pub async fn run(
         tokio::select! {
             Some(msg) = results.recv() => dirty = on_results(app, &executor, msg, &mut results),
             Some(e) = keys.recv() => dirty = on_inputs(app, &executor, e, keys),
-            // A terminal printed: the model gets its screen.
-            _ = printed.notified() => dirty = send_all(app, &executor, executor.screens()),
+            // A terminal printed: the model gets its screen, one snapshot for a burst of output,
+            // so that a program that floods its terminal does not hold the keys (ASYNC-2).
+            _ = printed.notified(), if screens_at.is_none() => screens_at = Some((screened + SCREEN_GAP).max(tokio::time::Instant::now())),
+            _ = tokio::time::sleep_until(screens_at.unwrap_or(ticked)), if screens_at.is_some() => {
+                (screens_at, screened) = (None, tokio::time::Instant::now());
+                dirty = send_all(app, &executor, executor.screens());
+            },
             _ = served.notified() => dirty = send_all(app, &executor, executor.service_messages()),
             _ = poll.tick() => dirty = send_all(app, &executor, runtime_news(&executor, start, &mut synced)),
             // The model waits for this time: one timer message (VIEW-11, KEYMAP-9).
@@ -118,6 +125,8 @@ pub async fn run(
     }
 }
 
+/// The least time between two snapshots of the screens of the terminals.
+const SCREEN_GAP: Duration = Duration::from_millis(30);
 /// The runtime asks its services for news this often.
 const POLL: Duration = Duration::from_millis(250);
 /// The least time between two timer messages: a deadline that the core does not move cannot

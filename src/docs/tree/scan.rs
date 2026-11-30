@@ -11,6 +11,8 @@ pub struct Scan {
     pub want: Want,
     /// The notes folder outside the repository; its markdown files come with the scan (FILES-25).
     pub notes: Option<PathBuf>,
+    /// The paths that the project structure names: the scan tells which ones are files.
+    pub named: Vec<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,6 +35,8 @@ pub struct Scanned {
     pub files: Vec<PathBuf>,
     pub dirs: Vec<PathBuf>,
     pub notes_files: Vec<PathBuf>,
+    /// The paths of `scan.named` that are files.
+    pub named_files: Vec<PathBuf>,
     pub changes: Option<Result<Vec<Change>, String>>,
 }
 
@@ -47,7 +51,8 @@ pub fn perform(scan: Scan) -> Scanned {
         Want::Worktree { worktree: None } => {}
         Want::Changes { worktree } => changed = Some(changes(&scan.root.join(worktree))),
     }
-    Scanned { scan, files, dirs, notes_files, changes: changed }
+    let named_files = scan.named.iter().filter(|rel| scan.root.join(rel).is_file()).cloned().collect();
+    Scanned { scan, files, dirs, notes_files, named_files, changes: changed }
 }
 
 /// The markdown files under `under`, and with `text` the other text files and the folders.
@@ -131,7 +136,7 @@ impl Tree {
     }
 
     fn ask(&mut self, root: &Path, want: Want) -> Option<Scan> {
-        let scan = Scan { root: root.to_path_buf(), want, notes: self.notes.clone() };
+        let scan = Scan { root: root.to_path_buf(), want, notes: self.notes.clone(), named: self.named() };
         if self.pending.as_ref() == Some(&scan) {
             return None;
         }
@@ -166,7 +171,8 @@ impl Tree {
             return false;
         }
         self.pending = None;
-        let Scanned { scan, files, dirs, notes_files, changes } = answer;
+        let Scanned { scan, files, dirs, notes_files, named_files, changes } = answer;
+        self.named_files = named_files.into_iter().collect();
         match scan.want {
             Want::Under { under, .. } => {
                 let all = under != scan.root;

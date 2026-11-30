@@ -10,6 +10,8 @@ impl App {
     pub fn update(&mut self, msg: Msg, at: At) -> Vec<Cmd> {
         self.now = at;
         self.files.today = at.today();
+        // A key that comes while the model waits for the clipboard plays after the paste.
+        let Some(msg) = self.held.back(msg, at) else { return self.take_out() };
         let (timer, drawn) = (matches!(msg, Msg::Tick), matches!(msg, Msg::Drawn));
         // Each group takes its messages and gives the others back.
         let rest = self.on_input(msg).and_then(|msg| self.on_disk(msg)).and_then(|msg| self.on_service(msg));
@@ -36,7 +38,14 @@ impl App {
             // A timer message: `after` runs what the time changes.
             Msg::Tick => {}
             Msg::Pulse => self.edge_scroll(),
-            Msg::Clipboard { into, image, text } => self.clipboard(into, image, text),
+            Msg::Clipboard { into, image, text, files } => self.clipboard(into, image, text, files),
+            Msg::Dropped { text, files } => {
+                self.pasted_into_chat(&text, files);
+                self.commit_edits();
+                if self.held.answered() {
+                    self.play_held();
+                }
+            }
             other => return Some(other),
         }
         None
@@ -48,6 +57,7 @@ impl App {
             Msg::Wrote { file, failure } => self.wrote(file, failure),
             Msg::NoteWritten { path, result } => self.note_written(path, result),
             Msg::NoteOutside { path, disk } => self.note_outside(path, disk),
+            Msg::NotePlaced { asked, at } => self.note_placed(&asked, &at),
             Msg::NotesLoaded { ticket, notes, gone } => self.notes_loaded(ticket, notes, &gone),
             Msg::WasRead { why: Why::Peek(other, ticket), text } => self.peeked(other, ticket, text),
             Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => self.work.head_read(ticket, rel, text),

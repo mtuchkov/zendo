@@ -113,13 +113,6 @@ impl Writer {
         self.draft.path = Some(path);
     }
 
-    /// The file of the draft has a new path.
-    pub fn moved(&mut self, old: &Path, target: &Path) {
-        if self.draft.path.as_deref() == Some(old) {
-            self.draft.path = Some(target.to_path_buf());
-        }
-    }
-
     /// Write mode starts: the status bar shows no save yet.
     pub fn not_saved(&mut self) {
         self.draft.saved_at = None;
@@ -130,6 +123,13 @@ impl Writer {
         self.draft.editor.dirty = false;
         self.draft.saved_at = Some(at);
         self.draft.path = Some(path);
+    }
+
+    /// The file `old` is `new` now: the document of the editor and the notes of the closed
+    /// floats follow it.
+    pub fn moved(&mut self, old: &Path, new: &Path) {
+        let paths = self.draft.path.iter_mut().chain(self.closed.iter_mut().map(|c| &mut c.path));
+        paths.filter(|path| path.as_path() == old).for_each(|path| *path = new.to_path_buf());
     }
 
     pub fn saved_at(&self) -> Option<DateTime<Local>> {

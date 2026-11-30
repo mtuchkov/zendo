@@ -12,7 +12,10 @@ pub enum Cmd {
     Write { file: Own, text: String },
     /// Write `body` to the document `path` if the file still holds `base` (none: no file); else
     /// answer with what it holds, and write nothing (WRITE-13, WRITE-15).
-    WriteNote { path: PathBuf, body: String, base: Option<String> },
+    WriteNote { path: PathBuf, body: String, base: Option<String>, new: bool },
+    /// The core follows the file that a new note got: the commands from here on name it
+    /// (NOTE-35).
+    NoteFollowed { asked: PathBuf },
     /// Read the notes of the folder `dir` and the files `extra` from outside it.
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
@@ -68,6 +71,8 @@ pub enum Cmd {
     FindMeta { paths: Vec<PathBuf> },
     /// Read the file of the selected row of the find panel, for its preview.
     FindPreview { ticket: Ticket, path: PathBuf },
+    /// Tell whether `text`, pasted into the chat, is nothing but paths of files that are there.
+    DroppedFiles { text: String },
     /// Read the clipboard of the system for a paste into `into`.
     ReadClipboard { into: PasteInto },
     /// Open the file of a chip of agent session `session`: its text for the chip window, or the
@@ -113,6 +118,8 @@ pub enum TermCmd {
     /// Scroll the screen of slot `n` through the lines that left it.
     Scroll { n: usize, up: bool },
     Size { n: usize, size: (u16, u16) },
+    /// Tell the facts of the terminals as they are now: the quit decides with them.
+    Tell,
     StopAll,
 }
 
@@ -206,7 +213,7 @@ impl Cmd {
     pub fn in_order(&self) -> bool {
         match self {
             // A read comes after the writes that were asked for before it.
-            Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
+            Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } => false,
@@ -220,7 +227,7 @@ impl Cmd {
             Cmd::StopGroup { .. } => true,
             Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::CheckApi(_) | Cmd::AskApi { .. } | Cmd::WorktreeDiff { .. } => false,
             // The text of a paste comes before the keys after it are done with.
-            Cmd::ReadClipboard { .. } => true,
+            Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } => true,
             Cmd::LoadStructure { .. } => true,
         }
     }
