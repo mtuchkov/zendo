@@ -14,7 +14,7 @@ pub enum Mode {
 
 impl App {
     pub(crate) fn key_delta(&mut self, act: Option<&str>) {
-        let page = self.frame.view_height().saturating_sub(3).max(1);
+        let page = self.view_height().saturating_sub(3).max(1);
         match act {
             Some("close") => {
                 self.work.close_delta();

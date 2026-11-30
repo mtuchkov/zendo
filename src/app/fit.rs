@@ -35,6 +35,11 @@ impl App {
         let lay = crate::ui::layout(self);
         let (rows, cols) = lay.terminal_size();
         self.cli.resize(rows, cols);
+        // The terminal in the chat pane has the size of its area (TERM-40).
+        if let Some(area) = lay.pane(Focus::Claude) {
+            let terminal = crate::ui::chat_places(self, area).terminal;
+            self.cli.resize_pane(terminal.height, terminal.width);
+        }
         self.rekey.follow(self.focus, self.mode);
         // The cursor of the reader stays in the text, and the view follows it, with a margin.
         if let Some(area) = lay.note_area().filter(|_| self.sized && self.mode != Mode::Write) {
@@ -53,6 +58,22 @@ impl App {
         let Some(area) = lay.editor_area().filter(|_| self.sized) else { return };
         let plan = crate::ui::write_plan(self, area);
         self.reader.follow(plan.vrow, usize::from(plan.col.height), plan.shown.r.lines.len());
+    }
+
+    /// The rows of the main area: the keys that move by a page take them.
+    pub(crate) fn view_height(&self) -> usize {
+        usize::from(crate::ui::layout(self).main().height)
+    }
+
+    /// The panes on the screen, left to right.
+    pub(crate) fn visible(&self) -> Vec<Focus> {
+        crate::ui::layout(self).panes().iter().map(|(pane, _)| *pane).collect()
+    }
+
+    /// The width of the text of the chat input, for the moves up and down in it.
+    pub(crate) fn input_width(&self) -> usize {
+        let chat = crate::ui::layout(self).pane(Focus::Claude).map(|area| crate::ui::chat_places(self, area));
+        chat.and_then(|places| places.rows).map_or(40, |rows| rows.in_w)
     }
 
     /// Write mode of the editor as the screen has it now: its rows for the keys and the mouse.

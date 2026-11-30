@@ -5,7 +5,7 @@ use super::*;
 impl App {
     /// The keys of the transcript.
     pub(crate) fn key_transcript(&mut self, act: Option<&str>) {
-        let page = self.frame.view_height().saturating_sub(3).max(1) as isize;
+        let page = self.view_height().saturating_sub(3).max(1) as isize;
         let Some(act) = act else { return };
         // `bottom` takes the new rows into the frozen transcript (PANES-54).
         if act == "bottom" {

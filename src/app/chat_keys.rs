@@ -27,8 +27,8 @@ impl App {
             Some("new_thread") => self.new_thread(key),
             Some("handoff") => self.open_cli(),
             Some("insert_output") => self.insert_output(),
-            Some("scroll_up") => self.threads.scroll_by(true, self.frame.view_height() / 2),
-            Some("scroll_down") => self.threads.scroll_by(false, self.frame.view_height() / 2),
+            Some("scroll_up") => self.threads.scroll_by(true, self.view_height() / 2),
+            Some("scroll_down") => self.threads.scroll_by(false, self.view_height() / 2),
             // `\` and Enter is a new line in every terminal, as in Claude Code: a terminal without the
             // kitty keyboard protocol sends Shift-Enter as a plain Enter.
             Some("send") if self.composer().ends_with_backslash() => {
@@ -87,7 +87,7 @@ impl App {
 
     /// The edit actions of the chat input; the shared ones are in `text_edit.rs` (TEXT-4, TEXT-5).
     fn input_action(&mut self, a: &str) {
-        let w = self.frame.input_width().max(10);
+        let w = self.input_width().max(10);
         match a {
             "newline" => self.composer_mut().input_mut().enter(true),
             // The clear can be undone; the chips stay for their labels (UNDO-1).
@@ -108,7 +108,7 @@ impl App {
         if self.composer_mut().input_mut().selection().is_none() && self.composer_mut().chip_key(k.code) {
             return;
         }
-        let w = self.frame.input_width().max(10);
+        let w = self.input_width().max(10);
         if k.modifiers.is_empty() && matches!(k.code, KeyCode::Up | KeyCode::Down) && self.recall(k.code == KeyCode::Up, w) {
             return;
         }

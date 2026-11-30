@@ -3,6 +3,7 @@
 pub mod theme;
 mod background;
 mod chat;
+mod chat_plan;
 mod questions;
 mod steps;
 mod chip_view;
@@ -30,6 +31,7 @@ mod tree_strip;
 mod write;
 
 use chat::*;
+pub use chat_plan::*;
 pub use chip_view::CHIP_DIM;
 use chip_view::*;
 use cli::*;

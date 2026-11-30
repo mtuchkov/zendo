@@ -15,7 +15,7 @@ impl App {
     }
 
     pub(crate) fn key_read(&mut self, act: Option<&str>) {
-        let page = self.frame.view_height().saturating_sub(3).max(1) as isize;
+        let page = self.view_height().saturating_sub(3).max(1) as isize;
         let Some(act) = act else { return };
         if act.starts_with("select_") {
             self.reader.select();
