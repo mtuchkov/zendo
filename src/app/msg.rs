@@ -86,6 +86,9 @@ pub enum Msg {
     /// The clipboard of the system, for the paste key: an image as a file, or text; for the
     /// chat also the files that the text names (`Dropped`).
     Clipboard { into: PasteInto, image: Option<PathBuf>, text: Option<String>, files: Option<Vec<PathBuf>> },
+    /// The text of a mouse selection, as the last frame showed it; `chat`: it goes to the chat
+    /// input as a chip (PANES-44), else to the clipboard.
+    ScreenText { text: String, chat: bool },
     /// The files that a text pasted into the chat names, when it is nothing but paths of files
     /// that are there: what a terminal pastes when files are dropped on it.
     Dropped { text: String, files: Option<Vec<PathBuf>> },
@@ -164,6 +167,7 @@ impl Msg {
             Msg::FoldersListed { .. } => "FoldersListed",
             Msg::Clipboard { .. } => "Clipboard",
             Msg::Dropped { .. } => "Dropped",
+            Msg::ScreenText { .. } => "ScreenText",
             Msg::ChipOpened { .. } => "ChipOpened",
             Msg::RecapInput { .. } => "RecapInput",
             Msg::DiskSeen(_) => "DiskSeen",

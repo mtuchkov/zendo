@@ -26,7 +26,7 @@ pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
     TreePlan { inner, head, tools, body, foot_area, foot, rows: app.files.tree().rows() }
 }
 
-pub(crate) fn draw_tree(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(crate) fn draw_tree(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     fr.tree_rows.clear();
     fr.tree_fold.clear();
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), area);
@@ -35,7 +35,7 @@ pub(crate) fn draw_tree(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme,
 }
 
 /// The head, the rows, and the bottom of the tree.
-fn draw_tree_body(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, plan: TreePlan) {
+fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: TreePlan) {
     let TreePlan { inner, head, tools, body, foot_area, foot, rows } = plan;
     let w = inner.width as usize;
     let dim = Style::new().fg(t.dim);

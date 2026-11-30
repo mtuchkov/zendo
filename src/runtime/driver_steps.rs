@@ -85,3 +85,38 @@ settled! {
     fn start_tips(&mut self);
     fn board_quit(&mut self);
 }
+
+/// The terminal of a test: the cells of its last frame, and the text that zendo copied.
+#[derive(Default)]
+pub(super) struct Terminal {
+    pub(super) frame: Option<ratatui::buffer::Buffer>,
+    copied: Option<String>,
+}
+
+impl Terminal {
+    /// The commands that the loop of the program does itself, with its terminal: the answer of
+    /// one, if it has an answer. Each other command comes back. The text of a mouse selection
+    /// is in the cells of the last frame (MOUSE-2).
+    pub(super) fn take(&mut self, command: Cmd) -> Result<Option<Msg>, Box<Cmd>> {
+        match command {
+            Cmd::Ring | Cmd::Escape(_) => Ok(None),
+            Cmd::Copy(text) => {
+                self.copied = Some(text);
+                Ok(None)
+            }
+            Cmd::ReadScreen(selection) => Ok(Some(crate::runtime::screen_text(self.frame.as_ref(), &selection))),
+            other => Err(Box::new(other)),
+        }
+    }
+}
+
+impl Driver {
+    /// The text that zendo put on the clipboard last, until a test takes it.
+    pub fn clip(&self) -> Option<&str> {
+        self.terminal.copied.as_deref()
+    }
+
+    pub fn take_clip(&mut self) -> Option<String> {
+        self.terminal.copied.take()
+    }
+}

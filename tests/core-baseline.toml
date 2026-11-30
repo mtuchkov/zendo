@@ -5,7 +5,7 @@
 # handles) have no number: they are strict in tests/core_source.rs.
 
 # Lines of src/ui where a function takes `&mut App` (VIEW-1). Stage 4.
-view_takes_mut_app = 22
+view_takes_mut_app = 0
 
 # Lines of src/app and src/agent/work that read the last frame (MOUSE-2). Stage 4.
 frame_reads = 35
@@ -14,4 +14,4 @@ frame_reads = 35
 key_literals = 52
 
 # Methods of `impl App` (COMP-1). Stage 5.
-app_methods = 510
+app_methods = 511

@@ -35,7 +35,7 @@ fn paint(s: &vt100::Screen, buf: &mut Buffer, area: Rect) -> Option<(u16, u16)> 
 
 /// A session on the full screen: its screen, which the mouse can select from (TERM-46), and the
 /// bottom line.
-pub(crate) fn draw_cli(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, n: usize, area: Rect) {
+pub(crate) fn draw_cli(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, n: usize, area: Rect) {
     let [screen, bar] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
     fr.regions.push((Region::Panel, screen));
     f.render_widget(Block::new().style(Style::reset()), screen);
@@ -48,7 +48,7 @@ pub(crate) fn draw_cli(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, 
 /// The session view that waits for the end of a turn: the answer of the chat as it streams, and
 /// a bottom line that says when Claude Code starts and how to stop the turn (HANDOFF-1, HANDOFF-7,
 /// HANDOFF-8).
-pub(crate) fn draw_hold(f: &mut Frame, app: &mut App, t: &Theme, area: Rect) {
+pub(crate) fn draw_hold(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     let [screen, bar] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
     f.render_widget(Block::new().style(Style::new().bg(t.bg).fg(t.fg)), area);
     let inner = Rect { x: screen.x + 2, width: screen.width.saturating_sub(4), ..screen };
@@ -65,7 +65,7 @@ pub(crate) fn draw_hold(f: &mut Frame, app: &mut App, t: &Theme, area: Rect) {
 }
 
 /// A terminal in the chat pane: a head line with its name and keys, and its screen (TERM-37).
-pub(crate) fn draw_pane_terminal(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, n: usize, head: Rect, body: Rect) {
+pub(crate) fn draw_pane_terminal(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, n: usize, head: Rect, body: Rect) {
     use crate::keys::Pane;
     let dim = Style::new().fg(t.dim);
     let keys = [app.keys.hint(Pane::Chat, "handoff", " full screen"), app.keys.hint(Pane::Session, "leave", " back")];

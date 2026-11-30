@@ -56,7 +56,7 @@ async fn ctrl_x_cuts_in_the_chat_input() {
     typ(&mut a, "hello world");
     press(&mut a, KeyCode::Home, KeyModifiers::SHIFT);
     ctrl(&mut a, 'x');
-    assert_eq!((input(&a).as_str(), a.pointer.clip()), ("", Some("hello world")));
+    assert_eq!((input(&a).as_str(), a.clip()), ("", Some("hello world")));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -169,7 +169,7 @@ async fn the_find_field_is_a_text_box() {
     press(&mut a, KeyCode::Home, KeyModifiers::NONE);
     press(&mut a, KeyCode::End, KeyModifiers::SHIFT);
     ctrl(&mut a, 'x');
-    assert_eq!((a.files.find().query.text(), a.pointer.clip()), ("", Some("docs/zendo")));
+    assert_eq!((a.files.find().query.text(), a.clip()), ("", Some("docs/zendo")));
     draw(&mut a, 120, 30);
     let _ = std::fs::remove_dir_all(&root);
 }

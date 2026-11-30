@@ -74,6 +74,9 @@ pub enum Cmd {
     FindMeta { paths: Vec<PathBuf> },
     /// Read the file of the selected row of the find panel, for its preview.
     FindPreview { ticket: Ticket, path: PathBuf },
+    /// Read the text of a mouse selection from the cells of the last frame: the user selected
+    /// what the screen showed (MOUSE-2).
+    ReadScreen(crate::text::select::Selection),
     /// Tell whether `text`, pasted into the chat, is nothing but paths of files that are there.
     DroppedFiles { text: String },
     /// Read the clipboard of the system for a paste into `into`.
@@ -222,7 +225,7 @@ impl Cmd {
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } => false,
             Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
-            Cmd::Term(_) | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) => false,
+            Cmd::Term(_) | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) | Cmd::ReadScreen(_) => false,
             Cmd::SetFont { .. } | Cmd::Board { .. } | Cmd::LoadState { .. } => true,
             Cmd::FindApi { .. } => false,
             // The last copy is the one that the clipboard keeps.

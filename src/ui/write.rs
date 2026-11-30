@@ -2,7 +2,7 @@
 use super::*;
 use crate::app::write_rows::{self, RowSpan};
 
-pub(crate) fn draw_write(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let plan = write_plan(app, area);
     let (gut, col, code) = (plan.gut, plan.col, plan.code);
     let w = col.width as usize;

@@ -65,6 +65,12 @@ impl Executor {
         self.sources.borrow_mut().sync(wanted, &mut *self.services.borrow_mut());
     }
 
+    /// A message that the loop made itself goes into the queue of the results, as each other
+    /// result does (MSG-1).
+    pub fn tell(&self, msg: Msg) {
+        let _ = self.results.send(msg);
+    }
+
     /// Wakes the loop when a terminal printed.
     pub fn printed(&self) -> Arc<tokio::sync::Notify> {
         self.services.borrow().printed()

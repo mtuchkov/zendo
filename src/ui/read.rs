@@ -98,7 +98,7 @@ pub fn source_rows(app: &App, width: usize) -> Vec<usize> {
     }
 }
 
-pub(crate) fn draw_read(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let plan = read_plan(app, area);
     let (gut, col, code) = (plan.gut, plan.col, plan.code);
     fr.text_width = col.width as usize;

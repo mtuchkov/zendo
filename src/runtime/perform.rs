@@ -150,7 +150,8 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::FontSet { family, name, result }]
         }
         // The loop writes an escape sequence itself, between two frames.
-        Cmd::Escape(_) => Vec::new(),
+        // The loop does these itself: it has the terminal and its last frame.
+        Cmd::Escape(_) | Cmd::ReadScreen(_) => Vec::new(),
         Cmd::FindApi { kind, names, hints, env } => {
             use crate::agent::api::Api;
             let find = |model| Api::find(kind, model, &crate::agent::api::on_path).map(|api| Api { env: env.clone(), ..api });

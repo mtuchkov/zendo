@@ -4,6 +4,28 @@
 use super::*;
 
 impl App {
+    /// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8),
+    /// and keep what the draw leaves for the mouse and the keys. A frame of another size than
+    /// the model has stays empty: the message with the new size is on its way (LAYOUT-4).
+    pub fn draw(&mut self, f: &mut ratatui::Frame, at: At) {
+        self.now = at;
+        self.files.today = at.today();
+        if f.area().as_size() != self.screen {
+            return;
+        }
+        let last = std::mem::take(&mut self.frame);
+        // The screen behind a float shows with its own state, which the float holds while it is
+        // open, and without the mouse selection of the float. The view itself changes nothing.
+        let Some(mut float) = self.writer.take_float() else { return self.frame = crate::ui::draw(f, self, last) };
+        let aside = self.pointer.set_aside();
+        float.swap(self);
+        let behind = crate::ui::draw(f, self, last);
+        float.swap(self);
+        self.pointer.bring_back(aside);
+        self.writer.set_float(float);
+        self.frame = crate::ui::draw_over(f, self, behind);
+    }
+
     /// Correct the model for the screen as it is now. With a float open, the screen behind it
     /// has a state of its own, which gets the same corrections.
     pub fn fit(&mut self) {

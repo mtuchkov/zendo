@@ -7,7 +7,7 @@ use crate::app::{FindItem, FindMode};
 const SIDE_BY_SIDE: u16 = 100;
 
 /// Returns the area of the panel.
-pub(crate) fn draw_find(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) -> Rect {
+pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) -> Rect {
     let w = area.width.saturating_sub(4).min(160);
     let col = Rect { x: area.x + (area.width - w) / 2, y: area.y, width: w, height: area.height };
     draw_modes(f, app, t, Rect { height: 1, ..col });

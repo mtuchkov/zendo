@@ -52,6 +52,7 @@ impl App {
             Msg::Tick => {}
             Msg::Pulse => self.edge_scroll(),
             Msg::Clipboard { into, image, text, files } => self.clipboard(into, image, text, files),
+            Msg::ScreenText { text, chat } => self.selected(text, chat, false),
             Msg::Dropped { text, files } => {
                 self.pasted_into_chat(&text, files);
                 self.commit_edits();
@@ -138,6 +139,7 @@ impl App {
 
     /// The commands that the state asked for since the last call, those of the files with them.
     pub fn take_out(&mut self) -> Vec<Cmd> {
+        self.clip_out();
         self.look_for_new_paths();
         self.ask_folders();
         self.ask_delta_head();

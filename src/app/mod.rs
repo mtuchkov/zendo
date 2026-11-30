@@ -283,21 +283,6 @@ pub struct App {
     write_failed: Vec<Own>,
 }
 
-impl App {
-    /// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8),
-    /// and keep what the draw leaves for the mouse and the keys. A frame of another size than
-    /// the model has stays empty: the message with the new size is on its way (LAYOUT-4).
-    pub fn draw(&mut self, f: &mut ratatui::Frame, at: At) {
-        self.now = at;
-        self.files.today = at.today();
-        if f.area().as_size() != self.screen {
-            return;
-        }
-        let last = std::mem::take(&mut self.frame);
-        self.frame = crate::ui::draw(f, self, last);
-    }
-}
-
 pub const ALL_KEY: &str = "(all notes)";
 
 /// The word limit of a document when project-structure.toml does not set one.
