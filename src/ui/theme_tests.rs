@@ -33,6 +33,15 @@ fn each_theme_has_a_float_color_of_its_own() {
     }
 }
 
+// CLAUDE-32: the third accent is a color of its own, and the text of a button reads on it.
+#[test]
+fn each_theme_has_a_third_accent_of_its_own() {
+    for t in THEMES.into_iter().chain(THEMES.iter().map(Theme::on_float)) {
+        assert!(![t.acc, t.acc2, t.fg, t.dim].contains(&t.acc3), "{}", t.name);
+        assert!(contrast(t.acc3, t.bg) >= 3.0, "{}: the text of the button reads", t.name);
+    }
+}
+
 /// The relative luminance of an RGB color (WCAG 2).
 fn luminance(c: Color) -> f64 {
     let Color::Rgb(r, g, b) = c else { panic!("{c:?} is not RGB") };

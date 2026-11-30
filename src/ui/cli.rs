@@ -168,6 +168,13 @@ pub(crate) fn button_label(app: &App, n: usize) -> String {
     }
 }
 
+/// The color of the button of agent session `n`: the third accent for session 0, which works in
+/// the main checkout, also while it is the active one; the second accent for the others while
+/// they are not active (CLAUDE-32).
+pub(crate) fn agent_bg(t: &Theme, n: usize) -> Color {
+    if n == 0 { t.acc3 } else { t.acc2 }
+}
+
 /// The background of the button of session `n`: `bg`, and while it blinks a mix of `bg` and the
 /// accent (the second accent for a button in the accent color) by its pulse (ATTN-3).
 pub(crate) fn pulse_bg(app: &App, t: &Theme, n: usize, bg: Color) -> Color {

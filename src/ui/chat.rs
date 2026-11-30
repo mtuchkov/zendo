@@ -227,10 +227,10 @@ fn shown_session(app: &App) -> usize {
     app.cli.pane.unwrap_or(app.state.session)
 }
 
-/// The style of the button of agent session `n`: the one that the chat shows in the accent color,
-/// the others in the second accent, as the badges of the modes.
+/// The style of the button of agent session `n`: session 0 always in the third accent; of the
+/// others, the one that the chat shows in the accent color, the rest in the second accent.
 fn agent_style(app: &App, t: &Theme, n: usize) -> Style {
-    let bg = pulse_bg(app, t, n, if n == shown_session(app) { t.acc } else { t.acc2 });
+    let bg = pulse_bg(app, t, n, if n != 0 && n == shown_session(app) { t.acc } else { agent_bg(t, n) });
     Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD)
 }
 

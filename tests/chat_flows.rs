@@ -214,7 +214,8 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
     let find = |s: &str| (0..30u16).flat_map(|y| (0..159u16).map(move |x| (x, y))).find(|p| buf[*p].symbol() == &s[..1] && buf[(p.0 + 1, p.1)].symbol() == &s[1..]).unwrap_or_else(|| panic!("{s}"));
     let (f6, f8) = (find("F6"), find("F8"));
     assert!(f6.1 == f8.1 && f6.0 < f8.0, "in one row");
-    assert_eq!((buf[f8].bg, buf[f6].bg), (a.theme().acc, a.theme().acc2), "the active one in the accent color");
+    assert_eq!((buf[f8].bg, buf[f6].bg), (a.theme().acc, a.theme().acc3), "the active one in the accent color, session 0 in the third accent");
+    assert_eq!(buf[find("F7")].bg, a.theme().acc2, "the others in the second accent");
     for want in [(3, None), (4, None), (4, Some(zendo::session::shell(0))), (0, None)] {
         a.on_key(KeyEvent::new(KeyCode::Char(']'), KeyModifiers::ALT));
         assert_eq!((a.state.session, a.cli.pane), want);
