@@ -97,6 +97,20 @@ impl ScreenLayout {
         }
     }
 
+    /// The area of the note pane, while it is on the screen.
+    pub fn note_area(&self) -> Option<Rect> {
+        match self.rows().map(|rows| &rows.body) {
+            Some(Body::Theme { read, .. }) => Some(*read),
+            Some(Body::Panes(panes)) => panes.iter().find(|(pane, _)| *pane == Focus::Note).map(|(_, area)| *area),
+            _ => None,
+        }
+    }
+
+    /// The main area, or the whole screen while a terminal or a question fills it.
+    pub fn main(&self) -> Rect {
+        self.rows().map_or(self.area, |rows| rows.main)
+    }
+
     /// The size of a terminal that fills the screen: the rows under its head line.
     pub fn terminal_size(&self) -> (u16, u16) {
         (self.area.height.saturating_sub(1), self.area.width)

@@ -38,19 +38,8 @@ pub(crate) fn note_head(app: &App, note: &Note, width: usize, t: &Theme, title: 
     lines
 }
 
-pub(crate) fn read_lines(app: &App, note: &Note, width: usize, t: &Theme) -> (Vec<Line<'static>>, Vec<usize>, Vec<usize>) {
-    let lines = note_head(app, note, width, t, title_rows(&note.title, width, t));
-    let head = lines.len();
-
-    if code::is_code(&note.path) {
-        let body: Vec<String> = note.body.lines().map(str::to_string).collect();
-        return with_head(lines, head, code::render(&body, &code::lang_of(&note.path), width, t));
-    }
-    with_head(lines, head, markdown::render(&markdown::plain(&note.body), width, t, true))
-}
-
 /// The head lines, then the text; the rows of the source lines and the words count the head too.
-fn with_head(mut lines: Vec<Line<'static>>, head: usize, r: markdown::Rendered) -> (Vec<Line<'static>>, Vec<usize>, Vec<usize>) {
+pub(super) fn with_head(mut lines: Vec<Line<'static>>, head: usize, r: markdown::Rendered) -> (Vec<Line<'static>>, Vec<usize>, Vec<usize>) {
     let rows = r.rows.iter().map(|x| x + head).collect();
     let mut words = vec![0; head];
     words.extend(r.words);
@@ -110,36 +99,30 @@ pub fn source_rows(app: &App, width: usize) -> Vec<usize> {
 }
 
 pub(crate) fn draw_read(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) {
-    let note = app.note().cloned();
-    let code = note.as_ref().is_some_and(|n| shows_code(&n.path));
-    let (gut, col) = match &note {
-        Some(n) if code => code_column(area, app.code_width(), n.body.lines().count()),
-        _ => (Rect::default(), column(area, app.column_width())),
-    };
+    let plan = read_plan(app, area);
+    let (gut, col, code) = (plan.gut, plan.col, plan.code);
     fr.text_width = col.width as usize;
-    let Some(note) = note else { return draw_no_version(f, app, t, col) };
+    let (Some(shown), Some(note)) = (plan.shown, app.note().cloned()) else { return draw_no_version(f, app, t, col) };
     fr.regions.push((crate::text::select::Region::Note, col));
-    let (lines, rows, words) = read_lines(app, &note, col.width as usize, t);
-    fr.word_limit = app.word_limit_for(&note.path);
-    fr.word_count = words.iter().sum();
-    fr.over_limit = over_limit(&words, fr.word_limit);
-    fr.read_text = lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-    fr.read_rows = rows;
+    (fr.word_limit, fr.word_count, fr.over_limit) = (plan.word_limit, plan.word_count, plan.over_limit);
+    fr.read_text = shown.text.clone();
+    fr.read_rows = shown.rows.clone();
     let h = col.height as usize;
-    // The cursor stays in the text, and the view follows it, with a margin.
-    app.reader.fit(&fr.read_text, h);
+    // `update` kept the cursor in the text and the view on the cursor (LAYOUT-3).
     if let Some(r) = fr.over_limit {
         let y0 = col.y as i64 + r as i64 - app.reader.scroll() as i64;
         draw_over_limit(f, app, fr, t, area, col, y0.max(col.y as i64) as u16);
     }
     // The cursor and the selection show only where the keys go.
     let active = app.mode == Mode::Read && app.focus == Focus::Note;
-    let marks = confusing_rows(app, &app.rel(&note.path), &fr.read_rows, lines.len());
+    let marks = confusing_rows(app, &app.rel(&note.path), &fr.read_rows, shown.lines.len());
     let w = col.width as usize;
     // The frame of this draw, not the stored one: the app has none while `ui` draws.
     let table = if active { app.reader.table(&fr.read_text) } else { None };
-    let view: Vec<Line> = lines
-        .into_iter()
+    let view: Vec<Line> = shown
+        .lines
+        .iter()
+        .cloned()
         .enumerate()
         .skip(app.reader.scroll())
         .take(h)

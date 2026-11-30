@@ -10,14 +10,15 @@ impl App {
         if self.mode == Mode::Write {
             return self.click_task_in_write(at, dx);
         }
-        let row = self.frame.read_text().get(at).cloned().unwrap_or_default();
+        let row = self.shown().text.get(at).cloned().unwrap_or_default();
         let under = row.chars().nth(crate::text::select::col_at(&row, dx));
         if !under.is_some_and(|c| c == crate::text::markdown::TASK_OPEN || c == crate::text::markdown::TASK_DONE) {
             return false;
         }
         let (Some(path), Some(text)) = (self.files.current().cloned(), self.note_text()) else { return false };
         let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
-        let hit = (0..lines.len()).find(|i| self.frame.read_rows().get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
+        let shown = self.shown();
+        let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
         let Some(i) = hit else { return false };
         lines[i] = toggle_task(&lines[i]).unwrap_or_default();
         self.write_doc(path, format!("{}\n", lines.join("\n").trim_end()));

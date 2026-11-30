@@ -5,7 +5,8 @@ mod common;
 
 use common::*;
 use zendo::app::{Focus, Mode, Msg};
-use zendo::ui::{Base, Body, layout};
+use ratatui::crossterm::event::KeyCode;
+use zendo::ui::{Base, Body, layout, read_plan};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 
@@ -52,5 +53,62 @@ async fn update_and_view_have_the_same_sizes() {
         a.mode = Mode::Read;
         a.send(Msg::Tick);
     }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LAYOUT-3: a document that is longer than its pane, and keys that move the cursor down, with
+// no draw between them: after each `update` the scroll of the model shows the row of the cursor
+// inside the height that `layout` gives.
+#[tokio::test]
+async fn the_cursor_is_visible_after_update() {
+    let body: String = (0..120).map(|n| format!("line {n}\n\n")).collect();
+    let root = repo("layout-cursor", &[(A, &format!("# A\n\n{body}"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 100, height: 20 });
+    a.focus = Focus::Note;
+    let height = |a: &zendo::app::App| {
+        let area = layout(a).note_area().expect("the note pane shows");
+        usize::from(read_plan(a, area).col.height)
+    };
+    let first = height(a.core());
+    assert!(first > 3 && first < 20, "{first}");
+    for step in 0..60 {
+        key(&mut a, KeyCode::Down);
+        let (row, scroll, h) = (a.reader.row(), a.reader.scroll(), height(a.core()));
+        assert!(row >= scroll && row < scroll + h, "step {step}: row {row}, scroll {scroll}, height {h}");
+    }
+    assert!(a.reader.scroll() > 0 && a.reader.row() > first, "the view followed the cursor: row {}, scroll {}", a.reader.row(), a.reader.scroll());
+    // A smaller terminal: the same holds after the message of the new size.
+    a.send(Msg::Resize { width: 100, height: 10 });
+    let (row, scroll, h) = (a.reader.row(), a.reader.scroll(), height(a.core()));
+    assert!(row >= scroll && row < scroll + h, "after the resize: row {row}, scroll {scroll}, height {h}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LAYOUT-3, LAYOUT-4, FILES-55: before the first message with the size of the terminal, the
+// model knows no size: the place where the user left a document stays as it was saved, and is
+// not corrected for a screen that the terminal does not have.
+#[tokio::test]
+async fn no_scroll_is_corrected_before_the_size_is_known() {
+    let body: String = (0..120).map(|n| format!("line {n}\n\n")).collect();
+    let root = repo("layout-no-size", &[(A, &format!("# A\n\n{body}"))]);
+    let left = {
+        let mut a = app(&root);
+        a.send(Msg::Resize { width: 100, height: 60 });
+        a.focus = Focus::Note;
+        (0..50).for_each(|_| key(&mut a, KeyCode::Down));
+        draw(&mut a, 100, 60);
+        a.tick();
+        a.quit = true;
+        assert!(a.settle_quit());
+        (a.reader.scroll(), a.reader.row())
+    };
+    assert!(left.1 >= 50, "{left:?}");
+    // The second start: the answers of the first commands come before a size.
+    let mut a = app(&root);
+    a.tick();
+    assert_eq!((a.reader.scroll(), a.reader.row()), left, "the place of the last run, with no size yet");
+    a.send(Msg::Resize { width: 100, height: 60 });
+    assert_eq!((a.reader.scroll(), a.reader.row()), left, "the same terminal: the same place");
     let _ = std::fs::remove_dir_all(&root);
 }
