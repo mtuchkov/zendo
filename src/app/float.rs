@@ -26,7 +26,6 @@ struct Behind {
     as_is: Option<PathBuf>,
     pinned: Option<String>,
     view: Reader,
-    write_rows: Vec<write_rows::RowSpan>,
 }
 
 macro_rules! swap_fields {
@@ -45,7 +44,6 @@ impl Behind {
             as_is: None,
             pinned: None,
             view: Reader::default(),
-            write_rows: Vec::new(),
         }
     }
 }
@@ -59,11 +57,6 @@ impl Float {
         app.files.swap_current(&mut b.current, &mut b.as_is);
         app.threads.swap_pinned(&mut b.pinned);
         app.reader.swap_view(&mut b.view);
-    }
-
-    /// The rows of write mode go with the state: the float and the screen behind keep their own.
-    pub fn swap_rows(&mut self, frame: &mut crate::ui::frame::Frame) {
-        frame.swap_write_rows(&mut self.behind.write_rows);
     }
 }
 
@@ -79,7 +72,6 @@ impl App {
         }
         let mut fl = Float { opened: self.now.local, rect: Rect::default(), title: Default::default(), behind: Behind::new_note() };
         fl.swap(self);
-        fl.swap_rows(&mut self.frame);
         self.writer.set_float(fl);
     }
 
@@ -93,7 +85,6 @@ impl App {
         }
         let Some(mut fl) = self.writer.take_float() else { return };
         fl.swap(self);
-        fl.swap_rows(&mut self.frame);
         // The new note is a recent file (FIND-6).
         if let Some(p) = made {
             self.add_recent(&p);

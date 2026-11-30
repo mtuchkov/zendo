@@ -360,19 +360,3 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
     assert!(a.threads.shown() && a.focus == Focus::Claude, "ctrl-g opens it in any terminal");
     let _ = std::fs::remove_dir_all(&root);
 }
-
-// ADR 0008: a draw writes only what it shows. Write mode does not render the read rows, so the
-// frame keeps the rows of the last draw of read mode, and each draw gives the panes again.
-#[test]
-fn a_draw_keeps_what_it_does_not_show_from_the_last_frame() {
-    let root = repo("flow-frame-carry", &files());
-    let mut a = app(&root);
-    draw(&mut a, 120, 30);
-    let read: Vec<String> = a.frame.read_text().to_vec();
-    assert!(!read.is_empty() && a.frame.write_rows().is_empty());
-    key(&mut a, KeyCode::Char('i'));
-    draw(&mut a, 120, 30);
-    assert_eq!(a.frame.read_text(), read, "the read rows stay");
-    assert!(!a.frame.write_rows().is_empty() && !a.frame.pane_rects().is_empty());
-    let _ = std::fs::remove_dir_all(&root);
-}

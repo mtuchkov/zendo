@@ -28,7 +28,8 @@ impl App {
     /// Write mode: the box is where the row of the task starts; on the cursor row the source shows,
     /// and the box is the `[ ]` after the bullet.
     fn click_task_in_write(&mut self, at: usize, dx: usize) -> bool {
-        let spans = self.frame.write_rows();
+        let plan = self.written();
+        let spans = &plan.shown.spans;
         let Some(k) = spans.iter().position(|s| s.row == at) else { return false };
         let line = spans[k].chars.first().map_or(spans[k].end.0, |c| c.0.0);
         let first = !spans[..k].iter().any(|s| s.chars.first().map_or(s.end.0, |c| c.0.0) == line);

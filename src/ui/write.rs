@@ -3,46 +3,37 @@ use super::*;
 use crate::app::write_rows::{self, RowSpan};
 
 pub(crate) fn draw_write(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) {
-    let code = app.writer.file().is_some_and(code::is_code);
-    let (gut, col) = if code { code_column(area, app.code_width(), app.writer.editor().lines.len()) } else { (Rect::default(), column(area, app.column_width())) };
+    let plan = write_plan(app, area);
+    let (gut, col, code) = (plan.gut, plan.col, plan.code);
     let w = col.width as usize;
     fr.text_width = w;
     fr.regions.push((crate::text::select::Region::Note, col));
-    let (mut r, head, title) = write_lines(app, t, w);
-    let spans = row_spans(app, &r, head, title, w);
-    let cur = write_rows::cursor_span(&spans, (app.writer.editor().row, app.writer.editor().col)).unwrap_or(0);
-    let (vrow, vx) = spans.get(cur).map_or((0, 0), |s| (s.row, s.x_of((app.writer.editor().row, app.writer.editor().col))));
+    let shown = std::rc::Rc::clone(&plan.shown);
+    let (r, head, title, spans) = (&shown.r, shown.head, shown.title, &shown.spans);
+    let (cur, vrow, vx) = (plan.cur, plan.vrow, plan.vx);
     // The cursor row shows the source of its own words: the rows around it keep their wrap. Code
     // shows its source on every row.
-    if let Some(s) = spans.get(cur).filter(|s| s.row < r.lines.len() && !code) {
-        r.lines[s.row] = Line::styled(s.text(), Style::new().fg(t.fg));
-    }
-    if let Some(p) = app.writer.path().cloned() {
-        fr.word_limit = app.word_limit_for(&p);
-    }
-    fr.word_count = r.words.iter().sum();
-    let mut words = vec![0; head];
-    words.extend(&r.words);
-    fr.over_limit = over_limit(&words, fr.word_limit);
+    let raw = spans.get(cur).filter(|s| s.row < r.lines.len() && !code).map(|s| (s.row, Line::styled(s.text(), Style::new().fg(t.fg))));
+    let line_at = |i: usize| match &raw {
+        Some((row, line)) if *row == i => line.clone(),
+        _ => r.lines[i].clone(),
+    };
+    (fr.word_limit, fr.word_count, fr.over_limit) = (plan.word_limit, plan.word_count, plan.over_limit);
     let h = col.height as usize;
-    app.reader.follow(vrow, h, r.lines.len());
+    // `update` moved the view to the cursor (LAYOUT-3).
     if let Some(row) = fr.over_limit {
         let y0 = col.y as i64 + row as i64 - app.reader.scroll() as i64;
         draw_over_limit(f, app, fr, t, area, col, y0.max(col.y as i64) as u16);
     }
-    let head_rows: Vec<String> = r.lines.iter().take(head.min(HEAD_ROWS)).map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-    let lit = selected_rows(app, &spans, cur);
-    fr.write_rows = spans;
+    let head_rows: Vec<String> = (0..head.min(HEAD_ROWS).min(r.lines.len())).map(|i| line_at(i).spans.iter().map(|s| s.content.as_ref()).collect()).collect();
+    let lit = selected_rows(app, spans, cur);
     let rows: Vec<usize> = r.rows.iter().map(|x| x + head).collect();
     let rel = app.writer.file().map(|p| app.rel(p)).unwrap_or_default();
     let marks = confusing_rows(app, &rel, &rows, r.lines.len());
     let sel_bg = delta::mix(t.bg, t.acc2, 0.42);
-    let view: Vec<Line> = r
-        .lines
-        .into_iter()
-        .enumerate()
-        .skip(app.reader.scroll())
+    let view: Vec<Line> = (app.reader.scroll()..r.lines.len())
         .take(h)
+        .map(|i| (i, line_at(i)))
         .map(|(i, l)| match lit.iter().find(|(row, ..)| *row == i) {
             Some((_, a, b)) => paint(l, *a, *b, sel_bg),
             None if i == vrow => tint(l, cursor_line(t), w),
@@ -69,17 +60,89 @@ pub(crate) fn draw_write(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme
         say_arrow(f, app, t, area, col, row);
     }
     if !(app.threads.shown() && app.focus == Focus::Claude) {
-        f.set_cursor_position((col.x + vx.min(wide.width as usize) as u16, col.y + (vrow - app.reader.scroll()) as u16));
+        f.set_cursor_position((col.x + vx.min(wide.width as usize) as u16, col.y + vrow.saturating_sub(app.reader.scroll()) as u16));
     }
 }
 
-/// The lines of write mode: the head of the note as in read mode, then the text. The title line of
-/// the source is in the head: as source while the cursor is on it. Returns the render with the head
-/// in it, the rows of the head, and the source line of the title.
-fn write_lines(app: &App, t: &Theme, w: usize) -> (markdown::Rendered, usize, Option<usize>) {
+/// Write mode of the document of the editor at a width: its rows, and the spans of the source
+/// that they show.
+pub struct WriteRows {
+    /// The render, with the head in its lines.
+    pub r: markdown::Rendered,
+    /// The rows of the head.
+    pub head: usize,
+    /// The source line of the title, which is in the head.
+    pub title: Option<usize>,
+    pub spans: Vec<RowSpan>,
+}
+
+/// Where write mode is in `area`, and what it shows: the same for `update`, which moves the view
+/// to the cursor, and for the draw (LAYOUT-2).
+pub struct WritePlan {
+    pub gut: Rect,
+    pub col: Rect,
+    pub code: bool,
+    pub shown: std::rc::Rc<WriteRows>,
+    /// The span of the cursor, its row, and its column.
+    pub cur: usize,
+    pub vrow: usize,
+    pub vx: usize,
+    pub word_limit: usize,
+    pub word_count: usize,
+    pub over_limit: Option<usize>,
+}
+
+pub fn write_plan(app: &App, area: Rect) -> WritePlan {
+    // The float has a background of its own, and its ink (FLOAT-16).
+    let t = if app.writer.float().is_some() { app.theme().on_float() } else { *app.theme() };
+    let editor = app.writer.editor();
+    let code = app.writer.file().is_some_and(code::is_code);
+    let (gut, col) = if code { code_column(area, app.code_width(), editor.lines.len()) } else { (Rect::default(), column(area, app.column_width())) };
+    let shown = write_shown(app, &t, col.width as usize);
+    let at = (editor.row, editor.col);
+    let cur = write_rows::cursor_span(&shown.spans, at).unwrap_or(0);
+    let (vrow, vx) = shown.spans.get(cur).map_or((0, 0), |s| (s.row, s.x_of(at)));
+    let word_limit = app.writer.path().map_or(crate::app::DEFAULT_WORDS, |p| app.word_limit_for(p));
+    let words: Vec<usize> = std::iter::repeat_n(0, shown.head).chain(shown.r.words.iter().copied()).collect();
+    WritePlan { gut, col, code, cur, vrow, vx, word_limit, word_count: words.iter().sum(), over_limit: over_limit(&words, word_limit), shown }
+}
+
+/// The rows of write mode at the width `w`: the head of the note as in read mode, then the text.
+/// The result is in the cache of the view under the hash of the head, the text of the editor and
+/// the row of its cursor, whose source shows (VIEW-6).
+fn write_shown(app: &App, t: &Theme, w: usize) -> std::rc::Rc<WriteRows> {
+    let editor = app.writer.editor();
+    let lang = app.writer.file().filter(|p| code::is_code(p)).map(code::lang_of);
+    let (head, title) = write_head(app, t, w);
+    let key = memo::stamp((&head, title, &editor.lines, editor.row, &lang, w, t));
+    memo::memo("write-rows", key, || {
+        let first = head.len();
+        let mut r = match &lang {
+            Some(lang) => code::render(&editor.lines, lang, w, t),
+            None => {
+                let src: Vec<(String, Mark)> = editor.lines.iter().map(|l| (l.clone(), Mark::None)).collect();
+                markdown::render_live(&src, w, t, (title != Some(editor.row)).then_some(editor.row))
+            }
+        };
+        let mut lines = head;
+        lines.append(&mut r.lines);
+        r.lines = lines;
+        let spans = row_spans(&editor.lines, editor.row, &r, (first, title), w, lang.is_some());
+        WriteRows { r, head: first, title, spans }
+    })
+}
+
+/// The head of write mode, and the source line of the title, which is in the head: as source
+/// while the cursor is on it. A code file has the head with its name.
+fn write_head(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>, Option<usize>) {
     let lines = &app.writer.editor().lines;
     if let Some(p) = app.writer.file().filter(|p| code::is_code(p)) {
-        return code_lines(app, p, t, w);
+        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let head = match app.note().filter(|n| n.path == p) {
+            Some(n) => note_head(app, n, w, t, title_rows(&n.title, w, t)),
+            None => title_rows(&name, w, t),
+        };
+        return (head, None);
     }
     let title = title_line(lines);
     let on_title = title.is_some_and(|i| i == app.writer.editor().row);
@@ -92,33 +155,13 @@ fn write_lines(app: &App, t: &Theme, w: usize) -> (markdown::Rendered, usize, Op
         None => Vec::new(),
     };
     // The float has its own head: the title, and the time when it opened (FLOAT-7).
-    let note = app.note().filter(|n| app.writer.float().is_none() && app.writer.path() == Some(&n.path)).cloned();
-    let mut out = match &note {
+    let note = app.note().filter(|n| app.writer.float().is_none() && app.writer.path() == Some(&n.path));
+    let mut out = match note {
         Some(n) => note_head(app, n, w, t, title_rows),
         None => title_rows,
     };
     out.extend(float_date(app, t));
-    let head = out.len();
-    let src: Vec<(String, Mark)> = lines.iter().map(|l| (l.clone(), Mark::None)).collect();
-    let mut r = markdown::render_live(&src, w, t, (!on_title).then_some(app.writer.editor().row));
-    out.append(&mut r.lines);
-    r.lines = out;
-    (r, head, title)
-}
-
-/// The lines of write mode for a code file: the head with the file name, then the code as read mode
-/// shows it.
-fn code_lines(app: &App, p: &std::path::Path, t: &Theme, w: usize) -> (markdown::Rendered, usize, Option<usize>) {
-    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let mut out = match app.note().filter(|n| n.path == p) {
-        Some(n) => note_head(app, n, w, t, title_rows(&n.title, w, t)),
-        None => title_rows(&name, w, t),
-    };
-    let head = out.len();
-    let mut r = code::render(&app.writer.editor().lines, &code::lang_of(p), w, t);
-    out.append(&mut r.lines);
-    r.lines = out;
-    (r, head, None)
+    (out, title)
 }
 
 /// The source line of the title: the first line with text after the front matter, when it is `# `.
@@ -131,17 +174,15 @@ fn title_line(lines: &[String]) -> Option<usize> {
 
 /// The rows on the screen as spans of the source: the title rows in the head, then the rows of the
 /// text where they start.
-fn row_spans(app: &App, r: &markdown::Rendered, head: usize, title: Option<usize>, w: usize) -> Vec<RowSpan> {
-    let lines = &app.writer.editor().lines;
+fn row_spans(lines: &[String], cursor: usize, r: &markdown::Rendered, (head, title): (usize, Option<usize>), w: usize, code: bool) -> Vec<RowSpan> {
     let shown = |row: usize| -> String { r.lines.get(row).map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).unwrap_or_default() };
     let mut starts: Vec<(usize, (usize, usize), usize)> = match title {
-        Some(i) if i == app.writer.editor().row => crate::text::editor::wrap_line(&lines[i], w).into_iter().enumerate().map(|(k, (a, _))| (k, (i, a), 0)).collect(),
+        Some(i) if i == cursor => crate::text::editor::wrap_line(&lines[i], w).into_iter().enumerate().map(|(k, (a, _))| (k, (i, a), 0)).collect(),
         Some(i) => vec![(0, (i, 0), 0)],
         None => Vec::new(),
     };
     for (k, start) in r.starts.iter().enumerate() {
         let Some((l, c)) = *start else { continue };
-        let code = app.writer.file().is_some_and(code::is_code);
         let indent = if c > 0 && !code { shown(head + k).chars().take_while(|ch| *ch == ' ').count() } else { 0 };
         starts.push((head + k, (l, c), indent));
     }

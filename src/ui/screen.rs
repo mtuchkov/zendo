@@ -8,6 +8,8 @@ use super::*;
 pub struct ScreenLayout {
     pub area: Rect,
     pub base: Base,
+    /// The float with a new note, over the screen.
+    pub float: Option<Rect>,
 }
 
 /// What fills the screen under the overlays.
@@ -48,7 +50,7 @@ pub fn layout(app: &App) -> ScreenLayout {
         (false, Some(n)) => Base::Terminal(n),
         (false, None) => Base::Rows(rows(app, area)),
     };
-    ScreenLayout { area, base }
+    ScreenLayout { area, base, float: app.writer.float().map(|float| float.rect) }
 }
 
 /// The root rows: the top line, the panes, the rule and the one line of the status bar. No
@@ -103,6 +105,14 @@ impl ScreenLayout {
             Some(Body::Theme { read, .. }) => Some(*read),
             Some(Body::Panes(panes)) => panes.iter().find(|(pane, _)| *pane == Focus::Note).map(|(_, area)| *area),
             _ => None,
+        }
+    }
+
+    /// The area of the text of the editor: in the float while one is open, else the note pane.
+    pub fn editor_area(&self) -> Option<Rect> {
+        match self.float {
+            Some(float) => float_text_area(float),
+            None => self.note_area(),
         }
     }
 
