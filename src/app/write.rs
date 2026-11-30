@@ -42,6 +42,7 @@ impl App {
         match a {
             "paste" => {
                 // The text goes into the editor when the runtime has read the clipboard.
+                self.held.hold(self.now.instant);
                 self.out.push(Cmd::ReadClipboard { into: PasteInto::Editor });
                 return None;
             }
@@ -72,13 +73,13 @@ impl App {
             return false;
         }
         let prose = !self.writer.file().is_some_and(crate::text::code::is_code);
-        let today = self.now.today();
+        let (today, dates) = (self.now.today(), self.machine.dates);
         let e = self.writer.editor_mut();
         match k.code {
             KeyCode::Char(c) if !ctrl => {
                 e.type_over(c);
                 if prose && c == '/' {
-                    Self::slashes_to_date(e, today);
+                    Self::slashes_to_date(e, today, dates);
                 }
                 // A line of prose longer than the text column breaks at a word; code only wraps.
                 if prose {

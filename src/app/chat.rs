@@ -219,10 +219,17 @@ impl App {
         self.flash(format!("attached {}", label.trim_matches([chips::OPEN, chips::CLOSE])));
     }
 
-    /// Text pasted into the chat: dropped files become chips, a long text is a chip (CLAUDE-42),
-    /// the rest is text.
-    pub(crate) fn paste_into_chat(&mut self, s: &str) {
-        match crate::text::select::dropped_files(s) {
+    /// Text pasted into the chat: the runtime tells whether it is dropped files, and the input
+    /// that comes before its answer waits.
+    pub(crate) fn paste_into_chat(&mut self, text: String) {
+        self.held.hold(self.now.instant);
+        self.out.push(Cmd::DroppedFiles { text });
+    }
+
+    /// The text of a paste into the chat, with the files that it names: dropped files become
+    /// chips, a long text is a chip (CLAUDE-42), the rest is text.
+    pub(crate) fn pasted_into_chat(&mut self, s: &str, files: Option<Vec<PathBuf>>) {
+        match files {
             Some(paths) => paths.into_iter().for_each(|p| self.attach(Attachment::of(p))),
             None if chips::paste_is_chip(s) => {
                 self.composer_mut().paste_chip(s);
@@ -244,7 +251,7 @@ impl App {
         if let Some(n) = self.cli.view.or_else(|| self.pane_terminal()) {
             self.paste_cli(n, &s);
         } else if self.threads.shown() && self.focus == Focus::Claude {
-            self.paste_into_chat(&s);
+            self.paste_into_chat(s);
         } else if self.mode == Mode::Write {
             self.writer.editor_mut().type_str(&s);
             self.writer.touch(self.now.instant);

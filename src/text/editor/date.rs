@@ -18,6 +18,13 @@ pub struct DateFormat {
     sep: char,
 }
 
+impl Default for DateFormat {
+    /// ISO 8601, the format of an unknown locale.
+    fn default() -> Self {
+        Self::from_locale("")
+    }
+}
+
 impl DateFormat {
     /// The format of the locale of the system: `LC_ALL`, `LC_TIME`, then `LANG`.
     pub fn system() -> Self {

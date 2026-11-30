@@ -2,10 +2,12 @@
 //! result as messages (COMMAND-2). A call can block; the caller chooses its thread (ASYNC-3).
 use std::path::{Path, PathBuf};
 
-use crate::app::{Cmd, FileOp, KeysNow, Msg, Own, Refusal};
+use crate::app::{Cmd, KeysNow, Msg, Own};
 use crate::docs::notes::{self, Note};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::state;
+
+use super::perform_files as files;
 
 /// What the runtime knows from the start of zendo, and no command has to repeat.
 #[derive(Clone, Debug)]
@@ -14,11 +16,21 @@ pub struct Context {
     pub root: PathBuf,
     /// Opens a file in the program of the system (CLAUDE-52); a test puts its own here.
     pub opener: fn(&std::path::Path) -> std::io::Result<()>,
+    /// The new notes that got a different file name than the core asked for: the name of the
+    /// core, and the name of the file. The commands that wait in the queue still have the name
+    /// of the core (NOTE-35).
+    pub(super) placed: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<PathBuf, PathBuf>>>,
 }
 
 impl Context {
     pub fn new(root: PathBuf) -> Self {
-        Self { root, opener: crate::text::clipboard::open_outside }
+        Self { root, opener: crate::text::clipboard::open_outside, placed: Default::default() }
+    }
+
+    /// The file that the path of a command names: the file that a new note got in place of the
+    /// name that the core asked for.
+    pub(super) fn real(&self, path: PathBuf) -> PathBuf {
+        self.placed.lock().unwrap_or_else(|e| e.into_inner()).get(&path).cloned().unwrap_or(path)
     }
 }
 
@@ -40,9 +52,13 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let failure = write_own(&context.root, file, &text).err().map(|error| error.to_string());
             vec![Msg::Wrote { file, failure }]
         }
-        Cmd::WriteNote { path, body, base } => vec![write_note(path, body, base)],
+        Cmd::WriteNote { path, body, base, new } => files::write_note(context, path, body, base, new),
+        Cmd::NoteFollowed { asked } => {
+            context.placed.lock().unwrap_or_else(|e| e.into_inner()).remove(&asked);
+            Vec::new()
+        }
         Cmd::File(op) => {
-            let result = file_op(&op);
+            let result = files::file_op(&files::in_place(context, op.clone()));
             vec![Msg::FileDone { op, result }]
         }
         Cmd::SetConfig { config, setting } => {
@@ -115,7 +131,12 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::ReadClipboard { into } => {
             let image = (into == crate::app::PasteInto::Chat).then(crate::text::select::paste_image).flatten();
             let text = image.is_none().then(crate::text::select::paste).flatten();
-            vec![Msg::Clipboard { into, image, text }]
+            let files = text.as_deref().filter(|_| into == crate::app::PasteInto::Chat).and_then(crate::text::select::dropped_files);
+            vec![Msg::Clipboard { into, image, text, files }]
+        }
+        Cmd::DroppedFiles { text } => {
+            let files = crate::text::select::dropped_files(&text);
+            vec![Msg::Dropped { text, files }]
         }
         Cmd::StopGroup { pgid, force, label } => stop_group(&context.root, pgid, force, label),
         Cmd::Log(lines) => {
@@ -163,35 +184,6 @@ fn keys_now(config: &Path, path: PathBuf) -> KeysNow {
     let user = UserConfig::load_from(config);
     let (keys, problems) = user.keymap();
     KeysNow { path, keys, problems, file: user.keymap.clone() }
-}
-
-/// WRITE-15: the file is read directly before the write. If it holds what the core knows, or
-/// there is no file, `body` is written; else nothing is written, and the core gets the file.
-fn write_note(path: PathBuf, body: String, base: Option<String>) -> Msg {
-    let trim = |text: &str| text.trim_end_matches('\n').to_string();
-    let disk = std::fs::read_to_string(&path).ok().map(|text| trim(&text));
-    let known = base.or_else(|| disk.clone().filter(|disk| *disk == trim(&body)));
-    if let Some(disk) = disk.filter(|disk| Some(disk) != known.as_ref()) {
-        return Msg::NoteOutside { path, disk };
-    }
-    let result = notes::save(&path, &body).map(|()| trim(&body)).map_err(|error| error.to_string());
-    Msg::NoteWritten { path, result }
-}
-
-fn file_op(op: &FileOp) -> Result<Option<String>, Refusal> {
-    let failed = |error: std::io::Error| Refusal::Failed(error.to_string());
-    let folder_of = |path: &Path| path.parent().map_or(Ok(()), std::fs::create_dir_all);
-    match op {
-        FileOp::Delete { path } => std::fs::remove_file(path).map(|()| None).map_err(failed),
-        FileOp::Move { target, .. } | FileOp::Make { path: target, .. } if target.exists() => Err(Refusal::Exists),
-        FileOp::Move { old, target, .. } => folder_of(target).and_then(|()| std::fs::rename(old, target)).map(|()| None).map_err(failed),
-        FileOp::Make { path, title, template } => {
-            let template = template.as_ref().and_then(|file| std::fs::read_to_string(file).ok());
-            let body = title.as_ref().map(|title| crate::app::new_text(title, template.as_deref())).unwrap_or_default();
-            folder_of(path).and_then(|()| crate::atomic::write(path, &body)).map(|()| Some(body)).map_err(failed)
-        }
-        FileOp::MakeFolder { path } => std::fs::create_dir_all(path).map(|()| None).map_err(failed),
-    }
 }
 
 /// The notes of `dir` and the files `extra` that can be read, the newest first, and the files of

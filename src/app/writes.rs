@@ -44,6 +44,13 @@ impl Writes {
         }
     }
 
+    /// The file of the writes that wait for `old` is `new` now.
+    pub fn renamed(&mut self, old: &Path, new: &Path) {
+        if let Some(waiting) = self.waiting.remove(old) {
+            self.waiting.insert(new.to_path_buf(), waiting);
+        }
+    }
+
     /// `step` goes on when the writes of `path` are done. False when none waits: the caller does
     /// the step at once.
     pub fn then(&mut self, path: &Path, step: AfterWrite) -> bool {

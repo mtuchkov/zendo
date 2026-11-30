@@ -82,6 +82,10 @@ impl Services {
             TermCmd::Put { i, command, run } => self.terms.put(i, &command, run),
             TermCmd::Scroll { n, up } => self.terms.scroll(n, up),
             TermCmd::Size { n, size } => self.terms.size(n, size),
+            TermCmd::Tell => {
+                let told = self.tell_terms();
+                let _ = self.sink.send(told);
+            }
             TermCmd::StopAll => self.terms.stop_all(),
         }
     }
@@ -113,6 +117,11 @@ impl Services {
     /// The screens of the terminals that changed, as a message; none: no screen changed.
     pub fn screens(&mut self) -> Option<Msg> {
         Some(self.terms.screens()).filter(|snaps| !snaps.is_empty()).map(Msg::Screens)
+    }
+
+    /// The facts of the terminals as they are now, as a message.
+    pub fn tell_terms(&mut self) -> Msg {
+        Msg::Terms(Box::new(self.terms.tell()))
     }
 
     /// What is new in the terminals since the last call, as a message; the loop asks at each

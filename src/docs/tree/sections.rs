@@ -10,6 +10,17 @@ pub fn section_id(e: &Entry) -> PathBuf {
 }
 
 impl Tree {
+    /// The paths that the main materials of the project structure name: a scan tells which
+    /// ones are files, so that the rows need no look at the disk (CORE-1).
+    pub(super) fn named(&self) -> Vec<PathBuf> {
+        let clean = |path: &String| PathBuf::from(path.trim_end_matches('/'));
+        let main = self.structure.iter().flat_map(|st| st.main());
+        let mut named: Vec<PathBuf> = main.flat_map(|e| std::iter::once(section_id(e)).chain(e.paths.iter().map(clean))).collect();
+        named.sort();
+        named.dedup();
+        named
+    }
+
     pub(super) fn section_rows(&self, st: &Structure) -> Vec<Row> {
         let mut out = Vec::new();
         for e in st.main() {
@@ -19,7 +30,7 @@ impl Tree {
                 continue;
             }
             // A main material that is a file, of any kind (e.g. a .toml).
-            if self.files.contains(&rel) || self.root.join(&rel).is_file() || rel.extension().is_some_and(|x| x == "md") {
+            if self.files.contains(&rel) || self.named_files.contains(&rel) || rel.extension().is_some_and(|x| x == "md") {
                 out.push(Row { rel, name: e.label(), depth: 0, kind: Kind::File, section: true });
                 continue;
             }
@@ -46,7 +57,7 @@ impl Tree {
 
     /// The files of every location of a material: the listed ones, and files that are locations.
     pub fn group_files(&self, e: &Entry) -> Vec<PathBuf> {
-        let named = e.paths.iter().map(|p| PathBuf::from(p.trim_end_matches('/'))).filter(|p| self.root.join(p).is_file());
+        let named = e.paths.iter().map(|p| PathBuf::from(p.trim_end_matches('/'))).filter(|p| self.named_files.contains(p));
         let mut files: Vec<PathBuf> = self.files.iter().filter(|f| e.covers(f)).cloned().chain(named).collect();
         files.sort();
         files.dedup();

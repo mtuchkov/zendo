@@ -37,6 +37,11 @@ struct Program {
 
 /// zendo without an agent in a terminal of 120 by 40, in `root`.
 fn start(dir: &Path, root: &Path) -> Program {
+    start_with(dir, root, None)
+}
+
+/// As `start`, with `path` as the `PATH` of the program.
+fn start_with(dir: &Path, root: &Path, path: Option<String>) -> Program {
     let pair = native_pty_system().openpty(PtySize { rows: 40, cols: 120, pixel_width: 0, pixel_height: 0 }).unwrap();
     let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_zendo"));
     command.arg("--offline");
@@ -47,6 +52,9 @@ fn start(dir: &Path, root: &Path) -> Program {
     command.env("XDG_CACHE_HOME", dir.join("cache"));
     command.env("ZENDO_NO_UPDATE_CHECK", "1");
     command.env("TERM", "xterm-256color");
+    if let Some(path) = path {
+        command.env("PATH", path);
+    }
     let child = pair.slave.spawn_command(command).unwrap();
     drop(pair.slave);
     let screen = Arc::new(Mutex::new(vt100::Parser::new(40.try_into().unwrap(), 120.try_into().unwrap(), 0)));
@@ -141,6 +149,52 @@ fn keys_change_the_screen_while_a_terminal_floods() {
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
     std::thread::sleep(Duration::from_millis(300));
+    if let Err(error) = keys.write_all(b"\x11").and_then(|()| keys.flush()) {
+        panic!("the program is gone after the first quit ({error}):\n{}", screen.lock().unwrap().screen().contents());
+    }
+    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A `claude` on the PATH whose `auth status` takes `secs` seconds.
+fn slow_claude(dir: &Path, secs: u32) -> String {
+    use std::os::unix::fs::PermissionsExt;
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let file = bin.join("claude");
+    std::fs::write(&file, format!("#!/bin/sh\ntouch {}\nsleep {secs}\necho '{{\"loggedIn\": false}}'\n", dir.join("claude-ran").display())).unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+    format!("{}:{}", bin.display(), std::env::var("PATH").unwrap())
+}
+
+// ASYNC-3, WRITE-7: the quit waits for the writes, and for nothing else: a command that is not
+// a write still runs (the check of the `claude` login takes 12 s here), and the program ends.
+#[test]
+fn the_quit_does_not_wait_for_a_slow_command() {
+    let (dir, root) = place("slow-quit");
+    let path = slow_claude(&dir, 12);
+    let Program { mut child, mut keys, screen } = start_with(&dir, &root, Some(path));
+    let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
+    until("the note of the start shows", &screen, || shows("first line"));
+    until("the check of the login runs", &screen, || dir.join("claude-ran").exists());
+    let asked = Instant::now();
+    keys.write_all(b"\x11").unwrap();
+    keys.flush().unwrap();
+    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    assert!(asked.elapsed() < Duration::from_secs(3), "the quit took {:?}", asked.elapsed());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+// FILES-51, FILES-55, CORE-7: the saved state names a last document that is gone: the program
+// starts on the newest note, in each order in which the answers of the start come.
+#[test]
+fn the_program_starts_on_the_newest_note_when_the_last_document_is_gone() {
+    let (dir, root) = place("last-gone");
+    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    std::fs::write(root.join(".zendo/db.json"), r#"{"session": 0, "session_docs": {"0": {"path": "docs/notes/2026-11-19-b.md", "scroll": 0, "row": 0, "col": 0}}}"#).unwrap();
+    let Program { mut child, mut keys, screen } = start(&dir, &root);
+    let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
+    until("the newest note shows", &screen, || shows("first line"));
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());

@@ -55,8 +55,13 @@ pub struct Files {
     missing: Option<PathBuf>,
     /// The paths that the screen names and that the last look did not find.
     absent: std::collections::BTreeSet<PathBuf>,
-    /// The next answer of a look makes the screen follow the active agent session.
-    follow: bool,
+    /// The answer of the look with this number, or of a later one, makes the screen follow the
+    /// active agent session.
+    follow: Option<u64>,
+    /// The number of the last look that the model asked for, and of the newest answer that it
+    /// has.
+    looks: u64,
+    looked: u64,
     /// The text of the prompt file of the repository, as the last look found it.
     first_words: Option<String>,
     /// The paths that a look was asked about.

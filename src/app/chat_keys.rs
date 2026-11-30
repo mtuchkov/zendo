@@ -92,7 +92,10 @@ impl App {
             "newline" => self.composer_mut().input_mut().enter(true),
             // The clear can be undone; the chips stay for their labels (UNDO-1).
             "clear" => self.composer_mut().input_mut().clear_text(),
-            "paste" => self.out.push(Cmd::ReadClipboard { into: PasteInto::Chat }),
+            "paste" => {
+                self.held.hold(self.now.instant);
+                self.out.push(Cmd::ReadClipboard { into: PasteInto::Chat });
+            }
             "templates" => self.pick_template(),
             "select_up" => self.composer_mut().input_mut().select_with(|e| e.vertical(-1, w)),
             "select_down" => self.composer_mut().input_mut().select_with(|e| e.vertical(1, w)),
@@ -110,13 +113,13 @@ impl App {
             return;
         }
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-        let today = self.now.today();
+        let (today, dates) = (self.now.today(), self.machine.dates);
         let e = self.composer_mut().input_mut();
         match k.code {
             KeyCode::Char(c) if !ctrl => {
                 e.type_over(c);
                 if c == '/' {
-                    Self::slashes_to_date(e, today);
+                    Self::slashes_to_date(e, today, dates);
                 }
             }
             KeyCode::Backspace => e.delete_selection_or(Editor::backspace),

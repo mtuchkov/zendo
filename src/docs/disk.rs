@@ -22,6 +22,9 @@ pub struct Look {
     pub sessions: usize,
     /// The paths that the screen names: the look tells which ones are not there.
     pub exist: Vec<PathBuf>,
+    /// The number of the look, which its answer has too: the core tells an answer that is
+    /// older than one that it has, and the answer to a look that it asked for (TICKET-1).
+    pub number: u64,
 }
 
 /// What the look found.
@@ -45,6 +48,8 @@ pub struct Seen {
     pub prompt: Option<String>,
     /// When the head of git moved last, in the checkout of the open document, else of the root.
     pub git: Option<SystemTime>,
+    /// The number of the look that this is the answer to.
+    pub number: u64,
 }
 
 pub fn look(look: &Look) -> Seen {
@@ -63,6 +68,7 @@ pub fn look(look: &Look) -> Seen {
         absent: look.exist.iter().filter(|path| !path.exists()).cloned().collect(),
         prompt: std::fs::read_to_string(crate::setup::state::prompt_file(&look.root)).ok(),
         git: git_moved(look.open.as_deref().unwrap_or(&look.root)),
+        number: look.number,
     }
 }
 

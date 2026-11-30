@@ -85,11 +85,13 @@ pub(crate) fn draw_help(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
         groups.append(&mut global);
     }
     let dim = Style::new().fg(t.dim);
+    let package = concat!("zendo ", env!("CARGO_PKG_VERSION"));
+    let version = Some(app.machine.version.as_str()).filter(|line| !line.is_empty()).unwrap_or(package);
     let keymap = match app.key_help.file() {
         Some(path) => format!("  keymap: {path}"),
         None => "  keymap: none · start one: zendo keymap > ~/.zendo/keymap.toml".to_string(),
     };
-    let footer = vec![Line::raw(""), Line::styled(keymap, dim), Line::styled(format!("  {} · any key closes this", crate::setup::doctor::help_version()), dim)];
+    let footer = vec![Line::raw(""), Line::styled(keymap, dim), Line::styled(format!("  {} · any key closes this", version), dim)];
     let cols = columns(groups, area.height.saturating_sub(footer.len() as u16 + 1) as usize);
     let h = (cols.iter().map(Vec::len).max().unwrap_or(0) + footer.len() + 1) as u16;
     let (w, h) = ((72 * cols.len() as u16).min(area.width), h.min(area.height));

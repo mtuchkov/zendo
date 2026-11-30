@@ -49,6 +49,13 @@ impl Files {
     /// since the last look. Changes made outside zendo come this way: Claude Code, git pull,
     /// another editor. The notes do not count as changed at the first look.
     pub(crate) fn seen(&mut self, seen: Seen, session: usize) -> Changed {
+        // An answer that is older than one that the model has tells nothing (TICKET-1).
+        if seen.number < self.looked {
+            return Changed::default();
+        }
+        self.looked = seen.number;
+        let follow = self.follow.is_some_and(|wanted| seen.number >= wanted);
+        self.follow = self.follow.filter(|_| !follow);
         let worktree = self.worktrees.contains(&session) != seen.worktrees.contains(&session);
         let absent = self.absent != seen.absent;
         let git = std::mem::replace(&mut self.git, seen.git) != seen.git;
@@ -68,7 +75,7 @@ impl Files {
         let first = self.disk.1.is_none() && self.disk.0 == 0;
         let notes = seen.notes != self.disk && !first;
         self.disk = seen.notes;
-        Changed { structure, notes, worktree, follow: std::mem::take(&mut self.follow), absent, git }
+        Changed { structure, notes, worktree, follow, absent, git }
     }
 
     /// The worktree of agent session `n`, from the repo root, when the last look found it
@@ -103,7 +110,19 @@ impl Files {
     /// The active agent session is a different one: the answer of the next look makes the screen
     /// follow it, with the checkouts and the files as they are now (FILES-38, FILES-51).
     pub(crate) fn follow_at_look(&mut self) {
-        self.follow = true;
+        self.follow = Some(self.looks + 1);
+    }
+
+    /// The number of a new look that the model asks for now.
+    pub(crate) fn next_look(&mut self) -> u64 {
+        self.looks += 1;
+        self.looks
+    }
+
+    /// The number of the last look that the model asked for: the source of the disk looks with
+    /// it.
+    pub(crate) fn last_look(&self) -> u64 {
+        self.looks
     }
 
     /// The looks ask about `paths` from now on. True when a path is new: a look has to go now.

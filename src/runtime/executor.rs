@@ -54,8 +54,10 @@ impl Executor {
             }
             return;
         }
+        // A thread of its own, which the end of the program does not wait for: a question to the
+        // light model or a walk of a large repository can run long after the quit (ASYNC-3).
         let (perform, cx, out) = (self.perform, Arc::clone(&self.context), self.results.clone());
-        tokio::task::spawn_blocking(move || send(&out, perform(command, &cx)));
+        std::thread::spawn(move || send(&out, perform(command, &cx)));
     }
 
     /// After a step of the core: its subscriptions; the sources follow them (SUB-2).

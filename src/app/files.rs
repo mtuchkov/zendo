@@ -75,6 +75,7 @@ impl App {
         let text = self.writer.editor_mut().text();
         let body = format!("{}\n", text.trim_end());
         let empty = text.trim().is_empty() || text.trim() == "#";
+        let new = self.writer.path().is_none();
         let path = match self.writer.path() {
             Some(p) => p.clone(),
             None if empty => return,
@@ -91,6 +92,10 @@ impl App {
         self.keep_log(&path);
         self.writer.saved(path.clone(), self.now.local);
         self.write_doc(path.clone(), body.clone());
+        // A new note does not take a file that is there (NOTE-35).
+        if let Some(Cmd::WriteNote { new: fresh, .. }) = self.out.last_mut() {
+            *fresh = new;
+        }
         // The document of the editor is the open one.
         self.files.saved(path, &body, self.now.local);
         self.mark_edited();
@@ -102,7 +107,7 @@ impl App {
         let known = self.files.text_of(&path);
         let base = self.writes.ask(&path, body.trim_end_matches('\n'), known.as_deref());
         self.files.has_text(path.clone(), &body, self.now.local);
-        self.out.push(Cmd::WriteNote { path, body, base });
+        self.out.push(Cmd::WriteNote { path, body, base, new: false });
     }
 
     /// A job of zendo gave the document `path` the text `body`: the model has it at once, and
@@ -143,7 +148,7 @@ impl App {
         }
         let body = format!("{merged}\n");
         self.files.has_text(path.clone(), &body, self.now.local);
-        self.out.push(Cmd::WriteNote { path, body, base: Some(disk) });
+        self.out.push(Cmd::WriteNote { path, body, base: Some(disk), new: false });
     }
 
     pub fn finish_write(&mut self) {
@@ -159,13 +164,16 @@ impl App {
     /// changes made outside zendo (Claude Code, git pull, another editor) come by themselves: the
     /// disk is a subscription (`App::subscriptions`).
     pub(crate) fn look_now(&mut self) {
-        let look = self.look(self.branch_paths());
+        let number = self.files.next_look();
+        // The look asks about each path that the screen names now.
+        self.files.watch(&self.named_paths());
+        let look = crate::docs::disk::Look { number, ..self.look(self.branch_paths()) };
         self.out.push(Cmd::LookAtDisk(look));
     }
 
     pub(crate) fn look(&self, branches: Vec<PathBuf>) -> crate::docs::disk::Look {
         let (notes, open) = self.files.look_at();
-        crate::docs::disk::Look { root: self.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: self.named_paths() }
+        crate::docs::disk::Look { root: self.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: self.named_paths(), number: self.files.last_look() }
     }
 
     /// A path came on the screen that no look has told about, or whose branch none has told:
@@ -181,7 +189,15 @@ impl App {
 
     /// What a look at the disk found, and what follows from a change.
     pub(crate) fn disk_seen(&mut self, seen: crate::docs::disk::Seen) {
-        let changed = self.files.seen(seen, self.state.session);
+        let mut changed = self.files.seen(seen, self.state.session);
+        // The facts of this look can name paths that no look was asked about, such as the last
+        // document of the session in a worktree that the model did not know: the screen follows
+        // the session at the answer of one more look, which asks about them (FILES-51).
+        if changed.follow && self.files.watch(&self.named_paths()) {
+            changed.follow = false;
+            self.files.follow_at_look();
+            self.look_now();
+        }
         // The file of the delta pane in git HEAD can be different now.
         if changed.git || changed.notes {
             self.work.head_again();

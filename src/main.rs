@@ -157,6 +157,8 @@ async fn main() -> Result<()> {
 
     let mut term = ratatui::init();
     zendo::tui::terminal_on();
+    // The terminal told its keyboard protocol when its modes went on.
+    app.keys.legacy = !zendo::tui::kitty();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     zendo::tui::spawn_input(keys_tx.clone());
 
@@ -209,12 +211,12 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
     zendo::text::highlight::init(user.highlight.as_ref());
     let connect = !cfg.offline;
     let (mut app, first) = App::init(cfg, &user, zendo::runtime::clock::now(), connect);
+    app.machine = zendo::runtime::machine();
     let fonts = (zendo::setup::fonts::search_dirs(), zendo::setup::fonts::recipe::path(), zendo::setup::fonts::recipe::current_terminal());
     app.font_tip.place(fonts.0, fonts.1, fonts.2);
     let stats = zendo::setup::config::UserConfig::load().stats();
     let telemetry = zendo::telemetry::Telemetry::for_process(stats);
     app.responsiveness = zendo::responsiveness::Responsiveness::for_process(stats);
-    app.keys.legacy = !zendo::tui::kitty();
     let said = start_notices(app.key_help.problems().len(), &app.cfg.agent_env.problems, old_notes);
     app.flash_each(said);
     Ok((app, zendo::tui::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer }))

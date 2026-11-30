@@ -46,4 +46,24 @@ impl Terminals {
         let rest = (SESSIONS..SLOTS).filter(|n| !self.viewed.contains(n));
         self.viewed.iter().copied().chain(rest).filter(|n| self.result(*n).is_some()).collect()
     }
+
+    /// The quit decides whether a command runs in a terminal. The facts of the model can be a
+    /// quarter of a second old, and a command that started a moment ago counts: with a terminal
+    /// that runs, the quit asks the service once and goes on with its answer. True when the
+    /// facts are of now.
+    pub(crate) fn fresh_for_quit(&mut self) -> bool {
+        if self.slots.iter().all(Option::is_none) {
+            return true;
+        }
+        if self.told.is_none() {
+            self.told = Some(false);
+            self.out.push(Cmd::Term(TermCmd::Tell));
+        }
+        self.told == Some(true)
+    }
+
+    /// The quit decided: the next one asks for the facts again.
+    pub(crate) fn quit_decided(&mut self) {
+        self.told = None;
+    }
 }

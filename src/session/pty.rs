@@ -34,7 +34,9 @@ impl vt100::Callbacks for Replies {
     }
 }
 
-type Screen = Arc<Mutex<vt100::Parser<Replies>>>;
+use super::screen::Shared;
+
+type Screen = Arc<Shared>;
 type Writer = Arc<Mutex<Box<dyn Write + Send>>>;
 
 pub struct Cli {
@@ -109,7 +111,8 @@ impl Cli {
         drop(pair.slave);
         let reader = pair.master.try_clone_reader().map_err(err)?;
         let writer: Writer = Arc::new(Mutex::new(pair.master.take_writer().map_err(err)?));
-        let screen: Screen = Arc::new(Mutex::new(vt100::Parser::new_with_callbacks(nz(size.0), nz(size.1), SCROLLBACK, Replies::default())));
+        let parser = vt100::Parser::new_with_callbacks(nz(size.0), nz(size.1), SCROLLBACK, Replies::default());
+        let screen: Screen = Arc::new(Shared { parser: Mutex::new(parser), waiting: Default::default() });
         let started = Instant::now();
         let last_output = Arc::new(Mutex::new(started));
         read_loop(reader, screen.clone(), writer.clone(), last_output.clone(), notify);
@@ -137,7 +140,7 @@ impl Cli {
 
     /// Run `f` with the recorder of the results of the commands.
     pub fn with_recorder<T>(&self, f: impl FnOnce(&mut Recorder) -> T) -> T {
-        f(&mut self.screen.lock().unwrap_or_else(|e| e.into_inner()).callbacks_mut().1)
+        f(&mut self.screen.lock().callbacks_mut().1)
     }
 
     /// The time of the last output of the program.
@@ -146,24 +149,24 @@ impl Cli {
     }
 
     pub fn with_screen<T>(&self, f: impl FnOnce(&vt100::Screen) -> T) -> T {
-        f(self.screen.lock().unwrap_or_else(|e| e.into_inner()).screen())
+        f(self.screen.lock().screen())
     }
 
     pub fn write(&self, bytes: &[u8]) {
-        self.screen.lock().unwrap_or_else(|e| e.into_inner()).screen_mut().set_scrollback(0);
+        self.screen.lock().screen_mut().set_scrollback(0);
         let mut w = self.writer.lock().unwrap_or_else(|e| e.into_inner());
         let _ = w.write_all(bytes).and_then(|_| w.flush());
     }
 
     pub fn scroll(&self, up: bool) {
-        let mut p = self.screen.lock().unwrap_or_else(|e| e.into_inner());
+        let mut p = self.screen.lock();
         let now = p.screen().scrollback();
         p.screen_mut().set_scrollback(if up { now + 3 } else { now.saturating_sub(3) });
     }
 
     pub fn resize(&self, size: (u16, u16)) {
         let _ = self.master.resize(pty_size(size));
-        self.screen.lock().unwrap_or_else(|e| e.into_inner()).set_size(nz(size.0), nz(size.1));
+        self.screen.lock().set_size(nz(size.0), nz(size.1));
     }
 
     pub fn ended(&mut self) -> bool {
@@ -246,7 +249,7 @@ fn read_loop(mut reader: Box<dyn Read + Send>, screen: Screen, writer: Writer, l
                 break;
             }
             let replies = {
-                let mut p = screen.lock().unwrap_or_else(|e| e.into_inner());
+                let mut p = screen.lock_for_output();
                 p.process(&buf[..n]);
                 p.callbacks_mut().1.feed(&buf[..n]);
                 std::mem::take(&mut p.callbacks_mut().0)

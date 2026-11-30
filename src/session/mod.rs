@@ -13,6 +13,7 @@ pub mod output;
 pub mod keys;
 pub mod mouse;
 mod pty;
+mod screen;
 mod shells;
 
 pub use facts::{Fact, News, Snap};
@@ -196,6 +197,12 @@ impl Sessions {
             self.told.clone_from(&facts);
             News { facts, ended, finished, messages }
         })
+    }
+
+    /// The facts of the slots as they are now, also when nothing is new: the quit asked.
+    pub fn tell(&mut self) -> News {
+        let news = self.news().unwrap_or_default();
+        News { facts: self.told.clone(), ..news }
     }
 
     fn fact(&self, n: usize) -> Option<Fact> {

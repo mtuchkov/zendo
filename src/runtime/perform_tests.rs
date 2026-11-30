@@ -30,11 +30,36 @@ fn done(op: FileOp) -> Result<Option<String>, Refusal> {
 }
 
 #[test]
+fn a_new_note_gets_a_free_name_when_a_file_is_there() {
+    // NOTE-35: a new note does not take a file that is there; the core hears of the file that
+    // the note got, and the commands that wait with the first name go to that file.
+    let dir = folder("write-new");
+    let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
+    let context = Context::default();
+    let write = |body: &str, base: Option<&str>, new| perform(Cmd::WriteNote { path: asked.clone(), body: body.into(), base: base.map(str::to_string), new }, &context);
+    assert!(matches!(&write("mine\n", None, true)[..], [Msg::NoteWritten { path, result: Ok(_) }] if *path == asked), "no file is there: the name of the core");
+    std::fs::write(&asked, "theirs\n").unwrap();
+    let answers = write("mine\n", None, true);
+    assert!(matches!(&answers[..], [Msg::NotePlaced { asked: a, at }, Msg::NoteWritten { path, result: Ok(_) }] if *a == asked && *at == free && *path == free), "{answers:?}");
+    assert_eq!((std::fs::read_to_string(&asked).unwrap(), std::fs::read_to_string(&free).unwrap()), ("theirs\n".to_string(), "mine\n".to_string()));
+    // A write that waited in the queue with the first name goes to the file of the note.
+    let answers = write("mine two\n", Some("mine"), false);
+    assert!(matches!(&answers[..], [Msg::NoteWritten { path, result: Ok(_) }] if *path == free), "{answers:?}");
+    assert_eq!(std::fs::read_to_string(&asked).unwrap(), "theirs\n");
+    // The core follows the file: the first name is the file of the other program again.
+    assert!(perform(Cmd::NoteFollowed { asked: asked.clone() }, &context).is_empty());
+    let answers = write("theirs two\n", Some("theirs"), false);
+    assert!(matches!(&answers[..], [Msg::NoteWritten { path, result: Ok(_) }] if *path == asked), "{answers:?}");
+    assert_eq!(std::fs::read_to_string(&free).unwrap(), "mine two\n");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn a_write_is_refused_when_the_file_changed() {
     // WRITE-13, WRITE-15: the file is written only while it holds what the core knows.
     let dir = folder("write-base");
     let path = dir.join("a.md");
-    let write = |body: &str, base: Option<&str>| one(Cmd::WriteNote { path: path.clone(), body: body.into(), base: base.map(str::to_string) });
+    let write = |body: &str, base: Option<&str>| one(Cmd::WriteNote { path: path.clone(), body: body.into(), base: base.map(str::to_string), new: false });
     assert!(matches!(write("one\n", None), Msg::NoteWritten { result: Ok(text), .. } if text == "one"), "a new file");
     assert!(matches!(write("two\n", Some("one")), Msg::NoteWritten { result: Ok(text), .. } if text == "two"));
     std::fs::write(&path, "outside\n").unwrap();
