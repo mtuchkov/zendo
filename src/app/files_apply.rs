@@ -37,9 +37,15 @@ impl App {
         self.files.complete_folder(text)
     }
 
-    /// The thread and the session of a deleted file go with it.
+    /// The thread, the session and the history of a deleted file go with it: its name is free
+    /// for a new note (NOTE-35).
     fn file_deleted(&mut self, key: String) {
         self.state.forget_note(&key);
+        self.state.files.remove(&key);
+        self.state.recent.retain(|opened| opened.path != key);
+        if self.logs.remove(&key) {
+            self.out.push(Cmd::Write { file: Own::Logs, text: self.logs.text() });
+        }
         self.save_state();
         self.threads.remove(&key);
         self.scan_tree();
@@ -76,6 +82,14 @@ impl App {
         }
         self.rename_session_docs(old, target);
         self.rename_recent(&ok, &nk);
+        // The undo history and the facts of the file follow it: the old name is free.
+        if let Some(facts) = self.state.files.remove(&ok) {
+            self.state.files.insert(nk.clone(), facts);
+            self.save_state();
+        }
+        if self.logs.rename(&ok, &nk) {
+            self.out.push(Cmd::Write { file: Own::Logs, text: self.logs.text() });
+        }
         self.threads.rename(&ok, nk);
     }
 
@@ -87,9 +101,6 @@ impl App {
         self.files.moved(asked, at);
         self.keys_moved(asked, at);
         self.writer.moved(asked, at);
-        if self.logs.rename(&self.rel(asked), &self.rel(at)) {
-            self.out.push(Cmd::Write { file: Own::Logs, text: self.logs.text() });
-        }
         self.out.push(Cmd::NoteFollowed { asked: asked.to_path_buf() });
         self.flash(format!("saved as {}: a file with the first name is there", self.rel(at)));
     }

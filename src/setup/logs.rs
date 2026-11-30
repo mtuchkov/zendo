@@ -75,6 +75,11 @@ impl Logs {
         }
     }
 
+    /// The document `rel` is gone. True when it had a loglet.
+    pub fn remove(&mut self, rel: &str) -> bool {
+        self.docs.remove(rel).is_some()
+    }
+
     /// The document `old` is `new` now. True when it had a loglet.
     pub fn rename(&mut self, old: &str, new: &str) -> bool {
         let log = self.docs.remove(old);
