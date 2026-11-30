@@ -36,6 +36,7 @@ mod fonts;
 mod jobs;
 mod key_help;
 mod link;
+mod fit;
 mod hold;
 mod held;
 mod file_prompt;
@@ -279,13 +280,13 @@ pub struct App {
 
 impl App {
     /// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8),
-    /// and keep what the draw leaves for the mouse and the keys.
+    /// and keep what the draw leaves for the mouse and the keys. A frame of another size than
+    /// the model has stays empty: the message with the new size is on its way (LAYOUT-4).
     pub fn draw(&mut self, f: &mut ratatui::Frame, at: At) {
         self.now = at;
         self.files.today = at.today();
-        // FILES-58: while the tree shows, it shows the open document, whatever changed it.
-        if self.state.tree {
-            self.files.follow_current();
+        if f.area().as_size() != self.screen {
+            return;
         }
         let last = std::mem::take(&mut self.frame);
         self.frame = crate::ui::draw(f, self, last);

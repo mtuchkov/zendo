@@ -168,6 +168,9 @@ async fn the_row_shows_title_path_and_time() {
 async fn a_tree_preview_is_not_recent() {
     let (root, mut a) = find_app("find-tree-preview");
     open(&mut a, &root, A);
+    // The tree is on the screen and has the keys: the focus is on a pane that shows (LAYOUT-3).
+    a.toggle_tree();
+    a.tick();
     a.focus = Focus::Tree;
     a.open_file(root.join(B));
     a.tick();

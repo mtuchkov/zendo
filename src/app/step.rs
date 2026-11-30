@@ -19,6 +19,8 @@ impl App {
         // The end of a draw changes no state that the steps after a message follow.
         if !drawn {
             self.after(timer);
+            // The model is correct for its screen before the draw (LAYOUT-3).
+            self.fit();
         }
         self.take_out()
     }

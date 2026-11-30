@@ -19,6 +19,7 @@ mod paint;
 mod read;
 mod review;
 mod rekey;
+mod screen;
 mod status;
 mod tips;
 mod thread;
@@ -39,6 +40,7 @@ pub use layout::*;
 use overlays::*;
 pub use paint::*;
 pub use read::*;
+pub use screen::{Base, Body, Rows, ScreenLayout, layout};
 use review::*;
 use status::*;
 pub use thread::*;
@@ -76,51 +78,41 @@ fn draw_into(f: &mut Frame, app: &mut App, fr: &mut Cache) {
     if app.writer.float().is_some() {
         return draw_float(f, app, fr);
     }
-    app.drop_old_review();
     let t = *app.theme();
-    let area = f.area();
-    app.cli.resize(area.height.saturating_sub(1), area.width);
+    // The geometry is the one that `update` corrected the model with (LAYOUT-2).
+    let lay = layout(app);
+    let area = lay.area;
     fr.clear_buttons();
-    app.rekey.follow(app.focus, app.mode);
-    if app.hold.is_some() {
-        fr.regions.clear();
-        draw_hold(f, app, &t, area);
-        return draw_selection(f, app, &t);
-    }
-    if let Some(n) = app.cli.view {
-        fr.regions.clear();
-        draw_cli(f, app, fr, &t, n, area);
-        return draw_selection(f, app, &t);
-    }
+    let rows = match &lay.base {
+        Base::Hold => {
+            fr.regions.clear();
+            draw_hold(f, app, &t, area);
+            return draw_selection(f, app, &t);
+        }
+        Base::Terminal(n) => {
+            fr.regions.clear();
+            draw_cli(f, app, fr, &t, *n, area);
+            return draw_selection(f, app, &t);
+        }
+        Base::Rows(rows) => rows,
+    };
     f.render_widget(Block::new().style(Style::new().bg(t.bg).fg(t.fg)), area);
-    // The root layout: the top line, the panes, the rule and the one line of the status bar. No
-    // pane, mode or message changes the height of the status bar (PANES-49).
-    let [top, _, main, rule, status] = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Length(1),
-        Constraint::Min(1),
-        Constraint::Length(1),
-        Constraint::Length(1),
-    ])
-    .areas(area);
-
+    let (main, rule) = (rows.main, rows.rule);
     fr.clear_places();
     f.render_widget(Paragraph::new("─".repeat(rule.width as usize)).style(Style::new().fg(t.line)), rule);
     fr.view_height = main.height as usize;
 
-    match app.mode {
-        Mode::Find => {
+    match &rows.body {
+        Body::Find => {
             let area = draw_find(f, app, fr, &t, main);
             fr.overlay = Some(area);
         }
-        Mode::Theme => {
-            let w = 40.min(main.width / 2);
-            let [left, right] = Layout::horizontal([Constraint::Min(1), Constraint::Length(w)]).areas(main);
-            draw_read(f, app, fr, &t, left);
-            draw_themes(f, app, fr, &t, right);
+        Body::Theme { read, themes } => {
+            draw_read(f, app, fr, &t, *read);
+            draw_themes(f, app, fr, &t, *themes);
         }
-        Mode::Read | Mode::Write | Mode::Help => {
-            draw_panes(f, app, fr, &t, main);
+        Body::Panes(panes) => {
+            draw_panes(f, app, fr, &t, panes);
             draw_chip_view(f, app, fr, &t);
             if app.mode == Mode::Help {
                 // Over the panes and the top line, not over the status bar.
@@ -129,8 +121,8 @@ fn draw_into(f: &mut Frame, app: &mut App, fr: &mut Cache) {
         }
     }
     // After the panes: the top line shows the blinking sessions whose buttons are not on the screen.
-    draw_top(f, app, fr, &t, top);
-    draw_bottom(f, app, fr, &t, status);
+    draw_top(f, app, fr, &t, rows.top);
+    draw_bottom(f, app, fr, &t, rows.status);
     draw_confirm(f, app, &t, area);
     draw_questions(f, app, fr, &t, area);
     tips::draw_tips(f, app, fr, &t, area);
@@ -163,21 +155,11 @@ fn draw_selection(f: &mut Frame, app: &mut App, t: &Theme) {
     sel.paint(f.buffer_mut(), t.acc2, t.bg);
 }
 
-/// The panes side by side: the note fills what the others leave; their edges can be dragged.
-fn draw_panes(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, main: Rect) {
-    let panes = panes(app, main.width);
-    fr.visible = panes.clone();
-    app.keep_focus_in(&panes);
-    let cons: Vec<Constraint> = panes
-        .iter()
-        .map(|p| match p {
-            Focus::Note => Constraint::Fill(1),
-            other => Constraint::Length(pane_width(app, *other, main.width)),
-        })
-        .collect();
-    let areas = Layout::horizontal(cons).split(main);
-    fr.pane_rects = panes.iter().copied().zip(areas.iter().copied()).collect();
-    for (i, (p, a)) in panes.iter().zip(areas.iter()).enumerate() {
+/// The panes side by side, each in its area of the layout; their edges can be dragged.
+fn draw_panes(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, panes: &[(Focus, Rect)]) {
+    fr.visible = panes.iter().map(|(pane, _)| *pane).collect();
+    fr.pane_rects = panes.to_vec();
+    for (i, (p, a)) in panes.iter().enumerate() {
         match p {
             Focus::Tree => draw_tree(f, app, fr, t, *a),
             Focus::Note => draw_left(f, app, fr, t, *a),
@@ -186,7 +168,7 @@ fn draw_panes(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, main: Rec
         }
         // The edge between panes: drag it to resize.
         if i > 0 {
-            let dragging = app.pointer.grabbed().is_some_and(|(d, _, _)| d == *p || (d == panes[i - 1] && *p == Focus::Note));
+            let dragging = app.pointer.grabbed().is_some_and(|(d, _, _)| d == *p || (d == panes[i - 1].0 && *p == Focus::Note));
             let style = Style::new().fg(if dragging { t.acc2 } else { t.line }).bg(t.bg);
             let rule: Vec<Line> = (0..a.height).map(|_| Line::styled("│", style)).collect();
             f.render_widget(Paragraph::new(rule), Rect { width: 1, ..*a });
