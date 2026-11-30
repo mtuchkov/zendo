@@ -15,8 +15,10 @@ impl App {
         let (keys, key_problems) = user.keymap();
         let kind = crate::setup::config::kind_of(&cfg.agent);
         let name_model = user.name_model(kind);
-        let api = crate::agent::api::Api::find(kind, name_model.clone(), &crate::agent::api::on_path);
-        let hints = crate::agent::api::Api::find(kind, user.hint_model(kind), &crate::agent::api::on_path);
+        // The light model gets the variables of the agents (ENV-1).
+        let with_env = |a: crate::agent::api::Api| crate::agent::api::Api { env: cfg.agent_env.vars.clone(), ..a };
+        let api = crate::agent::api::Api::find(kind, name_model.clone(), &crate::agent::api::on_path).map(with_env);
+        let hints = crate::agent::api::Api::find(kind, user.hint_model(kind), &crate::agent::api::on_path).map(with_env);
         crate::text::highlight::init(user.highlight.as_ref());
         let logs = crate::setup::logs::Logs::load(&cfg.root);
         let mut app = Self {
@@ -40,6 +42,8 @@ impl App {
         for config in [&mut app.attention.config, &mut app.music.config, &mut app.tips.config, &mut app.rekey.config] {
             config.clone_from(&app.cfg.user_config);
         }
+        app.cli.env = app.cfg.agent_env.vars.clone();
+        app.cli.shell_env = app.cfg.agent_env.shell_vars();
         app.link.start_api(api);
         app.rekey.api = hints.map(|a| crate::agent::api::Api { effort: Some("low".into()), ..a });
         // The chat input of each session, as the user left it (CLAUDE-45).
@@ -55,6 +59,11 @@ impl App {
             if app.files.current().is_none() {
                 app.focus = Focus::Tree;
             }
+        }
+        // TRUST-10: the records of the trust that zendo found, in the log of the repository.
+        for line in &app.cfg.agent_env.trusted {
+            let _ = std::fs::create_dir_all(crate::setup::state::dir(&app.cfg.root));
+            background::log_line(&app.cfg.root, &format!("zendo: {line}"));
         }
         Ok(app)
     }

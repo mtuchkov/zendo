@@ -61,7 +61,7 @@ esac
 
 # Build and install. HTTPS needs no account; SSH, the fallback, uses your key.
 BIN="${CARGO_INSTALL_ROOT:-${CARGO_HOME:-$HOME/.cargo}}/bin"
-old="$(zendo --version 2>/dev/null || "$BIN/zendo" --version 2>/dev/null || "$BIN/dawn" --version 2>/dev/null || true)"
+old="$(zendo --version 2>/dev/null || "$BIN/zendo" --version 2>/dev/null || true)"
 export CARGO_NET_GIT_FETCH_WITH_CLI=true
 # Keep the build folder, so that `zendo upgrade` later builds only zendo.
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/zendo/target}"
@@ -111,10 +111,6 @@ case ":$PATH:" in
 esac
 
 new="$("$BIN/zendo" --version)"
-# zendo was called dawn before 0.10. Remove the old command; zendo moves its folders on the first run.
-if cargo install --list 2>/dev/null | grep -q '^dawn v'; then
-	cargo uninstall --quiet dawn && note "removed the old \`dawn\` command: it is \`zendo\` now."
-fi
 if [ -z "$old" ]; then
 	say "installed $new"
 elif [ "$old" = "$new" ]; then

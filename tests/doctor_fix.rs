@@ -12,7 +12,15 @@ fn repo(name: &str) -> (PathBuf, PathBuf) {
     std::fs::create_dir_all(root.join("docs")).unwrap();
     std::fs::create_dir_all(root.join(".git")).unwrap();
     std::fs::write(root.join("README.md"), "# readme\n").unwrap();
+    trust(&base.join("home"), &base);
     (root, base.join("home"))
+}
+
+/// The user trusts `folder` (TRUST-3): the agent of the checks and of `--fix --agent` works in the
+/// repository.
+fn trust(home: &Path, folder: &Path) {
+    std::fs::create_dir_all(home.join(".zendo")).unwrap();
+    std::fs::write(home.join(".zendo/config.toml"), format!("trusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n", folder.display())).unwrap();
 }
 
 fn doctor(root: &Path, home: &Path, args: &[&str]) -> (bool, String) {
@@ -25,6 +33,7 @@ fn zendo(root: &Path, home: &Path, args: &[&str]) -> (bool, String) {
         .args(args)
         .current_dir(root)
         .env("HOME", home)
+        .env("USER", "tester")
         .env("ZENDO_NO_UPDATE_CHECK", "1")
         .env_remove("XDG_CONFIG_HOME")
         .env_remove("XDG_DATA_HOME")

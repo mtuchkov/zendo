@@ -38,11 +38,15 @@ upgrades zendo and starts it again. The message names no commit and no key.
 | CMD-9  | Optional | Where the installer or `zendo upgrade` runs from a clone of zendo, the system shall build that clone.                                    | User, 2026-11-11                   |
 | CMD-10 | Event    | When the user runs `zendo --version`, the system shall show the version and the commit of the build.                                     | User, 2026-11-11                   |
 | CMD-11 | Event    | When a newer version exists, the system shall show a message and an upgrade button in the top bar. When the user clicks the button, the system shall upgrade zendo and start it again. | User, 2026-11-11; User, 2026-11-17 |
+| CMD-22 | Ubiquitous | The system shall start git and cargo of `zendo upgrade` in the data folder of zendo, not in the folder where the user runs the upgrade. | TRUST-1 |
 
 Tests that verify detailed requirements: `an_upgrade_ends_with_doctor_fix` (CMD-8),
 `this_checkout_is_the_zendo_repo` (CMD-9),
 `short_and_long_commits_match` (CMD-10),
-`a_newer_version_shows_a_message_and_a_button` and `the_upgrade_button_upgrades` (CMD-11).
+`a_newer_version_shows_a_message_and_a_button` and `the_upgrade_button_upgrades` (CMD-11),
+`the_upgrade_starts_its_programs_outside_the_folder_of_the_user` (CMD-22).
 
 Revision 1 changed CMD-8: before, the upgrade ran `zendo setup` with the new program. Revision 2
 changed CMD-11: before, the hint named the commit and the key `U`; now the top bar has a button.
+CMD-22 came with the trusted folders: git and cargo take settings from the folder where they
+start, and that folder can be a repository that the user does not trust.

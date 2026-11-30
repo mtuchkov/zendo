@@ -170,8 +170,15 @@ impl Reader {
 
     /// Each setting on its own: a value of the wrong type costs only its setting.
     fn finish(mut self) -> (UserConfig, Vec<Problem>) {
+        self.profile_values();
         let mut good = toml::Table::new();
         for (k, v) in std::mem::take(&mut self.all) {
+            if k == "env" {
+                // PROFILE-5: an older zendo kept variables outside a profile.
+                let line = self.at.get(&k).copied().unwrap_or(0);
+                self.problem(line, "[env] is not used: put the variables of the agents into a profile, [profiles.<name>]; for the CA certificates of the system, set system_ca = true");
+                continue;
+            }
             let one = toml::Table::from_iter([(k.clone(), v.clone())]);
             match toml::Value::Table(one).try_into::<UserConfig>() {
                 Ok(_) => drop(good.insert(k, v)),
@@ -186,6 +193,38 @@ impl Reader {
     }
 }
 
+impl Reader {
+    /// PROFILE-9: a number, `true` or `false` in a profile is its text; a value of another kind
+    /// costs only its own variable.
+    fn profile_values(&mut self) {
+        let line = self.at.get("profiles").copied().unwrap_or(0);
+        let Some(toml::Value::Table(profiles)) = self.all.get_mut("profiles") else { return };
+        let mut bad = Vec::new();
+        profiles.retain(|name, v| {
+            if !v.is_table() {
+                bad.push(format!("profiles.{name}: a profile is a table, [profiles.{name}], so zendo skips it"));
+            }
+            v.is_table()
+        });
+        for (name, vars) in profiles.iter_mut().filter_map(|(n, v)| v.as_table_mut().map(|t| (n, t))) {
+            vars.retain(|k, v| {
+                let text = matches!(v, toml::Value::Integer(_) | toml::Value::Float(_) | toml::Value::Boolean(_)).then(|| v.to_string());
+                let keep = text.is_some() || v.is_str();
+                if let Some(t) = text {
+                    *v = toml::Value::String(t);
+                }
+                if !keep {
+                    bad.push(format!("profiles.{name}.{k}: a variable of a profile is a text, a number, true or false"));
+                }
+                keep
+            });
+        }
+        for b in bad {
+            self.problem(line, b);
+        }
+    }
+}
+
 /// Put the settings of `from` into `into`: the tables of one setting, as `[keys.read]` and
 /// `[keys.write]`, go together; a value that was there already goes into `twice`.
 fn merge(into: &mut toml::Table, from: toml::Table, path: &str, twice: &mut Vec<String>) {
@@ -193,6 +232,12 @@ fn merge(into: &mut toml::Table, from: toml::Table, path: &str, twice: &mut Vec<
         let name = if path.is_empty() { k.clone() } else { format!("{path}.{k}") };
         if let (Some(toml::Value::Table(a)), toml::Value::Table(b)) = (into.get_mut(&k), &v) {
             merge(a, b.clone(), &name, twice);
+            continue;
+        }
+        // The tables of one list, as `[[trusted_dirs]]`, each in a block of its own, go together.
+        let tables = |v: &toml::Value| v.as_array().is_some_and(|a| !a.is_empty() && a.iter().all(toml::Value::is_table));
+        if let (Some(toml::Value::Array(a)), true, toml::Value::Array(b)) = (into.get_mut(&k).filter(|a| tables(a)), tables(&v), &v) {
+            a.extend(b.clone());
             continue;
         }
         if into.insert(k, v).is_some() {
