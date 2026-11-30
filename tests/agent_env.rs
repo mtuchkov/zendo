@@ -174,7 +174,7 @@ fn the_profile_shows_at_the_top() {
     let mut plain = app_in(&root, AgentEnv::default());
     let buf = rekey::frame(&mut plain);
     assert!((0..buf.area.width).all(|x| buf[(x, 0)].bg != blue), "no badge without a profile");
-    assert_eq!(rekey::find(&buf, "docs/notes", Some(0)).map(|p| p.0), Some(2), "the path stays at the left end");
+    assert_eq!(rekey::find(&buf, "main · docs/notes", Some(0)).map(|p| p.0), Some(2), "the branch and the path stay at the left end");
 }
 
 /// Run `zendo doctor` with the agent command `agent` in `root`, with `home` as the home folder and
@@ -205,7 +205,7 @@ fn doctor(root: &Path, home: &Path, agent: &Path) -> String {
 fn an_untrusted_repository_gives_nothing_to_the_agents() {
     let base = fresh("trust");
     let (root, home) = (base.join("src/app"), base.join("home"));
-    std::fs::create_dir_all(root.join(".git")).unwrap();
+    make_repo(&root);
     std::fs::create_dir_all(home.join(".zendo")).unwrap();
     std::fs::write(root.join(".envrc"), "export FROM_ENVRC=1\n").unwrap();
     // An agent that writes where it started and what it got, and ends.
@@ -270,7 +270,7 @@ fn the_found_trust_goes_to_the_log() {
 fn zendo_needs_a_home_folder() {
     let base = fresh("nohome");
     let root = base.join("app");
-    std::fs::create_dir_all(root.join(".git")).unwrap();
+    make_repo(&root);
     std::fs::create_dir_all(root.join(".zendo")).unwrap();
     let marker = base.join("marker");
     let agent = base.join("agent");

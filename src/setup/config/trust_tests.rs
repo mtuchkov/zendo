@@ -12,8 +12,10 @@ fn fresh(name: &str) -> PathBuf {
 /// checkout: the files of git, without the program.
 fn repository(t: &Path) -> (PathBuf, PathBuf) {
     let (main, wt) = (t.join("main"), t.join("wt"));
+    crate::repo::tests::make_repo(&main);
     std::fs::create_dir_all(main.join(".git/worktrees/wt")).unwrap();
     std::fs::create_dir_all(&wt).unwrap();
+    std::fs::write(main.join(".git/worktrees/wt/HEAD"), "ref: refs/heads/wt\n").unwrap();
     std::fs::write(main.join(".git/worktrees/wt/commondir"), "../..\n").unwrap();
     std::fs::write(wt.join(".git"), format!("gitdir: {}\n", main.join(".git/worktrees/wt").display())).unwrap();
     std::fs::write(main.join(".envrc"), "FROM_ENVRC=1\n").unwrap();

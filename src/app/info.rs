@@ -4,7 +4,7 @@ use super::*;
 impl App {
     /// Fill the file tree. In a repo: the repo. Outside a repo (the home folder): only the notes.
     pub fn scan_tree(&mut self) {
-        if self.cfg.root.join(".git").exists() {
+        if crate::repo::is_repo(&self.cfg.root) {
             // FILES-25: the notes of the notes repo live outside the repository.
             let notes = self.repo_notes_outside();
             // FILES-32: the worktree views show the worktree of the active agent session.
@@ -152,7 +152,7 @@ impl App {
 
     /// The repository has no project structure file, and zendo init can make one.
     pub fn structure_missing(&self) -> bool {
-        self.files.structure().is_none() && self.files.structure_error().is_none() && self.cfg.root.join(".git").exists() && !self.cfg.root.join(crate::docs::structure::FILE).exists()
+        self.files.structure().is_none() && self.files.structure_error().is_none() && crate::repo::is_repo(&self.cfg.root) && !self.cfg.root.join(crate::docs::structure::FILE).exists()
     }
 
     /// The width of the code column: the one of this repository, else 120.

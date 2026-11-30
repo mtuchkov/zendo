@@ -176,15 +176,11 @@ pub fn tags_in(body: &str) -> Vec<String> {
     tags
 }
 
-/// The git branch of the checkout that holds `path`: the nearest folder with `.git`, a folder, or the
-/// file of a worktree that names its git folder. A detached head gives its first 7 chars. Reads the
+/// The git branch of the checkout that holds `path`: of the nearest repository at or above it,
+/// a main checkout or a worktree (ZENDO-9). A detached head gives its first 7 chars. Reads the
 /// files of git and starts no git (FILES-65).
 pub fn git_branch(path: &Path) -> Option<String> {
-    let dot = path.ancestors().map(|d| d.join(".git")).find(|g| g.exists())?;
-    let dir = match fs::read_to_string(&dot) {
-        Ok(text) => dot.parent()?.join(text.trim().strip_prefix("gitdir:")?.trim()),
-        Err(_) => dot,
-    };
+    let dir = crate::repo::git_dir(&crate::repo::root(path)?)?;
     let head = fs::read_to_string(dir.join("HEAD")).ok()?;
     let head = head.trim();
     let name = match head.strip_prefix("ref: refs/heads/") {

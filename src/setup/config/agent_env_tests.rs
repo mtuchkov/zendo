@@ -133,6 +133,14 @@ fn the_main_checkout_needs_no_git() {
     dir("plain/.git/worktrees/wt");
     dir("plain/.git/modules/sub");
     dir("bare.git/worktrees/b");
+    // What git needs to take each of them for a git directory (ZENDO-8).
+    for git_dir in ["plain/.git", "plain/.git/modules/sub", "bare.git"] {
+        dir(&format!("{git_dir}/objects"));
+        dir(&format!("{git_dir}/refs"));
+    }
+    for head in ["plain/.git", "plain/.git/worktrees/wt", "plain/.git/modules/sub", "bare.git/worktrees/b"] {
+        file(&format!("{head}/HEAD"), "ref: refs/heads/main\n".into());
+    }
     file("plain/.git/worktrees/wt/commondir", "../..\n".into());
     file("bare.git/worktrees/b/commondir", "../..\n".into());
     let (wt, sub, b, deep) = (dir("wt"), dir("plain/sub"), dir("b"), dir("plain/docs/notes"));
@@ -145,8 +153,10 @@ fn the_main_checkout_needs_no_git() {
     assert_eq!(main_checkout(&wt), plain, "the main checkout of a worktree");
     assert_eq!(main_checkout(&sub), Some(sub.clone()), "a submodule is a checkout of its own");
     assert_eq!(main_checkout(&b), Some(b.clone()), "a bare repository has no main checkout");
-    let out = dir("out");
-    assert_eq!(main_checkout(&out), None, "outside a repository");
+    let out = dir("out/deep");
+    dir("out/.git");
+    let limits = crate::repo::Limits { ceilings: vec![t.clone()], across_filesystems: false };
+    assert_eq!(checkout_within(&out, &limits), None, "outside a repository; an empty `.git` above makes none (ZENDO-8)");
 }
 
 // ENV-8: `$PWD` in `.envrc` is the folder of the file, as when a shell runs the file there, not

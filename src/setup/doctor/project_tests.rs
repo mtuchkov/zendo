@@ -3,7 +3,7 @@ use super::*;
 fn repo(name: &str, dirs: &[&str], files: &[&str]) -> PathBuf {
     let d = std::env::temp_dir().join(format!("zendo-doctor-project-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(d.join(".git")).unwrap();
+    crate::repo::tests::make_repo(&d);
     for x in dirs {
         std::fs::create_dir_all(d.join(x)).unwrap();
     }

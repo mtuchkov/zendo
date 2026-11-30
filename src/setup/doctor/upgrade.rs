@@ -17,7 +17,7 @@ pub(super) fn built_dirty() -> bool {
 /// A folder is the zendo repository: a git work tree with the zendo package and its mock agent.
 pub fn is_zendo_repo(dir: &Path) -> bool {
     let cargo = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap_or_default();
-    (dir.join(".git").exists()) && cargo.lines().any(|l| l.trim() == "name = \"zendo\"") && (dir.join("src/bin/zendo-mock-agent/main.rs").exists() || dir.join("src/bin/zendo-mock-agent.rs").exists())
+    crate::repo::is_repo(dir) && cargo.lines().any(|l| l.trim() == "name = \"zendo\"") && (dir.join("src/bin/zendo-mock-agent/main.rs").exists() || dir.join("src/bin/zendo-mock-agent.rs").exists())
 }
 
 /// The clone this binary was built from, when it was built from your own copy

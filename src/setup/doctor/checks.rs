@@ -91,7 +91,7 @@ fn check_music(cfg: &UserConfig, o: &mut Out) {
 fn check_repo(paths: &Paths, cfg: &UserConfig, quiet_outside_repo: bool, o: &mut Out) {
     // Repo and notes. Setup runs anywhere, e.g. from the installer: skip them outside a repo.
     o.ok("zendo", env!("CARGO_PKG_VERSION"));
-    let in_repo = paths.root.join(".git").exists();
+    let in_repo = crate::repo::is_repo(&paths.root);
     if in_repo {
         o.ok("repo", paths.root.display().to_string());
     } else if !quiet_outside_repo {

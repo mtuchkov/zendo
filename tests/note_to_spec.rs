@@ -187,7 +187,7 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
 async fn task_in_a_session_with_a_worktree(name: &str) -> (PathBuf, App) {
     let old = format!(".worktrees/1/{NOTE}");
     let root = repo(name, &[(NOTE, "# Tea\n\nGreen tea is calm.\n"), (&old, "# Tea\n\nAn old version.\n"), (DESIGN, "# Design\n")]);
-    std::fs::write(root.join(".worktrees/1/.git"), "gitdir: nowhere\n").unwrap();
+    std::fs::write(root.join(".worktrees/1/.git"), "gitdir: ../../.git\n").unwrap();
     let mut a = app(&root);
     let agent = a.cfg.agent.clone();
     a.state.set_session(&agent, &session_key(0), "mock-old-0".into());

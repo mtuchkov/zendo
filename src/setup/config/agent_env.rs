@@ -96,8 +96,13 @@ pub fn main_checkout(dir: &Path) -> Option<PathBuf> {
 
 /// The root of the checkout that holds `dir`, and the root of its main checkout.
 pub(super) fn checkout(dir: &Path) -> Option<(PathBuf, PathBuf)> {
-    let root = dir.ancestors().find(|p| p.join(".git").exists())?;
-    let root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    checkout_within(dir, &crate::repo::Limits::from_env())
+}
+
+/// `checkout` within the limits of the search for a repository (ZENDO-9).
+pub(super) fn checkout_within(dir: &Path, limits: &crate::repo::Limits) -> Option<(PathBuf, PathBuf)> {
+    let root = crate::repo::root_within(dir, limits)?;
+    let root = std::fs::canonicalize(&root).unwrap_or(root);
     let main = common_dir(&root).filter(|c| c.file_name().is_some_and(|n| n == ".git")).and_then(|c| c.parent().map(Path::to_path_buf));
     let main = main.unwrap_or_else(|| root.clone());
     Some((root, main))

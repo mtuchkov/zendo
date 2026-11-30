@@ -11,11 +11,19 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::app::{App, Config};
 
+/// Make `dir` a git repository as git sees one, with no program: a `.git` folder with `HEAD`,
+/// `objects` and `refs` (ZENDO-8).
+pub fn make_repo(dir: &Path) {
+    std::fs::create_dir_all(dir.join(".git/objects")).unwrap();
+    std::fs::create_dir_all(dir.join(".git/refs")).unwrap();
+    std::fs::write(dir.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+}
+
 /// A repository with the given files.
 pub fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let d = std::env::temp_dir().join(format!("zendo-ui-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(d.join(".git")).unwrap();
+    make_repo(&d);
     for (path, text) in files {
         let p = d.join(path);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
