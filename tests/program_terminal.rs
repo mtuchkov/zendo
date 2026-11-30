@@ -23,7 +23,9 @@ fn place(name: &str) -> (PathBuf, PathBuf) {
     std::fs::write(root.join(NOTE), "# A\n\nfirst line\n").unwrap();
     // No music, no sound, no tips and no telemetry: the test is silent and asks no question.
     std::fs::create_dir_all(dir.join("home/.zendo")).unwrap();
-    std::fs::write(dir.join("home/.zendo/config.toml"), "music = false\nsound = false\ntips = false\nstats = false\n").unwrap();
+    // The user `tester` trusts the folder of the test, so zendo asks nothing at the start (TRUST-2).
+    let config = format!("music = false\nsound = false\ntips = false\nstats = false\ntrusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n", dir.display());
+    std::fs::write(dir.join("home/.zendo/config.toml"), config).unwrap();
     (dir, root)
 }
 
@@ -47,6 +49,9 @@ fn start_with(dir: &Path, root: &Path, path: Option<String>) -> Program {
     command.arg("--offline");
     command.cwd(root);
     command.env("HOME", dir.join("home"));
+    command.env("USER", "tester");
+    // A shell that asks nothing in a home folder with no startup files.
+    command.env("SHELL", "/bin/sh");
     command.env("XDG_CONFIG_HOME", dir.join("config"));
     command.env("XDG_DATA_HOME", dir.join("data"));
     command.env("XDG_CACHE_HOME", dir.join("cache"));

@@ -35,3 +35,18 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
 fn app_time() -> chrono::DateTime<Local> {
     chrono::DateTime::from_timestamp(1_795_000_000, 0).expect("a time").with_timezone(&Local)
 }
+
+#[test]
+fn a_name_with_a_thread_of_the_profile_is_known() {
+    // NOTE-35, PROFILE-4: the thread of a note is kept under the agent with its profile; a new
+    // note does not take the name of a note that has a thread in this profile.
+    let mut app = App::default();
+    app.cfg.agent = "agent".into();
+    app.cfg.agent_env.profile = Some("work".into());
+    let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
+    assert!(!app.name_known(&path));
+    let threads = app.cfg.threads_key();
+    let rel = app.rel(&path);
+    app.state.set_session(&threads, &rel, "id-1".into());
+    assert!(app.name_known(&path), "the thread of the profile `work`");
+}

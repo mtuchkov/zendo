@@ -74,7 +74,7 @@ impl App {
     /// thread stay with that note: a new note gets a different name (NOTE-35).
     pub(crate) fn name_known(&self, path: &Path) -> bool {
         let (rel, state) = (self.rel(path), &self.state);
-        self.logs.get(&rel).is_some() || state.files.contains_key(&rel) || state.recent.iter().any(|r| r.path == rel) || state.session(&self.cfg.agent, &rel).is_some()
+        self.logs.get(&rel).is_some() || state.files.contains_key(&rel) || state.recent.iter().any(|r| r.path == rel) || state.session(&self.cfg.threads_key(), &rel).is_some()
     }
 
     /// The open document has no version in the checkout of the session (FILES-40).

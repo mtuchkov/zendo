@@ -68,7 +68,7 @@ fn the_name_of_an_image_comes_in_parts() {
 #[test]
 fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
     use crate::app::Cmd as Ask;
-    let api = Api { path: "claude".into(), model: "haiku".into(), effort: None };
+    let api = Api { path: "claude".into(), model: "haiku".into(), effort: None, env: Default::default() };
     let mut l = AgentLink::default();
     l.ask_api(Question::Keys(1), "no api yet".into(), None);
     assert!(l.take_out().is_empty() && l.api_asks().is_empty());

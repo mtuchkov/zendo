@@ -6,8 +6,9 @@ mod common;
 use common::*;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::agent::api::{Api, Asker, Question};
-use zendo::app::{App, Config, Focus, session_key};
+use zendo::agent::api::Api;
+use zendo::app::{Config, Focus, session_key};
+use zendo::runtime::Driver as App;
 use zendo::session::Command;
 use zendo::setup::config::{self, AgentEnv, UserConfig};
 
@@ -45,7 +46,8 @@ fn wait_for(secs: u64, mut done: impl FnMut() -> bool) {
     }
 }
 
-/// The app of the worktree `wt`, with the agent environment `env`, as `main` makes it.
+/// The app of the worktree `wt`, with the agent environment `env`, as `main` makes it: the test
+/// runtime does each command of the core at once.
 fn app_in(wt: &Path, env: AgentEnv) -> App {
     let cfg = Config { root: wt.to_path_buf(), notes_dir: wt.join("docs/notes"), agent: env!("CARGO_BIN_EXE_zendo-mock-agent").into(), agent_env: env, offline: false, notes_repo: None, user_config: wt.join("zendo-config.toml") };
     App::new(cfg).unwrap()
@@ -85,8 +87,8 @@ async fn agent_env_reaches_every_agent() {
     a.focus = Focus::Claude;
     ctrl(&mut a, 'o');
     let end = Instant::now() + Duration::from_secs(10);
-    while !a.cli.text(0).contains(&want("B")) {
-        assert!(Instant::now() < end, "the session got no variables: {}", a.cli.text(0));
+    while !a.terminal_text(0).contains(&want("B")) {
+        assert!(Instant::now() < end, "the session got no variables: {}", a.terminal_text(0));
         a.tick();
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -95,9 +97,7 @@ async fn agent_env_reaches_every_agent() {
     let light = probe(&base.join("claude"));
     let api = Api { path: base.join("claude"), model: "m".into(), effort: None, env: env.vars.clone() };
     assert!(api.usable());
-    let mut asker = Asker::default();
-    asker.ask(&api, Question::Keys(1), "q".into(), None);
-    wait_for(10, || !asker.answers().is_empty());
+    assert_eq!(zendo::agent::api::ask(&api, "q", None).as_deref(), Ok("ok"));
     let lines = std::fs::read_to_string(&light).unwrap();
     assert_eq!(lines.lines().collect::<Vec<_>>(), [want("B"), want("B")], "{lines}");
 
@@ -112,6 +112,13 @@ fn write(path: &Path, text: &str) -> PathBuf {
     path.to_path_buf()
 }
 
+/// Write the state of `a` as the runtime writes it: `.zendo/db.json` of the repository.
+fn save(a: &App, root: &Path) {
+    let dir = zendo::setup::state::dir(root);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("db.json"), a.state.text()).unwrap();
+}
+
 // PROFILE-4, PROFILE-6: `threads are kept per profile`: the thread of a profile resumes only with
 // that profile, and a thread that zendo recorded before profiles is the thread without one.
 #[test]
@@ -120,12 +127,14 @@ fn threads_are_kept_per_profile() {
     let key = session_key(0);
     let with = |profile: Option<&str>| app_in(&root, AgentEnv { profile: profile.map(str::to_string), ..Default::default() });
     let mut old = with(None);
-    old.state.set_session(&old.cfg.threads_key(), &key, "before-profiles".into());
-    old.state.save(&root);
+    let threads = old.cfg.threads_key();
+    old.state.set_session(&threads, &key, "before-profiles".into());
+    save(&old, &root);
     let mut work = with(Some("work"));
     assert_eq!(work.state.session(&work.cfg.threads_key(), &key), None, "the thread without a profile is not the one of work");
-    work.state.set_session(&work.cfg.threads_key(), &key, "of-work".into());
-    work.state.save(&root);
+    let threads = work.cfg.threads_key();
+    work.state.set_session(&threads, &key, "of-work".into());
+    save(&work, &root);
     let none = with(None);
     assert_eq!(none.state.session(&none.cfg.threads_key(), &key).as_deref(), Some("before-profiles"));
     let work = with(Some("work"));
@@ -143,13 +152,14 @@ async fn a_terminal_shell_gets_the_agent_env() {
     let env = AgentEnv { vars: vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), node_before_ca: Some(Some("--trace".into())), ..Default::default() };
     let mut a = app_in(&root, env);
     a.cli.shell = Some("/bin/sh".into());
-    a.cli.open_shell(0, &root).unwrap();
+    a.cli.open_shell(0, &root);
     let n = zendo::session::shell(0);
     a.cli.write(n, b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r");
+    a.settle();
     let want = format!("got=1:{}:{}:--trace=", std::env::var("ZDOTDIR").unwrap_or_default(), std::env::var("BASH_ENV").unwrap_or_default());
     let end = Instant::now() + Duration::from_secs(10);
-    while !a.cli.text(n).contains(&want) {
-        assert!(Instant::now() < end, "the shell got other variables than {want}: {}", a.cli.text(n));
+    while !a.terminal_text(n).contains(&want) {
+        assert!(Instant::now() < end, "the shell got other variables than {want}: {}", a.terminal_text(n));
         a.tick();
         std::thread::sleep(Duration::from_millis(20));
     }
