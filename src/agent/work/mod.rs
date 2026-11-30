@@ -70,8 +70,8 @@ impl App {
         }
         let rel = self.rel(&v.path);
         // The text of the document as the model has it: the file has it, or gets it with a
-        // write that waits.
-        let text = self.files.body_of(&v.path).unwrap_or_default().to_string();
+        // write that waits. A document that is gone, as after a delete, keeps no visit.
+        let Some(text) = self.files.body_of(&v.path).map(str::to_string) else { return };
         let f = self.state.file(&rel);
         f.visits += 1;
         f.interactions += v.interactions;

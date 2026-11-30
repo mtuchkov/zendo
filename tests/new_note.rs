@@ -114,3 +114,30 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
     assert!(a.state.recent.iter().any(|r| r.path == plan), "the note of this morning keeps its place in the recent files");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// NOTE-7, NOTE-35: a note that the user deleted in zendo leaves no history that holds its
+// name: a new note with its title takes the name, which is free.
+#[tokio::test]
+async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
+    let root = repo("new-note-delete", &[(A, "# A\n\nfirst\n")]);
+    let mut a = app(&root);
+    let mut names = Vec::new();
+    for round in 0..3 {
+        new_note(&mut a, "# Plan", "mine");
+        a.finish_write();
+        a.tick();
+        let path = a.files.current().cloned().unwrap();
+        names.push(path.file_name().unwrap().to_string_lossy().into_owned());
+        assert!(path.exists(), "round {round}: {path:?}");
+        let rel = path.strip_prefix(&root).unwrap().to_path_buf();
+        a.files.ask_file(Some(rel), 'd');
+        key(&mut a, KeyCode::Char('y'));
+        a.tick();
+        assert!(!path.exists(), "the note is deleted");
+        a.look();
+        a.tick();
+    }
+    let plan = format!("{}-plan.md", today());
+    assert_eq!(names, [plan.clone(), plan.clone(), plan], "each new note has the free name");
+    let _ = std::fs::remove_dir_all(&root);
+}
