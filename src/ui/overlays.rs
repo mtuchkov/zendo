@@ -13,7 +13,7 @@ pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
             Span::styled(format!("{:<9}", th.name), Style::new().fg(t.fg)),
             Span::styled(format!("{:<14}", th.blurb), dim),
         ];
-        for c in [th.bg, th.fg, th.acc, th.acc2] {
+        for c in [th.bg, th.fg, th.acc, th.acc2, th.acc3] {
             spans.push(Span::styled("██", Style::new().fg(c)));
             spans.push(Span::raw(" "));
         }
