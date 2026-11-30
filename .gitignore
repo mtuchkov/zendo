@@ -2,6 +2,7 @@
 /.worktrees/
 .zendo/
 
-# Working files of agents: only the folder is in git.
+# Working files of agents: only the folder is in git, and the handoffs of work branches.
 .agents/*
 !.agents/.gitkeep
+!.agents/handoffs/
