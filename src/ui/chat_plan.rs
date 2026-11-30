@@ -66,3 +66,37 @@ fn chat_rows(app: &App, inner: Rect) -> ChatRows {
     let [head, _, body, bg, doc, input, picks] = Layout::vertical(heights).areas(inner);
     ChatRows { head, body, bg, doc, input, picks, in_w, in_h }
 }
+
+/// The rows of the transcript that the screen shows, and the first row of the view.
+pub struct TranscriptPlan {
+    pub rows: crate::app::Rows,
+    /// The rows that wait below the frozen rows (PANES-53).
+    pub new: usize,
+    pub start: usize,
+}
+
+/// The rows of the thread as they are now, at the width `w`.
+pub fn transcript_live(app: &App, t: &Theme, w: usize) -> crate::app::Rows {
+    let (mut lines, blocks, steps, chips) = panel_lines(app, t, w);
+    let dim = Style::new().fg(t.dim);
+    if let Some(down) = app.link.down() {
+        lines.extend(markdown::wrap(vec![Span::styled(format!("{down}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"), Style::new().fg(t.del))], w, "", ""));
+    } else if !app.link.ready() && app.link.running() {
+        lines.push(Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.writer.idle(app.now.instant).as_millis() / 300) as usize % 4]), dim));
+    }
+    crate::app::Rows { lines, blocks, steps, chips }
+}
+
+/// The transcript has the keys: its rows stay, and new output waits below (PANES-51).
+pub fn transcript_holds(app: &App) -> bool {
+    app.threads.transcript().on() && app.focus == Focus::Claude
+}
+
+/// The rows and the first row of the transcript in a view of `h` rows, with no change of the
+/// state: what `update` set at its last correction, and what the agent sent since.
+pub fn transcript_plan(app: &App, t: &Theme, w: usize, h: usize) -> TranscriptPlan {
+    let hold = transcript_holds(app);
+    let (rows, new) = app.threads.peek_rows(&app.key(), w, hold, transcript_live(app, t, w));
+    let start = app.threads.start(rows.lines.len(), h, hold);
+    TranscriptPlan { rows, new, start }
+}

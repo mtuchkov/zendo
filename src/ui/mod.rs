@@ -36,7 +36,7 @@ pub use chip_view::CHIP_DIM;
 use chip_view::*;
 use cli::*;
 use code_pane::*;
-use delta_pane::*;
+pub use delta_pane::*;
 use find::*;
 pub use float::float_rect;
 use float::*;
@@ -51,7 +51,7 @@ use review::*;
 use status::*;
 pub use thread::*;
 pub use write::{WritePlan, WriteRows, write_plan};
-use tree::*;
+pub use tree::*;
 use write::*;
 
 use crate::app::{ALL_KEY, App, Focus, Item, Mode};

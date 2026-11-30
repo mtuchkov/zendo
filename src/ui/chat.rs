@@ -37,21 +37,15 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme
     let pad = w.saturating_sub(left.len() + scope.len());
     f.render_widget(Paragraph::new(Line::from(vec![Span::styled(left, dim.add_modifier(Modifier::BOLD)), Span::raw(" ".repeat(pad)), Span::styled(scope, dim)])), head);
 
-    let (mut lines, blocks, steps, chips) = panel_lines(app, t, w);
-    if let Some(down) = app.link.down() {
-        lines.extend(markdown::wrap(vec![Span::styled(format!("{down}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"), Style::new().fg(t.del))], w, "", ""));
-    } else if !app.link.ready() && app.link.running() {
-        lines.push(Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.writer.idle(app.now.instant).as_millis() / 300) as usize % 4]), dim));
-    }
     fr.regions.push((crate::text::select::Region::Panel, body));
-    // While the transcript has the keys, its rows stay, and new output waits below (PANES-51).
-    let hold = app.threads.transcript().on() && app.focus == Focus::Claude;
-    let (rows, new) = app.threads.view_rows(&app.key(), w, hold, crate::app::Rows { lines, blocks, steps, chips });
-    let total = rows.lines.len();
-    super::thread::draw_transcript(f, app, fr, t, body, rows.lines, w);
-    draw_new_rows(f, t, body, new);
+    // `update` froze the rows while the transcript has the keys, and fitted its scroll; the
+    // draw takes the same rows and the same first row, and changes nothing (LAYOUT-3, VIEW-1).
+    let plan = transcript_plan(app, t, w, body.height as usize);
+    let total = plan.rows.lines.len();
+    super::thread::draw_transcript(f, app, fr, t, body, plan.rows.lines, (w, plan.start));
+    draw_new_rows(f, t, body, plan.new);
     super::background::draw(f, app, fr, t, bg);
-    fr.transcript_chips = transcript_chip_rects(&rows.chips, body, app.threads.view_start(total, body.height as usize));
+    fr.transcript_chips = transcript_chip_rects(&plan.rows.chips, body, plan.start.min(total));
     draw_input(f, app, fr, t, input, (in_h, in_w));
 }
 

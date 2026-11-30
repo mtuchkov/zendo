@@ -37,6 +37,16 @@ impl Freeze {
         self.again = Some(why);
     }
 
+    /// What `view` gives for the same input, with no change of the state: the view of the
+    /// screen draws these rows (VIEW-1).
+    pub(super) fn peek(&self, (key, width): (&str, usize), hold: bool, live: Rows) -> (Rows, usize) {
+        let moved = self.last.as_ref().is_some_and(|(k, w)| k != key || *w != width);
+        match &self.rows {
+            Some(old) if hold && !moved && self.again.is_none() => (old.clone(), live.lines.len().saturating_sub(old.lines.len())),
+            _ => (live, 0),
+        }
+    }
+
     /// The rows to draw of the thread `key` at `width`, and the number of new rows below them.
     /// `hold`: the transcript has the keys or a selection.
     pub(super) fn view(&mut self, (key, width): (&str, usize), hold: bool, live: Rows, tr: &mut Transcript) -> (Rows, usize) {
