@@ -337,6 +337,16 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     assert!(!core.subscriptions().iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree closed: the source stops");
 }
 
+// LAYOUT-4: the size of the terminal comes into the model in a message.
+#[test]
+fn the_size_of_the_terminal_comes_as_a_message() {
+    let (mut core, at, _root) = bare("resize");
+    core.update(Msg::Resize { width: 132, height: 43 }, at);
+    assert_eq!((core.screen.width, core.screen.height), (132, 43));
+    core.update(Msg::Resize { width: 80, height: 24 }, later(at, 10));
+    assert_eq!((core.screen.width, core.screen.height), (80, 24));
+}
+
 /// A fake service of the screens: it records each start and each stop of a source.
 #[derive(Default)]
 struct Screens(Vec<String>);

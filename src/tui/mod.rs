@@ -76,6 +76,10 @@ pub async fn run(
     app.start_tips();
     let (results_tx, mut results) = mpsc::unbounded_channel();
     let mut executor = begin(app, start, results_tx);
+    // The first size of the terminal; each later one comes as an event (LAYOUT-4).
+    if let Ok(size) = term.size() {
+        send(app, &executor, Msg::Resize { width: size.width, height: size.height });
+    }
     // What the notes sync wanted the user to know when the model heard of it last.
     let mut synced: Option<String> = None;
     // A service of the runtime has messages: the find panel has results (ADR 0017).
@@ -206,21 +210,20 @@ fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> E
 /// An input event becomes a message with the time at which the input thread read it: the time
 /// of its actions starts there (RESP-1, MSG-3).
 fn on_input(app: &mut App, executor: &Executor, input: Input) {
-    let Some(msg) = message(input.event) else { return };
-    executor_run(executor, app.update(msg, clock::at(input.read)));
+    executor_run(executor, app.update(message(input.event), clock::at(input.read)));
 }
 
-/// The message of an event of the terminal; none for an event that zendo does not use.
-pub fn message(event: Event) -> Option<Msg> {
-    Some(match event {
+/// The message of an event of the terminal (MSG-1).
+pub fn message(event: Event) -> Msg {
+    match event {
         // A key that goes up ends `m` or `u` held in read mode (FILES-45, FILES-47).
         Event::Key(k) => Msg::Key(k),
         Event::Paste(s) => Msg::Paste(s),
         Event::Mouse(m) => Msg::Mouse(m),
         Event::FocusGained => Msg::Focus(true),
         Event::FocusLost => Msg::Focus(false),
-        _ => return None,
-    })
+        Event::Resize(width, height) => Msg::Resize { width, height },
+    }
 }
 
 /// A message of the runtime itself, with the time of now.
