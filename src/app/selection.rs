@@ -10,11 +10,11 @@ impl App {
 
     /// The selected rows; without a selection, the paragraph under the cursor.
     pub fn selection_rows(&self) -> (usize, usize) {
-        self.reader.selection_rows(self.frame.read_text())
+        self.reader.selection_rows(&self.shown().text)
     }
 
     pub(crate) fn selection_text(&self) -> String {
-        self.reader.selection_text(self.frame.read_text())
+        self.reader.selection_text(&self.shown().text)
     }
 
     /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
@@ -22,7 +22,7 @@ impl App {
     pub(crate) fn find_seed(&self) -> String {
         let text = match self.mode {
             Mode::Write => self.writer.editor().selected_text().unwrap_or_default(),
-            Mode::Read if self.reader.table(self.frame.read_text()).is_some() => self.selection_text(),
+            Mode::Read if self.reader.table(&self.shown().text).is_some() => self.selection_text(),
             Mode::Read => self.read_seed(),
             _ => String::new(),
         };
@@ -31,8 +31,8 @@ impl App {
 
     /// The selected rows of read mode: a new line before a row that starts a source line.
     fn read_seed(&self) -> String {
-        let Some((r1, parts)) = self.reader.selected_rows(self.frame.read_text()) else { return String::new() };
-        let starts: std::collections::HashSet<usize> = self.frame.read_rows().iter().copied().collect();
+        let Some((r1, parts)) = self.reader.selected_rows(&self.shown().text) else { return String::new() };
+        let starts: std::collections::HashSet<usize> = self.shown().rows.iter().copied().collect();
         let sep = |r: usize| if starts.contains(&r) { "\n" } else { " " };
         parts.iter().enumerate().fold(String::new(), |s, (i, p)| if i == 0 { p.clone() } else { s + sep(r1 + i) + p })
     }
@@ -54,10 +54,11 @@ impl App {
         // line with text that is not the title.
         let src: Vec<String> = self.note_text().unwrap_or_default().lines().map(str::to_string).collect();
         let text_at = |i: usize| src.get(i).is_some_and(|l| !(l.trim().is_empty() || (i == 0 && l.starts_with("# "))));
-        let lo = self.frame.read_rows().iter().rposition(|r| *r <= a).unwrap_or(0);
-        let row = self.frame.read_rows().get(lo).copied().unwrap_or(0);
-        let lo = (0..self.frame.read_rows().len()).find(|i| self.frame.read_rows()[*i] == row && text_at(*i)).unwrap_or(lo);
-        let hi = self.frame.read_rows().iter().rposition(|r| *r <= b).unwrap_or(lo);
+        let shown = self.shown();
+        let lo = shown.rows.iter().rposition(|r| *r <= a).unwrap_or(0);
+        let row = shown.rows.get(lo).copied().unwrap_or(0);
+        let lo = (0..shown.rows.len()).find(|i| shown.rows[*i] == row && text_at(*i)).unwrap_or(lo);
+        let hi = shown.rows.iter().rposition(|r| *r <= b).unwrap_or(lo);
         let rel = self.files.current().map(|p| self.rel(p)).unwrap_or_default();
         let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
         format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1)

@@ -29,8 +29,24 @@ impl App {
         if !visible.is_empty() {
             self.keep_focus_in(&visible);
         }
-        let (rows, cols) = crate::ui::layout(self).terminal_size();
+        let lay = crate::ui::layout(self);
+        let (rows, cols) = lay.terminal_size();
         self.cli.resize(rows, cols);
         self.rekey.follow(self.focus, self.mode);
+        // The cursor of the reader stays in the text, and the view follows it, with a margin.
+        if let Some(area) = lay.note_area().filter(|_| self.sized && self.mode != Mode::Write) {
+            let plan = crate::ui::read_plan(self, area);
+            if let Some(shown) = &plan.shown {
+                self.reader.fit(&shown.text, usize::from(plan.col.height));
+            }
+        }
+    }
+
+    /// The read view of the open document as the screen has it now: its rows for the keys and
+    /// the mouse. While the note pane does not show, the rows are the ones of the main area.
+    pub(crate) fn shown(&self) -> std::rc::Rc<crate::ui::ReadRows> {
+        let lay = crate::ui::layout(self);
+        let area = lay.note_area().unwrap_or_else(|| lay.main());
+        crate::ui::read_plan(self, area).shown.unwrap_or_default()
     }
 }

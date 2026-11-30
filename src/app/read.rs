@@ -4,13 +4,13 @@ use super::*;
 impl App {
     /// Move the read cursor by rows; the view follows it, the column stays where it can.
     pub fn move_cursor(&mut self, by: isize) {
-        self.reader.move_rows(self.frame.read_text(), by);
+        self.reader.move_rows(&self.shown().text, by);
         self.interact(1);
     }
 
     /// Move the read cursor by chars, across rows.
     pub(crate) fn move_col(&mut self, by: isize) {
-        self.reader.move_col(self.frame.read_text(), by > 0);
+        self.reader.move_col(&self.shown().text, by > 0);
         self.interact(1);
     }
 
@@ -22,7 +22,7 @@ impl App {
         }
         let before = self.reader.cursor();
         self.read_action(act, page);
-        self.reader.soft_stop(self.frame.read_text(), act, before, self.now.instant);
+        self.reader.soft_stop(&self.shown().text, act, before, self.now.instant);
     }
 
     fn read_action(&mut self, act: &str, page: isize) {
@@ -90,7 +90,7 @@ impl App {
 
     /// The cursor to the start of the next word, or of this or the previous word.
     pub(crate) fn move_word(&mut self, right: bool) {
-        let steps = self.reader.move_word(self.frame.read_text(), right);
+        let steps = self.reader.move_word(&self.shown().text, right);
         self.interact(steps);
     }
 }

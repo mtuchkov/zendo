@@ -217,7 +217,7 @@ impl App {
     fn place_reader(&mut self, dy: usize, dx: usize) {
         self.interact(1);
         let at = self.reader.scroll() + dy;
-        let row = self.frame.read_text().get(at).cloned().unwrap_or_default();
+        let row = self.shown().text.get(at).cloned().unwrap_or_default();
         self.reader.place(at, crate::text::select::col_at(&row, dx));
         self.reader.unselect();
     }

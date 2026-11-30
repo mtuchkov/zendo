@@ -184,6 +184,9 @@ pub struct App {
     /// The size of the terminal, as its last message told (LAYOUT-4).
     #[default(ratatui::layout::Size::new(80, 24))]
     pub screen: ratatui::layout::Size,
+    /// A message told the size of the terminal: before it, `screen` is a size to start with,
+    /// and `update` corrects no scroll for it.
+    pub sized: bool,
     /// The documents and the open one, the file tree, the find panel, the questions about a file.
     pub files: Files,
     pub mode: Mode,

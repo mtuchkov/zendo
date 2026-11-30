@@ -55,7 +55,8 @@ impl App {
     pub(crate) fn cursor_to_editor(&mut self) {
         let src: Vec<String> = self.writer.editor().lines.clone();
         let src: Vec<&str> = src.iter().map(String::as_str).collect();
-        let (line, col) = shown_to_source(self.frame.read_text(), self.frame.read_rows(), &src, self.reader.cursor());
+        let shown = self.shown();
+        let (line, col) = shown_to_source(&shown.text, &shown.rows, &src, self.reader.cursor());
         let e = self.writer.editor_mut();
         e.row = line.min(e.lines.len().saturating_sub(1));
         e.col = col.min(e.lines[e.row].chars().count());

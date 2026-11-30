@@ -36,7 +36,7 @@ impl App {
             Msg::Paste(text) => self.on_paste(text),
             Msg::Mouse(event) => self.on_mouse(event),
             Msg::Focus(focused) => self.on_focus(focused),
-            Msg::Resize { width, height } => self.screen = ratatui::layout::Size::new(width, height),
+            Msg::Resize { width, height } => (self.screen, self.sized) = (ratatui::layout::Size::new(width, height), true),
             Msg::Agent(event) => self.on_agent(event),
             // A timer message: `after` runs what the time changes.
             Msg::Tick => {}
