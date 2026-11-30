@@ -65,6 +65,8 @@ impl App {
     /// A renamed or moved file shows in the tree and the notes list under its new name.
     fn file_moved(&mut self, old: &Path, target: &Path, done: &str) {
         self.keys_moved(old, target);
+        // An editor that holds the document follows the file: its next save goes there.
+        self.writer.moved(old, target);
         self.scan_tree();
         // Show the file under its new name, also when a name filter found it.
         self.files.close_filter();
@@ -82,6 +84,7 @@ impl App {
         }
         self.rename_session_docs(old, target);
         self.rename_recent(&ok, &nk);
+        self.work.visit_moved(old, target);
         // The undo history and the facts of the file follow it: the old name is free.
         if let Some(facts) = self.state.files.remove(&ok) {
             self.state.files.insert(nk.clone(), facts);
