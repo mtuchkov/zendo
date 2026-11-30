@@ -29,11 +29,11 @@ fn git(dir: &Path, args: &[&str]) {
 }
 
 // ENV-4, ENV-7, ENV-8: `envrc is read not run`: zendo takes only the variable lines, puts the
-// values of `$NAME` itself, runs nothing, and names the line that it skipped once.
+// values of `$NAME` itself, runs nothing, and names once the line where it stopped (ENV-9).
 #[test]
 fn envrc_is_read_not_run() {
     let dir = fresh("read");
-    let text = "export A=1\nB='two words'\n# a comment\nC=\"$HOME/c\"\ntouch marker\n\nexport D='$HOME ~'\n";
+    let text = "export A=1\nB='two words'\n# a comment\nC=\"$HOME/c\"\n\nexport D='$HOME ~'\ntouch marker\nexport E=5\n";
     std::fs::write(dir.join(".envrc"), text).unwrap();
     let env = build(&UserConfig::default(), &dir, Some(&dir), None, Path::new("/h"), &env_with(None)).unwrap();
     let get = |k: &str| env.vars.get(k).map(String::as_str);
@@ -41,7 +41,7 @@ fn envrc_is_read_not_run() {
     assert_eq!(env.vars.len(), 4, "{:?}", env.vars);
     assert!(!dir.join("marker").exists(), "zendo ran no line of .envrc");
     assert_eq!(env.problems.len(), 1, "one message: {:?}", env.problems);
-    assert!(env.problems[0].contains(".envrc") && env.problems[0].contains("line 5"), "{:?}", env.problems);
+    assert!(env.problems[0].contains(".envrc") && env.problems[0].contains("stopped at line 7"), "{:?}", env.problems);
 }
 
 // ENV-2: the profile is over `.envrc`, and the variables of `.envrc` that the profile does not set

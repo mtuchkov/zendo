@@ -19,13 +19,20 @@ pub enum Trust {
         user: String,
         #[serde(default, skip_serializing_if = "String::is_empty")]
         since: String,
+        /// The keys that zendo does not know: they stay in the file.
+        #[serde(flatten)]
+        rest: std::collections::BTreeMap<String, toml::Value>,
     },
+    /// An entry that is no record: it trusts nothing, and stays in the file.
+    Other(toml::Value),
 }
 
 impl Trust {
     pub fn dir(&self) -> &str {
-        let (Self::Dir(dir) | Self::Record { dir, .. }) = self;
-        dir
+        match self {
+            Self::Dir(dir) | Self::Record { dir, .. } => dir,
+            Self::Other(_) => "",
+        }
     }
 
     /// The user of the record; empty without one.
@@ -70,11 +77,12 @@ pub struct Command {
 pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd: Command, terminal: Option<Terminal>) -> Result<AgentEnv, String> {
     // The location: the main checkout of the repository, and a worktree outside it; outside a
     // repository, the folder where zendo starts (TRUST-7).
-    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
     let dir = real(dir);
     // The home folder as it is on the disk: it can be a link. Without one, `~` is the start folder.
     let home = who.home.map(real);
-    let who = Owner { home: home.as_deref(), ..who };
+    // Without a home folder, the config file is not the file of a user, so no record is the
+    // record of this user (TRUST-9).
+    let who = Owner { home: home.as_deref(), user: who.user.filter(|_| home.is_some()), ..who };
     let home = home.clone().unwrap_or_else(|| dir.clone());
     let home = home.as_path();
     let (folders, at) = match checkout(&dir) {
@@ -102,10 +110,19 @@ pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd
     Ok(AgentEnv { untrusted: refused, trusted, ..env })
 }
 
+/// `p` as it is on the disk, through its links. For a path that is not there: its nearest folder
+/// that is, as it is on the disk, with the rest of the path.
+fn real(p: &Path) -> PathBuf {
+    let rest = |a: &Path| p.strip_prefix(a).ok().filter(|r| !r.as_os_str().is_empty());
+    let on_disk = |a: &Path| std::fs::canonicalize(a).ok().map(|r| rest(a).map_or(r.clone(), |rest| r.join(rest)));
+    p.ancestors().find_map(on_disk).unwrap_or_else(|| p.to_path_buf())
+}
+
 /// What is wrong with the record `r`: one that is no full path trusts nothing (TRUST-3), and one
 /// without a user belongs to nobody (TRUST-9).
 fn odd(r: &Trust, home: &Path) -> Option<String> {
     let why = match r {
+        Trust::Other(v) => return Some(format!("trusted_dirs: `{v}` is no record, so it trusts no folder")),
         _ if !expand(r.dir(), home).is_absolute() => "is no full path",
         _ if r.user().is_empty() => "has no user",
         _ => return None,
@@ -118,7 +135,7 @@ fn odd(r: &Trust, home: &Path) -> Option<String> {
 fn records<'a>(cfg: &'a UserConfig, home: &Path, user: Option<&str>) -> Vec<(PathBuf, &'a Trust)> {
     let real = |r: &'a Trust| {
         let d = expand(r.dir(), home);
-        d.is_absolute().then(|| (std::fs::canonicalize(&d).unwrap_or(d), r))
+        d.is_absolute().then(|| (self::real(&d), r))
     };
     let own = |r: &&Trust| user.is_some_and(|u| !u.is_empty() && r.user() == u);
     cfg.trusted_dirs.iter().filter(own).filter_map(real).collect()
@@ -146,7 +163,7 @@ fn settle(who: Owner, missing: &[PathBuf], t: Terminal, saves: bool) -> Result<(
     let saved = match who.user.filter(|u| !u.is_empty()) {
         _ if !saves => Err("zendo doctor writes no file".to_string()),
         Some(user) => save(who.config, &kept, user),
-        None => Err("zendo does not know the name of the user (USER is not set)".to_string()),
+        None => Err("zendo does not know the user (USER or HOME is not set)".to_string()),
     };
     let said = saved.err().map(|e| format!("{e}: the answer counts for this run only"));
     let wide = wide.iter().map(|f| format!("{} holds your home folder: zendo does not save its trust, and asks again at the next start", f.display()));
@@ -201,7 +218,7 @@ fn save(path: &Path, folders: &[PathBuf], user: &str) -> Result<(), String> {
     UserConfig::update(path, |c| {
         let dirs: Vec<String> = folders.iter().map(|f| f.display().to_string()).collect();
         let has = |c: &UserConfig, dir: &String| c.trusted_dirs.iter().any(|r| r.dir() == dir && r.user() == user);
-        let new: Vec<Trust> = dirs.into_iter().filter(|d| !has(c, d)).map(|dir| Trust::Record { dir, user: user.to_string(), since: since.clone() }).collect();
+        let new: Vec<Trust> = dirs.into_iter().filter(|d| !has(c, d)).map(|dir| Trust::Record { dir, user: user.to_string(), since: since.clone(), rest: Default::default() }).collect();
         c.trusted_dirs.extend(new);
     })
 }

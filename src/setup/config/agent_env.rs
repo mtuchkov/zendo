@@ -1,7 +1,7 @@
 //! The agent environment (docs/zendo/agent-env.md) and its profiles (docs/zendo/agent-profiles.md):
 //! the variables that zendo gives to each agent that it starts, over the environment of zendo.
 
-use super::envrc::{read_envrc, skipped_problem};
+use super::envrc::{read_envrc, stopped_problem};
 use super::{UserConfig, config_path};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -66,8 +66,8 @@ fn envrc(path: &Path, env: &dyn Fn(&str) -> Option<String>, home: &Path) -> (BTr
         Ok(text) => {
             // `$PWD` is the folder of the file, as when a shell runs the file there (ENV-8).
             let folder = path.parent().map(|p| p.display().to_string());
-            let (vars, skipped) = read_envrc(&text, &|k| if k == "PWD" { folder.clone() } else { env(k) }, home);
-            (vars, skipped_problem(path, &skipped).into_iter().collect())
+            let (vars, stopped) = read_envrc(&text, &|k| if k == "PWD" { folder.clone() } else { env(k) }, home);
+            (vars, stopped_problem(path, stopped).into_iter().collect())
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Default::default(),
         Err(e) => (BTreeMap::new(), vec![format!("cannot read {}: {e}", path.display())]),

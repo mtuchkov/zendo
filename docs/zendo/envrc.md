@@ -1,13 +1,13 @@
 ---
 status: "implemented"
 approved: "2026-11-20"
-revision: "1"
-date: "2026-11-20"
+revision: "2"
+date: "2026-11-30"
 parent: "zendo.md"
 prev: "agent-env.md"
 next: "agent-profiles.md"
-level: "how zendo reads the `.envrc` file: the lines that it takes, the values, the lines that it skips"
-note: "Split from agent-env.md on 2026-11-20, after the code review of the agent environment. ENV-4 and ENV-7 are as the user approved them on 2026-11-20; ENV-8 is the decision of the user of 2026-11-20 in chat; ENV-9 comes from the code review. The user approved the document on 2026-11-20 in chat."
+level: "how zendo reads the `.envrc` file: the lines that it takes, the values, the line where it stops"
+note: "Split from agent-env.md on 2026-11-20, after the code review of the agent environment. ENV-4 and ENV-7 are as the user approved them on 2026-11-20; ENV-8 is the decision of the user of 2026-11-20 in chat; ENV-9 comes from the code review. The user approved the document on 2026-11-20 in chat. Revision 2, the decision of the user on 2026-11-30 in chat, after three code reviews found wrong values behind skipped lines: zendo stops at the first line that is no variable line (ENV-7, ENV-9 changed)."
 ---
 
 # The `.envrc` file
@@ -21,25 +21,27 @@ script. zendo does not run it.
 Design (User, 2026-11-19): zendo reads `.envrc` itself and uses no other program for it. So a
 repository cannot run code through the text of the file.
 
-**Variable lines.** zendo takes only the lines `export NAME=value` and `NAME=value`. A comment
-can follow the value.
+**Variable lines.** zendo takes only the lines `export NAME=value` and `NAME=value`, one
+variable in a line. A comment can follow the value. Empty lines and comment lines can stand
+between them.
 
 **Values.** A value in single quotes counts as it is written. In a value in double quotes or
 without quotes, zendo puts the value of each `$NAME` and `${NAME}` itself: the variable of a line
 above, else the variable of the environment of zendo, else an empty text. `$PWD` is the folder of
 the file, and `~` at the start of a path is the home folder. So the common line
-`export PATH="$HOME/bin:$PATH"` works. A value that needs the shell, as `$(…)`, `${NAME:-x}`,
-`~name` or a text in backquotes, makes the line no variable line. So does a variable that a
-skipped line sets: zendo does not know its value. A value for one command, as
-`NAME=value command`, does not change the variable.
+`export PATH="$HOME/bin:$PATH"` works. A value that needs the shell makes the line no variable
+line: `$(…)`, `${NAME:-x}`, `~name`, a text in backquotes, a list in braces as `a{b,c}`, and a
+variable that the shell sets itself, as `$UID` or `$HOSTNAME`.
 
-**Blocks.** What a line in a block of the shell does depends on the run of the script. zendo
-takes no line of a block: a condition, a loop, a function, a here-document, a list in
-parentheses or a text over several lines, and a line that continues the line before, which ends
-with `\`, `&&`, `||` or `|`.
+**The first other line.** zendo stops at the first line that is not empty, no comment and no
+variable line, and takes no line below it. Such a line is a command of the shell: it can give
+another value to every variable, as `source`, `unset` or a function of `direnv` do, or end the
+script, and a line below it can stand in a condition. zendo cannot know that without a run of
+the file. So the variables for the agents stand at the top of `.envrc`; a variable that cannot
+stand there goes into a [profile](agent-profiles.md).
 
-**Skipped lines.** zendo skips every other line, and shows the numbers of the skipped lines once,
-at its start and in `zendo doctor`. The messages of the start show one after another.
+**The message.** zendo shows the file and the number of the line where it stopped once, at its
+start and in `zendo doctor`. The messages of the start show one after another.
 
 ## Architecturally significant requirements
 
@@ -49,18 +51,19 @@ at its start and in `zendo doctor`. The messages of the start show one after ano
 
 ### Acceptance tests
 
-**`envrc_is_read_not_run`** (unit test; verifies ENV-4, ENV-7, ENV-8)
+**`envrc_is_read_not_run`** (unit test; verifies ENV-4, ENV-7, ENV-8, ENV-9)
 
-- Given a `.envrc` with `export A=1`, `B='two words'`, `C="$HOME/c"`, `D='$HOME ~'`, a comment,
-  and the line `touch marker`.
+- Given a `.envrc` with `export A=1`, `B='two words'`, a comment, `C="$HOME/c"`, `D='$HOME ~'`,
+  then the line `touch marker`, then `export E=5`.
 - When zendo builds the agent environment.
-- Then the environment has `A=1`, `B=two words`, `C` in the home folder and `D` as written, the
-  file `marker` does not exist, and zendo shows once that line 5 of `.envrc` was skipped.
+- Then the environment has `A=1`, `B=two words`, `C` in the home folder and `D` as written, and
+  no `E`; the file `marker` does not exist, and zendo shows once that it stopped at line 7 of
+  `.envrc`.
 
 ## Detailed requirements
 
 | ID    | Pattern    | Requirement | Source |
 | ----- | ---------- | ----------- | ------ |
-| ENV-7 | Unwanted   | If a line of `.envrc` is not empty, not a comment, and not a variable line, then the system shall skip the line and shall show the file and the line number once. | Design |
-| ENV-8 | Ubiquitous | The system shall put into a value of `.envrc` that is not in single quotes the value of each `$NAME` and `${NAME}`, and the home folder for `~` at the start of a path, and shall skip a line whose value needs the shell or a variable that a skipped line sets. | User, 2026-11-20 |
-| ENV-9 | Ubiquitous | The system shall skip each line of `.envrc` that stands in a block of the shell: a condition, a loop, a function, a here-document, a list in parentheses or a text over several lines, and a line that continues the line before. | Design |
+| ENV-7 | Unwanted   | If a line of `.envrc` is not empty, not a comment, and not a variable line, then the system shall take no variable of that line or of a line below it, and shall show the file and the line number once. | User, 2026-11-30 |
+| ENV-8 | Ubiquitous | The system shall put into a value of `.envrc` that is not in single quotes the value of each `$NAME` and `${NAME}`, and the home folder for `~` at the start of a path, and shall not count a line whose value needs the shell as a variable line. | User, 2026-11-20 |
+| ENV-9 | Ubiquitous | The system shall take the variable lines of `.envrc` only above the first line that is not empty, no comment and no variable line. | User, 2026-11-30 |

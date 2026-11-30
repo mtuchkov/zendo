@@ -92,7 +92,7 @@ fn zendo_asks_before_it_trusts() {
 // not. `~` is the home folder.
 #[test]
 fn a_folder_is_trusted_with_the_folders_in_it() {
-    let of = |dir: &str| Trust::Record { dir: dir.into(), user: "u".into(), since: String::new() };
+    let of = |dir: &str| Trust::Record { dir: dir.into(), user: "u".into(), since: String::new(), rest: Default::default() };
     let cfg = UserConfig { trusted_dirs: vec![of("/t/src"), of("~/own")], ..Default::default() };
     let not = |dirs: &[&str]| untrusted(&cfg, &dirs.iter().map(PathBuf::from).collect::<Vec<_>>(), Path::new("/h"), Some("u"));
     assert!(not(&["/t/src", "/t/src/app/.worktrees/4", "/h/own/x"]).is_empty());
@@ -182,9 +182,17 @@ fn the_trust_of_the_home_folder_is_not_saved() {
         assert!(env.is_ok() && said.contains("does not save"), "{said}");
         assert!(!path.exists(), "zendo did not save the trust of {}", dir.display());
     }
-    // Without a home folder, no folder holds it: zendo saves the trust.
-    let (free, _) = run_as(Owner { config: &path, home: None, user: Some("u") }, &t.join("real/dl"), Command { checks: false, saves: true }, Some("y\n"));
-    assert!(free.is_ok() && dirs(&path) == [t.join("real/dl").display().to_string()]);
+    // A home folder that is not there, behind a link: its real folders above are not saved too.
+    let ghost = Owner { config: &path, home: Some(&home.join("ghost")), user: Some("u") };
+    let (env, said) = run_as(ghost, &t.join("real"), Command { checks: false, saves: true }, Some("y\n"));
+    assert!(env.is_ok() && said.contains("does not save") && !path.exists(), "{said}");
+    // Without a home folder, the config file is not the file of a user: no record counts, and
+    // zendo saves none.
+    std::fs::write(&path, record(&t)).unwrap();
+    let nobody = Owner { config: &path, home: None, user: Some("u") };
+    assert!(run_as(nobody, &t.join("real/dl"), Command { checks: false, saves: true }, None).0.is_err(), "a record without a home folder");
+    let (free, said) = run_as(nobody, &t.join("real/dl"), Command { checks: false, saves: true }, Some("y\n"));
+    assert!(free.is_ok() && said.contains("this run") && dirs(&path) == [t.display().to_string()], "{said}");
     std::fs::remove_file(&path).unwrap();
     assert!(at(&home.join("dl/new"), None).0.is_err(), "a folder in the home folder still needs the trust");
     std::fs::write(&path, record(&home)).unwrap();
@@ -262,4 +270,32 @@ fn a_record_without_a_user_trusts_nothing() {
     let outside = Owner { config: &path, home: Some(Path::new("/h")), user: Some("u") };
     assert!(run_as(outside, &other, Command { checks: false, saves: true }, Some("y\n")).0.is_ok());
     assert_eq!(dirs(&path), [t.display().to_string(), other.display().to_string()]);
+}
+
+// TRUST-5, TRUST-9: a new record keeps what the list has: the records of other users, also as
+// `[[trusted_dirs]]` tables, an entry that is no record, and the keys of a record that zendo does
+// not know. An entry that is no record costs only itself, and zendo names it.
+#[test]
+fn a_new_record_keeps_the_list() {
+    let t = fresh("keeps");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let say_yes = || run(&path, &main, false, Some("y\n")).0.is_ok();
+    std::fs::write(&path, "sound = false\n\n[[trusted_dirs]]\ndir = \"/x/y\"\nuser = \"bob\"\n\n[[trusted_dirs]]\ndir = \"/z\"\nuser = \"u\"\nnote = \"keep\"\n").unwrap();
+    let (cfg, problems) = UserConfig::read_from(&path);
+    assert_eq!((cfg.trusted_dirs.len(), problems.len()), (2, 0), "{problems:?}");
+    assert!(say_yes());
+    assert_eq!(dirs(&path), ["/x/y".to_string(), "/z".to_string(), main.display().to_string()]);
+    let after = std::fs::read_to_string(&path).unwrap();
+    assert!(after.contains("keep") && after.contains("bob") && after.contains("sound = false"), "{after}");
+
+    std::fs::write(&path, format!("trusted_dirs = [42, {{ dir = \"{}\", user = \"u\" }}]\n", main.display())).unwrap();
+    let (env, asked) = run(&path, &main, true, None);
+    let env = env.unwrap();
+    assert!(env.untrusted.is_none() && asked.is_empty(), "the record beside the entry counts");
+    assert!(env.problems.iter().any(|p| p.contains("`42`") && p.contains("no record")), "{:?}", env.problems);
+    let other = fresh("keeps-other");
+    assert!(run(&path, &other, false, Some("y\n")).0.is_ok());
+    assert!(std::fs::read_to_string(&path).unwrap().contains("42"), "the entry stays");
+    assert_eq!(dirs(&path), [String::new(), main.display().to_string(), other.display().to_string()]);
 }
