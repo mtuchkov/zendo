@@ -22,9 +22,16 @@ fn repo_root_finds_the_nearest_git_folder() {
 fn repo_root_outside_a_repo_is_the_home_folder() {
     let d = scratch("nogit");
     let start = d.join("a/b");
-    if repo_root(&start, None) == start {
-        assert_eq!(repo_root(&start, Some(Path::new("/home/u"))), Path::new("/home/u"));
+    // No folder above the test folder may have a `.git`: the test fails and names it when one has.
+    if let Some(above) = start.ancestors().find(|p| p.join(".git").exists()) {
+        panic!(
+            "README (outside a repo, zendo uses the home folder) cannot be checked: {} exists, so the test folder {} is inside a repository. \
+             Remove it, or set TMPDIR to a folder outside a repository.",
+            above.join(".git").display(),
+            start.display()
+        );
     }
+    assert_eq!(repo_root(&start, Some(Path::new("/home/u"))), Path::new("/home/u"));
     let _ = std::fs::remove_dir_all(&d);
 }
 

@@ -28,6 +28,17 @@ fn draw_buf(a: &mut App, w: u16, h: u16) -> (Vec<String>, Buffer) {
     (rows, buf)
 }
 
+/// The text inside the chip window, in one line: the rows between its borders, joined. The window
+/// wraps a long message, such as one with a path, so a phrase of it can stand on two rows.
+fn window_text(rows: &[String]) -> String {
+    let cells: Vec<Vec<char>> = rows.iter().map(|r| r.chars().collect()).collect();
+    let top = cells.iter().position(|r| r.contains(&'┌')).expect("a window");
+    let left = cells[top].iter().position(|c| *c == '┌').unwrap();
+    let right = cells[top].iter().position(|c| *c == '┐').unwrap();
+    let inside = cells[top + 1..].iter().take_while(|r| r[left] == '│').map(|r| r[left + 1..right].iter().collect::<String>());
+    inside.collect::<Vec<_>>().join(" ").split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 fn click(a: &mut App, x: u16, y: u16) {
     for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
         a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE });
@@ -180,11 +191,11 @@ async fn a_gone_file_shows_its_error_in_the_chip_window() {
     std::fs::remove_file(root.join(B)).unwrap();
     double_click_chip(&mut a, 0);
     let (rows, _) = draw_buf(&mut a, 160, 30);
-    assert!(rows.iter().any(|r| r.contains("is gone")), "{rows:#?}");
+    assert!(window_text(&rows).contains("is gone"), "{rows:#?}");
     key(&mut a, KeyCode::Esc);
     double_click_chip(&mut a, 1);
     let (rows, _) = draw_buf(&mut a, 160, 30);
-    assert!(rows.iter().any(|r| r.contains("no program for it")), "{rows:#?}");
+    assert!(window_text(&rows).contains("no program for it"), "{rows:#?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -231,24 +242,27 @@ async fn the_open_document_can_stay_out_of_the_question() {
 async fn the_transcript_shows_chips_and_opens_them() {
     let root = repo("chip-transcript", &files());
     let mut a = chat(&root);
+    // The answer of the mock agent holds the path of the note, so its height depends on the length
+    // of the path of the temporary folder: a tall screen keeps the question above it on the screen.
+    const TALL: u16 = 90;
     a.on_paste("first line\nsecond line\n".into());
     ask(&mut a, "why").await;
-    let (rows, _) = draw_buf(&mut a, 160, 30);
+    let (rows, _) = draw_buf(&mut a, 160, TALL);
     let (r, _) = a.frame.transcript_chips().last().cloned().expect("a chip in the transcript");
     let on_screen: String = rows[r.y as usize].chars().skip(r.x as usize).take(r.width as usize).collect();
     assert!(on_screen.contains("first line") || rows[r.y as usize].contains("first line"), "the chip shows its label: {rows:#?}");
     click(&mut a, r.x + 1, r.y);
     click(&mut a, r.x + 1, r.y);
-    let (rows, _) = draw_buf(&mut a, 160, 30);
+    let (rows, _) = draw_buf(&mut a, 160, TALL);
     assert!(rows.iter().any(|r| r.contains("second line")), "the window: {rows:#?}");
     key(&mut a, KeyCode::Esc);
     a.on_agent(zendo::agent::Event::Replay { key: CHAT_KEY.into(), user: true, text: "see ⟦ates/specificat⟧ there".into() });
-    draw_buf(&mut a, 160, 30);
+    draw_buf(&mut a, 160, TALL);
     let n = a.frame.transcript_chips().len();
     let (r, _) = a.frame.transcript_chips()[n - 1].clone();
     click(&mut a, r.x + 1, r.y);
     click(&mut a, r.x + 1, r.y);
-    let (rows, _) = draw_buf(&mut a, 160, 30);
+    let (rows, _) = draw_buf(&mut a, 160, TALL);
     assert!(rows.iter().any(|r| r.contains("does not know")), "{rows:#?}");
     let _ = std::fs::remove_dir_all(&root);
 }

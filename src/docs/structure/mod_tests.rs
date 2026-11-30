@@ -109,7 +109,8 @@ fn a_folder_names_its_template() {
 // STRUCT-14: rules name an entry by its label, so two entries cannot have the same label.
 #[test]
 fn a_label_in_two_entries_is_an_issue() {
-    let root = std::env::temp_dir();
+    // A folder of its own that does not exist: the check reads no folder that other programs share.
+    let root = std::env::temp_dir().join(format!("zendo-structure-labels-{}", std::process::id()));
     let text = "[[entry]]\npath = \"a\"\nlabel = \"Code reviews\"\n[[entry]]\npath = \"b\"\nlabel = \"code reviews\"\n[[entry]]\npath = \"c/*\"\n[[entry]]\npath = \"d/*\"\n";
     let all: Vec<String> = check(text, &root).issues.iter().map(|i| format!("{}: {}", i.at, i.what)).collect();
     assert_eq!(all, vec!["entry 2 (b): the label \"code reviews\" is in another entry".to_string()]);
