@@ -370,3 +370,70 @@ fn a_new_record_changes_nothing_that_was_there() {
     assert!(new.starts_with("# zendo config") && new.trim_end().ends_with('}') || new.trim_end().ends_with(']'), "{new}");
     assert!(new.find("# zendo config") < new.find("trusted_dirs"), "the head comment stands first: {new}");
 }
+
+/// The config file `before` after the user `u` trusts `main` with `y`.
+fn after_yes(path: &Path, main: &Path, before: &[u8]) -> Vec<u8> {
+    std::fs::write(path, before).unwrap();
+    assert!(run(path, main, false, Some("y\n")).0.is_ok());
+    std::fs::read(path).unwrap()
+}
+
+/// `after` is `before` with text put in at two places at most, and no byte gone or moved: after
+/// the bytes that both start with and before the bytes that both end with, the rest of `before`
+/// stands in the rest of `after` in one piece.
+fn only_added(before: &[u8], after: &[u8]) -> bool {
+    let head = before.iter().zip(after).take_while(|(a, b)| a == b).count();
+    let (b, a) = (&before[head..], &after[head..]);
+    let tail = b.iter().rev().zip(a.iter().rev()).take_while(|(x, y)| x == y).count();
+    let (b, a) = (&b[..b.len() - tail], &a[..a.len() - tail]);
+    b.is_empty() || a.windows(b.len()).any(|w| w == b)
+}
+
+// TRUST-5: the forms of a config file where a save of the whole document changed other text: a
+// value over several lines with a line that looks as a table, a byte order mark, mixed line ends,
+// dotted keys that are apart, a comment after the last element, a list without a comma at its end,
+// a file without a line end at its end. The new record is put in as text, at one place; a comma
+// after the element before it is the only other new char.
+#[test]
+fn a_new_record_is_put_in_as_text() {
+    let t = fresh("as-text");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let files: [&str; 16] = [
+        "a.b = \"\"\"\n[x]\n\"\"\"\n[notes]\nmachine = \"m\"\npath = \"/n\"\n",
+        "a.b = [\n  [1],\n  [2],\n]\n[notes]\nmachine = \"m\"\npath = \"/n\"\n",
+        "a.b = '''\n# c\n[[x]]\n'''\n",
+        "\u{feff}[notes]\nmachine = \"m\"\npath = \"/n\"\n",
+        "\u{feff}music = false\n",
+        "\u{feff}trusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\n",
+        "music = false\r\nsound = false\n",
+        "agent = \"\"\"a\nb\"\"\"\r\ntrusted_dirs = []\r\nmusic = false\r\n",
+        "notes.path = \"/n\" # p\nmusic = false\nnotes.machine = \"m\"\n",
+        "trusted_dirs = [\n  { dir = \"/x\", user = \"bob\" }, # last\n]\n",
+        "trusted_dirs = [ # start\n]\n",
+        "trusted_dirs = [\n  # nothing yet\n]\n",
+        "trusted_dirs = [\n  { dir = \"/x\", user = \"bob\" },\n  { dir = \"/y\", user = \"u\" } # last\n]\n",
+        "trusted_dirs = [\n\t{ dir = \"/x\", user = \"bob\" },\n\t{ dir = \"/y\", user = \"u\" }]\nmusic = false",
+        "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\" # b\n# of notes\n[notes]\nmachine = \"m\"\npath = \"/n\"\n\n[[trusted_dirs]]\ndir = \"/y\"\nuser = \"u\"",
+        "# top\n# of profiles\n[profiles.p]\nA = \"\"\"x\r\n# y\"\"\"\n",
+    ];
+    for file in files {
+        let after = after_yes(&path, &main, file.as_bytes());
+        let text = String::from_utf8(after.clone()).unwrap();
+        assert!(only_added(file.as_bytes(), &after), "no byte of the file is gone or moved:\n{file:?}\n{text:?}");
+        let (old, new) = (file.trim_start_matches('\u{feff}').parse::<toml::Table>().unwrap(), text.trim_start_matches('\u{feff}').parse::<toml::Table>().unwrap());
+        let list = |t: &toml::Table| t.get("trusted_dirs").and_then(|v| v.as_array().cloned()).unwrap_or_default();
+        assert_eq!(list(&new)[..list(&old).len()], list(&old)[..], "{text}");
+        assert_eq!(list(&new).len(), list(&old).len() + 1, "{text}");
+        assert_eq!(list(&new).last().and_then(|r| r.get("dir")).and_then(|d| d.as_str()), Some(main.to_str().unwrap()), "{text}");
+        let rest = |t: &toml::Table| t.iter().filter(|(k, _)| *k != "trusted_dirs").map(|(k, v)| (k.clone(), v.clone())).collect::<Vec<_>>();
+        assert_eq!(rest(&new), rest(&old), "the other settings: {text}");
+        let (again, asked) = run(&path, &main, false, None);
+        assert!(again.is_ok() && asked.is_empty(), "zendo reads the record: {text}");
+    }
+    // The comment of an element stays on its line, and the new record has a line of its own.
+    let after = String::from_utf8(after_yes(&path, &main, files[9].as_bytes())).unwrap();
+    assert!(after.starts_with("trusted_dirs = [\n  { dir = \"/x\", user = \"bob\" }, # last\n  { dir = ") && after.ends_with("},\n]\n"), "{after}");
+    let after = String::from_utf8(after_yes(&path, &main, files[12].as_bytes())).unwrap();
+    assert!(after.contains("{ dir = \"/y\", user = \"u\" }, # last\n  { dir = ") && after.ends_with("},\n]\n"), "{after}");
+}

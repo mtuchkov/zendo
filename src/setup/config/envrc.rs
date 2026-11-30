@@ -31,7 +31,7 @@ pub fn read_envrc(text: &str, env: &dyn Fn(&str) -> Option<String>) -> (BTreeMap
         let get = |k: &str| match vars.get(k).cloned().or_else(|| env(k)) {
             _ if of_the_shell(k) => None,
             None if DEFAULTED.contains(&k) => None,
-            // A value that is no text: the caller gives it with the mark of a lost byte.
+            // A value that is no text: the caller gives the mark in its place.
             Some(v) if v.contains(LOST) => None,
             value => Some(value.unwrap_or_default()),
         };
@@ -48,8 +48,8 @@ pub fn read_envrc(text: &str, env: &dyn Fn(&str) -> Option<String>) -> (BTreeMap
 }
 
 const BLANK: [char; 2] = [' ', '\t'];
-/// The char that stands for a byte of a value of the environment that is no text.
-pub(super) const LOST: char = '\u{fffd}';
+/// The mark of a value of the environment that is no text: a char that no value can hold.
+pub(super) const LOST: char = '\0';
 
 /// The message about the line of `.envrc` where zendo stopped, if there is one (ENV-7).
 pub(super) fn stopped_problem(path: &Path, stopped: Option<usize>) -> Option<String> {

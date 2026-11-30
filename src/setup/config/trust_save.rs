@@ -1,101 +1,213 @@
-//! Save a record of the trust (docs/zendo/trust-records.md): zendo adds the record to the list
-//! `trusted_dirs` of the config file in the form that the list has, and changes no other char of
-//! the file (TRUST-5).
+//! Save a record of the trust (docs/zendo/trust-records.md): zendo puts the record into the text
+//! of the config file, in the form that the list `trusted_dirs` has, and changes no other char
+//! of the file (TRUST-5).
 
 use super::trust::Trust;
 use super::{CONFIG_HEAD, UserConfig};
 use std::path::{Path, PathBuf};
-use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, Value};
+use toml_edit::{Document, Item, Table, Value};
 
 const KEY: &str = "trusted_dirs";
+const BOM: char = '\u{feff}';
+
+/// A new record: its folder, its user and its time.
+struct Record<'a>(&'a str, &'a str, &'a str);
+
+impl Record<'_> {
+    fn fields(&self) -> [(&'static str, String); 3] {
+        [("dir", self.0), ("user", self.1), ("since", self.2)].map(|(k, v)| (k, Value::from(v).to_string()))
+    }
+
+    /// `{ dir = "…", user = "…", since = "…" }`
+    fn inline(&self) -> String {
+        format!("{{ {} }}", self.fields().map(|(k, v)| format!("{k} = {v}")).join(", "))
+    }
+
+    /// The lines of a `[[trusted_dirs]]` table.
+    fn table(&self, nl: &str) -> String {
+        format!("[[{KEY}]]{nl}{}", self.fields().map(|(k, v)| format!("{k} = {v}{nl}")).concat())
+    }
+}
 
 /// Add a record of `user` for each of `folders` to `trusted_dirs` in the config file `path`, with
 /// the time of now; all other content stays (TRUST-5, TRUST-9).
 pub(super) fn save(path: &Path, folders: &[PathBuf], user: &str) -> Result<(), String> {
-    let text = match std::fs::read_to_string(path) {
+    let mut text = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
     };
     let unread = || format!("{} has an error, or a trusted_dirs that zendo cannot read whole, so zendo does not change it", path.display());
     let list = UserConfig::load_from(path).trusted_dirs;
-    let mut doc = whole_list(&text, &list).ok_or_else(unread)?;
     let has = |dir: &String| list.iter().any(|r| r.dir() == dir && r.user() == user);
     let new: Vec<String> = folders.iter().map(|f| f.display().to_string()).filter(|d| !has(d)).collect();
+    let since = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    for dir in &new {
+        text = with_record(&text, &list_of(&text, &list).ok_or_else(unread)?, &Record(dir, user, &since)).ok_or_else(unread)?;
+    }
     if new.is_empty() {
         return Ok(());
     }
-    let since = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
-    let fields = |dir: &String| [("dir", dir.clone()), ("user", user.to_string()), ("since", since.clone())];
-    let out = match doc.get_mut(KEY) {
-        Some(Item::ArrayOfTables(tables)) => {
-            new.iter().for_each(|d| tables.push(Table::from_iter(fields(d))));
-            doc.to_string()
-        }
-        Some(Item::Value(Value::Array(array))) => {
-            new.iter().for_each(|d| push(array, InlineTable::from_iter(fields(d))));
-            doc.to_string()
-        }
-        Some(_) => return Err(unread()),
-        // A file without settings before its first table, as a new one: the list goes after the
-        // comments at its top. Else it goes after the last setting there.
-        None => with_new_list(&text, doc, Array::from_iter(new.iter().map(|d| InlineTable::from_iter(fields(d))))),
-    };
-    // A file with the line ends of Windows keeps them in the new lines.
-    let crlf = text.contains("\r\n") && !text.replace("\r\n", "").contains('\n');
-    let out = if crlf { out.replace("\r\n", "\n").replace('\n', "\r\n") } else { out };
     let write = || {
         path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
-        crate::atomic::write(path, out)
+        crate::atomic::write(path, text)
     };
     write().map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
-/// The file `text` as a document, when zendo read its whole `trusted_dirs` into `list`: a new
-/// record must not take the place of what zendo did not read, as the record of another user. None
-/// for a file with an error, or with a list in a form that zendo does not read.
-fn whole_list(text: &str, list: &[Trust]) -> Option<DocumentMut> {
-    let written = text.parse::<toml::Table>().ok()?.get(KEY).cloned().unwrap_or_else(|| toml::Value::Array(Vec::new()));
-    let read = toml::Value::try_from(list).ok()?;
-    (written == read).then(|| text.parse::<DocumentMut>().ok()).flatten()
+/// The list `trusted_dirs` of the file `text`, when zendo read the whole of it into `read`: a new
+/// record must not stand in a list that zendo reads in another way than a TOML reader. None for a
+/// file with an error, or with a list in a form that zendo does not read. After the first new
+/// record, the list of the text is longer than `read`, and the start of it counts.
+fn list_of(text: &str, read: &[Trust]) -> Option<Vec<toml::Value>> {
+    let written = text.trim_start_matches(BOM).parse::<toml::Table>().ok()?.remove(KEY).unwrap_or_else(|| toml::Value::Array(Vec::new()));
+    let written = written.as_array()?.clone();
+    let read = toml::Value::try_from(read).ok()?.as_array()?.clone();
+    written.starts_with(&read).then_some(written)
 }
 
-/// Add `record` to `array` as its elements stand: in a list over several lines, on a line of its
-/// own with the indent of the last element and a comma after it.
-fn push(array: &mut Array, record: InlineTable) {
-    let before = array.iter().last().and_then(|v| v.decor().prefix()).and_then(|p| p.as_str()).unwrap_or("");
-    let lines = before.contains('\n') || array.trailing().as_str().is_some_and(|t| t.contains('\n'));
-    let mut value = Value::InlineTable(record);
-    if lines {
-        let indent = before.rsplit('\n').next().filter(|_| before.contains('\n')).unwrap_or("  ");
-        value.decor_mut().set_prefix(format!("\n{indent}"));
-        array.push_formatted(value);
-        array.set_trailing_comma(true);
-    } else {
-        array.push(value);
+/// `text` with `record` at the end of its list `trusted_dirs`, which holds `list`. None when the
+/// new text is not the old settings with the one new record: zendo then changes nothing.
+fn with_record(text: &str, list: &[toml::Value], record: &Record) -> Option<String> {
+    // The spans of the document count from the first char after a byte order mark.
+    let start = text.len() - text.trim_start_matches(BOM).len();
+    let body = &text[start..];
+    let nl = if body.find('\n').is_some_and(|i| body[..i].ends_with('\r')) { "\r\n" } else { "\n" };
+    let doc = Document::parse(body).ok()?;
+    let mut puts = match doc.get(KEY) {
+        Some(Item::Value(Value::Array(array))) => into_list(body, array, record, nl)?,
+        Some(Item::ArrayOfTables(tables)) => {
+            let last = tables.iter().last()?;
+            let from = ends(last).into_iter().chain(last.span().map(|s| s.end)).max()?;
+            vec![after_line(body, from, nl, &record.table(nl), headers(doc.as_table()).into_iter().filter(|h| *h > from).min())]
+        }
+        Some(_) => return None,
+        None if body.is_empty() => vec![(0, format!("{CONFIG_HEAD}{KEY} = [{}]{nl}", record.inline()))],
+        None => {
+            let line = format!("{KEY} = [{}]{nl}", record.inline());
+            let first = headers(doc.as_table()).into_iter().min();
+            match root_values(doc.as_table()).into_iter().max() {
+                // After the last setting that stands before the first table.
+                Some(end) => vec![(line_end(body, end), with_line_end(body, end, nl, line))],
+                None => vec![new_list(body, first, nl, line)],
+            }
+        }
+    };
+    puts.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    let mut out = body.to_string();
+    puts.iter().for_each(|(at, put)| out.insert_str(*at, put));
+    // The new text is the old settings with one more record, else zendo keeps the old text.
+    let (old, mut new) = (body.parse::<toml::Table>().ok()?, out.parse::<toml::Table>().ok()?);
+    let now = new.remove(KEY)?.as_array()?.clone();
+    let (dir, user) = (toml::Value::from(record.0), toml::Value::from(record.1));
+    let added = now.len() == list.len() + 1 && now.starts_with(list) && now.last().is_some_and(|r| r.get("dir") == Some(&dir) && r.get("user") == Some(&user));
+    let rest = old.iter().filter(|(k, _)| *k != KEY).eq(new.iter());
+    (added && rest).then(|| format!("{}{out}", &text[..start]))
+}
+
+/// Where the record goes into the list `array` of `body`, and the text that goes there. In a list
+/// over several lines the record gets a line of its own before the line of the `]`, so a comment
+/// after the element before it stays with that element; that element gets a comma when it has none.
+fn into_list(body: &str, array: &toml_edit::Array, record: &Record, nl: &str) -> Option<Vec<(usize, String)>> {
+    let span = array.span()?;
+    let close = span.end.checked_sub(1).filter(|c| body[*c..].starts_with(']'))?;
+    let last = array.iter().last().and_then(Value::span);
+    let from = last.as_ref().map_or(span.start + 1, |l| l.end);
+    // The comma after the last element, when it has one: only blanks stand between them.
+    let comma = last.as_ref().and_then(|l| body[l.end..close].find(',').filter(|i| body[l.end..l.end + i].trim().is_empty()).map(|i| l.end + i));
+    let needs_comma = last.as_ref().filter(|_| comma.is_none()).map(|l| (l.end, ",".to_string()));
+    let line = body[..close].rfind('\n').map(|i| i + 1).filter(|l| *l >= from && body[*l..close].trim().is_empty());
+    Some(match line {
+        // The `]` stands on a line of its own.
+        Some(line) => {
+            let indent = last.as_ref().map(|l| &body[body[..l.start].rfind('\n').map_or(0, |i| i + 1)..l.start]).filter(|i| i.trim().is_empty()).unwrap_or("  ");
+            needs_comma.into_iter().chain([(line, format!("{indent}{},{nl}", record.inline()))]).collect()
+        }
+        // A list in one line, or a `]` after the last element.
+        None => match (last, comma) {
+            (None, _) => vec![(span.start + 1, record.inline())],
+            (Some(_), Some(comma)) => vec![(comma + 1, format!(" {}", record.inline()))],
+            (Some(l), None) => vec![(l.end, format!(", {}", record.inline()))],
+        },
+    })
+}
+
+/// The ends of the values of the table `t`, with the values of its dotted keys.
+fn ends(t: &Table) -> Vec<usize> {
+    t.iter().flat_map(|(_, item)| match item {
+        Item::Value(v) => v.span().map(|s| s.end).into_iter().collect(),
+        Item::Table(sub) if sub.is_dotted() => ends(sub),
+        _ => Vec::new(),
+    })
+    .collect()
+}
+
+/// The ends of the settings that stand before the first table header.
+fn root_values(root: &Table) -> Vec<usize> {
+    ends(root)
+}
+
+/// The starts of the table headers of the document.
+fn headers(t: &Table) -> Vec<usize> {
+    let of = |sub: &Table| sub.span().map(|s| s.start).into_iter().chain(headers(sub)).collect::<Vec<_>>();
+    t.iter().flat_map(|(_, item)| match item {
+        Item::Table(sub) if !sub.is_dotted() => of(sub),
+        Item::ArrayOfTables(tables) => tables.iter().flat_map(of).collect(),
+        Item::Table(sub) => headers(sub),
+        _ => Vec::new(),
+    })
+    .collect()
+}
+
+/// The start of the line after the one that holds `at`; the end of the text without one.
+fn line_end(body: &str, at: usize) -> usize {
+    body[at..].find('\n').map_or(body.len(), |i| at + i + 1)
+}
+
+/// `put` for the place after the line of `at`: with a line end before it when that line has none.
+fn with_line_end(body: &str, at: usize, nl: &str, put: String) -> String {
+    if body[at..].contains('\n') { put } else { format!("{nl}{put}") }
+}
+
+/// The start of the comment lines that stand on the table header at `header`, without a line
+/// between them, not before `from`.
+fn above(body: &str, header: usize, from: usize) -> usize {
+    let mut at = body[..header].rfind('\n').map_or(0, |i| i + 1);
+    while at > from {
+        let line = body[..at - 1].rfind('\n').map_or(0, |i| i + 1);
+        if line < from || !body[line..at].trim_start().starts_with('#') {
+            break;
+        }
+        at = line;
+    }
+    at
+}
+
+/// A new table `table` after the line of `from`, the end of the last table of the list: before
+/// the next table header `next` and its comment lines, or at the end of the text.
+fn after_line(body: &str, from: usize, nl: &str, table: &str, next: Option<usize>) -> (usize, String) {
+    let line = line_end(body, from);
+    match next {
+        Some(next) => {
+            let at = above(body, next, line).max(line);
+            let blank = body[..at].ends_with(&format!("{nl}{nl}"));
+            (at, format!("{}{table}{nl}", if blank { "" } else { nl }))
+        }
+        None => (body.len(), format!("{}{nl}{table}", if body.ends_with('\n') { "" } else { nl })),
     }
 }
 
-/// `text` with the new list `array` under the key `trusted_dirs`.
-fn with_new_list(text: &str, mut doc: DocumentMut, array: Array) -> String {
-    let line_end = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    let settings = doc.iter().any(|(_, item)| item.is_value());
-    if settings {
-        doc.insert(KEY, Item::Value(Value::Array(array)));
-        return doc.to_string();
-    }
-    // No setting stands before the first table: the list goes above that table and the comment
-    // lines that stand on it, after the comments at the top of the file.
-    let line = format!("{KEY} = {array}{line_end}");
-    let lines: Vec<(usize, &str)> = text.split_inclusive('\n').map(|l| (l.as_ptr() as usize - text.as_ptr() as usize, l.trim())).collect();
-    let table = lines.iter().position(|(_, l)| l.starts_with('['));
-    let above = |i: usize| lines[..i].iter().rev().take_while(|(_, l)| l.starts_with('#')).count();
-    match table.map(|i| lines[i - above(i)].0) {
-        // A comment at the very top is the head of the file, not the comment of the table.
-        Some(0) | None if text.is_empty() => format!("{CONFIG_HEAD}{line}"),
-        Some(0) => format!("{line}{line_end}{text}"),
-        Some(at) => format!("{}{line}{line_end}{}", &text[..at], &text[at..]),
-        None if text.ends_with('\n') => format!("{text}{line}"),
-        None => format!("{text}{line_end}{line}"),
+/// A new list `line` in a file without a setting before its first table at `first`: above that
+/// table and its comment lines. A comment at the top of the file is the head of the file, so the
+/// list goes after it.
+fn new_list(body: &str, first: Option<usize>, nl: &str, line: String) -> (usize, String) {
+    match first.map(|h| (h, above(body, h, 0))) {
+        Some((header, 0)) => {
+            let at = body[..header].rfind('\n').map_or(0, |i| i + 1);
+            (at, format!("{line}{nl}"))
+        }
+        Some((_, at)) => (at, format!("{line}{nl}")),
+        None if body.ends_with('\n') => (body.len(), line),
+        None => (body.len(), format!("{nl}{line}")),
     }
 }

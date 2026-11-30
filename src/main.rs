@@ -119,7 +119,7 @@ fn board_watch() -> Result<Option<i32>> {
     let Some((session, for_id, timeout)) = zendo::board::watch::parse(rest) else {
         bail!("usage: zendo board watch --session N [--for ID] [--timeout SECONDS]");
     };
-    let dir = zendo::board::default_dir().ok_or_else(|| anyhow::anyhow!("no folder for the board: zendo needs the variable HOME with the full path of your home folder"))?;
+    let dir = zendo::board::default_dir().ok_or_else(|| anyhow::anyhow!("no folder for the board: zendo needs a full path in the variable HOME, or in ZENDO_BOARD_DIR when it is set"))?;
     let repo = zendo::board::repo_of(&std::env::current_dir()?);
     let watch = zendo::board::watch::Watch { journal: zendo::board::Journal::at(dir), repo, session, for_id, timeout, poll: std::time::Duration::from_millis(500) };
     Ok(Some(watch.run(&mut std::io::stdout().lock())?))
