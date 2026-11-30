@@ -39,13 +39,13 @@ fn c_copies_and_x_cuts_the_selection_in_write_mode() {
     let line = a.writer.editor().row;
     shift_right(&mut a, 3);
     key(&mut a, KeyCode::Char('c'));
-    assert_eq!(a.pointer.clip(), Some("The"));
+    assert_eq!(a.clip(), Some("The"));
     assert_eq!(a.writer.editor().lines[line], "The first paragraph.", "copy keeps the text");
     assert!(a.writer.editor().selection().is_none(), "copy ends the selection");
     key(&mut a, KeyCode::Right);
     shift_right(&mut a, 6);
     key(&mut a, KeyCode::Char('x'));
-    assert_eq!(a.pointer.clip(), Some("first "));
+    assert_eq!(a.clip(), Some("first "));
     assert_eq!(a.writer.editor().lines[line], "The paragraph.");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -72,7 +72,7 @@ async fn x_cuts_the_selection_in_the_chat_input() {
         a.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::SHIFT));
     }
     key(&mut a, KeyCode::Char('x'));
-    assert_eq!((a.composer().input().text().as_str(), a.pointer.clip()), ("hello ", Some("world")));
+    assert_eq!((a.composer().input().text().as_str(), a.clip()), ("hello ", Some("world")));
     let _ = std::fs::remove_dir_all(&root);
 }
 

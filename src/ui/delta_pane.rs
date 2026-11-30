@@ -43,7 +43,7 @@ pub fn delta_plan(app: &App, area: Rect) -> DeltaPlan {
     DeltaPlan { inner, head, sub, body, label, shown }
 }
 
-pub(crate) fn draw_delta(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     // A thin rule separates the delta from the pane on its left.
     if area.x > 0 {
         let rule: Vec<Line> = (0..area.height).map(|_| Line::styled("│", Style::new().fg(t.line))).collect();

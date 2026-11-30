@@ -66,7 +66,7 @@ fn a_selection_in_the_transcript_reaches_rows_out_of_view() {
     assert!(top + 10 < first, "the view shows earlier rows: {top} after {first}");
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x, b.y);
     draw(&mut a, 140, 30);
-    let clip = a.pointer.clip().expect("the release copies the selection").to_string();
+    let clip = a.clip().expect("the release copies the selection").to_string();
     assert!(clip.starts_with(&format!("row {top}\n")), "from the row under the pointer: {clip}");
     assert!(clip.ends_with("row 45") && !clip.contains("row 46"), "to the row of the start: {clip}");
     let _ = std::fs::remove_dir_all(&root);

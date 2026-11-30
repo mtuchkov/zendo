@@ -64,19 +64,50 @@ impl App {
         format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1)
     }
 
-    /// What the mouse left after the draw: text for the chat, or a copy for the clipboard, which
-    /// the runtime writes. True when there was some: the screen draws again.
-    pub fn pointer_done(&mut self) -> bool {
-        if let Some(text) = self.pointer.take_to_chat() {
-            self.mouse_to_chat(text);
-            return true;
+    /// A drag moves the end of the selection, until the button is up.
+    pub(crate) fn drag_selection(&mut self, x: u16, y: u16, m: KeyModifiers) {
+        self.pointer.drag(x, y, m);
+        self.drag_rows(x, y);
+    }
+
+    /// The button is up: the selection is final and goes to the clipboard, or with alt to the chat;
+    /// an empty one goes away.
+    pub(crate) fn end_selection(&mut self, m: KeyModifiers) {
+        let Some((region, to_chat)) = self.pointer.release(m) else { return };
+        self.count_selection(region, to_chat);
+        // A selection in the transcript is of its rows, which the model has (PANES-50); the
+        // text of each other selection is what the last frame shows in its cells.
+        match self.pointer.sel() {
+            Some(_) if self.pointer.rows() => {
+                let text = self.threads.transcript().text();
+                self.selected(text, to_chat, true);
+            }
+            Some(selection) => self.out.push(Cmd::ReadScreen(selection)),
+            None => {}
         }
-        let Some(text) = self.pointer.take_clip() else { return false };
+        if region != Region::Panel {
+            self.interact(2);
+        }
+    }
+
+    /// The text of a mouse selection came: with alt it goes to the chat input as a chip
+    /// (PANES-44), else to the clipboard. `rows`: the selection is of rows of the transcript.
+    pub(crate) fn selected(&mut self, text: String, chat: bool, rows: bool) {
+        if chat {
+            self.mouse_to_chat(text);
+        } else if rows || !text.is_empty() {
+            self.pointer.copy(text);
+        }
+    }
+
+    /// The text that a step put on the clipboard goes to the runtime as a command, and the
+    /// status bar says so.
+    pub(crate) fn clip_out(&mut self) {
+        let Some(text) = self.pointer.take_clip() else { return };
         self.out.push(Cmd::Copy(text.clone()));
         let n = text.chars().count();
         self.pointer.copied(text);
         self.flash(format!("copied {n} character{}", if n == 1 { "" } else { "s" }));
-        true
     }
 
     /// Alt and a drag of the mouse: the text goes to the chat input as a chip, with where it comes

@@ -6,20 +6,12 @@ use ratatui::layout::Margin;
 /// The margin of the float on each side of the text column (FLOAT-8).
 const MARGIN: u16 = 4;
 
-pub(crate) fn draw_float(f: &mut Frame, app: &mut App, fr: &mut Cache) {
-    let Some(mut fl) = app.writer.take_float() else { return };
-    // The screen behind, as it was: its own state, without the mouse selection of the float.
-    let aside = app.pointer.set_aside();
-    fl.swap(app);
-    draw_into(f, app, fr);
-    fl.swap(app);
-    app.pointer.bring_back(aside);
+/// The float over the screen behind it, which is drawn already with the state of that screen.
+pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
+    let Some(r) = app.writer.float().map(|float| float.rect) else { return };
     let t = *app.theme();
     let area = f.area();
     dim(f, &t, area);
-    // `update` placed the float over the note pane of the screen behind it (LAYOUT-3).
-    let r = fl.rect;
-    app.writer.set_float(fl);
     fr.regions.clear();
     fr.pane_rects.clear();
     fr.spec_button = None;

@@ -329,7 +329,7 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     assert_eq!(a.reader.col(), "The first ".len(), "two words to the right");
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
-    assert_eq!(a.pointer.clip(), Some("The first p"), "the selection ends on the cursor char");
+    assert_eq!(a.clip(), Some("The first p"), "the selection ends on the cursor char");
     a.open_panel();
     a.focus = Focus::Claude;
     typ(&mut a, "one two");

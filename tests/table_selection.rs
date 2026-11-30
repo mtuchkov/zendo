@@ -32,7 +32,7 @@ fn the_keys_of_read_mode_select_in_a_column() {
     key(&mut a, KeyCode::Char('j'));
     draw(&mut a, 120, 30);
     key(&mut a, KeyCode::Char('y'));
-    let clip = a.pointer.clip().unwrap_or_default().to_string();
+    let clip = a.clip().unwrap_or_default().to_string();
     assert_eq!(clip, "keep it\nmain\nt");
     assert!(!clip.contains("Branch") && !clip.contains('│'), "{clip:?}");
     let _ = std::fs::remove_dir_all(&root);
@@ -50,7 +50,7 @@ fn a_drag_in_a_table_copies_the_column() {
     mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 3, y + 2);
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 3, y + 2);
     draw(&mut a, 120, 30);
-    assert_eq!(a.pointer.clip(), Some("keep it\nmain\nthe"));
+    assert_eq!(a.clip(), Some("keep it\nmain\nthe"));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -66,7 +66,7 @@ fn a_drag_from_before_a_table_goes_line_by_line() {
     mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 6, y + 3);
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 6, y + 3);
     draw(&mut a, 120, 30);
-    let clip = a.pointer.clip().unwrap_or_default().to_string();
+    let clip = a.clip().unwrap_or_default().to_string();
     assert!(clip.starts_with("Before the table.") && clip.contains('┌') && clip.contains("│ Field"), "{clip:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -115,9 +115,7 @@ async fn alt_and_a_drag_put_the_selection_into_the_chat() {
     assert!(bar.contains("alt-release to chat") && bar.contains("ctrl whole lines"), "{bar}");
     mouse_with(&mut a, MouseEventKind::Up(MouseButton::Left), x + 9, y, KeyModifiers::ALT);
     draw(&mut a, 140, 30);
-    let text = a.pointer.take_to_chat().expect("the text for the chat");
-    a.mouse_to_chat(text);
-    assert_eq!(a.pointer.clip(), None, "not on the clipboard");
+    assert_eq!(a.clip(), None, "not on the clipboard");
     let chip = a.composer().chips().last().expect("a chip");
     assert!(chip.label.contains("Before the"), "{}", chip.label);
     let ctx = chip.context.clone().unwrap_or_default();

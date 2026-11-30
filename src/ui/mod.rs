@@ -73,18 +73,23 @@ use unicode_width::UnicodeWidthStr;
 pub const COLUMN: u16 = 76;
 const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
 
-/// Draw the screen. The result is the frame for the mouse and the keys, built from `last`: what a
-/// draw does not show keeps its last value.
-pub fn draw(f: &mut Frame, app: &mut App, last: Cache) -> Cache {
+/// Draw the screen of the model (VIEW-1): the view reads the model and changes nothing. The
+/// result is the frame for the mouse, built from `last`: what a draw does not show keeps its
+/// last value.
+pub fn draw(f: &mut Frame, app: &App, last: Cache) -> Cache {
     let mut fr = last;
     draw_into(f, app, &mut fr);
     fr
 }
 
-fn draw_into(f: &mut Frame, app: &mut App, fr: &mut Cache) {
-    if app.writer.float().is_some() {
-        return draw_float(f, app, fr);
-    }
+/// The float with a new note, over the screen behind it that `draw` drew.
+pub fn draw_over(f: &mut Frame, app: &App, last: Cache) -> Cache {
+    let mut fr = last;
+    draw_float(f, app, &mut fr);
+    fr
+}
+
+fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
     let t = *app.theme();
     // The geometry is the one that `update` corrected the model with (LAYOUT-2).
     let lay = layout(app);
@@ -138,32 +143,16 @@ fn draw_into(f: &mut Frame, app: &mut App, fr: &mut Cache) {
     draw_selection(f, app, &t);
 }
 
-/// The mouse selection on top of the frame; after the release, its text goes to the clipboard.
-fn draw_selection(f: &mut Frame, app: &mut App, t: &Theme) {
-    let Some(sel) = app.pointer.sel() else { return };
-    // A selection in the transcript is one of its rows: the transcript paints it (PANES-50).
-    if app.pointer.rows() {
-        if app.pointer.take_copy_request() {
-            let text = app.threads.transcript().text();
-            if sel.chat { app.pointer.send_to_chat(text) } else { app.pointer.copy(text) }
-        }
-        return;
+/// The mouse selection on top of the frame. A selection in the transcript is one of its rows:
+/// the transcript paints it (PANES-50).
+fn draw_selection(f: &mut Frame, app: &App, t: &Theme) {
+    if let Some(sel) = app.pointer.sel().filter(|_| !app.pointer.rows()) {
+        sel.paint(f.buffer_mut(), t.acc2, t.bg);
     }
-    if app.pointer.take_copy_request() {
-        let text = sel.text(f.buffer_mut());
-        if sel.chat {
-            // After the frame, the text goes to the chat input as a chip (PANES-44).
-            app.pointer.send_to_chat(text);
-            return;
-        } else if !text.is_empty() {
-            app.pointer.copy(text);
-        }
-    }
-    sel.paint(f.buffer_mut(), t.acc2, t.bg);
 }
 
 /// The panes side by side, each in its area of the layout; their edges can be dragged.
-fn draw_panes(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, panes: &[(Focus, Rect)]) {
+fn draw_panes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, panes: &[(Focus, Rect)]) {
     fr.visible = panes.iter().map(|(pane, _)| *pane).collect();
     fr.pane_rects = panes.to_vec();
     for (i, (p, a)) in panes.iter().enumerate() {

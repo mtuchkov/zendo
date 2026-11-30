@@ -91,7 +91,7 @@ pub async fn run(
     let (mut screens_at, mut screened) = (None, ticked);
     loop {
         if std::mem::take(&mut dirty) {
-            dirty = draw(term, app, &executor)?;
+            draw(term, app, &executor)?;
             frame_at = app.frame_wait().map(|wait| tokio::time::Instant::now() + wait);
         }
         if leaves(app, &mut executor, &mut results).await {
@@ -137,21 +137,25 @@ const POLL: Duration = Duration::from_millis(250);
 /// make the loop spin.
 const TIMER_GAP: Duration = Duration::from_millis(20);
 
-/// One frame, and what the draw left. True when the screen has to draw again at once: the mouse
-/// left text for the chat or a copy for the clipboard.
-fn draw(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &Executor) -> Result<bool> {
+/// One frame. The loop keeps its cells: the text of a mouse selection is read from them.
+fn draw(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &Executor) -> Result<()> {
     // The frame has the size of the terminal as it is now: the model hears of a new size
     // before the draw, so that the layout of the model is the layout of the frame (LAYOUT-4).
     if let Some(size) = term.size().ok().filter(|size| *size != app.screen) {
         send(app, executor, Msg::Resize { width: size.width, height: size.height });
     }
-    term.draw(|f| app.draw(f, clock::now()))?;
+    let frame = term.draw(|f| app.draw(f, clock::now()))?.buffer.clone();
+    *last_frame() = Some(frame);
     // The draw ended: the measurements of the actions take its time (RESP-1).
     send(app, executor, Msg::Drawn);
     cursor_shape(app);
-    let again = app.pointer_done();
-    executor_run(executor, app.take_out());
-    Ok(again)
+    Ok(())
+}
+
+/// The cells of the last frame that the loop drew.
+fn last_frame() -> std::sync::MutexGuard<'static, Option<ratatui::buffer::Buffer>> {
+    static LAST: std::sync::Mutex<Option<ratatui::buffer::Buffer>> = std::sync::Mutex::new(None);
+    LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The news of the services that the loop asks: the states of the terminals, and what the notes
@@ -185,7 +189,7 @@ fn on_results(app: &mut App, executor: &Executor, first: Msg, results: &mut mpsc
 fn on_inputs(app: &mut App, executor: &Executor, first: Input, keys: &mut mpsc::UnboundedReceiver<Input>) -> bool {
     on_input(app, executor, first);
     let until = Instant::now() + Duration::from_millis(12);
-    while !app.quit && app.pointer.clip().is_none() && Instant::now() < until {
+    while !app.quit && Instant::now() < until {
         match keys.try_recv() {
             Ok(e) => on_input(app, executor, e),
             Err(_) => break,
@@ -272,6 +276,8 @@ fn executor_run(executor: &Executor, commands: Vec<crate::app::Cmd>) {
                 let mut out = std::io::stdout();
                 let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
             }
+            // The text of a mouse selection is in the cells of the last frame (MOUSE-2).
+            crate::app::Cmd::ReadScreen(selection) => executor.tell(crate::runtime::screen_text(last_frame().as_ref(), &selection)),
             other => executor.run(other),
         }
     }

@@ -79,22 +79,6 @@ impl App {
         true
     }
 
-    /// A drag moves the end of the selection, until the button is up.
-    pub(crate) fn drag_selection(&mut self, x: u16, y: u16, m: KeyModifiers) {
-        self.pointer.drag(x, y, m);
-        self.drag_rows(x, y);
-    }
-
-    /// The button is up: the selection is final and goes to the clipboard, or with alt to the chat;
-    /// an empty one goes away.
-    pub(crate) fn end_selection(&mut self, m: KeyModifiers) {
-        let Some((region, to_chat)) = self.pointer.release(m) else { return };
-        self.count_selection(region, to_chat);
-        if region != Region::Panel {
-            self.interact(2);
-        }
-    }
-
     /// A click: a row of the tree opens, a click in a text starts a selection and moves the focus.
     fn click(&mut self, x: u16, y: u16) {
         self.pointer.clear();

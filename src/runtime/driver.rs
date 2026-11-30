@@ -30,6 +30,8 @@ pub struct Driver {
     board: super::sources::BoardEye,
     /// The sources of the screens of the terminals that show.
     ptys: super::sources::PtySubs,
+    /// What the terminal of the test has: its last frame, and its clipboard.
+    terminal: steps::Terminal,
 }
 
 impl Driver {
@@ -44,7 +46,7 @@ impl Driver {
         let (mut app, first) = App::init(config, &user, at, false);
         app.machine = super::machine();
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default() };
+        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default() };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -95,10 +97,16 @@ impl Driver {
     fn perform(&mut self, commands: Vec<Cmd>, at: At) {
         let mut waiting: VecDeque<Cmd> = commands.into();
         while let Some(command) = waiting.pop_front() {
-            // A test rings no bell and does not change the clipboard of the machine.
-            if matches!(command, Cmd::Ring | Cmd::Copy(_) | Cmd::Escape(_)) {
-                continue;
-            }
+            // A test rings no bell and does not change the clipboard of the machine: the
+            // terminal of the test takes what goes to the terminal.
+            let command = match self.terminal.take(command) {
+                Err(command) => *command,
+                Ok(answer) => {
+                    let commands: Vec<Cmd> = answer.into_iter().flat_map(|msg| self.app.update(msg, at)).collect();
+                    waiting.extend(commands);
+                    continue;
+                }
+            };
             // The facts of the terminals for the quit come at once, not through the inbox.
             if matches!(command, Cmd::Term(crate::app::TermCmd::Tell)) {
                 let told = self.services.tell_terms();
@@ -146,6 +154,7 @@ impl Driver {
         self.app.fit();
         self.settle_at(at);
         self.app.draw(frame, at);
+        self.terminal.frame = Some(frame.buffer_mut().clone());
     }
 
     pub fn on_key(&mut self, key: KeyEvent) {

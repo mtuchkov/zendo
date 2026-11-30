@@ -154,8 +154,8 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
         key(&mut a, KeyCode::Char('k'));
     }
     key(&mut a, KeyCode::Char('y'));
-    assert_eq!(a.pointer.clip(), Some("what is in it"), "no selection: the message");
-    a.pointer.take_clip();
+    assert_eq!(a.clip(), Some("what is in it"), "no selection: the message");
+    a.take_clip();
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
     let row = a.threads.transcript().rows()[a.threads.transcript().cursor().0].clone();
     let at = a.threads.transcript().cursor().0;

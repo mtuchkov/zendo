@@ -78,7 +78,7 @@ pub fn hide_to_fit(mut p: Vec<Focus>, focus: Focus, fits: impl Fn(&[Focus]) -> b
     p
 }
 
-pub(crate) fn draw_left(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(crate) fn draw_left(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     if app.mode == Mode::Write {
         draw_write(f, app, fr, t, area);
     } else {
@@ -91,7 +91,7 @@ pub(crate) fn column(area: Rect, width: u16) -> Rect {
     Rect { x: area.x + (area.width.saturating_sub(w)) / 2, width: w, ..area }
 }
 
-pub(crate) fn draw_top(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let left = match app.mode {
         Mode::Write => match app.writer.path() {
             Some(p) => app.rel(p),
@@ -151,7 +151,7 @@ fn switch(t: &Theme, on: bool) -> Style {
 
 /// The right of the top line: the sessions that blink while their buttons are not on the screen
 /// (ATTN-10), the music button (LOFI-10), and the sound button (ATTN-7). Returns its width.
-fn draw_top_right(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) -> u16 {
+fn draw_top_right(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) -> u16 {
     let chips: Vec<usize> = if fr.session_buttons.is_empty() { app.attention.blinks().collect() } else { Vec::new() };
     let chip = |n: usize| Style::new().fg(t.bg).bg(pulse_bg(app, t, n, if n >= crate::app::SESSIONS { t.fg } else { t.acc2 }));
     let mut pieces: Vec<(String, Style)> = chips.iter().map(|n| (format!(" {} ", titled(app, *n)), chip(*n))).collect();

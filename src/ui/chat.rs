@@ -1,7 +1,7 @@
 //! The chat pane: the thread and the input.
 use super::*;
 
-pub(crate) fn draw_panel(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), area);
     // A thin rule on the left edge separates the panel from the note.
     let places = chat_places(app, area);
@@ -213,7 +213,7 @@ fn agent_style(app: &App, t: &Theme, n: usize) -> Style {
 
 /// The buttons of the agent sessions in one row above the header (CLAUDE-32). Returns the rows
 /// that it takes.
-fn draw_agent_row(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, labels: Vec<String>, row: Rect) -> u16 {
+fn draw_agent_row(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, labels: Vec<String>, row: Rect) -> u16 {
     let mut x = row.x;
     for (n, text) in labels.into_iter().enumerate() {
         let r = Rect { x, width: text.width() as u16, ..row };
@@ -227,7 +227,7 @@ fn draw_agent_row(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, label
 /// The buttons of the agent sessions on the right edge, one under the other, with their keys and
 /// the marks of the states: when the row does not fit (CLAUDE-32, NAMES-8). They take no row of
 /// the chat.
-fn draw_agent_column(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect) -> u16 {
+fn draw_agent_column(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) -> u16 {
     let w = area.width as usize;
     for (y, n) in (0..crate::app::SESSIONS).map(|n| (area.y + 2 + 2 * n as u16, n)).filter(|(y, _)| *y < area.bottom()) {
         let r = Rect { y, height: 1, ..area };
@@ -241,7 +241,7 @@ fn draw_agent_column(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, ar
 /// The buttons of the terminals on the right edge, in the color of the text, and the one in the chat
 /// pane in the accent color: `F5`, then each `[>]`, then `[+]` while a `[>]` is free (TERM-53). Under the agent buttons when they are on the right edge, after a line; else from the top of the
 /// edge (TERM-14, TERM-15).
-fn draw_terminals(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect, under_agents: bool) {
+fn draw_terminals(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect, under_agents: bool) {
     let w = area.width as usize;
     let rule = area.y + 2 + 2 * crate::app::SESSIONS as u16;
     if under_agents && rule < area.bottom() {

@@ -268,7 +268,7 @@ pub fn chip_spans_at(text: &str, offset: usize, base: Style, chip: [Style; 3], h
 
 /// The thread, from the bottom up. While the transcript has the keys, the view follows its cursor,
 /// and the cursor row and the selection show.
-pub(super) fn draw_transcript(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, body: Rect, lines: Vec<Line<'static>>, (w, start): (usize, usize)) {
+pub(super) fn draw_transcript(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, body: Rect, lines: Vec<Line<'static>>, (w, start): (usize, usize)) {
     let h = body.height as usize;
     let on = app.threads.transcript().on() && app.focus == Focus::Claude;
     let tr = app.threads.transcript();
