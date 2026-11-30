@@ -237,22 +237,24 @@ async fn the_transcript_shows_chips_and_opens_them() {
     let mut a = chat(&root);
     a.on_paste("first line\nsecond line\n".into());
     ask(&mut a, "why").await;
-    let (rows, _) = draw_buf(&mut a, 160, 30);
+    // A screen that is high enough for the answer of the agent, whose length follows the path of
+    // the test folder: the question with its chip stays in the view.
+    let (rows, _) = draw_buf(&mut a, 160, 60);
     let (r, _) = a.frame.transcript_chips().last().cloned().expect("a chip in the transcript");
     let on_screen: String = rows[r.y as usize].chars().skip(r.x as usize).take(r.width as usize).collect();
     assert!(on_screen.contains("first line") || rows[r.y as usize].contains("first line"), "the chip shows its label: {rows:#?}");
     click(&mut a, r.x + 1, r.y);
     click(&mut a, r.x + 1, r.y);
-    let (rows, _) = draw_buf(&mut a, 160, 30);
+    let (rows, _) = draw_buf(&mut a, 160, 60);
     assert!(rows.iter().any(|r| r.contains("second line")), "the window: {rows:#?}");
     key(&mut a, KeyCode::Esc);
     a.on_agent(zendo::agent::Event::Replay { key: CHAT_KEY.into(), user: true, text: "see ⟦ates/specificat⟧ there".into() });
-    draw_buf(&mut a, 160, 30);
+    draw_buf(&mut a, 160, 60);
     let n = a.frame.transcript_chips().len();
     let (r, _) = a.frame.transcript_chips()[n - 1].clone();
     click(&mut a, r.x + 1, r.y);
     click(&mut a, r.x + 1, r.y);
-    let (rows, _) = draw_buf(&mut a, 160, 30);
+    let (rows, _) = draw_buf(&mut a, 160, 60);
     assert!(rows.iter().any(|r| r.contains("does not know")), "{rows:#?}");
     let _ = std::fs::remove_dir_all(&root);
 }
