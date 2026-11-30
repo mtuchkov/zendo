@@ -19,6 +19,9 @@ USAGE
                                               font recipe to the agent
   zendo upgrade [--force]                      build the newest main, then run zendo doctor --fix
   zendo keymap                                 print the default keys: start ~/.zendo/keymap.toml from it
+  zendo tea-demo                               a small app that shows the architecture of the zendo book;
+                                              its state: ~/.local/share/zendo/tea-demo/state.toml
+                                              (or under $XDG_DATA_HOME)
   zendo mcp --session N                        the MCP server of zendo session N (zendo starts it)
 
 OPTIONS

@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 /// The files of `src` that write files of zendo itself, with what they write.
-const OWN: [(&str, &str); 13] = [
+const OWN: [(&str, &str); 15] = [
     ("src/atomic.rs", "the atomic write itself"),
     ("src/telemetry/log.rs", "the telemetry log: whole lines appended to the files of this process (ADR 0025)"),
     ("src/app/background.rs", "the log of the background mode"),
@@ -19,6 +19,8 @@ const OWN: [(&str, &str); 13] = [
     ("src/text/clipboard.rs", "a pasted image in the data folder"),
     ("src/board/journal.rs", "the journal of the message board: appends under a lock, compaction through zendo::atomic (ADR 0021)"),
     ("src/bin/", "the mock programs of the tests"),
+    ("src/tea_demo/runtime/safe_file.rs", "the files of the tea demo, in place with a backup (WRITE-8); the demo uses no zendo code (TEA-1)"),
+    ("src/tea_demo/runtime/telemetry.rs", "the telemetry lines of the tea demo"),
 ];
 
 /// The calls that write a file.

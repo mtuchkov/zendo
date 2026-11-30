@@ -10,6 +10,7 @@ pub mod responsiveness;
 pub mod music;
 pub mod session;
 pub mod setup;
+pub mod tea_demo;
 pub mod telemetry;
 pub mod text;
 pub mod tui;

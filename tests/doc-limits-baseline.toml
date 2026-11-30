@@ -1,0 +1,8 @@
+# The gaps that tests/doc_limits.rs finds (AGENTS.md, Documentation). Each number is the exact
+# count: a new gap fails the check, and a closed gap fails it until its number here goes down.
+
+# Documents of docs/zendo and docs/milestones with more than 1,000 words after the front matter.
+documents_over_limit = 17
+
+# Requirement rows whose text does not start with the word of their pattern.
+patterns_wrong = 3
