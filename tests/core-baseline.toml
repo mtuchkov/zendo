@@ -8,10 +8,10 @@
 view_takes_mut_app = 0
 
 # Lines of src/app and src/agent/work that read the last frame (MOUSE-2). Stage 4.
-frame_reads = 35
+frame_reads = 0
 
 # Lines with a key code other than `esc` (KEYMAP-5). Stage 5.
 key_literals = 52
 
 # Methods of `impl App` (COMP-1). Stage 5.
-app_methods = 511
+app_methods = 510

@@ -144,18 +144,29 @@ fn draw(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &Executor)
     if let Some(size) = term.size().ok().filter(|size| *size != app.screen) {
         send(app, executor, Msg::Resize { width: size.width, height: size.height });
     }
-    let frame = term.draw(|f| app.draw(f, clock::now()))?.buffer.clone();
-    *last_frame() = Some(frame);
+    let mut hits = Vec::new();
+    let frame = term.draw(|f| hits = app.draw(f, clock::now()))?.buffer.clone();
+    let mut shown = shown();
+    shown.frame = Some(frame);
+    shown.mouse.show(hits);
+    drop(shown);
     // The draw ended: the measurements of the actions take its time (RESP-1).
     send(app, executor, Msg::Drawn);
     cursor_shape(app);
     Ok(())
 }
 
-/// The cells of the last frame that the loop drew.
-fn last_frame() -> std::sync::MutexGuard<'static, Option<ratatui::buffer::Buffer>> {
-    static LAST: std::sync::Mutex<Option<ratatui::buffer::Buffer>> = std::sync::Mutex::new(None);
-    LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+/// What the terminal shows: the cells of the last frame, and its elements for the mouse.
+#[derive(Default)]
+struct Shown {
+    frame: Option<ratatui::buffer::Buffer>,
+    mouse: crate::runtime::pointer::Mouse,
+}
+
+/// The last frame that the loop drew.
+fn shown() -> std::sync::MutexGuard<'static, Shown> {
+    static SHOWN: std::sync::LazyLock<std::sync::Mutex<Shown>> = std::sync::LazyLock::new(Default::default);
+    SHOWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The news of the services that the loop asks: the states of the terminals, and what the notes
@@ -219,16 +230,18 @@ fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> E
 /// An input event becomes a message with the time at which the input thread read it: the time
 /// of its actions starts there (RESP-1, MSG-3).
 fn on_input(app: &mut App, executor: &Executor, input: Input) {
-    executor_run(executor, app.update(message(input.event), clock::at(input.read)));
+    let msg = message(input.event, &mut shown().mouse);
+    executor_run(executor, app.update(msg, clock::at(input.read)));
 }
 
-/// The message of an event of the terminal (MSG-1).
-pub fn message(event: Event) -> Msg {
+/// The message of an event of the terminal (MSG-1). A mouse event names the elements that the
+/// last frame shows under the pointer (MOUSE-1).
+pub fn message(event: Event, mouse: &mut crate::runtime::pointer::Mouse) -> Msg {
     match event {
         // A key that goes up ends `m` or `u` held in read mode (FILES-45, FILES-47).
         Event::Key(k) => Msg::Key(k),
         Event::Paste(s) => Msg::Paste(s),
-        Event::Mouse(m) => Msg::Mouse(m),
+        Event::Mouse(m) => mouse.message(m),
         Event::FocusGained => Msg::Focus(true),
         Event::FocusLost => Msg::Focus(false),
         Event::Resize(width, height) => Msg::Resize { width, height },
@@ -277,7 +290,10 @@ fn executor_run(executor: &Executor, commands: Vec<crate::app::Cmd>) {
                 let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
             }
             // The text of a mouse selection is in the cells of the last frame (MOUSE-2).
-            crate::app::Cmd::ReadScreen(selection) => executor.tell(crate::runtime::screen_text(last_frame().as_ref(), &selection)),
+            crate::app::Cmd::ReadScreen(selection) => {
+                let shown = shown();
+                executor.tell(crate::runtime::pointer::screen_text(shown.frame.as_ref(), &shown.mouse, &selection));
+            }
             other => executor.run(other),
         }
     }

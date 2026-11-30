@@ -82,8 +82,8 @@ impl App {
     }
 
     /// A click on a font of the open list.
-    pub(super) fn click_font_list(&mut self, x: u16, y: u16) -> bool {
-        let hit = self.frame.font_items().iter().position(|r| r.contains(ratatui::layout::Position::new(x, y)));
+    pub(super) fn click_font_list(&mut self, p: &Pointed) -> bool {
+        let hit = p.find(|t| if let Target::FontItem(i) = t { Some(*i) } else { None });
         hit.inspect(|i| self.set_font(*i)).is_some()
     }
 

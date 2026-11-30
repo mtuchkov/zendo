@@ -72,13 +72,11 @@ impl App {
     }
 
     /// A click while the tip menu is open: on the option or on `[OK]`; other clicks do nothing.
-    pub(super) fn click_tips(&mut self, x: u16, y: u16) {
-        let Some((option, ok)) = self.frame.tip_buttons() else { return };
-        let hit = |r: Rect| r.contains(ratatui::layout::Position::new(x, y));
-        if hit(option) {
-            self.tips.off = !self.tips.off;
-        } else if hit(ok) {
-            self.close_tips();
+    pub(super) fn click_tips(&mut self, p: &Pointed) {
+        match p.find(|t| if let Target::Tip(ok) = t { Some(*ok) } else { None }) {
+            Some(false) => self.tips.off = !self.tips.off,
+            Some(true) => self.close_tips(),
+            None => {}
         }
     }
 

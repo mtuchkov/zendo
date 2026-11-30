@@ -36,7 +36,6 @@ impl App {
             files,
             keys,
             key_help: KeyHelp::new(key_problems, user.keymap.clone()),
-            frame: crate::ui::frame::Frame::sized(20, 70, DEFAULT_WORDS),
             width_default: user.width.unwrap_or(crate::ui::COLUMN).clamp(30, 300),
             attention: Attention::from_config(user),
             bg: Background::default(),

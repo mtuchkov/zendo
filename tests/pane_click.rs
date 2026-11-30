@@ -17,11 +17,11 @@ fn click(a: &mut App, x: u16, y: u16) {
 }
 
 fn pane(a: &App, p: Focus) -> Rect {
-    a.frame.pane_rects().iter().find(|(f, _)| *f == p).map(|(_, r)| *r).expect("the pane is on the screen")
+    a.screen().pane_rects().iter().find(|(f, _)| *f == p).map(|(_, r)| *r).expect("the pane is on the screen")
 }
 
 fn region(a: &App, want: Region) -> Rect {
-    a.frame.regions().iter().find(|(r, _)| *r == want).map(|(_, r)| *r).expect("the region is on the screen")
+    a.screen().regions().iter().find(|(r, _)| *r == want).map(|(_, r)| *r).expect("the region is on the screen")
 }
 
 /// The note, the chat and the tree on the screen, with the focus on the note.

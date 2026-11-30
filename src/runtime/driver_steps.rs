@@ -88,8 +88,10 @@ settled! {
 
 /// The terminal of a test: the cells of its last frame, and the text that zendo copied.
 #[derive(Default)]
-pub(super) struct Terminal {
+pub(in crate::runtime) struct Terminal {
     pub(super) frame: Option<ratatui::buffer::Buffer>,
+    /// The elements of the last frame, for the mouse.
+    pub(in crate::runtime) mouse: crate::runtime::pointer::Mouse,
     copied: Option<String>,
 }
 
@@ -104,7 +106,7 @@ impl Terminal {
                 self.copied = Some(text);
                 Ok(None)
             }
-            Cmd::ReadScreen(selection) => Ok(Some(crate::runtime::screen_text(self.frame.as_ref(), &selection))),
+            Cmd::ReadScreen(selection) => Ok(Some(crate::runtime::pointer::screen_text(self.frame.as_ref(), &self.mouse, &selection))),
             other => Err(Box::new(other)),
         }
     }

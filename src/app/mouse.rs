@@ -2,74 +2,70 @@
 use super::*;
 
 impl App {
-    pub(crate) fn region_at(&self, x: u16, y: u16) -> Option<(Region, Rect)> {
-        self.frame.regions().iter().copied().find(|(_, r)| r.contains(ratatui::layout::Position::new(x, y)))
-    }
-
     /// Mouse: drag selects inside one panel, release copies, the wheel scrolls the panel under it.
-    /// A program in a terminal that takes the mouse gets it first (TERM-43, TERM-44).
-    pub(super) fn mouse_in(&mut self, m: MouseEvent) {
+    /// A program in a terminal that takes the mouse gets it first (TERM-43, TERM-44). The event
+    /// names the elements under the pointer; the core gets no place of the screen (MOUSE-7).
+    pub(super) fn mouse_in(&mut self, p: Pointed) {
         if self.hold.is_some() {
             return;
         }
         // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
         if self.composer().view().is_some() {
-            let by = match m.kind { MouseEventKind::ScrollUp => -1, MouseEventKind::ScrollDown => 1, _ => 0 };
+            let by = match p.kind { MouseEventKind::ScrollUp => -1, MouseEventKind::ScrollDown => 1, _ => 0 };
             return self.composer_mut().scroll_view(by);
         }
-        if !matches!(m.kind, MouseEventKind::Moved) {
+        if !matches!(p.kind, MouseEventKind::Moved) {
             self.work.input_now(self.now.instant);
             self.tab_run.end();
         }
         // The tip menu and the key float take the mouse: only their buttons count (TIPS-3,
         // REKEY-12, REKEY-25, REKEY-29).
         if self.tips.open || self.rekey.float().is_some() {
-            if m.kind == MouseEventKind::Down(MouseButton::Left) {
-                if self.tips.open { self.click_tips(m.column, m.row) } else { self.click_key_float(m.column, m.row) }
+            if p.kind == MouseEventKind::Down(MouseButton::Left) {
+                if self.tips.open { self.click_tips(&p) } else { self.click_key_float(&p) }
             }
             return;
         }
-        if m.kind == MouseEventKind::Down(MouseButton::Left) && self.click_off_panel(m.column, m.row) {
+        if p.kind == MouseEventKind::Down(MouseButton::Left) && self.click_off_panel(&p) {
             return;
         }
         // The float takes the mouse: only what happens over it counts.
-        if let Some(fl) = self.writer.float() {
-            if !fl.rect.contains(ratatui::layout::Position::new(m.column, m.row)) {
+        if self.writer.float().is_some() {
+            if !p.on(&Target::Float) {
                 return;
             }
-        } else if self.mouse_to_program(m) {
+        } else if self.mouse_to_program(&p) {
             return;
         } else if let Some(n) = self.cli.view {
-            return self.mouse_cli(n, m);
+            return self.mouse_cli(n, &p);
         }
-        let (x, y) = (m.column, m.row);
-        match m.kind {
-            MouseEventKind::Down(MouseButton::Left) if self.start_drag(x, y) => {}
-            MouseEventKind::Drag(MouseButton::Left) if self.pointer.grabbed().is_some() => self.drag_to(x),
+        match p.kind {
+            MouseEventKind::Down(MouseButton::Left) if self.start_drag(&p) => {}
+            MouseEventKind::Drag(MouseButton::Left) if self.pointer.grabbed().is_some() => self.drag_to(p.moved.0),
             MouseEventKind::Up(MouseButton::Left) if self.pointer.grabbed().is_some() => {
                 self.pointer.let_go();
                 self.save_state();
             }
             MouseEventKind::Down(MouseButton::Left) => {
-                self.click(x, y);
-                self.pointer.hold(m.modifiers);
+                self.click(&p);
+                self.pointer.hold(p.mods);
             }
-            MouseEventKind::Drag(MouseButton::Left) => self.drag_selection(x, y, m.modifiers),
-            MouseEventKind::Up(MouseButton::Left) => self.end_selection(m.modifiers),
-            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => self.wheel(x, y, m.kind == MouseEventKind::ScrollUp),
+            MouseEventKind::Drag(MouseButton::Left) => self.drag_selection(&p),
+            MouseEventKind::Up(MouseButton::Left) => self.end_selection(p.mods),
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => self.wheel(&p, p.kind == MouseEventKind::ScrollUp),
             _ => {}
         }
     }
 
     /// A click in the tree: a view letter (FILES-73), `[+]` or `[-]`, a row. True when it hit one.
-    fn click_tree(&mut self, hit: &dyn Fn(&Rect) -> bool) -> bool {
-        if let Some(v) = self.frame.view_buttons().iter().find(|(r, _)| hit(r)).map(|(_, v)| *v) {
+    fn click_tree(&mut self, p: &Pointed) -> bool {
+        if let Some(v) = p.find(|t| if let Target::TreeView(v) = t { Some(*v) } else { None }) {
             self.focus = Focus::Tree;
             self.did_by_mouse(crate::keys::Pane::Tree, "view");
             self.show_tree_view(v);
-        } else if let Some(open) = self.frame.tree_fold().iter().find(|(r, _)| hit(r)).map(|(_, o)| *o) {
+        } else if let Some(open) = p.find(|t| if let Target::TreeFold(open) = t { Some(*open) } else { None }) {
             self.fold_all(open);
-        } else if let Some(i) = self.frame.tree_rows().iter().find(|(r, _)| hit(r)).map(|(_, i)| *i) {
+        } else if let Some(i) = p.find(|t| if let Target::TreeRow(i) = t { Some(*i) } else { None }) {
             self.files.select_row(i);
             self.did_by_mouse(crate::keys::Pane::Tree, "preview");
             self.tree_activate(false);
@@ -80,67 +76,50 @@ impl App {
     }
 
     /// A click: a row of the tree opens, a click in a text starts a selection and moves the focus.
-    fn click(&mut self, x: u16, y: u16) {
+    fn click(&mut self, p: &Pointed) {
         self.pointer.clear();
-        let hit = |r: &Rect| r.contains(ratatui::layout::Position::new(x, y));
         if self.music.asking {
-            return self.click_music_question(x, y);
+            return self.click_music_question(p);
         }
         if self.writer.asks_external() {
-            return self.click_external_question(x, y);
+            return self.click_external_question(p);
         }
-        if self.mode == Mode::Theme && self.font_tip.list.is_some() && self.click_font_list(x, y) {
+        if self.mode == Mode::Theme && self.font_tip.list.is_some() && self.click_font_list(p) {
             return;
         }
-        if self.mode == Mode::Theme && self.frame.font_button().is_some_and(|r| hit(&r)) {
+        if self.mode == Mode::Theme && p.on(&Target::FontButton) {
             return self.open_font_list();
         }
-        if self.click_key(x, y) {
+        if self.click_key(p) {
             return;
         }
-        self.focus_pane_at(x, y);
-        if self.frame.music_button().is_some_and(|r| hit(&r)) {
-            return self.toggle_music();
-        }
-        if self.frame.find_regex().is_some_and(|r| hit(&r)) {
-            return if self.mode == Mode::Find { self.toggle_find_regex() } else { self.files.toggle_filter_regex() };
-        }
-        if self.frame.sound_button().is_some_and(|r| hit(&r)) {
-            return self.toggle_sound();
-        }
-        if self.frame.spec_button().is_some_and(|r| hit(&r)) {
-            self.did_by_mouse(crate::keys::Pane::Read, "to_spec");
-            return self.note_to_spec();
-        }
-        if self.frame.upgrade_button().is_some_and(|r| hit(&r)) {
-            self.did_by_mouse(crate::keys::Pane::Read, "upgrade");
-            return self.upgrade();
-        }
-        if self.click_panel_button(&hit) {
+        self.focus_pane_at(p);
+        if self.click_button(p) || self.click_panel_button(p) {
             return;
         }
-        if let Some(label) = self.frame.chip_rects().iter().find(|(r, _)| hit(r)).map(|(_, l)| l.clone()) {
+        if let Some(label) = p.find(|t| if let Target::Chip(label) = t { Some(label.clone()) } else { None }) {
             return self.click_chip(label);
         }
-        if let Some(content) = self.frame.transcript_chips().iter().find(|(r, _)| hit(r)).map(|(_, c)| c.clone()) {
+        if let Some(content) = p.find(|t| if let Target::MessageChip(content) = t { Some(content.clone()) } else { None }) {
             return self.click_message_chip(content);
         }
-        if self.frame.doc_line().is_some_and(|r| hit(&r)) {
+        if p.on(&Target::DocLine) {
             return self.toggle_doc();
         }
-        if self.click_tree(&hit) {
+        if self.click_tree(p) {
             return;
         }
-        let Some((region, rect)) = self.region_at(x, y) else { return };
-        self.pointer.press(Some(Selection::start(region, rect, x, y)));
-        let (dx, dy) = ((x - rect.x) as usize, (y - rect.y) as usize);
+        let Some((region, at)) = p.region() else { return };
+        // The selection is in the cells of its region, whose first cell is (0, 0) (MOUSE-2).
+        self.pointer.press(Some(Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y)));
+        let (dx, dy) = (usize::from(at.x), usize::from(at.y));
         if region == Region::Note && self.click_task(dy, dx) {
             self.pointer.clear();
             return self.interact(1);
         }
         match region {
             Region::Panel if self.focus == Focus::Claude && self.cli.pane.is_none() => {
-                self.click_rows(dy, rect.height as usize, dx);
+                self.click_rows(dy, usize::from(at.height), dx);
                 self.click_step();
             }
             Region::Panel => {}
@@ -149,21 +128,41 @@ impl App {
         }
     }
 
+    /// A button of the top line, of the find panel or of the note. True when the click hit one.
+    fn click_button(&mut self, p: &Pointed) -> bool {
+        if p.on(&Target::Music) {
+            self.toggle_music();
+        } else if p.on(&Target::FindRegex) {
+            if self.mode == Mode::Find { self.toggle_find_regex() } else { self.files.toggle_filter_regex() }
+        } else if p.on(&Target::Sound) {
+            self.toggle_sound();
+        } else if p.on(&Target::Spec) {
+            self.did_by_mouse(crate::keys::Pane::Read, "to_spec");
+            self.note_to_spec();
+        } else if p.on(&Target::Upgrade) {
+            self.did_by_mouse(crate::keys::Pane::Read, "upgrade");
+            self.upgrade();
+        } else {
+            return false;
+        }
+        true
+    }
+
     /// A click off a panel that stands over the screen closes it, as `esc` does: the help, the
     /// find panel, or the float under them (PANES-47). True when the click closed a panel.
     /// A button of the chat panel: a session, a new terminal, the background line (BG-3, BG-8, BG-11), or
     /// the play button of a shell block. True when the click hit one.
-    fn click_panel_button(&mut self, hit: &impl Fn(&Rect) -> bool) -> bool {
-        if let Some(n) = self.frame.session_buttons().iter().find(|(r, _)| hit(r)).map(|(_, n)| *n) {
+    fn click_panel_button(&mut self, p: &Pointed) -> bool {
+        if let Some(n) = p.find(|t| if let Target::Session(n) = t { Some(*n) } else { None }) {
             self.count_session_button(n);
             if n < SESSIONS { self.switch_session(n) } else { self.open_terminal(n - SESSIONS) }
-        } else if self.frame.new_terminal_button().is_some_and(|r| hit(&r)) {
+        } else if p.on(&Target::NewTerminal) {
             self.new_terminal();
-        } else if self.frame.bg_toggle().is_some_and(|r| hit(&r)) {
+        } else if p.on(&Target::BgToggle) {
             self.toggle_background_list();
-        } else if let Some((_, pgid, stop)) = self.frame.bg_buttons().iter().find(|(r, ..)| hit(r)).copied() {
+        } else if let Some((pgid, stop)) = p.find(|t| if let Target::Bg(pgid, stop) = t { Some((*pgid, *stop)) } else { None }) {
             if stop { self.stop_background(pgid) } else { self.show_background(pgid) }
-        } else if let Some(cmd) = self.frame.play_buttons().iter().find(|(r, _)| hit(r)).map(|(_, c)| c.to_string()) {
+        } else if let Some(cmd) = p.find(|t| if let Target::Play(cmd) = t { Some(cmd.clone()) } else { None }) {
             self.did_by_mouse(crate::keys::Pane::Global, "terminal");
             self.put_into_terminal(&cmd, false);
         } else {
@@ -172,13 +171,12 @@ impl App {
         true
     }
 
-    fn click_off_panel(&mut self, x: u16, y: u16) -> bool {
-        let off = |r: Option<Rect>| r.is_some_and(|r| !r.contains(ratatui::layout::Position::new(x, y)));
+    fn click_off_panel(&mut self, p: &Pointed) -> bool {
         match self.mode {
-            Mode::Help if off(self.frame.overlay()) => self.mode = self.back,
-            Mode::Find if off(self.frame.overlay()) => self.close_find(),
+            Mode::Help if !p.on(&Target::Overlay) => self.mode = self.back,
+            Mode::Find if !p.on(&Target::Overlay) => self.close_find(),
             Mode::Help | Mode::Find => return false,
-            _ if off(self.writer.float().map(|fl| fl.rect)) => self.close_float(),
+            _ if self.writer.float().is_some() && !p.on(&Target::Float) => self.close_float(),
             _ => return false,
         }
         true
@@ -186,12 +184,11 @@ impl App {
 
     /// A click in a pane moves the focus there, as `tab` does; in the chat pane the keys go to the
     /// input, and to the transcript only for a click in it (PANES-46).
-    fn focus_pane_at(&mut self, x: u16, y: u16) {
+    fn focus_pane_at(&mut self, p: &Pointed) {
         if !matches!(self.mode, Mode::Read | Mode::Write) {
             return;
         }
-        let under = self.frame.pane_rects().iter().find(|(_, r)| r.contains(ratatui::layout::Position::new(x, y)));
-        if let Some(&(pane, _)) = under {
+        if let Some(pane) = p.find(|t| if let Target::Pane(pane) = t { Some(*pane) } else { None }) {
             self.focus = pane;
             self.threads.transcript_mut().focus(false);
         }
@@ -207,15 +204,15 @@ impl App {
     }
 
     /// The wheel scrolls the pane under the pointer.
-    fn wheel(&mut self, x: u16, y: u16, up: bool) {
+    fn wheel(&mut self, p: &Pointed, up: bool) {
         self.pointer.clear();
         let n = self.pointer.scroll_step(self.now.instant);
         let ni = n as isize;
-        if self.frame.tree_rows().iter().any(|(r, _)| r.contains(ratatui::layout::Position::new(x, y))) {
+        if p.find(|t| matches!(t, Target::TreeRow(_)).then_some(())).is_some() {
             self.files.scroll_tree(up, n);
             return;
         }
-        match self.region_at(x, y).map(|(r, _)| r) {
+        match p.region().map(|(r, _)| r) {
             // The wheel over a terminal in the chat pane scrolls through the lines that left it.
             Some(Region::Panel) if self.cli.pane.is_some() => self.cli.scroll(self.cli.pane.unwrap_or_default(), up),
             Some(Region::Panel) => self.threads.scroll_by(up, n),
@@ -244,10 +241,10 @@ impl App {
         }
     }
 
-    /// Change a pane width by `by` columns, from its width in the last frame.
+    /// Change a pane width by `by` columns, from its width on the screen.
     pub fn resize(&mut self, pane: Focus, by: i32) {
         let Some(key) = App::pane_key(pane) else { return };
-        let now = self.frame.pane_rects().iter().find(|(p, _)| *p == pane).map(|(_, r)| r.width).unwrap_or(40);
+        let now = crate::ui::layout(self).pane(pane).map_or(40, |area| area.width);
         let w = (now as i32 + by).clamp(20, self.max_width(pane) as i32) as u16;
         self.state.widths.insert(key.into(), w);
         self.save_state();
@@ -255,29 +252,30 @@ impl App {
 
     /// The widest a pane can get: the note keeps 50 columns, the other panes keep theirs.
     pub(crate) fn max_width(&self, pane: Focus) -> u16 {
-        let total: u16 = self.frame.pane_rects().iter().map(|(_, r)| r.width).sum();
-        let others: u16 = self.frame.pane_rects().iter().filter(|(p, _)| *p != pane && *p != Focus::Note).map(|(_, r)| r.width).sum();
-        let note = if self.frame.pane_rects().iter().any(|(p, _)| *p == Focus::Note) { 50 } else { 0 };
+        let lay = crate::ui::layout(self);
+        let total: u16 = lay.panes().iter().map(|(_, r)| r.width).sum();
+        let others: u16 = lay.panes().iter().filter(|(p, _)| *p != pane && *p != Focus::Note).map(|(_, r)| r.width).sum();
+        let note = if lay.pane(Focus::Note).is_some() { 50 } else { 0 };
         total.saturating_sub(others + note).max(20)
     }
 
     /// A press on the edge between two panes, or one column beside it, starts a drag; returns true
-    /// when it did (PANES-10).
-    pub(crate) fn start_drag(&mut self, x: u16, y: u16) -> bool {
-        let hit = self.frame.pane_rects().windows(2).find(|w| x.abs_diff(w[1].1.x) <= 1 && y >= w[1].1.y && y < w[1].1.bottom());
-        let Some(&[(left, lr), (right, rr)]) = hit else { return false };
-        // The anchor moves with the grab, so the width changes only as far as the mouse moves.
-        let shift = |a: u16| (a + x).saturating_sub(rr.x);
+    /// when it did (PANES-10). The drag changes the width that the pane has now.
+    pub(crate) fn start_drag(&mut self, p: &Pointed) -> bool {
+        let Some(right) = p.find(|t| if let Target::Edge(pane) = t { Some(*pane) } else { None }) else { return false };
+        let lay = crate::ui::layout(self);
+        let Some(&[(left, lr), (_, rr)]) = lay.panes().windows(2).find(|w| w[1].0 == right) else { return false };
         // The note fills the rest: resize the other pane of the edge.
-        self.pointer.grab(if right == Focus::Note { (left, shift(lr.x), true) } else { (right, shift(rr.right()), false) });
+        self.pointer.grab(if right == Focus::Note { (left, lr.width, true) } else { (right, rr.width, false) });
         true
     }
 
-    pub(crate) fn drag_to(&mut self, x: u16) {
-        let Some((pane, anchor, grows_right)) = self.pointer.grabbed() else { return };
+    /// The pointer is `dx` columns right of the press on the edge.
+    pub(crate) fn drag_to(&mut self, dx: i32) {
+        let Some((pane, width, grows_right)) = self.pointer.grabbed() else { return };
         let Some(key) = App::pane_key(pane) else { return };
-        let w = if grows_right { x.saturating_sub(anchor) } else { anchor.saturating_sub(x) };
+        let w = i32::from(width) + if grows_right { dx } else { -dx };
         let max = self.max_width(pane);
-        self.state.widths.insert(key.into(), w.clamp(20, max));
+        self.state.widths.insert(key.into(), (w.max(0) as u16).clamp(20, max));
     }
 }

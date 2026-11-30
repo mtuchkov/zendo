@@ -184,7 +184,7 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     draw(&mut a, 140, 30);
-    let at = a.frame.read_text().iter().position(|r| r.contains("one")).unwrap();
+    let at = a.shown().text.iter().position(|r| r.contains("one")).unwrap();
     a.reader.to_row(at);
     a.on_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::ALT));
     assert_eq!(a.composer().input().text(), "⟦write here :3⟧ ");
@@ -414,7 +414,7 @@ async fn marks_in_a_pasted_or_added_text_are_escaped() {
     assert!(a.composer().chips().is_empty() && zendo::app::chips::chip_ranges(&a.composer().input().text()).is_empty(), "an escaped mark is no chip");
     a.focus = Focus::Note;
     draw(&mut a, 120, 30);
-    let at = a.frame.read_text().iter().position(|r| r.starts_with("The ")).unwrap();
+    let at = a.shown().text.iter().position(|r| r.starts_with("The ")).unwrap();
     a.reader.to_row(at);
     a.on_key(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::ALT));
     let chip = a.composer().chips().last().cloned().expect("a chip of the line");

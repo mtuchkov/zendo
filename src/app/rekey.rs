@@ -107,9 +107,8 @@ impl Rekey {
 impl App {
     /// A click on a key of the screen: the first makes it a button, the second opens the float
     /// (REKEY-1). True when the click was on a key.
-    pub(super) fn click_key(&mut self, x: u16, y: u16) -> bool {
-        let at = ratatui::layout::Position::new(x, y);
-        let Some(target) = self.frame.key_targets().iter().find(|(r, _)| r.contains(at)).map(|(_, t)| *t) else {
+    pub(super) fn click_key(&mut self, p: &Pointed) -> bool {
+        let Some(target) = p.find(|t| if let Target::Key(target) = t { Some(*target) } else { None }) else {
             self.rekey.button = None;
             return false;
         };
@@ -129,9 +128,8 @@ impl App {
     }
 
     /// A click while the float is open: on a choice, on `[remove]` or on a suggested key.
-    pub(super) fn click_key_float(&mut self, x: u16, y: u16) {
-        let at = ratatui::layout::Position::new(x, y);
-        let Some(b) = self.frame.float_buttons().iter().find(|(r, _)| r.contains(at)).map(|(_, b)| *b) else { return };
+    pub(super) fn click_key_float(&mut self, p: &Pointed) {
+        let Some(b) = p.find(|t| if let Target::KeyFloat(button) = t { Some(*button) } else { None }) else { return };
         match b {
             FloatButton::Choice(c) => self.rekey.float.iter_mut().for_each(|f| f.choice = c),
             FloatButton::Remove => self.remove_key(),

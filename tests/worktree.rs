@@ -124,7 +124,7 @@ async fn the_changed_view_reads_git_off_the_ui_thread() {
     assert!(a.files.tree().scanning(), "git runs away from the UI loop");
     assert!(a.files.tree().files.is_empty(), "{:?}", a.files.tree().files);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
-    term.draw(|f| a.core().draw(f, zendo::runtime::clock::now())).unwrap();
+    term.draw(|f| drop(a.core().draw(f, zendo::runtime::clock::now()))).unwrap();
     let screen: String = term.backend().buffer().content().iter().map(|cell| cell.symbol()).collect();
     assert!(screen.contains("Reading the changes"), "{screen}");
     settle(&mut a);
@@ -715,7 +715,7 @@ fn session_0_cannot_choose_the_worktree_view() {
     a.toggle_tree();
     let screen = draw(&mut a, 120, 30);
     assert!(screen.iter().any(|l| l.starts_with('W')), "W shows: {}", screen.join("\n"));
-    assert!(!a.frame.view_buttons().iter().any(|(_, v)| *v == View::Worktree), "W takes no click");
+    assert!(!a.screen().view_buttons().iter().any(|(_, v)| *v == View::Worktree), "W takes no click");
     a.show_tree_view(View::Text);
     a.focus = Focus::Tree;
     key(&mut a, KeyCode::Char('v'));

@@ -31,7 +31,7 @@ pub struct Driver {
     /// The sources of the screens of the terminals that show.
     ptys: super::sources::PtySubs,
     /// What the terminal of the test has: its last frame, and its clipboard.
-    terminal: steps::Terminal,
+    pub(super) terminal: steps::Terminal,
 }
 
 impl Driver {
@@ -70,7 +70,7 @@ impl Driver {
 
     /// One message with the time of now, and each command that it asks for.
     pub fn send(&mut self, msg: Msg) {
-        let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Mouse(_) | Msg::Focus(_));
+        let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_));
         let read = self.read.take_if(|_| input);
         self.send_at(msg, read.map_or_else(clock::now, clock::at));
     }
@@ -130,7 +130,8 @@ impl Driver {
     /// An event of the terminal that the input thread read at `read`: the time of its actions
     /// starts there (RESP-1), and its message has that time (MSG-3).
     pub fn input(&mut self, event: ratatui::crossterm::event::Event, read: std::time::Instant) {
-        self.send_at(crate::tui::message(event), clock::at(read));
+        let msg = crate::tui::message(event, &mut self.terminal.mouse);
+        self.send_at(msg, clock::at(read));
     }
 
     /// One frame, at the time of now.
@@ -153,7 +154,8 @@ impl Driver {
         // A test can change the model with no message: the corrections of `update` run here.
         self.app.fit();
         self.settle_at(at);
-        self.app.draw(frame, at);
+        let hits = self.app.draw(frame, at);
+        self.terminal.mouse.show(hits);
         self.terminal.frame = Some(frame.buffer_mut().clone());
     }
 
@@ -166,7 +168,8 @@ impl Driver {
     }
 
     pub fn on_mouse(&mut self, event: MouseEvent) {
-        self.send(Msg::Mouse(event));
+        let msg = self.terminal.mouse.message(event);
+        self.send(msg);
     }
 
     pub fn on_focus(&mut self, focused: bool) {
@@ -291,4 +294,4 @@ impl DerefMut for Driver {
 }
 
 #[path = "driver_steps.rs"]
-mod steps;
+pub(super) mod steps;

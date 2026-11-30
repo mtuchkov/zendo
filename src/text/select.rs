@@ -27,7 +27,9 @@ pub fn col_at(row: &str, x: usize) -> usize {
     under.count().min(text.chars().count().saturating_sub(1))
 }
 
-#[derive(Clone, Copy, Debug)]
+/// A mouse selection in one region. The model holds it in the coordinates of its region, whose
+/// first cell is (0, 0); `at` gives it in the coordinates of a frame (MOUSE-2).
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Selection {
     pub region: Region,
     pub rect: Rect,
@@ -43,7 +45,7 @@ pub struct Selection {
 
 impl Selection {
     pub fn start(region: Region, rect: Rect, x: u16, y: u16) -> Self {
-        let p = clamp(rect, x, y);
+        let p = clamp(rect, i32::from(x), i32::from(y));
         Self { region, rect, anchor: p, head: p, done: false, chat: false, free: false }
     }
 
@@ -59,10 +61,19 @@ impl Selection {
         self.free |= m.intersects(KeyModifiers::CONTROL | KeyModifiers::SHIFT);
     }
 
-    pub fn drag(&mut self, x: u16, y: u16) {
+    /// The pointer is at `x`, `y`, which can be outside the region, on each side.
+    pub fn drag(&mut self, x: i32, y: i32) {
         let (cx, cy) = clamp(self.rect, x, y);
         // Left of the panel on a lower row: the selection ends with the row above.
-        self.head = if x < self.rect.x && cy > self.anchor.1 { (self.rect.right().saturating_sub(1), cy - 1) } else { (cx, cy) };
+        self.head = if x < i32::from(self.rect.x) && cy > self.anchor.1 { (self.rect.right().saturating_sub(1), cy - 1) } else { (cx, cy) };
+    }
+
+    /// The same selection where its region starts at `origin`: in the cells of a frame.
+    pub fn at(mut self, origin: Position) -> Self {
+        let shift = |(x, y): (u16, u16)| (x + origin.x, y + origin.y);
+        (self.anchor, self.head) = (shift(self.anchor), shift(self.head));
+        (self.rect.x, self.rect.y) = shift((self.rect.x, self.rect.y));
+        self
     }
 
     pub fn is_empty(&self) -> bool {
@@ -166,8 +177,9 @@ fn screen_row(buf: &Buffer, rect: Rect, y: u16) -> String {
     row
 }
 
-fn clamp(r: Rect, x: u16, y: u16) -> (u16, u16) {
-    (x.clamp(r.x, r.right().saturating_sub(1)), y.clamp(r.y, r.bottom().saturating_sub(1)))
+fn clamp(r: Rect, x: i32, y: i32) -> (u16, u16) {
+    let within = |at: i32, first: u16, end: u16| at.clamp(i32::from(first), i32::from(end.saturating_sub(1)).max(i32::from(first))) as u16;
+    (within(x, r.x, r.right()), within(y, r.y, r.bottom()))
 }
 
 #[cfg(test)]

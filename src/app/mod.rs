@@ -58,6 +58,7 @@ mod say;
 mod spec;
 mod selection;
 mod tab;
+mod target;
 mod tasks;
 mod text_edit;
 mod thread;
@@ -88,6 +89,7 @@ pub use questions::Ask;
 pub use effect::Effect;
 pub use cmd::{Cmd, FileOp, FindCmd, Own, PasteInto, Refusal, Setting, TermCmd, Why};
 pub use sub::Sub;
+pub use target::{Pointed, Target, Under};
 pub use terms::Terminals;
 pub use msg::{At, KeysNow, Msg};
 pub use file_prompt::FilePrompt;
@@ -265,8 +267,6 @@ pub struct App {
     pub tips: tips::Tips,
     /// The mouse: its selection, the pane edge in a drag, and the text that it copies.
     pub pointer: Pointer,
-    /// What the last draw left for the mouse and the keys; `ui` builds it, the app only reads it.
-    pub frame: crate::ui::frame::Frame,
     /// The time of the message that `update` handles; the core reads no clock (MSG-3).
     pub now: At,
     /// What the start waits for: the first documents, the first look at the disk.

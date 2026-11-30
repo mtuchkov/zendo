@@ -107,7 +107,7 @@ async fn one_process_stops_and_the_turn_goes_on() {
     scan_until(&mut a, |a| a.bg.list.len() == 2);
     screen(&mut a);
     let first = a.bg.list[0].pgid;
-    let stop = a.frame.bg_buttons().iter().find(|(_, g, x)| *g == first && *x).map(|(r, ..)| *r).expect("a × for the first process");
+    let stop = a.screen().bg_buttons().iter().find(|(_, g, x)| *g == first && *x).map(|(r, ..)| *r).expect("a × for the first process");
     click(&mut a, stop.x, stop.y);
     scan_until(&mut a, |a| a.bg.list.len() == 1);
     assert_eq!(a.bg.list.len(), 1, "only the first one ended");
@@ -176,14 +176,14 @@ async fn the_mark_opens_the_list_of_all_processes() {
     ask(&mut a, "background 6501 6502").await;
     scan_until(&mut a, |a| a.bg.list.len() == 2);
     assert!(screen(&mut a).contains("⏵ 2 running"));
-    let mark = a.frame.bg_toggle().expect("the mark of the line");
+    let mark = a.screen().bg_toggle().expect("the mark of the line");
     click(&mut a, mark.x, mark.y);
     assert!(a.bg.open);
     let s = screen(&mut a);
     assert!(s.contains("⏷ 2 running"), "{s}");
     assert!(s.contains("sleep 6501") && s.contains("sleep 6502"), "a row for each: {s}");
-    assert_eq!(a.frame.bg_buttons().iter().filter(|(_, _, x)| *x).count(), 2, "a × in each row");
-    let mark = a.frame.bg_toggle().expect("the mark of the list");
+    assert_eq!(a.screen().bg_buttons().iter().filter(|(_, _, x)| *x).count(), 2, "a × in each row");
+    let mark = a.screen().bg_toggle().expect("the mark of the list");
     click(&mut a, mark.x, mark.y);
     assert!(!a.bg.open && screen(&mut a).contains("⏵ 2 running"));
     clean(&["6501", "6502"]);

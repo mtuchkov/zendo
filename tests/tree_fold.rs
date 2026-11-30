@@ -12,7 +12,7 @@ fn files() -> Vec<(&'static str, &'static str)> {
 }
 
 fn click(a: &mut App, open: bool) {
-    let (r, _) = *a.frame.tree_fold().iter().find(|(_, o)| *o == open).expect("the button is on the screen");
+    let (r, _) = *a.screen().tree_fold().iter().find(|(_, o)| *o == open).expect("the button is on the screen");
     a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: r.x + 1, row: r.y, modifiers: KeyModifiers::NONE });
 }
 

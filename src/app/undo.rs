@@ -23,8 +23,8 @@ impl App {
         self.commit_edits();
     }
 
-    pub(crate) fn on_mouse(&mut self, m: MouseEvent) {
-        self.mouse_in(m);
+    pub(crate) fn on_mouse(&mut self, p: Pointed) {
+        self.mouse_in(p);
         self.commit_edits();
     }
 
@@ -87,11 +87,9 @@ impl App {
     }
 
     /// A click while the question is open: on one of its answers.
-    pub(super) fn click_external_question(&mut self, x: u16, y: u16) {
-        let Some((yes, no)) = self.frame.external_answers() else { return };
-        let hit = |r: Rect| r.contains(ratatui::layout::Position::new(x, y));
-        if hit(yes) || hit(no) {
-            self.answer_external(Some(hit(yes)));
+    pub(super) fn click_external_question(&mut self, p: &Pointed) {
+        if let Some(undo_it) = p.find(|t| if let Target::ExternalAnswer(yes) = t { Some(*yes) } else { None }) {
+            self.answer_external(Some(undo_it));
         }
     }
 

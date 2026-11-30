@@ -252,7 +252,7 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     key(&mut a, KeyCode::Enter);
     assert_eq!((a.mode, a.files.current().cloned()), (Mode::Read, Some(root.join("docs/design.md"))));
     draw(&mut a, 140, 40);
-    assert!(a.frame.read_text()[a.reader.row()].contains("coffee"), "the cursor on the match: {}", a.frame.read_text()[a.reader.row()]);
+    assert!(a.shown().text[a.reader.row()].contains("coffee"), "the cursor on the match: {}", a.shown().text[a.reader.row()]);
     let _ = std::fs::remove_dir_all(&root);
 }
 

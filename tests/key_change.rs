@@ -91,7 +91,7 @@ fn esc_does_not_change() {
     assert_eq!(std::fs::read_to_string(root.join("keymap.toml")).unwrap(), before);
     a.mode = zendo::app::Mode::Theme;
     frame(&mut a);
-    assert!(a.frame.key_targets().iter().all(|(_, t)| t.key != key("esc")), "no target for esc");
+    assert!(a.screen().key_targets().iter().all(|(_, t)| t.key != key("esc")), "no target for esc");
 }
 
 /// REKEY-25: `[add]` puts the new key first and keeps the others.

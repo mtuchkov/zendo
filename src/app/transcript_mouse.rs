@@ -12,12 +12,12 @@ impl App {
 
     /// A drag that started in the transcript: the selection grows to the char under the pointer,
     /// or to the top or the bottom row of the view when the pointer is beyond it.
-    pub(crate) fn drag_rows(&mut self, x: u16, y: u16) {
+    pub(crate) fn drag_rows(&mut self) {
         let Some(s) = self.pointer.sel().filter(|_| self.pointer.rows()) else { return };
-        let r = s.rect;
-        let dy = y.saturating_sub(r.y).min(r.height.saturating_sub(1));
+        let (x, y) = self.pointer.at();
+        let dy = y.clamp(0, i32::from(s.rect.height.saturating_sub(1)));
         self.threads.transcript_mut().set_free(s.free);
-        self.threads.drag(dy as usize, r.height as usize, x.saturating_sub(r.x) as usize);
+        self.threads.drag(dy as usize, s.rect.height as usize, x.max(0) as usize);
     }
 
     /// The direction of the edge scroll: up while a drag in the transcript holds the pointer on
@@ -26,8 +26,8 @@ impl App {
         let s = self.pointer.sel().filter(|_| self.pointer.rows() && self.pointer.dragging())?;
         let (_, y) = self.pointer.at();
         match () {
-            _ if y <= s.rect.y => Some(-1),
-            _ if y + 1 >= s.rect.bottom() => Some(1),
+            _ if y <= 0 => Some(-1),
+            _ if y + 1 >= i32::from(s.rect.height) => Some(1),
             _ => None,
         }
     }

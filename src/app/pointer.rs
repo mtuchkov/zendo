@@ -5,7 +5,7 @@ use crate::text::select::{Region, Selection};
 use ratatui::crossterm::event::KeyModifiers;
 use std::time::{Duration, Instant};
 
-/// A pane edge in a drag: the pane, its fixed edge, and whether it grows to the right.
+/// A pane edge in a drag: the pane, its width at the press, and whether it grows to the right.
 pub type Grab = (Focus, u16, bool);
 
 #[derive(Default)]
@@ -14,7 +14,7 @@ pub struct Pointer {
     /// The selection is one of the rows of the chat transcript, not of the screen (PANES-50).
     rows: bool,
     /// The pointer in the last drag, also outside the pane: the edge scroll (PANES-52).
-    at: (u16, u16),
+    at: (i32, i32),
     grab: Option<Grab>,
     /// Text for the clipboard, and for a chip in the chat, until the event loop takes it.
     clip: Option<String>,
@@ -43,8 +43,9 @@ impl Pointer {
         self.rows
     }
 
-    /// The pointer in the last drag.
-    pub fn at(&self) -> (u16, u16) {
+    /// The pointer in the last drag, in the cells of the region of the selection; it can be
+    /// outside the region, on each side.
+    pub fn at(&self) -> (i32, i32) {
         self.at
     }
 
@@ -72,13 +73,14 @@ impl Pointer {
         }
     }
 
-    /// A drag moves the end of the selection, until the button is up.
-    pub fn drag(&mut self, x: u16, y: u16, m: KeyModifiers) {
-        self.at = (x, y);
+    /// A drag moves the end of the selection, until the button is up: the pointer is `moved`
+    /// cells from the press.
+    pub fn drag_by(&mut self, moved: (i32, i32), m: KeyModifiers) {
         self.hold(m);
-        if let Some(s) = self.live() {
-            s.drag(x, y);
-        }
+        let Some(s) = self.live() else { return };
+        let at = (i32::from(s.anchor.0) + moved.0, i32::from(s.anchor.1) + moved.1);
+        s.drag(at.0, at.1);
+        self.at = at;
     }
 
     /// The button is up: the selection is final; an empty one goes away. The result is the

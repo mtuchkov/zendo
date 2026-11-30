@@ -14,6 +14,7 @@ mod field;
 mod find;
 mod float;
 pub mod frame;
+mod hits;
 mod layout;
 mod memo;
 mod overlays;
@@ -73,18 +74,17 @@ use unicode_width::UnicodeWidthStr;
 pub const COLUMN: u16 = 76;
 const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
 
-/// Draw the screen of the model (VIEW-1): the view reads the model and changes nothing. The
-/// result is the frame for the mouse, built from `last`: what a draw does not show keeps its
-/// last value.
-pub fn draw(f: &mut Frame, app: &App, last: Cache) -> Cache {
-    let mut fr = last;
+/// Draw the screen of the model (VIEW-1, VIEW-3): the view reads the model, changes nothing,
+/// and builds the whole frame. The result names the elements of the frame for the mouse.
+pub fn draw(f: &mut Frame, app: &App) -> Cache {
+    let mut fr = Cache::sized(f.area().height.saturating_sub(4) as usize, 70, crate::app::DEFAULT_WORDS);
     draw_into(f, app, &mut fr);
     fr
 }
 
 /// The float with a new note, over the screen behind it that `draw` drew.
-pub fn draw_over(f: &mut Frame, app: &App, last: Cache) -> Cache {
-    let mut fr = last;
+pub fn draw_over(f: &mut Frame, app: &App, behind: Cache) -> Cache {
+    let mut fr = behind;
     draw_float(f, app, &mut fr);
     fr
 }
@@ -99,12 +99,12 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
         Base::Hold => {
             fr.regions.clear();
             draw_hold(f, app, &t, area);
-            return draw_selection(f, app, &t);
+            return draw_selection(f, app, fr, &t);
         }
         Base::Terminal(n) => {
             fr.regions.clear();
             draw_cli(f, app, fr, &t, *n, area);
-            return draw_selection(f, app, &t);
+            return draw_selection(f, app, fr, &t);
         }
         Base::Rows(rows) => rows,
     };
@@ -140,14 +140,16 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
     tips::draw_tips(f, app, fr, &t, area);
     rekey::draw_key_float(f, app, fr, &t, area);
 
-    draw_selection(f, app, &t);
+    draw_selection(f, app, fr, &t);
 }
 
 /// The mouse selection on top of the frame. A selection in the transcript is one of its rows:
 /// the transcript paints it (PANES-50).
-fn draw_selection(f: &mut Frame, app: &App, t: &Theme) {
-    if let Some(sel) = app.pointer.sel().filter(|_| !app.pointer.rows()) {
-        sel.paint(f.buffer_mut(), t.acc2, t.bg);
+pub(super) fn draw_selection(f: &mut Frame, app: &App, fr: &Cache, t: &Theme) {
+    let Some(sel) = app.pointer.sel().filter(|_| !app.pointer.rows()) else { return };
+    // The model has the selection in the cells of its region; the frame knows where the region is.
+    if let Some((_, area)) = fr.regions.iter().find(|(region, _)| *region == sel.region) {
+        sel.at(ratatui::layout::Position::new(area.x, area.y)).paint(f.buffer_mut(), t.acc2, t.bg);
     }
 }
 

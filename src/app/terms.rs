@@ -22,7 +22,7 @@ pub struct Terminals {
     /// The terminal in the chat pane, in place of the transcript (TERM-37).
     pub pane: Option<usize>,
     /// The session whose program got the press of a mouse button: it gets the release too.
-    pub pressed: Option<usize>,
+    pub pressed: Option<(usize, (u16, u16, u16, u16))>,
     /// When zendo asked whether to stop the sessions on quit.
     pub quit_asked: Option<Instant>,
     /// The shell of the terminals; `None`: `$SHELL`, else `/bin/sh`.
