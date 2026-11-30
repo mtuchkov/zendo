@@ -80,20 +80,21 @@ impl App {
 
     /// `S`: ask Claude to split the open document, and keep the altitude.
     pub fn split_document(&mut self) {
-        if self.frame.over_limit().is_none() {
-            self.flash(format!("{} words: within the limit of {}", self.frame.word_count(), self.frame.word_limit()));
+        let (words, limit, over) = self.words();
+        if over.is_none() {
+            self.flash(format!("{words} words: within the limit of {limit}"));
             return;
         }
         let Some(path) = self.files.current().cloned() else { return };
         let rel = self.rel(&path);
-        let ctx = SPLIT_PROMPT.replace("{{FILE}}", &rel).replace("{{WORDS}}", &self.frame.word_count().to_string()).replace("{{LIMIT}}", &self.frame.word_limit().to_string());
+        let ctx = SPLIT_PROMPT.replace("{{FILE}}", &rel).replace("{{WORDS}}", &words.to_string()).replace("{{LIMIT}}", &limit.to_string());
         self.open_panel();
         if !self.threads.shown() {
             return;
         }
         self.composer_mut().set_context(ctx);
         let scope = self.scope();
-        self.ask(format!("Split {rel}: {} words, the limit is {}. Keep the altitude.", self.frame.word_count(), self.frame.word_limit()), scope);
+        self.ask(format!("Split {rel}: {words} words, the limit is {limit}. Keep the altitude."), scope);
     }
 
     /// What the notes sync wants the user to know, if anything.

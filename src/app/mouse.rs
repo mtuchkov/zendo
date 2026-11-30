@@ -234,14 +234,15 @@ impl App {
         match self.region_at(x, y).map(|(r, _)| r) {
             // The wheel over a terminal in the chat pane scrolls through the lines that left it.
             Some(Region::Panel) if self.cli.pane.is_some() => self.cli.scroll(self.cli.pane.unwrap_or_default(), up),
-            Some(Region::Panel) => {
-                self.threads.scroll_by(up, n);
-            }
+            Some(Region::Panel) => self.threads.scroll_by(up, n),
             Some(Region::Delta) => {
                 self.work.scroll_delta(up, n);
                 self.interact(1);
             }
-            Some(Region::Note) if self.mode == Mode::Write => self.writer.editor_mut().vertical(if up { -ni } else { ni }, self.frame.text_width()),
+            Some(Region::Note) if self.mode == Mode::Write => {
+                let width = self.text_width();
+                self.writer.editor_mut().vertical(if up { -ni } else { ni }, width)
+            }
             Some(Region::Note) => {
                 self.reader.wheel(up, n);
                 self.interact(1);

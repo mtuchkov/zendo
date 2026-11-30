@@ -11,16 +11,14 @@ pub(crate) fn draw_float(f: &mut Frame, app: &mut App, fr: &mut Cache) {
     // The screen behind, as it was: its own state, without the mouse selection of the float.
     let aside = app.pointer.set_aside();
     fl.swap(app);
-    fl.swap_rows(fr);
     draw_into(f, app, fr);
     fl.swap(app);
-    fl.swap_rows(fr);
     app.pointer.bring_back(aside);
     let t = *app.theme();
     let area = f.area();
     dim(f, &t, area);
-    let r = float_rect(app, fr, area);
-    fl.rect = r;
+    // `update` placed the float over the note pane of the screen behind it (LAYOUT-3).
+    let r = fl.rect;
     app.writer.set_float(fl);
     fr.regions.clear();
     fr.pane_rects.clear();
@@ -31,12 +29,10 @@ pub(crate) fn draw_float(f: &mut Frame, app: &mut App, fr: &mut Cache) {
     let t = t.on_float();
     f.render_widget(Block::bordered().border_style(Style::new().fg(t.line)).style(Style::new().bg(t.bg).fg(t.fg)), r);
     let inner = r.inner(Margin::new(1, 1));
-    if inner.height < 3 {
-        return;
-    }
+    let Some(text) = float_text_area(r) else { return };
     draw_float_top(f, app, &t, Rect { height: 1, ..inner });
     f.render_widget(Paragraph::new("─".repeat(inner.width as usize)).style(Style::new().fg(t.line)), Rect { y: inner.y + 1, height: 1, ..inner });
-    draw_write(f, app, fr, &t, Rect { y: inner.y + 2, height: inner.height - 2, ..inner });
+    draw_write(f, app, fr, &t, text);
     if app.mode == Mode::Help {
         fr.overlay = Some(draw_help(f, app, fr, &t, area));
     }
@@ -59,10 +55,19 @@ fn dim(f: &mut Frame, t: &Theme, area: Rect) {
 /// The float: the text column and its margins wide, the screen less one row at the top and at the
 /// bottom high, over the note pane; at the center of the screen when the note pane is narrower
 /// (FLOAT-8, FLOAT-9).
-fn float_rect(app: &App, fr: &Cache, area: Rect) -> Rect {
+/// `behind` is the layout of the screen behind the float.
+pub fn float_rect(app: &App, behind: &ScreenLayout) -> Rect {
+    let area = behind.area;
     let w = (app.column_width() + 2 * MARGIN + 2).min(area.width.saturating_sub(2));
-    let over = fr.pane_rects.iter().find(|(p, r)| *p == Focus::Note && r.width >= w).map_or(area, |(_, r)| *r);
+    let over = behind.panes().iter().find(|(p, r)| *p == Focus::Note && r.width >= w).map_or(area, |(_, r)| *r);
     Rect { x: over.x + (over.width - w) / 2, y: area.y + 1, width: w, height: area.height.saturating_sub(2) }
+}
+
+/// The area of the text in a float: under its top line and its rule. None for a float that is
+/// too low for text.
+pub(crate) fn float_text_area(float: Rect) -> Option<Rect> {
+    let inner = float.inner(Margin::new(1, 1));
+    (inner.height >= 3).then(|| Rect { y: inner.y + 2, height: inner.height - 2, ..inner })
 }
 
 /// The top line of the float: the path of the note, or the notes folder and `new note` before the

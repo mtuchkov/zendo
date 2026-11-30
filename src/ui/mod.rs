@@ -36,6 +36,7 @@ use cli::*;
 use code_pane::*;
 use delta_pane::*;
 use find::*;
+pub use float::float_rect;
 use float::*;
 use frame::Frame as Cache;
 pub use layout::*;
@@ -47,6 +48,7 @@ pub use screen::{Base, Body, Rows, ScreenLayout, layout};
 use review::*;
 use status::*;
 pub use thread::*;
+pub use write::{WritePlan, WriteRows, write_plan};
 use tree::*;
 use write::*;
 
