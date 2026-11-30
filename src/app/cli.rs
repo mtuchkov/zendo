@@ -196,14 +196,15 @@ impl App {
     /// True when zendo can quit now. While Claude Code sessions run, the first quit asks, and a
     /// second one within 5 s stops them (SESSIONS-6, SESSIONS-19).
     pub fn settle_quit(&mut self) -> bool {
-        if !self.quit || !self.settle_background_quit() {
-            return false;
-        }
-        // The quit stays asked for until the service told the terminals as they are now.
-        if !self.cli.fresh_for_quit() {
+        // The quit stays asked for until the service told the terminals as they are now. The
+        // background processes get their signal after it, one time.
+        if !self.quit || !self.cli.fresh_for_quit() {
             return false;
         }
         self.cli.quit_decided();
+        if !self.settle_background_quit() {
+            return false;
+        }
         if !self.cli.any_running() {
             return self.quit_now();
         }

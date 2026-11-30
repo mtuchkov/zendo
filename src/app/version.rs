@@ -66,7 +66,15 @@ impl App {
     /// The file of a new note: in the notes folder of the checkout of the session; the notes of a
     /// notes repo outside the repo stay there (FILES-49).
     pub fn new_note_path(&self, title: &str) -> PathBuf {
-        self.files.free_path(&self.session_path(&self.files.store().dir), title, self.now.today())
+        self.files.free_path(&self.session_path(&self.files.store().dir), title, self.now.today(), |path| self.name_known(path))
+    }
+
+    /// zendo has a history for the file `path`: it is the name of a note, also when the lists
+    /// of the model do not have it. Its undo history, its place in the recent files and its
+    /// thread stay with that note: a new note gets a different name (NOTE-35).
+    pub(crate) fn name_known(&self, path: &Path) -> bool {
+        let (rel, state) = (self.rel(path), &self.state);
+        self.logs.get(&rel).is_some() || state.files.contains_key(&rel) || state.recent.iter().any(|r| r.path == rel) || state.session(&self.cfg.agent, &rel).is_some()
     }
 
     /// The open document has no version in the checkout of the session (FILES-40).

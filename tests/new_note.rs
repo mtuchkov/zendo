@@ -61,3 +61,56 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
     assert_eq!(std::fs::read_to_string(root.join(&theirs)).unwrap(), "# Plan\n\nthe plan of this morning\n", "the note of this morning is as it was");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn new_note(a: &mut zendo::runtime::Driver, title: &str, text: &str) {
+    a.start_write(true);
+    a.focus = Focus::Note;
+    typ(a, title);
+    key(a, KeyCode::Enter);
+    typ(a, text);
+}
+
+// NOTE-35: a note of an earlier run has an undo history and a place in the recent files, and the
+// model does not list it (it is a note of a worktree). A new note with its name gets the next
+// name, and what the first note had stays with the first note.
+#[tokio::test]
+async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
+    let wt_a = format!(".worktrees/1/{A}");
+    let root = repo("new-note-keeps", &[(A, "# A\n\nfirst\n"), (".worktrees/1/.git", "gitdir: x\n"), (&wt_a, "# A\n\nof the worktree\n")]);
+    let plan = format!(".worktrees/1/docs/notes/{}-plan.md", today());
+    {
+        let mut a = app(&root);
+        a.switch_session(1);
+        a.look();
+        new_note(&mut a, "Plan", "of this morning");
+        a.save();
+        typ(&mut a, " and more");
+        a.finish_write();
+        a.tick();
+        draw(&mut a, 120, 30);
+        assert!(a.logs.get(&plan).is_some(), "the note of this morning has its undo history");
+        // The user goes on with another document, and quits.
+        a.open_file(root.join(A));
+        a.tick();
+        draw(&mut a, 120, 30);
+        a.tick();
+        a.quit = true;
+        assert!(a.settle_quit());
+    }
+    let before = std::fs::read_to_string(root.join(&plan)).unwrap();
+    let mut a = app(&root);
+    for _ in 0..2 {
+        a.look();
+        a.tick();
+    }
+    assert!(a.logs.get(&plan).is_some() && a.state.recent.iter().any(|r| r.path == plan), "the second run knows the note of this morning");
+    new_note(&mut a, "Plan", "of the afternoon");
+    a.save();
+    a.tick();
+    let second = format!(".worktrees/1/docs/notes/{}-plan-2.md", today());
+    assert_eq!(std::fs::read_to_string(root.join(&plan)).unwrap(), before, "the note of this morning is as it was");
+    assert_eq!(a.writer.path(), Some(&root.join(&second)));
+    assert!(a.logs.get(&plan).is_some(), "the note of this morning keeps its undo history");
+    assert!(a.state.recent.iter().any(|r| r.path == plan), "the note of this morning keeps its place in the recent files");
+    let _ = std::fs::remove_dir_all(&root);
+}

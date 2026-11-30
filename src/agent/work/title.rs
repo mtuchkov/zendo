@@ -224,7 +224,7 @@ impl App {
         if dir.join(format!("{}-{slug}.md", date.format("%Y-%m-%d"))) == path {
             return None;
         }
-        let target = self.files.free_path(&dir, title, date);
+        let target = self.files.free_path(&dir, title, date, |path| self.name_known(path));
         self.move_file(path, &target);
         Some(target)
     }
