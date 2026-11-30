@@ -7,6 +7,7 @@ mod paths;
 mod profile;
 mod read;
 pub mod trust;
+mod trust_save;
 mod write;
 
 pub use agent_env::{AgentEnv, SYSTEM_CA, add_system_ca, main_checkout, select_profile};

@@ -158,3 +158,19 @@ fn pwd_is_the_folder_of_envrc() {
     let env = build(&UserConfig::default(), &dir, Some(&dir), None, Path::new("/h"), &env_with(None)).unwrap();
     assert_eq!(env.vars.get("TOOLS").cloned(), Some(format!("{}/tools", dir.display())));
 }
+
+// ENV-5: a `NODE_OPTIONS` of the environment that is no text has bytes that zendo cannot give on.
+// zendo does not write a changed copy of it for the agents: it leaves the variable as it is, and
+// says that the option of the system CA is not added.
+#[test]
+fn node_options_that_are_no_text_stay_as_they_are() {
+    let dir = fresh("node-lost");
+    let cfg = config("system_ca = true\n");
+    let env = build(&cfg, &dir, Some(&dir), None, Path::new("/h"), &env_with(Some("--require=/p\u{fffd}/x.js"))).unwrap();
+    assert!(!env.vars.contains_key("NODE_OPTIONS"), "{:?}", env.vars);
+    assert!(env.problems.iter().any(|p| p.contains("NODE_OPTIONS") && p.contains("system CA")), "{:?}", env.problems);
+    // The options of `.envrc` or of a profile are a text: zendo adds the option to them.
+    std::fs::write(dir.join(".envrc"), "NODE_OPTIONS=--trace\n").unwrap();
+    let env = build(&cfg, &dir, Some(&dir), None, Path::new("/h"), &env_with(Some("\u{fffd}"))).unwrap();
+    assert_eq!(env.vars.get("NODE_OPTIONS").map(String::as_str), Some("--trace --use-system-ca"));
+}

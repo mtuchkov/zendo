@@ -49,7 +49,7 @@ pub fn read_envrc(text: &str, env: &dyn Fn(&str) -> Option<String>) -> (BTreeMap
 
 const BLANK: [char; 2] = [' ', '\t'];
 /// The char that stands for a byte of a value of the environment that is no text.
-const LOST: char = '\u{fffd}';
+pub(super) const LOST: char = '\u{fffd}';
 
 /// The message about the line of `.envrc` where zendo stopped, if there is one (ENV-7).
 pub(super) fn stopped_problem(path: &Path, stopped: Option<usize>) -> Option<String> {

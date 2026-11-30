@@ -328,3 +328,45 @@ fn a_list_that_zendo_did_not_read_whole_stays() {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), file, "the file stays");
     }
 }
+
+// TRUST-5: a new record changes no char of the config file that was there: the comments in a list
+// over several lines stay, the tables of `[[trusted_dirs]]` with the comments above them stay, and
+// the new record comes in the form that the list has. A new file starts with its head comment.
+#[test]
+fn a_new_record_changes_nothing_that_was_there() {
+    let t = fresh("comments");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let saved = |before: &str| {
+        std::fs::write(&path, before).unwrap();
+        assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
+        assert_eq!(dirs(&path).last(), Some(&main.display().to_string()), "the new record is the last one");
+        std::fs::read_to_string(&path).unwrap()
+    };
+    let list = "# mine\ntrusted_dirs = [\n  # the work of bob\n  { dir = \"/x\", user = \"bob\" }, # since spring\n  { dir = \"/y\", user = \"u\" },\n]\nsound = false # quiet\n\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
+    let after = saved(list);
+    let (head, tail) = list.split_once("]\n").unwrap();
+    assert!(after.starts_with(head) && after.ends_with(&format!("]\n{tail}")), "{after}");
+    let new: Vec<&str> = after[head.len()..after.len() - tail.len() - 2].lines().filter(|l| !l.is_empty()).collect();
+    assert!(new.len() == 1 && new[0].starts_with("  { dir = ") && new[0].ends_with("},"), "one line as the lines of the list: {new:?}");
+
+    let tables = "# zendo config\n\n# the work of bob\n[[trusted_dirs]]\ndir = \"/x\" # x\nuser = \"bob\"\n\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
+    let after = saved(tables);
+    let (head, tail) = tables.split_once("\n[notes]").unwrap();
+    assert!(after.starts_with(head) && after.ends_with(&format!("\n[notes]{tail}")), "{after}");
+    assert_eq!(after.matches("[[trusted_dirs]]").count(), 2, "{after}");
+
+    let inline = "trusted_dirs = [{ dir = \"/x\", user = \"bob\" }] # all\nsound = false\n";
+    let after = saved(inline);
+    assert!(after.starts_with("trusted_dirs = [{ dir = \"/x\", user = \"bob\" }, { dir = ") && after.ends_with("] # all\nsound = false\n"), "{after}");
+
+    let crlf = "sound = false\r\n\r\n[notes]\r\npath = \"/n\"\r\nmachine = \"m\"\r\n";
+    let after = saved(crlf);
+    assert!(after.starts_with("sound = false\r\ntrusted_dirs = [{") && after.ends_with(&crlf["sound = false\r\n".len()..]) && !after.replace("\r\n", "").contains('\n'), "{after:?}");
+
+    std::fs::remove_file(&path).unwrap();
+    assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
+    let new = std::fs::read_to_string(&path).unwrap();
+    assert!(new.starts_with("# zendo config") && new.trim_end().ends_with('}') || new.trim_end().ends_with(']'), "{new}");
+    assert!(new.find("# zendo config") < new.find("trusted_dirs"), "the head comment stands first: {new}");
+}

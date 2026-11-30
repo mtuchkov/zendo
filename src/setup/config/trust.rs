@@ -165,7 +165,7 @@ fn settle(who: Owner, missing: &[PathBuf], t: Terminal, saves: bool) -> Result<(
     let (wide, kept): (Vec<PathBuf>, Vec<PathBuf>) = missing.iter().cloned().partition(|f| who.home.is_some_and(|home| home.starts_with(f)));
     let saved = match who.user.filter(|u| !u.is_empty()) {
         _ if !saves => Err("zendo doctor writes no file".to_string()),
-        Some(user) => save(who.config, &kept, user),
+        Some(user) => super::trust_save::save(who.config, &kept, user),
         None => Err("zendo does not know the user (USER or HOME is not set)".to_string()),
     };
     let said = saved.err().map(|e| format!("{e}: the answer counts for this run only"));
@@ -209,39 +209,6 @@ fn ask(folders: &[PathBuf], input: &mut dyn BufRead, out: &mut dyn Write) -> boo
     let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
     let mut answer = String::new();
     input.read_line(&mut answer).is_ok() && matches!(answer.trim().to_lowercase().as_str(), "y" | "yes")
-}
-
-/// Add a record of `user` for each of `folders` to `trusted_dirs` in the config file `path`, with
-/// the time of now; all other content stays (TRUST-5, TRUST-9).
-fn save(path: &Path, folders: &[PathBuf], user: &str) -> Result<(), String> {
-    if folders.is_empty() {
-        return Ok(());
-    }
-    whole_list(path)?;
-    let since = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
-    UserConfig::update(path, |c| {
-        let dirs: Vec<String> = folders.iter().map(|f| f.display().to_string()).collect();
-        let has = |c: &UserConfig, dir: &String| c.trusted_dirs.iter().any(|r| r.dir() == dir && r.user() == user);
-        let new: Vec<Trust> = dirs.into_iter().filter(|d| !has(c, d)).map(|dir| Trust::Record { dir, user: user.to_string(), since: since.clone(), rest: Default::default() }).collect();
-        c.trusted_dirs.extend(new);
-    })
-}
-
-/// An error when zendo did not read the whole `trusted_dirs` of the config file `path`: a new list
-/// would take the place of what it did not read, as the record of another user (TRUST-5).
-fn whole_list(path: &Path) -> Result<(), String> {
-    let text = match std::fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
-    };
-    let empty = || toml::Value::Array(Vec::new());
-    let written = text.parse::<toml::Table>().ok().map(|t| t.get("trusted_dirs").cloned().unwrap_or_else(empty));
-    let read = toml::Value::try_from(&UserConfig::load_from(path).trusted_dirs).ok();
-    if written.is_some() && written == read {
-        return Ok(());
-    }
-    Err(format!("{} has an error, or a trusted_dirs that zendo cannot read whole, so zendo does not change it", path.display()))
 }
 
 /// What zendo says where it cannot ask: the folder, and the two ways to trust it (TRUST-6).
