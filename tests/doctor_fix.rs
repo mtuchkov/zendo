@@ -154,10 +154,17 @@ fn init_prepares_the_repository_only() {
 }
 
 // CMD-16, CMD-2: outside a repository, `zendo init` says so and fails, and writes nothing.
+// zendo looks for `.git` in each folder above too. The test cannot make a folder above the
+// temporary folder: when one of them has a `.git`, the test folder is inside a repository, and
+// the test has nothing to check.
 #[test]
 fn init_outside_a_repository_fails() {
     let (root, home) = repo("init-outside");
     std::fs::remove_dir_all(root.join(".git")).unwrap();
+    if let Some(above) = root.ancestors().find(|p| p.join(".git").exists()) {
+        eprintln!("not checked: {} has a `.git`, so the test folder is inside a repository", above.display());
+        return;
+    }
     std::fs::create_dir_all(&home).unwrap();
     let (ok, out) = zendo(&root, &home, &["init"]);
     assert!(!ok, "{out}");
