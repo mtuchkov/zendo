@@ -1,0 +1,50 @@
+---
+status: "draft"
+revision: "1"
+date: "2026-11-30"
+parent: "zendo.md"
+prev: "trust.md"
+next: "questions.md"
+level: "the records of the trusted folders: what a record holds, whose trust it is, what zendo says when it finds one"
+note: "Draft from the request of the user on 2026-11-30 in chat: the trust belongs to the user, and zendo says in its logs which folder is trusted, by which user and since when. Not reviewed by the user: the form of the record, the source of the user name, and the places of the line are proposals."
+---
+
+# Records of the trust
+
+[Trusted folders](trust.md) says when zendo asks about a folder. This document says what zendo
+keeps of the answer.
+
+**The record.** The trust belongs to the user who gave it. A record of `trusted_dirs` in
+`~/.zendo/config.toml` holds the folder, the name of the user, and the time of the answer:
+
+```toml
+trusted_dirs = [{ dir = "/home/u/src/zendo", user = "u", since = "2026-11-30T12:04:10+01:00" }]
+```
+
+**The user.** The name of the user is the variable `USER`, else `LOGNAME`. A record counts only
+for its user: with a record of another user, zendo asks, and adds a record of this user beside
+it. Without a name, zendo cannot say whose trust it is, so the answer `y` counts for that run.
+
+**By hand.** The user can write a record by hand, also without a time. A record without a user,
+as a plain folder, belongs to nobody: it trusts nothing, and `zendo doctor` names it.
+
+**The found record.** When a record of the user covers a folder of the location, zendo asks
+nothing and says what it found: the folder, the user, the time, and the folder of the record
+when it is a folder above.
+
+```text
+/home/u/src/zendo is trusted by u, since 2026-11-30T12:04:10+01:00
+```
+
+`zendo doctor` and `zendo setup` show the line as `✓ trust`. `zendo` writes it into
+`.zendo/agent.log` of the repository, because its screen has no place for it.
+
+## Detailed requirements
+
+| ID       | Pattern    | Requirement | Source |
+| -------- | ---------- | ----------- | ------ |
+| TRUST-9  | Ubiquitous | A record of `trusted_dirs` shall hold the folder, the name of the user who answered and the time of the answer, and shall count only for that user. | User, 2026-11-30 |
+| TRUST-10 | Event      | When zendo finds a record of the user for a folder of the location, the system shall say which folder is trusted, by which user and since when: in the output of `zendo doctor` and `zendo setup`, and in `.zendo/agent.log` for `zendo`. | User, 2026-11-30 |
+
+The tests `the_trust_belongs_to_the_user`, `a_record_without_a_user_trusts_nothing` and
+`the_found_trust_goes_to_the_log` verify them.

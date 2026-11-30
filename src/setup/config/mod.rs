@@ -36,9 +36,9 @@ pub struct UserConfig {
     /// The profile of the repositories in a folder: `"~/src/work" = "work"` (PROFILE-2).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub profile_dirs: BTreeMap<String, String>,
-    /// The folders that the user trusts, each with the folders in it (TRUST-3).
+    /// The folders that a user trusts, each with the folders in it (TRUST-3, TRUST-9).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub trusted_dirs: Vec<String>,
+    pub trusted_dirs: Vec<trust::Trust>,
     /// Node.js uses the CA certificates of the system: `zendo setup` saves it when the npm registry
     /// works only with them (ENV-5).
     #[serde(default, skip_serializing_if = "Option::is_none")]

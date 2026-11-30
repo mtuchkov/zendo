@@ -229,9 +229,13 @@ fn check_agent_env(env: &config::AgentEnv, o: &mut Out) {
     agent_env_warnings(env, o);
 }
 
-/// What zendo says about the agent environment: the folder that is not trusted (TRUST-6), the
-/// skipped lines of `.envrc` (ENV-7), the profile that is not there (PROFILE-3).
+/// What zendo says about the agent environment: the records of the trust that it found
+/// (TRUST-10), the folder that is not trusted (TRUST-6), the skipped lines of `.envrc` (ENV-7),
+/// the profile that is not there (PROFILE-3).
 pub(super) fn agent_env_warnings(env: &config::AgentEnv, o: &mut Out) {
+    for line in &env.trusted {
+        o.ok("trust", line);
+    }
     if let Some(said) = &env.untrusted {
         o.warn("trust", said);
     }

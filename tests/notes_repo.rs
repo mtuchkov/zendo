@@ -36,7 +36,7 @@ fn world(name: &str) -> World {
     git(&notes, &["checkout", "-q", "-B", "main"]);
     std::fs::create_dir_all(home.join(".zendo")).unwrap();
     // The user trusts the repository (TRUST-3): the agent of `zendo notes` works in it.
-    let cfg = format!("trusted_dirs = [\"{}\"]\n\n[notes]\npath = \"{}\"\nmachine = \"m1\"\nsync_seconds = 15\n", base.display(), notes.display());
+    let cfg = format!("trusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n\n[notes]\npath = \"{}\"\nmachine = \"m1\"\nsync_seconds = 15\n", base.display(), notes.display());
     std::fs::write(home.join(".zendo/config.toml"), cfg).unwrap();
     World { base, home, root, notes }
 }
@@ -47,6 +47,7 @@ fn zendo(w: &World, args: &[&str]) -> (bool, String) {
         .arg("--mock")
         .current_dir(&w.root)
         .env("HOME", &w.home)
+        .env("USER", "tester")
         .env("ZENDO_NO_UPDATE_CHECK", "1")
         .env_remove("XDG_CONFIG_HOME")
         .env_remove("XDG_DATA_HOME")
@@ -108,7 +109,7 @@ fn consolidate_merges_the_folders_of_one_origin() {
 #[test]
 fn without_a_notes_repo_the_commands_say_how_to_turn_it_on() {
     let w = world("off");
-    std::fs::write(w.home.join(".zendo/config.toml"), format!("trusted_dirs = [\"{}\"]\n", w.base.display())).unwrap();
+    std::fs::write(w.home.join(".zendo/config.toml"), format!("trusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n", w.base.display())).unwrap();
     let (ok, out) = zendo(&w, &["notes", "move"]);
     assert!(!ok && out.contains("zendo setup --notes-repo"), "{out}");
     let _ = std::fs::remove_dir_all(&w.base);

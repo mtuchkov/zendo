@@ -65,14 +65,14 @@ async fn agent_env_reaches_every_agent() {
     git(&main, &["commit", "-q", "-m", "init"]);
     git(&main, &["worktree", "add", "-q", "-b", "wt", "../wt"]);
     std::fs::write(main.join(".envrc"), "export CLAUDE_CONFIG_DIR=A\nFROM_ENVRC=1\n").unwrap();
-    let config_file = write(&base.join("config.toml"), &format!("trusted_dirs = [\"{}\"]\n\n[profiles.work]\nCLAUDE_CONFIG_DIR = \"B\"\n", base.display()));
+    let config_file = write(&base.join("config.toml"), &format!("trusted_dirs = [{{ dir = \"{}\", user = \"tester\" }}]\n\n[profiles.work]\nCLAUDE_CONFIG_DIR = \"B\"\n", base.display()));
     let (cfg, _) = UserConfig::read_from(&config_file);
     let wt = base.join("wt");
     let home = std::env::var("HOME").unwrap_or_default();
     let want = |dir: &str| format!("probe={dir}:1:{home}");
     // As `main` builds it: in a trusted folder, without a terminal.
     let run = config::trust::Command { checks: false, saves: true };
-    let env_of = |flag| config::trust::run_env(&cfg, (&config_file, Some(Path::new(&home))), &wt, flag, run, None).unwrap();
+    let env_of = |flag| config::trust::run_env(&cfg, config::trust::Owner { config: &config_file, home: Some(Path::new(&home)), user: Some("tester") }, &wt, flag, run, None).unwrap();
     assert!(env_of(None).vars.get("CLAUDE_CONFIG_DIR").is_some_and(|v| v == "A"), "without a profile, .envrc");
     let env = env_of(Some("work"));
 
@@ -184,6 +184,7 @@ fn doctor(root: &Path, home: &Path, agent: &Path) -> String {
         .args(["doctor", "--agent-cmd", &agent.display().to_string()])
         .current_dir(root)
         .env("HOME", home)
+        .env("USER", "tester")
         .env("ZENDO_NO_UPDATE_CHECK", "1")
         .env_remove("XDG_CONFIG_HOME")
         .env_remove("XDG_DATA_HOME")
@@ -220,9 +221,16 @@ fn an_untrusted_repository_gives_nothing_to_the_agents() {
     let (cwd, var) = std::fs::read_to_string(&seen).unwrap().split_once('|').map(|(a, b)| (PathBuf::from(a), b.to_string())).unwrap();
     assert!(!cwd.starts_with(&root) && var.is_empty(), "the agent started in {} with FROM_ENVRC={var}", cwd.display());
 
-    std::fs::write(home.join(".zendo/config.toml"), format!("trusted_dirs = [\"{}\"]\n", base.join("src").display())).unwrap();
+    // TRUST-9: a record of another user is no trust of this one.
+    let record = |user: &str| format!("trusted_dirs = [{{ dir = \"{}\", user = \"{user}\", since = \"2026-11-30T10:00:00+00:00\" }}]\n", base.join("src").display());
+    std::fs::write(home.join(".zendo/config.toml"), record("other")).unwrap();
+    assert!(doctor(&root, &home, &agent).contains("is not trusted"), "the record of another user");
+    std::fs::write(home.join(".zendo/config.toml"), record("tester")).unwrap();
     let out = doctor(&root, &home, &agent);
     assert!(!out.contains("is not trusted"), "{out}");
+    // TRUST-10: zendo says which record it found.
+    let found = format!("{} is trusted by tester, since 2026-11-30T10:00:00+00:00, the record of {}", root.display(), base.join("src").display());
+    assert!(out.contains(&found), "{out}");
     assert_eq!(std::fs::read_to_string(&seen).unwrap(), format!("{}|1", root.display()));
 }
 
@@ -242,4 +250,15 @@ fn the_messages_of_the_start_show_one_after_another() {
     assert_eq!(a.flash.as_ref().map(|f| f.0.as_str()), Some(".envrc: zendo skipped line 5"));
     ends(&mut a);
     assert!(a.flash.is_none());
+}
+
+// TRUST-10: at the start, zendo writes the records of the trust that it found into the log of the
+// repository.
+#[test]
+fn the_found_trust_goes_to_the_log() {
+    let base = fresh("trustlog");
+    let line = "/r is trusted by u, since 2026-11-30T10:00:00+00:00";
+    let _app = app_in(&base, AgentEnv { trusted: vec![line.into()], ..Default::default() });
+    let log = std::fs::read_to_string(base.join(".zendo/agent.log")).unwrap_or_default();
+    assert!(log.contains(&format!("zendo: {line}")), "{log}");
 }

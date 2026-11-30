@@ -60,6 +60,11 @@ impl App {
                 app.focus = Focus::Tree;
             }
         }
+        // TRUST-10: the records of the trust that zendo found, in the log of the repository.
+        for line in &app.cfg.agent_env.trusted {
+            let _ = std::fs::create_dir_all(crate::setup::state::dir(&app.cfg.root));
+            background::log_line(&app.cfg.root, &format!("zendo: {line}"));
+        }
         Ok(app)
     }
 }

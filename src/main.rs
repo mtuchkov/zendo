@@ -97,7 +97,10 @@ fn run_env(user: &UserConfig, dir: &Path, home: Option<&Path>, profile: Option<&
     let (stdin, mut err) = (std::io::stdin(), std::io::stderr());
     let mut input = stdin.lock();
     let terminal = (stdin.is_terminal() && err.is_terminal()).then_some(config::trust::Terminal { input: &mut input, out: &mut err });
-    config::trust::run_env(user, (&config::config_path(), home), dir, profile, cmd, terminal).map_err(anyhow::Error::msg)
+    // TRUST-9: the trust belongs to the user of the run.
+    let name = ["USER", "LOGNAME"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()));
+    let who = config::trust::Owner { config: &config::config_path(), home, user: name.as_deref() };
+    config::trust::run_env(user, who, dir, profile, cmd, terminal).map_err(anyhow::Error::msg)
 }
 
 /// `zendo board watch --session N [--for ID] [--timeout S]`: the watch of the board (BOARD-20).

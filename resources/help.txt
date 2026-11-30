@@ -43,5 +43,6 @@ lines of the .envrc of the main checkout over it (zendo runs nothing from the fi
 and the profile over both. Outside a repo, zendo reads the .envrc of the folder where
 it starts.
 In a new folder, zendo asks whether you trust it, before it reads its .envrc and
-starts an agent there. trusted_dirs of ~/.zendo/config.toml holds the trusted folders,
-each with the folders in it.
+starts an agent there. trusted_dirs of ~/.zendo/config.toml holds a record for each
+trusted folder: the folder, your user name and the time. A record counts for its user,
+and for the folders in its folder.

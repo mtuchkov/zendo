@@ -23,6 +23,9 @@ pub struct AgentEnv {
     /// The folder is not trusted, so zendo read no `.envrc` and starts no agent in it (TRUST-1):
     /// what zendo says about it (TRUST-6).
     pub untrusted: Option<String>,
+    /// The records of the trust that zendo found for the folders of the run: which folder, by
+    /// which user, since when (TRUST-10).
+    pub trusted: Vec<String>,
 }
 
 impl AgentEnv {

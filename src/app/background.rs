@@ -73,7 +73,7 @@ fn scan_wanted<'a>(threads: impl IntoIterator<Item = &'a Thread>, empty: bool, n
 }
 
 /// Add `line` to `.zendo/agent.log` of `root`.
-fn log_line(root: &std::path::Path, line: &str) {
+pub(super) fn log_line(root: &std::path::Path, line: &str) {
     use std::io::Write;
     let path = state::dir(root).join("agent.log");
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {

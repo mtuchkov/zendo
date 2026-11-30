@@ -36,6 +36,7 @@ part of zendo.
 | [The `.envrc` file](envrc.md)                | The lines of `.envrc` that zendo takes, without a run           |
 | [Agent profiles](agent-profiles.md)          | `--profile`, `[profile_dirs]`, the profile of a thread         |
 | [Trusted folders](trust.md)                  | The question before zendo uses a repository, `trusted_dirs`     |
+| [Records of the trust](trust-records.md)     | Whose trust a record is, and what zendo says when it finds one  |
 | [Questions of the agent](questions.md)       | Which tool calls zendo allows, the quick action in the chat, a command in a terminal |
 | [Threads](threads.md)                        | The five agent sessions, their keys and buttons, session IDs and resume |
 | [Sessions](sessions.md)                      | Claude Code sessions in the background, more than one at a time |

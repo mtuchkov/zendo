@@ -27,11 +27,26 @@ fn run(path: &Path, root: &Path, checks: bool, answer: Option<&str>) -> (Result<
 }
 
 fn run_of(path: &Path, root: &Path, cmd: Command, answer: Option<&str>) -> (Result<AgentEnv, String>, String) {
-    let cfg = UserConfig::load_from(path);
+    run_as(Owner { config: path, home: Some(Path::new("/h")), user: Some("u") }, root, cmd, answer)
+}
+
+/// A run of the user `who`.
+fn run_as(who: Owner, root: &Path, cmd: Command, answer: Option<&str>) -> (Result<AgentEnv, String>, String) {
+    let cfg = UserConfig::load_from(who.config);
     let (mut input, mut out) = (answer.unwrap_or("").as_bytes(), Vec::new());
     let terminal = answer.is_some().then_some(Terminal { input: &mut input, out: &mut out });
-    let env = run_env(&cfg, (path, Some(Path::new("/h"))), root, None, cmd, terminal);
+    let env = run_env(&cfg, who, root, None, cmd, terminal);
     (env, String::from_utf8(out).unwrap())
+}
+
+/// The folders of the records of the config file `path`.
+fn dirs(path: &Path) -> Vec<String> {
+    UserConfig::load_from(path).trusted_dirs.iter().map(|r| r.dir().to_string()).collect()
+}
+
+/// A record of the user `u` for `dir`, as a line of the config file.
+fn record(dir: &Path) -> String {
+    format!("trusted_dirs = [{{ dir = \"{}\", user = \"u\" }}]\n", dir.display())
 }
 
 fn from_envrc(env: &AgentEnv) -> Option<&str> {
@@ -67,7 +82,7 @@ fn zendo_asks_before_it_trusts() {
     assert_eq!((from_envrc(&env), env.untrusted.is_none()), (Some("1"), true));
     let after = std::fs::read_to_string(&path).unwrap();
     assert!(after.contains("# mine\nsound = false\n") && after.contains("[profile_dirs]"), "the other content stays: {after}");
-    assert_eq!(UserConfig::load_from(&path).trusted_dirs, [main.display().to_string(), wt.display().to_string()]);
+    assert_eq!(dirs(&path), [main.display().to_string(), wt.display().to_string()]);
 
     let (again, asked) = run(&path, &wt, false, None);
     assert_eq!((again.as_ref().ok().and_then(from_envrc), asked.as_str()), (Some("1"), ""), "a trusted repository gets no question");
@@ -77,8 +92,9 @@ fn zendo_asks_before_it_trusts() {
 // not. `~` is the home folder.
 #[test]
 fn a_folder_is_trusted_with_the_folders_in_it() {
-    let cfg = UserConfig { trusted_dirs: vec!["/t/src".into(), "~/own".into()], ..Default::default() };
-    let not = |dirs: &[&str]| untrusted(&cfg, &dirs.iter().map(PathBuf::from).collect::<Vec<_>>(), Path::new("/h"));
+    let of = |dir: &str| Trust::Record { dir: dir.into(), user: "u".into(), since: String::new() };
+    let cfg = UserConfig { trusted_dirs: vec![of("/t/src"), of("~/own")], ..Default::default() };
+    let not = |dirs: &[&str]| untrusted(&cfg, &dirs.iter().map(PathBuf::from).collect::<Vec<_>>(), Path::new("/h"), Some("u"));
     assert!(not(&["/t/src", "/t/src/app/.worktrees/4", "/h/own/x"]).is_empty());
     assert_eq!(not(&["/t/srcx", "/t", "/h/other"]), [PathBuf::from("/t/srcx"), PathBuf::from("/t"), PathBuf::from("/h/other")]);
 }
@@ -114,7 +130,7 @@ fn outside_a_repository_zendo_asks_about_its_folder() {
     assert!(no.is_err() && asked.contains(&at.display().to_string()), "{asked}");
     let (yes, _) = run(&path, &at, false, Some("y\n"));
     assert_eq!(yes.as_ref().ok().and_then(from_envrc), Some("1"));
-    assert_eq!(UserConfig::load_from(&path).trusted_dirs, [at.display().to_string()]);
+    assert_eq!(dirs(&path), [at.display().to_string()]);
     let (inner, asked) = run(&path, &below, false, Some("n\n"));
     assert_eq!((inner.as_ref().ok().and_then(from_envrc), asked.as_str()), (Some("2"), ""), "a folder in a trusted folder");
 }
@@ -126,7 +142,7 @@ fn a_check_goes_on_without_an_unknown_profile() {
     let t = fresh("profile");
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
-    std::fs::write(&path, format!("trusted_dirs = [\"{0}\"]\n\n[profile_dirs]\n\"{0}\" = \"gone\"\n", t.display())).unwrap();
+    std::fs::write(&path, format!("{}\n[profile_dirs]\n\"{}\" = \"gone\"\n", record(&t), t.display())).unwrap();
     let (env, _) = run(&path, &main, true, None);
     let env = env.unwrap();
     assert_eq!((env.profile.as_deref(), from_envrc(&env)), (None, Some("1")));
@@ -159,11 +175,7 @@ fn the_trust_of_the_home_folder_is_not_saved() {
     std::fs::write(home.join(".envrc"), "FROM_ENVRC=1\n").unwrap();
     let path = t.join("config.toml");
     let at = |dir: &Path, answer: Option<&str>| {
-        let cfg = UserConfig::load_from(&path);
-        let (mut input, mut out) = (answer.unwrap_or("").as_bytes(), Vec::new());
-        let terminal = answer.is_some().then_some(Terminal { input: &mut input, out: &mut out });
-        let env = run_env(&cfg, (&path, Some(&home)), dir, None, Command { checks: false, saves: true }, terminal);
-        (env, String::from_utf8(out).unwrap())
+        run_as(Owner { config: &path, home: Some(&home), user: Some("u") }, dir, Command { checks: false, saves: true }, answer)
     };
     for dir in [&home, &t.join("real"), &t] {
         let (env, said) = at(dir, Some("y\n"));
@@ -171,13 +183,11 @@ fn the_trust_of_the_home_folder_is_not_saved() {
         assert!(!path.exists(), "zendo did not save the trust of {}", dir.display());
     }
     // Without a home folder, no folder holds it: zendo saves the trust.
-    let cfg = UserConfig::load_from(&path);
-    let (mut input, mut out) = ("y\n".as_bytes(), Vec::new());
-    let free = run_env(&cfg, (&path, None), &t.join("real/dl"), None, Command { checks: false, saves: true }, Some(Terminal { input: &mut input, out: &mut out }));
-    assert!(free.is_ok() && UserConfig::load_from(&path).trusted_dirs == [t.join("real/dl").display().to_string()]);
+    let (free, _) = run_as(Owner { config: &path, home: None, user: Some("u") }, &t.join("real/dl"), Command { checks: false, saves: true }, Some("y\n"));
+    assert!(free.is_ok() && dirs(&path) == [t.join("real/dl").display().to_string()]);
     std::fs::remove_file(&path).unwrap();
     assert!(at(&home.join("dl/new"), None).0.is_err(), "a folder in the home folder still needs the trust");
-    std::fs::write(&path, format!("trusted_dirs = [\"{}\"]\n", home.display())).unwrap();
+    std::fs::write(&path, record(&home)).unwrap();
     assert!(at(&home.join("dl/new"), None).0.is_ok(), "the user wrote the home folder by hand");
 }
 
@@ -187,9 +197,69 @@ fn an_entry_that_is_no_full_path_trusts_nothing() {
     let t = fresh("odd");
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
-    std::fs::write(&path, "trusted_dirs = [\"\", \".\", \"src\"]\n").unwrap();
+    std::fs::write(&path, "trusted_dirs = [{ dir = \"\", user = \"u\" }, { dir = \".\", user = \"u\" }, { dir = \"src\", user = \"u\" }]\n").unwrap();
     let (env, _) = run(&path, &main, true, None);
     let env = env.unwrap();
     assert!(env.untrusted.is_some(), "the repository is not trusted");
     assert!(env.problems.iter().any(|p| p.contains("trusted_dirs") && p.contains("`.`")), "{:?}", env.problems);
+}
+
+// TRUST-9, TRUST-10: `the trust belongs to the user`: a record holds the folder, the user who
+// answered and the time. It counts only for that user: another user gets the question, and a
+// record of their own. When zendo finds the record of the user, it says which folder is trusted,
+// by whom and since when.
+#[test]
+fn the_trust_belongs_to_the_user() {
+    let t = fresh("owner");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let as_user = |user: Option<&str>, answer: Option<&str>| run_as(Owner { config: &path, home: Some(Path::new("/h")), user }, &main, Command { checks: false, saves: true }, answer);
+    let (first, _) = as_user(Some("ann"), Some("y\n"));
+    assert!(first.is_ok_and(|e| e.trusted.is_empty()), "a new answer is no record that zendo found");
+    let saved = UserConfig::load_from(&path).trusted_dirs;
+    let since = saved[0].since().to_string();
+    assert_eq!((saved.len(), saved[0].dir(), saved[0].user()), (1, main.display().to_string().as_str(), "ann"));
+    assert!(chrono::DateTime::parse_from_rfc3339(&since).is_ok(), "the time of the answer: {since}");
+
+    let (again, asked) = as_user(Some("ann"), None);
+    let found = again.unwrap().trusted;
+    assert_eq!((asked.as_str(), found.len()), ("", 1), "{found:?}");
+    assert!(found[0].contains(&main.display().to_string()) && found[0].contains("by ann") && found[0].contains(&since), "{found:?}");
+
+    assert!(as_user(Some("bob"), None).0.is_err(), "the record of ann is no trust of bob");
+    let (bob, asked) = as_user(Some("bob"), Some("y\n"));
+    assert!(bob.is_ok() && asked.contains("[y/N]"), "{asked}");
+    let users: Vec<String> = UserConfig::load_from(&path).trusted_dirs.iter().map(|r| r.user().to_string()).collect();
+    assert_eq!(users, ["ann", "bob"], "each user has a record");
+    assert!(as_user(Some("ann"), None).0.is_ok() && as_user(Some("bob"), None).0.is_ok());
+
+    // Without the name of the user, zendo cannot write whose trust it is: the answer counts for
+    // the run.
+    let before = std::fs::read_to_string(&path).unwrap();
+    assert!(as_user(None, None).0.is_err(), "no record belongs to a user without a name");
+    let (nobody, said) = as_user(None, Some("y\n"));
+    assert!(nobody.is_ok() && said.contains("this run"), "{said}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+}
+
+// TRUST-9: a record without a user, as a plain folder, belongs to nobody: it trusts nothing, and
+// zendo names it. A record that the user wrote by hand, without a time, counts.
+#[test]
+fn a_record_without_a_user_trusts_nothing() {
+    let t = fresh("nobody");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    std::fs::write(&path, format!("trusted_dirs = [\"{}\"]\n", t.display())).unwrap();
+    let env = run(&path, &main, true, None).0.unwrap();
+    assert!(env.untrusted.is_some(), "the repository is not trusted");
+    assert!(env.problems.iter().any(|p| p.contains("trusted_dirs") && p.contains("no user")), "{:?}", env.problems);
+    std::fs::write(&path, format!("[[trusted_dirs]]\ndir = \"{}\"\nuser = \"u\"\n", t.display())).unwrap();
+    let env = run(&path, &main, true, None).0.unwrap();
+    assert!(env.untrusted.is_none() && env.problems.is_empty(), "{:?}", env.problems);
+    assert!(env.trusted[0].contains(&format!("the record of {}", t.display())) && env.trusted[0].contains("by u"), "{:?}", env.trusted);
+    // A new answer goes into a file with records in this form, and the old record stays.
+    let other = fresh("nobody-other");
+    let outside = Owner { config: &path, home: Some(Path::new("/h")), user: Some("u") };
+    assert!(run_as(outside, &other, Command { checks: false, saves: true }, Some("y\n")).0.is_ok());
+    assert_eq!(dirs(&path), [t.display().to_string(), other.display().to_string()]);
 }
