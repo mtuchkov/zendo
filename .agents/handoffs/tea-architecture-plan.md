@@ -25,7 +25,7 @@ for the source checks.
 
 **Spec:** `docs/zendo/internals/internals.md` and its children (approved 2026-11-29), the zendo
 book, `docs/milestones/tea-architecture.md`. Maps of the code before the move:
-`map-state-events.md`, `map-io.md`, `map-view-input-tests.md` in the notes of the session (not in git).
+`map-state-events.md`, `map-io.md`, `map-view-input-tests.md` in the folder `tea-architecture` beside this file.
 
 ## Global Constraints
 
@@ -45,8 +45,8 @@ book, `docs/milestones/tea-architecture.md`. Maps of the code before the move:
   command with the shimmer (DOC-12, DOC-13), a "loading" first frame (CORE-7).
 - A stage ends with a review by a critic with a new context, and its findings get outcomes before
   the next stage starts.
-- The notes of the session get one line for each finished task (`progress.md`, not in git); the
-  handoff beside this plan has the state for the next agent.
+- The journal `tea-architecture/progress.md` gets one entry for each finished task; the handoff
+  beside this plan has the state for the next agent.
 
 ## Review Focus
 

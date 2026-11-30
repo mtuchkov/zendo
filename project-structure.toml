@@ -59,8 +59,8 @@ template = "docs/guides/templates/code-review.md"
 [[entry]]
 path = ".agents/handoffs"
 label = "Handoffs"
-about = "The handoff of unfinished work for the next agent: the files of one work branch, named after the branch. In git on the work branch; empty on main."
-claude = "To hand unfinished work over, write <branch>.md here: what is done, what is next, what to watch. Delete the files of the branch in the last commit of the work: main has no handoff."
+about = "The handoff of unfinished work for the next agent: the files of one work branch, named after the branch, and a folder of that name for its notes. In git on the work branch; empty on main."
+claude = "To hand unfinished work over, write <branch>.md here: what is done, what is next, what to watch. Put the notes that the next agent needs (a plan, a journal, copies of review reports) into the folder <branch>/. Delete the files and the folder of the branch in the last commit of the work: main has no handoff."
 
 [[entry]]
 path = ".worktrees"
