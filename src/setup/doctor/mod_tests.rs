@@ -87,6 +87,18 @@ fn the_help_shows_the_details_of_the_version_only_for_a_build_with_changes() {
     assert_eq!(help_version_for(true, home), version_line_in(home));
 }
 
+// CMD-22: git and cargo take settings from the folder where they start, so the upgrade starts them
+// in the data folder of zendo, not in the folder of the user, which can be a repository that the
+// user does not trust.
+#[test]
+fn the_upgrade_starts_its_programs_outside_the_folder_of_the_user() {
+    let dir = crate::setup::config::data_dir();
+    let cargo = super::upgrade::in_data_dir(std::process::Command::new("true"));
+    assert_eq!(cargo.get_current_dir(), Some(dir.as_path()));
+    let args = super::upgrade::ls_remote("https://example.invalid/zendo");
+    assert_eq!(args[..3], ["-C".to_string(), dir.display().to_string(), "ls-remote".to_string()]);
+}
+
 // CMD-8: after an upgrade, the new program runs `zendo doctor --fix`.
 #[test]
 fn an_upgrade_ends_with_doctor_fix() {

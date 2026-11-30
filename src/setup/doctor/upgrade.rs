@@ -44,8 +44,26 @@ pub(super) fn recorded_commit() -> Option<String> {
     None
 }
 
+/// A program of the upgrade starts in the data folder of zendo: git and cargo take settings from
+/// the folder where they start, and the folder of the user can be one that the user does not
+/// trust (CMD-22).
+pub(super) fn in_data_dir(mut c: std::process::Command) -> std::process::Command {
+    let dir = config::data_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    c.current_dir(dir);
+    c
+}
+
+/// The arguments of git for the newest commit of `repo`, from the data folder of zendo (CMD-22).
+pub(super) fn ls_remote(repo: &str) -> Vec<String> {
+    let dir = config::data_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    ["-C", &dir.display().to_string(), "ls-remote", repo, "refs/heads/main"].map(str::to_string).to_vec()
+}
+
 pub(super) async fn remote_head(repo: &str, env: &BTreeMap<String, String>, secs: u64) -> Option<String> {
-    let (ok, out) = run("git", &["ls-remote", repo, "refs/heads/main"], env, secs).await?;
+    let args = ls_remote(repo);
+    let (ok, out) = run("git", &args.iter().map(String::as_str).collect::<Vec<_>>(), env, secs).await?;
     ok.then(|| out.split_whitespace().next().map(str::to_string)).flatten()
 }
 
@@ -198,7 +216,7 @@ pub(super) async fn upgrade_clone(src: &Path, force: bool, o: &mut Out) -> bool 
         return true;
     }
     println!("  building your clone… (a few minutes the first time, faster after that)\n");
-    let status = std::process::Command::new("cargo")
+    let status = in_data_dir(std::process::Command::new("cargo"))
         .args(["install", "--path"])
         .arg(src)
         .args(["--locked", "--force"])
@@ -251,7 +269,7 @@ pub async fn upgrade(force: bool) -> bool {
     o.ok("main", format!("{} · {}", &head[..7.min(head.len())], repo));
 
     println!("  building… (a few minutes the first time, faster after that)\n");
-    let status = std::process::Command::new("cargo")
+    let status = in_data_dir(std::process::Command::new("cargo"))
         .args(["install", "--git", &repo, "--locked", "--force", "zendo"])
         .envs(&env)
         .status();
