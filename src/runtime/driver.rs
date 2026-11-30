@@ -122,9 +122,7 @@ impl Driver {
     /// An event of the terminal that the input thread read at `read`: the time of its actions
     /// starts there (RESP-1), and its message has that time (MSG-3).
     pub fn input(&mut self, event: ratatui::crossterm::event::Event, read: std::time::Instant) {
-        if let Some(msg) = crate::tui::message(event) {
-            self.send_at(msg, clock::at(read));
-        }
+        self.send_at(crate::tui::message(event), clock::at(read));
     }
 
     /// One frame, at the time of now.
@@ -138,6 +136,11 @@ impl Driver {
         self.ptys.sync(&self.app.subscriptions(), &mut self.services);
         if let Some(msg) = self.services.screens() {
             self.send_at(msg, at);
+        }
+        // The terminal of the test has the size of its frame.
+        let area = frame.area();
+        if self.app.screen != area.as_size() {
+            self.send_at(Msg::Resize { width: area.width, height: area.height }, at);
         }
         self.app.draw(frame, at);
     }

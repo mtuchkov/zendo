@@ -11,6 +11,8 @@ pub enum Msg {
     Mouse(MouseEvent),
     /// The terminal got or lost the focus.
     Focus(bool),
+    /// The terminal has this size now (LAYOUT-4).
+    Resize { width: u16, height: u16 },
     Agent(Event),
     /// The poll of the services, until each of them is a subscription.
     Tick,
@@ -126,6 +128,7 @@ impl Msg {
             Msg::Paste(_) => "Paste",
             Msg::Mouse(_) => "Mouse",
             Msg::Focus(_) => "Focus",
+            Msg::Resize { .. } => "Resize",
             Msg::Agent(_) => "Agent",
             Msg::Tick => "Tick",
             Msg::Found(_) => "Found",

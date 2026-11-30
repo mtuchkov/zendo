@@ -180,6 +180,9 @@ pub struct Config {
 pub struct App {
     pub cfg: Config,
     pub machine: Machine,
+    /// The size of the terminal, as its last message told (LAYOUT-4).
+    #[default(ratatui::layout::Size::new(80, 24))]
+    pub screen: ratatui::layout::Size,
     /// The documents and the open one, the file tree, the find panel, the questions about a file.
     pub files: Files,
     pub mode: Mode,
