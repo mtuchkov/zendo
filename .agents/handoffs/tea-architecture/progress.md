@@ -1,0 +1,635 @@
+# Journal of the move to the core and the runtime
+
+One entry for each finished piece, the oldest first: the names of the new types and functions,
+the decisions, and what failed on the way. The [handoff](../tea-architecture.md) has the state;
+read the journal when you need the detail of one piece. A path such as `plan.md` or
+`map-io.md` with no folder is a file of this folder, or the plan beside the handoff.
+
+# Progress of the move
+
+One line for each finished task of `plan.md`. Branch `tea-architecture`, from `main` at 50457bd.
+
+- 2026-11-29 Plan, the three maps and `docs/milestones/tea-architecture.md` written. ADR 0028,
+  ADR 0029 and the internals specifications set to `approved`; ADR 0008 `superseded`.
+- 2026-11-29 0.1 Baseline of `cargo test --no-fail-fast` on the branch: only `setup::sync` failed
+  (`a_failure_clears_without_a_new_note`, `offline_clears_when_the_network_comes_back`), by
+  chance. On `main` before: `chip_view::the_transcript_shows_chips_and_opens_them` and
+  `background::one_process_stops_and_the_turn_goes_on` also failed in some runs.
+- 2026-11-29 0.2 `tests/core_source.rs` and `tests/core-baseline.toml`: io_lines 179,
+  clock_reads 96, view_takes_mut_app 22, frame_reads 74, key_literals 52, app_methods 438.
+- 2026-11-29 0.3 + stage 1 done. `src/runtime` has `clock` and `Driver` (derefs to `App`); tests
+  import `zendo::runtime::Driver as App`. `src/app/msg.rs`: `Msg`, `At`, `App::update(msg, at) ->
+  Vec<Cmd>`; `src/app/cmd.rs`: `Cmd` (no variant yet), outbox `App.out`. The loop and the driver
+  call only `update`; `on_key`, `on_paste`, `on_mouse`, `on_focus`, `on_agent`, `tick` are
+  `pub(crate)`. The agent commands are named `agent::Cmd` in `src/app`. No clock read is left in
+  `src/app`, `src/ui`, `src/agent/work` (count 0): methods use `self.now`, sub-states take `now`
+  as an argument, `App::draw(f, at)` gets the time of the frame from the runtime, `Files.today`
+  follows the message. Debt, counted as `default_times = 6`: default values take the time from
+  `At::default()`, which `runtime/clock.rs` implements; it goes with `init` in task 2.9.
+  `settle_find` and `settle_tree` (test helpers in `App`) count steps, not time.
+  Tests added: `the_same_messages_give_the_same_screen` (MSG-3, MSG-4, tests/core_messages.rs),
+  `each_event_goes_through_update` (MSG-2, tests/core_source.rs).
+  Baseline now: io_lines 177, clock_reads 0, default_times 6, view_takes_mut_app 22,
+  frame_reads 74, key_literals 52, app_methods 440.
+- 2026-11-29 2.1 done: `src/runtime/perform.rs` (`Context { root }`, `perform(cmd, &Context) ->
+  Vec<Msg>`), `src/runtime/executor.rs` (`Executor::start`, `run`, `finish`; commands with
+  `Cmd::in_order()` go to one thread, the others to `spawn_blocking`; the loop takes the results
+  from a channel in its `select!`). `Driver::settle()` does the outbox inline; `Driver::draw`
+  settles first; the macro `settled!` in `driver.rs` wraps the methods that tests call directly
+  (`save`, `open_file`, `toggle_tree`, `open_find`, `open_panel`, `switch_session`, `sync_visit`,
+  `end_visit`, `settle_quit`): add a method there when a test calls one with no key.
+  `Driver::input(event, read)` takes the place of `tui::on_input` for tests.
+  Tests: `a_command_does_not_hold_its_caller` (ASYNC-1, COMMAND-6),
+  `writes_end_in_the_order_of_their_requests` (WRITE-1), `the_exit_waits_for_the_writes`
+  (WRITE-7) in `src/runtime/executor_tests.rs`.
+- 2026-11-29 2.2 (part): `Cmd::SaveState(text)` and `Msg::StateSaved(failure)`; the 23 sites of
+  `state.save` call `App::save_state()`; `setup::state::write(root, text)` does the write. A
+  failed write flashes once (FAIL-1). Baseline: io_lines 154, app_methods 442.
+  Left in 2.2: `UserConfig::update` (attention, music, tips), `write_keys` (rekey), `Logs::save`
+  (undo, files), `save_drafts`.
+- 2026-11-29 2.2 done except the drafts (they go through `save_state`): `Cmd::Write { file: Own,
+  text }` for `db.json` and `db.log.json` with `Msg::Wrote`; `Cmd::SetConfig { config, setting }`
+  with `Msg::ConfigSet` (sound, music, tips); `Cmd::WriteKeys` with `Msg::KeysWritten` (the
+  runtime reads the keymap again and gives it as `KeysNow`). `Cmd` derives only `Debug`.
+  `settled!` got `toggle_sound`, `toggle_music`, `answer_music`. `tests/user_data_writes.rs` names
+  `src/runtime/perform.rs`. Baseline: io_lines 149, app_methods 443.
+- 2026-11-29 2.3 part A done and committed: the write of a document and the file operations.
+  - `src/app/writes.rs` (`Writes`, `AfterWrite`): the writes that the runtime has not confirmed,
+    for each path the file as last known and the last text asked for; `ask` gives the base of a
+    command, `outside` merges a change from outside (OT of `text::ot::Op`), `then` keeps undo and
+    redo until the save before them is on disk.
+  - `Cmd::WriteNote { path, body, base }`; `Msg::NoteWritten`, `Msg::NoteOutside`;
+    `runtime::perform::write_note` reads the file directly before the write and writes only when
+    it holds the base (WRITE-13, WRITE-15).
+  - `App::save` no longer reads the file; `write_note` is optimistic; `write_doc(path, body)` is
+    the helper for any document write (the task box in read mode uses it); `Files::saved(path,
+    body, at)`, `Files::text_of`, `Note::of` update the list in memory.
+  - `quit_now` saves write mode and ends the visit; the loop `leaves()` takes answers until
+    `App::writes_done()`, within `EXIT_LIMIT` 2 s; `main.rs` does not save after the loop.
+  - `Cmd::File(FileOp)` with `Msg::FileDone { op, result }`: `Delete`, `Move`, `Make`,
+    `MakeFolder`; `Refusal::{Exists, Failed}`; `Files` returns `Effect::Do(op)`, and `deleted`,
+    `moved`, `made`, `folder_made` change the lists in memory when the answer comes;
+    `App::move_file` (the name by the title) is optimistic and goes back on a refusal;
+    `Files::free_path` chooses a new name from the list in memory.
+  - Tests: `src/app/writes_tests.rs`, `src/runtime/perform_tests.rs`, three rewritten tests in
+    `src/app/files_state_tests.rs`.
+  - Open in this part: the runtime does not yet give a new note a different name when a file
+    with its name is there (it answers `NoteOutside`, and the two texts merge).
+  Baseline: io_lines 140, app_methods 452.
+  Next in 2.3 (part B): a reload from disk is `Cmd::LoadNotes { ticket, dir, extra }` with
+  `Msg::NotesLoaded`; `Files.notes` becomes `Latest<Vec<Note>>` (copy `latest.rs` of the demo,
+  with `edit`). A path with a waiting write keeps its text in memory when a load comes, and
+  `reload_after_agent` gives the editor the change only for a path with no waiting write. Sites:
+  `Files::reload` (callers: `open` of a file outside the notes, `disk_changed`,
+  `reload_after_agent` in chat.rs, `meta.rs:74`), `Files::start` (task 2.9). Then part C: the
+  other reads (`complete_folder`, find previews, the chip window, the recaps, meta, title, the
+  disk check, `structure`).
+- 2026-11-29 2.3 part B done: `src/app/latest.rs` (copy of the demo: `Latest<T>`, `Ticket`,
+  `edit`); `Files.notes: Latest<Vec<Note>>`; `Files::reload()` asks with `Cmd::LoadNotes {
+  ticket, dir, extra }` through `Files.asks` (the app drains it in `App::take_out()`, which the
+  loop and the driver call); `Msg::NotesLoaded { ticket, notes, gone }` → `App::notes_loaded` →
+  `Files::loaded(ticket, notes, gone, waits)`: an old answer is discarded, a path whose write
+  waits keeps the text of the model, the editor takes a change from outside in write mode.
+  `Place` and `App::when_open(place)`: the reader goes to a row, a source line or a saved place
+  when the text of the open document is there (find, a step of the transcript, the last document
+  of a session). `settled!` got `reload`, `reload_after_agent`, `scan_tree`, `load_structure`.
+  All loads run in the ordered lane, after the writes asked before them. Debt: no cancel of an
+  older load (TICKET-6). Tests: `a_late_answer_of_an_old_request_does_not_show` (TICKET-1),
+  `a_load_keeps_the_text_of_a_write_that_waits` in `files_state_tests.rs`.
+  Baseline: io_lines 135, app_methods 456.
+- 2026-11-29 2.4 (the tree scans) done: `src/docs/tree/scan.rs` has `Scan { root, want, notes }`,
+  `Want::{Under, Text, Worktree, Changes}`, `Scanned`, `perform(scan)` (the only IO of the tree),
+  `Tree::scan`/`scan_in` return `Option<Scan>` (none while the same scan runs), `Tree::scanned(
+  answer, now)` takes only the answer of the scan that it waits for (`pending`), `stale(now)`.
+  `text_walk.rs` is gone; `changes.rs` keeps what git told. A reveal while a scan runs applies
+  when its answer comes. `Cmd::ScanTree(scan)` (not in the ordered lane), `Msg::TreeScanned`;
+  `Files::scan`, `scan_in` push into `Files.asks`; `Files::tree_scanned`; `App::settle_tree` is
+  gone, `Driver::settle_tree` settles; `Driver::core()` gives the core alone, for a test of the
+  state while a command waits. No clock read is left in `src/docs/tree`.
+  Baseline: io_lines 133, app_methods 455.
+  Left of 2.4: `mark_tree` (reads and hashes each seen file, agent/work/mod.rs:85), the
+  structure file (`load_structure`, `disk_due`, `disk_changed` in files_disk.rs), git branch
+  reads (branch.rs, per frame), `git show`/`log`/`diff` (version.rs:161, work/mod.rs:106,
+  recap.rs:22, worktree.rs:76).
+- 2026-11-29 2.4 (the facts of the disk) done: `src/docs/disk.rs` (service): `Look`, `Seen`,
+  `look()`, `StructureNow`, `load_structure()`, `changed_files()`. Commands `LookAtDisk`,
+  `LoadStructure`, `HashFiles`; messages `DiskSeen`, `StructureLoaded`, `FilesMarked`.
+  `Files` keeps the facts: `repo`, `worktrees`, `branches`, `missing`; `seen(seen, session) ->
+  Changed { structure, notes, worktree }`, `look_due(now)`, `worktree_of(n)`, `branch_at(path)`,
+  `in_repo()`, `open_missing()`, `structure_loaded(now, saved, all)`. `App::check_disk` asks a
+  look once a second (the tick), `look_now()` at a session switch, `look_for_new_branches()` in
+  `take_out()` for a path that came on the screen; `disk_seen` follows the session when its
+  worktree came or went, loads the structure, reloads the notes. `mark_tree` asks `HashFiles`.
+  `branch.rs` and `session_path` read the facts, not the disk. The start (`new.rs`) still reads
+  at once through the service functions (debt of 2.9). `Driver::new` settles.
+  FILES-65 changed: the branch shows within one second, read away from the UI loop.
+  Baseline: io_lines 119, app_methods 461.
+  Left of the git reads: `git show` (version.rs:161 for `m`, work/mod.rs:106 for the delta, per
+  draw), `git log` (recap.rs:22), the worktree diff (worktree.rs:76).
+- 2026-11-29 Stage 1 review (critic, commit e351e00): rejected for two tests, no defect in the
+  code. Fixed: `the_time_of_the_core_is_the_time_of_its_messages` (tests/core_messages.rs: a
+  flash shows four seconds of message time, ten days away from the clock; MSG-3, VIEW-11);
+  the clock marks have `::elapsed(`, and `the_core_does_not_name_the_runtime` (CORE-8) is
+  strict; `poll_find`, `edge_scroll` are `pub(crate)`; the driver gives the results of commands
+  the time of the message that asked for them. Remarks kept for later stages: the loop still
+  changes state outside `update` (`take_pointer`, `settle_quit`, `start_music`, `start_tips`,
+  `drawn_at`, `input_at`): stage 4 and stage 8; `App.now` is a seventh default time (2.9);
+  a key gets the time of its read, so the wheel step and the flash count from the read.
+- 2026-11-29 The work moved: this conversation runs as zendo session 1, so the code is now in
+  `.worktrees/1` (branch `tea-architecture`); the main checkout is back on `main`. The 16 old
+  uncommitted files of the worktree are the commit d8d95ec on the branch `cli-intermediate-wip`
+  (the user chose the move). The notes of this folder were copied from the main checkout; this
+  copy in `.worktrees/1/.agents/tea-architecture` is the one that goes on.
+- 2026-11-29 2.4 (git show) done: `disk::Source { File, Head, Main }`, `disk::read`;
+  `Cmd::Read { why: Why, ticket, source }` -> `Msg::WasRead { why, ticket, text }`.
+  `Why::Peek(Other)`: `m`/`u` held, `Peek.note: Latest<Option<Note>>`, `peeked()`.
+  `Why::DeltaHead(rel)`: `Work.head: Latest<..>`, `ask_head`/`head_again`/`head_read`/`head_of`;
+  `App::ask_delta_head()` in `take_out()` while the delta pane is open, again after each look.
+  Tests: `a_late_answer_for_a_held_key_is_dropped` (worktree.rs),
+  `the_head_of_the_delta_is_asked_once_and_takes_the_last_answer` (work_tests.rs).
+  `App::git_head` stays for `recap_prompt` only (next: the reads of the recaps).
+  Baseline: io_lines 116, app_methods 462. The critic of stage 1 accepted the re-check; the
+  mark `crate::runtime` closes the alias way back.
+- 2026-11-29 2.5a (the jobs of the agent work) done: no file read and no git in
+  `src/agent/work`. Recap: `recap_tick` asks `Cmd::RecapInput { root, candidates, auto }`
+  (`auto_candidates()` sorted, the last worked first), the runtime answers
+  `Msg::RecapInput { auto, input: Option<RecapInput { rel, text, head, commit }> }`
+  (`disk::recap_input`, `disk::last_commit`), `App::recap_input` starts the job. `Work.input`
+  holds the work while the input is read; `recap_first` puts a recap back; `rest`/`AUTO_REST`
+  (2 s) after "no file". Visit end, review, meta and title take the text of the model
+  (`Files::body_of`, each opened file stays in the model through `extra`); meta and title write
+  with `App::change_doc(path, body)` = editor `external` + `write_doc` (base check, merge).
+  `Files::has_text` (model has the text) is apart from `Files::saved` (it is the open document).
+  Tests: `src/docs/disk_tests.rs`, two in `work_tests.rs`.
+  Test hygiene: orphan `sleep 6NNN` processes of old runs break `tests/background.rs`
+  (`clean()` does not stop old groups): `pkill -f '^sleep 6[0-9][0-9][0-9]$'` before a run.
+  Baseline: io_lines 99, app_methods 461.
+- 2026-11-29 2.5b (whether a file is there) done: `Look.exist` / `Seen.absent`; `Files`:
+  `absent`, `asked`, `is_there(path)` (a path that no look told about counts as there),
+  `absent()`, `watch(paths) -> bool`, `has_structure_file()`, `follow_at_look()`;
+  `Changed { structure, notes, worktree, follow, absent }`. `App::named_paths()` (chips of the
+  input, recent files, last document of each session); `look_for_new_paths()` in `take_out()`.
+  `switch_session` scans the tree at once and follows the session at the answer of the look
+  (`disk_seen`); `open_find` asks a look, and the list fills again when `absent` changes.
+  `Composer::take_question(&absent)`, `Composer::gone(&absent)`. A click on the file of a step
+  is `Cmd::Read { why: Why::Step { place, line }, .. }` -> `step_read`. The ticket of a read is
+  inside `Why` (`Peek(other, ticket)`, `DeltaHead(rel, ticket)`).
+  `files_text.rs`: `has_text`, `saved`, `text_of`, `body_of` (split of `files_state.rs`).
+  Tests take a look after they delete a file (`a.files.look_again(); a.tick();`).
+  Note: `tests/background.rs` "0 s" asserts fail under load (pre-existing, branch
+  `flaky-tests` of session 3 works on flaky tests); run the file alone to check.
+  Baseline: io_lines 91, app_methods 463.
+- 2026-11-29 2.5c (the chip window) done: `Cmd::OpenChip { session, ticket, label, path,
+  image }` -> `Msg::ChipOpened { session, ticket, label, opened: disk::Opened { Text, Outside,
+  Failed } }` (`disk::open_chip`). `Context.opener` (the runtime has the opener, not `App`;
+  `Driver::set_opener` for tests; `Context::new(root)`). `Composer.opening: Latest<()>` with
+  `open_view()`/`view_opened(ticket)`. The stamp of the open document for the `[x] open
+  document` line is a hash of the text of the model.
+  OPEN ITEM for the user: `chip_view::the_transcript_shows_chips_and_opens_them` fails on
+  `main` (50457bd) too, each run: after a question with a pasted-text chip, the transcript
+  shows only the words of the question, no chip. Checked in a copy of `main`. It is a bug of
+  the view or an old test; not part of the move. Look at it in stage 4 (the view).
+  Baseline: io_lines 87, app_methods 462.
+- 2026-11-29 2.8a (the clipboard) done: the paste key is `Cmd::ReadClipboard { into:
+  PasteInto { Chat, Field, Editor } }` (in order) -> `Msg::Clipboard { into, image, text }` ->
+  `App::clipboard` (field_keys.rs). Test `the_clipboard_comes_as_a_message` (core_messages.rs).
+  Baseline: io_lines 83, app_methods 463.
+- 2026-11-29 2.5d (find) done: `src/runtime/services.rs`: `Services { wake, finder }` with
+  `take(cmd) -> Option<Cmd>`, `poll()`, `wait(timeout)`; the executor holds them
+  (`Executor::wake()`, `service_messages()`), the driver has its own (`Driver::settle_find`,
+  `poll_find`; `tick` polls the services first). `Cmd::Find(FindCmd { Walk, Search, Stop })`,
+  `Msg::Found(grep::Out)`; `Cmd::FindMeta { paths }` -> `Msg::FindMeta(..)` (titles; a row
+  waits for its title: `Find.wanted`/`asked`/`meta`); `Cmd::FindPreview { ticket, path }` ->
+  `Msg::FindPreview` (`Find.preview: Latest<Option<Note>>`, `previewed`, `preview()`).
+  `App::found`, `finding`, `find_meta_read`, `load_preview` are in `find_list.rs`. The ID
+  patterns come from the structure of the model. No worker and no `Notify` in the model.
+  Tests: `services_tests.rs`, `the_preview_takes_the_answer_for_the_selected_row` (find.rs).
+  The next services follow this shape: the agent link, the terminals, the music.
+  Baseline: io_lines 79.
+- 2026-11-29 2.5e (lists of the repository) done: `disk::repo_files`, `disk::folders_in`.
+  `@` suggestions: `Cmd::ListFiles { root, session }` -> `Msg::FilesListed`;
+  `Composer::update_at(named) -> bool` (true: ask), `Composer::files_listed(files, named)`,
+  `at_asked`. Folder completion: `Cmd::ListFolders { root, parent }` -> `Msg::FoldersListed`;
+  `Files.folders` (`ops::Folders`), `folders_wanted()`, `folders_listed()`, pure
+  `complete_folder(text)`; `App::ask_folders()` in `take_out()`. The status bar draws the
+  ghost from the model.
+  Baseline: io_lines 77, app_methods 466.
+- 2026-11-29 2.6 (the agent) done: the runtime has the agent process. `Services::new(sink)`:
+  `adopt_agent(handle, events)` forwards the events as `Msg::Agent` into `sink` (the results
+  channel of the executor; the inbox of the driver). `Cmd::StartAgent { command, env, root,
+  log }`, `Cmd::Agent(agent::Cmd)`. `AgentLink` is pure: `running`, `out` (drained by
+  `App::take_out`), `start(..)`, `connected()`, `disconnect(why)`, `send(&mut self, cmd)`.
+  Light model: `Cmd::CheckApi(api)` -> `Msg::ApiChecked`, `Cmd::AskApi { api, question,
+  prompt, image }` -> `Msg::ApiAnswer` -> `App::api_answer` (names.rs; `Question::Keys` goes
+  to `hints_answer`); no `Asker`, no thread in the model. Worktree recap: `Cmd::WorktreeDiff`
+  -> `Msg::WorktreeDiff` -> `App::worktree_diff`. `tui::run(term, app, keys, live:
+  Option<Live>)`: main gives the agent of the start check to the runtime. The loop has no
+  agent arm; it takes up to 256 results before a draw.
+  Driver: `next_message(wait).await`, `take_messages()`; `AskApi`/`CheckApi` run on a thread
+  (a step does not wait for the light model); `tick()` does not take agent events.
+  Baseline: io_lines 68, app_methods 468.
+- 2026-11-29 2.7 (the terminals) done: the processes are a service of the runtime.
+  `session::Sessions` (service): no state of the screen of zendo; `open(n, cmd, resume, root,
+  size)`, `open_shell(i, root, program, home, size)`, `write`, `put`, `scroll`, `size(n, size)`,
+  `screens() -> Vec<(usize, Snap)>` (snapshots of the screens that changed), `news() ->
+  Option<News>` (facts, ended, finished, messages), `stop_all`. `session/facts.rs`: `Fact`,
+  `News`, `Snap { screen: vt100::Screen (visible rows, input modes), alternate }`.
+  `app::Terminals` (`src/app/terms.rs`, `terms_shells.rs`): the same names as before for the
+  reads (`running`, `state`, `pid`, `text`, `with_screen`, `busy`, `result`, `results`, ...),
+  the writes push `Cmd::Term(TermCmd { Open, OpenShell, Write, Put, Scroll, Size, StopAll })`
+  into its outbox; `news(News)`, `screens(..)`, `failed(n)`, `alternate(n)`, `since(now)`.
+  `Msg::Terms(Box<News>)` (-> `cli.news` + `cli_tick`), `Msg::Screens(..)`,
+  `Msg::TermFailed { n, error }` (-> `term_failed`). The loop: the PTY wake brings the screens,
+  the tick brings the news (stage 3 makes them subscriptions). Driver: `poll_terminals()`,
+  `tick()` and each draw take them; `scan_background_now()` of the driver settles first.
+  Debt: `Terminals.born` is `At::default()` (default_times 7), goes with 2.9.
+  Baseline: io_lines 67, app_methods 469, default_times 7.
+- 2026-11-29 2.8b (the background processes) done: `Cmd::WatchProcs { wanted, groups }` (the
+  model tells when it changes: `Background.told`), `Msg::Procs { me, procs, exist }` ->
+  `App::on_procs(me, &procs, &exist)`; `Cmd::StopGroup { pgid, force, label }` (in order; the
+  runtime sends the signal and writes the line into `.zendo/agent.log`), `Msg::StopRefused`.
+  The scanner thread is in `Services` (`watch_procs`, `services::scan(groups)`): a scan each
+  second while wanted, the first one a second after the start, so that a new shell has its
+  child and the label is its command. The driver scans at a tick (`Driver.procs`, `scanned`),
+  and `Driver::scan_background_now()` sends one scan. `tests/background.rs` accepts an age of
+  0 to 9 s (`shows_with_seconds`): the exact "0 s" depended on the phase of the scanner
+  (flaky before the move too).
+  Baseline: io_lines 60.
+- 2026-11-29 2.8c (small effects) done: `Msg::UpdateFound(Option<String>)` (`tui::Start {
+  agent, update }` goes from `main` to `tui::run`; `Update::found`); `Cmd::LoadTips { config }`
+  -> `Msg::TipsLoaded(bool)` (`start_tips`, `tips_loaded`); `Cmd::Ring` at each bell (the
+  counter `attention.bells` stays for the tests); `Cmd::Copy(text)` from `App::pointer_done()`
+  (the step after the draw; the loop runs its commands). The driver skips `Ring` and `Copy`.
+  Structure: `src/app/step.rs` has `App::update` in three groups (`on_input`, `on_disk`,
+  `on_service`, each gives back a message that is not its own) and `take_out`, `wrote`,
+  `config_set`; `msg.rs` has only `Msg` and `At`. `runtime::perform` has three groups
+  (`writes`, `reads`, `system`, `Result<Vec<Msg>, Box<Cmd>>`). `tui::begin(..)` starts the
+  executor.
+  Baseline: io_lines 57, app_methods 474.
+  LEFT in stage 2: the board (journal, beat, leases; `now_ms`), the music (`Music.control`),
+  the syncer (`Files.syncer`), the telemetry and the responsiveness (objects of the runtime),
+  the font tip, `App::new` reads (2.9), the strict check (2.10: the markers miss calls into
+  service modules such as `procs::`, `board::`, `Journal`, `state::dir`).
+- 2026-11-29 2.8d (telemetry) done: `responsiveness::Stamp { instant, wall }`: `ran(.., now)`,
+  `drawn(at: Stamp, works)`, `end(now)` read no clock. `App`: no `telemetry` field;
+  `input_read()` for each input message (step.rs), `Msg::Drawn` -> `drawn()` (the loop sends
+  it after each draw), `end_actions()` in `quit_now`, `Cmd::Record(telemetry::Event)`.
+  `Services.telemetry` (`tick()`, `finish()`; `Executor::set_telemetry`, `finish` writes the
+  log), `tui::Start.telemetry`. Driver: `set_telemetry`, `telemetry()`, `telemetry_mut()`,
+  `input_at(read)` (the time of the next input message), `drawn_at(at)`, `end_telemetry()`.
+  An action gets its event at the draw of its screen: `tests/usage.rs` counts after a draw.
+  Baseline: app_methods 475.
+- 2026-11-29 2.8e (music, syncer, fonts) done. Music: `music::Music` is data only (`open`,
+  `chimes`, `asks: Vec<Ask>`; `start`, `output(open)`, `chime(&mut self)`, `take_asks()`),
+  `music::Player` (runtime, in `Services.player`) has the control of the audio thread;
+  `Cmd::Music(Ask { Start(Output), Play(bool), Chime })`, `Msg::MusicOutput(bool)` (the tick
+  of the services tells a change). Syncer: `tui::Start.syncer` (the loop keeps it, `main`
+  finishes it), `Msg::SyncLabel(Option<String>)` at a tick when the label changes,
+  `Files.sync`. `tui::run(term, app, keys, &mut Start)`. Fonts: `Cmd::LookAtFonts { dirs,
+  recipes, terminal }` -> `Msg::FontsSeen { missing, works, current }` (`fonts_seen`),
+  `Cmd::SetFont { .. }` (in order) -> `Msg::FontSet { family, name, result }` (`font_set`),
+  `Cmd::Escape(text)`: the loop writes it in `executor_run`. Debt for 2.9: `FontTip::default`
+  reads the machine (dirs, recipe path, terminal name).
+  Structure: `tui::on_results`, `on_inputs`; `src/runtime/driver_steps.rs` (the `settled!`
+  steps, the times, the telemetry of a test).
+  Baseline: app_methods 477.
+  LEFT in stage 2: the board; 2.9 (init); 2.10 (strict check).
+- 2026-11-29 2.8f (the board) done: `BoardLink` holds no journal: `dir`, `repo`, the place
+  read to (`offset`, `file`), `told` (time and newest heartbeat of the last answer), `busy`,
+  `asks: Vec<BoardAsk>`. `Cmd::Board { dir, repo, at, asks }` (in order) with
+  `BoardAsk { Poll { posts }, Claim(..), Append(..), Land { .. }, Beat(..), Unbeat }`;
+  `runtime::perform::board` does the asks and reads the journal from `at`;
+  `Msg::Board(Box<BoardNews { file, offset, reset, lines, now, beat, alive, won }>)` ->
+  `App::board_news`: fold, send the won messages, and after a poll: deliver (claims),
+  watched, choose, and each second beat, threads, leases(alive). One command at a time
+  (`take_command()` in `take_out`); `board_quit()` (in `quit_now`) sends `Unbeat` at once.
+  Tests reach the journal with `Journal::at(a.board.dir)`.
+  Baseline: io_lines 55, app_methods 478.
+  Stage 2 services are all in the runtime. LEFT: 2.9 (`init`, the first frame without waits;
+  the reads of `App::new`, `FontTip::default`, `At::default` in seven defaults), 2.10 (the
+  strict IO check; `the_model_holds_no_handle`; late answers; replay), then the stage 2
+  critic review.
+- 2026-11-29 2.9 (the start) done: `App::init(cfg, &UserConfig, at, connect) -> (App,
+  Vec<Cmd>)` with no IO (new.rs); no `App::new`. First commands: `LoadState { root }` ->
+  `Msg::StateLoaded(Saved { state, logs })` (`state_loaded`: theme, drafts, then
+  `follow_at_look` + `look_now` + `load_structure`), `FindApi { kind, names, hints }` ->
+  `Msg::ApiFound` (`api_found`), `LoadNotes`, and with `connect` `StartAgent`.
+  `start_waits` (NOTES | DISK): when both came, the open document is not a new recent file and
+  the tree fills (`start_step`). `Files::blank(store, at)`; the first load picks the newest
+  note (`first`). No start check: `src/setup/doctor/preflight.rs` is deleted; `main` reads the
+  config, calls `init`, gives `tui::Start { first, update, telemetry, syncer }`; `tui::begin`
+  runs the first commands. ZENDO-2: `AgentLink::late(now, limit)`, `App::agent_late()` (60 s,
+  180 s for `npx`), the status bar says "<agent> does not answer · zendo doctor".
+  `Driver::new`: reads the config, `init(.., false)`, performs the first commands.
+  No `At::default()` in the sub-states (`default_times = 0`): `Option<Instant>` in
+  `Terminals.born`, `Work.last_input`, `Draft.last_edit`, `Peek.last`; `Tips::pick(at)`.
+  `impl Default for At` stays in `runtime/clock.rs` for `App::default()` only (`init`
+  overwrites `now`). `FontTip::default()` is empty, `FontTip::place(..)` from `main`;
+  `BoardLink::open(dir, repo)`; the prompt file is a fact of the look (`Seen.prompt`,
+  `Files::prompt_text()`). Test: `the_first_frame_does_not_wait` (core_messages.rs).
+  BEHAVIOR CHANGE for the user: zendo opens at once; a missing or broken agent shows in the
+  status bar, not as text before the screen.
+  Baseline: io_lines 52, app_methods 484, default_times 0.
+- 2026-11-29 2.10 (strict checks) done: `tests/core_source.rs`: `the_core_uses_no_io`
+  (46 marks, also the IO functions of the services), `the_core_reads_no_clock`,
+  `the_model_holds_no_handle` (MODEL-2), `the_core_does_not_name_the_runtime`: all strict,
+  no baseline number. `tests/core_messages.rs`: `a_late_answer_of_an_old_request_does_not_show`
+  (TICKET-1), `a_replayed_log_gives_the_same_state` (MSG-4; `bare(name)` makes a core with no
+  runtime). The replay found a clock read outside the scanned folders: `Logs::put` now takes
+  the time. `scan_wait` is `#[cfg(test)]`.
+  KNOWN LIMIT of the source checks: model types live in modules that also hold IO
+  (`src/docs/tree`, `src/text`, `src/setup/state.rs`, `src/setup/logs.rs`, `src/music`,
+  `src/session`, `src/board`, `src/keys`): the marks see only `src/app`, `src/ui`,
+  `src/agent/work`. The move of the core into `src/core` (stage 5) makes the border a module
+  border; until then the replay test is the net.
+  STAGE 2 IS DONE (commits e351e00..this). Next: the critic review of stage 2, then stage 3.
+- 2026-11-29 `tests/program_terminal.rs`: the real program in a pseudo-terminal (`--offline`,
+  config in `$HOME/.zendo/config.toml` with music, sound, tips and stats off,
+  `ZENDO_NO_UPDATE_CHECK=1`): the note of the start shows, `izz<esc>` writes the file through
+  the executor, `ctrl-q` ends with success and `.zendo` has the state. This is the only test of
+  `tui::run` with the executor and the services; add cases here for what the driver cannot
+  show (order of answers, the exit).
+- 2026-11-29 STAGE 3 starts. 3.1 done: `src/app/sub.rs`: `Sub { Disk(Look), Procs(Vec<u32>) }`,
+  `App::subscriptions()`; `src/runtime/sources.rs`: `Sources::sync(&[Sub])` (`follow`: start a
+  thread for a new subscription, tell a running one what to watch, end it when the
+  subscription is gone), `watch_disk` (a look each second, a `DiskSeen` only when what it sees
+  differs from the last message), `watch_procs`, `sources::scan`. The executor has the sources
+  (`Executor::subscribe`), the loop syncs them after each pass. The model has no look
+  throttle (`check_disk`, `look_due`, `look_again` are gone; `look_now()` stays for the events
+  of the user) and no `Cmd::WatchProcs` (`App::background_sub()`). `Seen.git` (when the head
+  of git moved) -> `Changed.git` -> the head of the delta pane is asked again.
+  Driver: no source threads; `Driver::look()` (the disk source looks now) and `scan_if_due()`
+  at a tick. Tests use `a.look()` after they change a file.
+  Design for the rest of stage 3 (decided): the model tells the time of its next timed change
+  (`App::next_wake()`), the runtime sends one timer message then (no 250 ms interval), and
+  `Driver::tick()` sends the tick only when it is due, so that the tests show a missing
+  deadline. Animations: the view tells the time of the next frame.
+- 2026-11-29 3.3/3.5 (timers) done: `src/app/wake.rs`: `App::after(timer)` runs after each
+  message but `Drawn`: the steps that follow the state (`settle()`, the old tick body) at most
+  each `SETTLE_EVERY` (250 ms) while messages come, and always on `Msg::Tick`;
+  `App::next_wake() -> Option<Instant>` is the earliest of: the trailing settle, the edge
+  scroll, the flash end, the autosave, the drafts (`ChatPane::due_at`), the hold, the held
+  version key (`peek_ends_at`), the tree rescan (`tree_stale_at`, 5 s while the tree is open),
+  the worktree recap, the automatic recap (`recap_at`, `Work::auto_at`), the name of a session
+  (`name_at`), the board poll (`board_at`, 250 ms while the board is on), the late agent.
+  `App::frame_wait()`: 100 ms while a button blinks, 250 ms while a spinner or seconds show,
+  else none. `Wakes { settled, unsettled, edged, autosaved }`. `AUTO_REST` is 5 min, and
+  `Work::stir()` ends it when a document changes.
+  The loop (`tui::run`): no 250 ms tick and no pulse for the core. It draws only when dirty;
+  one `Msg::Tick` at `next_wake` (at least `TIMER_GAP` 20 ms apart), one frame with no message
+  at `frame_wait`, and a 250 ms poll of the runtime's own services (terminal states, sync
+  label, telemetry, music output) that tells the core only a change. `src/tui/modes.rs` has
+  the terminal modes.
+  `Driver::tick()` still sends `Msg::Tick` always: the tests do not show a missing deadline.
+  Tests: `nothing_runs_while_nothing_changes` (core_messages.rs),
+  `the_program_saves_after_a_pause_with_no_key` (program_terminal.rs).
+  DEBT in stage 3: the board polls its journal through a 250 ms deadline (make it a source);
+  the open tree rescans each 5 s (make it a watch); the tests named by the spec
+  (`the_model_decides_which_sources_run`, `a_source_pushes_its_events`,
+  `keys_change_the_screen_while_a_terminal_floods`).
+  Baseline: app_methods 495.
+- 2026-11-29 3.2 (the board source) done: `Sub::Board(BoardWatch { dir, repo, posts,
+  sessions })` (`App::board_sub()`); `sources::watch_board` with `BoardEye::look(&watch)`:
+  each 250 ms the journal stamp and the processes of the posts, a `Msg::BoardStirred { alive }`
+  only on a change, and the heartbeat each second (the model sends no `Beat`).
+  `App::board_tick()` (in `settle`): when stirred and not busy, ask `BoardAsk::Poll`; else
+  decide (deliver, watched, choose, threads, leases from `board.alive`). No board deadline in
+  `next_wake`. `BoardNews { file, offset, reset, lines, won }`. Driver: `look_at_board()` at a
+  tick with its own `BoardEye`.
+  Left of the debt: the open tree rescans each 5 s; the spec tests of SUB.
+- 2026-11-29 3.2 (screens) done: `Sub::Pty(n)` for each running terminal that shows
+  (`Terminals::shown()`); `sources::PtySubs::sync(wanted, &mut dyn Ptys)` starts and stops the
+  screen source (`Ptys` is implemented by `Services`: `Sessions::watch(n, on)`); the service
+  makes snapshots of watched slots only. `TermCmd::Paste { n, text, soft, submit }`: the
+  service brackets a paste by the mode of the live screen (`Sessions::paste`). Tests read the
+  live text with `Driver::terminal_text(n)`. Tests: `the_model_decides_which_sources_run`,
+  `a_source_pushes_its_events` (core_messages.rs), `a_source_starts_and_stops_with_its_
+  subscription` (sources_tests.rs), `keys_change_the_screen_while_a_terminal_floods`
+  (program_terminal.rs).
+- 2026-11-29 STAGE 2 REVIEW (critic-stage2, commit 8ff0053): REJECTED. Defects to fix:
+  D1 high: a new note is merged into a file that has its name (`free_path` checks the model
+  only; `write_note` with `base: None` and a file there answers `NoteOutside`).
+  D2 medium: the process does not end while a `spawn_blocking` command runs (up to 60 s).
+  D3 medium: at the start a last document that is gone opens (the look of `init` with
+  `exist: []` consumes `follow`).
+  D4 low/medium: the paste key is not atomic with the keys after it; a paste for the editor
+  that comes in read mode types into no file.
+  Purity holes (pre-existing): `docs/tree/sections.rs:22,49` `is_file()` in `Tree::rows()`;
+  `text/clipboard.rs:76,84` `dropped_files` reads `$HOME`, `is_file()`; `ui/overlays.rs:92`
+  `help_version()` reads `$HOME` and files; `text/editor/date.rs:24` locale env vars.
+  Remarks: first frame says "No notes yet" in the default theme; `Beat` after `Unbeat` at the
+  exit (gone: the source beats now, but check the source after Unbeat); optimistic `move_file`
+  vs a load in flight; looks carry no ticket; `keys.legacy` before `terminal_on()`;
+  `Files::set_branch` dead.
+- 2026-11-29 Fixes for the critic-stage2 findings (not committed yet when this line was written;
+  see `git log` for the commit):
+  - D1: `Cmd::WriteNote { .., new }`; for a new note and a file that is there the runtime writes
+    to the next free name (`perform_files::free_beside`), answers `Msg::NotePlaced { asked, at }`
+    before `NoteWritten`, and keeps `Context.placed` (asked -> real) for the commands that wait
+    in the queue until the core sends `Cmd::NoteFollowed { asked }`. Core: `App::note_placed`
+    (writes, files, keys, writer, logs follow). New requirement NOTE-35 (notes-list.md).
+    Tests: `tests/new_note.rs`, `perform_tests::a_new_note_gets_a_free_name_when_a_file_is_there`.
+  - D2: commands outside the ordered lane run on `std::thread::spawn` (no `spawn_blocking`).
+    Test `the_quit_does_not_wait_for_a_slow_command` (program_terminal.rs).
+  - D3: `Look.number` / `Seen.number`; `Files.follow: Option<u64>`, `next_look`, `last_look`;
+    an older answer is ignored; `disk_seen` re-arms the follow with one more look when the named
+    paths changed with the new facts. Tests: `tests/start.rs`,
+    `the_program_starts_on_the_newest_note_when_the_last_document_is_gone`.
+  - D4: `src/app/held.rs` (`Held`: `hold`, `back`, `answered`, `late`, `until`; `App::play_held`):
+    Key/Paste/Mouse wait while a clipboard read or `Cmd::DroppedFiles` is pending, 2 s limit in
+    `next_wake`. `Msg::Clipboard { .., files }`, `Msg::Dropped { text, files }`. New requirement
+    TEXT-18 (text-input.md). Tests in core_messages.rs (three `paste` tests).
+  - Found by the flood test once the loop was honest: (a) the reader thread of a terminal
+    starved the loop on the screen mutex -> `session/screen.rs` `Shared` (`lock` for the loop,
+    `lock_for_output` gives way); (b) screen snapshots at most each 30 ms (`SCREEN_GAP`);
+    (c) the quit decided with facts up to 250 ms old -> `TermCmd::Tell`,
+    `Terminals::fresh_for_quit` / `quit_decided`, `Sessions::tell`, `Driver::settle_quit` runs
+    the quit twice.
+  - Purity: `App.machine: Machine { version, dates }` set by `runtime::machine()` (main and
+    Driver); `Scan.named` / `Scanned.named_files` / `Tree.named_files` replace `is_file()` in
+    the tree rows; `dropped_files` runs only in the runtime. `keys.legacy` is read after
+    `terminal_on()`.
+  - `app_methods` baseline 495 -> 498 (`note_placed`, `play_held`, `pasted_into_chat`): goes
+    down in stage 5.
+  - Open remarks of the critic, not done: first frame "No notes yet"; optimistic `move_file`
+    vs a load in flight; board `Beat` after `Unbeat`. `Files::set_branch` is used by tests.
+- 2026-11-29 The tree is a subscription: `Sub::Tree(Scan)` while the tree is open
+  (`Tree.watched` = the last scan asked for), source `watch_tree` in `runtime/sources.rs`
+  (`TREE_EVERY` 5 s, tells only a result that differs). `Tree::stale()` has no time now: only a
+  tree that was never filled or `scan_again()`. `Tree::scanned` takes the answer that it waits
+  for, or a result of the watched scan while none waits. The driver does not step this source:
+  a test calls `scan_tree()`. Tests: `the_open_tree_is_a_source_and_not_a_timer`
+  (core_messages.rs), `the_tree_source_tells_a_change_and_is_quiet_without_one`.
+  The `setup::sync` tests fail at random under `cargo test` (threads of one process: a child of
+  another test inherits the lock file); they are not from this work.
+- 2026-11-29 STAGE 4 SUB-PLAN (each chunk ends green and with a commit):
+  - 4a `Msg::Resize { width, height }`, `App.screen`; the loop sends it at the start and at a
+    resize; `Driver::draw(w, h)` sends it when the size differs (LAYOUT-4).
+  - 4b pure `layout(&App) -> Layout` (root rows, the view kind hold/cli/find/theme/panes, the
+    panes with rects, the float, text width, view height, input width, the heights that the
+    fits need); the draw takes these rects from it. Test `update_and_view_have_the_same_sizes`.
+  - 4c the corrections of the draw move to the end of `update` (`App::fit`): keep_focus_in,
+    cli.resize, rekey.follow, drop_old_review, follow_current, reader.fit/follow, fit_tree,
+    fit_delta, threads.fit, Freeze::view. Rendered rows that the core needs (read rows, write
+    rows, word counts) become a memo in the model keyed by (text, width). Test
+    `the_cursor_is_visible_after_update`.
+  - 4d the keys read no frame: view_height, text_width, input_width, visible, read_text,
+    read_rows, write_rows, word_* come from the layout and the memo.
+  - 4e hit map: `Ui`/`Hit` as in the demo; each rect field of `Frame` becomes
+    `on_click(rect, target)`; the runtime (tui and Driver) keeps the `HitMap` of the last frame
+    and turns a mouse event into `Msg::Pointer { kind, target, at (local), dx/dy for a drag }`;
+    `app/mouse.rs` matches on the target. Selection copy from the screen cells becomes a
+    command that the runtime does on the last frame. Tests
+    `a_click_becomes_the_message_of_the_element`, `the_core_handles_a_click_without_a_frame`.
+  - 4f the view takes `&App` (22 -> 0): no float swap in the draw, `draw_selection` only
+    paints. `Frame` is gone (74 -> 0). Test `the_view_does_not_change_the_model`,
+    `the_same_model_gives_the_same_screen`.
+  - 4g the cache of the view for markdown, highlight, diff, filled by commands (VIEW-4..7).
+- 2026-11-29 Re-check of the critic (53cdd8f): D1, D2, D4, purity closed. Fixed after it:
+  D3 for a session with a worktree (`disk_seen` also defers the follow when the worktree came
+  with the look and the named paths are new; test in tests/start.rs); N1 (`App::name_known`:
+  a name that zendo has a history for is taken, `free_path(.., known)`; test in
+  tests/new_note.rs); the quit asks the terminals first, then signals the background
+  processes one time. Remark left: a title rename onto a file that the model does not list is
+  refused (the note keeps its name). `app_methods` 499.
+- 2026-11-29 4a done (3f38e5b): `Msg::Resize`, `App.screen`, `tui::message` is total.
+  Design for 4b/4c: each pane gets a pure `plan_*(app, area)` (rects, rows, max scroll) and a
+  paint from the plan; `layout(&App)` calls the plans; `App::fit()` at the end of `update`
+  applies the corrections from the layout; heavy renders (markdown, code, delta) get a memo
+  under the hash of their input, outside the model.
+- TODO: write .agents/code-reviews/2026-11-29-tea-stage1.md and -stage2.md from the critic reports (findings D1-D4, N1, purity, remarks; outcomes after the re-check).
+- 2026-11-29 4b part 1 (not committed yet when written): `src/ui/screen.rs` (`ScreenLayout`,
+  `Base {Hold, Terminal(n), Rows}`, `Rows {top, main, rule, status, body}`, `Body {Find,
+  Theme{read,themes}, Panes}`, `layout(&App)`, `.panes()`, `.terminal_size()`); `draw_into` and
+  `draw_panes` draw from it; `src/app/fit.rs` (`App::fit` at the end of `update`, with the float
+  swap; `fit_screen`: follow_current, drop_old_review, keep_focus_in, cli.resize, rekey.follow);
+  `App::draw` draws nothing when the frame size is not `app.screen`; the tui sends `Resize`
+  before a draw when the terminal size differs; `Driver::draw_at` sends Resize, calls `fit`,
+  settles. Test `tests/layout.rs::update_and_view_have_the_same_sizes`.
+- DESIGN for the rest of 4c/4d (decided): `fit()` runs at the end of every `update`, so it must
+  be cheap: each pane gets a pure `*_plan(app, area)` that both `fit` and the view call; the
+  heavy part of a plan (markdown/code render of the note, write rows, transcript lines, delta)
+  is memoized in a thread-local memo in `src/ui` under a 64-bit stamp of its input (content
+  hash for the note and the editor; for the transcript a cheap stamp over the items). The
+  float keeps its state swap for now: the swap moves from the draw into `App::draw` (wrapper)
+  and `App::fit`; the real fix is the editor component in stage 5 (debt). Frame fields move to
+  accessors that read the plans (`read_text`, `read_rows`, `write_rows`, `text_width`,
+  `view_height`, `input_width`, `visible`, word counts), then the rect fields become hits (4e).
+- 2026-11-29 Third check of the critic (f738023): closed. Its two new items are fixed in the
+  commit "let the editor and the visit follow a renamed document" (tests/rename.rs); they have
+  no critic review yet: give them to the stage 3/4 critic (R-15, R-16 of the stage 2 report).
+- 2026-11-29 4c reader slice done: `src/ui/memo.rs` (`memo(kind, stamp, make) -> Rc<V>`,
+  `stamp(impl Hash)`, thread-local, two generations of 2048); `src/ui/read_plan.rs`
+  (`ReadRows {lines, text, rows, words}`, `read_rows` memoized under (head lines, body, lang,
+  width, theme), `ReadPlan`, `read_plan(app, area)`); `ScreenLayout::note_area()`, `.main()`;
+  `App::fit_screen` fits the reader (only when `app.sized`, set by the first `Msg::Resize`);
+  `App::shown() -> Rc<ReadRows>` replaces `frame.read_text/read_rows` in the core.
+  Baselines: frame_reads 56, app_methods 502. Tests in tests/layout.rs (3).
+  NEXT (designed, not written): the write slice: `WriteRows {r: Rendered with head, head,
+  title, spans}` memoized under (head lines, title, editor.lines, editor.row, lang, w, theme);
+  `write_plan(app, area) -> {gut, col, code, shown, cur, vrow, vx, word_*}` with the theme
+  `on_float()` while a float is open; fit: `reader.follow(vrow, h, total)`; `float_rect(app,
+  &layout)` computed in `App::fit` while the state is swapped and kept in `fl.rect` (debt until
+  stage 5); `ScreenLayout.float`, `.editor_area()`; core accessors `text_width()`,
+  `write spans`, `words()`; remove `Behind.write_rows` and `Frame::swap_write_rows`.
+- 2026-11-29 4c write slice done: `WriteRows {r, head, title, spans}`, `write_plan(app, area)`
+  (theme `on_float()` while a float is open), `write_shown` memoized, `write_head`,
+  `row_spans(lines, cursor, r, (head, title), w, code)`; `ScreenLayout.float`,
+  `.editor_area()`, `ui::float_rect(app, &layout_behind)`, `float_text_area`; `App::fit`
+  sets `fl.rect` while swapped and calls `fit_editor`; core accessors `written()`,
+  `text_width()`, `words()`; `Behind.write_rows` and `Frame.write_rows` are gone; the test
+  `a_draw_keeps_what_it_does_not_show_from_the_last_frame` is removed (ADR 0008 behavior that
+  MOUSE-2 retires). Baselines: frame_reads 46, app_methods 506.
+  NEXT: view_height / visible / input_width from the layout (11 reads), then the tree
+  (`fit_tree`), the delta (`fit_delta`), the transcript (`Freeze::view`, `threads.fit`,
+  `resize_pane`), then 4e (hit map).
+- 2026-11-29 chat places + sizes done: `src/ui/chat_plan.rs` (`ChatPlaces {side, agents, inner, terminal, rows: Option<ChatRows>}`, `chat_places(app, area)`), `ScreenLayout::pane(Focus)`, fit gives `cli.resize_pane`; accessors `view_height()`, `visible()`, `input_width()`. frame_reads 35, app_methods 509.
+- 2026-11-29 4c panes done: `tree_plan`, `delta_plan` (`DeltaRows` memoized), `transcript_plan`
+  (`transcript_live`, `transcript_holds`, `Freeze::peek`, `Threads::start`, `peek_rows`);
+  `App::fit_panes`; fit scope rule in `App::update`: a `Msg::Agent` that leaves `layout(self)`
+  equal sets `unfit` and skips `fit`; a Key/Paste/Mouse message fits first when `unfit`.
+  The terminals get sizes only when `app.sized`. app_methods 510.
+  LEFT in the draw (`&mut App`, 22 lines): float swap + pointer set_aside (`draw_float`),
+  the copy of a mouse selection from the buffer (`draw_selection`), and signatures only.
+  NEXT 4e/4f: signatures to `&App`; hits (`Ui`/`HitMap`) for the rect fields of `Frame`;
+  `Msg::Pointer`; the selection copy as a command that the runtime does on the last frame;
+  per-message memo for `user_lines_chips` / `agent_blocks` (the transcript renders each
+  message at each fit now).
+- 2026-11-29 per-message memo in `panel_lines` (`user-message`, `agent-message`). The known failure of `chip_view::the_transcript_shows_chips_and_opens_them` is fixed: the test drew on a 30-row screen and the chip scrolled out with a long temp path; it draws on 60 rows now. Known failures left: only the `setup::sync` tests under `cargo test` threads.
+- 2026-11-29 4f done (view pure): every `src/ui` function takes `&App` (view_takes_mut_app 0);
+  `ui::draw(f, &App, last)` and `ui::draw_over` (the float layer); `App::draw` (now in
+  `src/app/fit.rs`) does the float swap and `pointer.set_aside` around the behind layer (debt:
+  stage 5 editor component removes the swap). Selection copy: `Cmd::ReadScreen(Selection)` ->
+  `Msg::ScreenText { text, chat }` (`runtime::screen_text(frame, &selection)`; the tui keeps
+  the last frame in `last_frame()`; `Driver.terminal: steps::Terminal { frame, copied }`,
+  `Driver::clip()` / `take_clip()` replace `a.pointer.clip()` in tests); `App::selected`,
+  `App::clip_out()` in `take_out()`; `pointer_done`, `take_copy_request`, `send_to_chat`,
+  `take_to_chat` are gone; `Executor::tell(msg)`. Tests: tests/view.rs (VIEW-1, VIEW-2, VIEW-3).
+  app_methods 511, frame_reads 35.
+- 4e DESIGN (next): `Target` enum in the core for each clickable element; the view registers
+  `fr.hit(rect, Target)`; runtime `HitMap` (copy of the demo) resolves a mouse event to
+  `Msg::Pointer { kind, mods, target, at (local, signed for a captured drag) }`: a press
+  captures its element, and drag/up events are relative to it; the wheel has the element under
+  the pointer. Selection gets local coordinates of its region; the core derives screen rects
+  from the plans for the paint and for `ReadScreen`. Pane edge drag by dx from the press.
+  Tests that read `a.frame.*` (58 uses: read_text 26, pane_rects 8, buttons) move to
+  `a.shown()` / `layout()` / a `Driver::place_of(Target)`.
+- 4e DETAILED DESIGN (decided 2026-11-29, not implemented yet):
+  - `Target` (core, data): Pane(Focus), Edge(Focus = right pane of the edge; 3 columns wide),
+    Region(Region), TreeRow(usize), TreeFold(bool), TreeView(View), Session(usize), NewTerminal,
+    BgToggle, Bg(pgid, stop), Play(String), Chip(String), MessageChip(String), DocLine, Input,
+    Music, Sound, Spec, Upgrade, FindRegex, FontButton, FontItem(usize), MusicAnswer(bool),
+    ExternalAnswer(bool), Tip(option|ok), Key(KeyTarget), KeyFloat(FloatButton), ChipView,
+    Outside (the full-screen background of a modal layer: help, find, float; MOUSE-5),
+    Modal (full-screen background that only blocks: tips, key float).
+  - The view registers `fr.hit(rect, target)` in draw order (a pane registers `Pane` first, so
+    every element of a pane has its pane under it; edges after the panes).
+  - Runtime (`tui` and `Driver`): `HitMap` of the last frame; a mouse event becomes
+    `Msg::Pointer(PointerEvent { kind, mods, under: Vec<(Target, x, y local)> top first,
+    moved: (dx, dy) since the press for Drag/Up })`. The core gets no screen coordinate
+    (MOUSE-7); it rebuilds positions from its own layout: `region_rect(Region)` from the plans
+    (`read_plan`/`write_plan` col, `delta_plan.body`, chat `rows.body` or `terminal`, full-screen
+    terminal area), the press position = origin + local, a drag = press + moved.
+  - Core gates stay as they are in `mouse_in` (hold, chip view, tips/key float, off-panel,
+    float, program, cli), expressed with targets. `App.frame` and `ui::frame::Frame`'s rect
+    fields go; the view keeps a scratch struct for its own values.
+  - Steps: E1 additive hits in the view + HitMap + PointerEvent in the runtime (old path still
+    works); E2 the core handles `Msg::Pointer`, `App.frame` is removed, tests move from
+    `a.frame.*` to `a.shown()`, `layout()`, `Driver::place_of(target)`.
+- 2026-11-30 Remote: for a short time the branch had a private copy; the user gave it up the same day (see below).
+- 2026-11-30 4e done (196cf53): `src/app/target.rs` (`Target`, `Under`,
+  `Pointed` with `find`, `on`, `region`); `Msg::Pointer(Pointed)` replaces `Msg::Mouse`;
+  `src/runtime/pointer.rs` (`Mouse { hits, pressed }`: `show(hits)`, `message(event)`,
+  `place_of`, `places`; `screen_text(frame, &mouse, &selection)`); `src/ui/hits.rs`
+  (`Frame::hits()` builds the targets from the fields of the frame, lower ones first);
+  `ui::draw(f, &App) -> Frame` builds a new frame each time; `App::draw` returns the hits and
+  `App.frame` is gone; `Selection` is in the cells of its region (`Selection::at(origin)`,
+  `drag(i32, i32)`), `Pointer::drag_by(moved, mods)`, `Grab = (pane, width at the press,
+  grows_right)`, `cli.pressed: Option<(slot, (x, y, w, h))>`; the tui keeps `Shown { frame,
+  mouse }` in a static; `Driver.terminal { frame, mouse, copied }`, `Driver::screen()` (
+  `src/runtime/driver_screen.rs`: pane_rects, regions, tree_fold, view_buttons, bg_buttons,
+  bg_toggle, find_regex, key_targets, chip_rects, transcript_chips, chip_view_rect, input_rect,
+  doc_line), `Driver::place_of(&Target)`. Tests: `runtime/pointer_tests.rs` (MOUSE-1, MOUSE-4,
+  MOUSE-7), `ui/frame_tests.rs`, `tests/layout.rs::the_core_handles_a_click_without_a_frame`.
+  Baselines: view_takes_mut_app 0, frame_reads 0, key_literals 52, app_methods 510.
+  The full suite passed with no failure at this commit (81 groups).
+- A handoff for the next agent is in `.agents/tea-architecture/handoff.md`.
+- 2026-11-30 The user changed the remote decision: "screw private repo. push to public one. to a
+  branch. no prs yet." The branch is on `origin/tea-architecture` (upstream and pushRemote are
+  `origin`). After each commit: `git push origin tea-architecture`. No pull request before the
+  user asks. The private copy is given up: push nothing there.
+- 2026-11-30 The user reported a bug of the installed zendo 0.126.15: a chat message (one multi-line text chip) to a Claude Code session in a terminal was dropped; it is section 11 of handoff.md. The dropped message asked to put the handoff into the repo (a `handoffs` entry in the project structure, a check that it is empty on main): proposal shown to the user, section 12 of handoff.md; WAITS FOR THE APPROVAL of the user (project structure change).
+- 2026-11-30 The user approved the handoff in the repo ("I need it to be part of the repo",
+  "handoffs is in repo, right? not only locally"). Done: `.agents/handoffs/` is in git
+  (`.gitignore` exception, `.gitkeep`), entry "Handoffs" in `project-structure.toml`, section
+  "Handoffs" in AGENTS.md, `tests/handoffs.rs` (the folder is empty on `main` and in a pull
+  request to `main`; `GITHUB_BASE_REF`, `GITHUB_REF`, or the local branch). The handoff is
+  `.agents/handoffs/tea-architecture.md`, the plan `.agents/handoffs/tea-architecture-plan.md`;
+  KEEP THEM UP TO DATE with each stage, and delete both in the last commit of the work.
+  `plan.md` in this folder is the old copy: change the one in `.agents/handoffs`.
+- 2026-11-30 The notes are in git: the user asked to add the journal, the maps and the review
+  reports to a subfolder of the handoffs. This journal and the maps moved to
+  `.agents/handoffs/tea-architecture/`; the review reports are copied there as `review-*.md`
+  (their own folder `.agents/code-reviews` is not in git). The entry "Handoffs" of
+  `project-structure.toml` and the section "Handoffs" of AGENTS.md name the folder of the
+  notes. The last commit of the work deletes the handoff, the plan and this folder.

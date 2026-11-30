@@ -168,11 +168,11 @@ Rules:
 ## Handoffs
 
 - WHEN the agent hands unfinished work over to another agent, the agent shall write the handoff
-  in "Handoffs" of `project-structure.toml`, in files named after the work branch, and shall
-  commit them on the work branch.
+  in "Handoffs" of `project-structure.toml`, in files named after the work branch, with the notes
+  that the next agent needs in a folder of that name, and shall commit them on the work branch.
 - A handoff shall state what is done, what is next, and what the next agent has to watch.
-- The last commit of the work shall delete the handoff of its branch: `main` shall hold no
-  handoff.
+- The last commit of the work shall delete the handoff and the notes of its branch: `main` shall
+  hold no handoff.
 - `tests/handoffs.rs` checks in `cargo test` that the folder is empty on `main` and in a pull
   request to `main`.
 

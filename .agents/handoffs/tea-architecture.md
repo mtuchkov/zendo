@@ -51,18 +51,21 @@ zendo runs each agent session with a session number, and a session changes code 
 different number, the branch cannot be checked out in your worktree while `.worktrees/1` has it.
 Ask the user one question before you move anything.
 
-The notes of the work:
+The notes of the work are in git beside this file:
 
-- [tea-architecture-plan.md](tea-architecture-plan.md), in git beside this file: the stages 0 to
-  8 and their tasks.
-- `.agents/tea-architecture/progress.md` in the worktree of the last session, not in git: one
-  entry for each finished piece, with the names of the new types and functions. If you work in
-  another checkout, you do not have it: sections 5 and 9 of this file and the commit messages of
-  the branch hold what you need.
-- `.agents/tea-architecture/map-*.md` in the same place, not in git: maps of the code before
-  the move.
-- `.agents/code-reviews/2026-11-29-tea-stage1.md` and `2026-11-29-tea-stage2.md`, not in git:
-  the review reports. Section 8 has their state; write a new report if you do not have them.
+- [tea-architecture-plan.md](tea-architecture-plan.md): the stages 0 to 8 and their tasks.
+- [tea-architecture/progress.md](tea-architecture/progress.md): the journal, one entry for each
+  finished piece, with the names of the new types and functions. Add an entry for each piece
+  that you finish.
+- [map-state-events.md](tea-architecture/map-state-events.md),
+  [map-io.md](tea-architecture/map-io.md) and
+  [map-view-input-tests.md](tea-architecture/map-view-input-tests.md): maps of the code before
+  the move, at commit `50457bd`.
+- [review-2026-11-29-tea-stage1.md](tea-architecture/review-2026-11-29-tea-stage1.md) and
+  [review-2026-11-29-tea-stage2.md](tea-architecture/review-2026-11-29-tea-stage2.md): copies of
+  the review reports. The folder of the reports, `.agents/code-reviews`, is not in git: on a
+  new checkout copy the two files there without the prefix `review-`, go on in that folder, and
+  copy a report back here when you change it.
 
 ## 3. Rules that bind you
 
@@ -339,8 +342,8 @@ specification with the status `implemented`, so write the named test or rename b
 
 ## 8. The reviews
 
-- Stage 1 (`2026-11-29-tea-stage1.md`): completed.
-- Stage 2 (`2026-11-29-tea-stage2.md`): status `draft`. Sixteen findings. R-1 to R-11 are
+- Stage 1 (`tea-architecture/review-2026-11-29-tea-stage1.md`): completed.
+- Stage 2 (`tea-architecture/review-2026-11-29-tea-stage2.md`): status `draft`. Sixteen findings. R-1 to R-11 are
   `fixed` with critic re-checks. R-12 is `no change needed`. R-13 and R-14 are `skipped` (see
   7.2). R-15 and R-16 have no outcome: commit `950c845` fixes them, and a critic has to check
   it. Set the status to `completed` after that.
@@ -378,7 +381,7 @@ specification with the status `implemented`, so write the named test or rename b
 1. `AGENTS.md`
 2. `docs/zendo/internals/internals.md` and the child for the stage that you work on
 3. `docs/architecture/decisions/0028-a-core-that-decides-and-a-runtime-that-does.md`
-4. `tea-architecture-plan.md` beside this file; `progress.md` of the last session if you have it
+4. `tea-architecture-plan.md` beside this file, then the tail of `tea-architecture/progress.md`
 5. `src/app/step.rs`, `src/app/fit.rs`, `src/app/msg.rs`, `src/app/cmd.rs`, `src/app/target.rs`
 6. `src/ui/screen.rs`, `src/ui/memo.rs`, `src/ui/mod.rs`
 7. `src/tui/mod.rs`, `src/runtime/driver.rs`, `src/runtime/pointer.rs`
