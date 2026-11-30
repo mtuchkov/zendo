@@ -193,10 +193,14 @@ impl App {
         // The facts of this look can name paths that no look was asked about, such as the last
         // document of the session in a worktree that the model did not know: the screen follows
         // the session at the answer of one more look, which asks about them (FILES-51).
-        if changed.follow && self.files.watch(&self.named_paths()) {
+        // The same holds when the worktree of the session came with this look (FILES-38).
+        if (changed.follow || changed.worktree) && self.files.watch(&self.named_paths()) {
             changed.follow = false;
             self.files.follow_at_look();
             self.look_now();
+            if std::mem::take(&mut changed.worktree) && self.state.tree {
+                self.scan_tree();
+            }
         }
         // The file of the delta pane in git HEAD can be different now.
         if changed.git || changed.notes {

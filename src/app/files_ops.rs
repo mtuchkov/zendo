@@ -128,13 +128,13 @@ impl Files {
 
     /// A path for a note with `title` in `dir` that no document of the lists has:
     /// `<dir>/<date>-<slug>.md`. The runtime gives a new note a free name when a file is there (NOTE-35).
-    pub fn free_path(&self, dir: &Path, title: &str, date: chrono::NaiveDate) -> PathBuf {
+    pub fn free_path(&self, dir: &Path, title: &str, date: chrono::NaiveDate, known: impl Fn(&Path) -> bool) -> PathBuf {
         let slug = Some(crate::docs::notes::slug(title)).filter(|s| !s.is_empty()).unwrap_or_else(|| "note".to_string());
         let base = format!("{}-{slug}", date.format("%Y-%m-%d"));
         // The model knows the notes that it loaded. A file that it does not know, of a
         // worktree or of another program, can have the name: the runtime then gives the new
         // note the next free name (`Msg::NotePlaced`).
-        let taken = |path: &Path| self.notes().iter().any(|n| n.path == path);
+        let taken = |path: &Path| self.notes().iter().any(|n| n.path == path) || known(path);
         let names = std::iter::once(format!("{base}.md")).chain((2..).map(|n| format!("{base}-{n}.md")));
         names.map(|name| dir.join(name)).find(|path| !taken(path)).expect("a free name")
     }
