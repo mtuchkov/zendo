@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "trust.md"
 next: "questions.md"
 level: "the records of the trusted folders: what a record holds, whose trust it is, what zendo says when it finds one"
-note: "Draft from the request of the user on 2026-11-30 in chat: the trust belongs to the user, and zendo says in its logs which folder is trusted, by which user and since when. Not reviewed by the user: the form of the record, the source of the user name, and the places of the line are proposals."
+note: "Draft from the request of the user on 2026-11-30 in chat: the trust belongs to the user, and zendo says in its logs which folder is trusted, by which user and since when. Not reviewed by the user: the form of the record, the source of the user name, the places of the line, and TRUST-11 are proposals."
 ---
 
 # Records of the trust
@@ -23,12 +23,19 @@ trusted_dirs = [{ dir = "/home/u/src/zendo", user = "u", since = "2026-11-30T12:
 
 **The user.** The name of the user is the variable `USER`, else `LOGNAME`. A record counts only
 for its user: with a record of another user, zendo asks, and adds a record of this user beside
-it. Without a name, or without a home folder, zendo cannot say whose trust it is: no record
-counts, and the answer `y` counts for that run.
+it. Without a name, zendo cannot say whose trust it is: no record counts, and the answer `y`
+counts for that run. So it is with a home folder that is not there: zendo cannot know which
+folders hold it.
+
+**The home folder.** The config file is in the home folder. Without a full path in `HOME`, the
+config file and the data folder of zendo would be in the current folder, where a repository can
+write them. So `zendo`, `zendo notes`, `zendo doctor` and `zendo setup` stop then.
 
 **By hand.** The user can write a record by hand, also without a time. A record without a user,
 as a plain folder, belongs to nobody: it trusts nothing, and `zendo doctor` names it. So does
-an entry that is no record. A new record changes none of the entries that the list has.
+an entry that is no record. A new record changes none of the entries that the list has. zendo
+adds a record only to a list that it read whole: in a config file with an error, or with a list
+in a form that zendo does not read, the answer `y` counts for that run, and the file stays.
 
 **The found record.** When a record of the user covers a folder of the location, zendo asks
 nothing and says what it found: the folder, the user, the time, and the folder of the record
@@ -47,7 +54,9 @@ when it is a folder above.
 | -------- | ---------- | ----------- | ------ |
 | TRUST-9  | Ubiquitous | A record of `trusted_dirs` shall hold the folder, the name of the user who answered and the time of the answer, and shall count only for that user. | User, 2026-11-30 |
 | TRUST-10 | Event      | When zendo finds a record of the user for a folder of the location, the system shall say which folder is trusted, by which user and since when: in the output of `zendo doctor` and `zendo setup`, and in `.zendo/agent.log` for `zendo`. | User, 2026-11-30 |
+| TRUST-11 | Unwanted  | If `HOME` is not set or is no full path, then `zendo`, `zendo notes`, `zendo doctor` and `zendo setup` shall stop, and shall name the variable. | Design, 2026-11-30 |
 
 The tests `the_trust_belongs_to_the_user`, `a_record_without_a_user_trusts_nothing`,
-`a_new_record_keeps_the_list` and
+`a_new_record_keeps_the_list`, `a_list_that_zendo_did_not_read_whole_stays`,
+`zendo_needs_a_home_folder` and
 `the_found_trust_goes_to_the_log` verify them.

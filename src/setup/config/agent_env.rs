@@ -52,7 +52,7 @@ pub(super) fn build(cfg: &UserConfig, at: &Path, envrc_of: Option<&Path>, flag: 
 
 /// The agent environment: `.envrc`, then the variables of `profile`, then the system CA.
 pub(super) fn with_profile(cfg: &UserConfig, profile: Option<String>, envrc_of: Option<&Path>, home: &Path, env: &dyn Fn(&str) -> Option<String>) -> AgentEnv {
-    let (mut vars, problems) = envrc_of.map(|m| envrc(&m.join(".envrc"), env, home)).unwrap_or_default();
+    let (mut vars, problems) = envrc_of.map(|m| envrc(&m.join(".envrc"), env)).unwrap_or_default();
     let set = profile.as_ref().and_then(|p| cfg.profiles.get(p)).into_iter().flatten();
     vars.extend(set.map(|(k, v)| (k.clone(), expand(v, home).display().to_string())));
     let before = vars.get(NODE).cloned();
@@ -61,12 +61,12 @@ pub(super) fn with_profile(cfg: &UserConfig, profile: Option<String>, envrc_of: 
 }
 
 /// The variables of the file `.envrc` at `path`, and what zendo says about the file (ENV-7).
-fn envrc(path: &Path, env: &dyn Fn(&str) -> Option<String>, home: &Path) -> (BTreeMap<String, String>, Vec<String>) {
+fn envrc(path: &Path, env: &dyn Fn(&str) -> Option<String>) -> (BTreeMap<String, String>, Vec<String>) {
     match std::fs::read_to_string(path) {
         Ok(text) => {
             // `$PWD` is the folder of the file, as when a shell runs the file there (ENV-8).
             let folder = path.parent().map(|p| p.display().to_string());
-            let (vars, stopped) = read_envrc(&text, &|k| if k == "PWD" { folder.clone() } else { env(k) }, home);
+            let (vars, stopped) = read_envrc(&text, &|k| if k == "PWD" { folder.clone() } else { env(k) });
             (vars, stopped_problem(path, stopped).into_iter().collect())
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Default::default(),

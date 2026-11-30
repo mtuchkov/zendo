@@ -96,3 +96,13 @@ fn a_profile_that_is_no_table_costs_only_itself() {
     assert_eq!(cfg.profiles.keys().map(String::as_str).collect::<Vec<_>>(), ["home"]);
     assert!(problems.len() == 1 && problems[0].error.contains("profiles.work"), "{problems:?}");
 }
+
+// CMD-18: only the tables of one list, as `[[trusted_dirs]]`, go together; any other value that
+// stands twice is a problem, also an empty list, and the last one counts.
+#[test]
+fn an_empty_list_written_twice_is_a_problem() {
+    let (cfg, problems) = read_text("[highlight]\nlanguages = [\"rust\"]\n\n[notes]\npath = \"/n\"\nmachine = \"m\"\n\n[highlight]\nlanguages = []\n");
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].error.contains("set twice"), "{problems:?}");
+    assert_eq!(toml::Value::try_from(&cfg).unwrap()["highlight"]["languages"].as_array().map(Vec::len), Some(0));
+}

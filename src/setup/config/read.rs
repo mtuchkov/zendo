@@ -235,8 +235,8 @@ fn merge(into: &mut toml::Table, from: toml::Table, path: &str, twice: &mut Vec<
             continue;
         }
         // The tables of one list, as `[[trusted_dirs]]`, each in a block of its own, go together.
-        let tables = |v: &toml::Value| v.as_array().is_some_and(|a| a.iter().all(toml::Value::is_table));
-        if let (Some(toml::Value::Array(a)), true, toml::Value::Array(b)) = (into.get_mut(&k), tables(&v), &v) {
+        let tables = |v: &toml::Value| v.as_array().is_some_and(|a| !a.is_empty() && a.iter().all(toml::Value::is_table));
+        if let (Some(toml::Value::Array(a)), true, toml::Value::Array(b)) = (into.get_mut(&k).filter(|a| tables(a)), tables(&v), &v) {
             a.extend(b.clone());
             continue;
         }

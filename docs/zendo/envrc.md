@@ -28,10 +28,11 @@ between them.
 **Values.** A value in single quotes counts as it is written. In a value in double quotes or
 without quotes, zendo puts the value of each `$NAME` and `${NAME}` itself: the variable of a line
 above, else the variable of the environment of zendo, else an empty text. `$PWD` is the folder of
-the file, and `~` at the start of a path is the home folder. So the common line
+the file, and `~` at the start of a path is the `HOME` of that line. So the common line
 `export PATH="$HOME/bin:$PATH"` works. A value that needs the shell makes the line no variable
-line: `$(…)`, `${NAME:-x}`, `~name`, a text in backquotes, a list in braces as `a{b,c}`, and a
-variable that the shell sets itself, as `$UID` or `$HOSTNAME`.
+line: `$(…)`, `${NAME:-x}`, `~name`, a text in backquotes, a list in braces as `a{b,c}`, a control
+char as the carriage return of a Windows line end, and a variable that the shell sets itself, as
+`UID` or `HOSTNAME`, used or set. Only a space and a tab are blanks.
 
 **The first other line.** zendo stops at the first line that is not empty, no comment and no
 variable line, and takes no line below it. Such a line is a command of the shell: it can give

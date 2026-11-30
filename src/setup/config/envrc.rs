@@ -4,31 +4,48 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// The variables that the shell sets itself: their values in the environment of zendo are not the
-/// values in a shell that runs the file, so a `$NAME` of one needs the shell (ENV-8).
-const OF_THE_SHELL: [&str; 20] = [
-    "UID", "EUID", "PPID", "RANDOM", "SRANDOM", "SECONDS", "LINENO", "HOSTNAME", "HOSTTYPE", "OSTYPE", "MACHTYPE", "SHLVL", "OLDPWD", "IFS", "OPTIND", "OPTARG", "REPLY", "GROUPS", "EPOCHSECONDS",
-    "EPOCHREALTIME",
+/// The variables that the shell sets or reads itself: their values in the environment of zendo
+/// are not the values in a shell that runs the file, and the shell can refuse or change a new
+/// value. So a line that sets or uses one needs the shell (ENV-8).
+const OF_THE_SHELL: [&str; 31] = [
+    "UID", "EUID", "PPID", "RANDOM", "SRANDOM", "SECONDS", "LINENO", "HOSTNAME", "HOSTTYPE", "OSTYPE", "MACHTYPE", "SHLVL", "OLDPWD", "IFS", "OPTIND", "OPTARG", "OPTERR", "REPLY", "GROUPS",
+    "EPOCHSECONDS", "EPOCHREALTIME", "SHELLOPTS", "DIRSTACK", "HISTCMD", "PIPESTATUS", "FUNCNAME", "POSIXLY_CORRECT", "MAILCHECK", "PS1", "PS2", "PS4",
 ];
+/// The variables that the shell gives a value of its own when the environment has none.
+const DEFAULTED: [&str; 3] = ["PATH", "TERM", "SHELL"];
+
+fn of_the_shell(name: &str) -> bool {
+    OF_THE_SHELL.contains(&name) || name.starts_with("BASH") || name.starts_with("COMP_") || name == "_"
+}
 
 /// The variables at the top of `.envrc`, and the number, from 1, of the line where zendo stopped:
 /// the first line that is not empty, no comment and no variable line (ENV-4, ENV-9). zendo runs
 /// nothing: `env` gives a variable of the environment of zendo for `$NAME` (ENV-8).
-pub fn read_envrc(text: &str, env: &dyn Fn(&str) -> Option<String>, home: &Path) -> (BTreeMap<String, String>, Option<usize>) {
+pub fn read_envrc(text: &str, env: &dyn Fn(&str) -> Option<String>) -> (BTreeMap<String, String>, Option<usize>) {
     let mut vars = BTreeMap::new();
-    for (n, line) in text.lines().enumerate().map(|(n, l)| (n + 1, l.trim())) {
+    // Only a space and a tab are blanks for the shell, and a line ends only with a line feed.
+    for (n, line) in text.split('\n').enumerate().map(|(n, l)| (n + 1, l.trim_matches(BLANK))) {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let shell = |k: &str| OF_THE_SHELL.contains(&k) || k.starts_with("BASH") || k == "_";
-        let get = |k: &str| (!shell(k)).then(|| vars.get(k).cloned().or_else(|| env(k)).unwrap_or_default());
-        match variable(line, &get, home) {
+        let get = |k: &str| match vars.get(k).cloned().or_else(|| env(k)) {
+            _ if of_the_shell(k) => None,
+            None if DEFAULTED.contains(&k) => None,
+            value => Some(value.unwrap_or_default()),
+        };
+        // `~` is the `HOME` of the shell: of a line above, else of the environment.
+        let home = vars.get("HOME").cloned().or_else(|| env("HOME"));
+        // A control char, as a carriage return, is a part of the value for the shell.
+        let plain = !line.contains(|c: char| c.is_control() && c != '\t');
+        match plain.then(|| variable(line, &get, home.as_deref())).flatten() {
             Some((k, v)) => drop(vars.insert(k, v)),
             None => return (vars, Some(n)),
         }
     }
     (vars, None)
 }
+
+const BLANK: [char; 2] = [' ', '\t'];
 
 /// The message about the line of `.envrc` where zendo stopped, if there is one (ENV-7).
 pub(super) fn stopped_problem(path: &Path, stopped: Option<usize>) -> Option<String> {
@@ -37,16 +54,16 @@ pub(super) fn stopped_problem(path: &Path, stopped: Option<usize>) -> Option<Str
 
 /// The line without the word `export` before a variable.
 fn unexported(line: &str) -> &str {
-    line.strip_prefix("export").filter(|r| r.starts_with([' ', '\t'])).map_or(line, str::trim_start)
+    line.strip_prefix("export").filter(|r| r.starts_with(BLANK)).map_or(line, |r| r.trim_start_matches(BLANK))
 }
 
 /// `export NAME=value` or `NAME=value`, with nothing after the value but a comment. `get` gives
 /// the value of a variable for `$NAME`: None for a variable that zendo does not know.
-fn variable(line: &str, get: &dyn Fn(&str) -> Option<String>, home: &Path) -> Option<(String, String)> {
+fn variable(line: &str, get: &dyn Fn(&str) -> Option<String>, home: Option<&str>) -> Option<(String, String)> {
     let (name, rest) = unexported(line).split_once('=')?;
-    is_name(name).then_some(())?;
+    (is_name(name) && !of_the_shell(name)).then_some(())?;
     let (value, tail) = value(rest, get, home)?;
-    let comment = tail.trim_start();
+    let comment = tail.trim_start_matches(BLANK);
     let ends = tail.is_empty() || (comment.len() < tail.len() && (comment.is_empty() || comment.starts_with('#')));
     ends.then(|| (name.to_string(), value))
 }
@@ -58,7 +75,7 @@ fn is_name(name: &str) -> bool {
 
 /// The value at the start of `rest` and the text after it: a text in single quotes as it is, a
 /// text in double quotes or a word without a char of the shell with its `$NAME` (ENV-8).
-fn value<'a>(rest: &'a str, get: &dyn Fn(&str) -> Option<String>, home: &Path) -> Option<(String, &'a str)> {
+fn value<'a>(rest: &'a str, get: &dyn Fn(&str) -> Option<String>, home: Option<&str>) -> Option<(String, &'a str)> {
     if let Some(inner) = rest.strip_prefix('\'') {
         let end = inner.find('\'')?;
         return Some((inner[..end].to_string(), &inner[end + 1..]));
@@ -73,12 +90,23 @@ fn value<'a>(rest: &'a str, get: &dyn Fn(&str) -> Option<String>, home: &Path) -
         let end = inner.char_indices().find(closes)?.0;
         return Some((expand(&inner[..end], get, true)?, &inner[end + 1..]));
     }
-    let (word, tail) = rest.split_at(rest.find(char::is_whitespace).unwrap_or(rest.len()));
+    let (word, tail) = rest.split_at(rest.find(BLANK).unwrap_or(rest.len()));
     // A brace outside `${NAME}` makes the shell write the word several times.
     let plain = !braces(word) && !word.contains(|c| "'\"`;|&()<>\\".contains(c));
-    // `~` is the `HOME` of the file, when the file sets one.
-    let home = get("HOME").filter(|h| !h.is_empty()).map_or_else(|| home.to_path_buf(), std::path::PathBuf::from);
-    plain.then(|| tilde(word, &home)).flatten().and_then(|w| expand(&w, get, false)).map(|v| (v, tail))
+    plain.then(|| word_value(word, get, home)).flatten().map(|v| (v, tail))
+}
+
+/// The value of a word without quotes: `~` and `~/…` at its start and after a `:` are the home
+/// folder, as the shell reads an assignment, and the `$NAME` of the rest get their values. The
+/// shell does not read the home folder again, so a `$` in it stays. None for `~name`, and for
+/// `~` without a `HOME`: both need the shell.
+fn word_value(word: &str, get: &dyn Fn(&str) -> Option<String>, home: Option<&str>) -> Option<String> {
+    let part = |p: &str| match p.strip_prefix('~') {
+        None => expand(p, get, false),
+        Some(r) if r.is_empty() || r.starts_with('/') => Some(format!("{}{}", home?, expand(r, get, false)?)),
+        Some(_) => None,
+    };
+    word.split(':').map(part).collect::<Option<Vec<_>>>().map(|parts| parts.join(":"))
 }
 
 /// The word has a brace outside a `${NAME}`.
@@ -92,18 +120,6 @@ fn braces(word: &str) -> bool {
         }
     }
     false
-}
-
-/// `~` and `~/…` at the start of a word and after a `:`, as the shell reads an assignment. None
-/// for `~name`, which needs the shell.
-fn tilde(word: &str, home: &Path) -> Option<String> {
-    let home = home.display().to_string();
-    let part = |p: &str| match p.strip_prefix('~') {
-        None => Some(p.to_string()),
-        Some(r) if r.is_empty() || r.starts_with('/') => Some(format!("{home}{r}")),
-        Some(_) => None,
-    };
-    word.split(':').map(part).collect::<Option<Vec<_>>>().map(|parts| parts.join(":"))
 }
 
 /// `text` with the values of its `$NAME` and `${NAME}`; None when it needs a shell. `quoted`: the

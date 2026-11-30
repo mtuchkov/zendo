@@ -27,7 +27,7 @@ fn run(path: &Path, root: &Path, checks: bool, answer: Option<&str>) -> (Result<
 }
 
 fn run_of(path: &Path, root: &Path, cmd: Command, answer: Option<&str>) -> (Result<AgentEnv, String>, String) {
-    run_as(Owner { config: path, home: Some(Path::new("/h")), user: Some("u") }, root, cmd, answer)
+    run_as(Owner { config: path, home: Some(Path::new("/usr")), user: Some("u") }, root, cmd, answer)
 }
 
 /// A run of the user `who`.
@@ -185,7 +185,12 @@ fn the_trust_of_the_home_folder_is_not_saved() {
     // A home folder that is not there, behind a link: its real folders above are not saved too.
     let ghost = Owner { config: &path, home: Some(&home.join("ghost")), user: Some("u") };
     let (env, said) = run_as(ghost, &t.join("real"), Command { checks: false, saves: true }, Some("y\n"));
-    assert!(env.is_ok() && said.contains("does not save") && !path.exists(), "{said}");
+    assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
+    // So is a home folder that is a link to nothing.
+    std::os::unix::fs::symlink(t.join("real/nope"), t.join("dangle")).unwrap();
+    let dangle = Owner { config: &path, home: Some(&t.join("dangle")), user: Some("u") };
+    let (env, said) = run_as(dangle, &t.join("real"), Command { checks: false, saves: true }, Some("y\n"));
+    assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
     // Without a home folder, the config file is not the file of a user: no record counts, and
     // zendo saves none.
     std::fs::write(&path, record(&t)).unwrap();
@@ -221,7 +226,7 @@ fn the_trust_belongs_to_the_user() {
     let t = fresh("owner");
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
-    let as_user = |user: Option<&str>, answer: Option<&str>| run_as(Owner { config: &path, home: Some(Path::new("/h")), user }, &main, Command { checks: false, saves: true }, answer);
+    let as_user = |user: Option<&str>, answer: Option<&str>| run_as(Owner { config: &path, home: Some(Path::new("/usr")), user }, &main, Command { checks: false, saves: true }, answer);
     let (first, _) = as_user(Some("ann"), Some("y\n"));
     assert!(first.is_ok_and(|e| e.trusted.is_empty()), "a new answer is no record that zendo found");
     let saved = UserConfig::load_from(&path).trusted_dirs;
@@ -267,7 +272,7 @@ fn a_record_without_a_user_trusts_nothing() {
     assert!(env.trusted[0].contains(&format!("the record of {}", t.display())) && env.trusted[0].contains("by u"), "{:?}", env.trusted);
     // A new answer goes into a file with records in this form, and the old record stays.
     let other = fresh("nobody-other");
-    let outside = Owner { config: &path, home: Some(Path::new("/h")), user: Some("u") };
+    let outside = Owner { config: &path, home: Some(Path::new("/usr")), user: Some("u") };
     assert!(run_as(outside, &other, Command { checks: false, saves: true }, Some("y\n")).0.is_ok());
     assert_eq!(dirs(&path), [t.display().to_string(), other.display().to_string()]);
 }
@@ -298,4 +303,28 @@ fn a_new_record_keeps_the_list() {
     assert!(run(&path, &other, false, Some("y\n")).0.is_ok());
     assert!(std::fs::read_to_string(&path).unwrap().contains("42"), "the entry stays");
     assert_eq!(dirs(&path), [String::new(), main.display().to_string(), other.display().to_string()]);
+}
+
+// TRUST-5: zendo adds a record only to a list that it read whole. In a file with an error, or with
+// a list in a form that zendo does not read, a new list would take the place of the records that
+// zendo did not read: the answer counts for the run, and the file stays as it is.
+#[test]
+fn a_list_that_zendo_did_not_read_whole_stays() {
+    let t = fresh("whole");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let files = [
+        "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\"\n[trusted_dirs.meta]\na = 1\n\n[[trusted_dirs]]\ndir = \"/y\"\nuser = \"carol\"\n",
+        "trusted_dirs = [\n  { dir = \"/x\", user = \"bob\" },\n  { dir = = \"/y\" },\n]\nsound = false\n",
+        "[trusted_dirs]\ndir = \"/x\"\nuser = \"bob\"\n",
+        "trusted_dirs = \"/x\"\n",
+        "trusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\n\n[[trusted_dirs]]\ndir = \"/y\"\nuser = \"carol\"\n",
+        "sound = = false\ntrusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\n",
+    ];
+    for file in files {
+        std::fs::write(&path, file).unwrap();
+        let (env, said) = run(&path, &main, false, Some("y\n"));
+        assert!(env.is_ok() && said.contains("this run"), "{file}: {said}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), file, "the file stays");
+    }
 }

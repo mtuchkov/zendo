@@ -61,6 +61,11 @@ fn parse() -> Result<Run> {
     let env = match a.sub {
         "upgrade" | "keymap" | "init" => config::AgentEnv::default(),
         sub => {
+            // Without a full path in HOME, the config and the data of zendo would be in the
+            // current folder, where a repository can write them (TRUST-11).
+            if !home.as_deref().is_some_and(Path::is_absolute) {
+                bail!("zendo needs the variable HOME with the full path of your home folder");
+            }
             let cmd = config::trust::Command { checks: matches!(sub, "doctor" | "setup"), saves: sub != "doctor" || a.fix };
             run_env(&user, &cwd, home.as_deref(), a.profile.as_deref(), cmd)?
         }

@@ -262,3 +262,32 @@ fn the_found_trust_goes_to_the_log() {
     let log = std::fs::read_to_string(base.join(".zendo/agent.log")).unwrap_or_default();
     assert!(log.contains(&format!("zendo: {line}")), "{log}");
 }
+
+// TRUST-11: without a full path in `HOME`, the config file and the data folder of zendo would be
+// in the current folder, where a repository can write them. zendo stops, and starts no program
+// that such a config names.
+#[test]
+fn zendo_needs_a_home_folder() {
+    let base = fresh("nohome");
+    let root = base.join("app");
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    let marker = base.join("marker");
+    let agent = base.join("agent");
+    std::fs::write(&agent, format!("#!/bin/sh\ntouch '{}'\n", marker.display())).unwrap();
+    let mut p = std::fs::metadata(&agent).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut p, 0o755);
+    std::fs::set_permissions(&agent, p).unwrap();
+    let config = format!("agent = \"{}\"\ntrusted_dirs = [{{ dir = \"/\", user = \"tester\" }}]\n", agent.display());
+    std::fs::write(root.join(".zendo/config.toml"), config).unwrap();
+    for home in [None, Some(""), Some("."), Some("../app")] {
+        let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_zendo"));
+        cmd.arg("doctor").current_dir(&root).env("USER", "tester").env("ZENDO_NO_UPDATE_CHECK", "1").env_remove("HOME").env_remove("XDG_CONFIG_HOME").env_remove("XDG_DATA_HOME");
+        cmd.stdin(std::process::Stdio::null());
+        home.map(|h| cmd.env("HOME", h));
+        let out = cmd.output().unwrap();
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success() && said.contains("HOME"), "HOME={home:?}: {said}");
+        assert!(!marker.exists(), "HOME={home:?}: zendo started the agent of the config of the repository");
+    }
+}

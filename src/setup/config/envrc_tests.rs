@@ -7,9 +7,10 @@ fn read(text: &str) -> (Vec<(String, String)>, Option<usize>) {
         "HOME" => Some("/h".to_string()),
         "PATH" => Some("/bin".to_string()),
         "HOSTNAME" => Some("of-zendo".to_string()),
+        "DOLLAR" => Some("/d/$PATH".to_string()),
         _ => None,
     };
-    let (vars, stopped) = read_envrc(text, &env, Path::new("/h"));
+    let (vars, stopped) = read_envrc(text, &env);
     (vars.into_iter().collect(), stopped)
 }
 
@@ -90,4 +91,41 @@ fn the_message_names_the_line_where_zendo_stopped() {
     assert_eq!(stopped_problem(Path::new("/r/.envrc"), None), None);
     let said = stopped_problem(Path::new("/r/.envrc"), Some(5)).unwrap();
     assert!(said.contains("/r/.envrc") && said.contains("stopped at line 5"), "{said}");
+}
+
+// ENV-8: the shell owns some variables: it refuses a new value, or changes it. A line that sets
+// one needs the shell, as a line that uses one.
+#[test]
+fn a_new_value_for_a_variable_of_the_shell_needs_the_shell() {
+    for line in ["UID=0", "export UID=0", "EUID=0", "PPID=1", "BASHOPTS=x", "SHELLOPTS=x", "GROUPS=5", "RANDOM=5", "DIRSTACK=/q", "HISTCMD=5", "POSIXLY_CORRECT=1", "BASH_VERSINFO=1", "COMP_WORDBREAKS=x"] {
+        assert_eq!(read(&format!("A=1\n{line}\nC=3\n")), (pairs(&[("A", "1")]), Some(2)), "{line}");
+    }
+    for name in ["SHELLOPTS", "DIRSTACK", "HISTCMD", "COMP_WORDBREAKS", "PIPESTATUS", "PS4", "OPTERR", "TERM", "SHELL"] {
+        assert_eq!(read(&format!("A=1\nB=\"${name}\"\n")), (pairs(&[("A", "1")]), Some(2)), "{name}");
+    }
+    // A variable that the shell sets only without one in the environment: the one of the file counts.
+    assert_eq!(read("TERM=x\nB=$TERM\n").0, pairs(&[("B", "x"), ("TERM", "x")]));
+}
+
+// ENV-8: `~` is the `HOME` of the shell at that line, also an empty one, and the shell does not
+// read the home folder again: a `$` in it stays.
+#[test]
+fn the_home_folder_of_a_tilde() {
+    assert_eq!(read("HOME=\nA=~\nB=~/x\n").0, pairs(&[("A", ""), ("B", "/x"), ("HOME", "")]));
+    assert_eq!(read("HOME='/h/$PATH'\nA=~/x:~\nB=$HOME/y\n").0, pairs(&[("A", "/h/$PATH/x:/h/$PATH"), ("B", "/h/$PATH/y"), ("HOME", "/h/$PATH")]));
+    assert_eq!(read("A=$DOLLAR\n").0, pairs(&[("A", "/d/$PATH")]), "a value of a variable is not read again");
+    let no_home = read_envrc("A=1\nB=~/x\n", &|_| None);
+    assert_eq!((no_home.0.len(), no_home.1), (1, Some(2)), "without a HOME, `~` needs the shell");
+}
+
+// ENV-4: for the shell only a space and a tab are blanks, and a line ends only with a line feed:
+// a carriage return and every other control char is a part of the value, so such a line needs
+// the shell. A blank of Unicode is a char as any other.
+#[test]
+fn only_a_space_and_a_tab_are_blanks() {
+    for line in ["B=2\r", "B='x'\r", "B=2\r#c", "B=a\0b", "\u{c}B=2", "B=2\u{c}#x", "B=2\u{b}", "\u{a0}B=2", "export \u{a0}B=2", "\u{3000}B=2", "B=2\u{85}", "\u{feff}B=2"] {
+        assert_eq!(read(&format!("A=1\n{line}\nC=3\n")), (pairs(&[("A", "1")]), Some(2)), "{line:?}");
+    }
+    assert_eq!(read("A=1\u{a0}#x\nB=\u{a0}\nC=2 \t# c\n").0, pairs(&[("A", "1\u{a0}#x"), ("B", "\u{a0}"), ("C", "2")]));
+    assert_eq!(read("A=1\r\nB=2\r\n"), (pairs(&[]), Some(1)), "a file with CRLF line ends");
 }
