@@ -174,6 +174,7 @@ fn the_first_frame_does_not_wait() {
     assert!(asks(|c| matches!(c, Cmd::StartAgent { .. })), "the agent: {first:?}");
     let frame = |core: &mut Core, at| {
         let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
+        core.update(Msg::Resize { width: 140, height: 30 }, at);
         term.draw(|f| core.draw(f, at)).unwrap();
         term.backend().buffer().content().iter().map(|cell| cell.symbol()).collect::<String>()
     };
@@ -258,6 +259,7 @@ fn a_replayed_log_gives_the_same_state() {
         let commands: Vec<String> = scenario(&root, at, ticket).into_iter().map(|(msg, at)| format!("{:?}", core.update(msg, at))).collect();
         let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
         let end = scenario(&root, at, ticket).last().map(|(_, at)| *at).unwrap();
+        core.update(Msg::Resize { width: 140, height: 40 }, end);
         term.draw(|f| core.draw(f, end)).unwrap();
         (commands, term.backend().buffer().clone())
     };

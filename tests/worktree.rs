@@ -118,6 +118,7 @@ async fn the_changed_view_reads_git_off_the_ui_thread() {
     write(root.join(".worktrees/1/a.md"), "# a\n\nchanged\n");
     let mut a = tree_in(&root, View::WorktreeChanged);
     a.switch_session(2);
+    a.send(zendo::app::Msg::Resize { width: 120, height: 30 });
     // The step alone: the scan is a command that the runtime has not done yet.
     a.core().switch_session(1);
     assert!(a.files.tree().scanning(), "git runs away from the UI loop");

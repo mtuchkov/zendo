@@ -142,6 +142,9 @@ impl Driver {
         if self.app.screen != area.as_size() {
             self.send_at(Msg::Resize { width: area.width, height: area.height }, at);
         }
+        // A test can change the model with no message: the corrections of `update` run here.
+        self.app.fit();
+        self.settle_at(at);
         self.app.draw(frame, at);
     }
 

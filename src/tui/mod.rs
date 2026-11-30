@@ -140,6 +140,11 @@ const TIMER_GAP: Duration = Duration::from_millis(20);
 /// One frame, and what the draw left. True when the screen has to draw again at once: the mouse
 /// left text for the chat or a copy for the clipboard.
 fn draw(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &Executor) -> Result<bool> {
+    // The frame has the size of the terminal as it is now: the model hears of a new size
+    // before the draw, so that the layout of the model is the layout of the frame (LAYOUT-4).
+    if let Some(size) = term.size().ok().filter(|size| *size != app.screen) {
+        send(app, executor, Msg::Resize { width: size.width, height: size.height });
+    }
     term.draw(|f| app.draw(f, clock::now()))?;
     // The draw ended: the measurements of the actions take its time (RESP-1).
     send(app, executor, Msg::Drawn);

@@ -1,0 +1,104 @@
+//! The geometry of the screen: a pure function of the model (chapter 6 of the zendo book).
+//! `update` corrects the model with it, and the view draws into it, so the two cannot have
+//! different sizes (LAYOUT-1, LAYOUT-2).
+use super::*;
+
+/// Where each part of the screen is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScreenLayout {
+    pub area: Rect,
+    pub base: Base,
+}
+
+/// What fills the screen under the overlays.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Base {
+    /// The question of a held action.
+    Hold,
+    /// The terminal in this slot.
+    Terminal(usize),
+    /// The top line, the main area, the rule and the status bar.
+    Rows(Rows),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rows {
+    pub top: Rect,
+    pub main: Rect,
+    pub rule: Rect,
+    pub status: Rect,
+    pub body: Body,
+}
+
+/// What fills the main area.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Body {
+    Find,
+    /// The note, and the list of the themes at its right.
+    Theme { read: Rect, themes: Rect },
+    /// The panes side by side, left to right.
+    Panes(Vec<(Focus, Rect)>),
+}
+
+/// The geometry of the screen for the model as it is now.
+pub fn layout(app: &App) -> ScreenLayout {
+    let area = Rect::new(0, 0, app.screen.width, app.screen.height);
+    let base = match (app.hold.is_some(), app.cli.view) {
+        (true, _) => Base::Hold,
+        (false, Some(n)) => Base::Terminal(n),
+        (false, None) => Base::Rows(rows(app, area)),
+    };
+    ScreenLayout { area, base }
+}
+
+/// The root rows: the top line, the panes, the rule and the one line of the status bar. No
+/// pane, mode or message changes the height of the status bar (PANES-49).
+fn rows(app: &App, area: Rect) -> Rows {
+    let heights = [Constraint::Length(1), Constraint::Length(1), Constraint::Min(1), Constraint::Length(1), Constraint::Length(1)];
+    let [top, _, main, rule, status] = Layout::vertical(heights).areas(area);
+    let body = match app.mode {
+        Mode::Find => Body::Find,
+        Mode::Theme => {
+            let w = 40.min(main.width / 2);
+            let [read, themes] = Layout::horizontal([Constraint::Min(1), Constraint::Length(w)]).areas(main);
+            Body::Theme { read, themes }
+        }
+        Mode::Read | Mode::Write | Mode::Help => Body::Panes(pane_rects(app, main)),
+    };
+    Rows { top, main, rule, status, body }
+}
+
+/// The panes side by side: the note fills what the others leave.
+fn pane_rects(app: &App, main: Rect) -> Vec<(Focus, Rect)> {
+    let panes = panes(app, main.width);
+    let width = |pane: &Focus| match pane {
+        Focus::Note => Constraint::Fill(1),
+        other => Constraint::Length(pane_width(app, *other, main.width)),
+    };
+    let areas = Layout::horizontal(panes.iter().map(width)).split(main);
+    panes.iter().copied().zip(areas.iter().copied()).collect()
+}
+
+impl ScreenLayout {
+    /// The rows of the screen, when no terminal and no question fills it.
+    pub fn rows(&self) -> Option<&Rows> {
+        match &self.base {
+            Base::Rows(rows) => Some(rows),
+            Base::Hold | Base::Terminal(_) => None,
+        }
+    }
+
+    /// The panes on the screen with their areas, left to right; none while something else
+    /// fills the main area.
+    pub fn panes(&self) -> &[(Focus, Rect)] {
+        match self.rows().map(|rows| &rows.body) {
+            Some(Body::Panes(panes)) => panes,
+            _ => &[],
+        }
+    }
+
+    /// The size of a terminal that fills the screen: the rows under its head line.
+    pub fn terminal_size(&self) -> (u16, u16) {
+        (self.area.height.saturating_sub(1), self.area.width)
+    }
+}
