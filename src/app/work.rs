@@ -128,6 +128,13 @@ impl Work {
     }
 
     /// The visit that ends, for the app to keep when it counted.
+    /// The document of the visit has a new path: the visit goes on under it.
+    pub fn visit_moved(&mut self, old: &std::path::Path, new: &std::path::Path) {
+        if let Some(visit) = self.visit.as_mut().filter(|visit| visit.path == old) {
+            visit.path = new.to_path_buf();
+        }
+    }
+
     pub fn take_visit(&mut self) -> Option<Visit> {
         self.visit.take()
     }
