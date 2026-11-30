@@ -288,7 +288,7 @@ fn the_text_view_walks_off_the_ui_thread() {
     assert_eq!(t.scan(&root), None, "the same scan runs already");
     assert!(t.scanned(perform(scan.clone()), Instant::now()));
     assert_eq!(t.files, vec![PathBuf::from("src/a.rs")], "text files only");
-    assert!(!t.walking() && !t.stale(Instant::now()));
+    assert!(!t.walking() && !t.stale());
     // The view changed while a walk ran: its answer is for a scan that the tree waits for no more.
     t.scanned = None;
     let old = t.scan(&root).expect("a scan to do");

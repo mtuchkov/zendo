@@ -41,6 +41,32 @@ fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// SUB-3: the source of the tree scans at its interval, and tells a result only when it is
+// different from the last one that it told.
+#[test]
+fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
+    use crate::docs::tree::{Scan, Want};
+    let root = std::env::temp_dir().join(format!("zendo-sources-tree-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
+    let scan = Scan { root: root.clone(), want: Want::Under { under: root.clone(), text: false }, notes: None, named: Vec::new() };
+    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let watched: Watched<Scan> = Arc::new(Mutex::new(Some(scan)));
+    let theirs = Arc::clone(&watched);
+    std::thread::spawn(move || watch_tree_each(Duration::from_millis(100), theirs, sink));
+    let Some(Msg::TreeScanned(first)) = next(&mut inbox, Duration::from_secs(5)) else { panic!("the first scan tells what is there") };
+    assert_eq!(first.files, vec![std::path::PathBuf::from("docs/a.md")]);
+    assert!(next(&mut inbox, Duration::from_millis(600)).is_none(), "nothing changed: no message");
+    std::fs::write(root.join("docs/b.md"), "# B\n").unwrap();
+    let Some(Msg::TreeScanned(second)) = next(&mut inbox, Duration::from_secs(5)) else { panic!("a new file is a change") };
+    assert_eq!(second.files.len(), 2);
+    *watched.lock().unwrap() = None;
+    std::fs::write(root.join("docs/c.md"), "# C\n").unwrap();
+    assert!(next(&mut inbox, Duration::from_millis(600)).is_none(), "the subscription is gone: its source is quiet");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A fake service of the screens: it records each start and each stop of a source.
 #[derive(Default)]
 struct Record(Vec<String>);

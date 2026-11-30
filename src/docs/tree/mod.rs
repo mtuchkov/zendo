@@ -105,6 +105,8 @@ pub struct Tree {
     pub changed: BTreeSet<PathBuf>,
     /// The paths that the project structure names and that are files, as the last scan found.
     pub named_files: BTreeSet<PathBuf>,
+    /// The last scan that the tree asked for.
+    watched: Option<Scan>,
     /// The folders of the repository, in the text view.
     pub dirs: Vec<PathBuf>,
     /// The rows of the Notes view: the heads and the notes by age (FILES-69).
@@ -149,6 +151,7 @@ impl Default for Tree {
             scanned: None,
             changed: BTreeSet::new(),
             named_files: BTreeSet::new(),
+            watched: None,
             dirs: Vec::new(),
             find: None,
             find_regex: false,

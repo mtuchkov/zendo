@@ -77,9 +77,14 @@ impl Files {
         self.tree.stale_at(now)
     }
 
-    /// The tree is older than its scan interval at `now`, or was never filled.
-    pub fn tree_stale(&self, now: Instant) -> bool {
-        self.tree.stale(now)
+    /// The tree was never filled, or has to fill again.
+    pub fn tree_stale(&self) -> bool {
+        self.tree.stale()
+    }
+
+    /// The scan that the tree shows, for its source.
+    pub fn tree_watched(&self) -> Option<&crate::docs::tree::Scan> {
+        self.tree.watched()
     }
 
     /// The answer to a scan of the tree (ADR 0009). True when the rows changed. The first rows

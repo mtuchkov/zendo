@@ -242,7 +242,7 @@ impl App {
         self.music_tick();
         self.tips_tick();
         self.peek_tick();
-        if self.state.tree && self.files.tree_stale(self.now.instant) {
+        if self.state.tree && self.files.tree_stale() {
             self.scan_tree();
             self.mark_tree();
         }
