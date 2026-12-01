@@ -304,7 +304,7 @@ fn nothing_runs_while_nothing_changes() {
     let rest = later(at, 1000);
     core.update(Msg::Tick, rest);
     assert_eq!((core.next_wake(), core.frame_wait()), (None, None), "at rest: no timer and no frame");
-    assert!(matches!(&zendo::app::subscriptions(&core)[..], [Sub::Disk(_)]), "the disk is the only source");
+    assert!(matches!(&zendo::app::sub::subscriptions(&core)[..], [Sub::Disk(_)]), "the disk is the only source");
     // A message of the status bar goes after its time.
     core.flash("a message");
     let end = core.next_wake().expect("the message has an end");
@@ -331,7 +331,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     use zendo::docs::tree::Scanned;
     let (mut core, at, _root) = bare("tree-source");
     let scans = |commands: &[Cmd]| commands.iter().filter_map(|c| if let Cmd::ScanTree(scan) = c { Some(scan.clone()) } else { None }).collect::<Vec<_>>();
-    let closed = zendo::app::subscriptions(&core);
+    let closed = zendo::app::sub::subscriptions(&core);
     assert!(!closed.iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree is closed: no source");
     core.toggle_tree();
     let mut asked = scans(&core.take_out());
@@ -339,7 +339,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     let [scan] = &asked[..] else { panic!("one scan when the tree opens: {asked:?}") };
     let found = |files: &[&str]| Scanned { scan: scan.clone(), files: files.iter().map(Into::into).collect(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: None };
     core.update(Msg::TreeScanned(Box::new(found(&["docs/notes/a.md"]))), later(at, 20));
-    assert!(zendo::app::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(watched) if watched == scan)), "the source scans what the tree shows");
+    assert!(zendo::app::sub::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(watched) if watched == scan)), "the source scans what the tree shows");
     // A minute with no event: no timer of the tree, and no scan.
     let rest = later(at, 1000);
     let commands = core.update(Msg::Tick, rest);
@@ -350,7 +350,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     core.update(Msg::TreeScanned(Box::new(found(&["docs/notes/a.md", "docs/notes/b.md"]))), later(at, 61_000));
     assert_eq!(core.docs.files.tree().files.len(), 2, "the answer of the source shows");
     core.toggle_tree();
-    assert!(!zendo::app::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree closed: the source stops");
+    assert!(!zendo::app::sub::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree closed: the source stops");
 }
 
 // LAYOUT-4: the size of the terminal comes into the model in a message.
@@ -393,7 +393,7 @@ fn the_model_decides_which_sources_run() {
     let terminal = zendo::session::shell(0);
     let mut step = |core: &mut zendo::app::App, service: &mut Screens| {
         core.update(Msg::Tick, at);
-        subs.sync(&zendo::app::subscriptions(core), service);
+        subs.sync(&zendo::app::sub::subscriptions(core), service);
     };
     step(&mut core, &mut service);
     core.agent.cli.open(1, &claude(), "id-1", None, &root);
@@ -419,11 +419,11 @@ fn a_source_pushes_its_events() {
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
     core.agent.cli.open(1, &claude(), "id-1", None, &root);
     core.agent.cli.view = Some(1);
-    subs.sync(&zendo::app::subscriptions(&core), &mut service);
+    subs.sync(&zendo::app::sub::subscriptions(&core), &mut service);
     for ms in [300, 600, 900] {
         core.update(Msg::Tick, later(at, ms));
         core.update(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), later(at, ms + 10));
-        subs.sync(&zendo::app::subscriptions(&core), &mut service);
+        subs.sync(&zendo::app::sub::subscriptions(&core), &mut service);
     }
     assert_eq!(service.0, ["start 1"], "the quiet source got no call after its start");
     assert_eq!(core.agent.cli.text(1), "", "the core got no message of the session");
@@ -469,13 +469,13 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     let (mut core, _) = zendo::app::App::init(config, &zendo::setup::config::UserConfig::default(), clock::now(), false);
     let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
     let mut sources = zendo::runtime::sources::Sources::new(sink);
-    sources.sync(&zendo::app::subscriptions(&core), &mut NoScreens);
+    sources.sync(&zendo::app::sub::subscriptions(&core), &mut NoScreens);
     let first = next_in(&mut inbox, Duration::from_secs(5)).expect("the first look of the source");
     core.update(first, clock::now());
-    sources.sync(&zendo::app::subscriptions(&core), &mut NoScreens);
+    sources.sync(&zendo::app::sub::subscriptions(&core), &mut NoScreens);
     // A note comes, and a path that no look has told about comes on the screen.
     std::fs::write(root.join("docs/notes/2026-11-20-b.md"), "# B\n").unwrap();
-    let watched = |core: &zendo::app::App| zendo::app::subscriptions(core).into_iter().find_map(|s| if let zendo::app::Sub::Disk(look) = s { Some(look.number) } else { None });
+    let watched = |core: &zendo::app::App| zendo::app::sub::subscriptions(core).into_iter().find_map(|s| if let zendo::app::Sub::Disk(look) = s { Some(look.number) } else { None });
     let before = watched(&core).expect("the disk is a subscription");
     core.state.recent.push(zendo::setup::state::Opened { path: "docs/other.md".into(), at: chrono::Local::now() });
     let commands = core.update(Msg::Tick, clock::now());
@@ -483,7 +483,7 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     // Each look of the core has a number of its own, and the source looks with it from now on:
     // the next look of the source is new to it, whatever the source told before.
     assert!(look.number > before && watched(&core) == Some(look.number), "the look of the core {}, the source {before} and then {:?}", look.number, watched(&core));
-    sources.sync(&zendo::app::subscriptions(&core), &mut NoScreens);
+    sources.sync(&zendo::app::sub::subscriptions(&core), &mut NoScreens);
     let seen = zendo::docs::disk::look(&look);
     assert_eq!(seen.notes.0, 2);
     let commands = core.update(Msg::DiskSeen(Box::new(seen)), clock::now());

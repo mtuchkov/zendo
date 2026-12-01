@@ -225,7 +225,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
     let keys = &app.keys;
     match pane {
         Pane::Chat => app.key_panel(k, keys.get(&k)),
-        Pane::Transcript => crate::app::key_transcript(app, keys.get(&k)),
+        Pane::Transcript => crate::app::transcript_keys::key_transcript(app, keys.get(&k)),
         Pane::Delta => app.key_delta(keys.get(&k)),
         Pane::Tree => app.key_tree(keys.get(&k)),
         Pane::Write => app.key_write(k, keys.get(&k)),
@@ -259,7 +259,7 @@ fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
         }
         GlobalAct::ToggleTree => app.toggle_tree(),
         GlobalAct::NewNote => app.open_float(),
-        GlobalAct::Music => crate::app::music_msg(app, crate::core::music::Msg::Toggle),
+        GlobalAct::Music => crate::app::music::music_msg(app, crate::core::music::Msg::Toggle),
         GlobalAct::Find => app.open_find(),
         GlobalAct::NextSession | GlobalAct::PrevSession => app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session })),
         GlobalAct::Terminal => app.terminal_key(false),
@@ -272,7 +272,7 @@ fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
         GlobalAct::Wider => app.change_width(4),
         GlobalAct::Narrower => app.change_width(-4),
         GlobalAct::Help => app.open_help(pane),
-        GlobalAct::NextPane => crate::app::tab(app, pane),
+        GlobalAct::NextPane => crate::app::tab::tab(app, pane),
         e @ (GlobalAct::EdgeLeft | GlobalAct::EdgeRight) if matches!(app.focus, Focus::Tree | Focus::Claude | Focus::Delta) => {
             let left = e == GlobalAct::EdgeLeft;
             // The edge between this pane and the note moves; the tree's edge is on its right.

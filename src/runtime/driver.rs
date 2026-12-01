@@ -145,7 +145,7 @@ impl Driver {
     pub fn draw_at(&mut self, frame: &mut ratatui::Frame, at: At) {
         self.settle_at(at);
         // A terminal that printed wakes the loop, and its screen comes before the frame.
-        self.ptys.sync(&crate::app::subscriptions(&self.app), &mut self.services);
+        self.ptys.sync(&crate::app::sub::subscriptions(&self.app), &mut self.services);
         if let Some(msg) = self.services.screens() {
             self.send_at(msg, at);
         }
@@ -204,7 +204,7 @@ impl Driver {
     /// The subscription of the process scans, as the source of the program serves it: no scan
     /// in the first second, then one each second.
     fn scan_if_due(&mut self) {
-        let groups = crate::app::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::app::Sub::Procs(groups) = sub { Some(groups) } else { None });
+        let groups = crate::app::sub::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::app::Sub::Procs(groups) = sub { Some(groups) } else { None });
         let (Some(groups), now) = (groups, std::time::Instant::now()) else { return self.scanned = None };
         let since = *self.scanned.get_or_insert(now);
         if now.duration_since(since) >= std::time::Duration::from_secs(1) {
@@ -215,7 +215,7 @@ impl Driver {
 
     /// The source of the board looks now, as its thread does in the program.
     fn look_at_board(&mut self) {
-        let watch = crate::app::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::app::Sub::Board(watch) = sub { Some(watch) } else { None });
+        let watch = crate::app::sub::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::app::Sub::Board(watch) = sub { Some(watch) } else { None });
         if let Some(msg) = watch.and_then(|watch| self.board.look(&watch)) {
             self.send(msg);
         }
@@ -225,7 +225,7 @@ impl Driver {
     /// does not wait for the next look of the source.
     pub fn look(&mut self) {
         self.settle();
-        let look = crate::app::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::app::Sub::Disk(look) = sub { Some(look) } else { None });
+        let look = crate::app::sub::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::app::Sub::Disk(look) = sub { Some(look) } else { None });
         if let Some(look) = look {
             self.send(Msg::DiskSeen(Box::new(crate::docs::disk::look(&look))));
         }
@@ -234,7 +234,7 @@ impl Driver {
     /// Take what is new in the terminals, and the screens that changed, as the loop does.
     pub fn poll_terminals(&mut self) {
         // The screens follow the subscriptions of the model, as after each step of the loop.
-        self.ptys.sync(&crate::app::subscriptions(&self.app), &mut self.services);
+        self.ptys.sync(&crate::app::sub::subscriptions(&self.app), &mut self.services);
         let news = [self.services.term_news(), self.services.screens()];
         news.into_iter().flatten().for_each(|msg| self.send(msg));
     }

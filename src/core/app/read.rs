@@ -71,7 +71,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Review => app.review_key(),
         ReadAct::RecapToggle => {
             app.state.show_recap = !app.state.show_recap;
-            crate::app::save_state(app);
+            crate::app::cmd::save_state(app);
         }
         ReadAct::Down | ReadAct::SelectDown => app.move_cursor(1),
         ReadAct::Up | ReadAct::SelectUp => app.move_cursor(-1),
@@ -86,7 +86,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Select => app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToggleSelect)),
         ReadAct::Ask => app.ask_about_selection(),
         ReadAct::AddToChat => app.add_to_chat(),
-        ReadAct::Say => crate::app::start_say(app),
+        ReadAct::Say => crate::app::say::start_say(app),
         ReadAct::Copy => app.copy_selection(),
         ReadAct::Split => app.split_document(),
         ReadAct::ToSpec => app.note_to_spec(),

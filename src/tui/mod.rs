@@ -73,8 +73,8 @@ pub async fn run(
     let mut poll = tokio::time::interval(POLL);
     poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     // The lofi music opens its output here, not in `init`, so tests play nothing (LOFI-11).
-    crate::app::music_msg(app, crate::core::music::Msg::Start(crate::music::Output::System));
-    crate::app::tips_msg(app, crate::core::tips::Msg::Start);
+    crate::app::music::music_msg(app, crate::core::music::Msg::Start(crate::music::Output::System));
+    crate::app::tips::tips_msg(app, crate::core::tips::Msg::Start);
     let (results_tx, mut results) = mpsc::unbounded_channel();
     let mut executor = begin(app, start, results_tx);
     // The first size of the terminal; each later one comes as an event (LAYOUT-4).
@@ -105,7 +105,7 @@ pub async fn run(
             continue;
         }
         // The sources follow the subscriptions of the model as it is now (SUB-2).
-        executor.subscribe(&crate::app::subscriptions(app));
+        executor.subscribe(&crate::app::sub::subscriptions(app));
         // The time of the next timed change of the model; two timer messages are never closer
         // than `TIMER_GAP`.
         let wake = app.next_wake().map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));

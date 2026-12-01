@@ -244,7 +244,7 @@ impl App {
 
     /// The steps that follow the state and the time, after a message (`App::after`).
     pub(crate) fn settle(&mut self) {
-        crate::app::tips_msg(self, crate::core::tips::Msg::MusicWaits(super::tips::music_waits(self)));
+        crate::app::tips::tips_msg(self, crate::core::tips::Msg::MusicWaits(super::tips::music_waits(self)));
         self.peek_tick();
         if self.state.tree && self.docs.files.tree_stale() {
             self.scan_tree();

@@ -53,7 +53,7 @@ impl App {
             self.state.names.insert(id.clone(), name);
         }
         self.state.set_session(&self.cfg.threads_key(), &key, id.clone());
-        crate::app::save_state(self);
+        crate::app::cmd::save_state(self);
         self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Started { key, id, clear }));
     }
 }
@@ -77,7 +77,7 @@ pub(crate) fn names_said(app: &mut App, out: NamesOut) -> bool {
         }
         NamesOut::Named { id, name } => {
             app.state.names.insert(id, name);
-            crate::app::save_state(app);
+            crate::app::cmd::save_state(app);
             false
         }
     }

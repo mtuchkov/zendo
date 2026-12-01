@@ -36,7 +36,7 @@ fn forget_thread(app: &mut App, key: &str) {
     if let Some(id) = app.state.take_session(&app.cfg.threads_key(), key) {
         app.state.names.remove(&id);
     }
-    crate::app::save_state(app);
+    crate::app::cmd::save_state(app);
 }
 
 #[cfg(test)]

@@ -125,7 +125,7 @@ impl App {
             (last.scroll, last.row, last.col) = (scroll, row, col);
         }
         if new {
-            crate::app::save_state(self);
+            crate::app::cmd::save_state(self);
         }
     }
 

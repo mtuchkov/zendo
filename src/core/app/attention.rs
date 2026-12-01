@@ -21,7 +21,7 @@ impl App {
         for out in self.attention.update(msg) {
             match out {
                 // The music chimes, or tells that the bell rings (LOFI-13).
-                AttentionOut::Call => crate::app::music_msg(self, crate::core::music::Msg::Call),
+                AttentionOut::Call => crate::app::music::music_msg(self, crate::core::music::Msg::Call),
                 AttentionOut::Save { config, on } => self.out.push(Cmd::SetConfig { config, setting: Setting::Sound(on) }),
             }
         }
@@ -62,7 +62,7 @@ impl App {
     /// loglet (UNDO-15).
     pub(crate) fn on_focus(&mut self, focused: bool) {
         self.attention_msg(AttentionMsg::Focus(focused));
-        crate::app::music_msg(self, crate::core::music::Msg::Focus(focused));
+        crate::app::music::music_msg(self, crate::core::music::Msg::Focus(focused));
         if focused && self.docs.writer.mode() == Mode::Write {
             self.reload();
         }

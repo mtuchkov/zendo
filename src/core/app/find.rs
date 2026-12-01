@@ -150,7 +150,7 @@ impl App {
         self.state.recent.retain(|o| o.path != rel);
         self.state.recent.insert(0, crate::setup::state::Opened { path: rel, at: self.now.local });
         self.state.recent.truncate(RECENT);
-        crate::app::save_state(self);
+        crate::app::cmd::save_state(self);
     }
 
     /// A rename or a move in zendo keeps the place of the file in the recent files (FIND-8).
@@ -158,7 +158,7 @@ impl App {
         for o in self.state.recent.iter_mut().filter(|o| o.path == old) {
             o.path = new.to_string();
         }
-        crate::app::save_state(self);
+        crate::app::cmd::save_state(self);
     }
 }
 

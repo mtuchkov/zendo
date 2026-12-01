@@ -38,7 +38,7 @@ impl App {
                         Overlay::KeyFloat => self.click_key_float(&p),
                         Overlay::MusicQuestion => {
                             if let Some(keep) = p.find(|t| if let Target::MusicAnswer(keep) = t { Some(*keep) } else { None }) {
-                                crate::app::music_msg(self, crate::core::music::Msg::Answer(keep));
+                                crate::app::music::music_msg(self, crate::core::music::Msg::Answer(keep));
                             }
                         }
                         _ => self.click_external_question(&p),
@@ -61,7 +61,7 @@ impl App {
             MouseEventKind::Drag(MouseButton::Left) if self.pointer.grabbed().is_some() => self.drag_to(p.moved.0),
             MouseEventKind::Up(MouseButton::Left) if self.pointer.grabbed().is_some() => {
                 self.pointer.let_go();
-                crate::app::save_state(self);
+                crate::app::cmd::save_state(self);
             }
             MouseEventKind::Down(MouseButton::Left) => {
                 click(self, &p);
@@ -89,7 +89,7 @@ impl App {
         let now = crate::ui::layout(self).pane(pane).map_or(40, |area| area.width);
         let w = (now as i32 + by).clamp(20, self.max_width(pane) as i32) as u16;
         self.state.widths.insert(key.into(), w);
-        crate::app::save_state(self);
+        crate::app::cmd::save_state(self);
     }
 
     /// The widest a pane can get: the note keeps 50 columns, the other panes keep theirs.
@@ -173,7 +173,7 @@ fn click(app: &mut App, p: &Pointed) {
     // The selection is in the cells of its region, whose first cell is (0, 0) (MOUSE-2).
     app.pointer.press(Some(Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y)));
     let (dx, dy) = (usize::from(at.x), usize::from(at.y));
-    if region == Region::Note && crate::app::click_task(app, dy, dx) {
+    if region == Region::Note && crate::app::tasks::click_task(app, dy, dx) {
         app.pointer.clear();
         return app.interact(1);
     }
@@ -191,7 +191,7 @@ fn click(app: &mut App, p: &Pointed) {
 /// A button of the top line, of the find panel or of the note. True when the click hit one.
 fn click_button(app: &mut App, p: &Pointed) -> bool {
     if p.on(&Target::Music) {
-        crate::app::music_msg(app, crate::core::music::Msg::Toggle);
+        crate::app::music::music_msg(app, crate::core::music::Msg::Toggle);
     } else if p.on(&Target::FindRegex) {
         if app.overlays.has(Overlay::Find) { app.toggle_find_regex() } else { drop(super::tree::tree(app, crate::app::TreeMsg::FilterRegex)) }
     } else if p.on(&Target::Sound) {

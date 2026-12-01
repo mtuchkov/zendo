@@ -76,11 +76,11 @@ settled! {
     fn sync_visit(&mut self) = App::sync_visit;
     fn end_visit(&mut self) = App::end_visit;
     fn attention_msg(&mut self, msg: crate::core::attention::Msg) = App::attention_msg;
-    fn music_msg(&mut self, msg: crate::core::music::Msg) = crate::app::music_msg;
+    fn music_msg(&mut self, msg: crate::core::music::Msg) = crate::app::music::music_msg;
     fn reload(&mut self) = App::reload;
     fn scan_tree(&mut self) = App::scan_tree;
     fn load_structure(&mut self) = App::load_structure;
-    fn tips_msg(&mut self, msg: crate::core::tips::Msg) = crate::app::tips_msg;
+    fn tips_msg(&mut self, msg: crate::core::tips::Msg) = crate::app::tips::tips_msg;
     fn agent_msg(&mut self, msg: crate::core::agent::Msg) = App::agent_msg;
 }
 

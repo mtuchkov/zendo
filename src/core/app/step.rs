@@ -80,7 +80,7 @@ fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
             app.pasted_into_chat(&text, files);
             app.commit_edits();
             if app.held.answered() {
-                crate::app::play_held(app);
+                crate::app::held::play_held(app);
             }
         }
         other => return Some(other),
@@ -116,7 +116,7 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::StateLoaded(saved) => app.state_loaded(saved),
         Msg::BoardStirred { alive } => app.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive))),
         Msg::Board(news) => app.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::News(*news))),
-        Msg::TipsLoaded(wanted) => crate::app::tips_msg(app, crate::core::tips::Msg::Loaded(wanted)),
+        Msg::TipsLoaded(wanted) => crate::app::tips::tips_msg(app, crate::core::tips::Msg::Loaded(wanted)),
         Msg::FontsSeen { missing, works, current } => app.fonts_seen(&missing, works, current),
         Msg::FontSet { family, name, result } => app.font_set(family, &name, result),
         other => return Some(other),
@@ -134,7 +134,7 @@ fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
         // CMD-11: the message names no commit and no key; the top line has the button.
         Msg::UpdateFound(found) => crate::app::upgrade::version_msg(app, crate::core::version::Msg::Found(found)),
         Msg::SyncLabel(label) => app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Sync(label))),
-        Msg::MusicOutput(open) => crate::app::music_msg(app, crate::core::music::Msg::Output(open)),
+        Msg::MusicOutput(open) => crate::app::music::music_msg(app, crate::core::music::Msg::Output(open)),
         Msg::Procs { me, procs, exist } => app.on_procs(me, &procs, &exist),
         Msg::StopRefused { pgid, label } => {
             app.background_msg(crate::core::background::Msg::Refused { pgid, label });
