@@ -74,6 +74,8 @@ pub enum Out {
     Input { session: usize, out: crate::app::ComposerOut },
     Edit { session: usize, out: crate::core::chat_input::Out },
     Window { session: usize, out: crate::core::chip_window::Out },
+    /// A command of the link for the runtime: it goes after the asks of the library.
+    LinkAsk(crate::app::Cmd),
 }
 
 impl Agent {
@@ -125,6 +127,7 @@ impl Agent {
         let send = |cmd| Msg::Link(LinkMsg::Send(cmd));
         match o {
             LinkOut::Flash(text) => out.push(Out::Flash(text)),
+            LinkOut::Cmd(cmd) => out.push(Out::LinkAsk(cmd)),
             LinkOut::Images(Images::AskApi(path)) => {
                 let question = crate::agent::api::Question::Image(path.clone());
                 self.route(Msg::Link(LinkMsg::AskApi { question, prompt: IMAGE_PROMPT.into(), image: Some(path) }), now, out);

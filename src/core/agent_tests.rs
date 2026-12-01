@@ -34,17 +34,17 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
     assert!(g.threads.get(&key).is_some_and(|t| t.busy.is_none() && t.dropped));
 }
 
-/// A group whose agent runs, and the commands for the agent that it gave.
+/// A group whose agent runs.
 fn running() -> Agent {
     let mut g = Agent::default();
     let start = crate::app::LinkMsg::Start { command: "agent".into(), env: Default::default(), root: "/r".into(), log: "/r/log".into(), now: Instant::now() };
     g.update(Msg::Link(start), Instant::now());
-    g.link.take_out();
     g
 }
 
-fn agent_commands(g: &mut Agent) -> Vec<crate::agent::Cmd> {
-    g.link.take_out().into_iter().filter_map(|c| if let crate::app::Cmd::Agent(c) = c { Some(c) } else { None }).collect()
+/// The commands for the agent among the outs of the group.
+fn agent_commands(outs: Vec<Out>) -> Vec<crate::agent::Cmd> {
+    outs.into_iter().filter_map(|o| if let Out::LinkAsk(crate::app::Cmd::Agent(c)) = o { Some(c) } else { None }).collect()
 }
 
 /// A question of the agent, or of the board, with `request`, in the thread of session 0.
@@ -61,11 +61,9 @@ fn an_answer_goes_to_the_board_or_to_the_agent() {
     let mut g = running();
     let answer = |g: &mut Agent| g.update(Msg::Transcript(transcript::Msg::Choose { key: crate::app::session_key(0), choice: transcript::Choice::Answer(String::new()) }), Instant::now());
     asked(&mut g, crate::core::board_link::BOARD_REQUEST + 1);
-    answer(&mut g);
-    assert!(agent_commands(&mut g).is_empty(), "the board took it");
+    assert!(agent_commands(answer(&mut g)).is_empty(), "the board took it");
     asked(&mut g, 7);
-    answer(&mut g);
-    assert!(matches!(&agent_commands(&mut g)[..], [crate::agent::Cmd::Reply { request: 7, picks: Some(_) }]));
+    assert!(matches!(&agent_commands(answer(&mut g))[..], [crate::agent::Cmd::Reply { request: 7, picks: Some(_) }]));
 }
 
 // COMP-7, HANDOFF-4, NAMES-12, CLAUDE-37: the hold stops the turn through the link; the name model
@@ -74,13 +72,13 @@ fn an_answer_goes_to_the_board_or_to_the_agent() {
 fn the_group_asks_the_agent_in_order() {
     let (mut g, t0) = (running(), Instant::now());
     g.hold = Some(hold::Hold { n: 0, pressed: t0, stopped: None });
-    g.update(Msg::Hold(hold::Msg::Again(t0)), t0);
-    assert!(matches!(&agent_commands(&mut g)[..], [crate::agent::Cmd::Cancel { key }] if *key == crate::app::session_key(0)));
+    let sent = agent_commands(g.update(Msg::Hold(hold::Msg::Again(t0)), t0));
+    assert!(matches!(&sent[..], [crate::agent::Cmd::Cancel { key }] if *key == crate::app::session_key(0)));
     let images = crate::app::LinkMsg::Ready { name: "claude".into(), images: true };
-    g.update(Msg::Link(images), t0);
-    g.update(Msg::Link(crate::app::LinkMsg::NameModel(Some("light".into()))), t0);
-    g.update(Msg::Link(crate::app::LinkMsg::Images(images::Msg::Pasted { path: "/tmp/a.png".into(), api: false, sessions: true })), t0);
-    assert!(matches!(&agent_commands(&mut g)[..], [crate::agent::Cmd::Model { model, .. }, crate::agent::Cmd::Prompt { .. }] if model == "light"));
+    let mut sent = agent_commands(g.update(Msg::Link(images), t0));
+    sent.extend(agent_commands(g.update(Msg::Link(crate::app::LinkMsg::NameModel(Some("light".into()))), t0)));
+    sent.extend(agent_commands(g.update(Msg::Link(crate::app::LinkMsg::Images(images::Msg::Pasted { path: "/tmp/a.png".into(), api: false, sessions: true })), t0)));
+    assert!(matches!(&sent[..], [crate::agent::Cmd::Model { model, .. }, crate::agent::Cmd::Prompt { .. }] if model == "light"));
 }
 
 // COMP-7, ADR 0008: the throwaway session of a job that ended goes at the agent, before the root
@@ -91,6 +89,7 @@ fn a_job_that_ended_forgets_its_session() {
     let job = crate::app::RecapJob { rel: "a.md".into(), ..Default::default() };
     g.update(Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(job))), Instant::now());
     let out = g.update(Msg::Jobs(crate::core::jobs::Msg::Ended("(recap) a.md".into())), Instant::now());
-    assert!(matches!(&out[..], [Out::Jobs(crate::core::jobs::Out::Ended { .. })]), "{out:?}");
-    assert!(matches!(&agent_commands(&mut g)[..], [crate::agent::Cmd::Forget { key }] if key == "(recap) a.md"));
+    let ended = |o: &Out| matches!(o, Out::Jobs(crate::core::jobs::Out::Ended { .. }));
+    assert!(matches!(&out[..], [Out::LinkAsk(_), last] if ended(last)), "{out:?}");
+    assert!(matches!(&agent_commands(out)[..], [crate::agent::Cmd::Forget { key }] if key == "(recap) a.md"));
 }

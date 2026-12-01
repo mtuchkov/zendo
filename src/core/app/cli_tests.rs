@@ -45,9 +45,9 @@ fn an_ended_session_goes_at_the_agent() {
     let mut cmds = crate::app::Commands::default();
     let start = crate::app::LinkMsg::Start { command: "agent".into(), env: Default::default(), root: "/r".into(), log: "/r/log".into(), now: app.now.instant };
     crate::app::events::agent_msg(&mut app, &mut cmds, crate::core::agent::Msg::Link(start));
-    app.agent.link.take_out();
+    cmds.link.clear();
     app.agent.cli.tick_told(vec![], vec![0]);
     super::cli_tick(&mut app, &mut cmds);
-    let forgot = app.agent.link.take_out().into_iter().any(|c| matches!(c, Cmd::Agent(agent::Cmd::Forget { key }) if key == session_key(0)));
+    let forgot = cmds.link.into_iter().any(|c| matches!(c, Cmd::Agent(agent::Cmd::Forget { key }) if key == session_key(0)));
     assert!(forgot, "the agent forgets the session");
 }

@@ -84,7 +84,7 @@ fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
 fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::chat_input::Msg) {
     use crate::core::chat_input::Out;
     let session = app.state.session;
-    let outs = app.agent.update(crate::core::agent::Msg::Edit { session, msg }, app.now.instant);
+    let outs = crate::app::events::agent_update(app, cmds, crate::core::agent::Msg::Edit { session, msg });
     let outs = outs.into_iter().filter_map(|o| if let crate::core::agent::Out::Edit { out, .. } = o { Some(out) } else { None });
     for out in outs.collect::<Vec<_>>() {
         match out {

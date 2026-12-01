@@ -63,7 +63,6 @@ pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
     crate::app::files::look_for_new_paths(app, &mut cmds);
     crate::app::at_keys::ask_folders(app, &mut cmds);
     crate::agent::work::ask_delta_head(app, &mut cmds);
-    cmds.link.append(&mut app.agent.link.take_out());
     cmds.terms.append(&mut app.agent.cli.take_out());
     cmds.music.extend(app.music.take_asks().into_iter().map(Cmd::Music));
     let mut out = cmds.into_vec();

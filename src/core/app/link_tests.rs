@@ -1,6 +1,11 @@
 //! The link without an app and without an agent process (ADR 0008).
 use super::*;
 
+/// The commands for the runtime among the outs of the link.
+fn asks(outs: Vec<Out>) -> Vec<crate::app::Cmd> {
+    outs.into_iter().filter_map(|o| if let Out::Cmd(c) = o { Some(c) } else { None }).collect()
+}
+
 // ADR 0008, COMMAND-1: before the agent starts, a command for it goes nowhere; the start and
 // each later command are commands for the runtime, in their order.
 #[test]
@@ -8,19 +13,18 @@ fn a_link_without_an_agent_sends_nothing() {
     use crate::app::Cmd as Ask;
     let mut l = AgentLink::with_name_model(Some("light".into()));
     assert!(!l.running() && !l.ready());
-    l.update(Msg::Send(Cmd::Cancel { key: "k".into() }));
-    assert!(l.take_out().is_empty());
+    assert!(asks(l.update(Msg::Send(Cmd::Cancel { key: "k".into() }))).is_empty());
     let asked = Instant::now();
-    l.update(Msg::Start { command: "agent".into(), env: Default::default(), root: "/repo".into(), log: "/repo/.zendo/agent.log".into(), now: asked });
+    let mut sent = asks(l.update(Msg::Start { command: "agent".into(), env: Default::default(), root: "/repo".into(), log: "/repo/.zendo/agent.log".into(), now: asked }));
     // ZENDO-2: an agent that has not told its name after the limit does not answer.
     let limit = std::time::Duration::from_secs(60);
     assert!(!l.late(asked + limit, limit) && l.late(asked + limit * 2, limit));
-    l.update(Msg::Send(Cmd::Cancel { key: "k".into() }));
+    sent.extend(asks(l.update(Msg::Send(Cmd::Cancel { key: "k".into() }))));
     assert!(l.running());
-    assert!(matches!(l.take_out()[..], [Ask::StartAgent { .. }, Ask::Agent(Cmd::Cancel { .. })]));
+    assert!(matches!(sent[..], [Ask::StartAgent { .. }, Ask::Agent(Cmd::Cancel { .. })]));
     l.update(Msg::Down("the agent ended".into()));
-    l.update(Msg::Send(Cmd::Cancel { key: "k".into() }));
-    assert!(!l.running() && l.take_out().is_empty());
+    let after = asks(l.update(Msg::Send(Cmd::Cancel { key: "k".into() })));
+    assert!(!l.running() && after.is_empty());
     assert_eq!(l.name_model().as_deref(), Some("light"));
     l.update(Msg::NameModel(None));
     assert_eq!(l.name_model(), None);
@@ -46,19 +50,19 @@ fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
     use crate::app::Cmd as Ask;
     let api = Api { path: "claude".into(), model: "haiku".into(), effort: None, env: Default::default() };
     let mut l = AgentLink::default();
-    l.update(Msg::AskApi { question: Question::Keys(1), prompt: "no api yet".into(), image: None });
-    assert!(l.take_out().is_empty() && l.api_asks().is_empty());
-    l.update(Msg::StartApi(Some(api.clone())));
+    let none = asks(l.update(Msg::AskApi { question: Question::Keys(1), prompt: "no api yet".into(), image: None }));
+    assert!(none.is_empty() && l.api_asks().is_empty());
+    let check = asks(l.update(Msg::StartApi(Some(api.clone()))));
     assert!(l.api_pending() && l.api().is_none());
-    assert!(matches!(l.take_out()[..], [Ask::CheckApi(_)]));
+    assert!(matches!(check[..], [Ask::CheckApi(_)]));
     l.update(Msg::Api(Some(api)));
-    l.update(Msg::AskApi { question: Question::Keys(1), prompt: "which key".into(), image: None });
+    let ask = asks(l.update(Msg::AskApi { question: Question::Keys(1), prompt: "which key".into(), image: None }));
     assert_eq!(l.api_asks(), [Question::Keys(1)]);
-    assert!(matches!(l.take_out()[..], [Ask::AskApi { .. }]));
+    assert!(matches!(ask[..], [Ask::AskApi { .. }]));
     assert!(l.update(Msg::Answered { question: Question::Keys(1), error: None }).is_empty());
     assert!(l.api_asks().is_empty());
     // NAMES-19: an error of the API shows once.
     let failed = |l: &mut AgentLink| l.update(Msg::Answered { question: Question::Keys(2), error: Some("down".into()) });
-    assert_eq!(failed(&mut l), [Out::Flash("names through the API: down".into())]);
+    assert!(matches!(&failed(&mut l)[..], [Out::Flash(text)] if text == "names through the API: down"));
     assert!(failed(&mut l).is_empty(), "once");
 }

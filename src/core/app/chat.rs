@@ -275,7 +275,7 @@ pub(crate) fn input(app: &mut App, cmds: &mut Commands, msg: crate::app::Compose
 /// A message of the chat input of agent session `session`; its outs come back to the caller, but
 /// the list of the files for the suggestions, which the runtime gives.
 pub(crate) fn input_of(app: &mut App, cmds: &mut Commands, session: usize, msg: crate::app::ComposerMsg) -> Vec<crate::app::ComposerOut> {
-    let outs = app.agent.update(crate::core::agent::Msg::Input { session, msg }, app.now.instant);
+    let outs = crate::app::events::agent_update(app, cmds, crate::core::agent::Msg::Input { session, msg });
     let mine: Vec<crate::app::ComposerOut> = outs.into_iter().filter_map(|o| if let crate::core::agent::Out::Input { out, .. } = o { Some(out) } else { None }).collect();
     if mine.iter().any(|o| matches!(o, crate::app::ComposerOut::ListFiles)) {
         cmds.push(Cmd::ListFiles { root: app.cfg.root.clone(), session });

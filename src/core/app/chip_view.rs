@@ -88,7 +88,7 @@ impl Composer {
 /// the file of a chip, and a line goes to the status bar (COMP-3).
 pub(crate) fn chip_msg(app: &mut App, cmds: &mut crate::app::Commands, session: usize, msg: crate::core::chip_window::Msg) {
     use crate::core::chip_window::Out;
-    let outs = app.agent.update(crate::core::agent::Msg::Window { session, msg }, app.now.instant);
+    let outs = crate::app::events::agent_update(app, cmds, crate::core::agent::Msg::Window { session, msg });
     let outs: Vec<Out> = outs.into_iter().filter_map(|o| if let crate::core::agent::Out::Window { out, .. } = o { Some(out) } else { None }).collect();
     for out in outs {
         match out {

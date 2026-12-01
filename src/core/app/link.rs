@@ -1,9 +1,8 @@
 //! What the model knows of the agent, as a component (COMP-1, COMP-4): whether it runs, its name
 //! and what it can do, and the questions for the names of sessions and images, through the agent
 //! or its API (ADR 0008, ADR 0010). The runtime has the process of the agent: the link asks it
-//! with commands (ADR 0028). The link does not see the app. Its commands wait in `out` until the
-//! step ends, after the asks of the files, as the runtime has to do them (S12 of the plan moves
-//! them into the return value of `update`).
+//! with commands (ADR 0028). The link does not see the app. It gives its commands to its parent
+//! as outs; they go to the runtime after the asks of the files, as the runtime has to do them.
 use crate::agent::Cmd;
 use crate::agent::api::{Api, Question};
 use std::collections::BTreeMap;
@@ -14,8 +13,6 @@ use std::time::Instant;
 pub struct AgentLink {
     /// The model asked the runtime to start the agent, and no message said that it went down.
     running: bool,
-    /// The commands that the next step of the model gives to the runtime, in their order.
-    out: Vec<crate::app::Cmd>,
     /// When the model asked for the agent process.
     asked_at: Option<Instant>,
     /// The name of the agent, from the time it is ready.
@@ -78,12 +75,14 @@ pub enum Msg {
 }
 
 /// What the link tells its parent.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum Out {
     /// A line for the status bar: an error of the API shows once (NAMES-19).
     Flash(String),
     /// What the names of pasted images tell.
     Images(crate::core::images::Out),
+    /// A command for the runtime: to the agent process or the light model, in their order.
+    Cmd(crate::app::Cmd),
 }
 
 impl AgentLink {
@@ -94,22 +93,22 @@ impl AgentLink {
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Send(cmd) if self.running => self.out.push(crate::app::Cmd::Agent(cmd)),
+            Msg::Send(cmd) if self.running => return vec![Out::Cmd(crate::app::Cmd::Agent(cmd))],
             Msg::Send(_) => {}
             Msg::Start { command, env, root, log, now } => {
                 (self.running, self.down, self.asked_at) = (true, None, Some(now));
-                self.out.push(crate::app::Cmd::StartAgent { command, env, root, log });
+                return vec![Out::Cmd(crate::app::Cmd::StartAgent { command, env, root, log })];
             }
             Msg::Down(why) => (self.running, self.down) = (false, Some(why)),
             Msg::Ready { name, images } => (self.name, self.images) = (Some(name), images),
             Msg::NameModel(model) => self.name_model = model,
             Msg::StartApi(Some(api)) => {
-                self.out.push(crate::app::Cmd::CheckApi(api));
                 self.api = ApiState::Pending;
+                return vec![Out::Cmd(crate::app::Cmd::CheckApi(api))];
             }
             Msg::StartApi(None) => self.api = ApiState::Ready(None),
             Msg::Api(api) => self.api = ApiState::Ready(api),
-            Msg::AskApi { question, prompt, image } => self.ask_api(question, prompt, image),
+            Msg::AskApi { question, prompt, image } => return self.ask_api(question, prompt, image).into_iter().collect(),
             Msg::Answered { question, error } => {
                 self.open.retain(|open| *open != question);
                 let Some(e) = error else { return vec![] };
@@ -121,11 +120,10 @@ impl AgentLink {
         vec![]
     }
 
-    fn ask_api(&mut self, question: Question, prompt: String, image: Option<PathBuf>) {
-        if let ApiState::Ready(Some(api)) = &self.api {
-            self.open.push(question.clone());
-            self.out.push(crate::app::Cmd::AskApi { api: api.clone(), question, prompt, image });
-        }
+    fn ask_api(&mut self, question: Question, prompt: String, image: Option<PathBuf>) -> Option<Out> {
+        let ApiState::Ready(Some(api)) = &self.api else { return None };
+        self.open.push(question.clone());
+        Some(Out::Cmd(crate::app::Cmd::AskApi { api: api.clone(), question, prompt, image }))
     }
 
     /// The agent process runs, as far as the model knows.
@@ -142,11 +140,6 @@ impl AgentLink {
     /// The time at which the agent counts as late, while it has not told its name.
     pub fn late_at(&self, limit: std::time::Duration) -> Option<Instant> {
         self.asked_at.filter(|_| self.running && self.name.is_none()).map(|at| at + limit + std::time::Duration::from_millis(1))
-    }
-
-    /// The commands for the runtime that the link collected.
-    pub(crate) fn take_out(&mut self) -> Vec<crate::app::Cmd> {
-        std::mem::take(&mut self.out)
     }
 
     /// The name of the agent, when it is ready.

@@ -12,7 +12,7 @@ pub(crate) fn key_transcript(app: &mut App, cmds: &mut Commands, act: Option<Tra
         return crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::End)));
     }
     let key = crate::core::agent::Msg::View(crate::app::ViewMsg::Key { act: act.name(), page, now: app.now.instant });
-    let outs = app.agent.update(key, app.now.instant);
+    let outs = crate::app::events::agent_update(app, cmds, key);
     let unused = outs.iter().any(|o| matches!(o, crate::core::agent::Out::View(crate::app::ViewOut::Unused)));
     crate::core::app::agent_said(app, cmds, outs);
     if !unused {

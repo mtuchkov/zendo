@@ -62,8 +62,22 @@ pub fn agent_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::agent::Ms
 /// A message of the agent group, and whether a question for a name or a title went: the ticks of
 /// the names and the titles ask one at a time.
 pub(crate) fn agent_step(app: &mut App, cmds: &mut Commands, msg: crate::core::agent::Msg) -> bool {
-    let outs = app.agent.update(msg, app.now.instant);
+    let outs = agent_update(app, cmds, msg);
     agent_said(app, cmds, outs)
+}
+
+/// A message of the agent group: the commands of the link go into their part of the step, after
+/// the asks of the library; the other outs come back to the caller.
+pub(crate) fn agent_update(app: &mut App, cmds: &mut Commands, msg: crate::core::agent::Msg) -> Vec<AgentOut> {
+    let outs = app.agent.update(msg, app.now.instant);
+    let mut rest = Vec::new();
+    for out in outs {
+        match out {
+            AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
+            other => rest.push(other),
+        }
+    }
+    rest
 }
 
 /// The root does the out-messages of the agent group; true when a question went (`agent_step`).
@@ -88,6 +102,7 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             // The callers of the chat input read the other outs (`chat::input`, `chat_input_msg`,
             // `chip_msg`).
             AgentOut::Input { .. } | AgentOut::Edit { .. } | AgentOut::Window { .. } => {}
+            AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
         }
     }
     asked
