@@ -23,7 +23,7 @@ children:
   - "agent-env.md"
   - "envrc.md"
   - "agent-profiles.md"
-  - "profile-notes.md"
+  - "profile-files.md"
   - "trust.md"
   - "trust-records.md"
   - "questions.md"
