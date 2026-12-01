@@ -176,20 +176,18 @@ impl App {
         use crate::keys::Pane;
         use crate::keys::SelectedAct;
         let Some(act) = self.keys.get::<SelectedAct>(k) else { return false };
-        let e = match pane {
-            Pane::Write => self.docs.writer.editor_mut(),
-            Pane::Chat => self.composer_mut().input_mut(),
-            _ => return false,
-        };
-        let Some(text) = e.selected_text().filter(|_| e.selection().is_some()) else { return false };
-        match act {
-            SelectedAct::Cut => {
-                e.delete_selection();
+        let cut = act == SelectedAct::Cut;
+        let text = match pane {
+            Pane::Write => {
+                let outs = self.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Selected { cut }));
+                outs.into_iter().find_map(|o| if let crate::core::docs::Out::Editor(crate::core::editor::Out::Copy(t)) = o { Some(t) } else { None })
             }
-            _ => e.clear_selection(),
-        }
+            Pane::Chat => super::chat::input(self, crate::app::ComposerMsg::Selected { cut }).into_iter().find_map(|o| if let crate::app::ComposerOut::Copied(t) = o { Some(t) } else { None }),
+            _ => None,
+        };
+        let Some(text) = text else { return false };
         self.pointer.copy(text);
-        if pane == Pane::Write && act == SelectedAct::Cut {
+        if pane == Pane::Write && cut {
             self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
         }
         self.did(Pane::Selected, act.name());

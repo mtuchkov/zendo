@@ -70,6 +70,10 @@ pub enum Msg {
     Resume { log: crate::text::loglet::Loglet, text: String },
     /// The history goes to the store: the editor gives it (UNDO-4).
     History,
+    /// `c` or `x` on the selection: it is copied, and cut (PANES-37).
+    Selected { cut: bool },
+    /// A key while the date selector is on (TEXT-16, TEXT-17).
+    Date(crate::text::editor::DateKey),
 }
 
 /// What the editor tells its parent.
@@ -87,6 +91,10 @@ pub enum Out {
 
 /// The active editor of the writer after the message.
 pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
+    let msg = match shared(writer.editor_mut(), msg) {
+        Ok(out) => return out,
+        Err(msg) => msg,
+    };
     let e = writer.editor_mut();
     let edited = match msg {
         Msg::Type { c, prose, width, today, dates } => {
@@ -136,11 +144,6 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
             e.anchor = Some(at);
             false
         }
-        Msg::Rich(act) => return rich(e, act),
-        Msg::History => {
-            let (log, text) = e.history();
-            return vec![Out::History { log, text }];
-        }
         Msg::TypeStr(text) => {
             e.type_str(&text);
             true
@@ -151,6 +154,24 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
         }
     };
     edited.then_some(Out::Edited).into_iter().collect()
+}
+
+/// The shared edits of the rich editors, the selection, the date selector and the history: their
+/// outs; another message comes back.
+fn shared(e: &mut Editor, msg: Msg) -> Result<Vec<Out>, Msg> {
+    Ok(match msg {
+        Msg::Rich(act) => rich(e, act),
+        Msg::Selected { cut } => match crate::app::text_edit::selected(e, cut) {
+            Some(text) => std::iter::once(Out::Copy(text)).chain(cut.then_some(Out::Edited)).collect(),
+            None => vec![Out::Unused],
+        },
+        Msg::Date(key) => vec![if crate::app::text_edit::date(e, key) { Out::Edited } else { Out::Unused }],
+        Msg::History => {
+            let (log, text) = e.history();
+            vec![Out::History { log, text }]
+        }
+        other => return Err(other),
+    })
 }
 
 /// The life of the editors of the writer: the mode, the document, the float, the saves.

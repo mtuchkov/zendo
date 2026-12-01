@@ -26,3 +26,20 @@ fn mark(e: &mut Editor, f: impl FnOnce(&mut Editor)) -> bool {
     f(e);
     true
 }
+
+/// `c` or `x` while text is selected: the selected text, cut or left (PANES-37); none without a
+/// selection.
+pub fn selected(e: &mut Editor, cut: bool) -> Option<String> {
+    let text = e.selected_text().filter(|_| e.selection().is_some())?;
+    if cut {
+        e.delete_selection();
+    } else {
+        e.clear_selection();
+    }
+    Some(text)
+}
+
+/// A key while the date selector is on: true when it took the key (TEXT-15, TEXT-16, TEXT-17).
+pub fn date(e: &mut Editor, key: crate::text::editor::DateKey) -> bool {
+    e.date.is_some() && e.date_key(key)
+}

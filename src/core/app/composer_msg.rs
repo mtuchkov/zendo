@@ -49,6 +49,10 @@ pub enum Msg {
     Scroll(isize),
     /// The edits of the input become one step of its history.
     Commit,
+    /// `c` or `x` on the selection: it is copied, and cut (PANES-37).
+    Selected { cut: bool },
+    /// A key while the date selector is on (TEXT-16, TEXT-17).
+    Date(crate::text::editor::DateKey),
 }
 
 /// What the chat input tells its parent.
@@ -70,6 +74,10 @@ pub enum Out {
     Message(String, Vec<crate::app::Chip>),
     Context(Option<String>),
     Attach(Vec<Attachment>),
+    /// The selected text, to copy.
+    Copied(String),
+    /// The date selector took the key.
+    Took,
 }
 
 impl Composer {
@@ -89,6 +97,8 @@ impl Composer {
             }
             Msg::TakeContext => Some(Out::Context(self.take_context())),
             Msg::TakeAttach => Some(Out::Attach(self.take_attach())),
+            Msg::Selected { cut } => crate::app::text_edit::selected(self.input_mut(), cut).map(Out::Copied),
+            Msg::Date(key) => crate::app::text_edit::date(self.input_mut(), key).then_some(Out::Took),
             other => {
                 self.change(other);
                 None

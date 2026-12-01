@@ -1268,3 +1268,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `Msg::History` (`Out::History { log, text }`), and undo/redo as `Rich("undo"/"redo")`. Left of
   the editors: the shared helpers on `&mut Editor` of either pane (selection: `selection.rs`,
   dates: `date_keys.rs`).
+- 2026-12-02 S11 step 16: the selection keys and the date selector of both inputs by messages:
+  `editor::Msg::{Selected, Date}`, `ComposerMsg::{Selected, Date}` (`ComposerOut::{Copied,
+  Took}`), on the shared `text_edit::selected` and `text_edit::date`. No direct edit of an editor
+  is left outside the components (the chat input component edits its own input).

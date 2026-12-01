@@ -17,15 +17,14 @@ impl App {
             None if k.code == KeyCode::Esc => DateKey::Enter,
             None => DateKey::Other,
         };
-        let e = match pane {
-            Pane::Write => self.docs.writer.editor_mut(),
-            Pane::Chat => self.composer_mut().input_mut(),
-            _ => return false,
+        let took = match pane {
+            Pane::Write => {
+                let outs = self.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Date(key)));
+                outs.iter().any(|o| matches!(o, crate::core::docs::Out::Editor(crate::core::editor::Out::Edited)))
+            }
+            Pane::Chat => super::chat::input(self, crate::app::ComposerMsg::Date(key)).iter().any(|o| matches!(o, crate::app::ComposerOut::Took)),
+            _ => false,
         };
-        if e.date.is_none() {
-            return false;
-        }
-        let took = e.date_key(key);
         if took && pane == Pane::Write {
             self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
         }
