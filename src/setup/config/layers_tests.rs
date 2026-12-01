@@ -115,3 +115,58 @@ fn a_table_lies_over_key_by_key() {
     assert_eq!(l.cfg.name_models.get("claude").map(String::as_str), Some("b"));
     assert_eq!(l.cfg.name_models.get("codex").map(String::as_str), Some("c"));
 }
+
+/// A clean folder of the test `name` with a config file `config` and profile files `profiles`.
+fn files(name: &str, config: &str, profiles: &[(&str, &str)]) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("zendo-layers-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("profiles")).unwrap();
+    std::fs::write(dir.join("config.toml"), config).unwrap();
+    for (p, text) in profiles {
+        std::fs::write(dir.join(format!("profiles/{p}.toml")), text).unwrap();
+    }
+    dir.join("config.toml")
+}
+
+// PROFILE-1, PROFILE-11, PROFILE-12: the profile `work` is the file `profiles/work.toml` beside the
+// config: its settings lie over the config, and its `[env]` are the variables of the agents.
+#[test]
+fn a_profile_is_a_file_beside_the_config() {
+    let config = files("file", "width = 80\n[notes]\npath = \"/all\"\nmachine = \"m\"\n", &[("work", "width = 100\n[env]\nA = \"1\"\n[notes]\npath = \"/work\"\nmachine = \"m\"\n")]);
+    assert_eq!(profile_file(&config, "work"), config.with_file_name("profiles").join("work.toml"));
+    let l = load(&config, Some("work"));
+    assert_eq!((l.cfg.width, l.cfg.notes.map(|n| n.path.display().to_string())), (Some(100), Some("/work".into())));
+    assert_eq!(l.env.map(|e| e.into_iter().collect::<Vec<_>>()), Some(vec![("A".into(), "1".into())]));
+    let l = load(&config, None);
+    assert_eq!((l.cfg.width, l.env), (Some(80), None));
+}
+
+// PROFILE-18: the tables `[profiles.<name>]` of an older config move into `[env]` of their profile
+// files; a variable that the file has already stays as the file has it; the rest of the config
+// stays. Without a file to write, the table stays, and gives the variables.
+#[test]
+fn an_older_profile_moves_into_its_file() {
+    let config = files("move", "# mine\nsound = false\n\n[profiles.work]\nA = \"1\"\nB = 2\n\n[profiles.home]\nC = \"3\"\n", &[("home", "width = 90\n[env]\nC = \"mine\"\n")]);
+    let moved = move_profiles(&config);
+    assert_eq!(moved, ["home", "work"]);
+    let text = std::fs::read_to_string(&config).unwrap();
+    assert!(text.starts_with("# mine\nsound = false\n") && !text.contains("profiles"), "{text}");
+    let l = load(&config, Some("work"));
+    assert_eq!(l.env.map(|e| e.into_iter().collect::<Vec<_>>()), Some(vec![("A".into(), "1".into()), ("B".into(), "2".into())]));
+    let l = load(&config, Some("home"));
+    assert_eq!((l.cfg.width, l.env.map(|e| e["C"].clone())), (Some(90), Some("mine".into())));
+    assert!(move_profiles(&config).is_empty(), "nothing more to move");
+    // A profile folder that is a file: zendo cannot write, and reads the table as before.
+    let config = files("nomove", "[profiles.work]\nA = \"1\"\n", &[]);
+    std::fs::remove_dir_all(config.with_file_name("profiles")).unwrap();
+    std::fs::write(config.with_file_name("profiles"), "").unwrap();
+    assert!(move_profiles(&config).is_empty());
+    assert_eq!(load(&config, Some("work")).env.map(|e| e["A"].clone()), Some("1".into()));
+}
+
+// PROFILE-3: a profile is there when its file is there, or an older table of it.
+#[test]
+fn a_profile_is_there_when_its_file_is() {
+    let config = files("there", "[profiles.old]\nA = \"1\"\n", &[("work", "")]);
+    assert!(profile_is_there(&config, "work") && profile_is_there(&config, "old") && !profile_is_there(&config, "home"));
+}

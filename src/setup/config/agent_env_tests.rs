@@ -86,7 +86,7 @@ fn profile_dirs_select_nearest() {
     let tmp = fresh("dirs");
     let t = tmp.display();
     let cfg = config(&format!("[profiles.home]\nA = \"1\"\n\n[profiles.work]\nA = \"2\"\n\n[profile_dirs]\n\"{t}/src\" = \"home\"\n\"~/work\" = \"work\"\n"));
-    let pick = |main: &str, flag| select_profile(&cfg, flag, &tmp.join(main), &tmp.join("src"));
+    let pick = |main: &str, flag| select_profile(&cfg, flag, &tmp.join(main), &tmp.join("src"), Path::new(""));
     assert_eq!(pick("src/work/app", None), Ok(Some("work".into())), "`~/work` is nearer than `src`");
     assert_eq!(pick("src/other", None), Ok(Some("home".into())));
     assert_eq!(pick("other", None), Ok(None));
@@ -99,9 +99,9 @@ fn profile_dirs_select_nearest() {
 #[test]
 fn unknown_profile_stops_start() {
     let cfg = config("[profile_dirs]\n\"/r\" = \"gone\"\n");
-    let err = select_profile(&cfg, Some("home"), Path::new("/x"), Path::new("/h")).unwrap_err();
-    assert!(err.contains("`home`") && err.contains("config.toml"), "{err}");
-    let err = select_profile(&cfg, None, Path::new("/r/app"), Path::new("/h")).unwrap_err();
+    let err = select_profile(&cfg, Some("home"), Path::new("/x"), Path::new("/h"), Path::new("")).unwrap_err();
+    assert!(err.contains("`home`") && err.contains("profiles/home.toml"), "{err}");
+    let err = select_profile(&cfg, None, Path::new("/r/app"), Path::new("/h"), Path::new("")).unwrap_err();
     assert!(err.contains("`gone`") && err.contains("[profile_dirs]"), "{err}");
 }
 

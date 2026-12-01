@@ -5,6 +5,7 @@ use super::UserConfig;
 use super::parts::{Origin, parts};
 use super::read::{Problem, read_raw};
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 /// The settings of zendo itself: they change only its screen, its sounds, its keys and its own
 /// files, so with an error in a profile file they fall back (PROFILE-15). Every other setting is
@@ -28,6 +29,8 @@ pub struct Layered {
     pub off: BTreeMap<String, Off>,
     /// The problems of the two files.
     pub problems: Vec<(Origin, Problem)>,
+    /// The name of the profile of the file over the config.
+    pub profile: Option<String>,
 }
 
 /// Put the setting `v` of a profile over `into`: a table key by key, any other value in its place
@@ -64,7 +67,80 @@ pub fn layer(config: &str, profile: Option<&str>) -> Layered {
         problems.extend(over.problems.into_iter().map(|p| (Origin::Profile, p)));
     }
     let cfg = toml::Value::Table(good).try_into().unwrap_or_default();
-    Layered { cfg, env, off, problems }
+    Layered { cfg, env, off, problems, profile: None }
+}
+
+/// What zendo says about each strict setting of `run` with an error: the file and the line, the
+/// error, and the feature that is off (PROFILE-19).
+pub fn off_messages(run: &Layered, config: &Path) -> BTreeMap<String, String> {
+    let feature = |k: &str| match k {
+        "notes" => "notes are off",
+        "env" | "agent" => "no agent starts",
+        "system_ca" => "no certificates of the system are added",
+        "name_models" => "no model names a session or a note",
+        _ => "the setting is off",
+    };
+    let file = |o: &Off| match (o.origin, &run.profile) {
+        (Origin::Profile, Some(name)) => profile_file(config, name),
+        _ => config.to_path_buf(),
+    };
+    let line = |o: &Off| o.problem.line.map(|n| format!(" line {n}")).unwrap_or_default();
+    run.off.iter().map(|(k, o)| (k.clone(), format!("{}{}: {}: {}", file(o).display(), line(o), o.problem.error, feature(k)))).collect()
+}
+
+/// The file of the profile `name` beside the config file `config`: `~/.zendo/profiles/<name>.toml`
+/// (PROFILE-1).
+pub fn profile_file(config: &Path, name: &str) -> PathBuf {
+    config.with_file_name("profiles").join(format!("{name}.toml"))
+}
+
+/// The profile `name` is there: its file, or a table `[profiles.<name>]` of an older config
+/// (PROFILE-3).
+pub fn profile_is_there(config: &Path, name: &str) -> bool {
+    profile_file(config, name).is_file() || UserConfig::load_from(config).profiles.contains_key(name)
+}
+
+fn text_of(path: &Path) -> String {
+    std::fs::read(path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
+}
+
+/// The settings of a run with the profile `name`, from the config file `config` and the profile
+/// file. A table `[profiles.<name>]` of an older config gives the variables while zendo has not
+/// moved it (PROFILE-18).
+pub fn load(config: &Path, name: Option<&str>) -> Layered {
+    let over = name.map(|n| profile_file(config, n)).filter(|p| p.is_file()).map(|p| text_of(&p));
+    let mut l = layer(&text_of(config), over.as_deref());
+    l.profile = name.map(str::to_string);
+    if let (None, false, Some(n)) = (&l.env, l.off.contains_key("env"), name) {
+        l.env = l.cfg.profiles.get(n).cloned();
+    }
+    l
+}
+
+/// Move the tables `[profiles.<name>]` of the config file `config` into `[env]` of their profile
+/// files, and remove them from the config: a variable that the file has already stays as it is
+/// (PROFILE-18). The names of the profiles that moved; a profile whose file zendo cannot write
+/// stays in the config.
+pub fn move_profiles(config: &Path) -> Vec<String> {
+    let old = UserConfig::load_from(config).profiles;
+    let moved: Vec<String> = old.iter().filter(|(name, vars)| add_env(&profile_file(config, name), vars).is_ok()).map(|(name, _)| name.clone()).collect();
+    if !moved.is_empty() && UserConfig::update(config, |c| moved.iter().for_each(|n| drop(c.profiles.remove(n)))).is_err() {
+        return Vec::new();
+    }
+    moved
+}
+
+/// Add `vars` to `[env]` of the profile file `file`, without a change of what the file has.
+fn add_env(file: &Path, vars: &BTreeMap<String, String>) -> std::io::Result<()> {
+    let mut doc: toml_edit::DocumentMut = text_of(file).parse().map_err(|e| std::io::Error::other(format!("{e}")))?;
+    let env = doc.entry("env").or_insert(toml_edit::table()).as_table_mut().ok_or_else(|| std::io::Error::other("env is no table"))?;
+    for (k, v) in vars {
+        if !env.contains_key(k) {
+            env.insert(k, toml_edit::value(v.as_str()));
+        }
+    }
+    std::fs::create_dir_all(file.parent().unwrap_or(Path::new(".")))?;
+    crate::atomic::write(file, doc.to_string())
 }
 
 #[cfg(test)]

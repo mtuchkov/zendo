@@ -26,6 +26,9 @@ pub struct AgentEnv {
     /// The records of the trust that zendo found for the folders of the run: which folder, by
     /// which user, since when (TRUST-10).
     pub trusted: Vec<String>,
+    /// The strict settings of the run with an error, and what zendo says about each: no feature
+    /// that needs them runs (PROFILE-14, PROFILE-19).
+    pub off: BTreeMap<String, String>,
 }
 
 impl AgentEnv {
@@ -47,13 +50,15 @@ impl AgentEnv {
 /// `trust::run_env`, after the question about the trust.
 #[cfg(test)]
 pub(super) fn build(cfg: &UserConfig, at: &Path, envrc_of: Option<&Path>, flag: Option<&str>, home: &Path, env: &dyn Fn(&str) -> Option<String>) -> Result<AgentEnv, String> {
-    Ok(with_profile(cfg, select_profile(cfg, flag, at, home)?, envrc_of, home, env))
+    let profile = select_profile(cfg, flag, at, home, Path::new(""))?;
+    let vars = profile.as_ref().and_then(|p| cfg.profiles.get(p));
+    Ok(with_profile(cfg, profile.clone(), vars, envrc_of, home, env))
 }
 
-/// The agent environment: `.envrc`, then the variables of `profile`, then the system CA.
-pub(super) fn with_profile(cfg: &UserConfig, profile: Option<String>, envrc_of: Option<&Path>, home: &Path, env: &dyn Fn(&str) -> Option<String>) -> AgentEnv {
+/// The agent environment: `.envrc`, then `set`, the variables of `profile`, then the system CA.
+pub(super) fn with_profile(cfg: &UserConfig, profile: Option<String>, set: Option<&BTreeMap<String, String>>, envrc_of: Option<&Path>, home: &Path, env: &dyn Fn(&str) -> Option<String>) -> AgentEnv {
     let (mut vars, problems) = envrc_of.map(|m| envrc(&m.join(".envrc"), env)).unwrap_or_default();
-    let set = profile.as_ref().and_then(|p| cfg.profiles.get(p)).into_iter().flatten();
+    let set = set.into_iter().flatten();
     vars.extend(set.map(|(k, v)| (k.clone(), expand(v, home).display().to_string())));
     let before = vars.get(NODE).cloned();
     let added = cfg.system_ca == Some(true) && add_system_ca(&mut vars, env(NODE));
@@ -118,14 +123,17 @@ fn common_dir(root: &Path) -> Option<PathBuf> {
 }
 
 /// The profile of the agents: the one of `--profile`, else the one that `[profile_dirs]` maps to
-/// the nearest folder that holds `at` (PROFILE-1, PROFILE-2, PROFILE-3).
-pub fn select_profile(cfg: &UserConfig, flag: Option<&str>, at: &Path, home: &Path) -> Result<Option<String>, String> {
+/// the nearest folder that holds `at`. A profile is there when its file beside the config file
+/// `config` is there, or a table of it in an older config (PROFILE-1, PROFILE-2, PROFILE-3).
+pub fn select_profile(cfg: &UserConfig, flag: Option<&str>, at: &Path, home: &Path, config: &Path) -> Result<Option<String>, String> {
     let (name, from) = match flag {
         Some(f) => (Some(f.to_string()), "--profile"),
         None => (nearest(&cfg.profile_dirs, at, home), "[profile_dirs]"),
     };
     match name {
-        Some(n) if !cfg.profiles.contains_key(&n) => Err(format!("no profile `{n}` (from {from}) in {}: add [profiles.{n}]", config_path().display())),
+        Some(n) if !cfg.profiles.contains_key(&n) && !super::layers::profile_file(config, &n).is_file() => {
+            Err(format!("no profile `{n}` (from {from}): add the file {}", super::layers::profile_file(&config_path(), &n).display()))
+        }
         n => Ok(n),
     }
 }
