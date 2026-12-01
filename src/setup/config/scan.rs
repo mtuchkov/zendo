@@ -18,6 +18,8 @@ struct Scan {
     depth: usize,
     /// The string over several lines that is open.
     long: Option<Long>,
+    /// The lists that were open where the last line opened a string over several lines.
+    opened: Option<usize>,
 }
 
 /// The number of `q` at the start of `s`.
@@ -29,23 +31,20 @@ impl Scan {
     /// Scan one line. True for a table header: a `[` first on the line, in the code.
     fn line(&mut self, line: &str) -> bool {
         let s: Vec<char> = line.chars().collect();
-        let header = self.long.is_none() && line.trim_start().starts_with('[') && self.is_header(line.trim());
+        let code = code_of(line).trim();
+        let (in_code, depth) = (self.long.is_none(), self.depth);
+        self.opened = None;
         let mut i = 0;
         while i < s.len() {
             i = self.char_at(&s, i);
         }
+        // A header line opens no string over several lines.
+        let header = in_code && code.starts_with('[') && self.opened.is_none() && is_header(code, depth);
         // A header line is no list: its brackets are the brackets of its name.
         if header {
             self.depth = 0;
         }
         header
-    }
-
-    /// `[` first on a line of code: a header outside a list. In a list, a whole header ends the
-    /// list that a typo left open, when it holds a name, as `[notes]`: a value in brackets, as
-    /// `[2]` or `[ "x" ]`, is an element of the list.
-    fn is_header(&self, t: &str) -> bool {
-        self.depth == 0 || (whole_header(t) && !value_in_brackets(t))
     }
 
     /// Go over the char at `i` of `s`, and what it starts; the index after it.
@@ -87,6 +86,7 @@ impl Scan {
         let n = run(&s[i..], q);
         if n >= 3 {
             self.long = Some(if q == '"' { Long::Basic } else { Long::Literal });
+            self.opened = Some(self.depth);
             return i + 3;
         }
         if n == 2 {
@@ -103,20 +103,33 @@ impl Scan {
     }
 }
 
-/// A whole header on its own line, as `[notes]` or `[notes] # c`: no `=` and no `,` in it.
-fn whole_header(t: &str) -> bool {
-    let Some(end) = t.rfind(']') else { return false };
-    let after = t[end + 1..].trim_start();
-    t.starts_with('[') && (after.is_empty() || after.starts_with('#')) && !t[..end].contains(['=', ','])
+/// The code of a line that starts in the code, without its comment: a `#` in a string is no
+/// comment.
+fn code_of(line: &str) -> &str {
+    let (mut quote, mut escaped) = (None, false);
+    let comment = |&(_, c): &(usize, char)| {
+        let starts = quote.is_none() && c == '#';
+        match quote {
+            Some('"') if escaped => escaped = false,
+            Some('"') if c == '\\' => escaped = true,
+            Some(q) if c == q => quote = None,
+            None if c == '"' || c == '\'' => quote = Some(c),
+            _ => {}
+        }
+        starts
+    };
+    line.char_indices().find(comment).map_or(line, |(at, _)| &line[..at])
 }
 
-/// The whole header `t` holds a value of TOML in place of a name: a number, a text, `true`,
-/// `false`, `inf`, `nan`, a list or a table in braces.
-fn value_in_brackets(t: &str) -> bool {
-    let inside = t.rfind(']').map_or("", |end| &t[1..end]).trim();
-    let word = matches!(inside.trim_start_matches(['+', '-']), "true" | "false" | "inf" | "nan");
-    let list = inside.starts_with('[') && inside.ends_with(']') && value_in_brackets(inside);
-    inside.is_empty() || word || list || inside.starts_with(|c: char| c.is_ascii_digit() || "\"'{+-".contains(c))
+/// `[` first on a line of code `t`, without its comment, after `depth` open lists: a header outside
+/// a list. In a list, a whole header ends the list that a typo left open, when it holds a name, as
+/// `[notes]`; a line that goes on with the list as values of TOML, as `[2],` or `[ "x" ]]`, is no
+/// header.
+fn is_header(t: &str, depth: usize) -> bool {
+    let whole = t.starts_with('[') && t.ends_with(']') && !t.contains(['=', ',']);
+    let open = "[".repeat(depth);
+    let values = |close: usize| format!("v = {open}{t}{}\n", "]".repeat(close)).parse::<toml::Table>().is_ok();
+    depth == 0 || (whole && !(0..=depth).any(values))
 }
 
 /// Which lines are table headers: a `[` first on its line, outside a list over several lines and a
@@ -130,15 +143,14 @@ pub(super) fn headers(lines: &[&str]) -> Vec<bool> {
     while out.len() < lines.len() {
         let line = lines[out.len()];
         let line = if out.is_empty() { line.trim_start_matches('\u{feff}') } else { line };
-        let was_open = scan.long.is_some();
         out.push(scan.line(line));
-        if !was_open && scan.long.is_some() {
-            opened = Some((out.len() - 1, scan.depth));
+        if let Some(depth) = scan.opened.filter(|_| scan.long.is_some()) {
+            opened = Some((out.len() - 1, depth));
         }
         let open_at_end = out.len() == lines.len() && scan.long.is_some();
         if let Some((at, depth)) = opened.filter(|_| open_at_end) {
             out.truncate(at + 1);
-            scan = Scan { depth, long: None };
+            scan = Scan { depth, ..Scan::default() };
             opened = None;
         }
     }

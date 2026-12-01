@@ -92,3 +92,32 @@ fn a_byte_order_mark_is_no_part_of_the_first_header() {
     let (cfg, problems) = read_text(text);
     assert_eq!((cfg.notes.map(|n| n.path.display().to_string()).as_deref(), problems.len()), (Some("/n"), 1), "{problems:?}");
 }
+
+// CMD-17: a comment and a string of a header line are no part of its name: a `]`, an `=` or a `,`
+// there change nothing, in a valid file and after a list that a typo left open.
+#[test]
+fn a_comment_of_a_line_is_no_part_of_its_header() {
+    assert_eq!(heads("a = [\n  [ # ]\n    1,\n  ],\n]\n[notes]\npath = \"/n\""), [6]);
+    assert_eq!(heads("a = [\n  [[\"\"\"]\n\"\"\"]],\n]\n[notes]\npath = \"/n\""), [5]);
+    assert_eq!(heads("x = [1, 2\n[notes] # see a = [b]\npath = \"/n\""), [2]);
+    assert_eq!(heads("x = [1, 2\n[notes] # x, y]\npath = \"/n\""), [2]);
+}
+
+// CMD-17: after a list that a typo left open, a line in brackets is an element only when it holds
+// a value of TOML; a name that only starts as a value, as `[1password]` or `[-x]`, is a header.
+#[test]
+fn only_a_value_of_toml_is_an_element() {
+    for header in ["[1password]", "[-x]", "[\"q\".r]", "[[trusted_dirs]]", "[a.b]"] {
+        assert_eq!(heads(&format!("x = [1,\n{header}\npath = \"/n\"")), [2], "{header}");
+    }
+    for element in ["[2026-01-01]", "[true]", "[inf]", "[\"x\"]", "[-1]"] {
+        assert_eq!(heads(&format!("x = [1,\n{element}\n]\n[notes]")), [4], "{element}");
+    }
+}
+
+// CMD-17: when a line closes a text over several lines and opens another that the file does not
+// close, the typo is the line of the second one: the first text stays a text.
+#[test]
+fn the_text_that_does_not_close_is_the_last_one() {
+    assert_eq!(heads("a = [\n  \"\"\"\n[t]\n\"\"\", \"\"\"oops\n[notes]\npath = \"/n\""), [5]);
+}

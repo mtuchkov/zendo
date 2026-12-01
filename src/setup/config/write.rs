@@ -46,6 +46,11 @@ pub fn edit_bytes(bytes: &[u8], old: &UserConfig, new: &UserConfig) -> Vec<u8> {
     if list.is_empty() {
         return bytes.to_vec();
     }
+    // A byte order mark stays the first char of the file: the edit is of the text after it.
+    const BOM: &[u8] = "\u{feff}".as_bytes();
+    if let Some(rest) = bytes.strip_prefix(BOM) {
+        return [BOM, &edit_bytes(rest, old, new)].concat();
+    }
     let crlf = bytes.windows(2).any(|w| w == b"\r\n");
     let lf = if crlf { replace(bytes, b"\r\n", b"\n") } else { bytes.to_vec() };
     let doc = std::str::from_utf8(&lf).ok().and_then(|s| s.parse::<toml_edit::DocumentMut>().ok());
