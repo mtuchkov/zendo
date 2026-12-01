@@ -57,13 +57,13 @@ fn the_end_of_a_turn_gives_the_next_message() {
 fn a_question_waits_or_goes_to_the_agent() {
     let (mut th, t0) = (Threads::default(), Instant::now());
     assert!(matches!(&update(&mut th, Msg::Ask { key: "k".into(), out: outgoing("one") })[..], [Out::Dispatch { out, .. }] if out.text == "one"));
-    assert!(matches!(&update(&mut th, Msg::Send { key: "k".into(), out: outgoing("one"), now: t0 })[..], [Out::Prompt { text, .. }] if text == "one"), "no session to keep yet");
+    assert!(matches!(&update(&mut th, Msg::Send { key: "k".into(), out: outgoing("one"), known: None, now: t0 })[..], [Out::Prompt { text, .. }] if text == "one"), "no session to keep yet");
     let t = th.get("k").unwrap();
     assert!(t.busy == Some(t0) && t.turn == Some(1) && t.primed && matches!(&t.items[..], [Item::User(q)] if q == "one"));
     assert!(update(&mut th, Msg::Ask { key: "k".into(), out: outgoing("two") }).is_empty(), "the turn runs");
     assert_eq!(th.get("k").unwrap().queue.len(), 1);
     th.entry("k").session = Some("s1".into());
-    let sent = update(&mut th, Msg::Send { key: "k".into(), out: outgoing("two"), now: t0 });
+    let sent = update(&mut th, Msg::Send { key: "k".into(), out: outgoing("two"), known: None, now: t0 });
     assert!(matches!(&sent[..], [Out::KeepSession(_), Out::Prompt { .. }]));
 }
 
@@ -106,4 +106,35 @@ fn a_new_thread_keeps_its_queue_and_a_late_turn_ends() {
     update(&mut th, Msg::Undrop("k".into()));
     update(&mut th, Msg::Fresh { key: "k".into(), keep_queue: false });
     assert!(th.get("k").is_none(), "the thread goes");
+}
+
+// COMP-4, CLAUDE-5, CLAUDE-40: the prompt resumes the session that the repository kept before the
+// question, not one that the thread opened since.
+#[test]
+fn the_prompt_resumes_the_session_that_was_kept() {
+    let mut th = Threads::default();
+    th.entry("k").session = Some("opened".into());
+    let out = update(&mut th, Msg::Send { key: "k".into(), out: outgoing("one"), known: None, now: Instant::now() });
+    assert!(matches!(&out[..], [Out::KeepSession(_), Out::Prompt { known: None, .. }]), "{out:?}");
+}
+
+// COMP-4, ACT-4, ACT-5: the cursor moves over the choices; a question with many answers takes
+// several; the answer goes after the last question; a cancel ends it without picks.
+#[test]
+fn the_question_of_the_agent_takes_the_choices_of_the_user() {
+    use crate::agent::Question;
+    let q = |many| Question { field: "f".into(), text: "which".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many, other: None };
+    let mut th = Threads::default();
+    th.entry("k").push(Item::Question(Box::new(crate::app::Ask::new(7, vec![q(true), q(false)]))), Instant::now());
+    let choose = |th: &mut Threads, choice| update(th, Msg::Choose { key: "k".into(), choice });
+    choose(&mut th, Choice::Up);
+    choose(&mut th, Choice::Toggle);
+    choose(&mut th, Choice::Down);
+    choose(&mut th, Choice::Toggle);
+    assert!(choose(&mut th, Choice::Answer(String::new())).is_empty(), "one more question");
+    let out = choose(&mut th, Choice::Answer("mine".into()));
+    assert!(matches!(&out[..], [Out::Reply { request: 7, picks: Some(p) }] if p[0].values == ["b", "a"] && p[1].own == "mine"), "{out:?}");
+    assert!(choose(&mut th, Choice::Cancel).is_empty(), "the question is done");
+    th.entry("k").push(Item::Question(Box::new(crate::app::Ask::new(8, vec![q(false)]))), Instant::now());
+    assert!(matches!(&choose(&mut th, Choice::Cancel)[..], [Out::Reply { request: 8, picks: None }]));
 }

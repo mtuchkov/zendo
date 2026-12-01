@@ -108,7 +108,9 @@ impl App {
         if out.fresh {
             return self.dispatch_fresh(key, out);
         }
-        self.transcript_msg(crate::core::transcript::Msg::Send { key, out, now: self.now.instant });
+        // The session that the repository kept before this question (CLAUDE-5, CLAUDE-40).
+        let known = self.state.session(&self.cfg.threads_key(), &key);
+        self.transcript_msg(crate::core::transcript::Msg::Send { key, out, known, now: self.now.instant });
     }
 
     /// Put a file or an image into the chat input as a chip; it goes with the next prompt.

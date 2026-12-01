@@ -36,9 +36,6 @@ impl Thread {
         self.items.iter().rev().find_map(|it| if let Item::Question(a) = it { Some(a.as_ref()) } else { None }).filter(|a| !a.done)
     }
 
-    fn asking_mut(&mut self) -> Option<&mut Ask> {
-        self.items.iter_mut().rev().find_map(|it| if let Item::Question(a) = it { Some(a.as_mut()) } else { None }).filter(|a| !a.done)
-    }
 }
 
 impl App {
@@ -53,66 +50,26 @@ impl App {
 
     /// A key of the chat input while a question waits. True when the key went to the question.
     pub(crate) fn question_key(&mut self, k: &KeyEvent, act: Option<crate::keys::ChatAct>) -> bool {
+        use crate::core::transcript::Choice;
+        use crate::keys::ChatAct;
         let key = self.key();
         let empty = self.composer().input().is_empty();
         let toggle = self.keys.get::<crate::keys::QuestionAct>(k) == Some(crate::keys::QuestionAct::Toggle);
-        let Some(a) = self.agent.threads.entry(&key).asking_mut() else { return false };
-        let n = a.current().map_or(0, |q| q.choices.len()).max(1);
-        use crate::keys::ChatAct;
-        match act {
-            Some(ChatAct::Up) if empty => a.cursor = (a.cursor + n - 1) % n,
-            Some(ChatAct::Down) if empty => a.cursor = (a.cursor + 1) % n,
+        let Some(a) = self.agent.threads.get(&key).and_then(Thread::asking) else { return false };
+        let choice = match act {
+            Some(ChatAct::Up) if empty => Choice::Up,
+            Some(ChatAct::Down) if empty => Choice::Down,
             // The toggle key in the empty input picks a choice of a question with many answers.
-            None if empty && toggle && a.current().is_some_and(|q| q.many) => self::toggle(a),
-            Some(ChatAct::Send | ChatAct::SendNow) => return answer_question(self, key),
+            None if empty && toggle && a.current().is_some_and(|q| q.many) => Choice::Toggle,
+            Some(ChatAct::Send | ChatAct::SendNow) if a.current().is_some() => Choice::Answer(self.composer_mut().input_mut().take().trim().to_string()),
             _ => return false,
-        }
+        };
+        self.transcript_msg(crate::core::transcript::Msg::Choose { key, choice });
         true
     }
 
     /// The turn stops: an open question of it is cancelled.
     pub(crate) fn cancel_question(&mut self, key: &str) {
-        if let Some(a) = self.agent.threads.get_mut(key).and_then(Thread::asking_mut) {
-            a.done = true;
-            let request = a.request;
-            if !self.board_reply(request, None) {
-                self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Reply { request, picks: None }));
-            }
-        }
+        self.transcript_msg(crate::core::transcript::Msg::Choose { key: key.to_string(), choice: crate::core::transcript::Choice::Cancel });
     }
-}
-
-/// `space` on a question with many choices: the choice under the cursor goes in or out.
-fn toggle(a: &mut Ask) {
-    let Some(v) = a.current().and_then(|q| q.choices.get(a.cursor)).map(|(v, _)| v.clone()) else { return };
-    let values = &mut a.picks[a.at].values;
-    match values.iter().position(|x| *x == v) {
-        Some(i) => drop(values.remove(i)),
-        None => values.push(v),
-    }
-}
-
-/// `enter`: the own text of the input, or the choice under the cursor, answers the question;
-/// after the last one, the picks go to the agent.
-fn answer_question(app: &mut App, key: String) -> bool {
-    let own = app.composer_mut().input_mut().take().trim().to_string();
-    let Some(a) = app.agent.threads.entry(&key).asking_mut() else { return false };
-    let Some(q) = a.current().cloned() else { return false };
-    let pick = &mut a.picks[a.at];
-    if !own.is_empty() {
-        pick.own = own;
-    } else if pick.values.is_empty() {
-        pick.values.extend(q.choices.get(a.cursor).map(|(v, _)| v.clone()));
-    }
-    a.at += 1;
-    a.cursor = 0;
-    if a.at < a.questions.len() {
-        return true;
-    }
-    a.done = true;
-    let (request, picks) = (a.request, a.picks.clone());
-    if !app.board_reply(request, Some(&picks)) {
-        app.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Reply { request, picks: Some(picks) }));
-    }
-    true
 }

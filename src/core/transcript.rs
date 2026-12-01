@@ -31,8 +31,9 @@ pub enum Msg {
     Exited,
     /// The user asks `out` in the thread: it waits in the queue while a turn runs (CLAUDE-66).
     Ask { key: String, out: Outgoing },
-    /// `out` goes to the agent now: the thread shows it and its turn runs.
-    Send { key: String, out: Outgoing, now: Instant },
+    /// `out` goes to the agent now: the thread shows it and its turn runs. `known`: the session
+    /// of the thread that the repository keeps, to resume (CLAUDE-5).
+    Send { key: String, out: Outgoing, known: Option<String>, now: Instant },
     /// A message of the Claude Code session of the thread (CLIMSG-1, CLIMSG-8, CLIMSG-9).
     Cli { key: String, message: crate::session::Message, now: Instant },
     /// The chat sent `shown` to the Claude Code session of the thread, as `sent`; `info`: the
@@ -57,6 +58,12 @@ pub enum Msg {
     Late { key: String, now: Instant },
     /// The late turn of the thread ended: it takes messages again (HANDOFF-6).
     Undrop(String),
+    /// The question of the agent that waits in the thread takes `choice` (ACT-4, ACT-5).
+    Choose { key: String, choice: Choice },
+    /// A step of the item `item` opens or closes; none: all steps of the run (INTER-2).
+    Step { key: String, item: usize, step: Option<usize> },
+    /// The thread of the file `old` is the thread of `new` now.
+    Rename { old: String, new: String },
 }
 
 /// What the transcript tells its parent.
@@ -74,13 +81,15 @@ pub enum Out {
     /// Send `out` to the agent now.
     Dispatch { key: String, out: Outgoing },
     /// Send the prompt `text` with `attach` to the agent in the thread `key`.
-    Prompt { key: String, text: String, attach: Vec<crate::agent::Attachment> },
+    Prompt { key: String, known: Option<String>, text: String, attach: Vec<crate::agent::Attachment> },
     /// The Claude Code session of the thread answered: its turn ended.
     CliAnswered(String),
     /// The questions of the queue of `key`, to put back into the chat input.
     Queued { key: String, parts: Vec<String> },
     /// Ask the agent to open the session of the thread.
     Open(String),
+    /// The answer to the question `request` of the agent; none: cancelled.
+    Reply { request: u64, picks: Option<Vec<crate::agent::Pick>> },
 }
 
 /// The transcript after the event.
@@ -115,7 +124,7 @@ pub fn update(threads: &mut Threads, msg: Msg) -> Vec<Out> {
             Some(t) => t.queue.push(out),
             None => return vec![Out::Dispatch { key, out }],
         },
-        Msg::Send { key, out, now } => return send(threads, key, out, now),
+        Msg::Send { key, out, known, now } => return send(threads, key, out, known, now),
         Msg::Cli { key, message, now } => return cli::cli_message(threads, key, message, now).into_iter().collect(),
         Msg::ToCli { key, sent, shown, info, now } => cli::to_cli(threads, &key, sent, shown, info, now),
         Msg::Exited => {
@@ -165,6 +174,9 @@ fn life(threads: &mut Threads, msg: Msg) -> Vec<Out> {
             t.push(Item::Info("stopped".into()), now);
         }
         Msg::Undrop(key) => threads.entry(&key).dropped = false,
+        Msg::Choose { key, choice } => return ask::choose(threads, &key, choice).into_iter().collect(),
+        Msg::Step { key, item, step } => ask::toggle_step(threads, &key, item, step),
+        Msg::Rename { old, new } => threads.rename(&old, new),
         _ => {}
     }
     vec![]
@@ -172,14 +184,14 @@ fn life(threads: &mut Threads, msg: Msg) -> Vec<Out> {
 
 /// The question shows in the thread and its turn runs; the session of the thread is kept with
 /// its first question (CLAUDE-40).
-fn send(threads: &mut Threads, key: String, out: Outgoing, now: Instant) -> Vec<Out> {
+fn send(threads: &mut Threads, key: String, out: Outgoing, known: Option<String>, now: Instant) -> Vec<Out> {
     let t = threads.entry(&key);
     t.push(Item::User(out.question), now);
     (t.busy, t.turn, t.news, t.dropped) = (Some(now), Some(out.n), Some(now), false);
     t.primed |= !out.command;
     t.files.push(out.sent);
     let keep = t.session.is_some().then(|| Out::KeepSession(key.clone()));
-    keep.into_iter().chain([Out::Prompt { key, text: out.text, attach: out.attach }]).collect()
+    keep.into_iter().chain([Out::Prompt { key, known, text: out.text, attach: out.attach }]).collect()
 }
 
 /// A session without a question has no messages to resume: it is kept with its first one
@@ -264,6 +276,10 @@ fn turn_end(threads: &mut Threads, key: String, stop: String, held: bool, now: A
 
 #[path = "transcript_cli.rs"]
 mod cli;
+
+#[path = "transcript_ask.rs"]
+mod ask;
+pub use ask::Choice;
 
 #[cfg(test)]
 #[path = "transcript_tests.rs"]

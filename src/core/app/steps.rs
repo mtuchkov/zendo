@@ -8,14 +8,10 @@ impl App {
     pub(crate) fn toggle_step(&mut self) -> bool {
         let Some((item, step)) = step_at_cursor(self) else { return false };
         let key = self.key();
-        let Some(Item::Tools { uses, .. }) = self.agent.threads.entry(&key).items.get_mut(item) else { return false };
-        match step {
-            Some(j) => uses.iter_mut().skip(j).take(1).for_each(|u| u.open = !u.open),
-            None => {
-                let open = !uses.iter().any(|u| u.open);
-                uses.iter_mut().for_each(|u| u.open = open);
-            }
+        if !matches!(self.agent.threads.get(&key).and_then(|t| t.items.get(item)), Some(Item::Tools { .. })) {
+            return false;
         }
+        self.transcript_msg(crate::core::transcript::Msg::Step { key, item, step });
         // The rows below the step move: the transcript freezes the new ones (PANES-56).
         self.agent.threads.refreeze(Refreeze::Step);
         true

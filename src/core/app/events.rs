@@ -69,9 +69,13 @@ impl App {
                     let known = self.state.session(&self.cfg.threads_key(), &key);
                     self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Open { key, known }));
                 }
+                TOut::Reply { request, picks } => {
+                    if !self.board_reply(request, picks.as_deref()) {
+                        self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Reply { request, picks }));
+                    }
+                }
                 TOut::CliAnswered(key) => self.board_msg(crate::core::board_link::Msg::TurnEnded(session_of(&key))),
-                TOut::Prompt { key, text, attach } => {
-                    let known = self.state.session(&self.cfg.threads_key(), &key);
+                TOut::Prompt { key, known, text, attach } => {
                     self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Prompt { key, known, text, attach }));
                 }
                 TOut::Reload => self.reload(),
