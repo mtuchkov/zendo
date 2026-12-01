@@ -797,3 +797,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   tests. `Behind` keeps only the focus now. `Mode::Theme` stays a mode of the note pane until S14
   makes the theme picker a side panel. Test `the_mode_belongs_to_its_panel`
   (`tests/active_panel.rs`, ACTIVE-1, ACTIVE-2).
+- 2026-11-30 S7c done: the float swaps nothing: `Behind` and `Float::swap` are gone. The focus
+  stays the one of the screen behind; the float, an overlay in write mode, has the keys:
+  `key_pane()` is `Write` while a float is open, `pane_terminal()` is none, a paste goes into the
+  float, and `draw_write` shows the cursor of the float. `App::draw` and `App::fit` still take the
+  float out of the writer while they draw or fit the screen behind (S7d: `draw` with `&self`). A
+  `say` or an alt-drag from the float moves the focus of the screen behind to the chat now (before,
+  the float lost it at its close). Test `the_float_leaves_the_focus_of_the_screen_behind`.

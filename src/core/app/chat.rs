@@ -248,9 +248,10 @@ impl App {
         if self.paste_into_field(&s) {
             return;
         }
-        if let Some(n) = self.cli.view.or_else(|| self.pane_terminal()) {
+        // The float is the editor in front: a paste goes into it (FLOAT-10).
+        if let Some(n) = self.cli.view.or_else(|| self.pane_terminal()).filter(|_| self.writer.float().is_none()) {
             self.paste_cli(n, &s);
-        } else if self.threads.shown() && self.focus == Focus::Claude {
+        } else if self.threads.shown() && self.focus == Focus::Claude && self.writer.float().is_none() {
             self.paste_into_chat(s);
         } else if self.writer.mode() == Mode::Write {
             self.writer.editor_mut().type_str(&s);

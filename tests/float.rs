@@ -198,6 +198,25 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// FLOAT-10, ACTIVE-1: the float takes the keys and a paste while the focus of the screen behind
+// stays on the chat; the chat has it again when the float closes.
+#[tokio::test]
+async fn the_float_leaves_the_focus_of_the_screen_behind() {
+    let root = repo("float-behind-focus", &files());
+    let mut a = app(&root);
+    a.toggle_chat();
+    a.focus = Focus::Claude;
+    alt(&mut a, 'n');
+    typ(&mut a, "Typed");
+    a.on_paste("pasted".to_string());
+    assert_eq!(a.focus, Focus::Claude, "the focus of the screen behind stays");
+    assert!(a.writer.editor().text().contains("Typedpasted"), "{:?}", a.writer.editor().text());
+    assert_eq!(a.key_pane(), zendo::keys::Pane::Write, "the keys of write mode in the float");
+    key(&mut a, KeyCode::Esc);
+    assert_eq!((a.writer.float().is_none(), a.focus), (true, Focus::Claude));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // FLOAT-24: a long path loses its first chars, so that it fits before the branch and the button.
 #[tokio::test]
 async fn a_long_path_loses_its_head_to_fit_the_buttons() {

@@ -220,7 +220,10 @@ impl App {
     /// The pane that gets the keys.
     pub fn key_pane(&self) -> crate::keys::Pane {
         use crate::keys::Pane;
-        if self.threads.shown() && self.focus == Focus::Claude && self.threads.transcript().on() {
+        // The float is an editor in write mode over the panes (ACTIVE-2).
+        if self.writer.float().is_some() {
+            Pane::Write
+        } else if self.threads.shown() && self.focus == Focus::Claude && self.threads.transcript().on() {
             Pane::Transcript
         } else if self.threads.shown() && self.focus == Focus::Claude {
             Pane::Chat

@@ -1,11 +1,10 @@
-//! The new note in a float (FLOAT-1 to FLOAT-15): a second editor, with a draft and a view of its
-//! own, that the writer makes active while the float is open, so every key of write mode works as
-//! in the note pane. The mode and the focus of the screen behind still wait in the float and come
-//! back when the float closes (S7 makes the float a panel with its own).
+//! The new note in a float (FLOAT-1 to FLOAT-15): a second editor in write mode, with a draft and
+//! a view of its own, that the writer makes active while the float is open, so every key of write
+//! mode works as in the note pane (ACTIVE-2). The screen behind keeps its own state.
 use super::*;
 use crate::keys::Pane;
 
-/// The new note in a float, and the screen behind it.
+/// The new note in a float.
 pub struct Float {
     /// When the user opened the float: the date under the title (FLOAT-7).
     pub opened: chrono::DateTime<Local>,
@@ -16,23 +15,6 @@ pub struct Float {
     /// The text of the new note, and its view.
     pub(super) draft: Draft,
     pub(super) view: Reader,
-    behind: Behind,
-}
-
-/// The state of the app that the float takes for itself, and gives back.
-struct Behind {
-    focus: Focus,
-}
-
-macro_rules! swap_fields {
-    ($app:expr, $b:expr, $($f:ident),*) => { $(std::mem::swap(&mut $app.$f, &mut $b.$f);)* };
-}
-
-impl Behind {
-    /// Write mode on a note with no file.
-    fn new_note() -> Self {
-        Self { focus: Focus::Note }
-    }
 }
 
 impl Float {
@@ -40,13 +22,7 @@ impl Float {
     /// line of the body (FLOAT-17).
     pub(crate) fn new(opened: chrono::DateTime<Local>) -> Self {
         let (draft, view) = (Draft::new_note(), Reader::default());
-        Self { opened, rect: Rect::default(), title: Default::default(), draft, view, behind: Behind::new_note() }
-    }
-
-    /// Give the app the other state: the float's or the screen's behind it.
-    pub fn swap(&mut self, app: &mut App) {
-        let b = &mut self.behind;
-        swap_fields!(app, b, focus);
+        Self { opened, rect: Rect::default(), title: Default::default(), draft, view }
     }
 }
 
@@ -60,9 +36,7 @@ impl App {
         if self.writer.mode() == Mode::Write {
             self.save();
         }
-        let mut fl = Float::new(self.now.local);
-        fl.swap(self);
-        self.writer.set_float(fl);
+        self.writer.set_float(Float::new(self.now.local));
     }
 
     /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
@@ -73,8 +47,9 @@ impl App {
         if let Some(p) = &made {
             self.title_on_close(p.clone());
         }
-        let Some(mut fl) = self.writer.take_float() else { return };
-        fl.swap(self);
+        if self.writer.take_float().is_none() {
+            return;
+        }
         // The new note is a recent file (FIND-6).
         if let Some(p) = made {
             self.add_recent(&p);

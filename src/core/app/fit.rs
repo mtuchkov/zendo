@@ -12,13 +12,11 @@ impl App {
         if f.area().as_size() != self.screen {
             return Vec::new();
         }
-        // The screen behind a float shows with its own state, which the float holds while it is
-        // open, and without the mouse selection of the float. The view itself changes nothing.
-        let Some(mut float) = self.writer.take_float() else { return crate::ui::draw(f, self, at).hits() };
+        // The screen behind a float shows with its own editor, without the float and the mouse
+        // selection of the float. The view itself changes nothing.
+        let Some(float) = self.writer.take_float() else { return crate::ui::draw(f, self, at).hits() };
         let aside = self.pointer.set_aside();
-        float.swap(self);
         let behind = crate::ui::draw(f, self, at);
-        float.swap(self);
         self.pointer.bring_back(aside);
         self.writer.set_float(float);
         crate::ui::draw_over(f, self, behind).hits()
@@ -32,11 +30,9 @@ impl App {
         self.overlays.follow(&open);
         match self.writer.take_float() {
             Some(mut float) => {
-                float.swap(self);
                 self.fit_screen();
                 // The float stands over the note pane of the screen behind it (FLOAT-8).
                 float.rect = crate::ui::float_rect(self, &crate::ui::layout(self));
-                float.swap(self);
                 self.writer.set_float(float);
                 self.fit_editor(&crate::ui::layout(self));
             }

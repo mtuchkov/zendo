@@ -59,7 +59,8 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
         let row = if say.line == app.writer.editor().row { vrow } else if title == Some(say.line) { 0 } else { head + r.rows.get(say.line).copied().unwrap_or(0) };
         say_arrow(f, app, t, area, col, row);
     }
-    if !(app.threads.shown() && app.focus == Focus::Claude) {
+    // The float has the keys, also while the focus of the screen behind is on the chat.
+    if app.writer.float().is_some() || !(app.threads.shown() && app.focus == Focus::Claude) {
         f.set_cursor_position((col.x + vx.min(wide.width as usize) as u16, col.y + vrow.saturating_sub(app.writer.view().scroll()) as u16));
     }
 }
