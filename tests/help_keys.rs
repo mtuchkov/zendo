@@ -29,15 +29,15 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
         let b = bar(&mut a);
         assert!(b.contains("alt-? keys"), "{pane:?}: {b}");
         key(&mut a, KeyCode::F(1));
-        assert_eq!((a.mode, a.key_help.pane()), (Mode::Help, pane), "{pane:?}");
+        assert_eq!((a.overlays.top(), a.key_help.pane()), (Some(zendo::app::overlays::Overlay::Help), pane), "{pane:?}");
         key(&mut a, KeyCode::Esc);
-        assert_ne!(a.mode, Mode::Help, "any key closes the help");
+        assert!(!a.overlays.has(zendo::app::overlays::Overlay::Help), "any key closes the help");
         if a.mode == Mode::Write {
             key(&mut a, KeyCode::Esc);
         }
     }
     a.on_key(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::ALT));
-    assert_eq!(a.mode, Mode::Help, "alt-? works where f1 does not reach zendo");
+    assert!(a.overlays.has(zendo::app::overlays::Overlay::Help), "alt-? works where f1 does not reach zendo");
     let _ = std::fs::remove_dir_all(&root);
 }
 

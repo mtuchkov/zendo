@@ -23,7 +23,7 @@ pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
     draw_float_top(f, app, &t, Rect { height: 1, ..inner });
     f.render_widget(Paragraph::new("─".repeat(inner.width as usize)).style(Style::new().fg(t.line)), Rect { y: inner.y + 1, height: 1, ..inner });
     draw_write(f, app, fr, &t, text);
-    if app.mode == Mode::Help {
+    if app.overlays.has(crate::app::overlays::Overlay::Help) && app.key_help.over_float() {
         // The help is over the float: a click on it is a click in the float too.
         fr.cover();
         fr.float = Some(r);

@@ -65,7 +65,7 @@ fn rows(app: &App, area: Rect) -> Rows {
             let [read, themes] = Layout::horizontal([Constraint::Min(1), Constraint::Length(w)]).areas(main);
             Body::Theme { read, themes }
         }
-        Mode::Read | Mode::Write | Mode::Help => Body::Panes(pane_rects(app, main)),
+        Mode::Read | Mode::Write => Body::Panes(pane_rects(app, main)),
     };
     Rows { top, main, rule, status, body }
 }

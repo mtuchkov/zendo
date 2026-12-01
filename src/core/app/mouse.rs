@@ -20,7 +20,7 @@ impl App {
         }
         // The top overlay takes the mouse: only its buttons count, also where they lie outside the
         // float (OVERLAY-2; TIPS-3, REKEY-12, REKEY-25, REKEY-29, LOFI-12, UNDO-12).
-        if let Some(top) = self.overlays.top() {
+        if let Some(top) = self.overlays.top().filter(|top| *top != Overlay::Help) {
             if p.kind == MouseEventKind::Down(MouseButton::Left) {
                 self.pointer.clear();
                 match top {
@@ -28,6 +28,7 @@ impl App {
                     Overlay::KeyFloat => self.click_key_float(&p),
                     Overlay::MusicQuestion => self.click_music_question(&p),
                     Overlay::ExternalQuestion => self.click_external_question(&p),
+                    Overlay::Help => {}
                 }
             }
             return;
@@ -172,10 +173,12 @@ impl App {
     }
 
     fn click_off_panel(&mut self, p: &Pointed) -> bool {
+        let help = self.overlays.top() == Some(Overlay::Help);
         match self.mode {
-            Mode::Help if !p.on(&Target::Overlay) => self.mode = self.back,
+            _ if help && !p.on(&Target::Overlay) => self.overlays.close(Overlay::Help),
             Mode::Find if !p.on(&Target::Overlay) => self.close_find(),
-            Mode::Help | Mode::Find => return false,
+            _ if help => return false,
+            Mode::Find => return false,
             _ if self.writer.float().is_some() && !p.on(&Target::Float) => self.close_float(),
             _ => return false,
         }

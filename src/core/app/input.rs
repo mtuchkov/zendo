@@ -52,7 +52,6 @@ impl App {
     fn key_to_view(&mut self, k: KeyEvent) -> bool {
         // The float and find open over every pane and view, also a session on the full screen
         // (FLOAT-14, FIND-15).
-        let global = if self.mode == Mode::Help { None } else { self.global_of(&k) };
         // The top overlay is the active panel and takes every key (OVERLAY-2): the music question
         // until it has an answer (LOFI-12), the tips (TIPS-3), the key float with the next key as
         // the new key (REKEY-2, REKEY-14), the question before the undo of an external change
@@ -63,9 +62,11 @@ impl App {
                 Overlay::Tips => self.key_tips(k),
                 Overlay::KeyFloat => self.key_key_float(k),
                 Overlay::ExternalQuestion => self.key_external_question(k),
+                Overlay::Help => self.overlays.close(Overlay::Help),
             }
             return true;
         }
+        let global = self.global_of(&k);
         match (self.cli.view, self.pane_terminal()) {
             // The chip window takes every key (CLAUDE-50).
             _ if self.composer().view().is_some() => self.key_chip_view(k),
@@ -86,10 +87,6 @@ impl App {
     pub(super) fn key_in(&mut self, k: KeyEvent) {
         use crate::keys::Pane;
         if self.key_comes(&k) || self.key_to_view(k) {
-            return;
-        }
-        if self.mode == Mode::Help {
-            self.mode = self.back;
             return;
         }
         // f1 shows the keys of the pane or the mode, from everywhere.
@@ -213,9 +210,8 @@ impl App {
     }
 
     pub fn open_help(&mut self, pane: crate::keys::Pane) {
-        self.key_help.show(pane);
-        self.back = self.mode;
-        self.mode = Mode::Help;
+        self.key_help.show(pane, self.writer.float().is_some());
+        self.overlays.open(Overlay::Help);
     }
 
     /// The pane that gets the keys.

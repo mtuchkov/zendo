@@ -728,3 +728,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (OVERLAY-1 to OVERLAY-3; unit tests, as the spec says: the interface cannot open the key float
   under the tips). Next S4b: the parts own their open state (the flags go, the stack is the only
   truth), as components with `Msg` and `Out`; S4c: the layers in `ScreenLayout`, the backdrop.
+- 2026-11-30 S4b is folded into S9 (the leaf components own their open state then). S5a done: the
+  help is `Overlay::Help` of the stack (`Overlays::open`, `close`, `has`; `follow` touches only
+  the overlays whose parts keep a flag). `Mode::Help` and `App.back` (and `Behind.back`) are gone.
+  `KeyHelp::show(pane, over_float)`: the help over the float is drawn in the pass of the float,
+  the other one over the panes, both where they were. The key button follows the active panel
+  `rekey::Active = (Focus, Mode, Option<Overlay>)` (REKEY-30). The status bar under the help
+  shows the mode of the pane now (WRITE in write mode); before it said READ. Tests read
+  `a.overlays.has(Overlay::Help)` and call `a.open_help(pane)`.

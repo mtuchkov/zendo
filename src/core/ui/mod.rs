@@ -131,7 +131,7 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
         Body::Panes(panes) => {
             draw_panes(f, app, fr, &t, panes);
             draw_chip_view(f, app, fr, &t);
-            if app.mode == Mode::Help {
+            if app.overlays.has(crate::app::overlays::Overlay::Help) && !app.key_help.over_float() {
                 // Over the panes and the top line, not over the status bar.
                 fr.cover();
                 fr.overlay = Some(draw_help(f, app, fr, &t, Rect { height: rule.y - area.y, ..area }));

@@ -4,7 +4,7 @@
 mod common;
 
 use common::*;
-use zendo::app::{Focus, Mode, Msg};
+use zendo::app::{Focus, Msg};
 use ratatui::crossterm::event::KeyCode;
 use zendo::ui::{Base, Body, layout, read_plan};
 
@@ -47,10 +47,10 @@ async fn update_and_view_have_the_same_sizes() {
         // The panes stand side by side on the screen, with no gap and no overlap.
         assert!(shown.windows(2).all(|pair| pair[0].1.right() == pair[1].1.x), "{shown:?}");
         assert!(shown.last().is_some_and(|(_, rect)| rect.right() <= width), "{shown:?}");
-        a.mode = Mode::Help;
+        a.open_help(zendo::keys::Pane::Read);
         a.send(Msg::Tick);
         assert_eq!(shown, panes(a.core()), "the help does not move the panes under it");
-        a.mode = Mode::Read;
+        a.overlays.close(zendo::app::overlays::Overlay::Help);
         a.send(Msg::Tick);
     }
     let _ = std::fs::remove_dir_all(&root);
@@ -162,7 +162,7 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     let at = a.reader.row();
     // The help over the panes.
     key(&mut a, KeyCode::F(1));
-    assert_eq!(a.mode, Mode::Help);
+    assert!(a.overlays.has(zendo::app::overlays::Overlay::Help));
     a.send(Msg::Resize { width: 100, height: 12 });
     assert_eq!(a.reader.row(), at, "the resize moves no cursor");
     reader_shows(a.core(), "under the help, after the resize");

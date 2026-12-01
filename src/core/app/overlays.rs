@@ -15,6 +15,8 @@ pub enum Overlay {
     KeyFloat,
     /// The question before the undo of a change of another writer (UNDO-12).
     ExternalQuestion,
+    /// The keys of a pane (PANES-30); any key closes it (PANES-47).
+    Help,
 }
 
 /// The open overlays, the one opened last at the end.
@@ -22,13 +24,28 @@ pub enum Overlay {
 pub struct Overlays(Vec<Overlay>);
 
 impl Overlays {
-    /// Follow the overlays that are open now: one that closed leaves the stack, and one that
-    /// opened goes on top.
+    /// Follow the parts that keep whether their overlay is open: one that closed leaves the
+    /// stack, and one that opened goes on top. The other overlays stay as they are.
     pub fn follow(&mut self, open: &[(Overlay, bool)]) {
-        let is_open = |overlay: &Overlay| open.iter().any(|(each, on)| each == overlay && *on);
-        self.0.retain(is_open);
+        let kept = |overlay: &Overlay| open.iter().all(|(each, on)| each != overlay || *on);
+        self.0.retain(kept);
         let new: Vec<Overlay> = open.iter().filter(|(each, on)| *on && !self.0.contains(each)).map(|(each, _)| *each).collect();
         self.0.extend(new);
+    }
+
+    /// Open `overlay` on top of the others.
+    pub fn open(&mut self, overlay: Overlay) {
+        self.close(overlay);
+        self.0.push(overlay);
+    }
+
+    /// Close `overlay`; the one under it is active again (OVERLAY-3).
+    pub fn close(&mut self, overlay: Overlay) {
+        self.0.retain(|each| *each != overlay);
+    }
+
+    pub fn has(&self, overlay: Overlay) -> bool {
+        self.0.contains(&overlay)
     }
 
     /// The active overlay.

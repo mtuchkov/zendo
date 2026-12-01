@@ -52,7 +52,7 @@ impl App {
     /// Start a visit for the note on screen; end the visit of the note we left.
     pub fn sync_visit(&mut self) {
         let here = match self.mode {
-            Mode::Read | Mode::Write | Mode::Theme | Mode::Help => self.files.current().cloned(),
+            Mode::Read | Mode::Write | Mode::Theme => self.files.current().cloned(),
             _ => None,
         };
         if self.work.visit().map(|v| &v.path) == here.as_ref() {

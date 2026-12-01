@@ -44,7 +44,7 @@ impl App {
         }
         // The button of a key follows the focus and the mode of the screen in front, also with a
         // float open (REKEY-30).
-        self.rekey.follow(self.focus, self.mode);
+        self.rekey.follow((self.focus, self.mode, self.overlays.top()));
     }
 
     fn fit_screen(&mut self) {

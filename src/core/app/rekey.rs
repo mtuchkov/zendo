@@ -61,11 +61,15 @@ impl KeyFloat {
     }
 }
 
+/// The active panel: the pane in focus, its mode, and the top overlay.
+pub type Active = (Focus, Mode, Option<super::overlays::Overlay>);
+
 /// The key button, the key float, and the config where the keys go.
 #[derive(smart_default::SmartDefault)]
 pub struct Rekey {
-    /// The key that a click made a button, and the focus and the mode at that time (REKEY-30).
-    button: Option<(KeyTarget, Focus, Mode)>,
+    /// The key that a click made a button, and the active panel at that time: the focus, the
+    /// mode, and the top overlay (REKEY-30).
+    button: Option<(KeyTarget, Active)>,
     float: Option<KeyFloat>,
     /// The number of the open question to the model; an answer of an older one goes (REKEY-5).
     pub generation: u64,
@@ -79,7 +83,7 @@ pub struct Rekey {
 
 impl Rekey {
     pub fn button(&self) -> Option<KeyTarget> {
-        self.button.map(|(t, _, _)| t)
+        self.button.map(|(t, _)| t)
     }
 
     pub fn float(&self) -> Option<&KeyFloat> {
@@ -90,9 +94,9 @@ impl Rekey {
         self.float.as_mut()
     }
 
-    /// The draw: when the focus or the mode moved, the button is text again (REKEY-30).
-    pub fn follow(&mut self, focus: Focus, mode: Mode) {
-        if self.button.is_some_and(|(_, f, m)| f != focus || m != mode) {
+    /// The draw: when the active panel changed, the button is text again (REKEY-30).
+    pub fn follow(&mut self, active: Active) {
+        if self.button.is_some_and(|(_, then)| then != active) {
             self.button = None;
         }
     }
@@ -116,7 +120,7 @@ impl App {
             self.rekey.button = None;
             self.open_key_float(target);
         } else {
-            self.rekey.button = Some((target, self.focus, self.mode));
+            self.rekey.button = Some((target, (self.focus, self.mode, self.overlays.top())));
         }
         true
     }

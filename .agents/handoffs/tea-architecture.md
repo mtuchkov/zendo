@@ -33,6 +33,10 @@ The decisions of the user, in the user's words:
 - "work autonomously"
 - 2026-11-30, about the remote: "push to public one. to a branch. no prs yet."
 - 2026-11-30: "work in the repo checkout", and "start from rebase to main".
+- 2026-11-30: the push of the rebased branch (`git push --force-with-lease=tea-architecture:e385989
+  origin tea-architecture`; the push needs the user), the experiment with a real Claude Code for
+  the bug of section 11, and the version of the last commit come "only after everything else is
+  done".
 
 ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the status `approved`.
 
@@ -42,7 +46,7 @@ ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the sta
 | ---- | ----- |
 | Checkout | the main checkout of the repository, on the branch `tea-architecture` (decision of the user, 2026-11-30) |
 | Branch | `tea-architecture`, on top of `main` at `3fc64d7`, 0 behind |
-| Version | `0.133.13` in `Cargo.toml` |
+| Version | `0.134.0` in `Cargo.toml` |
 | Working tree | clean |
 | Remote | `origin` = `github.com/mtuchkov/zendo` (public). The branch tracks `origin/tea-architecture`. No pull request. |
 | Before the rebase | the local tag `tea-architecture-before-rebase` (`e385989`), on the machine of the rebase only |
@@ -233,7 +237,7 @@ notes before S1 name the old paths `src/app`, `src/ui`, `src/agent/work`; the mo
 | 2 | Commands, all IO out of the core, `init`, services | done; critic rejected it, the fixes passed three re-checks |
 | 3 | Subscriptions, deadlines, no tick | done; critic rejected it, each fix passed the re-check; the poll of the services goes in stage 8 (task 8.5) |
 | 4 | Layout, pure view, hit map | mostly done (see 7.2); critic rejected it, each fix passed the re-checks; S4-4 waits for stage 5 |
-| 5 | Components, overlays, keymap, `src/core` | planned (S1 to S13 in the plan); S1 to S3 and S4a done |
+| 5 | Components, overlays, keymap, `src/core` | planned (S1 to S13 in the plan); S1 to S3, S4a and S5a done |
 | 6 | The document (DOC-1 to DOC-24) | not started |
 | 7 | File writes in place with a backup (ADR 0029) | not started |
 | 8 | Frame writer, budget, the end | not started |

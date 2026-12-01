@@ -19,7 +19,6 @@ pub struct Float {
 struct Behind {
     draft: Draft,
     mode: Mode,
-    back: Mode,
     focus: Focus,
     current: Option<PathBuf>,
     /// The mark of that document: it shows as it is in each session (SPEC-11).
@@ -38,7 +37,6 @@ impl Behind {
         Self {
             draft: Draft::new_note(),
             mode: Mode::Write,
-            back: Mode::Write,
             focus: Focus::Note,
             current: None,
             as_is: None,
@@ -52,7 +50,7 @@ impl Float {
     /// Give the app the other state: the float's or the screen's behind it.
     pub fn swap(&mut self, app: &mut App) {
         let b = &mut self.behind;
-        swap_fields!(app, b, mode, back, focus);
+        swap_fields!(app, b, mode, focus);
         app.writer.swap_draft(&mut b.draft);
         app.files.swap_current(&mut b.current, &mut b.as_is);
         app.threads.swap_pinned(&mut b.pinned);
@@ -94,10 +92,6 @@ impl App {
     /// A key in the float: the keys of write mode; the keys that open a pane or move the focus do
     /// nothing (FLOAT-10).
     pub(crate) fn key_float(&mut self, k: KeyEvent) {
-        if self.mode == Mode::Help {
-            self.mode = self.back;
-            return;
-        }
         let global = self.keys.local(Pane::Global, &k);
         if global == Some("help") {
             self.did(Pane::Global, "help");

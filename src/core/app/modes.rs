@@ -9,7 +9,6 @@ pub enum Mode {
     Write,
     Find,
     Theme,
-    Help,
 }
 
 impl App {

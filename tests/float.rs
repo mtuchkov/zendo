@@ -481,7 +481,7 @@ async fn a_click_on_a_key_of_the_help_in_the_float_makes_a_button() {
     a.open_file(root.join(NOTE));
     alt(&mut a, 'n');
     key(&mut a, KeyCode::F(1));
-    assert!(a.writer.float().is_some() && a.mode == Mode::Help, "the help over the float: {:?}", a.mode);
+    assert!(a.writer.float().is_some() && a.overlays.has(zendo::app::overlays::Overlay::Help), "the help over the float: {:?}", a.mode);
     draw(&mut a, 120, 40);
     let key_at = a.screen().key_targets().into_iter().rev().map(|(area, _)| area).find(|area| area.y > 2 && area.y < 37).expect("a key of the help");
     assert!(a.place_of(&Target::Float).is_some_and(|float| float.contains(key_at.as_position())), "the key is in the float");

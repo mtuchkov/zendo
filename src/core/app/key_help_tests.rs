@@ -6,7 +6,7 @@ use super::*;
 fn the_help_keeps_its_pane_and_the_keymap() {
     let mut h = KeyHelp::new(vec!["unknown action".into()], Some("~/.zendo/keymap.toml".into()));
     assert_eq!(h.pane(), Pane::default());
-    h.show(Pane::Write);
+    h.show(Pane::Write, false);
     assert_eq!(h.pane(), Pane::Write);
     assert_eq!(h.problems(), ["unknown action".to_string()]);
     assert_eq!(h.file().map(String::as_str), Some("~/.zendo/keymap.toml"));
