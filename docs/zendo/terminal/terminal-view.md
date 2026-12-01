@@ -112,17 +112,17 @@ The tests are in `tests/terminal.rs`, with `/bin/sh` as the shell.
 | TERM-15 | Ubiquitous | The system shall show the terminal buttons in the color of the text of the theme, the button of the terminal in the chat pane in the accent color, and mark the session on the screen in the bottom line of the full screen. | User, 2026-11-12; User, 2026-11-17 |
 | TERM-53 | State      | While fewer than four `[>]` terminals are open, the system shall show a `[+]` button under the last terminal button. | User, 2026-11-17 |
 | TERM-54 | Event      | When the user clicks the `[+]` button, the system shall start a new `[>]` terminal and show it in the chat pane. | User, 2026-11-17 |
-| TERM-19 | Ubiquitous | The system shall take the keys of the terminals from the keymap: the actions `global.terminal`, `global.terminal_run`, `session.leave`, `global.next_session`, `global.prev_session` and `chat.handoff`. | PANES-17 |
+| TERM-19 | —          | Retired on 2026-12-01: PANES-17 covers the keys of the terminals. | User, 2026-12-01 |
 
 `play_button_and_terminal_buttons` in [Shell blocks](shell-blocks.md) verifies TERM-14.
 `the_terminal_in_the_chat_pane_is_the_active_button` in `tests/session_names.rs` verifies TERM-15.
 `the_plus_button_opens_a_new_terminal` in `tests/terminal.rs` verifies TERM-53 and TERM-54.
 
-Retired in revision 3: TERM-16 (a busy mark on the button of a terminal that runs a command); the user removed the dots from the buttons on 2026-11-14. Revision 3 changed TERM-51: the step leaves no agent session out. Retired identifiers are never reused.
+Retired in revision 3: TERM-16 (a busy mark on the button of a terminal that runs a command); the user removed the dots from the buttons on 2026-11-14. Revision 3 changed TERM-51: the step leaves no agent session out. Retired on 2026-12-01: TERM-19, which PANES-17 covers. Retired identifiers are never reused.
 `other_session_keys_name_the_buttons_0_to_4_and_the_terminal_by_its_mark` in `tests/keymap_hints.rs`
 verifies TERM-48. `the_linux_keymap_gives_alt_brackets_to_the_sessions` and
 `the_mac_keymap_gives_alt_brace_to_the_previous_session` in `tests/keymap_hints.rs` verify TERM-41 and
-TERM-49; `the_mac_and_linux_keymaps_differ_only_in_the_previous_session` verifies TERM-19.
+TERM-49; `the_mac_and_linux_keymaps_differ_only_in_the_previous_session` verifies PANES-17.
 
 ## Open points
 
