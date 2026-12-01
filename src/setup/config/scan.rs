@@ -20,7 +20,13 @@ struct Scan {
     long: Option<Long>,
     /// The lists that were open where the last line opened a string over several lines.
     opened: Option<usize>,
+    /// The last char of code, without blanks and comments: after `,` or `[` a list goes on.
+    last: Option<char>,
 }
+
+/// The deepest list where zendo checks that a line goes on with the list: a deeper one is no
+/// config of zendo, and the check reads the whole depth.
+const DEEPEST: usize = 64;
 
 /// The number of `q` at the start of `s`.
 fn run(s: &[char], q: char) -> usize {
@@ -32,17 +38,18 @@ impl Scan {
     fn line(&mut self, line: &str) -> bool {
         let s: Vec<char> = line.chars().collect();
         let code = code_of(line).trim();
-        let (in_code, depth) = (self.long.is_none(), self.depth);
+        let (in_code, depth, last) = (self.long.is_none(), self.depth, self.last);
         self.opened = None;
         let mut i = 0;
         while i < s.len() {
             i = self.char_at(&s, i);
         }
         // A header line opens no string over several lines.
-        let header = in_code && code.starts_with('[') && self.opened.is_none() && is_header(code, depth);
+        let list = List { depth, after: self.depth, goes_on: matches!(last, Some(',' | '[')) };
+        let header = in_code && code.starts_with('[') && self.opened.is_none() && is_header(code, list);
         // A header line is no list: its brackets are the brackets of its name.
         if header {
-            self.depth = 0;
+            (self.depth, self.last) = (0, None);
         }
         header
     }
@@ -62,7 +69,7 @@ impl Scan {
     fn close(&mut self, s: &[char], i: usize, q: char) -> usize {
         let n = run(&s[i..], q);
         if n >= 3 {
-            self.long = None;
+            (self.long, self.last) = (None, Some(q));
         }
         i + n.max(1)
     }
@@ -77,6 +84,9 @@ impl Scan {
             ']' => self.depth = self.depth.saturating_sub(1),
             _ => {}
         }
+        if !c.is_whitespace() {
+            self.last = Some(c);
+        }
         i + 1
     }
 
@@ -84,6 +94,7 @@ impl Scan {
     /// `""` and `''` are empty, one quote opens one that ends on its line. The index after it.
     fn string(&mut self, s: &[char], i: usize, q: char) -> usize {
         let n = run(&s[i..], q);
+        self.last = Some(q);
         if n >= 3 {
             self.long = Some(if q == '"' { Long::Basic } else { Long::Literal });
             self.opened = Some(self.depth);
@@ -121,15 +132,24 @@ fn code_of(line: &str) -> &str {
     line.char_indices().find(comment).map_or(line, |(at, _)| &line[..at])
 }
 
-/// `[` first on a line of code `t`, without its comment, after `depth` open lists: a header outside
-/// a list. In a list, a whole header ends the list that a typo left open, when it holds a name, as
-/// `[notes]`; a line that goes on with the list as values of TOML, as `[2],` or `[ "x" ]]`, is no
-/// header.
-fn is_header(t: &str, depth: usize) -> bool {
+/// The lists around a line: open before it and after it, and whether the list can go on with a
+/// value there, after a `,` or a `[`.
+struct List {
+    depth: usize,
+    after: usize,
+    goes_on: bool,
+}
+
+/// `[` first on a line of code `t`, without its comment: a header outside a list. In a list, a
+/// whole header, as `[notes]`, ends the list that a typo left open, unless the list can go on
+/// there and a TOML reader reads the line as the next values of the list, as `[2]` or `[[1]`.
+fn is_header(t: &str, list: List) -> bool {
     let whole = t.starts_with('[') && t.ends_with(']') && !t.contains(['=', ',']);
-    let open = "[".repeat(depth);
-    let values = |close: usize| format!("v = {open}{t}{}\n", "]".repeat(close)).parse::<toml::Table>().is_ok();
-    depth == 0 || (whole && !(0..=depth).any(values))
+    let values = || {
+        let text = format!("v = {}{t}{}\n", "[".repeat(list.depth), "]".repeat(list.after));
+        list.depth.max(list.after) <= DEEPEST && text.parse::<toml::Table>().is_ok()
+    };
+    list.depth == 0 || (whole && !(list.goes_on && values()))
 }
 
 /// Which lines are table headers: a `[` first on its line, outside a list over several lines and a

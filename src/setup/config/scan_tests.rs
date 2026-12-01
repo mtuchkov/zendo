@@ -121,3 +121,37 @@ fn only_a_value_of_toml_is_an_element() {
 fn the_text_that_does_not_close_is_the_last_one() {
     assert_eq!(heads("a = [\n  \"\"\"\n[t]\n\"\"\", \"\"\"oops\n[notes]\npath = \"/n\""), [5]);
 }
+
+// CMD-17: a line of a valid list can open more lists than it closes, as `[[1]`: it goes on with
+// the list, so it is no header.
+#[test]
+fn a_line_that_opens_lists_goes_on_with_the_list() {
+    for line in ["[[1]", "[[]", "[ [ \"x\" ]", "[[1] # c", "[[1979-05-27T07:32:00Z]", "[[\"]\"]"] {
+        assert_eq!(heads(&format!("a = [\n  {line}\n  ]\n]\n[notes]\npath = \"/n\"")), [5], "{line}");
+    }
+    assert_eq!(heads("a = [\n  [[[1]\n  ]]\n]\nsound = false\n[notes]"), [6]);
+}
+
+// CMD-17: after an element without a comma, a list that a typo left open cannot go on with a
+// value, so a whole line in brackets there is a header.
+#[test]
+fn after_an_element_without_a_comma_a_line_in_brackets_is_a_header() {
+    for header in ["[true]", "[\"quoted\"]", "[ \"x y\" ]", "['lit']", "[2026-01-01]", "[inf]"] {
+        assert_eq!(heads(&format!("oops = [1, 2\n{header}\nk = 1\n[notes]")), [2, 4], "{header}");
+    }
+    assert_eq!(heads("w = [\n  [1]\n  # c\n\n[2]\n]"), [5], "a comment and a blank line keep the last char");
+}
+
+// CMD-17: the scan reads a list once for each line, also a deep one: a config with a deep list or
+// with very many brackets takes no noticeable time.
+#[test]
+fn a_deep_list_is_read_fast() {
+    let deep = format!("a = {}1{}\n", "[".repeat(50), "]".repeat(50));
+    let lines = format!("a = [\n{}]\n[notes]\n", "  [1],\n".repeat(5000));
+    let many = format!("a = {}\n[x]\n", "[".repeat(10_000));
+    for text in [deep, lines, many] {
+        let start = std::time::Instant::now();
+        let _ = heads(&text);
+        assert!(start.elapsed() < std::time::Duration::from_millis(500), "{:?}", start.elapsed());
+    }
+}
