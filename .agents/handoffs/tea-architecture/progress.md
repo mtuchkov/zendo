@@ -791,3 +791,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `draw_overlays`. The two questions of a file action still take their keys in `key_in`, after the
   global keys (KEYMAP-3; S8 makes that the rule for each overlay). The question of BG-4 is not an
   overlay: a key other than `enter` and `esc` goes on as usual.
+- 2026-11-30 S7b done: the mode is a part of the editor (ACTIVE-2). `App.mode` is gone;
+  `Writer::mode()` gives the mode of the active editor (write mode in the float, else the mode of
+  the note pane) and `Writer::set_mode` sets the one of the note pane; `a.writer.mode()` in the
+  tests. `Behind` keeps only the focus now. `Mode::Theme` stays a mode of the note pane until S14
+  makes the theme picker a side panel. Test `the_mode_belongs_to_its_panel`
+  (`tests/active_panel.rs`, ACTIVE-1, ACTIVE-2).

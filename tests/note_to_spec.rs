@@ -31,7 +31,7 @@ fn click(a: &mut App, x: u16, y: u16) {
 
 /// `s` on the open note in read mode.
 fn s_on_note(a: &mut App) {
-    a.mode = Mode::Read;
+    a.writer.set_mode(Mode::Read);
     a.focus = Focus::Note;
     key(a, KeyCode::Char('s'));
 }
@@ -326,10 +326,10 @@ async fn a_late_title_changes_only_the_note() {
     let note = click_spec_in_the_float(&mut a);
     a.open_file(root.join(DESIGN));
     a.focus = Focus::Note;
-    let before = (a.state.session, a.mode, asked(&a).len());
+    let before = (a.state.session, a.writer.mode(), asked(&a).len());
     until(&mut a, |_| titled(&note)).await;
     assert_eq!(a.files.current(), Some(&root.join(DESIGN)), "the open document stays");
-    assert_eq!((a.state.session, a.mode, asked(&a).len()), before, "the session, the mode and the chat stay");
+    assert_eq!((a.state.session, a.writer.mode(), asked(&a).len()), before, "the session, the mode and the chat stay");
     assert_eq!(a.focus, Focus::Note, "the focus stays");
     a.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);

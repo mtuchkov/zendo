@@ -114,7 +114,7 @@ async fn an_empty_query_lists_the_recent_files() {
     assert_eq!(listed(&a, &root), vec![B, A]);
     assert_eq!(a.files.find().sel, 0);
     key(&mut a, KeyCode::Enter);
-    assert_eq!((a.mode, a.files.current().cloned()), (Mode::Read, Some(root.join(B))), "alt-/ enter goes back to the file before");
+    assert_eq!((a.writer.mode(), a.files.current().cloned()), (Mode::Read, Some(root.join(B))), "alt-/ enter goes back to the file before");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -250,7 +250,7 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     let screen = draw(&mut a, 140, 40).join("\n");
     assert!(screen.contains("The coffee machine is eventually consistent."), "the line of the match:\n{screen}");
     key(&mut a, KeyCode::Enter);
-    assert_eq!((a.mode, a.files.current().cloned()), (Mode::Read, Some(root.join("docs/design.md"))));
+    assert_eq!((a.writer.mode(), a.files.current().cloned()), (Mode::Read, Some(root.join("docs/design.md"))));
     draw(&mut a, 140, 40);
     assert!(a.shown().text[a.writer.view().row()].contains("coffee"), "the cursor on the match: {}", a.shown().text[a.writer.view().row()]);
     let _ = std::fs::remove_dir_all(&root);
@@ -269,7 +269,7 @@ async fn esc_changes_nothing() {
     alt(&mut a, '/');
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Esc);
-    assert_eq!((a.mode, a.focus, a.files.current().cloned(), (a.writer.editor().row, a.writer.editor().col)), (Mode::Write, Focus::Note, Some(root.join(B)), cursor));
+    assert_eq!((a.writer.mode(), a.focus, a.files.current().cloned(), (a.writer.editor().row, a.writer.editor().col)), (Mode::Write, Focus::Note, Some(root.join(B)), cursor));
     let _ = std::fs::remove_dir_all(&root);
 }
 

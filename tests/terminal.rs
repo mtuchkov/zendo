@@ -284,7 +284,7 @@ async fn alt_slash_opens_find_over_a_full_screen_session() {
     let screen = draw(&mut a, 120, 40).join("\n");
     assert!(screen.contains(" FIND "), "the panel is on the screen:\n{screen}");
     key(&mut a, KeyCode::Esc);
-    assert_eq!((a.mode, a.cli.view), (zendo::app::Mode::Read, Some(shell(0))), "back on the full screen");
+    assert_eq!((a.writer.mode(), a.cli.view), (zendo::app::Mode::Read, Some(shell(0))), "back on the full screen");
     done(&root, &mut a);
 }
 

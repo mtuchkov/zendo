@@ -100,7 +100,7 @@ impl App {
         if self.files.current() != Some(&p) {
             self.open_file(p);
         }
-        if self.mode == Mode::Read {
+        if self.writer.mode() == Mode::Read {
             self.when_open(Place::At { scroll: last.scroll, row: last.row, col: last.col });
         }
         true
@@ -121,7 +121,7 @@ impl App {
         if self.files.body_of(p).is_none() {
             return;
         }
-        let (doc, read) = (self.doc_key(p), self.mode == Mode::Read);
+        let (doc, read) = (self.doc_key(p), self.writer.mode() == Mode::Read);
         let (scroll, row, col) = (self.writer.view().scroll(), self.writer.view().row(), self.writer.view().col());
         let last = self.state.session_docs.entry(self.state.session).or_default();
         let new = last.path != doc;

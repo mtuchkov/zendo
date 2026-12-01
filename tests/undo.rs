@@ -20,7 +20,7 @@ fn writing(root: &std::path::Path) -> App {
     draw(&mut a, 120, 30);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    assert_eq!(a.mode, Mode::Write);
+    assert_eq!(a.writer.mode(), Mode::Write);
     a.writer.editor_mut().move_to_end();
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
@@ -191,7 +191,7 @@ async fn a_change_while_the_note_was_closed() {
     std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
     a.reload_after_agent();
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.mode, Mode::Write);
+    assert_eq!(a.writer.mode(), Mode::Write);
     ctrl(&mut a, 'z');
     assert!(a.writer.asks_external());
     key(&mut a, KeyCode::Char('y'));

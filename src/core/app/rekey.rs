@@ -120,7 +120,7 @@ impl App {
             self.rekey.button = None;
             self.open_key_float(target);
         } else {
-            self.rekey.button = Some((target, (self.focus, self.mode, self.overlays.top())));
+            self.rekey.button = Some((target, (self.focus, self.writer.mode(), self.overlays.top())));
         }
         true
     }

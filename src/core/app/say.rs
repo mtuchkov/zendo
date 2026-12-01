@@ -99,7 +99,7 @@ impl App {
     /// start of the sentence.
     pub(crate) fn start_say(&mut self) {
         let Some(path) = super::info::active_doc(self).cloned() else { return self.flash("open a note first") };
-        let (mark, range, picked, lines) = if self.mode == Mode::Write { self.say_in_editor() } else { self.say_in_read() };
+        let (mark, range, picked, lines) = if self.writer.mode() == Mode::Write { self.say_in_editor() } else { self.say_in_read() };
         let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
         let rel = self.rel(&path);
         let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref()));

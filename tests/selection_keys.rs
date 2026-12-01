@@ -28,7 +28,7 @@ fn writing(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
     a.writer.view_mut().place(row, col);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    assert_eq!(a.mode, Mode::Write);
+    assert_eq!(a.writer.mode(), Mode::Write);
     (root, a)
 }
 

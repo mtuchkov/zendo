@@ -174,7 +174,7 @@ async fn the_notes_view_lists_the_notes_by_age() {
     let (root, mut a) = tree_app("tree-notes");
     a.focus = Focus::Note;
     key(&mut a, KeyCode::Char('o'));
-    assert_eq!((a.files.tree().view, a.focus, a.mode), (View::Notes, Focus::Tree, Mode::Read));
+    assert_eq!((a.files.tree().view, a.focus, a.writer.mode()), (View::Notes, Focus::Tree, Mode::Read));
     let b = screen(&mut a);
     let tree = a.screen().pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).unwrap();
     let text: String = (tree.y..tree.bottom()).map(|y| (tree.x..tree.right()).map(|x| b[(x, y)].symbol().to_string()).collect::<String>() + "\n").collect();

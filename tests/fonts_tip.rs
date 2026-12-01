@@ -39,7 +39,7 @@ const LINE: &str = "file = \"$ROOT/term.conf\"\nprefix = \"font\"\nline = \"font
 
 fn picker(a: &mut App) -> String {
     key(a, KeyCode::Char('t'));
-    assert_eq!(a.mode, Mode::Theme);
+    assert_eq!(a.writer.mode(), Mode::Theme);
     draw(a, 160, 40).join("\n")
 }
 
@@ -72,7 +72,7 @@ fn the_font_list_sets_the_font_by_the_recipe() {
     key(&mut a, KeyCode::Char('j'));
     key(&mut a, KeyCode::Enter);
     assert_eq!(std::fs::read_to_string(root.join("term.conf")).unwrap(), "theme = dark\nfont = Iosevka Term\n");
-    assert_eq!(a.mode, Mode::Theme, "the picker stays open");
+    assert_eq!(a.writer.mode(), Mode::Theme, "the picker stays open");
     assert!(draw(&mut a, 160, 40).join("\n").contains("Font  [ Iosevka Term ▾ ]"));
     assert!(std::fs::read_to_string(&a.font_tip.recipes).unwrap().contains("font = \"Iosevka Term\""), "the recipe keeps the font");
     assert_eq!(users(&a), 0, "no request to the agent");
@@ -132,6 +132,6 @@ fn zendo_works_without_the_fonts() {
     let s = picker(&mut a);
     assert!(["Ink", "Daylight", "Moss", "Mono"].iter().all(|t| s.contains(t)) && s.contains("zendo setup fonts"), "{s}");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.mode, Mode::Read);
+    assert_eq!(a.writer.mode(), Mode::Read);
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -29,7 +29,7 @@ fn writing(name: &str) -> (std::path::PathBuf, App) {
     draw(&mut a, 120, 30);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    assert_eq!(a.mode, Mode::Write);
+    assert_eq!(a.writer.mode(), Mode::Write);
     a.writer.editor_mut().move_to_end();
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);

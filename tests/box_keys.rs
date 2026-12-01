@@ -39,7 +39,7 @@ fn press(a: &mut App, code: KeyCode, m: KeyModifiers) {
 #[test]
 fn the_theme_list_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-theme");
-    a.mode = Mode::Theme;
+    a.writer.set_mode(Mode::Theme);
     a.theme_before = a.theme;
     let first = a.theme;
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
@@ -47,11 +47,11 @@ fn the_theme_list_takes_its_keys_from_the_keymap() {
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
     assert_ne!(a.theme, first);
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
-    assert_eq!((a.mode, a.theme), (Mode::Read, first), "esc is fixed");
-    a.mode = Mode::Theme;
+    assert_eq!((a.writer.mode(), a.theme), (Mode::Read, first), "esc is fixed");
+    a.writer.set_mode(Mode::Theme);
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert_eq!(a.mode, Mode::Read);
+    assert_eq!(a.writer.mode(), Mode::Read);
     assert_ne!(a.theme, first, "ctrl-o keeps the theme");
 }
 
@@ -74,7 +74,7 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
     press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
     assert!(a.overlays.has(zendo::app::overlays::Overlay::Find), "enter is not the key any more");
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert_eq!(a.mode, Mode::Read);
+    assert_eq!(a.writer.mode(), Mode::Read);
 }
 
 /// PANES-48: in the question of a file, the key of the keymap completes the folder.

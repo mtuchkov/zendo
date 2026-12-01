@@ -59,7 +59,7 @@ impl App {
         let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
         let edge = self.edge_drag().map(|_| w.edged.map_or(now, |at| at + EDGE));
         let flash = self.flash.as_ref().map(|(_, at)| *at + FLASH + MOMENT);
-        let unsaved = self.mode == Mode::Write && self.writer.editor().dirty && w.autosaved != Some(self.writer.last_edit());
+        let unsaved = self.writer.mode() == Mode::Write && self.writer.editor().dirty && w.autosaved != Some(self.writer.last_edit());
         let autosave = unsaved.then(|| self.writer.last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
         let hold = self.hold.and_then(|h| h.stopped).map(|at| at + crate::app::HOLD_AGAIN + MOMENT);
         let late = self.agent_late_at();
@@ -74,7 +74,7 @@ impl App {
         if self.chat.due(self.now.instant) {
             self.save_drafts();
         }
-        if self.mode == Mode::Write && self.writer.editor().dirty && self.writer.idle(self.now.instant) > AUTOSAVE {
+        if self.writer.mode() == Mode::Write && self.writer.editor().dirty && self.writer.idle(self.now.instant) > AUTOSAVE {
             self.wakes.autosaved = Some(self.writer.last_edit());
             self.save();
         }

@@ -3,7 +3,7 @@ use super::*;
 
 /// The chat pane has the keys.
 fn claude(app: &App) -> bool {
-    app.threads.shown() && app.focus == Focus::Claude && matches!(app.mode, Mode::Read | Mode::Write) && !app.overlays.has(crate::app::overlays::Overlay::Find)
+    app.threads.shown() && app.focus == Focus::Claude && matches!(app.writer.mode(), Mode::Read | Mode::Write) && !app.overlays.has(crate::app::overlays::Overlay::Find)
 }
 
 /// The badge, its color, and the key hints with the key of the help first: it is always on the
@@ -72,8 +72,8 @@ type Hints = Vec<(String, String, Vec<(crate::keys::Pane, &'static str)>)>;
 /// The badge of the pane in focus and its key hints, from the keymap: the first key of each action.
 fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str, Color, Hints) {
     use crate::keys::Pane;
-    let delta = app.work.delta_open() && app.focus == Focus::Delta && matches!(app.mode, Mode::Read | Mode::Write);
-    let tree = app.state.tree && app.focus == Focus::Tree && matches!(app.mode, Mode::Read | Mode::Write);
+    let delta = app.work.delta_open() && app.focus == Focus::Delta && matches!(app.writer.mode(), Mode::Read | Mode::Write);
+    let tree = app.state.tree && app.focus == Focus::Tree && matches!(app.writer.mode(), Mode::Read | Mode::Write);
     let hints = |p: Pane, list: &[(&'static str, &str)]| hints(app, p, list);
     let one = |p: Pane, a: &'static str, text: &str| one(app, p, a, text);
     let next = one(Pane::Global, "next_pane", "next pane");
@@ -115,7 +115,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
         v.push(one(Pane::Global, "next_session", "next session"));
         return ("CHAT", t.acc, with_next(v));
     }
-    match app.mode {
+    match app.writer.mode() {
         Mode::Read if app.writer.view().anchor().is_some() => ("SELECT", t.acc2, hints(Pane::Read, &[("select_down", "extend"), ("ask", "ask claude"), ("add_to_chat", "add to chat"), ("copy", "copy"), ("back", "cancel")])),
         Mode::Read => ("READ", t.acc, read_hints(app, fr)),
         Mode::Write => {
@@ -185,7 +185,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
     if app.overlays.has(crate::app::overlays::Overlay::Find) {
         return format!("{} files", app.files.find().items.len());
     }
-    match app.mode {
+    match app.writer.mode() {
         Mode::Write => {
             // The words of prose, as the word limit counts them.
             let words = fr.word_count;

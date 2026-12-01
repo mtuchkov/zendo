@@ -15,7 +15,7 @@ impl App {
         if !self.files.loaded(ticket, notes, gone, |path| writes.waits(path)) {
             return;
         }
-        let open = self.writer.path().filter(|path| self.mode == Mode::Write && !self.writes.waits(path));
+        let open = self.writer.path().filter(|path| self.writer.mode() == Mode::Write && !self.writes.waits(path));
         if let Some(disk) = open.and_then(|path| self.files.text_of(path)) {
             self.writer.editor_mut().external(&disk);
         }
@@ -61,7 +61,7 @@ impl App {
             return self.start_write(true);
         }
         self.writer.not_saved();
-        self.mode = Mode::Write;
+        self.writer.set_mode(Mode::Write);
         self.focus = Focus::Note;
     }
 
@@ -117,7 +117,7 @@ impl App {
     /// A job of zendo gave the document `path` the text `body`: the model has it at once, and
     /// an editor that holds the document takes it as a change from outside (SPEC-7, UNDO-13).
     pub(crate) fn change_doc(&mut self, path: PathBuf, body: String) {
-        if self.mode == Mode::Write && self.writer.path() == Some(&path) {
+        if self.writer.mode() == Mode::Write && self.writer.path() == Some(&path) {
             self.writer.editor_mut().external(body.trim_end_matches('\n'));
         }
         self.write_doc(path, body);
@@ -147,7 +147,7 @@ impl App {
     /// with the text that is not saved yet moved over it (UNDO-6, UNDO-13, WRITE-12).
     pub(crate) fn note_outside(&mut self, path: PathBuf, disk: String) {
         let Some(merged) = self.writes.outside(&path, &disk) else { return };
-        if self.mode == Mode::Write && self.writer.path() == Some(&path) {
+        if self.writer.mode() == Mode::Write && self.writer.path() == Some(&path) {
             self.writer.editor_mut().external(&merged);
         }
         let body = format!("{merged}\n");
@@ -158,7 +158,7 @@ impl App {
     pub fn finish_write(&mut self) {
         self.save();
         self.ask_for_meta();
-        self.mode = Mode::Read;
+        self.writer.set_mode(Mode::Read);
         // The read cursor on the char of the write cursor, at the same height on the screen.
         self.cursor_to_read();
         self.writer.view_mut().keep_screen_row();
@@ -270,7 +270,7 @@ impl App {
 
     /// Leave, build the newest zendo, and start again (see main.rs).
     pub fn upgrade(&mut self) {
-        if self.mode == Mode::Write {
+        if self.writer.mode() == Mode::Write {
             self.save();
         }
         self.update.upgrade();
@@ -279,9 +279,9 @@ impl App {
 
     /// Open any file of the repo, in the version of the active agent session (FILES-42).
     pub fn open_file(&mut self, path: PathBuf) {
-        if self.mode == Mode::Write {
+        if self.writer.mode() == Mode::Write {
             self.save();
-            self.mode = Mode::Read;
+            self.writer.set_mode(Mode::Read);
         }
         let path = self.session_path(&path);
         self.files.open(path);
@@ -290,8 +290,8 @@ impl App {
         self.writer.view_mut().to_top();
         self.work.delta_top();
         self.threads.unpin();
-        if !matches!(self.mode, Mode::Read | Mode::Write) {
-            self.mode = Mode::Read;
+        if !matches!(self.writer.mode(), Mode::Read | Mode::Write) {
+            self.writer.set_mode(Mode::Read);
         }
     }
 }

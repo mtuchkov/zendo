@@ -32,7 +32,7 @@ pub fn panes(app: &App, width: u16) -> Vec<Focus> {
         if delta {
             p.push(Focus::Delta);
         }
-    } else if app.mode == Mode::Write {
+    } else if app.writer.mode() == Mode::Write {
         p.push(Focus::Note);
         if chat {
             p.push(Focus::Claude);
@@ -79,7 +79,7 @@ pub fn hide_to_fit(mut p: Vec<Focus>, focus: Focus, fits: impl Fn(&[Focus]) -> b
 }
 
 pub(crate) fn draw_left(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    if app.mode == Mode::Write {
+    if app.writer.mode() == Mode::Write {
         draw_write(f, app, fr, t, area);
     } else {
         draw_read(f, app, fr, t, area);
@@ -92,7 +92,7 @@ pub(crate) fn column(area: Rect, width: u16) -> Rect {
 }
 
 pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    let left = match app.mode {
+    let left = match app.writer.mode() {
         Mode::Write => match app.writer.path() {
             Some(p) => app.rel(p),
             None => {
@@ -126,7 +126,7 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
     let right = draw_top_right(f, app, fr, t, area);
 
     // CMD-11: a newer zendo shows as a message and the upgrade button, left of the other buttons.
-    if app.update.latest().is_some() && matches!(app.mode, Mode::Read | Mode::Write) {
+    if app.update.latest().is_some() && matches!(app.writer.mode(), Mode::Read | Mode::Write) {
         let w = (UPGRADE_HINT.width() + 1 + UPGRADE.width()) as u16;
         let x = area.right().saturating_sub(right + 5 + w);
         if x > area.x + (lead + left.width()) as u16 + 4 {

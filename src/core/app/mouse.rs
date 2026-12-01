@@ -91,10 +91,10 @@ impl App {
     /// A click: a row of the tree opens, a click in a text starts a selection and moves the focus.
     fn click(&mut self, p: &Pointed) {
         self.pointer.clear();
-        if self.mode == Mode::Theme && self.font_tip.list.is_some() && self.click_font_list(p) {
+        if self.writer.mode() == Mode::Theme && self.font_tip.list.is_some() && self.click_font_list(p) {
             return;
         }
-        if self.mode == Mode::Theme && p.on(&Target::FontButton) {
+        if self.writer.mode() == Mode::Theme && p.on(&Target::FontButton) {
             return self.open_font_list();
         }
         if self.click_key(p) {
@@ -130,7 +130,7 @@ impl App {
                 self.click_step();
             }
             Region::Panel => {}
-            Region::Note if self.mode == Mode::Read => self.place_reader(dy, dx),
+            Region::Note if self.writer.mode() == Mode::Read => self.place_reader(dy, dx),
             _ => self.interact(1),
         }
     }
@@ -179,7 +179,7 @@ impl App {
     /// A click in a pane moves the focus there, as `tab` does; in the chat pane the keys go to the
     /// input, and to the transcript only for a click in it (PANES-46).
     fn focus_pane_at(&mut self, p: &Pointed) {
-        if !matches!(self.mode, Mode::Read | Mode::Write) {
+        if !matches!(self.writer.mode(), Mode::Read | Mode::Write) {
             return;
         }
         if let Some(pane) = p.find(|t| if let Target::Pane(pane) = t { Some(*pane) } else { None }) {
@@ -214,7 +214,7 @@ impl App {
                 self.work.scroll_delta(up, n);
                 self.interact(1);
             }
-            Some(Region::Note) if self.mode == Mode::Write => {
+            Some(Region::Note) if self.writer.mode() == Mode::Write => {
                 let width = self.text_width();
                 self.writer.editor_mut().vertical(if up { -ni } else { ni }, width)
             }

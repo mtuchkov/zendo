@@ -37,7 +37,7 @@ async fn a_rename_while_the_editor_holds_the_document() {
     a.start_write(false);
     typ(&mut a, "one ");
     a.save();
-    assert_eq!(a.mode, Mode::Write);
+    assert_eq!(a.writer.mode(), Mode::Write);
     rename(&mut a, A, "2026-11-20-z.md");
     a.focus = Focus::Note;
     typ(&mut a, "two ");

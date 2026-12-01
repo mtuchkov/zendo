@@ -67,7 +67,7 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     );
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        (a.mode, a.writer.view().row()),
+        (a.writer.mode(), a.writer.view().row()),
         (Mode::Read, one),
         "enter opens the file at the match"
     );

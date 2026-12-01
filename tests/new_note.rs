@@ -21,7 +21,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     let mut a = app(&root);
     let theirs = root.join(format!("docs/notes/{}-plan.md", today()));
     a.start_write(true);
-    assert_eq!(a.mode, Mode::Write);
+    assert_eq!(a.writer.mode(), Mode::Write);
     a.focus = Focus::Note;
     typ(&mut a, "# Plan");
     key(&mut a, KeyCode::Enter);

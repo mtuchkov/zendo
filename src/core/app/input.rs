@@ -106,7 +106,7 @@ impl App {
             return self.key_file_prompt(k);
         }
         let find = self.overlays.has(Overlay::Find);
-        if find || self.mode == Mode::Theme {
+        if find || self.writer.mode() == Mode::Theme {
             if self.keys.local(Pane::Global, &k) == Some("quit") {
                 self.did(Pane::Global, "quit");
                 self.quit = true;
@@ -174,7 +174,7 @@ impl App {
     fn run_global(&mut self, act: &str, pane: crate::keys::Pane) -> bool {
         match act {
             "quit" => {
-                if self.mode == Mode::Write {
+                if self.writer.mode() == Mode::Write {
                     self.save();
                 }
                 self.quit = true;
@@ -205,7 +205,7 @@ impl App {
 
     /// The pane whose keys the help shows: the pane in focus, or only the global keys.
     fn help_pane_now(&self) -> crate::keys::Pane {
-        match self.mode {
+        match self.writer.mode() {
             _ if self.overlays.has(Overlay::Find) => crate::keys::Pane::Global,
             Mode::Read | Mode::Write => self.key_pane(),
             Mode::Theme => crate::keys::Pane::Global,
@@ -228,7 +228,7 @@ impl App {
             Pane::Delta
         } else if self.state.tree && self.focus == Focus::Tree {
             Pane::Tree
-        } else if self.mode == Mode::Write {
+        } else if self.writer.mode() == Mode::Write {
             Pane::Write
         } else {
             Pane::Read

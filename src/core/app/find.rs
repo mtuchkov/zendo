@@ -96,7 +96,7 @@ impl App {
         // The recent files can be gone: the look tells, and the list follows its answer.
         self.look_now();
         let seed = self.find_seed();
-        if self.mode == Mode::Write {
+        if self.writer.mode() == Mode::Write {
             self.save();
         }
         self.hold = None;
@@ -180,7 +180,7 @@ impl App {
                 return;
             }
             self.close_find();
-            self.mode = Mode::Read;
+            self.writer.set_mode(Mode::Read);
             self.threads.pin(ALL_KEY);
             self.open_panel();
             return self.ask(q, ALL_KEY.into());
@@ -189,7 +189,8 @@ impl App {
         self.close_find();
         self.cli.view = None;
         self.open_file(item.path);
-        (self.mode, self.focus) = (Mode::Read, Focus::Note);
+        self.writer.set_mode(Mode::Read);
+        self.focus = Focus::Note;
         if let Some(line) = item.snippets.first().map(|s| s.line) {
             self.when_open(Place::Line(line));
         }
@@ -241,7 +242,7 @@ impl App {
     /// After a key or a tick: the file in the note pane is the most recent file, unless the float,
     /// the preview of the tree or a session on the full screen shows (FIND-6).
     pub(crate) fn track_recent(&mut self) {
-        let shows = matches!(self.mode, Mode::Read | Mode::Write) && self.writer.float().is_none() && self.focus != Focus::Tree && self.cli.view.is_none();
+        let shows = matches!(self.writer.mode(), Mode::Read | Mode::Write) && self.writer.float().is_none() && self.focus != Focus::Tree && self.cli.view.is_none();
         let Some(path) = self.files.current().cloned().filter(|_| shows) else { return };
         self.track_session_doc(&path);
         if self.files.find.seen.as_ref() != Some(&path) {

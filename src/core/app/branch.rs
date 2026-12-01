@@ -10,7 +10,7 @@ impl App {
     pub fn top_branch(&self) -> Option<String> {
         match self.focus {
             Focus::Tree if self.state.tree => self.view_branch(),
-            Focus::Note if matches!(self.mode, Mode::Read | Mode::Write) => self.doc_branch(),
+            Focus::Note if matches!(self.writer.mode(), Mode::Read | Mode::Write) => self.doc_branch(),
             _ => self.session_branch(),
         }
     }
@@ -28,7 +28,7 @@ impl App {
     /// (FILES-63), the note in write mode, else the open document. A new note goes to the checkout of
     /// the session (FILES-49, FILES-62).
     pub fn doc_branch(&self) -> Option<String> {
-        let path = match (self.files.peek().on, self.mode) {
+        let path = match (self.files.peek().on, self.writer.mode()) {
             (Some(Other::Main), _) => return Some("main".into()),
             (Some(Other::Disk), _) => return self.main_branch(),
             (None, Mode::Write) => self.writer.path().map(PathBuf::as_path),

@@ -53,7 +53,7 @@ impl App {
     fn press_in_session(&mut self, n: usize, at: (u16, u16, u16, u16)) {
         self.cli.pressed = Some((n, at));
         self.pointer.clear();
-        if self.cli.view.is_none() && matches!(self.mode, Mode::Read | Mode::Write) {
+        if self.cli.view.is_none() && matches!(self.writer.mode(), Mode::Read | Mode::Write) {
             self.focus = Focus::Claude;
         }
     }

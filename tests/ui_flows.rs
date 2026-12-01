@@ -198,7 +198,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     let col = "The second ".len();
     a.writer.view_mut().place(row, col);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.mode, Mode::Write);
+    assert_eq!(a.writer.mode(), Mode::Write);
     let line = &a.writer.editor().lines[a.writer.editor().row];
     assert_eq!(&line[a.writer.editor().col..a.writer.editor().col + 4], "bold", "{line}");
     let screen = draw(&mut a, 120, 30);
@@ -354,7 +354,7 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
     assert!(screen.iter().rev().any(|r| r.contains("AGENT")), "the chat pane: {screen:#?}");
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.focus, Focus::Note, "esc goes back to the text");
-    assert_eq!(a.mode, zendo::app::Mode::Write, "still writing");
+    assert_eq!(a.writer.mode(), zendo::app::Mode::Write, "still writing");
     assert!(!a.threads.shown(), "esc with an empty input closes the chat");
     ctrl(&mut a, 'g');
     assert!(a.threads.shown() && a.focus == Focus::Claude, "ctrl-g opens it in any terminal");

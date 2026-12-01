@@ -21,7 +21,7 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn in_float(a: &App) -> bool {
-    a.writer.float().is_some() && a.mode == Mode::Write && a.writer.editor().text() == "# \n\n" && a.writer.path().is_none()
+    a.writer.float().is_some() && a.writer.mode() == Mode::Write && a.writer.editor().text() == "# \n\n" && a.writer.path().is_none()
 }
 
 /// The notes folder after the test: the files in it.
@@ -120,7 +120,7 @@ async fn esc_saves_the_float_and_restores_the_screen() {
     let text = std::fs::read_to_string(root.join("docs/notes").join(&saved[0])).unwrap();
     assert!(text.starts_with("# Tea\n") && text.contains("A line of text."), "{text}");
     assert_eq!(a.files.current_path(), Some(root.join(DESIGN).as_path()), "the same file");
-    assert_eq!((a.mode, a.focus, a.writer.view().row(), a.writer.view().anchor(), a.writer.view().scroll()), (Mode::Read, Focus::Note, 12, Some((10, 0)), scroll));
+    assert_eq!((a.writer.mode(), a.focus, a.writer.view().row(), a.writer.view().anchor(), a.writer.view().scroll()), (Mode::Read, Focus::Note, 12, Some((10, 0)), scroll));
     assert!(a.files.notes().iter().any(|n| n.title == "Tea"), "the new note is in the notes list");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -139,7 +139,7 @@ async fn the_float_saves_the_open_file_first() {
     alt(&mut a, 'n');
     assert!(std::fs::read_to_string(root.join(NOTE)).unwrap().contains("Unsaved "), "saved before the float");
     key(&mut a, KeyCode::Esc);
-    assert_eq!((a.mode, a.writer.file()), (Mode::Write, Some(root.join(NOTE).as_path())), "write mode again");
+    assert_eq!((a.writer.mode(), a.writer.file()), (Mode::Write, Some(root.join(NOTE).as_path())), "write mode again");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -160,7 +160,7 @@ async fn n_opens_the_float() {
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.focus, zendo::app::Focus::Tree, "back in the Notes view");
     key(&mut a, KeyCode::Enter);
-    assert!(a.writer.float().is_none() && a.mode == Mode::Read && a.files.current().is_some(), "a note that is there opens in the note pane");
+    assert!(a.writer.float().is_none() && a.writer.mode() == Mode::Read && a.files.current().is_some(), "a note that is there opens in the note pane");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -275,7 +275,7 @@ async fn pane_keys_do_nothing_in_the_float() {
     a.on_key(KeyEvent::new(KeyCode::F(5), KeyModifiers::NONE));
     alt(&mut a, ']');
     alt(&mut a, 'n');
-    assert!(a.writer.float().is_some() && a.mode == Mode::Write, "still in the float");
+    assert!(a.writer.float().is_some() && a.writer.mode() == Mode::Write, "still in the float");
     assert_eq!((a.threads.shown(), a.state.tree, a.work.delta_open(), a.cli.pane), (false, false, false, None), "no pane opened");
     assert_eq!(a.writer.editor().text(), "# \n\nTea", "the same note");
     key(&mut a, KeyCode::Tab);
@@ -500,7 +500,7 @@ async fn a_click_on_a_key_of_the_help_in_the_float_makes_a_button() {
     a.open_file(root.join(NOTE));
     alt(&mut a, 'n');
     key(&mut a, KeyCode::F(1));
-    assert!(a.writer.float().is_some() && a.overlays.has(zendo::app::overlays::Overlay::Help), "the help over the float: {:?}", a.mode);
+    assert!(a.writer.float().is_some() && a.overlays.has(zendo::app::overlays::Overlay::Help), "the help over the float: {:?}", a.writer.mode());
     draw(&mut a, 120, 40);
     let key_at = a.screen().key_targets().into_iter().rev().map(|(area, _)| area).find(|area| area.y > 2 && area.y < 37).expect("a key of the help");
     assert!(a.place_of(&Target::Float).is_some_and(|float| float.contains(key_at.as_position())), "the key is in the float");

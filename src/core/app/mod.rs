@@ -208,7 +208,6 @@ pub struct App {
     unfit: bool,
     /// The documents and the open one, the file tree, the find panel, the questions about a file.
     pub files: Files,
-    pub mode: Mode,
     pub theme: usize,
     pub theme_before: usize,
     pub state: State,

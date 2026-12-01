@@ -130,9 +130,9 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     app.start_write(false);
     let _ = app.core().update(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     key(&mut app, KeyCode::Esc);
-    assert_eq!(app.mode, Mode::Write, "esc waits for the paste");
+    assert_eq!(app.writer.mode(), Mode::Write, "esc waits for the paste");
     app.send_at(Msg::Clipboard { into: PasteInto::Editor, image: None, text: Some("PASTED".into()), files: None }, at);
-    assert_eq!(app.mode, Mode::Read);
+    assert_eq!(app.writer.mode(), Mode::Read);
     app.tick();
     assert!(std::fs::read_to_string(root.join(A)).unwrap().contains("PASTED"), "the pasted text is in the file");
     let _ = std::fs::remove_dir_all(root);

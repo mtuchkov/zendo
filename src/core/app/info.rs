@@ -138,7 +138,7 @@ impl App {
         if let Some(p) = self.threads.pinned().filter(|_| self.writer.float().is_none()) {
             return p.to_string();
         }
-        if self.mode == Mode::Write && self.writer.path().is_none() {
+        if self.writer.mode() == Mode::Write && self.writer.path().is_none() {
             return NEW_KEY.into();
         }
         match active_doc(self) {

@@ -44,7 +44,7 @@ impl App {
         }
         // The button of a key follows the focus and the mode of the screen in front, also with a
         // float open (REKEY-30).
-        self.rekey.follow((self.focus, self.mode, self.overlays.top()));
+        self.rekey.follow((self.focus, self.writer.mode(), self.overlays.top()));
     }
 
     fn fit_screen(&mut self) {
@@ -68,13 +68,13 @@ impl App {
             pane.into_iter().for_each(|terminal| self.cli.resize_pane(terminal.height, terminal.width));
         }
         // The cursor of the reader stays in the text, and the view follows it, with a margin.
-        if let Some(area) = lay.note_area().filter(|_| self.sized && self.mode != Mode::Write) {
+        if let Some(area) = lay.note_area().filter(|_| self.sized && self.writer.mode() != Mode::Write) {
             let plan = crate::ui::read_plan(self, area);
             if let Some(shown) = &plan.shown {
                 self.writer.view_mut().fit(&shown.text, usize::from(plan.col.height));
             }
         }
-        if self.mode == Mode::Write {
+        if self.writer.mode() == Mode::Write {
             self.fit_editor(&lay);
         }
         self.fit_panes(&lay);
@@ -132,14 +132,14 @@ impl App {
     pub fn text_width(&self) -> usize {
         let lay = crate::ui::layout(self);
         let area = lay.note_area().unwrap_or_else(|| lay.main());
-        let read = self.mode != Mode::Write && self.writer.float().is_none();
+        let read = self.writer.mode() != Mode::Write && self.writer.float().is_none();
         usize::from(if read { crate::ui::read_plan(self, area).col.width } else { self.written().col.width })
     }
 
     /// The words of the document on the screen, its word limit, and the row of the word after
     /// the limit.
     pub(crate) fn words(&self) -> (usize, usize, Option<usize>) {
-        if self.mode == Mode::Write {
+        if self.writer.mode() == Mode::Write {
             let plan = self.written();
             return (plan.word_count, plan.word_limit, plan.over_limit);
         }

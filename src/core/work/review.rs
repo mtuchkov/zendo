@@ -53,7 +53,7 @@ impl App {
         if self.work.review_chord(REVIEW_CHORD, self.now.instant) {
             return self.review_now();
         }
-        let pane = if self.mode == crate::app::Mode::Write { crate::keys::Pane::Write } else { crate::keys::Pane::Read };
+        let pane = if self.writer.mode() == crate::app::Mode::Write { crate::keys::Pane::Write } else { crate::keys::Pane::Read };
         if let Some(k) = self.keys.key(pane, "review") {
             self.flash(format!("{k} again: Claude marks the confusing lines"));
         }
@@ -65,7 +65,7 @@ impl App {
         if self.cfg.offline {
             return self.flash("offline: start zendo without --offline to use Claude");
         }
-        if self.mode == Mode::Write && self.writer.editor_mut().dirty {
+        if self.writer.mode() == Mode::Write && self.writer.editor_mut().dirty {
             self.save();
         }
         let rel = self.rel(&path);

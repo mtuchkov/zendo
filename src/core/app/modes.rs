@@ -22,7 +22,7 @@ impl App {
             Some("ask") => self.ask_about_delta(),
             Some("recap") => self.recap_now(),
             Some("layout") => self.toggle_layout(),
-            Some("write") if self.mode == Mode::Read => self.start_write(false),
+            Some("write") if self.writer.mode() == Mode::Read => self.start_write(false),
             Some("down") => self.work.scroll_delta(false, 1),
             Some("up") => self.work.scroll_delta(true, 1),
             Some("page_down") => self.work.scroll_delta(false, page),
@@ -58,11 +58,11 @@ impl App {
             (_, Some("keep")) => {
                 self.state.theme = THEMES[self.theme].name.to_string();
                 self.save_state();
-                self.mode = Mode::Read;
+                self.writer.set_mode(Mode::Read);
             }
             (KeyCode::Esc, _) | (_, Some("cancel")) => {
                 self.theme = self.theme_before;
-                self.mode = Mode::Read;
+                self.writer.set_mode(Mode::Read);
             }
             _ => {}
         }

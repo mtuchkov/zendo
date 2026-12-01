@@ -101,7 +101,7 @@ async fn notes_mode_keeps_questions() {
     assert!(a.overlays.has(zendo::app::overlays::Overlay::Find), "Docs mode does not ask");
     a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.mode, Mode::Read, "Notes mode asks the agent");
+    assert_eq!(a.writer.mode(), Mode::Read, "Notes mode asks the agent");
     a.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

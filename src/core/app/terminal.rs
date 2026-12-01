@@ -53,8 +53,8 @@ impl App {
             self.cli.view = Some(shell(i));
             return;
         }
-        if self.mode != Mode::Write {
-            self.mode = Mode::Read;
+        if self.writer.mode() != Mode::Write {
+            self.writer.set_mode(Mode::Read);
         }
         self.threads.show();
         self.focus = Focus::Claude;
@@ -78,7 +78,7 @@ impl App {
 
     /// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.
     pub(crate) fn pane_terminal(&self) -> Option<usize> {
-        let shown = self.threads.shown() && self.focus == Focus::Claude && matches!(self.mode, Mode::Read | Mode::Write);
+        let shown = self.threads.shown() && self.focus == Focus::Claude && matches!(self.writer.mode(), Mode::Read | Mode::Write);
         self.cli.pane.filter(|_| shown && self.cli.view.is_none())
     }
 

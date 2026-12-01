@@ -73,7 +73,7 @@ impl App {
     /// The user sees session slot `n`: it is on the screen, or the chat of its agent session is,
     /// and the terminal has the focus (ATTN-11).
     pub fn sees(&self, n: usize) -> bool {
-        let chat = self.threads.shown() && matches!(self.mode, Mode::Read | Mode::Write);
+        let chat = self.threads.shown() && matches!(self.writer.mode(), Mode::Read | Mode::Write);
         let shown = match self.cli.view {
             Some(v) => v == n,
             None => chat && self.cli.pane.map_or(n == self.state.session, |p| p == n),
@@ -125,7 +125,7 @@ impl App {
     pub(crate) fn on_focus(&mut self, focused: bool) {
         self.attention.focused = focused;
         self.music.focus(focused);
-        if focused && self.mode == Mode::Write {
+        if focused && self.writer.mode() == Mode::Write {
             self.reload_after_agent();
         }
     }

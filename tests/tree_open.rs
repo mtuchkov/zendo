@@ -26,7 +26,7 @@ async fn file_from_the_tree_works_like_a_note() {
     let row = a.shown().text.iter().position(|r| r.starts_with("The first")).expect("read mode shows the file");
     a.writer.view_mut().to_row(row);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.mode, Mode::Write, "write mode works on the file");
+    assert_eq!(a.writer.mode(), Mode::Write, "write mode works on the file");
     typ(&mut a, "Added ");
     a.writer.edited_at(Instant::now() - Duration::from_secs(2));
     a.tick();

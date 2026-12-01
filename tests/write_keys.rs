@@ -77,7 +77,7 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
             key(&mut a, KeyCode::Char('i'));
             draw(&mut a, 120, 30);
         }
-        let mode = a.mode;
+        let mode = a.writer.mode();
         alt(&mut a, 'a');
         assert!(a.composer().chips().last().is_some_and(|c| c.label.contains("The first")), "alt-a, write {write}");
         a.composer_mut().clear_chips();
@@ -91,7 +91,7 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
         let tree = a.state.tree;
         alt(&mut a, 'b');
         assert_ne!(a.state.tree, tree, "alt-b, write {write}");
-        assert_eq!(a.mode, if write { Mode::Write } else { mode });
+        assert_eq!(a.writer.mode(), if write { Mode::Write } else { mode });
     }
     let _ = std::fs::remove_dir_all(&root);
 }

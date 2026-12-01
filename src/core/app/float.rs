@@ -21,7 +21,6 @@ pub struct Float {
 
 /// The state of the app that the float takes for itself, and gives back.
 struct Behind {
-    mode: Mode,
     focus: Focus,
 }
 
@@ -32,7 +31,7 @@ macro_rules! swap_fields {
 impl Behind {
     /// Write mode on a note with no file.
     fn new_note() -> Self {
-        Self { mode: Mode::Write, focus: Focus::Note }
+        Self { focus: Focus::Note }
     }
 }
 
@@ -47,7 +46,7 @@ impl Float {
     /// Give the app the other state: the float's or the screen's behind it.
     pub fn swap(&mut self, app: &mut App) {
         let b = &mut self.behind;
-        swap_fields!(app, b, mode, focus);
+        swap_fields!(app, b, focus);
     }
 }
 
@@ -58,7 +57,7 @@ impl App {
         if self.writer.float().is_some() {
             return;
         }
-        if self.mode == Mode::Write {
+        if self.writer.mode() == Mode::Write {
             self.save();
         }
         let mut fl = Float::new(self.now.local);

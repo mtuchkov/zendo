@@ -84,7 +84,7 @@ impl App {
     /// pane is the one whose keymap has that action for the text under the mouse.
     pub(crate) fn count_selection(&mut self, region: Region, to_chat: bool) {
         let pane = match region {
-            Region::Note if self.mode == Mode::Write => Pane::Write,
+            Region::Note if self.writer.mode() == Mode::Write => Pane::Write,
             Region::Note => Pane::Read,
             Region::Panel => Pane::Transcript,
             Region::Delta => Pane::Delta,

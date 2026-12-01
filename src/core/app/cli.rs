@@ -177,7 +177,7 @@ impl App {
     /// the state keeps the place in the last document of the session (FILES-54). The runtime
     /// does these writes before the program ends (WRITE-7).
     fn quit_now(&mut self) -> bool {
-        if self.mode == Mode::Write {
+        if self.writer.mode() == Mode::Write {
             self.save();
         }
         self.end_visit();

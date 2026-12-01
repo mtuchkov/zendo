@@ -16,8 +16,8 @@ impl App {
             return;
         }
         self.ensure_agent();
-        if self.mode != Mode::Write {
-            self.mode = Mode::Read;
+        if self.writer.mode() != Mode::Write {
+            self.writer.set_mode(Mode::Read);
         }
         self.threads.show();
         self.focus = Focus::Claude;
@@ -92,7 +92,7 @@ impl App {
             self.flash("offline: start zendo without --offline to use Claude");
             return;
         }
-        if self.mode == Mode::Write && self.writer.editor_mut().dirty {
+        if self.writer.mode() == Mode::Write && self.writer.editor_mut().dirty {
             self.save();
         }
         self.ensure_agent();
@@ -154,7 +154,7 @@ impl App {
             // No version of the document in this session: no note file (FILES-40).
         } else if let Some(p) = self.files.current().map(|p| self.session_path(p)).filter(|_| scope != NEW_KEY) {
             file = self.file_lines(&p, key, fresh, &mut text);
-            if self.mode == Mode::Write
+            if self.writer.mode() == Mode::Write
                 && let Some(line) = self.writer.editor().lines.get(self.writer.editor().row).filter(|l| !l.trim().is_empty()) {
                     text.push_str(&format!("Current line: {line}\n"));
                 }
@@ -252,7 +252,7 @@ impl App {
             self.paste_cli(n, &s);
         } else if self.threads.shown() && self.focus == Focus::Claude {
             self.paste_into_chat(s);
-        } else if self.mode == Mode::Write {
+        } else if self.writer.mode() == Mode::Write {
             self.writer.editor_mut().type_str(&s);
             self.writer.touch(self.now.instant);
         }

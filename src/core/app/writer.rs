@@ -1,6 +1,6 @@
 //! Write mode: the draft in the editor, the new note in a float, the mark of "say it here", and the
 //! files that wait for a title or front matter (ADR 0008). The writer does not see the app.
-use super::{Float, Reader, Say};
+use super::{Float, Mode, Reader, Say};
 use crate::agent::work::TitleJob;
 use crate::text::editor::Editor;
 use chrono::{DateTime, Local};
@@ -52,9 +52,10 @@ fn document(text: &str) -> Editor {
 }
 
 pub struct Writer {
-    /// The text of the note pane, and its view.
+    /// The text of the note pane, its view and its mode (ACTIVE-2).
     draft: Draft,
     view: Reader,
+    mode: Mode,
     /// `alt-n`: the new note in a float; the screen behind waits in it (FLOAT-1).
     float: Option<Float>,
     /// `ctrl-shift-s`: the arrow in the note, until the answer ends or `esc`.
@@ -80,7 +81,7 @@ const CLOSED: usize = 8;
 
 impl Default for Writer {
     fn default() -> Self {
-        Self { draft: Draft::empty(), view: Reader::default(), float: None, say: None, meta_queue: VecDeque::new(), titles: VecDeque::new(), closed: VecDeque::new() }
+        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None, meta_queue: VecDeque::new(), titles: VecDeque::new(), closed: VecDeque::new() }
     }
 }
 
@@ -95,6 +96,17 @@ impl Writer {
             Some(float) => &mut float.draft,
             None => &mut self.draft,
         }
+    }
+
+    /// The mode of the active editor: write mode in the float, else the mode of the note pane
+    /// (ACTIVE-2).
+    pub fn mode(&self) -> Mode {
+        if self.float.is_some() { Mode::Write } else { self.mode }
+    }
+
+    /// The note pane goes into `mode`.
+    pub fn set_mode(&mut self, mode: Mode) {
+        self.mode = mode;
     }
 
     /// The view of the active editor: the cursor, the selection and the scroll.
@@ -182,7 +194,6 @@ impl Writer {
         self.active_mut().last_edit = Some(at);
     }
 
-    /// The time since the last edit.
     /// The time of the last change of the text by a key.
     pub fn last_edit(&self) -> Option<Instant> {
         self.active().last_edit

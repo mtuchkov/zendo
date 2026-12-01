@@ -39,7 +39,7 @@ static SHAPE: std::sync::Mutex<Option<caret::Caret>> = std::sync::Mutex::new(Non
 pub(super) fn cursor_shape(app: &App) {
     use crate::keys::Pane;
     use std::io::Write;
-    let read = app.key_pane() == Pane::Read && app.mode == crate::app::Mode::Read;
+    let read = app.key_pane() == Pane::Read && app.writer.mode() == crate::app::Mode::Read;
     let want = caret::look(read, app.writer.float().is_some());
     let mut last = SHAPE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if last.replace(want) != Some(want) {

@@ -41,7 +41,7 @@ impl App {
             "chat" => self.toggle_chat(),
             "theme" => {
                 self.theme_before = self.theme;
-                self.mode = Mode::Theme;
+                self.writer.set_mode(Mode::Theme);
                 self.look_at_fonts();
             }
             "help" => self.open_help(crate::keys::Pane::Read),

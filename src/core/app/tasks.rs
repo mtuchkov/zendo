@@ -7,7 +7,7 @@ impl App {
     /// A click at `dx`, `dy` of the note: true when it hit the box of a task and changed it.
     pub(crate) fn click_task(&mut self, dy: usize, dx: usize) -> bool {
         let at = self.writer.view().scroll() + dy;
-        if self.mode == Mode::Write {
+        if self.writer.mode() == Mode::Write {
             return self.click_task_in_write(at, dx);
         }
         let row = self.shown().text.get(at).cloned().unwrap_or_default();
