@@ -42,7 +42,7 @@ ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the sta
 | ---- | ----- |
 | Checkout | the main checkout of the repository, on the branch `tea-architecture` (decision of the user, 2026-11-30) |
 | Branch | `tea-architecture`, on top of `main` at `3fc64d7`, 0 behind |
-| Version | `0.132.51` in `Cargo.toml` |
+| Version | `0.133.0` in `Cargo.toml` |
 | Working tree | clean |
 | Remote | `origin` = `github.com/mtuchkov/zendo` (public). The branch tracks `origin/tea-architecture`. No pull request. |
 | Before the rebase | the local tag `tea-architecture-before-rebase` (`e385989`), on the machine of the rebase only |
@@ -275,9 +275,9 @@ Things that I am least sure of, to name in the request:
 - **Layers (LAYOUT-5, LAYOUT-6, MOUSE-5).** `ScreenLayout` has the float but no stack of
   overlays. The help, the find panel, the questions, the tips and the key float calculate their
   areas in the draw. Stage 5 makes the overlays one stack; give the layout its layers then.
-- **Remarks of the stage 2 critic that are left:** the first frame says "No notes yet" before
-  the notes come (a "loading" state is honest); a late `Beat` can follow `Unbeat` at the exit of
-  the board.
+- **Remark of the stage 2 critic that is left:** a late `Beat` can follow `Unbeat` at the exit of
+  the board (R-14). R-13 is fixed (the first frame says "Reading the notes…"), and its fix
+  waits for a critic.
 
 ### 7.3 Stages 5 to 8
 
@@ -346,8 +346,8 @@ specification with the status `implemented`, so write the named test or rename b
 
 - Stage 1 (`tea-architecture/review-2026-11-29-tea-stage1.md`): completed.
 - Stage 2 (`tea-architecture/review-2026-11-29-tea-stage2.md`): status `draft`. Sixteen findings. R-1 to R-11 are
-  `fixed` with critic re-checks. R-12 is `no change needed`. R-13 and R-14 are `skipped` (see
-  7.2). R-15 and R-16 have no outcome: commit `cc38b27` fixes them, and a critic has to check
+  `fixed` with critic re-checks. R-12 is `no change needed`. R-14 is `skipped` (see 7.2). R-13
+  has a fix with no critic review yet. R-15 and R-16 have no outcome: commit `cc38b27` fixes them, and a critic has to check
   it. Set the status to `completed` after that.
 - The critic agents of the last session were named `critic-stage1` and `critic-stage2`. They
   belonged to that session and are gone. Spawn a new one.

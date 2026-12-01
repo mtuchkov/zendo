@@ -17,7 +17,7 @@ impl std::fmt::Debug for Saved {
 }
 
 /// What the start still waits for before the first document counts as seen.
-const NOTES: u8 = 1;
+pub(crate) const NOTES: u8 = 1;
 const DISK: u8 = 2;
 
 impl App {

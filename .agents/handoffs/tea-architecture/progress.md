@@ -664,3 +664,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   a blinking session button at T0, +100 ms, +500 ms: the same symbols and hits, other styles) and
   `tests/layout.rs::a_resize_under_an_overlay_keeps_each_cursor_visible` (LAYOUT-3, LAYOUT-6:
   under the help and in the float). Both passed with no change of the code.
+- 2026-11-30 R-13 of the stage 2 review: while `start_waits` has `NOTES`, the read pane
+  (`ui::read::draw_no_notes`) and the notes view of the tree say "Reading the notes…"
+  (CORE-7); `app::WAITS_FOR_NOTES`. Test: `the_first_frame_does_not_wait`. Version 0.133.0: the
+  user sees it. The fix waits for a critic.

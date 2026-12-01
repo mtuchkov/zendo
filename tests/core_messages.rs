@@ -178,7 +178,16 @@ fn the_first_frame_does_not_wait() {
         term.draw(|f| drop(core.draw(f, at))).unwrap();
         term.backend().buffer().content().iter().map(|cell| cell.symbol()).collect::<String>()
     };
-    assert!(!frame(&mut core, at).contains("does not answer"), "the first frame, with no answer of a command");
+    let first_frame = frame(&mut core, at);
+    assert!(!first_frame.contains("does not answer"), "the first frame, with no answer of a command");
+    // The documents have not come: the frame says that zendo reads them, not that there is none.
+    assert!(first_frame.contains("Reading the notes") && !first_frame.contains("No notes yet"), "{first_frame}");
+    let ticket = first.iter().find_map(|c| match c {
+        Cmd::LoadNotes { ticket, .. } => Some(*ticket),
+        _ => None,
+    });
+    core.update(Msg::NotesLoaded { ticket: ticket.expect("a load of the documents"), notes: Vec::new(), gone: Vec::new() }, at);
+    assert!(frame(&mut core, at).contains("No notes yet"), "the documents came, and there is none");
     assert!(!root.exists(), "no step of the core made a file");
     let mut late = at;
     late.instant += Duration::from_secs(61);

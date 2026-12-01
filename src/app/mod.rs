@@ -95,6 +95,7 @@ pub use msg::{At, KeysNow, Msg};
 pub use file_prompt::FilePrompt;
 pub use files_state::{Files, Place};
 pub use new::Saved;
+pub(crate) use new::NOTES as WAITS_FOR_NOTES;
 pub use files_state::new::new_text;
 pub use files_state::tree_keys::{FilterKey, Picked};
 pub use find::{Find, FindItem, FindMode};
@@ -270,7 +271,7 @@ pub struct App {
     /// The time of the message that `update` handles; the core reads no clock (MSG-3).
     pub now: At,
     /// What the start waits for: the first documents, the first look at the disk.
-    start_waits: u8,
+    pub(crate) start_waits: u8,
     /// The timed steps of the model.
     wakes: wake::Wakes,
     /// The input that waits for an answer of the runtime.

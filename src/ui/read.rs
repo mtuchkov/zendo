@@ -204,15 +204,19 @@ fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
     f.render_widget(Paragraph::new(Line::styled(msg, Style::new().fg(t.fg).add_modifier(Modifier::BOLD))), Rect { y, height: 1, ..col });
 }
 
-/// The read pane when there is no note.
+/// The read pane when there is no note, or while the first documents have not come (CORE-7).
 fn draw_no_notes(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
+    let y = col.y + col.height / 3;
+    if app.start_waits & crate::app::WAITS_FOR_NOTES != 0 {
+        let msg = Line::styled("Reading the notes…", Style::new().fg(t.dim));
+        return f.render_widget(Paragraph::new(msg), Rect { y, height: 1.min(col.height), ..col });
+    }
     let msg = vec![
         Line::styled("No notes yet.", Style::new().fg(t.fg).add_modifier(Modifier::BOLD)),
         Line::raw(""),
         Line::styled(no_notes_new(app), Style::new().fg(t.dim)),
         Line::styled(no_notes_keys(app), Style::new().fg(t.dim)),
     ];
-    let y = col.y + col.height / 3;
     f.render_widget(Paragraph::new(msg), Rect { y, height: col.height.saturating_sub(y - col.y), ..col });
 }
 
