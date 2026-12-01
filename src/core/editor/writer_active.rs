@@ -40,12 +40,11 @@ impl Writer {
         }
     }
 
-    /// The drafts of the editors that write the document `path`: the float, and the note pane in
-    /// write mode.
+    /// The drafts of the editors that hold the document `path`: the float, and the note pane, in
+    /// write mode and in read mode (DOC-1: one text for both modes).
     fn holding<'a>(&'a mut self, path: &'a Path) -> impl Iterator<Item = &'a mut Draft> + 'a {
-        let pane = (self.mode == Mode::Write).then_some(&mut self.draft);
         let float = self.float.as_mut().map(|float| &mut float.draft);
-        pane.into_iter().chain(float).filter(move |draft| draft.path.as_deref() == Some(path))
+        std::iter::once(&mut self.draft).chain(float).filter(move |draft| draft.path.as_deref() == Some(path))
     }
 
     /// The documents that the editors write: the one of the float, and the one of the note pane

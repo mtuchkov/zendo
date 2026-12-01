@@ -17,6 +17,16 @@ pub struct ReadRows {
 /// zendo (the recap, the review); the text is the heavy part. The result is in the cache of
 /// the view under the hash of both, so `update` and the view render it one time (VIEW-6).
 pub(crate) fn read_rows(app: &App, note: &Note, width: usize, t: &Theme) -> std::rc::Rc<ReadRows> {
+    // DOC-1: the text of the open document is the one of its editor, in both modes.
+    let writer = &app.docs.writer;
+    let held = writer.float().is_none() && writer.path() == Some(&note.path) && app.docs.files.peek().on.is_none();
+    let text;
+    let note = if held {
+        text = Note { body: format!("{}\n", writer.editor().text()), ..note.clone() };
+        &text
+    } else {
+        note
+    };
     let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
     let lang = code::is_code(&note.path).then(|| code::lang_of(&note.path));
     let key = memo::stamp((&head, &note.body, &lang, width, t));

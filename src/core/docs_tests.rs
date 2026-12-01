@@ -63,3 +63,19 @@ fn the_date_of_today_reaches_the_library() {
     d.update(Msg::Files(FilesMsg::Today(day)));
     assert_eq!(d.files.today, day);
 }
+
+// DOC-1: one text for both modes: in read mode the editor holds the text of the open document, and
+// takes a change of it from outside with a new version.
+#[test]
+fn the_editor_holds_the_open_document_in_read_mode() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "# A\n\none\n")], gone: vec![], waiting: vec![] }));
+    d.update(Msg::Files(FilesMsg::Open(path.clone())));
+    assert_eq!((d.writer.path(), d.writer.editor().text()), (Some(&path), "# A\n\none".to_string()));
+    let before = d.writer.editor().version();
+    d.update(Msg::Files(FilesMsg::HasText { path: path.clone(), body: "# A\n\ntwo\n".into(), at: chrono::Local::now() }));
+    assert_eq!(d.writer.editor().text(), "# A\n\ntwo");
+    assert!(d.writer.editor().version() > before, "a change from outside is a new version");
+}
