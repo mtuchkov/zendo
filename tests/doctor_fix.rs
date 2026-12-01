@@ -5,12 +5,20 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// Make `dir` a git repository as git sees one, with no program: a `.git` folder with `HEAD`,
+/// `objects` and `refs` (ZENDO-8).
+fn make_repo(dir: &Path) {
+    std::fs::create_dir_all(dir.join(".git/objects")).unwrap();
+    std::fs::create_dir_all(dir.join(".git/refs")).unwrap();
+    std::fs::write(dir.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+}
+
 fn repo(name: &str) -> (PathBuf, PathBuf) {
     let base = std::env::temp_dir().join(format!("zendo-fix-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let root = base.join("repo");
     std::fs::create_dir_all(root.join("docs")).unwrap();
-    std::fs::create_dir_all(root.join(".git")).unwrap();
+    make_repo(&root);
     std::fs::write(root.join("README.md"), "# readme\n").unwrap();
     trust(&base.join("home"), &base);
     (root, base.join("home"))
@@ -32,6 +40,8 @@ fn zendo(root: &Path, home: &Path, args: &[&str]) -> (bool, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_zendo"))
         .args(args)
         .current_dir(root)
+        // ZENDO-9: zendo does not look for a repository above the folder of the test.
+        .env("GIT_CEILING_DIRECTORIES", root.parent().unwrap())
         .env("HOME", home)
         .env("USER", "tester")
         .env("ZENDO_NO_UPDATE_CHECK", "1")
@@ -162,24 +172,18 @@ fn init_prepares_the_repository_only() {
     assert!(zendo::setup::doctor::structure_problem(&root).is_none());
 }
 
-// CMD-16, CMD-2: outside a repository, `zendo init` says so and fails, and writes nothing.
-// zendo looks for `.git` in each folder above too, so no folder above the test folder may have a
-// `.git`: the test fails and names that folder when one has.
+// CMD-16, CMD-2, ZENDO-8, ZENDO-9: outside a repository, `zendo init` says so and fails, and
+// writes nothing. An empty `.git` makes no repository, and the ceiling of `zendo` keeps the search
+// below the folders that other programs share.
 #[test]
 fn init_outside_a_repository_fails() {
     let (root, home) = repo("init-outside");
     std::fs::remove_dir_all(root.join(".git")).unwrap();
-    if let Some(above) = root.ancestors().find(|p| p.join(".git").exists()) {
-        panic!(
-            "CMD-16, CMD-2 (outside a repository, `zendo init` reports an error and writes nothing) cannot be checked: \
-             {} exists, so the test folder {} is inside a repository. Remove it, or set TMPDIR to a folder outside a repository.",
-            above.join(".git").display(),
-            root.display()
-        );
-    }
+    std::fs::create_dir_all(root.join(".git")).unwrap();
     std::fs::create_dir_all(&home).unwrap();
     let (ok, out) = zendo(&root, &home, &["init"]);
     assert!(!ok, "{out}");
     assert!(out.contains("not a git repository"), "{out}");
-    assert!(zendo_files(&root, &home).iter().all(|f| !f.exists()), "init writes no file: {out}");
+    let written: Vec<PathBuf> = zendo_files(&root, &home).into_iter().filter(|f| f.exists()).collect();
+    assert!(written.is_empty(), "init writes no file: {written:?}\n{out}");
 }

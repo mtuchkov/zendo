@@ -51,7 +51,7 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
     let ok = checks(paths, None, false, true, &mut o).await;
     // 5. The notes repo is new: Claude moves the notes of this repo into it.
     let mut moved = true;
-    if ok && turned_on && paths.root.join(".git").exists() && !crate::setup::sync::notes_in(&paths.repo_notes).is_empty() {
+    if ok && turned_on && crate::repo::is_repo(&paths.root) && !crate::setup::sync::notes_in(&paths.repo_notes).is_empty() {
         let n = cfg.notes.clone().expect("set above");
         moved = move_notes(paths, None, &n, &mut o).await;
     }
@@ -171,7 +171,7 @@ pub(super) fn use_notes_repo(spec: &str, old: Option<&config::NotesRepo>) -> Res
     let url = spec.contains("://") || (spec.contains('@') && spec.contains(':') && !Path::new(spec).exists());
     let path = if url {
         let dest = config::data_dir().join("notes");
-        if !dest.join(".git").exists() {
+        if !crate::repo::is_repo(&dest) {
             let _ = std::fs::create_dir_all(config::data_dir());
             let d = dest.display().to_string();
             crate::setup::sync::git(&config::data_dir(), &["clone", "-q", spec, &d], Duration::from_secs(300)).map_err(|e| format!("cannot clone {spec}: {e}"))?;

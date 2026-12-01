@@ -6,6 +6,7 @@ pub mod docs;
 pub mod keys;
 pub mod mcp;
 pub mod procs;
+pub mod repo;
 pub mod responsiveness;
 pub mod music;
 pub mod session;

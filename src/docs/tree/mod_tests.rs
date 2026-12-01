@@ -300,10 +300,12 @@ fn the_text_view_walks_off_the_ui_thread() {
 fn session_0_has_no_worktree() {
     let root = std::env::temp_dir().join(format!("zendo-tree-session-1-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    for n in [1, 2] {
+    crate::repo::tests::make_repo(&root);
+    for (n, git_dir) in [(1, "../../.git"), (2, "../../.git"), (3, "nowhere")] {
         std::fs::create_dir_all(root.join(format!(".worktrees/{n}"))).unwrap();
-        std::fs::write(root.join(format!(".worktrees/{n}/.git")), "gitdir: x\n").unwrap();
+        std::fs::write(root.join(format!(".worktrees/{n}/.git")), format!("gitdir: {git_dir}\n")).unwrap();
     }
+    assert_eq!(worktree::of(&root, 3), None, "ZENDO-8: a `.git` file that names no git directory makes no worktree");
     assert_eq!(worktree::of(&root, 0), None, "session 0: the main checkout");
     assert_eq!(worktree::of(&root, 1), Some(PathBuf::from(".worktrees/1")));
     assert_eq!(worktree::of(&root, 2), Some(PathBuf::from(".worktrees/2")));

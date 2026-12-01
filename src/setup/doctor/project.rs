@@ -68,7 +68,7 @@ fn change(label: &'static str, path: PathBuf, text: String, what: String) -> Opt
 /// What the repository needs to be up to date (STRUCT-16 to STRUCT-18): the structure file, the
 /// section for agents, the lines in `.gitignore`. Nothing outside a git repository.
 pub fn project_changes(root: &Path, agent: &str) -> Vec<Change> {
-    if !root.join(".git").exists() {
+    if !crate::repo::is_repo(root) {
         return Vec::new();
     }
     let made = !root.join(FILE).exists() && !root.join("project-structure.md").exists();
@@ -136,7 +136,7 @@ pub(super) fn apply(changes: Vec<Change>, o: &mut Out) {
 pub fn init(paths: &Paths, agent_flag: Option<String>) -> bool {
     let mut o = Out::new();
     o.head("zendo init");
-    if !paths.root.join(".git").exists() {
+    if !crate::repo::is_repo(&paths.root) {
         o.fail("repo", "this folder is not a git repository");
         o.hint("Run `zendo init` in a repository: it makes the files of zendo there.");
         return false;

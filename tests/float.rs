@@ -63,9 +63,10 @@ async fn alt_n_opens_a_float_from_every_pane() {
 #[tokio::test]
 async fn the_float_hides_the_panes_and_the_hints() {
     let root = repo("float-hides", &files());
+    // The branch of the repository, as its `HEAD` names it.
+    std::fs::write(root.join(".git/HEAD"), "ref: refs/heads/master\n").unwrap();
     let mut a = app(&root);
     a.open_file(root.join(NOTE));
-    a.files.set_branch(Some("master".into()));
     key(&mut a, KeyCode::Char('c'));
     let before = draw(&mut a, 120, 40);
     let hint = a.keys.first(zendo::keys::Pane::Chat, "send");

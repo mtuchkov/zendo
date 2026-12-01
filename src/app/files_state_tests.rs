@@ -16,7 +16,7 @@ fn repo(name: &str) -> (PathBuf, Files) {
     let root = std::env::temp_dir().join(format!("zendo-files-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
-    std::fs::create_dir_all(root.join(".git")).unwrap();
+    crate::repo::tests::make_repo(&root);
     std::fs::write(root.join("docs/a.md"), "# A\n\nfirst\n").unwrap();
     std::fs::write(root.join("docs/b.md"), "# B\n\nsecond\n").unwrap();
     std::fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();

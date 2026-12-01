@@ -21,24 +21,17 @@ enum Run {
     Upgrade(bool),
 }
 
-/// The nearest folder at or above `start` with `.git`. IF there is no such
-/// folder, THEN the home folder (a scratchpad), or `start` without a home.
-fn repo_root(start: &Path, home: Option<&Path>) -> PathBuf {
-    let mut p = start.to_path_buf();
-    loop {
-        if p.join(".git").exists() {
-            return p;
-        }
-        if !p.pop() {
-            return home.map_or_else(|| start.to_path_buf(), Path::to_path_buf);
-        }
-    }
+/// The repository of `start`: the nearest git repository at or above it, within `limits`
+/// (ZENDO-9). IF there is no such folder, THEN the home folder (a scratchpad), or `start` without
+/// a home.
+fn repo_root(start: &Path, home: Option<&Path>, limits: &zendo::repo::Limits) -> PathBuf {
+    zendo::repo::root_within(start, limits).unwrap_or_else(|| home.map_or_else(|| start.to_path_buf(), Path::to_path_buf))
 }
 
 fn parse() -> Result<Run> {
     let cwd = std::env::current_dir()?;
     let home = std::env::var_os("HOME").filter(|h| !h.is_empty()).map(PathBuf::from);
-    let root = repo_root(&cwd, home.as_deref());
+    let root = repo_root(&cwd, home.as_deref(), &zendo::repo::Limits::from_env());
     let a = read_args()?;
     // Without a full path in HOME, the config and the data of zendo would be in the current
     // folder, where a repository can write them (TRUST-11).
@@ -217,7 +210,7 @@ async fn open_app(cfg: Config) -> Result<App> {
         },
         None => None,
     };
-    let old_notes = if cfg.notes_repo.is_some() && cfg.root.join(".git").exists() {
+    let old_notes = if cfg.notes_repo.is_some() && zendo::repo::is_repo(&cfg.root) {
         zendo::setup::sync::notes_in(&cfg.root.join("docs/notes")).len()
     } else {
         0
