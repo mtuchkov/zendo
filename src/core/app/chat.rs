@@ -37,7 +37,7 @@ impl App {
         self.state.session = n % SESSIONS;
         // The checkout of the session and its last document can be new or gone: the look tells,
         // and the screen follows the session with its answer (`disk_seen`).
-        self.docs.files.follow_at_look();
+        super::tree::tree(self, crate::app::TreeMsg::FollowAtLook);
         self.look_now();
         self.save_drafts();
         // The tree lists the checkout of the session at once, as the model knows it (FILES-32).

@@ -131,7 +131,7 @@ fn click_tree(app: &mut App, p: &Pointed) -> bool {
     } else if let Some(open) = p.find(|t| if let Target::TreeFold(open) = t { Some(*open) } else { None }) {
         app.fold_all(open);
     } else if let Some(i) = p.find(|t| if let Target::TreeRow(i) = t { Some(*i) } else { None }) {
-        app.docs.files.select_row(i);
+        super::tree::tree(app, crate::app::TreeMsg::SelectRow(i));
         app.did_by_mouse(crate::keys::Pane::Tree, "preview");
         app.tree_activate(false);
     } else {
@@ -193,7 +193,7 @@ fn click_button(app: &mut App, p: &Pointed) -> bool {
     if p.on(&Target::Music) {
         app.music_msg(crate::core::music::Msg::Toggle);
     } else if p.on(&Target::FindRegex) {
-        if app.overlays.has(Overlay::Find) { app.toggle_find_regex() } else { app.docs.files.toggle_filter_regex() }
+        if app.overlays.has(Overlay::Find) { app.toggle_find_regex() } else { drop(super::tree::tree(app, crate::app::TreeMsg::FilterRegex)) }
     } else if p.on(&Target::Sound) {
         app.attention_msg(crate::core::attention::Msg::ToggleSound);
     } else if p.on(&Target::Spec) {
@@ -258,7 +258,7 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
     let n = app.pointer.scroll_step(app.now.instant);
     let ni = n as isize;
     if p.find(|t| matches!(t, Target::TreeRow(_)).then_some(())).is_some() {
-        app.docs.files.scroll_tree(up, n);
+        drop(super::tree::tree(app, crate::app::TreeMsg::Scroll { up, n }));
         return;
     }
     match p.region().map(|(r, _)| r) {

@@ -79,7 +79,7 @@ impl App {
         (self.state, self.docs.logs) = (*state, *logs);
         let drafts = self.state.drafts.clone();
         self.agent.chat.load(&drafts);
-        self.docs.files.follow_at_look();
+        super::tree::tree(self, crate::app::TreeMsg::FollowAtLook);
         self.look_now();
         self.load_structure();
     }

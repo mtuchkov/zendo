@@ -54,7 +54,7 @@ impl App {
         match super::overlays::active(self) {
             super::overlays::Panel::Overlay(Overlay::Find) => self.docs_msg(crate::core::docs::Msg::Find(crate::app::FindMsg::Run)),
             super::overlays::Panel::Overlay(_) => {}
-            super::overlays::Panel::Pane(_) => self.docs.files.filter_changed(),
+            super::overlays::Panel::Pane(_) => drop(super::tree::tree(self, crate::app::TreeMsg::FilterChanged)),
         }
         true
     }

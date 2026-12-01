@@ -10,10 +10,11 @@ impl App {
             // FILES-32: the worktree views show the worktree of the active agent session.
             let worktree = self.docs.files.worktree_of(self.state.session);
             // SESSIONS-23: agent session 0 works in the main checkout.
-            self.docs.files.set_main_checkout(self.state.session == 0);
-            self.docs.files.scan(&self.cfg.root, notes, worktree);
+            let (root, main) = (self.cfg.root.clone(), self.state.session == 0);
+            super::tree::tree(self, crate::app::TreeMsg::Scan { root, notes, worktree, main });
         } else {
-            self.docs.files.scan_in(&self.cfg.root, &self.cfg.notes_dir);
+            let (root, under) = (self.cfg.root.clone(), self.cfg.notes_dir.clone());
+            super::tree::tree(self, crate::app::TreeMsg::ScanIn { root, under });
         }
     }
 

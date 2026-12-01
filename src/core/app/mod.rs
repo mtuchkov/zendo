@@ -80,6 +80,8 @@ pub mod write_rows;
 mod writer;
 mod writes;
 mod files_msg;
+mod tree_msg;
+pub use tree_msg::{Msg as TreeMsg, Out as TreeOut};
 pub use files_msg::Msg as FilesMsg;
 pub(crate) use writes::Writes;
 pub mod version;

@@ -1210,3 +1210,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   rejected (the tests did not catch the mutations); stronger tests: `an_ended_session_goes_at_the_
   agent`, `a_job_that_ended_forgets_its_session`, `a_free_drag_in_a_table_selects_chars`,
   `a_review_that_waits_starts_on_the_tick`. Waits for the next re-check.
+- 2026-12-02 S11 step 7: the file tree as messages: `app::TreeMsg` (`src/core/app/tree_msg.rs`,
+  `Files::tree_update`: scan, views, follow, reveal, activate, keys, the name filter, folds, rows,
+  wheel; `TreeOut { Changed, View, Picked, Unused, Filter }`) through `docs::Msg::Tree`; the free
+  `tree(app, msg)` returns the outs to the caller, and `tree_said` keeps the view in the state and
+  draws a changed tree. Test `the_tree_changes_by_its_messages`. `fit` keeps `follow_current` and
+  `fit_tree`. Part 8: S10-33, S10-34 accepted; S10-35 needs the metadata path too:
+  `a_file_that_waits_for_its_metadata_takes_the_tick`.

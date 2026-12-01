@@ -20,15 +20,16 @@ impl App {
     /// While the tree shows, it shows the open document now, also when it did not change: the
     /// pane opens, the session changes, a file opens (FILES-58). Each draw follows other changes.
     pub fn follow_open_file(&mut self) {
-        self.docs.files.follow_again();
+        tree(self, TreeMsg::FollowAgain);
         if self.state.tree {
-            self.docs.files.follow_current();
+            tree(self, TreeMsg::FollowCurrent);
         }
     }
 
     /// The saved tree view, else the structure when the repo has one, else docs.
     pub fn apply_tree_view(&mut self) {
-        self.docs.files.apply_tree_view(&self.state.tree_view, self.state.tree_all);
+        let (saved, all) = (self.state.tree_view.clone(), self.state.tree_all);
+        tree(self, TreeMsg::ApplyView { saved, all });
     }
 
     /// The time of the next scan of the open tree.
@@ -42,24 +43,23 @@ impl App {
     }
 
     pub fn toggle_tree_filter(&mut self) {
-        self.state.tree_view = self.docs.files.next_view(self.now.instant).to_string();
-        self.save_state();
+        tree(self, TreeMsg::NextView(self.now.instant));
         self.scan_tree();
-        self.docs.files.reveal_current();
+        tree(self, TreeMsg::RevealCurrent);
     }
 
     /// A click on a letter of the view strip or a name of its hint; `o` (FILES-73, FILES-76).
     pub fn show_tree_view(&mut self, view: crate::docs::tree::View) {
-        self.state.tree_view = self.docs.files.pick_view(view).to_string();
-        self.save_state();
+        tree(self, TreeMsg::PickView(view));
         self.scan_tree();
-        self.docs.files.reveal_current();
-        self.docs.files.first_view_row();
+        tree(self, TreeMsg::RevealCurrent);
+        tree(self, TreeMsg::FirstViewRow);
     }
 
     /// Enter on a tree row: open the file, or open / close the folder.
     pub fn tree_activate(&mut self, focus_note: bool) {
-        match self.docs.files.activate() {
+        let picked = tree(self, TreeMsg::Activate).into_iter().find_map(|o| if let TreeOut::Picked(p) = o { Some(p) } else { None });
+        match picked.unwrap_or(Picked::Nothing) {
             Picked::Nothing => {}
             Picked::Deleted => self.flash("deleted in the worktree: it does not open"),
             Picked::File(rel) => {
@@ -72,7 +72,7 @@ impl App {
     }
 
     pub(crate) fn key_tree(&mut self, act: Option<TreeKey>) {
-        let Some(act) = act.filter(|a| !self.docs.files.key_tree(*a)) else { return };
+        let Some(act) = act.filter(|a| tree(self, TreeMsg::Key(*a)).iter().any(|o| matches!(o, TreeOut::Unused))) else { return };
         let file = |a: &Self, what| TreeAct::File(a.docs.files.tree_file(), what);
         match act {
             TreeKey::Close => self.toggle_tree(),
@@ -99,17 +99,18 @@ impl App {
         // The filter takes the keys of `[textbox]`; the files do the typing (TEXT-1).
         if let Some(changed) = self.field_action(&k, |a| a.docs.files.filter_field()) {
             if changed {
-                self.docs.files.filter_changed();
+                tree(self, TreeMsg::FilterChanged);
             }
             return;
         }
         let act = self.keys.get::<crate::keys::ListAct>(&k);
-        match self.docs.files.key_filter(k, act) {
+        let done = tree(self, TreeMsg::Filter { key: k, act }).into_iter().find_map(|o| if let TreeOut::Filter(f) = o { Some(f) } else { None });
+        match done.unwrap_or(FilterKey::Done) {
             FilterKey::Done => {}
             FilterKey::Act(act) => self.tree_act(act),
             FilterKey::Open(rel) => {
                 self.open_file(self.cfg.root.join(&rel));
-                self.docs.files.reveal(&rel);
+                tree(self, TreeMsg::Reveal(rel));
                 self.focus = Focus::Note;
             }
         }
@@ -119,7 +120,29 @@ impl App {
     pub fn fold_all(&mut self, open: bool) {
         self.focus = Focus::Tree;
         self.did_by_mouse(crate::keys::Pane::Tree, if open { "expand_all" } else { "collapse_all" });
-        if open { self.docs.files.expand_all() } else { self.docs.files.collapse_all() }
+        tree(self, if open { TreeMsg::ExpandAll } else { TreeMsg::CollapseAll });
+    }
+}
+
+/// A message of the file tree; the outs for the caller come back, and the root keeps the view and
+/// draws a changed tree.
+pub(crate) fn tree(app: &mut App, msg: TreeMsg) -> Vec<TreeOut> {
+    let outs = app.docs.update(crate::core::docs::Msg::Tree(msg));
+    let tree: Vec<TreeOut> = outs.into_iter().filter_map(|o| if let crate::core::docs::Out::Tree(t) = o { Some(t) } else { None }).collect();
+    tree.iter().for_each(|o| tree_said(app, o));
+    tree
+}
+
+/// What the tree tells the root: the state keeps its view; a changed tree is drawn again.
+pub(crate) fn tree_said(app: &mut App, out: &TreeOut) {
+    match out {
+        TreeOut::View(name) => {
+            app.state.tree_view = (*name).to_string();
+            app.save_state();
+        }
+        TreeOut::Changed => app.mark_tree(),
+        // The caller reads them (`tree`).
+        TreeOut::Picked(_) | TreeOut::Unused | TreeOut::Filter(_) => {}
     }
 }
 

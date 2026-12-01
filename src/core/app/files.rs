@@ -201,7 +201,7 @@ impl App {
         // The same holds when the worktree of the session came with this look (FILES-38).
         if (changed.follow || changed.worktree) && self.docs.files.watch(&self.named_paths()) {
             changed.follow = false;
-            self.docs.files.follow_at_look();
+            super::tree::tree(self, crate::app::TreeMsg::FollowAtLook);
             self.look_now();
             if std::mem::take(&mut changed.worktree) && self.state.tree {
                 self.scan_tree();
@@ -243,7 +243,7 @@ impl App {
     pub(crate) fn structure_loaded(&mut self, now: crate::docs::disk::StructureNow) {
         let (saved, all) = (self.state.tree_view.clone(), self.state.tree_all);
         self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Structure { now: Box::new(now), saved, all }));
-        self.docs.files.scan_again();
+        super::tree::tree(self, crate::app::TreeMsg::ScanAgain);
     }
 
     /// The steps that follow the state and the time, after a message (`App::after`).

@@ -108,9 +108,7 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::StructureLoaded(now) => app.structure_loaded(*now),
         Msg::FilesMarked(changed) => app.docs.files.mark_changed(changed),
         Msg::TreeScanned(answer) => {
-            if app.docs.files.tree_scanned(*answer, app.now.instant) {
-                app.mark_tree();
-            }
+            super::tree::tree(app, crate::app::TreeMsg::Scanned { answer, now: app.now.instant });
         }
         Msg::FileDone { op, result } => app.file_done(op, result),
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),

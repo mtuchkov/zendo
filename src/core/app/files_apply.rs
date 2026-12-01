@@ -14,6 +14,7 @@ impl App {
                 // A move by words counts as work where the read keys move (`read.rs`).
                 crate::core::docs::Out::Reader(_) => {}
                 crate::core::docs::Out::Find(out) => super::find::find_said(self, out),
+                crate::core::docs::Out::Tree(out) => super::tree::tree_said(self, &out),
             }
         }
     }
@@ -103,7 +104,7 @@ fn file_deleted(app: &mut App, key: String) {
 fn file_made(app: &mut App, path: PathBuf) {
     app.scan_tree();
     let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
-    app.docs.files.reveal(&rel);
+    super::tree::tree(app, crate::app::TreeMsg::Reveal(rel.clone()));
     app.open_file(path);
     app.focus = Focus::Note;
     app.start_write(false);
@@ -123,7 +124,7 @@ fn file_moved(app: &mut App, old: &Path, target: &Path, done: &str) {
     // Show the file under its new name, also when a name filter found it.
     app.docs.files.close_filter();
     let new_rel = target.strip_prefix(&app.cfg.root).unwrap_or(target).to_path_buf();
-    app.docs.files.reveal(&new_rel);
+    super::tree::tree(app, crate::app::TreeMsg::Reveal(new_rel.clone()));
     app.flash(format!("{done} to {}", app.rel(target)));
 }
 
@@ -186,7 +187,7 @@ fn files_said(app: &mut App, effect: Effect) {
         Effect::MadeFolder(path) => {
             app.scan_tree();
             let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
-            app.docs.files.reveal(&rel);
+            super::tree::tree(app, crate::app::TreeMsg::Reveal(rel.clone()));
             app.flash(format!("made {}/ · the text view shows it", rel.display()));
         }
     }
