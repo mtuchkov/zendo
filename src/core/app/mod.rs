@@ -105,7 +105,7 @@ pub use new::Saved;
 pub(crate) use new::NOTES as WAITS_FOR_NOTES;
 pub use files_state::new::new_text;
 pub use files_state::tree_keys::{FilterKey, Picked};
-pub use find::{Find, FindItem, FindMode};
+pub use find::{Find, FindItem, FindMode, FindMsg, FindOut};
 pub use float::Float;
 pub use fonts::FontTip;
 pub use chat_pane::ChatPane;

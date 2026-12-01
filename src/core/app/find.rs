@@ -1,11 +1,15 @@
 //! Find (find.md, find-modes.md, find-background.md, find-regex.md): the panel, its modes and keys;
 //! the worker searches off the UI thread (ADR 0017), and `find_list.rs` makes the lists.
 use super::*;
-use crate::docs::grep::{self, Ask, Hit, Out};
+use crate::docs::grep::{self, Hit, Out};
 pub use find_list::FindMode;
 
 #[path = "find_list.rs"]
 mod find_list;
+
+#[path = "find_msg.rs"]
+mod find_msg;
+pub use find_msg::{Msg as FindMsg, Out as FindOut};
 
 /// The most recent files that zendo keeps for a repository.
 pub(crate) const RECENT: usize = 50;
@@ -102,78 +106,36 @@ impl App {
         self.agent_msg(crate::core::agent::Msg::Hold(crate::core::hold::Msg::Leave));
         let view = self.agent.cli.view;
         self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
-        let f = &mut self.docs.files.find;
-        f.back = Some((self.focus, view));
-        f.query.set(&seed);
-        f.mode = FindMode::Docs;
-        (f.files, f.hits) = (None, Vec::new());
-        f.forget_meta();
         let roots: Vec<PathBuf> = std::iter::once(self.cfg.root.clone()).chain(self.repo_notes_outside()).collect();
-        self.out.push(Cmd::Find(FindCmd::Walk(roots)));
-        self.docs.files.find.id_patterns = id_patterns(self);
+        let patterns = id_patterns(self);
         self.overlays.open(Overlay::Find);
-        self.run_find();
+        self.docs_msg(crate::core::docs::Msg::Find(FindMsg::Open { seed, back: (self.focus, view), patterns, roots }));
     }
 
     /// `esc`: the screen as it was under the panel (FIND-12).
     pub(crate) fn close_find(&mut self) {
-        let (focus, view) = self.docs.files.find.back.take().unwrap_or((self.focus, None));
-        self.focus = focus;
-        self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(view)));
-        self.overlays.close(Overlay::Find);
-        let f = &mut self.docs.files.find;
-        f.seq += 1;
-        (f.files, f.hits, f.items, f.running) = (None, Vec::new(), Vec::new(), false);
-        f.forget_meta();
-        let stop = Cmd::Find(FindCmd::Stop { seq: f.seq });
-        self.out.push(stop);
-        self.load_preview();
+        self.docs_msg(crate::core::docs::Msg::Find(FindMsg::Close));
     }
 
     /// A key in the find panel: the keys of `[list]`, then the field; `esc` is fixed (PANES-48).
     pub(crate) fn key_find(&mut self, k: KeyEvent) {
-        match (k.code, self.keys.get::<crate::keys::ListAct>(&k)) {
-            (KeyCode::Esc, _) => self.close_find(),
-            (_, Some(crate::keys::ListAct::Open)) => find_enter(self),
-            (_, Some(crate::keys::ListAct::Down)) => find_move(self, true),
-            (_, Some(crate::keys::ListAct::Up)) => find_move(self, false),
-            (_, Some(crate::keys::ListAct::NextMode)) => find_mode(self, false),
-            (_, Some(crate::keys::ListAct::PrevMode)) => find_mode(self, true),
-            (_, Some(crate::keys::ListAct::Regex)) => self.toggle_find_regex(),
-            _ => {
-                if self.field_key(&k, |a| Some(&mut a.docs.files.find.query)) == Some(true) {
-                    self.run_find();
-                }
-            }
-        }
+        let msg = match (k.code, self.keys.get::<crate::keys::ListAct>(&k)) {
+            (KeyCode::Esc, _) => FindMsg::Close,
+            (_, Some(crate::keys::ListAct::Open)) => return find_enter(self),
+            (_, Some(crate::keys::ListAct::Down)) => FindMsg::Move { down: true },
+            (_, Some(crate::keys::ListAct::Up)) => FindMsg::Move { down: false },
+            (_, Some(crate::keys::ListAct::NextMode)) => FindMsg::Mode { back: false },
+            (_, Some(crate::keys::ListAct::PrevMode)) => FindMsg::Mode { back: true },
+            (_, Some(crate::keys::ListAct::Regex)) => FindMsg::Regex,
+            _ if self.field_key(&k, |a| Some(&mut a.docs.files.find.query)) == Some(true) => FindMsg::Run,
+            _ => return,
+        };
+        self.docs_msg(crate::core::docs::Msg::Find(msg));
     }
 
     /// `[.*]` or `alt-r`: the regular expression on or off (FIND-44).
     pub fn toggle_find_regex(&mut self) {
-        self.docs.files.find.regex = !self.docs.files.find.regex;
-        self.run_find();
-    }
-
-    /// The query changed: the search by path now, the search in the text on the worker (FIND-37).
-    pub(crate) fn run_find(&mut self) {
-        let ask = find_ask(self);
-        let f = &mut self.docs.files.find;
-        f.bad_regex = matches!(&ask, Some(Ask::Text { query, regex: true }) if regex::Regex::new(query).is_err());
-        if f.bad_regex {
-            // FIND-46: the list keeps the results of the last valid query.
-            return;
-        }
-        f.seq += 1;
-        f.hits.clear();
-        f.mark = ask.as_ref().and_then(Ask::mark);
-        f.running = ask.is_some();
-        let seq = f.seq;
-        f.sel = 0;
-        self.out.push(Cmd::Find(match ask {
-            Some(ask) => FindCmd::Search { seq, ask },
-            None => FindCmd::Stop { seq },
-        }));
-        self.make_find_list();
+        self.docs_msg(crate::core::docs::Msg::Find(FindMsg::Regex));
     }
 
     /// After a key or a tick: the file in the note pane is the most recent file, unless the float,
@@ -182,10 +144,7 @@ impl App {
         let shows = !self.picker.open && self.docs.writer.float().is_none() && self.focus != Focus::Tree && self.agent.cli.view.is_none();
         let Some(path) = self.docs.files.current().cloned().filter(|_| shows) else { return };
         self.track_session_doc(&path);
-        if self.docs.files.find.seen.as_ref() != Some(&path) {
-            self.docs.files.find.seen = Some(path.clone());
-            self.add_recent(&path);
-        }
+        self.docs_msg(crate::core::docs::Msg::Find(FindMsg::Seen(path)));
     }
 
     /// The file is the most recent one, and the state keeps it (FIND-4).
@@ -206,25 +165,28 @@ impl App {
     }
 }
 
+/// What the find panel tells the root: commands for the worker, the list and the preview, the
+/// screen under it, the most recent file.
+pub(crate) fn find_said(app: &mut App, out: FindOut) {
+    match out {
+        FindOut::Cmd(cmd) => app.out.push(Cmd::Find(cmd)),
+        FindOut::List => app.make_find_list(),
+        FindOut::Preview => app.load_preview(),
+        FindOut::Back { focus, view } => {
+            app.focus = focus.unwrap_or(app.focus);
+            app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(view)));
+            app.overlays.close(Overlay::Find);
+        }
+        FindOut::Recent(path) => app.add_recent(&path),
+    }
+}
+
 /// The forms of a requirement ID: the `tag_patterns` of `project-structure.toml` that compile,
 /// or the default when none is left (FIND-34, FIND-35).
 fn id_patterns(app: &App) -> Vec<regex::Regex> {
     let set = app.docs.files.structure().and_then(|s| s.project.tag_patterns.clone());
     let ok: Vec<regex::Regex> = set.into_iter().flatten().filter_map(|p| regex::Regex::new(&p).ok()).collect();
-    if ok.is_empty() { vec![regex::Regex::new(grep::DEFAULT_ID).expect("the default compiles")] } else { ok }
-}
-
-/// `tab`, `shift-tab`: the next or the previous mode; the query stays (FIND-21, FIND-24).
-fn find_mode(app: &mut App, back: bool) {
-    app.docs.files.find.mode = app.docs.files.find.mode.step(back);
-    app.docs.files.find.sel = 0;
-    app.make_find_list();
-}
-
-fn find_move(app: &mut App, down: bool) {
-    let last = app.docs.files.find.items.len().saturating_sub(1);
-    app.docs.files.find.sel = if down { (app.docs.files.find.sel + 1).min(last) } else { app.docs.files.find.sel.saturating_sub(1) };
-    app.load_preview();
+    if ok.is_empty() { find_msg::default_ids() } else { ok }
 }
 
 /// `enter`: open the selected file in the note pane at the line of the match (FIND-11); after
@@ -251,24 +213,4 @@ fn find_enter(app: &mut App) {
         app.when_open(Place::Line(line));
     }
     app.track_recent();
-}
-
-/// What the worker looks for: nothing for an empty query and for `?` (FIND-41).
-fn find_ask(app: &App) -> Option<Ask> {
-    let q = app.docs.files.find.query.trim();
-    // A query across lines is text, also when it starts with `#` or `?` (FIND-20).
-    if q.contains(crate::docs::search::NEW_LINE) {
-        return Some(Ask::Lines(q.to_string()));
-    }
-    match q.chars().next()? {
-        '?' => None,
-        '#' => {
-            let w = q[1..].trim().to_string();
-            // The patterns that the whole word matches: the word has the form of their IDs.
-            let whole = |p: &&regex::Regex| p.find(&w).is_some_and(|m| m.start() == 0 && m.end() == w.len());
-            let patterns: Vec<regex::Regex> = app.docs.files.find.id_patterns.iter().filter(whole).cloned().collect();
-            (!w.is_empty()).then(|| if patterns.is_empty() { Ask::Tag(w.clone()) } else { Ask::Id { word: w.clone(), patterns } })
-        }
-        _ => Some(Ask::Text { query: q.to_string(), regex: app.docs.files.find.regex }),
-    }
 }

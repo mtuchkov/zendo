@@ -227,7 +227,7 @@ impl App {
         }
         if changed.absent && self.overlays.has(Overlay::Find) {
             // A recent file that is gone does not show (FIND-7).
-            self.run_find();
+            self.docs_msg(crate::core::docs::Msg::Find(crate::app::FindMsg::Run));
         }
         if changed.structure {
             self.load_structure();

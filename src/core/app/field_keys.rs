@@ -52,7 +52,7 @@ impl App {
         let Some(f) = field_now(self) else { return false };
         f.paste(text);
         match super::overlays::active(self) {
-            super::overlays::Panel::Overlay(Overlay::Find) => self.run_find(),
+            super::overlays::Panel::Overlay(Overlay::Find) => self.docs_msg(crate::core::docs::Msg::Find(crate::app::FindMsg::Run)),
             super::overlays::Panel::Overlay(_) => {}
             super::overlays::Panel::Pane(_) => self.docs.files.filter_changed(),
         }

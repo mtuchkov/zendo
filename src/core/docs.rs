@@ -27,6 +27,7 @@ pub enum Msg {
     Files(crate::app::FilesMsg),
     Editor(crate::core::editor::Msg),
     Reader(crate::core::reader::Msg),
+    Find(crate::app::FindMsg),
 }
 
 /// What the docs group tells the root.
@@ -36,6 +37,7 @@ pub enum Out {
     Files(crate::app::Effect),
     Editor(crate::core::editor::Out),
     Reader(crate::core::reader::Out),
+    Find(crate::app::FindOut),
 }
 
 impl Docs {
@@ -43,6 +45,7 @@ impl Docs {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             Msg::Files(msg) => self.files.update(msg).into_iter().map(Out::Files).collect(),
+            Msg::Find(msg) => self.files.find_mut().update(msg).into_iter().map(Out::Find).collect(),
             Msg::Reader(msg) => crate::core::reader::update(&mut self.writer, msg).into_iter().map(Out::Reader).collect(),
             Msg::Editor(msg) => crate::core::editor::update(&mut self.writer, msg).into_iter().map(Out::Editor).collect(),
         }

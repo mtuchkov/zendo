@@ -13,6 +13,7 @@ impl App {
                 crate::core::docs::Out::Editor(_) => {}
                 // A move by words counts as work where the read keys move (`read.rs`).
                 crate::core::docs::Out::Reader(_) => {}
+                crate::core::docs::Out::Find(out) => super::find::find_said(self, out),
             }
         }
     }

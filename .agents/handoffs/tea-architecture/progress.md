@@ -1193,3 +1193,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   forgets the session when the job ends; S10-32 fixed (`agent_said`: a transcript key does the
   other outs too); S10-33..36 tests. S10-30 (two components on `Terminals`) proposed as no change
   needed: one model with two concerns, as the composer has the chat input and the chip window.
+- 2026-12-02 S11 step 5: the find panel as a component: `src/core/app/find_msg.rs` (`Find::update`:
+  `Open`, `Close`, `Mode`, `Move`, `Regex`, `Run`, `Seen`; `Out { Cmd, List, Preview, Back,
+  Recent }`), through `docs::Msg::Find`; `find_said` does the outs (the list and the preview are
+  made by the root from the documents). `run_find` goes. Tests
+  `the_find_panel_runs_by_its_messages`, `the_find_panel_steps_and_tracks_the_recent_file`.
+  `app_methods` 317. Still direct: `make_find_list` and `load_preview` write the items, the counts
+  and the preview of the model; `found` and `find_meta_read` take the answers of the worker.
