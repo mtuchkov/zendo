@@ -105,7 +105,7 @@ pub async fn run(
             continue;
         }
         // The sources follow the subscriptions of the model as it is now (SUB-2).
-        executor.subscribe(&app.subscriptions());
+        executor.subscribe(&crate::app::subscriptions(app));
         // The time of the next timed change of the model; two timer messages are never closer
         // than `TIMER_GAP`.
         let wake = app.next_wake().map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));

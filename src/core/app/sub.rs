@@ -25,14 +25,12 @@ pub enum Sub {
     Tree(crate::docs::tree::Scan),
 }
 
-impl App {
-    /// What the core listens to now.
-    pub fn subscriptions(&self) -> Vec<Sub> {
-        let disk = Sub::Disk(self.look(self.branch_paths()));
-        let screens = self.agent.cli.shown().map(Sub::Pty);
-        let tree = self.docs.files.tree_watched().filter(|_| self.state.tree).cloned().map(Sub::Tree);
-        std::iter::once(disk).chain(self.background_sub()).chain(self.board_sub()).chain(tree).chain(screens).collect()
-    }
+/// What the core listens to now.
+pub fn subscriptions(app: &App) -> Vec<Sub> {
+    let disk = Sub::Disk(app.look(app.branch_paths()));
+    let screens = app.agent.cli.shown().map(Sub::Pty);
+    let tree = app.docs.files.tree_watched().filter(|_| app.state.tree).cloned().map(Sub::Tree);
+    std::iter::once(disk).chain(app.background_sub()).chain(app.board_sub()).chain(tree).chain(screens).collect()
 }
 
 

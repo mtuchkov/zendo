@@ -14,6 +14,7 @@ pub(crate) use cmd::save_state;
 mod msg;
 mod step;
 mod sub;
+pub use sub::subscriptions;
 mod wake;
 mod chat_keys;
 mod chat_pane;
