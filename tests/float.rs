@@ -491,3 +491,30 @@ async fn a_click_on_a_key_of_the_help_in_the_float_makes_a_button() {
     assert!(a.rekey.button().is_some(), "the first click on a key of the help makes a button");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// REKEY-1, MOUSE-1, VIEW-12: the key float that a key of the help in the float opens shows over
+// the float, and its buttons take the mouse.
+#[tokio::test]
+async fn the_key_float_shows_over_the_float() {
+    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    let root = repo("float-key-float", &files());
+    let mut a = app(&root);
+    a.send(zendo::app::Msg::Resize { width: 120, height: 40 });
+    a.open_file(root.join(NOTE));
+    alt(&mut a, 'n');
+    key(&mut a, KeyCode::F(1));
+    draw(&mut a, 120, 40);
+    let key_at = a.screen().key_targets().into_iter().rev().map(|(area, _)| area).find(|area| area.y > 2 && area.y < 37).expect("a key of the help");
+    for _ in 0..2 {
+        for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+            a.on_mouse(MouseEvent { kind, column: key_at.x, row: key_at.y, modifiers: KeyModifiers::NONE });
+        }
+        draw(&mut a, 120, 40);
+    }
+    assert!(a.rekey.float().is_some(), "two clicks on the key open the key float");
+    let screen = draw(&mut a, 120, 40).join("\n");
+    let buttons = a.screen().key_float_buttons();
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(screen.contains("change a key"), "the key float shows:\n{screen}");
+    assert!(!buttons.is_empty(), "its buttons take the mouse");
+}

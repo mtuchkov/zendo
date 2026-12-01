@@ -61,6 +61,11 @@ impl Screen<'_> {
         self.0.places(|t| if let Target::Key(key) = t { Some(*key) } else { None })
     }
 
+    /// The buttons of the key float.
+    pub fn key_float_buttons(&self) -> Vec<(Rect, crate::app::rekey::FloatButton)> {
+        self.0.places(|t| if let Target::KeyFloat(button) = t { Some(*button) } else { None })
+    }
+
     /// The chips of the chat input, with their labels.
     pub fn chip_rects(&self) -> Vec<(Rect, String)> {
         self.0.places(|t| if let Target::Chip(label) = t { Some(label.clone()) } else { None })

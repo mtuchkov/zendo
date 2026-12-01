@@ -694,3 +694,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `App::fit` after the float swap, `fr.float` kept after `cover` in the float; heavy results
   (over 64 KB of input) beside the generations of the cache, the last four. The stage 2 report is
   `completed`. Wait for the critic.
+- 2026-11-30 Second re-check of stage 4: B-1, F-1, F-2, F-3 accepted. New F-4: the key float and
+  the tips were drawn behind the float. Fix: `ui::draw_over` draws the music question, the tips
+  and the key float after the float. `Screen::key_float_buttons` for tests. Waits for the critic.

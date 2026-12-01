@@ -196,7 +196,7 @@ pub(crate) fn draw_external_question(f: &mut Frame, app: &App, fr: &mut Cache, t
 
 /// The question of the first start, over the screen while the music plays: keep the lofi music on
 /// at each start, or turn it off (LOFI-12). Its two answers take a click.
-fn draw_music_question(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+pub(crate) fn draw_music_question(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let text = "zendo plays calm lofi music that it makes itself. Keep it on at each start? The [music] button and alt-m stop and start it any time.";
     fr.music_answers = app.music.asking.then(|| question(f, t, area, " lofi music ", text, ("[ keep on · y ]", "[ turn off · n ]"))).flatten();
 }

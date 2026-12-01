@@ -82,10 +82,16 @@ pub fn draw(f: &mut Frame, app: &App) -> Cache {
     fr
 }
 
-/// The float with a new note, over the screen behind it that `draw` drew.
+/// The float with a new note, over the screen behind it that `draw` drew. The dialogs of the
+/// whole screen (the music question, the tips, the key float) come over the float too, with
+/// their buttons (VIEW-12).
 pub fn draw_over(f: &mut Frame, app: &App, behind: Cache) -> Cache {
     let mut fr = behind;
     draw_float(f, app, &mut fr);
+    let (t, area) = (*app.theme(), f.area());
+    overlays::draw_music_question(f, app, &mut fr, &t, area);
+    tips::draw_tips(f, app, &mut fr, &t, area);
+    rekey::draw_key_float(f, app, &mut fr, &t, area);
     fr
 }
 

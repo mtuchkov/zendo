@@ -34,10 +34,11 @@ rename while a float is open, clippy and the full suite.
 | S4-2 | medium | `src/app/mouse.rs:34`, `src/ui/float.rs:16`, `src/ui/mod.rs:131` | A click on the help or on the float reached the session buttons, the tree rows and the panes under it (before the stage too). | MOUSE-1, MOUSE-4, MOUSE-5 | fixed |
 | S4-3 | medium | `src/ui/find.rs:32` | With the find panel open, a terminal of 9 rows or less stopped zendo with a panic (before the stage too). | LAYOUT-1 | fixed |
 | S4-4 | low | `src/app/fit.rs:12` | `App::draw` writes the time into the model and swaps the state of the float during the draw. | VIEW-1 | skipped |
-| B-1  | low | `src/app/files_ops.rs:104`, `src/app/files_apply.rs:66` | A save between the move of a rename and its answer wrote to the old name, and a second file came. | FILES-13 | |
-| F-1  | medium | `src/app/files_apply.rs:14` (at f878d41) | The first fix of B-1 moved the editor before the answer: a save before the refusal of a rename onto a name that a file has went to that file, was refused, and the text was lost. | FILES-13, WRITE-3 | |
-| F-2  | low | `src/app/fit.rs:66`, `src/ui/frame.rs:100` (at f878d41) | With the help over the float, a click on a key of the help made no button: the fit of the screen behind dropped it, and `cover` dropped the float element. | REKEY-1, MOUSE-1 | |
-| F-3  | low | `src/ui/memo.rs:30` (at f878d41) | An input of more than half the weight of a generation turned both generations over in each frame: the messages of the transcript were rendered again each time. | VIEW-6 | |
+| B-1  | low | `src/app/files_ops.rs:104`, `src/app/files_apply.rs:66` | A save between the move of a rename and its answer wrote to the old name, and a second file came. | FILES-13 | fixed |
+| F-1  | medium | `src/app/files_apply.rs:14` (at f878d41) | The first fix of B-1 moved the editor before the answer: a save before the refusal of a rename onto a name that a file has went to that file, was refused, and the text was lost. | FILES-13, WRITE-3 | fixed |
+| F-2  | low | `src/app/fit.rs:66`, `src/ui/frame.rs:100` (at f878d41) | With the help over the float, a click on a key of the help made no button: the fit of the screen behind dropped it, and `cover` dropped the float element. | REKEY-1, MOUSE-1 | fixed |
+| F-3  | low | `src/ui/memo.rs:30` (at f878d41) | An input of more than half the weight of a generation turned both generations over in each frame: the messages of the transcript were rendered again each time. | VIEW-6 | fixed |
+| F-4  | medium | `src/ui/mod.rs:141` (at 3367f21) | The key float that a key of the help in the float opens was drawn behind the float: the user did not see it, and it took the next key; the tip menu had the same place. | REKEY-1, MOUSE-1, VIEW-12 | |
 
 ### S4-1: the cache of the view has no size limit
 
@@ -78,6 +79,10 @@ float element after `cover`.
 
 Suggested fix: keep heavy results apart from the generations.
 
+### F-4: the key float is behind the float
+
+Suggested fix: draw the dialogs of the whole screen after the float, with their buttons.
+
 ## Fixes
 
 - S4-1: each result of the cache has the weight of its input; a generation ends at 256 KB of
@@ -101,6 +106,8 @@ Suggested fix: keep heavy results apart from the generations.
   `app::files_apply::tests::the_runtime_forgets_a_move_when_the_model_follows_it`.
 - F-2: `rekey.follow` runs in `App::fit` after the float swap, with the state in front; the help in
   the float keeps `fr.float` after `cover`. Test: `tests/float.rs::a_click_on_a_key_of_the_help_in_the_float_makes_a_button`.
+- F-4: `ui::draw_over` draws the music question, the tips and the key float after the float.
+  Test: `tests/float.rs::the_key_float_shows_over_the_float`.
 - F-3: a result of an input of more than 64 KB is kept apart from the generations, the last four
   of them. Test: `ui::memo::tests::a_large_document_does_not_push_the_messages_out`.
 
@@ -116,12 +123,16 @@ Suggested fix: keep heavy results apart from the generations.
 | B-1 | f878d41 | the critic of the review | rejected | the race is closed, and a refused rename loses the text (F-1) |
 | S4-4 skip | - | the critic of the review | accepted | `update` sets the time again first; stage 5 has the plan |
 | R-13 (stage 2) | aa04d1e | the critic of the review | accepted | no start leaves "Reading the notes…" on the screen |
-| B-1, F-1, F-2, F-3 | the commit "close the re-check of the stage 4 review" | | | waits for the critic |
+| B-1 | 3367f21 | the critic of the review | accepted | one file under the new name; two renames before the first answer leave only the last name |
+| F-1 | 3367f21 | the critic of the review | accepted | the text is saved in the old file after the refusal, and the other file keeps its text |
+| F-2 | 3367f21 | the critic of the review | accepted | the first click makes a button, the second opens the key float; found F-4 |
+| F-3 | 3367f21 | the critic of the review | accepted | its two tests pass; five heavy results in each frame still all miss, with no cost seen in the program (not proven) |
+| F-4 | the commit "draw the dialogs of the screen over the float" | | | waits for the critic |
 
 ## Checks run
 
 - `cargo clippy --all-targets -- -D warnings`: no warning.
-- `cargo nextest run`: 1,367 tests passed after the second fixes; `cargo test --doc` passed.
+- `cargo nextest run`: 1,368 tests passed after the fix of F-4; `cargo test --doc` passed.
 
 ## Follow-up
 
