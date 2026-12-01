@@ -3,31 +3,29 @@
 use super::*;
 use crate::keys::TranscriptAct;
 
-impl App {
-    /// The keys of the transcript.
-    pub(crate) fn key_transcript(&mut self, act: Option<TranscriptAct>) {
-        let page = self.view_height().saturating_sub(3).max(1) as isize;
-        let Some(act) = act else { return };
-        // `bottom` takes the new rows into the frozen transcript (PANES-54).
-        if act == TranscriptAct::Bottom {
-            return self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::End)));
+/// The keys of the transcript.
+pub(crate) fn key_transcript(app: &mut App, act: Option<TranscriptAct>) {
+    let page = app.view_height().saturating_sub(3).max(1) as isize;
+    let Some(act) = act else { return };
+    // `bottom` takes the new rows into the frozen transcript (PANES-54).
+    if act == TranscriptAct::Bottom {
+        return app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::End)));
+    }
+    let key = crate::core::agent::Msg::View(crate::app::ViewMsg::Key { act: act.name(), page, now: app.now.instant });
+    let outs = app.agent.update(key, app.now.instant);
+    let unused = outs.iter().any(|o| matches!(o, crate::core::agent::Out::View(crate::app::ViewOut::Unused)));
+    crate::core::app::agent_said(app, outs);
+    if !unused {
+        return;
+    }
+    match act {
+        TranscriptAct::Copy => copy_transcript(app),
+        TranscriptAct::AddToChat if app.step_to_chat() => {}
+        TranscriptAct::AddToChat => transcript_to_chat(app),
+        TranscriptAct::OpenStep => {
+            app.toggle_step();
         }
-        let key = crate::core::agent::Msg::View(crate::app::ViewMsg::Key { act: act.name(), page, now: self.now.instant });
-        let outs = self.agent.update(key, self.now.instant);
-        let unused = outs.iter().any(|o| matches!(o, crate::core::agent::Out::View(crate::app::ViewOut::Unused)));
-        crate::core::app::agent_said(self, outs);
-        if !unused {
-            return;
-        }
-        match act {
-            TranscriptAct::Copy => copy_transcript(self),
-            TranscriptAct::AddToChat if self.step_to_chat() => {}
-            TranscriptAct::AddToChat => transcript_to_chat(self),
-            TranscriptAct::OpenStep => {
-                self.toggle_step();
-            }
-            _ => {}
-        }
+        _ => {}
     }
 }
 

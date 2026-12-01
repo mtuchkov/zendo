@@ -77,6 +77,7 @@ mod threads;
 mod chat_view;
 mod transcript;
 mod transcript_keys;
+pub(crate) use transcript_keys::key_transcript;
 mod transcript_mouse;
 mod tree;
 mod undo;
