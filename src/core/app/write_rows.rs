@@ -77,25 +77,23 @@ pub fn cursor_span(spans: &[RowSpan], pos: (usize, usize)) -> Option<usize> {
     spans.iter().rposition(|s| s.chars.first().map_or(s.end, |c| c.0) <= pos).or((!spans.is_empty()).then_some(0))
 }
 
-impl App {
-    /// Up or down by rows on the screen, as write mode shows them; the editor's own rows when the
-    /// screen has none yet.
-    pub(crate) fn write_vertical(&mut self, delta: isize) {
-        use crate::core::editor::Msg as Edit;
-        let plan = self.written();
-        let (spans, width) = (&plan.shown.spans, usize::from(plan.col.width));
-        let e = self.docs.writer.editor();
-        let msg = match cursor_span(spans, (e.row, e.col)) {
-            None => Edit::Vertical { delta, width },
-            Some(k) => {
-                let want_x = e.want_x.unwrap_or_else(|| spans[k].x_of((e.row, e.col)));
-                let target = (k as isize + delta).clamp(0, spans.len() as isize - 1) as usize;
-                let (row, col) = spans[target].at_x(want_x);
-                Edit::Place { row, col, want_x }
-            }
-        };
-        self.docs_msg(crate::core::docs::Msg::Editor(msg));
-    }
+/// Up or down by rows on the screen, as write mode shows them; the editor's own rows when the
+/// screen has none yet.
+pub(crate) fn write_vertical(app: &mut App, delta: isize) {
+    use crate::core::editor::Msg as Edit;
+    let plan = app.written();
+    let (spans, width) = (&plan.shown.spans, usize::from(plan.col.width));
+    let e = app.docs.writer.editor();
+    let msg = match cursor_span(spans, (e.row, e.col)) {
+        None => Edit::Vertical { delta, width },
+        Some(k) => {
+            let want_x = e.want_x.unwrap_or_else(|| spans[k].x_of((e.row, e.col)));
+            let target = (k as isize + delta).clamp(0, spans.len() as isize - 1) as usize;
+            let (row, col) = spans[target].at_x(want_x);
+            Edit::Place { row, col, want_x }
+        }
+    };
+    app.docs_msg(crate::core::docs::Msg::Editor(msg));
 }
 
 

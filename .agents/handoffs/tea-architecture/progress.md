@@ -1366,3 +1366,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `app_methods` 306.
 - 2026-12-02 S12 step 1: the callers name the module of each free function (`crate::app::held::play_held`);
   the re-exports of the first nine files go: `app/mod.rs` stays under 300 lines.
+- 2026-12-02 S12 step 1: the methods of `write_rows.rs` are free functions (`write_vertical`);
+  `app_methods` 305.

@@ -48,7 +48,7 @@ impl App {
         let rows = [(WriteAct::Up, -1), (WriteAct::Down, 1), (WriteAct::PageUp, -page), (WriteAct::PageDown, page)];
         if let Some((_, delta)) = rows.iter().find(|(act, _)| *act == a) {
             edit(self, Edit::Unselect);
-            self.write_vertical(*delta);
+            crate::app::write_rows::write_vertical(self, *delta);
             return Some(false);
         }
         let prose = !self.docs.writer.file().is_some_and(crate::text::code::is_code);
@@ -71,7 +71,7 @@ impl App {
             WriteAct::SelectUp | WriteAct::SelectDown => {
                 let e = self.docs.writer.editor();
                 let anchor = e.anchor.unwrap_or((e.row, e.col));
-                self.write_vertical(if a == WriteAct::SelectUp { -1 } else { 1 });
+                crate::app::write_rows::write_vertical(self, if a == WriteAct::SelectUp { -1 } else { 1 });
                 edit(self, Edit::Anchor(anchor));
                 return Some(false);
             }
