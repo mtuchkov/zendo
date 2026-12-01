@@ -97,7 +97,7 @@ impl App {
         if self.docs.writer.float().is_none() {
             crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Files(crate::app::FilesMsg::Saved { path, body, at: self.now.local }));
         }
-        self.mark_edited();
+        crate::agent::work::mark_edited(self);
     }
 
     /// Ask for the write of `body` to the document `path`. The list of the documents has the
@@ -230,7 +230,7 @@ impl App {
         }
         if changed.notes {
             self.reload();
-            self.mark_tree();
+            crate::agent::work::mark_tree(self);
         }
     }
 
@@ -248,9 +248,9 @@ impl App {
         self.peek_tick();
         if self.state.tree && self.docs.files.tree_stale() {
             self.scan_tree();
-            self.mark_tree();
+            crate::agent::work::mark_tree(self);
         }
-        self.sync_visit();
+        crate::agent::work::sync_visit(self);
         crate::app::find::track_recent(self);
         crate::app::worktree::worktree_recap_tick(self);
         crate::agent::work::names::api_tick(self);

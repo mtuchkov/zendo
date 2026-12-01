@@ -6,14 +6,14 @@ use crate::keys::ReadAct;
 pub fn move_cursor(app: &mut App, by: isize) {
     let rows = crate::app::fit::shown(app);
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::MoveRows { rows, by }));
-    app.interact(1);
+    crate::agent::work::interact(app, 1);
 }
 
 /// Move the read cursor by chars, across rows.
 pub(crate) fn move_col(app: &mut App, by: isize) {
     let rows = crate::app::fit::shown(app);
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::MoveCol { rows, right: by > 0 }));
-    app.interact(1);
+    crate::agent::work::interact(app, 1);
 }
 
 pub(crate) fn key_read(app: &mut App, act: Option<ReadAct>) {
@@ -44,7 +44,7 @@ pub(crate) fn move_word(app: &mut App, right: bool) {
     let rows = crate::app::fit::shown(app);
     let outs = app.docs.update(crate::core::docs::Msg::Reader(crate::core::reader::Msg::MoveWord { rows, right }));
     let steps = outs.iter().map(|out| if let crate::core::docs::Out::Reader(crate::core::reader::Out::Steps(n)) = out { *n } else { 0 }).sum();
-    app.interact(steps);
+    crate::agent::work::interact(app, steps);
 }
 
 fn read_action(app: &mut App, act: ReadAct, page: isize) {
@@ -60,7 +60,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Chat => app.toggle_chat(),
         ReadAct::Theme => crate::app::modes::picker_msg(app, crate::core::picker::Msg::Open),
         ReadAct::Help => crate::app::input::open_help(app, crate::keys::Pane::Read),
-        ReadAct::Delta => app.toggle_delta(),
+        ReadAct::Delta => crate::agent::work::toggle_delta(app),
         ReadAct::Tree => crate::app::tree::toggle_tree(app),
         ReadAct::Upgrade => crate::app::upgrade::version_msg(app, crate::core::version::Msg::Upgrade),
         ReadAct::Recap => crate::agent::work::recap::recap_now(app),

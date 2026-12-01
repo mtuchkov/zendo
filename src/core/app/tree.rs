@@ -8,7 +8,7 @@ pub fn toggle_tree(app: &mut App) {
     if app.state.tree {
         apply_tree_view(app);
         app.scan_tree();
-        app.mark_tree();
+        crate::agent::work::mark_tree(app);
         follow_open_file(app);
         app.focus = Focus::Tree;
     } else if app.focus == Focus::Tree {
@@ -87,7 +87,7 @@ pub(crate) fn key_tree(app: &mut App, act: Option<TreeKey>) {
         TreeKey::AddToChat => attach_tree_file(app),
         // FILES-69: `n` writes a new note in the Notes view.
         TreeKey::NewNote if app.docs.files.tree().view == crate::docs::tree::View::Notes => crate::app::float::open_float(app),
-        TreeKey::Delta => app.toggle_delta(),
+        TreeKey::Delta => crate::agent::work::toggle_delta(app),
         TreeKey::Chat => app.toggle_chat(),
         _ => {}
     }
@@ -138,7 +138,7 @@ pub(crate) fn tree_said(app: &mut App, out: &TreeOut) {
             app.state.tree_view = (*name).to_string();
             crate::app::cmd::save_state(app);
         }
-        TreeOut::Changed => app.mark_tree(),
+        TreeOut::Changed => crate::agent::work::mark_tree(app),
         // The caller reads them (`tree`).
         TreeOut::Picked(_) | TreeOut::Unused | TreeOut::Filter(_) => {}
     }

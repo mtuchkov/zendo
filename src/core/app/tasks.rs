@@ -14,7 +14,7 @@ pub(crate) fn click_task(app: &mut App, dy: usize, dx: usize) -> bool {
     if !under.is_some_and(|c| c == crate::text::markdown::TASK_OPEN || c == crate::text::markdown::TASK_DONE) {
         return false;
     }
-    let (Some(path), Some(text)) = (app.docs.files.current().cloned(), app.note_text()) else { return false };
+    let (Some(path), Some(text)) = (app.docs.files.current().cloned(), crate::agent::work::note_text(app)) else { return false };
     let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
     let shown = crate::app::fit::shown(app);
     let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());

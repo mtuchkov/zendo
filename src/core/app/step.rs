@@ -47,7 +47,7 @@ pub fn take_out(app: &mut App) -> Vec<Cmd> {
     app.clip_out();
     app.look_for_new_paths();
     crate::app::at_keys::ask_folders(app);
-    app.ask_delta_head();
+    crate::agent::work::ask_delta_head(app);
     app.out.append(&mut app.docs.files.asks);
     app.out.append(&mut app.agent.link.take_out());
     app.out.append(&mut app.agent.cli.take_out());

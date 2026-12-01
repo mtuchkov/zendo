@@ -173,7 +173,7 @@ fn click(app: &mut App, p: &Pointed) {
     let (dx, dy) = (usize::from(at.x), usize::from(at.y));
     if region == Region::Note && crate::app::tasks::click_task(app, dy, dx) {
         app.pointer.clear();
-        return app.interact(1);
+        return crate::agent::work::interact(app, 1);
     }
     match region {
         Region::Panel if app.focus == Focus::Claude && app.agent.cli.pane.is_none() => {
@@ -182,7 +182,7 @@ fn click(app: &mut App, p: &Pointed) {
         }
         Region::Panel => {}
         Region::Note if super::info::reads(app) => place_reader(app, dy, dx),
-        _ => app.interact(1),
+        _ => crate::agent::work::interact(app, 1),
     }
 }
 
@@ -243,7 +243,7 @@ fn focus_pane_at(app: &mut App, p: &Pointed) {
 
 /// A click in the note in read mode: the cursor goes to the char under the pointer.
 fn place_reader(app: &mut App, dy: usize, dx: usize) {
-    app.interact(1);
+    crate::agent::work::interact(app, 1);
     let at = app.docs.writer.view().scroll() + dy;
     let row = crate::app::fit::shown(app).text.get(at).cloned().unwrap_or_default();
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Place { row: at, col: crate::text::select::col_at(&row, dx) }));
@@ -268,7 +268,7 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
         Some(Region::Panel) => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up, n })),
         Some(Region::Delta) => {
             crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up, n }));
-            app.interact(1);
+            crate::agent::work::interact(app, 1);
         }
         Some(Region::Note) if app.docs.writer.mode() == Mode::Write => {
             let width = crate::app::fit::text_width(app);
@@ -276,7 +276,7 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
         }
         Some(Region::Note) => {
             crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Wheel { up, n }));
-            app.interact(1);
+            crate::agent::work::interact(app, 1);
         }
         None => {}
     }

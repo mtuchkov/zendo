@@ -32,8 +32,8 @@ pub fn delta_plan(app: &App, area: Rect) -> DeltaPlan {
     let width = area.width.saturating_sub(4).min(110);
     let inner = Rect { x: area.x + (area.width - width) / 2, y: area.y, width, height: area.height };
     let [head, sub, _, body] = Layout::vertical([Constraint::Length(1), Constraint::Length(1), Constraint::Length(1), Constraint::Min(1)]).areas(inner);
-    let (label, old) = app.delta_base();
-    let new = app.note_text().unwrap_or_default();
+    let (label, old) = crate::agent::work::delta_base(app);
+    let new = crate::agent::work::note_text(app).unwrap_or_default();
     let (w, t) = (inner.width as usize, app.theme());
     // The diff and its rows are in the cache of the view under the hash of the two texts (VIEW-6).
     let shown = memo::memo("delta-rows", memo::stamp((&old, &new, w, t)), old.len() + new.len(), || {

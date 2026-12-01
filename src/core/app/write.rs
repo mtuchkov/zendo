@@ -24,7 +24,7 @@ fn write_action(app: &mut App, a: WriteAct) -> Option<bool> {
     match a {
         WriteAct::Done => app.finish_write(),
         WriteAct::Delta => {
-            app.toggle_delta();
+            crate::agent::work::toggle_delta(app);
             app.focus = Focus::Note;
         }
         WriteAct::ToggleTree => crate::app::tree::toggle_tree(app),

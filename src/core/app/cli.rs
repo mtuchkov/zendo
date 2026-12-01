@@ -197,7 +197,7 @@ fn quit_now(app: &mut App) -> bool {
     if app.docs.writer.mode() == Mode::Write {
         app.save();
     }
-    app.end_visit();
+    crate::agent::work::end_visit(app);
     crate::app::find::track_recent(app);
     app.save_drafts();
     crate::app::count::end_actions(app);

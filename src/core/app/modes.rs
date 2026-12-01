@@ -18,7 +18,7 @@ pub(crate) fn key_delta(app: &mut App, act: Option<DeltaAct>) {
             app.focus = Focus::Note;
         }
         Some(DeltaAct::Base) => crate::app::input::switch_base(app),
-        Some(DeltaAct::Ask) => app.ask_about_delta(),
+        Some(DeltaAct::Ask) => crate::agent::work::ask_about_delta(app),
         Some(DeltaAct::Recap) => crate::agent::work::recap::recap_now(app),
         Some(DeltaAct::Write) if app.docs.writer.mode() == Mode::Read => app.start_write(false),
         Some(DeltaAct::Down) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: false, n: 1 })),
@@ -30,7 +30,7 @@ pub(crate) fn key_delta(app: &mut App, act: Option<DeltaAct>) {
         _ => return,
     }
     if matches!(act, Some(DeltaAct::Down | DeltaAct::Up | DeltaAct::PageDown | DeltaAct::PageUp)) {
-        app.interact(1);
+        crate::agent::work::interact(app, 1);
     }
 }
 

@@ -27,7 +27,7 @@ fn opened(name: &str, width: u16) -> (std::path::PathBuf, App) {
 }
 
 fn delta(a: &mut App) {
-    a.toggle_delta();
+    zendo::agent::work::toggle_delta(a);
     a.settle();
 }
 

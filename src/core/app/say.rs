@@ -119,7 +119,7 @@ pub(crate) fn start_say(app: &mut App) {
 
 /// The mark, the source lines around it, the selected text, and the source: from the read cursor.
 fn say_in_read(app: &App) -> Place {
-    let lines: Vec<String> = app.note_text().unwrap_or_default().lines().map(str::to_string).collect();
+    let lines: Vec<String> = crate::agent::work::note_text(app).unwrap_or_default().lines().map(str::to_string).collect();
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
     let shown = crate::app::fit::shown(app);
     let to_src = |p| cursor_map::shown_to_source(&shown.text, &shown.rows, &refs, p);

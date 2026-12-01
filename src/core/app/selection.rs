@@ -61,7 +61,7 @@ impl App {
             None => {}
         }
         if region != Region::Panel {
-            self.interact(2);
+            crate::agent::work::interact(self, 2);
         }
     }
 
@@ -208,7 +208,7 @@ fn read_context(app: &App, text: &str, a: usize, b: usize) -> String {
     // Source lines of the selection, 1-based, for Claude to find them in the file.
     // Lines that share a row (a paragraph, or a skipped title and blank line): take the first
     // line with text that is not the title.
-    let src: Vec<String> = app.note_text().unwrap_or_default().lines().map(str::to_string).collect();
+    let src: Vec<String> = crate::agent::work::note_text(app).unwrap_or_default().lines().map(str::to_string).collect();
     let text_at = |i: usize| src.get(i).is_some_and(|l| !(l.trim().is_empty() || (i == 0 && l.starts_with("# "))));
     let shown = crate::app::fit::shown(app);
     let lo = shown.rows.iter().rposition(|r| *r <= a).unwrap_or(0);

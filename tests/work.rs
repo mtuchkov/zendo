@@ -43,13 +43,13 @@ async fn brief_open_does_not_count_but_work_does() {
     let root = repo("visit");
     let mut a = app(&root);
     a.sync_visit();
-    a.interact(3);
+    zendo::agent::work::interact(&mut a, 3);
     a.overlays.open(zendo::app::overlays::Overlay::Find);
     a.sync_visit();
     assert!(!a.state.files.contains_key(REL), "a brief open must not count");
 
     a.overlays.close(zendo::app::overlays::Overlay::Find);
-    a.interact(ENGAGED);
+    zendo::agent::work::interact(&mut a, ENGAGED);
     a.overlays.open(zendo::app::overlays::Overlay::Find);
     a.sync_visit();
     let f = &a.state.files[REL];
@@ -62,9 +62,9 @@ async fn brief_open_does_not_count_but_work_does() {
     std::fs::write(root.join(REL), "# Event log\n\n- a\n- b\n").unwrap();
     a.reload();
     a.docs.writer.set_mode(Mode::Read);
-    let (label, old) = a.delta_base();
+    let (label, old) = zendo::agent::work::delta_base(&a);
     assert!(label.starts_with("since your last visit"), "{label}");
-    let d = delta::compute(&old, &a.note_text().unwrap(), 2);
+    let d = delta::compute(&old, &zendo::agent::work::note_text(&a).unwrap(), 2);
     assert_eq!((d.added, d.removed), (1, 0));
 }
 
@@ -98,7 +98,7 @@ async fn recaps_on_request_and_when_idle() {
     assert!(a.agent.threads.values().all(|t| t.items.is_empty()));
 
     // Work on the note, change it, then go idle: Claude writes a new recap by itself.
-    a.interact(ENGAGED);
+    zendo::agent::work::interact(&mut a, ENGAGED);
     std::fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
     a.reload();
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
@@ -122,7 +122,7 @@ async fn no_auto_recap_while_the_user_is_active() {
     let mut a = app(&root);
     a.ensure_agent();
     until(&mut a, |a| a.agent.link.ready()).await;
-    a.interact(ENGAGED);
+    zendo::agent::work::interact(&mut a, ENGAGED);
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now()))));
     for _ in 0..10 {
         a.tick();

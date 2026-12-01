@@ -1459,3 +1459,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 S12 step 1: the methods of `undo.rs` are free functions (`after_write`,
   `click_external_question`, `commit_edits`, `keep_log`, `key_external_question`, `on_key`,
   `on_mouse`, `on_paste`, `resume_log`, `write_redo`, `write_undo`); `app_methods` 110.
+- 2026-12-02 S12 step 1: the methods of `mod.rs` are free functions (`ask_about_delta`,
+  `ask_delta_head`, `delta_base`, `end_visit`, `interact`, `mark_edited`, `mark_tree`, `note_text`,
+  `sync_visit`, `toggle_delta`, `visit_counts`); `app_methods` 99.

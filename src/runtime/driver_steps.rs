@@ -73,8 +73,8 @@ settled! {
     fn open_find(&mut self) = crate::app::find::open_find;
     fn open_panel(&mut self) = App::open_panel;
     fn switch_session(&mut self, n: usize) = App::switch_session;
-    fn sync_visit(&mut self) = App::sync_visit;
-    fn end_visit(&mut self) = App::end_visit;
+    fn sync_visit(&mut self) = crate::agent::work::sync_visit;
+    fn end_visit(&mut self) = crate::agent::work::end_visit;
     fn attention_msg(&mut self, msg: crate::core::attention::Msg) = crate::app::attention::attention_msg;
     fn music_msg(&mut self, msg: crate::core::music::Msg) = crate::app::music::music_msg;
     fn reload(&mut self) = App::reload;

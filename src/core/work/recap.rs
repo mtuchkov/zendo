@@ -48,7 +48,7 @@ fn agent_idle(app: &App) -> bool {
 /// files opened from the tree (WORK-10).
 fn auto_candidates(app: &App) -> Vec<(String, Option<String>)> {
     let week = chrono::Duration::days(7);
-    let here = app.docs.work.visit().filter(|_| app.visit_counts()).map(|v| app.rel(&v.path));
+    let here = app.docs.work.visit().filter(|_| crate::agent::work::visit_counts(app)).map(|v| app.rel(&v.path));
     let known = app.state.files.keys().cloned();
     let rels = known.chain(here.clone().filter(|h| !app.state.files.contains_key(h)));
     let mut candidates: Vec<(chrono::DateTime<Local>, String, Option<String>)> = rels
@@ -69,7 +69,7 @@ fn auto_candidates(app: &App) -> Vec<(String, Option<String>)> {
 pub(crate) fn recap_at(app: &App) -> Option<Instant> {
     let week = chrono::Duration::days(7);
     let worked = app.state.files.values().any(|f| f.worked_at.is_some_and(|t| app.now.local - t < week));
-    let ready = !app.cfg.offline && agent_idle(app) && (worked || app.visit_counts());
+    let ready = !app.cfg.offline && agent_idle(app) && (worked || crate::agent::work::visit_counts(app));
     ready.then(|| app.agent.jobs.recaps().auto_at(app.now.instant))
 }
 
