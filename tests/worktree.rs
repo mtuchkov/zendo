@@ -459,13 +459,13 @@ async fn a_late_answer_for_a_held_key_is_dropped() {
         read.expect("the key asks for a version")
     };
     let late = || Some("# a\n\nlate text\n".to_string());
-    let why = asked(a.core().update(down('m'), at));
-    a.core().update(Msg::Key(KeyEvent::new_with_kind(KeyCode::Char('m'), KeyModifiers::NONE, KeyEventKind::Release)), at);
-    a.core().update(Msg::WasRead { why, text: late() }, at);
+    let why = asked(zendo::app::step::update(a.core(), down('m'), at));
+    zendo::app::step::update(a.core(), Msg::Key(KeyEvent::new_with_kind(KeyCode::Char('m'), KeyModifiers::NONE, KeyEventKind::Release)), at);
+    zendo::app::step::update(a.core(), Msg::WasRead { why, text: late() }, at);
     assert!(screen(&mut a).contains("body one"), "the key is up: the version of the session stays");
-    let why = asked(a.core().update(down('m'), at));
-    asked(a.core().update(down('u'), at));
-    a.core().update(Msg::WasRead { why, text: late() }, at);
+    let why = asked(zendo::app::step::update(a.core(), down('m'), at));
+    asked(zendo::app::step::update(a.core(), down('u'), at));
+    zendo::app::step::update(a.core(), Msg::WasRead { why, text: late() }, at);
     assert!(!screen(&mut a).contains("late text"), "`u` is held: the answer for `m` is dropped");
     let _ = std::fs::remove_dir_all(&root);
 }

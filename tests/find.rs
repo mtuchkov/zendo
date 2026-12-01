@@ -60,14 +60,14 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     let at = zendo::runtime::clock::now();
     let down = Msg::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
     let asked = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::FindPreview { ticket, path } = c { Some((ticket, path)) } else { None });
-    let (old, _) = asked(a.core().update(down, at)).expect("a move asks for the preview");
+    let (old, _) = asked(zendo::app::step::update(a.core(), down, at)).expect("a move asks for the preview");
     assert_eq!(a.docs.files.find().preview().map(|n| n.title.clone()), Some(first), "the last preview shows");
     let up = Msg::Key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
-    let (new, path) = asked(a.core().update(up, at)).expect("the move back asks again");
+    let (new, path) = asked(zendo::app::step::update(a.core(), up, at)).expect("the move back asks again");
     let note = |title: &str| Some(Box::new(zendo::docs::notes::Note::of(&path, format!("# {title}\n"), chrono::Local::now())));
-    a.core().update(Msg::FindPreview { ticket: old, note: note("Late") }, at);
+    zendo::app::step::update(a.core(), Msg::FindPreview { ticket: old, note: note("Late") }, at);
     assert_ne!(a.docs.files.find().preview().map(|n| n.title.as_str()), Some("Late"), "the answer for the row that the selection left");
-    a.core().update(Msg::FindPreview { ticket: new, note: note("Now") }, at);
+    zendo::app::step::update(a.core(), Msg::FindPreview { ticket: new, note: note("Now") }, at);
     assert_eq!(a.docs.files.find().preview().map(|n| n.title.as_str()), Some("Now"));
     let _ = std::fs::remove_dir_all(&root);
 }

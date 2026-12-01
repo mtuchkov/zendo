@@ -11,7 +11,7 @@ mod branch;
 mod chat;
 pub(crate) mod cmd;
 mod msg;
-mod step;
+pub mod step;
 pub mod sub;
 mod wake;
 mod chat_keys;

@@ -77,7 +77,7 @@ impl Driver {
 
     /// One message with a time that the caller gives: a test of what the time changes.
     pub fn send_at(&mut self, msg: Msg, at: At) {
-        let commands = self.app.update(msg, at);
+        let commands = crate::app::step::update(&mut self.app, msg, at);
         self.perform(commands, at);
     }
 
@@ -91,7 +91,7 @@ impl Driver {
         // The parts that a direct call changed: the overlays and the side panels follow them, as
         // after a message (OVERLAY-1, SIDE-6).
         self.app.fit();
-        let commands = self.app.take_out();
+        let commands = crate::app::step::take_out(&mut self.app);
         self.perform(commands, at);
     }
 
@@ -105,7 +105,7 @@ impl Driver {
             let command = match self.terminal.take(command) {
                 Err(command) => *command,
                 Ok(answer) => {
-                    let commands: Vec<Cmd> = answer.into_iter().flat_map(|msg| self.app.update(msg, at)).collect();
+                    let commands: Vec<Cmd> = answer.into_iter().flat_map(|msg| crate::app::step::update(&mut self.app, msg, at)).collect();
                     waiting.extend(commands);
                     continue;
                 }
@@ -113,7 +113,7 @@ impl Driver {
             // The facts of the terminals for the quit come at once, not through the inbox.
             if matches!(command, Cmd::Term(crate::app::TermCmd::Tell)) {
                 let told = self.services.tell_terms();
-                waiting.extend(self.app.update(told, at));
+                waiting.extend(crate::app::step::update(&mut self.app, told, at));
                 continue;
             }
             let Some(command) = self.services.take(command) else { continue };
@@ -125,7 +125,7 @@ impl Driver {
                 continue;
             }
             for msg in perform(command, &self.context) {
-                waiting.extend(self.app.update(msg, at));
+                waiting.extend(crate::app::step::update(&mut self.app, msg, at));
             }
         }
     }

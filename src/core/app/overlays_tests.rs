@@ -23,17 +23,17 @@ fn the_stack_keeps_the_order_of_opening() {
 fn tips_then_key_float() -> (App, At) {
     let at = At::default();
     let mut app = App { keys: crate::keys::Keymap::defaults(), ..App::default() };
-    app.update(Msg::Resize { width: 120, height: 30 }, at);
+    crate::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);
     app.tips.open = true;
-    app.update(Msg::Tick, at);
+    crate::app::step::update(&mut app, Msg::Tick, at);
     let key = crate::keys::Key::parse("j").expect("a key");
     app.open_key_float(crate::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "down", key });
-    app.update(Msg::Tick, at);
+    crate::app::step::update(&mut app, Msg::Tick, at);
     (app, at)
 }
 
 fn press(app: &mut App, code: KeyCode, at: At) {
-    app.update(Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), at);
+    crate::app::step::update(app, Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), at);
 }
 
 /// The screen of `app` as text.
@@ -72,12 +72,12 @@ fn the_float_is_an_overlay_of_the_stack() {
     // keys; the help opens over the float; the order comes from the stack.
     let at = At::default();
     let mut app = App::default();
-    app.update(Msg::Resize { width: 120, height: 30 }, at);
+    crate::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);
     app.open_find();
     app.open_float();
-    app.update(Msg::Tick, at);
+    crate::app::step::update(&mut app, Msg::Tick, at);
     assert_eq!(app.overlays.bottom_up().collect::<Vec<_>>(), [Overlay::Find, Overlay::Float]);
-    app.update(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
+    crate::app::step::update(&mut app, Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
     assert!(app.docs.writer.editor().text().contains('x'), "the float on top took the key");
     app.open_help(crate::keys::Pane::Write);
     assert!(app.overlays.over(Overlay::Help, Overlay::Float) && !app.overlays.over(Overlay::Find, Overlay::Float));
@@ -85,6 +85,6 @@ fn the_float_is_an_overlay_of_the_stack() {
     assert_eq!(app.overlays.top(), Some(Overlay::Float), "a key closed the help over the float");
     // The model of the test has no keymap: the float closes as `done` closes it.
     app.close_float();
-    app.update(Msg::Tick, at);
+    crate::app::step::update(&mut app, Msg::Tick, at);
     assert_eq!(app.overlays.bottom_up().collect::<Vec<_>>(), [Overlay::Find], "the float closed, the find panel is under it");
 }

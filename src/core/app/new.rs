@@ -63,7 +63,7 @@ impl App {
         if connect {
             app.ensure_agent();
         }
-        let first = app.take_out();
+        let first = crate::app::step::take_out(&mut app);
         (app, first)
     }
 

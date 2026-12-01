@@ -67,7 +67,7 @@ pub(crate) fn play_held(app: &mut App) {
     let mut input = std::mem::take(&mut app.held.input).into_iter();
     while !app.held.waits() {
         let Some((msg, at)) = input.next() else { break };
-        let commands = app.update(msg, at);
+        let commands = crate::app::step::update(app, msg, at);
         app.out.extend(commands);
     }
     let rest: Vec<(Msg, At)> = input.chain(std::mem::take(&mut app.held.input)).collect();

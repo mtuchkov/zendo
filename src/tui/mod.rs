@@ -203,7 +203,7 @@ fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> E
 /// of its actions starts there (RESP-1, MSG-3).
 fn on_input(app: &mut App, executor: &Executor, input: Input) {
     let msg = message(input.event, &mut shown().mouse);
-    executor_run(executor, app.update(msg, clock::at(input.read)));
+    executor_run(executor, crate::app::step::update(app, msg, clock::at(input.read)));
 }
 
 /// The message of an event of the terminal (MSG-1). A mouse event names the elements that the
@@ -222,7 +222,7 @@ pub fn message(event: Event, mouse: &mut crate::runtime::pointer::Mouse) -> Msg 
 
 /// A message of the runtime itself, with the time of now.
 fn send(app: &mut App, executor: &Executor, msg: Msg) {
-    executor_run(executor, app.update(msg, clock::now()));
+    executor_run(executor, crate::app::step::update(app, msg, clock::now()));
 }
 
 /// The most results that the loop takes before it draws again.
@@ -235,11 +235,11 @@ const EXIT_LIMIT: Duration = Duration::from_secs(2);
 /// exit, the loop takes the answers of the writes of documents until none waits, within the
 /// limit, and the commands in order are done before the loop ends (WRITE-7).
 async fn leaves(app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>) -> bool {
-    executor_run(executor, app.take_out());
+    executor_run(executor, crate::app::step::take_out(app));
     if !(app.quit && app.settle_quit()) {
         return false;
     }
-    executor_run(executor, app.take_out());
+    executor_run(executor, crate::app::step::take_out(app));
     let limit = tokio::time::Instant::now() + EXIT_LIMIT;
     while !app.writes_done() {
         match tokio::time::timeout_at(limit, results.recv()).await {

@@ -1384,3 +1384,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `app_methods` 293.
 - 2026-12-02 S12 step 1: the methods of `spec.rs` are free functions (`is_note`, `note_to_spec`);
   `app_methods` 291.
+- 2026-12-02 S12 step 1: the methods of `step.rs` are free functions (`take_out`, `update`);
+  `app_methods` 289.

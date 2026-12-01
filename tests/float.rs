@@ -691,7 +691,7 @@ async fn a_place_that_came_under_the_float_applies_at_its_close() {
     draw(&mut a, 140, 40);
     assert!(a.docs.writer.view().scroll() > 0, "the note pane scrolled first");
     alt(&mut a, 'n');
-    a.update(zendo::app::Msg::WasRead { why: zendo::app::Why::Step { place: NOTE.into(), line: Some(1) }, text: Some("x".into()) }, zendo::app::At::default());
+    zendo::app::step::update(&mut a, zendo::app::Msg::WasRead { why: zendo::app::Why::Step { place: NOTE.into(), line: Some(1) }, text: Some("x".into()) }, zendo::app::At::default());
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 140, 40);
     assert_eq!(a.docs.files.current_path(), Some(root.join(NOTE).as_path()));

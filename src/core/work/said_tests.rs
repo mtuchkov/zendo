@@ -59,9 +59,9 @@ fn the_root_does_what_the_docs_group_tells() {
     app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Toggle));
     assert_eq!(app.focus, Focus::Delta);
     app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::AskHead("a.md".into())));
-    assert!(app.take_out().iter().any(|c| matches!(c, Cmd::Read { .. })), "the text in git HEAD is asked");
+    assert!(crate::app::step::take_out(&mut app).iter().any(|c| matches!(c, Cmd::Read { .. })), "the text in git HEAD is asked");
     app.docs_msg(crate::core::docs::Msg::KeepLog { rel: "a.md".into(), at: chrono::Local::now() });
-    assert!(app.take_out().iter().any(|c| matches!(c, Cmd::Write { file: crate::app::Own::Logs, .. })), "the history is written");
+    assert!(crate::app::step::take_out(&mut app).iter().any(|c| matches!(c, Cmd::Write { file: crate::app::Own::Logs, .. })), "the history is written");
     let path = std::path::PathBuf::from("/r/a.md");
     app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: "x".into(), path: path.clone() }));
     app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(crate::app::Mode::Write)));

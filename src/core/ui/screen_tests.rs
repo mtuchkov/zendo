@@ -8,7 +8,7 @@ use crate::app::{At, Msg};
 fn app() -> App {
     let mut app = App::default();
     app.state.tree = true;
-    app.update(Msg::Resize { width: 160, height: 40 }, At::default());
+    crate::app::step::update(&mut app, Msg::Resize { width: 160, height: 40 }, At::default());
     app
 }
 
@@ -23,7 +23,7 @@ fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
     let mut app = app();
     assert!(layout(&app).layers.is_empty(), "no overlay, no layer");
     app.tips.open = true;
-    app.update(Msg::Tick, At::default());
+    crate::app::step::update(&mut app, Msg::Tick, At::default());
     app.open_help(crate::keys::Pane::Read);
     let lay = layout(&app);
     assert_eq!(overlays(&lay), [Overlay::Tips, Overlay::Help]);

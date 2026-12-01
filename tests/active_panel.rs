@@ -58,7 +58,7 @@ async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
     assert!(a.docs.writer.editor().text().contains('y'), "the editor added the letter");
     key(&mut a, KeyCode::Esc);
     let before = state(&a);
-    let cmds = a.update(zendo::app::Msg::Key(KeyEvent::new(KeyCode::F(12), KeyModifiers::NONE)), zendo::app::At::default());
+    let cmds = zendo::app::step::update(&mut a, zendo::app::Msg::Key(KeyEvent::new(KeyCode::F(12), KeyModifiers::NONE)), zendo::app::At::default());
     assert!(cmds.is_empty(), "no command: {cmds:?}");
     assert_eq!(state(&a), before, "no change of the model");
     let _ = std::fs::remove_dir_all(&root);

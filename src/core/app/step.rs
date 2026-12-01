@@ -4,58 +4,56 @@
 //! services.
 use super::*;
 
-impl App {
-    /// The only way into the state: the message changes it, and the commands that it asks for go
-    /// back to the runtime (MSG-2, COMMAND-6).
-    pub fn update(&mut self, msg: Msg, at: At) -> Vec<Cmd> {
-        self.now = at;
-        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Today(at.today())));
-        // A key that comes while the model waits for the clipboard plays after the paste.
-        let Some(msg) = self.held.back(msg, at) else { return self.take_out() };
-        // The stack follows the overlays that a step without a message opened or closed.
-        let open = overlays::open_now(self);
-        self.overlays.follow(&open);
-        self.side.update(crate::core::side::Msg::Follow(overlays::sides_now(self)));
-        let (timer, drawn) = (matches!(msg, Msg::Tick), matches!(msg, Msg::Drawn));
-        // The events of the agent come in bursts. One that changes no geometry needs no
-        // correction: the transcript keeps its view by itself (PANES-58). The input of the user
-        // gets a model that is corrected for all of them.
-        if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) && std::mem::take(&mut self.unfit) {
-            self.fit();
-        }
-        let before = matches!(msg, Msg::Agent(_)).then(|| crate::ui::layout(self));
-        // Each group takes its messages and gives the others back.
-        let rest = on_input(self, msg).and_then(|msg| on_disk(self, msg)).and_then(|msg| on_service(self, msg));
-        debug_assert!(rest.is_none(), "a message without a handler: {rest:?}");
-        // An overlay that the message opened goes on top; one that it closed leaves (OVERLAY-3).
-        let open = overlays::open_now(self);
-        self.overlays.follow(&open);
-        self.side.update(crate::core::side::Msg::Follow(overlays::sides_now(self)));
-        // The end of a draw changes no state that the steps after a message follow.
-        if !drawn {
-            self.after(timer);
-            // The model is correct for its screen before the draw (LAYOUT-3).
-            self.unfit = before.is_some_and(|before| before == crate::ui::layout(self));
-            if !self.unfit {
-                self.fit();
-            }
-        }
-        self.take_out()
+/// The only way into the state: the message changes it, and the commands that it asks for go
+/// back to the runtime (MSG-2, COMMAND-6).
+pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
+    app.now = at;
+    app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Today(at.today())));
+    // A key that comes while the model waits for the clipboard plays after the paste.
+    let Some(msg) = app.held.back(msg, at) else { return take_out(app) };
+    // The stack follows the overlays that a step without a message opened or closed.
+    let open = overlays::open_now(app);
+    app.overlays.follow(&open);
+    app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
+    let (timer, drawn) = (matches!(msg, Msg::Tick), matches!(msg, Msg::Drawn));
+    // The events of the agent come in bursts. One that changes no geometry needs no
+    // correction: the transcript keeps its view by itself (PANES-58). The input of the user
+    // gets a model that is corrected for all of them.
+    if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) && std::mem::take(&mut app.unfit) {
+        app.fit();
     }
+    let before = matches!(msg, Msg::Agent(_)).then(|| crate::ui::layout(app));
+    // Each group takes its messages and gives the others back.
+    let rest = on_input(app, msg).and_then(|msg| on_disk(app, msg)).and_then(|msg| on_service(app, msg));
+    debug_assert!(rest.is_none(), "a message without a handler: {rest:?}");
+    // An overlay that the message opened goes on top; one that it closed leaves (OVERLAY-3).
+    let open = overlays::open_now(app);
+    app.overlays.follow(&open);
+    app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
+    // The end of a draw changes no state that the steps after a message follow.
+    if !drawn {
+        app.after(timer);
+        // The model is correct for its screen before the draw (LAYOUT-3).
+        app.unfit = before.is_some_and(|before| before == crate::ui::layout(app));
+        if !app.unfit {
+            app.fit();
+        }
+    }
+    take_out(app)
+}
 
-    /// The commands that the state asked for since the last call, those of the files with them.
-    pub fn take_out(&mut self) -> Vec<Cmd> {
-        self.clip_out();
-        self.look_for_new_paths();
-        self.ask_folders();
-        self.ask_delta_head();
-        self.out.append(&mut self.docs.files.asks);
-        self.out.append(&mut self.agent.link.take_out());
-        self.out.append(&mut self.agent.cli.take_out());
-        self.out.extend(self.music.take_asks().into_iter().map(Cmd::Music));
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Send));
-        std::mem::take(&mut self.out)
-    }
+/// The commands that the state asked for since the last call, those of the files with them.
+pub fn take_out(app: &mut App) -> Vec<Cmd> {
+    app.clip_out();
+    app.look_for_new_paths();
+    app.ask_folders();
+    app.ask_delta_head();
+    app.out.append(&mut app.docs.files.asks);
+    app.out.append(&mut app.agent.link.take_out());
+    app.out.append(&mut app.agent.cli.take_out());
+    app.out.extend(app.music.take_asks().into_iter().map(Cmd::Music));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Send));
+    std::mem::take(&mut app.out)
 }
 
 /// The input of the user, the clock, and the events of the agent.
