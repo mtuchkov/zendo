@@ -34,50 +34,48 @@ fn exec_step(t: &Thread, at: Instant, running: bool) -> Option<Instant> {
         .max()
 }
 
-impl App {
-    /// The runtime scans the process tree once a second, only while a command can have gone to
-    /// the background (ADR 0023): the subscription exists then, with the groups of the list.
-    pub(crate) fn background_sub(&self) -> Option<Sub> {
-        let wanted = scan_wanted(self.agent.threads.values(), self.bg.list.is_empty(), self.now.instant);
-        wanted.then(|| Sub::Procs(self.bg.list.iter().map(|b| b.pgid).collect()))
-    }
+/// The runtime scans the process tree once a second, only while a command can have gone to
+/// the background (ADR 0023): the subscription exists then, with the groups of the list.
+pub(crate) fn background_sub(app: &App) -> Option<Sub> {
+    let wanted = scan_wanted(app.agent.threads.values(), app.bg.list.is_empty(), app.now.instant);
+    wanted.then(|| Sub::Procs(app.bg.list.iter().map(|b| b.pgid).collect()))
+}
 
-    /// A scan of the process tree came: `me` is the process of zendo, `exist` are the groups of
-    /// the list that are still there. The parent finds the thread of each new group; a command
-    /// that a step runs now is not in the background yet.
-    pub(crate) fn on_procs(&mut self, me: u32, procs: &[Proc], exist: &[u32]) {
-        let terminals: Vec<u32> = (SESSIONS..SESSIONS + crate::session::TERMINALS).filter_map(|n| self.agent.cli.pid(n)).collect();
-        let now = self.now.instant;
-        let mut found = Vec::new();
-        for g in procs::groups(procs, me, &terminals) {
-            let started = now.checked_sub(Duration::from_secs(g.secs)).unwrap_or(now);
-            let key = owner(self, g.under, started);
-            if self.agent.threads.get(&key).and_then(|t| exec_step(t, started, true)).is_none() {
-                found.push(Bg { pgid: g.pgid, label: g.label, started, key, stopping: None });
-            }
+/// A scan of the process tree came: `me` is the process of zendo, `exist` are the groups of
+/// the list that are still there. The parent finds the thread of each new group; a command
+/// that a step runs now is not in the background yet.
+pub(crate) fn on_procs(app: &mut App, me: u32, procs: &[Proc], exist: &[u32]) {
+    let terminals: Vec<u32> = (SESSIONS..SESSIONS + crate::session::TERMINALS).filter_map(|n| app.agent.cli.pid(n)).collect();
+    let now = app.now.instant;
+    let mut found = Vec::new();
+    for g in procs::groups(procs, me, &terminals) {
+        let started = now.checked_sub(Duration::from_secs(g.secs)).unwrap_or(now);
+        let key = owner(app, g.under, started);
+        if app.agent.threads.get(&key).and_then(|t| exec_step(t, started, true)).is_none() {
+            found.push(Bg { pgid: g.pgid, label: g.label, started, key, stopping: None });
         }
-        self.background_msg(BgMsg::Scanned { found, procs: procs.to_vec(), exist: exist.to_vec(), at: now });
     }
+    background_msg(app, BgMsg::Scanned { found, procs: procs.to_vec(), exist: exist.to_vec(), at: now });
+}
 
-    /// A message of the background processes. True when the quit may go on, or a key answered
-    /// the question of the quit (BG-4).
-    pub(crate) fn background_msg(&mut self, msg: BgMsg) -> bool {
-        let mut goes = false;
-        for out in self.bg.update(msg) {
-            match out {
-                // The runtime writes the signal into `.zendo/agent.log` (BG-3, BG-9).
-                BgOut::Signal { pgid, force, label } => self.out.push(Cmd::StopGroup { pgid, force, label }),
-                BgOut::Info { key, text } => crate::app::events::agent_msg(self, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key, item: Item::Info(text), now: self.now.instant })),
-                BgOut::Flash(text) => self.flash(text),
-                BgOut::MayQuit(may) => {
-                    self.quit &= may;
-                    goes = may;
-                }
-                BgOut::Quit => (self.quit, goes) = (true, true),
+/// A message of the background processes. True when the quit may go on, or a key answered
+/// the question of the quit (BG-4).
+pub(crate) fn background_msg(app: &mut App, msg: BgMsg) -> bool {
+    let mut goes = false;
+    for out in app.bg.update(msg) {
+        match out {
+            // The runtime writes the signal into `.zendo/agent.log` (BG-3, BG-9).
+            BgOut::Signal { pgid, force, label } => app.out.push(Cmd::StopGroup { pgid, force, label }),
+            BgOut::Info { key, text } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key, item: Item::Info(text), now: app.now.instant })),
+            BgOut::Flash(text) => app.flash(text),
+            BgOut::MayQuit(may) => {
+                app.quit &= may;
+                goes = may;
             }
+            BgOut::Quit => (app.quit, goes) = (true, true),
         }
-        goes
     }
+    goes
 }
 
 /// The thread of a process: the Claude Code session that it runs under, or the agent session

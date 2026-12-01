@@ -133,9 +133,9 @@ fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::UpdateFound(found) => crate::app::upgrade::version_msg(app, crate::core::version::Msg::Found(found)),
         Msg::SyncLabel(label) => app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Sync(label))),
         Msg::MusicOutput(open) => crate::app::music::music_msg(app, crate::core::music::Msg::Output(open)),
-        Msg::Procs { me, procs, exist } => app.on_procs(me, &procs, &exist),
+        Msg::Procs { me, procs, exist } => crate::app::background::on_procs(app, me, &procs, &exist),
         Msg::StopRefused { pgid, label } => {
-            app.background_msg(crate::core::background::Msg::Refused { pgid, label });
+            crate::app::background::background_msg(app, crate::core::background::Msg::Refused { pgid, label });
         }
         Msg::Terms(news) => {
             crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::News(news)));

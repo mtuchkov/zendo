@@ -217,11 +217,11 @@ fn click_panel_button(app: &mut App, p: &Pointed) -> bool {
     } else if p.on(&Target::NewTerminal) {
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::New));
     } else if p.on(&Target::BgToggle) {
-        app.background_msg(crate::core::background::Msg::ToggleList);
+        crate::app::background::background_msg(app, crate::core::background::Msg::ToggleList);
     } else if let Some((pgid, stop)) = p.find(|t| if let Target::Bg(pgid, stop) = t { Some((*pgid, *stop)) } else { None }) {
         use crate::core::background::Msg as Bg;
         let at = app.now.instant;
-        app.background_msg(if stop { Bg::Stop { pgid, at } } else { Bg::Show { pgid, at } });
+        crate::app::background::background_msg(app, if stop { Bg::Stop { pgid, at } } else { Bg::Show { pgid, at } });
     } else if let Some(cmd) = p.find(|t| if let Target::Play(cmd) = t { Some(cmd.clone()) } else { None }) {
         app.did_by_mouse(crate::keys::Pane::Global, "terminal");
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Put { command: cmd, run: false }));

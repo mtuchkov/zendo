@@ -143,7 +143,7 @@ impl App {
             return false;
         }
         crate::app::events::agent_msg(self, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::QuitDecided));
-        if !self.background_msg(crate::core::background::Msg::Quit { at: self.now.instant }) {
+        if !crate::app::background::background_msg(self, crate::core::background::Msg::Quit { at: self.now.instant }) {
             return false;
         }
         if !self.agent.cli.any_running() {
