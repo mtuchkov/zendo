@@ -932,3 +932,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   width and the history of the session (`input_act`) and does the clipboard, the templates and
   the shared edits with the copy of the pointer (`chat_input_msg`); `input_action`, `input_key`
   and `recall` go. `app_methods` 479.
+- 2026-12-01 S10 waiting view done: `src/core/hold.rs` (`Hold`, `HOLD_AGAIN`, `CONTINUE` moved
+  there; `update(&mut Option<Hold>, Msg { Start, Again, Leave, TurnEnded, Tick })`, `Out { Cancel,
+  Start, Late }`), test `the_waiting_view_runs_alone`. `App::hold_msg` stops the turn, marks a turn
+  that did not stop, and starts Claude Code (the message of HANDOFF-6 after it, as before);
+  `key_hold` is a free function. `hold_cli`, `hold_again`, `hold_turn_ended`, `hold_tick` go.
+  `app_methods` 475.

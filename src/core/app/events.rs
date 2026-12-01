@@ -185,7 +185,7 @@ impl App {
         }
         if held {
             self.reload_after_agent();
-            return self.hold_turn_ended(&key);
+            return self.hold_msg(crate::core::hold::Msg::TurnEnded((0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(SESSIONS)));
         }
         // `/new` alone sends nothing: the end of the answer rings as with an empty queue (ATTN-5).
         let follows = t.question_waits();
@@ -223,7 +223,7 @@ impl App {
         self.link.disconnect(text);
         let key = self.key();
         if self.holds(&key) {
-            return self.hold_turn_ended(&key);
+            return self.hold_msg(crate::core::hold::Msg::TurnEnded((0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(SESSIONS)));
         }
         self.queue_to_input(&key);
     }

@@ -108,7 +108,7 @@ pub use crate::core::help::KeyHelp;
 pub use latest::{Latest, Ticket};
 pub use link::AgentLink;
 pub use crate::core::version::Update;
-pub use hold::{CONTINUE, HOLD_AGAIN, Hold};
+pub use crate::core::hold::{CONTINUE, HOLD_AGAIN, Hold};
 pub use say::{SAY_HERE, Say};
 pub use undo::EXTERNAL_QUESTION;
 pub use spec::{SPEC_BUTTON, spec_question, spec_task};

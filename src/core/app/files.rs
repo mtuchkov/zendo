@@ -258,7 +258,7 @@ impl App {
         self.api_tick();
         self.recap_tick();
         self.board_tick();
-        self.hold_tick();
+        self.hold_msg(crate::core::hold::Msg::Tick(self.now.instant));
         self.attention_tick();
         self.doc_tick();
         self.settle_times();

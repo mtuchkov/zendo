@@ -23,7 +23,7 @@ impl App {
             return;
         }
         if self.threads.get(&key).is_some_and(|t| t.busy.is_some()) {
-            return self.hold_cli(n);
+            return self.hold_msg(crate::core::hold::Msg::Start { n, at: self.now.instant });
         }
         self.start_cli(n, None);
     }

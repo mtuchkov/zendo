@@ -99,7 +99,7 @@ impl App {
         if self.writer.mode() == Mode::Write {
             self.save();
         }
-        self.hold = None;
+        self.hold_msg(crate::core::hold::Msg::Leave);
         let f = &mut self.files.find;
         f.back = Some((self.focus, self.cli.view.take()));
         f.query.set(&seed);

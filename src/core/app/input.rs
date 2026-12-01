@@ -71,7 +71,7 @@ impl App {
             return;
         }
         match (self.cli.view, self.pane_terminal()) {
-            _ if self.hold.is_some() => return self.key_hold(k),
+            _ if self.hold.is_some() => return super::hold::key_hold(self, k),
             (Some(n), _) => return self.key_cli(n, k),
             (None, Some(n)) => return self.key_pane_terminal(n, k),
             (None, None) => {}
