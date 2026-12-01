@@ -289,7 +289,7 @@ async fn the_hint_dims_the_tree() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FILES-66, FILES-73: the view that the user picks is the view that the state keeps.
+// FILES-73: the view that the user picks is the view that the state keeps, also on disk.
 #[tokio::test]
 async fn a_picked_view_is_kept_in_the_state() {
     let (root, mut a) = tree_app("tree-view-kept");
@@ -297,5 +297,8 @@ async fn a_picked_view_is_kept_in_the_state() {
     assert_eq!(a.state.tree_view, View::Notes.name());
     a.show_tree_view(View::Docs);
     assert_eq!(a.state.tree_view, View::Docs.name());
+    a.settle();
+    let saved = std::fs::read_to_string(root.join(".zendo/db.json")).unwrap_or_default();
+    assert!(saved.contains(&format!("\"{}\"", View::Docs.name())), "the state file keeps the view: {saved}");
     let _ = std::fs::remove_dir_all(&root);
 }

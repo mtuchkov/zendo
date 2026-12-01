@@ -144,3 +144,23 @@ async fn select_up_starts_where_the_cursor_was() {
     assert_ne!((a.docs.writer.editor().row, a.docs.writer.editor().col), start, "the cursor moved up");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// TEXT-1: in write mode, up and down keep the column of the cursor through a shorter row and back.
+#[tokio::test]
+async fn the_cursor_keeps_its_column_through_a_short_row() {
+    let root = repo("flow-column", &[(NOTE, "# Idea\n\nThe first long line of it.\n\nx\n\nThe third long line of it.\n")]);
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    let at = a.shown().text.iter().position(|r| r.starts_with("The first")).unwrap();
+    a.docs.writer.view_mut().to_row(at);
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 120, 30);
+    (0..10).for_each(|_| key(&mut a, KeyCode::Right));
+    let (row, col) = (a.docs.writer.editor().row, a.docs.writer.editor().col);
+    for _ in 0..4 {
+        draw(&mut a, 120, 30);
+        key(&mut a, KeyCode::Down);
+    }
+    assert_eq!((a.docs.writer.editor().row, a.docs.writer.editor().col), (row + 4, col), "{:?}", a.docs.writer.editor().lines);
+    let _ = std::fs::remove_dir_all(&root);
+}

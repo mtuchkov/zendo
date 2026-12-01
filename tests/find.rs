@@ -395,7 +395,8 @@ async fn esc_gives_the_focus_back() {
     a.toggle_tree();
     assert_eq!(a.focus, zendo::app::Focus::Tree);
     alt(&mut a, '/');
+    a.focus = zendo::app::Focus::Note;
     key(&mut a, KeyCode::Esc);
-    assert_eq!(a.focus, zendo::app::Focus::Tree);
+    assert_eq!(a.focus, zendo::app::Focus::Tree, "the focus of the pane under the panel comes back");
     let _ = std::fs::remove_dir_all(&root);
 }

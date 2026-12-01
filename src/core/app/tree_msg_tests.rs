@@ -12,3 +12,13 @@ fn the_tree_changes_by_its_messages() {
     assert!(matches!(&f.tree_update(Msg::Key(crate::keys::TreeAct::Close))[..], [Out::Unused]));
     assert!(matches!(&f.tree_update(Msg::Activate)[..], [Out::Picked(Picked::Nothing)]), "no row");
 }
+
+// COMP-4, FILES-11: the name filter of the tree opens with its key and closes by its message.
+#[test]
+fn the_name_filter_closes_by_its_message() {
+    let mut f = Files::default();
+    f.tree_update(Msg::Key(crate::keys::TreeAct::Search));
+    assert!(f.filtering());
+    f.tree_update(Msg::CloseFilter);
+    assert!(!f.filtering());
+}

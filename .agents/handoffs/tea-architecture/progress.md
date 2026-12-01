@@ -1316,3 +1316,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   that the delete runs, which the library does not have; the test stays as an approximation.
   For the user: decide whether the library gets a state of the running file operations, or the
   acceptance text changes.
+- 2026-12-02 Re-check of part 9: S11-1, 3, 4, 6, 8 fixed, S11-5 no change needed, S11-9 skipped;
+  S11-2 and S11-7 rejected. Now: every move of a file sends `docs::Msg::Moved { old, new, editors }`
+  (`note_placed`, `move_file` without the editors, `undo_move`); `Docs::follow` checks that the
+  children tell nothing for a move. Tests: `the_cursor_keeps_its_column_through_a_short_row`
+  (catches the `want_x` mutation), the state file keeps the picked view, `esc` restores a focus
+  that changed while find was open, `the_name_filter_closes_by_its_message`.

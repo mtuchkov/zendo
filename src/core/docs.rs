@@ -42,6 +42,9 @@ pub enum Msg {
     Outside { path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local> },
     /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).
     KeepLog { rel: String, at: chrono::DateTime<chrono::Local> },
+    /// The model takes the file `old` as `new` now: the library and the visit follow it, and
+    /// with `editors`, the editors that hold it and its writes that wait too (FILES-13, NOTE-35).
+    Moved { old: std::path::PathBuf, new: std::path::PathBuf, editors: bool },
 }
 
 /// The one-line fields of the docs group.
@@ -118,12 +121,21 @@ impl Docs {
 
     fn moved(&mut self, effect: crate::app::Effect) -> crate::app::Effect {
         if let crate::app::Effect::Moved { old, target, .. } = &effect {
-            let (old, new) = (old.clone(), target.clone());
-            crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Moved { old: old.clone(), new: new.clone() });
-            self.writes.update(crate::app::WritesMsg::Renamed { old: old.clone(), new: new.clone() });
-            self.work.update(crate::app::WorkMsg::VisitMoved { old, new });
+            self.follow(old.clone(), target.clone(), true);
         }
         effect
+    }
+
+    /// The visit follows a moved file; with `editors`, the editors and the writes that wait too.
+    /// These children tell nothing for a move.
+    fn follow(&mut self, old: std::path::PathBuf, new: std::path::PathBuf, editors: bool) {
+        let mut said = Vec::new();
+        if editors {
+            said.extend(crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Moved { old: old.clone(), new: new.clone() }).into_iter().map(Out::Editor));
+            said.extend(self.writes.update(crate::app::WritesMsg::Renamed { old: old.clone(), new: new.clone() }).into_iter().map(Out::Writes));
+        }
+        said.extend(self.work.update(crate::app::WorkMsg::VisitMoved { old, new }).into_iter().map(Out::Work));
+        debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
     }
 
     /// The message goes to its child; what the child tells goes to the root.
@@ -137,6 +149,11 @@ impl Docs {
             }
             Msg::Write { path, body, at } => vec![self.write(path, body, at)],
             Msg::Outside { path, disk, at } => self.outside(path, disk, at).into_iter().collect(),
+            Msg::Moved { old, new, editors } => {
+                self.files.moved(&old, &new);
+                self.follow(old, new, editors);
+                vec![]
+            }
             Msg::KeepLog { rel, at } => {
                 let (log, text) = self.writer.editor_mut().history();
                 crate::app::logs_update(&mut self.logs, crate::app::LogsMsg::Put { rel, log, text, at });

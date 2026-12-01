@@ -44,11 +44,8 @@ impl App {
     /// worktree or of another program. The document, its writes that wait, its undo history and
     /// its keys follow the file (NOTE-35).
     pub(crate) fn note_placed(&mut self, asked: &Path, at: &Path) {
-        self.docs_msg(crate::core::docs::Msg::Writes(crate::app::WritesMsg::Renamed { old: asked.to_path_buf(), new: at.to_path_buf() }));
-        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
+        self.docs_msg(crate::core::docs::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf(), editors: true });
         keys_moved(self, asked, at);
-        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::VisitMoved { old: asked.to_path_buf(), new: at.to_path_buf() }));
-        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
         self.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
         self.out.push(Cmd::NoteFollowed { asked: asked.to_path_buf() });
         self.flash(format!("saved as {}: a file with the first name is there", self.rel(at)));
@@ -57,9 +54,9 @@ impl App {
     /// Move a file, and its thread and session with it. The model has the new path at once; the
     /// runtime moves the file after the writes of the old path that wait.
     pub(crate) fn move_file(&mut self, old: &Path, target: &Path) {
-        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
+        // The editors and the writes follow when the runtime answers (`file_done`).
+        self.docs_msg(crate::core::docs::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf(), editors: false });
         keys_moved(self, old, target);
-        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::VisitMoved { old: old.to_path_buf(), new: target.to_path_buf() }));
         self.out.push(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }));
         // A load of the notes that runs now has the file under its old name: one more load,
         // after the move, makes its answer old (TICKET-1).
@@ -155,10 +152,8 @@ fn file_refused(app: &mut App, op: FileOp, refusal: Refusal) {
 
 fn undo_move(app: &mut App, op: &FileOp, text: String) {
     if let FileOp::Move { old, target, done: None } = op {
-        app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Moved { old: target.to_path_buf(), new: old.to_path_buf() }));
+        app.docs_msg(crate::core::docs::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf(), editors: true });
         keys_moved(app, target, old);
-        app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::VisitMoved { old: target.to_path_buf(), new: old.to_path_buf() }));
-        app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf() }));
         app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() }));
     }
     app.flash(text);
