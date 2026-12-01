@@ -123,14 +123,14 @@ fn say_in_read(app: &App) -> Place {
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
     let shown = crate::app::fit::shown(app);
     let to_src = |p| cursor_map::shown_to_source(&shown.text, &shown.rows, &refs, p);
-    let (start, end) = match app.read_selection() {
+    let (start, end) = match crate::app::selection::read_selection(app) {
         Some((a, b)) => (to_src(a), to_src(b)),
         None => {
             let p = to_src(app.docs.writer.view().cursor());
             (p, p)
         }
     };
-    let picked = app.read_selection().map(|_| app.selection_text());
+    let picked = crate::app::selection::read_selection(app).map(|_| crate::app::selection::selection_text(app));
     (start, (start.0, end.0), picked, lines)
 }
 

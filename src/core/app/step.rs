@@ -44,7 +44,7 @@ pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
 
 /// The commands that the state asked for since the last call, those of the files with them.
 pub fn take_out(app: &mut App) -> Vec<Cmd> {
-    app.clip_out();
+    crate::app::selection::clip_out(app);
     app.look_for_new_paths();
     crate::app::at_keys::ask_folders(app);
     crate::agent::work::ask_delta_head(app);
@@ -73,7 +73,7 @@ fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::Tick => {}
         Msg::Pulse => crate::app::transcript_mouse::edge_scroll(app),
         Msg::Clipboard { into, image, text, files } => crate::app::field_keys::clipboard(app, into, image, text, files),
-        Msg::ScreenText { text, chat } => app.selected(text, chat, false),
+        Msg::ScreenText { text, chat } => crate::app::selection::selected(app, text, chat, false),
         Msg::Dropped { text, files } => {
             app.pasted_into_chat(&text, files);
             crate::app::undo::commit_edits(app);

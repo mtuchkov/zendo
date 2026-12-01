@@ -1462,3 +1462,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 S12 step 1: the methods of `mod.rs` are free functions (`ask_about_delta`,
   `ask_delta_head`, `delta_base`, `end_visit`, `interact`, `mark_edited`, `mark_tree`, `note_text`,
   `sync_visit`, `toggle_delta`, `visit_counts`); `app_methods` 99.
+- 2026-12-02 S12 step 1: the methods of `selection.rs` are free functions (`add_line_to_chat`,
+  `add_to_chat`, `ask_about_selection`, `clip_out`, `copy_selection`, `drag_selection`,
+  `end_selection`, `find_seed`, `mouse_to_chat`, `read_selection`, `selected`, `selection_context`,
+  `selection_key`, `selection_rows`, `selection_text`); `app_methods` 84.

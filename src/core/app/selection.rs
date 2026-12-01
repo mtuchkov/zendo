@@ -2,197 +2,195 @@
 use super::*;
 use crate::docs::search::NEW_LINE;
 
-impl App {
-    /// The selection in read mode, start before end, both ends in it: ((row, col), (row, col)).
-    pub fn read_selection(&self) -> Option<((usize, usize), (usize, usize))> {
-        self.docs.writer.view().selection()
-    }
+/// The selection in read mode, start before end, both ends in it: ((row, col), (row, col)).
+pub fn read_selection(app: &App) -> Option<((usize, usize), (usize, usize))> {
+    app.docs.writer.view().selection()
+}
 
-    /// The selected rows; without a selection, the paragraph under the cursor.
-    pub fn selection_rows(&self) -> (usize, usize) {
-        self.docs.writer.view().selection_rows(&crate::app::fit::shown(self).text)
-    }
+/// The selected rows; without a selection, the paragraph under the cursor.
+pub fn selection_rows(app: &App) -> (usize, usize) {
+    app.docs.writer.view().selection_rows(&crate::app::fit::shown(app).text)
+}
 
-    pub(crate) fn selection_text(&self) -> String {
-        self.docs.writer.view().selection_text(&crate::app::fit::shown(self).text)
-    }
+pub(crate) fn selection_text(app: &App) -> String {
+    app.docs.writer.view().selection_text(&crate::app::fit::shown(app).text)
+}
 
-    /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
-    /// mode, a row that wraps the line before joins with a space (FIND-19).
-    pub(crate) fn find_seed(&self) -> String {
-        let text = match self.docs.writer.mode() {
-            _ if self.picker.open => String::new(),
-            Mode::Write => self.docs.writer.editor().selected_text().unwrap_or_default(),
-            Mode::Read if self.docs.writer.view().table(&crate::app::fit::shown(self).text).is_some() => self.selection_text(),
-            Mode::Read => read_seed(self),
-        };
-        text.trim().replace('\n', &NEW_LINE.to_string())
-    }
+/// The selection as a query of the find panel: each new line of the source as `⏎`; in read
+/// mode, a row that wraps the line before joins with a space (FIND-19).
+pub(crate) fn find_seed(app: &App) -> String {
+    let text = match app.docs.writer.mode() {
+        _ if app.picker.open => String::new(),
+        Mode::Write => app.docs.writer.editor().selected_text().unwrap_or_default(),
+        Mode::Read if app.docs.writer.view().table(&crate::app::fit::shown(app).text).is_some() => selection_text(app),
+        Mode::Read => read_seed(app),
+    };
+    text.trim().replace('\n', &NEW_LINE.to_string())
+}
 
-    /// The selection, or the paragraph under the cursor, quoted with its file and source lines.
-    pub(crate) fn selection_context(&self) -> Option<String> {
-        let text = self.selection_text();
-        if text.is_empty() {
-            return None;
+/// The selection, or the paragraph under the cursor, quoted with its file and source lines.
+pub(crate) fn selection_context(app: &App) -> Option<String> {
+    let text = selection_text(app);
+    if text.is_empty() {
+        return None;
+    }
+    let (a, b) = selection_rows(app);
+    Some(read_context(app, &text, a, b))
+}
+
+/// A drag moves the end of the selection, until the button is up.
+pub(crate) fn drag_selection(app: &mut App, p: &Pointed) {
+    app.pointer.drag_by(p.moved, p.mods);
+    crate::app::transcript_mouse::drag_rows(app);
+}
+
+/// The button is up: the selection is final and goes to the clipboard, or with alt to the chat;
+/// an empty one goes away.
+pub(crate) fn end_selection(app: &mut App, m: KeyModifiers) {
+    let Some((region, to_chat)) = app.pointer.release(m) else { return };
+    crate::app::count::count_selection(app, region, to_chat);
+    // A selection in the transcript is of its rows, which the model has (PANES-50); the
+    // text of each other selection is what the last frame shows in its cells.
+    match app.pointer.sel() {
+        Some(_) if app.pointer.rows() => {
+            let text = app.agent.view.transcript().text();
+            selected(app, text, to_chat, true);
         }
-        let (a, b) = self.selection_rows();
-        Some(read_context(self, &text, a, b))
+        Some(selection) => app.out.push(Cmd::ReadScreen(selection)),
+        None => {}
     }
+    if region != Region::Panel {
+        crate::agent::work::interact(app, 2);
+    }
+}
 
-    /// A drag moves the end of the selection, until the button is up.
-    pub(crate) fn drag_selection(&mut self, p: &Pointed) {
-        self.pointer.drag_by(p.moved, p.mods);
-        crate::app::transcript_mouse::drag_rows(self);
+/// The text of a mouse selection came: with alt it goes to the chat input as a chip
+/// (PANES-44), else to the clipboard. `rows`: the selection is of rows of the transcript.
+pub(crate) fn selected(app: &mut App, text: String, chat: bool, rows: bool) {
+    if chat {
+        mouse_to_chat(app, text);
+    } else if rows || !text.is_empty() {
+        app.pointer.copy(text);
     }
+}
 
-    /// The button is up: the selection is final and goes to the clipboard, or with alt to the chat;
-    /// an empty one goes away.
-    pub(crate) fn end_selection(&mut self, m: KeyModifiers) {
-        let Some((region, to_chat)) = self.pointer.release(m) else { return };
-        crate::app::count::count_selection(self, region, to_chat);
-        // A selection in the transcript is of its rows, which the model has (PANES-50); the
-        // text of each other selection is what the last frame shows in its cells.
-        match self.pointer.sel() {
-            Some(_) if self.pointer.rows() => {
-                let text = self.agent.view.transcript().text();
-                self.selected(text, to_chat, true);
-            }
-            Some(selection) => self.out.push(Cmd::ReadScreen(selection)),
-            None => {}
-        }
-        if region != Region::Panel {
-            crate::agent::work::interact(self, 2);
-        }
-    }
+/// The text that a step put on the clipboard goes to the runtime as a command, and the
+/// status bar says so.
+pub(crate) fn clip_out(app: &mut App) {
+    let Some(text) = app.pointer.take_clip() else { return };
+    app.out.push(Cmd::Copy(text.clone()));
+    let n = text.chars().count();
+    app.pointer.copied(text);
+    app.flash(format!("copied {n} character{}", if n == 1 { "" } else { "s" }));
+}
 
-    /// The text of a mouse selection came: with alt it goes to the chat input as a chip
-    /// (PANES-44), else to the clipboard. `rows`: the selection is of rows of the transcript.
-    pub(crate) fn selected(&mut self, text: String, chat: bool, rows: bool) {
-        if chat {
-            self.mouse_to_chat(text);
-        } else if rows || !text.is_empty() {
-            self.pointer.copy(text);
-        }
+/// Alt and a drag of the mouse: the text goes to the chat input as a chip, with where it comes
+/// from, and the focus goes to the input (PANES-44).
+pub fn mouse_to_chat(app: &mut App, text: String) {
+    let Some(s) = app.pointer.take() else { return };
+    if text.trim().is_empty() {
+        return app.flash("nothing to add here");
     }
+    let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
+    let rel = |a: &App, p: Option<&std::path::PathBuf>| p.map(|p| a.rel(p)).unwrap_or_default();
+    let ctx = match s.region {
+        Region::Note if super::info::reads(app) => {
+            let row = |y: u16| app.docs.writer.view().scroll() + y.saturating_sub(s.rect.y) as usize;
+            read_context(app, &text, row(s.anchor.1.min(s.head.1)), row(s.anchor.1.max(s.head.1)))
+        }
+        Region::Note => format!("Selected text from {}:\n{quoted}", rel(app, app.docs.writer.path())),
+        Region::Delta => format!("Selected text from the delta:\n{quoted}"),
+        Region::Panel if app.agent.cli.pane.is_some() => format!("Text from the terminal:\n{quoted}"),
+        Region::Panel => format!("Text from this chat:\n{quoted}"),
+    };
+    let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base: chips::text_label(&text), context: Some(ctx), attach: None, at_end: true }));
+    app.open_panel();
+    if app.agent.view.shown() && app.docs.writer.float().is_none() {
+        app.focus = Focus::Claude;
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
+    }
+    app.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
+}
 
-    /// The text that a step put on the clipboard goes to the runtime as a command, and the
-    /// status bar says so.
-    pub(crate) fn clip_out(&mut self) {
-        let Some(text) = self.pointer.take_clip() else { return };
-        self.out.push(Cmd::Copy(text.clone()));
-        let n = text.chars().count();
-        self.pointer.copied(text);
-        self.flash(format!("copied {n} character{}", if n == 1 { "" } else { "s" }));
-    }
+/// `a`: ask Claude about the selection, or the paragraph under the cursor.
+pub fn ask_about_selection(app: &mut App) {
+    let Some(ctx) = selection_context(app) else {
+        app.flash("nothing to ask about here");
+        return;
+    };
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Context(ctx) });
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Default { question: "Look at the selected text: what is unclear, missing or wrong?".into(), about: "the selection" } });
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
+    app.open_panel();
+}
 
-    /// Alt and a drag of the mouse: the text goes to the chat input as a chip, with where it comes
-    /// from, and the focus goes to the input (PANES-44).
-    pub fn mouse_to_chat(&mut self, text: String) {
-        let Some(s) = self.pointer.take() else { return };
-        if text.trim().is_empty() {
-            return self.flash("nothing to add here");
-        }
-        let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
-        let rel = |a: &Self, p: Option<&std::path::PathBuf>| p.map(|p| a.rel(p)).unwrap_or_default();
-        let ctx = match s.region {
-            Region::Note if super::info::reads(self) => {
-                let row = |y: u16| self.docs.writer.view().scroll() + y.saturating_sub(s.rect.y) as usize;
-                read_context(self, &text, row(s.anchor.1.min(s.head.1)), row(s.anchor.1.max(s.head.1)))
-            }
-            Region::Note => format!("Selected text from {}:\n{quoted}", rel(self, self.docs.writer.path())),
-            Region::Delta => format!("Selected text from the delta:\n{quoted}"),
-            Region::Panel if self.agent.cli.pane.is_some() => format!("Text from the terminal:\n{quoted}"),
-            Region::Panel => format!("Text from this chat:\n{quoted}"),
-        };
-        let label = super::chat::label_of(super::chat::input(self, crate::app::ComposerMsg::AddChip { base: chips::text_label(&text), context: Some(ctx), attach: None, at_end: true }));
-        self.open_panel();
-        if self.agent.view.shown() && self.docs.writer.float().is_none() {
-            self.focus = Focus::Claude;
-            crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
-        }
-        self.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
+/// `+`: add the selection to the chat input as a `[selection]` chip; the focus stays here.
+pub fn add_to_chat(app: &mut App) {
+    let Some(ctx) = selection_context(app) else {
+        app.flash("nothing to add here");
+        return;
+    };
+    let base = chips::text_label(&selection_text(app));
+    let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
+    let back = app.focus;
+    app.open_panel();
+    if app.agent.view.shown() {
+        app.focus = back;
+        app.flash(format!("{label} is in the chat"));
     }
+}
 
-    /// `a`: ask Claude about the selection, or the paragraph under the cursor.
-    pub fn ask_about_selection(&mut self) {
-        let Some(ctx) = self.selection_context() else {
-            self.flash("nothing to ask about here");
-            return;
-        };
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Context(ctx) });
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Default { question: "Look at the selected text: what is unclear, missing or wrong?".into(), about: "the selection" } });
-        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
-        self.open_panel();
+pub fn copy_selection(app: &mut App) {
+    let text = selection_text(app);
+    if !text.is_empty() {
+        app.pointer.copy(text);
+        crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
     }
+}
 
-    /// `+`: add the selection to the chat input as a `[selection]` chip; the focus stays here.
-    pub fn add_to_chat(&mut self) {
-        let Some(ctx) = self.selection_context() else {
-            self.flash("nothing to add here");
-            return;
-        };
-        let base = chips::text_label(&self.selection_text());
-        let label = super::chat::label_of(super::chat::input(self, crate::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
-        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
-        let back = self.focus;
-        self.open_panel();
-        if self.agent.view.shown() {
-            self.focus = back;
-            self.flash(format!("{label} is in the chat"));
-        }
+/// Write mode: the selection, or the line of the cursor, goes to the chat as a chip.
+pub(crate) fn add_line_to_chat(app: &mut App) {
+    let e = app.docs.writer.editor();
+    let ((lo, _), (hi, _)) = e.selection().unwrap_or(((e.row, 0), (e.row, 0)));
+    let text = e.selected_text().unwrap_or_else(|| e.lines[e.row].clone());
+    if text.trim().is_empty() {
+        return app.flash("nothing to add here");
     }
+    let rel = app.docs.writer.path().map(|p| app.rel(p)).unwrap_or_default();
+    let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
+    let ctx = format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1);
+    let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base: chips::text_label(&text), context: Some(ctx), attach: None, at_end: true }));
+    let back = app.focus;
+    app.open_panel();
+    if app.agent.view.shown() {
+        app.focus = back;
+        app.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
+    }
+}
 
-    pub fn copy_selection(&mut self) {
-        let text = self.selection_text();
-        if !text.is_empty() {
-            self.pointer.copy(text);
-            crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
+/// While text is selected in the note in write mode or in the chat input, the keys of
+/// `[selection]` come first: `c` copies and `x` cuts (PANES-37). True when the key did that.
+pub(crate) fn selection_key(app: &mut App, pane: crate::keys::Pane, k: &KeyEvent) -> bool {
+    use crate::keys::Pane;
+    use crate::keys::SelectedAct;
+    let Some(act) = app.keys.get::<SelectedAct>(k) else { return false };
+    let cut = act == SelectedAct::Cut;
+    let text = match pane {
+        Pane::Write => {
+            let outs = app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Selected { cut }));
+            outs.into_iter().find_map(|o| if let crate::core::docs::Out::Editor(crate::core::editor::Out::Copy(t)) = o { Some(t) } else { None })
         }
+        Pane::Chat => super::chat::input(app, crate::app::ComposerMsg::Selected { cut }).into_iter().find_map(|o| if let crate::app::ComposerOut::Copied(t) = o { Some(t) } else { None }),
+        _ => None,
+    };
+    let Some(text) = text else { return false };
+    app.pointer.copy(text);
+    if pane == Pane::Write && cut {
+        crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
     }
-
-    /// Write mode: the selection, or the line of the cursor, goes to the chat as a chip.
-    pub(crate) fn add_line_to_chat(&mut self) {
-        let e = self.docs.writer.editor();
-        let ((lo, _), (hi, _)) = e.selection().unwrap_or(((e.row, 0), (e.row, 0)));
-        let text = e.selected_text().unwrap_or_else(|| e.lines[e.row].clone());
-        if text.trim().is_empty() {
-            return self.flash("nothing to add here");
-        }
-        let rel = self.docs.writer.path().map(|p| self.rel(p)).unwrap_or_default();
-        let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
-        let ctx = format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1);
-        let label = super::chat::label_of(super::chat::input(self, crate::app::ComposerMsg::AddChip { base: chips::text_label(&text), context: Some(ctx), attach: None, at_end: true }));
-        let back = self.focus;
-        self.open_panel();
-        if self.agent.view.shown() {
-            self.focus = back;
-            self.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
-        }
-    }
-
-    /// While text is selected in the note in write mode or in the chat input, the keys of
-    /// `[selection]` come first: `c` copies and `x` cuts (PANES-37). True when the key did that.
-    pub(crate) fn selection_key(&mut self, pane: crate::keys::Pane, k: &KeyEvent) -> bool {
-        use crate::keys::Pane;
-        use crate::keys::SelectedAct;
-        let Some(act) = self.keys.get::<SelectedAct>(k) else { return false };
-        let cut = act == SelectedAct::Cut;
-        let text = match pane {
-            Pane::Write => {
-                let outs = self.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Selected { cut }));
-                outs.into_iter().find_map(|o| if let crate::core::docs::Out::Editor(crate::core::editor::Out::Copy(t)) = o { Some(t) } else { None })
-            }
-            Pane::Chat => super::chat::input(self, crate::app::ComposerMsg::Selected { cut }).into_iter().find_map(|o| if let crate::app::ComposerOut::Copied(t) = o { Some(t) } else { None }),
-            _ => None,
-        };
-        let Some(text) = text else { return false };
-        self.pointer.copy(text);
-        if pane == Pane::Write && cut {
-            crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
-        }
-        crate::app::count::did(self, Pane::Selected, act.name());
-        true
-    }
+    crate::app::count::did(app, Pane::Selected, act.name());
+    true
 }
 
 /// The selected rows of read mode: a new line before a row that starts a source line.

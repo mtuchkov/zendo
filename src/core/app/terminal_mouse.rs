@@ -58,8 +58,8 @@ pub(crate) fn mouse_cli(app: &mut App, n: usize, p: &Pointed) {
             let start = |(region, at): (Region, &Under)| Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y).with(p.mods);
             app.pointer.press(p.region().map(start));
         }
-        MouseEventKind::Drag(MouseButton::Left) => app.drag_selection(p),
-        MouseEventKind::Up(MouseButton::Left) => app.end_selection(p.mods),
+        MouseEventKind::Drag(MouseButton::Left) => crate::app::selection::drag_selection(app, p),
+        MouseEventKind::Up(MouseButton::Left) => crate::app::selection::end_selection(app, p.mods),
         _ => {}
     }
 }

@@ -65,7 +65,7 @@ pub(crate) fn key_float(app: &mut App, k: KeyEvent) {
         crate::app::count::did(app, Pane::Global, "help");
         return crate::app::input::open_help(app, Pane::Write);
     }
-    if crate::app::date_keys::date_key(app, Pane::Write, &k) || app.selection_key(Pane::Write, &k) {
+    if crate::app::date_keys::date_key(app, Pane::Write, &k) || crate::app::selection::selection_key(app, Pane::Write, &k) {
         return;
     }
     let local = app.keys.get::<crate::keys::WriteAct>(&k);

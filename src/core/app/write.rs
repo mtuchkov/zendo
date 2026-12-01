@@ -34,7 +34,7 @@ fn write_action(app: &mut App, a: WriteAct) -> Option<bool> {
             app.save();
             app.toggle_chat();
         }
-        WriteAct::AddToChat => app.add_line_to_chat(),
+        WriteAct::AddToChat => crate::app::selection::add_line_to_chat(app),
         _ => return write_edit(app, a),
     }
     None

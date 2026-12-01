@@ -94,7 +94,7 @@ pub fn open_find(app: &mut App) {
     track_recent(app);
     // The recent files can be gone: the look tells, and the list follows its answer.
     app.look_now();
-    let seed = app.find_seed();
+    let seed = crate::app::selection::find_seed(app);
     if app.docs.writer.mode() == Mode::Write {
         app.save();
     }

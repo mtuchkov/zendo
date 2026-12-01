@@ -58,7 +58,7 @@ pub mod rekey;
 pub mod tips;
 mod say;
 pub(crate) mod spec;
-mod selection;
+pub(crate) mod selection;
 mod tab;
 mod target;
 mod tasks;

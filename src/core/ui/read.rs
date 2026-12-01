@@ -229,7 +229,7 @@ fn mark_row(app: &App, fr: &Cache, t: &Theme, i: usize, l: Line<'static>, width:
             None => l,
         };
     }
-    match app.read_selection() {
+    match crate::app::selection::read_selection(app) {
         Some(((r1, c1), (r2, c2))) if i >= r1 && i <= r2 => {
             let n = fr.read_text.get(i).map_or(0, |r| r.trim_end().chars().count());
             let from = if i == r1 { c1 } else { 0 };

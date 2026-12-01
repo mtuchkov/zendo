@@ -66,8 +66,8 @@ pub(super) fn mouse_in(app: &mut App, p: Pointed) {
             click(app, &p);
             app.pointer.hold(p.mods);
         }
-        MouseEventKind::Drag(MouseButton::Left) => app.drag_selection(&p),
-        MouseEventKind::Up(MouseButton::Left) => app.end_selection(p.mods),
+        MouseEventKind::Drag(MouseButton::Left) => crate::app::selection::drag_selection(app, &p),
+        MouseEventKind::Up(MouseButton::Left) => crate::app::selection::end_selection(app, p.mods),
         MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => wheel(app, &p, p.kind == MouseEventKind::ScrollUp),
         _ => {}
     }
