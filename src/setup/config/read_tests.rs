@@ -237,3 +237,22 @@ fn the_edges_of_a_table_of_a_list_with_an_error() {
     let (_, problems) = read_text("[[trusted_dirs]]\ndir = \"/x\"\ndir = \"/y\"\noops\n");
     assert!(problems.iter().any(|p| p.error.contains("trusted_dirs.dir set twice")), "{problems:?}");
 }
+
+// CMD-17, CMD-18: the names of the lists of tables come from the keys of their headers, as TOML
+// reads them: a quoted key with a `]`, a space or an escape names the same list each time; a
+// header that does not read makes no list.
+#[test]
+fn a_list_of_tables_is_named_by_its_keys() {
+    for text in [
+        "[[\"ab\"]]\nx = 1\n[[\"ab\"]]\nx = 2\n",
+        "[[\"a]b\"]]\nx = 1\n[[\"a]b\"]]\nx = 2\n",
+        "[[\"a. b\"]]\nx = 1\n[[\"a. b\"]]\nx = 2\n",
+        "[[\"ab\"]]\nx = 1\n[\"ab\".c]\ny = 2\n",
+        "[[ x . y ]]\na = 1\n[[x.y]]\na = 2\n",
+    ] {
+        let (_, problems) = read_text(text);
+        assert!(problems.is_empty(), "{text}: {problems:?}");
+    }
+    let (_, problems) = read_text("x = [ { a = 1 } ]\n[[x]] junk\n[x.y]\nb = 2\n");
+    assert!(problems.iter().any(|p| p.error.contains("set twice")), "{problems:?}");
+}

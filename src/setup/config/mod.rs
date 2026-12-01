@@ -3,6 +3,7 @@
 mod agent_env;
 mod envrc;
 mod keys_write;
+mod merge;
 mod paths;
 mod profile;
 mod read;
