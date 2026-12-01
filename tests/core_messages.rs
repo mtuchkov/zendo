@@ -156,7 +156,7 @@ async fn the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-// CORE-6, CORE-7, ZENDO-2: `init` gives the first model and the first commands with no IO: the
+// CORE-6, CORE-7, ZENDO-2, NOTE-36: `init` gives the first model and the first commands with no IO: the
 // first frame draws while no command is done, here for a repository that is not on the disk.
 // The commands bring the saved state, the documents and the agent; when the agent has not
 // answered after its time limit, the status bar says so.
@@ -180,8 +180,13 @@ fn the_first_frame_does_not_wait() {
     };
     let first_frame = frame(&mut core, at);
     assert!(!first_frame.contains("does not answer"), "the first frame, with no answer of a command");
-    // The documents have not come: the frame says that zendo reads them, not that there is none.
+    // The documents have not come: the frame says that zendo reads them, not that there is none,
+    // in the note pane and in the notes view of the tree.
     assert!(first_frame.contains("Reading the notes") && !first_frame.contains("No notes yet"), "{first_frame}");
+    core.state.tree = true;
+    core.show_tree_view(zendo::docs::tree::View::Notes);
+    let with_tree = frame(&mut core, at);
+    assert_eq!(with_tree.matches("Reading the notes").count(), 2, "the note pane and the tree: {with_tree}");
     let ticket = first.iter().find_map(|c| match c {
         Cmd::LoadNotes { ticket, .. } => Some(*ticket),
         _ => None,

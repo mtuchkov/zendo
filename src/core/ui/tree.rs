@@ -73,6 +73,7 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
             View::WorktreeChanged if let Some(e) = app.files.tree().error() => format!("Cannot read the changes: {e}"),
             View::WorktreeChanged if app.files.tree().scanning() => "Reading the changes against main…".to_string(),
             View::WorktreeChanged => "No changes against main.".to_string(),
+            // NOTE-36: the notes are not read yet.
             View::Notes if app.start_waits & crate::app::WAITS_FOR_NOTES != 0 => "Reading the notes…".to_string(),
             View::Notes => format!("No notes yet.{}", app.keys.key(crate::keys::Pane::Tree, "new_note").map(|k| format!(" Press {k}.")).unwrap_or_default()),
         };

@@ -1,12 +1,12 @@
 ---
 status: "draft"
-revision: "1"
-date: "2026-11-11"
+revision: "2"
+date: "2026-11-30"
 parent: "zendo.md"
 prev: "panes/panes.md"
 next: "write.md"
 level: "the note pane: read mode and write mode"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user."
+note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. Revision 2 adds NOTE-36, whose text the user gave on 2026-11-30."
 ---
 
 # Notes
@@ -70,6 +70,7 @@ colors: `sh`, `rust`, `java`, `python`, `go`, `yaml` and `json` are on; other la
 | NOTE-17 | Event      | When the user moves the cursor with Shift (`ctrl-shift-h j k l`, `H J K L`, Shift and the arrows), the system shall select the text char by char.        | User, 2026-11-11 |
 | NOTE-18 | Event      | When the user adds the selection to the chat (`ctrl-shift-a` or `alt-a`, or `+` in read mode), the system shall put a text chip of the selection into the chat input (see CLAUDE-20, CLAUDE-41) and send the text as context. | User, 2026-11-11 |
 | NOTE-21 | Optional   | Where a `.sublime-syntax` file is in `~/.zendo/syntaxes/`, or a language is in `[highlight] languages`, the system shall highlight that language. | User, 2026-11-11 |
+| NOTE-36 | State      | While the notes are not read yet, the system shall say that it reads them, in the note pane and in the notes view of the tree. | User, 2026-11-30 |
 | NOTE-34 | Ubiquitous | The system shall show the body rows of a table with alternate backgrounds of the same tone: the page color, and the page color mixed with 5 % of the text color. | User, 2026-11-12 |
 
 Tests that verify detailed requirements: `bold_italic_underline_and_tables_render` (NOTE-2),
