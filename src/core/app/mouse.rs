@@ -248,8 +248,8 @@ fn place_reader(app: &mut App, dy: usize, dx: usize) {
     app.interact(1);
     let at = app.docs.writer.view().scroll() + dy;
     let row = app.shown().text.get(at).cloned().unwrap_or_default();
-    app.docs.writer.view_mut().place(at, crate::text::select::col_at(&row, dx));
-    app.docs.writer.view_mut().unselect();
+    app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Place { row: at, col: crate::text::select::col_at(&row, dx) }));
+    app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
 }
 
 /// The wheel scrolls the pane under the pointer.
@@ -274,7 +274,7 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
             app.docs.writer.editor_mut().vertical(if up { -ni } else { ni }, width)
         }
         Some(Region::Note) => {
-            app.docs.writer.view_mut().wheel(up, n);
+            app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Wheel { up, n }));
             app.interact(1);
         }
         None => {}

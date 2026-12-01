@@ -18,6 +18,7 @@ pub mod meta;
 pub mod music;
 pub mod names;
 pub mod picker;
+pub mod reader;
 pub mod recaps;
 pub mod reviews;
 pub mod side;

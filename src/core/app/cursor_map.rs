@@ -68,7 +68,7 @@ impl App {
         let shown = self.shown();
         let src: Vec<&str> = note.body.lines().collect();
         let (row, col) = source_to_shown(&shown.text, &shown.rows, &src, (self.docs.writer.editor_mut().row, self.docs.writer.editor_mut().col));
-        self.docs.writer.view_mut().place(row, col);
+        self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Place { row, col }));
     }
 }
 

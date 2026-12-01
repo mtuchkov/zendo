@@ -104,7 +104,7 @@ impl App {
         let rel = self.rel(&path);
         let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref()));
         let rewrite = picked.is_some();
-        self.docs.writer.view_mut().unselect();
+        self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
         self.open_panel();
         let key = self.key();
         self.docs.writer.start_say(Say { path, line: mark.0, col: mark.1, key, rewrite });

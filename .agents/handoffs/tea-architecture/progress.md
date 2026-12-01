@@ -1177,3 +1177,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   Tests `the_editor_types_and_moves`, `the_editor_copies_and_gives_back_other_actions`.
   `app_methods` 318. Next: the chat inputs on the same editor messages, the selection, dates and
   undo; then the library, the tree and find.
+- 2026-12-02 S11 step 4: the read view as a component: `src/core/reader.rs` (`update(&mut
+  Writer, Msg)`: `Place`, `Jump`, `SetPlace`, `ToTop`, `ToStart`, `Select`, `Unselect`,
+  `ToggleSelect`, `MoveRows`, `MoveCol`, `MoveWord`, `Wheel`, `SoftStop`, `KeepScreenRow`; `Out
+  { Steps }`), through `docs::Msg::Reader`; the rows go as the `Rc<ReadRows>` of the draw, with no
+  copy. `fit` keeps `fit` and `follow` of the view (the correction before the draw). Test
+  `the_read_view_moves_by_its_messages`.

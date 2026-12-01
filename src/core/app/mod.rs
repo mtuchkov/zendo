@@ -127,7 +127,7 @@ pub use chat_view::{ChatView, Msg as ViewMsg, Out as ViewOut};
 pub use transcript::{CHAT_MARK, Transcript};
 pub use modes::Mode;
 pub use pointer::Pointer;
-pub use reader::Reader;
+pub use reader::{Pos, Reader};
 pub use work::Work;
 pub use writer::{Draft, Writer};
 pub use worktree::{RECAP_EVERY, TreeAct, WorktreeUi};

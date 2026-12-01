@@ -11,6 +11,8 @@ impl App {
                 crate::core::docs::Out::Editor(crate::core::editor::Out::Copy(text)) => self.pointer.copy(text),
                 // The keys of write mode see the edits themselves (`write.rs`).
                 crate::core::docs::Out::Editor(_) => {}
+                // A move by words counts as work where the read keys move (`read.rs`).
+                crate::core::docs::Out::Reader(_) => {}
             }
         }
     }

@@ -121,7 +121,7 @@ impl App {
         };
         self.composer_mut().set_context(ctx);
         self.composer_mut().set_default("Look at the selected text: what is unclear, missing or wrong?".into(), "the selection");
-        self.docs.writer.view_mut().unselect();
+        self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
         self.open_panel();
     }
 
@@ -133,7 +133,7 @@ impl App {
         };
         let base = chips::text_label(&self.selection_text());
         let label = self.composer_mut().add_chip(base, Some(ctx), None, true);
-        self.docs.writer.view_mut().unselect();
+        self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
         let back = self.focus;
         self.open_panel();
         if self.agent.view.shown() {
@@ -146,7 +146,7 @@ impl App {
         let text = self.selection_text();
         if !text.is_empty() {
             self.pointer.copy(text);
-            self.docs.writer.view_mut().unselect();
+            self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
         }
     }
 
