@@ -76,7 +76,7 @@ impl App {
 fn notes_came(app: &mut App) {
     // The editors took the changes in the docs group (`Docs::loaded`).
     app.place_when_open();
-    app.start_has_notes();
+    crate::app::new::start_has_notes(app);
 }
 
 /// The thread, the session and the history of a deleted file go with it: its name is free

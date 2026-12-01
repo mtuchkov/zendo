@@ -167,7 +167,7 @@ fn the_first_frame_does_not_wait() {
     let _ = std::fs::remove_dir_all(&root);
     let config = Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Config::default() };
     let at = clock::now();
-    let (mut core, first) = Core::init(config, &zendo::setup::config::UserConfig::default(), at, true);
+    let (mut core, first) = zendo::app::new::init(config, &zendo::setup::config::UserConfig::default(), at, true);
     let asks = |want: fn(&Cmd) -> bool| first.iter().any(want);
     assert!(asks(|c| matches!(c, Cmd::LoadState { .. })), "the saved state: {first:?}");
     assert!(asks(|c| matches!(c, Cmd::LoadNotes { .. })), "the documents: {first:?}");
@@ -207,7 +207,7 @@ fn bare(name: &str) -> (zendo::app::App, zendo::app::At, std::path::PathBuf) {
     let _ = std::fs::remove_dir_all(&root);
     let config = zendo::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Default::default() };
     let at = clock::now();
-    let (core, _) = zendo::app::App::init(config, &zendo::setup::config::UserConfig::default(), at, false);
+    let (core, _) = zendo::app::new::init(config, &zendo::setup::config::UserConfig::default(), at, false);
     (core, at, root)
 }
 
@@ -466,7 +466,7 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     std::fs::create_dir_all(root.join("docs/notes")).unwrap();
     std::fs::write(root.join("docs/notes/2026-11-20-a.md"), "# A\n").unwrap();
     let config = Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Config::default() };
-    let (mut core, _) = zendo::app::App::init(config, &zendo::setup::config::UserConfig::default(), clock::now(), false);
+    let (mut core, _) = zendo::app::new::init(config, &zendo::setup::config::UserConfig::default(), clock::now(), false);
     let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
     let mut sources = zendo::runtime::sources::Sources::new(sink);
     sources.sync(&zendo::app::sub::subscriptions(&core), &mut NoScreens);

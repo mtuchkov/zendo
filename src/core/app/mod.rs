@@ -46,7 +46,7 @@ pub mod modes;
 mod mouse;
 pub(crate) mod music;
 mod fresh;
-mod new;
+pub mod new;
 mod pointer;
 mod read;
 mod reader;

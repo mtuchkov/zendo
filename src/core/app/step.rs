@@ -111,7 +111,7 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::FileDone { op, result } => app.file_done(op, result),
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
         Msg::KeysWritten { word, result } => app.keys_written(word, result),
-        Msg::StateLoaded(saved) => app.state_loaded(saved),
+        Msg::StateLoaded(saved) => crate::app::new::state_loaded(app, saved),
         Msg::BoardStirred { alive } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive))),
         Msg::Board(news) => crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::News(*news))),
         Msg::TipsLoaded(wanted) => crate::app::tips::tips_msg(app, crate::core::tips::Msg::Loaded(wanted)),
@@ -143,7 +143,7 @@ fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
         }
         Msg::Screens(snaps) => crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Screens(snaps))),
         Msg::TermFailed { n, error } => app.term_failed(n, &error),
-        Msg::ApiFound { names, hints } => app.api_found(names, hints),
+        Msg::ApiFound { names, hints } => crate::app::new::api_found(app, names, hints),
         Msg::ApiChecked(api) => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Api(api))),
         Msg::ApiAnswer { question, result } => crate::agent::work::names::api_answer(app, question, result),
         other => return Some(other),

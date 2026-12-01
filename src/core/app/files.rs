@@ -219,7 +219,7 @@ impl App {
             self.follow_open_file();
         }
         if changed.follow {
-            self.start_has_disk();
+            crate::app::new::start_has_disk(self);
         }
         if changed.absent && self.overlays.has(Overlay::Find) {
             // A recent file that is gone does not show (FIND-7).
