@@ -48,7 +48,7 @@ impl App {
 
     /// `ctrl-t` in the chat: the suggestions show only templates.
     pub(crate) fn pick_template(&mut self) {
-        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::PickTemplate });
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::PickTemplate });
         self.update_at();
     }
 }

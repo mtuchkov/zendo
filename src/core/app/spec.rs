@@ -47,7 +47,7 @@ fn send_to_spec(app: &mut App, path: &Path) {
     }
     let rel = app.rel(path);
     // The chat with the task shows, not a terminal in its place (TERM-37).
-    app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(None)));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(None)));
     let Some(n) = free_session(app) else { return spec_into_input(app, path, &rel) };
     if n == app.state.session {
         app.open_panel();
@@ -66,12 +66,12 @@ fn send_to_spec(app: &mut App, path: &Path) {
         return;
     }
     // The task names this file: a title that comes later does not rename it (SPEC-7).
-    app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::KeepName(path.to_path_buf())));
-    app.agent_msg(crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Context(spec_task(&rel)) });
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(crate::core::titles::Msg::KeepName(path.to_path_buf())));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Context(spec_task(&rel)) });
     let scope = app.scope();
     app.ask_about(spec_question(&rel), scope, path.to_path_buf());
     // A task that did not go leaves no context for the next question.
-    app.agent_msg(crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::DropContext });
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::DropContext });
 }
 
 /// The agent session with the lowest id that never got a question, has no session ID, no
@@ -92,7 +92,7 @@ fn spec_into_input(app: &mut App, path: &Path, rel: &str) {
         return;
     }
     // The task in the input names this file: a title does not rename it (SPEC-7).
-    app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::KeepName(path.to_path_buf())));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(crate::core::titles::Msg::KeepName(path.to_path_buf())));
     let (question, c) = (spec_question(rel), app.composer());
     let text = c.input().text();
     // The task is in the input already, with `/new` or without it, and with its instructions.
@@ -100,7 +100,7 @@ fn spec_into_input(app: &mut App, path: &Path, rel: &str) {
     if rules && text.contains(&question) {
         return app.flash("the task is in the chat input");
     }
-    app.agent_msg(crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::PutFirst { text: format!("/new {question}"), label: SPEC_CHIP.to_string(), context: spec_task(rel) } });
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::PutFirst { text: format!("/new {question}"), label: SPEC_CHIP.to_string(), context: spec_task(rel) } });
     app.flash("no free agent session: enter starts a new thread with the task; delete /new to ask in this one");
 }
 
@@ -112,7 +112,7 @@ fn float_to_spec(app: &mut App) {
     let Some(path) = app.docs.writer.path().cloned() else { return app.flash("the note has no text yet") };
     app.close_float();
     // A float over a session on the full screen: the note and the chat show (FLOAT-14).
-    app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
     app.open_file(path.clone());
     send_to_spec(app, &path);
 }

@@ -42,7 +42,7 @@ impl App {
     }
 
     pub fn start_write(&mut self, new: bool) {
-        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
         if new {
             self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartNew));
         } else if let Some(n) = self.note() {
@@ -117,7 +117,7 @@ impl App {
     pub(crate) fn note_written(&mut self, path: PathBuf, result: Result<String, String>) {
         match result {
             Ok(disk) => {
-                self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
+                crate::app::events::agent_msg(self, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
                 let steps = writes(self, crate::app::WritesMsg::Written { path, disk });
                 for out in steps {
                     if let crate::app::WritesOut::Go(steps) = out {
@@ -206,7 +206,7 @@ impl App {
         // The file of the delta pane in git HEAD can be different now.
         if changed.git || changed.notes {
             self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::HeadAgain));
-            self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
+            crate::app::events::agent_msg(self, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
         }
         if changed.worktree || changed.follow {
             // The checkout of the active agent session came or went, or the session is a
@@ -256,7 +256,7 @@ impl App {
         self.api_tick();
         crate::agent::work::recap_tick(self);
         self.board_tick();
-        self.agent_msg(crate::core::agent::Msg::Hold(crate::core::hold::Msg::Tick(self.now.instant)));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Tick(self.now.instant)));
         self.attention_tick();
         self.doc_msg(false);
         self.settle_times();
@@ -275,7 +275,7 @@ impl App {
         self.follow_open_file();
         self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToTop));
         self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Top));
-        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
         // A file that opens closes the theme picker; the theme that shows stays, not saved.
         self.picker_msg(crate::core::picker::Msg::Close);
     }

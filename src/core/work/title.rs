@@ -43,13 +43,13 @@ pub(super) fn title_tick(app: &mut App) -> bool {
 pub(crate) fn title_on_close(app: &mut App, path: PathBuf) {
     let Some(opened) = app.docs.writer.float().map(|fl| fl.opened) else { return };
     let quiet = app.cfg.offline || title_runs(app, opened);
-    app.agent_msg(crate::core::agent::Msg::Titles(TitlesMsg::Closed { opened, path, text: app.docs.writer.editor().text(), quiet }));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(TitlesMsg::Closed { opened, path, text: app.docs.writer.editor().text(), quiet }));
 }
 
 /// The answer for a title: the title goes into the float, or into the file of the closed float.
 pub(crate) fn titled(app: &mut App, job: TitleJob, answer: &str, failed: Option<String>) {
     let float = app.docs.writer.float().filter(|f| f.opened == job.opened).map(|_| app.docs.writer.editor().text());
-    app.agent_msg(crate::core::agent::Msg::Titles(TitlesMsg::Answer { job, title: crate::core::meta::parse_meta(answer).0, failed, float }));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(TitlesMsg::Answer { job, title: crate::core::meta::parse_meta(answer).0, failed, float }));
 }
 
 /// The question for the title of the note of the open float (FLOAT-18).
@@ -71,15 +71,15 @@ fn ask_for_file(app: &mut App, job: TitleJob, path: &Path) -> bool {
 fn send_title(app: &mut App, job: TitleJob, rel: String, text: String) -> bool {
     let prompt = crate::core::meta::prompt("TITLE: <the title>\n", &app.now.local.format("%Y-%m-%d").to_string(), &rel, &text);
     if app.agent.link.api().is_some() {
-        app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::AskApi { question: Question::Title { opened: job.opened, old: job.old }, prompt, image: None }));
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::AskApi { question: Question::Title { opened: job.opened, old: job.old }, prompt, image: None }));
         return true;
     }
     let key = format!("{RECAP_PREFIX}{TITLE_KEY}");
-    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash: state::hash(&text), text, title: Some(job), ..RecapJob::default() }))));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash: state::hash(&text), text, title: Some(job), ..RecapJob::default() }))));
     if let Some(model) = app.agent.link.name_model() {
-        app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Model { key: key.clone(), model })));
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Model { key: key.clone(), model })));
     }
-    app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] })));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] })));
     true
 }
 
@@ -110,7 +110,7 @@ fn title_into_file(app: &mut App, path: &Path, title: &str, old: Option<&str>, r
     app.change_doc(path.to_path_buf(), new);
     let target = if rename { name_by_title(app, path, title) } else { None };
     if let Some(t) = &target {
-        app.agent_msg(crate::core::agent::Msg::Titles(TitlesMsg::Moved { old: path.to_path_buf(), new: t.clone() }));
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(TitlesMsg::Moved { old: path.to_path_buf(), new: t.clone() }));
     }
     app.flash(format!("added a title to {}", app.rel(target.as_deref().unwrap_or(path))));
 }

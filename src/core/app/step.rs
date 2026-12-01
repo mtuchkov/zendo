@@ -53,7 +53,7 @@ impl App {
         self.out.append(&mut self.agent.link.take_out());
         self.out.append(&mut self.agent.cli.take_out());
         self.out.extend(self.music.take_asks().into_iter().map(Cmd::Music));
-        self.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::Send));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Send));
         std::mem::take(&mut self.out)
     }
 }
@@ -70,7 +70,7 @@ fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::Pointer(pointed) => app.on_mouse(pointed),
         Msg::Focus(focused) => app.on_focus(focused),
         Msg::Resize { width, height } => (app.screen, app.sized) = (ratatui::layout::Size::new(width, height), true),
-        Msg::Agent(event) => app.on_agent(event),
+        Msg::Agent(event) => crate::app::events::on_agent(app, event),
         // A timer message: `after` runs what the time changes.
         Msg::Tick => {}
         Msg::Pulse => app.edge_scroll(),
@@ -114,8 +114,8 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
         Msg::KeysWritten { word, result } => app.keys_written(word, result),
         Msg::StateLoaded(saved) => app.state_loaded(saved),
-        Msg::BoardStirred { alive } => app.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive))),
-        Msg::Board(news) => app.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::News(*news))),
+        Msg::BoardStirred { alive } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive))),
+        Msg::Board(news) => crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::News(*news))),
         Msg::TipsLoaded(wanted) => crate::app::tips::tips_msg(app, crate::core::tips::Msg::Loaded(wanted)),
         Msg::FontsSeen { missing, works, current } => app.fonts_seen(&missing, works, current),
         Msg::FontSet { family, name, result } => app.font_set(family, &name, result),
@@ -140,13 +140,13 @@ fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
             app.background_msg(crate::core::background::Msg::Refused { pgid, label });
         }
         Msg::Terms(news) => {
-            app.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::News(news)));
+            crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::News(news)));
             app.cli_tick();
         }
-        Msg::Screens(snaps) => app.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Screens(snaps))),
+        Msg::Screens(snaps) => crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Screens(snaps))),
         Msg::TermFailed { n, error } => app.term_failed(n, &error),
         Msg::ApiFound { names, hints } => app.api_found(names, hints),
-        Msg::ApiChecked(api) => app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Api(api))),
+        Msg::ApiChecked(api) => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Api(api))),
         Msg::ApiAnswer { question, result } => app.api_answer(question, result),
         other => return Some(other),
     }

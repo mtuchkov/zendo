@@ -81,7 +81,7 @@ settled! {
     fn scan_tree(&mut self) = App::scan_tree;
     fn load_structure(&mut self) = App::load_structure;
     fn tips_msg(&mut self, msg: crate::core::tips::Msg) = crate::app::tips::tips_msg;
-    fn agent_msg(&mut self, msg: crate::core::agent::Msg) = App::agent_msg;
+    fn agent_msg(&mut self, msg: crate::core::agent::Msg) = crate::app::events::agent_msg;
 }
 
 /// The terminal of a test: the cells of its last frame, and the text that zendo copied.

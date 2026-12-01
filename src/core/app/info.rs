@@ -93,7 +93,7 @@ impl App {
         if !self.agent.view.shown() {
             return;
         }
-        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Context(ctx) });
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Context(ctx) });
         let scope = self.scope();
         self.ask(format!("Split {rel}: {words} words, the limit is {limit}. Keep the altitude."), scope);
     }

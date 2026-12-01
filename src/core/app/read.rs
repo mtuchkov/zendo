@@ -37,7 +37,7 @@ impl App {
         let i = i.clamp(0, self.docs.files.notes().len() as isize - 1) as usize;
         self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::ShowNote(i)));
         self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToStart));
-        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
     }
 
     /// The cursor to the start of the next word, or of this or the previous word.
@@ -53,7 +53,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
     match act {
         ReadAct::Back if app.docs.writer.say().is_some() => app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay)),
         ReadAct::Back if app.docs.writer.view().anchor().is_some() => app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect)),
-        ReadAct::Back if app.agent.view.shown() => app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Hide)),
+        ReadAct::Back if app.agent.view.shown() => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Hide)),
         ReadAct::Back if app.docs.work.delta_open() => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Close)),
         ReadAct::Quit => app.quit = true,
         ReadAct::Write => app.start_write(false),

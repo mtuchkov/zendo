@@ -9,16 +9,16 @@ use crate::core::images::Msg as ImagesMsg;
 /// else in a throwaway session where the agent takes images (CLAUDE-37, CLAUDE-39, NAMES-15).
 pub(crate) fn name_image(app: &mut App, path: std::path::PathBuf) {
     let (api, sessions) = (app.agent.link.api().is_some(), app.agent.link.running() && app.agent.link.images());
-    app.agent_msg(crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Pasted { path, api, sessions })));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Pasted { path, api, sessions })));
 }
 
 /// An event of a throwaway session that names an image.
 pub(crate) fn on_image_event(app: &mut App, e: Event) {
     match e {
-        Event::Text { key, text } => app.agent_msg(crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Text { key, text }))),
-        Event::Permission { request, .. } => app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Answer { request, option: None }))),
-        Event::TurnEnd { key, .. } => app.agent_msg(crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Ended { key, ok: true }))),
-        Event::Error { key: Some(key), .. } => app.agent_msg(crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Ended { key, ok: false }))),
+        Event::Text { key, text } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Text { key, text }))),
+        Event::Permission { request, .. } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Answer { request, option: None }))),
+        Event::TurnEnd { key, .. } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Ended { key, ok: true }))),
+        Event::Error { key: Some(key), .. } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Ended { key, ok: false }))),
         _ => {}
     }
 }

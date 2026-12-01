@@ -7,7 +7,7 @@ impl App {
             return;
         }
         let log = state::dir(&self.cfg.root).join("agent.log");
-        self.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Start { command: self.cfg.agent.clone(), env: self.cfg.agent_env.vars.clone(), root: self.cfg.root.clone(), log, now: self.now.instant }));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Link(crate::app::LinkMsg::Start { command: self.cfg.agent.clone(), env: self.cfg.agent_env.vars.clone(), root: self.cfg.root.clone(), log, now: self.now.instant }));
     }
 
     pub fn open_panel(&mut self) {
@@ -18,13 +18,13 @@ impl App {
         self.ensure_agent();
         if self.docs.writer.mode() != Mode::Write { self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read))) }
         if self.docs.writer.float().is_none() { self.picker_msg(crate::core::picker::Msg::Close) } // the chat takes the screen (PANES-15)
-        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
         // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
         if self.docs.writer.float().is_none() {
             self.focus = Focus::Claude;
-            self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
+            crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
         }
-        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::ToEnd));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::ToEnd));
         self.open_session();
     }
 
@@ -33,7 +33,7 @@ impl App {
     pub fn switch_session(&mut self, n: usize) {
         // The place in the document of the session that the user leaves (FILES-54).
         self.track_recent();
-        self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(None)));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(None)));
         self.state.session = n % SESSIONS;
         // The checkout of the session and its last document can be new or gone: the look tells,
         // and the screen follows the session with its answer (`disk_seen`).
@@ -44,7 +44,7 @@ impl App {
         if self.state.tree {
             self.scan_tree();
         }
-        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::ClosePicks });
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::ClosePicks });
         self.open_panel();
         let f = self.keys.hint(crate::keys::Pane::Global, &format!("session_{}", self.state.session), "");
         self.flash(format!("agent session {}{}", self.state.session + 1, if f.is_empty() { f } else { format!(" · {f}") }));
@@ -54,7 +54,7 @@ impl App {
     /// messages, and the agent sends its slash commands.
     pub(crate) fn open_session(&mut self) {
         let key = self.key();
-        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Open(key)));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Open(key)));
     }
 
     /// Ask in the one chat thread. `scope` is what the question is about: a file key, the new
@@ -88,7 +88,7 @@ impl App {
             self.save();
         }
         self.ensure_agent();
-        self.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::UserAsked));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Board(crate::core::board_link::Msg::UserAsked));
         let key = self.key();
         // A slash command goes to the agent as the user typed it.
         let command = question.starts_with('/');
@@ -99,8 +99,8 @@ impl App {
         }
         let sent = file.as_ref().map(|p| self.rel(p));
         let out = Outgoing { question: shown, text, attach, sent, command, n: self.agent.threads.number(), fresh: is_new };
-        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::ToEnd));
-        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Ask { key, out }));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::ToEnd));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Ask { key, out }));
     }
 
     /// Send a question to the agent now.
@@ -110,7 +110,7 @@ impl App {
         }
         // The session that the repository kept before this question (CLAUDE-5, CLAUDE-40).
         let known = self.state.session(&self.cfg.threads_key(), &key);
-        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Send { key, out, known, now: self.now.instant }));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Send { key, out, known, now: self.now.instant }));
     }
 
     /// Put a file or an image into the chat input as a chip; it goes with the next prompt.
@@ -175,8 +175,8 @@ impl App {
     /// `c` and `[ chat ]`: open the chat, or close it when it is open.
     pub fn toggle_chat(&mut self) {
         if self.agent.view.shown() {
-            self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Hide));
-            self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
+            crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Hide));
+            crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
             if self.focus == Focus::Claude {
                 self.focus = Focus::Note;
             }

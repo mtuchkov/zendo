@@ -121,8 +121,8 @@ impl App {
             self.flash("no changes to ask about");
             return;
         }
-        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Context(format!("Changes in this note ({label}):\n{d}")) });
-        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Default { question: crate::app::DELTA_QUESTION.into(), about: "the changes" } });
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Context(format!("Changes in this note ({label}):\n{d}")) });
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Default { question: crate::app::DELTA_QUESTION.into(), about: "the changes" } });
         self.open_panel();
     }
 
@@ -166,5 +166,5 @@ fn visit_ended(app: &mut App, v: crate::app::Visit) {
     f.seen = Some(Snapshot { hash: state::hash(&text), text, at: app.now.local });
     crate::app::cmd::save_state(app);
     app.mark_tree();
-    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
 }

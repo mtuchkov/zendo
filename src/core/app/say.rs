@@ -107,8 +107,8 @@ pub(crate) fn start_say(app: &mut App) {
     app.open_panel();
     let key = app.key();
     app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
-    app.agent_msg(crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Default { question: (if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
-    app.agent_msg(crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Clear });
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Default { question: (if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Clear });
     // The chip brings the place and the task; the user writes the idea after it.
     super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base: say_label(rewrite, mark.0), context: Some(format!("{ctx}\nThe idea of the user is the question.")), attach: None, at_end: false }));
     // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).

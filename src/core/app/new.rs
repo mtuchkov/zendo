@@ -48,7 +48,7 @@ impl App {
         for config in [&mut app.attention.config, &mut app.music.config, &mut app.tips.config, &mut app.rekey.config] {
             config.clone_from(&app.cfg.user_config);
         }
-        app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
+        crate::app::events::agent_msg(&mut app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
         app.agent.cli.born_at(at.instant);
         app.tips.pick(at.local.timestamp_subsec_nanos());
         app.agent.cli.env = app.cfg.agent_env.vars.clone();
@@ -97,7 +97,7 @@ impl App {
     /// The light models that the runtime found on the machine: the one of the names counts after
     /// its check, the one of the key hints asks with low effort (REKEY-6).
     pub(crate) fn api_found(&mut self, names: Option<Api>, hints: Option<Api>) {
-        self.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::StartApi(names)));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Link(crate::app::LinkMsg::StartApi(names)));
         self.rekey.api = hints.map(|a| Api { effort: Some("low".into()), ..a });
     }
 }

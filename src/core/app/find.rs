@@ -99,9 +99,9 @@ impl App {
         if self.docs.writer.mode() == Mode::Write {
             self.save();
         }
-        self.agent_msg(crate::core::agent::Msg::Hold(crate::core::hold::Msg::Leave));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Leave));
         let view = self.agent.cli.view;
-        self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
         let roots: Vec<PathBuf> = std::iter::once(self.cfg.root.clone()).chain(self.repo_notes_outside()).collect();
         let patterns = id_patterns(self);
         self.overlays.open(Overlay::Find);
@@ -173,7 +173,7 @@ pub(crate) fn find_said(app: &mut App, out: FindOut) {
         FindOut::Back => {
             let (focus, view) = app.find_back.take().unwrap_or((app.focus, None));
             app.focus = focus;
-            app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(view)));
+            crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(view)));
             app.overlays.close(Overlay::Find);
         }
         FindOut::Recent(path) => app.add_recent(&path),
@@ -198,13 +198,13 @@ fn find_enter(app: &mut App) {
         app.close_find();
         app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
         app.picker_msg(crate::core::picker::Msg::Close);
-        app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Pin(ALL_KEY.to_string())));
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Pin(ALL_KEY.to_string())));
         app.open_panel();
         return app.ask(q, ALL_KEY.into());
     }
     let Some(item) = app.docs.files.find.items.get(app.docs.files.find.sel).cloned() else { return };
     app.close_find();
-    app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
     app.open_file(item.path);
     app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     app.focus = Focus::Note;

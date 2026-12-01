@@ -11,9 +11,9 @@ impl App {
         if !matches!(self.agent.threads.get(&key).and_then(|t| t.items.get(item)), Some(Item::Tools { .. })) {
             return false;
         }
-        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Step { key, item, step }));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Step { key, item, step }));
         // The rows below the step move: the transcript freezes the new ones (PANES-56).
-        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::Step)));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::Step)));
         true
     }
 

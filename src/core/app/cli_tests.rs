@@ -7,7 +7,8 @@ fn kept(id: &str) -> App {
     let mut app = App::default();
     let key = session_key(0);
     app.state.set_session(&app.cfg.threads_key(), &key, id.into());
-    app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key, item: Item::User("q".into()), now: app.now.instant }));
+    let now = app.now.instant;
+    crate::app::events::agent_msg(&mut app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key, item: Item::User("q".into()), now }));
     app
 }
 
@@ -27,7 +28,7 @@ fn a_clear_and_its_text_in_one_tick_name_the_new_conversation() {
 #[test]
 fn a_start_and_an_end_in_one_tick_open_the_session_again() {
     let mut app = kept("s1");
-    app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
+    crate::app::events::agent_msg(&mut app, crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
     app.agent.cli.tick_told(vec![(0, Message::Session { id: "s3".into(), clear: false })], vec![0]);
     app.cli_tick();
     let t = app.agent.threads.get(&session_key(0)).expect("a new thread");
@@ -39,7 +40,7 @@ fn a_start_and_an_end_in_one_tick_open_the_session_again() {
 fn an_ended_session_goes_at_the_agent() {
     let mut app = kept("s1");
     let start = crate::app::LinkMsg::Start { command: "agent".into(), env: Default::default(), root: "/r".into(), log: "/r/log".into(), now: app.now.instant };
-    app.agent_msg(crate::core::agent::Msg::Link(start));
+    crate::app::events::agent_msg(&mut app, crate::core::agent::Msg::Link(start));
     app.agent.link.take_out();
     app.agent.cli.tick_told(vec![], vec![0]);
     app.cli_tick();

@@ -152,11 +152,11 @@ fn key_comes(app: &mut App, k: &KeyEvent) -> bool {
         return true;
     }
     app.track_recent();
-    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(app.now.instant))));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(app.now.instant))));
     app.tab_run.key();
     // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
     if app.keys.get::<crate::keys::ChatAct>(k) != Some(crate::keys::ChatAct::InsertOutput) {
-        app.agent_msg(crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::DropPick });
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::DropPick });
     }
     // Any key ends a mouse selection; the text is already copied.
     app.pointer.clear();
@@ -261,7 +261,7 @@ fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
         GlobalAct::NewNote => app.open_float(),
         GlobalAct::Music => crate::app::music::music_msg(app, crate::core::music::Msg::Toggle),
         GlobalAct::Find => app.open_find(),
-        GlobalAct::NextSession | GlobalAct::PrevSession => app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session })),
+        GlobalAct::NextSession | GlobalAct::PrevSession => crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session })),
         GlobalAct::Terminal => app.terminal_key(false),
         GlobalAct::TerminalRun => app.terminal_key(true),
         GlobalAct::Session0 => app.switch_session(0),

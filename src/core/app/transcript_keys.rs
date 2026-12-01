@@ -9,7 +9,7 @@ pub(crate) fn key_transcript(app: &mut App, act: Option<TranscriptAct>) {
     let Some(act) = act else { return };
     // `bottom` takes the new rows into the frozen transcript (PANES-54).
     if act == TranscriptAct::Bottom {
-        return app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::End)));
+        return crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::End)));
     }
     let key = crate::core::agent::Msg::View(crate::app::ViewMsg::Key { act: act.name(), page, now: app.now.instant });
     let outs = app.agent.update(key, app.now.instant);
@@ -33,7 +33,7 @@ fn copy_transcript(app: &mut App) {
     let text = app.agent.view.transcript().text();
     if !text.is_empty() {
         app.pointer.copy(text);
-        app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unselect));
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Unselect));
     }
 }
 
@@ -46,6 +46,6 @@ fn transcript_to_chat(app: &mut App) {
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
     let ctx = format!("Text from this chat:\n{quoted}");
     let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base: format!("{CHAT_MARK} {}", chips::text_label(&text)), context: Some(ctx), attach: None, at_end: true }));
-    app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unselect));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Unselect));
     app.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
 }

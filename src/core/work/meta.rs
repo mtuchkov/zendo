@@ -37,7 +37,7 @@ pub(crate) fn ask_for_meta(app: &mut App) {
         return;
     }
     let rel = app.rel(&path);
-    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Meta(MetaMsg::Ask(rel))));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Meta(MetaMsg::Ask(rel))));
 }
 
 /// Ask the agent for what the file `rel` lacks, when it still lacks something.
@@ -49,13 +49,13 @@ fn ask_meta(app: &mut App, rel: String) {
     let parts: String = parts.iter().filter(|(on, _)| *on).map(|(_, part)| *part).collect();
     let text_of_prompt = prompt(&parts, &app.now.local.format("%Y-%m-%d").to_string(), &rel, &text);
     let key = format!("{RECAP_PREFIX}meta {rel}");
-    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash: state::hash(&text), text, buf: String::new(), auto: true, failed: None, meta: Some(meta), review: false, name: None, title: None }))));
-    app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: text_of_prompt, attach: vec![] })));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash: state::hash(&text), text, buf: String::new(), auto: true, failed: None, meta: Some(meta), review: false, name: None, title: None }))));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: text_of_prompt, attach: vec![] })));
 }
 
 /// The metadata turn ended: the answer goes into the file.
 pub(super) fn meta_done(app: &mut App, job: RecapJob) {
     let Some(meta) = job.meta else { return };
     let Some(now) = app.docs.files.body_of(&app.cfg.root.join(&job.rel)).map(str::to_string) else { return };
-    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Meta(MetaMsg::Done { rel: job.rel, meta, now, answer: job.buf, failed: job.failed })));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Meta(MetaMsg::Done { rel: job.rel, meta, now, answer: job.buf, failed: job.failed })));
 }

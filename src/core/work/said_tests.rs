@@ -32,7 +32,7 @@ fn a_review_that_waits_starts_on_the_tick() {
     use crate::core::agent::Msg as Group;
     use crate::core::{jobs, reviews};
     let mut app = App::default();
-    app.agent_msg(Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Ask("a.md".into()))));
+    crate::app::events::agent_msg(&mut app, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Ask("a.md".into()))));
     assert!(crate::core::app::agent_step(&mut app, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))));
     assert!(!crate::core::app::agent_step(&mut app, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))), "none waits");
 }
@@ -44,7 +44,7 @@ fn a_file_that_waits_for_its_metadata_takes_the_tick() {
     use crate::core::agent::Msg as Group;
     use crate::core::{jobs, meta};
     let mut app = App::default();
-    app.agent_msg(Group::Jobs(jobs::Msg::Meta(meta::Msg::Ask("a.md".into()))));
+    crate::app::events::agent_msg(&mut app, Group::Jobs(jobs::Msg::Meta(meta::Msg::Ask("a.md".into()))));
     assert!(crate::core::app::agent_step(&mut app, Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))));
     assert!(!crate::core::app::agent_step(&mut app, Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))), "none waits");
 }

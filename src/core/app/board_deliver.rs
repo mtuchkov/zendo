@@ -32,30 +32,30 @@ impl App {
 
     /// The fuse holds the messages of session `r`: its chat tells the user once (BOARD-37).
     pub(super) fn board_held(&mut self, r: usize) {
-        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: session_key(r), item: Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")), now: self.now.instant }));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: session_key(r), item: Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")), now: self.now.instant }));
         self.turn_ended(r);
     }
 
     /// A message that a watch printed shows in the chat of its session (BOARD-21).
     pub(super) fn board_show_watched(&mut self, r: usize, m: &Msg) {
         let shown = format!("{} · watched", label(m, &self.session_name(m.from).unwrap_or_default()));
-        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: session_key(r), item: Item::User(shown), now: self.now.instant }));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: session_key(r), item: Item::User(shown), now: self.now.instant }));
     }
 
     /// A task without a target: its chat asks the user which session takes it (BOARD-10).
     pub(super) fn board_ask(&mut self, request: u64, m: &Msg) {
         let choices = (0..SESSIONS).filter(|n| *n != m.from).map(|n| (n.to_string(), board_choice_title(self, n))).collect();
         let q = Question { field: "session".into(), text: format!("Session {} hands off a task. Which session takes it?\n\n{}", m.from, m.text), choices, many: false, other: None };
-        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: session_key(m.from), item: Item::Question(Box::new(Ask::new(request, vec![q]))), now: self.now.instant }));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: session_key(m.from), item: Item::Question(Box::new(Ask::new(request, vec![q]))), now: self.now.instant }));
         self.turn_ended(m.from);
     }
 }
 
 /// The messages go to Claude Code, which queues them while it works (BOARD-8).
 fn board_send_cli(app: &mut App, r: usize, shown: &str, text: &str) {
-    app.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Paste { n: r, text: text.to_string(), soft: true, submit: true }));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Paste { n: r, text: text.to_string(), soft: true, submit: true }));
     let (sent, shown) = (crate::session::plain(text), shown.to_string());
-    app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key: session_key(r), sent, shown, info: false, now: app.now.instant }));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key: session_key(r), sent, shown, info: false, now: app.now.instant }));
 }
 
 fn board_choice_title(app: &App, n: usize) -> String {

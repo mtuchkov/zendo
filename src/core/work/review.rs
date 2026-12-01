@@ -8,7 +8,7 @@ impl App {
     /// `ctrl-r`, or the review key of the keymap: the first press waits for the second; the
     /// second asks for the review.
     pub fn review_key(&mut self) {
-        self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Key(self.now.instant))));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Key(self.now.instant))));
     }
 
     /// Ask Claude to review the open file now.
@@ -21,7 +21,7 @@ impl App {
             self.save();
         }
         let rel = self.rel(&path);
-        self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Ask(rel))));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Ask(rel))));
         self.flash("Claude reads the file for confusing lines");
     }
 
@@ -33,7 +33,7 @@ impl App {
     /// The user opened another file: the review goes.
     pub fn drop_old_review(&mut self) {
         let here = self.docs.files.current_path().map(|p| self.rel(p));
-        self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Here(here))));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Here(here))));
     }
 }
 
@@ -63,7 +63,7 @@ fn start_review(app: &mut App, rel: String) -> bool {
     let numbered: String = text.lines().enumerate().map(|(i, l)| format!("{:>4}| {l}\n", i + 1)).collect();
     let prompt = format!("{REVIEW_PROMPT}File: {rel}\n--- the file, with line numbers ---\n{numbered}");
     let key = format!("{RECAP_PREFIX}review {rel}");
-    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash: state::hash(&text), text, buf: String::new(), auto: false, failed: None, meta: None, review: true, name: None, title: None }))));
-    app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] })));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash: state::hash(&text), text, buf: String::new(), auto: false, failed: None, meta: None, review: true, name: None, title: None }))));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] })));
     true
 }

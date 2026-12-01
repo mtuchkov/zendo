@@ -30,7 +30,7 @@ impl App {
             crate::core::board_link::Session { thread: t.and_then(|t| t.session.clone()), ready: !busy || self.agent.cli.running(n), running: self.board_running(n) }
         };
         let sessions = (0..SESSIONS).map(session).collect();
-        self.agent_msg(crate::core::agent::Msg::Board(BoardMsg::Tick { sessions, offline: self.cfg.offline }));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Board(BoardMsg::Tick { sessions, offline: self.cfg.offline }));
     }
 
     pub(crate) fn board_state_name(&self, n: usize) -> &'static str {

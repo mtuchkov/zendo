@@ -15,7 +15,7 @@ pub fn recap_now(app: &mut App) {
     let Some(path) = app.docs.files.current().cloned() else { return };
     let rel = app.rel(&path);
     let in_work = app.agent.jobs.job().is_some_and(|j| j.rel == rel);
-    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Ask { rel, in_work, offline: app.cfg.offline })));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Ask { rel, in_work, offline: app.cfg.offline })));
 }
 
 /// What the recaps tell the root: start the agent, find the files, read the input, ask the agent,
@@ -29,7 +29,7 @@ pub(crate) fn recaps_said(app: &mut App, out: RecapsOut) {
         }
         RecapsOut::Auto => {
             let candidates = auto_candidates(app);
-            app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Auto(candidates))));
+            crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Auto(candidates))));
         }
         // The runtime reads the file and git; the recap starts when the input comes.
         RecapsOut::Read { candidates, auto } => app.out.push(crate::app::Cmd::RecapInput { root: app.cfg.root.clone(), candidates, auto }),
@@ -92,22 +92,22 @@ pub(crate) fn recap_tick(app: &mut App) {
     if title::title_tick(app) || names::name_tick(app) || !idle {
         return;
     }
-    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Next(app.now.instant))));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Next(app.now.instant))));
 }
 
 /// The input of a recap came: the recap starts, when the agent still has time for it.
 pub(crate) fn recap_input(app: &mut App, auto: bool, input: Option<RecapInput>) {
     // The input that comes ends the read: the agent is free when it runs and has no job.
     let free = app.agent.link.running() && app.agent.link.ready() && app.agent.jobs.job().is_none();
-    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Read { auto, input, free, now: app.now.instant })));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Read { auto, input, free, now: app.now.instant })));
 }
 
 /// Ask the agent for the recap of `input`.
 fn start_recap(app: &mut App, input: RecapInput, auto: bool) {
     let prompt = recap_prompt(&app.cfg.root.join(&input.rel), &input);
     let key = format!("{RECAP_PREFIX}{}", input.rel);
-    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel: input.rel, hash: state::hash(&input.text), text: input.text, auto, ..RecapJob::default() }))));
-    app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] })));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel: input.rel, hash: state::hash(&input.text), text: input.text, auto, ..RecapJob::default() }))));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] })));
 }
 
 /// Keep the recap of `rel`, and say that it is ready.
@@ -120,7 +120,7 @@ fn keep_recap(app: &mut App, rel: String, recap: Recap) {
 
 /// The turn of a job ended in the throwaway session `key`: the jobs give it back.
 pub(crate) fn recap_done(app: &mut App, key: String) {
-    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Ended(key)));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Ended(key)));
 }
 
 /// The job of a throwaway session ended: its answer goes to the part that asked.
@@ -135,10 +135,10 @@ pub(crate) fn job_ended(app: &mut App, job: RecapJob) {
         return names::named(app, n, id, &job.buf);
     }
     if job.review {
-        app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(crate::core::reviews::Msg::Done { rel: job.rel, buf: job.buf, failed: job.failed, at: app.now.local })));
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(crate::core::reviews::Msg::Done { rel: job.rel, buf: job.buf, failed: job.failed, at: app.now.local })));
         return;
     }
-    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Done { rel: job.rel, answer: job.buf, failed: job.failed, of_hash: job.hash, of_text: job.text, auto: job.auto })));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Done { rel: job.rel, answer: job.buf, failed: job.failed, of_hash: job.hash, of_text: job.text, auto: job.auto })));
 }
 
 /// The recap prompt: the file, and its changes against git HEAD, or else its last commit (WORK-12).

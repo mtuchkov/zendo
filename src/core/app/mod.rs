@@ -24,7 +24,7 @@ mod terminal_mouse;
 pub mod cursor_map;
 mod composer;
 mod date_keys;
-mod events;
+pub(crate) mod events;
 pub(crate) use events::{agent_said, agent_step};
 mod effect;
 mod files;

@@ -46,7 +46,7 @@ impl App {
     pub(crate) fn note_placed(&mut self, asked: &Path, at: &Path) {
         self.docs_msg(crate::core::docs::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf(), editors: true });
         keys_moved(self, asked, at);
-        self.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
         self.out.push(Cmd::NoteFollowed { asked: asked.to_path_buf() });
         self.flash(format!("saved as {}: a file with the first name is there", self.rel(at)));
     }
@@ -87,7 +87,7 @@ fn file_deleted(app: &mut App, key: String) {
     app.state.recent.retain(|opened| opened.path != key);
     app.docs_msg(crate::core::docs::Msg::Logs(crate::app::LogsMsg::Remove(key.clone())));
     crate::app::cmd::save_state(app);
-    app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key.clone())));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key.clone())));
     app.scan_tree();
     app.flash(format!("deleted {key}"));
 }
@@ -106,7 +106,7 @@ fn file_made(app: &mut App, path: PathBuf) {
 fn file_moved(app: &mut App, old: &Path, target: &Path, done: &str) {
     keys_moved(app, old, target);
     // The editors, the writes and the visit followed the file in the docs group (`Docs::update`).
-    app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
     app.out.push(Cmd::NoteFollowed { asked: old.to_path_buf() });
     app.scan_tree();
     // Show the file under its new name, also when a name filter found it.
@@ -131,7 +131,7 @@ fn keys_moved(app: &mut App, old: &Path, target: &Path) {
         crate::app::cmd::save_state(app);
     }
     app.docs_msg(crate::core::docs::Msg::Logs(crate::app::LogsMsg::Rename { old: ok.clone(), new: nk.clone() }));
-    app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Rename { old: ok, new: nk }));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Rename { old: ok, new: nk }));
 }
 
 /// A file operation that the runtime did not do shows why (FAIL-1). A move that the model
@@ -155,7 +155,7 @@ fn undo_move(app: &mut App, op: &FileOp, text: String) {
         // `move_file` moved neither the editors nor the writes: they keep the old name already.
         app.docs_msg(crate::core::docs::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf(), editors: false });
         keys_moved(app, target, old);
-        app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() }));
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() }));
     }
     app.flash(text);
 }

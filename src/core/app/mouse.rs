@@ -10,7 +10,7 @@ impl App {
             return;
         }
         if !matches!(p.kind, MouseEventKind::Moved) {
-            self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(self.now.instant))));
+            crate::app::events::agent_msg(self, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(self.now.instant))));
             self.tab_run.end();
         }
         // The top overlay takes the mouse: only its buttons count, also where they lie outside the
@@ -27,7 +27,7 @@ impl App {
                 // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
                 Overlay::ChipView => {
                     let by = match p.kind { MouseEventKind::ScrollUp => -1, MouseEventKind::ScrollDown => 1, _ => 0 };
-                    return self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Scroll(by) });
+                    return crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Scroll(by) });
                 }
                 Overlay::Help | Overlay::Find | Overlay::Float | Overlay::WorktreeConfirm | Overlay::FilePrompt => {}
                 _ if !down => return,
@@ -215,7 +215,7 @@ fn click_panel_button(app: &mut App, p: &Pointed) -> bool {
         app.count_session_button(n);
         if n < SESSIONS { app.switch_session(n) } else { app.open_terminal(n - SESSIONS) }
     } else if p.on(&Target::NewTerminal) {
-        app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::New));
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::New));
     } else if p.on(&Target::BgToggle) {
         app.background_msg(crate::core::background::Msg::ToggleList);
     } else if let Some((pgid, stop)) = p.find(|t| if let Target::Bg(pgid, stop) = t { Some((*pgid, *stop)) } else { None }) {
@@ -224,7 +224,7 @@ fn click_panel_button(app: &mut App, p: &Pointed) -> bool {
         app.background_msg(if stop { Bg::Stop { pgid, at } } else { Bg::Show { pgid, at } });
     } else if let Some(cmd) = p.find(|t| if let Target::Play(cmd) = t { Some(cmd.clone()) } else { None }) {
         app.did_by_mouse(crate::keys::Pane::Global, "terminal");
-        app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Put { command: cmd, run: false }));
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Put { command: cmd, run: false }));
     } else {
         return false;
     }
@@ -239,7 +239,7 @@ fn focus_pane_at(app: &mut App, p: &Pointed) {
     }
     if let Some(pane) = p.find(|t| if let Target::Pane(pane) = t { Some(*pane) } else { None }) {
         app.focus = pane;
-        app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
     }
 }
 
@@ -265,9 +265,9 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
         // The wheel over a terminal in the chat pane scrolls through the lines that left it.
         Some(Region::Panel) if app.agent.cli.pane.is_some() => {
             let n = app.agent.cli.pane.unwrap_or_default();
-            app.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Scroll { n, up }));
+            crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Scroll { n, up }));
         }
-        Some(Region::Panel) => app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up, n })),
+        Some(Region::Panel) => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up, n })),
         Some(Region::Delta) => {
             app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up, n }));
             app.interact(1);

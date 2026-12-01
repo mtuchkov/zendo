@@ -1376,3 +1376,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `queue_to_input`); `app_methods` 301.
 - 2026-12-02 S12 step 1: the methods of `cursor_map.rs` are free functions (`cursor_to_editor`,
   `cursor_to_read`); `app_methods` 299.
+- 2026-12-02 S12 step 1: the methods of `events.rs` are free functions (`agent_msg`, `on_agent`);
+  `app_methods` 297.

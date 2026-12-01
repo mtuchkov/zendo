@@ -108,7 +108,7 @@ impl App {
         self.open_panel();
         if self.agent.view.shown() && self.docs.writer.float().is_none() {
             self.focus = Focus::Claude;
-            self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
+            crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
         }
         self.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
     }
@@ -119,8 +119,8 @@ impl App {
             self.flash("nothing to ask about here");
             return;
         };
-        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Context(ctx) });
-        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Default { question: "Look at the selected text: what is unclear, missing or wrong?".into(), about: "the selection" } });
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Context(ctx) });
+        crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Default { question: "Look at the selected text: what is unclear, missing or wrong?".into(), about: "the selection" } });
         self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
         self.open_panel();
     }

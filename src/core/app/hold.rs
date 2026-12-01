@@ -25,15 +25,15 @@ impl App {
 pub(crate) fn key_hold(app: &mut App, k: KeyEvent) {
     if app.keys.get::<crate::keys::ChatAct>(&k) == Some(crate::keys::ChatAct::Handoff) {
         app.did(Pane::Chat, "handoff");
-        return app.agent_msg(crate::core::agent::Msg::Hold(HoldMsg::Again(app.now.instant)));
+        return crate::app::events::agent_msg(app, crate::core::agent::Msg::Hold(HoldMsg::Again(app.now.instant)));
     }
     if app.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
         app.did(Pane::Session, "leave");
-        return app.agent_msg(crate::core::agent::Msg::Hold(HoldMsg::Leave));
+        return crate::app::events::agent_msg(app, crate::core::agent::Msg::Hold(HoldMsg::Leave));
     }
     let global = app.keys.get::<crate::keys::GlobalAct>(&k);
     if global.is_some_and(|a| a != crate::keys::GlobalAct::TerminalRun && count::session_action(a)) {
-        app.agent_msg(crate::core::agent::Msg::Hold(HoldMsg::Leave));
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Hold(HoldMsg::Leave));
         app.on_key(k);
     }
 }
