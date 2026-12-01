@@ -110,7 +110,7 @@ async fn a_click_off_the_float_closes_it() {
 #[test]
 fn a_click_off_the_help_closes_it() {
     let (root, mut a) = three_panes("pane-click-help");
-    zendo::app::input::open_help(&mut a, Pane::Read);
+    a.step(|app, _| zendo::app::input::open_help(app, Pane::Read));
     draw(&mut a, 160, 30);
     // The status bar is under the help.
     click(&mut a, 0, 29);
@@ -179,7 +179,7 @@ async fn a_click_in_the_float_does_not_reach_the_screen_behind() {
 #[tokio::test]
 async fn a_click_in_the_help_does_not_reach_the_screen_behind() {
     let (root, mut a) = covered_screen("click-help", 120);
-    zendo::app::input::open_help(&mut a, zendo::keys::Pane::Read);
+    a.step(|app, _| zendo::app::input::open_help(app, zendo::keys::Pane::Read));
     draw(&mut a, 120, 30);
     let before = behind(&a);
     for (x, y) in cells(Rect::new(0, 1, 120, 26)) {

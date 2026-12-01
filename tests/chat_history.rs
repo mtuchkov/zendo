@@ -250,13 +250,13 @@ async fn a_queued_new_goes_back_into_the_input_as_new() {
 async fn new_does_not_go_to_claude_code() {
     let root = repo("history-new-cli", &[(A, "# A\n")]);
     let mut a = app(&root);
-    a.agent.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
-    a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
+    a.arrange(|app| app.agent.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true }));
+    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     until(&mut a, |a| a.agent.cli.running(0)).await;
-    a.agent.cli.view = None;
+    a.arrange(|app| app.agent.cli.view = None);
     a.focus_on(Focus::Claude);
     typ(&mut a, "/new a task");
     key(&mut a, KeyCode::Enter);

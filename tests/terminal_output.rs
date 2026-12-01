@@ -17,8 +17,8 @@ fn app_with(name: &str, program: &str, bashrc: &str) -> (PathBuf, App) {
     std::fs::create_dir_all(&home).unwrap();
     std::fs::write(home.join(".bashrc"), bashrc).unwrap();
     let mut a = app(&root);
-    a.agent.cli.shell = Some(program.into());
-    a.agent.cli.home = Some(home);
+    a.arrange(|app| app.agent.cli.shell = Some(program.into()));
+    a.arrange(|app| app.agent.cli.home = Some(home));
     a.open_panel();
     (root, a)
 }

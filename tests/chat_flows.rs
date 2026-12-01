@@ -203,7 +203,7 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
 async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
     let root = repo("chat-sessions", &files());
     let mut a = app(&root);
-    a.agent.cli.shell = Some("/bin/sh".into());
+    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
     a.open_file(root.join(A));
     a.open_panel();
     ask(&mut a, "first session").await;
@@ -295,9 +295,9 @@ async fn the_first_tab_goes_to_the_sister_pane_of_the_chat() {
     tabs(&mut a, &["transcript", "chat"]);
     typ(&mut a, "x");
     tabs(&mut a, &["transcript", "note"]);
-    a.tab_run.at = a.tab_run.at.map(|t| t - zendo::app::TAB_PAUSE);
+    a.arrange(|app| app.tab_run.at = app.tab_run.at.map(|t| t - zendo::app::TAB_PAUSE));
     tabs(&mut a, &["chat", "transcript"]);
-    a.tab_run.at = a.tab_run.at.map(|t| t - zendo::app::TAB_PAUSE);
+    a.arrange(|app| app.tab_run.at = app.tab_run.at.map(|t| t - zendo::app::TAB_PAUSE));
     tabs(&mut a, &["chat", "note", "transcript"]);
     let _ = std::fs::remove_dir_all(&root);
 }

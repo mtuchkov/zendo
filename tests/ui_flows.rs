@@ -23,9 +23,9 @@ fn in_tree(root: &std::path::Path, rel: &str) -> zendo::runtime::Driver {
     a.toggle_tree();
     draw(&mut a, 140, 30);
     a.focus_on(Focus::Tree);
-    a.docs.files.expand_all();
+    a.tree(zendo::app::TreeMsg::ExpandAll);
     let at = a.docs.files.tree().rows().iter().position(|r| r.rel.ends_with(rel)).unwrap_or_else(|| panic!("{rel} in the tree"));
-    a.docs.files.select_row(at);
+    a.tree(zendo::app::TreeMsg::SelectRow(at));
     a
 }
 
@@ -230,7 +230,7 @@ fn write_mode_wraps_as_read_mode_and_keeps_the_head() {
     let mut a = app(&root);
     let rel = "docs/notes/2026-11-12-wrap.md";
     let recap = zendo::setup::state::Recap { text: "- Decides: the hall.".into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
-    a.state.file(rel).recap = Some(recap);
+    a.arrange(|app| app.state.file(rel).recap = Some(recap));
     let read = draw(&mut a, 100, 30);
     let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("A zendo is")).unwrap();
     a.reader(zendo::core::reader::Msg::Place { row, col: 0 });

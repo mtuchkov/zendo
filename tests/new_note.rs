@@ -94,7 +94,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         a.tick();
         draw(&mut a, 120, 30);
         a.tick();
-        a.quit = true;
+        a.arrange(|app| app.quit = true);
         assert!(a.settle_quit());
     }
     let before = std::fs::read_to_string(root.join(&plan)).unwrap();
@@ -130,7 +130,7 @@ async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
         names.push(path.file_name().unwrap().to_string_lossy().into_owned());
         assert!(path.exists(), "round {round}: {path:?}");
         let rel = path.strip_prefix(&root).unwrap().to_path_buf();
-        a.docs.files.ask_file(Some(rel), 'd');
+        a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(rel), 'd'), works: false });
         key(&mut a, KeyCode::Char('y'));
         a.tick();
         assert!(!path.exists(), "the note is deleted");

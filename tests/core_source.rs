@@ -201,6 +201,14 @@ fn the_model_holds_no_command() {
 }
 
 #[test]
+fn the_writes_of_the_tests_into_the_model_are_the_baseline() {
+    // MSG-2: a test changes the model through messages and the steps of the driver; `arrange`
+    // writes the world of a test that no message makes yet (the mark is split, so that this line
+    // does not count).
+    check("test_arrange", &lines_with(&code(&["tests"]), &[concat!(".arr", "ange(")]));
+}
+
+#[test]
 fn the_core_does_not_name_the_runtime() {
     // CORE-8, MSG-3: the clock of the runtime is one way back to a read of the time.
     none("names the runtime", &["runtime::", "crate::runtime"]);

@@ -2,7 +2,7 @@
 //! are done at once, before the call returns. The tests use it: after a key, the state is what
 //! the user would see when each command ended.
 use std::collections::VecDeque;
-use std::ops::{Deref, DerefMut};
+use std::ops::Deref;
 use std::path::PathBuf;
 
 use ratatui::crossterm::event::{KeyEvent, MouseEvent};
@@ -289,12 +289,6 @@ impl Deref for Driver {
     }
 }
 
-
-impl DerefMut for Driver {
-    fn deref_mut(&mut self) -> &mut App {
-        &mut self.app
-    }
-}
 
 #[path = "driver_steps.rs"]
 pub(super) mod steps;

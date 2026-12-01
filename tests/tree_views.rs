@@ -91,7 +91,7 @@ async fn the_worktree_letters_need_a_worktree() {
     let mut a = app(&root);
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
     assert_eq!(strip(&mut a).iter().map(|(c, _, _)| *c).collect::<String>(), "DTW∆N", "session 0");
-    a.state.session = 1;
+    a.arrange(|app| app.state.session = 1);
     a.scan_tree();
     assert_eq!(strip(&mut a).iter().map(|(c, _, _)| *c).collect::<String>(), "DTN", "session 1 without .worktrees/1");
     let _ = std::fs::remove_dir_all(&root);
@@ -223,7 +223,7 @@ fn pane_text(a: &mut App, pane: Focus) -> Vec<String> {
 async fn the_tree_draws_only_chars_of_every_font() {
     let (root, mut a) = tree_app("tree-glyphs");
     a.open_file(root.join("docs/design/a.md"));
-    a.docs.files.reveal_current();
+    a.tree(zendo::app::TreeMsg::RevealCurrent);
     for keys in ["", "v"] {
         for c in keys.chars() {
             key(&mut a, KeyCode::Char(c));

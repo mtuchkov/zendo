@@ -17,7 +17,7 @@ async fn file_from_the_tree_works_like_a_note() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    a.docs.files.reveal(Path::new(DESIGN));
+    a.tree(zendo::app::TreeMsg::Reveal(std::path::PathBuf::from(Path::new(DESIGN))));
     assert_eq!(a.docs.files.tree_file().as_deref(), Some(Path::new(DESIGN)), "the row of the file");
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.docs.files.current(), Some(&root.join(DESIGN)), "the file opens");

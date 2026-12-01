@@ -29,7 +29,7 @@ fn wait(a: &mut App, done: impl Fn(&App) -> bool) {
 fn open(name: &str, full: bool) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")]);
     let mut a = app(&root);
-    a.agent.cli.shell = Some("/bin/sh".into());
+    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
     a.open_panel();
     a.on_key(KeyEvent::new(KeyCode::F(5), KeyModifiers::NONE));
     draw(&mut a, W, H);

@@ -49,7 +49,7 @@ async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
     let b = "docs/notes/2026-11-30-b.md";
     let root = repo("active-panel-keys", &[(A, "# A\n\nfirst line\n"), (b, "# B\n")]);
     let mut a = app(&root);
-    a.docs.files.ask(zendo::app::FilePrompt::Delete(b.into()));
+    a.arrange(|app| app.docs.files.ask(zendo::app::FilePrompt::Delete(b.into())));
     key(&mut a, KeyCode::Char('y'));
     assert!(!root.join(b).exists(), "the tree confirmed the delete");
     a.open_file(root.join(A));
@@ -58,7 +58,7 @@ async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
     assert!(a.docs.writer.editor().text().contains('y'), "the editor added the letter");
     key(&mut a, KeyCode::Esc);
     let before = state(&a);
-    let cmds = zendo::app::step::update(&mut a, zendo::app::Msg::Key(KeyEvent::new(KeyCode::F(12), KeyModifiers::NONE)), zendo::app::At::default());
+    let cmds = a.commands_of(zendo::app::Msg::Key(KeyEvent::new(KeyCode::F(12), KeyModifiers::NONE)), zendo::app::At::default());
     assert!(cmds.is_empty(), "no command: {cmds:?}");
     assert_eq!(state(&a), before, "no change of the model");
     let _ = std::fs::remove_dir_all(&root);
@@ -73,7 +73,7 @@ async fn a_paste_goes_only_to_the_active_panel() {
     a.open_file(root.join(A));
     a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
     a.open_find();
-    zendo::app::input::open_help(&mut a, zendo::keys::Pane::Global);
+    a.step(|app, _| zendo::app::input::open_help(app, zendo::keys::Pane::Global));
     a.on_paste("PASTED".to_string());
     assert!(!a.docs.writer.editor().text().contains("PASTED") && a.docs.files.find().query.text().is_empty(), "nothing took the paste");
     key(&mut a, KeyCode::Esc);
@@ -99,14 +99,14 @@ fn places() -> Vec<Place> {
             a.focus_on(Focus::Claude);
         }),
         ("the file tree", |a, _| {
-            a.state.tree = true;
+            a.arrange(|app| app.state.tree = true);
             a.focus_on(Focus::Tree);
         }),
-        ("the tips", |a, _| a.tips.open = true),
-        ("the music question", |a, _| a.music.asking = true),
-        ("the help", |a, _| zendo::app::input::open_help(a, zendo::keys::Pane::Read)),
+        ("the tips", |a, _| a.arrange(|app| app.tips.open = true)),
+        ("the music question", |a, _| a.arrange(|app| app.music.asking = true)),
+        ("the help", |a, _| a.step(|app, _| zendo::app::input::open_help(app, zendo::keys::Pane::Read))),
         ("the find panel", |a, _| a.open_find()),
-        ("a file question", |a, _| a.docs.files.ask(zendo::app::FilePrompt::Rename(A.into(), Default::default()))),
+        ("a file question", |a, _| a.arrange(|app| app.docs.files.ask(zendo::app::FilePrompt::Rename(A.into(), Default::default())))),
         ("the theme picker", |a, root| {
             a.open_file(root.join(A));
             a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
@@ -123,7 +123,7 @@ async fn a_global_action_works_everywhere() {
     for (name, enter) in places() {
         let mut a = app(&root);
         enter(&mut a, &root);
-        a.state.tree = false;
+        a.arrange(|app| app.state.tree = false);
         let width = zendo::app::info::column_width(&a);
         a.on_key(KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT));
         assert_eq!(zendo::app::info::column_width(&a), width + 4, "alt-= in {name}");
@@ -203,7 +203,7 @@ async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
     let root = repo("active-panel-chat-history", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     let session = a.state.session;
-    a.state.history.push(session, "old message", Vec::new(), chrono::Local::now());
+    a.arrange(|app| app.state.history.push(session, "old message", Vec::new(), chrono::Local::now()));
     a.step(zendo::app::chat::toggle_chat);
     a.focus_on(Focus::Claude);
     typ(&mut a, "draft");

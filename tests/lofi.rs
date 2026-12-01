@@ -20,12 +20,12 @@ fn app_with(name: &str, music: Option<bool>, output: Output) -> (std::path::Path
     let config = root.join("config.toml");
     UserConfig { music, ..Default::default() }.save_to(&config).unwrap();
     let mut a = app(&root);
-    a.attention.config = config.clone();
-    a.attention.sound = true;
-    a.music = Music::from_config(&UserConfig::load_from(&config));
-    a.music.config = config.clone();
+    a.arrange(|app| app.attention.config = config.clone());
+    a.arrange(|app| app.attention.sound = true);
+    a.arrange(|app| app.music = Music::from_config(&UserConfig::load_from(&config)));
+    a.arrange(|app| app.music.config = config.clone());
     a.music_msg(zendo::core::music::Msg::Start(output));
-    a.docs.files.set_branch(Some("main".into()));
+    a.arrange(|app| app.docs.files.set_branch(Some("main".into())));
     (root, a)
 }
 
@@ -116,8 +116,8 @@ fn lofi_asks_at_the_first_start() {
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE));
     assert!(!a.music.sounds() && !a.music.asking);
     assert!(saved(&root).contains("music = false"), "{}", saved(&root));
-    a.music = Music::from_config(&UserConfig::load_from(&root.join("config.toml")));
-    a.music.config = root.join("config.toml");
+    a.arrange(|app| app.music = Music::from_config(&UserConfig::load_from(&root.join("config.toml"))));
+    a.arrange(|app| app.music.config = root.join("config.toml"));
     a.music_msg(zendo::core::music::Msg::Start(Output::Test));
     assert!(!a.music.asking && !screen(&frame(&mut a)).contains("lofi music"), "the next start does not ask");
     let _ = std::fs::remove_dir_all(&root);
@@ -165,7 +165,7 @@ fn lofi_chime_in_place_of_the_bell() {
 #[test]
 fn a_dead_output_rings_the_bell_again() {
     let (root, mut a) = app_with("lofi-dead", Some(true), Output::Test);
-    a.music.lose_output();
+    a.arrange(|app| app.music.lose_output());
     assert_eq!(a.music.state(), State::Unavailable);
     a.on_agent(Event::TurnEnd { key: session_key(3), stop: "end_turn".into() });
     assert_eq!((a.attention.bells, a.music.chimes()), (1, 0));
@@ -179,8 +179,8 @@ fn a_line_with_an_error_stays_when_the_music_is_saved() {
     let (root, mut a) = app_with("lofi-broken", Some(true), Output::Test);
     let config = root.join("config.toml");
     std::fs::write(&config, "width = \"wide\"\nsound = true\n").unwrap();
-    a.music = Music::from_config(&UserConfig::load_from(&config));
-    a.music.config = config.clone();
+    a.arrange(|app| app.music = Music::from_config(&UserConfig::load_from(&config)));
+    a.arrange(|app| app.music.config = config.clone());
     a.music_msg(zendo::core::music::Msg::Start(Output::Test));
     assert!(a.music.asking, "no setting `music`: the first start");
     a.music_msg(zendo::core::music::Msg::Answer(false));

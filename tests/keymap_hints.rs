@@ -32,7 +32,7 @@ fn remapped(a: &mut App) {
     let cfg: KeyConfig = toml::from_str(KEYS).unwrap();
     let (keys, problems) = Keymap::new(None, &cfg);
     assert!(problems.is_empty(), "{problems:?}");
-    a.keys = keys;
+    a.arrange(|app| app.keys = keys);
 }
 
 fn with_notes(name: &str) -> (std::path::PathBuf, App) {
@@ -73,7 +73,7 @@ async fn the_busy_chat_names_its_keys() {
     let (root, mut a) = with_notes("hints-busy");
     a.open_panel();
     a.focus_on(Focus::Claude);
-    a.agent.threads.entry(&session_key(0)).busy = Some(Instant::now());
+    a.arrange(|app| app.agent.threads.entry(&session_key(0)).busy = Some(Instant::now()));
     let s = draw(&mut a, 400, 30).join("\n");
     assert!(s.contains("^s queues the next question · ^g stops"), "{s}");
     assert!(!s.contains("enter queues") && !s.contains("esc stops"), "{s}");
@@ -111,8 +111,8 @@ fn the_screen_without_notes_names_its_keys() {
 #[test]
 fn the_empty_docs_view_names_the_view_key() {
     let (root, mut a) = without_notes("hints-tree");
-    a.state.tree = true;
-    a.docs.files.set_view(View::Docs);
+    a.arrange(|app| app.state.tree = true);
+    a.arrange(|app| app.docs.files.set_view(View::Docs));
     a.focus_on(Focus::Tree);
     let s = screen(&mut a);
     assert!(s.contains("Press V to show all."), "{s}");
@@ -123,7 +123,7 @@ fn the_empty_docs_view_names_the_view_key() {
 #[test]
 fn an_action_without_a_key_has_no_hint() {
     let (root, mut a) = without_notes("hints-none");
-    a.keys = Keymap::default();
+    a.arrange(|app| app.keys = Keymap::default());
     let s = screen(&mut a);
     assert!(!s.contains("Press  ") && !s.contains("Press C"), "{s}");
     assert!(!s.contains(" for keys"), "no help hint without a help key:\n{s}");
@@ -140,7 +140,7 @@ fn an_action_without_a_key_has_no_hint() {
 fn the_handoff_hints_name_its_key() {
     let (root, mut a) = with_notes("hints-handoff");
     let cfg: KeyConfig = toml::from_str("[chat]\nhandoff = [\"ctrl-k\"]\n").unwrap();
-    a.keys = Keymap::new(None, &cfg).0;
+    a.arrange(|app| app.keys = Keymap::new(None, &cfg).0);
     a.agent_msg(zendo::core::agent::Msg::Hold(zendo::core::hold::Msg::Start { n: 0, at: std::time::Instant::now() }));
     assert!(zendo::app::hold::hold_line(&a).contains("^k again"), "{}", zendo::app::hold::hold_line(&a));
     assert_eq!(a.keys.first(Pane::Chat, "handoff"), "^k");
@@ -153,7 +153,7 @@ fn the_handoff_hints_name_its_key() {
 async fn other_session_keys_name_the_buttons_0_to_4_and_the_terminal_by_its_mark() {
     let (root, mut a) = with_notes("session-names");
     let cfg: KeyConfig = toml::from_str("[global]\nsession_0 = \"alt-1\"\nsession_1 = \"alt-2\"\nsession_2 = \"alt-3\"\nsession_3 = \"alt-4\"\nsession_4 = \"alt-5\"\nterminal = \"alt-0\"\n").unwrap();
-    a.keys = Keymap::new(None, &cfg).0;
+    a.arrange(|app| app.keys = Keymap::new(None, &cfg).0);
     a.open_panel();
     let screen = draw(&mut a, 160, 30).join("\n");
     for s in [" 0 ", " 2 ", " 4 ", "[>]"] {

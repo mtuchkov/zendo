@@ -75,8 +75,8 @@ async fn a_claude_code_session_shows_its_background_process() {
     clean(&["6201"]);
     let root = repo("bg-cli", &[]);
     let mut a = app(&root);
-    a.agent.cli.command = Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
-    a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
+    a.arrange(|app| app.agent.cli.command = Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true }));
+    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
@@ -84,7 +84,7 @@ async fn a_claude_code_session_shows_its_background_process() {
     for c in "background 6201\r".chars() {
         a.term_write(0, c.to_string().as_bytes());
     }
-    a.agent.cli.view = None;
+    a.arrange(|app| app.agent.cli.view = None);
     scan_until(&mut a, |a| a.bg.of(&session_key(0)).count() == 1);
     assert!(screen(&mut a).contains("sleep 6201"), "the chat of the session shows it");
     a.stop_all();
@@ -128,7 +128,7 @@ async fn quit_asks_about_background_processes() {
     let mut a = app(&root);
     ask(&mut a, "background 6401").await;
     scan_until(&mut a, |a| a.bg.list.len() == 1);
-    a.quit = true;
+    a.arrange(|app| app.quit = true);
     assert!(!a.settle_quit(), "the first quit asks");
     assert!(a.status.flash.as_ref().is_some_and(|(m, _)| m.contains("1 background process runs: quit again or enter stops it, esc leaves it running")), "{:?}", a.status.flash);
     key(&mut a, KeyCode::Enter);
@@ -201,7 +201,7 @@ async fn a_process_without_room_shows_as_more() {
     let long = "/home/u/.nvm/versions/node/v24.15.0/bin/node /home/u/.local/lib/node_modules/@x/codegraph/dist/very/long/path/server.js --stdio --watch --verbose".to_string();
     for (pgid, label) in [(1, long), (2, "npm run dev".to_string())] {
         let key = zendo::app::info::key(&a);
-        a.bg.list.push(zendo::app::Bg { pgid, label, started: std::time::Instant::now(), key, stopping: None });
+        a.arrange(|app| app.bg.list.push(zendo::app::Bg { pgid, label, started: std::time::Instant::now(), key, stopping: None }));
     }
     let s = draw(&mut a, 200, 30).join("\n");
     let line = s.lines().find(|l| l.contains("2 running")).expect("the background line").to_string();

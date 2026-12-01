@@ -14,9 +14,10 @@ fn busy_chat(name: &str) -> (std::path::PathBuf, App) {
     a.open_panel();
     a.focus_on(Focus::Claude);
     let now = Instant::now();
-    let t = a.agent.threads.entry(&session_key(0));
-    t.busy = Some(now);
-    t.news = Some(now);
+    a.arrange(|app| {
+        let t = app.agent.threads.entry(&session_key(0));
+        (t.busy, t.news) = (Some(now), Some(now));
+    });
     (root, a)
 }
 
@@ -66,14 +67,14 @@ async fn a_step_without_a_file_names_its_title() {
 async fn a_quiet_turn_shows_the_time_since_the_last_update() {
     let (root, mut a) = busy_chat("act-quiet");
     let then = Instant::now().checked_sub(Duration::from_secs(61)).unwrap();
-    let t = a.agent.threads.entry(&session_key(0));
-    t.busy = Some(then);
-    t.news = Some(then);
+    a.arrange(|app| {
+        let t = app.agent.threads.entry(&session_key(0));
+        (t.busy, t.news) = (Some(then), Some(then));
+    });
     let s = screen(&mut a);
     assert!(s.contains("thinking · 61 s · no news for 1 min"), "{s}");
 
-    let t = a.agent.threads.entry(&session_key(0));
-    t.news = Some(Instant::now().checked_sub(Duration::from_secs(150)).unwrap());
+    a.arrange(|app| app.agent.threads.entry(&session_key(0)).news = Some(Instant::now().checked_sub(Duration::from_secs(150)).unwrap()));
     assert!(screen(&mut a).contains("no news for 2 min"));
 
     a.on_agent(Event::Text { key: session_key(0), text: "Still here.".into() });
@@ -142,8 +143,8 @@ async fn an_own_answer_goes_to_the_agent() {
 async fn a_question_away_rings_and_blinks() {
     let root = repo("act-question-away", &[]);
     let mut a = app(&root);
-    a.attention.config = root.join("config.toml");
-    a.attention.sound = true;
+    a.arrange(|app| app.attention.config = root.join("config.toml"));
+    a.arrange(|app| app.attention.sound = true);
     a.switch_session(1);
     let q = zendo::agent::Question { field: "question_0".into(), text: "Go on?".into(), choices: vec![("yes".into(), "Yes".into())], ..Default::default() };
     a.on_agent(Event::Question { key: session_key(0), request: 1, questions: vec![q] });

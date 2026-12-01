@@ -23,11 +23,11 @@ fn mock() -> Command {
 fn app_here(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n\n- one\n")]);
     let mut a = app(&root);
-    a.agent.cli.command = Some(mock());
-    a.agent.cli.shell = Some("/bin/sh".into());
-    a.attention.config = root.join("config.toml");
-    a.attention.sound = true;
-    a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
+    a.arrange(|app| app.agent.cli.command = Some(mock()));
+    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
+    a.arrange(|app| app.attention.config = root.join("config.toml"));
+    a.arrange(|app| app.attention.sound = true);
+    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.open_panel();
     (root, a)
 }
@@ -186,7 +186,7 @@ async fn the_end_of_a_chat_answer_rings_and_blinks() {
 async fn the_end_of_an_answer_rings_when_only_new_waits() {
     let (root, mut a) = app_here("attn-new");
     a.switch_session(2);
-    a.agent.threads.entry(&session_key(2)).busy = Some(std::time::Instant::now());
+    a.arrange(|app| app.agent.threads.entry(&session_key(2)).busy = Some(std::time::Instant::now()));
     a.focus_on(Focus::Claude);
     typ(&mut a, "/new");
     key(&mut a, KeyCode::Enter);
@@ -208,17 +208,17 @@ async fn a_blinking_button_fades_to_the_accent_and_back() {
     assert_eq!(normal, t.acc2);
     // The blink reads a fixed time, not the clock: a slow frame does not shift the shade.
     let now = Instant::now();
-    a.attention.clock = Some(now);
+    a.arrange(|app| app.attention.clock = Some(now));
     let colors: Vec<Color> = (0..=10)
         .map(|i| {
-            a.attention.blink_since(1, now - Duration::from_millis(100 * i));
+            a.arrange(|app| app.attention.blink_since(1, now - Duration::from_millis(100 * i)));
             button_bg(&mut a, " F7")
         })
         .collect();
     assert_eq!(colors[0], t.acc2, "the blink starts at the normal color");
     assert_eq!(colors[10], t.acc, "after 1 s the button has the accent color");
     assert!(colors.windows(2).all(|w| w[0] != w[1]), "a new shade each 100 ms: {colors:?}");
-    a.attention.blink_since(1, now - Duration::from_millis(2000));
+    a.arrange(|app| app.attention.blink_since(1, now - Duration::from_millis(2000)));
     assert_eq!(button_bg(&mut a, " F7"), t.acc2, "after 2 s the normal color again");
     done(&root, &mut a);
 }
@@ -228,7 +228,7 @@ async fn a_blinking_button_fades_to_the_accent_and_back() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_sound_button_turns_the_bell_off_and_saves_it() {
     let (root, mut a) = app_here("attn-sound");
-    a.docs.files.set_branch(Some("main".into()));
+    a.arrange(|app| app.docs.files.set_branch(Some("main".into())));
     chat_on(&mut a, 0);
     let buf = frame(&mut a, 160, 40);
     let at = find(&buf, "[sound]").expect("the sound button");

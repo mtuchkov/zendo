@@ -14,8 +14,8 @@ pub fn app_with(name: &str) -> (PathBuf, App) {
     let config = root.join("config.toml");
     std::fs::write(&config, format!("music = false\ntips = false\nkeymap = \"{}\"\n", keymap.display())).unwrap();
     let mut a = app(&root);
-    a.rekey.config = config;
-    a.music.asked = true;
+    a.arrange(|app| app.rekey.config = config);
+    a.arrange(|app| app.music.asked = true);
     (root, a)
 }
 

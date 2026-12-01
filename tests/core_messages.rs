@@ -59,7 +59,7 @@ fn the_time_of_the_core_is_the_time_of_its_messages() {
     at.instant += Duration::from_secs(10 * 24 * 3600);
     at.local += chrono::Duration::days(10);
     app.send_at(Msg::Tick, at);
-    zendo::app::info::flash(&mut app, "the time is data");
+    app.step(|app, _| zendo::app::info::flash(app, "the time is data"));
     let shows = |app: &mut App, at| screen(app, at).content().iter().map(|cell| cell.symbol()).collect::<String>().contains("the time is data");
     at.instant += Duration::from_secs(3);
     app.send_at(Msg::Tick, at);

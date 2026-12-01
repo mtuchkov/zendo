@@ -36,7 +36,7 @@ fn chat_with_rows(name: &str, n: usize) -> (std::path::PathBuf, App) {
     a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Show));
     a.focus_on(Focus::Claude);
     let k = zendo::app::info::key(&a);
-    a.agent.threads.entry(&k).items.extend((0..n).map(|i| Item::Info(format!("row {i}"))));
+    (0..n).for_each(|i| a.transcript(zendo::core::transcript::Msg::Item { key: k.clone(), item: Item::Info(format!("row {i}")), now: std::time::Instant::now() }));
     (root, a)
 }
 

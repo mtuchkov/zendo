@@ -107,7 +107,7 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
 fn no_session_is_free(a: &mut App) {
     for n in 0..5 {
         let agent = a.cfg.agent.clone();
-        a.state.set_session(&agent, &session_key(n), format!("mock-old-{n}"));
+        a.arrange(|app| app.state.set_session(&agent, &session_key(n), format!("mock-old-{n}")));
     }
 }
 
@@ -162,14 +162,14 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
 async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     let root = repo("note-to-spec-cli", &[(NOTE, "# Tea\n\nGreen tea is calm.\n")]);
     let mut a = app(&root);
-    a.agent.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
+    a.arrange(|app| app.agent.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true }));
     no_session_is_free(&mut a);
-    a.agent.threads.entry(&session_key(0)).session = Some("mock-old-0".into());
+    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "mock-old-0".into(), resumed: false });
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     until(&mut a, |a| a.agent.cli.running(0)).await;
-    a.agent.cli.view = None;
+    a.arrange(|app| app.agent.cli.view = None);
     a.open_file(root.join(NOTE));
     let float = chrono::Local::now();
     a.agent_msg(zendo::core::agent::Msg::Titles(zendo::core::titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true }));
@@ -191,7 +191,7 @@ async fn task_in_a_session_with_a_worktree(name: &str) -> (PathBuf, App) {
     std::fs::write(root.join(".worktrees/1/.git"), "gitdir: ../../.git\n").unwrap();
     let mut a = app(&root);
     let agent = a.cfg.agent.clone();
-    a.state.set_session(&agent, &session_key(0), "mock-old-0".into());
+    a.arrange(|app| app.state.set_session(&agent, &session_key(0), "mock-old-0".into()));
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
     assert_eq!(a.state.session, 1, "the free session with the lowest id");
@@ -214,7 +214,7 @@ async fn the_note_of_the_user_stays_after_a_float_and_a_rename() {
     assert_eq!(zendo::app::version::session_path(&a, &note), note, "a question still names the note of the user");
     let moved = root.join("docs/notes/2026-11-17-green-tea.md");
     std::fs::rename(&note, &moved).unwrap();
-    a.docs.files.moved(&note, &moved);
+    a.files(zendo::app::FilesMsg::Moved { old: note.clone(), new: moved.clone() });
     assert_eq!(a.docs.files.current(), Some(&moved));
     assert_eq!(zendo::app::version::session_path(&a, &moved), moved, "the note of the user under its new name");
     a.stop_all();
@@ -306,7 +306,7 @@ async fn the_float_over_a_full_screen_session_shows_the_note() {
     let screen = draw(&mut a, 120, 40);
     let (x, y) = find(&screen, BUTTON).unwrap_or_else(|| panic!("the button in the float:\n{}", screen.join("\n")));
     // A terminal in the chat pane, on the full screen (TERM-37, FLOAT-14).
-    (a.agent.cli.view, a.agent.cli.pane) = (Some(0), Some(0));
+    a.arrange(|app| (app.agent.cli.view, app.agent.cli.pane) = (Some(0), Some(0)));
     click(&mut a, x + 3, y);
     assert!(a.docs.writer.float().is_none(), "the float is closed");
     assert_eq!(a.agent.cli.view, None, "the full screen is closed");

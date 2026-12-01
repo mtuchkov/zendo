@@ -41,6 +41,11 @@ impl Driver {
         self.agent_msg(crate::core::agent::Msg::Transcript(msg));
     }
 
+    /// The commands of one message, which the driver does not do: a test of what `update` asks.
+    pub fn commands_of(&mut self, msg: crate::app::Msg, at: crate::app::At) -> Vec<crate::app::Cmd> {
+        self.arrange(|app| crate::app::step::update(app, msg, at))
+    }
+
     /// The world of a test, before the step that needs it: what a real run takes from the
     /// config, the machine or the saved state (a mock program, a config file, a saved session).
     /// No command comes from it.

@@ -200,7 +200,7 @@ async fn a_rename_keeps_the_recent_place() {
     open(&mut a, &root, A);
     open(&mut a, &root, B);
     open(&mut a, &root, C);
-    a.docs.files.ask(FilePrompt::Rename(PathBuf::from(A), "a.md".into()));
+    a.arrange(|app| app.docs.files.ask(FilePrompt::Rename(PathBuf::from(A), "a.md".into())));
     for _ in 0.."a.md".len() {
         key(&mut a, KeyCode::Backspace);
     }

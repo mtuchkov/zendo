@@ -13,7 +13,7 @@ use zendo::session::shell;
 fn app_with_shell(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")]);
     let mut a = app(&root);
-    a.agent.cli.shell = Some("/bin/sh".into());
+    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
     a.open_panel();
     (root, a)
 }
@@ -21,7 +21,7 @@ fn app_with_shell(name: &str) -> (std::path::PathBuf, App) {
 /// An answer of the agent with one ` ```sh ` block, and the cursor of the transcript in that block.
 /// `End` takes the answer into a transcript that already has the keys (PANES-51, PANES-54).
 fn answer(a: &mut App, command: &str) {
-    a.agent.threads.entry(&session_key(0)).items.push(Item::Agent(format!("Run this:\n\n```sh\n{command}\n```\n")));
+    a.transcript(zendo::core::transcript::Msg::Item { key: session_key(0), item: Item::Agent(format!("Run this:\n\n```sh\n{command}\n```\n")), now: std::time::Instant::now() });
     a.focus_on(Focus::Claude);
     a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Focus(true)));
     draw(a, 120, 40);

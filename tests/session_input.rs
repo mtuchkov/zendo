@@ -64,7 +64,7 @@ async fn the_input_of_a_session_comes_back_after_a_restart() {
         a.switch_session(1);
         a.focus_on(Focus::Claude);
         typ(&mut a, "later");
-        a.quit = true;
+        a.arrange(|app| app.quit = true);
         assert!(a.settle_quit());
     }
     std::fs::remove_file(root.join(B)).unwrap();

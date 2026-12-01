@@ -81,8 +81,8 @@ async fn agent_env_reaches_every_agent() {
     // A Claude Code session in a terminal of zendo, in the worktree.
     let mut a = app_in(&wt, env.clone());
     let script = "printf 'probe=%s:%s:%s\\n' \"$CLAUDE_CONFIG_DIR\" \"$FROM_ENVRC\" \"$HOME\"; sleep 5".to_string();
-    a.agent.cli.command = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false });
-    a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
+    a.arrange(|app| app.agent.cli.command = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false }));
+    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
@@ -128,12 +128,12 @@ fn threads_are_kept_per_profile() {
     let with = |profile: Option<&str>| app_in(&root, AgentEnv { profile: profile.map(str::to_string), ..Default::default() });
     let mut old = with(None);
     let threads = old.cfg.threads_key();
-    old.state.set_session(&threads, &key, "before-profiles".into());
+    old.arrange(|app| app.state.set_session(&threads, &key, "before-profiles".into()));
     save(&old, &root);
     let mut work = with(Some("work"));
     assert_eq!(work.state.session(&work.cfg.threads_key(), &key), None, "the thread without a profile is not the one of work");
     let threads = work.cfg.threads_key();
-    work.state.set_session(&threads, &key, "of-work".into());
+    work.arrange(|app| app.state.set_session(&threads, &key, "of-work".into()));
     save(&work, &root);
     let none = with(None);
     assert_eq!(none.state.session(&none.cfg.threads_key(), &key).as_deref(), Some("before-profiles"));
@@ -151,7 +151,7 @@ async fn a_terminal_shell_gets_the_agent_env() {
     let vars = [("FROM_ENVRC", "1"), ("ZDOTDIR", "/zendo-no-such"), ("BASH_ENV", "/zendo-no-such"), ("NODE_OPTIONS", "--trace --use-system-ca")];
     let env = AgentEnv { vars: vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), node_before_ca: Some(Some("--trace".into())), ..Default::default() };
     let mut a = app_in(&root, env);
-    a.agent.cli.shell = Some("/bin/sh".into());
+    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
     a.open_shell(0, &root);
     let n = zendo::session::shell(0);
     a.term_write(n, b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r");
@@ -251,10 +251,12 @@ fn the_messages_of_the_start_show_one_after_another() {
     let root = repo("agent-env-said", &[("docs/notes/a.md", "# A\n")]);
     let mut a = app_in(&root, AgentEnv::default());
     let ends = |a: &mut App| {
-        a.status.flash.as_mut().unwrap().1 -= Duration::from_secs(5);
+        // The time of the flash is over.
+        let over = a.status.flash.as_ref().unwrap().1 + Duration::from_secs(5);
+        a.arrange(|app| app.status.update(zendo::core::status::Msg::Tick(over)));
         a.tick();
     };
-    zendo::app::info::flash_each(&mut a, ["[keys] 1 problem(s)".to_string(), ".envrc: zendo skipped line 5".to_string()]);
+    a.step(|app, _| zendo::app::info::flash_each(app, ["[keys] 1 problem(s)".to_string(), ".envrc: zendo skipped line 5".to_string()]));
     assert_eq!(a.status.flash.as_ref().map(|f| f.0.as_str()), Some("[keys] 1 problem(s)"));
     ends(&mut a);
     assert_eq!(a.status.flash.as_ref().map(|f| f.0.as_str()), Some(".envrc: zendo skipped line 5"));

@@ -93,7 +93,7 @@ async fn an_animation_changes_only_the_style() {
     use std::time::{Duration, Instant};
     let (root, mut a) = long_document("view-blink");
     let start = Instant::now();
-    a.attention.blink_since(1, start);
+    a.arrange(|app| app.attention.blink_since(1, start));
     let frames: Vec<_> = [0, 100, 500].map(|ms| frame_at(a.core(), start + Duration::from_millis(ms))).into();
     let symbols = |buffer: &ratatui::buffer::Buffer| buffer.content().iter().map(|cell| cell.symbol().to_string()).collect::<Vec<_>>();
     assert!(symbols(&frames[0].0).concat().contains("F7"), "the button of the blinking session shows");

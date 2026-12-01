@@ -148,7 +148,7 @@ async fn holding_m_and_u_names_their_branch() {
     assert!(names(&mut a, "agent"), "{}", top(&mut a));
     key(&mut a, KeyCode::Char('m'));
     assert!(names(&mut a, "main") && !names(&mut a, "agent"), "m: main\n{}", top(&mut a));
-    a.docs.files.peek_mut().on = None;
+    a.arrange(|app| app.docs.files.peek_mut().on = None);
     key(&mut a, KeyCode::Char('u'));
     assert!(names(&mut a, "trunk") && !names(&mut a, "agent"), "u: the main checkout\n{}", top(&mut a));
     a.stop_all();

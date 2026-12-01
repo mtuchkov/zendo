@@ -25,9 +25,9 @@ const ALL: [&str; 8] = ["JetBrainsMono", "AtkinsonHyperlegibleMono", "IBMPlexMon
 fn app_with(name: &str, with: &[&str], recipe: Option<&str>) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-18-a.md", "# A\n\n- one\n")]);
     let mut a = app(&root);
-    a.font_tip.dirs = fonts(&root, with);
-    a.font_tip.recipes = root.join("terminal-fonts.toml");
-    a.font_tip.terminal = "test-term".into();
+    a.arrange(|app| app.font_tip.dirs = fonts(&root, with));
+    a.arrange(|app| app.font_tip.recipes = root.join("terminal-fonts.toml"));
+    a.arrange(|app| app.font_tip.terminal = "test-term".into());
     if let Some(r) = recipe {
         std::fs::write(&a.font_tip.recipes, format!("[test-term]\n{}\n", r.replace("$ROOT", &root.display().to_string()))).unwrap();
     }
@@ -99,7 +99,7 @@ fn a_click_opens_the_font_list_and_sets_a_font() {
 #[test]
 fn the_picker_shows_the_tip_without_a_recipe() {
     let (root, mut a) = app_with("fonts-tip", &ALL, None);
-    a.cfg.offline = true;
+    a.arrange(|app| app.cfg.offline = true);
     let s = picker(&mut a);
     assert!(s.contains("zendo setup fonts") && !s.contains("Font  ["), "{s}");
     key(&mut a, KeyCode::Char('f'));
@@ -126,7 +126,7 @@ fn a_failed_recipe_names_doctor_in_the_flash_line() {
 #[test]
 fn zendo_works_without_the_fonts() {
     let (root, mut a) = app_with("fonts-none", &[], None);
-    a.cfg.offline = true;
+    a.arrange(|app| app.cfg.offline = true);
     let note = draw(&mut a, 160, 40).join("\n");
     assert!(note.contains("one"), "{note}");
     let s = picker(&mut a);

@@ -24,7 +24,7 @@ fn key(s: &str) -> Key {
 fn a_clash_asks_the_model_with_low_effort_and_the_keymap() {
     let (root, mut a) = app_with("hints-ask");
     let cli = mock_claude(&root.join(".claude-mock"), "alt-y\nalt-u");
-    a.rekey.api = Some(api(&cli));
+    a.arrange(|app| app.rekey.api = Some(api(&cli)));
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     assert!(!a.rekey.float().unwrap().from_model, "the rules first");
@@ -44,7 +44,7 @@ fn the_user_presses_keys_while_the_model_thinks() {
     const THINKS: f32 = 20.0;
     let (root, mut a) = app_with("hints-wait");
     let cli = mock_claude_with(&root.join(".claude-mock"), Ok("alt-y"), THINKS);
-    a.rekey.api = Some(api(&cli));
+    a.arrange(|app| app.rekey.api = Some(api(&cli)));
     open_float(&mut a);
     let start = Instant::now();
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
@@ -59,7 +59,7 @@ fn the_user_presses_keys_while_the_model_thinks() {
 fn a_late_answer_does_not_change_the_float() {
     let (root, mut a) = app_with("hints-late");
     let cli = mock_claude_with(&root.join(".claude-mock"), Ok("alt-y"), 0.3);
-    a.rekey.api = Some(api(&cli));
+    a.arrange(|app| app.rekey.api = Some(api(&cli)));
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
@@ -73,7 +73,7 @@ fn a_late_answer_does_not_change_the_float() {
 fn a_suggestion_that_clashes_is_not_shown() {
     let (root, mut a) = app_with("hints-check");
     let cli = mock_claude(&root.join(".claude-mock"), "x, tab, `alt-y`");
-    a.rekey.api = Some(api(&cli));
+    a.arrange(|app| app.rekey.api = Some(api(&cli)));
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     assert!(tick_until(&mut a, 10, |a| a.rekey.float().is_some_and(|f| f.from_model)));
@@ -85,7 +85,7 @@ fn a_suggestion_that_clashes_is_not_shown() {
 fn without_the_model_the_rules_stay() {
     let (root, mut a) = app_with("hints-down");
     let cli = mock_claude_with(&root.join(".claude-mock"), Err("down"), 0.0);
-    a.rekey.api = Some(api(&cli));
+    a.arrange(|app| app.rekey.api = Some(api(&cli)));
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     let rules = a.rekey.float().unwrap().suggestions().to_vec();
@@ -94,7 +94,7 @@ fn without_the_model_the_rules_stay() {
     tick_until(&mut a, 1, |_| false);
     assert_eq!(a.rekey.float().unwrap().suggestions(), rules.as_slice());
     assert!(a.status.flash.is_none(), "{:?}", a.status.flash);
-    a.rekey.api = None;
+    a.arrange(|app| app.rekey.api = None);
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
     assert!(!a.rekey.float().unwrap().suggestions().is_empty(), "the rules without an API");
 }

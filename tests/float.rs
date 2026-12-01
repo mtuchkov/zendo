@@ -223,7 +223,7 @@ async fn the_float_leaves_the_focus_of_the_screen_behind() {
 async fn a_long_path_loses_its_head_to_fit_the_buttons() {
     let root = repo("float-long-path", &files());
     let mut a = app(&root);
-    a.docs.files.set_branch(Some("main".into()));
+    a.arrange(|app| app.docs.files.set_branch(Some("main".into())));
     alt(&mut a, 'n');
     typ(&mut a, "Empty new note with a very long title that does not fit into the top line at all");
     a.save();
@@ -581,7 +581,7 @@ fn float_right_of_a_wide_tree(name: &str) -> (std::path::PathBuf, App) {
     a.send(zendo::app::Msg::Resize { width: 200, height: 40 });
     a.open_file(root.join(NOTE));
     a.toggle_tree();
-    a.state.widths.insert("tree".into(), 50);
+    a.arrange(|app| app.state.widths.insert("tree".into(), 50));
     a.send(zendo::app::Msg::Tick);
     alt(&mut a, 'n');
     (root, a)
@@ -604,7 +604,7 @@ fn click_on(a: &mut App, want: &zendo::app::Target) -> ratatui::layout::Rect {
 async fn a_question_over_the_float_takes_an_answer_outside_it() {
     use zendo::app::Target;
     let (root, mut a) = float_right_of_a_wide_tree("float-music-wide");
-    a.music.asking = true;
+    a.arrange(|app| app.music.asking = true);
     let at = click_on(&mut a, &Target::MusicAnswer(true));
     assert!(!a.music.asking && a.docs.writer.float().is_some(), "the music answer at {at:?}: asking {}, float {}", a.music.asking, a.docs.writer.float().is_some());
     let _ = std::fs::remove_dir_all(&root);
@@ -629,7 +629,7 @@ async fn a_paste_goes_into_the_float_on_top() {
     assert!(a.docs.writer.editor().text().contains("PASTED") && a.docs.files.find().query.text().is_empty(), "over the find panel");
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Esc);
-    a.docs.files.ask(zendo::app::FilePrompt::Rename(NOTE.into(), Default::default()));
+    a.arrange(|app| app.docs.files.ask(zendo::app::FilePrompt::Rename(NOTE.into(), Default::default())));
     alt(&mut a, 'n');
     a.on_paste("AGAIN".to_string());
     assert!(a.docs.writer.editor().text().contains("AGAIN"), "over a file question: {:?}", a.docs.writer.editor().text());
@@ -715,7 +715,7 @@ async fn place_applies_at_close(off: Option<String>) {
 async fn the_float_shows_the_error_of_the_notes() {
     let root = repo("float-notes-off", &files());
     let mut a = app(&root);
-    a.cfg.notes_off = Some("/h/.zendo/profiles/work.toml line 3: notes: missing field `machine`: notes are off".into());
+    a.arrange(|app| app.cfg.notes_off = Some("/h/.zendo/profiles/work.toml line 3: notes: missing field `machine`: notes are off".into()));
     draw(&mut a, 160, 40);
     alt(&mut a, 'n');
     assert!(a.docs.writer.float().is_some(), "the float opens");

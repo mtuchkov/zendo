@@ -46,10 +46,10 @@ async fn update_and_view_have_the_same_sizes() {
         // The panes stand side by side on the screen, with no gap and no overlap.
         assert!(shown.windows(2).all(|pair| pair[0].1.right() == pair[1].1.x), "{shown:?}");
         assert!(shown.last().is_some_and(|(_, rect)| rect.right() <= width), "{shown:?}");
-        zendo::app::input::open_help(&mut a, zendo::keys::Pane::Read);
+        a.step(|app, _| zendo::app::input::open_help(app, zendo::keys::Pane::Read));
         a.send(Msg::Tick);
         assert_eq!(shown, panes(a.core()), "the help does not move the panes under it");
-        a.overlays.close(zendo::app::overlays::Overlay::Help);
+        a.step(|app, _| app.overlays.close(zendo::app::overlays::Overlay::Help));
         a.send(Msg::Tick);
     }
     let _ = std::fs::remove_dir_all(&root);
@@ -98,7 +98,7 @@ async fn no_scroll_is_corrected_before_the_size_is_known() {
         (0..50).for_each(|_| key(&mut a, KeyCode::Down));
         draw(&mut a, 100, 60);
         a.tick();
-        a.quit = true;
+        a.arrange(|app| app.quit = true);
         assert!(a.settle_quit());
         (a.docs.writer.view().scroll(), a.docs.writer.view().row())
     };

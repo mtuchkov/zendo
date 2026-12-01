@@ -17,9 +17,9 @@ fn mock() -> Command {
 fn app_with_cli(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n\n- one\n")]);
     let mut a = app(&root);
-    a.agent.cli.command = Some(mock());
-    a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
-    a.agent.threads.entry(&session_key(1)).session = Some("s2".into());
+    a.arrange(|app| app.agent.cli.command = Some(mock()));
+    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
+    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(1), id: "s2".into(), resumed: false });
     a.open_panel();
     (root, a)
 }
@@ -209,11 +209,11 @@ fn codex_mock() -> Command {
 #[tokio::test(flavor = "multi_thread")]
 async fn ctrl_o_resumes_the_codex_thread() {
     let (root, mut a) = app_with_cli("sessions-codex");
-    a.cfg.agent = "codex".into();
-    a.agent.cli.command = None;
+    a.arrange(|app| app.cfg.agent = "codex".into());
+    a.arrange(|app| app.agent.cli.command = None);
     let cmd = zendo::app::info::handoff_cli(&a).expect("Codex has a hand-off");
     assert_eq!((cmd.program.as_str(), cmd.args, cmd.claude), ("codex", vec!["resume".to_string()], false));
-    a.agent.cli.command = Some(codex_mock());
+    a.arrange(|app| app.agent.cli.command = Some(codex_mock()));
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');
     assert_eq!(a.agent.cli.view, Some(0), "ctrl-o shows the session");
@@ -229,7 +229,7 @@ async fn ctrl_o_resumes_the_codex_thread() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_session_without_hooks_takes_its_state_from_its_terminal() {
     let (root, mut a) = app_with_cli("sessions-no-hooks");
-    a.agent.cli.command = Some(codex_mock());
+    a.arrange(|app| app.agent.cli.command = Some(codex_mock()));
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| counter(a, 0) >= 1);

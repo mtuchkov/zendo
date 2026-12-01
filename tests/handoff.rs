@@ -18,7 +18,7 @@ fn mock() -> Command {
 async fn asking(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
-    a.agent.cli.command = Some(mock());
+    a.arrange(|app| app.agent.cli.command = Some(mock()));
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     typ(&mut a, "hello");

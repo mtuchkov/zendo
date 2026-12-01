@@ -18,9 +18,9 @@ const NOTE: &str = "docs/notes/2026-11-19-a.md";
 fn timing(root: &Path, data: &Path) -> App {
     let _ = std::fs::remove_dir_all(data);
     let mut a = app(root);
-    a.keys = zendo::keys::Keymap::defaults();
+    a.arrange(|app| app.keys = zendo::keys::Keymap::defaults());
     a.set_telemetry(Telemetry::start(data, std::process::id()));
-    a.responsiveness = Responsiveness::on();
+    a.arrange(|app| app.responsiveness = Responsiveness::on());
     a
 }
 
@@ -72,18 +72,20 @@ async fn an_action_waits_for_the_work_that_it_started() {
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
     // The action started a turn: the thread of the chat answers.
     let key = zendo::app::info::key(&a);
-    let t = a.agent.threads.entry(&key);
-    (t.busy, t.turn) = (Some(t0), Some(1));
+    a.arrange(|app| {
+        let t = app.agent.threads.entry(&key);
+        (t.busy, t.turn) = (Some(t0), Some(1));
+    });
     draw(&mut a, 140, 30);
     a.drawn_at(t0 + Duration::from_millis(10));
     assert!(waits(&a, Pane::Global, "toggle_tree").is_empty(), "the screen shows the turn, the answer is not there");
     // The note moves while the agent answers: the thread moves to the new key, the answer is the same.
     let key = format!("{key}-moved");
     let old = zendo::app::info::key(&a);
-    a.agent.threads.rename(&old, key.clone());
+    a.transcript(zendo::core::transcript::Msg::Rename { old: old.clone(), new: key.clone() });
     a.drawn_at(t0 + Duration::from_millis(20));
     assert!(waits(&a, Pane::Global, "toggle_tree").is_empty(), "the move does not end the wait");
-    a.agent.threads.entry(&key).busy = None;
+    a.arrange(|app| app.agent.threads.entry(&key).busy = None);
     a.drawn_at(t0 + Duration::from_millis(1500));
     assert_eq!(waits(&a, Pane::Global, "toggle_tree"), [Some(1500)], "the time after the answer");
     let _ = std::fs::remove_dir_all(&root);

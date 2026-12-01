@@ -179,7 +179,7 @@ async fn the_find_field_is_a_text_box() {
 fn a_file_name_takes_a_paste_in_one_line() {
     let root = repo("text-prompt", &files());
     let mut a = app(&root);
-    a.docs.files.ask(zendo::app::FilePrompt::NewFile("docs/".into()));
+    a.arrange(|app| app.docs.files.ask(zendo::app::FilePrompt::NewFile("docs/".into())));
     a.on_paste("idea\nnotes".into());
     press(&mut a, KeyCode::Left, KeyModifiers::ALT);
     typ(&mut a, "x");

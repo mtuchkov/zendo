@@ -17,9 +17,9 @@ const TIP: &str = "If a key does not work for you, double-click it to change it.
 /// tips.
 fn start(root: &Path, config: &Path) -> App {
     let mut a = app(root);
-    a.music = Music::from_config(&UserConfig::load_from(config));
-    a.music.config = config.to_path_buf();
-    a.tips.config = config.to_path_buf();
+    a.arrange(|app| app.music = Music::from_config(&UserConfig::load_from(config)));
+    a.arrange(|app| app.music.config = config.to_path_buf());
+    a.arrange(|app| app.tips.config = config.to_path_buf());
     a.music_msg(zendo::core::music::Msg::Start(Output::Test));
     a.tips_msg(zendo::core::tips::Msg::Start);
     a.tick();
@@ -91,7 +91,7 @@ fn the_status_bar_shows_a_tip_only_with_room_and_no_message() {
     assert!(row.contains(TIP), "{row}");
     let small = draw(&mut a, 80, 30);
     assert!(!small.iter().any(|r| r.contains(TIP)), "no room: the tip gives way (TIPS-9)");
-    zendo::app::info::flash(&mut a, "saved");
+    a.step(|app, _| zendo::app::info::flash(app, "saved"));
     assert!(!last(&mut a, 260).contains(TIP), "a message comes first");
 }
 
@@ -107,9 +107,9 @@ fn the_status_bar_is_one_line_in_every_pane() {
     for focus in [Focus::Note, Focus::Tree, Focus::Claude] {
         for flash in [false, true] {
             a.focus_on(focus);
-            a.status.flash = None;
+            a.arrange(|app| app.status.update(zendo::core::status::Msg::Tick(std::time::Instant::now() + std::time::Duration::from_secs(3600))));
             if flash {
-                zendo::app::info::flash(&mut a, msg);
+                a.step(|app, _| zendo::app::info::flash(app, msg));
             }
             let rows = draw(&mut a, 100, 30);
             assert_eq!(rule(&rows), 28, "{focus:?}, message {flash}: the rule over a one-line bar");
@@ -119,9 +119,9 @@ fn the_status_bar_is_one_line_in_every_pane() {
         }
     }
     a.focus_on(Focus::Tree);
-    a.docs.files.expand_all();
+    a.tree(zendo::app::TreeMsg::ExpandAll);
     let row = a.docs.files.tree().rows().iter().position(|r| r.rel.ends_with("2026-11-18-a.md")).expect("the note in the tree");
-    a.docs.files.select_row(row);
+    a.tree(zendo::app::TreeMsg::SelectRow(row));
     key(&mut a, KeyCode::Char('m'));
     let rows = draw(&mut a, 100, 30);
     assert_eq!(rule(&rows), 28, "a question of a file takes the line of the status bar");

@@ -44,7 +44,7 @@ fn repo(name: &str) -> PathBuf {
 fn tree_in(root: &Path, view: View) -> App {
     let mut a = app(root);
     // SESSIONS-23: agent session 1 has the worktree `.worktrees/1`; session 0 works in the main checkout.
-    a.state.session = 1;
+    a.arrange(|app| app.state.session = 1);
     a.toggle_tree();
     // As a click on its letter: `v` would show the hint over the tree (FILES-73, FILES-74).
     a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, view));
@@ -98,13 +98,13 @@ fn the_changed_view_lists_what_differs_from_main() {
 
     // A deleted file does not open.
     a.focus_on(Focus::Tree);
-    a.docs.files.reveal(Path::new(".worktrees/1/b.md"));
+    a.tree(zendo::app::TreeMsg::Reveal(std::path::PathBuf::from(Path::new(".worktrees/1/b.md"))));
     key(&mut a, KeyCode::Enter);
     assert!(a.docs.files.current().is_none_or(|p| !p.ends_with("b.md")), "{:?}", a.docs.files.current());
 
     // A new change shows without a restart.
     write(wt.join("c.md"), "# c\n\nchanged too\n");
-    a.docs.files.scan_again();
+    a.tree(zendo::app::TreeMsg::ScanAgain);
     a.tick();
     settle(&mut a);
     assert!(files(&a).contains(&".worktrees/1/c.md".to_string()), "{:?}", files(&a));
@@ -193,7 +193,7 @@ async fn the_worktree_views_follow_the_agent_session() {
     assert!(a.docs.files.tree().files.is_empty(), "{:?}", a.docs.files.tree().files);
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains("has no") && screen.contains("worktree yet"), "{screen}");
-    a.docs.files.set_view(View::Text);
+    a.arrange(|app| app.docs.files.set_view(View::Text));
     key(&mut a, KeyCode::Char('v'));
     a.settle_tree();
     assert!(!a.docs.files.tree().view.is_worktree(), "v skips the worktree views: {:?}", a.docs.files.tree().view);
@@ -208,7 +208,7 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
     let root = repo("open");
     let mut a = tree_in(&root, View::Worktree);
     a.focus_on(Focus::Tree);
-    a.docs.files.reveal(Path::new(".worktrees/1/a.md"));
+    a.tree(zendo::app::TreeMsg::Reveal(std::path::PathBuf::from(Path::new(".worktrees/1/a.md"))));
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.docs.files.current_path(), Some(root.join(".worktrees/1/a.md").as_path()));
     let screen = draw(&mut a, 120, 30);
@@ -226,7 +226,7 @@ fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     let root = repo("confirm");
     let mut a = tree_in(&root, View::Worktree);
     a.focus_on(Focus::Tree);
-    a.docs.files.reveal(Path::new(".worktrees/1/a.md"));
+    a.tree(zendo::app::TreeMsg::Reveal(std::path::PathBuf::from(Path::new(".worktrees/1/a.md"))));
 
     // The agent is idle: the usual question.
     key(&mut a, KeyCode::Delete);
@@ -235,7 +235,7 @@ fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     assert!(a.docs.files.prompt().is_none());
 
     // The agent of the session answers: a popup asks first; a key other than y cancels.
-    a.agent.threads.entry(&zendo::app::session_key(1)).busy = Some(Instant::now());
+    a.arrange(|app| app.agent.threads.entry(&zendo::app::session_key(1)).busy = Some(Instant::now()));
     key(&mut a, KeyCode::Delete);
     assert!(a.docs.files.prompt().is_none() && a.docs.files.worktree().confirm.is_some());
     let screen = draw(&mut a, 120, 30).join("\n");
@@ -267,15 +267,15 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
 
     // A new change: no recap before 10 minutes, a new one after.
     write(wt.join("n.txt"), "new\n");
-    a.docs.files.worktree_mut().recap_check = Some(Instant::now() - Duration::from_secs(5 * 60));
+    a.arrange(|app| app.docs.files.worktree_mut().recap_check = Some(Instant::now() - Duration::from_secs(5 * 60)));
     a.tick();
     assert!(a.agent.jobs.free(), "no recap at 5 minutes");
-    a.docs.files.worktree_mut().recap_check = Some(Instant::now() - Duration::from_secs(10 * 60));
+    a.arrange(|app| app.docs.files.worktree_mut().recap_check = Some(Instant::now() - Duration::from_secs(10 * 60)));
     until(&mut a, |a| recap(a).is_some_and(|(_, h)| h != first)).await;
     assert!(recap(&a).unwrap().0.contains("2 files"), "{:?}", recap(&a));
 
     // No change: no recap.
-    a.docs.files.worktree_mut().recap_check = Some(Instant::now() - Duration::from_secs(10 * 60));
+    a.arrange(|app| app.docs.files.worktree_mut().recap_check = Some(Instant::now() - Duration::from_secs(10 * 60)));
     a.tick();
     assert!(a.agent.jobs.free(), "no recap without a change");
     assert!(a.agent.threads.values().all(|t| t.items.is_empty()), "the chat has no recap");
@@ -396,7 +396,7 @@ async fn a_missing_document_says_so_and_comes_back() {
 async fn choosing_a_terminal_keeps_the_document() {
     let root = two_worktrees("terminal");
     let mut a = app(&root);
-    a.agent.cli.shell = Some("/bin/sh".into());
+    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
     a.switch_session(2);
     a.settle_tree();
     a.open_file(root.join("a.md"));
@@ -428,7 +428,7 @@ async fn holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up() {
     key(&mut a, KeyCode::Char('u'));
     let s = screen(&mut a);
     assert!(s.contains("body on disk") && s.contains("disk · a.md"), "u: the main checkout on disk\n{s}");
-    a.docs.files.peek_mut().last = Some(Instant::now() - Duration::from_secs(5));
+    a.arrange(|app| app.docs.files.peek_mut().last = Some(Instant::now() - Duration::from_secs(5)));
     a.tick();
     assert!(screen(&mut a).contains("body one"), "the auto-repeat stopped: the key is up");
     a.open_file(root.join(".worktrees/1/new.md"));
@@ -601,7 +601,7 @@ async fn the_last_document_of_a_session_follows_a_rename() {
     a.switch_session(4);
     a.settle_tree();
     open_in(&mut a, &root, "c.md");
-    a.docs.files.ask(zendo::app::FilePrompt::Rename(PathBuf::from("b.md"), "b.md".into()));
+    a.arrange(|app| app.docs.files.ask(zendo::app::FilePrompt::Rename(PathBuf::from("b.md"), "b.md".into())));
     for _ in 0.."b.md".len() {
         key(&mut a, KeyCode::Backspace);
     }
@@ -675,7 +675,7 @@ async fn zendo_starts_on_the_last_document_of_the_active_session() {
     open_in(&mut a, &root, ".worktrees/1/long.md");
     scroll_down(&mut a, 80);
     let left = place(&a);
-    a.quit = true;
+    a.arrange(|app| app.quit = true);
     assert!(a.settle_quit());
     drop(a);
     let mut a = app(&root);
@@ -697,7 +697,7 @@ fn session_0_shows_the_changes_against_origin_main() {
     git(&root, &["commit", "-q", "-am", "local"]);
     write(root.join("c.md"), "# c\n\nnot committed\n");
     let mut a = app(&root);
-    a.state.session = 0;
+    a.arrange(|app| app.state.session = 0);
     a.toggle_tree();
     a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::WorktreeChanged));
     settle(&mut a);
@@ -712,7 +712,7 @@ fn session_0_shows_the_changes_against_origin_main() {
 fn session_0_cannot_choose_the_worktree_view() {
     let root = repo("session-0-no-w");
     let mut a = app(&root);
-    a.state.session = 0;
+    a.arrange(|app| app.state.session = 0);
     a.toggle_tree();
     let screen = draw(&mut a, 120, 30);
     assert!(screen.iter().any(|l| l.starts_with('W')), "W shows: {}", screen.join("\n"));

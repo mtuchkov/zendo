@@ -28,7 +28,7 @@ fn a_new_file_starts_from_the_template_of_its_folder() {
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
     let row = a.docs.files.tree().rows().iter().position(|r| r.rel.ends_with("docs/specs")).expect("the specs row");
-    a.docs.files.select_row(row);
+    a.tree(zendo::app::TreeMsg::SelectRow(row));
     key(&mut a, KeyCode::F(3));
     typ(&mut a, "audit-log");
     key(&mut a, KeyCode::Enter);

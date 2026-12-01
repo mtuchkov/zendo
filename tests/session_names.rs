@@ -155,7 +155,7 @@ async fn named_in_claude_code(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     named(&mut a, 0).await;
-    a.agent.cli.command = Some(mock_cli());
+    a.arrange(|app| app.agent.cli.command = Some(mock_cli()));
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| a.terminal_text(0).contains("tick 1"));
@@ -205,17 +205,17 @@ async fn narrow_chats_shorten_the_names_and_then_put_the_buttons_on_the_side() {
     let agent = a.cfg.agent.clone();
     for n in 0..5 {
         let id = format!("id-{n}");
-        a.state.set_session(&agent, &session_key(n), id.clone());
-        a.state.names.insert(id, format!("abcdefghijk{n}"));
+        a.arrange(|app| app.state.set_session(&agent, &session_key(n), id.clone()));
+        a.arrange(|app| app.state.names.insert(id, format!("abcdefghijk{n}")));
     }
     a.switch_session(0);
-    a.state.widths.insert("chat".into(), 100);
+    a.arrange(|app| app.state.widths.insert("chat".into(), 100));
     let wide = buttons(&mut a, 220);
     assert!(!wide.contains('\n') && wide.contains("F6 abcdefghijk0") && wide.contains("F10 abcdefghijk4"), "one row: {wide}");
-    a.state.widths.insert("chat".into(), 60);
+    a.arrange(|app| app.state.widths.insert("chat".into(), 60));
     let narrow = buttons(&mut a, 160);
     assert!(narrow.contains("F6 abc") && !narrow.contains("abcdefghijk0") && narrow.contains("F10 abc"), "shorter: {narrow}");
-    a.state.widths.insert("chat".into(), 40);
+    a.arrange(|app| app.state.widths.insert("chat".into(), 40));
     let screen = draw(&mut a, 160, 30);
     assert!(on_the_side(&screen) && !screen.join("\n").contains("F6 abc"), "on the side: {screen:#?}");
     done(&root, &mut a);
@@ -228,7 +228,7 @@ async fn narrow_chats_shorten_the_names_and_then_put_the_buttons_on_the_side() {
 async fn a_terminal_in_the_chat_pane_keeps_the_buttons_in_the_row() {
     let root = repo("names-terminal", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
-    a.agent.cli.shell = Some("/bin/sh".into());
+    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
     a.open_panel();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
@@ -264,7 +264,7 @@ fn button_bg(a: &mut App, key: &str) -> Color {
 async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     let root = repo("names-active-terminal", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
-    a.agent.cli.shell = Some("/bin/sh".into());
+    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
     a.open_panel();
     a.focus_on(Focus::Note);
     let t = *zendo::app::info::theme(&a);
@@ -352,7 +352,7 @@ async fn an_error_of_the_light_model_shows_once() {
     ask(&mut a, 0, "first question").await;
     until(&mut a, |a| a.status.flash.as_ref().is_some_and(|(f, _)| f.contains("claude: Not logged in"))).await;
     assert_eq!(zendo::agent::work::names::session_name(&a, 0), None);
-    a.status.flash = None;
+    a.arrange(|app| app.status.update(zendo::core::status::Msg::Tick(std::time::Instant::now() + std::time::Duration::from_secs(3600))));
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     until(&mut a, |_| cli.asked().len() >= 2).await;
     for _ in 0..10 {

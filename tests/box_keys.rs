@@ -26,7 +26,7 @@ fn remapped(name: &str) -> App {
     let cfg: KeyConfig = toml::from_str(KEYS).unwrap();
     let (keys, problems) = Keymap::new(None, &cfg);
     assert!(problems.is_empty(), "{problems:?}");
-    a.keys = keys;
+    a.arrange(|app| app.keys = keys);
     a
 }
 
@@ -80,7 +80,7 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
 #[test]
 fn the_question_of_a_file_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-question");
-    a.docs.files.ask_file(Some("docs/notes/2026-11-18-a.md".into()), 'm');
+    a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some("docs/notes/2026-11-18-a.md".into()), 'm'), works: false });
     let text = |a: &App| a.docs.files.prompt().and_then(|p| p.field().map(|f| f.text().to_string())).unwrap_or_default();
     assert_eq!(text(&a), "docs/notes");
     for _ in 0..5 {

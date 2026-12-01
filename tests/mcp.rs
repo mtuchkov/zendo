@@ -48,8 +48,8 @@ fn zendo_mcp_answers_with_its_session() {
 async fn a_claude_code_session_gets_the_server_of_its_session() {
     let root = repo("mcp-cli", &[("docs/notes/2026-11-13-a.md", "# A\n")]);
     let mut a = app(&root);
-    a.agent.cli.command = Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
-    a.agent.threads.entry(&session_key(1)).session = Some("s2".into());
+    a.arrange(|app| app.agent.cli.command = Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true }));
+    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(1), id: "s2".into(), resumed: false });
     a.open_panel();
     a.switch_session(1);
     a.focus_on(Focus::Claude);

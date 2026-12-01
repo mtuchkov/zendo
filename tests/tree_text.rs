@@ -19,7 +19,7 @@ fn the_text_view_opens_a_code_file_with_its_colors() {
     a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Text));
     a.settle_tree();
     draw(&mut a, 140, 30);
-    a.docs.files.reveal(std::path::Path::new("src/main.rs"));
+    a.tree(zendo::app::TreeMsg::Reveal(std::path::PathBuf::from(std::path::Path::new("src/main.rs"))));
     key(&mut a, KeyCode::Enter);
     assert!(a.docs.files.current().is_some_and(|p| p.ends_with("src/main.rs")), "{:?}", a.docs.files.current());
     let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
@@ -66,7 +66,7 @@ fn the_extensions_have_the_colors_of_the_theme() {
     // As a click on its letter: `v` would dim the tree under its hint (FILES-74).
     a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Text));
     a.settle_tree();
-    a.docs.files.reveal(std::path::Path::new("src/main.rs"));
+    a.tree(zendo::app::TreeMsg::Reveal(std::path::PathBuf::from(std::path::Path::new("src/main.rs"))));
     let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
