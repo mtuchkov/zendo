@@ -1,11 +1,11 @@
 ---
 status: "draft"
-revision: "3"
+revision: "4"
 date: "2026-11-30"
 parent: "panes.md"
 prev: "key-hints.md"
 level: "the side panels beside the note, and the width of the terminal window that decides how many of them show"
-note: "From the decisions of the user of 2026-11-30. Revision 3: the width of the terminal window decides the class, the file tree and the chat stand next to the note, the classes replace the layout presets, and the chat and a terminal share one side panel. The requirement IDs are proposals until the user reviews this document."
+note: "From the decisions of the user of 2026-11-30. Revision 3: the width of the terminal window decides the class, the file tree and the chat stand next to the note, the classes replace the layout presets, the chat and a terminal share one side panel, and the widths that the user gave the panels can only lower the number of side panels that show. The requirement IDs are proposals until the user reviews this document."
 ---
 
 # Side panels and the width of the screen
@@ -15,13 +15,11 @@ Parent: [Panes and layouts](panes.md).
 ## The note and the side panels
 
 The note is the main panel: it is always on the screen. The file tree, the chat, the delta and the
-theme picker are side panels: each one opens beside the note and closes on the request of the user
-(User, 2026-11-30). The file tree is on the left side of the note; the chat, the delta and the theme
-picker are on the right side.
+theme picker are side panels: each one opens beside the note on the request of the user (User,
+2026-11-30).
 
-The theme picker is a side panel, not an overlay: it takes its place beside the note, and the note
-gets the width that is left. An overlay is drawn over the panels and changes no geometry under it
-([LAYOUT-6](../internals/layout-and-mouse.md)).
+The theme picker is a side panel, not an overlay: it takes an area beside the note. An overlay
+changes no geometry under it ([LAYOUT-6](../internals/layout-and-mouse.md)).
 
 The chat and a terminal share one side panel, and only one of them shows at a time
 ([Terminal view](../terminal/terminal-view.md)). The choice between them is a choice of the layout
@@ -45,6 +43,9 @@ that it hid show again (Design).
 The limits of the classes come from the minimum widths of the panels: the note 50 columns, the file
 tree 28, the chat 40, the delta 56. The note, the file tree and the chat need 118 columns; the note
 and the three widest side panels need 174 (Design).
+
+The widths that the user gave the panels (PANES-12) can make the screen show fewer side panels
+than its class, never more (User, 2026-11-30).
 
 The classes replace the two layout presets, wide screen and standard (PANES-4 to PANES-9), and the
 hiding of panes from the edges (PANES-1, PANES-2, PANES-21). Those requirements retire when the
@@ -97,9 +98,9 @@ user approves this document (User, 2026-11-30).
 | SIDE-7 | Event      | When the terminal window becomes wider, the system shall show again the open side panels that the new class of the screen holds. | Design |
 | SIDE-8 | Ubiquitous | The system shall give the note the width that the side panels on the screen do not use. | PANES-11 |
 | SIDE-9 | Ubiquitous | The system shall show in the chat side panel either the chat or a terminal, not both. | User, 2026-11-30 |
+| SIDE-10 | Unwanted  | If the side panels that the class of the screen shows, with the widths that the user gave them, leave the note less than its minimum width, then the system shall hide of them the side panel that opened first, and again, until the note has its minimum width. | User, 2026-11-30; Design |
+| SIDE-11 | Ubiquitous | The system shall show no more side panels than the class of the screen holds, whatever the widths that the user gave them. | User, 2026-11-30 |
 
 ## Open points
 
-| Open question | Affects | Answered by |
-| ------------- | ----------- | ----------- |
-| The width that the user gave a side panel (PANES-12) can be larger than its minimum. When the panels of the class do not then leave the note its minimum width, does the system narrow the side panels to their minimum widths, or show fewer side panels? | SIDE-5, SIDE-8 | User |
+None.
