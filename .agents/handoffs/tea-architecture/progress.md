@@ -1549,3 +1549,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   7.1b. Test setup through `arrange`: keep shrinking, with a plan (handoff). Disk rule and the
   questions feature are in the plan's Global Constraints. Note: journal entries dated 2026-12-02
   above were written on 2026-12-01.
+- 2026-12-01 The user asked for moves in the worktree changed view ("worktree delta"): the deleted
+  row names the new place with a clickable icon; also new and changed files must look different.
+  In this branch; pairs from git at least, plus what zendo knows; OS moves that neither sees may
+  stay unpaired. Planned as W1, after S12 and before S13. S12 step 5: `model_changers` 129 → 72
+  → 59 (visibility of the component for the changers that only the component calls).

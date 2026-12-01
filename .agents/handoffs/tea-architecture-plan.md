@@ -294,6 +294,15 @@ Slices, each one or a few commits with the suite green:
   `the_pane_in_focus_stays`, `the_delta_closes_the_tree_when_it_does_not_fit`). Tests: the four
   acceptance tests of `side-panels.md`, and one for SIDE-10 and SIDE-11. Then `side-panels.md`
   gets `implemented`.
+- [ ] W1 The worktree changed view tells the kinds of change (the user, 2026-12-01: "in this
+  branch", the plan decides when: after S12, before S13, so that the stage review covers it).
+  New, changed, deleted and moved files look different (today new and changed look the same,
+  FILES-27, FILES-35). A moved or renamed file: its deleted row names the new place, with a
+  clickable icon that opens the new place. The pairs come from git (`--name-status` with rename
+  detection, also for staged moves) and from the moves that zendo made itself; a move in the OS
+  that neither git nor zendo saw may stay two rows. First the requirement text in
+  `docs/zendo/files/files-worktree.md` for the review of the user (new IDs only after it), then
+  TDD.
 - [ ] S13a The test setup past `update` (`Driver::arrange`, 126 lines; the user, 2026-12-01: "keep
   shrinking", with a plan). (1) The program and the settings that a real start reads (the
   Claude Code program, the shell, the config paths, the keymap, sound and music, offline, the
