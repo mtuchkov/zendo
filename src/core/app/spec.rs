@@ -22,27 +22,25 @@ pub fn spec_question(rel: &str) -> String {
 /// The label of the chip that carries the instructions of the task in the chat input (SPEC-10).
 const SPEC_CHIP: &str = "note to spec";
 
-impl App {
-    /// The file is a note of the notes folder: only a note turns into a spec (SPEC-3).
-    pub fn is_note(&self, path: &Path) -> bool {
-        path.starts_with(&self.docs.files.store().dir) && path.extension().is_some_and(|e| e == "md")
-    }
+/// The file is a note of the notes folder: only a note turns into a spec (SPEC-3).
+pub fn is_note(app: &App, path: &Path) -> bool {
+    path.starts_with(&app.docs.files.store().dir) && path.extension().is_some_and(|e| e == "md")
+}
 
-    /// `s` or a click on `[ → spec ]`: the open note, or the note of the float, goes to spec.
-    pub(crate) fn note_to_spec(&mut self) {
-        if self.docs.writer.float().is_some() {
-            return float_to_spec(self);
-        }
-        let Some(path) = self.docs.files.current().cloned() else { return self.flash("open a note first") };
-        send_to_spec(self, &path);
+/// `s` or a click on `[ → spec ]`: the open note, or the note of the float, goes to spec.
+pub(crate) fn note_to_spec(app: &mut App) {
+    if app.docs.writer.float().is_some() {
+        return float_to_spec(app);
     }
+    let Some(path) = app.docs.files.current().cloned() else { return app.flash("open a note first") };
+    send_to_spec(app, &path);
 }
 
 /// The task for the note `path`: to the free agent session with the lowest id, which the chat
 /// shows; the task waits there while the chat answers (SPEC-1, SPEC-5, SPEC-9). With no free
 /// session, into the chat input of the active one (SPEC-10).
 fn send_to_spec(app: &mut App, path: &Path) {
-    if !app.is_note(path) {
+    if !is_note(app, path) {
         return app.flash(format!("only a note of {} turns into a spec", app.rel(&app.cfg.notes_dir)));
     }
     let rel = app.rel(path);

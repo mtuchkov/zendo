@@ -198,7 +198,7 @@ fn click_button(app: &mut App, p: &Pointed) -> bool {
         app.attention_msg(crate::core::attention::Msg::ToggleSound);
     } else if p.on(&Target::Spec) {
         app.did_by_mouse(crate::keys::Pane::Read, "to_spec");
-        app.note_to_spec();
+        crate::app::spec::note_to_spec(app);
     } else if p.on(&Target::Upgrade) {
         app.did_by_mouse(crate::keys::Pane::Read, "upgrade");
         crate::app::upgrade::version_msg(app, crate::core::version::Msg::Upgrade);

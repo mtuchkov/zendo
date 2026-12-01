@@ -89,7 +89,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Say => crate::app::say::start_say(app),
         ReadAct::Copy => app.copy_selection(),
         ReadAct::Split => app.split_document(),
-        ReadAct::ToSpec => app.note_to_spec(),
+        ReadAct::ToSpec => crate::app::spec::note_to_spec(app),
         ReadAct::NextNote => app.step_note(1),
         ReadAct::PrevNote => app.step_note(-1),
         _ => {}

@@ -49,7 +49,7 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
         draw_spec_button(f, app, fr, t, col, &n, &head_rows);
     }
     // The button in the float, after the first save of a note (SPEC-6, SPEC-8).
-    if let Some(date) = app.docs.writer.float().filter(|_| app.docs.writer.path().is_some_and(|p| app.is_note(p))).map(|fl| float_date_label(fl.opened)) {
+    if let Some(date) = app.docs.writer.float().filter(|_| app.docs.writer.path().is_some_and(|p| crate::app::spec::is_note(app, p))).map(|fl| float_date_label(fl.opened)) {
         spec_button_on(f, app, fr, t, col, &date, &head_rows);
     }
     if code {

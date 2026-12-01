@@ -1382,3 +1382,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `fresh_thread`); `app_methods` 295.
 - 2026-12-02 S12 step 1: the methods of `hold.rs` are free functions (`hold_line`, `holds`);
   `app_methods` 293.
+- 2026-12-02 S12 step 1: the methods of `spec.rs` are free functions (`is_note`, `note_to_spec`);
+  `app_methods` 291.

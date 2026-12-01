@@ -57,7 +57,7 @@ use overlays::Overlay;
 pub mod rekey;
 pub mod tips;
 mod say;
-mod spec;
+pub(crate) mod spec;
 mod selection;
 mod tab;
 mod target;

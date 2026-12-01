@@ -153,7 +153,7 @@ pub(crate) const HEAD_ROWS: usize = 12;
 /// `[ → spec ]` at the right end of the line of the date of a note, in read mode and write mode,
 /// when it fits there (SPEC-1, SPEC-3). `rows`: the text of the first rows of the note.
 pub(crate) fn draw_spec_button(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect, note: &Note, rows: &[String]) {
-    if app.is_note(&note.path) {
+    if crate::app::spec::is_note(app, &note.path) {
         spec_button_on(f, app, fr, t, col, &date_label(note), rows);
     }
 }
