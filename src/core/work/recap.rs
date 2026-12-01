@@ -68,7 +68,7 @@ impl App {
         // A title does not wait for the user: the agent starts for it, where no API answers
         // (FLOAT-18, FLOAT-19, NAMES-16).
         let no_api = self.link.api().is_none() && !self.link.api_pending();
-        if self.wants_title() && no_api && self.link.down().is_none() {
+        if title::wants_title(self) && no_api && self.link.down().is_none() {
             self.ensure_agent();
         }
         if !agent_free(self) {
@@ -78,7 +78,7 @@ impl App {
         if idle && (self.review_msg(crate::core::reviews::Msg::Next) || self.meta_tick()) {
             return;
         }
-        if self.title_tick() || names::name_tick(self) || !idle {
+        if title::title_tick(self) || names::name_tick(self) || !idle {
             return;
         }
         // The runtime reads the file and git; the recap starts when the input comes.
@@ -126,8 +126,8 @@ impl App {
         if job.meta.is_some() {
             return self.meta_done(job);
         }
-        if job.title.is_some() {
-            return self.title_done(job);
+        if let Some(tj) = job.title {
+            return title::titled(self, tj, &job.buf, job.failed);
         }
         if let Some((n, id)) = job.name {
             return names::named(self, n, id, &job.buf);

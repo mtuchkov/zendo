@@ -1,7 +1,6 @@
 //! Write mode: the draft in the editor, the new note in a float, the mark of "say it here", and the
 //! files that wait for a title or front matter (ADR 0008). The writer does not see the app.
 use super::{Float, Mode, Reader, Say};
-use crate::agent::work::TitleJob;
 use crate::text::editor::Editor;
 use chrono::{DateTime, Local};
 use std::collections::VecDeque;
@@ -62,26 +61,11 @@ pub struct Writer {
     say: Option<Say>,
     /// Files to get a title or front matter from the agent, after write mode.
     meta_queue: VecDeque<String>,
-    /// The notes of closed floats that wait for a title from the name model (FLOAT-19).
-    titles: VecDeque<TitleJob>,
-    /// The closed floats, for titles that come late.
-    closed: VecDeque<Closed>,
 }
-
-/// A closed float: the time it opened, and the file of its note.
-struct Closed {
-    opened: DateTime<Local>,
-    path: PathBuf,
-    /// The note went to spec: the task names this file, so a title does not rename it (SPEC-7).
-    keeps_name: bool,
-}
-
-/// The closed floats that the writer remembers, for titles that come late.
-const CLOSED: usize = 8;
 
 impl Default for Writer {
     fn default() -> Self {
-        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None, meta_queue: VecDeque::new(), titles: VecDeque::new(), closed: VecDeque::new() }
+        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None, meta_queue: VecDeque::new() }
     }
 }
 
@@ -128,11 +112,10 @@ impl Writer {
         self.active_mut().path = Some(path);
     }
 
-    /// The file `old` is `new` now: the document of the editor and the notes of the closed
-    /// floats follow it.
+    /// The file `old` is `new` now: the document of the editor follows it.
     pub fn moved(&mut self, old: &Path, new: &Path) {
         let float = self.float.iter_mut().flat_map(|float| float.draft.path.iter_mut());
-        let paths = self.draft.path.iter_mut().chain(float).chain(self.closed.iter_mut().map(|c| &mut c.path));
+        let paths = self.draft.path.iter_mut().chain(float);
         paths.filter(|path| path.as_path() == old).for_each(|path| *path = new.to_path_buf());
     }
 
@@ -212,51 +195,6 @@ impl Writer {
 
     pub fn next_meta(&mut self) -> Option<String> {
         self.meta_queue.pop_front()
-    }
-
-    /// The float that opened at `opened` closed, and its note is in `path`.
-    pub fn float_closed(&mut self, opened: DateTime<Local>, path: PathBuf) {
-        self.closed.retain(|c| c.opened != opened);
-        self.closed.push_back(Closed { opened, path, keeps_name: false });
-        while self.closed.len() > CLOSED {
-            self.closed.pop_front();
-        }
-    }
-
-    /// The file of the note of the closed float that opened at `opened`.
-    pub fn closed_note(&self, opened: DateTime<Local>) -> Option<&PathBuf> {
-        self.closed.iter().find(|c| c.opened == opened).map(|c| &c.path)
-    }
-
-    /// The note in `path` went to spec: when it is the note of a closed float, it keeps the name
-    /// of its file (SPEC-7).
-    pub fn keep_name_of(&mut self, path: &Path) {
-        self.closed.iter_mut().filter(|c| c.path == path).for_each(|c| c.keeps_name = true);
-    }
-
-    /// A title does not rename the note of the closed float that opened at `opened` (SPEC-7).
-    pub fn keeps_name(&self, opened: DateTime<Local>) -> bool {
-        self.closed.iter().any(|c| c.opened == opened && c.keeps_name)
-    }
-
-    /// The note of a closed float moved to `path`.
-    pub fn closed_moved(&mut self, opened: DateTime<Local>, path: PathBuf) {
-        if let Some(c) = self.closed.iter_mut().find(|c| c.opened == opened) {
-            c.path = path;
-        }
-    }
-
-    /// The note of a closed float waits for a title (FLOAT-19).
-    pub fn ask_title(&mut self, job: TitleJob) {
-        self.titles.push_back(job);
-    }
-
-    pub fn next_title(&mut self) -> Option<TitleJob> {
-        self.titles.pop_front()
-    }
-
-    pub fn titles_wait(&self) -> bool {
-        !self.titles.is_empty()
     }
 }
 

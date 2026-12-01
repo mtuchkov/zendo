@@ -1021,3 +1021,12 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `an_answer_names_the_session_while_it_is_open`. `App::names_msg` asks the API or a throwaway
   session and keeps the name in the state; `name_at`, `name_tick` and `named` are free functions
   of work/names.rs. `app_methods` 346.
+- 2026-12-02 S10 titles done: `src/core/titles.rs` (`Titles` with the closed floats and the
+  questions that wait, moved from the writer; `Titling`, `TitleJob`, `title_of`, `body_of`, `ripe`,
+  `with_title`; `Msg { Closed, KeepName, Moved, Next, Answer }`, `Out { Waits, Ask, Gone,
+  IntoFloat, IntoFile, Flash }`), tests `a_closed_float_waits_for_its_title` and
+  `a_note_that_went_to_spec_keeps_its_name`. `App::titles_msg` asks, writes the title and renames
+  the note; `wants_title`, `title_tick`, `title_on_close` and `titled` are free functions of
+  work/title.rs. A moved file reaches the closed floats with `Msg::Moved { old, new }` (it was a
+  part of `Writer::moved`). `app_methods` 342. app/mod.rs has 298 lines: the next field of App
+  needs room (S12 drops fields).

@@ -66,7 +66,7 @@ fn send_to_spec(app: &mut App, path: &Path) {
         return;
     }
     // The task names this file: a title that comes later does not rename it (SPEC-7).
-    app.writer.keep_name_of(path);
+    app.titles_msg(crate::core::titles::Msg::KeepName(path.to_path_buf()));
     app.composer_mut().set_context(spec_task(&rel));
     let scope = app.scope();
     app.ask_about(spec_question(&rel), scope, path.to_path_buf());
@@ -92,7 +92,7 @@ fn spec_into_input(app: &mut App, path: &Path, rel: &str) {
         return;
     }
     // The task in the input names this file: a title does not rename it (SPEC-7).
-    app.writer.keep_name_of(path);
+    app.titles_msg(crate::core::titles::Msg::KeepName(path.to_path_buf()));
     let (question, c) = (spec_question(rel), app.composer());
     let text = c.input().text();
     // The task is in the input already, with `/new` or without it, and with its instructions.

@@ -45,6 +45,7 @@ impl App {
         self.files.moved(asked, at);
         keys_moved(self, asked, at);
         self.writer.moved(asked, at);
+        self.titles_msg(crate::core::titles::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() });
         self.out.push(Cmd::NoteFollowed { asked: asked.to_path_buf() });
         self.flash(format!("saved as {}: a file with the first name is there", self.rel(at)));
     }
@@ -118,6 +119,7 @@ fn file_moved(app: &mut App, old: &Path, target: &Path, done: &str) {
     // that the model asked for before this answer the runtime gave to the file under its
     // new name already (FILES-13).
     app.writer.moved(old, target);
+    app.titles_msg(crate::core::titles::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() });
     app.writes.renamed(old, target);
     app.out.push(Cmd::NoteFollowed { asked: old.to_path_buf() });
     app.scan_tree();
@@ -170,6 +172,7 @@ fn undo_move(app: &mut App, op: &FileOp, text: String) {
         app.files.moved(target, old);
         keys_moved(app, target, old);
         app.writer.moved(target, old);
+        app.titles_msg(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() });
     }
     app.flash(text);
 }

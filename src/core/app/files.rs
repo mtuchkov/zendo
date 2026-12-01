@@ -85,7 +85,7 @@ impl App {
             None if empty => return,
             None => {
                 // Without a title: the first line of the body (FLOAT-17).
-                let first = crate::agent::work::body_of(&text).lines().next().unwrap_or("note").to_string();
+                let first = crate::core::titles::body_of(&text).lines().next().unwrap_or("note").to_string();
                 let title = notes::title_of(&body).unwrap_or(first);
                 self.new_note_path(&title)
             }

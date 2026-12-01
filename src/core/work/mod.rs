@@ -11,7 +11,7 @@ pub use image_names::{IMAGE_PREFIX, image_name};
 pub use meta::*;
 pub(crate) use names::name_at;
 pub use review::*;
-pub use title::{TitleJob, Titling, body_of, ripe, with_title};
+pub(crate) use title::title_on_close;
 
 use crate::agent::Cmd;
 use crate::app::{App, Base, ENGAGED, Focus, Mode, RecapJob};

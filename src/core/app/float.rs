@@ -11,7 +11,7 @@ pub struct Float {
     /// The area of the float in the last frame, for the mouse.
     pub rect: Rect,
     /// The title of the note: asked, and the one of the agent (FLOAT-18, FLOAT-19).
-    pub title: crate::agent::work::Titling,
+    pub title: crate::core::titles::Titling,
     /// The text of the new note, and its view.
     pub(super) draft: Draft,
     pub(super) view: Reader,
@@ -45,7 +45,7 @@ impl App {
         self.save();
         let made = self.writer.path().cloned();
         if let Some(p) = &made {
-            self.title_on_close(p.clone());
+            crate::agent::work::title_on_close(self, p.clone());
         }
         if self.writer.take_float().is_none() {
             return;

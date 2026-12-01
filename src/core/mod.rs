@@ -17,6 +17,7 @@ pub mod side;
 pub mod status;
 pub mod terms;
 pub mod tips;
+pub mod titles;
 pub mod version;
 pub mod ui;
 pub mod work;

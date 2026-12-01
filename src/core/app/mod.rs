@@ -237,6 +237,8 @@ pub struct App {
     pub link: AgentLink,
     /// The questions for the names of the agent sessions (NAMES-10).
     pub names: crate::core::names::Names,
+    /// The closed floats and the questions for their titles (FLOAT-19).
+    pub titles: crate::core::titles::Titles,
     /// The delta, the visit that counts, and the recaps and reviews of the agent.
     pub work: Work,
     /// The run of `tab`s (CLAUDE-36).

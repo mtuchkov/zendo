@@ -32,7 +32,7 @@ impl App {
     /// Called on every tick: take the answers of the API, and ask it for a title or a name that is
     /// due. A question through the API waits neither for the agent nor for the recaps (ADR 0010).
     pub(crate) fn api_tick(&mut self) {
-        if self.link.api().is_some() && !self.title_tick() {
+        if self.link.api().is_some() && !title::title_tick(self) {
             name_tick(self);
         }
     }
@@ -53,7 +53,7 @@ impl App {
         match question {
             Question::Name { n, id } => named(self, n, id, &text),
             Question::Image(path) => self.label_image(&path, &text),
-            Question::Title { opened, old } => self.titled(TitleJob { opened, old }, &text, None),
+            Question::Title { opened, old } => title::titled(self, crate::core::titles::TitleJob { opened, old }, &text, None),
             Question::Keys(_) => {}
         }
     }
