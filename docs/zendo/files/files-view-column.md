@@ -7,7 +7,7 @@ parent: "files.md"
 prev: "files-views.md"
 next: "files-actions.md"
 level: "the strip of view letters on the left edge of the tree, its hint, and the Notes view"
-note: "Design that the user decided and approved on 2026-11-18. FILES-78 and `∆` for `Δ`: the fonts iA Writer Mono and IBM Plex Mono have no `●`, `◆` and `Δ`, so the terminal drew them two cells wide (the user, 2026-11-18). It moves the notes list of notes-list.md into the tree."
+note: "Design that the user decided and approved on 2026-11-18. FILES-78 and `∆` for `Δ`: the fonts iA Writer Mono and IBM Plex Mono have no `●`, `◆` and `Δ`, so the terminal drew them two cells wide (the user, 2026-11-18). It moves the notes list of notes-list.md into the tree. On 2026-12-01 the user approved the new text of FILES-69, 74 and 76: a requirement names the action of the keymap, not its key."
 ---
 
 # File tree: the view strip and the Notes view
@@ -81,7 +81,7 @@ in a [float](../float.md), `f2` renames the file to a typed name, and `delete` d
 | ID       | Pattern    | Requirement | Source |
 | -------- | ---------- | ----------- | ------ |
 | FILES-68 | Ubiquitous | The system shall show a strip of two columns on the left edge of the tree pane: one letter for each view, one under the other, and an empty column. | User, 2026-11-18 |
-| FILES-69 | Ubiquitous | The system shall have a Notes view in the tree that lists the notes by age, with the keys `enter`, `n`, `f2` and `delete`. | User, 2026-11-18 |
+| FILES-69 | Ubiquitous | The system shall have a Notes view in the tree that lists the notes by age, with the actions `tree.open`, `tree.new_note`, `tree.rename` and `tree.delete`. | User, 2026-11-18 |
 
 ### Acceptance tests
 
@@ -108,9 +108,9 @@ in a [float](../float.md), `f2` renames the file to a typed name, and `delete` d
 | FILES-71 | Ubiquitous | The system shall show the letter of the active view on the accent color and the other letters in the second accent color. | User, 2026-11-18 |
 | FILES-72 | State      | While the active agent session is not session 0 and has no worktree, the system shall not show `W` and `∆` (FILES-81, FILES-82 in [Worktree views](files-worktree.md)); while `project-structure.toml` has no main materials, `S`. | Design |
 | FILES-73 | Event      | When the user clicks a letter of the strip or a name of the hint, the system shall show that view until the user chooses another or quits (FILES-66). | User, 2026-11-18 |
-| FILES-74 | Event      | When the user presses `v` in the tree, the system shall show over the tree, for 2.5 seconds after the last `v`, the hint with the letter and the name of each view, without a change of the width of the tree. | User, 2026-11-18 |
+| FILES-74 | Event      | When the user runs the action `tree.view`, the system shall show over the tree, for 2.5 seconds after its last run, the hint with the letter and the name of each view, without a change of the width of the tree. | User, 2026-11-18 |
 | FILES-75 | Ubiquitous | The system shall name the active view and its key in the head of the tree. | User, 2026-11-18 |
-| FILES-76 | Event      | When the user presses `o`, the system shall open the tree in the Notes view, with the focus in the tree. | User, 2026-11-18 |
+| FILES-76 | Event      | When the user runs the action `read.notes` or `tree.notes`, the system shall open the tree in the Notes view, with the focus in the tree. | User, 2026-11-18 |
 | FILES-78 | Ubiquitous | The system shall draw in the tree only chars that every font of `zendo setup fonts` has, so that each char takes one cell: `•` for the open file, `§` for a section, `∆` for the worktree changed view. | User, 2026-11-18 |
 | FILES-77 | State      | While the tree shows the Notes view, the system shall not show `[+]` and `[-]`, and `+`, `-`, `*` and `_` shall do nothing. | User, 2026-11-18 |
 

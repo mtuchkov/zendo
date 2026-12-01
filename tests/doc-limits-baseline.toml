@@ -5,4 +5,4 @@
 documents_over_limit = 17
 
 # Requirement rows whose text does not start with the word of their pattern.
-patterns_wrong = 3
+patterns_wrong = 2

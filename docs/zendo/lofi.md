@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "site.md"
 next: "usage.md"
 level: "what the user hears when zendo plays lofi music, and the decisions of the user"
-note: "From the requests of the user on 2026-11-13 and the answers of 2026-11-14: the music button, on by default, the question at the first start, the chime in the music, both platforms, the pause without focus. LOFI-9 is retired. Approved by the user on 2026-11-14. On 2026-11-18 the user moved the branch left of the buttons (LOFI-10). The notes of the first implementation are in ADR 0006."
+note: "From the requests of the user on 2026-11-13 and the answers of 2026-11-14: the music button, on by default, the question at the first start, the chime in the music, both platforms, the pause without focus. LOFI-9 is retired. Approved by the user on 2026-11-14. On 2026-11-18 the user moved the branch left of the buttons (LOFI-10). The notes of the first implementation are in ADR 0006. On 2026-12-01 the text of LOFI-8 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Lofi music
@@ -91,7 +91,7 @@ and start it. When a turn of an agent ends while the music plays, the call of
 | LOFI-5  | Ubiquitous | The music shall be an electric piano on four jazz chords, a soft bass, soft drums with swing, and vinyl crackle. | User, 2026-11-13 |
 | LOFI-6  | Ubiquitous | The music shall have no koto and no other plucked melody. | User, 2026-11-13 |
 | LOFI-7  | Ubiquitous | The music shall play without breaks until the user stops it: no bars without drums, no pause at the end of the loop. | User, 2026-11-13 |
-| LOFI-8  | Event      | When the user clicks the music button or presses the music key (default `alt-m`), zendo shall stop the music if it plays, start it otherwise, and save the setting `music` in `~/.zendo/config.toml`. | User, 2026-11-14 |
+| LOFI-8  | Event      | When the user clicks the music button or runs the action `global.music`, zendo shall stop the music if it plays, start it otherwise, and save the setting `music` in `~/.zendo/config.toml`. | User, 2026-11-14 |
 | LOFI-9  | Retired    | Retired on 2026-11-14: the user did not ask for a music file of the user. | User, 2026-11-14 |
 | LOFI-10 | Ubiquitous | zendo shall show the music button `[music]` between the name of the git branch and the sound button in the top line: in the blue of the theme while the music plays, in the gray of the theme while it is stopped or not available. | User, 2026-11-14; User, 2026-11-18 |
 | LOFI-11 | Optional   | Where `~/.zendo/config.toml` has `music = false`, zendo shall start with the music stopped; with `music = true` or without the setting, with the music playing. | User, 2026-11-14 |

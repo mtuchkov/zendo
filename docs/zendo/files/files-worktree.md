@@ -7,7 +7,7 @@ parent: "files.md"
 prev: "files-code.md"
 next: "files-worktree-recap.md"
 level: "the two views of the worktree of the agent session: what they list, how they follow the session, what opening a file does"
-note: "Draft from the requests of the user on 2026-11-14. Approved by the user on 2026-11-14. Implemented in zendo 0.62.0. The recap is in files-worktree-recap.md (split by the user, 2026-11-14). Depends on Sessions (../sessions.md, draft)."
+note: "Draft from the requests of the user on 2026-11-14. Approved by the user on 2026-11-14. Implemented in zendo 0.62.0. The recap is in files-worktree-recap.md (split by the user, 2026-11-14). Depends on Sessions (../sessions.md, draft). On 2026-12-01 the user approved the new text of FILES-31 and 82: a requirement names the action of the keymap, not its key."
 ---
 
 # File tree: worktree views
@@ -76,13 +76,13 @@ The tests are in `tests/worktree.rs`.
 
 | ID       | Pattern    | Requirement | Source |
 | -------- | ---------- | ----------- | ------ |
-| FILES-31 | Unwanted   | If the active agent session has no worktree, then the system shall skip both worktree views on `v`, and shall show one line that says so in a worktree view that is open. | Design |
+| FILES-31 | Unwanted   | If the active agent session has no worktree, then the system shall skip both worktree views on the action `tree.view`, and shall show one line that says so in a worktree view that is open. | Design |
 | FILES-32 | Event      | When the user chooses another agent session, the system shall show the worktree of that session in both worktree views. | User, 2026-11-14 |
 | FILES-33 | Event      | When a file or the branch of the worktree changes, the system shall show the change in both worktree views without a restart. | Design |
 | FILES-34 | Event      | When the user opens a file from a worktree view, the system shall open the file of the worktree like a note, and name the worktree in the head of the note. | Design |
 | FILES-35 | Ubiquitous | The system shall show a deleted file in the worktree changed view as a struck row that does not open. | Design |
 | FILES-81 | State      | While agent session 0 is active, the system shall have a worktree changed view of the main checkout that lists the files that differ from the merge base of `HEAD` and `origin/main`, or of `main` when the repository has no `origin/main`. | User, 2026-11-18 |
-| FILES-82 | State      | While agent session 0 is active, the system shall show `W` in the strip in the dim color, and a click on it, `v` and the hint shall not choose the worktree view. | User, 2026-11-18 |
+| FILES-82 | State      | While agent session 0 is active, the system shall show `W` in the strip in the dim color, and a click on it, the action `tree.view` and the hint shall not choose the worktree view. | User, 2026-11-18 |
 | FILES-37 | State      | While the agent of the session of the worktree answers, the system shall ask the user in a popup to confirm a rename, a move, a delete or a new file or folder in a worktree view, and do it only after the confirmation. | User, 2026-11-14 |
 
 Tests that verify detailed requirements, in `tests/worktree.rs`:

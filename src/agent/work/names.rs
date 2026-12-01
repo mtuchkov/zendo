@@ -62,7 +62,7 @@ impl App {
     /// Ask for the name of an agent session, if one is due: through the API of the agent, else in a
     /// throwaway session (NAMES-15, NAMES-16). True when it asked.
     pub(super) fn name_tick(&mut self) -> bool {
-        if self.link.api_pending() {
+        if self.link.api_pending() || self.link.naming_off() {
             return false;
         }
         let Some((n, id, size, messages)) = self.to_name() else { return false };

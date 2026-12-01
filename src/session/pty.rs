@@ -94,7 +94,7 @@ impl Cli {
 
     /// Start the shell `program` of a terminal in `cwd`, with the variables of the agents `env`
     /// (ENV-1) and with `home` as the home directory if it is given (TERM-12). The shell starts as it
-    /// is: zendo gives it no startup file and no variable for its startup files (TERM-55).
+    /// is: zendo gives it no startup file and no variable for its startup files (TERM-77).
     pub fn spawn_shell((program, env): (&str, &std::collections::BTreeMap<String, String>), cwd: &Path, home: Option<&Path>, size: (u16, u16), notify: Arc<tokio::sync::Notify>) -> std::io::Result<Cli> {
         let mut b = CommandBuilder::new(program);
         agent_env_for_shell(&mut b, env);
@@ -264,11 +264,11 @@ fn read_loop(mut reader: Box<dyn Read + Send>, screen: Screen, writer: Writer, l
     });
 }
 
-/// The variables that select the startup files of a shell: zendo does not change them (TERM-55).
+/// The variables that select the startup files of a shell: zendo does not change them (TERM-77).
 const STARTUP_FILES: [&str; 3] = ["ZDOTDIR", "ENV", "BASH_ENV"];
 
 /// The variables of the agents for the shell of a terminal, so that an agent that the user starts
-/// there gets them (ENV-1); without the ones of the startup files of the shell (TERM-55).
+/// there gets them (ENV-1); without the ones of the startup files of the shell (TERM-77).
 fn agent_env_for_shell(b: &mut CommandBuilder, env: &std::collections::BTreeMap<String, String>) {
     env.iter().filter(|(k, _)| !STARTUP_FILES.contains(&k.as_str())).for_each(|(k, v)| b.env(k, v));
 }

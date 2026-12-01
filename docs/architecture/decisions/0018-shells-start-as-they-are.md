@@ -6,7 +6,7 @@ sources:
   - "The user, 2026-11-18: end a command when the terminal is free and quiet for 300 ms; load no script into the shell."
   - "auditd on the machine of the user, 2026-11-18 15:41:29 and 21:27:29: falcon-sensor-bpf sent SIGKILL to zendo and to the zsh that zendo had just started."
   - "herdr ee5bfb5: starts the shell of a pane as it is, and reads the foreground process group from /proc."
-  - "../../zendo/terminal/terminal-output.md (TERM-26, TERM-27, TERM-34, TERM-55)"
+  - "../../zendo/terminal/terminal-output.md (TERM-26, TERM-27, TERM-34, TERM-77)"
 ---
 
 # 0018 The shells of the terminals start as they are
@@ -36,7 +36,7 @@ T1546.004). herdr, a terminal multiplexer that runs on the same machine, starts 
 The user chose the third option on 2026-11-18.
 
 - zendo shall start the shell of a terminal as it is: no startup file of zendo, and no change to
-  `ZDOTDIR`, `ENV` or `BASH_ENV` (TERM-55).
+  `ZDOTDIR`, `ENV` or `BASH_ENV` (TERM-77).
 - zendo shall end a command when no program of the command runs in the terminal and the terminal
   was quiet for 300 ms, and shall show the exit code as unknown (TERM-27).
 - The rule of the free quiet terminal shall hold also while the shell sends OSC 133 marks. The

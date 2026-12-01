@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "questions.md"
 next: "sessions.md"
 level: "the threads of the chat: the five agent sessions, how the user chooses one, and how zendo keeps and resumes them"
-note: "Split from claude.md, revision 4, by topic. Rewrite of the reference of zendo 0.9.1. Revision 2: the chat input of each agent session (CLAUDE-43 to CLAUDE-47, ADR 0011), asked by the user on 2026-11-17. The user approved the document on 2026-11-17. Revision 3: the sessions count from 0, session 0 in the main checkout (the user, 2026-11-18). Revision 4: the button of session 0 has the third accent (the user, 2026-11-30)."
+note: "Split from claude.md, revision 4, by topic. Rewrite of the reference of zendo 0.9.1. Revision 2: the chat input of each agent session (CLAUDE-43 to CLAUDE-47, ADR 0011), asked by the user on 2026-11-17. The user approved the document on 2026-11-17. Revision 3: the sessions count from 0, session 0 in the main checkout (the user, 2026-11-18). Revision 4: the button of session 0 has the third accent (the user, 2026-11-30). On 2026-12-01 the user approved the new text of CLAUDE-10 and CLAUDE-31: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of CLAUDE-35 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Threads
@@ -43,15 +43,15 @@ shows the messages of the last session, and the agent sends its slash commands.
 | CLAUDE-6  | Event      | When the user asks in a thread that has a session ID, the system shall continue that session and show its earlier messages. | Design           |
 | CLAUDE-40 | Event      | When the first question goes to a session, the system shall keep its session ID; the system shall not keep the ID of a session that got no question. | User, 2026-11-14 |
 | CLAUDE-27 | Event      | When the chat opens the first time, the system shall open the session of the thread and show the messages of the last session in their order, each question without the context that zendo sent with it. | User, 2026-11-12 |
-| CLAUDE-31 | Event      | When the user presses `F6` to `F10`, or `alt` and one of them, the system shall open the chat on that agent session; when the user presses `alt-]`, or `alt-[` (`alt-}` on macOS), on the next or the previous session, after the last the terminals (TERM-41, TERM-49). | User, 2026-11-12; User, 2026-11-13 |
+| CLAUDE-31 | Event      | When the user runs one of the actions `global.session_0` to `global.session_4`, the system shall open the chat on that agent session; when the user runs `global.next_session` or `global.prev_session`, on the next or the previous session, after the last the terminals (TERM-41, TERM-49). | User, 2026-11-12; User, 2026-11-13 |
 | CLAUDE-32 | Ubiquitous | The system shall show a button for each agent session in one row above the header of the chat, or on its right edge (NAMES-8), named by its F key and its name (NAMES-6): session 0 always in the third accent, and of the others the active one in the accent color and the rest in the second accent, and none as the active one while a terminal shows in the chat pane (TERM-15); a click chooses the session. | User, 2026-11-12; User, 2026-11-14; User, 2026-11-17; User, 2026-11-30 |
-| CLAUDE-35 | Unwanted   | If the keymap in effect gives the agent sessions other keys than `F6` to `F10`, then the system shall name the agent sessions `0` to `4` on their buttons and in their names. | User, 2026-11-13; User, 2026-11-18 (from 0) |
+| CLAUDE-35 | Unwanted   | If the keymap in effect gives the actions `global.session_0` to `global.session_4` other keys than the default keymap, then the system shall name the agent sessions `0` to `4` on their buttons and in their names. | User, 2026-11-13; User, 2026-11-18 (from 0) |
 | CLAUDE-43 | Ubiquitous | The system shall keep a chat input of its own for each agent session: its text, its chips, its files and images, and its context. | User, 2026-11-17 |
 | CLAUDE-44 | Event      | When the user chooses another agent session, the system shall show the chat input of that session as the user left it, and keep the input of the session before unchanged. | User, 2026-11-17 |
 | CLAUDE-45 | Ubiquitous | The system shall keep the chat input of each agent session in the repository, and show it again in its session after a restart of zendo. | User, 2026-11-17 |
 | CLAUDE-46 | Unwanted   | If the file or the image of a chip is gone, then the system shall show the chip in red, also after a restart. | User, 2026-11-17 |
 | CLAUDE-47 | Event      | When the name of a pasted image comes (CLAUDE-38), or the queued questions of a thread go back into the input (CLAUDE-34), the system shall change the chat input of the session of that chip or thread, also while another session is active. | Design           |
-| CLAUDE-10 | Optional   | Where the agent has a command line with a resume, the system shall continue the thread there when the user presses `ctrl-o`. | Design           |
+| CLAUDE-10 | Optional   | Where the agent has a command line with a resume, the system shall continue the thread there when the user runs the action `chat.handoff`. | Design           |
 
 This document has no architecturally significant requirement of its own: CLAUDE-1 of
 [Claude](claude.md) and ASK-1 and ASK-2 of [Questions of the agent](questions.md) cover the

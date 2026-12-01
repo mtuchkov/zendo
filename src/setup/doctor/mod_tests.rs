@@ -109,7 +109,7 @@ fn an_upgrade_ends_with_doctor_fix() {
 // run; without the setting, the agent environment as it is.
 #[test]
 fn the_system_ca_of_the_config_counts_in_the_same_run() {
-    let paths = Paths { root: PathBuf::new(), notes_dir: PathBuf::new(), repo_notes: PathBuf::new(), env: Default::default() };
+    let paths = Paths { root: PathBuf::new(), notes_dir: PathBuf::new(), repo_notes: PathBuf::new(), env: Default::default(), agents_off: None, settings: PathBuf::new() };
     let on = UserConfig { system_ca: Some(true), ..Default::default() };
     assert!(agent_vars(&on, &paths)["NODE_OPTIONS"].contains(SYSTEM_CA));
     assert!(!agent_vars(&UserConfig::default(), &paths).contains_key("NODE_OPTIONS"));
@@ -124,4 +124,34 @@ fn the_checks_look_at_the_agent_environment() {
     checks::check_network(&env, &mut o);
     assert!(o.failed, "the CA file of the agent environment is missing");
     assert!(has_api_key(&env));
+}
+
+// PROFILE-17, PROFILE-22: `--notes-repo off` with `--profile` is `notes = false`, which goes over the
+// notes repo of the config; without `--profile` it removes `[notes]`.
+#[test]
+fn notes_repo_off_in_a_profile_is_false() {
+    let mut o = Out::new();
+    let repo = || Some(config::Notes::Repo(config::NotesRepo { path: "/n".into(), machine: "m".into(), sync_seconds: 15 }));
+    let mut cfg = UserConfig { notes: repo(), ..Default::default() };
+    assert_eq!(setup::set_notes_repo(&mut cfg, Some("off"), true, &mut o), Some(false));
+    assert!(matches!(cfg.notes, Some(config::Notes::Off)), "{:?}", cfg.notes);
+    let mut cfg = UserConfig { notes: repo(), ..Default::default() };
+    setup::set_notes_repo(&mut cfg, Some("off"), false, &mut o);
+    assert!(cfg.notes.is_none());
+}
+
+// PROFILE-20: after a save, the checks of setup see the settings as they are now: an error that the
+// save fixed is not named.
+#[test]
+fn setup_checks_the_settings_that_it_saved() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/setup-saved-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("profiles")).unwrap();
+    let config = dir.join("config.toml");
+    std::fs::write(&config, "").unwrap();
+    std::fs::write(dir.join("profiles/work.toml"), "notes = false\n").unwrap();
+    let env = config::AgentEnv { profile: Some("work".into()), off: [("notes".to_string(), "notes: broken".to_string())].into(), ..Default::default() };
+    let p = std::path::PathBuf::from("/r");
+    let paths = Paths { root: p.clone(), notes_dir: p.clone(), repo_notes: p.clone(), env, agents_off: None, settings: dir.join("profiles/work.toml") };
+    assert!(setup::with_saved(&paths, &config).env.off.is_empty());
 }

@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "notes.md"
 next: "say.md"
 level: "write mode: the live view, hard wrap, the cursor between modes, edit keys"
-note: "Draft, split from notes.md. Not reviewed by the user."
+note: "Draft, split from notes.md. Not reviewed by the user. On 2026-12-01 the text of NOTE-19 and 20 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Write mode
@@ -40,8 +40,8 @@ and read mode are in [Notes](notes.md).
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| NOTE-19 | Event      | When the user presses `ctrl-c`, `ctrl-x` or `ctrl-v` in write mode, the system shall copy, cut or paste with the system clipboard. | User, 2026-11-11 |
-| NOTE-20 | Event      | When the user presses `ctrl-b`, `ctrl-i` or `ctrl-u` in write mode, the system shall mark the selection, or the word at the cursor, bold, italic or underlined, and take the mark away when it is there. | User, 2026-11-11 |
+| NOTE-19 | Event      | When the user runs the action `write.copy`, `write.cut` or `write.paste`, the system shall copy, cut or paste with the system clipboard. | User, 2026-11-11 |
+| NOTE-20 | Event      | When the user runs the action `write.bold`, `write.italic` or `write.underline`, the system shall mark the selection, or the word at the cursor, bold, italic or underlined, and take the mark away when it is there. | User, 2026-11-11 |
 | NOTE-22 | Event      | When the user leaves write mode in a file that has no `# ` title, the system shall ask the agent for a title and add it as the first line. | User, 2026-11-12 |
 | NOTE-23 | Event      | When the user leaves write mode in a doc outside the notes folder that has no front matter, the system shall ask the agent for front matter and add it at the top. | User, 2026-11-12 |
 | NOTE-28 | Event      | When the user switches between read mode and write mode, the system shall keep the cursor on the same char of the text, at the same height on the screen. | User, 2026-11-12 |

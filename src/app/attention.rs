@@ -136,7 +136,7 @@ impl App {
         let sound = self.attention.sound;
         let word = if sound { "on" } else { "off" };
         // Only the line of the sound changes (CMD-19).
-        match UserConfig::update(&self.attention.config, |user| user.sound = Some(sound)) {
+        match UserConfig::update(&self.file_for(&self.attention.config, "sound"), |user| user.sound = Some(sound)) {
             Ok(()) => self.flash(format!("sound {word}")),
             Err(e) => self.flash(format!("sound {word}; not saved: {e}")),
         }

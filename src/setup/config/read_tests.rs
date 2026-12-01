@@ -11,7 +11,7 @@ fn a_line_with_an_error_does_not_hide_the_others() {
     let text = "agent = \"my-agent\"\nwidth = \"wide\"\nsound = true\n\n[name_models\nclaude = \"sonnet\"\n\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
     let (cfg, problems) = read_text(text);
     assert_eq!((cfg.agent.as_deref(), cfg.sound), (Some("my-agent"), Some(true)));
-    assert_eq!(cfg.notes.as_ref().map(|n| n.machine.as_str()), Some("m"));
+    assert_eq!(cfg.notes_repo().map(|n| n.machine.as_str()), Some("m"));
     assert_eq!(cfg.width, None, "the value with an error is not read");
     assert_eq!(lines_of(&problems), [2, 5], "{problems:?}");
     assert!(problems.iter().all(|p| !p.error.is_empty() && !p.error.contains('\n')), "{problems:?}");
@@ -24,9 +24,31 @@ fn a_syntax_error_costs_only_its_line() {
     let (cfg, problems) = read_text("agent = \"my-agent\"\nsound = tru\nmusic = false\n");
     assert_eq!((cfg.agent.as_deref(), cfg.sound, cfg.music), (Some("my-agent"), None, Some(false)));
     assert_eq!(lines_of(&problems), [2], "{problems:?}");
-    let (cfg, problems) = read_text("[profile_dirs]\nA = \"1\"\nB = no quotes\nC = \"3\"\n");
-    assert_eq!(cfg.profile_dirs.keys().map(String::as_str).collect::<Vec<_>>(), ["A", "C"]);
+    let (cfg, problems) = read_text("[keys.read]\nask = \"a\"\nquit = no quotes\nfind = \"c\"\n");
+    assert_eq!(cfg.keys["read"].keys().map(String::as_str).collect::<Vec<_>>(), ["ask", "find"]);
     assert_eq!(lines_of(&problems), [3], "{problems:?}");
+}
+
+// PROFILE-14: a line with an error in a strict setting is an error of the whole setting: zendo
+// uses none of its lines, and names the setting with the line.
+#[test]
+fn a_typo_in_a_strict_setting_costs_the_setting() {
+    for (text, key, line) in [
+        ("[profile_dirs]\nA = \"1\"\nB = no quotes\nC = \"3\"\n", "profile_dirs", 3),
+        ("sound = true\n[notes]\npath = \"/n\"\nmachine = \"m\"\nsync_seconds = 5x\n", "notes", 5),
+        ("[notes\npath = \"/n\"\nmachine = \"m\"\n", "notes", 1),
+        ("agent = \"b\nsound = true\n", "agent", 1),
+        ("system_ca = fals\n", "system_ca", 1),
+        ("[name_models]\nclaude = sonnet\ncodex = \"x\"\n", "name_models", 2),
+    ] {
+        let parts = super::super::parts::parts(read_raw(text), super::super::parts::Origin::Config);
+        assert!(!parts.good.contains_key(key), "{text}: {:?}", parts.good);
+        assert_eq!(parts.bad.get(key).and_then(|p| p.line), Some(line), "{text}: {:?}", parts.bad);
+        assert_eq!(parts.problems.iter().filter(|p| p.line == Some(line)).count(), 1, "one problem: {:?}", parts.problems);
+    }
+    // A record of the trust keeps its own rule: the records without an error stay (TRUST-9).
+    let (cfg, _) = read_text("[[trusted_dirs]]\ndir = \"/a\"\nuser = \"u\"\noops\n");
+    assert_eq!(cfg.trusted_dirs.len(), 1);
 }
 
 // CMD-17: an array over several lines is one setting, also in a block with an error.
@@ -86,7 +108,7 @@ fn the_old_env_table_is_a_problem() {
     let (cfg, problems) = read_text("sound = true\n\n[env]\nNODE_OPTIONS = \"--use-system-ca\"\n");
     assert_eq!(cfg.sound, Some(true));
     assert_eq!(lines_of(&problems), [3]);
-    assert!(problems[0].error.contains("[env]") && problems[0].error.contains("[profiles."), "{problems:?}");
+    assert!(problems[0].error.contains("[env]") && problems[0].error.contains("~/.zendo/profiles/"), "{problems:?}");
 }
 
 // PROFILE-9: a profile that is no table costs only itself: the other profiles stay.
@@ -105,4 +127,154 @@ fn an_empty_list_written_twice_is_a_problem() {
     assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(problems[0].error.contains("set twice"), "{problems:?}");
     assert_eq!(toml::Value::try_from(&cfg).unwrap()["highlight"]["languages"].as_array().map(Vec::len), Some(0));
+}
+
+// CMD-17: a block with an error is read setting by setting, each once: a long file with many typos
+// takes no noticeable time.
+#[test]
+fn a_long_file_with_many_typos_is_read_fast() {
+    let text = format!("{}[notes]\npath = \"/n\"\nmachine = \"m\"\n", "a = 1\noops = \"\"\"x\nb = 2\n".repeat(50) + &"c = 3\n".repeat(5000));
+    let start = std::time::Instant::now();
+    let (cfg, _) = read_text(&text);
+    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
+    assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
+}
+
+// CMD-17, CMD-18: a typo that leaves a list, a table in braces or a text open costs only its line:
+// a setting over several lines after it is read.
+#[test]
+fn a_setting_over_lines_after_an_open_typo_is_read() {
+    for typo in ["oops = [", "oops = \"\"\"x", "oops = '''x", "oops = {", "  \"\"\"oops,", "x = [\n  1,\n}"] {
+        let text = format!("{typo}\ntrusted_dirs = [\n  \"/a\",\n]\n");
+        let (cfg, problems) = read_text(&text);
+        let dirs: Vec<&str> = cfg.trusted_dirs.iter().map(|r| r.dir()).collect();
+        assert_eq!(dirs, ["/a"], "{typo}: {problems:?}");
+    }
+}
+
+// CMD-17, CMD-18: two texts that typos leave open do not take the lines between them.
+#[test]
+fn the_lines_between_two_open_texts_are_read() {
+    let (cfg, _) = read_text("oops1 = \"\"\"x\nsound = false\noops2 = \"\"\"y\n");
+    assert_eq!(cfg.sound, Some(false));
+    let (cfg, _) = read_text("oops = \"\"\"x\nsound = false\nagent = \"\"\"hi\n\"\"\"\n");
+    assert_eq!((cfg.sound, cfg.agent.as_deref()), (Some(false), Some("hi\n")));
+}
+
+// CMD-17: thousands of typos that leave a list open read fast: each looks at most a few hundred
+// lines ahead.
+#[test]
+fn many_open_lists_read_fast() {
+    let text = format!("{}[notes]\npath = \"/n\"\nmachine = \"m\"\n", "oops = [\n".repeat(5000));
+    let start = std::time::Instant::now();
+    let (cfg, _) = read_text(&text);
+    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
+    assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
+}
+
+// CMD-17: the size of a setting comes from its brackets and strings only: a line in brackets
+// inside its list is no header, also after a line with quotes.
+#[test]
+fn a_list_in_a_list_keeps_its_size_after_a_typo() {
+    for text in ["trusted_dirs = [\n  [\"b\"]\n]\noops\n", "trusted_dirs = [\n  \"/a\",\n  [\"b\"]\n]\noops\n", "oops = [1,\ntrusted_dirs = [\n  [\"b\"]\n]\n"] {
+        let (cfg, problems) = read_text(text);
+        assert_eq!(cfg.trusted_dirs.last().map(|r| matches!(r, crate::setup::config::trust::Trust::Other(_))), Some(true), "{text}: {problems:?}");
+    }
+}
+
+// CMD-17: a setting of any length is read after a typo in its block.
+#[test]
+fn a_long_setting_after_a_typo_is_read() {
+    let entries: String = (0..1500).map(|n| format!("  \"/d{n}\",\n")).collect();
+    let (cfg, problems) = read_text(&format!("oops\ntrusted_dirs = [\n{entries}]\nsound = false\n"));
+    assert_eq!((cfg.trusted_dirs.len(), cfg.sound, problems.len()), (1500, Some(false), 1), "{:?}", problems.first());
+}
+
+// CMD-17, CMD-19: many typos with quotes read and write fast.
+#[test]
+fn many_open_lists_with_quotes_read_and_write_fast() {
+    let text = format!("{}[notes]\npath = \"/n\"\nmachine = \"m\"\n", "oops = [\"x\",\n".repeat(5000));
+    let start = std::time::Instant::now();
+    let (cfg, _) = read_text(&text);
+    let mut new = cfg.copy();
+    new.sound = Some(true);
+    let _ = super::super::write::edit_bytes(text.as_bytes(), &cfg, &new);
+    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
+    assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
+}
+
+// CMD-17: a long line reads fast: the reader does not count a run of chars again for each char.
+#[test]
+fn a_long_line_reads_fast() {
+    for text in [format!("x = \"\"\"\n{}\n\"\"\"\n", "A".repeat(30_000)), format!("x = 1 {}\noops\n", " ".repeat(30_000))] {
+        let start = std::time::Instant::now();
+        let _ = read_text(&text);
+        assert!(start.elapsed() < std::time::Duration::from_secs(1), "{:?}", start.elapsed());
+    }
+}
+
+// CMD-17: a table under a table of a list, as `[trusted_dirs.meta]` after `[[trusted_dirs]]`,
+// belongs to the last table of the list, as TOML reads it: the list keeps all its tables.
+#[test]
+fn a_table_under_a_table_of_a_list_keeps_the_list() {
+    let text = "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\"\n[trusted_dirs.meta]\na = 1\n\n[[trusted_dirs]]\ndir = \"/y\"\nuser = \"carol\"\n";
+    for text in [text.to_string(), format!("{text}oops\n")] {
+        let (cfg, problems) = read_text(&text);
+        let users: Vec<&str> = cfg.trusted_dirs.iter().map(|r| r.user()).collect();
+        assert_eq!(users, ["bob", "carol"], "{problems:?}");
+        let meta = toml::Value::try_from(&cfg.trusted_dirs).unwrap()[0].get("meta").cloned();
+        assert_eq!(meta.and_then(|m| m.get("a").cloned()), Some(toml::Value::Integer(1)));
+    }
+}
+
+// CMD-18: only a table under a table of a list, as `[x.y]` after `[[x]]`, goes into the last table
+// of the list; a table of the same name as a list, or a table under a list in brackets, is an
+// error of the file, and zendo shows it.
+#[test]
+fn a_table_that_meets_a_list_otherwise_is_a_problem() {
+    for text in [
+        "[[x]]\na = 1\n[x]\nb = 2\n",
+        "x = [ { a = 1 } ]\n[x.y]\nb = 2\n",
+        "[[x]]\ny = [{a = 1}]\n[x.y]\nb = 2\n",
+        "[[x]]\na = 1\n[[x.y]]\nb = 2\n[x]\nc = 3\n",
+        "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\"\n[trusted_dirs]\nsound = true\n",
+    ] {
+        let (_, problems) = read_text(text);
+        assert!(problems.iter().any(|p| p.error.contains("set twice")), "{text}: {problems:?}");
+    }
+    let (_, problems) = read_text("[[x]]\na = 1\n[x.y]\nb = 2\n[[x]]\na = 2\n");
+    assert!(problems.is_empty(), "{problems:?}");
+}
+
+// CMD-17, CMD-18: a table of a list with an error after a byte order mark is one table of the list;
+// a first line that only starts as `[[` is no header; a key written twice in a table of a list is
+// named with its list.
+#[test]
+fn the_edges_of_a_table_of_a_list_with_an_error() {
+    let (cfg, _) = read_text("\u{feff}[[trusted_dirs]]\ndir = \"/x\"\noops\nuser = \"bob\"\n[[trusted_dirs]]\ndir = \"/y\"\nuser = \"carol\"\n");
+    assert_eq!(cfg.trusted_dirs.iter().map(|r| r.user()).collect::<Vec<_>>(), ["bob", "carol"]);
+    for text in ["[[\"\"\"\nsound = true\n", "[['''\nsound = true\n"] {
+        assert_eq!(read_text(text).0.sound, Some(true), "{text}");
+    }
+    let (_, problems) = read_text("[[trusted_dirs]]\ndir = \"/x\"\ndir = \"/y\"\noops\n");
+    assert!(problems.iter().any(|p| p.error.contains("trusted_dirs.dir set twice")), "{problems:?}");
+}
+
+// CMD-17, CMD-18: the names of the lists of tables come from the keys of their headers, as TOML
+// reads them: a quoted key with a `]`, a space or an escape names the same list each time; a
+// header that does not read makes no list.
+#[test]
+fn a_list_of_tables_is_named_by_its_keys() {
+    for text in [
+        "[[\"ab\"]]\nx = 1\n[[\"ab\"]]\nx = 2\n",
+        "[[\"a]b\"]]\nx = 1\n[[\"a]b\"]]\nx = 2\n",
+        "[[\"a. b\"]]\nx = 1\n[[\"a. b\"]]\nx = 2\n",
+        "[[\"ab\"]]\nx = 1\n[\"ab\".c]\ny = 2\n",
+        "[[ x . y ]]\na = 1\n[[x.y]]\na = 2\n",
+    ] {
+        let (_, problems) = read_text(text);
+        assert!(problems.is_empty(), "{text}: {problems:?}");
+    }
+    let (_, problems) = read_text("x = [ { a = 1 } ]\n[[x]] junk\n[x.y]\nb = 2\n");
+    assert!(problems.iter().any(|p| p.error.contains("set twice")), "{problems:?}");
 }

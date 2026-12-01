@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "chat.md"
 next: "chat-messages.md"
 level: "what the user sees of a chip and of the open document before a question goes: the chip window, images, the choice of the open document"
-note: "Draft of the requests of the user on 2026-11-17, with the answers of the user to the open questions in the chat on 2026-11-17. Approved by the user on 2026-11-17."
+note: "Draft of the requests of the user on 2026-11-17, with the answers of the user to the open questions in the chat on 2026-11-17. Approved by the user on 2026-11-17. On 2026-12-01 the text of CLAUDE-50 (the actions of `chip` are new: the chip window has no actions in the keymap yet) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Chips and the open document
@@ -50,7 +50,7 @@ goes to the agent, within CLAUDE-26 of [Claude](claude.md).
 | --------- | ---------- | ----------- | ------ |
 | CLAUDE-48 | Event      | When the user double-clicks a text chip, or the chip of a text file, in the chat input, the system shall show a window with the text of the chip: the context of a text chip, or the text of the file. | User, 2026-11-17 |
 | CLAUDE-49 | Ubiquitous | The system shall show the chip window with the color of the chip, dimmed, as its background, the label of the chip on its top line, its bottom right corner at the top right corner of the chat input, and the width of its longest line, at most the width of the text column of the note pane. | User, 2026-11-17 |
-| CLAUDE-50 | State      | While the chip window is open, the system shall scroll its text with the arrows, `pageup`, `pagedown`, `home`, `end` and the wheel, and ignore the other keys and clicks. | User, 2026-11-17 |
+| CLAUDE-50 | State      | While the chip window is open, the system shall scroll its text with the actions `chip.up`, `chip.down`, `chip.page_up`, `chip.page_down`, `chip.top` and `chip.bottom` and the wheel, and ignore the other keys and clicks. | User, 2026-11-17 |
 | CLAUDE-51 | Event      | When the user presses `esc` while the chip window is open, the system shall close the window and change nothing else. | User, 2026-11-17 |
 | CLAUDE-52 | Event      | When the user double-clicks an image chip, or the chip of a file that is not text, in the chat input, the system shall open the file in the program of the system for its kind. | User, 2026-11-17 |
 | CLAUDE-53 | Unwanted   | If the file of a chip is gone, or the program of the system does not start, then the system shall show the error in the chip window. | User, 2026-11-17 |

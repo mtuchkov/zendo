@@ -11,14 +11,10 @@ impl App {
         state.tree_view.clear();
         state.tree_all = false;
         let theme = theme::index_of(&state.theme);
-        let user = crate::setup::config::UserConfig::load_from(&cfg.user_config);
+        // The settings of the run: the profile file over the config (PROFILE-11).
+        let user = crate::setup::config::layers::load(&cfg.user_config, cfg.agent_env.profile.as_deref()).cfg;
         let (keys, key_problems) = user.keymap();
-        let kind = crate::setup::config::kind_of(&cfg.agent);
-        let name_model = user.name_model(kind);
-        // The light model gets the variables of the agents (ENV-1).
-        let with_env = |a: crate::agent::api::Api| crate::agent::api::Api { env: cfg.agent_env.vars.clone(), ..a };
-        let api = crate::agent::api::Api::find(kind, name_model.clone(), &crate::agent::api::on_path).map(with_env);
-        let hints = crate::agent::api::Api::find(kind, user.hint_model(kind), &crate::agent::api::on_path).map(with_env);
+        let Light { name_model, api, hints, naming_off } = light(&cfg, &user);
         crate::text::highlight::init(user.highlight.as_ref());
         let logs = crate::setup::logs::Logs::load(&cfg.root);
         let mut app = Self {
@@ -44,6 +40,9 @@ impl App {
         }
         app.cli.env = app.cfg.agent_env.vars.clone();
         app.cli.shell_env = app.cfg.agent_env.shell_vars();
+        if naming_off {
+            app.link.turn_naming_off();
+        }
         app.link.start_api(api);
         app.rekey.api = hints.map(|a| crate::agent::api::Api { effort: Some("low".into()), ..a });
         // The chat input of each session, as the user left it (CLAUDE-45).
@@ -67,4 +66,28 @@ impl App {
         }
         Ok(app)
     }
+}
+
+/// The light models of a run: the name model and its API, the API of the key hints, and whether
+/// nothing names.
+struct Light {
+    name_model: Option<String>,
+    api: Option<crate::agent::api::Api>,
+    hints: Option<crate::agent::api::Api>,
+    naming_off: bool,
+}
+
+/// PROFILE-14: with an error in `env` or `agent` no agent starts, also no light model; with one in
+/// `name_models` nothing names, and with one in `hint_models` no key hint comes.
+fn light(cfg: &Config, user: &crate::setup::config::UserConfig) -> Light {
+    use crate::agent::api::{Api, on_path};
+    let kind = crate::setup::config::kind_of(&cfg.agent);
+    let (off, no_agent) = (|k: &str| cfg.agent_env.off.contains_key(k), cfg.agent_env.agents_error().is_some());
+    let (naming_off, hints_off) = (no_agent || off("name_models"), no_agent || off("hint_models"));
+    let name_model = user.name_model(kind).filter(|_| !naming_off);
+    // The light model gets the variables of the agents (ENV-1).
+    let with_env = |a: Api| Api { env: cfg.agent_env.vars.clone(), ..a };
+    let api = Api::find(kind, name_model.clone(), &on_path).map(with_env).filter(|_| !naming_off);
+    let hints = Api::find(kind, user.hint_model(kind), &on_path).map(with_env).filter(|_| !hints_off);
+    Light { name_model, api, hints, naming_off }
 }

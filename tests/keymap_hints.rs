@@ -189,7 +189,7 @@ fn the_mac_keymap_gives_alt_brace_to_the_previous_session() {
     assert_ne!(keys.local(Pane::Global, &alt('[')), Some("prev_session"), "alt-[ does not reach zendo");
 }
 
-// TERM-19: the Mac keymap and the Linux keymap differ only in the keys of prev_session.
+// PANES-17: the Mac keymap and the Linux keymap differ only in the keys of prev_session.
 #[test]
 fn the_mac_and_linux_keymaps_differ_only_in_the_previous_session() {
     let without_prev = |text: &str| {

@@ -14,6 +14,9 @@ impl App {
     /// does not run. While the chat answers, the session view waits for the end of the turn
     /// (SESSIONS-7, HANDOFF-1).
     pub(crate) fn open_cli(&mut self) {
+        if self.cli_off() {
+            return;
+        }
         if self.handoff_cli().is_none() {
             return self.flash(format!("{} has no command line with a resume", self.agent_label()));
         }
@@ -28,9 +31,19 @@ impl App {
         self.start_cli(n, None);
     }
 
+    /// PROFILE-14: without the variables of the profile, no Claude Code session starts; zendo says
+    /// why in red.
+    fn cli_off(&mut self) -> bool {
+        let why = self.agents_off();
+        why.clone().map(|w| self.flash_red([w])).is_some()
+    }
+
     /// Start the Claude Code session of agent session `n` and show it; `prompt`: its first prompt
     /// (HANDOFF-5).
     pub(crate) fn start_cli(&mut self, n: usize, prompt: Option<&str>) {
+        if self.cli_off() {
+            return;
+        }
         let Some(cmd) = self.handoff_cli() else { return };
         let key = session_key(n);
         let id = self.threads.get(&key).and_then(|t| t.session.clone()).or_else(|| self.state.session(&self.cfg.threads_key(), &key));

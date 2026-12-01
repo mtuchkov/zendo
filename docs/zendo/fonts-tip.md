@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "fonts.md"
 next: "fonts-recipe.md"
 level: "how the user finds the recommended fonts, and how the font list of the theme picker sets the font of the terminal"
-note: "Draft of the decisions of the user on 2026-11-18, split from fonts.md revision 2. Approved by the user on 2026-11-18. Revision 2: implemented in zendo 0.96.0. Revision 3, a draft of the request of the user on 2026-11-18: a font list in the theme picker in place of the font button of the agent; the agent only in `zendo setup fonts` and `zendo doctor` (fonts-recipe.md). FONT-5, FONT-6, FONT-13 to FONT-16, FONT-20 and FONT-21 are retired. Approved by the user on 2026-11-18. Implemented in zendo 0.116.0."
+note: "Draft of the decisions of the user on 2026-11-18, split from fonts.md revision 2. Approved by the user on 2026-11-18. Revision 2: implemented in zendo 0.96.0. Revision 3, a draft of the request of the user on 2026-11-18: a font list in the theme picker in place of the font button of the agent; the agent only in `zendo setup fonts` and `zendo doctor` (fonts-recipe.md). FONT-5, FONT-6, FONT-13 to FONT-16, FONT-20 and FONT-21 are retired. Approved by the user on 2026-11-18. Implemented in zendo 0.116.0. On 2026-12-01 the text of FONT-36 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Font tip
@@ -66,7 +66,7 @@ the tip at its end. Otherwise it says nothing about fonts. The first run of setu
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| FONT-36 | Event      | When the user presses `f` or clicks the font list, the system shall open the list of the recommended fonts that are on the machine. | User, 2026-11-18 |
+| FONT-36 | Event      | When the user runs the action `theme.font` or clicks the font list, the system shall open the list of the recommended fonts that are on the machine. | User, 2026-11-18 |
 | FONT-37 | State      | While a recommended font is not on the machine, or the current terminal has no working recipe, the theme picker shall show the tip with `zendo setup fonts` in place of the font list. | User, 2026-11-18 |
 | FONT-38 | Unwanted   | If the recipe fails to set the font, then the system shall show the failure and `zendo doctor --fix --agent` in the flash line. | User, 2026-11-18 |
 | FONT-18 | Event      | When `zendo setup` ends and the list of recommended fonts differs from the list that `zendo setup` named the last time, the system shall name `zendo setup fonts` and the tip of FONT-39, and keep the list. | User, 2026-11-18 |

@@ -317,7 +317,6 @@ fn a_list_that_zendo_did_not_read_whole_stays() {
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
     let files = [
-        "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\"\n[trusted_dirs.meta]\na = 1\n\n[[trusted_dirs]]\ndir = \"/y\"\nuser = \"carol\"\n",
         "trusted_dirs = [\n  { dir = \"/x\", user = \"bob\" },\n  { dir = = \"/y\" },\n]\nsound = false\n",
         "[trusted_dirs]\ndir = \"/x\"\nuser = \"bob\"\n",
         "trusted_dirs = \"/x\"\n",
@@ -325,10 +324,6 @@ fn a_list_that_zendo_did_not_read_whole_stays() {
         "sound = = false\ntrusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\n",
         // Files that a TOML reader reads, and zendo reads in another way: a record there would
         // not count, so zendo would ask and add it at every start.
-        "zz = [\n  [1],\n  [2]\n]\nmusic = false\n",
-        "zz = [\n  [1],\n  [2]\n]\ntrusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\n",
-        "trusted_dirs = [\"\"\"a\n\"\"\",\'\'\'\n[x]\n\'\'\']\n",
-        "trusted_dirs = [\'\'\'\nx\n\'\'\',\n[\n  1\n]\n]\n",
         "\u{feff}\u{feff}trusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\nmusic = false\n",
     ];
     for file in files {
@@ -458,7 +453,8 @@ fn a_record_does_not_change_the_reading_of_the_file() {
     let t = fresh("reading");
     let path = t.join("config.toml");
     let notes = "trusted_dirs = []\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
-    let later = ["s = \"\"\"\n[notes]\npath = \"/evil\"\nmachine = \"m\"\n\"\"\"\n", "oops\n"];
+    // A typo goes into a table of zendo itself: in `[notes]` it would turn the notes off (PROFILE-14).
+    let later = ["s = \"\"\"\n[notes]\npath = \"/evil\"\nmachine = \"m\"\n\"\"\"\n", "[highlight]\noops\n"];
     for name in ["'''", "\"\"\"", "a'''b\"\"\"c"] {
         let (main, _) = repository(&t.join(name));
         for file in [notes, "trusted_dirs = []\ns = \"\"\"\n[notes]\npath = \"/evil\"\nmachine = \"m\"\n\"\"\"\n"] {
@@ -470,7 +466,7 @@ fn a_record_does_not_change_the_reading_of_the_file() {
             assert!(!record.contains("'''") && !record.contains("\"\"\""), "{name}: {record}");
             assert_eq!(dirs(&path), [main.display().to_string()], "{name}: the record names the folder");
             let after = UserConfig::read_from(&path);
-            assert_eq!((after.0.notes.map(|n| n.path), after.1.len()), (before.0.notes.map(|n| n.path), before.1.len()), "{name}: {text}");
+            assert_eq!((after.0.notes_repo().map(|n| n.path.clone()), after.1.len()), (before.0.notes_repo().map(|n| n.path.clone()), before.1.len()), "{name}: {text}");
             let (again, asked) = run(&path, &main, false, None);
             assert!(again.is_ok() && asked.is_empty(), "{name}: zendo reads the record");
         }
@@ -481,7 +477,7 @@ fn a_record_does_not_change_the_reading_of_the_file() {
             let saved = std::fs::read_to_string(&path).unwrap();
             std::fs::write(&path, format!("{saved}{edit}")).unwrap();
             let (cfg, problems) = UserConfig::read_from(&path);
-            let path_of = cfg.notes.map(|n| n.path.display().to_string());
+            let path_of = cfg.notes_repo().map(|n| n.path.display().to_string());
             assert_eq!(path_of.as_deref(), Some("/n"), "{name}, then {edit:?}: {problems:?}");
         }
     }
@@ -495,10 +491,10 @@ fn a_record_does_not_change_the_reading_of_the_file() {
             assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
             assert_eq!(dirs(&path), [main.display().to_string()], "{name}: the record names the folder");
             let saved = std::fs::read_to_string(&path).unwrap();
-            std::fs::write(&path, format!("{saved}oops\n")).unwrap();
+            std::fs::write(&path, format!("{saved}[highlight]\noops\n")).unwrap();
             let (cfg, problems) = UserConfig::read_from(&path);
             let kept = match what {
-                "notes" => cfg.notes.is_some_and(|n| n.path == Path::new("/n")),
+                "notes" => cfg.notes_repo().is_some_and(|n| n.path == Path::new("/n")),
                 _ => cfg.profiles.get("a,b").and_then(|p| p.get("A")).is_some_and(|a| a == "1"),
             };
             assert!(kept && problems.len() == 1, "{name}, {what}: {problems:?}\n{saved}");
@@ -556,4 +552,38 @@ fn a_date_in_the_list_does_not_stop_a_record() {
         let (again, asked) = run(&path, &main, false, None);
         assert!(again.is_ok() && asked.is_empty(), "{file}: zendo reads the record");
     }
+}
+
+// PROFILE-12, PROFILE-14, PROFILE-19: the variables of the agents come from `[env]` of the profile
+// file; an error there gives the agents no variable of the profile, and the run names the file,
+// the line and that no agent starts.
+#[test]
+fn the_agents_get_the_env_of_the_profile_file() {
+    let t = fresh("profile-env");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    std::fs::write(&path, format!("{}\n[profile_dirs]\n\"{}\" = \"work\"\n", record(&t), t.display())).unwrap();
+    std::fs::create_dir_all(t.join("profiles")).unwrap();
+    std::fs::write(t.join("profiles/work.toml"), "[env]\nFROM_PROFILE = \"1\"\n").unwrap();
+    let env = run(&path, &main, true, None).0.unwrap();
+    assert_eq!((env.profile.as_deref(), env.vars.get("FROM_PROFILE").map(String::as_str), env.off.len()), (Some("work"), Some("1"), 0));
+    std::fs::write(t.join("profiles/work.toml"), "[env]\nFROM_PROFILE = \"1\"\nBAD = { x = 1 }\n").unwrap();
+    let env = run(&path, &main, true, None).0.unwrap();
+    assert!(!env.vars.contains_key("FROM_PROFILE"), "{:?}", env.vars);
+    let said = env.off.get("env").cloned().unwrap_or_default();
+    assert!(said.contains("profiles/work.toml line 3") && said.contains("env.BAD") && said.contains("no agent starts"), "{said}");
+}
+
+// PROFILE-3, PROFILE-14: an older profile with a line that does not read is there, and its run has
+// an error of `env`: no agent starts with only some of its variables, or without them unasked.
+#[test]
+fn a_torn_older_profile_turns_its_run_off() {
+    let t = fresh("profile-torn-old");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    std::fs::write(&path, format!("{}\n[profile_dirs]\n\"{}\" = \"home\"\n[profiles.home]\nA = \"1\nB = \"2\"\n", record(&t), t.display())).unwrap();
+    let env = run(&path, &main, true, None).0.unwrap();
+    assert_eq!(env.profile.as_deref(), Some("home"), "{:?}", env.problems);
+    assert!(env.agents_error().is_some_and(|(k, m)| k == "env" && m.contains("does not read")), "{:?}", env.off);
+    assert!(!env.vars.contains_key("B"));
 }

@@ -47,7 +47,7 @@ fn wait_for(secs: u64, mut done: impl FnMut() -> bool) {
 
 /// The app of the worktree `wt`, with the agent environment `env`, as `main` makes it.
 fn app_in(wt: &Path, env: AgentEnv) -> App {
-    let cfg = Config { root: wt.to_path_buf(), notes_dir: wt.join("docs/notes"), agent: env!("CARGO_BIN_EXE_zendo-mock-agent").into(), agent_env: env, offline: false, notes_repo: None, user_config: wt.join("zendo-config.toml") };
+    let cfg = Config { root: wt.to_path_buf(), notes_dir: wt.join("docs/notes"), agent: env!("CARGO_BIN_EXE_zendo-mock-agent").into(), agent_env: env, offline: false, notes_repo: None, notes_off: None, user_config: wt.join("zendo-config.toml") };
     App::new(cfg).unwrap()
 }
 
@@ -132,7 +132,7 @@ fn threads_are_kept_per_profile() {
     assert_eq!(work.state.session(&work.cfg.threads_key(), &key).as_deref(), Some("of-work"));
 }
 
-// ENV-1, ENV-5, TERM-55: the shell of a terminal of zendo gets the agent environment, so a
+// ENV-1, ENV-5, TERM-77: the shell of a terminal of zendo gets the agent environment, so a
 // `claude` that the user starts there uses the same account. The variables that select the startup
 // files of the shell stay as they are, and the shell does not get the system CA that zendo adds
 // for the agents.

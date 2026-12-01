@@ -34,7 +34,7 @@ pub async fn preflight(cmd: &str, env: &BTreeMap<String, String>, root: &Path, l
         eprintln!();
     }
 
-    let mut o = Out { color: std::io::stderr().is_terminal(), failed: false, failures: Vec::new() };
+    let mut o = Out { color: std::io::stderr().is_terminal(), ..Out::new() };
     let name = match hello {
         Ok(Some(Event::Ready { agent, .. })) => Some(agent),
         Ok(Some(Event::Exited { text })) => {

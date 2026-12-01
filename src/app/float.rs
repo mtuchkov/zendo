@@ -12,6 +12,9 @@ pub struct Float {
     pub rect: Rect,
     /// The title of the note: asked, and the one of the agent (FLOAT-18, FLOAT-19).
     pub title: crate::agent::work::Titling,
+    /// The error that turned the notes off: the float shows it in place of the note and saves
+    /// nothing (PROFILE-16).
+    pub error: Option<String>,
     behind: Behind,
 }
 
@@ -77,7 +80,8 @@ impl App {
         if self.mode == Mode::Write {
             self.save();
         }
-        let mut fl = Float { opened: Local::now(), rect: Rect::default(), title: Default::default(), behind: Behind::new_note() };
+        let error = self.cfg.notes_off.clone();
+        let mut fl = Float { opened: Local::now(), rect: Rect::default(), title: Default::default(), error, behind: Behind::new_note() };
         fl.swap(self);
         fl.swap_rows(&mut self.frame);
         self.writer.set_float(fl);
@@ -86,6 +90,14 @@ impl App {
     /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
     /// A note without text makes no file (FLOAT-3, FLOAT-12, FLOAT-13, FLOAT-19).
     pub fn close_float(&mut self) {
+        // PROFILE-16: with the notes off, the float saves no note.
+        if self.writer.float().is_some_and(|f| f.error.is_some()) {
+            if let Some(mut fl) = self.writer.take_float() {
+                fl.swap(self);
+                fl.swap_rows(&mut self.frame);
+            }
+            return;
+        }
         self.save();
         let made = self.writer.path().cloned();
         if let Some(p) = &made {
@@ -116,6 +128,17 @@ impl App {
             return;
         }
         let local = self.keys.local(Pane::Write, &k);
+        // PROFILE-16: with the notes off, only the keys that close the float work.
+        if self.writer.float().is_some_and(|f| f.error.is_some()) {
+            return match (local, global) {
+                (Some("done"), _) => self.close_float(),
+                (None, Some("quit")) => {
+                    self.close_float();
+                    self.global_key("quit", Pane::Write);
+                }
+                _ => {}
+            };
+        }
         // The keys that do nothing in the float run no action (FLOAT-10).
         self.did_some(Pane::Write, local.filter(|a| !matches!(*a, "chat" | "delta" | "toggle_tree" | "add_to_chat")));
         match (local, global) {

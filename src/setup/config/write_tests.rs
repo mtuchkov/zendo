@@ -58,7 +58,7 @@ fn a_setting_goes_before_the_first_table() {
 // the file and without.
 #[test]
 fn a_setting_in_a_table_changes_one_line() {
-    let machine = save(BROKEN, |c| c.notes.as_mut().unwrap().machine = "laptop".into());
+    let machine = save(BROKEN, |c| c.notes_repo_mut().unwrap().machine = "laptop".into());
     assert_eq!(machine, BROKEN.replace("machine = \"m\"", "machine = \"laptop\""));
     let env = save(BROKEN, |c| drop(c.profile_dirs.insert("NODE_OPTIONS".into(), "--use-system-ca".into())));
     assert_eq!(env, BROKEN.replace("A = \"1\"\n", "A = \"1\"\nNODE_OPTIONS = \"--use-system-ca\"\n"));
@@ -136,8 +136,8 @@ fn crlf_reads_back() {
 #[test]
 fn a_table_written_twice_saves_into_the_last() {
     let text = "sound = tru\n[notes]\npath = \"/n\"\nmachine = \"a\"\n[notes]\npath = \"/n\"\nmachine = \"b\"\n";
-    let out = save(text, |c| c.notes.as_mut().unwrap().machine = "c".into());
-    assert_eq!(read_text(&out).0.notes.map(|n| n.machine), Some("c".into()));
+    let out = save(text, |c| c.notes_repo_mut().unwrap().machine = "c".into());
+    assert_eq!(read_text(&out).0.notes_repo().cloned().map(|n| n.machine), Some("c".into()));
     assert_eq!(out, text.replace("machine = \"b\"", "machine = \"c\""));
 }
 
@@ -145,7 +145,7 @@ fn a_table_written_twice_saves_into_the_last() {
 #[test]
 fn a_dotted_setting_changes_its_line() {
     let text = "sound = tru\nnotes.path = \"/n\"\nnotes.machine = \"m\"\n";
-    let out = save(text, |c| c.notes.as_mut().unwrap().machine = "c".into());
+    let out = save(text, |c| c.notes_repo_mut().unwrap().machine = "c".into());
     assert_eq!(out, text.replace("notes.machine = \"m\"", "notes.machine = \"c\""));
 }
 
@@ -163,7 +163,7 @@ fn a_key_with_a_control_character_reads_back() {
 #[test]
 fn a_new_dotted_setting_joins_the_others() {
     let text = "sound = tru\nnotes.path = \"/n\"\nnotes.machine = \"m\"\nmusic = true\n";
-    let out = save(text, |c| c.notes.as_mut().unwrap().sync_seconds = 99);
+    let out = save(text, |c| c.notes_repo_mut().unwrap().sync_seconds = 99);
     assert_eq!(out, text.replace("notes.machine = \"m\"\n", "notes.machine = \"m\"\nnotes.sync_seconds = 99\n"));
 }
 
@@ -193,4 +193,69 @@ fn a_date_is_equal_to_its_text() {
     assert!(same(&v("v = [07:32:00]"), &v("v = [\"07:32:00\"]")));
     assert!(!same(&v("v = 1979-05-27"), &v("v = \"1979-05-28\"")));
     assert!(!same(&v("v = 1979-05-27"), &v("v = 1979-05-28")));
+}
+
+// CMD-19: a byte order mark stays the first char of the file, also when a new setting goes
+// before the first table of a file with an error.
+#[test]
+fn a_byte_order_mark_stays_first() {
+    for text in ["\u{feff}[notes]\npath = \"/n\"\nmachine = \"m\"\n[highlight]\noops\n", "\u{feff}[notes]\npath = \"/n\"\nmachine = \"m\"\n"] {
+        let after = save(text, |c| c.sound = Some(false));
+        assert!(after.starts_with('\u{feff}') && after.matches('\u{feff}').count() == 1, "{after:?}");
+        let (cfg, _) = read_text(&after);
+        assert_eq!((cfg.sound, cfg.notes_repo().cloned().map(|n| n.path.display().to_string())), (Some(false), Some("/n".into())), "{after:?}");
+    }
+}
+
+// CMD-19: in a file with an error, a setting over several lines, as a list or a text, changes and
+// goes as a whole: no line of its old value stays behind.
+#[test]
+fn a_setting_over_several_lines_changes_as_a_whole() {
+    let list = "trusted_dirs = [\n  \"/a\",\n  \"/b\",\n]\noops\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
+    assert_eq!(save(list, |c| c.trusted_dirs.truncate(1)), "trusted_dirs = [\"/a\"]\noops\n[notes]\npath = \"/n\"\nmachine = \"m\"\n");
+    assert_eq!(save(list, |c| c.trusted_dirs.clear()), "oops\n[notes]\npath = \"/n\"\nmachine = \"m\"\n");
+    let text = "agent = \"\"\"\nmy\n\"\"\"\noops\n";
+    assert_eq!(save(text, |c| c.agent = Some("x".into())), "agent = \"x\"\noops\n");
+    for out in [save(list, |c| c.trusted_dirs.truncate(1)), save(text, |c| c.agent = Some("x".into()))] {
+        assert_eq!(read_text(&out).1.len(), 1, "only the typo: {out}");
+    }
+}
+
+// CMD-19: a line in a text over several lines is no setting: zendo changes the setting itself.
+#[test]
+fn a_line_in_a_text_is_no_setting() {
+    let text = "s = \"\"\"\nsound = true\n\"\"\"\noops\nsound = false\n";
+    assert_eq!(save(text, |c| c.sound = Some(true)), "s = \"\"\"\nsound = true\n\"\"\"\noops\nsound = true\n");
+}
+
+// CMD-19: the removal of the last table of a file with an error keeps the line end at the end.
+#[test]
+fn the_line_end_at_the_end_stays() {
+    let text = "oops\nsound = false\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
+    assert_eq!(save(text, |c| c.notes = None), "oops\nsound = false\n");
+    assert_eq!(save("oops\nsound = false", |c| c.sound = Some(true)), "oops\nsound = true");
+}
+
+// CMD-19: a value with a line end, which zendo writes as a text over several lines, reads back,
+// also in a file with an error.
+#[test]
+fn a_value_with_a_line_end_reads_back() {
+    for text in ["[notes]\npath = \"/n\"\nmachine = \"m\"\n", "oops\n[notes]\npath = \"/n\"\nmachine = \"m\"\n[profiles.w]\nA = \"1\"\n"] {
+        let out = save(text, |c| c.notes_repo_mut().unwrap().machine = "a\nb".into());
+        let (cfg, _) = read_text(&out);
+        assert_eq!(cfg.notes_repo().cloned().map(|n| n.machine).as_deref(), Some("a\nb"), "{out}");
+    }
+}
+
+// CMD-19: after a typo that leaves a text or a list open, the writer changes the settings below it
+// as they are read: a setting over several lines as a whole, a line between two open texts as a
+// setting.
+#[test]
+fn the_writer_reads_the_settings_after_an_open_typo() {
+    let text = "oops = \"\"\"x\ntrusted_dirs = [\n  \"/a\",\n  \"/b\",\n]\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
+    let out = save(text, |c| c.trusted_dirs.truncate(1));
+    assert_eq!(out, "oops = \"\"\"x\ntrusted_dirs = [\"/a\"]\n[notes]\npath = \"/n\"\nmachine = \"m\"\n");
+    let text = "oops1 = \"\"\"x\nsound = false\noops2 = \"\"\"y\n";
+    assert_eq!(save(text, |c| c.sound = Some(true)), "oops1 = \"\"\"x\nsound = true\noops2 = \"\"\"y\n");
+    assert_eq!(save(text, |c| c.sound = None), "oops1 = \"\"\"x\noops2 = \"\"\"y\n");
 }

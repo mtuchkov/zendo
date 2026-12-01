@@ -12,10 +12,22 @@ impl App {
         self.link.connect(h, rx);
     }
 
+    /// Why the chat has no agent: an error of `env` or `agent`, in red (PROFILE-14), else `--offline`.
+    fn say_offline(&mut self) {
+        match self.agents_off() {
+            Some(why) => self.flash_red([why]),
+            None => self.flash("offline: start zendo without --offline to use Claude"),
+        }
+    }
+
+    /// Why no agent starts in this run: the error of `env`, `agent` or `[profile_dirs]` (PROFILE-14).
+    pub(crate) fn agents_off(&self) -> Option<String> {
+        self.cfg.agent_env.agents_error().map(|(_, m)| m.clone())
+    }
+
     pub fn open_panel(&mut self) {
         if self.cfg.offline {
-            self.flash("offline: start zendo without --offline to use Claude");
-            return;
+            return self.say_offline();
         }
         self.ensure_agent();
         if self.mode != Mode::Write {
@@ -89,8 +101,7 @@ impl App {
             return;
         }
         if self.cfg.offline {
-            self.flash("offline: start zendo without --offline to use Claude");
-            return;
+            return self.say_offline();
         }
         if self.mode == Mode::Write && self.writer.editor_mut().dirty {
             self.save();

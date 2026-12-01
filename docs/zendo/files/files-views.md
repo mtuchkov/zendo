@@ -6,7 +6,7 @@ date: "2026-11-17"
 parent: "files.md"
 next: "files-view-column.md"
 level: "the views of the file tree, folding, the marks, the bottom of the tree"
-note: "Split from files.md revision 2 (user, 2026-11-14). Revision 2 changes FILES-4: the `v` cycle has the two worktree views after folders (user, 2026-11-14); implemented in zendo 0.62.0. Revision 3, from the request of the user on 2026-11-17 and approved by the user on 2026-11-17: the all and folders views go (FILES-4, FILES-17), the folders start closed (FILES-56), `[+]` and `[-]` open and close every folder (FILES-57), and the tree follows the open document (FILES-58); implemented in zendo 0.85.0. Revision 4, from the request of the user on 2026-11-17: each start shows the structure view (FILES-66), and FILES-10 keeps only the folders between runs; approved by the user on 2026-11-17; implemented in zendo 0.89.0. Revision 5 (approved by the user on 2026-11-18): FILES-4 ends with the Notes view of files-view-column.md, and a strip of letters shows the views. FILES-79: the text view walked the files on the UI thread and hung it (the user, 2026-11-18)."
+note: "Split from files.md revision 2 (user, 2026-11-14). Revision 2 changes FILES-4: the `v` cycle has the two worktree views after folders (user, 2026-11-14); implemented in zendo 0.62.0. Revision 3, from the request of the user on 2026-11-17 and approved by the user on 2026-11-17: the all and folders views go (FILES-4, FILES-17), the folders start closed (FILES-56), `[+]` and `[-]` open and close every folder (FILES-57), and the tree follows the open document (FILES-58); implemented in zendo 0.85.0. Revision 4, from the request of the user on 2026-11-17: each start shows the structure view (FILES-66), and FILES-10 keeps only the folders between runs; approved by the user on 2026-11-17; implemented in zendo 0.89.0. Revision 5 (approved by the user on 2026-11-18): FILES-4 ends with the Notes view of files-view-column.md, and a strip of letters shows the views. FILES-79: the text view walked the files on the UI thread and hung it (the user, 2026-11-18). On 2026-12-01 the user approved the new text of FILES-4: a requirement names the action of the keymap, not its key."
 ---
 
 # File tree: views
@@ -48,7 +48,7 @@ Two more views show the worktree of the active agent session: worktree and workt
 
 | ID       | Pattern    | Requirement | Source |
 | -------- | ---------- | ----------- | ------ |
-| FILES-4 | Event | When the user presses `v` in the tree, the system shall show the next view: structure, docs, text, worktree, worktree changed, notes. | User, 2026-11-12; User, 2026-11-14; User, 2026-11-17; User, 2026-11-18 |
+| FILES-4 | Event | When the user runs the action `tree.view`, the system shall show the next view: structure, docs, text, worktree, worktree changed, notes. | User, 2026-11-12; User, 2026-11-14; User, 2026-11-17; User, 2026-11-18 |
 | FILES-5 | Event | When the user clicks `[+]` or `[-]`, or presses its key, the system shall open or close the folder. | User, 2026-11-11 |
 | FILES-6 | Ubiquitous | The system shall show a folder that holds only one folder as one row, for example `svc/orders/docs`. | Design |
 | FILES-7 | Ubiquitous | The system shall mark with `Δ` the files that changed since the last visit that counted. | Design |

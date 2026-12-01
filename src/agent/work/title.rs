@@ -87,6 +87,9 @@ impl App {
 
     /// Ask the name model for the title of the float, or of a closed float. True when it asked.
     pub(super) fn title_tick(&mut self) -> bool {
+        if self.link.naming_off() {
+            return false;
+        }
         if let Some(opened) = self.live_title() {
             if let Some(fl) = self.writer.float_mut() {
                 fl.title.asked = true;

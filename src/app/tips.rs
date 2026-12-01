@@ -40,7 +40,7 @@ impl Tips {
 impl App {
     /// The start: the tip menu comes unless the config has `tips = false` (TIPS-1, TIPS-7).
     pub fn start_tips(&mut self) {
-        self.tips.pending = UserConfig::load_from(&self.tips.config).tips != Some(false);
+        self.tips.pending = self.settings(&self.tips.config).tips != Some(false);
         self.tips_tick();
     }
 
@@ -81,7 +81,7 @@ impl App {
         if !self.tips.off {
             return;
         }
-        if let Err(e) = UserConfig::update(&self.tips.config, |u| u.tips = Some(false)) {
+        if let Err(e) = UserConfig::update(&self.file_for(&self.tips.config, "tips"), |u| u.tips = Some(false)) {
             self.flash(format!("tips: not saved: {e}"));
         }
     }
