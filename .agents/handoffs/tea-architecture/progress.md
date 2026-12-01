@@ -817,3 +817,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   R-13, `aa04d1e`) runs: report `.agents/code-reviews/2026-11-30-tea-stage5-part1.md`. S8 waits
   for its outcomes and for the answer of the user about REKEY-2 and KEYMAP-3: the user asked that
   requirements name no key combinations, and that REKEY-2 is reworked.
+- 2026-11-30 Review of stage 5 part 1 (`review-2026-11-30-tea-stage5-part1.md`): S5-1 to S5-4
+  are `fixed` after the re-checks of the critic (`c7dd347`, `0e939f5`, `b3ae348`): a paste goes
+  only to the active panel (the float before a session behind it, the find panel and a file
+  question in their fields, no other overlay); `say` and an alt-drag move no focus from the
+  float; each editor that writes a document takes its change from outside and a failed write
+  (`writer_active.rs`: `external`, `not_written`, `written_docs`); the float applies at its close
+  a place that waited. S5-5 (no requirement for "Reading the notes…" of the fix of R-13) waits
+  for the user; the report stays `draft` until then.
