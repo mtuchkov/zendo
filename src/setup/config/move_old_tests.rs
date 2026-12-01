@@ -118,3 +118,39 @@ fn a_quoted_name_with_a_dot_is_another_profile() {
     let m = move_profiles(&config);
     assert_eq!((m.moved, m.kept), (vec!["a".to_string(), "a.b".into()], vec![]));
 }
+
+// PROFILE-18: a profile that the config writes twice with an escaped or quoted name, with other
+// values, stays with each of its lines: the run reads the same variables as before.
+#[test]
+fn a_profile_with_other_values_elsewhere_stays() {
+    for text in [
+        "[profiles.work]\nA = \"1\"\n[profiles.\"work\"]\nA = \"2\"\n",
+        "[profiles.work]\nA = \"1\"\n[profiles]\n\"work\".A = \"2\"\n",
+        "[profiles.work]\nA = \"1\"\n[profiles.\"wor\\u006b\"]\nB = \"2\"\n",
+    ] {
+        let config = files("values", text, &[]);
+        let before = load(&config, Some("work")).env;
+        let m = move_profiles(&config);
+        assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{text}: {m:?}");
+        assert_eq!((read(&config), load(&config, Some("work")).env), (text.to_string(), before));
+    }
+}
+
+// PROFILE-18: a profile whose name is no plain file name, as `../config`, stays: its file would
+// be another file of the user.
+#[test]
+fn a_profile_with_a_path_for_a_name_stays() {
+    let text = "sound = false\n[profiles.\"../config\"]\nA = \"1\"\n";
+    let config = files("path-name", text, &[]);
+    let m = move_profiles(&config);
+    assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{m:?}");
+    assert_eq!(read(&config), text);
+}
+
+// PROFILE-18: a profile with a table under it stays, and zendo says why.
+#[test]
+fn a_profile_with_a_table_under_it_says_so() {
+    let config = files("deeper", "[profiles.a]\nA = \"1\"\n[profiles.a.deep]\nB = \"2\"\n", &[]);
+    let m = move_profiles(&config);
+    assert_eq!(m.kept, [("a".to_string(), "it has a table under it".to_string())]);
+}
