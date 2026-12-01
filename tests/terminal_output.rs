@@ -104,7 +104,7 @@ fn two_results(name: &str) -> (PathBuf, App) {
     key(&mut a, KeyCode::F(5));
     a.cli.put(0, "sleep 1; echo first", true);
     wait(&mut a, 10, |a| a.cli.busy(0));
-    a.put_into_terminal("echo second", true);
+    a.terms_msg(zendo::core::terms::Msg::Put { command: "echo second".into(), run: true });
     assert_eq!(a.cli.pane, Some(shell(1)), "the [>] terminal");
     wait(&mut a, 10, |a| a.cli.result(shell(1)).is_some_and(|o| o.done && o.text.contains("second")));
     a.focus = Focus::Note;

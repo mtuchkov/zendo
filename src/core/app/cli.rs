@@ -69,7 +69,7 @@ impl App {
             return self.step_full_screen(a == GlobalAct::NextSession);
         }
         if global == Some(GlobalAct::Terminal) {
-            return self.next_terminal();
+            return self.terms_msg(crate::core::terms::Msg::Next);
         }
         let session = match global {
             Some(GlobalAct::Session0) => Some(0),

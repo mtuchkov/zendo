@@ -9,6 +9,7 @@ pub mod board_link;
 pub mod music;
 pub mod picker;
 pub mod status;
+pub mod terms;
 pub mod tips;
 pub mod version;
 pub mod ui;

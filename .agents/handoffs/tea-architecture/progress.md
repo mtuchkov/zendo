@@ -917,3 +917,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   chats what it tells (`Out::Held`, `Watched`, `Ask`, `Replied`). No parent writes the fields of
   the board now (COMP-11). The leases and the posts are in `src/core/board_posts.rs`.
   `app_methods` 484.
+- 2026-12-01 S10 terminals (part 1) done: `src/core/terms.rs`, the choice of a terminal on the
+  model `Terminals` (`Msg { Next, New, Put, PutInto }`, `Out { Open, Then, Flash }`,
+  `Terminals::choose`, `ring_step`), test `the_choice_of_a_terminal_runs_alone`.
+  `App::terms_msg` shows the terminal that it chose (`open_terminal`) and then puts the command;
+  `next_terminal`, `new_terminal`, `put_into_terminal` go. `app_methods` 482. Left: the full
+  screen, the keys of a terminal, the quit, the messages of Claude Code (cli.rs).

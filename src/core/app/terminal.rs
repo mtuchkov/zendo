@@ -2,6 +2,7 @@
 //! the transcript into a terminal, `alt-F5` also runs it, and `F5` elsewhere shows the `F5`
 //! terminal.
 use super::*;
+use crate::core::terms::ring_step;
 use crate::session::{TERMINALS, shell};
 
 impl App {
@@ -11,36 +12,21 @@ impl App {
     pub(crate) fn terminal_key(&mut self, run: bool) {
         let on_block = self.threads.shown() && self.focus == Focus::Claude && self.cli.pane.is_none() && self.threads.transcript().on();
         match self.threads.transcript().block().filter(|_| on_block).map(str::to_string) {
-            Some(command) => self.put_into_terminal(&command, run),
-            None => self.next_terminal(),
+            Some(command) => self.terms_msg(crate::core::terms::Msg::Put { command, run }),
+            None => self.terms_msg(crate::core::terms::Msg::Next),
         }
     }
 
-    /// `F5` without a block: the `F5` terminal; in a terminal, the next one that is open, in a
-    /// ring: `F5`, then the `[>]` terminals from the top (TERM-11, TERM-52).
-    pub(crate) fn next_terminal(&mut self) {
-        let shown = self.cli.view.or(self.cli.pane).filter(|n| *n >= SESSIONS);
-        let open: Vec<usize> = (0..TERMINALS).filter(|i| *i == 0 || self.cli.running(shell(*i))).map(shell).collect();
-        let next = shown.map_or(shell(0), |n| ring_step(&open, n, true));
-        self.open_terminal(next - SESSIONS);
-    }
-
-    /// `[+]`: a new `[>]` terminal in the chat pane (TERM-54).
-    pub(crate) fn new_terminal(&mut self) {
-        match (1..TERMINALS).find(|i| !self.cli.running(shell(*i))) {
-            Some(i) => self.open_terminal(i),
-            None => self.flash(format!("all {} [>] terminals are open", TERMINALS - 1)),
-        }
-    }
-
-    /// Put `command` into a terminal that does not run a command, and show it.
-    pub fn put_into_terminal(&mut self, command: &str, run: bool) {
-        let Some(i) = self.cli.free_terminal() else {
-            return self.flash(format!("all {TERMINALS} terminals run a command: wait for one, or stop one"));
-        };
-        self.open_terminal(i);
-        if self.cli.running(shell(i)) {
-            self.cli.put(i, command, run);
+    /// A message of the choice of a terminal: the parent shows the terminal that it chose, and
+    /// then puts the command into it (COMP-3).
+    pub fn terms_msg(&mut self, msg: crate::core::terms::Msg) {
+        use crate::core::terms::{Msg as TermsMsg, Out};
+        for out in self.cli.choose(msg) {
+            match out {
+                Out::Open(i) => self.open_terminal(i),
+                Out::Then { i, command, run } => drop(self.cli.choose(TermsMsg::PutInto { i, command, run })),
+                Out::Flash(text) => self.flash(text),
+            }
         }
     }
 
@@ -139,11 +125,6 @@ impl App {
     }
 }
 
-/// The item after `now` in the ring, or before it; the first item when `now` is not in it.
-fn ring_step(all: &[usize], now: usize, forward: bool) -> usize {
-    let step = if forward { 1 } else { all.len().saturating_sub(1) };
-    all.iter().position(|n| *n == now).map_or(all.first().copied().unwrap_or(0), |i| all[(i + step) % all.len()])
-}
 
 /// A result as text for the input: the terminal, the command, the exit code, the output
 /// (TERM-27, TERM-30, TERM-32, TERM-33).
