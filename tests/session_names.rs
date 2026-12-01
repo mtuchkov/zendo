@@ -350,15 +350,15 @@ async fn an_error_of_the_light_model_shows_once() {
     let mut a = app(&root);
     a.link.set_api(Some(cli.api("haiku")));
     ask(&mut a, 0, "first question").await;
-    until(&mut a, |a| a.flash.as_ref().is_some_and(|(f, _)| f.contains("claude: Not logged in"))).await;
+    until(&mut a, |a| a.status.flash.as_ref().is_some_and(|(f, _)| f.contains("claude: Not logged in"))).await;
     assert_eq!(a.session_name(0), None);
-    a.flash = None;
+    a.status.flash = None;
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     until(&mut a, |_| cli.asked().len() >= 2).await;
     for _ in 0..10 {
         a.tick();
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    assert!(a.flash.is_none(), "the error shows once: {:?}", a.flash);
+    assert!(a.status.flash.is_none(), "the error shows once: {:?}", a.status.flash);
     done(&root, &mut a);
 }

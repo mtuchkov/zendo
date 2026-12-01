@@ -27,7 +27,7 @@ fn click(a: &mut App, (column, row): (u16, u16)) {
 #[tokio::test]
 async fn a_newer_version_shows_a_message_and_a_button() {
     let (root, mut a) = with_newer("upgrade-button-shows");
-    let flash = a.flash.as_ref().map(|(s, _)| s.clone()).unwrap_or_default();
+    let flash = a.status.flash.as_ref().map(|(s, _)| s.clone()).unwrap_or_default();
     assert_eq!(flash, "a new version of zendo is available");
     let rows = draw(&mut a, 160, 30);
     let top = &rows[0];

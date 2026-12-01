@@ -107,7 +107,7 @@ fn the_status_bar_is_one_line_in_every_pane() {
     for focus in [Focus::Note, Focus::Tree, Focus::Claude] {
         for flash in [false, true] {
             a.focus = focus;
-            a.flash = None;
+            a.status.flash = None;
             if flash {
                 a.flash(msg);
             }

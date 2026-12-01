@@ -31,7 +31,7 @@ pub(crate) fn draw_bottom(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
 pub(crate) fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let (badge, color, keys) = bar_keys(app, fr, t);
     let mut spans = vec![Span::raw("  "), Span::styled(format!(" {badge} "), Style::new().bg(color).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  ")];
-    let message = app.flash.as_ref().map(|(m, _)| m.clone());
+    let message = app.status.flash.as_ref().map(|(m, _)| m.clone());
     let right = message.unwrap_or_else(|| status_right(app, fr, claude(app)));
     // The right side shows whole: the hints at the end give way, the help key stays.
     let room = (area.width as usize).saturating_sub(right.width() + 2 + spans.iter().map(|s| s.content.width()).sum::<usize>());
@@ -57,7 +57,7 @@ pub(crate) fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
     let mut pad = (area.width as usize).saturating_sub(used + right.width() + 2);
     // A tip after the hints, when no message shows and it has room: it gives way first (TIPS-6).
     let tip = app.tips.status();
-    if app.flash.is_none() && pad >= tip.width() + 3 {
+    if app.status.flash.is_none() && pad >= tip.width() + 3 {
         spans.push(Span::styled(tip, Style::new().fg(t.dim).add_modifier(Modifier::ITALIC)));
         pad -= tip.width();
     }

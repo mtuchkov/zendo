@@ -251,15 +251,15 @@ fn the_messages_of_the_start_show_one_after_another() {
     let root = repo("agent-env-said", &[("docs/notes/a.md", "# A\n")]);
     let mut a = app_in(&root, AgentEnv::default());
     let ends = |a: &mut App| {
-        a.flash.as_mut().unwrap().1 -= Duration::from_secs(5);
+        a.status.flash.as_mut().unwrap().1 -= Duration::from_secs(5);
         a.tick();
     };
     a.flash_each(["[keys] 1 problem(s)".to_string(), ".envrc: zendo skipped line 5".to_string()]);
-    assert_eq!(a.flash.as_ref().map(|f| f.0.as_str()), Some("[keys] 1 problem(s)"));
+    assert_eq!(a.status.flash.as_ref().map(|f| f.0.as_str()), Some("[keys] 1 problem(s)"));
     ends(&mut a);
-    assert_eq!(a.flash.as_ref().map(|f| f.0.as_str()), Some(".envrc: zendo skipped line 5"));
+    assert_eq!(a.status.flash.as_ref().map(|f| f.0.as_str()), Some(".envrc: zendo skipped line 5"));
     ends(&mut a);
-    assert!(a.flash.is_none());
+    assert!(a.status.flash.is_none());
 }
 
 // TRUST-10: at the start, zendo writes the records of the trust that it found into the log of the

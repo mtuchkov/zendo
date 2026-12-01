@@ -6,6 +6,7 @@ pub mod attention;
 pub mod background;
 pub mod music;
 pub mod picker;
+pub mod status;
 pub mod tips;
 pub mod version;
 pub mod ui;

@@ -239,10 +239,8 @@ pub struct App {
     pub tab_run: TabRun,
     /// The width of the text column from the config, when the repository sets none.
     pub width_default: u16,
-
-    pub flash: Option<(String, Instant)>,
-    /// The messages that wait for the flash on the screen to end (ENV-7).
-    pub said_later: std::collections::VecDeque<String>,
+    /// The message of the status bar, and the ones that wait for it (ENV-7).
+    pub status: crate::core::status::Status,
     /// The time of each action of the user; off until the start turns it on (RESP-1).
     pub responsiveness: crate::responsiveness::Responsiveness,
     pub quit: bool,

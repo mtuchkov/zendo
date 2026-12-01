@@ -891,3 +891,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (`App::background_msg`, which tells whether the quit goes on). Six methods go
   (`signal`, `stop_refused`, `stop_background`, `show_background`, `settle_background_quit`,
   `background_quit_key`, `toggle_background_list`). `app_methods` 492.
+- 2026-12-01 S9 status done: `src/core/status.rs` (`Status { flash, later }`, `Msg { Say,
+  SayEach, Tick }`, `FLASH`), test `the_status_runs_alone`. `App.flash` and `App.said_later` are
+  `App.status` (`a.status.flash` in the tests); `App::flash` and `flash_each` send its messages,
+  and `settle_times` its tick.

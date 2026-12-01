@@ -7,7 +7,6 @@ use super::*;
 /// them after the last message of a burst.
 pub const SETTLE_EVERY: Duration = Duration::from_millis(250);
 /// A message of the status bar shows this long.
-const FLASH: Duration = Duration::from_secs(4);
 /// The editor saves this long after the last change of the text.
 const AUTOSAVE: Duration = Duration::from_millis(1500);
 /// A drag at the edge of the transcript scrolls one row in this time (PANES-52).
@@ -58,7 +57,7 @@ impl App {
         let w = &self.wakes;
         let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
         let edge = self.edge_drag().map(|_| w.edged.map_or(now, |at| at + EDGE));
-        let flash = self.flash.as_ref().map(|(_, at)| *at + FLASH + MOMENT);
+        let flash = self.status.ends_at().map(|at| at + MOMENT);
         let unsaved = self.writer.mode() == Mode::Write && self.writer.editor().dirty && w.autosaved != Some(self.writer.last_edit());
         let autosave = unsaved.then(|| self.writer.last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
         let hold = self.hold.and_then(|h| h.stopped).map(|at| at + crate::app::HOLD_AGAIN + MOMENT);
@@ -78,10 +77,8 @@ impl App {
             self.wakes.autosaved = Some(self.writer.last_edit());
             self.save();
         }
-        if self.flash.as_ref().is_some_and(|(_, at)| self.now.since(*at) > FLASH) {
-            // The next message that waits, if there is one (ENV-7).
-            self.flash = self.said_later.pop_front().map(|m| (m, self.now.instant));
-        }
+        // A message whose time is over goes; the next that waits shows (ENV-7).
+        self.status.update(crate::core::status::Msg::Tick(self.now.instant));
     }
 
     /// While something on the screen moves with the time and no message comes for it, the

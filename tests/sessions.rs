@@ -191,7 +191,7 @@ async fn quit_asks_while_sessions_run() {
     leave(&mut a);
     ctrl(&mut a, 'q');
     assert!(!a.settle_quit(), "the first quit asks");
-    assert!(a.flash.as_ref().is_some_and(|(s, _)| s.contains("Claude Code")), "{:?}", a.flash);
+    assert!(a.status.flash.as_ref().is_some_and(|(s, _)| s.contains("Claude Code")), "{:?}", a.status.flash);
     assert!(a.cli.running(0), "the session runs");
     ctrl(&mut a, 'q');
     assert!(a.settle_quit(), "the second quit quits");

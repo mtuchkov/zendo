@@ -93,7 +93,7 @@ fn without_the_model_the_rules_stay() {
     tick_until(&mut a, 1, |_| !cli.asked().is_empty());
     tick_until(&mut a, 1, |_| false);
     assert_eq!(a.rekey.float().unwrap().suggestions(), rules.as_slice());
-    assert!(a.flash.is_none(), "{:?}", a.flash);
+    assert!(a.status.flash.is_none(), "{:?}", a.status.flash);
     a.rekey.api = None;
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
     assert!(!a.rekey.float().unwrap().suggestions().is_empty(), "the rules without an API");

@@ -146,7 +146,7 @@ fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, crate::ap
     spans.extend(key_spans(app, t, "leave", " back to zendo"));
     spans.push(Span::styled("   wheel: earlier lines", Style::new().fg(t.dim)));
     // A message of zendo, such as a turn that did not stop (HANDOFF-6).
-    if let Some((msg, _)) = &app.flash {
+    if let Some((msg, _)) = &app.status.flash {
         spans.push(Span::styled(format!("   {msg}"), Style::new().fg(t.acc)));
     }
     f.render_widget(Paragraph::new(Line::from(spans)).style(Style::new().bg(t.bg)), area);

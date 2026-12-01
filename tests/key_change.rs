@@ -48,7 +48,7 @@ fn a_free_key_goes_to_the_keymap_file_and_the_hints() {
     assert_eq!(a.keys.first(Pane::Global, "toggle_tree"), "alt-t");
     let buf = frame(&mut a);
     assert!(find(&buf, "alt-t", Some(status_row(&buf))).is_some(), "{}", screen(&buf));
-    assert!(a.flash.as_ref().is_some_and(|(m, _)| m.contains("alt-b → alt-t")), "{:?}", a.flash);
+    assert!(a.status.flash.as_ref().is_some_and(|(m, _)| m.contains("alt-b → alt-t")), "{:?}", a.status.flash);
 }
 
 /// REKEY-3, REKEY-11: a key of another action changes nothing; the float says why and suggests
@@ -112,7 +112,7 @@ fn remove_takes_the_key_away_but_not_the_last_of_a_frequent_action() {
     let buf = open_float(&mut a);
     click(&mut a, find(&buf, "[remove]", None).expect("[remove]"));
     assert_eq!(a.keys.keys_of(Pane::Global, "toggle_tree"), vec![key("ctrl-shift-b")]);
-    a.flash = None;
+    a.status.flash = None;
     let buf = frame(&mut a);
     let at = find(&buf, "^⇧b", Some(status_row(&buf))).unwrap_or_else(|| panic!("{}", screen(&buf)));
     click(&mut a, at);
