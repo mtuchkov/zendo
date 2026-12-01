@@ -12,6 +12,9 @@ impl App {
         self.files.today = at.today();
         // A key that comes while the model waits for the clipboard plays after the paste.
         let Some(msg) = self.held.back(msg, at) else { return self.take_out() };
+        // The stack follows the overlays that a step without a message opened or closed.
+        let open = overlays::open_now(self);
+        self.overlays.follow(&open);
         let (timer, drawn) = (matches!(msg, Msg::Tick), matches!(msg, Msg::Drawn));
         // The events of the agent come in bursts. One that changes no geometry needs no
         // correction: the transcript keeps its view by itself (PANES-58). The input of the user
@@ -23,6 +26,9 @@ impl App {
         // Each group takes its messages and gives the others back.
         let rest = self.on_input(msg).and_then(|msg| self.on_disk(msg)).and_then(|msg| self.on_service(msg));
         debug_assert!(rest.is_none(), "a message without a handler: {rest:?}");
+        // An overlay that the message opened goes on top; one that it closed leaves (OVERLAY-3).
+        let open = overlays::open_now(self);
+        self.overlays.follow(&open);
         // The end of a draw changes no state that the steps after a message follow.
         if !drawn {
             self.after(timer);

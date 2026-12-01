@@ -1,0 +1,67 @@
+//! The stack of the overlays alone, and the model with two overlays open.
+use super::*;
+use crate::app::{At, Msg};
+use crossterm_event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event as crossterm_event;
+
+#[test]
+fn the_stack_keeps_the_order_of_opening() {
+    // OVERLAY-1, OVERLAY-3, OVERLAY-5: the order comes from the opening, not from the kind.
+    let mut stack = Overlays::default();
+    stack.follow(&[(Overlay::KeyFloat, false), (Overlay::Tips, true)]);
+    stack.follow(&[(Overlay::KeyFloat, true), (Overlay::Tips, true)]);
+    assert_eq!(stack.bottom_up().collect::<Vec<_>>(), [Overlay::Tips, Overlay::KeyFloat]);
+    assert_eq!(stack.top(), Some(Overlay::KeyFloat));
+    stack.follow(&[(Overlay::KeyFloat, false), (Overlay::Tips, true)]);
+    assert_eq!(stack.top(), Some(Overlay::Tips), "the one under it is active again");
+    stack.follow(&[(Overlay::KeyFloat, false), (Overlay::Tips, false)]);
+    assert_eq!(stack.top(), None);
+}
+
+/// A model of 120 × 30 with the tips open first, then the window of the change of a key of the
+/// read view.
+fn tips_then_key_float() -> (App, At) {
+    let at = At::default();
+    let mut app = App::default();
+    app.update(Msg::Resize { width: 120, height: 30 }, at);
+    app.tips.open = true;
+    app.update(Msg::Tick, at);
+    let key = crate::keys::Key::parse("j").expect("a key");
+    app.open_key_float(crate::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "down", key });
+    app.update(Msg::Tick, at);
+    (app, at)
+}
+
+fn press(app: &mut App, code: KeyCode, at: At) {
+    app.update(Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), at);
+}
+
+/// The screen of `app` as text.
+fn screen(app: &App, at: At) -> String {
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).expect("a terminal");
+    terminal.draw(|f| drop(crate::ui::draw(f, app, at))).expect("a draw");
+    terminal.backend().buffer().content().iter().map(|cell| cell.symbol()).collect()
+}
+
+#[test]
+fn the_top_overlay_gets_the_keys_and_is_drawn_on_top() {
+    // OVERLAY-1, OVERLAY-2: `enter` is a key of both: the tips close with it, and the window
+    // takes it as the new key. Only the window on top takes it, and it is drawn over the tips.
+    let (mut app, at) = tips_then_key_float();
+    assert_eq!(app.overlays.bottom_up().collect::<Vec<_>>(), [Overlay::Tips, Overlay::KeyFloat]);
+    press(&mut app, KeyCode::Enter, at);
+    assert!(app.tips.open, "the tips under the window did not take the key");
+    assert!(screen(&app, at).contains("change a key"), "the window is on top of the tips");
+}
+
+#[test]
+fn a_closed_overlay_gives_the_keys_back() {
+    // OVERLAY-3: the window closes, and the tips have the keys; the tips close, and the panel
+    // under them has the keys again.
+    let (mut app, at) = tips_then_key_float();
+    press(&mut app, KeyCode::Esc, at);
+    assert!(app.rekey.float().is_none() && app.tips.open, "the window closed, the tips stay");
+    assert_eq!(app.overlays.top(), Some(Overlay::Tips));
+    press(&mut app, KeyCode::Enter, at);
+    assert!(!app.tips.open && app.overlays.top().is_none(), "enter went to the tips and closed them");
+}

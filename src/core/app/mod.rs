@@ -52,6 +52,8 @@ mod read;
 mod reader;
 mod key_hints;
 mod latest;
+pub mod overlays;
+use overlays::Overlay;
 pub mod rekey;
 pub mod tips;
 mod say;
@@ -266,6 +268,8 @@ pub struct App {
     pub rekey: rekey::Rekey,
     /// The tip menu at start and the tip of the status bar (TIPS-1, TIPS-6).
     pub tips: tips::Tips,
+    /// The open overlays in the order of opening; the top one is the active panel (OVERLAY-1).
+    pub overlays: overlays::Overlays,
     /// The mouse: its selection, the pane edge in a drag, and the text that it copies.
     pub pointer: Pointer,
     /// The time of the message that `update` handles; the core reads no clock (MSG-3).

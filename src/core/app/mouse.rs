@@ -18,20 +18,17 @@ impl App {
             self.work.input_now(self.now.instant);
             self.tab_run.end();
         }
-        // The tip menu and the key float take the mouse: only their buttons count (TIPS-3,
-        // REKEY-12, REKEY-25, REKEY-29).
-        if self.tips.open || self.rekey.float().is_some() {
-            if p.kind == MouseEventKind::Down(MouseButton::Left) {
-                if self.tips.open { self.click_tips(&p) } else { self.click_key_float(&p) }
-            }
-            return;
-        }
-        // A question takes the mouse too: a click on one of its answers answers it, also where it
-        // lies outside the float (LOFI-12, UNDO-12).
-        if self.music.asking || self.writer.asks_external() {
+        // The top overlay takes the mouse: only its buttons count, also where they lie outside the
+        // float (OVERLAY-2; TIPS-3, REKEY-12, REKEY-25, REKEY-29, LOFI-12, UNDO-12).
+        if let Some(top) = self.overlays.top() {
             if p.kind == MouseEventKind::Down(MouseButton::Left) {
                 self.pointer.clear();
-                if self.music.asking { self.click_music_question(&p) } else { self.click_external_question(&p) }
+                match top {
+                    Overlay::Tips => self.click_tips(&p),
+                    Overlay::KeyFloat => self.click_key_float(&p),
+                    Overlay::MusicQuestion => self.click_music_question(&p),
+                    Overlay::ExternalQuestion => self.click_external_question(&p),
+                }
             }
             return;
         }

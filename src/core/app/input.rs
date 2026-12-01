@@ -53,15 +53,20 @@ impl App {
         // The float and find open over every pane and view, also a session on the full screen
         // (FLOAT-14, FIND-15).
         let global = if self.mode == Mode::Help { None } else { self.global_of(&k) };
+        // The top overlay is the active panel and takes every key (OVERLAY-2): the music question
+        // until it has an answer (LOFI-12), the tips (TIPS-3), the key float with the next key as
+        // the new key (REKEY-2, REKEY-14), the question before the undo of an external change
+        // (UNDO-12).
+        if let Some(top) = self.overlays.top() {
+            match top {
+                Overlay::MusicQuestion => self.key_music_question(k),
+                Overlay::Tips => self.key_tips(k),
+                Overlay::KeyFloat => self.key_key_float(k),
+                Overlay::ExternalQuestion => self.key_external_question(k),
+            }
+            return true;
+        }
         match (self.cli.view, self.pane_terminal()) {
-            // The question of the first start takes every key until it has an answer (LOFI-12).
-            _ if self.music.asking => self.key_music_question(k),
-            // The tip menu takes every key; only `enter` closes it (TIPS-3).
-            _ if self.tips.open => self.key_tips(k),
-            // The key float takes every key: the next key is the new key (REKEY-2, REKEY-14).
-            _ if self.rekey.float().is_some() => self.key_key_float(k),
-            // The question before the undo of an external change takes every key (UNDO-12).
-            _ if self.writer.asks_external() => self.key_external_question(k),
             // The chip window takes every key (CLAUDE-50).
             _ if self.composer().view().is_some() => self.key_chip_view(k),
             _ if self.writer.float().is_some() => self.key_float(k),

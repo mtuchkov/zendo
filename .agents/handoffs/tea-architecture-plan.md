@@ -208,7 +208,7 @@ Slices, each one or a few commits with the suite green:
 - [x] S3 Typed actions: `keys::Act` (one enum for each pane), `Keymap::resolve(panel, mode, key)
   -> Input { Act, Text(char) }`; the TOML names stay. Tests `a_changed_key_changes_no_component`,
   `a_printable_global_key_needs_ctrl_or_alt_where_text_goes`.
-- [ ] S4 The overlay stack, with Tips, MusicQuestion and KeyFloat as the first components; layers
+- [ ] S4 (S4a done: the stack; S4b: the components; S4c: the layers) The overlay stack, with Tips, MusicQuestion and KeyFloat as the first components; layers
   in the layout, hits with their layer, a backdrop target (MOUSE-5). Tests
   `the_top_overlay_gets_the_keys_and_is_drawn_on_top`, `a_closed_overlay_gives_the_keys_back`.
 - [ ] S5 Help and Find become overlays; `Mode` keeps Read and Write; `back` and `find.back` go.

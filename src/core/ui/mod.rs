@@ -84,16 +84,13 @@ pub fn draw(f: &mut Frame, app: &App, now: crate::app::At) -> Cache {
     fr
 }
 
-/// The float with a new note, over the screen behind it that `draw` drew. The dialogs of the
-/// whole screen (the music question, the tips, the key float) come over the float too, with
-/// their buttons (VIEW-12).
+/// The float with a new note, over the screen behind it that `draw` drew. The overlays of the
+/// stack come over the float too, with their buttons (VIEW-12).
 pub fn draw_over(f: &mut Frame, app: &App, behind: Cache) -> Cache {
     let mut fr = behind;
     draw_float(f, app, &mut fr);
     let (t, area) = (*app.theme(), f.area());
-    overlays::draw_music_question(f, app, &mut fr, &t, area);
-    tips::draw_tips(f, app, &mut fr, &t, area);
-    rekey::draw_key_float(f, app, &mut fr, &t, area);
+    overlays::draw_overlays(f, app, &mut fr, &t, area);
     fr
 }
 
@@ -145,9 +142,7 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
     draw_top(f, app, fr, &t, rows.top);
     draw_bottom(f, app, fr, &t, rows.status);
     draw_confirm(f, app, &t, area);
-    draw_questions(f, app, fr, &t, area);
-    tips::draw_tips(f, app, fr, &t, area);
-    rekey::draw_key_float(f, app, fr, &t, area);
+    overlays::draw_overlays(f, app, fr, &t, area);
 
     draw_selection(f, app, fr, &t);
 }

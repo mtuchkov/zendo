@@ -27,6 +27,9 @@ impl App {
     /// Correct the model for the screen as it is now. With a float open, the screen behind it
     /// has a state of its own, which gets the same corrections.
     pub fn fit(&mut self) {
+        // A test changes the model with no message: the stack follows it before the draw.
+        let open = overlays::open_now(self);
+        self.overlays.follow(&open);
         match self.writer.take_float() {
             Some(mut float) => {
                 float.swap(self);

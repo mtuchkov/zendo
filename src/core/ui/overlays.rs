@@ -180,11 +180,21 @@ pub(crate) fn draw_confirm(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     f.render_widget(Paragraph::new(lines).block(block), r);
 }
 
-/// The questions over the screen: of the music at the first start, and before the undo of an
-/// external change.
-pub(crate) fn draw_questions(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    draw_music_question(f, app, fr, t, area);
-    draw_external_question(f, app, fr, t, area);
+/// The overlays from the bottom of the stack to the top, so the one opened last is on top
+/// (OVERLAY-2, LAYOUT-5). The question about the text of the float has the colors of the float.
+pub(crate) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+    use crate::app::overlays::Overlay;
+    for overlay in app.overlays.bottom_up() {
+        match overlay {
+            Overlay::MusicQuestion => draw_music_question(f, app, fr, t, area),
+            Overlay::Tips => super::tips::draw_tips(f, app, fr, t, area),
+            Overlay::KeyFloat => super::rekey::draw_key_float(f, app, fr, t, area),
+            Overlay::ExternalQuestion => {
+                let t = if app.writer.float().is_some() { t.on_float() } else { *t };
+                draw_external_question(f, app, fr, &t, area);
+            }
+        }
+    }
 }
 
 /// The question before the undo of a change of another writer (UNDO-12). Its answers take a click.

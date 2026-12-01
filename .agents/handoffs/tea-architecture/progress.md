@@ -718,3 +718,13 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `resolve`. The enums were made from `ACTIONS` by a script; a new action needs a variant too
   (test `the_types_name_each_action_of_the_keymap`). Tests `a_changed_key_changes_no_component`,
   `a_printable_global_key_needs_ctrl_or_alt_where_text_goes` (unit tests of the keymap).
+- 2026-11-30 S4a done: `src/core/app/overlays.rs` (`Overlay { MusicQuestion, Tips, KeyFloat,
+  ExternalQuestion }`, `Overlays::follow`, `top`, `bottom_up`; `open_now(app)` reads the flags of
+  the parts). `App.overlays` follows them at the start and the end of `update` and in `fit`. The
+  top overlay takes the keys (`key_to_view`) and the mouse (`mouse_in`), and
+  `ui::overlays::draw_overlays` draws them bottom up in both passes of the float (the external
+  question has the colors of the float there). Tests `overlays_tests.rs`:
+  `the_top_overlay_gets_the_keys_and_is_drawn_on_top`, `a_closed_overlay_gives_the_keys_back`
+  (OVERLAY-1 to OVERLAY-3; unit tests, as the spec says: the interface cannot open the key float
+  under the tips). Next S4b: the parts own their open state (the flags go, the stack is the only
+  truth), as components with `Msg` and `Out`; S4c: the layers in `ScreenLayout`, the backdrop.

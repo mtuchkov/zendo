@@ -30,7 +30,6 @@ pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
         fr.overlay = Some(draw_help(f, app, fr, &t, area));
     }
     draw_selection(f, app, fr, &t);
-    overlays::draw_external_question(f, app, fr, &t, area);
 }
 
 /// The screen behind the float: one dim color, and no key hints in the status bar (FLOAT-2).
