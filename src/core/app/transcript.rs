@@ -3,8 +3,7 @@
 //! the text to the chat input as a chip of its own color.
 use std::time::Instant;
 
-/// The mark at the start of the label of a chip from the transcript.
-pub const CHAT_MARK: char = '↩';
+pub use crate::core::shared::CHAT_MARK;
 
 /// The cursor in the transcript, over the rows of the last frame.
 #[derive(Clone, Debug, Default)]

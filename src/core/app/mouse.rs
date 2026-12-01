@@ -156,13 +156,13 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
     if let Some(label) = p.find(|t| if let Target::Chip(label) = t { Some(label.clone()) } else { None }) {
         app.focus = Focus::Claude;
-        return crate::app::composer::chip_view::chip_msg(app, cmds, app.state.session, crate::core::chip_window::Msg::ClickChip { label, at: app.now.instant });
+        return crate::app::chip_keys::chip_msg(app, cmds, app.state.session, crate::core::chip_window::Msg::ClickChip { label, at: app.now.instant });
     }
     if let Some(content) = p.find(|t| if let Target::MessageChip(content) = t { Some(content.clone()) } else { None }) {
-        return crate::app::composer::chip_view::chip_msg(app, cmds, app.state.session, crate::core::chip_window::Msg::ClickMessage { content, at: app.now.instant });
+        return crate::app::chip_keys::chip_msg(app, cmds, app.state.session, crate::core::chip_window::Msg::ClickMessage { content, at: app.now.instant });
     }
     if p.on(&Target::DocLine) {
-        return crate::app::composer::chip_view::doc_msg(app, cmds, true);
+        return crate::app::chip_keys::doc_msg(app, cmds, true);
     }
     if click_tree(app, cmds, p) {
         return;

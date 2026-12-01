@@ -39,7 +39,7 @@ pub struct Composer {
     /// with the stamp of its text (CLAUDE-48, CLAUDE-55).
     pub(crate) view: Option<ChipView>,
     /// The file of a chip that the runtime opens: the answer for the last one counts.
-    opening: super::Latest<()>,
+    opening: crate::core::shared::Latest<()>,
     last_click: Option<(String, std::time::Instant)>,
     doc_skip: Option<(String, u64)>,
 }
@@ -61,7 +61,7 @@ impl Default for Composer {
             pick: None,
             recall: None,
             view: None,
-            opening: super::Latest::new(()),
+            opening: crate::core::shared::Latest::new(()),
             last_click: None,
             doc_skip: None,
         }
@@ -227,7 +227,7 @@ impl Composer {
         let (mut shown, mut text) = (chips::inline(&q, &chips, shown_chip), chips::inline(&q, &chips, sent_chip));
         let bare = chips::chip_ranges(&q).into_iter().rev().fold(q.clone(), |t, (a, b)| t.chars().take(a).chain(t.chars().skip(b)).collect());
         if bare.trim().is_empty() && (self.context.is_some() || chips.iter().any(|c| c.context.is_some())) {
-            let default = self.default.take().unwrap_or_else(|| super::DELTA_QUESTION.into());
+            let default = self.default.take().unwrap_or_else(|| crate::core::shared::DELTA_QUESTION.into());
             shown = format!("{} {default}", shown.trim()).trim().to_string();
             text = format!("{} {default}", text.trim()).trim().to_string();
         }

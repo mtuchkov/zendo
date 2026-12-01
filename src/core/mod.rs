@@ -14,7 +14,7 @@ pub mod board_link;
 pub mod docs;
 pub mod editor;
 pub mod chat_input;
-pub mod chip_window;
+pub use chat_input::window as chip_window;
 pub mod meta;
 pub mod music;
 pub mod names;

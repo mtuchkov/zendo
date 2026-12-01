@@ -70,8 +70,8 @@ pub enum Out {
     At(AtKey),
     Slash,
     /// What a question takes out.
-    Question(crate::app::Question),
-    Message(String, Vec<crate::app::Chip>),
+    Question(super::Question),
+    Message(String, Vec<crate::core::shared::Chip>),
     Context(Option<String>),
     Attach(Vec<Attachment>),
     /// The selected text, to copy.
@@ -97,8 +97,8 @@ impl Composer {
             }
             Msg::TakeContext => Some(Out::Context(self.take_context())),
             Msg::TakeAttach => Some(Out::Attach(self.take_attach())),
-            Msg::Selected { cut } => crate::app::text_edit::selected(self.input_mut(), cut).map(Out::Copied),
-            Msg::Date(key) => crate::app::text_edit::date(self.input_mut(), key).then_some(Out::Took),
+            Msg::Selected { cut } => crate::text::edit::selected(self.input_mut(), cut).map(Out::Copied),
+            Msg::Date(key) => crate::text::edit::date(self.input_mut(), key).then_some(Out::Took),
             other => {
                 self.change(other);
                 None

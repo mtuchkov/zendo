@@ -17,7 +17,7 @@ key_literals = 0
 app_methods = 0
 
 # Lines of a component of src/core that name its parent, the root or a sibling (COMP-2). Stage 5.
-component_neighbors = 3
+component_neighbors = 0
 
 # Lines of tests that write into the model with `Driver::arrange`: the world of a test that no
 # message makes yet, such as a mock program or a saved session (MODEL-3). Stage 5, S12 step 3; a

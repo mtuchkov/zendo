@@ -2,7 +2,7 @@
 //! the commands of the agent through: the list comes from the agent, and the command goes to the
 //! agent as the user typed it. zendo does its own commands itself (CLAUDE-28, ADR 0027).
 use super::Composer;
-use super::super::*;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use crate::agent::Command;
 
 /// The commands of the agent, and the open suggestions.

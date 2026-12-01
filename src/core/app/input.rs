@@ -101,7 +101,7 @@ fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
         Overlay::ExternalQuestion => crate::app::undo::key_external_question(app, cmds, k),
         Overlay::Help => app.overlays.close(Overlay::Help),
         Overlay::Float => crate::app::float::key_float(app, cmds, k),
-        Overlay::ChipView => super::composer::chip_view::key_chip_view(app, cmds, k),
+        Overlay::ChipView => crate::app::chip_keys::key_chip_view(app, cmds, k),
         Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => key_question(app, cmds, top, k),
     }
 }

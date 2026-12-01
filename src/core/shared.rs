@@ -7,6 +7,15 @@ use std::time::{Duration, Instant};
 /// The agent sessions of the chat: F6 to F10.
 pub const SESSIONS: usize = 5;
 
+/// The mark at the start of the label of a chip from the transcript.
+pub const CHAT_MARK: char = '↩';
+
+/// The question about the changes of the work, when the user asks none.
+pub const DELTA_QUESTION: &str = "What do these changes break or leave open?";
+
+pub mod latest;
+pub use latest::{Latest, Ticket};
+
 /// The time of a message, as the runtime read it: on the clock that only goes forward, and on the
 /// calendar of the user.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

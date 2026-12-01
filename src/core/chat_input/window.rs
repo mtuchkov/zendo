@@ -4,8 +4,10 @@
 //! parent gives the session, the document and the time, and opens the file of a chip with the
 //! runtime (COMP-7).
 use crate::agent::Attachment;
-use crate::app::chips;
-use crate::app::{CHAT_MARK, ChipView, Composer, Ticket, context_lines};
+use super::composer::chip_view::{ChipView, context_lines};
+use super::composer::chips;
+use super::Composer;
+use crate::core::shared::{CHAT_MARK, Ticket};
 use crate::docs::disk::Opened;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -99,5 +101,5 @@ impl Composer {
 }
 
 #[cfg(test)]
-#[path = "chip_window_tests.rs"]
+#[path = "window_tests.rs"]
 mod tests;

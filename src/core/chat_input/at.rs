@@ -1,7 +1,8 @@
 //! `@` in the chat input: file suggestions under the input. A name matches by its start, by a
 //! part, or with a typo or two (edit distance).
 use super::Composer;
-use super::super::*;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use std::path::{Path, PathBuf};
 
 /// The open suggestions: what follows `@`, the matches, and the selected one.
 #[derive(Clone, Debug, Default)]

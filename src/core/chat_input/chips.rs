@@ -2,7 +2,9 @@
 //! arrows and the delete keys take a chip as one unit.
 use super::Composer;
 use crate::setup::history::SavedChip;
-use super::super::*;
+use crate::agent::Attachment;
+use crate::core::shared::{CHAT_MARK, Chip};
+use std::path::{Path, PathBuf};
 
 pub const OPEN: char = '⟦';
 pub const CLOSE: char = '⟧';

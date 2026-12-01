@@ -2,7 +2,14 @@
 //! actions, the chars that the keys type, the chips as units, and the history on the edges. The
 //! parent gives the width of the input and the history of the session (COMP-7), and does the
 //! clipboard, the templates and the shared edits with the copy of the pointer.
-use crate::app::Composer;
+pub mod composer;
+mod composer_msg;
+pub mod window;
+pub use composer::at::{AT_ROWS, AtKey, AtPick};
+pub use composer::slash::Slash;
+pub use composer::{Composer, Question};
+pub use composer_msg::{Msg as ComposerMsg, Out as ComposerOut};
+use crate::core::shared::Chip;
 use crate::keys::ChatAct;
 use crate::setup::history::Sent;
 use crate::text::editor::{DateFormat, Editor};

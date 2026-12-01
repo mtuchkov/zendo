@@ -1,0 +1,70 @@
+//! The chip window of the chat input at the root: its messages with the commands of the runtime,
+//! the line of the open document above the input, and its keys (CLAUDE-48 to CLAUDE-65).
+use super::*;
+
+/// A message of the chip window of the chat input of session `session`: the runtime opens
+/// the file of a chip, and a line goes to the status bar (COMP-3).
+pub(crate) fn chip_msg(app: &mut App, cmds: &mut crate::app::Commands, session: usize, msg: crate::core::chip_window::Msg) {
+    use crate::core::chip_window::Out;
+    let outs = crate::app::events::agent_update(app, cmds, crate::core::agent::Msg::Window { session, msg });
+    let outs: Vec<Out> = outs.into_iter().filter_map(|o| if let crate::core::agent::Out::Window { out, .. } = o { Some(out) } else { None }).collect();
+    for out in outs {
+        match out {
+            Out::Fetch { ticket, label, path, image } => cmds.push(Cmd::OpenChip { session, ticket, label, path, image }),
+            Out::Flash(text) => crate::app::info::flash(app, text),
+        }
+    }
+}
+
+/// The line of the open document: Some(true) for `[x]`, Some(false) for `[ ]`, None for no line.
+pub fn doc_line(app: &App) -> Option<bool> {
+    let (id, stamp) = doc_id(app)?;
+    Some(crate::app::info::composer(app).doc_selected(&id, stamp))
+}
+
+/// The open document of the question, for the chip window: a click on its line, or a check
+/// after a message (CLAUDE-55, CLAUDE-56).
+pub(crate) fn doc_msg(app: &mut App, cmds: &mut crate::app::Commands, toggle: bool) {
+    use crate::core::chip_window::Msg;
+    if let Some((id, stamp)) = doc_id(app) {
+        chip_msg(app, cmds, app.state.session, if toggle { Msg::ToggleDoc { id, stamp } } else { Msg::SyncDoc { id, stamp } });
+    }
+}
+
+/// The keys while the chip window is open: the scroll keys and `esc`; the others do nothing
+/// (CLAUDE-50, CLAUDE-51).
+pub(crate) fn key_chip_view(app: &mut App, cmds: &mut crate::app::Commands, k: KeyEvent) {
+    use crate::core::chip_window::Msg;
+    use crate::keys::ChipAct;
+    let page = 10;
+    let msg = match app.keys.get::<ChipAct>(&k) {
+        _ if k.code == KeyCode::Esc => Msg::Close,
+        Some(ChipAct::Up) => Msg::Scroll(-1),
+        Some(ChipAct::Down) => Msg::Scroll(1),
+        Some(ChipAct::PageUp) => Msg::Scroll(-page),
+        Some(ChipAct::PageDown) => Msg::Scroll(page),
+        Some(ChipAct::Top) => Msg::Scroll(isize::MIN / 2),
+        Some(ChipAct::Bottom) => Msg::Scroll(isize::MAX / 2),
+        _ => return,
+    };
+    chip_msg(app, cmds, app.state.session, msg);
+}
+
+/// The open document of the question and the stamp of its text; None when the line of the
+/// open document does not show: all notes, a slash command, no document (CLAUDE-54).
+fn doc_id(app: &App) -> Option<(String, u64)> {
+    let scope = crate::app::info::scope(app);
+    if scope == ALL_KEY || crate::app::info::composer(app).input().text().starts_with('/') {
+        return None;
+    }
+    if scope == NEW_KEY {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        app.docs.writer.editor().lines.hash(&mut h);
+        return Some((NEW_KEY.to_string(), h.finish()));
+    }
+    // The stamp is of the text of the model: it changes when the file changes.
+    let p = app.docs.files.current().map(|p| crate::app::version::session_path(app, p))?;
+    let stamp = crate::app::composer::chip_view::text_stamp(app.docs.files.body_of(&p)?);
+    Some((p.display().to_string(), stamp))
+}

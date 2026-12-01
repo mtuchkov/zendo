@@ -120,7 +120,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::WorktreeDiff { wt, diff } => crate::app::worktree::worktree_diff(app, cmds, wt, diff),
         Msg::FilesListed { session, files } => crate::app::at_keys::files_listed(app, cmds, session, files),
         Msg::FoldersListed { parent, names } => crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::app::FilesMsg::Folders { parent, names })),
-        Msg::ChipOpened { session, ticket, label, opened } => crate::app::composer::chip_view::chip_msg(app, cmds, session, crate::core::chip_window::Msg::Opened { ticket, label, opened }),
+        Msg::ChipOpened { session, ticket, label, opened } => crate::app::chip_keys::chip_msg(app, cmds, session, crate::core::chip_window::Msg::Opened { ticket, label, opened }),
         Msg::RecapInput { auto, input } => crate::agent::work::recap_input(app, cmds, auto, input.map(|input| *input)),
         Msg::DiskSeen(seen) => crate::app::files::disk_seen(app, cmds, *seen),
         Msg::StructureLoaded(now) => crate::app::files::structure_loaded(app, cmds, *now),
