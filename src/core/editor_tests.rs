@@ -51,3 +51,17 @@ fn the_float_takes_the_edits_while_it_is_open() {
     update(&mut w, Msg::CloseFloat);
     assert_eq!(w.editor().text(), "behind", "the note pane kept its text");
 }
+
+// COMP-4, FLOAT-18, FLOAT-20, TEXT-14: a title line that comes at the top keeps the cursor on its
+// char; a line that changes marks the text as changed; the cursor stays in the text.
+#[test]
+fn a_new_title_keeps_the_cursor_on_its_char() {
+    let mut w = writer("one\ntwo");
+    update(&mut w, Msg::Cursor { row: 9, col: 9 });
+    assert_eq!((w.editor().row, w.editor().col), (1, 3), "kept in the text");
+    update(&mut w, Msg::Retitle("# Title\n\none\ntwo".into()));
+    assert_eq!((w.editor().row, w.editor().col), (3, 3));
+    w.editor_mut().dirty = false;
+    update(&mut w, Msg::Line { row: 2, text: "ONE".into() });
+    assert!(w.editor().dirty && w.editor().lines[2] == "ONE");
+}

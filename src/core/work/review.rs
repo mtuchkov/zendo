@@ -17,7 +17,7 @@ impl App {
         if self.cfg.offline {
             return self.flash("offline: start zendo without --offline to use Claude");
         }
-        if self.docs.writer.mode() == Mode::Write && self.docs.writer.editor_mut().dirty {
+        if self.docs.writer.mode() == Mode::Write && self.docs.writer.editor().dirty {
             self.save();
         }
         let rel = self.rel(&path);

@@ -59,6 +59,13 @@ pub enum Msg {
     /// The arrow of "say it here" starts, or ends.
     StartSay(crate::app::Say),
     EndSay,
+    /// The cursor to line `row`, char `col`, kept in the text (the read cursor goes over).
+    Cursor { row: usize, col: usize },
+    /// Line `row` is `text` now (a task box that toggles).
+    Line { row: usize, text: String },
+    /// The text with a new title line: the cursor and the selection stay on their chars
+    /// (FLOAT-18, FLOAT-20); the history stays, the next save takes it (UNDO-16).
+    Retitle(String),
 }
 
 /// What the editor tells its parent.
@@ -153,8 +160,32 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::CloseFloat => drop(writer.take_float()),
         Msg::StartSay(say) => writer.start_say(say),
         Msg::EndSay => writer.end_say(),
+        Msg::Cursor { row, col } => {
+            let e = writer.editor_mut();
+            e.row = row.min(e.lines.len().saturating_sub(1));
+            e.col = col.min(e.lines[e.row].chars().count());
+        }
+        Msg::Line { row, text } => {
+            let e = writer.editor_mut();
+            if let Some(line) = e.lines.get_mut(row) {
+                *line = text;
+                e.dirty = true;
+            }
+        }
+        Msg::Retitle(new) => retitle(writer.editor_mut(), &new),
         _ => {}
     }
+}
+
+/// The text `new`, with the lines that came at the top before the cursor.
+fn retitle(e: &mut Editor, new: &str) {
+    let shift = new.split('\n').count().saturating_sub(e.text().split('\n').count());
+    let (row, col, anchor) = (e.row + shift, e.col, e.anchor.map(|(r, c)| (r + shift, c)));
+    e.set_text(new);
+    e.row = row.min(e.lines.len() - 1);
+    e.col = col.min(e.lines[e.row].chars().count());
+    e.anchor = anchor;
+    e.dirty = true;
 }
 
 fn rich(e: &mut Editor, act: &str) -> Vec<Out> {

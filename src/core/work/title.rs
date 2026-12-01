@@ -92,16 +92,8 @@ fn title_runs(app: &App, opened: DateTime<Local>) -> bool {
 /// The title as the first line of the note in the float; the cursor stays on its char
 /// (FLOAT-18, FLOAT-20).
 fn title_into_float(app: &mut App, title: &str, new: &str) {
-    let text = app.docs.writer.editor().text();
-    let shift = new.split('\n').count().saturating_sub(text.split('\n').count());
-    let e = app.docs.writer.editor_mut();
-    let (row, col, anchor) = (e.row + shift, e.col, e.anchor.map(|(r, c)| (r + shift, c)));
     // The loglet stays: the title goes into the file with the next save (UNDO-16).
-    e.set_text(new);
-    e.row = row.min(e.lines.len() - 1);
-    e.col = col.min(e.lines[e.row].chars().count());
-    e.anchor = anchor;
-    e.dirty = true;
+    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Retitle(new.to_string())));
     app.save();
     if let Some(target) = app.docs.writer.path().cloned().and_then(|p| name_by_title(app, &p, title)) {
         app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: target, at: app.now.local }));

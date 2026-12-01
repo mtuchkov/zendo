@@ -1259,3 +1259,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `the_chat_input_changes_by_its_messages`. Left: `input_mut()` for the shared editor helpers
   (selection, dates). A mistake on the way: a conversion script dropped text of 14 files; they
   were rebuilt from `git show HEAD:<file>` with the corrected script (no restore of the tree).
+- 2026-12-02 S11 step 14: the last direct edits of the note editor are messages: `Cursor` (write
+  ← read), `Line` (a task box), `Retitle` (the title of a float keeps the cursor); the reads of
+  the editor use `editor()`. Test `a_new_title_keeps_the_cursor_on_its_char`. Left: the shared
+  helpers that take `&mut Editor` of either pane (selection, dates) and the undo of the history
+  (`resume`, `history`, the undo step).

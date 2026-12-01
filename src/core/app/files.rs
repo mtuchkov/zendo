@@ -66,7 +66,7 @@ impl App {
 
     /// Write the text of the editor to its file. A new note gets its file name from the title.
     pub(crate) fn write_note(&mut self) {
-        let text = self.docs.writer.editor_mut().text();
+        let text = self.docs.writer.editor().text();
         let body = format!("{}\n", text.trim_end());
         let empty = text.trim().is_empty() || text.trim() == "#";
         let new = self.docs.writer.path().is_none();

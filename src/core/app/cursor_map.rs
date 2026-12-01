@@ -57,9 +57,7 @@ impl App {
         let src: Vec<&str> = src.iter().map(String::as_str).collect();
         let shown = self.shown();
         let (line, col) = shown_to_source(&shown.text, &shown.rows, &src, self.docs.writer.view().cursor());
-        let e = self.docs.writer.editor_mut();
-        e.row = line.min(e.lines.len().saturating_sub(1));
-        e.col = col.min(e.lines[e.row].chars().count());
+        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Cursor { row: line, col }));
     }
 
     /// Write → read: the read cursor on the char of the editor cursor, in the text as it is now.
@@ -67,7 +65,7 @@ impl App {
         let Some(note) = self.note().cloned() else { return };
         let shown = self.shown();
         let src: Vec<&str> = note.body.lines().collect();
-        let (row, col) = source_to_shown(&shown.text, &shown.rows, &src, (self.docs.writer.editor_mut().row, self.docs.writer.editor_mut().col));
+        let (row, col) = source_to_shown(&shown.text, &shown.rows, &src, (self.docs.writer.editor().row, self.docs.writer.editor().col));
         self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Place { row, col }));
     }
 }

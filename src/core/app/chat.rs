@@ -84,7 +84,7 @@ impl App {
             self.flash("offline: start zendo without --offline to use Claude");
             return;
         }
-        if self.docs.writer.mode() == Mode::Write && self.docs.writer.editor_mut().dirty {
+        if self.docs.writer.mode() == Mode::Write && self.docs.writer.editor().dirty {
             self.save();
         }
         self.ensure_agent();
@@ -231,7 +231,7 @@ fn prompt_text(app: &mut App, question: &str, scope: &str, key: &str, fresh: boo
                 text.push_str(&format!("Current line: {line}\n"));
             }
     } else {
-        text.push_str(&format!("The note is not saved yet. Its text:\n{}\n", app.docs.writer.editor_mut().text()));
+        text.push_str(&format!("The note is not saved yet. Its text:\n{}\n", app.docs.writer.editor().text()));
     }
     if let Some(c) = input(app, crate::app::ComposerMsg::TakeContext).into_iter().find_map(|o| if let crate::app::ComposerOut::Context(v) = o { Some(v) } else { None }).flatten() {
         text.push_str(&c);
