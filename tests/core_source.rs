@@ -207,8 +207,11 @@ fn the_writes_of_the_tests_into_the_model_are_the_baseline() {
     // writes the world of a test that no message makes yet, one write a line, and a step writes
     // nothing itself (the marks are split, so that these lines do not count).
     let tests = code(&["tests"]);
-    let blocks = lines_with(&tests, &[concat!(".arr", "ange(|app| {"), concat!("step(|app, _| app", "."), concat!("step(|app, cmds| app", ".")]);
-    assert!(blocks.is_empty(), "a write in a block of `arrange` or in a step: {blocks:?}");
+    // A block or a tuple in `arrange` holds more than one write; a step or a step alone that
+    // starts with a block or a path of the model writes into it itself.
+    let write = regex::Regex::new(r"\.(arr[a]nge\(\|\w+\| [{(]|(step|alone)\(\|\w+, \w+\| (\{|\w+\.))").unwrap();
+    let blocks: Vec<String> = tests.iter().flat_map(|(path, text)| text.lines().filter(|line| write.is_match(line)).map(move |line| format!("{}: {}", path.display(), line.trim()))).collect();
+    assert!(blocks.is_empty(), "a write in a block of `arrange` or in a step: {blocks:#?}");
     check("test_arrange", &lines_with(&tests, &[concat!(".arr", "ange(")]));
 }
 

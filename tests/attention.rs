@@ -211,14 +211,16 @@ async fn a_blinking_button_fades_to_the_accent_and_back() {
     a.arrange(|app| app.attention.clock = Some(now));
     let colors: Vec<Color> = (0..=10)
         .map(|i| {
-            a.arrange(|app| app.attention.blink_since(1, now - Duration::from_millis(100 * i)));
+            a.attention_msg(zendo::core::attention::Msg::Seen(vec![1]));
+            a.attention_msg(zendo::core::attention::Msg::Blink { slot: 1, at: now - Duration::from_millis(100 * i) });
             button_bg(&mut a, " F7")
         })
         .collect();
     assert_eq!(colors[0], t.acc2, "the blink starts at the normal color");
     assert_eq!(colors[10], t.acc, "after 1 s the button has the accent color");
     assert!(colors.windows(2).all(|w| w[0] != w[1]), "a new shade each 100 ms: {colors:?}");
-    a.arrange(|app| app.attention.blink_since(1, now - Duration::from_millis(2000)));
+    a.attention_msg(zendo::core::attention::Msg::Seen(vec![1]));
+    a.attention_msg(zendo::core::attention::Msg::Blink { slot: 1, at: now - Duration::from_millis(2000) });
     assert_eq!(button_bg(&mut a, " F7"), t.acc2, "after 2 s the normal color again");
     done(&root, &mut a);
 }

@@ -183,7 +183,7 @@ fn the_first_frame_does_not_wait() {
     // The documents have not come: the frame says that zendo reads them, not that there is none,
     // in the note pane and in the notes view of the tree.
     assert!(first_frame.contains("Reading the notes") && !first_frame.contains("No notes yet"), "{first_frame}");
-    core.state.tree = true;
+    zendo::app::step::run(&mut core, zendo::app::tree::toggle_tree);
     zendo::app::step::run(&mut core, |app, cmds| zendo::app::tree::show_tree_view(app, cmds, zendo::docs::tree::View::Notes));
     let with_tree = frame(&mut core, at);
     assert_eq!(with_tree.matches("Reading the notes").count(), 2, "the note pane and the tree: {with_tree}");

@@ -306,7 +306,8 @@ async fn the_float_over_a_full_screen_session_shows_the_note() {
     let screen = draw(&mut a, 120, 40);
     let (x, y) = find(&screen, BUTTON).unwrap_or_else(|| panic!("the button in the float:\n{}", screen.join("\n")));
     // A terminal in the chat pane, on the full screen (TERM-37, FLOAT-14).
-    a.arrange(|app| (app.agent.cli.view, app.agent.cli.pane) = (Some(0), Some(0)));
+    a.arrange(|app| app.agent.cli.view = Some(0));
+    a.arrange(|app| app.agent.cli.pane = Some(0));
     click(&mut a, x + 3, y);
     assert!(a.docs.writer.float().is_none(), "the float is closed");
     assert_eq!(a.agent.cli.view, None, "the full screen is closed");
