@@ -23,11 +23,12 @@ fn the_name_of_an_image_reaches_its_chip_in_the_group() {
 fn the_waiting_view_and_the_transcript_talk_in_the_group() {
     let (mut g, t0) = (Agent::default(), Instant::now());
     let key = crate::app::session_key(0);
-    g.hold = Some(hold::Hold { n: 0, pressed: t0, stopped: None });
+    hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
     let out = g.update(Msg::Transcript(transcript::Msg::TurnEnd { key: key.clone(), stop: "end_turn".into(), held: true, now: crate::app::At { instant: t0, local: chrono::Local::now() } }), t0);
     assert!(matches!(&out[..], [Out::Reload, Out::StartCli { n: 0, stopped: false }]), "{out:?}");
     assert!(g.hold.is_none());
-    g.hold = Some(hold::Hold { n: 0, pressed: t0, stopped: Some(t0) });
+    hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
+    hold::update(&mut g.hold, hold::Msg::Again(t0));
     g.threads.entry(&key).busy = Some(t0);
     let out = g.update(Msg::Hold(hold::Msg::Tick(t0 + std::time::Duration::from_secs(6))), t0);
     assert!(matches!(&out[..], [Out::StartCli { n: 0, stopped: true }, Out::Flash(_)]), "{out:?}");
@@ -71,7 +72,7 @@ fn an_answer_goes_to_the_board_or_to_the_agent() {
 #[test]
 fn the_group_asks_the_agent_in_order() {
     let (mut g, t0) = (running(), Instant::now());
-    g.hold = Some(hold::Hold { n: 0, pressed: t0, stopped: None });
+    hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
     let sent = agent_commands(g.update(Msg::Hold(hold::Msg::Again(t0)), t0));
     assert!(matches!(&sent[..], [crate::agent::Cmd::Cancel { key }] if *key == crate::app::session_key(0)));
     let images = crate::app::LinkMsg::Ready { name: "claude".into(), images: true };

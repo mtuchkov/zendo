@@ -82,7 +82,7 @@ async fn ctrl_o_again_stops_the_turn_and_continues_in_claude_code() {
     let (root, mut a) = asking("handoff-stop").await;
     ctrl(&mut a, 'o');
     ctrl(&mut a, 'o');
-    assert!(a.agent.hold.as_ref().is_some_and(|h| h.stopped.is_some()), "the turn stops");
+    assert!(a.agent.hold.as_ref().is_some_and(|h| h.stopped().is_some()), "the turn stops");
     assert!(!a.agent.cli.running(0), "Claude Code waits for the end of the turn");
     let s = screen(&mut a);
     assert!(s.contains("stopping the turn"), "the bottom line shows the stop:\n{s}");

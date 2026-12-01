@@ -1,6 +1,6 @@
 //! MODEL-3: only `update` changes the model of a component of the core. A function with any
-//! `pub` that gets a `&mut` to a model of a component, other than its `update` (or the update of a
-//! part: a method of the model that takes a message), and a field of a
+//! `pub` that gets or gives a `&mut` to a model of a component, other than its `update` (or the
+//! update of a part: a method of the model that takes only a `Msg`), and a field of a
 //! model that is not private, let code outside the component change it. Their number is the
 //! baseline `model_changers` of tests/core-baseline.toml during the move (ADR 0028); it only goes
 //! down.
@@ -36,14 +36,20 @@ fn components() -> Vec<(String, Vec<PathBuf>)> {
         .filter(|name| !name.ends_with("_tests") && !NOT_COMPONENTS.contains(&name.as_str()))
         .collect();
     names.sort();
+    // A file that a component includes with `#[path]` (`transcript_ask.rs` of `transcript`) is a
+    // part of it, not a component of its own.
+    let included = |name: &String| names.iter().any(|other| other != name && std::fs::read_to_string(core.join(format!("{other}.rs"))).unwrap().contains(&format!("#[path = \"{name}.rs\"]")));
+    let parts: Vec<String> = names.iter().filter(|name| included(name)).cloned().collect();
     names
-        .into_iter()
+        .iter()
+        .filter(|name| !parts.contains(name))
         .map(|name| {
             let mut files = vec![core.join(format!("{name}.rs"))];
-            if core.join(&name).is_dir() {
-                sources(&core.join(&name), &mut files);
+            files.extend(parts.iter().filter(|part| std::fs::read_to_string(core.join(format!("{name}.rs"))).unwrap().contains(&format!("#[path = \"{part}.rs\"]"))).map(|part| core.join(format!("{part}.rs"))));
+            if core.join(name).is_dir() {
+                sources(&core.join(name), &mut files);
             }
-            (name, files)
+            (name.clone(), files)
         })
         .collect()
 }
@@ -57,6 +63,17 @@ fn type_name(ty: &syn::Type) -> Option<String> {
         syn::Type::Path(named) => named.path.segments.last().map(|segment| segment.ident.unraw().to_string()),
         _ => None,
     }
+}
+
+/// The model in a parameter of a free `update`: `Option<Hold>` and `Box<Hold>` hold `Hold`.
+fn model_name(ty: &syn::Type) -> Option<String> {
+    let syn::Type::Path(named) = ty else { return None };
+    let last = named.path.segments.last()?;
+    let inner = match &last.arguments {
+        syn::PathArguments::AngleBracketed(args) if ["Option", "Box"].contains(&last.ident.to_string().as_str()) => args.args.iter().find_map(|a| if let syn::GenericArgument::Type(t) = a { Some(t) } else { None }),
+        _ => None,
+    };
+    inner.map_or_else(|| type_name(ty), model_name)
 }
 
 /// The models of the files: each type that has a method `update`.
@@ -78,7 +95,7 @@ impl<'ast> Visit<'ast> for Models {
             && let syn::Type::Reference(reference) = &*typed.ty
             && reference.mutability.is_some()
         {
-            self.found.extend(type_name(&reference.elem));
+            self.found.extend(model_name(&reference.elem));
         }
     }
 }
@@ -135,6 +152,10 @@ impl Changers<'_> {
                 syn::FnArg::Typed(typed) => to_a_model.visit_type(&typed.ty),
             }
         }
+        // A `&mut` to a model that the function gives back opens the model as well.
+        if let syn::ReturnType::Type(_, ty) = &signature.output {
+            to_a_model.visit_type(ty);
+        }
         to_a_model.found
     }
 
@@ -157,7 +178,10 @@ impl Changers<'_> {
         let reachable = self.in_a_trait || self.outside(visibility);
         // The `update` of a model, as a method or as a free function of its component; a method
         // of a model that takes a message of one of its parts is the `update` of that part.
-        let takes_a_msg = signature.inputs.iter().any(|input| matches!(input, syn::FnArg::Typed(typed) if type_name(&typed.ty).is_some_and(|name| name.ends_with("Msg"))));
+        // The update of a part takes the receiver and one message of the component (`Msg`), and
+        // nothing else.
+        let typed: Vec<&syn::PatType> = signature.inputs.iter().filter_map(|input| if let syn::FnArg::Typed(typed) = input { Some(typed) } else { None }).collect();
+        let takes_a_msg = matches!(&typed[..], [one] if type_name(&one.ty).as_deref() == Some("Msg"));
         let is_the_update = (signature.ident == "update" && (self.in_a_model || !self.in_an_impl)) || (self.in_a_model && takes_a_msg);
         if reachable && !is_the_update && self.changes_a_model(signature) {
             self.found.push(format!("fn {}", signature.ident));
@@ -208,7 +232,7 @@ fn only_update_changes_the_model() {
         let mut models = Models::default();
         files.iter().for_each(|file| models.visit_file(&parse(file)));
         for file in &files {
-            let mut changers = Changers { models: &models.found, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: file.parent() != Some(Path::new("src/core")), component: component.clone(), self_is_a_model: false };
+            let mut changers = Changers { models: &models.found, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: file != &Path::new("src/core").join(format!("{component}.rs")), component: component.clone(), self_is_a_model: false };
             changers.visit_file(&parse(file));
             if !changers.found.is_empty() {
                 found.push((file.display().to_string(), changers.found.len()));
@@ -221,4 +245,60 @@ fn only_update_changes_the_model() {
     let total: usize = found.iter().map(|(_, n)| n).sum();
     let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
     assert_eq!(total, baseline, "`model_changers` in tests/core-baseline.toml is {baseline}, the code has {total}:\n{}", list.join("\n"));
+}
+
+/// The ways into the children past a message: the fields of a parent that are not private, and the
+/// functions of a parent that give a `&mut`.
+#[derive(Default)]
+struct Doors {
+    parents: Vec<&'static str>,
+    found: Vec<String>,
+}
+
+impl<'ast> Visit<'ast> for Doors {
+    fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
+        if self.parents.iter().any(|parent| item.ident == parent) {
+            let open = item.fields.iter().filter(|field| !matches!(field.vis, syn::Visibility::Inherited));
+            self.found.extend(open.map(|field| format!("field {}", field.ident.as_ref().map_or("_".into(), ToString::to_string))));
+        }
+    }
+
+    fn visit_impl_item_fn(&mut self, function: &'ast syn::ImplItemFn) {
+        let gives_mut = matches!(&function.sig.output, syn::ReturnType::Type(_, ty) if quote_mut(ty));
+        if gives_mut && !matches!(function.vis, syn::Visibility::Inherited) {
+            self.found.push(format!("fn {}", function.sig.ident));
+        }
+    }
+}
+
+/// A type with a `&mut` in it.
+fn quote_mut(ty: &syn::Type) -> bool {
+    struct Mut(bool);
+    impl<'ast> Visit<'ast> for Mut {
+        fn visit_type_reference(&mut self, reference: &'ast syn::TypeReference) {
+            self.0 |= reference.mutability.is_some();
+            syn::visit::visit_type_reference(self, reference);
+        }
+    }
+    let mut found = Mut(false);
+    found.visit_type(ty);
+    found.0
+}
+
+#[test]
+fn the_parents_open_no_door_into_their_children() {
+    // COMP-11: a parent changes a child only with a message to its `update`. The fields of a parent
+    // that are not private and the functions that give a `&mut` to a child are the baseline
+    // `parent_doors` of tests/core-baseline.toml; it only goes down.
+    let parents = [("src/core/agent.rs", "Agent"), ("src/core/docs.rs", "Docs"), ("src/core/jobs.rs", "Jobs"), ("src/core/app/chat_pane.rs", "ChatPane")];
+    let mut found: Vec<String> = Vec::new();
+    for (file, parent) in parents {
+        let mut doors = Doors { parents: vec![parent], found: Vec::new() };
+        doors.visit_file(&parse(Path::new(file)));
+        found.extend(doors.found.into_iter().map(|what| format!("{file}: {what}")));
+    }
+    let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
+    let table: toml::Table = text.parse().unwrap();
+    let baseline = usize::try_from(table["parent_doors"].as_integer().unwrap()).unwrap();
+    assert_eq!(found.len(), baseline, "`parent_doors` in tests/core-baseline.toml is {baseline}, the code has {}:\n{}", found.len(), found.join("\n"));
 }

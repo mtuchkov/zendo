@@ -37,6 +37,9 @@ pub enum Msg {
     FilesListed { files: Vec<PathBuf>, named: Vec<PathBuf> },
     KeyAt { key: KeyEvent, act: Option<crate::keys::ChatAct>, take: bool },
     PickTemplate,
+    /// The draft that the state kept comes back: the text, the chips and the context
+    /// (CLAUDE-45).
+    Load(crate::setup::state::InputDraft),
     /// The slash commands of the agent; the suggestions follow them at the next `UpdateSlash`.
     Commands(Vec<crate::agent::Command>),
     /// The chip `old` gets a free label made from `base`: the name of a pasted image came
@@ -129,6 +132,7 @@ impl Composer {
             Msg::PickTemplate => self.pick_template(),
             Msg::UpdateSlash => self.update_slash(),
             Msg::Commands(list) => self.set_commands(list),
+            Msg::Load(draft) => *self = Composer::from_draft(&draft),
             Msg::RenameChip { old, base } => self.rename_chip(&old, &base),
             Msg::Scroll(by) => self.scroll_view(by),
             Msg::Commit => self.input_mut().commit(),

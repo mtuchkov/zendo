@@ -72,7 +72,7 @@ impl ChatPane {
     /// The inputs from the drafts of the state, at the start.
     pub fn load(&mut self, drafts: &BTreeMap<usize, InputDraft>) {
         for (n, d) in drafts.iter().filter(|(n, _)| **n < SESSIONS) {
-            self.sessions[*n].composer = Composer::from_draft(d);
+            self.sessions[*n].composer.update(ComposerMsg::Load(d.clone()));
             self.sessions[*n].composer.update(ComposerMsg::Commands(self.commands.clone()));
         }
         self.saved = self.drafts();

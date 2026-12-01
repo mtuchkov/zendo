@@ -59,7 +59,7 @@ pub fn next_wake(app: &App) -> Option<Instant> {
     let flash = app.status.ends_at().map(|at| at + MOMENT);
     let unsaved = app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty && w.autosaved != Some(app.docs.writer.last_edit());
     let autosave = unsaved.then(|| app.docs.writer.last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
-    let hold = app.agent.hold.and_then(|h| h.stopped).map(|at| at + crate::app::HOLD_AGAIN + MOMENT);
+    let hold = app.agent.hold.and_then(|h| h.stopped()).map(|at| at + crate::app::HOLD_AGAIN + MOMENT);
     let late = crate::app::info::agent_late_at(app);
     // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
     let hint = app.docs.files.view_hint_ends_at(now).map(|at| at + MOMENT);

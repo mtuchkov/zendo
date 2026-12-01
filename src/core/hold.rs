@@ -15,11 +15,11 @@ pub const CONTINUE: &str = "The last turn was stopped. Continue it.";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hold {
     /// The agent session.
-    pub n: usize,
+    n: usize,
     /// The last `ctrl-o`.
-    pub pressed: Instant,
+    pressed: Instant,
     /// When the user stopped the turn.
-    pub stopped: Option<Instant>,
+    stopped: Option<Instant>,
 }
 
 /// A message of the waiting view.
@@ -83,3 +83,20 @@ pub fn update(hold: &mut Option<Hold>, msg: Msg) -> Vec<Out> {
 #[cfg(test)]
 #[path = "hold_tests.rs"]
 mod tests;
+
+impl Hold {
+    /// The agent session of the hold.
+    pub fn n(&self) -> usize {
+        self.n
+    }
+
+    /// When the user pressed the key of the hold.
+    pub fn pressed(&self) -> Instant {
+        self.pressed
+    }
+
+    /// When the hold stopped the session.
+    pub fn stopped(&self) -> Option<Instant> {
+        self.stopped
+    }
+}

@@ -8,6 +8,9 @@ use std::path::{Path, PathBuf};
 
 use syn::visit::Visit;
 
+#[path = "core_source/paths.rs"]
+mod paths;
+
 /// The code that becomes the core.
 const CORE: [&str; 1] = ["src/core"];
 
@@ -276,27 +279,56 @@ fn neighbors() -> Vec<(String, usize)> {
     // A file in the folder of a component (`src/core/terms_io/terminals.rs`) is a part of it.
     let inner: Vec<(PathBuf, String)> = components.iter().flat_map(|c| if core.join(c).is_dir() { code(&[&format!("src/core/{c}")]) } else { Vec::new() }).collect();
     let owner = |path: &Path| path.strip_prefix(core).ok().and_then(|rest| rest.iter().next()).map(|first| Path::new(first).file_stem().unwrap().to_string_lossy().into_owned()).unwrap_or_default();
-    let files: Vec<(PathBuf, String)> = top.into_iter().chain(inner).collect();
-    let named = |me: &str, line: &str| {
-        let sibling = components.iter().filter(|other| *other != me && !other.starts_with(&format!("{me}_"))).any(|other| line.contains(&format!("crate::core::{other}::")));
-        sibling || line.contains("crate::app::") || line.contains("crate::core::app::") || line.contains("crate::core::agent::") || line.contains("crate::core::docs::")
+    let files: Vec<PathBuf> = top.into_iter().chain(inner).map(|(path, _)| path).filter(|path| components.contains(&owner(path))).collect();
+    // The aliases of `src/core/mod.rs` (`pub use editor::read as reader`) name their component.
+    let aliases = aliases();
+    let part = |name: &str| aliases.iter().find(|(alias, _)| alias == name).map_or(name.to_string(), |(_, of)| of.clone());
+    let named = |me: &str, path: &[String]| {
+        let (root, first) = (path.get(1).map(String::as_str), path.get(2).map(|name| part(name)));
+        match (root, first.as_deref()) {
+            (Some("app"), _) => true,
+            (Some("core"), Some(name)) => ["app", "agent", "docs", "jobs"].contains(&name) || (components.iter().any(|c| c == name) && name != me && !name.starts_with(&format!("{me}_"))),
+            _ => false,
+        }
     };
     files
         .iter()
-        .filter(|(path, _)| components.contains(&owner(path)))
-        .map(|(path, text)| (path.display().to_string(), text.lines().filter(|line| named(&owner(path), line)).count()))
+        .map(|path| {
+            let text = std::fs::read_to_string(path).unwrap();
+            let me = owner(path);
+            (path.display().to_string(), paths::named(&text, &paths::module_of(path)).iter().filter(|p| named(&me, p)).count())
+        })
         .filter(|(_, n)| *n > 0)
         .collect()
+}
+
+/// The aliases of `src/core/mod.rs`: the alias, and the component that it names.
+fn aliases() -> Vec<(String, String)> {
+    let text = std::fs::read_to_string("src/core/mod.rs").unwrap();
+    let alias = |line: &str| {
+        let rest = line.trim().strip_prefix("pub use ")?.strip_suffix(';')?;
+        let (path, name) = rest.split_once(" as ")?;
+        Some((name.to_string(), path.split("::").next()?.to_string()))
+    };
+    text.lines().filter_map(alias).collect()
 }
 
 // COMP-2, the acceptance test of components.md: a component names no type of its parent or of a
 // sibling. The lines that still do are the baseline (S12 of the plan).
 #[test]
 fn the_shared_types_name_no_component() {
-    // COMP-2: what every component uses knows none of them, and nothing of the root.
-    let shared = code(&["src/core"]).into_iter().filter(|(path, _)| path == Path::new("src/core/shared.rs")).collect::<Vec<_>>();
-    assert_eq!(shared.len(), 1, "src/core/shared.rs");
-    let named: Vec<&str> = shared[0].1.lines().filter(|line| line.contains("crate::app::") || line.contains("crate::core::")).collect();
+    // COMP-2: what every component uses knows none of them, and nothing of the root: the files
+    // of `src/core/shared.rs` and of its folder, with their `super` paths.
+    let mut files = vec![PathBuf::from("src/core/shared.rs")];
+    sources(Path::new("src/core/shared"), &mut files);
+    let named: Vec<String> = files
+        .iter()
+        .flat_map(|path| {
+            let text = std::fs::read_to_string(path).unwrap();
+            let found = paths::named(&text, &paths::module_of(path)).into_iter().filter(|p| p.get(1).is_some_and(|r| r == "app") || (p.get(1).is_some_and(|r| r == "core") && p.get(2).is_some_and(|c| c != "shared")));
+            found.map(|p| format!("{}: {}", path.display(), p.join("::"))).collect::<Vec<_>>()
+        })
+        .collect();
     assert!(named.is_empty(), "a shared type of the core names a part of the core: {named:#?}");
 }
 
