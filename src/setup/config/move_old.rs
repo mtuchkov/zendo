@@ -75,13 +75,16 @@ fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
             _ if torn(&name) => kept.push((name, "a line of it does not read".into())),
             _ if !plain(&name) => kept.push((name, "its name is no name of a file".into())),
             _ if deeper(&name) => kept.push((name, "it has a table under it".into())),
-            Ok(_) if table(b.start, end, &name) != read(&name) => kept.push((name, "the config writes it in more than one place".into())),
+            // As text: `nan` equals `nan`.
+            Ok(_) if table(b.start, end, &name).map(|v| v.to_string()) != read(&name).map(|v| v.to_string()) => kept.push((name, "the config writes it in more than one place".into())),
             Ok(vars) => old.push(Old { name, start: b.start, end, vars }),
             Err(e) => kept.push((name, e)),
         }
     }
-    // Two tables of one name, one with an escaped name: neither moves.
-    let (twice, once): (Vec<Old>, Vec<Old>) = old.into_iter().partition(|o| names.iter().flatten().filter(|n| **n == o.name).count() > 1);
+    // Two tables of one name, one with an escaped name, or of names that differ only in case, which
+    // are one file on a file system that ignores case, as on macOS: neither moves.
+    let same = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
+    let (twice, once): (Vec<Old>, Vec<Old>) = old.into_iter().partition(|o| names.iter().flatten().filter(|n| same(n, &o.name)).count() > 1);
     kept.extend(twice.into_iter().map(|o| (o.name, "the config writes it in more than one place".into())));
     let mut seen = std::collections::HashSet::new();
     kept.retain(|(n, _)| seen.insert(n.clone()));
@@ -139,7 +142,13 @@ pub fn move_profiles(config: &Path) -> Moved {
     let (old, mut kept) = old_tables(&lines);
     let mut gone = vec![Line::Keep; lines.len()];
     let mut moved = Vec::new();
+    let byte_lines: Vec<&[u8]> = bytes.split(|&b| b == b'\n').collect();
     for o in old {
+        // A byte that is not UTF-8 would change in the profile file.
+        if byte_lines[o.start..o.end].iter().any(|l| std::str::from_utf8(l).is_err()) {
+            kept.push((o.name, "a line of it is not UTF-8".into()));
+            continue;
+        }
         let file = profile_file(config, &o.name);
         let write = with_env(&text_of(&file), &o.vars).and_then(|t| {
             std::fs::create_dir_all(file.parent().unwrap_or(Path::new("."))).and_then(|_| crate::atomic::write(&file, t)).map_err(|e| format!("cannot write {}: {e}", file.display()))

@@ -154,3 +154,23 @@ fn a_profile_with_a_table_under_it_says_so() {
     let m = move_profiles(&config);
     assert_eq!(m.kept, [("a".to_string(), "it has a table under it".to_string())]);
 }
+
+// PROFILE-18: two profiles whose names differ only in case can be one file on a file system that
+// ignores case, as on macOS: both stay. A table with a byte that is not UTF-8 stays, because the
+// move would change the byte. A table with `nan` moves.
+#[test]
+fn a_table_that_cannot_move_as_it_is_on_every_system_stays() {
+    let text = "[profiles.Work]\nA = \"1\"\n[profiles.work]\nA = \"2\"\n";
+    let config = files("case", text, &[]);
+    let m = move_profiles(&config);
+    assert_eq!((m.moved.len(), m.kept.len()), (0, 2), "{m:?}");
+    assert_eq!(read(&config), text);
+    let config = files("bytes", "", &[]);
+    let bytes = b"[profiles.work]\nA = \"caf\xe9\"\n".to_vec();
+    std::fs::write(&config, &bytes).unwrap();
+    let m = move_profiles(&config);
+    assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{m:?}");
+    assert_eq!(std::fs::read(&config).unwrap(), bytes);
+    let config = files("nan", "[profiles.work]\nA = nan\n", &[]);
+    assert_eq!(move_profiles(&config).moved, ["work"]);
+}
