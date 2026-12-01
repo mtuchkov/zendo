@@ -5,7 +5,7 @@ revision: "4"
 date: "2026-11-20"
 parent: "zendo.md"
 prev: "envrc.md"
-next: "trust.md"
+next: "profile-notes.md"
 level: "the profiles of the agent environment: their tables, their selection by flag or by folder, and the threads that they own"
 note: "Draft from the decisions of the user on 2026-11-19 in chat. Approved by the user on 2026-11-20. Revision 2: each profile keeps threads of its own in place of the refusal of PROFILE-4 (the user, 2026-11-20). Revision 3: PROFILE-8, the name of the profile in the top line (the user, 2026-11-20). Revision 4, after the code review of 2026-11-20: the commands that check the machine go on without a profile that is not there (PROFILE-3; the user, 2026-11-20); PROFILE-9 and PROFILE-10 are fixes of the agent. The user approved revision 4 on 2026-11-20 in chat."
 ---
@@ -37,7 +37,8 @@ repository.
 
 The config holds variables for the agents only in profiles. A variable is a text, a number, `true`
 or `false`. `--agent` selects the kind of the agent (Claude or Codex); the profile selects the
-variables, and the two are independent.
+variables, and the two are independent. A profile can hold a notes repo too: see
+[The notes repo of a profile](profile-notes.md).
 
 **On the screen.** The name of the profile stands at the left end of the top line, before the
 branch and the path: a badge in the blue of the theme, as the name of the pane in the status bar.

@@ -35,6 +35,7 @@ part of zendo.
 | [Agent environment](agent-env.md)            | The environment of the agents: its sources, `.envrc`, worktrees |
 | [The `.envrc` file](envrc.md)                | The lines of `.envrc` that zendo takes, without a run           |
 | [Agent profiles](agent-profiles.md)          | `--profile`, `[profile_dirs]`, the profile of a thread         |
+| [The notes repo of a profile](profile-notes.md) | `[profiles.<name>.notes]`: a notes repo for each profile |
 | [Trusted folders](trust.md)                  | The question before zendo uses a repository, `trusted_dirs`     |
 | [Records of the trust](trust-records.md)     | Whose trust a record is, and what zendo says when it finds one  |
 | [Questions of the agent](questions.md)       | Which tool calls zendo allows, the quick action in the chat, a command in a terminal |
