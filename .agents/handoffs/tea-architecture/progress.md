@@ -1554,3 +1554,13 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   In this branch; pairs from git at least, plus what zendo knows; OS moves that neither sees may
   stay unpaired. Planned as W1, after S12 and before S13. S12 step 5: `model_changers` 129 → 72
   → 59 (visibility of the component for the changers that only the component calls).
+- 2026-12-01 S12 step 5: `component_neighbors` 0 (models in their components: editor, chat_input,
+  terms_io with `choice` (alias `core::terms`), transcript, board_link; `core::shared`).
+  MODEL-3 check `only_update_changes_the_model` (tests/core_update.rs): `model_changers`
+  129 → 8. Done: visibility of the component for internal changers; private fields with
+  read methods (status, picker, tips, attention, reviews, background, board, terminals);
+  messages for the root's changes (ComposerMsg::Commands/RenameChip/PutBack,
+  terms_io::Msg::CheckQuit, news in tests); question numbers in the transcript; config of
+  attention/tips/terminals at the start. Left (8): the program, shell and home of the
+  terminals, `threads.entry` and the board fuse count (test setup, S13a); the float swap and the
+  view fit of `fit.rs` (LAYOUT-3 corrections before the draw).

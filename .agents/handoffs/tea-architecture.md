@@ -305,16 +305,9 @@ The plan has the tasks. Notes from the work so far:
   jobs (recaps, reviews, meta), library (`FilesMsg`, out `Effect`), tree (`TreeMsg`), find
   (`FindMsg`), editor (write mode, the float, the history), reader (read view), work (delta,
   visit), writes, logs. `fit` keeps the direct correction calls before the draw (LAYOUT-3).
-  Reviews: parts 4–12 and the merge of main (2026-12-01) completed. S12 steps 1 to 3 are done:
-  the root is free functions (`app_methods` 0); the commands of a step live in `Commands`
-  (src/core/app/commands.rs), also the clipboard text (`Commands.clip`), not in the model
-  (`the_model_holds_no_command`; `BoardLink.asks` stays by design: the journal takes one
-  command at a time); the driver has no `DerefMut`: the tests send messages
-  (`src/runtime/driver_msgs.rs`), take steps, or write the world of a test with
-  `Driver::arrange` (`test_arrange` in tests/core-baseline.toml counts them and only goes
-  down). Next: step 4, `App::default()` and `impl Default for At`; step 5,
-  `component_neighbors` 0 and `only_update_changes_the_model`. Then S13 (the aliases, the
-  critic review of the stage).
+  Reviews: parts 4–13 and the merge of main completed. S12 steps 1 to 5 done (step 5 with 8
+  changers left: see the journal). Next: W1 (kinds of change in the worktree changed view, the
+  user's request), then S13a (test setup) and S13 (aliases, stage review).
   The keymap lacks `options.*` (ASK-8), `chat.agent_mode`, `chat.take_suggestion`,
   `chat.steer_now`.
 - **Disk.** The `target` folder of the main checkout grows to about 550 GB in a day of this work
