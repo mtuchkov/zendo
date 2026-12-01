@@ -1337,3 +1337,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   old code moved the editor back, which held the old name already). The column test names NOTE-32.
 - 2026-12-02 The review of stage 5 part 9 is completed (review-2026-12-02-tea-stage5-part9.md):
   S11-1..4, 6..8, 10 fixed, S11-5 no change needed, S11-9 skipped. Part 10 waits for its re-check.
+- 2026-12-02 Third re-check of part 10 (at 9f5c84d): S11-28 fixed; S11-21 rejected for the undo
+  of a refused move that renamed the writes (`editors: true`, b6e6642), which ff3efd2 had already
+  changed to `editors: false`. Now also: `docs::Msg::Moved` moves the library by
+  `FilesMsg::Moved`; test `a_refused_move_leaves_the_writes_of_the_target` (the experiment of the
+  critic; it also fails when `move_file` moves the editors before the answer).

@@ -164,7 +164,7 @@ impl Docs {
             Msg::Write { path, body, at } => vec![self.write(path, body, at)],
             Msg::Outside { path, disk, at } => self.outside(path, disk, at).into_iter().collect(),
             Msg::Moved { old, new, editors } => {
-                self.files.moved(&old, &new);
+                self.files.update(crate::app::FilesMsg::Moved { old: old.clone(), new: new.clone() });
                 self.follow(old, new, editors);
                 vec![]
             }

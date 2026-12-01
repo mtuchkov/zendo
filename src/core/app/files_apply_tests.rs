@@ -101,3 +101,21 @@ fn a_refused_move_goes_back() {
     let flash = app.status.flash.as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
     assert!(flash.contains("disk full"), "{flash}");
 }
+
+// FILES-13: a move waits for the runtime: until it answers, the editors and the writes keep the
+// old name; a refused move onto a file that is there leaves the writes of that file as they are.
+#[test]
+fn a_refused_move_leaves_the_writes_of_the_target() {
+    let mut app = App::default();
+    app.cfg.root = PathBuf::from("/r");
+    let (old, new) = (PathBuf::from("/r/docs/notes/2026-11-20-a.md"), PathBuf::from("/r/docs/notes/2026-11-20-b.md"));
+    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: "a".into(), path: old.clone() }));
+    app.write_doc(new.clone(), "# B\n".into());
+    app.write_doc(old.clone(), "# A\n".into());
+    app.move_file(&old, &new);
+    assert_eq!(app.docs.writer.path(), Some(&old), "the editor waits for the answer of the move");
+    assert!(app.docs.writes.waits(&old), "the write of the old name waits under it");
+    app.file_done(FileOp::Move { old: old.clone(), target: new.clone(), done: None }, Err(Refusal::Exists));
+    assert!(app.docs.writes.waits(&new) && app.docs.writes.waits(&old), "each write keeps its file");
+    assert_eq!(app.docs.writer.path(), Some(&old));
+}
