@@ -23,3 +23,7 @@ component_neighbors = 0
 # message makes yet, such as a mock program or a saved session (MODEL-3). Stage 5, S12 step 3; a
 # write goes when a message or the config of the test gives it.
 test_arrange = 126
+
+# Functions with any `pub` that get a `&mut` to the model of a component, other than its
+# `update`, and fields of a model that are not private (MODEL-3). Stage 5, S12 step 5.
+model_changers = 129
