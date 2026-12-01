@@ -1322,3 +1322,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   children tell nothing for a move. Tests: `the_cursor_keeps_its_column_through_a_short_row`
   (catches the `want_x` mutation), the state file keeps the picked view, `esc` restores a focus
   that changed while find was open, `the_name_filter_closes_by_its_message`.
+- 2026-12-02 Re-check of part 10: S11-20, 22, 23, 25, 26, 27 fixed, S11-24 no change needed,
+  S11-29 skipped (the user decides); S11-21 and S11-28 rejected. Now: the move paths send
+  `docs::Msg::Moved` (b6e6642); `Docs::write`, `outside` and `keep_log` change the children only
+  by their `update` (`WritesMsg::Ask`/`Outside`, `FilesMsg::HasText`, `editor::Msg::History`,
+  `logs_update`); the docs test names no WRITE-13; tests `a_moved_file_takes_its_waiting_writes`,
+  `a_change_outside_reaches_the_editor`, `the_date_of_today_reaches_the_library`,
+  `write_mode_starts_with_no_save`; the doc comments of `waits` and `Docs::moved` are back; the
+  save moves the body into the last message.

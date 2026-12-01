@@ -15,7 +15,7 @@ fn load(d: &mut Docs) -> crate::app::Ticket {
     asks.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load")
 }
 
-// COMP-7, TICKET-1, WRITE-13: the group tells the library which documents wait for a write, so a
+// COMP-7, TICKET-1: the group tells the library which documents wait for a write, so a
 // load keeps the text of the model for them; an older load changes nothing.
 #[test]
 fn a_load_keeps_the_text_that_waits_for_its_write() {
@@ -30,4 +30,37 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
     assert!(old.is_empty(), "an older load");
     d.update(Msg::Files(FilesMsg::Loaded { ticket: second, notes: vec![note("/r/docs/notes/a.md", "disk")], gone: vec![], waiting: vec![] }));
     assert_eq!(d.files.notes()[0].body, "mine", "the write of the model waits");
+}
+
+// COMP-7, FILES-13: a file that moved takes its writes that wait with it.
+#[test]
+fn a_moved_file_takes_its_waiting_writes() {
+    let mut d = Docs::default();
+    let (old, new) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"));
+    d.update(Msg::Write { path: old.clone(), body: "mine".into(), at: chrono::Local::now() });
+    d.update(Msg::Moved { old: old.clone(), new: new.clone(), editors: true });
+    assert!(d.writes.waits(&new) && !d.writes.waits(&old));
+}
+
+// COMP-7, UNDO-13, WRITE-12: a change outside while a write waits merges, and the editor that
+// writes the document takes the merged text.
+#[test]
+fn a_change_outside_reaches_the_editor() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::StartOn { text: "one\nmine".into(), path: path.clone() });
+    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::Mode(crate::app::Mode::Write));
+    d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now() });
+    let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\none".into(), at: chrono::Local::now() });
+    assert!(matches!(&out[..], [Out::Write { .. }]), "{out:?}");
+    assert!(d.writer.editor().text().contains("theirs"), "{}", d.writer.editor().text());
+}
+
+// COMP-5: the date of today reaches the library, for the notes of today.
+#[test]
+fn the_date_of_today_reaches_the_library() {
+    let mut d = Docs::default();
+    let day = chrono::NaiveDate::from_ymd_opt(2030, 1, 2).expect("a date");
+    d.update(Msg::Files(FilesMsg::Today(day)));
+    assert_eq!(d.files.today, day);
 }

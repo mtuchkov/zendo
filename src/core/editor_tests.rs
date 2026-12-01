@@ -76,3 +76,13 @@ fn a_new_title_keeps_the_cursor_on_its_char() {
     update(&mut w, Msg::Line { row: 2, text: "ONE".into() });
     assert!(w.editor().dirty && w.editor().lines[2] == "ONE");
 }
+
+// COMP-4: write mode on a document starts with no save of this run.
+#[test]
+fn write_mode_starts_with_no_save() {
+    let mut w = writer("text");
+    update(&mut w, Msg::Saved { path: "/r/a.md".into(), at: chrono::Local::now() });
+    assert!(w.saved_at().is_some());
+    update(&mut w, Msg::NotSaved);
+    assert!(w.saved_at().is_none());
+}

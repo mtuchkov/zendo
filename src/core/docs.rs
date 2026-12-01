@@ -87,9 +87,6 @@ pub enum Out {
 }
 
 impl Docs {
-    /// A file that moved: an editor that holds the document follows it, so its next save goes
-    /// there; a write that waits and the visit follow it too. A save that the model asked for
-    /// before this answer the runtime gave to the file under its new name already (FILES-13).
     /// The newest load came: each editor that writes a document takes its change, the float and
     /// the note pane behind it (WRITE-12), but where a write waits.
     fn loaded(&mut self, effect: crate::app::Effect) -> crate::app::Effect {
@@ -105,20 +102,37 @@ impl Docs {
 
     /// The write starts in the writes and in the library.
     fn write(&mut self, path: std::path::PathBuf, body: String, at: chrono::DateTime<chrono::Local>) -> Out {
-        let known = self.files.text_of(&path);
-        let base = self.writes.ask(&path, body.trim_end_matches('\n'), known.as_deref());
-        self.files.has_text(path.clone(), &body, at);
+        use crate::app::{WritesMsg, WritesOut};
+        let (known, text) = (self.files.text_of(&path), body.trim_end_matches('\n').to_string());
+        let outs = self.writes.update(WritesMsg::Ask { path: path.clone(), text, known });
+        let base = outs.into_iter().find_map(|o| if let WritesOut::Base(b) = o { Some(b) } else { None }).expect("a write gives its base");
+        self.files.update(crate::app::FilesMsg::HasText { path: path.clone(), body: body.clone(), at });
         Out::Write { path, body, base }
     }
 
     fn outside(&mut self, path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local>) -> Option<Out> {
-        let merged = self.writes.outside(&path, &disk)?;
+        use crate::app::{WritesMsg, WritesOut};
+        let outs = self.writes.update(WritesMsg::Outside { path: path.clone(), disk: disk.clone() });
+        let merged = outs.into_iter().find_map(|o| if let WritesOut::Merged(m) = o { Some(m) } else { None })?;
         crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path: path.clone(), text: merged.clone() });
         let body = format!("{merged}\n");
-        self.files.has_text(path.clone(), &body, at);
+        self.files.update(crate::app::FilesMsg::HasText { path: path.clone(), body: body.clone(), at });
         Some(Out::Write { path, body, base: Some(disk) })
     }
 
+    /// The history of the editor goes to the store of the histories.
+    fn keep_log(&mut self, rel: String, at: chrono::DateTime<chrono::Local>) -> Vec<Out> {
+        let outs = crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::History);
+        let Some((log, text)) = outs.into_iter().find_map(|o| if let crate::core::editor::Out::History { log, text } = o { Some((log, text)) } else { None }) else {
+            return vec![];
+        };
+        crate::app::logs_update(&mut self.logs, crate::app::LogsMsg::Put { rel, log, text, at });
+        vec![Out::Logs]
+    }
+
+    /// A file that moved: an editor that holds the document follows it, so its next save goes
+    /// there; a write that waits and the visit follow it too. A save that the model asked for
+    /// before this answer the runtime gave to the file under its new name already (FILES-13).
     fn moved(&mut self, effect: crate::app::Effect) -> crate::app::Effect {
         if let crate::app::Effect::Moved { old, target, .. } = &effect {
             self.follow(old.clone(), target.clone(), true);
@@ -154,11 +168,7 @@ impl Docs {
                 self.follow(old, new, editors);
                 vec![]
             }
-            Msg::KeepLog { rel, at } => {
-                let (log, text) = self.writer.editor_mut().history();
-                crate::app::logs_update(&mut self.logs, crate::app::LogsMsg::Put { rel, log, text, at });
-                vec![Out::Logs]
-            }
+            Msg::KeepLog { rel, at } => self.keep_log(rel, at),
             Msg::Files(msg) => {
                 let effects = self.files.update(msg);
                 effects.into_iter().map(|e| self.moved(e)).map(Out::Files).collect()

@@ -95,7 +95,7 @@ impl App {
         // The document of the editor is the open one; the note of a float is not, and the open
         // document of the screen behind stays.
         if self.docs.writer.float().is_none() {
-            self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Saved { path, body: body.clone(), at: self.now.local }));
+            self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Saved { path, body, at: self.now.local }));
         }
         self.mark_edited();
     }
