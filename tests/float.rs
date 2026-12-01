@@ -211,7 +211,7 @@ async fn the_float_leaves_the_focus_of_the_screen_behind() {
     a.on_paste("pasted".to_string());
     assert_eq!(a.focus, Focus::Claude, "the focus of the screen behind stays");
     assert!(a.docs.writer.editor().text().contains("Typedpasted"), "{:?}", a.docs.writer.editor().text());
-    assert_eq!(a.key_pane(), zendo::keys::Pane::Write, "the keys of write mode in the float");
+    assert_eq!(zendo::app::input::key_pane(&a), zendo::keys::Pane::Write, "the keys of write mode in the float");
     key(&mut a, KeyCode::Esc);
     assert_eq!((a.docs.writer.float().is_none(), a.focus), (true, Focus::Claude));
     let _ = std::fs::remove_dir_all(&root);

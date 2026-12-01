@@ -63,7 +63,7 @@ pub(crate) fn key_float(app: &mut App, k: KeyEvent) {
     let global = app.keys.get::<crate::keys::GlobalAct>(&k);
     if global == Some(GlobalAct::Help) {
         app.did(Pane::Global, "help");
-        return app.open_help(Pane::Write);
+        return crate::app::input::open_help(app, Pane::Write);
     }
     if crate::app::date_keys::date_key(app, Pane::Write, &k) || app.selection_key(Pane::Write, &k) {
         return;
@@ -78,11 +78,11 @@ pub(crate) fn key_float(app: &mut App, k: KeyEvent) {
         (Some(_), _) | (None, None) => crate::app::write::key_write(app, k, local),
         (None, Some(GlobalAct::Quit)) => {
             close_float(app);
-            app.global_key(GlobalAct::Quit, Pane::Write);
+            crate::app::input::global_key(app, GlobalAct::Quit, Pane::Write);
         }
         // The global keys that open no pane and move no focus work (KEYMAP-3, FLOAT-10).
         (None, Some(a @ (GlobalAct::Wider | GlobalAct::Narrower | GlobalAct::Music))) => {
-            app.global_key(a, Pane::Write);
+            crate::app::input::global_key(app, a, Pane::Write);
         }
         (None, Some(_)) => {}
     }

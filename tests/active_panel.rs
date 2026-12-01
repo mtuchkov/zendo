@@ -73,7 +73,7 @@ async fn a_paste_goes_only_to_the_active_panel() {
     a.open_file(root.join(A));
     a.start_write(false);
     a.open_find();
-    a.open_help(zendo::keys::Pane::Global);
+    zendo::app::input::open_help(&mut a, zendo::keys::Pane::Global);
     a.on_paste("PASTED".to_string());
     assert!(!a.docs.writer.editor().text().contains("PASTED") && a.docs.files.find().query.text().is_empty(), "nothing took the paste");
     key(&mut a, KeyCode::Esc);
@@ -104,7 +104,7 @@ fn places() -> Vec<Place> {
         }),
         ("the tips", |a, _| a.tips.open = true),
         ("the music question", |a, _| a.music.asking = true),
-        ("the help", |a, _| a.open_help(zendo::keys::Pane::Read)),
+        ("the help", |a, _| zendo::app::input::open_help(a, zendo::keys::Pane::Read)),
         ("the find panel", |a, _| a.open_find()),
         ("a file question", |a, _| a.docs.files.ask(zendo::app::FilePrompt::Rename(A.into(), Default::default()))),
         ("the theme picker", |a, root| {

@@ -104,7 +104,7 @@ fn fit_screen(app: &mut App) {
     // The focus stays on a pane that is on the screen; the panes can depend on the focus.
     let visible: Vec<Focus> = crate::ui::layout(app).panes().iter().map(|(pane, _)| *pane).collect();
     if !visible.is_empty() {
-        app.keep_focus_in(&visible);
+        crate::app::input::keep_focus_in(app, &visible);
     }
     let lay = crate::ui::layout(app);
     // The terminals have the size of their areas (TERM-40), once the size of the screen is

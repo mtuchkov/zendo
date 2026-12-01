@@ -74,7 +74,7 @@ pub(crate) fn key_pane_terminal(app: &mut App, n: usize, k: KeyEvent) {
         return;
     }
     match app.keys.get::<crate::keys::GlobalAct>(&k) {
-        Some(a) if count::session_action(a) => drop(app.global_key(a, Pane::Chat)),
+        Some(a) if count::session_action(a) => drop(crate::app::input::global_key(app, a, Pane::Chat)),
         _ => {
             let app_cursor = app.agent.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
             crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: crate::session::keys::encode(&k, app_cursor) }));

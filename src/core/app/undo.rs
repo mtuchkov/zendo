@@ -16,7 +16,7 @@ impl App {
         if crate::app::background::background_msg(self, crate::core::background::Msg::Answer { ok, esc, at: self.now.instant }) {
             return;
         }
-        self.key_in(k);
+        crate::app::input::key_in(self, k);
         self.commit_edits();
     }
 

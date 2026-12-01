@@ -59,7 +59,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Notes => crate::app::modes::open_notes(app),
         ReadAct::Chat => app.toggle_chat(),
         ReadAct::Theme => crate::app::modes::picker_msg(app, crate::core::picker::Msg::Open),
-        ReadAct::Help => app.open_help(crate::keys::Pane::Read),
+        ReadAct::Help => crate::app::input::open_help(app, crate::keys::Pane::Read),
         ReadAct::Delta => app.toggle_delta(),
         ReadAct::Tree => app.toggle_tree(),
         ReadAct::Upgrade => crate::app::upgrade::version_msg(app, crate::core::version::Msg::Upgrade),

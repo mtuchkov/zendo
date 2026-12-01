@@ -17,7 +17,7 @@ pub(crate) fn key_delta(app: &mut App, act: Option<DeltaAct>) {
             crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Close));
             app.focus = Focus::Note;
         }
-        Some(DeltaAct::Base) => app.switch_base(),
+        Some(DeltaAct::Base) => crate::app::input::switch_base(app),
         Some(DeltaAct::Ask) => app.ask_about_delta(),
         Some(DeltaAct::Recap) => crate::agent::work::recap::recap_now(app),
         Some(DeltaAct::Write) if app.docs.writer.mode() == Mode::Read => app.start_write(false),

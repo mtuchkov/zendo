@@ -1439,3 +1439,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 S12 step 1: the methods of `fonts.rs` are free functions (`click_font_list`,
   `font_set`, `fonts_seen`, `key_font_list`, `look_at_fonts`, `open_font_list`, `set_font`);
   `app_methods` 173.
+- 2026-12-02 S12 step 1: the methods of `input.rs` are free functions (`global_key`,
+  `keep_focus_in`, `key_in`, `key_pane`, `next_pane`, `open_help`, `switch_base`); `app_methods`
+  166.

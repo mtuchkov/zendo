@@ -90,7 +90,7 @@ fn field_now(app: &App) -> Option<FieldOf> {
     match super::overlays::active(app) {
         Panel::Overlay(Overlay::FilePrompt) => Some(FieldOf::Prompt),
         Panel::Overlay(Overlay::Find) => Some(FieldOf::Find),
-        Panel::Pane(_) if app.docs.files.filtering() && app.key_pane() == crate::keys::Pane::Tree => Some(FieldOf::Filter),
+        Panel::Pane(_) if app.docs.files.filtering() && crate::app::input::key_pane(app) == crate::keys::Pane::Tree => Some(FieldOf::Filter),
         _ => None,
     }
 }

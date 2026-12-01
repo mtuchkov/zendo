@@ -49,7 +49,7 @@ pub(crate) fn tab(app: &mut App, pane: Pane) {
         return show_transcript(app, pane == Pane::Chat);
     }
     crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
-    app.next_pane();
+    crate::app::input::next_pane(app);
     if app.focus != Focus::Claude {
         return;
     }

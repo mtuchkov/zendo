@@ -41,7 +41,7 @@ pub mod hold;
 mod held;
 mod file_prompt;
 pub(crate) mod info;
-mod input;
+pub mod input;
 pub mod modes;
 pub(crate) mod mouse;
 pub(crate) mod music;

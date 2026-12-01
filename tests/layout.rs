@@ -46,7 +46,7 @@ async fn update_and_view_have_the_same_sizes() {
         // The panes stand side by side on the screen, with no gap and no overlap.
         assert!(shown.windows(2).all(|pair| pair[0].1.right() == pair[1].1.x), "{shown:?}");
         assert!(shown.last().is_some_and(|(_, rect)| rect.right() <= width), "{shown:?}");
-        a.open_help(zendo::keys::Pane::Read);
+        zendo::app::input::open_help(&mut a, zendo::keys::Pane::Read);
         a.send(Msg::Tick);
         assert_eq!(shown, panes(a.core()), "the help does not move the panes under it");
         a.overlays.close(zendo::app::overlays::Overlay::Help);

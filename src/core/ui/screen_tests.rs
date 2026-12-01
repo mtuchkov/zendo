@@ -24,7 +24,7 @@ fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
     assert!(layout(&app).layers.is_empty(), "no overlay, no layer");
     app.tips.open = true;
     crate::app::step::update(&mut app, Msg::Tick, At::default());
-    app.open_help(crate::keys::Pane::Read);
+    crate::app::input::open_help(&mut app, crate::keys::Pane::Read);
     let lay = layout(&app);
     assert_eq!(overlays(&lay), [Overlay::Tips, Overlay::Help]);
     for layer in &lay.layers {
@@ -44,6 +44,6 @@ fn an_overlay_does_not_change_the_geometry_under_it() {
     let lay = layout(&app);
     assert_eq!(overlays(&lay), [Overlay::Find]);
     assert_eq!(lay.panes(), &panes[..], "the find panel does not move the panes");
-    app.open_help(crate::keys::Pane::Global);
+    crate::app::input::open_help(&mut app, crate::keys::Pane::Global);
     assert_eq!(layout(&app).panes(), &panes[..], "nor does the help over it");
 }

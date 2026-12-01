@@ -2,74 +2,72 @@
 use super::*;
 use crate::keys::GlobalAct;
 
-impl App {
-    pub fn switch_base(&mut self) {
-        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Work(crate::app::WorkMsg::SwitchBase));
-    }
+pub fn switch_base(app: &mut App) {
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::SwitchBase));
+}
 
-    /// The draw: the focus stays on a pane that is on the screen, left to right in `panes`.
-    pub(crate) fn keep_focus_in(&mut self, panes: &[Focus]) {
-        if !panes.contains(&self.focus) {
-            self.focus = panes[0];
-        }
+/// The draw: the focus stays on a pane that is on the screen, left to right in `panes`.
+pub(crate) fn keep_focus_in(app: &mut App, panes: &[Focus]) {
+    if !panes.contains(&app.focus) {
+        app.focus = panes[0];
     }
+}
 
-    /// Tab: the next pane on screen.
-    pub(crate) fn next_pane(&mut self) {
-        let visible = self.visible();
-        if visible.len() < 2 {
-            return;
-        }
-        let i = visible.iter().position(|f| *f == self.focus).unwrap_or(0);
-        self.focus = visible[(i + 1) % visible.len()];
+/// Tab: the next pane on screen.
+pub(crate) fn next_pane(app: &mut App) {
+    let visible = app.visible();
+    if visible.len() < 2 {
+        return;
     }
+    let i = visible.iter().position(|f| *f == app.focus).unwrap_or(0);
+    app.focus = visible[(i + 1) % visible.len()];
+}
 
-    /// A key, before the commit of the changes of the editors (`undo.rs`). The active panel takes
-    /// it: the top overlay, else the screen of the panes (ACTIVE-1, OVERLAY-2, KEYMAP-2).
-    pub(super) fn key_in(&mut self, k: KeyEvent) {
-        if key_comes(self, &k) {
-            return;
-        }
-        match overlays::active(self) {
-            overlays::Panel::Overlay(top) => key_overlay(self, top, k),
-            overlays::Panel::Pane(_) => key_screen(self, k),
-        }
+/// A key, before the commit of the changes of the editors (`undo.rs`). The active panel takes
+/// it: the top overlay, else the screen of the panes (ACTIVE-1, OVERLAY-2, KEYMAP-2).
+pub(super) fn key_in(app: &mut App, k: KeyEvent) {
+    if key_comes(app, &k) {
+        return;
     }
-
-    /// A key of no pane: quit, the tree, the text width, help, the next pane, the pane edges. True
-    /// when it did something; then the action counts (USAGE-1).
-    pub(super) fn global_key(&mut self, act: GlobalAct, pane: crate::keys::Pane) -> bool {
-        let ran = run_global(self, act, pane);
-        if ran {
-            self.did(crate::keys::Pane::Global, act.name());
-        }
-        ran
+    match overlays::active(app) {
+        overlays::Panel::Overlay(top) => key_overlay(app, top, k),
+        overlays::Panel::Pane(_) => key_screen(app, k),
     }
+}
 
-    pub fn open_help(&mut self, pane: crate::keys::Pane) {
-        self.key_help.update(crate::core::help::Msg::Show(pane));
-        self.overlays.open(Overlay::Help);
+/// A key of no pane: quit, the tree, the text width, help, the next pane, the pane edges. True
+/// when it did something; then the action counts (USAGE-1).
+pub(super) fn global_key(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
+    let ran = run_global(app, act, pane);
+    if ran {
+        app.did(crate::keys::Pane::Global, act.name());
     }
+    ran
+}
 
-    /// The pane that gets the keys.
-    pub fn key_pane(&self) -> crate::keys::Pane {
-        use crate::keys::Pane;
-        // The float is an editor in write mode over the panes (ACTIVE-2).
-        if self.docs.writer.float().is_some() {
-            Pane::Write
-        } else if self.agent.view.shown() && self.focus == Focus::Claude && self.agent.view.transcript().on() {
-            Pane::Transcript
-        } else if self.agent.view.shown() && self.focus == Focus::Claude {
-            Pane::Chat
-        } else if self.docs.work.delta_open() && self.focus == Focus::Delta {
-            Pane::Delta
-        } else if self.state.tree && self.focus == Focus::Tree {
-            Pane::Tree
-        } else if self.docs.writer.mode() == Mode::Write {
-            Pane::Write
-        } else {
-            Pane::Read
-        }
+pub fn open_help(app: &mut App, pane: crate::keys::Pane) {
+    app.key_help.update(crate::core::help::Msg::Show(pane));
+    app.overlays.open(Overlay::Help);
+}
+
+/// The pane that gets the keys.
+pub fn key_pane(app: &App) -> crate::keys::Pane {
+    use crate::keys::Pane;
+    // The float is an editor in write mode over the panes (ACTIVE-2).
+    if app.docs.writer.float().is_some() {
+        Pane::Write
+    } else if app.agent.view.shown() && app.focus == Focus::Claude && app.agent.view.transcript().on() {
+        Pane::Transcript
+    } else if app.agent.view.shown() && app.focus == Focus::Claude {
+        Pane::Chat
+    } else if app.docs.work.delta_open() && app.focus == Focus::Delta {
+        Pane::Delta
+    } else if app.state.tree && app.focus == Focus::Tree {
+        Pane::Tree
+    } else if app.docs.writer.mode() == Mode::Write {
+        Pane::Write
+    } else {
+        Pane::Read
     }
 }
 
@@ -101,13 +99,13 @@ fn key_question(app: &mut App, top: Overlay, k: KeyEvent) {
     use crate::keys::Pane;
     let opens = |act: GlobalAct| matches!(act, GlobalAct::NewNote | GlobalAct::Music) || act == GlobalAct::Find && !app.overlays.has(Overlay::Find);
     if let Some(act) = global_of(app, &k).filter(|act| opens(*act)) {
-        app.global_key(act, Pane::Global);
+        global_key(app, act, Pane::Global);
         return;
     }
     let global = app.keys.get::<GlobalAct>(&k);
     if global == Some(GlobalAct::Help) {
         app.did(Pane::Global, "help");
-        return app.open_help(help_pane_now(app));
+        return open_help(app, help_pane_now(app));
     }
     match top {
         Overlay::WorktreeConfirm => app.key_confirm(k),
@@ -142,7 +140,7 @@ fn global_over(app: &mut App, top: Overlay, k: &KeyEvent) -> bool {
         }
     }
     let pane = help_pane_now(app);
-    app.global_key(act, pane)
+    global_key(app, act, pane)
 }
 
 /// What any key ends: `m` or `u` held in read mode, a run of `alt-o` or `tab`, a mouse
@@ -170,7 +168,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
     // The float and find open over every pane and view, also a session on the full screen
     // (FLOAT-14, FIND-15).
     if let Some(act @ (GlobalAct::NewNote | GlobalAct::Music | GlobalAct::Find)) = global_of(app, &k) {
-        app.global_key(act, Pane::Global);
+        global_key(app, act, Pane::Global);
         return;
     }
     match (app.agent.cli.view, crate::app::terminal::pane_terminal(app)) {
@@ -182,13 +180,13 @@ fn key_screen(app: &mut App, k: KeyEvent) {
     // f1 shows the keys of the pane or the mode, from everywhere.
     if app.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Help) {
         app.did(Pane::Global, "help");
-        return app.open_help(help_pane_now(app));
+        return open_help(app, help_pane_now(app));
     }
     if app.picker.open {
         // KEYMAP-3: a global key with ctrl or alt that the theme picker does not take.
         let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
         if let Some(act) = global_of(app, &k).filter(|_| modified && app.keys.act(Pane::Theme, &k).is_none()) {
-            app.global_key(act, Pane::Global);
+            global_key(app, act, Pane::Global);
             return;
         }
         if app.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Quit) {
@@ -198,18 +196,18 @@ fn key_screen(app: &mut App, k: KeyEvent) {
         }
         return super::modes::key_theme(app, k);
     }
-    if app.composer().at().is_some() && app.key_pane() == Pane::Chat && crate::app::at_keys::key_at(app, k) {
+    if app.composer().at().is_some() && key_pane(app) == Pane::Chat && crate::app::at_keys::key_at(app, k) {
         return;
     }
     let (chat, take) = (app.keys.get_or_plain(&k, |a: &crate::keys::ChatAct| matches!(a, crate::keys::ChatAct::Up | crate::keys::ChatAct::Down)), app.keys.get(&k) == Some(GlobalAct::NextPane));
-    let slash = app.composer().slash().open && app.key_pane() == Pane::Chat;
+    let slash = app.composer().slash().open && key_pane(app) == Pane::Chat;
     if slash && super::chat::input(app, crate::app::ComposerMsg::KeySlash { key: k, act: chat, take }).iter().any(|o| matches!(o, crate::app::ComposerOut::Slash)) {
         return;
     }
-    if app.docs.files.filtering() && app.key_pane() == Pane::Tree {
+    if app.docs.files.filtering() && key_pane(app) == Pane::Tree {
         return app.key_tree_find(k);
     }
-    let pane = app.key_pane();
+    let pane = key_pane(app);
     if crate::app::date_keys::date_key(app, pane, &k) || app.selection_key(pane, &k) {
         return;
     }
@@ -217,7 +215,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
     let local = app.keys.act(pane, &k);
     if local.is_none()
         && let Some(act) = global_of(app, &k)
-        && app.global_key(act, pane)
+        && global_key(app, act, pane)
     {
         return;
     }
@@ -244,7 +242,7 @@ fn slash_types(app: &App, k: &KeyEvent) -> bool {
     use crate::keys::Pane;
     let slash = crate::keys::typed(k) == Some('/') && !k.modifiers.contains(KeyModifiers::ALT);
     let field = app.docs.files.prompt().is_some() || app.docs.files.worktree.confirm.is_some() || app.docs.writer.float().is_some() || app.agent.hold.is_some();
-    let pane = app.key_pane();
+    let pane = key_pane(app);
     let typing = matches!(pane, Pane::Write | Pane::Chat) || app.docs.files.filtering() && pane == Pane::Tree;
     slash && (field || typing || app.music.asking || app.agent.cli.view.is_some() || crate::app::terminal::pane_terminal(app).is_some())
 }
@@ -271,7 +269,7 @@ fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
         GlobalAct::Session4 => app.switch_session(4),
         GlobalAct::Wider => app.change_width(4),
         GlobalAct::Narrower => app.change_width(-4),
-        GlobalAct::Help => app.open_help(pane),
+        GlobalAct::Help => open_help(app, pane),
         GlobalAct::NextPane => crate::app::tab::tab(app, pane),
         e @ (GlobalAct::EdgeLeft | GlobalAct::EdgeRight) if matches!(app.focus, Focus::Tree | Focus::Claude | Focus::Delta) => {
             let left = e == GlobalAct::EdgeLeft;
@@ -289,5 +287,5 @@ fn help_pane_now(app: &App) -> crate::keys::Pane {
     if app.overlays.has(Overlay::Find) || app.picker.open {
         return crate::keys::Pane::Global;
     }
-    app.key_pane()
+    key_pane(app)
 }
