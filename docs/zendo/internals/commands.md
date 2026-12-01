@@ -76,3 +76,4 @@ order: see [Tickets and cancellations](tickets-and-cancellations.md).
 | COMMAND-4 | Ubiquitous | A command shall hold data only: it shall describe the action and shall not do it. | User, 2026-11-20 |
 | COMMAND-5 | Unwanted | If a command fails, then only `update` shall decide what the user sees: the code that asked for the command shall have no other path for the error. | User, 2026-11-20 |
 | COMMAND-6 | Ubiquitous | `update` shall return its commands and shall not wait for the result of one. | User, 2026-11-20 |
+| COMMAND-7 | Event | When one action of the user saves a note and sends a question to the agent, the runtime shall send the question only after the write of the note ended. | User, 2026-12-01 |

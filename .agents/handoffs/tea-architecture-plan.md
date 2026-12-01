@@ -49,6 +49,13 @@ book, `docs/milestones/tea-architecture.md`. Maps of the code before the move:
   2026-11-30: "milestone is the этап. but you should apply judgements about the size of the
   milestone"): stage 5 after S7 (`0b56fd4..870be41` and `aa04d1e`), after S8, after S9, after S11
   and after S14; each part waits for its outcomes before the next slice.
+- Disk (decision of the user, 2026-12-01): check `df -h /data0` before a full build or test run,
+  and run `cargo clean` before the disk is under pressure: at 85 % full or less than 150 GB
+  free, not after a build fails. The `target` folder of the main checkout grows by hundreds of
+  GB in a day. A critic builds in a `target` folder of its own under
+  `/data0/tmp/critic-s0-*`; delete it when its review ends.
+- Questions on open items go to the user through the questions feature, not only into the
+  journal (decision of the user, 2026-12-01).
 - The journal `tea-architecture/progress.md` gets one entry for each finished task; the handoff
   beside this plan has the state for the next agent.
 
@@ -287,6 +294,17 @@ Slices, each one or a few commits with the suite green:
   `the_pane_in_focus_stays`, `the_delta_closes_the_tree_when_it_does_not_fit`). Tests: the four
   acceptance tests of `side-panels.md`, and one for SIDE-10 and SIDE-11. Then `side-panels.md`
   gets `implemented`.
+- [ ] S13a The test setup past `update` (`Driver::arrange`, 126 lines; the user, 2026-12-01: "keep
+  shrinking", with a plan). (1) The program and the settings that a real start reads (the
+  Claude Code program, the shell, the config paths, the keymap, sound and music, offline, the
+  notes off, the font folders, the light model of the key hints, the measurements; about 60
+  lines) go through the config of the test, as a real start reads them. (2) What a run remembers
+  (sessions, widths, recent files, the tree, recaps; about 25 lines) goes into the saved state
+  file before the start. Both in S13. (3) The times of things in progress (a turn that runs, a
+  blink, a flash; about 20 lines) become real messages at chosen times, with 8.5. (4) The outside
+  world and screens in between (git branch, worktree, the terminal shown, the music question;
+  about 20 lines) come from real repositories of the test and keys, in stage 8. `test_arrange`
+  is 0 at 8.4, or each line left names its reason for the user.
 - [ ] S13 The aliases go (`zendo::app::` becomes `zendo::core::app::` in the tests); the critic
   review of the stage.
 
@@ -309,6 +327,10 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
 
 - [ ] 7.1 The writer of the runtime: a queue for each path, the write in place with the backup,
   the base hash, the lock (copy of `src/tea_demo/runtime/safe_file.rs`, `saver.rs`).
+- [ ] 7.1b COMMAND-7 (user, 2026-12-01): a question to the agent waits for the end of the write of
+  the note that the same action saves. Today the executor sends the agent command at once on the
+  loop thread, while the write goes to the ordered thread: the order of `Commands` only orders the
+  queue. Test with a slow fake writer: the prompt goes after the write ends.
 - [ ] 7.2 The watch and the reload; the conflict as an overlay; the merge (WRITE-12, WRITE-20 to
   WRITE-22); the recovery at the start (WRITE-23, WRITE-27, WRITE-28, WRITE-33).
 - [ ] 7.3 The exit (WRITE-7). `tests/user_data_writes.rs` names the writer.

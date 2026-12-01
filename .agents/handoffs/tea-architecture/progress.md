@@ -1541,3 +1541,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   flash is over. S12 step 4 (073e75f): no `App::default()`, no `Default for At`. S12 step 5 in
   progress: `core::shared` (SESSIONS), the board command and the terminals model moved,
   `component_neighbors` 15.
+- 2026-12-01 Decisions of the user: S11-29: the tree shows no transient state of a delete; the
+  acceptance text of `a_component_runs_alone` now says that the file stays until the runtime
+  confirms that it does not exist. S12-11: a narrow rule, COMMAND-7 (a question to the agent goes
+  only after the write of the note of the same action ended); the check found that the executor
+  does not guarantee it today (agent commands go at once, writes on the ordered thread): plan
+  7.1b. Test setup through `arrange`: keep shrinking, with a plan (handoff). Disk rule and the
+  questions feature are in the plan's Global Constraints. Note: journal entries dated 2026-12-02
+  above were written on 2026-12-01.

@@ -64,8 +64,8 @@ to take related children off a parent with too many (User, 2026-11-21).
 
 - Given the model of the file tree with two files, and no other part of the application.
 - When the test gives the tree the messages of the delete of one file and of its confirmation.
-- Then the `update` of the tree returns the delete command, and its model shows that the delete
-  runs.
+- Then the `update` of the tree returns the delete command, the question closes, and the file
+  stays in the tree until the runtime confirms that it does not exist (User, 2026-12-01).
 
 **`a_component_names_no_neighbor`** (unit test, not written yet; verifies COMP-2)
 
