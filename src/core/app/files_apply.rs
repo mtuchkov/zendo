@@ -15,6 +15,7 @@ impl App {
                 crate::core::docs::Out::Reader(_) => {}
                 crate::core::docs::Out::Find(out) => super::find::find_said(self, out),
                 crate::core::docs::Out::Tree(out) => super::tree::tree_said(self, &out),
+                crate::core::docs::Out::Work(out) => crate::agent::work::work_said(self, out),
             }
         }
     }
@@ -130,7 +131,7 @@ fn keys_moved(app: &mut App, old: &Path, target: &Path) {
     }
     app.rename_session_docs(old, target);
     app.rename_recent(&ok, &nk);
-    app.docs.work.visit_moved(old, target);
+    app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::VisitMoved { old: old.to_path_buf(), new: target.to_path_buf() }));
     // The undo history and the facts of the file follow it: the old name is free.
     if let Some(facts) = app.state.files.remove(&ok) {
         app.state.files.insert(nk.clone(), facts);

@@ -1236,3 +1236,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `the_float_takes_the_edits_while_it_is_open`. Left of the writer: the shared helpers that take
   `&mut Editor` (selection, dates, undo `resume`/`history`, tasks, the title of a float, the
   cursor map), and the swap of the float in `fit` (the draw).
+- 2026-12-02 S11 step 11: the delta pane and the visit as a component: `app::WorkMsg`
+  (`src/core/app/work_msg.rs`, `Work::update`: `Toggle`, `Close`, `Scroll`, `Top`, `Bottom`,
+  `SwitchBase`, `AskHead`, `HeadAgain`, `HeadRead`, `Interact`, `Edited`, `StartVisit`,
+  `EndVisit`, `VisitMoved`; `WorkOut { Open, Head, Ended }`) through `docs::Msg::Work`; the free
+  `work_said` moves the focus, reads git HEAD and keeps a visit that counted (`visit_ended`).
+  Test `the_delta_and_the_visit_change_by_their_messages`. `fit` keeps `fit_delta`. Noted: the
+  test `the_row_shows_title_path_and_time` (tests/find.rs) compares `HH:MM` of now with the time
+  of the open: it fails when a minute ends between them (it passed again on rerun).

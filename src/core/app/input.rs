@@ -4,7 +4,7 @@ use crate::keys::GlobalAct;
 
 impl App {
     pub fn switch_base(&mut self) {
-        self.docs.work.switch_base();
+        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::SwitchBase));
     }
 
     /// The draw: the focus stays on a pane that is on the screen, left to right in `panes`.

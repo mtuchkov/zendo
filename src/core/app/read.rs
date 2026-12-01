@@ -54,7 +54,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Back if app.docs.writer.say().is_some() => app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay)),
         ReadAct::Back if app.docs.writer.view().anchor().is_some() => app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect)),
         ReadAct::Back if app.agent.view.shown() => app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Hide)),
-        ReadAct::Back if app.docs.work.delta_open() => app.docs.work.close_delta(),
+        ReadAct::Back if app.docs.work.delta_open() => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Close)),
         ReadAct::Quit => app.quit = true,
         ReadAct::Write => app.start_write(false),
         ReadAct::New => app.open_float(),

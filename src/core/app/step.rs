@@ -97,7 +97,7 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::NotePlaced { asked, at } => app.note_placed(&asked, &at),
         Msg::NotesLoaded { ticket, notes, gone } => app.notes_loaded(ticket, notes, &gone),
         Msg::WasRead { why: Why::Peek(other, ticket), text } => app.peeked(other, ticket, text),
-        Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => app.docs.work.head_read(ticket, rel, text),
+        Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::HeadRead { ticket, rel, text })),
         Msg::WasRead { why: Why::Step { place, line }, text } => app.step_read(place, line, text.is_some()),
         Msg::WorktreeDiff { wt, diff } => app.worktree_diff(wt, diff),
         Msg::FilesListed { session, files } => app.files_listed(session, files),

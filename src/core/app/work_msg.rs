@@ -1,0 +1,102 @@
+//! The delta pane and the visit that counts as a component (COMP-1, COMP-4; docs/zendo/work.md):
+//! the pane opens, scrolls and switches its base, the text of the document in git HEAD comes, and
+//! a visit counts the scrolls, the clicks and the edits. The parent reads the file, keeps the
+//! visits in the state, and moves the focus (COMP-7).
+use super::{Ticket, Visit, Work};
+use std::path::PathBuf;
+
+/// A message of the delta and the visit.
+#[derive(Clone, Debug)]
+pub enum Msg {
+    /// The pane opens or closes, at its top; it closes.
+    Toggle,
+    Close,
+    /// Scroll by `n` rows; to the top; to the bottom.
+    Scroll { up: bool, n: usize },
+    Top,
+    Bottom,
+    /// The other base: the last visit or git HEAD.
+    SwitchBase,
+    /// Ask for the text of `rel` in git HEAD, when it was not asked yet; ask again after a look.
+    AskHead(String),
+    HeadAgain,
+    /// The text of `rel` in git HEAD came for `ticket`; none: a new file.
+    HeadRead { ticket: Ticket, rel: String, text: Option<String> },
+    /// Scrolls and clicks on the document; an edit.
+    Interact(u32),
+    Edited,
+    /// A visit of `path` starts; the visit ends; the file of the visit moved.
+    StartVisit(Option<PathBuf>),
+    EndVisit,
+    VisitMoved { old: PathBuf, new: PathBuf },
+}
+
+/// What the delta and the visit tell their parent.
+#[derive(Debug)]
+pub enum Out {
+    /// The pane is open, or closed.
+    Open(bool),
+    /// Read the text of `rel` in git HEAD for `ticket`.
+    Head { rel: String, ticket: Ticket },
+    /// The visit ended.
+    Ended(Visit),
+}
+
+impl Work {
+    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+        let out = match msg {
+            Msg::Toggle => Some(Out::Open(self.toggle_delta())),
+            Msg::Close => {
+                self.close_delta();
+                None
+            }
+            Msg::Scroll { up, n } => {
+                self.scroll_delta(up, n);
+                None
+            }
+            Msg::Top => {
+                self.delta_top();
+                None
+            }
+            Msg::Bottom => {
+                self.delta_bottom();
+                None
+            }
+            Msg::SwitchBase => {
+                self.switch_base();
+                None
+            }
+            Msg::AskHead(rel) => self.ask_head(&rel).map(|ticket| Out::Head { rel, ticket }),
+            Msg::HeadAgain => {
+                self.head_again();
+                None
+            }
+            Msg::HeadRead { ticket, rel, text } => {
+                self.head_read(ticket, rel, text);
+                None
+            }
+            Msg::Interact(n) => {
+                self.interact(n);
+                None
+            }
+            Msg::Edited => {
+                self.mark_edited();
+                None
+            }
+            Msg::StartVisit(path) => {
+                self.start_visit(path);
+                None
+            }
+            Msg::EndVisit => self.take_visit().map(Out::Ended),
+            Msg::VisitMoved { old, new } => {
+                self.visit_moved(&old, &new);
+                None
+            }
+        };
+        out.into_iter().collect()
+    }
+}
+
+#[cfg(test)]
+#[path = "work_msg_tests.rs"]
+mod tests;

@@ -40,12 +40,12 @@ impl App {
     /// Count scrolls and clicks on the note on screen.
     pub fn interact(&mut self, n: u32) {
         self.sync_visit();
-        self.docs.work.interact(n);
+        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Interact(n)));
     }
 
     pub fn mark_edited(&mut self) {
         self.sync_visit();
-        self.docs.work.mark_edited();
+        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Edited));
     }
 
     pub fn visit_counts(&self) -> bool {
@@ -63,30 +63,12 @@ impl App {
             return;
         }
         self.end_visit();
-        self.docs.work.start_visit(here);
+        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::StartVisit(here)));
     }
 
     /// A visit that counted moves the delta base to the text you just worked on.
     pub fn end_visit(&mut self) {
-        let Some(v) = self.docs.work.take_visit() else { return };
-        if !(v.edited || v.interactions >= ENGAGED) {
-            return;
-        }
-        let rel = self.rel(&v.path);
-        // The text of the document as the model has it: the file has it, or gets it with a
-        // write that waits. A document that is gone, as after a delete, keeps no visit.
-        let Some(text) = self.docs.files.body_of(&v.path).map(str::to_string) else { return };
-        let f = self.state.file(&rel);
-        f.visits += 1;
-        f.interactions += v.interactions;
-        if v.edited {
-            f.edits += 1;
-        }
-        f.worked_at = Some(self.now.local);
-        f.seen = Some(Snapshot { hash: state::hash(&text), text, at: self.now.local });
-        self.save_state();
-        self.mark_tree();
-        self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
+        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::EndVisit));
     }
 
     /// Δ marks for the tree: files whose text differs from the last visit that counted.
@@ -122,14 +104,11 @@ impl App {
             return;
         }
         let Some(rel) = self.docs.files.current().map(|p| self.rel(p)) else { return };
-        if let Some(ticket) = self.docs.work.ask_head(&rel) {
-            let source = crate::docs::disk::Source::Head { root: self.cfg.root.clone(), rel: rel.clone() };
-            self.out.push(crate::app::Cmd::Read { why: crate::app::Why::DeltaHead(rel, ticket), source });
-        }
+        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::AskHead(rel)));
     }
 
     pub fn toggle_delta(&mut self) {
-        self.focus = if self.docs.work.toggle_delta() { Focus::Delta } else { Focus::Note };
+        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Toggle));
     }
 
     /// Open the chat with the delta attached to the next question.
@@ -153,3 +132,39 @@ impl App {
 #[cfg(test)]
 #[path = "said_tests.rs"]
 mod said_tests;
+
+/// What the delta and the visit tell the root: the focus follows the pane, the runtime reads the
+/// text in git HEAD, a visit that ended is kept (COMP-3).
+pub(crate) fn work_said(app: &mut App, out: crate::app::WorkOut) {
+    use crate::app::WorkOut;
+    match out {
+        WorkOut::Open(open) => app.focus = if open { Focus::Delta } else { Focus::Note },
+        WorkOut::Head { rel, ticket } => {
+            let source = crate::docs::disk::Source::Head { root: app.cfg.root.clone(), rel: rel.clone() };
+            app.out.push(crate::app::Cmd::Read { why: crate::app::Why::DeltaHead(rel, ticket), source });
+        }
+        WorkOut::Ended(v) => visit_ended(app, v),
+    }
+}
+
+/// A visit that counted moves the delta base to the text you just worked on.
+fn visit_ended(app: &mut App, v: crate::app::Visit) {
+    if !(v.edited || v.interactions >= ENGAGED) {
+        return;
+    }
+    let rel = app.rel(&v.path);
+    // The text of the document as the model has it: the file has it, or gets it with a
+    // write that waits. A document that is gone, as after a delete, keeps no visit.
+    let Some(text) = app.docs.files.body_of(&v.path).map(str::to_string) else { return };
+    let f = app.state.file(&rel);
+    f.visits += 1;
+    f.interactions += v.interactions;
+    if v.edited {
+        f.edits += 1;
+    }
+    f.worked_at = Some(app.now.local);
+    f.seen = Some(Snapshot { hash: state::hash(&text), text, at: app.now.local });
+    app.save_state();
+    app.mark_tree();
+    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
+}

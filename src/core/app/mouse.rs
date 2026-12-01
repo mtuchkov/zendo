@@ -269,7 +269,7 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
         }
         Some(Region::Panel) => app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up, n })),
         Some(Region::Delta) => {
-            app.docs.work.scroll_delta(up, n);
+            app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up, n }));
             app.interact(1);
         }
         Some(Region::Note) if app.docs.writer.mode() == Mode::Write => {

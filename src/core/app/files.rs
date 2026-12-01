@@ -197,7 +197,7 @@ impl App {
         }
         // The file of the delta pane in git HEAD can be different now.
         if changed.git || changed.notes {
-            self.docs.work.head_again();
+            self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::HeadAgain));
             self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
         }
         if changed.worktree || changed.follow {
@@ -266,7 +266,7 @@ impl App {
         // FILES-58: the tree shows the file, also when it was open before.
         self.follow_open_file();
         self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToTop));
-        self.docs.work.delta_top();
+        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Top));
         self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
         // A file that opens closes the theme picker; the theme that shows stays, not saved.
         self.picker_msg(crate::core::picker::Msg::Close);

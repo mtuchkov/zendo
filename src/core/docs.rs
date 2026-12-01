@@ -29,6 +29,7 @@ pub enum Msg {
     Reader(crate::core::reader::Msg),
     Find(crate::app::FindMsg),
     Tree(crate::app::TreeMsg),
+    Work(crate::app::WorkMsg),
 }
 
 /// What the docs group tells the root.
@@ -40,6 +41,7 @@ pub enum Out {
     Reader(crate::core::reader::Out),
     Find(crate::app::FindOut),
     Tree(crate::app::TreeOut),
+    Work(crate::app::WorkOut),
 }
 
 impl Docs {
@@ -53,6 +55,7 @@ impl Docs {
                 newest.then_some(Out::Files(crate::app::Effect::Loaded)).into_iter().collect()
             }
             Msg::Files(msg) => self.files.update(msg).into_iter().map(Out::Files).collect(),
+            Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
             Msg::Tree(msg) => self.files.tree_update(msg).into_iter().map(Out::Tree).collect(),
             Msg::Find(msg) => self.files.find_mut().update(msg).into_iter().map(Out::Find).collect(),
             Msg::Reader(msg) => crate::core::reader::update(&mut self.writer, msg).into_iter().map(Out::Reader).collect(),

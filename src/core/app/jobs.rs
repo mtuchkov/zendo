@@ -2,6 +2,7 @@
 use super::*;
 
 /// One stay on a note. It counts as work after an edit or enough scrolls and clicks.
+#[derive(Clone, Debug)]
 pub struct Visit {
     pub path: PathBuf,
     pub interactions: u32,
