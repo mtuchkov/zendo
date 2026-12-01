@@ -66,7 +66,7 @@ impl App {
         text.push_str(&tags);
         let n = self.threads.number();
         self.dispatch(key, Outgoing { question: shown, text, attach: Vec::new(), sent: None, command: false, n, fresh: false });
-        if !self.sees(r) {
+        if !super::attention::sees(self, r) {
             self.attention.start(r, self.now.instant);
         }
     }

@@ -146,7 +146,7 @@ impl App {
         } else if p.on(&Target::FindRegex) {
             if self.overlays.has(Overlay::Find) { self.toggle_find_regex() } else { self.files.toggle_filter_regex() }
         } else if p.on(&Target::Sound) {
-            self.toggle_sound();
+            self.attention_msg(crate::core::attention::Msg::ToggleSound);
         } else if p.on(&Target::Spec) {
             self.did_by_mouse(crate::keys::Pane::Read, "to_spec");
             self.note_to_spec();

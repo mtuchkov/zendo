@@ -879,3 +879,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-01 S9 version done: `src/core/version.rs` (the `Update` model moved from
   app/update.rs, `Msg { Found, Upgrade }`, `Out { Flash, Quit }`), test `the_version_runs_alone`.
   `App::version_msg` (app/upgrade.rs) replaces `App::upgrade`.
+- 2026-12-01 S9 attention done: `src/core/attention.rs` (the `Attention` model moved there,
+  `Msg { Ended, Rang, Seen, Focus, ToggleSound }`, `Out { Call, Save }`), test
+  `the_attention_runs_alone`. The parent decides whether the user sees a slot
+  (`app::attention::sees`, a free function now) and makes a call a chime or the bell
+  (`App::attention_msg`, COMP-7). `toggle_sound` goes. `app_methods` 498.

@@ -20,3 +20,17 @@ fn a_blink_keeps_its_start() {
     assert_eq!(at.since(3), None);
     assert!(!at.blinking());
 }
+
+// COMP-4, ATTN-1, ATTN-2, ATTN-4, ATTN-8: the attention alone: an end that the user does not see
+// blinks and calls; one that the user sees does nothing; the sound button saves the setting.
+#[test]
+fn the_attention_runs_alone() {
+    let (mut at, now) = (Attention::default(), Instant::now());
+    assert_eq!(at.update(Msg::Ended { slot: 2, seen: true, at: now }), []);
+    assert_eq!(at.update(Msg::Ended { slot: 2, seen: false, at: now }), [Out::Call]);
+    assert!(at.since(2).is_some());
+    at.update(Msg::Seen(vec![2]));
+    assert!(!at.blinking());
+    assert_eq!(at.update(Msg::ToggleSound), [Out::Save { config: PathBuf::new(), on: false }]);
+    assert_eq!(at.update(Msg::Ended { slot: 1, seen: false, at: now }), [], "no call while silent");
+}

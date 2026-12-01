@@ -1,7 +1,7 @@
 //! Application state and key handling. Drawing is in `ui`.
 
 mod at_keys;
-mod attention;
+pub(crate) mod attention;
 mod background;
 mod board;
 mod board_deliver;
@@ -84,7 +84,7 @@ pub use at::{AT_ROWS, AtKey, AtPick};
 pub use composer::{Composer, Question};
 pub use composer::chips;
 pub(crate) use composer::{at, slash};
-pub use attention::Attention;
+pub use crate::core::attention::Attention;
 pub use board::{BoardAsk, BoardLink, BoardNews, BoardWatch};
 pub use background::{Background, Bg, ran};
 pub use questions::Ask;

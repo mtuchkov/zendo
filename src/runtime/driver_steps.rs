@@ -75,7 +75,7 @@ settled! {
     fn switch_session(&mut self, n: usize);
     fn sync_visit(&mut self);
     fn end_visit(&mut self);
-    fn toggle_sound(&mut self);
+    fn attention_msg(&mut self, msg: crate::core::attention::Msg);
     fn music_msg(&mut self, msg: crate::core::music::Msg);
     fn reload(&mut self);
     fn reload_after_agent(&mut self);
