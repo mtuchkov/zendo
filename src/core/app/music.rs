@@ -10,6 +10,11 @@ impl App {
             match out {
                 MusicOut::Flash(text) => self.flash(text),
                 // Only the line of the setting changes in the config (CMD-19).
+                // A call that the music does not chime rings the bell (LOFI-13).
+                MusicOut::Ring => {
+                    self.attention.update(crate::core::attention::Msg::Rang);
+                    self.out.push(Cmd::Ring);
+                }
                 MusicOut::Save { on, word } => {
                     let setting = Setting::Music { on, word };
                     self.out.push(Cmd::SetConfig { config: self.music.config.clone(), setting });

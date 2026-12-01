@@ -232,3 +232,52 @@ async fn a_modified_arrow_moves_the_choice_of_the_suggestions() {
     a.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// PANES-15, ATTN-11: a key that brings the chat closes the theme picker, as it closed the theme
+// mode: the chat of the new session is on the screen, and the previewed theme stays unsaved.
+#[tokio::test]
+async fn the_chat_closes_the_theme_picker() {
+    let root = repo("active-panel-picker-chat", &[(A, "# A\n\nfirst line\n")]);
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.picker_msg(zendo::core::picker::Msg::Open);
+    a.picker_msg(zendo::core::picker::Msg::Next);
+    let shown = a.theme().name;
+    press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
+    assert!(!a.picker.open, "the chat closed the picker");
+    assert_eq!(a.theme().name, shown, "the preview stays on the screen");
+    a.cli.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// PANES-15: a file that opens over the theme picker closes it; the previewed theme stays.
+#[tokio::test]
+async fn a_file_closes_the_theme_picker_and_keeps_the_preview() {
+    let b = "docs/notes/2026-11-30-b.md";
+    let root = repo("active-panel-picker-file", &[(A, "# A\n\nfirst line\n"), (b, "# B\n")]);
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.picker_msg(zendo::core::picker::Msg::Open);
+    a.picker_msg(zendo::core::picker::Msg::Next);
+    let shown = a.theme().name;
+    a.open_file(root.join(b));
+    assert_eq!((a.picker.open, a.theme().name), (false, shown));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// ACTIVE-2, PANES-15: the note behind the theme picker does not take the keys: a click in it does
+// not move its read cursor.
+#[tokio::test]
+async fn the_note_behind_the_theme_picker_takes_no_click() {
+    let root = repo("active-panel-picker-click", &[(A, "# A\n\nfirst line\n\nsecond line\n")]);
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.picker_msg(zendo::core::picker::Msg::Open);
+    draw(&mut a, 140, 30);
+    let before = a.writer.view().cursor();
+    for kind in [ratatui::crossterm::event::MouseEventKind::Down(ratatui::crossterm::event::MouseButton::Left), ratatui::crossterm::event::MouseEventKind::Up(ratatui::crossterm::event::MouseButton::Left)] {
+        a.on_mouse(ratatui::crossterm::event::MouseEvent { kind, column: 12, row: 6, modifiers: KeyModifiers::NONE });
+    }
+    assert_eq!(a.writer.view().cursor(), before, "the read cursor stays");
+    let _ = std::fs::remove_dir_all(&root);
+}

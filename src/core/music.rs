@@ -14,6 +14,10 @@ pub enum Msg {
     Toggle,
     /// The answer to the question of the first start: keep the music on, or turn it off (LOFI-12).
     Answer(bool),
+    /// Call the user: a chime in the music while it sounds (LOFI-13).
+    Call,
+    /// The terminal got or lost the focus: the music pauses without it (LOFI-15).
+    Focus(bool),
 }
 
 /// What the music tells its parent.
@@ -23,6 +27,8 @@ pub enum Out {
     Flash(String),
     /// Write the setting `music` into the config, and say `word` (CMD-19).
     Save { on: bool, word: String },
+    /// The music does not sound: the call needs the bell (LOFI-13).
+    Ring,
 }
 
 impl Music {
@@ -40,6 +46,9 @@ impl Music {
                 self.set(!self.on);
                 return vec![self.save(if self.on { "music on" } else { "music off" })];
             }
+            Msg::Call if self.chime() => {}
+            Msg::Call => return vec![Out::Ring],
+            Msg::Focus(focused) => self.focus(focused),
             Msg::Answer(keep) => {
                 (self.asking, self.asked) = (false, true);
                 self.set(keep);

@@ -114,7 +114,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
         draw_over_limit(f, app, fr, t, area, col, y0.max(col.y as i64) as u16);
     }
     // The cursor and the selection show only where the keys go.
-    let active = app.writer.mode() == Mode::Read && app.focus == Focus::Note;
+    let active = crate::app::info::reads(app) && app.focus == Focus::Note;
     let marks = confusing_rows(app, &app.rel(&note.path), &fr.read_rows, shown.lines.len());
     let w = col.width as usize;
     // The frame of this draw, not the stored one: the app has none while `ui` draws.

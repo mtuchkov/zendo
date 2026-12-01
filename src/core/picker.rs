@@ -25,6 +25,9 @@ pub enum Msg {
     Keep,
     /// The theme before comes back, and the list closes.
     Cancel,
+    /// The list closes, and the theme that shows stays, not saved: another panel takes the
+    /// screen (PANES-15).
+    Close,
     /// The saved state names this theme.
     Show(usize),
 }
@@ -53,6 +56,7 @@ impl ThemePicker {
                 return vec![Out::Keep(THEMES[self.index].name)];
             }
             Msg::Cancel => (self.open, self.index) = (false, self.before),
+            Msg::Close => self.open = false,
             Msg::Show(index) => (self.index, self.before) = (index % n, index % n),
         }
         Vec::new()

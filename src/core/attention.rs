@@ -80,6 +80,8 @@ pub enum Msg {
     Ended { slot: usize, seen: bool, at: Instant },
     /// The terminal bell rang for a call.
     Rang,
+    /// Slot `slot` blinks from `at`, with no call: a message of the board came to it (BOARD-2).
+    Blink { slot: usize, at: Instant },
     /// The user sees these slots now: their blinks end (ATTN-4).
     Seen(Vec<usize>),
     /// The terminal got or lost the focus (ATTN-11).
@@ -108,6 +110,7 @@ impl Attention {
                 }
             }
             Msg::Rang => self.bells += 1,
+            Msg::Blink { slot, at } => self.start(slot, at),
             Msg::Seen(slots) => slots.into_iter().for_each(|n| self.stop(n)),
             Msg::Focus(focused) => self.focused = focused,
             Msg::ToggleSound => {

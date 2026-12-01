@@ -16,4 +16,8 @@ fn the_theme_picker_runs_alone() {
     picker.update(Msg::Prev);
     assert_eq!(picker.update(Msg::Keep), [Out::Keep(THEMES[0].name)]);
     assert!(!picker.open);
+    picker.update(Msg::Open);
+    picker.update(Msg::Next);
+    picker.update(Msg::Close);
+    assert_eq!((picker.open, picker.index), (false, 1), "close keeps the theme that shows");
 }

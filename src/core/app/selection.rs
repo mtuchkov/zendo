@@ -21,6 +21,7 @@ impl App {
     /// mode, a row that wraps the line before joins with a space (FIND-19).
     pub(crate) fn find_seed(&self) -> String {
         let text = match self.writer.mode() {
+            _ if self.picker.open => String::new(),
             Mode::Write => self.writer.editor().selected_text().unwrap_or_default(),
             Mode::Read if self.writer.view().table(&self.shown().text).is_some() => self.selection_text(),
             Mode::Read => self.read_seed(),
@@ -119,7 +120,7 @@ impl App {
         let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
         let rel = |a: &Self, p: Option<&std::path::PathBuf>| p.map(|p| a.rel(p)).unwrap_or_default();
         let ctx = match s.region {
-            Region::Note if self.writer.mode() == Mode::Read => {
+            Region::Note if super::info::reads(self) => {
                 let row = |y: u16| self.writer.view().scroll() + y.saturating_sub(s.rect.y) as usize;
                 self.read_context(&text, row(s.anchor.1.min(s.head.1)), row(s.anchor.1.max(s.head.1)))
             }

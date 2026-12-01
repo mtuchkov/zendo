@@ -16,9 +16,8 @@ impl App {
             return;
         }
         self.ensure_agent();
-        if self.writer.mode() != Mode::Write {
-            self.writer.set_mode(Mode::Read);
-        }
+        if self.writer.mode() != Mode::Write { self.writer.set_mode(Mode::Read) }
+        self.picker_msg(crate::core::picker::Msg::Close); // the chat takes the screen (PANES-15)
         self.threads.show();
         // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
         if self.writer.float().is_none() {

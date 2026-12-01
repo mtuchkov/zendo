@@ -134,7 +134,7 @@ impl App {
                 self.click_step();
             }
             Region::Panel => {}
-            Region::Note if self.writer.mode() == Mode::Read => self.place_reader(dy, dx),
+            Region::Note if super::info::reads(self) => self.place_reader(dy, dx),
             _ => self.interact(1),
         }
     }

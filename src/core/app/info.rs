@@ -191,3 +191,9 @@ pub(crate) fn active_doc(app: &App) -> Option<&PathBuf> {
         None => app.files.current(),
     }
 }
+
+/// The note pane reads and has the keys of read mode: in read mode, and no theme picker beside it
+/// takes them (ACTIVE-2, PANES-15).
+pub(crate) fn reads(app: &App) -> bool {
+    app.writer.mode() == Mode::Read && !app.picker.open
+}

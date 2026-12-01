@@ -278,9 +278,7 @@ impl App {
         self.writer.view_mut().to_top();
         self.work.delta_top();
         self.threads.unpin();
-        // A file that opens closes the theme picker, as it did when the picker was a mode.
-        if self.picker.open {
-            self.picker_msg(crate::core::picker::Msg::Cancel);
-        }
+        // A file that opens closes the theme picker; the theme that shows stays, not saved.
+        self.picker_msg(crate::core::picker::Msg::Close);
     }
 }

@@ -16,6 +16,18 @@ fn the_music_runs_alone() {
     assert!(!music.asking && music.asked && !music.on);
 }
 
+// COMP-4, LOFI-13, LOFI-15: a call is a chime while the music sounds, else the bell.
+#[test]
+fn a_call_is_a_chime_or_the_bell() {
+    let mut music = Music::default();
+    music.update(Msg::Start(Output::Test));
+    music.update(Msg::Focus(true));
+    let sounds = music.sounds();
+    assert_eq!(music.update(Msg::Call), if sounds { vec![] } else { vec![Out::Ring] });
+    music.update(Msg::Focus(false));
+    assert_eq!(music.update(Msg::Call), [Out::Ring], "no chime without the focus");
+}
+
 // LOFI-3, LOFI-8: without an output the button says so; with one it saves the new setting.
 #[test]
 fn the_button_needs_an_output() {

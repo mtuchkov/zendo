@@ -67,7 +67,7 @@ impl App {
         let n = self.threads.number();
         self.dispatch(key, Outgoing { question: shown, text, attach: Vec::new(), sent: None, command: false, n, fresh: false });
         if !super::attention::sees(self, r) {
-            self.attention.start(r, self.now.instant);
+            self.attention_msg(crate::core::attention::Msg::Blink { slot: r, at: self.now.instant });
         }
     }
 

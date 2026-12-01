@@ -181,6 +181,7 @@ impl App {
             }
             self.close_find();
             self.writer.set_mode(Mode::Read);
+            self.picker_msg(crate::core::picker::Msg::Close);
             self.threads.pin(ALL_KEY);
             self.open_panel();
             return self.ask(q, ALL_KEY.into());
