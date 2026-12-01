@@ -138,3 +138,23 @@ fn the_question_of_the_agent_takes_the_choices_of_the_user() {
     th.entry("k").push(Item::Question(Box::new(crate::app::Ask::new(8, vec![q(false)]))), Instant::now());
     assert!(matches!(&choose(&mut th, Choice::Cancel)[..], [Out::Reply { request: 8, picks: None }]));
 }
+
+// RESP-1: a question gets its number when it comes: an idle one goes with it, the ones that wait
+// in the queue keep theirs when they leave it, and a question sent at once gets one too (the
+// review of S12 step 5, P14-8).
+#[test]
+fn each_question_gets_its_own_number_when_it_comes() {
+    let (mut th, t0) = (Threads::default(), Instant::now());
+    let unnumbered = |text: &str| Outgoing { n: 0, ..outgoing(text) };
+    let dispatched = |outs: Vec<Out>| outs.into_iter().find_map(|o| if let Out::Dispatch { out, .. } = o { Some(out.n) } else { None });
+    let first = dispatched(update(&mut th, Msg::Ask { key: "k".into(), out: unnumbered("one") })).expect("an idle question goes");
+    update(&mut th, Msg::Send { key: "k".into(), out: Outgoing { n: first, ..outgoing("one") }, known: None, now: t0 });
+    update(&mut th, Msg::Ask { key: "k".into(), out: unnumbered("two") });
+    update(&mut th, Msg::Ask { key: "k".into(), out: unnumbered("three") });
+    let queued: Vec<usize> = th.get("k").unwrap().queue.iter().map(|o| o.n).collect();
+    assert_eq!(queued, [first + 1, first + 2], "the questions that wait have their numbers");
+    assert_eq!(dispatched(update(&mut th, Msg::Next("k".into()))), Some(first + 1), "and keep them when they leave the queue");
+    update(&mut th, Msg::Send { key: "j".into(), out: unnumbered("at once"), known: None, now: t0 });
+    assert_eq!(th.get("j").unwrap().turn, Some(first + 3), "a question sent at once gets one too");
+    assert!(first > 0);
+}

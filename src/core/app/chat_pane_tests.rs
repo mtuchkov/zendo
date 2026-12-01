@@ -57,3 +57,15 @@ fn background_changes_go_to_the_input_of_their_session() {
     let first = a.agent.chat.composer(0).input().text();
     assert!(first.contains("queued") && first.contains("⟦Image: red car⟧"), "{first}");
 }
+
+// CLAUDE-45: a draft that comes back at the start is the text that the user left, and opens no
+// suggestion of the slash commands: `enter` sends it as it is (the review of S12 step 5, P14-7).
+#[test]
+fn a_draft_comes_back_without_suggestions() {
+    let mut p = ChatPane::default();
+    p.set_commands(vec![crate::agent::Command { name: "new".into(), description: "a new thread".into(), hint: None }]);
+    let draft = crate::setup::state::InputDraft { text: "/ne".into(), ..Default::default() };
+    p.load(&[(0, draft)].into());
+    assert_eq!(p.composer(0).input().text(), "/ne");
+    assert!(!p.composer(0).slash().open, "no suggestion opens by itself");
+}

@@ -189,14 +189,14 @@ fn life(threads: &mut Threads, msg: Msg) -> Vec<Out> {
     vec![]
 }
 
-/// The question shows in the thread and its turn runs; the session of the thread is kept with
-/// its first question (CLAUDE-40).
 /// A question gets its number when it comes; 0 is no number yet (RESP-1).
 fn numbered(threads: &mut Threads, out: Outgoing) -> Outgoing {
     let n = if out.n == 0 { threads.number() } else { out.n };
     Outgoing { n, ..out }
 }
 
+/// The question shows in the thread and its turn runs; the session of the thread is kept with
+/// its first question (CLAUDE-40).
 fn send(threads: &mut Threads, key: String, out: Outgoing, known: Option<String>, now: Instant) -> Vec<Out> {
     let out = numbered(threads, out);
     let t = threads.entry(&key);

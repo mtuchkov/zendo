@@ -44,6 +44,7 @@ impl ChatPane {
         self.commands = list;
         for s in &mut self.sessions {
             s.composer.update(ComposerMsg::Commands(self.commands.clone()));
+            s.composer.update(ComposerMsg::UpdateSlash);
         }
     }
 
@@ -59,7 +60,7 @@ impl ChatPane {
         let Some(n) = self.session_with(has) else { return };
         let c = self.composer_mut(n);
         if let Some(old) = c.chips().iter().find(|c| has(c)).map(|c| c.label.clone()) {
-            c.update(ComposerMsg::RenameChip { old, new: format!("Image: {name}") });
+            c.update(ComposerMsg::RenameChip { old, base: format!("Image: {name}") });
         }
     }
 

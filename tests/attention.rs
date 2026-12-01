@@ -101,7 +101,6 @@ fn click(a: &mut App, (column, row): (u16, u16)) {
     a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column, row, modifiers: KeyModifiers::NONE });
 }
 
-/// The background of the button `label` on the right edge of the chat.
 /// The background of the button `label` in a frame drawn at the time `at`: the shade of a blink
 /// does not depend on the time that the frame takes.
 fn button_bg_at(a: &mut App, label: &str, at: Instant) -> Color {
@@ -112,6 +111,7 @@ fn button_bg_at(a: &mut App, label: &str, at: Instant) -> Color {
     buf[(x, y)].bg
 }
 
+/// The background of the button `label` on the right edge of the chat.
 fn button_bg(a: &mut App, label: &str) -> Color {
     let buf = frame(a, 160, 40);
     let (x, y) = find(&buf, label).unwrap_or_else(|| panic!("no button {label}"));
