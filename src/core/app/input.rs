@@ -15,7 +15,7 @@ pub(crate) fn keep_focus_in(app: &mut App, panes: &[Focus]) {
 
 /// Tab: the next pane on screen.
 pub(crate) fn next_pane(app: &mut App) {
-    let visible = app.visible();
+    let visible = crate::app::fit::visible(app);
     if visible.len() < 2 {
         return;
     }

@@ -124,7 +124,7 @@ async fn the_changed_view_reads_git_off_the_ui_thread() {
     assert!(a.docs.files.tree().scanning(), "git runs away from the UI loop");
     assert!(a.docs.files.tree().files.is_empty(), "{:?}", a.docs.files.tree().files);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
-    term.draw(|f| drop(a.core().draw(f, zendo::runtime::clock::now()))).unwrap();
+    term.draw(|f| drop(zendo::app::fit::draw(a.core(), f, zendo::runtime::clock::now()))).unwrap();
     let screen: String = term.backend().buffer().content().iter().map(|cell| cell.symbol()).collect();
     assert!(screen.contains("Reading the changes"), "{screen}");
     settle(&mut a);

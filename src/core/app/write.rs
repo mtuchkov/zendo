@@ -43,7 +43,7 @@ fn write_action(app: &mut App, a: WriteAct) -> Option<bool> {
 /// The actions that change the text, then the moves.
 fn write_edit(app: &mut App, a: WriteAct) -> Option<bool> {
     use crate::core::editor::Msg as Edit;
-    let page = app.view_height() as isize - 2;
+    let page = crate::app::fit::view_height(app) as isize - 2;
     let rows = [(WriteAct::Up, -1), (WriteAct::Down, 1), (WriteAct::PageUp, -page), (WriteAct::PageDown, page)];
     if let Some((_, delta)) = rows.iter().find(|(act, _)| *act == a) {
         edit(app, Edit::Unselect);
@@ -82,7 +82,7 @@ fn write_edit(app: &mut App, a: WriteAct) -> Option<bool> {
 /// A key with no action: the char that it types. True when the text changed.
 fn write_key(app: &mut App, k: KeyEvent) -> bool {
     let Some(c) = crate::keys::typed(&k) else { return false };
-    let width = app.text_width();
+    let width = crate::app::fit::text_width(app);
     let prose = !app.docs.writer.file().is_some_and(crate::text::code::is_code);
     let (today, dates) = (app.now.today(), app.machine.dates);
     edit(app, crate::core::editor::Msg::Type { c, prose, width, today, dates });

@@ -36,7 +36,7 @@ pub mod float;
 mod fonts;
 mod jobs;
 mod link;
-mod fit;
+pub mod fit;
 pub mod hold;
 mod held;
 mod file_prompt;

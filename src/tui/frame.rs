@@ -29,7 +29,7 @@ pub(super) fn draw(term: &mut ratatui::DefaultTerminal, app: &mut App, executor:
         send(app, executor, Msg::Resize { width: size.width, height: size.height });
     }
     let mut hits = Vec::new();
-    let frame = term.draw(|f| hits = app.draw(f, clock::now()))?.buffer.clone();
+    let frame = term.draw(|f| hits = crate::app::fit::draw(app, f, clock::now()))?.buffer.clone();
     let mut shown = shown();
     shown.frame = Some(frame);
     shown.mouse.show(hits);

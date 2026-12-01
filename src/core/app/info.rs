@@ -81,7 +81,7 @@ impl App {
 
     /// `S`: ask Claude to split the open document, and keep the altitude.
     pub fn split_document(&mut self) {
-        let (words, limit, over) = self.words();
+        let (words, limit, over) = crate::app::fit::words(self);
         if over.is_none() {
             self.flash(format!("{words} words: within the limit of {limit}"));
             return;

@@ -20,7 +20,7 @@ pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
     // correction: the transcript keeps its view by itself (PANES-58). The input of the user
     // gets a model that is corrected for all of them.
     if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) && std::mem::take(&mut app.unfit) {
-        app.fit();
+        crate::app::fit::fit(app);
     }
     let before = matches!(msg, Msg::Agent(_)).then(|| crate::ui::layout(app));
     // Each group takes its messages and gives the others back.
@@ -36,7 +36,7 @@ pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
         // The model is correct for its screen before the draw (LAYOUT-3).
         app.unfit = before.is_some_and(|before| before == crate::ui::layout(app));
         if !app.unfit {
-            app.fit();
+            crate::app::fit::fit(app);
         }
     }
     take_out(app)

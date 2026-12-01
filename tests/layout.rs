@@ -124,7 +124,7 @@ async fn the_core_handles_a_click_without_a_frame() {
     let root = repo("layout-click", &[(A, &format!("# A\n\n{body}"))]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 100, height: 30 });
-    let rows = a.shown().text.clone();
+    let rows = zendo::app::fit::shown(&a).text.clone();
     let row = rows.iter().position(|text| text.starts_with("line 3 ")).expect("the row of line 3");
     let under = |target: Target, x: u16, y: u16| Under { target, x, y, width: 76, height: 26 };
     let click = Pointed {

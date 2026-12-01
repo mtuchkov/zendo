@@ -5,7 +5,7 @@ use crate::keys::TranscriptAct;
 
 /// The keys of the transcript.
 pub(crate) fn key_transcript(app: &mut App, act: Option<TranscriptAct>) {
-    let page = app.view_height().saturating_sub(3).max(1) as isize;
+    let page = crate::app::fit::view_height(app).saturating_sub(3).max(1) as isize;
     let Some(act) = act else { return };
     // `bottom` takes the new rows into the frozen transcript (PANES-54).
     if act == TranscriptAct::Bottom {

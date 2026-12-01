@@ -10,11 +10,11 @@ impl App {
 
     /// The selected rows; without a selection, the paragraph under the cursor.
     pub fn selection_rows(&self) -> (usize, usize) {
-        self.docs.writer.view().selection_rows(&self.shown().text)
+        self.docs.writer.view().selection_rows(&crate::app::fit::shown(self).text)
     }
 
     pub(crate) fn selection_text(&self) -> String {
-        self.docs.writer.view().selection_text(&self.shown().text)
+        self.docs.writer.view().selection_text(&crate::app::fit::shown(self).text)
     }
 
     /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
@@ -23,7 +23,7 @@ impl App {
         let text = match self.docs.writer.mode() {
             _ if self.picker.open => String::new(),
             Mode::Write => self.docs.writer.editor().selected_text().unwrap_or_default(),
-            Mode::Read if self.docs.writer.view().table(&self.shown().text).is_some() => self.selection_text(),
+            Mode::Read if self.docs.writer.view().table(&crate::app::fit::shown(self).text).is_some() => self.selection_text(),
             Mode::Read => read_seed(self),
         };
         text.trim().replace('\n', &NEW_LINE.to_string())
@@ -197,8 +197,8 @@ impl App {
 
 /// The selected rows of read mode: a new line before a row that starts a source line.
 fn read_seed(app: &App) -> String {
-    let Some((r1, parts)) = app.docs.writer.view().selected_rows(&app.shown().text) else { return String::new() };
-    let starts: std::collections::HashSet<usize> = app.shown().rows.iter().copied().collect();
+    let Some((r1, parts)) = app.docs.writer.view().selected_rows(&crate::app::fit::shown(app).text) else { return String::new() };
+    let starts: std::collections::HashSet<usize> = crate::app::fit::shown(app).rows.iter().copied().collect();
     let sep = |r: usize| if starts.contains(&r) { "\n" } else { " " };
     parts.iter().enumerate().fold(String::new(), |s, (i, p)| if i == 0 { p.clone() } else { s + sep(r1 + i) + p })
 }
@@ -210,7 +210,7 @@ fn read_context(app: &App, text: &str, a: usize, b: usize) -> String {
     // line with text that is not the title.
     let src: Vec<String> = app.note_text().unwrap_or_default().lines().map(str::to_string).collect();
     let text_at = |i: usize| src.get(i).is_some_and(|l| !(l.trim().is_empty() || (i == 0 && l.starts_with("# "))));
-    let shown = app.shown();
+    let shown = crate::app::fit::shown(app);
     let lo = shown.rows.iter().rposition(|r| *r <= a).unwrap_or(0);
     let row = shown.rows.get(lo).copied().unwrap_or(0);
     let lo = (0..shown.rows.len()).find(|i| shown.rows[*i] == row && text_at(*i)).unwrap_or(lo);

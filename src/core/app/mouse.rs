@@ -245,7 +245,7 @@ fn focus_pane_at(app: &mut App, p: &Pointed) {
 fn place_reader(app: &mut App, dy: usize, dx: usize) {
     app.interact(1);
     let at = app.docs.writer.view().scroll() + dy;
-    let row = app.shown().text.get(at).cloned().unwrap_or_default();
+    let row = crate::app::fit::shown(app).text.get(at).cloned().unwrap_or_default();
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Place { row: at, col: crate::text::select::col_at(&row, dx) }));
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
 }
@@ -271,7 +271,7 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
             app.interact(1);
         }
         Some(Region::Note) if app.docs.writer.mode() == Mode::Write => {
-            let width = app.text_width();
+            let width = crate::app::fit::text_width(app);
             crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Vertical { delta: if up { -ni } else { ni }, width }));
         }
         Some(Region::Note) => {

@@ -27,13 +27,13 @@ pub(crate) fn key_panel(app: &mut App, k: KeyEvent, act: Option<ChatAct>) {
         Some(ChatAct::NewThread) => new_thread(app, key),
         Some(ChatAct::Handoff) => app.open_cli(),
         Some(ChatAct::InsertOutput) => crate::app::terminal::insert_output(app),
-        Some(ChatAct::ScrollUp) => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up: true, n: app.view_height() / 2 })),
-        Some(ChatAct::ScrollDown) => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up: false, n: app.view_height() / 2 })),
+        Some(ChatAct::ScrollUp) => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up: true, n: crate::app::fit::view_height(app) / 2 })),
+        Some(ChatAct::ScrollDown) => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up: false, n: crate::app::fit::view_height(app) / 2 })),
 
         // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
         // Up and down only move the cursor then: the history is for the plain keys (HISTORY-5).
         None => match app.keys.get::<ChatAct>(&crate::keys::plain(&k)).filter(|_| crate::keys::typed(&k).is_none()) {
-            Some(a @ (ChatAct::Up | ChatAct::Down)) => chat_input_msg(app, crate::core::chat_input::Msg::Move { up: a == ChatAct::Up, width: app.input_width().max(10) }),
+            Some(a @ (ChatAct::Up | ChatAct::Down)) => chat_input_msg(app, crate::core::chat_input::Msg::Move { up: a == ChatAct::Up, width: crate::app::fit::input_width(app).max(10) }),
             Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => chat_input_msg(app, input_act(app, a)),
             _ => {
                 if let Some(c) = crate::keys::typed(&k) {
@@ -108,7 +108,7 @@ fn chat_input_msg(app: &mut App, msg: crate::core::chat_input::Msg) {
 fn input_act(app: &App, act: ChatAct) -> crate::core::chat_input::Msg {
     // Only up and down on the edge read the history (HISTORY-5).
     let history = if matches!(act, ChatAct::Up | ChatAct::Down) { app.state.history.list(app.state.session.min(SESSIONS - 1)) } else { Vec::new() };
-    crate::core::chat_input::Msg::Act { act, width: app.input_width().max(10), history }
+    crate::core::chat_input::Msg::Act { act, width: crate::app::fit::input_width(app).max(10), history }
 }
 
 /// The message that goes now goes into the history of the active session, with its text

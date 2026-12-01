@@ -11,7 +11,7 @@ pub enum Mode {
 }
 
 pub(crate) fn key_delta(app: &mut App, act: Option<DeltaAct>) {
-    let page = app.view_height().saturating_sub(3).max(1);
+    let page = crate::app::fit::view_height(app).saturating_sub(3).max(1);
     match act {
         Some(DeltaAct::Close) => {
             crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Close));

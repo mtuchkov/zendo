@@ -121,7 +121,7 @@ pub(crate) fn start_say(app: &mut App) {
 fn say_in_read(app: &App) -> Place {
     let lines: Vec<String> = app.note_text().unwrap_or_default().lines().map(str::to_string).collect();
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let shown = app.shown();
+    let shown = crate::app::fit::shown(app);
     let to_src = |p| cursor_map::shown_to_source(&shown.text, &shown.rows, &refs, p);
     let (start, end) = match app.read_selection() {
         Some((a, b)) => (to_src(a), to_src(b)),

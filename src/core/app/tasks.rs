@@ -9,14 +9,14 @@ pub(crate) fn click_task(app: &mut App, dy: usize, dx: usize) -> bool {
     if app.docs.writer.mode() == Mode::Write {
         return click_task_in_write(app, at, dx);
     }
-    let row = app.shown().text.get(at).cloned().unwrap_or_default();
+    let row = crate::app::fit::shown(app).text.get(at).cloned().unwrap_or_default();
     let under = row.chars().nth(crate::text::select::col_at(&row, dx));
     if !under.is_some_and(|c| c == crate::text::markdown::TASK_OPEN || c == crate::text::markdown::TASK_DONE) {
         return false;
     }
     let (Some(path), Some(text)) = (app.docs.files.current().cloned(), app.note_text()) else { return false };
     let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
-    let shown = app.shown();
+    let shown = crate::app::fit::shown(app);
     let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
     let Some(i) = hit else { return false };
     lines[i] = toggle_task(&lines[i]).unwrap_or_default();
@@ -27,7 +27,7 @@ pub(crate) fn click_task(app: &mut App, dy: usize, dx: usize) -> bool {
 /// Write mode: the box is where the row of the task starts; on the cursor row the source shows,
 /// and the box is the `[ ]` after the bullet.
 fn click_task_in_write(app: &mut App, at: usize, dx: usize) -> bool {
-    let plan = app.written();
+    let plan = crate::app::fit::written(app);
     let spans = &plan.shown.spans;
     let Some(k) = spans.iter().position(|s| s.row == at) else { return false };
     let line = spans[k].chars.first().map_or(spans[k].end.0, |c| c.0.0);

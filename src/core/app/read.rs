@@ -4,27 +4,27 @@ use crate::keys::ReadAct;
 
 /// Move the read cursor by rows; the view follows it, the column stays where it can.
 pub fn move_cursor(app: &mut App, by: isize) {
-    let rows = app.shown();
+    let rows = crate::app::fit::shown(app);
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::MoveRows { rows, by }));
     app.interact(1);
 }
 
 /// Move the read cursor by chars, across rows.
 pub(crate) fn move_col(app: &mut App, by: isize) {
-    let rows = app.shown();
+    let rows = crate::app::fit::shown(app);
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::MoveCol { rows, right: by > 0 }));
     app.interact(1);
 }
 
 pub(crate) fn key_read(app: &mut App, act: Option<ReadAct>) {
-    let page = app.view_height().saturating_sub(3).max(1) as isize;
+    let page = crate::app::fit::view_height(app).saturating_sub(3).max(1) as isize;
     let Some(act) = act else { return };
     if act.name().starts_with("select_") {
         crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Select));
     }
     let before = app.docs.writer.view().cursor();
     read_action(app, act, page);
-    let rows = app.shown();
+    let rows = crate::app::fit::shown(app);
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::SoftStop { rows, act: act.name(), before, now: app.now.instant }));
 }
 
@@ -41,7 +41,7 @@ pub(crate) fn step_note(app: &mut App, d: isize) {
 
 /// The cursor to the start of the next word, or of this or the previous word.
 pub(crate) fn move_word(app: &mut App, right: bool) {
-    let rows = app.shown();
+    let rows = crate::app::fit::shown(app);
     let outs = app.docs.update(crate::core::docs::Msg::Reader(crate::core::reader::Msg::MoveWord { rows, right }));
     let steps = outs.iter().map(|out| if let crate::core::docs::Out::Reader(crate::core::reader::Out::Steps(n)) = out { *n } else { 0 }).sum();
     app.interact(steps);

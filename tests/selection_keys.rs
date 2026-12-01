@@ -23,7 +23,7 @@ fn writing(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
     let root = repo(name, &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = a.shown().text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
     let col = 0;
     a.docs.writer.view_mut().place(row, col);
     key(&mut a, KeyCode::Char('i'));

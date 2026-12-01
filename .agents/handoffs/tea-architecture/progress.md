@@ -1448,3 +1448,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 S12 step 1: the methods of `count.rs` are free functions (`count_selection`,
   `count_session_button`, `did`, `did_by_mouse`, `did_some`, `drawn`, `end_actions`, `input_read`);
   `app_methods` 151.
+- 2026-12-02 S12 step 1: the methods of `fit.rs` are free functions (`draw`, `fit`, `input_width`,
+  `shown`, `text_width`, `view_height`, `visible`, `words`, `written`); `app_methods` 142.

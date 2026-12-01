@@ -23,7 +23,7 @@ async fn file_from_the_tree_works_like_a_note() {
     assert_eq!(a.docs.files.current(), Some(&root.join(DESIGN)), "the file opens");
 
     draw(&mut a, 120, 30);
-    let row = a.shown().text.iter().position(|r| r.starts_with("The first")).expect("read mode shows the file");
+    let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).expect("read mode shows the file");
     a.docs.writer.view_mut().to_row(row);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer.mode(), Mode::Write, "write mode works on the file");

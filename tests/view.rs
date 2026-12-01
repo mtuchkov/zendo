@@ -81,7 +81,7 @@ async fn the_same_model_gives_the_same_screen() {
 fn frame_at(app: &mut zendo::app::App, at: std::time::Instant) -> (ratatui::buffer::Buffer, Vec<(ratatui::layout::Rect, zendo::app::Target)>) {
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
     let mut hits = Vec::new();
-    terminal.draw(|f| hits = app.draw(f, zendo::runtime::clock::at(at))).unwrap();
+    terminal.draw(|f| hits = zendo::app::fit::draw(app, f, zendo::runtime::clock::at(at))).unwrap();
     (terminal.backend().buffer().clone(), hits)
 }
 
@@ -114,7 +114,7 @@ async fn the_draw_does_not_change_the_time_of_the_model() {
     let before = a.now;
     let later = zendo::runtime::clock::at(before.instant + Duration::from_secs(90_000));
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
-    terminal.draw(|f| drop(a.core().draw(f, later))).unwrap();
+    terminal.draw(|f| drop(zendo::app::fit::draw(a.core(), f, later))).unwrap();
     assert_eq!(a.now, before, "the draw left the time of the model as it was");
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -153,7 +153,7 @@ async fn say_marks_the_place_until_the_answer_ends() {
     let root = repo("flow-say", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = a.shown().text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
     a.docs.writer.view_mut().to_row(at);
     ctrl_shift(&mut a, 's');
     assert_eq!(a.composer().input().text(), "⟦write here :3⟧ ", "a chip with the line of the mark");
@@ -179,7 +179,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     let root = repo("flow-write", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = a.shown().text.iter().position(|r| r.starts_with("The second bold")).unwrap();
+    let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The second bold")).unwrap();
     let col = "The second ".len();
     a.docs.writer.view_mut().place(row, col);
     key(&mut a, KeyCode::Char('i'));
@@ -196,7 +196,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     a.docs.writer.editor_mut().col = "The second **".len();
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 120, 30);
-    assert_eq!(&a.shown().text[a.docs.writer.view().row()][a.docs.writer.view().col()..a.docs.writer.view().col() + 4], "bold");
+    assert_eq!(&zendo::app::fit::shown(&a).text[a.docs.writer.view().row()][a.docs.writer.view().col()..a.docs.writer.view().col() + 4], "bold");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -206,7 +206,7 @@ fn typing_past_the_column_breaks_the_line() {
     let root = repo("flow-wrap", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = a.shown().text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
     a.docs.writer.view_mut().to_row(at);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
@@ -215,7 +215,7 @@ fn typing_past_the_column_breaks_the_line() {
     key(&mut a, KeyCode::Esc);
     let text = std::fs::read_to_string(root.join(NOTE)).unwrap();
     let longest = text.lines().map(|l| l.chars().count()).max().unwrap();
-    assert!(longest <= a.text_width(), "{longest} > {}: {text}", a.text_width());
+    assert!(longest <= zendo::app::fit::text_width(&a), "{longest} > {}: {text}", zendo::app::fit::text_width(&a));
     assert!(text.contains("The first paragraph of the idea. And it goes on"));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -231,7 +231,7 @@ fn write_mode_wraps_as_read_mode_and_keeps_the_head() {
     let recap = zendo::setup::state::Recap { text: "- Decides: the hall.".into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
     a.state.file(rel).recap = Some(recap);
     let read = draw(&mut a, 100, 30);
-    let row = a.shown().text.iter().position(|r| r.starts_with("A zendo is")).unwrap();
+    let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("A zendo is")).unwrap();
     a.docs.writer.view_mut().to_row(row);
     key(&mut a, KeyCode::Char('i'));
     let write = draw(&mut a, 100, 30);
@@ -257,7 +257,7 @@ async fn say_and_add_to_chat_work_in_write_mode() {
     let root = repo("flow-write-keys", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = a.shown().text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
     a.docs.writer.view_mut().to_row(at);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
@@ -306,7 +306,7 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
     let root = repo("flow-words", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = a.shown().text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
     let col = 0;
     a.docs.writer.view_mut().place(row, col);
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;

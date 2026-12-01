@@ -26,7 +26,7 @@ fn open(name: &str) -> (PathBuf, App) {
 
 /// The row of read mode that starts with `text`.
 fn row(a: &App, text: &str) -> usize {
-    a.shown()
+    zendo::app::fit::shown(a)
         .text
         .iter()
         .position(|l| l.trim_start().starts_with(text))
@@ -37,7 +37,7 @@ fn row(a: &App, text: &str) -> usize {
 fn select_and_find(a: &mut App, from: usize, to: usize) {
     a.docs.writer.view_mut().place(from, 0);
     a.docs.writer.view_mut().select();
-    let end = a.shown().text[to].trim_end().chars().count() - 1;
+    let end = zendo::app::fit::shown(a).text[to].trim_end().chars().count() - 1;
     a.docs.writer.view_mut().place(to, end);
     key(a, KeyCode::Char('/'));
     // The search in the text runs on the worker (ADR 0017).

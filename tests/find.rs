@@ -252,7 +252,7 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     key(&mut a, KeyCode::Enter);
     assert_eq!((a.docs.writer.mode(), a.docs.files.current().cloned()), (Mode::Read, Some(root.join("docs/design.md"))));
     draw(&mut a, 140, 40);
-    assert!(a.shown().text[a.docs.writer.view().row()].contains("coffee"), "the cursor on the match: {}", a.shown().text[a.docs.writer.view().row()]);
+    assert!(zendo::app::fit::shown(&a).text[a.docs.writer.view().row()].contains("coffee"), "the cursor on the match: {}", zendo::app::fit::shown(&a).text[a.docs.writer.view().row()]);
     let _ = std::fs::remove_dir_all(&root);
 }
 

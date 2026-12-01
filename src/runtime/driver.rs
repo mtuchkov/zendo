@@ -90,7 +90,7 @@ impl Driver {
     fn settle_at(&mut self, at: At) {
         // The parts that a direct call changed: the overlays and the side panels follow them, as
         // after a message (OVERLAY-1, SIDE-6).
-        self.app.fit();
+        crate::app::fit::fit(&mut self.app);
         let commands = crate::app::step::take_out(&mut self.app);
         self.perform(commands, at);
     }
@@ -155,9 +155,9 @@ impl Driver {
             self.send_at(Msg::Resize { width: area.width, height: area.height }, at);
         }
         // A test can change the model with no message: the corrections of `update` run here.
-        self.app.fit();
+        crate::app::fit::fit(&mut self.app);
         self.settle_at(at);
-        let hits = self.app.draw(frame, at);
+        let hits = crate::app::fit::draw(&mut self.app, frame, at);
         self.terminal.mouse.show(hits);
         self.terminal.frame = Some(frame.buffer_mut().clone());
     }
