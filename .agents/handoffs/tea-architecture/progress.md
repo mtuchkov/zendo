@@ -1272,3 +1272,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `editor::Msg::{Selected, Date}`, `ComposerMsg::{Selected, Date}` (`ComposerOut::{Copied,
   Took}`), on the shared `text_edit::selected` and `text_edit::date`. No direct edit of an editor
   is left outside the components (the chat input component edits its own input).
+- 2026-12-02 S11 step 17: the looks at the disk and the place of the open document by library
+  messages: `FilesMsg { NextLook, Watch, Seen, HasText, WhenOpen, TakePlace }`, `Effect { Look,
+  Watched, Seen, Place }`; the editor takes `NotWritten`. The helpers that read the outs
+  (`files`, `writes`, `look_number`) are in `src/core/app/docs_calls.rs`.

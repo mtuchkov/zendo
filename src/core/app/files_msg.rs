@@ -23,6 +23,16 @@ pub enum Msg {
     Done { op: crate::app::FileOp, result: Result<Option<String>, crate::app::Refusal>, at: chrono::DateTime<chrono::Local> },
     /// Read the documents again.
     Reload,
+    /// The next look at the disk; the paths that the screen names, to watch.
+    NextLook,
+    Watch(Vec<PathBuf>),
+    /// What a look found, for the agent session `session`.
+    Seen { seen: Box<crate::docs::disk::Seen>, session: usize },
+    /// The model has the text `body` of `path` since `at`, before the disk has it.
+    HasText { path: PathBuf, body: String, at: chrono::DateTime<chrono::Local> },
+    /// The reader goes to `place` when the text of the open document comes; take the place.
+    WhenOpen(crate::app::Place),
+    TakePlace,
     /// The documents of load `ticket` came, and the paths that are gone. The docs group gives
     /// the writes that wait (`Docs::update`).
     Loaded { ticket: crate::app::Ticket, notes: Vec<crate::app::Note>, gone: Vec<PathBuf> },
@@ -51,6 +61,10 @@ impl Files {
             Msg::Prompt { key, act, root } => self.key_prompt(key, act, &root),
             Msg::Structure { now, saved, all } => self.structure_loaded(*now, &saved, all),
             Msg::Done { op, result, at } => self.done(op, result, at),
+            Msg::NextLook => Some(Effect::Look(self.next_look())),
+            Msg::Watch(paths) => self.watch(&paths).then_some(Effect::Watched),
+            Msg::Seen { seen, session } => Some(Effect::Seen(self.seen(*seen, session))),
+            Msg::TakePlace => self.place.take().map(Effect::Place),
             other => {
                 self.change(other);
                 None
@@ -94,6 +108,8 @@ impl Files {
             Msg::Sync(label) => self.set_sync(label),
             Msg::Marked(changed) => self.mark_changed(changed),
             Msg::Folders { parent, names } => self.folders_listed(parent, names),
+            Msg::HasText { path, body, at } => self.has_text(path, &body, at),
+            Msg::WhenOpen(place) => self.place = Some(place),
             _ => {}
         }
     }

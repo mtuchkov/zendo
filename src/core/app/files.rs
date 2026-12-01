@@ -1,5 +1,6 @@
 //! Files: open, reload, write mode, save, and changes on disk.
 use super::*;
+use super::docs_calls::{files, look_number, writes};
 
 impl App {
     /// Read the documents again: also after the agent may have written a note. The file of the
@@ -19,7 +20,7 @@ impl App {
     /// Put the reader where `place` says, now or when the text of the open document comes: a
     /// file from outside the notes is read first (DOC-9).
     pub(crate) fn when_open(&mut self, place: Place) {
-        self.docs.files.place = Some(place);
+        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::WhenOpen(place)));
         self.place_when_open();
     }
 
@@ -28,7 +29,8 @@ impl App {
         if self.note().is_none() || self.docs.writer.float().is_some() {
             return;
         }
-        match self.docs.files.place.take() {
+        let place = files(self, crate::app::FilesMsg::TakePlace).into_iter().find_map(|e| if let Effect::Place(p) = e { Some(p) } else { None });
+        match place {
             None => {}
             Some(Place::Row(row)) => self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Jump(row))),
             Some(Place::Line(line)) => {
@@ -104,7 +106,7 @@ impl App {
         let known = self.docs.files.text_of(&path);
         let ask = crate::app::WritesMsg::Ask { path: path.clone(), text: body.trim_end_matches('\n').to_string(), known };
         let base = writes(self, ask).into_iter().find_map(|o| if let crate::app::WritesOut::Base(b) = o { Some(b) } else { None }).flatten();
-        self.docs.files.has_text(path.clone(), &body, self.now.local);
+        files(self, crate::app::FilesMsg::HasText { path: path.clone(), body: body.clone(), at: self.now.local });
         self.out.push(Cmd::WriteNote { path, body, base, new: false });
     }
 
@@ -131,7 +133,7 @@ impl App {
                 writes(self, crate::app::WritesMsg::Failed(path.clone()));
                 self.flash(format!("not saved: {error}"));
                 // WRITE-3: the text stays in the editor, marked as not saved.
-                self.docs.writer.not_written(&path);
+                self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
             }
         }
     }
@@ -145,7 +147,7 @@ impl App {
         let Some(merged) = outs.into_iter().find_map(|o| if let crate::app::WritesOut::Merged(m) = o { Some(m) } else { None }) else { return };
         self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::External { path: path.clone(), text: merged.clone() }));
         let body = format!("{merged}\n");
-        self.docs.files.has_text(path.clone(), &body, self.now.local);
+        files(self, crate::app::FilesMsg::HasText { path: path.clone(), body: body.clone(), at: self.now.local });
         self.out.push(Cmd::WriteNote { path, body, base: Some(disk), new: false });
     }
 
@@ -162,9 +164,10 @@ impl App {
     /// changes made outside zendo (Claude Code, git pull, another editor) come by themselves: the
     /// disk is a subscription (`App::subscriptions`).
     pub(crate) fn look_now(&mut self) {
-        let number = self.docs.files.next_look();
+        let number = look_number(self);
         // The look asks about each path that the screen names now.
-        self.docs.files.watch(&self.named_paths());
+        let named = self.named_paths();
+        files(self, crate::app::FilesMsg::Watch(named));
         let look = crate::docs::disk::Look { number, ..self.look(self.branch_paths()) };
         self.out.push(Cmd::LookAtDisk(look));
     }
@@ -179,9 +182,10 @@ impl App {
     /// next look of the source is new to it, so a change after this look still comes (SUB-3).
     pub(crate) fn look_for_new_paths(&mut self) {
         let unknown = self.docs.files.unknown_branches(self.branch_paths());
-        let new = self.docs.files.watch(&self.named_paths());
+        let named = self.named_paths();
+        let new = files(self, crate::app::FilesMsg::Watch(named)).iter().any(|e| matches!(e, Effect::Watched));
         if new || !unknown.is_empty() {
-            let number = self.docs.files.next_look();
+            let number = look_number(self);
             let look = crate::docs::disk::Look { number, ..self.look(unknown) };
             self.out.push(Cmd::LookAtDisk(look));
         }
@@ -189,12 +193,18 @@ impl App {
 
     /// What a look at the disk found, and what follows from a change.
     pub(crate) fn disk_seen(&mut self, seen: crate::docs::disk::Seen) {
-        let mut changed = self.docs.files.seen(seen, self.state.session);
+        let session = self.state.session;
+        let seen = files(self, crate::app::FilesMsg::Seen { seen: Box::new(seen), session }).into_iter().find_map(|e| if let Effect::Seen(c) = e { Some(c) } else { None });
+        let mut changed = seen.unwrap_or_default();
         // The facts of this look can name paths that no look was asked about, such as the last
         // document of the session in a worktree that the model did not know: the screen follows
         // the session at the answer of one more look, which asks about them (FILES-51).
         // The same holds when the worktree of the session came with this look (FILES-38).
-        if (changed.follow || changed.worktree) && self.docs.files.watch(&self.named_paths()) {
+        let watched = |app: &mut App| {
+            let named = app.named_paths();
+            files(app, crate::app::FilesMsg::Watch(named)).iter().any(|e| matches!(e, Effect::Watched))
+        };
+        if (changed.follow || changed.worktree) && watched(self) {
             changed.follow = false;
             super::tree::tree(self, crate::app::TreeMsg::FollowAtLook);
             self.look_now();
@@ -278,10 +288,4 @@ impl App {
         // A file that opens closes the theme picker; the theme that shows stays, not saved.
         self.picker_msg(crate::core::picker::Msg::Close);
     }
-}
-
-/// A message of the writes; their outs come back to the caller.
-pub(crate) fn writes(app: &mut App, msg: crate::app::WritesMsg) -> Vec<crate::app::WritesOut> {
-    let outs = app.docs.update(crate::core::docs::Msg::Writes(msg));
-    outs.into_iter().filter_map(|o| if let crate::core::docs::Out::Writes(w) = o { Some(w) } else { None }).collect()
 }

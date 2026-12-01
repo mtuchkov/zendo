@@ -24,6 +24,14 @@ pub enum Effect {
     /// The documents of the newest load came: the editors and the place of the open document
     /// follow them.
     Loaded,
+    /// The number of the next look at the disk.
+    Look(u64),
+    /// The look watches paths that it did not know.
+    Watched,
+    /// What a look changed.
+    Seen(super::files_state::disk::Changed),
+    /// Put the reader at this place of the open document.
+    Place(super::Place),
 }
 
 impl Effect {

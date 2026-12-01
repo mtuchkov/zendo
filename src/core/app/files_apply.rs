@@ -181,6 +181,8 @@ fn files_said(app: &mut App, effect: Effect) {
         Effect::Followed(asked) => app.out.push(Cmd::NoteFollowed { asked }),
         Effect::Refused { op, refusal } => file_refused(app, op, refusal),
         Effect::Loaded => notes_came(app),
+        // The callers of the looks and of the place read them (`files::files`).
+        Effect::Look(_) | Effect::Watched | Effect::Seen(_) | Effect::Place(_) => {}
         Effect::MadeFolder(path) => {
             app.scan_tree();
             let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();

@@ -102,7 +102,7 @@ impl App {
 /// `step` goes on when the save before it is on disk: the save can meet a change of another
 /// writer, and the step must see it (UNDO-12).
 fn when_written(app: &mut App, step: AfterWrite) {
-    let waits = app.docs.writer.path().cloned().is_some_and(|path| super::files::writes(app, crate::app::WritesMsg::Then { path, step }).iter().any(|o| matches!(o, crate::app::WritesOut::Waits)));
+    let waits = app.docs.writer.path().cloned().is_some_and(|path| super::docs_calls::writes(app, crate::app::WritesMsg::Then { path, step }).iter().any(|o| matches!(o, crate::app::WritesOut::Waits)));
     if !waits {
         app.after_write(step);
     }
