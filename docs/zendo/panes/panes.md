@@ -24,7 +24,7 @@ document for what it shows: [Notes](../notes.md), [File tree](../files/files.md)
 [Work, delta and recaps](../work.md). Five topics that hold for all panes are child documents:
 [Text selection](selection.md), [Selection in the transcript](transcript-selection.md), [Keys, hints and help](keymap.md), [Text input](text-input/text-input.md),
 [Change a key](key-change.md), [Key hints](key-hints.md) and
-[Side panels and the ultrawide screen](side-panels.md).
+[Side panels and the width of the screen](side-panels.md).
 
 The user has two layout presets and no other layout settings. In wide screen, the open panes stand
 side by side. In standard, the note and the chat share the screen, and the delta takes the place of

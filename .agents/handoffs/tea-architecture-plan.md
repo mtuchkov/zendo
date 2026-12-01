@@ -193,7 +193,7 @@ Planned 2026-11-30 from the code at `0b56fd4`. Decisions of the user, 2026-11-30
 - The theme picker is a side panel, not an overlay: "one side panel is shown at a time, if the
   screen is not ultrawide. ultrawide mode (new undefined category atm) needs a new subspec."
   The rule of one side panel and the ultrawide mode wait for that specification: the draft is
-  `docs/zendo/panes/side-panels.md` (SIDE-1 to SIDE-8, five open points for the user); stage 5
+  `docs/zendo/panes/side-panels.md` (SIDE-1 to SIDE-8, revision 2 with the sides and the narrow screen; four open points for the user); stage 5
   keeps the layout of the panes as it is.
 
 The component tree: the root holds the one active panel, the overlay stack, the pointer, the
