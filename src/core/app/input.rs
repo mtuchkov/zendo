@@ -98,7 +98,7 @@ impl App {
         if self.composer().at().is_some() && self.key_pane() == Pane::Chat && self.key_at(k) {
             return;
         }
-        let (chat, take) = (self.keys.get(&k), self.keys.get(&k) == Some(GlobalAct::NextPane));
+        let (chat, take) = (self.keys.get_or_plain(&k, |a: &crate::keys::ChatAct| matches!(a, crate::keys::ChatAct::Up | crate::keys::ChatAct::Down)), self.keys.get(&k) == Some(GlobalAct::NextPane));
         if self.composer().slash().open && self.key_pane() == Pane::Chat && self.composer_mut().key_slash(&k, chat, take) {
             return;
         }

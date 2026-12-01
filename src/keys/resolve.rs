@@ -33,6 +33,12 @@ impl Keymap {
         self.local(A::PANE, key).and_then(A::of)
     }
 
+    /// The action of `key` in the pane of `A`; for a key with a modifier and no action, the
+    /// action of its plain key that `keep` takes (TEXT-1).
+    pub fn get_or_plain<A: PaneAct>(&self, key: &KeyEvent, keep: impl Fn(&A) -> bool) -> Option<A> {
+        self.get(key).or_else(|| self.get(&plain(key)).filter(|act| keep(act)))
+    }
+
     /// The action of `key` in `pane` only, as a type.
     pub fn act(&self, pane: Pane, key: &KeyEvent) -> Option<Act> {
         self.local(pane, key).and_then(|name| Act::of(pane, name))

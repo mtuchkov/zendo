@@ -214,3 +214,21 @@ async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
     a.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// CLAUDE-28, TEXT-1: an arrow with a modifier and no action of its own moves the choice of the
+// suggestions of `/`, as the plain arrow does.
+#[tokio::test]
+async fn a_modified_arrow_moves_the_choice_of_the_suggestions() {
+    let root = repo("active-panel-slash-arrow", &[(A, "# A\n\nfirst line\n")]);
+    let mut a = app(&root);
+    a.toggle_chat();
+    a.focus = Focus::Claude;
+    let command = |name: &str| zendo::agent::Command { name: name.into(), description: String::new(), hint: None };
+    a.composer_mut().set_commands(vec![command("review"), command("recap")]);
+    typ(&mut a, "/");
+    assert!(a.composer().slash().open && a.composer().slash().hits.len() > 1, "the suggestions of /");
+    press(&mut a, KeyCode::Down, KeyModifiers::CONTROL);
+    assert_eq!(a.composer().slash().sel, 1, "ctrl-down chooses the next one");
+    a.cli.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}

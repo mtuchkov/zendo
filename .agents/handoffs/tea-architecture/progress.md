@@ -850,3 +850,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
     float, which contradicts KEYMAP-3; this waits for the user. Test
     `a_global_action_works_everywhere` (tests/active_panel.rs).
   Next: the critic review of stage 5 part 2 (S8), then S9.
+- 2026-12-01 Review of stage 5 part 2 (S8, `review-2026-12-01-tea-stage5-part2.md`) is
+  `completed`: S8-1 to S8-5 and S8-7 fixed after the re-checks of the critic (`c24af20`,
+  `c5de3de`), S8-6 skipped (TEXT-16 names `h j k l`; session 1 reworks the key names of the
+  requirements). The user decided that FLOAT-10 wins over KEYMAP-3 in the float; KEYMAP-3 names
+  the exception (keymap.md revision 3). The open point of the critic (a modified arrow in the
+  suggestions of `/` and `@` moved the cursor, not the choice) is fixed too:
+  `Keymap::get_or_plain`, test `a_modified_arrow_moves_the_choice_of_the_suggestions`. Next: S9.
