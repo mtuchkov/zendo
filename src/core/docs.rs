@@ -173,35 +173,6 @@ impl Docs {
 
     /// The message goes to its child; what the child tells goes to the root.
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
-        // A message of the editor starts or ends its own text: only the library changes the text
-        // that read mode shows.
-        let editor = matches!(msg, Msg::Editor(_));
-        let out = self.route(msg);
-        if !editor {
-            self.sync_document();
-        }
-        out
-    }
-
-    /// DOC-1: one text for both modes. In read mode the editor holds the text of the open document,
-    /// and takes a change of it, from the library; write mode keeps its own text, and the float its
-    /// note. A peek at another version of the document changes nothing.
-    fn sync_document(&mut self) {
-        let mode = self.writer.mode();
-        if mode != crate::core::app::Mode::Read || self.writer.float().is_some() || self.files.peek().on.is_some() {
-            return;
-        }
-        let Some(note) = self.files.note() else { return };
-        let (path, text) = (note.path.clone(), note.body.trim_end_matches('\n').to_string());
-        let msg = match self.writer.path() {
-            Some(p) if *p == path && self.writer.editor().text() == text => return,
-            Some(p) if *p == path => crate::core::editor::Msg::External { path, text },
-            _ => crate::core::editor::Msg::StartOn { text, path },
-        };
-        crate::core::editor::update(&mut self.writer, msg);
-    }
-
-    fn route(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             // A document whose write waits has no news in a load: the writes tell the library.
             Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, .. }) => {

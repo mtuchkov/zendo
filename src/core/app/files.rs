@@ -45,11 +45,9 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     if new {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartNew));
     } else if let Some(n) = crate::core::app::info::note(app) {
-        let (body, path) = (n.body.clone(), n.path.clone());
-        // DOC-1: the editor holds the open document already in read mode, with its version.
-        if app.docs.writer.path() != Some(&path) {
-            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: body.trim_end_matches('\n').to_string(), path }));
-        }
+        let body = n.body.clone();
+        let path = n.path.clone();
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: body.trim_end_matches('\n').to_string(), path }));
         crate::core::app::undo::resume_log(app, cmds);
         crate::core::app::cursor_map::cursor_to_editor(app, cmds);
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::KeepScreenRow));
