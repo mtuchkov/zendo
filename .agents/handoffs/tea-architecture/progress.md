@@ -700,3 +700,4 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-11-30 F-4 accepted. New F-5: an answer of a question outside the float rectangle closed
   the float. Fix: the answers of an open question in the modal gate of `mouse_in`, before `click_off_panel`.
   Waits for the critic.
+- 2026-11-30 F-5 accepted. The stage 4 report is `completed`. Next: stage 5.

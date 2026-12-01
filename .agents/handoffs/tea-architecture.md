@@ -42,7 +42,7 @@ ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the sta
 | ---- | ----- |
 | Checkout | the main checkout of the repository, on the branch `tea-architecture` (decision of the user, 2026-11-30) |
 | Branch | `tea-architecture`, on top of `main` at `3fc64d7`, 0 behind |
-| Version | `0.133.7` in `Cargo.toml` |
+| Version | `0.133.8` in `Cargo.toml` |
 | Working tree | clean |
 | Remote | `origin` = `github.com/mtuchkov/zendo` (public). The branch tracks `origin/tea-architecture`. No pull request. |
 | Before the rebase | the local tag `tea-architecture-before-rebase` (`e385989`), on the machine of the rebase only |
@@ -230,7 +230,7 @@ Paths are relative to the worktree. `src/app`, `src/ui` and `src/agent/work` are
 | 1 | Messages and time | done; critic accepted |
 | 2 | Commands, all IO out of the core, `init`, services | done; critic rejected it, the fixes passed three re-checks |
 | 3 | Subscriptions, deadlines, no tick | done; critic rejected it, each fix passed the re-check; the poll of the services goes in stage 8 (task 8.5) |
-| 4 | Layout, pure view, hit map | mostly done; see section 7; critic rejected it, the fixes wait for its re-check |
+| 4 | Layout, pure view, hit map | mostly done (see 7.2); critic rejected it, each fix passed the re-checks; S4-4 waits for stage 5 |
 | 5 | Components, overlays, keymap, `src/core` | not started |
 | 6 | The document (DOC-1 to DOC-24) | not started |
 | 7 | File writes in place with a backup (ADR 0029) | not started |
@@ -238,7 +238,10 @@ Paths are relative to the worktree. `src/app`, `src/ui` and `src/agent/work` are
 
 ## 7. What to do next, in this order
 
-### 7.1 Get the critic review of stages 3 and 4
+### 7.1 The critic review of stages 3 and 4 (done)
+
+Both reviews are `completed`: `tea-architecture/review-2026-11-30-tea-stage3.md` and
+`review-2026-11-30-tea-stage4.md`. What the critics asked for before the reviews:
 
 Spawn a critic with a new context. Give it the commit range and the places to look at, not your
 conclusions. Ask it to work in a copy outside the repository and to prove each defect with an
@@ -350,12 +353,16 @@ specification with the status `implemented`, so write the named test or rename b
 ## 8. The reviews
 
 - Stage 1 (`tea-architecture/review-2026-11-29-tea-stage1.md`): completed.
-- Stage 2 (`tea-architecture/review-2026-11-29-tea-stage2.md`): status `draft`. Sixteen findings. R-1 to R-11 are
-  `fixed` with critic re-checks. R-12 is `no change needed`. R-14 is `skipped` (see 7.2). R-13
-  is fixed (aa04d1e, accepted). R-15 and R-16 are fixed: commit `cc38b27` fixes them, and a critic has to check
-  it. Set the status to `completed` after that.
-- The critic agents of the last session were named `critic-stage1` and `critic-stage2`. They
-  belonged to that session and are gone. Spawn a new one.
+- Stage 2 (`tea-architecture/review-2026-11-29-tea-stage2.md`): completed. R-14 is `skipped` (a
+  late `Beat` after `Unbeat` at the exit of the board).
+- Stage 3 (`tea-architecture/review-2026-11-30-tea-stage3.md`): completed. S3-2 (the 250 ms poll
+  of the services) is `skipped` to plan task 8.5.
+- Stage 4 (`tea-architecture/review-2026-11-30-tea-stage4.md`): completed. S4-4 (the draw writes
+  the time and swaps the float) is `skipped` to stage 5.
+- The critic agents of a session belong to it and are gone with it. Spawn a new one for each
+  stage, with the commit range and the places to look at, not your conclusions; let it work in a
+  clone outside the repository and prove each defect with an experiment. Expect each re-check to
+  find a defect near the fix: three of the four reviews needed two or more re-checks.
 
 ## 9. Lessons from the work
 

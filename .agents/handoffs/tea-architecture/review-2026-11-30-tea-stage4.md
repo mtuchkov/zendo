@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "completed"
 date: "2026-11-30"
 scope: "branch tea-architecture, stage 4 (layout, pure view, hit map): 07bdf0f..4c23e17 without c091335 and 0fb9684, at head 29b1601; and cc38b27 (R-15, R-16 of the stage 2 review)"
 reviewer: "a critic with a new context that did not write the code"
@@ -12,7 +12,9 @@ The review covers the layout, the plans that `update` and the view share, the ca
 and the hit map of the mouse, and the fix of R-15 and R-16 of the stage 2 review. The critic
 rejected the stage: the cache of the view held a full render for each move of the cursor and for
 each chunk of a streamed answer, and a click on a modal layer reached the elements under it. The
-critic accepted the fixes of R-15 and R-16, and found a race that R-16 left (B-1).
+critic accepted the fixes of R-15 and R-16, and found a race that R-16 left (B-1). Three re-checks
+found five more defects near the fixes (F-1 to F-5); each finding is fixed and accepted, and the
+time and the float swap of the draw wait for stage 5.
 
 ## Scope
 
@@ -39,7 +41,7 @@ rename while a float is open, clippy and the full suite.
 | F-2  | low | `src/app/fit.rs:66`, `src/ui/frame.rs:100` (at f878d41) | With the help over the float, a click on a key of the help made no button: the fit of the screen behind dropped it, and `cover` dropped the float element. | REKEY-1, MOUSE-1 | fixed |
 | F-3  | low | `src/ui/memo.rs:30` (at f878d41) | An input of more than half the weight of a generation turned both generations over in each frame: the messages of the transcript were rendered again each time. | VIEW-6 | fixed |
 | F-4  | medium | `src/ui/mod.rs:141` (at 3367f21) | The key float that a key of the help in the float opens was drawn behind the float: the user did not see it, and it took the next key; the tip menu had the same place. | REKEY-1, MOUSE-1, VIEW-12 | fixed |
-| F-5  | medium | `src/app/mouse.rs` (at 5945c13) | A question over the float is in the middle of the screen; an answer outside the float rectangle closed the float and was not taken (the music question since 5945c13, the external question before). | MOUSE-1, LOFI-12, UNDO-12 | |
+| F-5  | medium | `src/app/mouse.rs` (at 5945c13) | A question over the float is in the middle of the screen; an answer outside the float rectangle closed the float and was not taken (the music question since 5945c13, the external question before). | MOUSE-1, LOFI-12, UNDO-12 | fixed |
 
 ### S4-1: the cache of the view has no size limit
 
@@ -135,7 +137,7 @@ Suggested fix: give a click on an answer to its question before the click off th
 | F-2 | 3367f21 | the critic of the review | accepted | the first click makes a button, the second opens the key float; found F-4 |
 | F-3 | 3367f21 | the critic of the review | accepted | its two tests pass; five heavy results in each frame still all miss, with no cost seen in the program (not proven) |
 | F-4 | 5945c13 | the critic of the review | accepted | the key float, the tips and the music question show over the float and take their clicks and keys as without it; found F-5 |
-| F-5 | the commit "let a question take a click on its answer" | | | waits for the critic |
+| F-5 | df36743 | the critic of the review | accepted | an answer outside the float is taken and the float stays; without a float the question takes the mouse as it takes the keys |
 
 ## Checks run
 
