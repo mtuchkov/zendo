@@ -26,10 +26,10 @@ pub(super) fn music_waits(app: &App) -> bool {
 /// A key while the tip menu is open: `ok` closes it, `toggle` turns the option on or off, other
 /// keys do nothing (TIPS-3, TIPS-5).
 pub(super) fn key_tips(app: &mut App, k: &KeyEvent) {
-    use crate::keys::QuestionAct;
-    match app.keys.get::<QuestionAct>(k) {
-        Some(QuestionAct::Ok) => app.tips_msg(TipsMsg::Ok),
-        Some(QuestionAct::Toggle) => app.tips_msg(TipsMsg::Toggle),
+    use crate::keys::TipAct;
+    match app.keys.get::<TipAct>(k) {
+        Some(TipAct::Ok) => app.tips_msg(TipsMsg::Ok),
+        Some(TipAct::Toggle) => app.tips_msg(TipsMsg::Toggle),
         _ => {}
     }
 }

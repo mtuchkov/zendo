@@ -232,10 +232,6 @@ pub const ACTIONS: &[Action] = &[
     // the search box, the find panel and the file name filter of the tree (PANES-48)
     a(List, Navigation, "down", "the next item"),
     a(List, Navigation, "up", "the item before"),
-    a(List, Navigation, "page_down", "the chip window: page down"),
-    a(List, Navigation, "page_up", "the chip window: page up"),
-    a(List, Navigation, "top", "the chip window: top"),
-    a(List, Navigation, "bottom", "the chip window: bottom"),
     a(List, Navigation, "next_mode", "the find panel: the next mode"),
     a(List, Navigation, "prev_mode", "the find panel: the mode before"),
     a(List, Editing, "rename", "the file name filter: rename the file"),
@@ -254,5 +250,21 @@ pub const ACTIONS: &[Action] = &[
     a(Question, App, "ok", "do it"),
     a(Question, App, "yes", "yes: delete the file, keep the music, undo the change from outside"),
     a(Question, App, "no", "no: turn the music off, keep the change from outside"),
-    a(Question, App, "toggle", "switch the option of the tips, or a choice of a question of the agent"),
+    a(Question, App, "toggle", "a choice of a question of the agent with many answers"),
+    // date
+    a(Date, Navigation, "prev_part", "the part before; on the first part, the end"),
+    a(Date, Navigation, "next_part", "the part after; on the last part, the end"),
+    a(Date, Editing, "greater", "the selected part greater"),
+    a(Date, Editing, "smaller", "the selected part smaller"),
+    a(Date, App, "done", "take the date"),
+    // chip
+    a(Chip, Navigation, "up", "scroll up"),
+    a(Chip, Navigation, "down", "scroll down"),
+    a(Chip, Navigation, "page_up", "page up"),
+    a(Chip, Navigation, "page_down", "page down"),
+    a(Chip, Navigation, "top", "top"),
+    a(Chip, Navigation, "bottom", "bottom"),
+    // tip
+    a(Tip, App, "ok", "close the tip menu"),
+    a(Tip, App, "toggle", "the option: do not show tips at start"),
 ];

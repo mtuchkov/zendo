@@ -327,10 +327,6 @@ leave = ["alt-q"]  # back to zendo; the program runs on
 # navigation
 down = ["down", "ctrl-j", "ctrl-n"]  # the next item
 up = ["up", "ctrl-k", "ctrl-p"]  # the item before
-page_down = ["pagedown"]  # the chip window: page down
-page_up = ["pageup"]  # the chip window: page up
-top = ["home"]  # the chip window: top
-bottom = ["end"]  # the chip window: bottom
 next_mode = ["tab"]  # the find panel: the next mode
 prev_mode = ["shift-tab"]  # the find panel: the mode before
 
@@ -366,4 +362,36 @@ complete = ["tab"]  # complete the folder
 ok = ["enter"]  # do it
 yes = ["y", "Y"]  # yes: delete the file, keep the music, undo the change from outside
 no = ["n", "N"]  # no: turn the music off, keep the change from outside
-toggle = ["space"]  # switch the option of the tips, or a choice of a question of the agent
+toggle = ["space"]  # a choice of a question of the agent with many answers
+
+[date]
+# The date selector: `//` at the start of a word gives the date of today; esc ends it too.
+
+# navigation
+prev_part = ["h", "left"]  # the part before; on the first part, the end
+next_part = ["l", "right"]  # the part after; on the last part, the end
+
+# editing
+greater = ["k", "up"]  # the selected part greater
+smaller = ["j", "down"]  # the selected part smaller
+
+# zendo
+done = ["enter"]  # take the date
+
+[chip]
+# The chip window over the chat input; esc closes it.
+
+# navigation
+up = ["up"]  # scroll up
+down = ["down"]  # scroll down
+page_up = ["pageup"]  # page up
+page_down = ["pagedown"]  # page down
+top = ["home"]  # top
+bottom = ["end"]  # bottom
+
+[tip]
+# The tip menu at the start.
+
+# zendo
+ok = ["enter"]  # close the tip menu
+toggle = ["space"]  # the option: do not show tips at start

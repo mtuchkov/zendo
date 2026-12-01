@@ -159,8 +159,8 @@ acts!(
 acts!(
     /// The actions of the pane `list`.
     ListAct {
-        Down = "down", Up = "up", PageDown = "page_down", PageUp = "page_up", Top = "top",
-        Bottom = "bottom", NextMode = "next_mode", PrevMode = "prev_mode", Rename = "rename",
+        Down = "down", Up = "up",
+        NextMode = "next_mode", PrevMode = "prev_mode", Rename = "rename",
         Delete = "delete", CloseFilter = "close_filter", Open = "open", Regex = "regex",
     }
 );
@@ -179,99 +179,26 @@ acts!(
     }
 );
 
-/// An action of a pane.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Act {
-    Global(GlobalAct),
-    Read(ReadAct),
-    Write(WriteAct),
-    Chat(ChatAct),
-    Selected(SelectedAct),
-    Field(FieldAct),
-    Transcript(TranscriptAct),
-    Tree(TreeAct),
-    Delta(DeltaAct),
-    Session(SessionAct),
-    List(ListAct),
-    Theme(ThemeAct),
-    Question(QuestionAct),
-}
-
-impl Act {
-    /// The pane of the action.
-    pub fn pane(self) -> Pane {
-        match self {
-            Act::Global(_) => Pane::Global,
-            Act::Read(_) => Pane::Read,
-            Act::Write(_) => Pane::Write,
-            Act::Chat(_) => Pane::Chat,
-            Act::Selected(_) => Pane::Selected,
-            Act::Field(_) => Pane::Field,
-            Act::Transcript(_) => Pane::Transcript,
-            Act::Tree(_) => Pane::Tree,
-            Act::Delta(_) => Pane::Delta,
-            Act::Session(_) => Pane::Session,
-            Act::List(_) => Pane::List,
-            Act::Theme(_) => Pane::Theme,
-            Act::Question(_) => Pane::Question,
-        }
+acts!(
+    /// The actions of the date selector (TEXT-16, TEXT-17).
+    DateAct {
+        PrevPart = "prev_part", NextPart = "next_part", Greater = "greater", Smaller = "smaller", Done = "done",
     }
+);
 
-    /// The name of the action in the keymap files.
-    pub fn name(self) -> &'static str {
-        match self {
-            Act::Global(act) => act.name(),
-            Act::Read(act) => act.name(),
-            Act::Write(act) => act.name(),
-            Act::Chat(act) => act.name(),
-            Act::Selected(act) => act.name(),
-            Act::Field(act) => act.name(),
-            Act::Transcript(act) => act.name(),
-            Act::Tree(act) => act.name(),
-            Act::Delta(act) => act.name(),
-            Act::Session(act) => act.name(),
-            Act::List(act) => act.name(),
-            Act::Theme(act) => act.name(),
-            Act::Question(act) => act.name(),
-        }
+acts!(
+    /// The actions of the chip window (CLAUDE-50).
+    ChipAct {
+        Up = "up", Down = "down", PageUp = "page_up", PageDown = "page_down", Top = "top", Bottom = "bottom",
     }
+);
 
-    /// The action of `pane` with the name `name`.
-    pub fn of(pane: Pane, name: &str) -> Option<Act> {
-        match pane {
-            Pane::Global => GlobalAct::of(name).map(Act::Global),
-            Pane::Read => ReadAct::of(name).map(Act::Read),
-            Pane::Write => WriteAct::of(name).map(Act::Write),
-            Pane::Chat => ChatAct::of(name).map(Act::Chat),
-            Pane::Selected => SelectedAct::of(name).map(Act::Selected),
-            Pane::Field => FieldAct::of(name).map(Act::Field),
-            Pane::Transcript => TranscriptAct::of(name).map(Act::Transcript),
-            Pane::Tree => TreeAct::of(name).map(Act::Tree),
-            Pane::Delta => DeltaAct::of(name).map(Act::Delta),
-            Pane::Session => SessionAct::of(name).map(Act::Session),
-            Pane::List => ListAct::of(name).map(Act::List),
-            Pane::Theme => ThemeAct::of(name).map(Act::Theme),
-            Pane::Question => QuestionAct::of(name).map(Act::Question),
-        }
+acts!(
+    /// The actions of the tip menu (TIPS-3, TIPS-5).
+    TipAct {
+        Ok = "ok", Toggle = "toggle",
     }
-
-    /// Each action of each pane.
-    pub fn all() -> impl Iterator<Item = Act> {
-        GlobalAct::ALL.iter().map(|act| Act::Global(*act))
-        .chain(ReadAct::ALL.iter().map(|act| Act::Read(*act)))
-        .chain(WriteAct::ALL.iter().map(|act| Act::Write(*act)))
-        .chain(ChatAct::ALL.iter().map(|act| Act::Chat(*act)))
-        .chain(SelectedAct::ALL.iter().map(|act| Act::Selected(*act)))
-        .chain(FieldAct::ALL.iter().map(|act| Act::Field(*act)))
-        .chain(TranscriptAct::ALL.iter().map(|act| Act::Transcript(*act)))
-        .chain(TreeAct::ALL.iter().map(|act| Act::Tree(*act)))
-        .chain(DeltaAct::ALL.iter().map(|act| Act::Delta(*act)))
-        .chain(SessionAct::ALL.iter().map(|act| Act::Session(*act)))
-        .chain(ListAct::ALL.iter().map(|act| Act::List(*act)))
-        .chain(ThemeAct::ALL.iter().map(|act| Act::Theme(*act)))
-        .chain(QuestionAct::ALL.iter().map(|act| Act::Question(*act)))
-    }
-}
+);
 
 /// An enum of the actions of one pane: the keymap gives one of them for a key (`Keymap::get`).
 pub trait PaneAct: Copy + Sized {
@@ -279,8 +206,44 @@ pub trait PaneAct: Copy + Sized {
     fn of(name: &str) -> Option<Self>;
 }
 
-macro_rules! pane_acts {
-    ($($name:ident: $pane:ident),*) => {
+/// `Act`, an action of a pane, with one variant for each pane, and the link of each enum of
+/// actions to its pane.
+macro_rules! act_of_panes {
+    ($($pane:ident: $name:ident),* $(,)?) => {
+        /// An action of a pane.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum Act {
+            $($pane($name)),*
+        }
+
+        impl Act {
+            /// The pane of the action.
+            pub fn pane(self) -> Pane {
+                match self {
+                    $(Act::$pane(_) => Pane::$pane),*
+                }
+            }
+
+            /// The name of the action in the keymap files.
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Act::$pane(act) => act.name()),*
+                }
+            }
+
+            /// The action of `pane` with the name `name`.
+            pub fn of(pane: Pane, name: &str) -> Option<Act> {
+                match pane {
+                    $(Pane::$pane => $name::of(name).map(Act::$pane)),*
+                }
+            }
+
+            /// Each action of each pane.
+            pub fn all() -> impl Iterator<Item = Act> {
+                std::iter::empty()$(.chain($name::ALL.iter().map(|act| Act::$pane(*act))))*
+            }
+        }
+
         $(impl PaneAct for $name {
             const PANE: Pane = Pane::$pane;
             fn of(name: &str) -> Option<Self> {
@@ -290,7 +253,12 @@ macro_rules! pane_acts {
     };
 }
 
-pane_acts!(GlobalAct: Global, ReadAct: Read, WriteAct: Write, ChatAct: Chat, SelectedAct: Selected, FieldAct: Field, TranscriptAct: Transcript, TreeAct: Tree, DeltaAct: Delta, SessionAct: Session, ListAct: List, ThemeAct: Theme, QuestionAct: Question);
+act_of_panes!(
+    Global: GlobalAct, Read: ReadAct, Write: WriteAct, Chat: ChatAct, Selected: SelectedAct,
+    Field: FieldAct, Transcript: TranscriptAct, Tree: TreeAct, Delta: DeltaAct,
+    Session: SessionAct, List: ListAct, Theme: ThemeAct, Question: QuestionAct, Date: DateAct,
+    Chip: ChipAct, Tip: TipAct,
+);
 
 #[cfg(test)]
 #[path = "act_tests.rs"]

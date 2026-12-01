@@ -997,3 +997,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `read.theme` and says what the branch does: it opens the theme picker beside the note, shows
   each theme on the note while the user moves, and keeps the one that the user keeps. Waits for
   the approval of the user (the task of session 1).
+- 2026-12-02 The keymap has the panes that the requirements of main name: `[date]` (prev_part,
+  next_part, greater, smaller, done; TEXT-16, TEXT-17), `[chip]` (up, down, page_up, page_down,
+  top, bottom; CLAUDE-50) and `[tip]` (ok, toggle; TIPS-3, TIPS-5), with the old keys as defaults.
+  The date selector takes its keys only from `[date]` (the `h j k l` of S8-6 are keymap keys now);
+  the chip window and the tips leave `[list]` and `[question]`. `Pane` and `Group` are in
+  src/keys/pane.rs; `Act` comes from the macro `act_of_panes`. Left: `options.*` (ASK-8: the
+  options of a question of the agent with a focus of their own), `chat.agent_mode`,
+  `chat.take_suggestion`, `chat.steer_now` (new behaviour, not only keys).

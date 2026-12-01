@@ -117,16 +117,16 @@ impl App {
 /// (CLAUDE-50, CLAUDE-51).
 pub(crate) fn key_chip_view(app: &mut App, k: KeyEvent) {
     use crate::core::chip_window::Msg;
-    use crate::keys::ListAct;
+    use crate::keys::ChipAct;
     let page = 10;
-    let msg = match app.keys.get::<ListAct>(&k) {
+    let msg = match app.keys.get::<ChipAct>(&k) {
         _ if k.code == KeyCode::Esc => Msg::Close,
-        Some(ListAct::Up) => Msg::Scroll(-1),
-        Some(ListAct::Down) => Msg::Scroll(1),
-        Some(ListAct::PageUp) => Msg::Scroll(-page),
-        Some(ListAct::PageDown) => Msg::Scroll(page),
-        Some(ListAct::Top) => Msg::Scroll(isize::MIN / 2),
-        Some(ListAct::Bottom) => Msg::Scroll(isize::MAX / 2),
+        Some(ChipAct::Up) => Msg::Scroll(-1),
+        Some(ChipAct::Down) => Msg::Scroll(1),
+        Some(ChipAct::PageUp) => Msg::Scroll(-page),
+        Some(ChipAct::PageDown) => Msg::Scroll(page),
+        Some(ChipAct::Top) => Msg::Scroll(isize::MIN / 2),
+        Some(ChipAct::Bottom) => Msg::Scroll(isize::MAX / 2),
         _ => return,
     };
     app.chip_msg(app.state.session, msg);
