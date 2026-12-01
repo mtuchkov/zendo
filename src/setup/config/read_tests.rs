@@ -180,3 +180,27 @@ fn many_open_lists_with_quotes_read_and_write_fast() {
     assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
     assert_eq!(cfg.notes.map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
 }
+
+// CMD-17: a long line reads fast: the reader does not count a run of chars again for each char.
+#[test]
+fn a_long_line_reads_fast() {
+    for text in [format!("x = \"\"\"\n{}\n\"\"\"\n", "A".repeat(30_000)), format!("x = 1 {}\noops\n", " ".repeat(30_000))] {
+        let start = std::time::Instant::now();
+        let _ = read_text(&text);
+        assert!(start.elapsed() < std::time::Duration::from_secs(1), "{:?}", start.elapsed());
+    }
+}
+
+// CMD-17: a table under a table of a list, as `[trusted_dirs.meta]` after `[[trusted_dirs]]`,
+// belongs to the last table of the list, as TOML reads it: the list keeps all its tables.
+#[test]
+fn a_table_under_a_table_of_a_list_keeps_the_list() {
+    let text = "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\"\n[trusted_dirs.meta]\na = 1\n\n[[trusted_dirs]]\ndir = \"/y\"\nuser = \"carol\"\n";
+    for text in [text.to_string(), format!("{text}oops\n")] {
+        let (cfg, problems) = read_text(&text);
+        let users: Vec<&str> = cfg.trusted_dirs.iter().map(|r| r.user()).collect();
+        assert_eq!(users, ["bob", "carol"], "{problems:?}");
+        let meta = toml::Value::try_from(&cfg.trusted_dirs).unwrap()[0].get("meta").cloned();
+        assert_eq!(meta.and_then(|m| m.get("a").cloned()), Some(toml::Value::Integer(1)));
+    }
+}

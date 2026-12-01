@@ -316,7 +316,6 @@ fn a_list_that_zendo_did_not_read_whole_stays() {
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
     let files = [
-        "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\"\n[trusted_dirs.meta]\na = 1\n\n[[trusted_dirs]]\ndir = \"/y\"\nuser = \"carol\"\n",
         "trusted_dirs = [\n  { dir = \"/x\", user = \"bob\" },\n  { dir = = \"/y\" },\n]\nsound = false\n",
         "[trusted_dirs]\ndir = \"/x\"\nuser = \"bob\"\n",
         "trusted_dirs = \"/x\"\n",
