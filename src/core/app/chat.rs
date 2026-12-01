@@ -33,7 +33,7 @@ impl App {
     pub fn switch_session(&mut self, n: usize) {
         // The place in the document of the session that the user leaves (FILES-54).
         self.track_recent();
-        self.cli.pane = None;
+        self.terms_msg(crate::core::terms::Msg::Pane(None));
         self.state.session = n % SESSIONS;
         // The checkout of the session and its last document can be new or gone: the look tells,
         // and the screen follows the session with its answer (`disk_seen`).

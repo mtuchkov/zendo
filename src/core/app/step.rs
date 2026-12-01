@@ -53,7 +53,7 @@ impl App {
         self.out.append(&mut self.link.take_out());
         self.out.append(&mut self.cli.take_out());
         self.out.extend(self.music.take_asks().into_iter().map(Cmd::Music));
-        self.out.extend(self.board.take_command());
+        self.board_msg(crate::core::board_link::Msg::Send);
         std::mem::take(&mut self.out)
     }
 }

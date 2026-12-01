@@ -116,7 +116,8 @@ impl App {
     /// `esc`: the screen as it was under the panel (FIND-12).
     pub(crate) fn close_find(&mut self) {
         let (focus, view) = self.files.find.back.take().unwrap_or((self.focus, None));
-        (self.focus, self.cli.view) = (focus, view);
+        self.focus = focus;
+        self.terms_msg(crate::core::terms::Msg::View(view));
         self.overlays.close(Overlay::Find);
         let f = &mut self.files.find;
         f.seq += 1;
@@ -240,7 +241,7 @@ fn find_enter(app: &mut App) {
     }
     let Some(item) = app.files.find.items.get(app.files.find.sel).cloned() else { return };
     app.close_find();
-    app.cli.view = None;
+    app.terms_msg(crate::core::terms::Msg::View(None));
     app.open_file(item.path);
     app.writer.set_mode(Mode::Read);
     app.focus = Focus::Note;

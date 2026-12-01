@@ -1,5 +1,6 @@
-//! The delivery of the messages of the board to the sessions, and the choice of the session of a
-//! task without a target (BOARD-1 to BOARD-3, BOARD-6, BOARD-10, BOARD-11, BOARD-37).
+//! What the board tells the chats: the messages that it delivers, the fuse, the watched messages
+//! and the question of the session of a task without a target; the board decides them
+//! (BOARD-1 to BOARD-3, BOARD-6, BOARD-10, BOARD-11, BOARD-37).
 use super::*;
 use crate::agent::{Pick, Question};
 use crate::board::{FUSE, Msg, label, tagged};

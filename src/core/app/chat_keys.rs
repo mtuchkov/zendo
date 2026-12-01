@@ -30,26 +30,11 @@ impl App {
             Some(ChatAct::InsertOutput) => self.insert_output(),
             Some(ChatAct::ScrollUp) => self.threads.scroll_by(true, self.view_height() / 2),
             Some(ChatAct::ScrollDown) => self.threads.scroll_by(false, self.view_height() / 2),
-            // `\` and Enter is a new line in every terminal, as in Claude Code: a terminal without the
-            // kitty keyboard protocol sends Shift-Enter as a plain Enter.
-            Some(ChatAct::Send) if self.composer().ends_with_backslash() => {
-                self.composer_mut().input_mut().backspace();
-                self.composer_mut().input_mut().enter(true);
-            }
-            // In a code block, and after the fence that opens it, Enter is a new line (TEXT-10).
-            Some(ChatAct::Send) if self.composer().in_code() => self.composer_mut().input_mut().enter(true),
-            Some(ChatAct::Send | ChatAct::SendNow) if self.cli.running(self.state.session.min(SESSIONS - 1)) => send_to_claude_code(self),
-            Some(ChatAct::Send | ChatAct::SendNow) => {
-                remember_input(self);
-                self.send_input();
-            }
+
             // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
             // Up and down only move the cursor then: the history is for the plain keys (HISTORY-5).
             None => match self.keys.get::<ChatAct>(&crate::keys::plain(&k)).filter(|_| crate::keys::typed(&k).is_none()) {
-                Some(a @ (ChatAct::Up | ChatAct::Down)) => {
-                    let w = self.input_width().max(10);
-                    self.composer_mut().input_mut().vertical(if a == ChatAct::Up { -1 } else { 1 }, w);
-                }
+                Some(a @ (ChatAct::Up | ChatAct::Down)) => chat_input_msg(self, crate::core::chat_input::Msg::Move { up: a == ChatAct::Up, width: self.input_width().max(10) }),
                 Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => chat_input_msg(self, input_act(self, a)),
                 _ => {
                     if let Some(c) = crate::keys::typed(&k) {
@@ -101,7 +86,7 @@ fn new_thread(app: &mut App, key: String) {
 }
 
 /// A message of the chat input: the parent gives it the width and the history, and does
-/// the clipboard, the templates and the shared edits (COMP-3, COMP-7).
+/// the clipboard, the copy, the templates and the send (COMP-3, COMP-7).
 fn chat_input_msg(app: &mut App, msg: crate::core::chat_input::Msg) {
     use crate::core::chat_input::Out;
     for out in app.composer_mut().edit(msg) {
@@ -111,14 +96,21 @@ fn chat_input_msg(app: &mut App, msg: crate::core::chat_input::Msg) {
                 app.out.push(Cmd::ReadClipboard { into: PasteInto::Chat });
             }
             Out::Templates => app.pick_template(),
-            Out::Shared(a) => drop(text_edit::rich_action(app.chat.composer_mut(app.state.session).input_mut(), a.name(), &mut app.pointer)),
+            Out::Copy(text) => app.pointer.copy(text),
+            // Claude Code takes the input while it runs in the session (SESSIONS-4).
+            Out::Send if app.cli.running(app.state.session.min(SESSIONS - 1)) => send_to_claude_code(app),
+            Out::Send => {
+                remember_input(app);
+                app.send_input();
+            }
         }
     }
 }
 
 /// An action of `[chat]` on the input, with its width and the history of the session.
 fn input_act(app: &App, act: ChatAct) -> crate::core::chat_input::Msg {
-    let history = app.state.history.list(app.state.session.min(SESSIONS - 1));
+    // Only up and down on the edge read the history (HISTORY-5).
+    let history = if matches!(act, ChatAct::Up | ChatAct::Down) { app.state.history.list(app.state.session.min(SESSIONS - 1)) } else { Vec::new() };
     crate::core::chat_input::Msg::Act { act, width: app.input_width().max(10), history }
 }
 

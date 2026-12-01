@@ -61,7 +61,7 @@ mod selection;
 mod tab;
 mod target;
 mod tasks;
-mod text_edit;
+pub(crate) mod text_edit;
 mod thread;
 mod frozen;
 mod threads;

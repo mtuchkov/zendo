@@ -27,6 +27,10 @@ pub enum Msg {
     Full(usize),
     /// Leave the full screen of slot `n`; a terminal leaves the chat pane too (TERM-22, TERM-42).
     Leave(usize),
+    /// The slot on the full screen, or none (SESSIONS-7, TERM-38).
+    View(Option<usize>),
+    /// The terminal in the chat pane, or none: the chat shows (TERM-37, SIDE-9).
+    Pane(Option<usize>),
 }
 
 /// What the choice tells its parent.
@@ -79,6 +83,8 @@ impl Terms {
                 return vec![show(next), Out::ThenFull(next)];
             }
             Msg::Full(n) => self.view = self.running(n).then_some(n),
+            Msg::View(view) => self.view = view,
+            Msg::Pane(pane) => self.pane = pane,
             Msg::Leave(n) => {
                 if self.pane == Some(n) {
                     self.pane = None;

@@ -14,7 +14,7 @@ impl App {
         }
         let (n, key) = (active(self), self.key());
         if self.cli.running(n) {
-            self.cli.view = Some(n);
+            self.terms_msg(crate::core::terms::Msg::View(Some(n)));
             return;
         }
         if self.threads.get(&key).is_some_and(|t| t.busy.is_some()) {
@@ -35,7 +35,7 @@ impl App {
         // The model counts the session as running at once; a start that fails comes back as a
         // message (`term_failed`).
         self.cli.open(n, &cmd, &id, prompt, &self.cfg.root);
-        self.cli.view = Some(n);
+        self.terms_msg(crate::core::terms::Msg::View(Some(n)));
     }
 
     /// The program of slot `n` did not start: the model shows no terminal for it.
@@ -70,7 +70,7 @@ impl App {
             _ => None,
         };
         if let Some(m) = session {
-            self.cli.view = self.cli.running(m).then_some(m);
+            self.terms_msg(crate::core::terms::Msg::Full(m));
             return self.switch_session(m);
         }
         let app_cursor = self.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);

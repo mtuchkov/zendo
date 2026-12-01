@@ -47,7 +47,7 @@ fn send_to_spec(app: &mut App, path: &Path) {
     }
     let rel = app.rel(path);
     // The chat with the task shows, not a terminal in its place (TERM-37).
-    app.cli.pane = None;
+    app.terms_msg(crate::core::terms::Msg::Pane(None));
     let Some(n) = free_session(app) else { return spec_into_input(app, path, &rel) };
     if n == app.state.session {
         app.open_panel();
@@ -112,7 +112,7 @@ fn float_to_spec(app: &mut App) {
     let Some(path) = app.writer.path().cloned() else { return app.flash("the note has no text yet") };
     app.close_float();
     // A float over a session on the full screen: the note and the chat show (FLOAT-14).
-    app.cli.view = None;
+    app.terms_msg(crate::core::terms::Msg::View(None));
     app.open_file(path.clone());
     send_to_spec(app, &path);
 }

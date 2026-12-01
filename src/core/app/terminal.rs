@@ -35,9 +35,9 @@ impl App {
     /// TERM-37, TERM-42). Offline there is no chat pane: the terminal takes the full screen.
     pub(crate) fn open_terminal(&mut self, i: usize) {
         self.cli.open_shell(i, &self.cfg.root);
-        self.cli.view = None;
+        self.terms_msg(crate::core::terms::Msg::View(None));
         if self.cfg.offline {
-            self.cli.view = Some(shell(i));
+            self.terms_msg(crate::core::terms::Msg::View(Some(shell(i))));
             return;
         }
         if self.writer.mode() != Mode::Write {
@@ -50,7 +50,7 @@ impl App {
         }
         self.threads.show();
         self.focus = Focus::Claude;
-        self.cli.pane = Some(shell(i));
+        self.terms_msg(crate::core::terms::Msg::Pane(Some(shell(i))));
         self.cli.touch(shell(i));
     }
 
@@ -80,12 +80,12 @@ impl App {
         use crate::keys::Pane;
         if self.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
             self.did(Pane::Session, "leave");
-            self.cli.pane = None;
+            self.terms_msg(crate::core::terms::Msg::Pane(None));
             return;
         }
         if self.keys.get::<crate::keys::ChatAct>(&k) == Some(crate::keys::ChatAct::Handoff) {
             self.did(Pane::Chat, "handoff");
-            self.cli.view = Some(n);
+            self.terms_msg(crate::core::terms::Msg::View(Some(n)));
             return;
         }
         match self.keys.get::<crate::keys::GlobalAct>(&k) {

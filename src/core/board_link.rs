@@ -1,7 +1,7 @@
 //! The message board in the zendo process as a component (COMP-1, COMP-4; BOARD, ADR 0021): the
-//! model folds the lines of the journal that the runtime reads, keeps the threads and the leases
-//! as they were, and gives each session the posts it did not see. What to deliver to which
-//! session the parent decides, with the sessions it knows (COMP-7). The model holds no file:
+//! model folds the lines of the journal that the runtime reads, decides what to deliver to which
+//! session, keeps the threads and the leases, and gives each session the posts it did not see.
+//! The parent tells it the sessions as they are (COMP-7). The model holds no file:
 //! each command names the folder of the journal and the place that the model read to (ADR 0028).
 use crate::app::{Cmd, SESSIONS};
 use crate::board::{Event, Line, SessionInfo, State};
@@ -101,7 +101,7 @@ impl BoardLink {
     }
 
     /// The command with what waits, when no command runs.
-    pub(crate) fn take_command(&mut self) -> Option<Cmd> {
+    fn take_command(&mut self) -> Option<Cmd> {
         let dir = self.dir.clone().filter(|_| !self.busy && !self.asks.is_empty())?;
         self.busy = true;
         Some(Cmd::Board { dir, repo: self.repo.clone(), at: (self.offset, self.file), asks: std::mem::take(&mut self.asks) })
@@ -138,6 +138,8 @@ pub enum Msg {
     UserAsked,
     /// zendo quits: no heartbeat stays behind (BOARD-22).
     Quit,
+    /// After a message: the command with what waits goes, when no command runs.
+    Send,
     /// The posts that session `n` did not see yet, at the time `now` in ms (BOARD-17).
     Context { n: usize, now: u64 },
 }
@@ -210,6 +212,7 @@ impl BoardLink {
             Msg::UserAsked => (self.turns, self.held_shown) = (0, false),
             Msg::Quit => return self.dir.clone().map(|dir| Out::Command(Cmd::Board { dir, repo: self.repo.clone(), at: (self.offset, self.file), asks: vec![BoardAsk::Unbeat] })).into_iter().collect(),
             Msg::Context { n, now } => return vec![Out::Context(self.posts_context(n, now))],
+            Msg::Send => return self.take_command().map(Out::Command).into_iter().collect(),
         }
         Vec::new()
     }

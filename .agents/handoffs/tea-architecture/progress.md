@@ -970,3 +970,14 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   in the file; write.rs stayed (its methods borrow parts across one another), and so do the
   public and `pub(crate)` methods, which other files call. tests/responsiveness.rs now looks for
   `.responsiveness.ran(` and `.input_read()` with any receiver. `app_methods` 349.
+- 2026-12-02 Fixes of the review of stage 5 part 4 (S10, first half,
+  `.agents/code-reviews/2026-12-01-tea-stage5-part4.md`): S10-1 only up and down read the history
+  of the session (`input_act`); S10-2 the send rules (`\` and enter, enter in code), the modified
+  arrows (`Msg::Move`) and the shared edits (`text_edit::rich_edit`, `Out::Copy`, `Out::Send`) are
+  in the chat input; S10-3 the parent sets the views of the terminals with `terms::Msg::View` and
+  `Pane`; S10-5 the command of the board is `board_link::Msg::Send`; S10-7 the comments; S10-8 test
+  `the_board_decides_its_deliveries`. Proposed: S10-4 skipped (the models of the terminals and of
+  the chat input stay in app until the agent parent of S10 groups them; `Composer` hosts two
+  components, so their entry points are `edit` and `window`), S10-6 no change needed (the map of the
+  keys of the waiting view belongs to the parent, KEYMAP-1). The disk filled again (557 GB of
+  `target`); `cargo clean` once more.

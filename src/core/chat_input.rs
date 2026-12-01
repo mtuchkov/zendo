@@ -14,17 +14,22 @@ pub enum Msg {
     Act { act: ChatAct, width: usize, history: Vec<Sent> },
     /// A key with no action typed `c`; `//` at the start of a word becomes the date (TEXT-15).
     Type { c: char, today: chrono::NaiveDate, dates: DateFormat },
+    /// An arrow with a modifier and no action of its own: up or down by one row, without the
+    /// history (TEXT-1, HISTORY-5).
+    Move { up: bool, width: usize },
 }
 
 /// What the chat input tells its parent.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
     /// Read the clipboard into the input (TEXT-2).
     Paste,
     /// Add a template (CLAUDE-62).
     Templates,
-    /// A shared edit of the text inputs, with the copy of the pointer (TEXT-4, TEXT-5).
-    Shared(ChatAct),
+    /// The text that a copy or a cut takes (TEXT-4).
+    Copy(String),
+    /// The input goes: `send` or `send now` on a message that is not in a code block.
+    Send,
 }
 
 impl Composer {
@@ -38,9 +43,22 @@ impl Composer {
                 }
                 return Vec::new();
             }
+            Msg::Move { up, width } => {
+                self.input_mut().vertical(if up { -1 } else { 1 }, width);
+                return Vec::new();
+            }
             Msg::Act { act, width, history } => (act, width, history),
         };
         match act {
+            // `\` and Enter is a new line in every terminal, as in Claude Code: a terminal without the
+            // kitty keyboard protocol sends Shift-Enter as a plain Enter.
+            ChatAct::Send if self.ends_with_backslash() => {
+                self.input_mut().backspace();
+                self.input_mut().enter(true);
+            }
+            // In a code block, and after the fence that opens it, Enter is a new line (TEXT-10).
+            ChatAct::Send if self.in_code() => self.input_mut().enter(true),
+            ChatAct::Send | ChatAct::SendNow => return vec![Out::Send],
             ChatAct::Newline => self.input_mut().enter(true),
             // The clear can be undone; the chips stay for their labels (UNDO-1).
             ChatAct::Clear => self.input_mut().clear_text(),
@@ -59,7 +77,8 @@ impl Composer {
             ChatAct::Right => self.input_mut().right(),
             ChatAct::Up => self.input_mut().vertical(-1, w),
             ChatAct::Down => self.input_mut().vertical(1, w),
-            _ => return vec![Out::Shared(act)],
+            // The edits that the rich editors share (TEXT-4, TEXT-5, UNDO-1).
+            _ => return crate::app::text_edit::rich_edit(self.input_mut(), act.name()).and_then(|(_, copied)| copied).map(Out::Copy).into_iter().collect(),
         }
         Vec::new()
     }
