@@ -95,7 +95,7 @@ fn ask_question(app: &mut App, cmds: &mut Commands, q: Question, scope: String) 
         attach.push(Attachment::File(p.clone()));
     }
     let sent = file.as_ref().map(|p| crate::app::info::rel(app, p));
-    let out = Outgoing { question: shown, text, attach, sent, command, n: app.agent.threads.number(), fresh: is_new };
+    let out = Outgoing { question: shown, text, attach, sent, command, n: 0, fresh: is_new };
     crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::ToEnd));
     crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Ask { key, out }));
 }

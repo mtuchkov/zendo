@@ -124,10 +124,13 @@ pub fn update(threads: &mut Threads, msg: Msg) -> Vec<Out> {
         Msg::Tool { key, tool, now } => return tool_call(threads, &key, tool, now).into_iter().collect(),
         Msg::Item { key, item, now } => threads.entry(&key).push(item, now),
         Msg::TurnEnd { key, stop, held, now } => return turn_end(threads, key, stop, held, now),
-        Msg::Ask { key, out } => match threads.get_mut(&key).filter(|t| t.busy.is_some()) {
-            Some(t) => t.queue.push(out),
-            None => return vec![Out::Dispatch { key, out }],
-        },
+        Msg::Ask { key, out } => {
+            let out = numbered(threads, out);
+            match threads.get_mut(&key).filter(|t| t.busy.is_some()) {
+                Some(t) => t.queue.push(out),
+                None => return vec![Out::Dispatch { key, out }],
+            }
+        }
         Msg::Send { key, out, known, now } => return send(threads, key, out, known, now),
         Msg::Cli { key, message, now } => return cli::cli_message(threads, key, message, now).into_iter().collect(),
         Msg::ToCli { key, sent, shown, info, now } => cli::to_cli(threads, &key, sent, shown, info, now),
@@ -188,7 +191,14 @@ fn life(threads: &mut Threads, msg: Msg) -> Vec<Out> {
 
 /// The question shows in the thread and its turn runs; the session of the thread is kept with
 /// its first question (CLAUDE-40).
+/// A question gets its number when it comes; 0 is no number yet (RESP-1).
+fn numbered(threads: &mut Threads, out: Outgoing) -> Outgoing {
+    let n = if out.n == 0 { threads.number() } else { out.n };
+    Outgoing { n, ..out }
+}
+
 fn send(threads: &mut Threads, key: String, out: Outgoing, known: Option<String>, now: Instant) -> Vec<Out> {
+    let out = numbered(threads, out);
     let t = threads.entry(&key);
     t.push(Item::User(out.question), now);
     (t.busy, t.turn, t.news, t.dropped) = (Some(now), Some(out.n), Some(now), false);

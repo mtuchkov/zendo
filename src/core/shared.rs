@@ -75,7 +75,7 @@ pub struct Outgoing {
     /// A slash command: no context.
     pub command: bool,
     /// The number of the question among the questions of this zendo process (`Threads::number`):
-    /// what the user waits for, until its answer ends (RESP-1).
+    /// what the user waits for, until its answer ends (RESP-1). 0: the transcript gives it one.
     pub n: usize,
     /// `/new`: a new thread first; an empty `text` sends nothing (HISTORY-8, HISTORY-9). `question`
     /// keeps `/new`, for the queue and for the way back into the chat input (CLAUDE-34).

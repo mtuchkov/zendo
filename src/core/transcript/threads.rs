@@ -13,7 +13,7 @@ pub struct Threads {
 
 impl Threads {
     /// A new number for a question; a new thread does not start the numbers again (RESP-1).
-    pub fn number(&mut self) -> usize {
+    pub(in crate::core::transcript) fn number(&mut self) -> usize {
         self.asked += 1;
         self.asked
     }

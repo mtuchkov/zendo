@@ -22,8 +22,7 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
     }
     text.push_str(&crate::app::board::board_posts_context(app, r));
     text.push_str(&tags);
-    let n = app.agent.threads.number();
-    crate::app::chat::dispatch(app, cmds, key, Outgoing { question: shown, text, attach: Vec::new(), sent: None, command: false, n, fresh: false });
+    crate::app::chat::dispatch(app, cmds, key, Outgoing { question: shown, text, attach: Vec::new(), sent: None, command: false, n: 0, fresh: false });
     if !super::attention::sees(app, r) {
         crate::app::attention::attention_msg(app, cmds, crate::core::attention::Msg::Blink { slot: r, at: app.now.instant });
     }
