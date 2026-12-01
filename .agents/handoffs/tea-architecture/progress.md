@@ -701,3 +701,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   the float. Fix: the answers of an open question in the modal gate of `mouse_in`, before `click_off_panel`.
   Waits for the critic.
 - 2026-11-30 F-5 accepted. The stage 4 report is `completed`. Next: stage 5.
+- 2026-11-30 Stage 5 planned (S1 to S13 in the plan, with the decisions of the user on the
+  keys, KEYMAP-3 and the theme picker). S1 done: `src/core/{app,ui,work}`, `src/core/mod.rs`;
+  `lib.rs` re-exports `core::{app, ui}`, `agent/mod.rs` re-exports `core::work`; the source checks
+  of `tests/core_source.rs` and `tests/responsiveness.rs` read `src/core`.

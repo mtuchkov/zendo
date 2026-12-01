@@ -42,7 +42,7 @@ ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the sta
 | ---- | ----- |
 | Checkout | the main checkout of the repository, on the branch `tea-architecture` (decision of the user, 2026-11-30) |
 | Branch | `tea-architecture`, on top of `main` at `3fc64d7`, 0 behind |
-| Version | `0.133.8` in `Cargo.toml` |
+| Version | `0.133.9` in `Cargo.toml` |
 | Working tree | clean |
 | Remote | `origin` = `github.com/mtuchkov/zendo` (public). The branch tracks `origin/tea-architecture`. No pull request. |
 | Before the rebase | the local tag `tea-architecture-before-rebase` (`e385989`), on the machine of the rebase only |
@@ -143,8 +143,10 @@ cargo test --doc
 
 ## 5. The architecture as it is now
 
-Paths are relative to the worktree. `src/app`, `src/ui` and `src/agent/work` are the core.
-`src/runtime` and `src/tui` are the runtime. Stage 5 moves the core to `src/core`.
+`src/core` is the core: `src/core/app`, `src/core/ui`, `src/core/work` (stage 5, S1). The
+notes before S1 name the old paths `src/app`, `src/ui`, `src/agent/work`; the module paths
+`crate::app`, `crate::ui` and `crate::agent::work` still work until S13. `src/runtime` and
+`src/tui` are the runtime.
 
 ### The core
 
@@ -231,7 +233,7 @@ Paths are relative to the worktree. `src/app`, `src/ui` and `src/agent/work` are
 | 2 | Commands, all IO out of the core, `init`, services | done; critic rejected it, the fixes passed three re-checks |
 | 3 | Subscriptions, deadlines, no tick | done; critic rejected it, each fix passed the re-check; the poll of the services goes in stage 8 (task 8.5) |
 | 4 | Layout, pure view, hit map | mostly done (see 7.2); critic rejected it, each fix passed the re-checks; S4-4 waits for stage 5 |
-| 5 | Components, overlays, keymap, `src/core` | not started |
+| 5 | Components, overlays, keymap, `src/core` | planned (S1 to S13 in the plan); S1 done |
 | 6 | The document (DOC-1 to DOC-24) | not started |
 | 7 | File writes in place with a backup (ADR 0029) | not started |
 | 8 | Frame writer, budget, the end | not started |

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use syn::visit::Visit;
 
 /// The code that becomes the core.
-const CORE: [&str; 3] = ["src/app", "src/ui", "src/agent/work"];
+const CORE: [&str; 1] = ["src/core"];
 
 /// Marks of IO in a line of code (CORE-1): the file system, a process, a thread, the network,
 /// the environment, the clipboard, and the functions of the services that read or write.
@@ -120,19 +120,19 @@ fn the_core_does_not_name_the_runtime() {
 #[test]
 fn the_draw_functions_that_change_state_are_the_baseline() {
     // VIEW-1: a function of the view takes the app only to read it.
-    check("view_takes_mut_app", &lines_with(&code(&["src/ui"]), &["&mut App"]));
+    check("view_takes_mut_app", &lines_with(&code(&["src/core/ui"]), &["&mut App"]));
 }
 
 #[test]
 fn the_reads_of_the_last_frame_are_the_baseline() {
     // MOUSE-2, LAYOUT-2: the code of the state takes no geometry from the last draw.
-    check("frame_reads", &lines_with(&code(&["src/app", "src/agent/work"]), &["self.frame.", ".frame."]));
+    check("frame_reads", &lines_with(&code(&["src/core/app", "src/core/work"]), &["self.frame.", ".frame."]));
 }
 
 #[test]
 fn the_keys_in_the_code_are_the_baseline() {
     // KEYMAP-5: the single key that the core may name is `esc`.
-    let files = code(&["src/app", "src/agent/work"]);
+    let files = code(&["src/core/app", "src/core/work"]);
     let keys: Vec<(PathBuf, String)> = files.into_iter().map(|(path, text)| (path, text.replace("KeyCode::Esc", ""))).collect();
     check("key_literals", &lines_with(&keys, &["KeyCode::"]));
 }

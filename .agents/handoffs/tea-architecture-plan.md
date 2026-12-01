@@ -178,18 +178,64 @@ One task for each class of IO in `map-io.md`. In each: the handler pushes a `Cmd
 
 ## Stage 5: components, panels, overlays, the keymap (COMP, ACTIVE, OVERLAY, KEYMAP)
 
-- [ ] 5.1 The component tree in `src/core`, from the fields of `App` (`map-state-events.md`,
-  section 1): files with the tree, the document (reader and writer), find, the chat input, the
-  threads with the transcript, the sessions, the work (delta, recaps), attention, background, the
-  board, music, tips, rekey, the theme with the fonts, help, the hold, the pointer, the status
-  bar, the version. Each has its own model, `Msg`, `update -> (Vec<Cmd>, Vec<Out>)` and `view`;
-  the links live in the parent (COMP-3, COMP-7, COMP-11). The outbox is gone.
-- [ ] 5.2 One active panel, the mode inside its panel, the overlays as one stack (ACTIVE-1,
-  ACTIVE-2, OVERLAY-1 to OVERLAY-5): the fixed orders of `key_to_view` and `mouse_in` are gone.
-- [ ] 5.3 Actions are an enum for each panel; the keymap gives the action, the panel gives the
-  message; no key literal and no action name as a string in the core (count (e) is 0; KEYMAP-1 to
-  KEYMAP-11).
-- [ ] 5.4 The source checks of `tests/tea_demo_source.rs` run for `src/core` too; count (f) is 0.
+Planned 2026-11-30 from the code at `0b56fd4`. Decisions of the user, 2026-11-30:
+
+- The editing keys (arrows, backspace, delete, enter, the page keys in the text panels) and the
+  keys of the dialogs (y, n, enter, space) become actions with default keys in the keymap
+  (KEYMAP-5 with no new exception).
+- KEYMAP-3 changes: "keymap-3 is not realistic: alphabetic keys cannot work in every mode
+  without modifier. it has to be changed." A revision of KEYMAP-3 is proposed to the user; it
+  waits for the approval before S7 and S8.
+- The theme picker is a side panel, not an overlay: "one side panel is shown at a time, if the
+  screen is not ultrawide. ultrawide mode (new undefined category atm) needs a new subspec."
+  The rule of one side panel and the ultrawide mode wait for that specification; stage 5 keeps
+  the layout of the panes as it is.
+
+The component tree: the root holds the one active panel, the overlay stack, the pointer, the
+screen size, the keymap and the build of the saved state. Two groups bring the root down from
+about 22 children to about 10 (COMP-8, COMP-10): `docs` (library, tree, editor, delta; one write
+for each path) and `agent` (link, threads, chat, terms, jobs, background, attention, board; the
+five sessions). Leaves of the root: status, music, tips, rekey, theme, help, version. Overlays:
+Help, Find, Float(Editor), Hold, Session(n), MusicQuestion, Tips, KeyFloat, ChipView,
+ExternalQuestion, FilePrompt, WorktreeConfirm, BackgroundQuit. `mode` and `back` dissolve:
+Read and Write go into the editor, Help and Find become overlays, `back` is a pop of the stack.
+
+Slices, each one or a few commits with the suite green:
+
+- [x] S1 `git mv` of `src/app`, `src/ui`, `src/agent/work` into `src/core`, behind the aliases
+  `crate::app`, `crate::ui`, `crate::agent::work`; the source checks scan `src/core`.
+- [ ] S2 The time is a parameter of the view; `App::draw` writes nothing into the model (S4-4).
+- [ ] S3 Typed actions: `keys::Act` (one enum for each pane), `Keymap::resolve(panel, mode, key)
+  -> Input { Act, Text(char) }`; the TOML names stay. Tests `a_changed_key_changes_no_component`,
+  `a_printable_global_key_needs_ctrl_or_alt_where_text_goes`.
+- [ ] S4 The overlay stack, with Tips, MusicQuestion and KeyFloat as the first components; layers
+  in the layout, hits with their layer, a backdrop target (MOUSE-5). Tests
+  `the_top_overlay_gets_the_keys_and_is_drawn_on_top`, `a_closed_overlay_gives_the_keys_back`.
+- [ ] S5 Help and Find become overlays; `Mode` keeps Read and Write; `back` and `find.back` go.
+  The theme picker stays a side panel.
+- [ ] S6 The float as a second editor: an `Editor` struct for the note pane (6a), the keys, save,
+  selection and date selector take the active editor (6b), `Overlay::Float(Editor)` and the swap
+  goes (6c): `Behind`, `Float::swap`, the swap in `fit` and `draw`, `draw_over`; `draw` takes
+  `&self`.
+- [ ] S7 The other overlays and one active panel (`focus` becomes `Panel`); `key_to_view` and the
+  gates of `key_in` and `mouse_in` go. Tests `the_mode_belongs_to_its_panel`,
+  `a_key_goes_to_the_active_panel_or_to_the_global_keymap`.
+- [ ] S8 Each key handler takes `Act`; the string shim goes; `key_literals` 0. Test
+  `a_global_action_works_everywhere` (after the revision of KEYMAP-3).
+- [ ] S9 The leaf components: status, version, help, theme, music, attention, background, board.
+- [ ] S10 The agent group: link, terms, threads, chat, jobs, then the `agent` parent.
+- [ ] S11 The docs group: library, tree, find, delta, the editor, writes and logs, then the `docs`
+  parent; `Effect` and `apply` become `Out` and links. Tests `a_component_runs_alone`,
+  `the_parent_routes_an_out_message`.
+- [ ] S12 The root as free functions; `App.out`, `take_out`, `App::default()` and
+  `impl Default for At` go; `Driver` drops `DerefMut`; `app_methods` 0. Tests
+  `a_component_names_no_neighbor`, `only_update_changes_the_model`.
+- [ ] S13 The aliases go (`zendo::app::` becomes `zendo::core::app::` in the tests); the critic
+  review of the stage.
+
+The tests keep `Driver`: an old method becomes a step of `Driver` that sends the message of the
+action (the `settled!` table of `driver_steps.rs`); a field that moves gets a read accessor with
+its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_on(X)`).
 
 ## Stage 6: the document (DOC-1 to DOC-24)
 
