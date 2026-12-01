@@ -166,3 +166,20 @@ fn a_new_dotted_setting_joins_the_others() {
     let out = save(text, |c| c.notes.as_mut().unwrap().sync_seconds = 99);
     assert_eq!(out, text.replace("notes.machine = \"m\"\n", "notes.machine = \"m\"\nnotes.sync_seconds = 99\n"));
 }
+
+// CMD-19: zendo compares the settings of the config as values, and a `nan` is equal to a `nan`,
+// also in a list and in a table: a setting with one is no change.
+#[test]
+fn a_nan_is_equal_to_a_nan() {
+    let v = |text: &str| text.parse::<toml::Table>().unwrap().remove("v").unwrap();
+    for (a, b) in [("v = nan", "v = nan"), ("v = nan", "v = -nan"), ("v = [1, nan]", "v = [1, nan]"), ("v = { a = { b = nan } }", "v = { a = { b = nan } }"), ("v = 1.5", "v = 1.5")] {
+        assert!(same(&v(a), &v(b)), "{a} and {b}");
+    }
+    for (a, b) in [("v = nan", "v = 1.0"), ("v = [nan]", "v = [nan, nan]"), ("v = { a = nan }", "v = { b = nan }"), ("v = 1", "v = 1.0"), ("v = \"nan\"", "v = nan")] {
+        assert!(!same(&v(a), &v(b)), "{a} and {b}");
+    }
+    let table = |text: &str| text.parse::<toml::Table>().unwrap();
+    let mut out = Vec::new();
+    changes(&table("a = nan\n[b]\nc = [nan]\n"), &table("a = nan\n[b]\nc = [nan]\n"), &[], &mut out);
+    assert!(out.is_empty(), "no change");
+}

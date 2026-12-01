@@ -510,3 +510,27 @@ fn a_record_does_not_change_the_reading_of_the_file() {
     let (env, said) = run(&path, &main, false, Some("y\n"));
     assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
 }
+
+// TRUST-5: zendo compares the settings before and after a new record, and a `nan` there is equal
+// to a `nan`: a file with one gets the record, and the next start asks nothing.
+#[test]
+fn a_nan_in_the_config_does_not_stop_a_record() {
+    let t = fresh("nan");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let files = [
+        "x = nan\ntrusted_dirs = []\n",
+        "w = [1.0, nan, -nan]\n",
+        "trusted_dirs = []\n[profiles.p]\nA = nan\n",
+        "trusted_dirs = [{ dir = \"/x\", user = \"bob\", w = nan }]\n",
+        "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\"\nw = { a = [nan] }\n",
+    ];
+    for file in files {
+        std::fs::write(&path, file).unwrap();
+        let (env, said) = run(&path, &main, false, Some("y\n"));
+        assert!(env.is_ok() && !said.contains("this run"), "{file}: {said}");
+        assert_eq!(dirs(&path).last(), Some(&main.display().to_string()), "{file}");
+        let (again, asked) = run(&path, &main, false, None);
+        assert!(again.is_ok() && asked.is_empty(), "{file}: zendo reads the record");
+    }
+}

@@ -3,6 +3,8 @@
 //! of the file (TRUST-5).
 
 use super::{CONFIG_HEAD, UserConfig};
+use super::trust::Trust;
+use super::write::{same, same_list, same_table};
 use std::path::{Path, PathBuf};
 use toml_edit::{Document, Item, Table, Value};
 
@@ -50,7 +52,7 @@ pub(super) fn save(path: &Path, folders: &[PathBuf], user: &str) -> Result<(), S
         return Ok(());
     }
     // zendo and a TOML reader read the same list, else a record of the file would not count.
-    let mut written = written(&text).filter(|w| toml::Value::try_from(&list).is_ok_and(|read| read.as_array() == Some(w))).ok_or_else(unread)?;
+    let mut written = written(&text).filter(|w| values(&list).is_some_and(|read| same_list(&read, w))).ok_or_else(unread)?;
     for dir in &new {
         text = with_record(&text, &written, &Record(dir, user, &since)).ok_or_else(unread)?;
         written = self::written(&text).ok_or_else(unread)?;
@@ -72,14 +74,20 @@ pub(super) fn save(path: &Path, folders: &[PathBuf], user: &str) -> Result<(), S
 fn same_reading(before: &str, after: &str, new: &[String], user: &str) -> bool {
     let read = |text: &str| {
         let (cfg, problems) = super::read::read_text(text);
-        let mut settings = toml::Table::try_from(&cfg).unwrap_or_default();
+        let mut settings = toml::Table::try_from(&cfg).ok()?;
         settings.remove(KEY);
         let errors: Vec<String> = problems.into_iter().map(|p| p.error).collect();
-        (cfg.trusted_dirs, settings, errors)
+        Some((cfg.trusted_dirs, settings, errors))
     };
-    let ((old, was, errors), (now, is, errors_now)) = (read(before), read(after));
-    let added = now.len() == old.len() + new.len() && now.starts_with(&old) && now[old.len()..].iter().zip(new).all(|(r, d)| r.dir() == d && r.user() == user);
-    added && was == is && errors == errors_now
+    let (Some((old, was, errors)), Some((now, is, errors_now))) = (read(before), read(after)) else { return false };
+    let kept = now.len() == old.len() + new.len() && values(&now[..old.len()]).zip(values(&old)).is_some_and(|(a, b)| same_list(&a, &b));
+    let added = kept && now[old.len()..].iter().zip(new).all(|(r, d)| r.dir() == d && r.user() == user);
+    added && same_table(&was, &is) && errors == errors_now
+}
+
+/// The records of `list` as TOML values, to compare them with `same_list`.
+fn values(list: &[Trust]) -> Option<Vec<toml::Value>> {
+    toml::Value::try_from(list).ok()?.as_array().cloned()
 }
 
 /// `text` as a TOML string in double quotes, on one line, with no quote between them: zendo reads
@@ -143,8 +151,8 @@ fn with_record(text: &str, list: &[toml::Value], record: &Record) -> Option<Stri
     let (old, mut new) = (body.parse::<toml::Table>().ok()?, out.parse::<toml::Table>().ok()?);
     let now = new.remove(KEY)?.as_array()?.clone();
     let (dir, user) = (toml::Value::from(record.0), toml::Value::from(record.1));
-    let added = now.len() == list.len() + 1 && now.starts_with(list) && now.last().is_some_and(|r| r.get("dir") == Some(&dir) && r.get("user") == Some(&user));
-    let rest = old.iter().filter(|(k, _)| *k != KEY).eq(new.iter());
+    let added = now.len() == list.len() + 1 && same_list(&now[..list.len()], list) && now.last().is_some_and(|r| r.get("dir") == Some(&dir) && r.get("user") == Some(&user));
+    let rest = old.iter().filter(|(k, _)| *k != KEY).count() == new.len() && new.iter().all(|(k, v)| old.get(k).is_some_and(|w| same(v, w)));
     (added && rest).then(|| format!("{}{out}", &text[..start]))
 }
 
