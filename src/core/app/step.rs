@@ -11,8 +11,9 @@ pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
     update_into(app, Commands::default(), msg, at)
 }
 
-/// A step that goes on with the commands that a step before it in the same message made: they
-/// keep their place before the commands of this one (`held::play_held`).
+/// A step that goes on with the commands that a step before it in the same message made: in each
+/// part they keep their place before the commands of this one; the parts keep their order
+/// (`held::play_held`).
 pub(crate) fn update_into(app: &mut App, mut cmds: Commands, msg: Msg, at: At) -> Vec<Cmd> {
     step(app, &mut cmds, msg, at);
     finish(app, cmds)

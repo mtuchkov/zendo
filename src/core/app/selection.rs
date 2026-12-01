@@ -70,14 +70,14 @@ pub(crate) fn selected(app: &mut App, cmds: &mut Commands, text: String, chat: b
     if chat {
         mouse_to_chat(app, cmds, text);
     } else if rows || !text.is_empty() {
-        app.pointer.copy(text);
+        cmds.copy(text);
     }
 }
 
 /// The text that a step put on the clipboard goes to the runtime as a command, and the
 /// status bar says so.
 pub(crate) fn clip_out(app: &mut App, cmds: &mut Commands) {
-    let Some(text) = app.pointer.take_clip() else { return };
+    let Some(text) = cmds.clip.take() else { return };
     cmds.push(Cmd::Copy(text.clone()));
     let n = text.chars().count();
     app.pointer.copied(text);
@@ -144,7 +144,7 @@ pub fn add_to_chat(app: &mut App, cmds: &mut Commands) {
 pub fn copy_selection(app: &mut App, cmds: &mut Commands) {
     let text = selection_text(app);
     if !text.is_empty() {
-        app.pointer.copy(text);
+        cmds.copy(text);
         crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
     }
 }
@@ -185,7 +185,7 @@ pub(crate) fn selection_key(app: &mut App, cmds: &mut Commands, pane: crate::key
         _ => None,
     };
     let Some(text) = text else { return false };
-    app.pointer.copy(text);
+    cmds.copy(text);
     if pane == Pane::Write && cut {
         crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
     }

@@ -16,8 +16,6 @@ pub struct Pointer {
     /// The pointer in the last drag, also outside the pane: the edge scroll (PANES-52).
     at: (i32, i32),
     grab: Option<Grab>,
-    /// Text for the clipboard, and for a chip in the chat, until the event loop takes it.
-    clip: Option<String>,
     /// The last text that zendo copied, for paste when the system clipboard cannot be read.
     last_copy: Option<String>,
     /// The time of the last scroll event: a fast run of them is a trackpad.
@@ -122,19 +120,6 @@ impl Pointer {
         let fast = self.last_scroll.is_some_and(|t| now.duration_since(t) < Duration::from_millis(40));
         self.last_scroll = Some(now);
         if fast { 1 } else { 3 }
-    }
-
-    /// Text for the clipboard: the end of `update` gives it to the runtime as a command.
-    pub fn copy(&mut self, text: String) {
-        self.clip = Some(text);
-    }
-
-    pub fn clip(&self) -> Option<&str> {
-        self.clip.as_deref()
-    }
-
-    pub fn take_clip(&mut self) -> Option<String> {
-        self.clip.take()
     }
 
     /// The text went to the system clipboard.

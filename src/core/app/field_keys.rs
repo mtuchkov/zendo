@@ -28,11 +28,11 @@ pub(crate) fn field_action(app: &mut App, cmds: &mut Commands, k: &KeyEvent, fie
         Typed::Changed => Some(true),
         Typed::Moved => Some(false),
         Typed::Copy(t) => {
-            app.pointer.copy(t);
+            cmds.copy(t);
             Some(false)
         }
         Typed::Cut(t) => {
-            app.pointer.copy(t);
+            cmds.copy(t);
             Some(true)
         }
         Typed::Paste => {

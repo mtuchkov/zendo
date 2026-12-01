@@ -6,9 +6,10 @@ fn write(text: &str) -> Cmd {
     Cmd::Write { file: Own::Logs, text: text.into() }
 }
 
-// COMMAND-6: the commands of a step go to the runtime in the order of their parts: the root, the
+// MODEL-2: the commands of a step go to the runtime in the order of their parts: the root, the
 // library, the link, the terminals, the music; in each part, in the order in which they came. A
-// prompt does not go before the write of a note that the same step saves.
+// prompt does not go before the write of a note that the same step saves. No requirement states
+// this order yet (S12-11).
 #[test]
 fn the_commands_keep_the_order_of_their_parts() {
     let mut cmds = Commands::default();
@@ -28,7 +29,8 @@ fn the_commands_keep_the_order_of_their_parts() {
 fn held_input_goes_after_the_commands_before_it() {
     let mut app = App::default();
     let mut cmds = Commands::default();
-    cmds.link.push(write("before"));
+    cmds.push(write("root before"));
+    cmds.link.push(write("link before"));
     let now = app.now;
     app.held.hold(now.instant);
     let key = ratatui::crossterm::event::KeyEvent::new(ratatui::crossterm::event::KeyCode::Char('x'), ratatui::crossterm::event::KeyModifiers::NONE);
@@ -36,6 +38,28 @@ fn held_input_goes_after_the_commands_before_it() {
     assert!(app.held.answered());
     crate::app::held::play_held(&mut app, &mut cmds);
     cmds.push(write("later"));
-    let texts: Vec<String> = cmds.into_vec().into_iter().filter_map(|c| if let Cmd::Write { text, .. } = c { Some(text) } else { None }).collect();
-    assert_eq!(texts, ["before", "later"], "the command of the link made before the held input goes before the later ones");
+    // The held key asks for a look at the disk: that is the command of the held input.
+    let texts: Vec<String> = cmds
+        .into_vec()
+        .into_iter()
+        .filter_map(|c| match c {
+            Cmd::Write { text, .. } => Some(text),
+            Cmd::LookAtDisk { .. } => Some("held".into()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts, ["root before", "held", "link before", "later"], "in each part the commands made before the held input go first");
+}
+
+// ADR 0008, MODEL-2: the text for the clipboard waits in the commands of the step, not in the
+// model; the end of the step sends the last one, once.
+#[test]
+fn the_end_of_the_step_copies_the_last_text() {
+    let mut app = App::default();
+    let mut cmds = Commands::default();
+    cmds.copy("one".into());
+    cmds.copy("two".into());
+    let copies: Vec<Cmd> = crate::app::step::finish(&mut app, cmds).into_iter().filter(|c| matches!(c, Cmd::Copy(_))).collect();
+    assert!(matches!(&copies[..], [Cmd::Copy(t)] if t == "two"), "{copies:?}");
+    assert_eq!(app.pointer.last_copy().as_deref(), Some("two"));
 }

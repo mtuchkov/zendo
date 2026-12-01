@@ -97,7 +97,7 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: crate::core::editor::Msg) -> Op
     for out in crate::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Editor(msg)) {
         match out {
             crate::core::docs::Out::Editor(Out::Edited) => edited = true,
-            crate::core::docs::Out::Editor(Out::Copy(text)) => app.pointer.copy(text),
+            crate::core::docs::Out::Editor(Out::Copy(text)) => cmds.copy(text),
             crate::core::docs::Out::Editor(Out::Unused) => return None,
             // Write mode takes no history, and the other children tell nothing here.
             _ => {}

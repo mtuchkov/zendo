@@ -17,6 +17,9 @@ pub struct Commands {
     pub terms: Vec<Cmd>,
     /// The asks of the music player.
     pub music: Vec<Cmd>,
+    /// The text for the clipboard: the last one of the step; the end of the step makes it a
+    /// command (ADR 0008).
+    pub clip: Option<String>,
 }
 
 impl Commands {
@@ -25,10 +28,15 @@ impl Commands {
         self.root.push(cmd);
     }
 
+    /// Text for the clipboard.
+    pub fn copy(&mut self, text: String) {
+        self.clip = Some(text);
+    }
+
     /// The commands in the order in which the runtime does them: the root, the library, the
     /// link, the terminals, the music.
     pub fn into_vec(self) -> Vec<Cmd> {
-        let Commands { mut root, files, link, terms, music } = self;
+        let Commands { mut root, files, link, terms, music, .. } = self;
         root.extend(files.into_iter().chain(link).chain(terms).chain(music));
         root
     }

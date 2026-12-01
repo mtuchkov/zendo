@@ -93,7 +93,7 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::chat_inp
                 cmds.push(Cmd::ReadClipboard { into: PasteInto::Chat });
             }
             Out::Templates => crate::app::at_keys::pick_template(app, cmds),
-            Out::Copy(text) => app.pointer.copy(text),
+            Out::Copy(text) => cmds.copy(text),
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
             Out::Send if app.agent.cli.running(app.state.session.min(SESSIONS - 1)) => send_to_claude_code(app, cmds),
             Out::Send => {

@@ -113,44 +113,75 @@ fn the_model_holds_no_handle() {
 
 /// The fields that hold commands and the functions that take them out, in one file: a command
 /// that waits in the model for the end of the step.
-#[derive(Default)]
-struct Waiting(Vec<String>);
+struct Waiting {
+    path: PathBuf,
+    found: Vec<String>,
+}
+
+/// The queues of the model that wait longer than a step, by design: the file, the field or
+/// function, and why.
+const QUEUES: [(&str, &str, &str); 2] = [
+    ("src/core/board_link.rs", "asks", "the asks wait while a command of the board runs: the journal takes one at a time"),
+    ("src/core/board_link.rs", "take_command", "the next command of the board takes the asks that waited"),
+];
+
+impl Waiting {
+    fn found(&mut self, kind: &str, name: String) {
+        if !QUEUES.iter().any(|(file, item, _)| self.path.ends_with(file) && name == *item) {
+            self.found.push(format!("{kind} {name}"));
+        }
+    }
+}
 
 impl<'ast> Visit<'ast> for Waiting {
-    // `Commands` is the context of one step, which `update` makes and returns: not the model.
+    // `Commands` of `commands.rs` is the context of one step, which `update` makes and returns:
+    // not the model.
     fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
-        if item.ident != "Commands" {
+        if !(item.ident == "Commands" && self.path.ends_with("src/core/app/commands.rs")) {
             syn::visit::visit_item_struct(self, item);
         }
     }
 
-    // An enum is a message, an out or a command itself: it carries commands, it keeps none.
-    fn visit_item_enum(&mut self, _: &'ast syn::ItemEnum) {}
+    // A message, an out or a command carries commands by design: it keeps none. Any other enum
+    // is a part of the model.
+    fn visit_item_enum(&mut self, item: &'ast syn::ItemEnum) {
+        let name = item.ident.to_string();
+        if !["Msg", "Out", "Cmd"].iter().any(|end| name.ends_with(end)) {
+            syn::visit::visit_item_enum(self, item);
+        }
+    }
 
     fn visit_field(&mut self, field: &'ast syn::Field) {
         // A command in any type of the field: a list, a queue, an option, a tuple.
-        let mut names = CommandTypes(false);
+        let mut names = CommandTypes { in_music: self.path.starts_with("src/music"), found: false };
         names.visit_type(&field.ty);
-        if names.0 {
-            self.0.push(format!("field {}", field.ident.as_ref().map_or("_".into(), ToString::to_string)));
+        if names.found {
+            self.found("field", field.ident.as_ref().map_or("_".into(), ToString::to_string));
         }
         syn::visit::visit_field(self, field);
     }
 
     fn visit_signature(&mut self, sig: &'ast syn::Signature) {
-        if ["take_out", "take_asks"].contains(&sig.ident.to_string().as_str()) {
-            self.0.push(format!("fn {}", sig.ident));
+        if ["take_out", "take_asks", "take_clip", "take_command"].contains(&sig.ident.to_string().as_str()) {
+            self.found("fn", sig.ident.to_string());
         }
     }
 }
 
-/// A type that names a command of the runtime.
-struct CommandTypes(bool);
+/// A type that names a command of the runtime, or an ask of the board or the music (`Ask` alone
+/// in `src/music`, else `music::Ask`; the `Ask` of the agent is a question, no command).
+struct CommandTypes {
+    in_music: bool,
+    found: bool,
+}
 
 impl<'ast> Visit<'ast> for CommandTypes {
-    fn visit_path_segment(&mut self, segment: &'ast syn::PathSegment) {
-        self.0 |= ["Cmd", "TermCmd", "FindCmd"].contains(&segment.ident.to_string().as_str());
-        syn::visit::visit_path_segment(self, segment);
+    fn visit_path(&mut self, path: &'ast syn::Path) {
+        let names: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+        let last = names.last().map_or("", String::as_str);
+        let music = self.in_music || names.iter().any(|n| n == "music");
+        self.found |= ["Cmd", "TermCmd", "FindCmd", "BoardAsk"].contains(&last) || (last == "Ask" && music);
+        syn::visit::visit_path(self, path);
     }
 }
 
@@ -161,9 +192,9 @@ fn the_model_holds_no_command() {
     let found: Vec<String> = code(&["src/core", "src/music"])
         .iter()
         .flat_map(|(path, text)| {
-            let mut waiting = Waiting::default();
+            let mut waiting = Waiting { path: path.clone(), found: vec![] };
             waiting.visit_file(&syn::parse_file(text).expect("a source file of the core parses"));
-            waiting.0.into_iter().map(move |what| format!("{}: {what}", path.display()))
+            waiting.found.into_iter().map(move |what| format!("{}: {what}", path.display()))
         })
         .collect();
     assert!(found.is_empty(), "the model keeps commands:\n{}", found.join("\n"));

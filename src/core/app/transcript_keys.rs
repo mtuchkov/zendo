@@ -32,7 +32,7 @@ pub(crate) fn key_transcript(app: &mut App, cmds: &mut Commands, act: Option<Tra
 fn copy_transcript(app: &mut App, cmds: &mut Commands) {
     let text = app.agent.view.transcript().text();
     if !text.is_empty() {
-        app.pointer.copy(text);
+        cmds.copy(text);
         crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Unselect));
     }
 }

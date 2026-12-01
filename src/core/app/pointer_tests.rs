@@ -58,13 +58,10 @@ fn a_fast_run_of_scroll_events_moves_by_one_line() {
     assert_eq!(p.scroll_step(t + Duration::from_millis(200)), 3);
 }
 
-// ADR 0008: the text for the clipboard waits until the end of `update` takes it.
+// ADR 0008: the pointer keeps the last text that went to the clipboard, for a paste.
 #[test]
-fn the_text_waits_for_the_event_loop() {
+fn the_pointer_keeps_the_last_copy() {
     let mut p = Pointer::default();
-    p.copy("one".into());
-    assert_eq!(p.clip(), Some("one"));
-    assert_eq!((p.take_clip().as_deref(), p.take_clip()), (Some("one"), None));
     assert_eq!(p.last_copy(), None);
     p.copied("one".into());
     assert_eq!(p.last_copy().as_deref(), Some("one"));

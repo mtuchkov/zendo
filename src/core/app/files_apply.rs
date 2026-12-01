@@ -7,7 +7,7 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::docs::Msg)
     for out in app.docs.update(msg) {
         match out {
             crate::core::docs::Out::Files(effect) => files_said(app, cmds, effect),
-            crate::core::docs::Out::Editor(crate::core::editor::Out::Copy(text)) => app.pointer.copy(text),
+            crate::core::docs::Out::Editor(crate::core::editor::Out::Copy(text)) => cmds.copy(text),
             // The keys of write mode see the edits themselves (`write.rs`).
             crate::core::docs::Out::Editor(_) => {}
             // A move by words counts as work where the read keys move (`read.rs`).
