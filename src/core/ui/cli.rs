@@ -58,7 +58,7 @@ pub(crate) fn draw_hold(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: cr
     let mut spans = vec![
         Span::raw(" "),
         Span::styled(" CLAUDE CODE ", Style::new().bg(t.acc).fg(t.bg).add_modifier(Modifier::BOLD)),
-        Span::styled(format!("  {}", app.hold_line()), Style::new().fg(t.acc)),
+        Span::styled(format!("  {}", crate::app::hold::hold_line(app)), Style::new().fg(t.acc)),
     ];
     spans.extend(key_spans(app, t, "leave", " back to zendo"));
     f.render_widget(Paragraph::new(Line::from(spans)).style(Style::new().bg(t.bg)), bar);

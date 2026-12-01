@@ -44,7 +44,7 @@ pub(crate) fn on_agent(app: &mut App, e: Event) {
             if app.docs.writer.say().is_some_and(|s| s.key == key) {
                 app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
             }
-            TMsg::TurnEnd { held: app.holds(&key), key, stop, now: app.now }
+            TMsg::TurnEnd { held: crate::app::hold::holds(app, &key), key, stop, now: app.now }
         }
         Event::Error { key, text } => TMsg::Item { key: key.unwrap_or_else(|| app.key()), item: Item::Error(error_text(text)), now },
         Event::Exited { text } => return on_exited(app, text),
@@ -213,7 +213,7 @@ fn on_exited(app: &mut App, text: String) {
     agent_msg(app, crate::core::agent::Msg::Transcript(TMsg::Exited));
     agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Down(text)));
     let key = app.key();
-    if app.holds(&key) {
+    if crate::app::hold::holds(app, &key) {
         return agent_msg(app, crate::core::agent::Msg::Hold(crate::core::hold::Msg::TurnEnded(session_of(&key))));
     }
     crate::app::chat_keys::queue_to_input(app, &key);

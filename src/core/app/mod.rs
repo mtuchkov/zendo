@@ -37,7 +37,7 @@ mod fonts;
 mod jobs;
 mod link;
 mod fit;
-mod hold;
+pub mod hold;
 mod held;
 mod file_prompt;
 pub(crate) mod info;
