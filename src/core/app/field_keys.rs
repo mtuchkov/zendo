@@ -80,7 +80,7 @@ impl App {
         }
         self.commit_edits();
         if self.held.answered() {
-            self.play_held();
+            crate::app::play_held(self);
         }
     }
 }

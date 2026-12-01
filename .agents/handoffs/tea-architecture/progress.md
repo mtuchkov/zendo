@@ -1347,3 +1347,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   acceptance text of `a_component_runs_alone`). All reviews of S10 and S11 are completed. Next: S12.
 - 2026-12-02 S12 step 1: the methods of `cmd.rs` are free functions (`save_state`); `app_methods`
   315.
+- 2026-12-02 S12 step 1: the methods of `held.rs` are free functions (`play_held`); `app_methods`
+  314.

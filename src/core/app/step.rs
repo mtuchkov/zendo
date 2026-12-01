@@ -80,7 +80,7 @@ fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
             app.pasted_into_chat(&text, files);
             app.commit_edits();
             if app.held.answered() {
-                app.play_held();
+                crate::app::play_held(app);
             }
         }
         other => return Some(other),

@@ -59,23 +59,21 @@ impl Held {
     }
 }
 
-impl App {
-    /// The input that waited plays in its order, each event with its own time. An event of the
-    /// input can ask for one more answer: the rest waits again.
-    pub(crate) fn play_held(&mut self) {
-        self.held.since = None;
-        let now = self.now;
-        let mut input = std::mem::take(&mut self.held.input).into_iter();
-        while !self.held.waits() {
-            let Some((msg, at)) = input.next() else { break };
-            let commands = self.update(msg, at);
-            self.out.extend(commands);
-        }
-        let rest: Vec<(Msg, At)> = input.chain(std::mem::take(&mut self.held.input)).collect();
-        self.held.since = self.held.since.or((!rest.is_empty()).then_some(now.instant));
-        self.held.input = rest;
-        self.now = now;
+/// The input that waited plays in its order, each event with its own time. An event of the
+/// input can ask for one more answer: the rest waits again.
+pub(crate) fn play_held(app: &mut App) {
+    app.held.since = None;
+    let now = app.now;
+    let mut input = std::mem::take(&mut app.held.input).into_iter();
+    while !app.held.waits() {
+        let Some((msg, at)) = input.next() else { break };
+        let commands = app.update(msg, at);
+        app.out.extend(commands);
     }
+    let rest: Vec<(Msg, At)> = input.chain(std::mem::take(&mut app.held.input)).collect();
+    app.held.since = app.held.since.or((!rest.is_empty()).then_some(now.instant));
+    app.held.input = rest;
+    app.now = now;
 }
 
 

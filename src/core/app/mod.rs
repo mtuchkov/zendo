@@ -40,6 +40,7 @@ mod link;
 mod fit;
 mod hold;
 mod held;
+pub(crate) use held::play_held;
 mod file_prompt;
 pub(crate) mod info;
 mod input;

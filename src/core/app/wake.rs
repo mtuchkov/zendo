@@ -45,7 +45,7 @@ impl App {
         }
         (self.wakes.settled, self.wakes.unsettled) = (Some(now), false);
         if self.held.late(self.now) {
-            self.play_held();
+            crate::app::play_held(self);
         }
         self.settle();
     }
