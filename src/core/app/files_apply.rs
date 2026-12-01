@@ -152,7 +152,8 @@ fn file_refused(app: &mut App, op: FileOp, refusal: Refusal) {
 
 fn undo_move(app: &mut App, op: &FileOp, text: String) {
     if let FileOp::Move { old, target, done: None } = op {
-        app.docs_msg(crate::core::docs::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf(), editors: true });
+        // `move_file` moved neither the editors nor the writes: they keep the old name already.
+        app.docs_msg(crate::core::docs::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf(), editors: false });
         keys_moved(app, target, old);
         app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() }));
     }

@@ -78,3 +78,26 @@ fn the_parent_routes_an_out_message() {
     app.file_done(FileOp::Delete { path }, Ok(None));
     assert!(app.agent.threads.get(&key).is_none(), "the thread of the deleted file goes");
 }
+
+// FAIL-1, FILES-13: the runtime refuses a move that the model made at once: the library and the
+// visit take the old name again, the write that waits stays with the old name, and the flash
+// tells why.
+#[test]
+fn a_refused_move_goes_back() {
+    let mut app = App::default();
+    app.cfg.root = PathBuf::from("/r");
+    let (old, new) = (PathBuf::from("/r/docs/notes/2026-11-20-a.md"), PathBuf::from("/r/docs/notes/2026-11-20-b.md"));
+    app.docs.files.reload();
+    let ticket = load_in(&app.take_out()).expect("a load");
+    app.notes_loaded(ticket, vec![Note::of(&old, "# A\n".to_string(), app_time())], &[]);
+    app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::StartVisit(Some(old.clone()))));
+    app.write_doc(old.clone(), "# A\n\nmine\n".into());
+    app.move_file(&old, &new);
+    assert!(app.docs.files.notes().iter().any(|n| n.path == new), "the model has the new name at once");
+    app.file_done(FileOp::Move { old: old.clone(), target: new.clone(), done: None }, Err(Refusal::Failed("disk full".into())));
+    assert!(app.docs.files.notes().iter().any(|n| n.path == old) && !app.docs.files.notes().iter().any(|n| n.path == new));
+    assert_eq!(app.docs.work.visit().map(|v| &v.path), Some(&old), "the visit has the old name");
+    assert!(app.docs.writes.waits(&old) && !app.docs.writes.waits(&new), "the write that waits keeps the old name");
+    let flash = app.status.flash.as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    assert!(flash.contains("disk full"), "{flash}");
+}

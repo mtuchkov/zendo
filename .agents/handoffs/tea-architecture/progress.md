@@ -1330,3 +1330,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `a_change_outside_reaches_the_editor`, `the_date_of_today_reaches_the_library`,
   `write_mode_starts_with_no_save`; the doc comments of `waits` and `Docs::moved` are back; the
   save moves the body into the last message.
+- 2026-12-02 Second re-check of part 9: S11-2, S11-7 fixed; new S11-10 (no test of a move that
+  the runtime refuses). Test `a_refused_move_goes_back` (library, visit, the waiting write keeps
+  the old name, the flash); `undo_move` sends `Moved { editors: false }`: `move_file` moved
+  neither the editors nor the writes, so the undo leaves them as they are (the exact inverse; the
+  old code moved the editor back, which held the old name already). The column test names NOTE-32.

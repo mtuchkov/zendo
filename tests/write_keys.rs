@@ -145,7 +145,7 @@ async fn select_up_starts_where_the_cursor_was() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// TEXT-1: in write mode, up and down keep the column of the cursor through a shorter row and back.
+// NOTE-32: in write mode, up and down keep the column of the cursor through a shorter row and back.
 #[tokio::test]
 async fn the_cursor_keeps_its_column_through_a_short_row() {
     let root = repo("flow-column", &[(NOTE, "# Idea\n\nThe first long line of it.\n\nx\n\nThe third long line of it.\n")]);
