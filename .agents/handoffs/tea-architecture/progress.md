@@ -1519,3 +1519,15 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `layers::file_for`/`profile_file` and reads through `layers::load`; `Setting::key`. Main's new
   tests use `std::mem::take(&mut app(..).core().cfg)` and the driver steps. Backup branch
   `tea-architecture-before-rebase` (bbdeb3a).
+- 2026-12-01 Review of the merge of main (review-2026-12-01-tea-merge-main.md): R-1 a paste
+  into the float with the notes off and its autosave (guards in `paste_in` and `write_note`),
+  R-2 the place under the float at its close, R-3 a test of the light model filters, R-4 a doc
+  comment; all fixed and accepted by a critic. Part 12 re-check: S12-10 test of the held input
+  checks the held command between the parts; S12-12 the check of the model finds any command or
+  ask type, skips only `Commands` of commands.rs and the Msg/Out/Cmd enums; the clipboard text
+  moved to `Commands.clip`; `BoardLink.asks` is a named exception (QUEUES). Report completed.
+- 2026-12-01 S12 step 3 done: `focus_on` step; `driver_msgs.rs` (docs, reader, editor, tree,
+  files, composer, transcript messages; `arrange`; `commands_of`); `DerefMut` of `Driver` gone;
+  `test_arrange` = 143 in tests/core-baseline.toml; 52 `pub fn` of src/core without outside
+  callers are private, five dead ones gone. Decision for the user to review: `arrange` keeps the
+  fixtures (mock commands, config paths, saved sessions, turn times) as direct writes, counted.

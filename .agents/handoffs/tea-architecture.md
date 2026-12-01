@@ -305,13 +305,16 @@ The plan has the tasks. Notes from the work so far:
   jobs (recaps, reviews, meta), library (`FilesMsg`, out `Effect`), tree (`TreeMsg`), find
   (`FindMsg`), editor (write mode, the float, the history), reader (read view), work (delta,
   visit), writes, logs. `fit` keeps the direct correction calls before the draw (LAYOUT-3).
-  Reviews: parts 4–11 completed, part 12 (S12 step 2) at its re-check. S12 steps 1 and 2 are done: the root is free functions
-  (`app_methods` 0), and the commands of a step live in `Commands` (src/core/app/commands.rs),
-  not in the model (`the_model_holds_no_command`). Next: S12 step 3, the driver without
-  `DerefMut` (then the `pub` mutators of the children and the 34 `pub fn` without outside
-  callers go; `Pointer.clip` and `BoardLink.asks` are the last outboxes); step 4,
-  `App::default()` and `impl Default for At`; step 5, `component_neighbors` 0 and
-  `only_update_changes_the_model`. Then S13 (the aliases, the critic review of the stage).
+  Reviews: parts 4–12 and the merge of main (2026-12-01) completed. S12 steps 1 to 3 are done:
+  the root is free functions (`app_methods` 0); the commands of a step live in `Commands`
+  (src/core/app/commands.rs), also the clipboard text (`Commands.clip`), not in the model
+  (`the_model_holds_no_command`; `BoardLink.asks` stays by design: the journal takes one
+  command at a time); the driver has no `DerefMut`: the tests send messages
+  (`src/runtime/driver_msgs.rs`), take steps, or write the world of a test with
+  `Driver::arrange` (`test_arrange` in tests/core-baseline.toml counts them and only goes
+  down). Next: step 4, `App::default()` and `impl Default for At`; step 5,
+  `component_neighbors` 0 and `only_update_changes_the_model`. Then S13 (the aliases, the
+  critic review of the stage).
   The keymap lacks `options.*` (ASK-8), `chat.agent_mode`, `chat.take_suggestion`,
   `chat.steer_now`.
 - **Disk.** The `target` folder of the main checkout grows to about 550 GB in a day of this work
