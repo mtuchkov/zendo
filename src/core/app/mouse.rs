@@ -51,10 +51,10 @@ impl App {
             if !p.on(&Target::Float) {
                 return;
             }
-        } else if self.mouse_to_program(&p) {
+        } else if crate::app::terminal_mouse::mouse_to_program(self, &p) {
             return;
         } else if let Some(n) = self.agent.cli.view {
-            return self.mouse_cli(n, &p);
+            return crate::app::terminal_mouse::mouse_cli(self, n, &p);
         }
         match p.kind {
             MouseEventKind::Down(MouseButton::Left) if self.start_drag(&p) => {}
