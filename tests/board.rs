@@ -20,7 +20,12 @@ fn board_dir(name: &str) -> PathBuf {
 
 /// An app on the repository `name` with the board in `dir`.
 fn app_on(root: &Path, dir: &Path) -> App {
-    let mut a = app(root);
+    app_on_with(root, dir, zendo::app::Programs::default())
+}
+
+/// The app of `app_on`, with the programs of the terminals of the test.
+fn app_on_with(root: &Path, dir: &Path, programs: zendo::app::Programs) -> App {
+    let mut a = App::new(zendo::app::Config { programs, ..common::config(root) }).unwrap();
     a.arrange(|app| app.agent.board = BoardLink::open(dir, zendo::board::repo_of(root)));
     a
 }
@@ -146,8 +151,8 @@ async fn screen(a: &mut App, text: &str) {
 async fn a_message_reaches_claude_code() {
     let root = repo("board-cli", &[("README.txt", "x\n")]);
     let dir = board_dir("cli");
-    let mut a = app_on(&root, &dir);
-    a.arrange(|app| app.agent.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true }));
+    let handoff = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true });
+    let mut a = app_on_with(&root, &dir, zendo::app::Programs { handoff, ..Default::default() });
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.open_panel();
     a.switch_session(0);

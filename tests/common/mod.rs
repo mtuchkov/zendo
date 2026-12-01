@@ -44,6 +44,7 @@ pub fn config(root: &Path) -> Config {
         notes_repo: None,
         notes_off: None,
         user_config: root.join("zendo-config.toml"),
+        programs: Default::default(),
     }
 }
 

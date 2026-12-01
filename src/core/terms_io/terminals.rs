@@ -17,7 +17,7 @@ pub(super) struct Slot {
 
 pub struct Terminals {
     /// The command line; `None`: the one of the agent profile.
-    pub command: Option<Command>,
+    command: Option<Command>,
     /// The session on the full screen, if the session view is open.
     pub(in crate::core::terms_io) view: Option<usize>,
     /// The terminal in the chat pane, in place of the transcript (TERM-37).
@@ -27,9 +27,9 @@ pub struct Terminals {
     /// When zendo asked whether to stop the sessions on quit.
     pub(in crate::core::terms_io) quit_asked: Option<Instant>,
     /// The shell of the terminals; `None`: `$SHELL`, else `/bin/sh`.
-    pub shell: Option<String>,
+    shell: Option<String>,
     /// The home directory of the shells; `None`: the one of the user.
-    pub home: Option<PathBuf>,
+    home: Option<PathBuf>,
     /// The variables of the agents over the environment of zendo (ENV-1).
     env: std::collections::BTreeMap<String, String>,
     /// The same for the shell of a terminal: without the system CA of the agents (ENV-5).
@@ -98,6 +98,7 @@ impl Terminals {
     pub fn of_run(at: Instant, env: std::collections::BTreeMap<String, String>, shell_env: std::collections::BTreeMap<String, String>) -> Self {
         Terminals { born: Some(at), env, shell_env, ..Default::default() }
     }
+
 
     pub fn running(&self, n: usize) -> bool {
         self.slot(n).is_some()

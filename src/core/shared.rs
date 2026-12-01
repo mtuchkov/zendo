@@ -2,6 +2,7 @@
 //! nothing of the root (COMP-2).
 use crate::agent::{Attachment, Pick, Question};
 use chrono::Local;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 /// The agent sessions of the chat: F6 to F10.
@@ -115,4 +116,16 @@ impl Ask {
     pub fn current(&self) -> Option<&Question> {
         self.questions.get(self.at).filter(|_| !self.done)
     }
+}
+
+/// The programs of the terminals of a run, when they are not the ones of the system: a test gives
+/// its own.
+#[derive(Clone, Debug, Default)]
+pub struct Programs {
+    /// The program of the Claude Code sessions; none: the one of the agent profile.
+    pub handoff: Option<crate::session::Command>,
+    /// The shell of the terminals; none: `$SHELL`.
+    pub shell: Option<String>,
+    /// The home folder of the shells; none: the one of the user.
+    pub home: Option<PathBuf>,
 }

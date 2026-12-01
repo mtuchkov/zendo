@@ -16,6 +16,7 @@ fn app_with_config(root: &std::path::Path, user_config: std::path::PathBuf) -> A
         notes_repo: None,
         notes_off: None,
         user_config,
+        programs: Default::default(),
     })
     .unwrap()
 }

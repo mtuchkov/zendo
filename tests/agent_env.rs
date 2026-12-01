@@ -49,7 +49,12 @@ fn wait_for(secs: u64, mut done: impl FnMut() -> bool) {
 /// The app of the worktree `wt`, with the agent environment `env`, as `main` makes it: the test
 /// runtime does each command of the core at once.
 fn app_in(wt: &Path, env: AgentEnv) -> App {
-    let cfg = Config { root: wt.to_path_buf(), notes_dir: wt.join("docs/notes"), agent: env!("CARGO_BIN_EXE_zendo-mock-agent").into(), agent_env: env, offline: false, notes_repo: None, notes_off: None, user_config: wt.join("zendo-config.toml") };
+    app_with(wt, env, zendo::app::Programs::default())
+}
+
+/// The app of `app_in`, with the programs of the terminals of the test.
+fn app_with(wt: &Path, env: AgentEnv, programs: zendo::app::Programs) -> App {
+    let cfg = Config { root: wt.to_path_buf(), notes_dir: wt.join("docs/notes"), agent: env!("CARGO_BIN_EXE_zendo-mock-agent").into(), agent_env: env, offline: false, notes_repo: None, notes_off: None, user_config: wt.join("zendo-config.toml"), programs };
     App::new(cfg).unwrap()
 }
 
@@ -79,9 +84,9 @@ async fn agent_env_reaches_every_agent() {
     let env = env_of(Some("work"));
 
     // A Claude Code session in a terminal of zendo, in the worktree.
-    let mut a = app_in(&wt, env.clone());
     let script = "printf 'probe=%s:%s:%s\\n' \"$CLAUDE_CONFIG_DIR\" \"$FROM_ENVRC\" \"$HOME\"; sleep 5".to_string();
-    a.arrange(|app| app.agent.cli.command = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false }));
+    let handoff = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false });
+    let mut a = app_with(&wt, env.clone(), zendo::app::Programs { handoff, ..Default::default() });
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.switch_session(0);
     a.focus_on(Focus::Claude);
@@ -150,8 +155,7 @@ async fn a_terminal_shell_gets_the_agent_env() {
     let root = repo("agent-env-shell", &[("docs/notes/a.md", "# A\n")]);
     let vars = [("FROM_ENVRC", "1"), ("ZDOTDIR", "/zendo-no-such"), ("BASH_ENV", "/zendo-no-such"), ("NODE_OPTIONS", "--trace --use-system-ca")];
     let env = AgentEnv { vars: vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), node_before_ca: Some(Some("--trace".into())), ..Default::default() };
-    let mut a = app_in(&root, env);
-    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
+    let mut a = app_with(&root, env, zendo::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() });
     a.open_shell(0, &root);
     let n = zendo::session::shell(0);
     a.term_write(n, b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r");

@@ -33,7 +33,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
     let cmds = &mut Commands::default();
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     let config_file = cfg.user_config.clone();
-    let terminals = crate::core::terms_io::Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars());
+    let terminals = crate::core::terms_io::Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
     let mut app = App {
         now: at,
         cfg,

@@ -153,9 +153,8 @@ fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
 /// Agent session 1 with a name, and its Claude Code session running on the full screen.
 async fn named_in_claude_code(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
-    let mut a = app(&root);
+    let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs: zendo::app::Programs { handoff: Some(mock_cli()), ..Default::default() }, ..common::config(&root) }).unwrap();
     named(&mut a, 0).await;
-    a.arrange(|app| app.agent.cli.command = Some(mock_cli()));
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| a.terminal_text(0).contains("tick 1"));
@@ -227,8 +226,7 @@ async fn narrow_chats_shorten_the_names_and_then_put_the_buttons_on_the_side() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_terminal_in_the_chat_pane_keeps_the_buttons_in_the_row() {
     let root = repo("names-terminal", &[("README.txt", "no notes\n")]);
-    let mut a = app(&root);
-    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
+    let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs: zendo::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.open_panel();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
@@ -263,8 +261,7 @@ fn button_bg(a: &mut App, key: &str) -> Color {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     let root = repo("names-active-terminal", &[("README.txt", "no notes\n")]);
-    let mut a = app(&root);
-    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
+    let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs: zendo::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.open_panel();
     a.focus_on(Focus::Note);
     let t = *zendo::app::info::theme(&a);

@@ -395,8 +395,7 @@ async fn a_missing_document_says_so_and_comes_back() {
 #[tokio::test]
 async fn choosing_a_terminal_keeps_the_document() {
     let root = two_worktrees("terminal");
-    let mut a = app(&root);
-    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
+    let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs: zendo::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.switch_session(2);
     a.settle_tree();
     a.open_file(root.join("a.md"));
@@ -515,6 +514,7 @@ async fn a_new_note_of_a_notes_repo_stays_in_the_notes_repo() {
         notes_repo: None,
         notes_off: None,
         user_config: root.join("zendo-config.toml"),
+        programs: Default::default(),
     })
     .unwrap();
     a.switch_session(1);

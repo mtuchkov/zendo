@@ -64,7 +64,7 @@ pub fn agent_label(app: &App) -> &'static str {
 /// The command line for `ctrl-o`, when the agent has one with a resume: the one that the app
 /// sets, else the one of the agent profile.
 pub fn handoff_cli(app: &App) -> Option<crate::session::Command> {
-    app.agent.cli.command.clone().or_else(|| profile(app)?.handoff_command())
+    app.agent.cli.command().cloned().or_else(|| profile(app)?.handoff_command())
 }
 
 /// A feature that the agent cannot do: its keys stay, and say so.

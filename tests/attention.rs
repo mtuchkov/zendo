@@ -22,9 +22,8 @@ fn mock() -> Command {
 /// in the repository, not in the home folder.
 fn app_here(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n\n- one\n")]);
-    let mut a = App::new(zendo::app::Config { user_config: root.join("config.toml"), ..config(&root) }).unwrap();
-    a.arrange(|app| app.agent.cli.command = Some(mock()));
-    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
+    let programs = zendo::app::Programs { handoff: Some(mock()), shell: Some("/bin/sh".into()), ..Default::default() };
+    let mut a = App::new(zendo::app::Config { user_config: root.join("config.toml"), programs, ..config(&root) }).unwrap();
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.open_panel();
     (root, a)

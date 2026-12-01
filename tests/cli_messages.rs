@@ -17,8 +17,7 @@ fn mock() -> Command {
 /// The chat on agent session 1, with its Claude Code session running and on the full screen.
 fn running(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
-    let mut a = app(&root);
-    a.arrange(|app| app.agent.cli.command = Some(mock()));
+    let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs: zendo::app::Programs { handoff: Some(mock()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.switch_session(0);
     a.focus_on(Focus::Claude);

@@ -22,11 +22,11 @@ component_neighbors = 0
 # Lines of tests that write into the model with `Driver::arrange`: the world of a test that no
 # message makes yet, such as a mock program or a saved session (MODEL-3). Stage 5, S12 step 3; a
 # write goes when a message or the config of the test gives it.
-test_arrange = 107
+test_arrange = 82
 
 # Functions with any `pub` that get a `&mut` to the model of a component, other than its
 # `update`, and fields of a model that are not private (MODEL-3). Stage 5, S12 step 5.
-model_changers = 8
+model_changers = 5
 
 # The fields of the parents of the core (agent, docs, jobs, the chat pane) that are not private, and
 # their functions that give a `&mut` to a child: ways into a child past its messages (COMP-11).

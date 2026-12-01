@@ -89,7 +89,7 @@ fn parse() -> Result<Run> {
             let (agent, _) = config::resolve_agent(a.agent, &run);
             // PROFILE-14: `env` or `agent` with an error starts no agent: the run is offline.
             let offline = a.offline || env.agents_error().is_some();
-            Run::Tui(Config { root, notes_dir, agent, agent_env: env, offline, notes_repo: notes_cfg, notes_off, user_config: config::config_path() })
+            Run::Tui(Config { root, notes_dir, agent, agent_env: env, offline, notes_repo: notes_cfg, notes_off, user_config: config::config_path(), programs: Default::default() })
         }
     })
 }

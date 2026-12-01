@@ -16,9 +16,8 @@ fn app_with(name: &str, program: &str, bashrc: &str) -> (PathBuf, App) {
     let home = root.join(".home");
     std::fs::create_dir_all(&home).unwrap();
     std::fs::write(home.join(".bashrc"), bashrc).unwrap();
-    let mut a = app(&root);
-    a.arrange(|app| app.agent.cli.shell = Some(program.into()));
-    a.arrange(|app| app.agent.cli.home = Some(home));
+    let programs = zendo::app::Programs { shell: Some(program.into()), home: Some(home), ..Default::default() };
+    let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs, ..common::config(&root) }).unwrap();
     a.open_panel();
     (root, a)
 }

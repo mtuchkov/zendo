@@ -202,8 +202,7 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
 #[tokio::test]
 async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
     let root = repo("chat-sessions", &files());
-    let mut a = app(&root);
-    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
+    let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs: zendo::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.open_file(root.join(A));
     a.open_panel();
     ask(&mut a, "first session").await;

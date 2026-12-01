@@ -12,8 +12,7 @@ use zendo::session::shell;
 /// An app with `/bin/sh` for the terminals and the chat open on agent session 1.
 fn app_with_shell(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")]);
-    let mut a = app(&root);
-    a.arrange(|app| app.agent.cli.shell = Some("/bin/sh".into()));
+    let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs: zendo::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.open_panel();
     (root, a)
 }

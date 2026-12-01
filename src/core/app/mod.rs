@@ -102,7 +102,7 @@ pub use cmd::{Cmd, FileOp, FindCmd, Own, PasteInto, Refusal, Setting, Why};
 pub use sub::Sub;
 pub use target::{Pointed, Target, Under};
 pub use crate::core::terms_io::{TermCmd, Terminals};
-pub use crate::core::shared::At;
+pub use crate::core::shared::{At, Programs};
 pub use msg::{KeysNow, Msg};
 pub use file_prompt::FilePrompt;
 pub use files_state::{Files, Place};
@@ -195,7 +195,10 @@ pub struct Config {
     /// The config file of the user that the app reads and writes: `~/.zendo/config.toml`, a file
     /// of its own in a test.
     pub user_config: PathBuf,
+    /// The programs of the terminals: none takes the ones of the system and of the agent.
+    pub programs: crate::core::shared::Programs,
 }
+
 
 impl Config {
     /// The key of the threads in `.zendo/db.json`: the agent command, with the profile when there is
