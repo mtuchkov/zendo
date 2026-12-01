@@ -85,7 +85,10 @@ fn new_thread(app: &mut App, key: String) {
 /// the clipboard, the copy, the templates and the send (COMP-3, COMP-7).
 fn chat_input_msg(app: &mut App, msg: crate::core::chat_input::Msg) {
     use crate::core::chat_input::Out;
-    for out in app.composer_mut().edit(msg) {
+    let session = app.state.session;
+    let outs = app.agent.update(crate::core::agent::Msg::Edit { session, msg }, app.now.instant);
+    let outs = outs.into_iter().filter_map(|o| if let crate::core::agent::Out::Edit { out, .. } = o { Some(out) } else { None });
+    for out in outs.collect::<Vec<_>>() {
         match out {
             Out::Paste => {
                 app.held.hold(app.now.instant);

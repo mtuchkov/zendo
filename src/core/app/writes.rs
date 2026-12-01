@@ -88,6 +88,11 @@ impl Writes {
     }
 
     /// A write of `path` waits for its answer.
+    /// The paths whose writes wait.
+    pub fn waiting_paths(&self) -> Vec<PathBuf> {
+        self.waiting.keys().cloned().collect()
+    }
+
     pub fn waits(&self, path: &Path) -> bool {
         self.waiting.contains_key(path)
     }

@@ -1302,3 +1302,17 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `docs`, `jobs`, nor `app`, `ui`, `work`) that name the root, a parent or a sibling;
   `component_neighbors = 21` in tests/core-baseline.toml. components.md still says "not written
   yet": the acceptance holds at 0, which S12 reaches.
+- 2026-12-02 Review of stage 5 part 10 (S11 82be2da..83d24f8): no change of behaviour; fixes:
+  S11-20 the library takes `FilesMsg::Loaded { waiting }` itself (the docs parent fills the
+  waiting writes); S11-21 the docs parent holds the links of a load to the editors
+  (`Docs::loaded`), of a write (`docs::Msg::Write` → `Out::Write`), of a change outside
+  (`docs::Msg::Outside`) and of the history (`docs::Msg::KeepLog`); S11-22 `FilesMsg::Today`,
+  `editor::Msg::NotSaved`, `agent::Msg::{Edit, Window}` for the chat input and its chip window;
+  S11-23 a missing look number or look change panics with a message (it is an invariant);
+  S11-25 one path writes the history file (`Out::Logs`); S11-26 the write takes the body by value;
+  S11-27 test `the_root_does_what_the_docs_group_tells`; S11-28 the IDs. S11-24 proposed no change
+  needed (each caller addresses one child, which gives only its own outs). S11-29: components.md
+  says again "not written yet" for `a_component_runs_alone`: its text asks for a model that shows
+  that the delete runs, which the library does not have; the test stays as an approximation.
+  For the user: decide whether the library gets a state of the running file operations, or the
+  acceptance text changes.

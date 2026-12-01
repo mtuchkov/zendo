@@ -72,6 +72,8 @@ pub enum Msg {
     History,
     /// The write of `path` failed: the text stays, marked as not saved (WRITE-3).
     NotWritten(std::path::PathBuf),
+    /// Write mode starts on a document: no save yet in this run of the editor.
+    NotSaved,
     /// `c` or `x` on the selection: it is copied, and cut (PANES-37).
     Selected { cut: bool },
     /// A key while the date selector is on (TEXT-16, TEXT-17).
@@ -208,6 +210,7 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::Retitle(new) => retitle(writer.editor_mut(), &new),
         Msg::Resume { log, text } => writer.editor_mut().resume(log, &text),
         Msg::NotWritten(path) => writer.not_written(&path),
+        Msg::NotSaved => writer.not_saved(),
         _ => {}
     }
 }

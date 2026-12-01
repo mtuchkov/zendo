@@ -87,8 +87,9 @@ pub(crate) fn agent_said(app: &mut App, outs: Vec<AgentOut>) -> bool {
             AgentOut::TermIo(out) => super::cli::io_said(app, out),
             AgentOut::Jobs(out) => asked |= jobs_said(app, out),
             AgentOut::Input { session, out: crate::app::ComposerOut::ListFiles } => app.out.push(Cmd::ListFiles { root: app.cfg.root.clone(), session }),
-            // The callers of the chat input read the other outs (`chat::input`).
-            AgentOut::Input { .. } => {}
+            // The callers of the chat input read the other outs (`chat::input`, `chat_input_msg`,
+            // `chip_msg`).
+            AgentOut::Input { .. } | AgentOut::Edit { .. } | AgentOut::Window { .. } => {}
         }
     }
     asked

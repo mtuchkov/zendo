@@ -9,7 +9,7 @@ impl App {
     /// back to the runtime (MSG-2, COMMAND-6).
     pub fn update(&mut self, msg: Msg, at: At) -> Vec<Cmd> {
         self.now = at;
-        self.docs.files.today = at.today();
+        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Today(at.today())));
         // A key that comes while the model waits for the clipboard plays after the paste.
         let Some(msg) = self.held.back(msg, at) else { return self.take_out() };
         // The stack follows the overlays that a step without a message opened or closed.

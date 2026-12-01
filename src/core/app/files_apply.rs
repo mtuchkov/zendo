@@ -19,6 +19,7 @@ impl App {
                 crate::core::docs::Out::Logs => self.out.push(Cmd::Write { file: Own::Logs, text: self.docs.logs.text() }),
                 // The callers of the writes and of the fields read them (`writes`, `field_key`).
                 crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) => {}
+                crate::core::docs::Out::Write { path, body, base } => self.out.push(Cmd::WriteNote { path, body, base, new: false }),
             }
         }
     }
@@ -76,10 +77,7 @@ impl App {
 /// the float, and the note pane behind it (WRITE-12). What waited for the text of the open
 /// document goes on.
 fn notes_came(app: &mut App) {
-    let changes: Vec<(PathBuf, String)> = app.docs.writer.written_docs().into_iter().filter(|path| !app.docs.writes.waits(path)).filter_map(|path| app.docs.files.text_of(&path).map(|disk| (path, disk))).collect();
-    for (path, text) in changes {
-        app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::External { path, text }));
-    }
+    // The editors took the changes in the docs group (`Docs::loaded`).
     app.place_when_open();
     app.start_has_notes();
 }

@@ -1,7 +1,7 @@
 //! The writes and the undo history without an app (COMP-4).
 use super::*;
 
-// COMP-4, WRITE-13, UNDO-12: a write starts with the text that the model knew; a step waits for
+// COMP-4: a write starts with the text that the model knew; a step waits for
 // it and goes on when the write is done; a change outside merges with the text that waits.
 #[test]
 fn the_writes_change_by_their_messages() {

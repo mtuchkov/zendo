@@ -9,7 +9,8 @@ pub(crate) fn files(app: &mut App, msg: crate::app::FilesMsg) -> Vec<Effect> {
 
 /// The number of the next look at the disk.
 pub(super) fn look_number(app: &mut App) -> u64 {
-    files(app, crate::app::FilesMsg::NextLook).into_iter().find_map(|e| if let Effect::Look(n) = e { Some(n) } else { None }).unwrap_or_default()
+    let number = files(app, crate::app::FilesMsg::NextLook).into_iter().find_map(|e| if let Effect::Look(n) = e { Some(n) } else { None });
+    number.expect("the library gives the number of each look")
 }
 
 /// A message of the writes; their outs come back to the caller.

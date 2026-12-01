@@ -14,7 +14,7 @@ impl App {
     /// saved yet (UNDO-6, UNDO-13); a file whose write waits has no news here. What waited for
     /// the text of the open document goes on.
     pub(crate) fn notes_loaded(&mut self, ticket: Ticket, notes: Vec<Note>, gone: &[PathBuf]) {
-        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Loaded { ticket, notes, gone: gone.to_vec() }));
+        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Loaded { ticket, notes, gone: gone.to_vec(), waiting: vec![] }));
     }
 
     /// Put the reader where `place` says, now or when the text of the open document comes: a
@@ -55,7 +55,7 @@ impl App {
         } else {
             return self.start_write(true);
         }
-        self.docs.writer.not_saved();
+        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotSaved));
         self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Write)));
         self.focus = Focus::Note;
     }
@@ -103,11 +103,7 @@ impl App {
     /// Ask for the write of `body` to the document `path`. The list of the documents has the
     /// text at once; the command holds what the file had before (WRITE-13).
     pub(crate) fn write_doc(&mut self, path: PathBuf, body: String) {
-        let known = self.docs.files.text_of(&path);
-        let ask = crate::app::WritesMsg::Ask { path: path.clone(), text: body.trim_end_matches('\n').to_string(), known };
-        let base = writes(self, ask).into_iter().find_map(|o| if let crate::app::WritesOut::Base(b) = o { Some(b) } else { None }).flatten();
-        files(self, crate::app::FilesMsg::HasText { path: path.clone(), body: body.clone(), at: self.now.local });
-        self.out.push(Cmd::WriteNote { path, body, base, new: false });
+        self.docs_msg(crate::core::docs::Msg::Write { path, body, at: self.now.local });
     }
 
     /// A job of zendo gave the document `path` the text `body`: the model has it at once, and
@@ -143,12 +139,7 @@ impl App {
     /// now. In write mode the editor takes the change as one external operation of its loglet,
     /// with the text that is not saved yet moved over it (UNDO-6, UNDO-13, WRITE-12).
     pub(crate) fn note_outside(&mut self, path: PathBuf, disk: String) {
-        let outs = writes(self, crate::app::WritesMsg::Outside { path: path.clone(), disk: disk.clone() });
-        let Some(merged) = outs.into_iter().find_map(|o| if let crate::app::WritesOut::Merged(m) = o { Some(m) } else { None }) else { return };
-        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::External { path: path.clone(), text: merged.clone() }));
-        let body = format!("{merged}\n");
-        files(self, crate::app::FilesMsg::HasText { path: path.clone(), body: body.clone(), at: self.now.local });
-        self.out.push(Cmd::WriteNote { path, body, base: Some(disk), new: false });
+        self.docs_msg(crate::core::docs::Msg::Outside { path, disk, at: self.now.local });
     }
 
     pub fn finish_write(&mut self) {
@@ -195,7 +186,7 @@ impl App {
     pub(crate) fn disk_seen(&mut self, seen: crate::docs::disk::Seen) {
         let session = self.state.session;
         let seen = files(self, crate::app::FilesMsg::Seen { seen: Box::new(seen), session }).into_iter().find_map(|e| if let Effect::Seen(c) = e { Some(c) } else { None });
-        let mut changed = seen.unwrap_or_default();
+        let mut changed = seen.expect("the library tells what each look changed");
         // The facts of this look can name paths that no look was asked about, such as the last
         // document of the session in a worktree that the model did not know: the screen follows
         // the session at the answer of one more look, which asks about them (FILES-51).

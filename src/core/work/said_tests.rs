@@ -48,3 +48,24 @@ fn a_file_that_waits_for_its_metadata_takes_the_tick() {
     assert!(crate::core::app::agent_step(&mut app, Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))));
     assert!(!crate::core::app::agent_step(&mut app, Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))), "none waits");
 }
+
+// COMP-3, ADR 0008, UNDO-4, WRITE-3: what the docs group tells the root lands: the delta that
+// opens takes the focus and asks for the text in git HEAD; the history that is kept is written;
+// a write that fails leaves the text marked as not saved.
+#[test]
+fn the_root_does_what_the_docs_group_tells() {
+    use crate::app::{Cmd, Focus};
+    let mut app = App::default();
+    app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Toggle));
+    assert_eq!(app.focus, Focus::Delta);
+    app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::AskHead("a.md".into())));
+    assert!(app.take_out().iter().any(|c| matches!(c, Cmd::Read { .. })), "the text in git HEAD is asked");
+    app.docs_msg(crate::core::docs::Msg::KeepLog { rel: "a.md".into(), at: chrono::Local::now() });
+    assert!(app.take_out().iter().any(|c| matches!(c, Cmd::Write { file: crate::app::Own::Logs, .. })), "the history is written");
+    let path = std::path::PathBuf::from("/r/a.md");
+    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: "x".into(), path: path.clone() }));
+    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(crate::app::Mode::Write)));
+    app.docs.writer.editor_mut().dirty = false;
+    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
+    assert!(app.docs.writer.editor().dirty, "the text is not saved");
+}

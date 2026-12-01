@@ -44,8 +44,11 @@ pub enum Msg {
     /// The slash commands of the agent, for the chat inputs.
     Commands(Vec<crate::agent::Command>),
     Jobs(crate::core::jobs::Msg),
-    /// A message of the chat input of agent session `session`.
+    /// A message of the chat input of agent session `session`: its changes, its edits, its chip
+    /// window.
     Input { session: usize, msg: crate::app::ComposerMsg },
+    Edit { session: usize, msg: crate::core::chat_input::Msg },
+    Window { session: usize, msg: crate::core::chip_window::Msg },
 }
 
 /// What the agent group tells the root.
@@ -69,6 +72,8 @@ pub enum Out {
     TermIo(crate::core::terms_io::Out),
     Jobs(crate::core::jobs::Out),
     Input { session: usize, out: crate::app::ComposerOut },
+    Edit { session: usize, out: crate::core::chat_input::Out },
+    Window { session: usize, out: crate::core::chip_window::Out },
 }
 
 impl Agent {
@@ -95,6 +100,8 @@ impl Agent {
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => out.extend(self.view.update(msg).into_iter().map(Out::View)),
             Msg::Commands(list) => self.chat.set_commands(list),
+            Msg::Edit { session, msg } => out.extend(self.chat.composer_mut(session).edit(msg).into_iter().map(|o| Out::Edit { session, out: o })),
+            Msg::Window { session, msg } => out.extend(self.chat.composer_mut(session).window(msg).into_iter().map(|o| Out::Window { session, out: o })),
             Msg::Input { session, msg } => out.extend(self.chat.composer_mut(session).update(msg).into_iter().map(|o| Out::Input { session, out: o })),
             Msg::Jobs(msg) => self.jobs.update(msg).into_iter().for_each(|o| self.job_said(o, now, out)),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude

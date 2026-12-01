@@ -90,12 +90,8 @@ impl App {
 
     /// The document is on disk in `path`: its loglet goes to `.zendo/db.log.json` (UNDO-4).
     pub(crate) fn keep_log(&mut self, path: &Path) {
-        let outs = self.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::History));
-        let history = outs.into_iter().find_map(|o| if let crate::core::docs::Out::Editor(crate::core::editor::Out::History { log, text }) = o { Some((log, text)) } else { None });
-        let Some((log, text)) = history else { return };
         let rel = self.rel(path);
-        self.docs_msg(crate::core::docs::Msg::Logs(crate::app::LogsMsg::Put { rel, log, text, at: self.now.local }));
-        self.out.push(Cmd::Write { file: Own::Logs, text: self.docs.logs.text() });
+        self.docs_msg(crate::core::docs::Msg::KeepLog { rel, at: self.now.local });
     }
 }
 

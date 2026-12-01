@@ -33,9 +33,11 @@ pub enum Msg {
     /// The reader goes to `place` when the text of the open document comes; take the place.
     WhenOpen(crate::app::Place),
     TakePlace,
-    /// The documents of load `ticket` came, and the paths that are gone. The docs group gives
-    /// the writes that wait (`Docs::update`).
-    Loaded { ticket: crate::app::Ticket, notes: Vec<crate::app::Note>, gone: Vec<PathBuf> },
+    /// The documents of load `ticket` came, and the paths that are gone; `waiting`: the documents
+    /// whose writes wait, which keep the text of the model (the docs group gives them).
+    Loaded { ticket: crate::app::Ticket, notes: Vec<crate::app::Note>, gone: Vec<PathBuf>, waiting: Vec<PathBuf> },
+    /// The date of today.
+    Today(chrono::NaiveDate),
     /// The document `path` is on disk with `body` since `at`.
     Saved { path: PathBuf, body: String, at: chrono::DateTime<chrono::Local> },
     /// The file `old` is `new` now.
@@ -61,6 +63,7 @@ impl Files {
             Msg::Prompt { key, act, root } => self.key_prompt(key, act, &root),
             Msg::Structure { now, saved, all } => self.structure_loaded(*now, &saved, all),
             Msg::Done { op, result, at } => self.done(op, result, at),
+            Msg::Loaded { ticket, notes, gone, waiting } => self.loaded(ticket, notes, &gone, |path| waiting.iter().any(|w| w == path)).then_some(Effect::Loaded),
             Msg::NextLook => Some(Effect::Look(self.next_look())),
             Msg::Watch(paths) => self.watch(&paths).then_some(Effect::Watched),
             Msg::Seen { seen, session } => Some(Effect::Seen(self.seen(*seen, session))),
@@ -109,6 +112,7 @@ impl Files {
             Msg::Marked(changed) => self.mark_changed(changed),
             Msg::Folders { parent, names } => self.folders_listed(parent, names),
             Msg::HasText { path, body, at } => self.has_text(path, &body, at),
+            Msg::Today(date) => self.today = date,
             Msg::WhenOpen(place) => self.place = Some(place),
             _ => {}
         }

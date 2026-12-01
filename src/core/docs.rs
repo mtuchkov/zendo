@@ -34,6 +34,14 @@ pub enum Msg {
     Logs(crate::app::LogsMsg),
     /// A key or a paste in the one-line field `at` (TEXT-1, TEXT-3).
     Field { at: FieldAt, msg: FieldMsg },
+    /// Write `body` to the document `path` at `at`: the library has the text at once, and the
+    /// write holds what the file had before (WRITE-13).
+    Write { path: std::path::PathBuf, body: String, at: chrono::DateTime<chrono::Local> },
+    /// The file `path` changed outside to `disk` while a write waits: the change merges into the
+    /// text that waits, the editors take it, and the merged text is written (UNDO-6, WRITE-12).
+    Outside { path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local> },
+    /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).
+    KeepLog { rel: String, at: chrono::DateTime<chrono::Local> },
 }
 
 /// The one-line fields of the docs group.
@@ -71,12 +79,43 @@ pub enum Out {
     Logs,
     /// What a key did in a field.
     Typed(crate::text::field::Typed),
+    /// Ask the runtime to write `body` to `path`; `base`: what the file has before.
+    Write { path: std::path::PathBuf, body: String, base: Option<String> },
 }
 
 impl Docs {
     /// A file that moved: an editor that holds the document follows it, so its next save goes
     /// there; a write that waits and the visit follow it too. A save that the model asked for
     /// before this answer the runtime gave to the file under its new name already (FILES-13).
+    /// The newest load came: each editor that writes a document takes its change, the float and
+    /// the note pane behind it (WRITE-12), but where a write waits.
+    fn loaded(&mut self, effect: crate::app::Effect) -> crate::app::Effect {
+        if effect == crate::app::Effect::Loaded {
+            let docs = self.writer.written_docs().into_iter().filter(|path| !self.writes.waits(path));
+            let changes: Vec<_> = docs.filter_map(|path| self.files.text_of(&path).map(|text| (path, text))).collect();
+            for (path, text) in changes {
+                crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path, text });
+            }
+        }
+        effect
+    }
+
+    /// The write starts in the writes and in the library.
+    fn write(&mut self, path: std::path::PathBuf, body: String, at: chrono::DateTime<chrono::Local>) -> Out {
+        let known = self.files.text_of(&path);
+        let base = self.writes.ask(&path, body.trim_end_matches('\n'), known.as_deref());
+        self.files.has_text(path.clone(), &body, at);
+        Out::Write { path, body, base }
+    }
+
+    fn outside(&mut self, path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local>) -> Option<Out> {
+        let merged = self.writes.outside(&path, &disk)?;
+        crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path: path.clone(), text: merged.clone() });
+        let body = format!("{merged}\n");
+        self.files.has_text(path.clone(), &body, at);
+        Some(Out::Write { path, body, base: Some(disk) })
+    }
+
     fn moved(&mut self, effect: crate::app::Effect) -> crate::app::Effect {
         if let crate::app::Effect::Moved { old, target, .. } = &effect {
             let (old, new) = (old.clone(), target.clone());
@@ -91,10 +130,17 @@ impl Docs {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             // A document whose write waits has no news in a load: the writes tell the library.
-            Msg::Files(crate::app::FilesMsg::Loaded { ticket, notes, gone }) => {
-                let writes = &self.writes;
-                let newest = self.files.loaded(ticket, notes, &gone, |path| writes.waits(path));
-                newest.then_some(Out::Files(crate::app::Effect::Loaded)).into_iter().collect()
+            Msg::Files(crate::app::FilesMsg::Loaded { ticket, notes, gone, .. }) => {
+                let waiting = self.writes.waiting_paths();
+                let effects = self.files.update(crate::app::FilesMsg::Loaded { ticket, notes, gone, waiting });
+                effects.into_iter().map(|e| self.loaded(e)).map(Out::Files).collect()
+            }
+            Msg::Write { path, body, at } => vec![self.write(path, body, at)],
+            Msg::Outside { path, disk, at } => self.outside(path, disk, at).into_iter().collect(),
+            Msg::KeepLog { rel, at } => {
+                let (log, text) = self.writer.editor_mut().history();
+                crate::app::logs_update(&mut self.logs, crate::app::LogsMsg::Put { rel, log, text, at });
+                vec![Out::Logs]
             }
             Msg::Files(msg) => {
                 let effects = self.files.update(msg);

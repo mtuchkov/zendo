@@ -60,7 +60,7 @@ to take related children off a parent with too many (User, 2026-11-21).
 
 ### Acceptance tests
 
-**`a_component_runs_alone`** (unit test; verifies COMP-1, COMP-4)
+**`a_component_runs_alone`** (unit test, not written yet; verifies COMP-1, COMP-4)
 
 - Given the model of the file tree with two files, and no other part of the application.
 - When the test gives the tree the messages of the delete of one file and of its confirmation.

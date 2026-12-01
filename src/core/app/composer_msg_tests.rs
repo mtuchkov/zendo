@@ -1,7 +1,7 @@
 //! The chat input without an app (COMP-4).
 use super::*;
 
-// COMP-4, CLAUDE-42, CLAUDE-55, HANDOFF-11: a chip gets its label; the context goes with the next
+// COMP-4, HANDOFF-11: a chip gets its label; the context goes with the next
 // question, once; the queue goes back before the text; the text leaves the input.
 #[test]
 fn the_chat_input_changes_by_its_messages() {
