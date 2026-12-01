@@ -50,7 +50,7 @@ impl App {
             let path = n.path.clone();
             self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: body.trim_end_matches('\n').to_string(), path }));
             self.resume_log();
-            self.cursor_to_editor();
+            crate::app::cursor_map::cursor_to_editor(self);
             self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::KeepScreenRow));
         } else {
             return self.start_write(true);
@@ -147,7 +147,7 @@ impl App {
         crate::agent::work::ask_for_meta(self);
         self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
         // The read cursor on the char of the write cursor, at the same height on the screen.
-        self.cursor_to_read();
+        crate::app::cursor_map::cursor_to_read(self);
         self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::KeepScreenRow));
     }
 

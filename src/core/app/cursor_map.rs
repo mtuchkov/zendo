@@ -50,24 +50,22 @@ pub fn source_to_shown(shown: &[String], rows: &[usize], src: &[&str], (line, co
     (v + k, c)
 }
 
-impl App {
-    /// Read → write: the editor cursor on the char of the read cursor.
-    pub(crate) fn cursor_to_editor(&mut self) {
-        let src: Vec<String> = self.docs.writer.editor().lines.clone();
-        let src: Vec<&str> = src.iter().map(String::as_str).collect();
-        let shown = self.shown();
-        let (line, col) = shown_to_source(&shown.text, &shown.rows, &src, self.docs.writer.view().cursor());
-        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Cursor { row: line, col }));
-    }
+/// Read → write: the editor cursor on the char of the read cursor.
+pub(crate) fn cursor_to_editor(app: &mut App) {
+    let src: Vec<String> = app.docs.writer.editor().lines.clone();
+    let src: Vec<&str> = src.iter().map(String::as_str).collect();
+    let shown = app.shown();
+    let (line, col) = shown_to_source(&shown.text, &shown.rows, &src, app.docs.writer.view().cursor());
+    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Cursor { row: line, col }));
+}
 
-    /// Write → read: the read cursor on the char of the editor cursor, in the text as it is now.
-    pub(crate) fn cursor_to_read(&mut self) {
-        let Some(note) = self.note().cloned() else { return };
-        let shown = self.shown();
-        let src: Vec<&str> = note.body.lines().collect();
-        let (row, col) = source_to_shown(&shown.text, &shown.rows, &src, (self.docs.writer.editor().row, self.docs.writer.editor().col));
-        self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Place { row, col }));
-    }
+/// Write → read: the read cursor on the char of the editor cursor, in the text as it is now.
+pub(crate) fn cursor_to_read(app: &mut App) {
+    let Some(note) = app.note().cloned() else { return };
+    let shown = app.shown();
+    let src: Vec<&str> = note.body.lines().collect();
+    let (row, col) = source_to_shown(&shown.text, &shown.rows, &src, (app.docs.writer.editor().row, app.docs.writer.editor().col));
+    app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Place { row, col }));
 }
 
 

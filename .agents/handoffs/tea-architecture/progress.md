@@ -1374,3 +1374,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   303.
 - 2026-12-02 S12 step 1: the methods of `chat_keys.rs` are free functions (`key_panel`,
   `queue_to_input`); `app_methods` 301.
+- 2026-12-02 S12 step 1: the methods of `cursor_map.rs` are free functions (`cursor_to_editor`,
+  `cursor_to_read`); `app_methods` 299.
