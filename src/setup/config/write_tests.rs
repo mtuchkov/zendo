@@ -166,3 +166,15 @@ fn a_new_dotted_setting_joins_the_others() {
     let out = save(text, |c| c.notes.as_mut().unwrap().sync_seconds = 99);
     assert_eq!(out, text.replace("notes.machine = \"m\"\n", "notes.machine = \"m\"\nnotes.sync_seconds = 99\n"));
 }
+
+// CMD-19: a byte order mark stays the first char of the file, also when a new setting goes
+// before the first table of a file with an error.
+#[test]
+fn a_byte_order_mark_stays_first() {
+    for text in ["\u{feff}[notes]\npath = \"/n\"\nmachine = \"m\"\noops\n", "\u{feff}[notes]\npath = \"/n\"\nmachine = \"m\"\n"] {
+        let after = save(text, |c| c.sound = Some(false));
+        assert!(after.starts_with('\u{feff}') && after.matches('\u{feff}').count() == 1, "{after:?}");
+        let (cfg, _) = read_text(&after);
+        assert_eq!((cfg.sound, cfg.notes.map(|n| n.path.display().to_string())), (Some(false), Some("/n".into())), "{after:?}");
+    }
+}
