@@ -212,7 +212,7 @@ fn life(writer: &mut Writer, msg: Msg) {
             let e = writer.editor_mut();
             if let Some(line) = e.lines.get_mut(row) {
                 *line = text;
-                e.dirty = true;
+                e.changed();
             }
         }
         Msg::Retitle(new) => retitle(writer.editor_mut(), &new),

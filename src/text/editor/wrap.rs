@@ -63,7 +63,7 @@ impl Editor {
             self.row += 1;
             self.col = self.col - (b + 1) + prefix.chars().count();
         }
-        self.dirty = true;
+        self.changed();
         true
     }
 }

@@ -68,7 +68,7 @@ does not wrap: one line of the text is one row on the screen.
 
 ### Acceptance tests
 
-**`an_edit_changes_the_text_and_its_version`** (unit test, not written yet; verifies DOC-1)
+**`an_edit_changes_the_text_and_its_version`** (unit test, `src/core/editor_tests.rs`; verifies DOC-1)
 
 - Given a model with a note in write mode.
 - When the message of a typed symbol comes, and then the view draws two times.

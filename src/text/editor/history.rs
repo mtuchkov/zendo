@@ -190,6 +190,7 @@ impl Editor {
 
     fn set_lines(&mut self, text: &str) {
         self.lines = text.split('\n').map(str::to_string).collect();
+        self.version += 1;
     }
 
     /// The char index of the cursor in the text.

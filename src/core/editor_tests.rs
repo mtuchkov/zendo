@@ -86,3 +86,26 @@ fn write_mode_starts_with_no_save() {
     update(&mut w, Msg::NotSaved);
     assert!(w.saved_at().is_none());
 }
+
+// DOC-1: `an_edit_changes_the_text_and_its_version`: a typed char changes the text and gives it a
+// new version; the draws change neither.
+#[test]
+fn an_edit_changes_the_text_and_its_version() {
+    use crate::core::app::Mode;
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let mut app = crate::core::app::new::tests::app();
+    let at = crate::runtime::clock::now();
+    let mut cmds = crate::core::app::Commands::default();
+    let note = crate::core::docs::Msg::Editor(Msg::StartOn { text: "# A\n\nText.".into(), path: "/r/a.md".into() });
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, note);
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(Msg::Mode(Mode::Write)));
+    let before = app.docs.writer.editor().version();
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
+    let (text, version) = (app.docs.writer.editor().text(), app.docs.writer.editor().version());
+    assert!(text.contains('x') && version > before, "{text:?} {before} {version}");
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+    for _ in 0..2 {
+        term.draw(|f| drop(crate::core::ui::draw(f, &app, at))).unwrap();
+    }
+    assert_eq!((app.docs.writer.editor().text(), app.docs.writer.editor().version()), (text, version), "the draws change nothing");
+}

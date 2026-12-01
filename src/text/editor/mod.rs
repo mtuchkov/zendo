@@ -37,6 +37,8 @@ pub struct Editor {
     pub date: Option<DatePick>,
     /// The loglet of undo and redo (UNDO-2).
     history: History,
+    /// The version of the text: each change of the text makes it greater (DOC-1).
+    version: u64,
 }
 
 /// One visual row: logical line index and its char range.
@@ -94,6 +96,18 @@ impl Editor {
     fn touch(&mut self) {
         self.dirty = true;
         self.want_x = None;
+        self.version += 1;
+    }
+
+    /// The version of the text: each change makes it greater (DOC-1).
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+
+    /// A change of `lines` from outside the editor: the text has a new version (DOC-1).
+    pub fn changed(&mut self) {
+        self.dirty = true;
+        self.version += 1;
     }
 
 
