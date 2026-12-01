@@ -71,6 +71,8 @@ struct Reader {
     problems: Vec<Problem>,
     /// The first line of each setting.
     at: HashMap<String, usize>,
+    /// The number of lines of the setting that starts at each line of the file.
+    sizes: Vec<usize>,
 }
 
 impl Reader {
@@ -96,8 +98,8 @@ impl Reader {
         }
     }
 
-    /// A block with an error, setting by setting: each takes the fewest lines that parse, so an
-    /// array over lines stays one setting; a line that parses with none is a problem.
+    /// A block with an error, setting by setting: a list or a text over lines stays one setting,
+    /// and a setting with an error is a problem at its line.
     fn settings(&mut self, lines: &[&str], b: &Block) {
         let head = b.name.as_ref().map(|_| format!("{}\n", lines[b.start]));
         if let Some(Err(e)) = head.as_ref().map(|h| h.parse::<toml::Table>()) {
@@ -107,17 +109,12 @@ impl Reader {
         let parse = |i: usize, j: usize| format!("{head}{}", lines[i..j].join("\n")).parse::<toml::Table>();
         let mut i = b.body().start;
         while i < b.end {
-            match (i + 1..=b.end).find_map(|j| parse(i, j).ok().map(|t| (j, t))) {
-                Some((j, t)) => {
-                    self.take(t, i + 1);
-                    i = j;
-                }
-                None => {
-                    let error = parse(i, i + 1).err().map(|e| e.message().to_string()).unwrap_or_default();
-                    self.problem(i + 1, error);
-                    i += 1;
-                }
+            let size = self.sizes.get(i).copied().unwrap_or(1).clamp(1, b.end - i);
+            match parse(i, i + size) {
+                Ok(t) => self.take(t, i + 1),
+                Err(e) => self.problem(i + 1, e.message()),
             }
+            i += size;
         }
     }
 
@@ -217,7 +214,7 @@ pub fn read_text(text: &str) -> (UserConfig, Vec<Problem>) {
     let text = text.replace("\r\n", "\n");
     let lines: Vec<&str> = text.split('\n').collect();
     let blocks = blocks(&lines);
-    let mut r = Reader::default();
+    let mut r = Reader { sizes: super::scan::sizes(&lines), ..Reader::default() };
     for b in &blocks {
         r.block(&lines, b);
     }
