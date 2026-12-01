@@ -2,7 +2,6 @@
 //! of the config file, in the form that the list `trusted_dirs` has, and changes no other char
 //! of the file (TRUST-5).
 
-use super::trust::Trust;
 use super::{CONFIG_HEAD, UserConfig};
 use std::path::{Path, PathBuf};
 use toml_edit::{Document, Item, Table, Value};
@@ -42,11 +41,19 @@ pub(super) fn save(path: &Path, folders: &[PathBuf], user: &str) -> Result<(), S
     let has = |dir: &String| list.iter().any(|r| r.dir() == dir && r.user() == user);
     let new: Vec<String> = folders.iter().map(|f| f.display().to_string()).filter(|d| !has(d)).collect();
     let since = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
-    for dir in &new {
-        text = with_record(&text, &list_of(&text, &list).ok_or_else(unread)?, &Record(dir, user, &since)).ok_or_else(unread)?;
-    }
     if new.is_empty() {
         return Ok(());
+    }
+    // zendo and a TOML reader read the same list, else a record of the file would not count.
+    let mut written = written(&text).filter(|w| toml::Value::try_from(&list).is_ok_and(|read| read.as_array() == Some(w))).ok_or_else(unread)?;
+    for dir in &new {
+        text = with_record(&text, &written, &Record(dir, user, &since)).ok_or_else(unread)?;
+        written = self::written(&text).ok_or_else(unread)?;
+    }
+    // zendo reads each new record in the new text, else it would ask and add it at every start.
+    let now = super::read::read_text(&text).0.trusted_dirs;
+    if !new.iter().all(|d| now.iter().any(|r| r.dir() == d && r.user() == user)) {
+        return Err(unread());
     }
     let write = || {
         path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
@@ -55,23 +62,24 @@ pub(super) fn save(path: &Path, folders: &[PathBuf], user: &str) -> Result<(), S
     write().map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
-/// The list `trusted_dirs` of the file `text`, when zendo read the whole of it into `read`: a new
-/// record must not stand in a list that zendo reads in another way than a TOML reader. None for a
-/// file with an error, or with a list in a form that zendo does not read. After the first new
-/// record, the list of the text is longer than `read`, and the start of it counts.
-fn list_of(text: &str, read: &[Trust]) -> Option<Vec<toml::Value>> {
-    let written = text.trim_start_matches(BOM).parse::<toml::Table>().ok()?.remove(KEY).unwrap_or_else(|| toml::Value::Array(Vec::new()));
-    let written = written.as_array()?.clone();
-    let read = toml::Value::try_from(read).ok()?.as_array()?.clone();
-    written.starts_with(&read).then_some(written)
+/// The list `trusted_dirs` of the file `text`, as a TOML reader reads it. None for a file with an
+/// error, or with another value than a list there. One byte order mark can stand at the start.
+fn written(text: &str) -> Option<Vec<toml::Value>> {
+    let list = body(text).parse::<toml::Table>().ok()?.remove(KEY).unwrap_or_else(|| toml::Value::Array(Vec::new()));
+    list.as_array().cloned()
+}
+
+/// `text` without the byte order mark at its start.
+fn body(text: &str) -> &str {
+    text.strip_prefix(BOM).unwrap_or(text)
 }
 
 /// `text` with `record` at the end of its list `trusted_dirs`, which holds `list`. None when the
 /// new text is not the old settings with the one new record: zendo then changes nothing.
 fn with_record(text: &str, list: &[toml::Value], record: &Record) -> Option<String> {
     // The spans of the document count from the first char after a byte order mark.
-    let start = text.len() - text.trim_start_matches(BOM).len();
-    let body = &text[start..];
+    let body = body(text);
+    let start = text.len() - body.len();
     let nl = if body.find('\n').is_some_and(|i| body[..i].ends_with('\r')) { "\r\n" } else { "\n" };
     let doc = Document::parse(body).ok()?;
     let mut puts = match doc.get(KEY) {

@@ -322,6 +322,13 @@ fn a_list_that_zendo_did_not_read_whole_stays() {
         "trusted_dirs = \"/x\"\n",
         "trusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\n\n[[trusted_dirs]]\ndir = \"/y\"\nuser = \"carol\"\n",
         "sound = = false\ntrusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\n",
+        // Files that a TOML reader reads, and zendo reads in another way: a record there would
+        // not count, so zendo would ask and add it at every start.
+        "zz = [\n  [1],\n  [2]\n]\nmusic = false\n",
+        "zz = [\n  [1],\n  [2]\n]\ntrusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\n",
+        "trusted_dirs = [\"\"\"a\n\"\"\",\'\'\'\n[x]\n\'\'\']\n",
+        "trusted_dirs = [\'\'\'\nx\n\'\'\',\n[\n  1\n]\n]\n",
+        "\u{feff}\u{feff}trusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\nmusic = false\n",
     ];
     for file in files {
         std::fs::write(&path, file).unwrap();
