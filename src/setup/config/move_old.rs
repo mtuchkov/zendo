@@ -81,14 +81,36 @@ fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
             Err(e) => kept.push((name, e)),
         }
     }
-    // Two tables of one name, one with an escaped name, or of names that differ only in case, which
-    // are one file on a file system that ignores case, as on macOS: neither moves.
-    let same = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
-    let (twice, once): (Vec<Old>, Vec<Old>) = old.into_iter().partition(|o| names.iter().flatten().filter(|n| same(n, &o.name)).count() > 1);
+    // Two tables of one name, one with an escaped name, or of names that a file system of macOS
+    // may take for one file: neither moves.
+    let (twice, once): (Vec<Old>, Vec<Old>) = old.into_iter().partition(|o| names.iter().flatten().filter(|n| *n == &o.name || alike(n, &o.name)).count() > 1);
     kept.extend(twice.into_iter().map(|o| (o.name, "the config writes it in more than one place".into())));
     let mut seen = std::collections::HashSet::new();
     kept.retain(|(n, _)| seen.insert(n.clone()));
     (once, kept)
+}
+
+/// Two names that a file system that ignores case and Unicode forms, as on macOS, may take for one
+/// file: the same in lower case, or both not ASCII, which zendo cannot compare without the tables
+/// of Unicode.
+fn alike(a: &str, b: &str) -> bool {
+    a != b && (a.to_lowercase() == b.to_lowercase() || (!a.is_ascii() && !b.is_ascii()))
+}
+
+/// A profile file of another name that may be the file of the profile `name`.
+fn file_alike(config: &Path, name: &str) -> bool {
+    let Ok(dir) = std::fs::read_dir(profile_file(config, name).parent().unwrap_or(Path::new("."))) else { return false };
+    dir.flatten().filter_map(|e| e.file_name().to_str().and_then(|f| f.strip_suffix(".toml")).map(str::to_string)).any(|stem| alike(&stem, name))
+}
+
+/// The text of the profile file `file`: empty when it is not there; an error when it is not UTF-8,
+/// whose bytes a write would change.
+fn file_text(file: &Path) -> Result<String, String> {
+    match std::fs::read(file) {
+        Ok(bytes) => String::from_utf8(bytes).map_err(|_| "its profile file is not UTF-8".to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(format!("cannot read {}: {e}", file.display())),
+    }
 }
 
 /// A name of a profile that is a plain name of a file in the folder of the profiles.
@@ -128,10 +150,6 @@ fn with_env(text: &str, vars: &toml_edit::Table) -> Result<String, String> {
     Ok(doc.to_string())
 }
 
-fn text_of(path: &Path) -> String {
-    std::fs::read(path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
-}
-
 /// Move the tables `[profiles.<name>]` of the config file `config` into `[env]` of their profile
 /// files, and remove their lines from the config (PROFILE-18). A table stays when zendo cannot
 /// write its profile file, or cannot move each of its lines as it is.
@@ -149,8 +167,12 @@ pub fn move_profiles(config: &Path) -> Moved {
             kept.push((o.name, "a line of it is not UTF-8".into()));
             continue;
         }
+        if file_alike(config, &o.name) {
+            kept.push((o.name, "a profile file of a name like it is there".into()));
+            continue;
+        }
         let file = profile_file(config, &o.name);
-        let write = with_env(&text_of(&file), &o.vars).and_then(|t| {
+        let write = file_text(&file).and_then(|t| with_env(&t, &o.vars)).and_then(|t| {
             std::fs::create_dir_all(file.parent().unwrap_or(Path::new("."))).and_then(|_| crate::atomic::write(&file, t)).map_err(|e| format!("cannot write {}: {e}", file.display()))
         });
         match write {

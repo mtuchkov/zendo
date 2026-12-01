@@ -174,3 +174,21 @@ fn a_table_that_cannot_move_as_it_is_on_every_system_stays() {
     let config = files("nan", "[profiles.work]\nA = nan\n", &[]);
     assert_eq!(move_profiles(&config).moved, ["work"]);
 }
+
+// PROFILE-18: names that a file system of macOS may take for one name stay: two names that are not
+// ASCII, as `ΑΣ` and `ασ` or `é` in two Unicode forms, and a name beside a profile file of another
+// case. A profile file that is not UTF-8 takes no variable: its bytes would change.
+#[test]
+fn names_that_may_be_one_file_stay() {
+    for text in ["[profiles.\"ΑΣ\"]\nA = \"1\"\n[profiles.\"ασ\"]\nA = \"2\"\n", "[profiles.\"\u{e9}\"]\nB = \"1\"\n[profiles.\"e\u{301}\"]\nB = \"2\"\n"] {
+        let config = files("unicode", text, &[]);
+        let m = move_profiles(&config);
+        assert_eq!((m.moved.len(), m.kept.len()), (0, 2), "{text}: {m:?}");
+    }
+    let config = files("stem", "[profiles.work]\nA = \"1\"\n", &[("Work", "width = 90\n")]);
+    assert_eq!(move_profiles(&config).kept.len(), 1);
+    let config = files("target-bytes", "[profiles.work]\nA = \"1\"\n", &[]);
+    std::fs::write(profile_file(&config, "work"), b"# caf\xe9\nwidth = 90\n").unwrap();
+    assert_eq!(move_profiles(&config).kept.len(), 1);
+    assert_eq!(std::fs::read(profile_file(&config, "work")).unwrap(), b"# caf\xe9\nwidth = 90\n");
+}
