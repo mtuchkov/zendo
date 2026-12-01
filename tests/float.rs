@@ -468,3 +468,26 @@ async fn closing_the_float_titles_the_note_through_the_api() {
     assert!(!a.link.running(), "the agent does not start for a title");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// REKEY-1, MOUSE-1: the help over the float: the first click on one of its keys makes the key a
+// button.
+#[tokio::test]
+async fn a_click_on_a_key_of_the_help_in_the_float_makes_a_button() {
+    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    use zendo::app::Target;
+    let root = repo("float-help-key", &files());
+    let mut a = app(&root);
+    a.send(zendo::app::Msg::Resize { width: 120, height: 40 });
+    a.open_file(root.join(NOTE));
+    alt(&mut a, 'n');
+    key(&mut a, KeyCode::F(1));
+    assert!(a.writer.float().is_some() && a.mode == Mode::Help, "the help over the float: {:?}", a.mode);
+    draw(&mut a, 120, 40);
+    let key_at = a.screen().key_targets().into_iter().rev().map(|(area, _)| area).find(|area| area.y > 2 && area.y < 37).expect("a key of the help");
+    assert!(a.place_of(&Target::Float).is_some_and(|float| float.contains(key_at.as_position())), "the key is in the float");
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: key_at.x, row: key_at.y, modifiers: KeyModifiers::NONE });
+    }
+    assert!(a.rekey.button().is_some(), "the first click on a key of the help makes a button");
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -11,21 +11,7 @@ impl App {
             Some(Effect::Deleted(key)) => self.file_deleted(key),
             Some(Effect::Moved { old, target, done }) => self.file_moved(&old, &target, done),
             Some(Effect::MadeFile(path)) => self.file_made(path),
-            Some(Effect::Do(op)) => {
-                // The runtime moves the file before the writes that come after this command:
-                // the document, the editor and its writes follow the file at once, so a save
-                // that comes before the answer goes to the new name (FILES-13).
-                if let FileOp::Move { old, target, .. } = &op {
-                    self.files.moved(old, target);
-                    self.writer.moved(old, target);
-                    self.writes.renamed(old, target);
-                }
-                self.out.push(Cmd::File(op));
-                // A load of the notes that runs now has the file under its old name (TICKET-1).
-                if matches!(self.out.last(), Some(Cmd::File(FileOp::Move { .. }))) {
-                    self.files.reload();
-                }
-            }
+            Some(Effect::Do(op)) => self.out.push(Cmd::File(op)),
             Some(Effect::MadeFolder(path)) => {
                 self.scan_tree();
                 let rel = path.strip_prefix(&self.cfg.root).unwrap_or(&path).to_path_buf();
@@ -79,6 +65,12 @@ impl App {
     /// A renamed or moved file shows in the tree and the notes list under its new name.
     fn file_moved(&mut self, old: &Path, target: &Path, done: &str) {
         self.keys_moved(old, target);
+        // An editor that holds the document follows the file: its next save goes there. A save
+        // that the model asked for before this answer the runtime gave to the file under its
+        // new name already (FILES-13).
+        self.writer.moved(old, target);
+        self.writes.renamed(old, target);
+        self.out.push(Cmd::NoteFollowed { asked: old.to_path_buf() });
         self.scan_tree();
         // Show the file under its new name, also when a name filter found it.
         self.files.close_filter();
@@ -142,7 +134,8 @@ impl App {
                 self.files.moved(&old, &target);
                 self.file_moved(&old, &target, done);
             }
-            (FileOp::Move { done: None, .. }, Ok(_)) => {}
+            // The model follows the file since it asked for the move (`move_file`).
+            (FileOp::Move { old, done: None, .. }, Ok(_)) => self.out.push(Cmd::NoteFollowed { asked: old }),
             (FileOp::Make { path, .. }, Ok(body)) => {
                 self.files.made(&path, &body.unwrap_or_default(), self.now.local);
                 self.file_made(path);
@@ -172,20 +165,10 @@ impl App {
     }
 
     fn undo_move(&mut self, op: &FileOp, text: String) {
-        match op {
-            FileOp::Move { old, target, done: None } => {
-                self.files.moved(target, old);
-                self.keys_moved(target, old);
-                self.writer.moved(target, old);
-            }
-            // The document, the editor and its writes followed the file when the move was asked
-            // for.
-            FileOp::Move { old, target, done: Some(_) } => {
-                self.files.moved(target, old);
-                self.writer.moved(target, old);
-                self.writes.renamed(target, old);
-            }
-            _ => {}
+        if let FileOp::Move { old, target, done: None } = op {
+            self.files.moved(target, old);
+            self.keys_moved(target, old);
+            self.writer.moved(target, old);
         }
         self.flash(text);
     }

@@ -24,7 +24,9 @@ pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
     f.render_widget(Paragraph::new("─".repeat(inner.width as usize)).style(Style::new().fg(t.line)), Rect { y: inner.y + 1, height: 1, ..inner });
     draw_write(f, app, fr, &t, text);
     if app.mode == Mode::Help {
+        // The help is over the float: a click on it is a click in the float too.
         fr.cover();
+        fr.float = Some(r);
         fr.overlay = Some(draw_help(f, app, fr, &t, area));
     }
     draw_selection(f, app, fr, &t);

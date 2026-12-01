@@ -41,6 +41,9 @@ impl App {
             }
             None => self.fit_screen(),
         }
+        // The button of a key follows the focus and the mode of the screen in front, also with a
+        // float open (REKEY-30).
+        self.rekey.follow(self.focus, self.mode);
     }
 
     fn fit_screen(&mut self) {
@@ -63,7 +66,6 @@ impl App {
             self.cli.resize(rows, cols);
             pane.into_iter().for_each(|terminal| self.cli.resize_pane(terminal.height, terminal.width));
         }
-        self.rekey.follow(self.focus, self.mode);
         // The cursor of the reader stays in the text, and the view follows it, with a margin.
         if let Some(area) = lay.note_area().filter(|_| self.sized && self.mode != Mode::Write) {
             let plan = crate::ui::read_plan(self, area);

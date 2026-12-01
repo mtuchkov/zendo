@@ -2,7 +2,7 @@
 //! result as messages (COMMAND-2). A call can block; the caller chooses its thread (ASYNC-3).
 use std::path::{Path, PathBuf};
 
-use crate::app::{Cmd, KeysNow, Msg, Own};
+use crate::app::{Cmd, FileOp, KeysNow, Msg, Own};
 use crate::docs::notes::{self, Note};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::state;
@@ -16,9 +16,9 @@ pub struct Context {
     pub root: PathBuf,
     /// Opens a file in the program of the system (CLAUDE-52); a test puts its own here.
     pub opener: fn(&std::path::Path) -> std::io::Result<()>,
-    /// The new notes that got a different file name than the core asked for: the name of the
-    /// core, and the name of the file. The commands that wait in the queue still have the name
-    /// of the core (NOTE-35).
+    /// The new notes that got a different file name than the core asked for, and the files that
+    /// moved: the name of the core, and the name of the file. The commands that wait in the queue
+    /// still have the name of the core (NOTE-35, FILES-13).
     pub(super) placed: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<PathBuf, PathBuf>>>,
 }
 
@@ -59,6 +59,11 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         Cmd::File(op) => {
             let result = files::file_op(&files::in_place(context, op.clone()));
+            // The commands that wait in the queue still name the file as it was: they go to the
+            // file under its new name until the core follows it (FILES-13).
+            if let (FileOp::Move { old, target, .. }, Ok(_)) = (&op, &result) {
+                context.placed.lock().unwrap_or_else(|e| e.into_inner()).insert(old.clone(), target.clone());
+            }
             vec![Msg::FileDone { op, result }]
         }
         Cmd::SetConfig { config, setting } => {

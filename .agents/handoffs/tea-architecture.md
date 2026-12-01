@@ -42,7 +42,7 @@ ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the sta
 | ---- | ----- |
 | Checkout | the main checkout of the repository, on the branch `tea-architecture` (decision of the user, 2026-11-30) |
 | Branch | `tea-architecture`, on top of `main` at `3fc64d7`, 0 behind |
-| Version | `0.133.4` in `Cargo.toml` |
+| Version | `0.133.5` in `Cargo.toml` |
 | Working tree | clean |
 | Remote | `origin` = `github.com/mtuchkov/zendo` (public). The branch tracks `origin/tea-architecture`. No pull request. |
 | Before the rebase | the local tag `tea-architecture-before-rebase` (`e385989`), on the machine of the rebase only |
@@ -352,7 +352,7 @@ specification with the status `implemented`, so write the named test or rename b
 - Stage 1 (`tea-architecture/review-2026-11-29-tea-stage1.md`): completed.
 - Stage 2 (`tea-architecture/review-2026-11-29-tea-stage2.md`): status `draft`. Sixteen findings. R-1 to R-11 are
   `fixed` with critic re-checks. R-12 is `no change needed`. R-14 is `skipped` (see 7.2). R-13
-  has a fix with no critic review yet. R-15 and R-16 have no outcome: commit `cc38b27` fixes them, and a critic has to check
+  is fixed (aa04d1e, accepted). R-15 and R-16 are fixed: commit `cc38b27` fixes them, and a critic has to check
   it. Set the status to `completed` after that.
 - The critic agents of the last session were named `critic-stage1` and `critic-stage2`. They
   belonged to that session and are gone. Spawn a new one.

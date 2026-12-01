@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "completed"
 date: "2026-11-29"
 scope: "branch tea-architecture, stage 2 (commands, IO out of the core): 38f9855; re-checks at 6282473 and c091335"
 reviewer: "a critic with a new context that did not write the code"
@@ -36,7 +36,7 @@ and `session/mod.rs` branch by branch; music, syncer, fonts, telemetry; Linux.
 | R-10 | low | `src/main.rs` | `keys.legacy` was read before the terminal told its keyboard protocol. | - | fixed |
 | R-11 | low | `src/app/files_apply.rs` | A load of the notes in flight brought the old name of a moved file back. | TICKET-1 | fixed |
 | R-12 | low | `src/agent/work/title.rs:227` | A title rename onto a file that the model does not list is refused. | - | no change needed |
-| R-13 | low | `src/ui/read.rs` | The first frame says "No notes yet" before the notes come. | - | |
+| R-13 | low | `src/ui/read.rs` | The first frame says "No notes yet" before the notes come. | - | fixed |
 | R-14 | low | `src/app/board.rs` | A late `Beat` can follow `Unbeat` at the exit. | - | skipped |
 | R-15 | low | `src/agent/work/mod.rs:74` | The fix of R-8 lost the visit of a document that is renamed while it is open. | FILES-7 | fixed |
 | R-16 | medium | `src/app/files_apply.rs` | A rename while the editor holds the document left the editor on the old path: the next save made a second file (the same before stage 2). | FILES-13 | fixed |
@@ -54,6 +54,5 @@ and `session/mod.rs` branch by branch; music, syncer, fonts, telemetry; Linux.
 - R-12: the note keeps its name and the status bar says why; no data is lost.
 - R-13: the commit "say that zendo reads the notes before they come": the read pane and the
   notes view of the tree say "Reading the notes…" until the first documents come (test
-  `the_first_frame_does_not_wait`). No critic review yet: the outcome stays empty until a critic
-  checks the commit.
+  `the_first_frame_does_not_wait`). The critic of stage 4 accepted it (aa04d1e).
 - R-14: left for the board work; no data is lost.

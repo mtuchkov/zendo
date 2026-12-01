@@ -15,19 +15,52 @@ const GENERATION: usize = 2048;
 /// than its text, so a generation of large documents ends after a few of them.
 const WEIGHT: usize = 256 * 1024;
 
+/// A result of an input of more than this weight is heavy: it does not go into the
+/// generations, so a large document does not push the small results out in each frame.
+const HEAVY: usize = WEIGHT / 4;
+
+/// The heavy results that the cache keeps: the document, its delta, and the ones before them.
+const HEAVY_KEPT: usize = 4;
+
+type Key = (&'static str, u64);
 type Entry = (Rc<dyn Any>, usize);
 
 #[derive(Default)]
 struct Memo {
-    new: HashMap<(&'static str, u64), Entry>,
-    old: HashMap<(&'static str, u64), Entry>,
+    new: HashMap<Key, Entry>,
+    old: HashMap<Key, Entry>,
     /// The weight of the new generation.
     weight: usize,
+    /// The last heavy results, the newest last.
+    heavy: std::collections::VecDeque<(Key, Rc<dyn Any>)>,
 }
 
 impl Memo {
-    /// Keep `entry` in the new generation; a full generation becomes the old one first.
-    fn keep(&mut self, key: (&'static str, u64), entry: Entry) {
+    /// The result of `key`, if the cache has it; a result of the old generation comes back into
+    /// the new one, and a heavy result becomes the newest.
+    fn find(&mut self, key: Key) -> Option<Rc<dyn Any>> {
+        if let Some(at) = self.heavy.iter().position(|(held, _)| *held == key) {
+            let entry = self.heavy.remove(at)?;
+            self.heavy.push_back((key, Rc::clone(&entry.1)));
+            return Some(entry.1);
+        }
+        if let Some((hit, _)) = self.new.get(&key) {
+            return Some(Rc::clone(hit));
+        }
+        let (hit, weight) = self.old.remove(&key)?;
+        self.keep(key, (Rc::clone(&hit), weight));
+        Some(hit)
+    }
+
+    /// Keep `entry`: a heavy one beside the generations, the others in the new generation; a
+    /// full generation becomes the old one first.
+    fn keep(&mut self, key: Key, entry: Entry) {
+        if entry.1 > HEAVY {
+            if self.heavy.len() >= HEAVY_KEPT {
+                self.heavy.pop_front();
+            }
+            return self.heavy.push_back((key, entry.0));
+        }
         let full = self.new.len() >= GENERATION || self.weight + entry.1 > WEIGHT;
         if full && !self.new.is_empty() {
             self.old = std::mem::take(&mut self.new);
@@ -47,14 +80,7 @@ thread_local! {
 /// cache holds a bounded weight (VIEW-6).
 pub(crate) fn memo<V: 'static>(kind: &'static str, stamp: u64, weight: usize, make: impl FnOnce() -> V) -> Rc<V> {
     let key = (kind, stamp);
-    let found = MEMO.with_borrow_mut(|memo| {
-        if let Some((hit, _)) = memo.new.get(&key) {
-            return Some(Rc::clone(hit));
-        }
-        let (hit, weight) = memo.old.remove(&key)?;
-        memo.keep(key, (Rc::clone(&hit), weight));
-        Some(hit)
-    });
+    let found = MEMO.with_borrow_mut(|memo| memo.find(key));
     if let Some(value) = found.and_then(|hit| hit.downcast::<V>().ok()) {
         return value;
     }

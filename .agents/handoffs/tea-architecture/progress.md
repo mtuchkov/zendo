@@ -687,3 +687,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   S4-2 (`Frame::cover` before the help and the float), S4-3 (the list height of the find panel),
   B-1 (a move from the tree moves the document, the editor and its writes when asked for; a
   refusal moves them back). S4-4 skipped to stage 5.
+- 2026-11-30 Re-check of stage 4: S4-1, S4-2, S4-3, R-13 accepted; the skip of S4-4 accepted; B-1
+  rejected (F-1: a refused rename lost the text). New F-2, F-3. Second fixes: the editor follows a
+  move at its answer again, and the runtime maps the old name to the moved file
+  (`Context::placed`) until `Cmd::NoteFollowed` (also for `move_file`); `rekey.follow` in
+  `App::fit` after the float swap, `fr.float` kept after `cover` in the float; heavy results
+  (over 64 KB of input) beside the generations of the cache, the last four. The stage 2 report is
+  `completed`. Wait for the critic.

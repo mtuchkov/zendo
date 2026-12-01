@@ -135,3 +135,51 @@ async fn a_refused_rename_leaves_the_editor_on_the_old_name() {
     assert_eq!(std::fs::read_to_string(root.join(Z)).unwrap(), "# Z\n\nother\n", "the other file is as it was");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Each command at once, and the messages of their results, until none is left.
+fn settle_core(core: &mut zendo::app::App, first: Vec<zendo::app::Msg>, context: &zendo::runtime::perform::Context, at: zendo::app::At) {
+    let mut inbox: std::collections::VecDeque<zendo::app::Msg> = first.into();
+    while let Some(msg) = inbox.pop_front() {
+        let more = core.update(msg, at);
+        inbox.extend(more.into_iter().flat_map(|c| zendo::runtime::perform::perform(c, context)));
+    }
+}
+
+// FILES-13, WRITE-3: a rename onto a name that a file has, and an autosave between the request
+// of the move and its refusal: the text of the editor is saved in the old file, and the other
+// file keeps its text.
+#[tokio::test]
+async fn an_autosave_before_a_refused_rename_keeps_the_text() {
+    use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
+    use std::time::Duration;
+    use zendo::app::{Cmd, Msg};
+    use zendo::runtime::{clock, perform::{Context, perform}};
+    let root = repo("rename-refused-race", &[(A, "# A\n\nfirst\n"), (Z, "# Z\n\nother\n")]);
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.focus = Focus::Note;
+    a.start_write(false);
+    typ(&mut a, "one ");
+    a.save();
+    a.tick();
+    typ(&mut a, "two ");
+    let start = std::time::Instant::now();
+    let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
+    let context = Context::new(root.clone());
+    let core = a.core();
+    core.update(Msg::Tick, at(0));
+    core.files.ask_file(Some(A.into()), 'r');
+    let press = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
+    let mut commands: Vec<Cmd> = (0..60).flat_map(|_| core.update(press(KeyCode::Backspace), at(1))).collect();
+    commands.extend("2026-11-20-z.md".chars().flat_map(|c| core.update(press(KeyCode::Char(c)), at(1))));
+    commands.extend(core.update(press(KeyCode::Enter), at(1)));
+    // The refusal of the move waits; the autosave comes first, and runs after the move.
+    let mut answers: Vec<Msg> = commands.into_iter().filter(|c| matches!(c, Cmd::File(_))).flat_map(|c| perform(c, &context)).collect();
+    answers.extend(core.update(Msg::Tick, at(3000)).into_iter().flat_map(|c| perform(c, &context)));
+    settle_core(core, answers, &context, at(3001));
+    settle_core(core, vec![press(KeyCode::Esc)], &context, at(3002));
+    let (text_a, text_z) = (std::fs::read_to_string(root.join(A)).unwrap_or_default(), std::fs::read_to_string(root.join(Z)).unwrap_or_default());
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(text_z, "# Z\n\nother\n", "the other file keeps its text");
+    assert!(text_a.contains("one two"), "the text of the editor is saved in the old file: {text_a:?}");
+}

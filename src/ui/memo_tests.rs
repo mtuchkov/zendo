@@ -68,3 +68,22 @@ fn the_cache_holds_a_bounded_weight() {
     huge();
     assert_eq!(made.get(), 1, "update and the view share the result of a large input");
 }
+
+/// One pass of a frame: the heavy results of `heavy`, then 20 messages; how many messages it made.
+fn frame_pass(heavy: &[(&'static str, usize)], messages: &'static str) -> usize {
+    let made = std::cell::Cell::new(0);
+    heavy.iter().for_each(|(kind, weight)| drop(memo(kind, stamp(*kind), *weight, || 0_u8)));
+    (0..20).for_each(|n| drop(memo(messages, stamp((messages, n)), 2000, || made.set(made.get() + 1))));
+    made.get()
+}
+
+#[test]
+fn a_large_document_does_not_push_the_messages_out() {
+    // VIEW-6: a large document, or a document and its delta, in each frame: the messages of the
+    // transcript keep their results from one frame to the next.
+    for (heavy, messages) in [(&[("memo-doc", 300 * 1024)][..], "memo-msg-a"), (&[("memo-doc2", 100 * 1024), ("memo-delta2", 200 * 1024)][..], "memo-msg-b")] {
+        assert_eq!(frame_pass(heavy, messages), 20, "the first frame makes each message");
+        let again: usize = (0..2).map(|_| frame_pass(heavy, messages)).sum();
+        assert_eq!(again, 0, "the later frames made {again} messages again");
+    }
+}

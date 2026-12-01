@@ -50,3 +50,18 @@ fn a_name_with_a_thread_of_the_profile_is_known() {
     app.state.set_session(&threads, &rel, "id-1".into());
     assert!(app.name_known(&path), "the thread of the profile `work`");
 }
+
+#[test]
+fn the_runtime_forgets_a_move_when_the_model_follows_it() {
+    // FILES-13: after a move the runtime gives the waiting commands of the old name to the new
+    // file; when the answer of the move comes, the model says that it follows the new name, so
+    // a later file under the old name is a file of its own. For each kind of move.
+    let (old, new) = (PathBuf::from("/r/docs/notes/2026-11-20-a.md"), PathBuf::from("/r/docs/notes/2026-11-20-b.md"));
+    for done in [None, Some("renamed")] {
+        let mut app = App::default();
+        let op = FileOp::Move { old: old.clone(), target: new.clone(), done };
+        app.file_done(op, Ok(None));
+        let commands = app.take_out();
+        assert!(commands.iter().any(|c| matches!(c, Cmd::NoteFollowed { asked } if *asked == old)), "{done:?}: {commands:?}");
+    }
+}
