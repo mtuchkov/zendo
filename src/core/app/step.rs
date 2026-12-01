@@ -116,7 +116,7 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::StateLoaded(saved) => app.state_loaded(saved),
         Msg::BoardStirred { alive } => app.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive))),
         Msg::Board(news) => app.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::News(*news))),
-        Msg::TipsLoaded(wanted) => app.tips_msg(crate::core::tips::Msg::Loaded(wanted)),
+        Msg::TipsLoaded(wanted) => crate::app::tips_msg(app, crate::core::tips::Msg::Loaded(wanted)),
         Msg::FontsSeen { missing, works, current } => app.fonts_seen(&missing, works, current),
         Msg::FontSet { family, name, result } => app.font_set(family, &name, result),
         other => return Some(other),

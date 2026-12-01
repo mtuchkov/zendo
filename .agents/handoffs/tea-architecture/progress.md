@@ -1358,3 +1358,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 S12 step 1: the methods of `tab.rs` are free functions (`tab`); `app_methods` 310.
 - 2026-12-02 S12 step 1: the methods of `tasks.rs` are free functions (`click_task`); `app_methods`
   309.
+- 2026-12-02 S12 step 1: the methods of `tips.rs` are free functions (`tips_msg`); `app_methods`
+  308.

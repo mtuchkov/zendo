@@ -4,18 +4,16 @@ use super::*;
 pub use crate::core::tips::{TIPS, Tips};
 use crate::core::tips::{Msg as TipsMsg, Out as TipsOut};
 
-impl App {
-    /// A message of the tips: its out-messages become commands.
-    pub fn tips_msg(&mut self, msg: TipsMsg) {
-        for out in self.tips.update(msg) {
-            self.out.push(match out {
-                TipsOut::Load(config) => Cmd::LoadTips { config },
-                TipsOut::SaveOff(config) => Cmd::SetConfig { config, setting: Setting::TipsOff },
-            });
-        }
-        // The tip menu comes after the music question (TIPS-1).
-        self.tips.update(TipsMsg::MusicWaits(music_waits(self)));
+/// A message of the tips: its out-messages become commands.
+pub fn tips_msg(app: &mut App, msg: TipsMsg) {
+    for out in app.tips.update(msg) {
+        app.out.push(match out {
+            TipsOut::Load(config) => Cmd::LoadTips { config },
+            TipsOut::SaveOff(config) => Cmd::SetConfig { config, setting: Setting::TipsOff },
+        });
     }
+    // The tip menu comes after the music question (TIPS-1).
+    app.tips.update(TipsMsg::MusicWaits(music_waits(app)));
 }
 
 /// The question about the music is open, or opens as soon as the output plays (TIPS-1).
@@ -28,8 +26,8 @@ pub(super) fn music_waits(app: &App) -> bool {
 pub(super) fn key_tips(app: &mut App, k: &KeyEvent) {
     use crate::keys::TipAct;
     match app.keys.get::<TipAct>(k) {
-        Some(TipAct::Ok) => app.tips_msg(TipsMsg::Ok),
-        Some(TipAct::Toggle) => app.tips_msg(TipsMsg::Toggle),
+        Some(TipAct::Ok) => tips_msg(app, TipsMsg::Ok),
+        Some(TipAct::Toggle) => tips_msg(app, TipsMsg::Toggle),
         _ => {}
     }
 }
@@ -37,8 +35,8 @@ pub(super) fn key_tips(app: &mut App, k: &KeyEvent) {
 /// A click while the tip menu is open: on the option or on `[OK]`; other clicks do nothing.
 pub(super) fn click_tips(app: &mut App, p: &Pointed) {
     match p.find(|t| if let Target::Tip(ok) = t { Some(*ok) } else { None }) {
-        Some(false) => app.tips_msg(TipsMsg::Toggle),
-        Some(true) => app.tips_msg(TipsMsg::Ok),
+        Some(false) => tips_msg(app, TipsMsg::Toggle),
+        Some(true) => tips_msg(app, TipsMsg::Ok),
         None => {}
     }
 }
