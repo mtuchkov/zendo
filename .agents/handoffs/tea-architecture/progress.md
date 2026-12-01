@@ -992,3 +992,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (ASK-8), `chat.agent_mode` (INTER-5, CLIACT-8), `chat.take_suggestion` (INTER-3),
   `chat.steer_now` (INTER-7). Session 1 gave this branch the rewording of PANES-10, 15, 22 and 46
   (they wait for the approval of the user).
+- 2026-12-02 panes.md revision 8 (draft): PANES-10, PANES-22 and PANES-46 name the actions
+  `global.edge_left`/`edge_right`, `global.wider`/`narrower`, `global.next_pane`; PANES-15 names
+  `read.theme` and says what the branch does: it opens the theme picker beside the note, shows
+  each theme on the note while the user moves, and keeps the one that the user keeps. Waits for
+  the approval of the user (the task of session 1).

@@ -1,6 +1,6 @@
 ---
 status: "draft"
-revision: "7"
+revision: "8"
 date: "2026-11-17"
 parent: "../zendo.md"
 next: "../notes.md"
@@ -13,7 +13,7 @@ children:
   - "key-hints.md"
   - "side-panels.md"
 level: "the panes as a whole: widths, focus, scrolling, themes"
-note: "Rewrite of the reference of zendo 0.9.1. Revision 5 moves this document to panes/panes.md, and the selection and the keys to its children selection.md and keymap.md, to keep each document within two pages; no requirement changed. Revision 6 adds PANES-46: a click in a pane moves the focus and the keys there, and PANES-47: a click off a panel over the screen closes it. Revision 7 retires PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21: the side panels of side-panels.md (approved 2026-11-30) replace the layout presets and the hiding of panes. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "Rewrite of the reference of zendo 0.9.1. Revision 5 moves this document to panes/panes.md, and the selection and the keys to its children selection.md and keymap.md, to keep each document within two pages; no requirement changed. Revision 6 adds PANES-46: a click in a pane moves the focus and the keys there, and PANES-47: a click off a panel over the screen closes it. Revision 8 (2026-12-02) names the actions of the keymap in PANES-10, PANES-15, PANES-22 and PANES-46, as main does since PR #60, and PANES-15 opens the theme picker; it waits for the approval of the user. Revision 7 retires PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21: the side panels of side-panels.md (approved 2026-11-30) replace the layout presets and the hiding of panes. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
 ---
 
 # Panes and layouts
@@ -32,7 +32,7 @@ window decides how many of them show ([Side panels](side-panels.md)). The top ba
 Keys in every pane: `tab` moves the focus to the next pane, `ctrl-shift-b` or `alt-b` opens or
 closes the file tree, `ctrl-←` and `ctrl-→` move the edge of the pane in focus, `alt-=` and `alt--`
 make the text column wider or narrower (kept for the repository). The font size is the terminal's
-own: most terminals change it with `ctrl-+` and `ctrl--`. In read mode: `t` switches the theme.
+own: most terminals change it with `ctrl-+` and `ctrl--`. In read mode: `t` opens the theme picker.
 
 ## Architecturally significant requirements
 
@@ -43,15 +43,15 @@ The architecturally significant requirements of the layout are SIDE-1 to SIDE-5 
 
 | ID       | Pattern    | Requirement | Source |
 | -------- | ---------- | ----------- | ------ |
-| PANES-10 | Event      | When the user drags the separator between two panes, or presses `ctrl-←` or `ctrl-→`, the system shall change the width of the pane. | User, 2026-11-11 |
+| PANES-10 | Event      | When the user drags the separator between two panes, or runs the action `global.edge_left` or `global.edge_right`, the system shall change the width of the pane. | User, 2026-11-11 |
 | PANES-11 | Ubiquitous | The system shall keep a minimum width for the note, and give the note the width that the other panes do not use.                    | Design           |
 | PANES-12 | Event      | When the user changes the width of a pane, the system shall keep the width for the repository.                                       | Design           |
 | PANES-14 | Event      | When the user turns the mouse wheel, the system shall scroll the pane under the pointer.                                             | Design           |
-| PANES-46 | Event      | When the user clicks in a pane, the system shall move the focus and the keys to that pane, as `tab` does; in the chat pane, to the transcript for a click in the transcript, with its cursor under the pointer, and to the chat input for a click in any other place of the pane. | User, 2026-11-17 |
+| PANES-46 | Event      | When the user clicks in a pane, the system shall move the focus and the keys to that pane, as the action `global.next_pane` does; in the chat pane, to the transcript for a click in the transcript, with its cursor under the pointer, and to the chat input for a click in any other place of the pane. | User, 2026-11-17 |
 | PANES-47 | Event      | When the user clicks off a panel that stands over the screen (the float of a new note, the find panel or the help), the system shall close the panel as `esc` does. | User, 2026-11-17 |
 | PANES-20 | Event      | When scroll events come faster than one each 40 ms, as from a trackpad, the system shall scroll one line for each event and draw once for all the events that are waiting. | User, 2026-11-12 |
-| PANES-15 | Event      | When the user presses `t`, the system shall show the next of the four themes, and keep the choice.                                   | User, 2026-11-11 |
-| PANES-22 | Event      | When the user presses `alt-=` or `alt--`, the system shall make the column of the open file 4 chars wider or narrower, the code column for a code file and the text column for markdown, and keep the width for the repository. | User, 2026-11-12 |
+| PANES-15 | Event      | When the user runs the action `read.theme`, the system shall open the theme picker beside the note (SIDE-1), show each theme on the note while the user moves in its list, and keep the theme that the user keeps. | User, 2026-11-11 |
+| PANES-22 | Event      | When the user runs the action `global.wider` or `global.narrower`, the system shall make the column of the open file 4 chars wider or narrower, the code column for a code file and the text column for markdown, and keep the width for the repository. | User, 2026-11-12 |
 
 Tests that verify detailed requirements: `the_width_keys_change_the_text_column` and `the_width_keys_change_the_code_column_on_a_code_file`
 (PANES-22), the tests of `tests/pane_click.rs`,
