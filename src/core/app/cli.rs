@@ -136,7 +136,7 @@ impl App {
         }
         let shows = self.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();
         let key = self.key();
-        self.add_item(&key, Item::Info(format!("this agent session is open in Claude Code{shows}")));
+        self.transcript_msg(crate::core::transcript::Msg::Item { key: key.to_string(), item: Item::Info(format!("this agent session is open in Claude Code{shows}")), now: self.now.instant });
         true
     }
 

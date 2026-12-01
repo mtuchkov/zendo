@@ -1060,3 +1060,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   of the queue go through `Work::recaps_msg`. `App::recaps_msg` reads the input, asks the agent and
   keeps the recap; `recap_at`, `recap_tick`, `recap_input`, `recap_done` (the router of every job
   turn) are free functions. `app_methods` 332.
+- 2026-12-02 S10 transcript done: `src/core/transcript.rs` (`update(&mut Threads, Msg)`: the
+  events of the agent in the chat threads; `Msg { News, User, Text, Thought, Replay, Session,
+  Tool, Item, TurnEnd, Exited }`, `Out { KeepSession, Reload, Held, Ended }`), tests
+  `the_answer_and_the_tool_calls_go_into_the_thread`, `the_end_of_a_turn_gives_the_next_message`.
+  `App::on_agent` routes the events and makes them messages; `App::transcript_msg` keeps the
+  session, reloads and ends the turn. `add_item` goes (its callers send `Msg::Item`);
+  `keep_session` is a free function of events.rs. `app_methods` 331.

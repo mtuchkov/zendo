@@ -134,14 +134,6 @@ pub struct Chip {
     pub attach: Option<Attachment>,
 }
 
-impl App {
-    /// Adds an item to the thread of `key`, at the time of the message.
-    pub(crate) fn add_item(&mut self, key: &str, item: Item) {
-        let now = self.now.instant;
-        self.thread(key).push(item, now);
-    }
-}
-
 impl Thread {
     /// Adds an item to the thread. The time of the run of tools before it stops: the agent moved on.
     pub fn push(&mut self, it: Item, now: Instant) {

@@ -1,0 +1,52 @@
+//! The transcript without an app (COMP-4).
+use super::*;
+use std::time::Duration;
+
+fn tool(id: &str, title: &str, state: ToolState) -> ToolUse {
+    ToolUse { id: id.into(), title: title.into(), kind: "read".into(), state, ..Default::default() }
+}
+
+fn outgoing(text: &str) -> Outgoing {
+    Outgoing { question: text.into(), text: text.into(), attach: vec![], sent: None, command: false, n: 1, fresh: false }
+}
+
+// COMP-4, ACT-2: the answer of the agent streams into one message; a tool call joins a run of
+// tools, an update only moves it forward, and its end asks the parent to reload.
+#[test]
+fn the_answer_and_the_tool_calls_go_into_the_thread() {
+    let (mut th, t0) = (Threads::default(), Instant::now());
+    let key = || "k".to_string();
+    update(&mut th, Msg::User { key: key(), text: "why".into(), now: t0 });
+    update(&mut th, Msg::Thought { key: key() });
+    assert!(th.get("k").unwrap().thinking);
+    update(&mut th, Msg::Text { key: key(), text: "  Be".into(), now: t0 });
+    update(&mut th, Msg::Text { key: key(), text: "cause".into(), now: t0 });
+    assert!(matches!(&th.get("k").unwrap().items[..], [Item::User(_), Item::Agent(s)] if s == "Because"));
+    assert!(update(&mut th, Msg::Tool { key: key(), tool: tool("1", "Read a.rs", ToolState::Pending), now: t0 }).is_empty());
+    let done = update(&mut th, Msg::Tool { key: key(), tool: tool("1", "", ToolState::Done), now: t0 });
+    assert!(matches!(done[..], [Out::Reload]));
+    update(&mut th, Msg::Tool { key: key(), tool: tool("1", "", ToolState::Pending), now: t0 });
+    assert!(matches!(&th.get("k").unwrap().items[2], Item::Tools { uses, .. } if uses[0].title == "Read a.rs" && uses[0].state == ToolState::Done));
+    assert!(update(&mut th, Msg::Tool { key: key(), tool: tool("2", "", ToolState::Done), now: t0 }).len() == 1, "an unknown call without a title shows nothing");
+    assert_eq!(th.get("k").unwrap().items.len(), 3);
+}
+
+// COMP-4, CLAUDE-5, CLAUDE-40, CLAUDE-66: a session with a question is kept; the end of a turn
+// times the tools and gives the next message of the queue; a held turn ends its hold.
+#[test]
+fn the_end_of_a_turn_gives_the_next_message() {
+    let (mut th, t0) = (Threads::default(), Instant::now());
+    let at = At { instant: t0 + Duration::from_secs(2), local: chrono::Local::now() };
+    assert!(update(&mut th, Msg::Session { key: "k".into(), id: "s1".into(), resumed: true }).is_empty(), "no question yet");
+    th.entry("k").busy = Some(t0);
+    assert!(matches!(&update(&mut th, Msg::Session { key: "k".into(), id: "s1".into(), resumed: false })[..], [Out::KeepSession(k)] if k == "k"));
+    update(&mut th, Msg::Tool { key: "k".into(), tool: tool("1", "Read", ToolState::Pending), now: t0 });
+    th.entry("k").queue.push(outgoing("next"));
+    let out = update(&mut th, Msg::TurnEnd { key: "k".into(), stop: "cancelled".into(), held: false, now: at });
+    assert!(matches!(&out[..], [Out::Ended { next: Some(o), follows: true, .. }] if o.text == "next"));
+    let t = th.get("k").unwrap();
+    assert!(t.busy.is_none() && t.queue.is_empty());
+    assert!(matches!(&t.items[..], [Item::Info(r), Item::Tools { took: Some(d), .. }, Item::Info(s)] if r.starts_with("resumed") && *d == Duration::from_secs(2) && s == "stopped"), "{:?}", t.items);
+    let held = update(&mut th, Msg::TurnEnd { key: "k".into(), stop: "end_turn".into(), held: true, now: at });
+    assert!(matches!(&held[..], [Out::Held(k)] if k == "k"));
+}

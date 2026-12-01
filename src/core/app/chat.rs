@@ -131,7 +131,7 @@ impl App {
         t.dropped = false;
         t.primed |= !out.command;
         t.files.push(out.sent);
-        self.keep_session(&key);
+        super::events::keep_session(self, &key);
         self.link.send(agent::Cmd::Prompt { key, known, text: out.text, attach: out.attach });
     }
 

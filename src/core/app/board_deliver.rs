@@ -32,21 +32,21 @@ impl App {
 
     /// The fuse holds the messages of session `r`: its chat tells the user once (BOARD-37).
     pub(super) fn board_held(&mut self, r: usize) {
-        self.add_item(&session_key(r), Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")));
+        self.transcript_msg(crate::core::transcript::Msg::Item { key: session_key(r), item: Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")), now: self.now.instant });
         self.turn_ended(r);
     }
 
     /// A message that a watch printed shows in the chat of its session (BOARD-21).
     pub(super) fn board_show_watched(&mut self, r: usize, m: &Msg) {
         let shown = format!("{} · watched", label(m, &self.session_name(m.from).unwrap_or_default()));
-        self.add_item(&session_key(r), Item::User(shown));
+        self.transcript_msg(crate::core::transcript::Msg::Item { key: session_key(r), item: Item::User(shown), now: self.now.instant });
     }
 
     /// A task without a target: its chat asks the user which session takes it (BOARD-10).
     pub(super) fn board_ask(&mut self, request: u64, m: &Msg) {
         let choices = (0..SESSIONS).filter(|n| *n != m.from).map(|n| (n.to_string(), board_choice_title(self, n))).collect();
         let q = Question { field: "session".into(), text: format!("Session {} hands off a task. Which session takes it?\n\n{}", m.from, m.text), choices, many: false, other: None };
-        self.add_item(&session_key(m.from), Item::Question(Box::new(Ask::new(request, vec![q]))));
+        self.transcript_msg(crate::core::transcript::Msg::Item { key: session_key(m.from), item: Item::Question(Box::new(Ask::new(request, vec![q]))), now: self.now.instant });
         self.turn_ended(m.from);
     }
 

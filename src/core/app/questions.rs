@@ -45,7 +45,7 @@ impl App {
     /// The agent asks: the question goes into its thread, and the user who does not see the
     /// session hears the bell and sees the blink (ACT-4, ACT-11).
     pub(crate) fn on_question(&mut self, key: String, request: u64, questions: Vec<Question>) {
-        self.add_item(&key, Item::Question(Box::new(Ask::new(request, questions))));
+        self.transcript_msg(crate::core::transcript::Msg::Item { key: key.to_string(), item: Item::Question(Box::new(Ask::new(request, questions))), now: self.now.instant });
         if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
             self.turn_ended(n);
         }

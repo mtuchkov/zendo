@@ -20,6 +20,7 @@ pub mod side;
 pub mod status;
 pub mod terms;
 pub mod tips;
+pub mod transcript;
 pub mod titles;
 pub mod version;
 pub mod ui;
