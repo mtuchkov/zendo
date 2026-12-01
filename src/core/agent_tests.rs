@@ -82,3 +82,15 @@ fn the_group_asks_the_agent_in_order() {
     g.update(Msg::Link(crate::app::LinkMsg::Images(images::Msg::Pasted { path: "/tmp/a.png".into(), api: false, sessions: true })), t0);
     assert!(matches!(&agent_commands(&mut g)[..], [crate::agent::Cmd::Model { model, .. }, crate::agent::Cmd::Prompt { .. }] if model == "light"));
 }
+
+// COMP-7, ADR 0008: the throwaway session of a job that ended goes at the agent, before the root
+// gets the job.
+#[test]
+fn a_job_that_ended_forgets_its_session() {
+    let mut g = running();
+    let job = crate::app::RecapJob { rel: "a.md".into(), ..Default::default() };
+    g.update(Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(job))), Instant::now());
+    let out = g.update(Msg::Jobs(crate::core::jobs::Msg::Ended("(recap) a.md".into())), Instant::now());
+    assert!(matches!(&out[..], [Out::Jobs(crate::core::jobs::Out::Ended { .. })]), "{out:?}");
+    assert!(matches!(&agent_commands(&mut g)[..], [crate::agent::Cmd::Forget { key }] if key == "(recap) a.md"));
+}

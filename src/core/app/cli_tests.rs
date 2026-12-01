@@ -33,3 +33,16 @@ fn a_start_and_an_end_in_one_tick_open_the_session_again() {
     let t = app.agent.threads.get(&session_key(0)).expect("a new thread");
     assert!(t.opened && t.session.is_none(), "opened: {}, session: {:?}", t.opened, t.session);
 }
+
+// SESSIONS-12, COMP-7: a Claude Code session that ended goes at the agent too.
+#[test]
+fn an_ended_session_goes_at_the_agent() {
+    let mut app = kept("s1");
+    let start = crate::app::LinkMsg::Start { command: "agent".into(), env: Default::default(), root: "/r".into(), log: "/r/log".into(), now: app.now.instant };
+    app.agent_msg(crate::core::agent::Msg::Link(start));
+    app.agent.link.take_out();
+    app.agent.cli.tick_told(vec![], vec![0]);
+    app.cli_tick();
+    let forgot = app.agent.link.take_out().into_iter().any(|c| matches!(c, Cmd::Agent(agent::Cmd::Forget { key }) if key == session_key(0)));
+    assert!(forgot, "the agent forgets the session");
+}

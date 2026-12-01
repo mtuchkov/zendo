@@ -93,3 +93,16 @@ fn the_view_changes_by_its_messages() {
     t.update(Msg::Place { row: 4, col: 0 });
     assert_eq!(t.transcript().cursor(), (4, 0));
 }
+
+// PANES-34, PANES-50: a drag in a table with box borders selects its cells; a free drag selects
+// chars.
+#[test]
+fn a_free_drag_in_a_table_selects_chars() {
+    for free in [false, true] {
+        let mut t = ChatView::default();
+        t.transcript_mut().show_rows(vec!["┌────┬────┐".into(), "│ a  │ b  │".into(), "└────┴────┘".into()]);
+        t.update(Msg::Click { y: 1, h: 3, x: 2 });
+        t.update(Msg::Drag { y: 1, h: 3, x: 7, free });
+        assert_eq!(t.transcript().table().is_some(), !free, "free: {free}");
+    }
+}

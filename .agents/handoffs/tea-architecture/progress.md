@@ -1205,3 +1205,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   makes the rows from the documents (`make_find_list` sends `Listed`); `load_preview` goes (the
   component follows the row itself). Test `the_find_panel_takes_the_answers_and_the_list`.
   `app_methods` 316.
+- 2026-12-02 Re-check of part 8: S10-27..32 and S10-36 accepted. S10-29 note: the `pub` mutators
+  of `Terminals` and 94 test calls stay until S12 (the driver loses `DerefMut`). S10-33..35 were
+  rejected (the tests did not catch the mutations); stronger tests: `an_ended_session_goes_at_the_
+  agent`, `a_job_that_ended_forgets_its_session`, `a_free_drag_in_a_table_selects_chars`,
+  `a_review_that_waits_starts_on_the_tick`. Waits for the next re-check.

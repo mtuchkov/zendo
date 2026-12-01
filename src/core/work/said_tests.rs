@@ -25,3 +25,14 @@ fn a_job_that_starts_counts_as_asked() {
     assert!(!meta_said(&mut app, meta::Out::Flash("x".into())));
     assert!(reviews_said(&mut app, reviews::Out::Start("missing.md".into())), "the review of a file that is gone is taken");
 }
+
+// WORK-9, COMP-3: a review that waits starts on the tick of the jobs, and the tick counts it.
+#[test]
+fn a_review_that_waits_starts_on_the_tick() {
+    use crate::core::agent::Msg as Group;
+    use crate::core::{jobs, reviews};
+    let mut app = App::default();
+    app.agent_msg(Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Ask("a.md".into()))));
+    assert!(crate::core::app::agent_step(&mut app, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))));
+    assert!(!crate::core::app::agent_step(&mut app, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))), "none waits");
+}
