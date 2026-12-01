@@ -1,0 +1,88 @@
+use super::*;
+use crate::setup::config::trust::Terminal;
+
+fn env_off(keys: &[&str]) -> config::AgentEnv {
+    let off = keys.iter().map(|k| (k.to_string(), format!("/h/.zendo/profiles/work.toml line 2: {k}: bad: no agent starts"))).collect();
+    config::AgentEnv { profile: Some("work".into()), off, ..Default::default() }
+}
+
+/// The paths of a doctor run with `env`, whose agents are off for `agents_off`.
+fn paths(env: config::AgentEnv, agents_off: Option<String>) -> Paths {
+    let p = std::path::PathBuf::from("/r");
+    Paths { root: p.clone(), notes_dir: p.join("docs/notes"), repo_notes: p.join("docs/notes"), env, agents_off, settings: p.join("config.toml") }
+}
+
+/// The decision about the agents for `env`, with `answer` typed in a terminal, or no terminal.
+fn decide(env: &config::AgentEnv, answer: Option<&str>) -> (Option<String>, String) {
+    let (mut input, mut out) = (answer.unwrap_or("").as_bytes(), Vec::new());
+    let terminal = answer.is_some().then_some(Terminal { input: &mut input, out: &mut out });
+    let off = agents_off(env, true, terminal);
+    (off, String::from_utf8(out).unwrap())
+}
+
+// PROFILE-21: with an error in `env`, doctor asks whether to start the agents of its checks without
+// the variables of the profile, and starts them only after `y`; without a terminal, or with another
+// answer, no agent starts. With an error in `agent`, no agent starts, with no question.
+#[test]
+fn doctor_asks_before_an_agent_runs_without_the_env_of_the_profile() {
+    let env = env_off(&["env"]);
+    let (off, asked) = decide(&env, Some("y\n"));
+    assert!(off.is_none() && asked.contains("[y/N]") && asked.contains("without the variables of the profile work"), "{asked}");
+    let (off, _) = decide(&env, Some("n\n"));
+    assert!(off.is_some_and(|o| o.contains("no agent starts")));
+    let (off, asked) = decide(&env, None);
+    assert!(off.is_some() && asked.is_empty());
+    let (off, asked) = decide(&env_off(&["agent", "env"]), Some("y\n"));
+    assert!(off.is_some() && asked.is_empty(), "no question for a broken agent: {asked}");
+    assert_eq!(decide(&env_off(&["notes"]), None).0, None, "other settings do not stop the agents");
+    // A command that is no doctor asks nothing.
+    let (mut input, mut out) = ("y\n".as_bytes(), Vec::new());
+    assert!(agents_off(&env, false, Some(Terminal { input: &mut input, out: &mut out })).is_some() && out.is_empty());
+}
+
+// PROFILE-20: doctor names each strict setting with an error, with its file, line, the feature that
+// is off, and the fix.
+#[test]
+fn doctor_explains_each_strict_setting_with_an_error() {
+    let mut o = Out::new();
+    let env = env_off(&["notes", "env"]);
+    check_off(&paths(env.clone(), Some("env: bad".into())), &mut o);
+    assert!(o.failed);
+    let text = o.text();
+    for want in ["notes: bad", "env: bad", "profiles/work.toml line 2", "[notes]", "[env]", "no agent starts"] {
+        assert!(text.contains(want), "{want}: {text}");
+    }
+    // PROFILE-21: after `y`, the error says that the checks start the agent without the profile.
+    let mut o = Out::new();
+    check_off(&paths(env, None), &mut o);
+    let text = o.text();
+    assert!(text.contains("env: bad: the checks start the agent without the variables") && !text.contains("env: bad: no agent starts"), "{text}");
+}
+
+// PROFILE-14: `[profile_dirs]` with an error stops the agents when no `--profile` names the
+// profile: zendo cannot know which profile the folder has.
+#[test]
+fn a_broken_profile_dirs_stops_the_agents_without_a_profile() {
+    let mut env = env_off(&["profile_dirs"]);
+    assert_eq!(env.agents_error().map(|(k, _)| k), None, "--profile names the profile");
+    env.profile = None;
+    assert_eq!(env.agents_error().map(|(k, _)| k), Some("profile_dirs"));
+    assert!(decide(&env, None).0.is_some());
+}
+
+// PROFILE-15, PROFILE-20: doctor names the other problems of the profile file of the run too, each
+// once, with the file and the line; a strict setting is named only as off.
+#[test]
+fn doctor_names_the_problems_of_the_profile_file() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/off-problems-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("profiles")).unwrap();
+    std::fs::write(dir.join("config.toml"), "").unwrap();
+    std::fs::write(dir.join("profiles/work.toml"), "width = \"wide\"\nagent = 5\n[notes]\npath = \"/b\n").unwrap();
+    let env = config::AgentEnv { profile: Some("work".into()), off: [("agent".to_string(), "agent: off".to_string())].into(), ..Default::default() };
+    let o = Out::new();
+    check_profile_file(&env, &dir.join("config.toml"), &o);
+    let text = o.text();
+    assert!(text.contains("profiles/work.toml line 1") && text.contains("width"), "{text}");
+    assert!(!text.contains("agent") && !text.contains("line 4"), "the strict ones are named as off only: {text}");
+}

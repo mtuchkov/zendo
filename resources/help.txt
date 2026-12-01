@@ -28,7 +28,8 @@ OPTIONS
   --notes DIR   notes folder, relative to the repo root (default: docs/notes, or $ZENDO_NOTES)
   --agent-cmd CMD  ACP agent command (default: $ZENDO_AGENT, then ~/.zendo/config.toml,
                    then the adapter that `zendo setup` installed, then npx)
-  --profile NAME  the variables of the agents from [profiles.NAME] of ~/.zendo/config.toml
+  --profile NAME  the file ~/.zendo/profiles/NAME.toml over ~/.zendo/config.toml: any setting,
+                  and the variables of the agents in its [env]
                   (default: the profile that [profile_dirs] maps to the folder of the repo)
   --mock        use the bundled mock agent instead of Claude
   --offline     open the notes without Claude (no start check)

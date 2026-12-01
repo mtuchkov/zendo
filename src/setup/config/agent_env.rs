@@ -2,7 +2,7 @@
 //! the variables that zendo gives to each agent that it starts, over the environment of zendo.
 
 use super::envrc::{read_envrc, stopped_problem};
-use super::{UserConfig, config_path};
+use super::UserConfig;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -26,9 +26,19 @@ pub struct AgentEnv {
     /// The records of the trust that zendo found for the folders of the run: which folder, by
     /// which user, since when (TRUST-10).
     pub trusted: Vec<String>,
+    /// The strict settings of the run with an error, and what zendo says about each: no feature
+    /// that needs them runs (PROFILE-14, PROFILE-19).
+    pub off: BTreeMap<String, String>,
 }
 
 impl AgentEnv {
+    /// The strict setting whose error keeps every agent of this run from starting, and what zendo
+    /// says about it: `agent`, `env`, or `[profile_dirs]` when no `--profile` names the profile
+    /// (PROFILE-14).
+    pub fn agents_error(&self) -> Option<(&str, &String)> {
+        ["agent", "env"].into_iter().chain(self.profile.is_none().then_some("profile_dirs")).find_map(|k| self.off.get(k).map(|m| (k, m)))
+    }
+
     /// The variables for the shell of a terminal: without the system CA that zendo adds for the
     /// agents, because an old Node.js of the user does not start with it (ENV-5).
     pub fn shell_vars(&self) -> BTreeMap<String, String> {
@@ -47,13 +57,15 @@ impl AgentEnv {
 /// `trust::run_env`, after the question about the trust.
 #[cfg(test)]
 pub(super) fn build(cfg: &UserConfig, at: &Path, envrc_of: Option<&Path>, flag: Option<&str>, home: &Path, env: &dyn Fn(&str) -> Option<String>) -> Result<AgentEnv, String> {
-    Ok(with_profile(cfg, select_profile(cfg, flag, at, home)?, envrc_of, home, env))
+    let profile = select_profile(cfg, flag, at, home, Path::new(""))?;
+    let vars = profile.as_ref().and_then(|p| cfg.profiles.get(p));
+    Ok(with_profile(cfg, profile.clone(), vars, envrc_of, home, env))
 }
 
-/// The agent environment: `.envrc`, then the variables of `profile`, then the system CA.
-pub(super) fn with_profile(cfg: &UserConfig, profile: Option<String>, envrc_of: Option<&Path>, home: &Path, env: &dyn Fn(&str) -> Option<String>) -> AgentEnv {
+/// The agent environment: `.envrc`, then `set`, the variables of `profile`, then the system CA.
+pub(super) fn with_profile(cfg: &UserConfig, profile: Option<String>, set: Option<&BTreeMap<String, String>>, envrc_of: Option<&Path>, home: &Path, env: &dyn Fn(&str) -> Option<String>) -> AgentEnv {
     let (mut vars, problems) = envrc_of.map(|m| envrc(&m.join(".envrc"), env)).unwrap_or_default();
-    let set = profile.as_ref().and_then(|p| cfg.profiles.get(p)).into_iter().flatten();
+    let set = set.into_iter().flatten();
     vars.extend(set.map(|(k, v)| (k.clone(), expand(v, home).display().to_string())));
     let before = vars.get(NODE).cloned();
     let added = cfg.system_ca == Some(true) && add_system_ca(&mut vars, env(NODE));
@@ -118,14 +130,18 @@ fn common_dir(root: &Path) -> Option<PathBuf> {
 }
 
 /// The profile of the agents: the one of `--profile`, else the one that `[profile_dirs]` maps to
-/// the nearest folder that holds `at` (PROFILE-1, PROFILE-2, PROFILE-3).
-pub fn select_profile(cfg: &UserConfig, flag: Option<&str>, at: &Path, home: &Path) -> Result<Option<String>, String> {
+/// the nearest folder that holds `at`. A profile is there when its file beside the config file
+/// `config` is there, or a table of it in an older config (PROFILE-1, PROFILE-2, PROFILE-3).
+pub fn select_profile(cfg: &UserConfig, flag: Option<&str>, at: &Path, home: &Path, config: &Path) -> Result<Option<String>, String> {
     let (name, from) = match flag {
         Some(f) => (Some(f.to_string()), "--profile"),
         None => (nearest(&cfg.profile_dirs, at, home), "[profile_dirs]"),
     };
     match name {
-        Some(n) if !cfg.profiles.contains_key(&n) => Err(format!("no profile `{n}` (from {from}) in {}: add [profiles.{n}]", config_path().display())),
+        Some(n) if !cfg.profiles.contains_key(&n) && !super::layers::profile_is_there(config, &n) => {
+            let of = if flag.is_some() { String::new() } else { format!(" of {}", config.display()) };
+            Err(format!("no profile `{n}` from {from}{of}: there is no file {} beside {}", super::layers::profile_file(config, &n).display(), config.display()))
+        }
         n => Ok(n),
     }
 }

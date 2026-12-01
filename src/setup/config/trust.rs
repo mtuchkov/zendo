@@ -93,7 +93,7 @@ pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd
         None => (vec![dir.clone()], dir),
     };
     // PROFILE-3: a command that checks the machine goes on without a profile that is not there.
-    let (profile, unknown) = match select_profile(cfg, flag, &at, home) {
+    let (profile, unknown) = match select_profile(cfg, flag, &at, home, who.config) {
         Ok(p) => (p, None),
         Err(e) if cmd.checks => (None, Some(format!("{e}; zendo goes on without a profile"))),
         Err(e) => return Err(e),
@@ -105,7 +105,10 @@ pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd
         None if cmd.checks => Some(how_to_trust(&missing)),
         None => return Err(how_to_trust(&missing)),
     };
-    let mut env = with_profile(cfg, profile, refused.is_none().then_some(at.as_path()), home, &|k| std::env::var_os(k).map(|v| v.to_string_lossy().into_owned()));
+    // The settings of the run: the profile file over the config (PROFILE-11, PROFILE-12).
+    let run = super::layers::load(who.config, profile.as_deref());
+    let mut env = with_profile(&run.cfg, profile, run.env.as_ref(), refused.is_none().then_some(at.as_path()), home, &|k| std::env::var_os(k).map(|v| v.to_string_lossy().into_owned()));
+    env.off = super::layers::off_messages(&run, who.config);
     env.problems.extend(unknown);
     env.problems.extend(cfg.trusted_dirs.iter().filter_map(|r| odd(r, home)));
     // TRUST-10: the records that zendo found for the folders of the location.

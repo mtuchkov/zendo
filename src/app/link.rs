@@ -22,6 +22,9 @@ pub struct AgentLink {
     images: bool,
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     name_model: Option<String>,
+    /// Nothing names a session, a note or an image: a strict setting that they need has an error
+    /// (PROFILE-14).
+    naming_off: bool,
     /// For each session ID: the last question for its name (NAMES-10).
     asked: HashMap<String, Asked>,
     /// The pasted images that the name model names: by session key, the file and the answer so far.
@@ -110,6 +113,15 @@ impl AgentLink {
 
     pub fn name_model(&self) -> Option<String> {
         self.name_model.clone()
+    }
+
+    /// Nothing names a session, a note or an image in this run (PROFILE-14).
+    pub fn naming_off(&self) -> bool {
+        self.naming_off
+    }
+
+    pub fn turn_naming_off(&mut self) {
+        self.naming_off = true;
     }
 
     pub fn set_name_model(&mut self, model: Option<String>) {

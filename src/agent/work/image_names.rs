@@ -17,6 +17,9 @@ impl App {
     /// Ask the name model for a name of the pasted image at `path`: through the API of the agent,
     /// else in a throwaway session where the agent takes images (CLAUDE-37, CLAUDE-39, NAMES-15).
     pub(crate) fn name_image(&mut self, path: PathBuf) {
+        if self.link.naming_off() {
+            return;
+        }
         if self.link.api().is_some() {
             return self.link.ask_api(Question::Image(path.clone()), IMAGE_PROMPT.into(), Some(path));
         }

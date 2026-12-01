@@ -61,7 +61,7 @@ impl App {
     /// Save the setting in the config: only its line changes (CMD-19).
     fn save_music(&mut self, word: &str) {
         let on = self.music.on;
-        match UserConfig::update(&self.music.config, |user| user.music = Some(on)) {
+        match UserConfig::update(&self.file_for(&self.music.config, "music"), |user| user.music = Some(on)) {
             Ok(()) => self.flash(word.to_string()),
             Err(e) => self.flash(format!("{word}; not saved: {e}")),
         }

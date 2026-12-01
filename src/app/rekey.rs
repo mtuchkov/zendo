@@ -199,7 +199,8 @@ impl App {
     /// Write the keys, apply the keymap at once and say what changed; a failed write keeps the
     /// float open with the error (REKEY-2, REKEY-16, REKEY-27).
     fn save_keys(&mut self, t: KeyTarget, keys: &[Key], word: &str) {
-        match crate::setup::config::write_keys(&self.rekey.config, t.pane, t.action, keys) {
+        let profile = self.cfg.agent_env.profile.as_deref().map(|n| crate::setup::config::layers::profile_file(&self.rekey.config, n));
+        match crate::setup::config::write_keys(&self.rekey.config, profile.as_deref(), t.pane, t.action, keys) {
             Ok(path) => {
                 self.reload_keys();
                 self.rekey.close();
@@ -211,7 +212,7 @@ impl App {
 
     /// The keymap again from the config: the hints, the help and the keys show the change.
     fn reload_keys(&mut self) {
-        let user = crate::setup::config::UserConfig::load_from(&self.rekey.config);
+        let user = self.settings(&self.rekey.config);
         let (mut keys, problems) = user.keymap();
         keys.legacy = self.keys.legacy;
         self.keys = keys;

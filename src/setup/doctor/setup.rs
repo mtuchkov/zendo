@@ -8,7 +8,7 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
     // (CMD-17, CMD-19).
     let mut cfg = UserConfig::load();
     let before = cfg.copy();
-    let Some(turned_on) = set_notes_repo(&mut cfg, notes_repo.as_deref(), &mut o) else { return false };
+    let Some(turned_on) = set_notes_repo(&mut cfg, notes_repo.as_deref(), paths.settings != config::config_path(), &mut o) else { return false };
 
     // 1. Node and npm.
     let env = paths.env.vars.clone();
@@ -39,7 +39,7 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
         cfg.agent = keep; // use the installed adapter
     }
 
-    if let Err(e) = cfg.save_changes(&config::config_path(), &before) {
+    if let Err(e) = config::layers::save_into(&paths.settings, &before, &cfg) {
         o.fail("config", e);
         return false;
     }
@@ -47,12 +47,14 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
     // The zendo section in the instructions of the user (SESSIONS-22).
     apply(user_changes(&user_files(&env)), &mut o);
 
-    // 4. Check the whole path.
+    // 4. Check the whole path, with the settings as setup saved them.
+    let saved = with_saved(paths, &config::config_path());
+    let paths = &saved;
     let ok = checks(paths, None, false, true, &mut o).await;
     // 5. The notes repo is new: Claude moves the notes of this repo into it.
     let mut moved = true;
     if ok && turned_on && crate::repo::is_repo(&paths.root) && !crate::setup::sync::notes_in(&paths.repo_notes).is_empty() {
-        let n = cfg.notes.clone().expect("set above");
+        let n = cfg.notes_repo().cloned().expect("set above");
         moved = move_notes(paths, None, &n, &mut o).await;
     }
     // The recommended fonts, when their list is new to this machine (FONT-18).
@@ -78,22 +80,32 @@ pub(super) async fn fix_adapter(paths: &Paths, o: &mut Out) -> bool {
         return true;
     }
     let system_ca = matches!(run("node", &[SYSTEM_CA, "-e", "0"], &BTreeMap::new(), 20).await, Some((true, _)));
-    install_adapter(profile, &env, system_ca, &mut cfg, o).await && cfg.save_changes(&config::config_path(), &before).is_ok()
+    install_adapter(profile, &env, system_ca, &mut cfg, o).await && config::layers::save_into(&paths.settings, &before, &cfg).is_ok()
 }
 
-/// `--notes-repo`: turn the notes repo on or off. `Some(true)` when it was turned on now; `None` on an error.
-fn set_notes_repo(cfg: &mut UserConfig, spec: Option<&str>, o: &mut Out) -> Option<bool> {
+/// `paths` with the errors of the strict settings of the files as they are now: a save of setup can
+/// fix one (PROFILE-20).
+pub(super) fn with_saved(paths: &Paths, config: &Path) -> Paths {
+    let run = config::layers::load(config, paths.env.profile.as_deref());
+    let env = config::AgentEnv { off: config::layers::off_messages(&run, config), ..paths.env.clone() };
+    Paths { env, ..paths.clone() }
+}
+
+/// `--notes-repo`: turn the notes repo on or off; off is `notes = false` in a profile file, which
+/// goes over the notes repo of the config (PROFILE-17, PROFILE-22). `Some(true)` when it was turned
+/// on now; `None` on an error.
+pub(super) fn set_notes_repo(cfg: &mut UserConfig, spec: Option<&str>, profile: bool, o: &mut Out) -> Option<bool> {
     match spec {
         None => Some(false),
         Some("off") => {
-            cfg.notes = None;
+            cfg.notes = profile.then_some(config::Notes::Off);
             o.ok("notes repo", "off: notes stay in each repository");
             Some(false)
         }
-        Some(spec) => match use_notes_repo(spec, cfg.notes.as_ref()) {
+        Some(spec) => match use_notes_repo(spec, cfg.notes_repo()) {
             Ok(n) => {
                 o.ok("notes repo", format!("{} · this machine: {}", n.path.display(), n.machine));
-                cfg.notes = Some(n);
+                cfg.notes = Some(config::Notes::Repo(n));
                 Some(true)
             }
             Err(e) => {
