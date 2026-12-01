@@ -171,7 +171,8 @@ pub(crate) fn find_said(app: &mut App, out: FindOut) {
     match out {
         FindOut::Cmd(cmd) => app.out.push(Cmd::Find(cmd)),
         FindOut::List => app.make_find_list(),
-        FindOut::Preview => app.load_preview(),
+        FindOut::Preview { ticket, path } => app.out.push(Cmd::FindPreview { ticket, path }),
+        FindOut::Titles(paths) => app.out.push(Cmd::FindMeta { paths }),
         FindOut::Back { focus, view } => {
             app.focus = focus.unwrap_or(app.focus);
             app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(view)));

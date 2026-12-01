@@ -19,7 +19,7 @@ fn the_find_panel_runs_by_its_messages() {
     f.update(Msg::Regex);
     assert!(!f.bad_regex);
     let out = f.update(Msg::Close);
-    assert!(matches!(&out[..], [Out::Back { focus: Some(Focus::Note), view: Some(7) }, Out::Cmd(FindCmd::Stop { .. }), Out::Preview]), "{out:?}");
+    assert!(matches!(&out[..], [Out::Back { focus: Some(Focus::Note), view: Some(7) }, Out::Cmd(FindCmd::Stop { .. })]), "{out:?}");
 }
 
 // COMP-4, FIND-4, FIND-6, FIND-21, FIND-41: a mode step makes the list again; a file seen once is
@@ -31,4 +31,20 @@ fn the_find_panel_steps_and_tracks_the_recent_file() {
     assert!(matches!(&f.update(Msg::Mode { back: false })[..], [Out::List]) && f.mode != FindMode::Docs);
     assert!(matches!(&f.update(Msg::Seen("/r/a.md".into()))[..], [Out::Recent(_)]));
     assert!(f.update(Msg::Seen("/r/a.md".into())).is_empty(), "once");
+}
+
+// COMP-4, FIND-36, FIND-11: the matches of an older query go; the list keeps the row in range,
+// asks once for the titles that it lacks, and the preview follows the row.
+#[test]
+fn the_find_panel_takes_the_answers_and_the_list() {
+    let (mut f, _) = opened("parser");
+    let old = Msg::Found { out: grep::Out::Hits { seq: 0, hits: vec![] }, open: true };
+    assert!(f.update(old).is_empty(), "an older query");
+    let item = |p: &str| FindItem { path: p.into(), title: String::new(), at: None, snippets: vec![] };
+    f.wanted.borrow_mut().insert("/r/a.md".into());
+    let out = f.update(Msg::Listed { counts: [2, 0, 0, 0], items: vec![item("/r/a.md"), item("/r/b.md")] });
+    assert!(matches!(&out[..], [Out::Titles(paths), Out::Preview { path, .. }] if paths.len() == 1 && path.ends_with("a.md")), "{out:?}");
+    assert!(matches!(&f.update(Msg::Move { down: true })[..], [Out::Preview { path, .. }] if path.ends_with("b.md")));
+    f.wanted.borrow_mut().insert("/r/a.md".into());
+    assert!(f.update(Msg::Listed { counts: [1, 0, 0, 0], items: vec![item("/r/b.md")] }).is_empty(), "asked once; the same row");
 }

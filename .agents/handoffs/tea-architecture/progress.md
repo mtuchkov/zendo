@@ -1200,3 +1200,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `the_find_panel_runs_by_its_messages`, `the_find_panel_steps_and_tracks_the_recent_file`.
   `app_methods` 317. Still direct: `make_find_list` and `load_preview` write the items, the counts
   and the preview of the model; `found` and `find_meta_read` take the answers of the worker.
+- 2026-12-02 S11 step 6: the worker answers, the list and the preview of find are messages too:
+  `FindMsg { Found, Titles, Listed, PreviewRead }`, `FindOut { Preview, Titles }`; the parent only
+  makes the rows from the documents (`make_find_list` sends `Listed`); `load_preview` goes (the
+  component follows the row itself). Test `the_find_panel_takes_the_answers_and_the_list`.
+  `app_methods` 316.

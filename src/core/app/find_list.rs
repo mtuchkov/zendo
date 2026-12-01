@@ -55,13 +55,8 @@ impl App {
 
     /// What the find service sent: the list of files, the matches of the query (FIND-36).
     pub(crate) fn found(&mut self, out: Out) {
-        let f = &mut self.docs.files.find;
-        match out {
-            Out::Files(files) if self.overlays.has(Overlay::Find) => f.files = Some(files),
-            Out::Hits { seq, hits } if seq == f.seq => (f.hits, f.running) = (hits, false),
-            _ => return,
-        }
-        self.make_find_list();
+        let open = self.overlays.has(Overlay::Find);
+        self.docs_msg(crate::core::docs::Msg::Find(super::FindMsg::Found { out, open }));
     }
 
     /// The walk or the search of an open panel has not ended: a test waits for it.
@@ -71,26 +66,8 @@ impl App {
 
     /// The titles of files came: the rows that waited for them show.
     pub(crate) fn find_meta_read(&mut self, metas: Vec<(PathBuf, String, bool)>) {
-        self.docs.files.find.meta.extend(metas.into_iter().map(|(path, title, text)| (path, (title, text))));
-        if self.overlays.has(Overlay::Find) {
-            self.make_find_list();
-        }
-    }
-
-    /// The preview follows the selected row: the runtime reads its file, and the last preview
-    /// shows until the answer comes. No row: no preview.
-    pub(crate) fn load_preview(&mut self) {
-        let f = &mut self.docs.files.find;
-        let path = f.items.get(f.sel).map(|item| item.path.clone());
-        if path == f.previewed {
-            return;
-        }
-        f.previewed = path.clone();
-        let (ticket, _) = f.preview.start();
-        match path {
-            Some(path) => self.out.push(Cmd::FindPreview { ticket, path }),
-            None => drop(f.preview.resolve(ticket, None)),
-        }
+        let open = self.overlays.has(Overlay::Find);
+        self.docs_msg(crate::core::docs::Msg::Find(super::FindMsg::Titles { metas, open }));
     }
 
     /// The lists of every mode for the query: the counts, and the rows of the active mode.
@@ -101,15 +78,7 @@ impl App {
         let mut mine: Vec<Row> = rows.into_iter().filter(|(ms, _)| ms.contains(&mode)).map(|(_, r)| r).collect();
         mine.sort_by(|a, b| (a.key, &a.path).cmp(&(b.key, &b.path)));
         let items = mine.into_iter().filter_map(|r| find_item(self, r)).collect::<Vec<_>>();
-        let f = &mut self.docs.files.find;
-        (f.counts, f.items) = (counts, items);
-        f.sel = f.sel.min(f.items.len().saturating_sub(1));
-        // The titles that the rows lack: the runtime reads them, and the list is made again.
-        let wanted: Vec<PathBuf> = std::mem::take(&mut *f.wanted.borrow_mut()).into_iter().filter(|path| f.asked.insert(path.clone())).collect();
-        if !wanted.is_empty() {
-            self.out.push(Cmd::FindMeta { paths: wanted });
-        }
-        self.load_preview();
+        self.docs_msg(crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, items }));
     }
 }
 

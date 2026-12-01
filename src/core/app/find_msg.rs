@@ -2,13 +2,13 @@
 //! and closes, steps through its modes and rows, and asks the worker for the query (ADR 0017). The
 //! parent makes the lists from the documents, loads the preview, and gives back the screen that
 //! the panel stood over (COMP-7).
-use super::{Find, FindMode};
-use crate::app::{FindCmd, Focus};
+use super::{Find, FindItem, FindMode};
+use crate::app::{FindCmd, Focus, Note, Ticket};
 use crate::docs::grep::{self, Ask};
 use std::path::PathBuf;
 
 /// A message of the find panel.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub enum Msg {
     /// The panel opens over the focus and the full screen `back`, with the query `seed`, the ID
     /// forms `patterns` and the folders `roots` to walk (FIND-1, FIND-12, FIND-34, FIND-39).
@@ -25,6 +25,15 @@ pub enum Msg {
     Run,
     /// The note pane shows `path` now (FIND-6).
     Seen(PathBuf),
+    /// What the worker sent: the files of the walk, or the matches of a query; `open`: the panel
+    /// is open (FIND-36).
+    Found { out: grep::Out, open: bool },
+    /// The titles and the text test of files came.
+    Titles { metas: Vec<(PathBuf, String, bool)>, open: bool },
+    /// The lists of the query, made by the parent: the counts of every mode, the rows of this one.
+    Listed { counts: [usize; 4], items: Vec<FindItem> },
+    /// The file of a preview came.
+    PreviewRead { ticket: Ticket, note: Option<Note> },
 }
 
 /// What the find panel tells its parent.
@@ -34,8 +43,10 @@ pub enum Out {
     Cmd(FindCmd),
     /// Make the list of the mode again.
     List,
-    /// Load the preview of the selected row.
-    Preview,
+    /// Read the file of the preview.
+    Preview { ticket: Ticket, path: PathBuf },
+    /// Read the titles of these files.
+    Titles(Vec<PathBuf>),
     /// The screen under the panel comes back: its focus and its full screen.
     Back { focus: Option<Focus>, view: Option<usize> },
     /// `path` is the most recent file (FIND-4).
@@ -59,7 +70,9 @@ impl Find {
                 self.seq += 1;
                 (self.files, self.hits, self.items, self.running) = (None, Vec::new(), Vec::new(), false);
                 self.forget_meta();
-                vec![Out::Back { focus, view }, Out::Cmd(FindCmd::Stop { seq: self.seq }), Out::Preview]
+                let mut out = vec![Out::Back { focus, view }, Out::Cmd(FindCmd::Stop { seq: self.seq })];
+                out.extend(self.preview_next());
+                out
             }
             Msg::Mode { back } => {
                 (self.mode, self.sel) = (self.mode.step(back), 0);
@@ -68,7 +81,7 @@ impl Find {
             Msg::Move { down } => {
                 let last = self.items.len().saturating_sub(1);
                 self.sel = if down { (self.sel + 1).min(last) } else { self.sel.saturating_sub(1) };
-                vec![Out::Preview]
+                self.preview_next()
             }
             Msg::Regex => {
                 self.regex = !self.regex;
@@ -80,6 +93,51 @@ impl Find {
                 vec![Out::Recent(path)]
             }
             Msg::Seen(_) => Vec::new(),
+            Msg::Found { out: grep::Out::Files(files), open: true } => {
+                self.files = Some(files);
+                vec![Out::List]
+            }
+            Msg::Found { out: grep::Out::Hits { seq, hits }, .. } if seq == self.seq => {
+                (self.hits, self.running) = (hits, false);
+                vec![Out::List]
+            }
+            Msg::Found { .. } => Vec::new(),
+            Msg::Titles { metas, open } => {
+                self.meta.extend(metas.into_iter().map(|(path, title, text)| (path, (title, text))));
+                open.then_some(Out::List).into_iter().collect()
+            }
+            Msg::Listed { counts, items } => self.listed(counts, items),
+            Msg::PreviewRead { ticket, note } => {
+                self.preview.resolve(ticket, note);
+                Vec::new()
+            }
+        }
+    }
+
+    /// The rows of the mode; the titles that they lack are read, and the list is made again.
+    fn listed(&mut self, counts: [usize; 4], items: Vec<FindItem>) -> Vec<Out> {
+        (self.counts, self.items) = (counts, items);
+        self.sel = self.sel.min(self.items.len().saturating_sub(1));
+        let wanted: Vec<PathBuf> = std::mem::take(&mut *self.wanted.borrow_mut()).into_iter().filter(|path| self.asked.insert(path.clone())).collect();
+        let titles = (!wanted.is_empty()).then_some(Out::Titles(wanted));
+        titles.into_iter().chain(self.preview_next()).collect()
+    }
+
+    /// The preview follows the selected row: the file is read, and the last preview shows until
+    /// it comes. No row: no preview.
+    fn preview_next(&mut self) -> Vec<Out> {
+        let path = self.items.get(self.sel).map(|item| item.path.clone());
+        if path == self.previewed {
+            return Vec::new();
+        }
+        self.previewed = path.clone();
+        let (ticket, _) = self.preview.start();
+        match path {
+            Some(path) => vec![Out::Preview { ticket, path }],
+            None => {
+                self.preview.resolve(ticket, None);
+                Vec::new()
+            }
         }
     }
 
