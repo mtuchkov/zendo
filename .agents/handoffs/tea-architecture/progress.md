@@ -898,3 +898,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-01 S9 help done: `src/core/help.rs` (`KeyHelp` moved from app/key_help.rs,
   `Msg { Show, Keymap }`), test `the_help_runs_alone`; a new keymap reaches the help as a message
   (COMP-11). Its open state stays in the stack of the overlays (OVERLAY-1).
+- 2026-12-01 Review of stage 5 part 3 (S9, `review-2026-12-01-tea-stage5-part3.md`) is
+  `completed`: S9-1 to S9-5 fixed after the re-checks of the critic (`abafff8`, `607c256`). The
+  picker has `Close` (keeps the theme that shows, saves nothing), sent by the chat and a terminal
+  (not behind a float), the `?` query and `open_file`; `app::info::reads` is the read mode with no
+  picker; the music has `Call`/`Focus`/`Ring`, the attention `Blink`. Next: S10.
