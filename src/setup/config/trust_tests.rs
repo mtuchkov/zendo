@@ -485,6 +485,25 @@ fn a_record_does_not_change_the_reading_of_the_file() {
             assert_eq!(path_of.as_deref(), Some("/n"), "{name}, then {edit:?}: {problems:?}");
         }
     }
+    // zendo counts the quotes of a line without its escapes: a quote in a name stands in the
+    // record as an escape that is no quote, so a header after the list still starts its table.
+    let headers = [("trusted_dirs = []\n[notes]#c\npath = \"/n\"\nmachine = \"m\"\n", "notes"), ("trusted_dirs = []\n[profiles.\"a,b\"]\nA = \"1\"\n", "profile")];
+    for name in ["a\"b", "x\"#", "x\"[", "q\"]\"\"z"] {
+        let (main, _) = repository(&t.join(name));
+        for (file, what) in headers {
+            std::fs::write(&path, file).unwrap();
+            assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
+            assert_eq!(dirs(&path), [main.display().to_string()], "{name}: the record names the folder");
+            let saved = std::fs::read_to_string(&path).unwrap();
+            std::fs::write(&path, format!("{saved}oops\n")).unwrap();
+            let (cfg, problems) = UserConfig::read_from(&path);
+            let kept = match what {
+                "notes" => cfg.notes.is_some_and(|n| n.path == Path::new("/n")),
+                _ => cfg.profiles.get("a,b").and_then(|p| p.get("A")).is_some_and(|a| a == "1"),
+            };
+            assert!(kept && problems.len() == 1, "{name}, {what}: {problems:?}\n{saved}");
+        }
+    }
     let odd = t.join(std::ffi::OsStr::from_bytes(b"a\xff"));
     let (main, _) = repository(&odd);
     std::fs::remove_file(&path).unwrap();

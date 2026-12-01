@@ -82,12 +82,13 @@ fn same_reading(before: &str, after: &str, new: &[String], user: &str) -> bool {
     added && was == is && errors == errors_now
 }
 
-/// `text` as a TOML string in double quotes, on one line, without `'''` and `"""`: zendo reads
-/// its config line by line, and takes three quotes on a line for the start or the end of a text
-/// over several lines (TRUST-5). A quote of either kind and a control char are escapes.
+/// `text` as a TOML string in double quotes, on one line, with no quote between them: zendo reads
+/// its config line by line, counts the quotes of a line without their escapes, and takes three
+/// quotes for the start or the end of a text over several lines (TRUST-5). So a quote of either
+/// kind is an escape of its code, as a control char is.
 fn quoted(text: &str) -> String {
     let char_of = |c: char| match c {
-        '"' => "\\\"".to_string(),
+        '"' => "\\u0022".to_string(),
         '\\' => "\\\\".to_string(),
         '\'' => "\\u0027".to_string(),
         c if c.is_control() => format!("\\u{:04X}", u32::from(c)),
