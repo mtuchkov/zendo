@@ -229,7 +229,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
         Pane::Delta => crate::app::modes::key_delta(app, keys.get(&k)),
         Pane::Tree => app.key_tree(keys.get(&k)),
         Pane::Write => crate::app::write::key_write(app, k, keys.get(&k)),
-        _ => app.key_read(keys.get(&k)),
+        _ => crate::app::read::key_read(app, keys.get(&k)),
     }
 }
 

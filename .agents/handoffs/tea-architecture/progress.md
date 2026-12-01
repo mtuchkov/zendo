@@ -1422,3 +1422,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `doc_branch`, `named_paths`, `session_branch`, `top_branch`); `app_methods` 225.
 - 2026-12-02 S12 step 1: the methods of `new.rs` are free functions (`api_found`, `init`,
   `start_has_disk`, `start_has_notes`, `state_loaded`); `app_methods` 220.
+- 2026-12-02 S12 step 1: the methods of `read.rs` are free functions (`key_read`, `move_col`,
+  `move_cursor`, `move_word`, `step_note`); `app_methods` 215.
