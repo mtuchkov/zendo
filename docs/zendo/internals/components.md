@@ -73,7 +73,7 @@ to take related children off a parent with too many (User, 2026-11-21).
 - When the test looks in the files of each component for a type of a sibling component.
 - Then it finds none.
 
-**`the_parent_routes_an_out_message`** (unit test, not written yet; verifies COMP-3)
+**`the_parent_routes_an_out_message`** (unit test; verifies COMP-3)
 
 - Given a model with the file `notes/a.md` in the tree and a chat thread of that file.
 - When the message that the file is deleted comes to the tree.

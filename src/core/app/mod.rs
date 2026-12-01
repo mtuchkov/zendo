@@ -79,6 +79,8 @@ mod write;
 pub mod write_rows;
 mod writer;
 mod writes;
+mod files_msg;
+pub use files_msg::Msg as FilesMsg;
 pub(crate) use writes::Writes;
 pub mod version;
 

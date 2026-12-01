@@ -241,8 +241,8 @@ impl App {
     /// `project-structure.toml` as the runtime read it: the tree view follows it, and the next
     /// tick fills the tree again.
     pub(crate) fn structure_loaded(&mut self, now: crate::docs::disk::StructureNow) {
-        let said = self.docs.files.structure_loaded(now, &self.state.tree_view, self.state.tree_all);
-        self.apply(said);
+        let (saved, all) = (self.state.tree_view.clone(), self.state.tree_all);
+        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Structure { now: Box::new(now), saved, all }));
         self.docs.files.scan_again();
     }
 

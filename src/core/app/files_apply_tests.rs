@@ -65,3 +65,16 @@ fn the_runtime_forgets_a_move_when_the_model_follows_it() {
         assert!(commands.iter().any(|c| matches!(c, Cmd::NoteFollowed { asked } if *asked == old)), "{done:?}: {commands:?}");
     }
 }
+
+// COMP-3: the file `notes/a.md` is deleted: the library tells its parent, the root gives the
+// agent group the message to drop the thread of the file, and the chat has no thread of it.
+#[test]
+fn the_parent_routes_an_out_message() {
+    let mut app = App::default();
+    app.cfg.root = PathBuf::from("/r");
+    let path = PathBuf::from("/r/notes/a.md");
+    let key = app.rel(&path);
+    app.agent.threads.entry(&key);
+    app.file_done(FileOp::Delete { path }, Ok(None));
+    assert!(app.agent.threads.get(&key).is_none(), "the thread of the deleted file goes");
+}

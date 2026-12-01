@@ -1162,3 +1162,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `App.docs`; every access is `app.docs.<child>` (mechanical, also in the tests). Next: `Effect`
   and `apply` become the outs of the docs group, then the editor (note pane, float, chat inputs)
   as a component, the library, the tree, find, the writes and the logs with messages.
+- 2026-12-02 S11 step 2: the library gets messages: `app::FilesMsg { Tree, Confirm, Prompt,
+  Structure }` (`src/core/app/files_msg.rs`, `Files::update -> Vec<Effect>`); `Docs::update(Msg)`
+  wraps it, `docs::Out::Files(Effect)`; `App::docs_msg` replaces `apply`, whose body is the free
+  `files_said`. `Effect` stays the name of the out-message of the library. Acceptance test
+  `the_parent_routes_an_out_message` (COMP-3) written (files_apply_tests.rs); components.md says
+  so (a reference-only edit).

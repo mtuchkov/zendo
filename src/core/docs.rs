@@ -20,3 +20,25 @@ pub struct Docs {
     /// The delta and the visit that counts.
     pub work: Work,
 }
+
+/// A message of the docs group: the message of one child (COMP-5).
+#[derive(Debug)]
+pub enum Msg {
+    Files(crate::app::FilesMsg),
+}
+
+/// What the docs group tells the root.
+#[derive(Debug)]
+pub enum Out {
+    /// What the library asks the root for: a flash, a file op, a file that went or moved.
+    Files(crate::app::Effect),
+}
+
+impl Docs {
+    /// The message goes to its child; what the child tells goes to the root.
+    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+        match msg {
+            Msg::Files(msg) => self.files.update(msg).into_iter().map(Out::Files).collect(),
+        }
+    }
+}

@@ -3,20 +3,11 @@
 use super::*;
 
 impl App {
-    /// Do what a sub-state asked for.
-    pub(crate) fn apply(&mut self, effect: Option<Effect>) {
-        match effect {
-            None => {}
-            Some(Effect::Flash(text)) => self.flash(text),
-            Some(Effect::Deleted(key)) => file_deleted(self, key),
-            Some(Effect::Moved { old, target, done }) => file_moved(self, &old, &target, done),
-            Some(Effect::MadeFile(path)) => file_made(self, path),
-            Some(Effect::Do(op)) => self.out.push(Cmd::File(op)),
-            Some(Effect::MadeFolder(path)) => {
-                self.scan_tree();
-                let rel = path.strip_prefix(&self.cfg.root).unwrap_or(&path).to_path_buf();
-                self.docs.files.reveal(&rel);
-                self.flash(format!("made {}/ · the text view shows it", rel.display()));
+    /// A message of the docs group: the root does what the group cannot do alone (COMP-3).
+    pub fn docs_msg(&mut self, msg: crate::core::docs::Msg) {
+        for out in self.docs.update(msg) {
+            match out {
+                crate::core::docs::Out::Files(effect) => files_said(self, effect),
             }
         }
     }
@@ -28,8 +19,8 @@ impl App {
             return;
         }
         let act = self.keys.get::<crate::keys::QuestionAct>(&k);
-        let done = self.docs.files.key_prompt(k, act, &self.cfg.root);
-        self.apply(done);
+        let root = self.cfg.root.clone();
+        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Prompt { key: k, act, root }));
     }
 
     /// The best folder for the last part of a typed path: `docs/zen` → `docs/zendo/`.
@@ -80,7 +71,7 @@ impl App {
             }
             (FileOp::MakeFolder { path }, Ok(_)) => {
                 self.docs.files.folder_made();
-                self.apply(Some(Effect::MadeFolder(path)));
+                files_said(self, Effect::MadeFolder(path));
             }
             (op, Err(refusal)) => file_refused(self, op, refusal),
         }
@@ -175,6 +166,24 @@ fn undo_move(app: &mut App, op: &FileOp, text: String) {
         app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() }));
     }
     app.flash(text);
+}
+
+/// What the library asks the root for (ADR 0008): a flash, a file op, and what a file that went,
+/// moved or came changes in the chat, the sessions, the tree and the focus.
+fn files_said(app: &mut App, effect: Effect) {
+    match effect {
+        Effect::Flash(text) => app.flash(text),
+        Effect::Deleted(key) => file_deleted(app, key),
+        Effect::Moved { old, target, done } => file_moved(app, &old, &target, done),
+        Effect::MadeFile(path) => file_made(app, path),
+        Effect::Do(op) => app.out.push(Cmd::File(op)),
+        Effect::MadeFolder(path) => {
+            app.scan_tree();
+            let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
+            app.docs.files.reveal(&rel);
+            app.flash(format!("made {}/ · the text view shows it", rel.display()));
+        }
+    }
 }
 
 #[cfg(test)]
