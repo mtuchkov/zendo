@@ -7,7 +7,6 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::app::Mode;
 use zendo::runtime::Driver as App;
-use zendo::keys::{KeyConfig, Keymap};
 
 const KEYS: &str = r#"
 [list]
@@ -22,11 +21,8 @@ complete = ["ctrl-t"]
 
 fn remapped(name: &str) -> App {
     let root = repo(name, &[("docs/notes/2026-11-18-a.md", "# A\n\nOne apple.\n"), ("docs/notes/2026-11-18-b.md", "# B\n\nTwo apples.\n"), ("docs/zendo/x.md", "# X\n")]);
-    let mut a = app(&root);
-    let cfg: KeyConfig = toml::from_str(KEYS).unwrap();
-    let (keys, problems) = Keymap::new(None, &cfg);
-    assert!(problems.is_empty(), "{problems:?}");
-    a.arrange(|app| app.keys = keys);
+    let a = common::app_with_keys(&root, KEYS);
+    assert!(a.key_help.problems().is_empty(), "{:?}", a.key_help.problems());
     a
 }
 

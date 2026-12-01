@@ -28,24 +28,22 @@ view = ["V"]
 new_note = ["N"]
 "#;
 
-fn remapped(a: &mut App) {
-    let cfg: KeyConfig = toml::from_str(KEYS).unwrap();
-    let (keys, problems) = Keymap::new(None, &cfg);
-    assert!(problems.is_empty(), "{problems:?}");
-    a.arrange(|app| app.keys = keys);
+/// The app of `root` with the keys of `KEYS`, as a start reads them.
+fn remapped(root: &std::path::Path) -> App {
+    let a = common::app_with_keys(root, KEYS);
+    assert!(a.key_help.problems().is_empty(), "{:?}", a.key_help.problems());
+    a
 }
 
 fn with_notes(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-13-a.md", "# A\n\nText.\n")]);
-    let mut a = app(&root);
-    remapped(&mut a);
+    let a = remapped(&root);
     (root, a)
 }
 
 fn without_notes(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
-    let mut a = app(&root);
-    remapped(&mut a);
+    let a = remapped(&root);
     (root, a)
 }
 
@@ -140,9 +138,9 @@ fn an_action_without_a_key_has_no_hint() {
 // hand-off key of the keymap.
 #[test]
 fn the_handoff_hints_name_its_key() {
-    let (root, mut a) = with_notes("hints-handoff");
-    let cfg: KeyConfig = toml::from_str("[chat]\nhandoff = [\"ctrl-k\"]\n").unwrap();
-    a.arrange(|app| app.keys = Keymap::new(None, &cfg).0);
+    let (root, a) = with_notes("hints-handoff");
+    drop(a);
+    let mut a = common::app_with_keys(&root, "[chat]\nhandoff = [\"ctrl-k\"]\n");
     a.agent_msg(zendo::core::agent::Msg::Hold(zendo::core::hold::Msg::Start { n: 0, at: std::time::Instant::now() }));
     assert!(zendo::app::hold::hold_line(&a).contains("^k again"), "{}", zendo::app::hold::hold_line(&a));
     assert_eq!(a.keys.first(Pane::Chat, "handoff"), "^k");
@@ -153,9 +151,9 @@ fn the_handoff_hints_name_its_key() {
 // first terminal shows [>].
 #[tokio::test]
 async fn other_session_keys_name_the_buttons_0_to_4_and_the_terminal_by_its_mark() {
-    let (root, mut a) = with_notes("session-names");
-    let cfg: KeyConfig = toml::from_str("[global]\nsession_0 = \"alt-1\"\nsession_1 = \"alt-2\"\nsession_2 = \"alt-3\"\nsession_3 = \"alt-4\"\nsession_4 = \"alt-5\"\nterminal = \"alt-0\"\n").unwrap();
-    a.arrange(|app| app.keys = Keymap::new(None, &cfg).0);
+    let (root, a) = with_notes("session-names");
+    drop(a);
+    let mut a = common::app_with_keys(&root, "[global]\nsession_0 = \"alt-1\"\nsession_1 = \"alt-2\"\nsession_2 = \"alt-3\"\nsession_3 = \"alt-4\"\nsession_4 = \"alt-5\"\nterminal = \"alt-0\"\n");
     a.open_panel();
     let screen = draw(&mut a, 160, 30).join("\n");
     for s in [" 0 ", " 2 ", " 4 ", "[>]"] {

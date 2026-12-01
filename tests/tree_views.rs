@@ -91,7 +91,7 @@ async fn the_worktree_letters_need_a_worktree() {
     let mut a = app(&root);
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
     assert_eq!(strip(&mut a).iter().map(|(c, _, _)| *c).collect::<String>(), "DTW∆N", "session 0");
-    a.arrange(|app| app.state.session = 1);
+    a.switch_session(1);
     a.scan_tree();
     assert_eq!(strip(&mut a).iter().map(|(c, _, _)| *c).collect::<String>(), "DTN", "session 1 without .worktrees/1");
     let _ = std::fs::remove_dir_all(&root);

@@ -58,6 +58,14 @@ pub fn saved(root: &Path, change: impl FnOnce(&mut zendo::setup::state::State)) 
     std::fs::write(dir.join("db.json"), state.text()).unwrap();
 }
 
+/// The app of `root` whose config names the keymap file with `keys`, as a start reads it.
+pub fn app_with_keys(root: &Path, keys: &str) -> App {
+    let (keymap, config_file) = (root.join("keymap.toml"), root.join("zendo-config.toml"));
+    std::fs::write(&keymap, keys).unwrap();
+    std::fs::write(&config_file, format!("keymap = \"{}\"\n", keymap.display())).unwrap();
+    App::new(config(root)).unwrap()
+}
+
 pub fn app(root: &Path) -> App {
     App::new(config(root)).unwrap()
 }
