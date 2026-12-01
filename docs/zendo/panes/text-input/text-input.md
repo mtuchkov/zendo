@@ -12,7 +12,7 @@ children:
   - "undo.md"
   - "undo-documents.md"
 level: "the kinds of text input and the keys that every input has"
-note: "Written from the requests of the user on 2026-11-17 and 2026-11-18; approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/text_input.rs pass."
+note: "Written from the requests of the user on 2026-11-17 and 2026-11-18; approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/text_input.rs pass. On 2026-12-01 the text of TEXT-4 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Text input
@@ -53,7 +53,7 @@ are in [Formatting](text-formatting.md); `//` and the date selector are in
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
 | TEXT-3  | Event      | When the user pastes into a one-line text field, the system shall put the text in at the cursor and make each new line a space. | Design |
-| TEXT-4  | Event      | When the user presses `ctrl-x` with a selection in the chat input, the system shall cut the selection to the clipboard. | User, 2026-11-17 |
+| TEXT-4  | Event      | When the user runs the action `chat.cut` with a selection in the chat input, the system shall cut the selection to the clipboard. | User, 2026-11-17 |
 | TEXT-11 | Ubiquitous | The system shall take the keys of the text fields from `[textbox]` of the keymap, and show them in the help of the global keys and of the tree. | Design |
 
 Tests that verify detailed requirements: the tests of `src/text/field_tests.rs` (TEXT-1, TEXT-2,

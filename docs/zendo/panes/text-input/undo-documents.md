@@ -6,7 +6,7 @@ date: "2026-11-18"
 parent: "text-input.md"
 prev: "undo.md"
 level: "undo in documents: the saves in the loglet, .zendo/db.log.json, and the changes of the file from outside zendo"
-note: "Written from the requests of the user on 2026-11-18; revision 2: the change is appended to the loglet, and the unsaved text stays out of it; revision 3 took the documents part of undo.md. Approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/undo.rs pass."
+note: "Written from the requests of the user on 2026-11-18; revision 2: the change is appended to the loglet, and the unsaved text stays out of it; revision 3 took the documents part of undo.md. Approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/undo.rs pass. On 2026-12-01 the text of UNDO-12 and 17 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Undo in documents
@@ -39,7 +39,7 @@ the change. When the next undo takes back an external operation, zendo asks firs
 | UNDO-4 | Ubiquitous | The system shall keep the loglet of each document in `.zendo/db.log.json`, so that undo works after the document opens again and after a restart. | User, 2026-11-18 |
 | UNDO-16 | Ubiquitous | The system shall record in the loglet of a document only the text that it saved, one operation for each save, and keep the text that is not saved out of the loglet. | User, 2026-11-18 |
 | UNDO-6 | Event      | When the file of a document changes outside zendo, the system shall record the change as one external operation of the loglet when it sees the change. | User, 2026-11-18 |
-| UNDO-12 | Event     | When the user presses `ctrl-z` and the next undo takes back an external operation, the system shall ask the user whether to undo the external change before it changes the text. | User, 2026-11-18 |
+| UNDO-12 | Event     | When the user runs the action `write.undo` and the next undo takes back an external operation, the system shall ask the user whether to undo the external change before it changes the text. | User, 2026-11-18 |
 
 ### Acceptance tests
 
@@ -71,7 +71,7 @@ the change. When the next undo takes back an external operation, zendo asks firs
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
 | UNDO-11 | Unwanted   | If the loglet of a document does not fit the text of the document, then the system shall start a new loglet for it and keep the text. | Design |
-| UNDO-17 | Event      | When the user presses `ctrl-z` or `ctrl-y` in a document, the system shall save the text first, and write the text after the undo or redo to the file at once. | Design |
+| UNDO-17 | Event      | When the user runs the action `write.undo` or `write.redo`, the system shall save the text first, and write the text after the undo or redo to the file at once. | Design |
 | UNDO-13 | Event      | When the file changes outside zendo while the editor has text that is not saved, the system shall keep that text out of the loglet, move it and the cursor over the external change with OT, and write it with the next save. | User, 2026-11-18 |
 | UNDO-14 | Event      | When the user answers `n` to the question of UNDO-12, the system shall keep the external change, move the earlier operations over it, and undo the change of the user before it; on `esc`, the system shall not change the text. | Design |
 | UNDO-15 | Event      | When a document opens in write mode, when the terminal gets the focus in write mode, and before each save, the system shall look at its file for a change from outside. | User, 2026-11-18 |

@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "write.md"
 next: "notes-list.md"
 level: "say it here: the agent turns an idea into text at a place in the note"
-note: "Draft. Not reviewed by the user."
+note: "Draft. Not reviewed by the user. On 2026-12-01 the text of NOTE-25 and 26 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Say it here
@@ -30,8 +30,8 @@ every edit (see [Claude](claude.md)). The note pane is in [Notes](notes.md).
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| NOTE-25 | Event      | When the user presses `ctrl-shift-s` or `alt-s` in read mode or write mode, the system shall show an arrow left of the line of the cursor, start the chat input with the chip `write here :<line>`, and send the line and the column of the cursor, the paragraph above and the paragraph below with the question. | User, 2026-11-12 |
-| NOTE-26 | Event      | When the user presses `ctrl-shift-s` or `alt-s` with a selection, the system shall start the chat input with the chip `rewrite this :<line>`, and send the selection and the paragraphs around it. | User, 2026-11-12 |
+| NOTE-25 | Event      | When the user runs the action `read.say` or `write.say`, the system shall show an arrow left of the line of the cursor, start the chat input with the chip `write here :<line>`, and send the line and the column of the cursor, the paragraph above and the paragraph below with the question. | User, 2026-11-12 |
+| NOTE-26 | Event      | When the user runs the action `read.say` or `write.say` with a selection, the system shall start the chat input with the chip `rewrite this :<line>`, and send the selection and the paragraphs around it. | User, 2026-11-12 |
 | NOTE-33 | Event      | When the user sends the chip of say here without more text, the system shall send a default question: write what fits there, or write the selection again clearer and shorter. | User, 2026-11-12 |
 | NOTE-27 | Event      | When the answer ends, or the user presses `esc` in the chat or in the note, the system shall remove the arrow. | User, 2026-11-12 |
 

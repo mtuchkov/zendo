@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "say.md"
 next: "note-to-spec.md"
 level: "notes: titles, tags and links, the notes list, search"
-note: "Draft, split from notes.md. Not reviewed by the user. 2026-11-18: the notes list moves into the tree as the Notes view (files-view-column.md); NOTE-15 retired."
+note: "Draft, split from notes.md. Not reviewed by the user. 2026-11-18: the notes list moves into the tree as the Notes view (files-view-column.md); NOTE-15 retired. On 2026-12-01 the text of NOTE-24 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Notes list and search
@@ -33,7 +33,7 @@ finds a tag, and one that starts with `?` asks the agent about all notes.
 | NOTE-13 | Event      | When the search starts with `#`, the system shall find the notes with that tag.                                                     | Design           |
 | NOTE-14 | Event      | When the search starts with `?`, the system shall ask Claude the question about all notes.                                          | Design           |
 | NOTE-15 | —          | Retired on 2026-11-18: the Notes view has no rename to the title (FILES-69).                                                          | User, 2026-11-18 |
-| NOTE-24 | Event      | When the user presses `f2` or `delete` on a note in the Notes view of the tree, the system shall rename or delete the file as in the file tree. | User, 2026-11-12 |
+| NOTE-24 | Event      | When the user runs the action `tree.rename` or `tree.delete` on a note in the Notes view of the tree, the system shall rename or delete the file as in the file tree. | User, 2026-11-12 |
 
 Tests that verify detailed requirements: `title_and_tags` (NOTE-10), `slug_is_short_and_clean`
 (NOTE-7), `a_missing_notes_folder_is_not_created_on_load` (NOTE-8),

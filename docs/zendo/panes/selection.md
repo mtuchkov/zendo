@@ -5,7 +5,7 @@ date: "2026-11-14"
 parent: "panes.md"
 next: "transcript-selection.md"
 level: "how the user selects and copies text in the panes: the mouse, tables, the selection keys"
-note: "Draft, split from panes.md on 2026-11-14; no requirement changed. PANES-34 to PANES-45 are drafts. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "Draft, split from panes.md on 2026-11-14; no requirement changed. PANES-34 to PANES-45 are drafts. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the text of PANES-37 and 38 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Text selection
@@ -63,8 +63,8 @@ and `x` cuts; the keys are in `[selection]` of the [keymap](keymap.md).
 | PANES-43 | State      | While the user holds Ctrl or Shift during a drag of the mouse, the system shall select whole lines, also in a table. | User, 2026-11-13 |
 | PANES-44 | Event      | When the user releases the mouse button with Alt held during the drag, the system shall put the selection into the chat input as a chip with its file and lines, move the focus to the chat input, and leave the clipboard as it is. | User, 2026-11-13 |
 | PANES-45 | State      | While the user drags the mouse to select, the system shall show `MOUSE SELECTION` in the badge of the status bar, and the hints of the release, Alt, Ctrl and the cancel. | User, 2026-11-13 |
-| PANES-37 | State      | While text is selected in the note in write mode or in the chat input, the system shall copy the selection when the user presses `c`, and cut it when the user presses `x`, before the other keys of the pane. | User, 2026-11-13 |
-| PANES-38 | Unwanted   | If no text is selected, then the system shall type `c` and `x` as text. | User, 2026-11-13 |
+| PANES-37 | State      | While text is selected in the note in write mode or in the chat input, the system shall copy the selection when the user runs the action `selection.copy`, and cut it when the user runs `selection.cut`, before the other keys of the pane. | User, 2026-11-13 |
+| PANES-38 | Unwanted   | If no text is selected, then the system shall type the keys of the actions `selection.copy` and `selection.cut` as text. | User, 2026-11-13 |
 | PANES-39 | Ubiquitous | The system shall take the keys of PANES-37 from `[selection]` of the keymap, and show them in the help of write mode and of the chat as a section of their own. | User, 2026-11-13 |
 
 Tests that verify detailed requirements: the tests of `src/text/boxtable_tests.rs` (PANES-34,

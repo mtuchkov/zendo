@@ -6,7 +6,7 @@ date: "2026-11-18"
 parent: "text-input.md"
 next: "date-selector.md"
 level: "how a rich editor formats markdown as the user types: marks, lists, quotes, tasks, code blocks"
-note: "Written from the requests of the user on 2026-11-17 and 2026-11-18; approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/text_input.rs pass."
+note: "Written from the requests of the user on 2026-11-17 and 2026-11-18; approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/text_input.rs pass. On 2026-12-01 the text of TEXT-10 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Formatting
@@ -70,7 +70,7 @@ everywhere; `ctrl-j` and `shift-enter` make a new line.
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
 | TEXT-6  | Event      | When the user types `` ` `` on a selection of more than one line, the system shall put fences around its lines; when the lines start and end with fences, the system shall take them away. | User, 2026-11-17 |
-| TEXT-10 | State      | While the cursor of the chat input is in a code block, or at the end of the fence that opens one, the system shall make a new line when the user presses `enter`, and send when the user presses `alt-enter` or `ctrl-enter`. | User, 2026-11-17 |
+| TEXT-10 | State      | While the cursor of the chat input is in a code block, or at the end of the fence that opens one, the system shall make a new line when the user runs the action `chat.send`, and send when the user runs `chat.send_now`. | User, 2026-11-17 |
 | TEXT-12 | Event      | When the user presses Enter on a quote line, the system shall start the next line with `>`; on an empty quote line, the system shall end the quote. | User, 2026-11-17 |
 
 Tests that verify detailed requirements: the tests of `src/text/editor/list_tests.rs` (TEXT-8,
