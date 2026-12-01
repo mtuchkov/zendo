@@ -62,10 +62,10 @@ fn board_state(app: &App, n: usize) -> &'static str {
 /// it tells (BOARD-2, BOARD-10, BOARD-21, BOARD-37).
 pub(crate) fn board_said(app: &mut App, out: BoardOut) {
     match out {
-        BoardOut::Won { session, msgs } => app.board_send(session, &msgs),
-        BoardOut::Held(r) => app.board_held(r),
-        BoardOut::Watched { session, msg } => app.board_show_watched(session, &msg),
-        BoardOut::Ask { request, msg } => app.board_ask(request, &msg),
+        BoardOut::Won { session, msgs } => crate::app::board_deliver::board_send(app, session, &msgs),
+        BoardOut::Held(r) => crate::app::board_deliver::board_held(app, r),
+        BoardOut::Watched { session, msg } => crate::app::board_deliver::board_show_watched(app, session, &msg),
+        BoardOut::Ask { request, msg } => crate::app::board_deliver::board_ask(app, request, &msg),
         BoardOut::Command(cmd) => app.out.push(cmd),
         BoardOut::Context(_) | BoardOut::Replied => {}
     }

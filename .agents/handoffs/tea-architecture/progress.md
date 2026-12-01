@@ -1398,3 +1398,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `picker_msg`); `app_methods` 275.
 - 2026-12-02 S12 step 1: the methods of `questions.rs` are free functions (`cancel_question`,
   `on_question`, `question_key`); `app_methods` 272.
+- 2026-12-02 S12 step 1: the methods of `board_deliver.rs` are free functions (`board_ask`,
+  `board_held`, `board_send`, `board_show_watched`); `app_methods` 268.
