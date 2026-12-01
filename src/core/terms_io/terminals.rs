@@ -207,7 +207,7 @@ impl Terminals {
     }
 
     /// The size of a terminal in the chat pane (TERM-40).
-    pub fn resize_pane(&mut self, rows: u16, cols: u16, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn resize_pane(&mut self, rows: u16, cols: u16, asks: &mut Vec<TermCmd>) {
         self.pane_size = (rows.max(2), cols.max(10));
         if let Some(n) = self.in_pane() {
             self.fit(n, self.pane_size, asks);

@@ -86,31 +86,31 @@ impl Writer {
     }
 
     /// Write mode on a new note: an empty title line, no file yet, not saved (FLOAT-17).
-    pub fn start_new(&mut self) {
+    pub(in crate::core::editor) fn start_new(&mut self) {
         self.active_mut().editor = new_note_editor();
         self.active_mut().path = None;
     }
 
     /// Write mode on the text of a file.
-    pub fn start_on(&mut self, text: &str, path: PathBuf) {
+    pub(in crate::core::editor) fn start_on(&mut self, text: &str, path: PathBuf) {
         self.active_mut().editor = document(text);
         self.active_mut().path = Some(path);
     }
 
     /// Write mode starts: the status bar shows no save yet.
-    pub fn not_saved(&mut self) {
+    pub(in crate::core::editor) fn not_saved(&mut self) {
         self.active_mut().saved_at = None;
     }
 
     /// The text is on disk in `path`.
-    pub fn saved(&mut self, path: PathBuf, at: chrono::DateTime<Local>) {
+    pub(in crate::core::editor) fn saved(&mut self, path: PathBuf, at: chrono::DateTime<Local>) {
         self.active_mut().editor.dirty = false;
         self.active_mut().saved_at = Some(at);
         self.active_mut().path = Some(path);
     }
 
     /// The file `old` is `new` now: the document of the editor follows it.
-    pub fn moved(&mut self, old: &Path, new: &Path) {
+    pub(in crate::core::editor) fn moved(&mut self, old: &Path, new: &Path) {
         let float = self.float.iter_mut().flat_map(|float| float.draft.path.iter_mut());
         let paths = self.draft.path.iter_mut().chain(float);
         paths.filter(|path| path.as_path() == old).for_each(|path| *path = new.to_path_buf());
@@ -125,12 +125,12 @@ impl Writer {
         self.active().asks_external
     }
 
-    pub fn set_asks_external(&mut self, on: bool) {
+    pub(in crate::core::editor) fn set_asks_external(&mut self, on: bool) {
         self.active_mut().asks_external = on;
     }
 
     /// A key changed the text now.
-    pub fn touch(&mut self, now: Instant) {
+    pub(in crate::core::editor) fn touch(&mut self, now: Instant) {
         self.active_mut().last_edit = Some(now);
     }
 
@@ -148,10 +148,6 @@ impl Writer {
         self.float.as_ref()
     }
 
-    pub fn float_mut(&mut self) -> Option<&mut Float> {
-        self.float.as_mut()
-    }
-
     pub fn take_float(&mut self) -> Option<Float> {
         self.float.take()
     }
@@ -164,11 +160,11 @@ impl Writer {
         self.say.as_ref()
     }
 
-    pub fn start_say(&mut self, say: Say) {
+    pub(in crate::core::editor) fn start_say(&mut self, say: Say) {
         self.say = Some(say);
     }
 
-    pub fn end_say(&mut self) {
+    pub(in crate::core::editor) fn end_say(&mut self) {
         self.say = None;
     }
 }

@@ -94,7 +94,7 @@ impl Composer {
         &self.chips
     }
 
-    pub fn clear_chips(&mut self) {
+    pub(in crate::core::chat_input) fn clear_chips(&mut self) {
         self.chips.clear();
     }
 
@@ -107,7 +107,7 @@ impl Composer {
 
     /// `up` on the first row: the message before in `history`, the oldest first, with its text
     /// chips and the cursor on the first row. False when there is none (HISTORY-5, HISTORY-7).
-    pub fn recall_back(&mut self, history: &[Sent]) -> bool {
+    pub(in crate::core::chat_input) fn recall_back(&mut self, history: &[Sent]) -> bool {
         let at = self.recall.as_ref().map_or(history.len(), |(i, ..)| *i);
         let Some(i) = at.checked_sub(1).filter(|i| *i < history.len()) else { return false };
         let (_, input, chips) = self.recall.take().unwrap_or_else(|| (0, self.input.clone(), self.chips.clone()));
@@ -118,7 +118,7 @@ impl Composer {
 
     /// `down` on the last row: the next message, with the cursor at its end; after the newest, the
     /// input and the chips from before the first `up` (HISTORY-6). False when no recall is on.
-    pub fn recall_forward(&mut self, history: &[Sent]) -> bool {
+    pub(in crate::core::chat_input) fn recall_forward(&mut self, history: &[Sent]) -> bool {
         let Some((i, input, chips)) = self.recall.take() else { return false };
         let Some(next) = history.get(i + 1) else {
             (self.input, self.chips) = (input, chips);
@@ -146,19 +146,19 @@ impl Composer {
     }
 
     /// Close the suggestions under the input.
-    pub fn close_picks(&mut self) {
+    pub(in crate::core::chat_input) fn close_picks(&mut self) {
         self.at = None;
         self.slash.open = false;
     }
 
     /// Another key came: the next `alt-o` starts with the first terminal again.
-    pub fn drop_pick(&mut self) {
+    pub(in crate::core::chat_input) fn drop_pick(&mut self) {
         self.pick = None;
     }
 
     /// `alt-o` with `n` terminals that have a result: the index of the terminal to take. A second
     /// `alt-o` puts the input back as it was before the first, and takes the next terminal.
-    pub fn next_pick(&mut self, n: usize) -> usize {
+    pub(in crate::core::chat_input) fn next_pick(&mut self, n: usize) -> usize {
         let next = match self.pick.take() {
             Some((i, lines, row, col)) => {
                 (self.input.lines, self.input.row, self.input.col) = (lines, row, col);
@@ -183,23 +183,23 @@ impl Composer {
         self.context = Some(context);
     }
 
-    pub fn drop_context(&mut self) {
+    pub(in crate::core::chat_input) fn drop_context(&mut self) {
         self.context = None;
     }
 
     /// The question that goes when the user writes none, and what the context is about.
-    pub fn set_default(&mut self, question: String, about: &'static str) {
+    pub(in crate::core::chat_input) fn set_default(&mut self, question: String, about: &'static str) {
         (self.default, self.about) = (Some(question), about);
     }
 
     /// The context for the question that goes now; the default question goes away with it.
-    pub fn take_context(&mut self) -> Option<String> {
+    pub(in crate::core::chat_input) fn take_context(&mut self) -> Option<String> {
         self.default = None;
         self.context.take()
     }
 
     /// The files and images for the question that goes now.
-    pub fn take_attach(&mut self) -> Vec<Attachment> {
+    pub(in crate::core::chat_input) fn take_attach(&mut self) -> Vec<Attachment> {
         std::mem::take(&mut self.attach)
     }
 
@@ -209,7 +209,7 @@ impl Composer {
     }
 
     /// The text of the input and the chips that are still in it; the input is empty after it.
-    pub fn take_message(&mut self) -> (String, Vec<Chip>) {
+    pub(in crate::core::chat_input) fn take_message(&mut self) -> (String, Vec<Chip>) {
         self.recall = None;
         let q = self.input.take();
         let chips = std::mem::take(&mut self.chips).into_iter().filter(|c| q.contains(c.label.as_str())).collect();
@@ -220,7 +220,7 @@ impl Composer {
     /// CLAUDE-60), as the transcript shows it and as it goes to the agent. The files of the chips go
     /// to the attachments. Only chips, or nothing, with a context: the default question goes after
     /// the chips.
-    pub fn take_question(&mut self, absent: &std::collections::BTreeSet<PathBuf>) -> Question {
+    pub(in crate::core::chat_input) fn take_question(&mut self, absent: &std::collections::BTreeSet<PathBuf>) -> Question {
         let (q, chips) = self.take_message();
         // The file of a red chip is gone: the label goes without it (CLAUDE-57).
         self.attach = chips.iter().filter_map(|c| c.attach.clone()).filter(|a| !absent.contains(a.path())).collect();

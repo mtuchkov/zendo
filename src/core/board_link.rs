@@ -77,13 +77,13 @@ impl BoardLink {
     }
 
     /// Ask the journal for one more thing with the next command.
-    pub(crate) fn ask(&mut self, ask: BoardAsk) {
+    fn ask(&mut self, ask: BoardAsk) {
         if self.dir.is_some() {
             self.asks.push(ask);
         }
     }
 
-    pub(crate) fn append(&mut self, events: Vec<Event>) {
+    fn append(&mut self, events: Vec<Event>) {
         self.ask(BoardAsk::Append(events));
     }
 
@@ -96,7 +96,7 @@ impl BoardLink {
 
     /// Fold the lines that the runtime read. After a compaction, the state folds the new file
     /// from its start (ADR 0021).
-    pub(crate) fn fold(&mut self, news: &mut BoardNews) {
+    fn fold(&mut self, news: &mut BoardNews) {
         self.busy = false;
         if news.reset {
             self.state = State::default();

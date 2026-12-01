@@ -43,7 +43,7 @@ impl Update {
     }
 
     /// The answer of the check: the newer commit that it found, or none. True when it found one.
-    pub fn found(&mut self, found: Option<String>) -> bool {
+    fn found(&mut self, found: Option<String>) -> bool {
         let newer = found.is_some();
         self.latest = found.or(self.latest.take());
         newer
@@ -54,7 +54,7 @@ impl Update {
     }
 
     /// Upgrade after the quit.
-    pub fn upgrade(&mut self) {
+    fn upgrade(&mut self) {
         self.now = true;
     }
 

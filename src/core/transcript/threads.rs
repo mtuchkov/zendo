@@ -22,7 +22,7 @@ impl Threads {
         self.map.get(key)
     }
 
-    pub fn get_mut(&mut self, key: &str) -> Option<&mut Thread> {
+    pub(in crate::core::transcript) fn get_mut(&mut self, key: &str) -> Option<&mut Thread> {
         self.map.get_mut(key)
     }
 
@@ -31,12 +31,12 @@ impl Threads {
         self.map.entry(key.to_string()).or_default()
     }
 
-    pub fn remove(&mut self, key: &str) -> Option<Thread> {
+    pub(in crate::core::transcript) fn remove(&mut self, key: &str) -> Option<Thread> {
         self.map.remove(key)
     }
 
     /// The thread of `old` gets the key `new`.
-    pub fn rename(&mut self, old: &str, new: String) {
+    pub(in crate::core::transcript) fn rename(&mut self, old: &str, new: String) {
         if let Some(t) = self.map.remove(old) {
             self.map.insert(new, t);
         }
@@ -50,7 +50,7 @@ impl Threads {
         self.map.values()
     }
 
-    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut Thread> {
+    pub(in crate::core::transcript) fn values_mut(&mut self) -> impl Iterator<Item = &mut Thread> {
         self.map.values_mut()
     }
 

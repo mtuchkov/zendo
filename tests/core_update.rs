@@ -118,6 +118,10 @@ struct Changers<'m> {
     in_a_model: bool,
     /// In any `impl` block.
     in_an_impl: bool,
+    /// The file is in the folder of its component: its parent module is in the component.
+    in_folder: bool,
+    /// The name of the component.
+    component: String,
     self_is_a_model: bool,
 }
 
@@ -133,8 +137,23 @@ impl Changers<'_> {
         to_a_model.found
     }
 
+    /// The visibility lets code outside the component reach it: any `pub` but `pub(super)` in
+    /// a file of the folder of the component, whose parent module is the component itself.
+    fn outside(&self, visibility: &syn::Visibility) -> bool {
+        match visibility {
+            syn::Visibility::Inherited => false,
+            syn::Visibility::Restricted(r) if self.in_folder && (r.path.is_ident("super") || r.path.is_ident("self")) => false,
+            // `pub(in crate::core::<component>)`: only the component sees it.
+            syn::Visibility::Restricted(r) => {
+                let path: Vec<String> = r.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+                !(path.len() >= 3 && path[0] == "crate" && path[1] == "core" && path[2] == self.component)
+            }
+            _ => true,
+        }
+    }
+
     fn check(&mut self, visibility: &syn::Visibility, signature: &syn::Signature) {
-        let reachable = self.in_a_trait || !matches!(visibility, syn::Visibility::Inherited);
+        let reachable = self.in_a_trait || self.outside(visibility);
         // The `update` of a model, as a method or as a free function of its component.
         let is_the_update = signature.ident == "update" && (self.in_a_model || !self.in_an_impl);
         if reachable && !is_the_update && self.changes_a_model(signature) {
@@ -172,9 +191,9 @@ impl<'ast> Visit<'ast> for Changers<'_> {
     }
 
     fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
-        let open = item.fields.iter().filter(|field| !matches!(field.vis, syn::Visibility::Inherited));
+        let open: Vec<&syn::Field> = item.fields.iter().filter(|field| self.outside(&field.vis)).collect();
         if self.models.iter().any(|model| item.ident == model) {
-            self.found.extend(open.map(|_| format!("a field of {} that is not private", item.ident)));
+            self.found.extend(open.iter().map(|_| format!("a field of {} that is not private", item.ident)));
         }
     }
 }
@@ -182,11 +201,11 @@ impl<'ast> Visit<'ast> for Changers<'_> {
 #[test]
 fn only_update_changes_the_model() {
     let mut found: Vec<(String, usize)> = Vec::new();
-    for (_, files) in components() {
+    for (component, files) in components() {
         let mut models = Models::default();
         files.iter().for_each(|file| models.visit_file(&parse(file)));
         for file in &files {
-            let mut changers = Changers { models: &models.found, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, self_is_a_model: false };
+            let mut changers = Changers { models: &models.found, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: file.parent() != Some(Path::new("src/core")), component: component.clone(), self_is_a_model: false };
             changers.visit_file(&parse(file));
             if !changers.found.is_empty() {
                 found.push((file.display().to_string(), changers.found.len()));

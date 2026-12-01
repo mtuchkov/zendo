@@ -38,30 +38,30 @@ impl Composer {
         self.view.as_ref()
     }
 
-    pub fn close_view(&mut self) {
+    pub(in crate::core::chat_input) fn close_view(&mut self) {
         self.view = None;
     }
 
     /// The ticket for the file of a chip that the runtime opens now (TICKET-4).
-    pub(crate) fn open_view(&mut self) -> Ticket {
+    pub(in crate::core::chat_input) fn open_view(&mut self) -> Ticket {
         self.opening.start().0
     }
 
     /// The answer for the file of a chip: true when it is for the chip that was opened last
     /// (TICKET-5).
-    pub(crate) fn view_opened(&mut self, ticket: Ticket) -> bool {
+    pub(in crate::core::chat_input) fn view_opened(&mut self, ticket: Ticket) -> bool {
         self.opening.resolve(ticket, ())
     }
 
     /// Scroll the text of the chip window by `by` lines.
-    pub fn scroll_view(&mut self, by: isize) {
+    pub(in crate::core::chat_input) fn scroll_view(&mut self, by: isize) {
         if let Some(v) = &mut self.view {
             v.scroll = v.scroll.saturating_add_signed(by).min(v.lines.len().saturating_sub(1));
         }
     }
 
     /// A click on the chip `label` at `now`: true when it is the second one of a double-click.
-    pub fn double_click(&mut self, label: &str, now: Instant) -> bool {
+    pub(in crate::core::chat_input) fn double_click(&mut self, label: &str, now: Instant) -> bool {
         let double = self.last_click.as_ref().is_some_and(|(l, t)| l == label && now.duration_since(*t) < DOUBLE_CLICK);
         self.last_click = (!double).then(|| (label.to_string(), now));
         double
@@ -72,13 +72,13 @@ impl Composer {
         self.doc_skip.as_ref().is_none_or(|(i, s)| i != id || *s != stamp)
     }
 
-    pub fn toggle_doc(&mut self, id: &str, stamp: u64) {
+    pub(in crate::core::chat_input) fn toggle_doc(&mut self, id: &str, stamp: u64) {
         self.doc_skip = if self.doc_selected(id, stamp) { Some((id.to_string(), stamp)) } else { None };
     }
 
     /// Another document or another text: the choice goes, and the document is selected again
     /// (CLAUDE-56).
-    pub fn sync_doc(&mut self, id: &str, stamp: u64) {
+    pub(in crate::core::chat_input) fn sync_doc(&mut self, id: &str, stamp: u64) {
         if self.doc_selected(id, stamp) {
             self.doc_skip = None;
         }

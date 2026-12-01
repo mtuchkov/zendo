@@ -39,20 +39,13 @@ impl Attention {
     }
 
     /// Start the blink of slot `n`; a blink that runs keeps its start.
-    pub fn start(&mut self, n: usize, now: Instant) {
+    fn start(&mut self, n: usize, now: Instant) {
         if let Some(b) = self.blink.get_mut(n) {
             b.get_or_insert(now);
         }
     }
 
-    /// Let slot `n` blink since `t`.
-    pub fn blink_since(&mut self, n: usize, t: Instant) {
-        if let Some(b) = self.blink.get_mut(n) {
-            *b = Some(t);
-        }
-    }
-
-    pub fn stop(&mut self, n: usize) {
+    fn stop(&mut self, n: usize) {
         if let Some(b) = self.blink.get_mut(n) {
             *b = None;
         }

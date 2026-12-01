@@ -166,7 +166,7 @@ impl Composer {
 
     /// `text` and a chip `label` with `context`, before what the input holds: the context goes only
     /// with that text (SPEC-10).
-    pub fn put_first(&mut self, text: &str, label: &str, context: &str) {
+    pub(in crate::core::chat_input) fn put_first(&mut self, text: &str, label: &str, context: &str) {
         let chip = Chip { label: format!("{OPEN}{label}{CLOSE}"), context: Some(escape(context)), attach: None };
         self.put_back(&format!("{text} {}", super::shown_chip(&chip)));
     }
@@ -193,7 +193,7 @@ impl Composer {
 
     /// A pasted text as a chip at the cursor that starts with the text; the text goes as context
     /// (CLAUDE-42). Its source line names no label: a label has marks (CLAUDE-61).
-    pub fn paste_chip(&mut self, text: &str) -> String {
+    pub(in crate::core::chat_input) fn paste_chip(&mut self, text: &str) -> String {
         let quoted: Vec<String> = text.trim_matches('\n').lines().map(|l| format!("> {l}")).collect();
         self.add_chip(text_label(text), Some(format!("Text that the user pasted:\n{}", quoted.join("\n"))), None, false)
     }
@@ -227,7 +227,7 @@ impl Composer {
     }
 
     /// Left, right, backspace and delete in the chat input: a chip is one unit. True when it was a chip.
-    pub fn chip_key(&mut self, act: crate::keys::ChatAct) -> bool {
+    pub(in crate::core::chat_input) fn chip_key(&mut self, act: crate::keys::ChatAct) -> bool {
         use crate::keys::ChatAct;
         let range = match act {
             ChatAct::Left | ChatAct::Backspace => self.chip_at(true),

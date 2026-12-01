@@ -63,7 +63,7 @@ impl Terminals {
     }
 
     /// The quit decided: the next one asks for the facts again.
-    pub(crate) fn quit_decided(&mut self) {
+    pub(in crate::core::terms_io) fn quit_decided(&mut self) {
         self.told = None;
     }
 

@@ -10,7 +10,7 @@ impl Writer {
         self.float.as_ref().map_or(&self.draft, |float| &float.draft)
     }
 
-    pub(super) fn active_mut(&mut self) -> &mut Draft {
+    pub(in crate::core::editor) fn active_mut(&mut self) -> &mut Draft {
         match &mut self.float {
             Some(float) => &mut float.draft,
             None => &mut self.draft,
@@ -24,7 +24,7 @@ impl Writer {
     }
 
     /// The note pane goes into `mode`.
-    pub fn set_mode(&mut self, mode: Mode) {
+    pub(in crate::core::editor) fn set_mode(&mut self, mode: Mode) {
         self.mode = mode;
     }
 
@@ -57,7 +57,7 @@ impl Writer {
 
     /// The document `path` changed outside the editors: each one that writes it takes the change
     /// as one external operation, with its text that is not saved moved over it (UNDO-13).
-    pub fn external(&mut self, path: &Path, text: &str) {
+    pub(in crate::core::editor) fn external(&mut self, path: &Path, text: &str) {
         for draft in self.holding(path) {
             draft.editor.external(text);
         }
@@ -65,7 +65,7 @@ impl Writer {
 
     /// The write of `path` failed: each editor that writes it keeps its text as not saved
     /// (WRITE-3).
-    pub fn not_written(&mut self, path: &Path) {
+    pub(in crate::core::editor) fn not_written(&mut self, path: &Path) {
         self.holding(path).for_each(|draft| draft.editor.dirty = true);
     }
 }
