@@ -198,7 +198,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
         }
         return super::modes::key_theme(app, k);
     }
-    if app.composer().at().is_some() && app.key_pane() == Pane::Chat && app.key_at(k) {
+    if app.composer().at().is_some() && app.key_pane() == Pane::Chat && crate::app::at_keys::key_at(app, k) {
         return;
     }
     let (chat, take) = (app.keys.get_or_plain(&k, |a: &crate::keys::ChatAct| matches!(a, crate::keys::ChatAct::Up | crate::keys::ChatAct::Down)), app.keys.get(&k) == Some(GlobalAct::NextPane));

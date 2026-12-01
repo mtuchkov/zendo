@@ -43,7 +43,7 @@ pub(crate) fn key_panel(app: &mut App, k: KeyEvent, act: Option<ChatAct>) {
         },
         Some(a) => chat_input_msg(app, input_act(app, a)),
     }
-    app.update_at();
+    crate::app::at_keys::update_at(app);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::UpdateSlash });
 }
 
@@ -92,7 +92,7 @@ fn chat_input_msg(app: &mut App, msg: crate::core::chat_input::Msg) {
                 app.held.hold(app.now.instant);
                 app.out.push(Cmd::ReadClipboard { into: PasteInto::Chat });
             }
-            Out::Templates => app.pick_template(),
+            Out::Templates => crate::app::at_keys::pick_template(app),
             Out::Copy(text) => app.pointer.copy(text),
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
             Out::Send if app.agent.cli.running(app.state.session.min(SESSIONS - 1)) => send_to_claude_code(app),

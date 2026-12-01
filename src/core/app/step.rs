@@ -46,7 +46,7 @@ pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
 pub fn take_out(app: &mut App) -> Vec<Cmd> {
     app.clip_out();
     app.look_for_new_paths();
-    app.ask_folders();
+    crate::app::at_keys::ask_folders(app);
     app.ask_delta_head();
     app.out.append(&mut app.docs.files.asks);
     app.out.append(&mut app.agent.link.take_out());
@@ -98,7 +98,7 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::HeadRead { ticket, rel, text })),
         Msg::WasRead { why: Why::Step { place, line }, text } => crate::app::steps::step_read(app, place, line, text.is_some()),
         Msg::WorktreeDiff { wt, diff } => app.worktree_diff(wt, diff),
-        Msg::FilesListed { session, files } => app.files_listed(session, files),
+        Msg::FilesListed { session, files } => crate::app::at_keys::files_listed(app, session, files),
         Msg::FoldersListed { parent, names } => app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Folders { parent, names })),
         Msg::ChipOpened { session, ticket, label, opened } => app.chip_msg(session, crate::core::chip_window::Msg::Opened { ticket, label, opened }),
         Msg::RecapInput { auto, input } => crate::agent::work::recap_input(app, auto, input.map(|input| *input)),
