@@ -1276,3 +1276,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   messages: `FilesMsg { NextLook, Watch, Seen, HasText, WhenOpen, TakePlace }`, `Effect { Look,
   Watched, Seen, Place }`; the editor takes `NotWritten`. The helpers that read the outs
   (`files`, `writes`, `look_number`) are in `src/core/app/docs_calls.rs`.
+- 2026-12-02 S11: the acceptance test `a_component_runs_alone` (COMP-1, COMP-4) is written
+  (files_state_tests.rs: the library alone, the delete and its confirmation by `FilesMsg`);
+  components.md says so (a reference-only edit). Both S11 acceptance tests exist now.

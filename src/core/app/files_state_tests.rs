@@ -362,3 +362,20 @@ fn the_tree_follows_the_open_document() {
     assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/a.md")), "the worktree file at its place in the repository");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// COMP-1, COMP-4: the library runs alone: with two files, the messages of the delete of one file
+// and of its confirmation give the delete command, and the model shows the question gone and the
+// file still there until the answer of the runtime.
+#[test]
+fn a_component_runs_alone() {
+    let (root, mut f) = repo("alone");
+    let path = root.join("docs/a.md");
+    let act = crate::app::TreeAct::File(Some("docs/a.md".into()), 'd');
+    assert!(f.update(crate::app::FilesMsg::Tree { act, works: false }).is_empty(), "the question opens");
+    assert_eq!(f.prompt(), Some(&FilePrompt::Delete("docs/a.md".into())));
+    let yes = key(KeyCode::Char('y'));
+    let out = f.update(crate::app::FilesMsg::Prompt { key: yes, act: action_of::<crate::keys::QuestionAct>(yes), root: root.clone() });
+    assert_eq!(out, [Effect::Do(FileOp::Delete { path: path.clone() })]);
+    assert!(f.prompt().is_none() && f.notes().iter().any(|n| n.path == path), "the delete runs: the runtime does it");
+    let _ = std::fs::remove_dir_all(&root);
+}
