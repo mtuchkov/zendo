@@ -3,6 +3,7 @@
 //! error costs only its own setting.
 
 use super::UserConfig;
+use super::merge::{Lists, Path, header_keys, merge, row_of};
 use std::collections::{HashMap, HashSet};
 
 /// A line of the config with an error (CMD-18).
@@ -73,10 +74,10 @@ struct Reader {
     at: HashMap<String, usize>,
     /// The number of lines of the setting that starts at each line of the file.
     sizes: Vec<usize>,
-    /// The lists of tables that headers as `[[trusted_dirs]]` made so far.
-    rows: HashSet<String>,
-    /// The name of the header of the block that the reader reads.
-    header: Option<String>,
+    /// The keys of the lists of tables that headers as `[[trusted_dirs]]` made so far.
+    rows: HashSet<Vec<String>>,
+    /// The keys of the header of the block that the reader reads.
+    header: Option<Vec<String>>,
 }
 
 /// The header line `line` starts a table of a list, as `[[trusted_dirs]]`.
@@ -95,20 +96,21 @@ impl Reader {
     fn take(&mut self, t: toml::Table, line: usize) {
         let mut twice = Vec::new();
         let Reader { all, rows, header, .. } = self;
-        merge(all, t, "", &mut twice, &Lists { rows, header: header.as_deref() });
+        merge(all, t, &Path::default(), &mut twice, &Lists { rows, header: header.as_deref() });
         if !twice.is_empty() {
             self.problem(line, format!("{} set twice; zendo uses the last", twice.join(", ")));
         }
     }
 
     fn block(&mut self, lines: &[&str], b: &Block) {
-        self.header = b.name.clone();
+        // The keys of the header as TOML reads them; a header that does not read has none.
+        self.header = b.name.as_ref().and_then(|_| header_keys(lines[b.start]));
         match lines[b.start..b.end].join("\n").parse::<toml::Table>() {
             Ok(t) => self.take(t, b.start + 1),
             Err(_) => self.settings(lines, b),
         }
-        if let Some(name) = b.name.clone().filter(|_| row_header(lines[b.start])) {
-            self.rows.insert(name);
+        if let Some(keys) = self.header.clone().filter(|_| row_header(lines[b.start])) {
+            self.rows.insert(keys);
         }
     }
 
@@ -141,7 +143,8 @@ impl Reader {
     fn add_to_row(&mut self, all: &mut toml::Table, t: &mut toml::Table, line: usize, name: &str) {
         let mut twice = Vec::new();
         if let (Some(row), Some(new)) = (row_of(all), row_of(t)) {
-            merge(row, std::mem::take(new), name, &mut twice, &Lists { rows: &HashSet::new(), header: None });
+            let path = Path { name: name.to_string(), keys: Vec::new() };
+            merge(row, std::mem::take(new), &path, &mut twice, &Lists { rows: &HashSet::new(), header: None });
         }
         if !twice.is_empty() {
             self.problem(line, format!("{} set twice; zendo uses the last", twice.join(", ")));
@@ -213,52 +216,6 @@ impl Reader {
         }
         for b in bad {
             self.problem(line, b);
-        }
-    }
-}
-
-/// The table of the list in `t`, a table read from a header `[[name]]` and its settings.
-fn row_of(t: &mut toml::Table) -> Option<&mut toml::Table> {
-    match t.iter_mut().next()?.1 {
-        toml::Value::Array(list) => list.first_mut()?.as_table_mut(),
-        toml::Value::Table(inner) => row_of(inner),
-        _ => None,
-    }
-}
-
-/// The lists of tables that headers made, and the name of the header of the block of the settings
-/// that the reader puts in.
-struct Lists<'a> {
-    rows: &'a HashSet<String>,
-    header: Option<&'a str>,
-}
-
-/// Put the settings of `from` into `into`: the tables of one setting, as `[keys.read]` and
-/// `[keys.write]`, go together; a value that was there already goes into `twice`.
-fn merge(into: &mut toml::Table, from: toml::Table, path: &str, twice: &mut Vec<String>, lists: &Lists) {
-    for (k, v) in from {
-        let name = if path.is_empty() { k.clone() } else { format!("{path}.{k}") };
-        if let (Some(toml::Value::Table(a)), toml::Value::Table(b)) = (into.get_mut(&k), &v) {
-            merge(a, b.clone(), &name, twice, lists);
-            continue;
-        }
-        // Only a list that headers as `[[trusted_dirs]]` made takes more: a header under it, as
-        // `[trusted_dirs.meta]` or `[[trusted_dirs.more]]`, puts its table into the last table of the
-        // list, and another header of the list puts a table at its end, as TOML reads them.
-        let made = lists.rows.contains(&name);
-        let under = made && lists.header.is_some_and(|h| h.starts_with(&format!("{name}.")));
-        if let (true, Some(toml::Value::Array(a)), toml::Value::Table(b)) = (under, into.get_mut(&k), &v)
-            && let Some(toml::Value::Table(last)) = a.last_mut()
-        {
-            merge(last, b.clone(), &name, twice, lists);
-            continue;
-        }
-        if let (true, Some(toml::Value::Array(a)), toml::Value::Array(b)) = (made && !under, into.get_mut(&k), &v) {
-            a.extend(b.clone());
-            continue;
-        }
-        if into.insert(k, v).is_some() {
-            twice.push(name);
         }
     }
 }
