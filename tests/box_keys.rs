@@ -39,7 +39,7 @@ fn press(a: &mut App, code: KeyCode, m: KeyModifiers) {
 #[test]
 fn the_theme_list_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-theme");
-    a.picker_msg(zendo::core::picker::Msg::Open);
+    zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Open);
     let first = a.picker.index;
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
     assert_eq!(a.picker.index, first, "j is not the key any more");
@@ -47,7 +47,7 @@ fn the_theme_list_takes_its_keys_from_the_keymap() {
     assert_ne!(a.picker.index, first);
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     assert_eq!((a.picker.open, a.picker.index), (false, first), "esc is fixed");
-    a.picker_msg(zendo::core::picker::Msg::Open);
+    zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Open);
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
     assert!(!a.picker.open);

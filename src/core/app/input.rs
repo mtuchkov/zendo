@@ -226,7 +226,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
     match pane {
         Pane::Chat => crate::app::chat_keys::key_panel(app, k, keys.get(&k)),
         Pane::Transcript => crate::app::transcript_keys::key_transcript(app, keys.get(&k)),
-        Pane::Delta => app.key_delta(keys.get(&k)),
+        Pane::Delta => crate::app::modes::key_delta(app, keys.get(&k)),
         Pane::Tree => app.key_tree(keys.get(&k)),
         Pane::Write => app.key_write(k, keys.get(&k)),
         _ => app.key_read(keys.get(&k)),

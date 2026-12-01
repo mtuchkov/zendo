@@ -277,6 +277,6 @@ impl App {
         self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Top));
         crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
         // A file that opens closes the theme picker; the theme that shows stays, not saved.
-        self.picker_msg(crate::core::picker::Msg::Close);
+        crate::app::modes::picker_msg(self, crate::core::picker::Msg::Close);
     }
 }

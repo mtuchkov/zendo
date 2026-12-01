@@ -42,7 +42,7 @@ mod held;
 mod file_prompt;
 pub(crate) mod info;
 mod input;
-mod modes;
+pub mod modes;
 mod mouse;
 pub(crate) mod music;
 mod fresh;

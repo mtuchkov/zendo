@@ -31,7 +31,7 @@ impl App {
         // The chat takes the screen: the theme picker closes, its theme stays (PANES-15); behind
         // a float the screen stays as it is.
         if self.docs.writer.float().is_none() {
-            self.picker_msg(crate::core::picker::Msg::Close);
+            crate::app::modes::picker_msg(self, crate::core::picker::Msg::Close);
         }
         crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
         self.focus = Focus::Claude;

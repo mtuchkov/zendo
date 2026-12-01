@@ -1394,3 +1394,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `open_float`); `app_methods` 281.
 - 2026-12-02 S12 step 1: the methods of `key_hints.rs` are free functions (`hints_answer`,
   `hints_ask`, `hints_open`); `app_methods` 278.
+- 2026-12-02 S12 step 1: the methods of `modes.rs` are free functions (`key_delta`, `open_notes`,
+  `picker_msg`); `app_methods` 275.

@@ -10,51 +10,49 @@ pub enum Mode {
     Write,
 }
 
-impl App {
-    pub(crate) fn key_delta(&mut self, act: Option<DeltaAct>) {
-        let page = self.view_height().saturating_sub(3).max(1);
-        match act {
-            Some(DeltaAct::Close) => {
-                self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Close));
-                self.focus = Focus::Note;
-            }
-            Some(DeltaAct::Base) => self.switch_base(),
-            Some(DeltaAct::Ask) => self.ask_about_delta(),
-            Some(DeltaAct::Recap) => crate::agent::work::recap::recap_now(self),
-            Some(DeltaAct::Write) if self.docs.writer.mode() == Mode::Read => self.start_write(false),
-            Some(DeltaAct::Down) => self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: false, n: 1 })),
-            Some(DeltaAct::Up) => self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: true, n: 1 })),
-            Some(DeltaAct::PageDown) => self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: false, n: page })),
-            Some(DeltaAct::PageUp) => self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: true, n: page })),
-            Some(DeltaAct::Top) => self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Top)),
-            Some(DeltaAct::Bottom) => self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Bottom)),
-            _ => return,
+pub(crate) fn key_delta(app: &mut App, act: Option<DeltaAct>) {
+    let page = app.view_height().saturating_sub(3).max(1);
+    match act {
+        Some(DeltaAct::Close) => {
+            app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Close));
+            app.focus = Focus::Note;
         }
-        if matches!(act, Some(DeltaAct::Down | DeltaAct::Up | DeltaAct::PageDown | DeltaAct::PageUp)) {
-            self.interact(1);
-        }
+        Some(DeltaAct::Base) => app.switch_base(),
+        Some(DeltaAct::Ask) => app.ask_about_delta(),
+        Some(DeltaAct::Recap) => crate::agent::work::recap::recap_now(app),
+        Some(DeltaAct::Write) if app.docs.writer.mode() == Mode::Read => app.start_write(false),
+        Some(DeltaAct::Down) => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: false, n: 1 })),
+        Some(DeltaAct::Up) => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: true, n: 1 })),
+        Some(DeltaAct::PageDown) => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: false, n: page })),
+        Some(DeltaAct::PageUp) => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: true, n: page })),
+        Some(DeltaAct::Top) => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Top)),
+        Some(DeltaAct::Bottom) => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Bottom)),
+        _ => return,
     }
-
-    /// `o`: the tree in the Notes view, with the focus in it (FILES-76).
-    pub fn open_notes(&mut self) {
-        if !self.state.tree {
-            self.toggle_tree();
-        }
-        self.show_tree_view(crate::docs::tree::View::Notes);
-        self.focus = Focus::Tree;
+    if matches!(act, Some(DeltaAct::Down | DeltaAct::Up | DeltaAct::PageDown | DeltaAct::PageUp)) {
+        app.interact(1);
     }
+}
 
-    /// A message of the theme picker: the parent looks at the fonts when it opens, and saves the
-    /// theme that the user keeps (COMP-3).
-    pub fn picker_msg(&mut self, msg: crate::core::picker::Msg) {
-        use crate::core::picker::Out;
-        for out in self.picker.update(msg) {
-            match out {
-                Out::Opened => self.look_at_fonts(),
-                Out::Keep(name) => {
-                    self.state.theme = name.to_string();
-                    crate::app::cmd::save_state(self);
-                }
+/// `o`: the tree in the Notes view, with the focus in it (FILES-76).
+pub fn open_notes(app: &mut App) {
+    if !app.state.tree {
+        app.toggle_tree();
+    }
+    app.show_tree_view(crate::docs::tree::View::Notes);
+    app.focus = Focus::Tree;
+}
+
+/// A message of the theme picker: the parent looks at the fonts when it opens, and saves the
+/// theme that the user keeps (COMP-3).
+pub fn picker_msg(app: &mut App, msg: crate::core::picker::Msg) {
+    use crate::core::picker::Out;
+    for out in app.picker.update(msg) {
+        match out {
+            Out::Opened => app.look_at_fonts(),
+            Out::Keep(name) => {
+                app.state.theme = name.to_string();
+                crate::app::cmd::save_state(app);
             }
         }
     }
@@ -75,7 +73,7 @@ pub(crate) fn key_theme(app: &mut App, k: KeyEvent) {
         (KeyCode::Esc, _) | (_, Some(ThemeAct::Cancel)) => Picker::Cancel,
         _ => return,
     };
-    app.picker_msg(msg);
+    picker_msg(app, msg);
 }
 
 

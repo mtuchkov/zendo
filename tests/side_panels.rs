@@ -66,7 +66,7 @@ async fn a_narrow_screen_shows_the_side_panel_that_opened_last() {
 async fn the_theme_picker_is_a_side_panel() {
     let (root, mut a) = opened("side-theme", 150);
     a.open_panel();
-    a.picker_msg(zendo::core::picker::Msg::Open);
+    zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Open);
     a.settle();
     let (panes, themes) = screen(&mut a);
     assert_eq!(panes, [Focus::Note], "the chat gives its place");

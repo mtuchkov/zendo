@@ -17,7 +17,7 @@ impl App {
         }
         self.ensure_agent();
         if self.docs.writer.mode() != Mode::Write { self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read))) }
-        if self.docs.writer.float().is_none() { self.picker_msg(crate::core::picker::Msg::Close) } // the chat takes the screen (PANES-15)
+        if self.docs.writer.float().is_none() { crate::app::modes::picker_msg(self, crate::core::picker::Msg::Close) } // the chat takes the screen (PANES-15)
         crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
         // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
         if self.docs.writer.float().is_none() {

@@ -101,7 +101,7 @@ fn the_screen_without_notes_names_its_keys() {
     assert!(s.contains("Press N to write the first one"), "{s}");
     assert!(s.contains("Press C to talk to Claude, f12 for keys."), "{s}");
     assert!(!s.contains("alt-?"), "{s}");
-    a.open_notes();
+    zendo::app::modes::open_notes(&mut a);
     let s = screen(&mut a);
     assert!(s.contains("No notes yet. Press N."), "the Notes view of the tree: {s}");
     let _ = std::fs::remove_dir_all(&root);

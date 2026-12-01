@@ -109,7 +109,7 @@ fn places() -> Vec<Place> {
         ("a file question", |a, _| a.docs.files.ask(zendo::app::FilePrompt::Rename(A.into(), Default::default()))),
         ("the theme picker", |a, root| {
             a.open_file(root.join(A));
-            a.picker_msg(zendo::core::picker::Msg::Open);
+            zendo::app::modes::picker_msg(a, zendo::core::picker::Msg::Open);
         }),
     ]
 }
@@ -240,14 +240,14 @@ async fn the_chat_closes_the_theme_picker() {
     let root = repo("active-panel-picker-chat", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.picker_msg(zendo::core::picker::Msg::Open);
-    a.picker_msg(zendo::core::picker::Msg::Next);
+    zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Open);
+    zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Next);
     let shown = a.theme().name;
     press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
     assert!(!a.picker.open, "the chat closed the picker");
     assert_eq!(a.theme().name, shown, "the preview stays on the screen");
     // From the float the chat opens behind it, and the picker behind the float stays.
-    a.picker_msg(zendo::core::picker::Msg::Open);
+    zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Open);
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
     a.open_panel();
     assert!(a.picker.open, "the picker behind the float stays");
@@ -262,8 +262,8 @@ async fn a_file_closes_the_theme_picker_and_keeps_the_preview() {
     let root = repo("active-panel-picker-file", &[(A, "# A\n\nfirst line\n"), (b, "# B\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.picker_msg(zendo::core::picker::Msg::Open);
-    a.picker_msg(zendo::core::picker::Msg::Next);
+    zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Open);
+    zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Next);
     let shown = a.theme().name;
     a.open_file(root.join(b));
     assert_eq!((a.picker.open, a.theme().name), (false, shown));
@@ -277,7 +277,7 @@ async fn the_note_behind_the_theme_picker_takes_no_click() {
     let root = repo("active-panel-picker-click", &[(A, "# A\n\nfirst line\n\nsecond line\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.picker_msg(zendo::core::picker::Msg::Open);
+    zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Open);
     draw(&mut a, 140, 30);
     let before = a.docs.writer.view().cursor();
     for kind in [ratatui::crossterm::event::MouseEventKind::Down(ratatui::crossterm::event::MouseButton::Left), ratatui::crossterm::event::MouseEventKind::Up(ratatui::crossterm::event::MouseButton::Left)] {

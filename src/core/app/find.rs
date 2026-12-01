@@ -197,7 +197,7 @@ fn find_enter(app: &mut App) {
         }
         app.close_find();
         app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
-        app.picker_msg(crate::core::picker::Msg::Close);
+        crate::app::modes::picker_msg(app, crate::core::picker::Msg::Close);
         crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Pin(ALL_KEY.to_string())));
         app.open_panel();
         return app.ask(q, ALL_KEY.into());

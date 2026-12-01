@@ -79,7 +79,7 @@ impl App {
             TreeKey::Open => self.tree_activate(true),
             TreeKey::Preview => self.tree_activate(false),
             TreeKey::View => self.toggle_tree_filter(),
-            TreeKey::Notes => self.open_notes(),
+            TreeKey::Notes => crate::app::modes::open_notes(self),
             TreeKey::Delete => self.tree_act(file(self, 'd')),
             TreeKey::Rename => self.tree_act(file(self, 'r')),
             TreeKey::Move => self.tree_act(file(self, 'm')),
