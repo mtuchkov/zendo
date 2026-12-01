@@ -1,4 +1,4 @@
-//! The steps that a test takes without a key: a method of the state with the commands that it
+//! The steps that a test takes without a key: a function of the state, with the commands that it
 //! asks for, the times of an input event and of a draw, and the telemetry log of the test.
 use super::*;
 

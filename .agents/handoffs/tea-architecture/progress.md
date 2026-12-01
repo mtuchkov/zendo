@@ -1489,3 +1489,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `finding`, `found`, `make_find_list`); `app_methods` 0.
 - 2026-12-02 S12 step 1 done: `app_methods` 0. The comments name the free functions, and the MSG-2
   check of tests/core_source.rs looks for `::on_key(` and the other handlers as functions.
+- 2026-12-02 Review of stage 5 part 11 (S12 step 1, 1e92ea6..45fc7d0): a pure move, no change of
+  behaviour. S12-1/2: the MSG-2 check finds a handler called with a path or imported by `use`
+  (the bare name at a word boundary) and names only handlers that exist; S12-3: the comment of
+  driver_steps.rs says "function"; S12-4 (34 `pub fn` of the newly `pub` modules have no caller
+  outside the crate) proposed for after step 3, when the driver loses `DerefMut`.

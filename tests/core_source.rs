@@ -146,8 +146,10 @@ fn the_methods_of_the_one_large_state_are_the_baseline() {
 #[test]
 fn each_event_goes_through_update() {
     // MSG-2: the loop gives each event to `update` as a message, and calls no handler itself.
-    let handlers = ["::on_key(", "::on_paste(", "::on_mouse(", "::on_focus(", "::on_agent(", "app.tick()", "app.poll_find(", "::edge_scroll("];
-    let direct = lines_with(&code(&["src/tui"]), &handlers);
+    // A call of a handler, with a path or imported by `use`: the name at a word boundary.
+    let handlers = ["on_key", "on_paste", "on_mouse", "on_focus", "on_agent", "edge_scroll"];
+    let calls = |line: &str| handlers.iter().any(|name| line.match_indices(&format!("{name}(")).any(|(at, _)| !line[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_')));
+    let direct: Vec<(String, usize)> = code(&["src/tui"]).iter().map(|(path, text)| (path.display().to_string(), text.lines().filter(|line| calls(line)).count())).filter(|(_, n)| *n > 0).collect();
     assert!(direct.is_empty(), "the loop calls a handler of the state directly: {direct:?}");
 }
 
