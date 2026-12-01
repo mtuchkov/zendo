@@ -292,25 +292,27 @@ Things that I am least sure of, to name in the request:
 
 The plan has the tasks. Notes from the work so far:
 
-- **Stage 5, as it stands (2026-12-02, 7210e37).** The components are modules of `src/core`:
-  `music`, `tips`, `picker`, `version`, `attention`, `background`, `status`, `help`, `side`,
-  `board_link` (+ `board_posts`), `terms`, `chat_input`, `chip_window`, `hold`, `reviews`,
-  `names`, `titles`, `meta`, `images`, `recaps`, `transcript` (+ `transcript_cli`,
-  `transcript_ask`), and the link (`app::AgentLink::update`). Each has `Msg`, `Out`, an update and
-  a test alone. The agent group has its parent `src/core/agent.rs`: `App.agent` holds `link`,
-  `threads`, `cli`, `chat`, `board`, `hold`, `names`, `titles`; `Agent::update(Msg, now)` wraps
-  `Link`, `Transcript`, `Hold`, `Board`, `Terms`, `Names`, `Titles` and keeps their links inside
-  the group (image names → link and chip; prompt and reply → link or board; hold ↔ transcript);
-  `App::agent_msg` (and the free `agent_step`, which tells whether a question went) does the
-  outs that need the root. `Work` hosts the models of the jobs (`reviews`, `meta`, `recaps`) and
-  the job slot. `app_methods` 322. Left for S10 (COMP-11, the direct calls that change a child):
-  the view of the chat pane inside `Threads` (shown, pinned, the cursor, the scroll, the freeze:
-  split it from the threads, which closes S10-19), the terminals (`cli.write`, `paste`, `open`,
-  `resize`, `scroll`), the chat inputs (`chat.composer_mut`), and the jobs of `Work` into the
-  group. The commands of the link still wait in `link.out` (order after `files.asks`) until S12.
-  Reviews of stage 5: parts 4, 5, 6 completed (`tea-architecture/review-*.md`); the next critic
-  review covers 864474e..7210e37 (the link messages and the agent parent). S11: the docs group.
-  S12: the root as free functions, `App.out`, `take_out`, `App::default()`. The keymap lacks
+- **Stage 5, as it stands (2026-12-02, f4335a0).** S10 is done: `src/core/agent.rs` `Agent {
+  link, threads, view, cli, chat, board, hold, names, titles, jobs }`; `Agent::update(Msg, now)`
+  wraps `Link`, `Transcript`, `Hold`, `Board`, `Terms`, `TermIo`, `Names`, `Titles`, `View`,
+  `Commands`, `Jobs` and keeps the links inside the group; `App::agent_msg` (`agent_step` and
+  `agent_said` free) does the outs that need the root. S11 runs: `src/core/docs.rs` `Docs { files,
+  writer, writes, logs, work }` is `App.docs`; `Docs::update` wraps `Files` (`app::FilesMsg`:
+  `Tree`, `Confirm`, `Prompt`, `Structure`; out `Effect`), `Editor` (`src/core/editor.rs`: the
+  edits of write mode), `Reader` (`src/core/reader.rs`: the read view), `Find`
+  (`src/core/app/find_msg.rs`: the panel, the worker answers, the list, the preview);
+  `App::docs_msg` does the outs (`files_said`, `find_said`). The acceptance test
+  `the_parent_routes_an_out_message` exists. `app_methods` 316. Left for S11 (direct calls that
+  change a child): the tree (`docs.files.key_tree`, `key_filter`, `scan*`, `reveal*`, `follow*`,
+  `next_view`, `pick_view`, `select_row`, `scroll_tree`, …: give `FilesMsg` tree variants and
+  `Effect` the outs for a view name, a used key, a mark of the tree), the loading of notes
+  (`reload`, `loaded`, `mark_changed`, `seen`, `look_at`), the writer setters (`set_mode`,
+  `touch`, `set_float`, `take_float`, `saved`, `moved`, `say`), the writes and the logs, the
+  chat inputs (`agent.chat.composer_mut()`, on the editor messages), the delta (`docs.work`).
+  The reviews of stage 5 parts 4–7 are completed; part 8 waits for the re-check of S10-33..35.
+  `fit` keeps direct calls of `view_rows`/`fit`/`follow`/`fit_tree` (the correction before the
+  draw, LAYOUT-3). S12: the root as free functions, `App.out`, `take_out`, `App::default()`, the
+  driver without `DerefMut` (then the `pub` mutators of the children go). The keymap lacks
   `options.*` (ASK-8), `chat.agent_mode`, `chat.take_suggestion`, `chat.steer_now`.
 - **Disk.** The `target` folder of the main checkout grows to about 550 GB in a day of this work
   (many test binaries, incremental builds); `cargo clean` when `/data0` is near full. The user
