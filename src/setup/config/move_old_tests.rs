@@ -83,14 +83,21 @@ fn a_comment_of_the_header_stays_and_a_table_written_twice_stays() {
     let config = files("twice", text, &[]);
     let m = move_profiles(&config);
     assert_eq!((m.moved.len(), m.kept.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>()), (0, vec!["work"]));
-    assert!(m.kept[0].1.contains("twice"), "{:?}", m.kept);
+    assert!(m.kept[0].1.contains("more than one place"), "{:?}", m.kept);
     assert_eq!(read(&config), text);
 }
 
 // PROFILE-18: a profile that the config writes in more than one place, as a dotted key, stays.
 #[test]
 fn a_profile_written_in_two_places_stays() {
-    for text in ["[profiles]\nwork.B = \"2\"\n[profiles.work]\nA = \"1\"\n", "profiles.work.B = \"2\"\n[profiles.work]\nA = \"1\"\n"] {
+    for text in [
+        "[profiles]\nwork.B = \"2\"\n[profiles.work]\nA = \"1\"\n",
+        "profiles.work.B = \"2\"\n[profiles.work]\nA = \"1\"\n",
+        "[profiles]\nwork.B = \"2\n[profiles.work]\nA = \"1\"\n",
+        "[profiles.work]\nA = \"1\"\n[profiles]\nwork.B = \"2\n",
+        "[profiles]\nwork.A = \"2\"\n[profiles.work]\nA = \"1\"\n",
+        "[profiles]\n\"work\".A = \"1\"\n[profiles.work]\nA = \"1\"\n",
+    ] {
         let config = files("places", text, &[]);
         let m = move_profiles(&config);
         assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{text}: {m:?}");

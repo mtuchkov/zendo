@@ -235,6 +235,13 @@ fn a_torn_older_profile_turns_its_env_off() {
     assert_eq!((l.env.map(|e| e["C"].clone()), l.off.len()), (Some("3".into()), 0), "{:?}", l.off);
     assert!(load(&config, Some("work")).off.contains_key("env"));
     assert!(load(&config, Some("a.b")).off.contains_key("env"), "{:?}", load(&config, Some("a.b")).off);
+    // A quoted key with a dot names the profile `a.b`, under `[profiles]` and before the tables.
+    for text in ["[profiles]\n\"a.b\".A = \"1\nB = \"2\"\n", "profiles.\"a.b\".A = \"1\n", "[profiles]\n'a.b'.A = \"1\n"] {
+        let config = files("old-torn-quoted", text, &[("a.b", "width = 90\n")]);
+        let l = load(&config, Some("a.b"));
+        assert!(l.off.contains_key("env"), "{text}: {:?} {:?}", l.off, l.torn_profiles);
+        assert!(load(&config, Some("a")).off.is_empty(), "{text}");
+    }
 }
 
 // PROFILE-13: `trusted_dirs` and `profile_dirs` of a profile file are not used, and are named.

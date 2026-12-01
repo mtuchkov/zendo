@@ -65,31 +65,47 @@ pub(super) fn line_path(line: &str) -> Option<String> {
     (!name.is_empty() && !name.starts_with('#') && path.iter().all(|s| !s.is_empty())).then(|| path.join("."))
 }
 
-/// The setting that a line that does not read costs, from its whole name: the first key, as
+/// The setting that a line that does not read costs, from the keys of its name: the first key, as
 /// `notes` for `notes.path`; for an older profile, its table, as `profiles.work` (PROFILE-14).
-fn torn_key(path: &str) -> String {
-    let keys: Vec<&str> = path.split('.').collect();
-    let n = if keys[0] == "profiles" && keys.len() > 1 { 2 } else { 1 };
-    keys[..n].join(".")
+fn torn_of(keys: &[String]) -> Option<String> {
+    match keys {
+        [first, name, ..] if first == "profiles" => Some(format!("profiles.{name}")),
+        [first, ..] => Some(first.clone()),
+        [] => None,
+    }
 }
 
-/// The keys of a header that may not read, as `["profiles", "a.b"]` for `[profiles."a.b"`: split
-/// at each `.` outside quotes, up to the `]` outside quotes.
-fn header_path(line: &str) -> Vec<String> {
-    let name = line.trim().trim_start_matches('\u{feff}').trim_start_matches('[');
+/// The keys of a name that may not read, up to the char `end` outside quotes: split at each `.`
+/// outside quotes, as `["profiles", "a.b"]` for `profiles."a.b"`. None when no `end` comes.
+fn keys_until(name: &str, end: char) -> Option<Vec<String>> {
     let (mut keys, mut key, mut quote) = (Vec::new(), String::new(), None);
     for c in name.chars() {
         match (quote, c) {
             (None, '"' | '\'') => quote = Some(c),
             (Some(q), _) if c == q => quote = None,
-            (None, ']') => break,
+            (None, c) if c == end => {
+                keys.push(key);
+                return Some(keys.into_iter().filter(|k| !k.is_empty()).collect());
+            }
             (None, '.') => keys.push(std::mem::take(&mut key)),
             (None, ' ' | '\t') => {}
             _ => key.push(c),
         }
     }
-    keys.push(key);
-    keys.into_iter().filter(|k| !k.is_empty()).collect()
+    None
+}
+
+/// The keys of a header that may not read, as `["profiles", "a.b"]` for `[profiles."a.b"`.
+pub(super) fn header_path(line: &str) -> Vec<String> {
+    let name = line.trim().trim_start_matches('\u{feff}').trim_start_matches('[');
+    keys_until(&format!("{name}]"), ']').unwrap_or_default()
+}
+
+/// The keys of the name of a setting line, with quotes: `["profiles", "a.b", "A"]` for
+/// `profiles."a.b".A = "1`; None for a line without `=`, or a comment.
+pub(super) fn line_keys(line: &str) -> Option<Vec<String>> {
+    let line = line.trim_start().trim_start_matches('\u{feff}');
+    (!line.starts_with('#')).then(|| keys_until(line, '=')).flatten().filter(|k| !k.is_empty())
 }
 
 /// What the reader found so far.
@@ -126,7 +142,7 @@ impl Reader {
     fn block_key(&self, head: &str, line: Option<&str>) -> Option<String> {
         let keys = self.header.clone().unwrap_or_else(|| header_path(head));
         match keys.as_slice() {
-            [first] if first == "profiles" => Some(line.and_then(line_path).map_or_else(|| first.clone(), |p| torn_key(&format!("profiles.{p}")))),
+            [first] if first == "profiles" => line.and_then(line_keys).and_then(|k| torn_of(&[[first.clone()].as_slice(), &k].concat())).or(Some(first.clone())),
             [first, name, ..] if first == "profiles" => Some(format!("profiles.{name}")),
             [first, ..] => Some(first.clone()),
             [] => None,
@@ -183,7 +199,7 @@ impl Reader {
                 (Ok(mut t), Some(all)) => self.add_to_row(all, &mut t, i + 1, b.name.as_deref().unwrap_or("")),
                 (Ok(t), None) => self.take(t, i + 1),
                 (Err(e), _) => {
-                    let key = if b.name.is_some() { self.block_key(lines[b.start], Some(lines[i])) } else { line_path(lines[i]).as_deref().map(torn_key) };
+                    let key = if b.name.is_some() { self.block_key(lines[b.start], Some(lines[i])) } else { line_keys(lines[i]).and_then(|k| torn_of(&k)) };
                     self.torn(i + 1, key, e.message());
                 }
             }

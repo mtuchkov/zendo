@@ -3,7 +3,7 @@
 //! of the config stays.
 
 use super::layers::profile_file;
-use super::read::{blocks_of, headers, line_key};
+use super::read::{blocks_of, header_path, headers, line_key, line_keys};
 use std::path::Path;
 
 /// What the move did: the profiles that moved, and each table that stays with its reason.
@@ -55,11 +55,8 @@ fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
     let blocks = blocks_of(lines, &is);
     let deeper = |name: &str| blocks.iter().any(|b| b.name.as_deref().is_some_and(|n| n.starts_with(&format!("profiles.{name}."))));
     let names: Vec<Option<String>> = blocks.iter().map(|b| b.name.as_ref().and_then(|_| profile_of(lines[b.start]))).collect();
-    // The variables of each profile as the reader reads the whole config: more than the table
-    // has means that the config writes the profile in another place too.
-    let all = super::read::read_raw(&lines.join("\n")).all;
-    let read = |name: &str| all.get("profiles").and_then(|p| p.get(name)).and_then(toml::Value::as_table).map(|t| t.keys().cloned().collect::<std::collections::BTreeSet<_>>()).unwrap_or_default();
-    let twice = |name: &str| names.iter().flatten().filter(|n| *n == name).count() > 1;
+    let twice = |name: &str| places(lines, &blocks, name) > 1;
+    let torn = super::read::read_raw(&lines.join("\n")).torn;
     let (mut old, mut kept) = (Vec::new(), Vec::new());
     for (b, name) in blocks.iter().zip(&names) {
         let Some(name) = name.clone() else { continue };
@@ -68,14 +65,33 @@ fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
         }
         let end = last_setting(lines, b.start, b.end);
         match movable(lines, b.start, end, &name) {
-            _ if twice(&name) => kept.push((name, "the config writes it twice".into())),
-            Ok(vars) if vars.iter().map(|(k, _)| k.to_string()).collect::<std::collections::BTreeSet<_>>() != read(&name) => kept.push((name, "the config writes it in more than one place".into())),
+            _ if twice(&name) => kept.push((name, "the config writes it in more than one place".into())),
+            _ if torn.contains_key(&format!("profiles.{name}")) => kept.push((name, "a line of it does not read".into())),
             _ if deeper(&name) => kept.push((name, "it has a table under it".into())),
             Ok(vars) => old.push(Old { name, start: b.start, end, vars }),
             Err(e) => kept.push((name, e)),
         }
     }
     (old, kept)
+}
+
+/// The places of `lines` that write the profile `name`: each of its tables, each line of its keys
+/// under `[profiles]`, and each line of its keys before the first table, also with a line that
+/// does not read.
+fn places(lines: &[&str], blocks: &[super::read::Block], name: &str) -> usize {
+    let ours = |k: &[String], at: usize| k.get(at).is_some_and(|n| n == name);
+    let lines_of = |b: &super::read::Block, at: usize, first: Option<&str>| {
+        b.body().filter(|&i| line_keys(lines[i]).is_some_and(|k| (first.is_none() || k.first().map(String::as_str) == first) && ours(&k, at))).count()
+    };
+    blocks
+        .iter()
+        .map(|b| match b.name.as_ref().map(|_| header_path(lines[b.start])).as_deref() {
+            Some([p, n]) if p == "profiles" && n == name => 1,
+            Some([p]) if p == "profiles" => lines_of(b, 0, None),
+            None => lines_of(b, 1, Some("profiles")),
+            _ => 0,
+        })
+        .sum()
 }
 
 /// The profile file `text` with `vars` added to its `[env]`, each with its comments; a variable that
