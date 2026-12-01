@@ -47,8 +47,8 @@ book, `docs/milestones/tea-architecture.md`. Maps of the code before the move:
 - A stage ends with a review by a critic with a new context, and its findings get outcomes before
   the next stage starts. A large stage gets reviews of its parts too (decision of the user,
   2026-11-30: "milestone is the этап. but you should apply judgements about the size of the
-  milestone"): stage 5 after S7 (`0b56fd4..870be41` and `aa04d1e`), after S8, after S11 and
-  after S14; each part waits for its outcomes before the next slice.
+  milestone"): stage 5 after S7 (`0b56fd4..870be41` and `aa04d1e`), after S8, after S9, after S11
+  and after S14; each part waits for its outcomes before the next slice.
 - The journal `tea-architecture/progress.md` gets one entry for each finished task; the handoff
   beside this plan has the state for the next agent.
 
@@ -244,13 +244,14 @@ Slices, each one or a few commits with the suite green:
   `float.rect` leaves the model (the layout gives it).
 - [x] S8 Each key handler takes `Act`; the string shim goes; `key_literals` 0. Test
   `a_global_action_works_everywhere` (after the revision of KEYMAP-3).
-- [ ] S9 The leaf components: status, version, help, theme, music, attention, background, board.
+- [x] S9 The leaf components: status, version, help, theme, music, attention, background, board
+  (done but the board, which goes to S10 with the agent group it delivers to; tips done too).
   The pattern (music, done): a module in `src/core/<name>.rs` with `Msg`, `Out` and
   `update(&mut model, Msg) -> Vec<Out>` on the model of the part, and a test of the component
   alone (COMP-4); the app has one method `<name>_msg` that gives it a message and does its
   out-messages (COMP-3, COMP-5); keys and clicks become messages in the parent (KEYMAP-1); the
   driver step of the tests is that method. Each component lowers `app_methods`.
-- [ ] S10 The agent group: link, terms, threads, chat, jobs, then the `agent` parent.
+- [ ] S10 The agent group: link, terms, threads, chat, jobs, the board, then the `agent` parent.
 - [ ] S11 The docs group: library, tree, find, delta, the editor, writes and logs, then the `docs`
   parent; `Effect` and `apply` become `Out` and links. Tests `a_component_runs_alone`,
   `the_parent_routes_an_out_message`.
