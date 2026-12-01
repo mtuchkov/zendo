@@ -59,6 +59,11 @@ fn char_key(c: char, m: KeyModifiers) -> Vec<u8> {
     out
 }
 
+/// The arrow key up or down that a turn of the wheel is for a program without the mouse.
+pub fn arrow(up: bool) -> KeyEvent {
+    KeyEvent::new(if up { KeyCode::Up } else { KeyCode::Down }, KeyModifiers::NONE)
+}
+
 /// The bytes of a key. `app_cursor`: the program set the application cursor mode.
 pub fn encode(k: &KeyEvent, app_cursor: bool) -> Vec<u8> {
     let m = k.modifiers;

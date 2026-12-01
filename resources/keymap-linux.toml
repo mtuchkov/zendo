@@ -19,7 +19,7 @@
 
 [global]
 # navigation
-next_pane = ["tab"]  # next pane
+next_pane = ["tab"]  # next pane; in the suggestions of `/` and `@`, take one
 find = ["alt-/", "/"]  # find: notes, docs and code; `/` where no text is typed
 
 # editing
@@ -330,12 +330,17 @@ leave = ["alt-q"]  # back to zendo; the program runs on
 # navigation
 down = ["down", "ctrl-j", "ctrl-n"]  # the next item
 up = ["up", "ctrl-k", "ctrl-p"]  # the item before
+page_down = ["pagedown"]  # the chip window: page down
+page_up = ["pageup"]  # the chip window: page up
+top = ["home"]  # the chip window: top
+bottom = ["end"]  # the chip window: bottom
 next_mode = ["tab"]  # the find panel: the next mode
 prev_mode = ["shift-tab"]  # the find panel: the mode before
 
 # editing
 rename = ["f2"]  # the file name filter: rename the file
 delete = ["delete"]  # the file name filter: delete the file
+close_filter = ["backspace"]  # the file name filter: close it when it is empty
 
 # panes and view
 open = ["enter"]  # open the item
@@ -362,4 +367,6 @@ complete = ["tab"]  # complete the folder
 
 # zendo
 ok = ["enter"]  # do it
-yes = ["y", "Y"]  # yes: delete the file
+yes = ["y", "Y"]  # yes: delete the file, keep the music, undo the change from outside
+no = ["n", "N"]  # no: turn the music off, keep the change from outside
+toggle = ["space"]  # the tips: switch the option

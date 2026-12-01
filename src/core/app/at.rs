@@ -125,13 +125,15 @@ impl Composer {
     }
 
     /// The keys of the open suggestions: the arrows choose, tab or enter takes one, esc closes.
-    pub fn key_at(&mut self, k: KeyEvent) -> AtKey {
+    /// `take`: the key of `next_pane`, which takes a suggestion here.
+    pub fn key_at(&mut self, k: &KeyEvent, act: Option<crate::keys::ChatAct>, take: bool) -> AtKey {
+        use crate::keys::ChatAct;
         let Some(p) = self.at.as_mut() else { return AtKey::Unused };
-        match k.code {
-            KeyCode::Down => p.sel = (p.sel + 1).min(p.hits.len().saturating_sub(1)),
-            KeyCode::Up => p.sel = p.sel.saturating_sub(1),
-            KeyCode::Esc => self.at = None,
-            KeyCode::Tab | KeyCode::Enter => return self.take_at().map_or(AtKey::Used, |(rel, templates)| AtKey::Taken(rel, templates)),
+        match act {
+            _ if k.code == KeyCode::Esc => self.at = None,
+            Some(ChatAct::Down) => p.sel = (p.sel + 1).min(p.hits.len().saturating_sub(1)),
+            Some(ChatAct::Up) => p.sel = p.sel.saturating_sub(1),
+            _ if take || act == Some(ChatAct::Send) => return self.take_at().map_or(AtKey::Used, |(rel, templates)| AtKey::Taken(rel, templates)),
             _ => return AtKey::Unused,
         }
         AtKey::Used

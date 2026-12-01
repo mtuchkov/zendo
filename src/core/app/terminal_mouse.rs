@@ -35,15 +35,15 @@ impl App {
             return true;
         }
         let key = match p.kind {
-            MouseEventKind::ScrollUp => KeyCode::Up,
-            MouseEventKind::ScrollDown => KeyCode::Down,
+            MouseEventKind::ScrollUp => crate::session::keys::arrow(true),
+            MouseEventKind::ScrollDown => crate::session::keys::arrow(false),
             _ => return false,
         };
         if !alternate || mode != vt100::MouseProtocolMode::None {
             return false;
         }
         let lines = self.pointer.scroll_step(self.now.instant);
-        self.cli.write(n, &keys::encode(&KeyEvent::new(key, KeyModifiers::NONE), app_cursor).repeat(lines));
+        self.cli.write(n, &keys::encode(&key, app_cursor).repeat(lines));
         true
     }
 

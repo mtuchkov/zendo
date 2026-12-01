@@ -169,7 +169,7 @@ impl App {
             return false;
         }
         match k.code {
-            KeyCode::Enter => self.quit = true,
+            _ if self.keys.get::<crate::keys::QuestionAct>(k) == Some(crate::keys::QuestionAct::Ok) => self.quit = true,
             KeyCode::Esc => {
                 self.bg.list.clear();
                 self.quit = true;

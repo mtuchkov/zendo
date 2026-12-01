@@ -41,9 +41,11 @@ impl App {
 
     /// A key while the question is open: `y` or enter keeps the music, `n` or esc turns it off.
     pub(super) fn key_music_question(&mut self, k: KeyEvent) {
-        match k.code {
-            KeyCode::Char('y') | KeyCode::Enter => self.answer_music(true),
-            KeyCode::Char('n') | KeyCode::Esc => self.answer_music(false),
+        use crate::keys::QuestionAct;
+        match self.keys.get::<QuestionAct>(&k) {
+            Some(QuestionAct::Yes | QuestionAct::Ok) => self.answer_music(true),
+            Some(QuestionAct::No) => self.answer_music(false),
+            _ if k.code == KeyCode::Esc => self.answer_music(false),
             _ => {}
         }
     }

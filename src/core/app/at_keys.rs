@@ -32,7 +32,8 @@ impl App {
     /// A key of the open file suggestions. A file that the user takes goes into the chat as an
     /// attachment; a template brings how to use it. True when the key was used.
     pub(crate) fn key_at(&mut self, k: KeyEvent) -> bool {
-        let (rel, templates) = match self.composer_mut().key_at(k) {
+        let (act, take) = (self.keys.get::<crate::keys::ChatAct>(&k), self.keys.get(&k) == Some(crate::keys::GlobalAct::NextPane));
+        let (rel, templates) = match self.composer_mut().key_at(&k, act, take) {
             AtKey::Unused => return false,
             AtKey::Used => return true,
             AtKey::Taken(rel, templates) => (rel, templates),

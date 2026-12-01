@@ -91,10 +91,10 @@ acts!(
         SelectWordLeft = "select_word_left", SelectWordRight = "select_word_right",
         SelectUp = "select_up", SelectDown = "select_down", SelectHome = "select_home",
         SelectEnd = "select_end", Copy = "copy", Send = "send", SendNow = "send_now",
-        Newline = "newline", Backspace = "backspace", Delete = "delete", DeleteWord = "delete_word",
-        Clear = "clear", Paste = "paste", Cut = "cut", Undo = "undo", Redo = "redo", Bold = "bold",
-        Italic = "italic", NewThread = "new_thread", Handoff = "handoff",
-        InsertOutput = "insert_output", Templates = "templates", Back = "back",
+        Newline = "newline", Backspace = "backspace", Delete = "delete",
+        DeleteWord = "delete_word", Clear = "clear", Paste = "paste", Cut = "cut", Undo = "undo",
+        Redo = "redo", Bold = "bold", Italic = "italic", NewThread = "new_thread",
+        Handoff = "handoff", InsertOutput = "insert_output", Templates = "templates", Back = "back",
     }
 );
 
@@ -159,8 +159,9 @@ acts!(
 acts!(
     /// The actions of the pane `list`.
     ListAct {
-        Down = "down", Up = "up", NextMode = "next_mode", PrevMode = "prev_mode", Rename = "rename",
-        Delete = "delete", Open = "open", Regex = "regex",
+        Down = "down", Up = "up", PageDown = "page_down", PageUp = "page_up", Top = "top",
+        Bottom = "bottom", NextMode = "next_mode", PrevMode = "prev_mode", Rename = "rename",
+        Delete = "delete", CloseFilter = "close_filter", Open = "open", Regex = "regex",
     }
 );
 
@@ -174,7 +175,7 @@ acts!(
 acts!(
     /// The actions of the pane `question`.
     QuestionAct {
-        Complete = "complete", Ok = "ok", Yes = "yes",
+        Complete = "complete", Ok = "ok", Yes = "yes", No = "no", Toggle = "toggle",
     }
 );
 

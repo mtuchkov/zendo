@@ -64,9 +64,10 @@ impl App {
     /// A key while the tip menu is open: `enter` closes it, `space` turns the option on or off,
     /// other keys do nothing (TIPS-3, TIPS-5).
     pub(super) fn key_tips(&mut self, k: KeyEvent) {
-        match k.code {
-            KeyCode::Enter => self.close_tips(),
-            KeyCode::Char(' ') => self.tips.off = !self.tips.off,
+        use crate::keys::QuestionAct;
+        match self.keys.get::<QuestionAct>(&k) {
+            Some(QuestionAct::Ok) => self.close_tips(),
+            Some(QuestionAct::Toggle) => self.tips.off = !self.tips.off,
             _ => {}
         }
     }

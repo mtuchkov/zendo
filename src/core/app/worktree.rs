@@ -51,7 +51,8 @@ impl App {
 
     /// The popup is open: `y` goes on with the action; any other key drops it.
     pub(crate) fn key_confirm(&mut self, k: KeyEvent) {
-        let asked = self.files.key_confirm(k);
+        let yes = self.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Yes);
+        let asked = self.files.key_confirm(yes);
         self.apply(asked);
     }
 

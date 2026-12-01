@@ -76,9 +76,9 @@ fn slash_suggests_the_commands_and_tab_takes_one() {
     c.update_slash();
     assert!(c.slash().open);
     assert_eq!(c.slash().hits.len(), 1);
-    assert!(c.key_slash(key(KeyCode::Tab)));
+    assert!(slash_key(&mut c, KeyCode::Tab));
     assert_eq!(c.input().text(), "/compact ");
-    assert!(!c.slash().open && !c.key_slash(key(KeyCode::Char('x'))));
+    assert!(!c.slash().open && !slash_key(&mut c, KeyCode::Char('x')));
 }
 
 // ADR 0008: `@` and a part of a name suggest files; enter takes one and removes `@word`.
@@ -97,8 +97,8 @@ fn at_suggests_files_and_enter_takes_one() {
     assert!(!c.update_at(&[]), "asked once");
     c.files_listed(crate::docs::disk::repo_files(&root), &[]);
     assert_eq!(c.at().map(|p| p.hits.clone()), Some(vec![PathBuf::from("docs/plan.md")]));
-    assert_eq!(c.key_at(key(KeyCode::Char('x'))), AtKey::Unused);
-    assert_eq!(c.key_at(key(KeyCode::Enter)), AtKey::Taken("docs/plan.md".into(), false));
+    assert_eq!(at_key(&mut c, KeyCode::Char('x')), AtKey::Unused);
+    assert_eq!(at_key(&mut c, KeyCode::Enter), AtKey::Taken("docs/plan.md".into(), false));
     assert_eq!(c.input().text(), "see ");
     assert!(c.at().is_none());
     c.pick_template();
@@ -218,4 +218,16 @@ fn the_history_entry_keeps_text_chips_and_drops_file_chips() {
     assert_eq!(t, format!("see {text}  now"));
     assert!(!t.contains(&file));
     assert_eq!(chips, [SavedChip { label: text, text: "selected".into() }]);
+}
+
+/// A key for the suggestions of `/`, with its actions in the default keymap.
+fn slash_key(c: &mut Composer, code: KeyCode) -> bool {
+    let (keys, k) = (crate::keys::Keymap::defaults(), key(code));
+    c.key_slash(&k, keys.get(&k), keys.get(&k) == Some(crate::keys::GlobalAct::NextPane))
+}
+
+/// A key for the suggestions of `@`, with its actions in the default keymap.
+fn at_key(c: &mut Composer, code: KeyCode) -> AtKey {
+    let (keys, k) = (crate::keys::Keymap::defaults(), key(code));
+    c.key_at(&k, keys.get(&k), keys.get(&k) == Some(crate::keys::GlobalAct::NextPane))
 }

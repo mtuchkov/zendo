@@ -64,15 +64,17 @@ impl Composer {
 
     /// The keys of the open suggestions: the arrows choose, `tab` takes one, `esc` closes. `enter`
     /// takes one when the name is not complete yet; else it sends. True when the key was used.
-    pub fn key_slash(&mut self, k: KeyEvent) -> bool {
+    /// `take`: the key of `next_pane`, which takes a suggestion here.
+    pub fn key_slash(&mut self, k: &KeyEvent, act: Option<crate::keys::ChatAct>, take: bool) -> bool {
+        use crate::keys::ChatAct;
         let n = self.slash.hits.len();
         let exact = self.slash_token().is_some_and(|q| self.slash.hits.iter().any(|c| c.name == q));
-        match k.code {
-            KeyCode::Down if n > 0 => self.slash.sel = (self.slash.sel + 1).min(n - 1),
-            KeyCode::Up => self.slash.sel = self.slash.sel.saturating_sub(1),
-            KeyCode::Esc => self.slash.open = false,
-            KeyCode::Tab if n > 0 => self.take_slash(),
-            KeyCode::Enter if n > 0 && !exact && k.modifiers.is_empty() => self.take_slash(),
+        match act {
+            _ if k.code == KeyCode::Esc => self.slash.open = false,
+            Some(ChatAct::Down) if n > 0 => self.slash.sel = (self.slash.sel + 1).min(n - 1),
+            Some(ChatAct::Up) => self.slash.sel = self.slash.sel.saturating_sub(1),
+            _ if take && n > 0 => self.take_slash(),
+            Some(ChatAct::Send) if n > 0 && !exact => self.take_slash(),
             _ => return false,
         }
         true

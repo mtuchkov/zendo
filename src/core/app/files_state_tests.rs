@@ -214,10 +214,10 @@ fn a_file_action_waits_for_the_popup_while_the_agent_works() {
     f.set_view(View::Worktree);
     assert_eq!(f.tree_act(act(), true), None);
     assert!(f.prompt().is_none() && f.confirm_text(1).is_some_and(|t| t.contains("session 2") && t.contains("delete")));
-    assert_eq!(f.key_confirm(key(KeyCode::Char('n'))), None);
+    assert_eq!(f.key_confirm(false), None);
     assert!(f.prompt().is_none() && f.confirm_text(1).is_none());
     f.tree_act(act(), true);
-    f.key_confirm(key(KeyCode::Char('y')));
+    f.key_confirm(true);
     assert_eq!(f.prompt(), Some(&FilePrompt::Delete("docs/a.md".into())));
     let _ = std::fs::remove_dir_all(&root);
 }

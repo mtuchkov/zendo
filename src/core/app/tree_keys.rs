@@ -120,7 +120,7 @@ impl Files {
                     return FilterKey::Open(rel);
                 }
             }
-            (KeyCode::Backspace, _) if empty => self.tree.find = None,
+            (_, Some(crate::keys::ListAct::CloseFilter)) if empty => self.tree.find = None,
             (_, Some(crate::keys::ListAct::Down)) => self.tree.sel = (self.tree.sel + 1).min(last),
             (_, Some(crate::keys::ListAct::Up)) => self.tree.sel = self.tree.sel.saturating_sub(1),
             // FILES-67: `[.*]` of the filter.
@@ -171,9 +171,9 @@ impl Files {
     }
 
     /// The popup is open: `y` goes on with the action; any other key drops it.
-    pub fn key_confirm(&mut self, k: KeyEvent) -> Option<Effect> {
+    pub fn key_confirm(&mut self, yes: bool) -> Option<Effect> {
         let act = self.worktree.confirm.take()?;
-        if matches!(k.code, KeyCode::Char('y' | 'Y')) { self.run_tree_act(act) } else { None }
+        if yes { self.run_tree_act(act) } else { None }
     }
 
     /// The text of the popup, for agent session `session`, from 0.

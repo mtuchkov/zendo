@@ -78,9 +78,10 @@ impl App {
     /// A key while the question is open: `y` undoes the external change, `n` keeps it and undoes
     /// the change of the user before it, `esc` and every other key do nothing (UNDO-12, UNDO-14).
     pub(super) fn key_external_question(&mut self, k: KeyEvent) {
-        let answer = match k.code {
-            KeyCode::Char('y' | 'Y') => Some(true),
-            KeyCode::Char('n' | 'N') => Some(false),
+        use crate::keys::QuestionAct;
+        let answer = match self.keys.get::<QuestionAct>(&k) {
+            Some(QuestionAct::Yes) => Some(true),
+            Some(QuestionAct::No) => Some(false),
             _ => None,
         };
         self.answer_external(answer);

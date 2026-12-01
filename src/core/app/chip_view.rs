@@ -162,14 +162,17 @@ impl App {
     /// (CLAUDE-50, CLAUDE-51).
     pub(crate) fn key_chip_view(&mut self, k: KeyEvent) {
         let page = 10;
-        let by = match k.code {
-            KeyCode::Esc => return self.composer_mut().close_view(),
-            KeyCode::Up => -1,
-            KeyCode::Down => 1,
-            KeyCode::PageUp => -page,
-            KeyCode::PageDown => page,
-            KeyCode::Home => isize::MIN / 2,
-            KeyCode::End => isize::MAX / 2,
+        use crate::keys::ListAct;
+        if k.code == KeyCode::Esc {
+            return self.composer_mut().close_view();
+        }
+        let by = match self.keys.get::<ListAct>(&k) {
+            Some(ListAct::Up) => -1,
+            Some(ListAct::Down) => 1,
+            Some(ListAct::PageUp) => -page,
+            Some(ListAct::PageDown) => page,
+            Some(ListAct::Top) => isize::MIN / 2,
+            Some(ListAct::Bottom) => isize::MAX / 2,
             _ => return,
         };
         self.composer_mut().scroll_view(by);

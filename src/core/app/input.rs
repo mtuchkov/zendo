@@ -92,7 +92,8 @@ impl App {
         if self.composer().at().is_some() && self.key_pane() == Pane::Chat && self.key_at(k) {
             return;
         }
-        if self.composer().slash().open && self.key_pane() == Pane::Chat && self.composer_mut().key_slash(k) {
+        let (chat, take) = (self.keys.get(&k), self.keys.get(&k) == Some(GlobalAct::NextPane));
+        if self.composer().slash().open && self.key_pane() == Pane::Chat && self.composer_mut().key_slash(&k, chat, take) {
             return;
         }
         if self.files.filtering() && self.key_pane() == Pane::Tree {
@@ -131,7 +132,7 @@ impl App {
     /// terminal, the float, a question field, the filter of the tree (FIND-23).
     fn slash_types(&self, k: &KeyEvent) -> bool {
         use crate::keys::Pane;
-        let slash = k.code == KeyCode::Char('/') && !k.modifiers.contains(KeyModifiers::ALT);
+        let slash = crate::keys::typed(k) == Some('/') && !k.modifiers.contains(KeyModifiers::ALT);
         let field = self.files.prompt().is_some() || self.files.worktree.confirm.is_some() || self.writer.float().is_some() || self.hold.is_some();
         let pane = self.key_pane();
         let typing = matches!(pane, Pane::Write | Pane::Chat) || self.files.filtering() && pane == Pane::Tree;

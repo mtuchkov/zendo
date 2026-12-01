@@ -22,7 +22,7 @@ fn the_stack_keeps_the_order_of_opening() {
 /// read view.
 fn tips_then_key_float() -> (App, At) {
     let at = At::default();
-    let mut app = App::default();
+    let mut app = App { keys: crate::keys::Keymap::defaults(), ..App::default() };
     app.update(Msg::Resize { width: 120, height: 30 }, at);
     app.tips.open = true;
     app.update(Msg::Tick, at);

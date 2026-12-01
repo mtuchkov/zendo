@@ -11,7 +11,7 @@ use Pane::*;
 /// Every action, by pane and group, in the order of the help and of the keymap file (PANES-30).
 pub const ACTIONS: &[Action] = &[
     // global
-    a(Global, Navigation, "next_pane", "next pane"),
+    a(Global, Navigation, "next_pane", "next pane; in the suggestions of `/` and `@`, take one"),
     a(Global, Navigation, "find", "find: notes, docs and code; `/` where no text is typed"),
     a(Global, Editing, "new_note", "a new note in a float"),
     a(Global, Sessions, "session_0", "agent session 0, in the main checkout"),
@@ -235,10 +235,15 @@ pub const ACTIONS: &[Action] = &[
     // the search box, the find panel and the file name filter of the tree (PANES-48)
     a(List, Navigation, "down", "the next item"),
     a(List, Navigation, "up", "the item before"),
+    a(List, Navigation, "page_down", "the chip window: page down"),
+    a(List, Navigation, "page_up", "the chip window: page up"),
+    a(List, Navigation, "top", "the chip window: top"),
+    a(List, Navigation, "bottom", "the chip window: bottom"),
     a(List, Navigation, "next_mode", "the find panel: the next mode"),
     a(List, Navigation, "prev_mode", "the find panel: the mode before"),
     a(List, Editing, "rename", "the file name filter: rename the file"),
     a(List, Editing, "delete", "the file name filter: delete the file"),
+    a(List, Editing, "close_filter", "the file name filter: close it when it is empty"),
     a(List, View, "open", "open the item"),
     a(List, View, "regex", "the find panel and the file name filter: a regular expression"),
     // the theme list
@@ -250,5 +255,7 @@ pub const ACTIONS: &[Action] = &[
     // the question of a file
     a(Question, Editing, "complete", "complete the folder"),
     a(Question, App, "ok", "do it"),
-    a(Question, App, "yes", "yes: delete the file"),
+    a(Question, App, "yes", "yes: delete the file, keep the music, undo the change from outside"),
+    a(Question, App, "no", "no: turn the music off, keep the change from outside"),
+    a(Question, App, "toggle", "the tips: switch the option"),
 ];
