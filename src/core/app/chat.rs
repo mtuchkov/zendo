@@ -106,7 +106,7 @@ impl App {
     /// Send a question to the agent now.
     pub(crate) fn dispatch(&mut self, key: String, out: Outgoing) {
         if out.fresh {
-            return self.dispatch_fresh(key, out);
+            return crate::app::fresh::dispatch_fresh(self, key, out);
         }
         // The session that the repository kept before this question (CLAUDE-5, CLAUDE-40).
         let known = self.state.session(&self.cfg.threads_key(), &key);

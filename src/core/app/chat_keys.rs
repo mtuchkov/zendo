@@ -75,7 +75,7 @@ fn stop_answer(app: &mut App, key: String) {
 fn new_thread(app: &mut App, key: String) {
     // The messages of the old thread go into the common history (HISTORY-2).
     app.state.history.merge(app.state.session.min(SESSIONS - 1), app.now.local);
-    app.fresh_thread(&key);
+    crate::app::fresh::fresh_thread(app, &key);
     app.flash("new thread");
 }
 

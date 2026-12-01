@@ -1378,3 +1378,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `cursor_to_read`); `app_methods` 299.
 - 2026-12-02 S12 step 1: the methods of `events.rs` are free functions (`agent_msg`, `on_agent`);
   `app_methods` 297.
+- 2026-12-02 S12 step 1: the methods of `fresh.rs` are free functions (`dispatch_fresh`,
+  `fresh_thread`); `app_methods` 295.
