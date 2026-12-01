@@ -66,7 +66,14 @@ pub(crate) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path, target: 
 /// The runtime did a file operation, or refused it.
 pub(crate) fn file_done(app: &mut App, cmds: &mut Commands, op: FileOp, result: Result<Option<String>, Refusal>) {
     let at = app.now.local;
+    let moved = matches!(op, FileOp::Move { .. }) && result.is_ok();
     docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::app::FilesMsg::Done { op, result, at }));
+    // FILES-87: the state keeps the moves of zendo for the next run.
+    if moved {
+        let text = |p: &PathBuf| p.display().to_string();
+        app.state.moves = app.docs.files.tree().own_moves().iter().map(|(old, new)| (text(old), text(new))).collect();
+        crate::app::cmd::save_state(app, cmds);
+    }
 }
 
 /// The documents of the newest load came. Each editor that writes a document takes its change:

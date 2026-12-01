@@ -29,6 +29,7 @@ fn repo(name: &str) -> PathBuf {
     std::fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", "main"]);
     write(d.join("a.md"), "# a\n");
+    write(d.join("c.md"), "# c\n");
     write(d.join("b.md"), "# b\n\nThe text of b, long enough for git to see the move.\n");
     write(d.join(".gitignore"), "/.worktrees/\n/.zendo/\n");
     git(&d, &["add", "."]);
@@ -47,7 +48,10 @@ fn changed_view_with(root: &Path, before: impl FnOnce(&mut App)) -> App {
     let mut a = app(root);
     before(&mut a);
     a.switch_session(1);
-    a.toggle_tree();
+    // The state of an earlier run can have the tree open already.
+    if !a.state.tree {
+        a.toggle_tree();
+    }
     a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::WorktreeChanged));
     let end = Instant::now() + Duration::from_secs(20);
     while a.docs.files.tree().scanning() {
@@ -58,8 +62,12 @@ fn changed_view_with(root: &Path, before: impl FnOnce(&mut App)) -> App {
     a
 }
 
-fn click(a: &mut App, target: &Target) {
+/// A click on the button `target`, after a check that its cells show `label`.
+fn click(a: &mut App, target: &Target, label: &str) {
+    let rows = draw(a, 120, 30);
     let r = a.place_of(target).unwrap_or_else(|| panic!("no {target:?} on the screen"));
+    let cells: String = rows[usize::from(r.y)].chars().skip(usize::from(r.x)).take(3).collect();
+    assert_eq!(cells, label, "the button is where it is drawn");
     for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
         a.on_mouse(MouseEvent { kind, column: r.x, row: r.y, modifiers: KeyModifiers::NONE });
     }
@@ -79,6 +87,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
     git(&wt, &["mv", "b.md", "docs/b.md"]);
     write(wt.join("a.md"), "# a\n\nchanged\n");
     write(wt.join("n.txt"), "new\n");
+    std::fs::remove_file(wt.join("c.md")).unwrap();
     let mut a = changed_view(&root);
     let (old, new) = (PathBuf::from(".worktrees/1/b.md"), PathBuf::from(".worktrees/1/docs/b.md"));
     let tree = a.docs.files.tree();
@@ -87,15 +96,21 @@ async fn a_move_leads_to_its_new_place_and_back() {
     assert_eq!(tree.change(&old), Some(&ChangeKind::MovedTo(new.clone())));
     assert_eq!(tree.change(&new), Some(&ChangeKind::MovedFrom(old.clone())));
     let screen = draw(&mut a, 120, 30).join("\n");
-    assert!(screen.contains(" M  a.md") && screen.contains(" A  n.txt"), "{screen}");
+    assert!(screen.contains(" M  a.md") && screen.contains(" A  n.txt") && screen.contains(" D  c.md"), "{screen}");
     assert!(screen.contains(" R  b.md → docs/b.md") && screen.contains("[→]"), "{screen}");
-    click(&mut a, &Target::TreeMove(new.clone()));
+    click(&mut a, &Target::TreeMove(new.clone()), "[→]");
     assert_eq!(selected(&a), new, "the new place is selected");
     assert_eq!(a.docs.files.current_path(), Some(root.join(&new).as_path()), "and its file opens");
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains(" R  b.md") && screen.contains("[←]"), "the new place leads back: {screen}");
-    click(&mut a, &Target::TreeMove(old.clone()));
+    assert!(screen.contains(" R• b.md"), "the open file keeps its dot after the letter: {screen}");
+    click(&mut a, &Target::TreeMove(old.clone()), "[←]");
     assert_eq!(selected(&a), old, "the way back selects the old place");
+    // The other views show no letters.
+    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Worktree));
+    a.settle_tree();
+    let screen = draw(&mut a, 120, 30).join("\n");
+    assert!(!screen.contains(" M  a.md") && !screen.contains("[→]"), "{screen}");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -107,10 +122,14 @@ async fn a_move_leads_to_its_new_place_and_back() {
 async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
     let root = repo("own");
     let wt = root.join(".worktrees/1");
-    std::fs::rename(wt.join("b.md"), wt.join("c.md")).unwrap();
+    std::fs::rename(wt.join("b.md"), wt.join("e.md")).unwrap();
     std::fs::rename(wt.join("a.md"), wt.join("a2.md")).unwrap();
-    let mut a = changed_view_with(&root, |a| a.files(zendo::app::FilesMsg::Moved { old: wt.join("b.md"), new: wt.join("c.md") }));
-    let (old, new) = (PathBuf::from(".worktrees/1/b.md"), PathBuf::from(".worktrees/1/c.md"));
+    let moved = zendo::app::FileOp::Move { old: wt.join("b.md"), target: wt.join("e.md"), done: None };
+    let a = changed_view_with(&root, |a| a.send(zendo::app::Msg::FileDone { op: moved, result: Ok(None) }));
+    drop(a);
+    // FILES-87: the state keeps the move, so it pairs after a restart too.
+    let mut a = changed_view(&root);
+    let (old, new) = (PathBuf::from(".worktrees/1/b.md"), PathBuf::from(".worktrees/1/e.md"));
     let tree = a.docs.files.tree();
     assert_eq!(tree.change(&old), Some(&ChangeKind::MovedTo(new.clone())), "the move of zendo");
     assert_eq!(tree.change(Path::new(".worktrees/1/a.md")), Some(&ChangeKind::Deleted), "a move of the system stays two rows");
@@ -119,6 +138,25 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
     a.tree(zendo::app::TreeMsg::Reveal(old.clone()));
     common::key(&mut a, ratatui::crossterm::event::KeyCode::Enter);
     assert_eq!(a.docs.files.current_path(), Some(root.join(&new).as_path()), "enter follows the move");
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-84: a long new place gives way from its left, and the button stays on its row in a narrow
+// tree (the review of W1, W1-1).
+#[tokio::test]
+async fn a_long_new_place_keeps_its_button() {
+    let root = repo("long");
+    let wt = root.join(".worktrees/1");
+    std::fs::create_dir_all(wt.join("docs/zendo/files/worktree/moves")).unwrap();
+    git(&wt, &["mv", "b.md", "docs/zendo/files/worktree/moves/b.md"]);
+    let mut a = changed_view(&root);
+    let to = PathBuf::from(".worktrees/1/docs/zendo/files/worktree/moves/b.md");
+    let rows = draw(&mut a, 90, 30);
+    let r = a.place_of(&Target::TreeMove(to)).expect("the button of the move");
+    let cells: String = rows[usize::from(r.y)].chars().skip(usize::from(r.x)).take(3).collect();
+    assert_eq!(cells, "[→]", "{}", rows[usize::from(r.y)]);
+    assert!(rows[usize::from(r.y)].contains("b.md → …"), "{}", rows[usize::from(r.y)]);
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

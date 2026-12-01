@@ -106,6 +106,8 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     let drafts = app.state.drafts.clone();
     app.agent.chat.load(&drafts);
     super::tree::tree(app, cmds, crate::app::TreeMsg::FollowAtLook);
+    let moves = app.state.moves.iter().map(|(old, new)| (PathBuf::from(old), PathBuf::from(new))).collect();
+    super::tree::tree(app, cmds, crate::app::TreeMsg::OwnMoves(moves));
     crate::app::files::look_now(app, cmds);
     crate::app::tree::load_structure(app, cmds);
 }

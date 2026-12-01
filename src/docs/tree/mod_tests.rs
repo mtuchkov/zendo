@@ -316,3 +316,16 @@ fn session_0_has_no_worktree() {
     assert_eq!(worktree::of(&root, 2), Some(PathBuf::from(".worktrees/2")));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FILES-87: a file that zendo moved twice pairs its first and its last place; a move back to the
+// first place is no move (the review of W1, W1-2).
+#[test]
+fn the_moves_of_zendo_follow_a_file() {
+    let mut t = Tree::default();
+    let p = |s: &str| PathBuf::from(s);
+    t.moved_here(p("b.md"), p("c.md"));
+    t.moved_here(p("c.md"), p("d.md"));
+    assert_eq!(t.own_moves(), [(p("b.md"), p("d.md"))]);
+    t.moved_here(p("d.md"), p("b.md"));
+    assert!(t.own_moves().is_empty(), "back at its first place");
+}

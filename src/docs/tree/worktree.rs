@@ -58,8 +58,9 @@ fn base(wt: &Path) -> Result<String, String> {
 
 /// The files that git does not track and does not ignore, from the worktree.
 fn untracked(wt: &Path) -> Result<Vec<String>, String> {
-    let out = git(wt, &[PLAIN[0], PLAIN[1], "ls-files", "--others", "--exclude-standard"], LIMIT)?;
-    Ok(out.lines().filter(|l| !l.is_empty()).map(str::to_string).collect())
+    // `-z`: each path as it is, also with a tab, a quote or a new line in it.
+    let out = git(wt, &[PLAIN[0], PLAIN[1], "ls-files", "-z", "--others", "--exclude-standard"], LIMIT)?;
+    Ok(out.split('\0').filter(|l| !l.is_empty()).map(str::to_string).collect())
 }
 
 /// The kind of the change of a file (FILES-83). A moved or renamed file has two places: the old
@@ -94,26 +95,44 @@ pub struct Change {
     pub kind: ChangeKind,
 }
 
-/// The changes of one line of `git diff --name-status`: a move gives its two places (FILES-87).
-fn parse(line: &str) -> Vec<Change> {
-    let mut parts = line.split('\t');
-    let (Some(status), Some(path)) = (parts.next(), parts.next()) else { return Vec::new() };
+/// The changes of `git diff --name-status -z`: a status, then one path, or two for a move; a move
+/// gives its two places (FILES-87).
+fn parse(out: &str) -> Vec<Change> {
+    let mut parts = out.split('\0').filter(|p| !p.is_empty());
     let change = |rel: &str, kind| Change { rel: rel.into(), kind };
-    match (status.chars().next(), parts.next()) {
-        (Some('R'), Some(to)) => vec![change(path, ChangeKind::MovedTo(to.into())), change(to, ChangeKind::MovedFrom(path.into()))],
-        (Some('D'), _) => vec![change(path, ChangeKind::Deleted)],
-        (Some('A'), _) => vec![change(path, ChangeKind::Added)],
-        _ => vec![change(path, ChangeKind::Modified)],
+    let mut found = Vec::new();
+    while let (Some(status), Some(path)) = (parts.next(), parts.next()) {
+        found.extend(match status.chars().next() {
+            Some('R') => parts.next().map_or_else(Vec::new, |to| vec![change(path, ChangeKind::MovedTo(to.into())), change(to, ChangeKind::MovedFrom(path.into()))]),
+            Some('D') => vec![change(path, ChangeKind::Deleted)],
+            Some('A') => vec![change(path, ChangeKind::Added)],
+            _ => vec![change(path, ChangeKind::Modified)],
+        });
     }
+    found
+}
+
+/// A new file at the old place of a move is a new file: the move is a deleted and a new file then.
+fn with_new(mut out: Vec<Change>, new: Vec<String>) -> Vec<Change> {
+    for rel in new.into_iter().map(PathBuf::from) {
+        match out.iter().position(|c| c.rel == rel) {
+            Some(i) => {
+                if let ChangeKind::MovedTo(to) = std::mem::replace(&mut out[i].kind, ChangeKind::Added) {
+                    out.iter_mut().filter(|c| c.rel == to).for_each(|c| c.kind = ChangeKind::Added);
+                }
+            }
+            None => out.push(Change { rel, kind: ChangeKind::Added }),
+        }
+    }
+    out
 }
 
 /// The files that differ from the base: changed, new (also not tracked), deleted and moved, in path
 /// order; or the error of git.
 pub fn changes(wt: &Path) -> Result<Vec<Change>, String> {
     let base = base(wt)?;
-    let tracked = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--name-status", "-M", &base], LIMIT)?;
-    let new = untracked(wt)?.into_iter().map(|p| Change { rel: p.into(), kind: ChangeKind::Added });
-    let mut out: Vec<Change> = tracked.lines().flat_map(parse).chain(new).collect();
+    let tracked = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--name-status", "-z", "-M", &base], LIMIT)?;
+    let mut out = with_new(parse(&tracked), untracked(wt)?);
     out.sort_by(|a, b| a.rel.cmp(&b.rel));
     out.dedup_by(|a, b| a.rel == b.rel);
     Ok(out)
@@ -161,3 +180,7 @@ pub(super) fn text_files(dir: &Path) -> Vec<PathBuf> {
     out.sort();
     out
 }
+
+#[cfg(test)]
+#[path = "worktree_tests.rs"]
+mod tests;

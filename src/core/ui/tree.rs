@@ -186,6 +186,16 @@ fn fold_buttons(f: &mut Frame, fr: &mut Cache, t: &Theme, area: Rect) {
     }
 }
 
+/// ` → a/long/place` in at most `room` columns: the end of the place stays, after ` → …`.
+fn shorten_left(text: &str, room: usize) -> String {
+    if text.width() <= room {
+        return text.to_string();
+    }
+    let keep = room.saturating_sub(" → …".width());
+    let tail: String = text.chars().rev().take(keep).collect::<Vec<_>>().into_iter().rev().collect();
+    if room < " → …".width() + 1 { String::new() } else { format!(" → …{tail}") }
+}
+
 /// The letter of the change of a file of the worktree changed view, the place that its move
 /// leads to, and the text and the button of that move (FILES-83 to FILES-85).
 fn change_of(app: &App, row: &Row) -> Option<(char, Option<PathBuf>, String)> {
@@ -229,7 +239,8 @@ fn tree_line(app: &App, t: &Theme, row: &Row, is_current: bool, w: usize) -> (Li
     let changed = row.kind == Kind::File && app.docs.files.tree().changed.contains(&row.rel);
     let mark = if changed { " Δ" } else { "" };
     let (icon, to, moved) = match change {
-        Some((letter, to, moved)) => (format!(" {letter}  "), to, moved),
+        // FILES-83, FILES-78: the letter of the change, and the dot of the open file after it.
+        Some((letter, to, moved)) => (format!(" {letter}{} ", if is_current { "•" } else { " " }), to, moved),
         None => (icon.to_string(), None, String::new()),
     };
     let button = match (&to, app.docs.files.tree().deleted.contains(&row.rel)) {
@@ -237,7 +248,11 @@ fn tree_line(app: &App, t: &Theme, row: &Row, is_current: bool, w: usize) -> (Li
         (Some(_), true) => " [→]",
         (Some(_), false) => " [←]",
     };
-    let room = w.saturating_sub(indent.width() + 5 + mark.width() + moved.width() + button.width());
+    // The new place of a move gives way from its left, so that the name keeps a few columns and
+    // the button stays on the row (FILES-84).
+    let avail = w.saturating_sub(indent.width() + 5 + mark.width() + button.width());
+    let moved = shorten_left(&moved, avail.saturating_sub(name.width().min(8)));
+    let room = avail.saturating_sub(moved.width());
     let name = if name.width() > room { name.chars().take(room.saturating_sub(1)).collect::<String>() + "…" } else { name };
     let pad = w.saturating_sub(1 + indent.width() + 4 + name.width() + moved.width() + button.width() + mark.width());
     // The extension in the color of its kind of file.

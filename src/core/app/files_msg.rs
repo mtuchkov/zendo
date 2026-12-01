@@ -84,10 +84,14 @@ impl Files {
             (FileOp::Delete { path }, Ok(_)) => Effect::Deleted(self.deleted(&path)),
             (FileOp::Move { old, target, done: Some(done) }, Ok(_)) => {
                 self.moved(&old, &target);
+                self.record_move(&old, &target);
                 Effect::Moved { old, target, done }
             }
             // The model follows the file since it asked for the move (`move_file`).
-            (FileOp::Move { old, done: None, .. }, Ok(_)) => Effect::Followed(old),
+            (FileOp::Move { old, target, done: None }, Ok(_)) => {
+                self.record_move(&old, &target);
+                Effect::Followed(old)
+            }
             (FileOp::Make { path, .. }, Ok(body)) => {
                 self.made(&path, &body.unwrap_or_default(), at);
                 Effect::MadeFile(path)

@@ -28,10 +28,28 @@ impl Tree {
     }
 
     /// zendo moved `old` to `new`, both from the repo root (FILES-87).
+    /// A move of a file that zendo moved before goes on from its first place; a move back to that
+    /// place is no move.
     pub fn moved_here(&mut self, old: PathBuf, new: PathBuf) {
-        self.git.own.push((old, new));
+        let first = match self.git.own.iter().position(|(_, to)| *to == old) {
+            Some(i) => self.git.own.remove(i).0,
+            None => old,
+        };
+        if first != new {
+            self.git.own.push((first, new));
+        }
         let extra = self.git.own.len().saturating_sub(OWN_MOVES);
         self.git.own.drain(..extra);
+    }
+
+    /// The moves that zendo made, from the repo root, for the state (FILES-87).
+    pub fn own_moves(&self) -> &[(PathBuf, PathBuf)] {
+        &self.git.own
+    }
+
+    /// The moves that zendo made before, from the state.
+    pub fn set_own_moves(&mut self, moves: Vec<(PathBuf, PathBuf)>) {
+        self.git.own = moves;
     }
 
     /// The kind of the change of the file `rel` in the worktree changed view (FILES-83).

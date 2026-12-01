@@ -104,6 +104,13 @@ impl Files {
         Some(Effect::Do(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: Some(done) }))
     }
 
+    /// A file that zendo moved: its two places pair in the worktree changed view (FILES-87).
+    pub(in crate::core::app) fn record_move(&mut self, old: &Path, target: &Path) {
+        if let (Ok(o), Ok(t)) = (old.strip_prefix(&self.store.root), target.strip_prefix(&self.store.root)) {
+            self.tree.moved_here(o.to_path_buf(), t.to_path_buf());
+        }
+    }
+
     /// The file `old` is `target` now: the open document and the lists follow it, with no read.
     pub fn moved(&mut self, old: &Path, target: &Path) {
         if self.current.as_deref() == Some(old) {
@@ -122,10 +129,6 @@ impl Files {
         // A file that left the notes folder stays in the lists as a file opened from outside it.
         if !target.starts_with(&self.store.dir) && !self.extra.iter().any(|p| p == target) {
             self.extra.push(target.to_path_buf());
-        }
-        // A move that zendo made pairs its two places in the worktree changed view (FILES-87).
-        if let (Ok(o), Ok(t)) = (old.strip_prefix(&self.store.root), target.strip_prefix(&self.store.root)) {
-            self.tree.moved_here(o.to_path_buf(), t.to_path_buf());
         }
         self.fill_notes_view(self.today);
     }

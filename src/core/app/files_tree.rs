@@ -13,6 +13,11 @@ use std::time::Instant;
 const VIEW_HINT: std::time::Duration = std::time::Duration::from_millis(2500);
 
 impl Files {
+    /// The moves that zendo made before this run, from the state (FILES-87).
+    pub(in crate::core::app) fn set_own_moves(&mut self, moves: Vec<(PathBuf, PathBuf)>) {
+        self.tree.set_own_moves(moves);
+    }
+
     pub fn tree(&self) -> &Tree {
         &self.tree
     }

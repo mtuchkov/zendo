@@ -53,6 +53,10 @@ pub struct State {
     /// (FILES-50, FILES-52, FILES-54).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub session_docs: BTreeMap<usize, LastDoc>,
+    /// The moves that zendo made, from the repo root: they pair the two places of a move in the
+    /// worktree changed view, also after a restart (FILES-87).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub moves: Vec<(String, String)>,
     /// The name of each Claude session that has one, keyed by its session ID (NAMES-3).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub names: BTreeMap<String, String>,

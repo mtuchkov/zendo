@@ -49,6 +49,8 @@ pub enum Msg {
     /// A click on row `i`; a turn of the wheel.
     SelectRow(usize),
     Scroll { up: bool, n: usize },
+    /// The moves that zendo made before this run come from the state (FILES-87).
+    OwnMoves(Vec<(PathBuf, PathBuf)>),
 }
 
 /// What the file tree tells its parent.
@@ -78,6 +80,10 @@ impl Files {
             Msg::ScanIn { root, under } => self.scan_in(&root, &under).map(Out::Ask),
             Msg::ScanAgain => {
                 self.scan_again();
+                None
+            }
+            Msg::OwnMoves(moves) => {
+                self.set_own_moves(moves);
                 None
             }
             Msg::Scanned { answer, now } => self.tree_scanned(*answer, now).then_some(Out::Changed),
@@ -151,7 +157,7 @@ impl Files {
                 None
             }
             // `tree_update` takes these.
-            Msg::Scan { .. } | Msg::ScanIn { .. } | Msg::ScanAgain | Msg::Scanned { .. } | Msg::ApplyView { .. } | Msg::FirstViewRow => None,
+            Msg::Scan { .. } | Msg::ScanIn { .. } | Msg::ScanAgain | Msg::OwnMoves(_) | Msg::Scanned { .. } | Msg::ApplyView { .. } | Msg::FirstViewRow => None,
             Msg::FollowAgain | Msg::FollowCurrent | Msg::FollowAtLook | Msg::RevealCurrent | Msg::Reveal(_) => None,
         };
         out.into_iter().collect()
