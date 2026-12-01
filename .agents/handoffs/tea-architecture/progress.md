@@ -876,3 +876,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `App.theme_before` are `picker.index` and its `before`. `App::picker_msg`; `key_theme` is a
   free function of modes.rs. A file that opens cancels the picker, as before. S14 makes it a side
   panel. `app_methods` 499.
+- 2026-12-01 S9 version done: `src/core/version.rs` (the `Update` model moved from
+  app/update.rs, `Msg { Found, Upgrade }`, `Out { Flash, Quit }`), test `the_version_runs_alone`.
+  `App::version_msg` (app/upgrade.rs) replaces `App::upgrade`.

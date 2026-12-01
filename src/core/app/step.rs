@@ -117,11 +117,7 @@ impl App {
             Msg::FindMeta(metas) => self.find_meta_read(metas),
             Msg::FindPreview { ticket, note } => drop(self.files.find.preview.resolve(ticket, note.map(|note| *note))),
             // CMD-11: the message names no commit and no key; the top line has the button.
-            Msg::UpdateFound(found) => {
-                if self.update.found(found) {
-                    self.flash("a new version of zendo is available".to_string());
-                }
-            }
+            Msg::UpdateFound(found) => self.version_msg(crate::core::version::Msg::Found(found)),
             Msg::SyncLabel(label) => self.files.set_sync(label),
             Msg::MusicOutput(open) => self.music_msg(crate::core::music::Msg::Output(open)),
             Msg::Procs { me, procs, exist } => self.on_procs(me, &procs, &exist),

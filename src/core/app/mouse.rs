@@ -152,7 +152,7 @@ impl App {
             self.note_to_spec();
         } else if p.on(&Target::Upgrade) {
             self.did_by_mouse(crate::keys::Pane::Read, "upgrade");
-            self.upgrade();
+            self.version_msg(crate::core::version::Msg::Upgrade);
         } else {
             return false;
         }

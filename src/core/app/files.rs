@@ -265,14 +265,6 @@ impl App {
     }
 
     /// Leave, build the newest zendo, and start again (see main.rs).
-    pub fn upgrade(&mut self) {
-        if self.writer.mode() == Mode::Write {
-            self.save();
-        }
-        self.update.upgrade();
-        self.quit = true;
-    }
-
     /// Open any file of the repo, in the version of the active agent session (FILES-42).
     pub fn open_file(&mut self, path: PathBuf) {
         if self.writer.mode() == Mode::Write {

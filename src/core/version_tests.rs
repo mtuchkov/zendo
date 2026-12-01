@@ -14,3 +14,13 @@ fn a_newer_commit_stays() {
     u.upgrade();
     assert!(u.upgrade_now());
 }
+
+// COMP-4, CMD-11: the version alone: a newer commit says so once, and the upgrade quits.
+#[test]
+fn the_version_runs_alone() {
+    let mut u = Update::default();
+    assert_eq!(u.update(Msg::Found(None)), []);
+    assert_eq!(u.update(Msg::Found(Some("abc1234".into()))), [Out::Flash("a new version of zendo is available".into())]);
+    assert_eq!(u.update(Msg::Upgrade), [Out::Quit]);
+    assert!(u.upgrade_now());
+}

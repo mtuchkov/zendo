@@ -44,7 +44,7 @@ impl App {
             ReadAct::Help => self.open_help(crate::keys::Pane::Read),
             ReadAct::Delta => self.toggle_delta(),
             ReadAct::Tree => self.toggle_tree(),
-            ReadAct::Upgrade => self.upgrade(),
+            ReadAct::Upgrade => self.version_msg(crate::core::version::Msg::Upgrade),
             ReadAct::Recap => self.recap_now(),
             ReadAct::PeekMain => self.peek_at(version::Other::Main),
             ReadAct::PeekDisk => self.peek_at(version::Other::Disk),
