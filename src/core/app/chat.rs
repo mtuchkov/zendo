@@ -11,8 +11,7 @@ pub fn ensure_agent(app: &mut App, cmds: &mut Commands) {
 
 pub fn open_panel(app: &mut App, cmds: &mut Commands) {
     if app.cfg.offline {
-        crate::app::info::flash(app, "offline: start zendo without --offline to use Claude");
-        return;
+        return crate::app::info::say_offline(app);
     }
     ensure_agent(app, cmds);
     if app.docs.writer.mode() != Mode::Write { crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read))) }
@@ -80,8 +79,7 @@ pub(crate) fn ask_question(app: &mut App, cmds: &mut Commands, q: Question, scop
         return;
     }
     if app.cfg.offline {
-        crate::app::info::flash(app, "offline: start zendo without --offline to use Claude");
-        return;
+        return crate::app::info::say_offline(app);
     }
     if app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty {
         crate::app::files::save(app, cmds);

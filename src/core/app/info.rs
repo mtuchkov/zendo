@@ -153,6 +153,32 @@ pub fn flash(app: &mut App, s: impl Into<String>) {
 
 /// Show `messages` one after another, each for the time of a flash, so that no message hides
 /// another (ENV-7).
+/// Why no agent starts in this run: the error of `env`, `agent` or `[profile_dirs]` (PROFILE-14).
+pub(crate) fn agents_off(app: &App) -> Option<String> {
+    app.cfg.agent_env.agents_error().map(|(_, m)| m.clone())
+}
+
+/// Why the chat has no agent: an error of `env` or `agent`, in red (PROFILE-14), else `--offline`.
+pub(crate) fn say_offline(app: &mut App) {
+    match agents_off(app) {
+        Some(why) => flash_red(app, [why]),
+        None => flash(app, "offline: start zendo without --offline to use Claude"),
+    }
+}
+
+/// PROFILE-14: without the variables of the profile, no Claude Code session starts; zendo says
+/// why in red.
+pub(crate) fn cli_off(app: &mut App) -> bool {
+    agents_off(app).map(|why| flash_red(app, [why])).is_some()
+}
+
+/// Show `messages` in red, one after another: errors that turned a feature off (PROFILE-19).
+pub fn flash_red(app: &mut App, messages: impl IntoIterator<Item = String>) {
+    let messages: Vec<String> = messages.into_iter().collect();
+    app.red.extend(messages.iter().cloned());
+    flash_each(app, messages);
+}
+
 pub fn flash_each(app: &mut App, messages: impl IntoIterator<Item = String>) {
     app.status.update(crate::core::status::Msg::SayEach(messages.into_iter().collect(), app.now.instant));
 }

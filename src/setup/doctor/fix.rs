@@ -119,6 +119,11 @@ pub(super) async fn claude_task(paths: &Paths, agent_flag: Option<String>, key: 
         o.fail("trust", "the folder is not trusted, so zendo gives no task in it to an agent");
         return None;
     }
+    // PROFILE-14: no agent gets a task while `env` or `agent` has an error.
+    if let Some(why) = &paths.agents_off {
+        o.fail("agent", format!("{why}: zendo gives the task to no agent"));
+        return None;
+    }
     let cfg = UserConfig::load();
     let (cmd, _) = config::resolve_agent(agent_flag, &cfg);
     let root = &paths.root;

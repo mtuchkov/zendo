@@ -86,7 +86,7 @@ fn profile_dirs_select_nearest() {
     let tmp = fresh("dirs");
     let t = tmp.display();
     let cfg = config(&format!("[profiles.home]\nA = \"1\"\n\n[profiles.work]\nA = \"2\"\n\n[profile_dirs]\n\"{t}/src\" = \"home\"\n\"~/work\" = \"work\"\n"));
-    let pick = |main: &str, flag| select_profile(&cfg, flag, &tmp.join(main), &tmp.join("src"));
+    let pick = |main: &str, flag| select_profile(&cfg, flag, &tmp.join(main), &tmp.join("src"), Path::new(""));
     assert_eq!(pick("src/work/app", None), Ok(Some("work".into())), "`~/work` is nearer than `src`");
     assert_eq!(pick("src/other", None), Ok(Some("home".into())));
     assert_eq!(pick("other", None), Ok(None));
@@ -99,10 +99,11 @@ fn profile_dirs_select_nearest() {
 #[test]
 fn unknown_profile_stops_start() {
     let cfg = config("[profile_dirs]\n\"/r\" = \"gone\"\n");
-    let err = select_profile(&cfg, Some("home"), Path::new("/x"), Path::new("/h")).unwrap_err();
-    assert!(err.contains("`home`") && err.contains("config.toml"), "{err}");
-    let err = select_profile(&cfg, None, Path::new("/r/app"), Path::new("/h")).unwrap_err();
-    assert!(err.contains("`gone`") && err.contains("[profile_dirs]"), "{err}");
+    let config = Path::new("/h/.zendo/config.toml");
+    let err = select_profile(&cfg, Some("home"), Path::new("/x"), Path::new("/h"), config).unwrap_err();
+    assert!(err.contains("`home`") && err.contains("/h/.zendo/profiles/home.toml") && err.contains("beside /h/.zendo/config.toml"), "{err}");
+    let err = select_profile(&cfg, None, Path::new("/r/app"), Path::new("/h"), config).unwrap_err();
+    assert!(err.contains("`gone`") && err.contains("[profile_dirs] of /h/.zendo/config.toml"), "{err}");
 }
 
 // ENV-5: `system_ca` adds the option of the system CA to NODE_OPTIONS once, with and without a
@@ -167,4 +168,30 @@ fn pwd_is_the_folder_of_envrc() {
     std::fs::write(dir.join(".envrc"), "export TOOLS=\"$PWD/tools\"\n").unwrap();
     let env = build(&UserConfig::default(), &dir, Some(&dir), None, Path::new("/h"), &env_with(None)).unwrap();
     assert_eq!(env.vars.get("TOOLS").cloned(), Some(format!("{}/tools", dir.display())));
+}
+
+// ENV-5: a `NODE_OPTIONS` of the environment that is no text has bytes that zendo cannot give on.
+// zendo does not write a changed copy of it for the agents: it leaves the variable as it is, and
+// says that the option of the system CA is not added.
+#[test]
+fn node_options_that_are_no_text_stay_as_they_are() {
+    let dir = fresh("node-lost");
+    let cfg = config("system_ca = true\n");
+    let env = build(&cfg, &dir, Some(&dir), None, Path::new("/h"), &env_with(Some("\0"))).unwrap();
+    assert!(!env.vars.contains_key("NODE_OPTIONS"), "{:?}", env.vars);
+    assert!(env.problems.iter().any(|p| p.contains("NODE_OPTIONS") && p.contains("system CA")), "{:?}", env.problems);
+    // The options of `.envrc` or of a profile are a text: zendo adds the option to them.
+    std::fs::write(dir.join(".envrc"), "NODE_OPTIONS=--trace\n").unwrap();
+    let env = build(&cfg, &dir, Some(&dir), None, Path::new("/h"), &env_with(Some("\0"))).unwrap();
+    assert_eq!(env.vars.get("NODE_OPTIONS").map(String::as_str), Some("--trace --use-system-ca"));
+}
+
+// ENV-5: a `NODE_OPTIONS` with the char that stands for a lost byte in other programs is a text
+// as any other: zendo adds the option to it.
+#[test]
+fn node_options_with_a_replacement_char_are_a_text() {
+    let dir = fresh("node-text");
+    let env = build(&config("system_ca = true\n"), &dir, Some(&dir), None, Path::new("/h"), &env_with(Some("--title=a\u{fffd}b"))).unwrap();
+    assert_eq!(env.vars.get("NODE_OPTIONS").map(String::as_str), Some("--title=a\u{fffd}b --use-system-ca"));
+    assert!(env.problems.is_empty(), "{:?}", env.problems);
 }

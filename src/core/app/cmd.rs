@@ -47,7 +47,8 @@ pub enum Cmd {
     /// Ring the bell of the terminal (ATTN-1).
     Ring,
     /// Read from the config file whether the user wants the tips (TIPS-7).
-    LoadTips { config: PathBuf },
+    /// `profile`: the profile of the run, whose file goes over the config (PROFILE-11).
+    LoadTips { config: PathBuf, profile: Option<String> },
     /// Send the stop signal to the process group `pgid`, or the kill signal with `force`.
     StopGroup { pgid: u32, force: bool, label: String },
     /// A command for the service of the terminals: the Claude Code sessions and the shells.
@@ -99,9 +100,11 @@ pub enum Cmd {
     /// One operation on a file of the repository; the answer gives the operation back.
     File(FileOp),
     /// Change one setting in the config file of the user; only its line changes (CMD-19).
-    SetConfig { config: PathBuf, setting: Setting },
+    /// The setting goes to the profile file of the run when it sets it, else to `config`
+    /// (PROFILE-23).
+    SetConfig { config: PathBuf, profile: Option<String>, setting: Setting },
     /// Write the keys of one action, and read the keymap again (REKEY-2).
-    WriteKeys { config: PathBuf, target: rekey::KeyTarget, keys: Vec<Key>, word: String },
+    WriteKeys { config: PathBuf, profile: Option<String>, target: rekey::KeyTarget, keys: Vec<Key>, word: String },
 }
 
 /// What the model asks of the service of the terminals. `n` is a slot: an agent session, or
@@ -210,6 +213,15 @@ impl Setting {
             Setting::Sound(on) => user.sound = Some(*on),
             Setting::Music { on, .. } => user.music = Some(*on),
             Setting::TipsOff => user.tips = Some(false),
+        }
+    }
+
+    /// The key of the setting in the config file.
+    pub fn key(&self) -> &'static str {
+        match self {
+            Setting::Sound(_) => "sound",
+            Setting::Music { .. } => "music",
+            Setting::TipsOff => "tips",
         }
     }
 }

@@ -214,5 +214,5 @@ fn remove_key(app: &mut App, cmds: &mut Commands) {
 /// Write the keys, apply the keymap at once and say what changed; a failed write keeps the
 /// float open with the error (REKEY-2, REKEY-16, REKEY-27).
 fn save_keys(app: &mut App, cmds: &mut Commands, t: KeyTarget, keys: &[Key], word: &str) {
-    cmds.push(Cmd::WriteKeys { config: app.rekey.config.clone(), target: t, keys: keys.to_vec(), word: word.to_string() });
+    cmds.push(Cmd::WriteKeys { config: app.rekey.config.clone(), profile: app.cfg.agent_env.profile.clone(), target: t, keys: keys.to_vec(), word: word.to_string() });
 }

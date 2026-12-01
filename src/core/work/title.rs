@@ -34,6 +34,10 @@ pub(super) fn wants_title(app: &App) -> bool {
 
 /// Ask the name model for the title of the float, or of a closed float. True when it asked.
 pub(super) fn title_tick(app: &mut App, cmds: &mut crate::app::Commands) -> bool {
+    // PROFILE-14: with the naming off, no title is asked.
+    if app.agent.link.naming_off() {
+        return false;
+    }
     let typed = app.docs.writer.float().map(|fl| TitlesMsg::Typed { opened: fl.opened, text: app.docs.writer.editor().text() });
     typed.is_some_and(|msg| crate::core::app::agent_step(app, cmds, crate::core::agent::Msg::Titles(msg))) || crate::core::app::agent_step(app, cmds, crate::core::agent::Msg::Titles(TitlesMsg::Next))
 }

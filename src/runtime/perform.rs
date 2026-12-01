@@ -66,12 +66,14 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             }
             vec![Msg::FileDone { op, result }]
         }
-        Cmd::SetConfig { config, setting } => {
-            let failure = UserConfig::update(&config, |user| setting.apply(user)).err();
+        Cmd::SetConfig { config, profile, setting } => {
+            let file = config::layers::file_for(&config, profile.as_deref(), setting.key());
+            let failure = UserConfig::update(&file, |user| setting.apply(user)).err();
             vec![Msg::ConfigSet { setting, failure }]
         }
-        Cmd::WriteKeys { config, target, keys, word } => {
-            let result = config::write_keys(&config, target.pane, target.action, &keys).map(|path| Box::new(keys_now(&config, path)));
+        Cmd::WriteKeys { config, profile, target, keys, word } => {
+            let file = profile.as_deref().map(|n| config::layers::profile_file(&config, n));
+            let result = config::write_keys(&config, file.as_deref(), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&config, profile.as_deref(), path)));
             vec![Msg::KeysWritten { word, result }]
         }
         other => return Err(Box::new(other)),
@@ -93,7 +95,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Read { why, source } => vec![Msg::WasRead { why, text: disk::read(&source) }],
         Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
         Cmd::FindPreview { ticket, path } => vec![Msg::FindPreview { ticket, note: crate::docs::notes::load(&path).ok().map(Box::new) }],
-        Cmd::LoadTips { config } => vec![Msg::TipsLoaded(UserConfig::load_from(&config).tips != Some(false))],
+        Cmd::LoadTips { config, profile } => vec![Msg::TipsLoaded(config::layers::load(&config, profile.as_deref()).cfg.tips != Some(false))],
         Cmd::WorktreeDiff { root, wt } => {
             let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX);
             vec![Msg::WorktreeDiff { wt, diff }]
@@ -185,9 +187,9 @@ fn write_own(root: &Path, file: Own, text: &str) -> std::io::Result<()> {
     std::fs::rename(&tmp, dir.join(name))
 }
 
-/// The keymap as the config gives it after a write of keys.
-fn keys_now(config: &Path, path: PathBuf) -> KeysNow {
-    let user = UserConfig::load_from(config);
+/// The keymap as the settings of the run give it after a write of keys (PROFILE-11).
+fn keys_now(config: &Path, profile: Option<&str>, path: PathBuf) -> KeysNow {
+    let user = config::layers::load(config, profile).cfg;
     let (keys, problems) = user.keymap();
     KeysNow { path, keys, problems, file: user.keymap.clone() }
 }

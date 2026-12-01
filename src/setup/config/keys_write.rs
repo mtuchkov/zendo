@@ -1,22 +1,32 @@
 //! The write of the keys of one action, from the key float (docs/zendo/panes/key-change.md,
-//! REKEY-16, REKEY-27, REKEY-29): to `[keys.<pane>]` of the config when that sets the action, else to
-//! the keymap file that the config names, else to a new `keymap.toml` beside the config.
+//! REKEY-16, REKEY-27, REKEY-29, PROFILE-23): to the profile file of the run when that sets the
+//! action, or to the keymap file that it names; else to `[keys.<pane>]` of the config when that sets
+//! the action, else to the keymap file that the config names, else to a new `keymap.toml` beside
+//! the config.
 use super::UserConfig;
 use crate::keys::{Key, KeySpec, Pane};
 use std::path::{Path, PathBuf};
 
 /// Write `keys` as the keys of `action` of `pane`; an empty list is no key. Only the line of the
-/// action changes. Returns the file that changed.
-pub fn write_keys(cfg: &Path, pane: Pane, action: &str, keys: &[Key]) -> Result<PathBuf, String> {
+/// action changes. `profile`: the profile file of the run. Returns the file that changed.
+pub fn write_keys(cfg: &Path, profile: Option<&Path>, pane: Pane, action: &str, keys: &[Key]) -> Result<PathBuf, String> {
     // Without a config file, no keymap file beside it in the current folder.
     if cfg.as_os_str().is_empty() {
         return Err("no config file".into());
     }
-    let user = UserConfig::load_from(cfg);
     let specs: Vec<String> = keys.iter().map(Key::spec).collect();
-    if user.keys.get(pane.name()).is_some_and(|m| m.contains_key(action)) {
-        UserConfig::update(cfg, |u| drop(u.keys.entry(pane.name().into()).or_default().insert(action.into(), KeySpec::Many(specs))))?;
-        return Ok(cfg.to_path_buf());
+    // `[keys]` goes over a keymap file, and the profile over the config: the file that gives the
+    // action its keys now gets the new ones.
+    let sets = |u: &UserConfig| u.keys.get(pane.name()).is_some_and(|m| m.contains_key(action));
+    let over = profile.filter(|p| p.is_file()).map(|p| (p, UserConfig::load_from(p)));
+    let user = UserConfig::load_from(cfg);
+    let in_keys = over.as_ref().filter(|(_, o)| sets(o)).map(|(p, _)| *p).or(sets(&user).then_some(cfg));
+    if let Some(file) = in_keys {
+        UserConfig::update(file, |u| drop(u.keys.entry(pane.name().into()).or_default().insert(action.into(), KeySpec::Many(specs))))?;
+        return Ok(file.to_path_buf());
+    }
+    if let Some(file) = over.and_then(|(_, o)| o.keymap_path()) {
+        return edit_file(&file, pane, action, &specs).map(|()| file);
     }
     let named = user.keymap_path();
     let file = named.clone().unwrap_or_else(|| cfg.with_file_name("keymap.toml"));

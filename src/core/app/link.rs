@@ -32,6 +32,9 @@ pub struct AgentLink {
     open: Vec<Question>,
     /// An error of the API has shown in the flash line (NAMES-19).
     api_failed: bool,
+    /// Nothing names a session, a note or an image: a strict setting that they need has an error
+    /// (PROFILE-14).
+    naming_off: bool,
 }
 
 /// The light model: known, or the runtime checks the `claude` login.
@@ -86,9 +89,14 @@ pub enum Out {
 }
 
 impl AgentLink {
-    /// A link that names sessions with `name_model`.
-    pub fn with_name_model(name_model: Option<String>) -> Self {
-        Self { name_model, ..Self::default() }
+    /// A link that names sessions with `name_model`; with `naming_off` nothing names (PROFILE-14).
+    pub fn with_name_model(name_model: Option<String>, naming_off: bool) -> Self {
+        Self { name_model, naming_off, ..Self::default() }
+    }
+
+    /// Nothing names a session, a note or an image in this run (PROFILE-14).
+    pub fn naming_off(&self) -> bool {
+        self.naming_off
     }
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {

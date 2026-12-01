@@ -22,6 +22,12 @@ pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
     let Some(text) = float_text_area(r) else { return };
     draw_float_top(f, app, &t, Rect { height: 1, ..inner });
     f.render_widget(Paragraph::new("─".repeat(inner.width as usize)).style(Style::new().fg(t.line)), Rect { y: inner.y + 1, height: 1, ..inner });
+    // PROFILE-16: with the notes off, the error in red in place of the note.
+    if let Some(error) = app.docs.writer.float().and_then(|fl| fl.error.clone()) {
+        let shown = Paragraph::new(error).wrap(ratatui::widgets::Wrap { trim: false }).style(Style::new().fg(t.del));
+        f.render_widget(shown, text);
+        return;
+    }
     draw_write(f, app, fr, &t, text);
     draw_selection(f, app, fr, &t);
 }

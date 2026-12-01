@@ -41,7 +41,7 @@ impl Driver {
     /// `init` gives the first model, and each first command is done before this returns. No
     /// agent starts: a test starts it with its first question.
     pub fn new(config: Config) -> anyhow::Result<Self> {
-        let user = crate::setup::config::UserConfig::load_from(&config.user_config);
+        let user = crate::setup::config::layers::load(&config.user_config, config.agent_env.profile.as_deref()).cfg;
         crate::text::highlight::init(user.highlight.as_ref());
         let context = Context::new(config.root.clone());
         let at = clock::now();

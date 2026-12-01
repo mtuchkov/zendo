@@ -91,7 +91,7 @@ pub(crate) fn name_at(app: &App) -> Option<Instant> {
 /// Ask for the name of the first agent session that is due: it has none, and its conversation
 /// has a question and an agent message (NAMES-1, NAMES-10, NAMES-17). True when it asked.
 pub(super) fn name_tick(app: &mut App, cmds: &mut crate::app::Commands) -> bool {
-    if app.agent.link.api_pending() {
+    if app.agent.link.api_pending() || app.agent.link.naming_off() {
         return false;
     }
     let check = |n: usize| {

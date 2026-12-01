@@ -49,7 +49,7 @@ fn wait_for(secs: u64, mut done: impl FnMut() -> bool) {
 /// The app of the worktree `wt`, with the agent environment `env`, as `main` makes it: the test
 /// runtime does each command of the core at once.
 fn app_in(wt: &Path, env: AgentEnv) -> App {
-    let cfg = Config { root: wt.to_path_buf(), notes_dir: wt.join("docs/notes"), agent: env!("CARGO_BIN_EXE_zendo-mock-agent").into(), agent_env: env, offline: false, notes_repo: None, user_config: wt.join("zendo-config.toml") };
+    let cfg = Config { root: wt.to_path_buf(), notes_dir: wt.join("docs/notes"), agent: env!("CARGO_BIN_EXE_zendo-mock-agent").into(), agent_env: env, offline: false, notes_repo: None, notes_off: None, user_config: wt.join("zendo-config.toml") };
     App::new(cfg).unwrap()
 }
 

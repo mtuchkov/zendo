@@ -62,7 +62,9 @@ pub(crate) fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
         pad -= tip.width();
     }
     spans.push(Span::raw(" ".repeat(pad)));
-    spans.push(Span::styled(right, Style::new().fg(t.dim)));
+    // An error that turned a feature off shows in red (PROFILE-19).
+    let red = app.status.flash.as_ref().is_some_and(|(m, _)| app.red.contains(m));
+    spans.push(Span::styled(right, Style::new().fg(if red { t.del } else { t.dim })));
     f.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 

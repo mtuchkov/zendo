@@ -28,7 +28,8 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
     let files = Files::blank(Store::new(cfg.root.clone(), cfg.notes_dir.clone()), at);
     let (keys, key_problems) = user.keymap();
     let kind = crate::setup::config::kind_of(&cfg.agent);
-    let name_model = user.name_model(kind);
+    let naming_off = light_off(&cfg, "name_models");
+    let name_model = user.name_model(kind).filter(|_| !naming_off);
     let cmds = &mut Commands::default();
     let mut app = App {
         now: at,
@@ -40,7 +41,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
         attention: Attention::from_config(user),
         bg: Background::default(),
         music: crate::music::Music::from_config(user),
-        agent: crate::core::agent::Agent { link: AgentLink::with_name_model(name_model.clone()), ..Default::default() },
+        agent: crate::core::agent::Agent { link: AgentLink::with_name_model(name_model.clone(), naming_off), ..Default::default() },
         start_waits: NOTES | DISK,
         ..Default::default()
     };
@@ -96,9 +97,18 @@ pub(crate) fn start_has_disk(app: &mut App, cmds: &mut Commands) {
 
 /// The light models that the runtime found on the machine: the one of the names counts after
 /// its check, the one of the key hints asks with low effort (REKEY-6).
+/// PROFILE-14: with `names` off nothing names, and with `hints` off no key hint comes.
 pub(crate) fn api_found(app: &mut App, cmds: &mut Commands, names: Option<Api>, hints: Option<Api>) {
+    let names = names.filter(|_| !app.agent.link.naming_off());
+    let hints = hints.filter(|_| !light_off(&app.cfg, "hint_models"));
     crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::StartApi(names)));
     app.rekey.api = hints.map(|a| Api { effort: Some("low".into()), ..a });
+}
+
+/// PROFILE-14: with an error in `env` or `agent` no agent starts, also no light model; with one
+/// in the strict setting `key` (`name_models`, `hint_models`) that light model is off.
+fn light_off(cfg: &Config, key: &str) -> bool {
+    cfg.agent_env.agents_error().is_some() || cfg.agent_env.off.contains_key(key)
 }
 
 /// One thing of the start came. With the documents and the look: the document on the screen

@@ -8,6 +8,9 @@ use crate::session::{QUIT_AGAIN, keys};
 /// does not run. While the chat answers, the session view waits for the end of the turn
 /// (SESSIONS-7, HANDOFF-1).
 pub(crate) fn open_cli(app: &mut App, cmds: &mut Commands) {
+    if crate::app::info::cli_off(app) {
+        return;
+    }
     if crate::app::info::handoff_cli(app).is_none() {
         return crate::app::info::flash(app, format!("{} has no command line with a resume", crate::app::info::agent_label(app)));
     }
@@ -25,6 +28,9 @@ pub(crate) fn open_cli(app: &mut App, cmds: &mut Commands) {
 /// Start the Claude Code session of agent session `n` and show it; `prompt`: its first prompt
 /// (HANDOFF-5).
 pub(crate) fn start_cli(app: &mut App, cmds: &mut Commands, n: usize, prompt: Option<&str>) {
+    if crate::app::info::cli_off(app) {
+        return;
+    }
     let Some(cmd) = crate::app::info::handoff_cli(app) else { return };
     let key = session_key(n);
     let id = app.agent.threads.get(&key).and_then(|t| t.session.clone()).or_else(|| app.state.session(&app.cfg.threads_key(), &key));

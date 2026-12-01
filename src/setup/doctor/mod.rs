@@ -6,6 +6,8 @@ mod checks;
 mod fix;
 mod fonts;
 mod notes;
+mod off;
+pub use off::{agents_off, agents_off_here};
 mod project;
 mod setup;
 mod upgrade;
@@ -27,6 +29,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use tokio::process::Command;
 
+#[derive(Clone)]
 pub struct Paths {
     pub root: PathBuf,
     /// Where the notes of this run are: the folder in the repo, or the folder in the notes repo.
@@ -35,6 +38,11 @@ pub struct Paths {
     pub repo_notes: PathBuf,
     /// The agent environment of this run, with its profile (ENV-1, PROFILE-7).
     pub env: config::AgentEnv,
+    /// Why no agent starts in this run: a strict setting with an error (PROFILE-14, PROFILE-21).
+    pub agents_off: Option<String>,
+    /// The file that `zendo setup` and `zendo doctor --fix` write: the profile file with
+    /// `--profile`, else the config (PROFILE-17).
+    pub settings: PathBuf,
 }
 
 /// The variable `name` of the agents: from the agent environment `env`, else from zendo (ENV-2).
@@ -47,17 +55,31 @@ struct Out {
     failed: bool,
     /// Labels of the failed checks, so that a fixed structure file no longer counts.
     failures: Vec<String>,
+    /// The lines that doctor wrote, without colors, for a test.
+    #[cfg(test)]
+    written: std::cell::RefCell<Vec<String>>,
 }
 
 impl Out {
     fn new() -> Self {
-        Self { color: std::io::stdout().is_terminal(), failed: false, failures: Vec::new() }
+        Self { color: std::io::stdout().is_terminal(), failed: false, failures: Vec::new(), #[cfg(test)] written: Default::default() }
+    }
+    /// Write a line of doctor.
+    fn print(&self, line: String, _plain: &str) {
+        #[cfg(test)]
+        self.written.borrow_mut().push(_plain.to_string());
+        println!("{line}");
+    }
+    /// What doctor wrote, for a test.
+    #[cfg(test)]
+    fn text(&self) -> String {
+        self.written.borrow().join("\n")
     }
     fn paint(&self, code: &str, s: &str) -> String {
         if self.color { format!("\x1b[{code}m{s}\x1b[0m") } else { s.to_string() }
     }
     fn line(&self, mark: &str, code: &str, label: &str, detail: &str) {
-        println!("  {} {:<11}{}", self.paint(code, mark), label, detail);
+        self.print(format!("  {} {:<11}{}", self.paint(code, mark), label, detail), &format!("{mark} {label} {detail}"));
     }
     fn ok(&self, label: &str, detail: impl AsRef<str>) {
         self.line("✓", "32", label, detail.as_ref());
@@ -72,11 +94,11 @@ impl Out {
     }
     fn more(&self, s: impl AsRef<str>) {
         for l in s.as_ref().lines() {
-            println!("  {:<13}{}", "", self.paint("2", l));
+            self.print(format!("  {:<13}{}", "", self.paint("2", l)), l);
         }
     }
     fn hint(&self, s: impl AsRef<str>) {
-        println!("  {:<13}{} {}", "", self.paint("36", "→"), s.as_ref());
+        self.print(format!("  {:<13}{} {}", "", self.paint("36", "→"), s.as_ref()), &format!("→ {}", s.as_ref()));
     }
     fn head(&self, s: &str) {
         println!("\n{}", self.paint("1", s));
@@ -158,7 +180,10 @@ pub(super) fn has_api_key(env: &BTreeMap<String, String>) -> bool {
 /// `env` with the option of the system CA of Node.js (ENV-5).
 fn with_system_ca(env: &BTreeMap<String, String>) -> BTreeMap<String, String> {
     let mut e = env.clone();
-    config::add_system_ca(&mut e, std::env::var("NODE_OPTIONS").ok());
+    // Options of zendo itself that are no text stay as they are (ENV-5).
+    if !matches!(std::env::var("NODE_OPTIONS"), Err(std::env::VarError::NotUnicode(_))) || e.contains_key("NODE_OPTIONS") {
+        config::add_system_ca(&mut e, std::env::var("NODE_OPTIONS").ok());
+    }
     e
 }
 

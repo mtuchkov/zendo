@@ -194,6 +194,8 @@ pub struct Config {
     pub offline: bool,
     /// The private notes repo, when it is on and `--notes` did not override it.
     pub notes_repo: Option<crate::setup::config::NotesRepo>,
+    /// The error of the `notes` of the run: no note opens, saves or syncs (PROFILE-14, PROFILE-16).
+    pub notes_off: Option<String>,
     /// The config file of the user that the app reads and writes: `~/.zendo/config.toml`, a file
     /// of its own in a test.
     pub user_config: PathBuf,
@@ -248,6 +250,8 @@ pub struct App {
     pub width_default: u16,
     /// The message of the status bar, and the ones that wait for it (ENV-7).
     pub status: crate::core::status::Status,
+    /// The messages that show in red: the strict settings with an error (PROFILE-19).
+    pub red: std::collections::HashSet<String>,
     /// The time of each action of the user; off until the start turns it on (RESP-1).
     pub responsiveness: crate::responsiveness::Responsiveness,
     pub quit: bool,

@@ -47,7 +47,7 @@ fn the_float_is_the_active_editor_while_it_is_open() {
     let mut w = Writer::default();
     w.start_on("behind", "/r/a.md".into());
     w.view_mut().place(0, 3);
-    w.set_float(Float::new(chrono::Local::now()));
+    w.set_float(Float::new(chrono::Local::now(), None));
     assert_eq!((w.editor().text().as_str(), w.path(), w.view().cursor()), (NEW_NOTE, None, (0, 0)));
     w.editor_mut().type_str("New");
     assert!(w.take_float().is_some_and(|float| float.draft.editor.text().contains("New")));

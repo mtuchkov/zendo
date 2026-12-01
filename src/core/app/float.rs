@@ -10,6 +10,9 @@ pub struct Float {
     pub opened: chrono::DateTime<Local>,
     /// The area of the float in the last frame, for the mouse.
     pub rect: Rect,
+    /// The error that turned the notes off: the float shows it in place of the note and saves
+    /// nothing (PROFILE-16).
+    pub error: Option<String>,
     /// The text of the new note, and its view.
     pub(super) draft: Draft,
     pub(super) view: Reader,
@@ -18,9 +21,9 @@ pub struct Float {
 impl Float {
     /// A float with a new note, opened at `opened`: an empty title line, the cursor on the first
     /// line of the body (FLOAT-17).
-    pub(crate) fn new(opened: chrono::DateTime<Local>) -> Self {
+    pub(crate) fn new(opened: chrono::DateTime<Local>, error: Option<String>) -> Self {
         let (draft, view) = (Draft::new_note(), Reader::default());
-        Self { opened, rect: Rect::default(), draft, view }
+        Self { opened, rect: Rect::default(), error, draft, view }
     }
 }
 
@@ -33,12 +36,16 @@ pub fn open_float(app: &mut App, cmds: &mut Commands) {
     if app.docs.writer.mode() == Mode::Write {
         crate::app::files::save(app, cmds);
     }
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::OpenFloat(app.now.local)));
+    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::OpenFloat { at: app.now.local, error: app.cfg.notes_off.clone() }));
 }
 
 /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
 /// A note without text makes no file (FLOAT-3, FLOAT-12, FLOAT-13, FLOAT-19).
 pub fn close_float(app: &mut App, cmds: &mut Commands) {
+    // PROFILE-16: with the notes off, the float saves no note.
+    if app.docs.writer.float().is_some_and(|f| f.error.is_some()) {
+        return crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
+    }
     crate::app::files::save(app, cmds);
     let made = app.docs.writer.path().cloned();
     if let Some(p) = &made {
@@ -69,6 +76,17 @@ pub(crate) fn key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         return;
     }
     let local = app.keys.get::<crate::keys::WriteAct>(&k);
+    // PROFILE-16: with the notes off, only the keys that close the float work.
+    if app.docs.writer.float().is_some_and(|f| f.error.is_some()) {
+        return match (local, global) {
+            (Some(WriteAct::Done), _) => close_float(app, cmds),
+            (None, Some(GlobalAct::Quit)) => {
+                close_float(app, cmds);
+                crate::app::input::global_key(app, cmds, GlobalAct::Quit, Pane::Write);
+            }
+            _ => {}
+        };
+    }
     // The keys that open a pane or move the focus do nothing in the float (FLOAT-10).
     let inert = |a: &WriteAct| matches!(a, WriteAct::Chat | WriteAct::Delta | WriteAct::ToggleTree | WriteAct::AddToChat);
     crate::app::count::did_some(app, cmds, Pane::Write, local.filter(|a| !inert(a)).map(WriteAct::name));

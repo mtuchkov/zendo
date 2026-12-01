@@ -43,12 +43,17 @@ pub fn new_id(p: &str) -> String {
     format!("{p}{:x}{:x}{:x}", now_ms(), std::process::id(), N.fetch_add(1, Ordering::Relaxed))
 }
 
-/// The folder of the board of the user: `$ZENDO_BOARD_DIR`, else `~/.zendo/board`.
+/// The folder of the board of the user: `$ZENDO_BOARD_DIR`, else `~/.zendo/board`. None without
+/// a full path: the board would be in the current folder (TRUST-11).
 pub fn default_dir() -> Option<PathBuf> {
-    if let Some(d) = std::env::var_os("ZENDO_BOARD_DIR").filter(|d| !d.is_empty()) {
-        return Some(PathBuf::from(d));
-    }
-    std::env::var_os("HOME").filter(|h| !h.is_empty()).map(|h| PathBuf::from(h).join(".zendo").join("board"))
+    dir_of(std::env::var_os("ZENDO_BOARD_DIR"), std::env::var_os("HOME"))
+}
+
+/// The folder of the board for the values `board` of `ZENDO_BOARD_DIR` and `home` of `HOME`.
+fn dir_of(board: Option<std::ffi::OsString>, home: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let set = |v: Option<std::ffi::OsString>| v.filter(|v| !v.is_empty()).map(PathBuf::from);
+    let dir = set(board).or_else(|| set(home).map(|h| h.join(".zendo").join("board")))?;
+    dir.is_absolute().then_some(dir)
 }
 
 /// The name of a repository on the board: the path of its main checkout, so its worktrees share

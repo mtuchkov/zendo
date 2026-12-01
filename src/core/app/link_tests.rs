@@ -11,7 +11,7 @@ fn asks(outs: Vec<Out>) -> Vec<crate::app::Cmd> {
 #[test]
 fn a_link_without_an_agent_sends_nothing() {
     use crate::app::Cmd as Ask;
-    let mut l = AgentLink::with_name_model(Some("light".into()));
+    let mut l = AgentLink::with_name_model(Some("light".into()), false);
     assert!(!l.running() && !l.ready());
     assert!(asks(l.update(Msg::Send(Cmd::Cancel { key: "k".into() }))).is_empty());
     let asked = Instant::now();

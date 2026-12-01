@@ -16,7 +16,7 @@ pub fn music_msg(app: &mut App, cmds: &mut Commands, msg: MusicMsg) {
             }
             MusicOut::Save { on, word } => {
                 let setting = Setting::Music { on, word };
-                cmds.push(Cmd::SetConfig { config: app.music.config.clone(), setting });
+                cmds.push(Cmd::SetConfig { config: app.music.config.clone(), profile: app.cfg.agent_env.profile.clone(), setting });
             }
             MusicOut::Ask(ask) => cmds.music.push(Cmd::Music(ask)),
         }
