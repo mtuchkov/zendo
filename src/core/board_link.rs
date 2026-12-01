@@ -57,16 +57,16 @@ pub struct BoardLink {
     asks: Vec<BoardAsk>,
     /// The turns in a row that the board started without a question of the user (BOARD-37).
     pub turns: usize,
-    pub(crate) held_shown: bool,
+    pub(in crate::core::board_link) held_shown: bool,
     /// The tasks without a target whose question is in a chat, by request id (BOARD-10).
-    pub(crate) choices: HashMap<u64, String>,
-    pub(crate) asked: HashSet<String>,
+    pub(in crate::core::board_link) choices: HashMap<u64, String>,
+    pub(in crate::core::board_link) asked: HashSet<String>,
     /// The watched messages that the chat shows already (BOARD-21).
-    pub(crate) shown: HashSet<String>,
+    pub(in crate::core::board_link) shown: HashSet<String>,
     /// The agent session of the thread of each session, to see a new thread (BOARD-7, BOARD-15).
     threads: Vec<Option<String>>,
     /// For each session, the posts that it saw, and whether it saw them expired (BOARD-17).
-    pub(crate) seen: HashMap<usize, HashMap<String, bool>>,
+    pub(in crate::core::board_link) seen: HashMap<usize, HashMap<String, bool>>,
 }
 
 impl BoardLink {

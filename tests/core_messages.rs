@@ -391,15 +391,15 @@ fn the_model_decides_which_sources_run() {
         subs.sync(&zendo::app::sub::subscriptions(core), service);
     };
     step(&mut core, &mut service);
-    core.agent.cli.open(1, &claude(), "id-1", None, &root, &mut Vec::new());
-    core.agent.cli.view = Some(1);
+    agent(&mut core, zendo::core::agent::Msg::TermIo(zendo::core::terms_io::Msg::Open { n: 1, command: claude(), id: "id-1".into(), prompt: None, root: root.clone() }));
+    agent(&mut core, zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::View(Some(1))));
     step(&mut core, &mut service);
-    core.agent.cli.open_shell(0, &root, &mut Vec::new());
-    core.agent.cli.pane = Some(terminal);
+    agent(&mut core, zendo::core::agent::Msg::TermIo(zendo::core::terms_io::Msg::OpenShell { i: 0, root: root.clone() }));
+    agent(&mut core, zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::Pane(Some(terminal))));
     step(&mut core, &mut service);
-    core.agent.cli.view = None;
+    agent(&mut core, zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::View(None)));
     step(&mut core, &mut service);
-    core.agent.cli.pane = None;
+    agent(&mut core, zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::Pane(None)));
     step(&mut core, &mut service);
     assert_eq!(service.0, ["start 1".to_string(), format!("start {terminal}"), "stop 1".to_string(), format!("stop {terminal}")]);
 }
@@ -412,8 +412,8 @@ fn a_source_pushes_its_events() {
     use zendo::runtime::sources::PtySubs;
     let (mut core, at, root) = bare("push");
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
-    core.agent.cli.open(1, &claude(), "id-1", None, &root, &mut Vec::new());
-    core.agent.cli.view = Some(1);
+    agent(&mut core, zendo::core::agent::Msg::TermIo(zendo::core::terms_io::Msg::Open { n: 1, command: claude(), id: "id-1".into(), prompt: None, root: root.clone() }));
+    agent(&mut core, zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::View(Some(1))));
     subs.sync(&zendo::app::sub::subscriptions(&core), &mut service);
     for ms in [300, 600, 900] {
         zendo::app::step::update(&mut core, Msg::Tick, later(at, ms));
@@ -493,4 +493,10 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     let told = told.expect("the source tells the disk with one note");
     let commands = zendo::app::step::update(&mut core, Msg::DiskSeen(told), clock::now());
     assert!(commands.iter().any(|c| matches!(c, Cmd::LoadNotes { .. })), "the core loads the notes again: {commands:?}");
+}
+
+/// A message of the agent group to a bare core, as its parent sends one; the commands that it asks
+/// for are not done.
+fn agent(core: &mut zendo::app::App, msg: zendo::core::agent::Msg) {
+    zendo::app::step::run(core, |app, cmds| zendo::app::events::agent_msg(app, cmds, msg));
 }

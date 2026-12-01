@@ -14,8 +14,8 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     draw_terminals(f, app, fr, t, side, !in_row);
     // A terminal shows in place of the thread and the input (TERM-37, TERM-40); `update` gave
     // it the size of its area (LAYOUT-3).
-    let (Some(rows), None) = (places.rows, app.agent.cli.pane) else {
-        let n = app.agent.cli.pane.unwrap_or_default();
+    let (Some(rows), None) = (places.rows, app.agent.cli.pane()) else {
+        let n = app.agent.cli.pane().unwrap_or_default();
         return draw_pane_terminal(f, app, fr, t, n, Rect { height: 1, ..inner }, places.terminal);
     };
     let w = inner.width as usize;
@@ -201,7 +201,7 @@ pub(super) fn agent_row(app: &App, room: usize) -> Option<Vec<String>> {
 /// The session that the chat pane shows: the terminal in the chat pane, else the active agent
 /// session (CLAUDE-32, TERM-15).
 fn shown_session(app: &App) -> usize {
-    app.agent.cli.pane.unwrap_or(app.state.session)
+    app.agent.cli.pane().unwrap_or(app.state.session)
 }
 
 /// The style of the button of agent session `n`: session 0 always in the third accent; of the

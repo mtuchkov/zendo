@@ -133,7 +133,7 @@ fn a_click_off_the_find_panel_closes_it() {
 
 /// What a click must not change while an overlay covers the screen.
 fn behind(a: &App) -> String {
-    format!("focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}", a.focus, a.docs.writer.mode(), a.docs.files.tree().sel, a.docs.files.current().cloned(), a.docs.writer.float().is_some(), a.agent.view.shown(), a.state.widths, a.agent.cli.pane)
+    format!("focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}", a.focus, a.docs.writer.mode(), a.docs.files.tree().sel, a.docs.files.current().cloned(), a.docs.writer.float().is_some(), a.agent.view.shown(), a.state.widths, a.agent.cli.pane())
 }
 
 /// The cells of `area`, a few apart, that a click tries.

@@ -19,21 +19,21 @@ pub struct Terminals {
     /// The command line; `None`: the one of the agent profile.
     pub command: Option<Command>,
     /// The session on the full screen, if the session view is open.
-    pub view: Option<usize>,
+    pub(in crate::core::terms_io) view: Option<usize>,
     /// The terminal in the chat pane, in place of the transcript (TERM-37).
-    pub pane: Option<usize>,
+    pub(in crate::core::terms_io) pane: Option<usize>,
     /// The session whose program got the press of a mouse button: it gets the release too.
-    pub pressed: Option<(usize, (u16, u16, u16, u16))>,
+    pub(in crate::core::terms_io) pressed: Option<(usize, (u16, u16, u16, u16))>,
     /// When zendo asked whether to stop the sessions on quit.
-    pub quit_asked: Option<Instant>,
+    pub(in crate::core::terms_io) quit_asked: Option<Instant>,
     /// The shell of the terminals; `None`: `$SHELL`, else `/bin/sh`.
     pub shell: Option<String>,
     /// The home directory of the shells; `None`: the one of the user.
     pub home: Option<PathBuf>,
     /// The variables of the agents over the environment of zendo (ENV-1).
-    pub env: std::collections::BTreeMap<String, String>,
+    env: std::collections::BTreeMap<String, String>,
     /// The same for the shell of a terminal: without the system CA of the agents (ENV-5).
-    pub shell_env: std::collections::BTreeMap<String, String>,
+    shell_env: std::collections::BTreeMap<String, String>,
     /// The terminals that the user viewed, the last one first (TERM-24).
     viewed: Vec<usize>,
     pub(super) slots: Vec<Option<Slot>>,
@@ -93,8 +93,10 @@ impl Terminals {
     }
 
     /// zendo started at `at`.
-    pub(crate) fn born_at(&mut self, at: Instant) {
-        self.born = Some(at);
+    /// The terminals of a run that started at `at`, with the variables of the agents for a Claude
+    /// Code session (`env`) and for a shell (`shell_env`; ENV-1, ENV-5).
+    pub fn of_run(at: Instant, env: std::collections::BTreeMap<String, String>, shell_env: std::collections::BTreeMap<String, String>) -> Self {
+        Terminals { born: Some(at), env, shell_env, ..Default::default() }
     }
 
     pub fn running(&self, n: usize) -> bool {
@@ -142,7 +144,7 @@ impl Terminals {
 
     /// Start the Claude Code session of agent session `n` with the session ID `id` and the
     /// first prompt `prompt`, if it does not run (HANDOFF-5).
-    pub fn open(&mut self, n: usize, command: &Command, id: &str, prompt: Option<&str>, root: &Path, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn open(&mut self, n: usize, command: &Command, id: &str, prompt: Option<&str>, root: &Path, asks: &mut Vec<TermCmd>) {
         if self.running(n) {
             return;
         }
@@ -151,7 +153,7 @@ impl Terminals {
     }
 
     /// Start terminal `i` in `root`, if its shell does not run (TERM-12).
-    pub fn open_shell(&mut self, i: usize, root: &Path, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn open_shell(&mut self, i: usize, root: &Path, asks: &mut Vec<TermCmd>) {
         if self.running(shell(i)) {
             return;
         }
@@ -284,6 +286,8 @@ impl Terminals {
 
 #[path = "terminals_shells.rs"]
 mod shells;
+#[path = "terminals_read.rs"]
+mod read;
 
 #[cfg(test)]
 #[path = "terminals_tests.rs"]

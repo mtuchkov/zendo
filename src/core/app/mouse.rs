@@ -52,7 +52,7 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         }
     } else if crate::app::terminal_mouse::mouse_to_program(app, cmds, &p) {
         return;
-    } else if let Some(n) = app.agent.cli.view {
+    } else if let Some(n) = app.agent.cli.view() {
         return crate::app::terminal_mouse::mouse_cli(app, cmds, n, &p);
     }
     match p.kind {
@@ -176,7 +176,7 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
         return crate::agent::work::interact(app, cmds, 1);
     }
     match region {
-        Region::Panel if app.focus == Focus::Claude && app.agent.cli.pane.is_none() => {
+        Region::Panel if app.focus == Focus::Claude && app.agent.cli.pane().is_none() => {
             crate::app::transcript_mouse::click_rows(app, cmds, dy, usize::from(at.height), dx);
             crate::app::steps::click_step(app, cmds);
         }
@@ -260,8 +260,8 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
     }
     match p.region().map(|(r, _)| r) {
         // The wheel over a terminal in the chat pane scrolls through the lines that left it.
-        Some(Region::Panel) if app.agent.cli.pane.is_some() => {
-            let n = app.agent.cli.pane.unwrap_or_default();
+        Some(Region::Panel) if app.agent.cli.pane().is_some() => {
+            let n = app.agent.cli.pane().unwrap_or_default();
             crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Scroll { n, up }));
         }
         Some(Region::Panel) => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up, n })),

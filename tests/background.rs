@@ -84,7 +84,7 @@ async fn a_claude_code_session_shows_its_background_process() {
     for c in "background 6201\r".chars() {
         a.term_write(0, c.to_string().as_bytes());
     }
-    a.arrange(|app| app.agent.cli.view = None);
+    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::View(None)));
     scan_until(&mut a, |a| a.bg.of(&session_key(0)).count() == 1);
     assert!(screen(&mut a).contains("sleep 6201"), "the chat of the session shows it");
     a.stop_all();

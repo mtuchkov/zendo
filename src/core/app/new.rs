@@ -33,6 +33,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
     let cmds = &mut Commands::default();
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     let config_file = cfg.user_config.clone();
+    let terminals = crate::core::terms_io::Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars());
     let mut app = App {
         now: at,
         cfg,
@@ -43,7 +44,11 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
         attention: Attention::from_config(user).with_config(config_file.clone()),
         bg: Background::default(),
         music: crate::music::Music::from_config(user),
-        agent: crate::core::agent::Agent { link: AgentLink::with_name_model(name_model.clone(), naming_off), ..Default::default() },
+        agent: crate::core::agent::Agent {
+            link: AgentLink::with_name_model(name_model.clone(), naming_off),
+            cli: terminals,
+            ..Default::default()
+        },
         start_waits: NOTES | DISK,
         machine: Default::default(),
         screen: ratatui::layout::Size::new(80, 24),
@@ -61,7 +66,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
         quit: false,
         font_tip: Default::default(),
         rekey: Default::default(),
-        tips: crate::core::tips::Tips::default().with_config(config_file),
+        tips: crate::core::tips::Tips::default().with_config(config_file).picked(at.local.timestamp_subsec_nanos()),
         overlays: Default::default(),
         find_back: None,
         pointer: Default::default(),
@@ -74,10 +79,6 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
         config.clone_from(&app.cfg.user_config);
     }
     crate::app::events::agent_msg(&mut app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
-    app.agent.cli.born_at(at.instant);
-    app.tips.pick(at.local.timestamp_subsec_nanos());
-    app.agent.cli.env = app.cfg.agent_env.vars.clone();
-    app.agent.cli.shell_env = app.cfg.agent_env.shell_vars();
     // TRUST-10: the records of the trust that zendo found, in the log of the repository.
     if !app.cfg.agent_env.trusted.is_empty() {
         cmds.push(Cmd::Log(app.cfg.agent_env.trusted.iter().map(|line| format!("zendo: {line}")).collect()));

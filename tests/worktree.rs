@@ -402,7 +402,7 @@ async fn choosing_a_terminal_keeps_the_document() {
     a.open_file(root.join("a.md"));
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
-    assert!(a.agent.cli.pane.is_some(), "the terminal is in the chat pane");
+    assert!(a.agent.cli.pane().is_some(), "the terminal is in the chat pane");
     assert_eq!(a.docs.files.current_path(), Some(root.join(".worktrees/2/a.md").as_path()));
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);

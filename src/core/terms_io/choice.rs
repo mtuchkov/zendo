@@ -2,7 +2,7 @@
 //! `F5` shows, which one a shell block goes to, and a new one. The model is the terminals of the
 //! app (`app::Terms`); where a terminal shows, the parent decides (COMP-7).
 use crate::core::shared::SESSIONS;
-use crate::core::terms_io::{TermCmd, Terminals as Terms};
+use super::{TermCmd, Terminals as Terms};
 use crate::session::{TERMINALS, shell};
 
 /// A message of the choice of a terminal.
@@ -120,5 +120,5 @@ fn ring_step(all: &[usize], now: usize, forward: bool) -> usize {
 }
 
 #[cfg(test)]
-#[path = "terms_tests.rs"]
+#[path = "choice_tests.rs"]
 mod tests;

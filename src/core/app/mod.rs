@@ -25,7 +25,7 @@ pub mod cursor_map;
 pub(crate) use crate::core::chat_input::composer;
 pub(crate) mod chip_keys;
 mod date_keys;
-pub(crate) mod events;
+pub mod events;
 pub(crate) use events::{agent_said, agent_step};
 mod effect;
 pub mod files;

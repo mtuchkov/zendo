@@ -3,6 +3,7 @@
 //! that go into them, their sizes, the news of the runtime, and the stop on quit. It works on the
 //! model of the terminals, as the choice of a terminal (`crate::core::terms`) does; the commands
 //! for the runtime go to the parent as outs.
+pub mod choice;
 mod terminals;
 pub use terminals::Terminals;
 use crate::session::{Command, Message, News, Snap};

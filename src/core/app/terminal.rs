@@ -8,7 +8,7 @@ use crate::session::shell;
 /// terminal that does not run a command; without a block, the `F5` terminal shows (TERM-1,
 /// TERM-4, TERM-11, TERM-21).
 pub(crate) fn terminal_key(app: &mut App, cmds: &mut Commands, run: bool) {
-    let on_block = app.agent.view.shown() && app.focus == Focus::Claude && app.agent.cli.pane.is_none() && app.agent.view.transcript().on();
+    let on_block = app.agent.view.shown() && app.focus == Focus::Claude && app.agent.cli.pane().is_none() && app.agent.view.transcript().on();
     match app.agent.view.transcript().block().filter(|_| on_block).map(str::to_string) {
         Some(command) => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Put { command, run })),
         None => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Next)),
@@ -56,7 +56,7 @@ pub(crate) fn insert_output(app: &mut App, cmds: &mut Commands) {
 /// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.
 pub(crate) fn pane_terminal(app: &App) -> Option<usize> {
     let shown = app.agent.view.shown() && app.focus == Focus::Claude && app.docs.writer.float().is_none() && !app.picker.open();
-    app.agent.cli.pane.filter(|_| shown && app.agent.cli.view.is_none())
+    app.agent.cli.pane().filter(|_| shown && app.agent.cli.view().is_none())
 }
 
 /// A key for the terminal in the chat pane: leave, the full screen, another session or

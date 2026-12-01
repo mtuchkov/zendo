@@ -24,7 +24,7 @@ pub mod recaps;
 pub mod reviews;
 pub mod side;
 pub mod status;
-pub mod terms;
+pub use terms_io::choice as terms;
 pub mod terms_io;
 pub mod tips;
 pub mod transcript;

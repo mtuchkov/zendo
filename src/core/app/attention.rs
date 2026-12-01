@@ -7,9 +7,9 @@ use crate::core::attention::{Msg as AttentionMsg, Out as AttentionOut};
 /// the terminal has the focus (ATTN-11).
 pub(crate) fn sees(app: &App, n: usize) -> bool {
     let chat = app.agent.view.shown() && !app.picker.open();
-    let shown = match app.agent.cli.view {
+    let shown = match app.agent.cli.view() {
         Some(v) => v == n,
-        None => chat && app.agent.cli.pane.map_or(n == app.state.session, |p| p == n),
+        None => chat && app.agent.cli.pane().map_or(n == app.state.session, |p| p == n),
     };
     app.attention.focused() && shown
 }

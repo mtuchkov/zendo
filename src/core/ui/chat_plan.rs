@@ -43,7 +43,7 @@ pub fn chat_places(app: &App, area: Rect) -> ChatPlaces {
     let top = u16::from(agents.is_some());
     let inner = Rect { x: area.x + 3, y: area.y + top, width, height: area.height.saturating_sub(top) };
     let terminal = Rect { y: inner.y + 2, height: inner.height.saturating_sub(2), ..inner };
-    let rows = app.agent.cli.pane.is_none().then(|| chat_rows(app, inner));
+    let rows = app.agent.cli.pane().is_none().then(|| chat_rows(app, inner));
     ChatPlaces { side, agents, inner, terminal, rows }
 }
 

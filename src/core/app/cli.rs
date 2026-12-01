@@ -157,7 +157,7 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     if !app.agent.cli.any_running() {
         return quit_now(app, cmds);
     }
-    if app.agent.cli.quit_asked.is_some_and(|t| app.now.since(t) < QUIT_AGAIN) {
+    if app.agent.cli.quit_asked().is_some_and(|t| app.now.since(t) < QUIT_AGAIN) {
         crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::StopAll));
         return quit_now(app, cmds);
     }

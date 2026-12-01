@@ -67,7 +67,7 @@ async fn ctrl_o_during_a_turn_waits_for_its_end() {
     assert!(s.contains("Claude Code starts when the turn ends"), "the bottom line says why:\n{s}");
     assert!(s.contains("again: stop the turn"), "the bottom line shows the stop:\n{s}");
     until(&mut a, |a| a.agent.cli.running(0)).await;
-    assert_eq!(a.agent.cli.view, Some(0), "Claude Code shows in the session view");
+    assert_eq!(a.agent.cli.view(), Some(0), "Claude Code shows in the session view");
     assert!(a.agent.hold.is_none());
     assert!(!answering(&a), "Claude Code started after the turn ended");
     until(&mut a, |a| !args(a).is_empty()).await;

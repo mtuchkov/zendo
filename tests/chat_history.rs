@@ -256,7 +256,7 @@ async fn new_does_not_go_to_claude_code() {
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     until(&mut a, |a| a.agent.cli.running(0)).await;
-    a.arrange(|app| app.agent.cli.view = None);
+    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::View(None)));
     a.focus_on(Focus::Claude);
     typ(&mut a, "/new a task");
     key(&mut a, KeyCode::Enter);

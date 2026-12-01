@@ -220,7 +220,7 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
     assert_eq!(buf[find("F7")].bg, zendo::app::info::theme(&a).acc2, "the others in the second accent");
     for want in [(3, None), (4, None), (4, Some(zendo::session::shell(0))), (0, None)] {
         a.on_key(KeyEvent::new(KeyCode::Char(']'), KeyModifiers::ALT));
-        assert_eq!((a.state.session, a.agent.cli.pane), want);
+        assert_eq!((a.state.session, a.agent.cli.pane()), want);
     }
     a.stop_all();
     assert!(a.agent.threads[CHAT_KEY].items.iter().any(|i| matches!(i, Item::User(s) if s == "first session")), "the first thread is still there");

@@ -232,7 +232,7 @@ async fn a_terminal_in_the_chat_pane_keeps_the_buttons_in_the_row() {
     a.open_panel();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
-    assert!(a.agent.cli.pane.is_some(), "the terminal is in the chat pane");
+    assert!(a.agent.cli.pane().is_some(), "the terminal is in the chat pane");
     let screen = draw(&mut a, 160, 30);
     assert!(!on_the_side(&screen), "not on the side: {screen:#?}");
     let row = screen.iter().position(|r| r.contains(" F6 ") && r.contains(" F10 "));
@@ -271,14 +271,14 @@ async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 is active: still the third accent");
     assert_eq!(button_bg(&mut a, "F5"), t.fg, "the terminal is not");
     key(&mut a, KeyCode::F(5));
-    assert!(a.agent.cli.pane.is_some(), "the terminal is in the chat pane");
+    assert!(a.agent.cli.pane().is_some(), "the terminal is in the chat pane");
     assert_eq!(button_bg(&mut a, "F5"), t.acc, "the terminal is active");
     assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 has the third accent");
     for k in ["F7", "F8", "F9", "F10"] {
         assert_eq!(button_bg(&mut a, k), t.acc2, "{k} is not active");
     }
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
-    assert!(a.agent.cli.pane.is_none(), "the terminal left the chat pane");
+    assert!(a.agent.cli.pane().is_none(), "the terminal left the chat pane");
     assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 is active again: still the third accent");
     assert_eq!(button_bg(&mut a, "F5"), t.fg, "the terminal is not");
     done(&root, &mut a);

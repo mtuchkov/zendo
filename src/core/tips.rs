@@ -63,8 +63,9 @@ impl Tips {
     }
 
     /// Choose the tip of the status bar from the nanoseconds of the start (TIPS-8).
-    pub fn pick(&mut self, nanos: u32) {
-        self.tip = nanos as usize % TIPS.len().max(1);
+    /// The model with the tip that `nanos` of the start picks.
+    pub fn picked(self, nanos: u32) -> Self {
+        Tips { tip: nanos as usize % TIPS.len().max(1), ..self }
     }
 
     /// The tip of the status bar.

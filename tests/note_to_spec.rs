@@ -169,7 +169,7 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     until(&mut a, |a| a.agent.cli.running(0)).await;
-    a.arrange(|app| app.agent.cli.view = None);
+    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::View(None)));
     a.open_file(root.join(NOTE));
     let float = chrono::Local::now();
     a.agent_msg(zendo::core::agent::Msg::Titles(zendo::core::titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true }));
@@ -306,12 +306,12 @@ async fn the_float_over_a_full_screen_session_shows_the_note() {
     let screen = draw(&mut a, 120, 40);
     let (x, y) = find(&screen, BUTTON).unwrap_or_else(|| panic!("the button in the float:\n{}", screen.join("\n")));
     // A terminal in the chat pane, on the full screen (TERM-37, FLOAT-14).
-    a.arrange(|app| app.agent.cli.view = Some(0));
-    a.arrange(|app| app.agent.cli.pane = Some(0));
+    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::View(Some(0))));
+    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::Pane(Some(0))));
     click(&mut a, x + 3, y);
     assert!(a.docs.writer.float().is_none(), "the float is closed");
-    assert_eq!(a.agent.cli.view, None, "the full screen is closed");
-    assert_eq!(a.agent.cli.pane, None, "the chat shows, not the terminal in its place");
+    assert_eq!(a.agent.cli.view(), None, "the full screen is closed");
+    assert_eq!(a.agent.cli.pane(), None, "the chat shows, not the terminal in its place");
     assert_eq!(asked(&a).len(), 1, "the task went");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);

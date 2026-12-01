@@ -56,14 +56,14 @@ async fn left_sessions_keep_running() {
     let (root, mut a) = app_with_cli("sessions-run");
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');
-    assert_eq!(a.agent.cli.view, Some(0), "ctrl-o shows the Claude Code session");
+    assert_eq!(a.agent.cli.view(), Some(0), "ctrl-o shows the Claude Code session");
     wait(&mut a, 10, |a| counter(a, 0) >= 2);
     assert!(a.terminal_text(0).contains("--resume s1"), "started with the session ID: {}", a.terminal_text(0));
     leave(&mut a);
-    assert_eq!(a.agent.cli.view, None, "alt-q goes back to zendo");
+    assert_eq!(a.agent.cli.view(), None, "alt-q goes back to zendo");
     chat_on(&mut a, 1);
     ctrl(&mut a, 'o');
-    assert_eq!(a.agent.cli.view, Some(1));
+    assert_eq!(a.agent.cli.view(), Some(1));
     wait(&mut a, 10, |a| counter(a, 1) >= 2);
     leave(&mut a);
     let (c0, c1) = (counter(&a, 0), counter(&a, 1));
@@ -216,7 +216,7 @@ async fn ctrl_o_resumes_the_codex_thread() {
     a.arrange(|app| app.agent.cli.command = Some(codex_mock()));
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');
-    assert_eq!(a.agent.cli.view, Some(0), "ctrl-o shows the session");
+    assert_eq!(a.agent.cli.view(), Some(0), "ctrl-o shows the session");
     wait(&mut a, 10, |a| counter(a, 0) >= 1);
     let text = a.terminal_text(0);
     assert!(text.lines().any(|l| l.trim_end() == "mock cli: resume s1"), "the thread ID after `resume`: {text}");
@@ -256,7 +256,7 @@ async fn exit_goes_back_and_opens_the_agent_session_again() {
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| counter(a, 0) >= 1);
     typ(&mut a, "q");
-    wait(&mut a, 5, |a| a.agent.cli.view.is_none());
+    wait(&mut a, 5, |a| a.agent.cli.view().is_none());
     assert!(!a.agent.cli.running(0));
     assert!(a.agent.threads.get(&session_key(0)).is_none_or(|t| t.opened && t.items.is_empty()), "the thread opens again");
     let _ = std::fs::remove_dir_all(&root);

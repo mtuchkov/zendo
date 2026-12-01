@@ -7,9 +7,9 @@ use crate::session::{keys, mouse};
 /// mouse gets the event (TERM-43), and the wheel over a program on the alternate screen is
 /// arrow keys (TERM-44). False: the program does not take the event, it is for zendo.
 pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
-    let Some(n) = app.agent.cli.view.or(app.agent.cli.pane) else { return false };
+    let Some(n) = app.agent.cli.view().or(app.agent.cli.pane()) else { return false };
     // The program that got the press gets the drag and the release, also outside its screen.
-    let pressed = app.agent.cli.pressed.filter(|(slot, _)| *slot == n).map(|(_, at)| at);
+    let pressed = app.agent.cli.pressed().filter(|(slot, _)| *slot == n).map(|(_, at)| at);
     if matches!(p.kind, MouseEventKind::Up(_)) {
         crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Pressed(None)));
     }
@@ -70,7 +70,7 @@ pub(crate) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p: &Pointe
 fn press_in_session(app: &mut App, cmds: &mut Commands, n: usize, at: (u16, u16, u16, u16)) {
     crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Pressed(Some((n, at)))));
     app.pointer.clear();
-    if app.agent.cli.view.is_none() && !app.picker.open() {
+    if app.agent.cli.view().is_none() && !app.picker.open() {
         app.focus = Focus::Claude;
     }
 }

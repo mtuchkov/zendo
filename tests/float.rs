@@ -296,7 +296,7 @@ async fn pane_keys_do_nothing_in_the_float() {
     alt(&mut a, ']');
     alt(&mut a, 'n');
     assert!(a.docs.writer.float().is_some() && a.docs.writer.mode() == Mode::Write, "still in the float");
-    assert_eq!((a.agent.view.shown(), a.state.tree, a.docs.work.delta_open(), a.agent.cli.pane), (false, false, false, None), "no pane opened");
+    assert_eq!((a.agent.view.shown(), a.state.tree, a.docs.work.delta_open(), a.agent.cli.pane()), (false, false, false, None), "no pane opened");
     assert_eq!(a.docs.writer.editor().text(), "# \n\nTea", "the same note");
     key(&mut a, KeyCode::Tab);
     assert_eq!(a.focus, Focus::Note, "tab does not move the focus");

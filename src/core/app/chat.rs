@@ -161,7 +161,7 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
         Panel::Overlay(_) => return,
         Panel::Pane(_) => false,
     };
-    if let Some(n) = app.agent.cli.view.or_else(|| crate::app::terminal::pane_terminal(app)).filter(|_| !float) {
+    if let Some(n) = app.agent.cli.view().or_else(|| crate::app::terminal::pane_terminal(app)).filter(|_| !float) {
         crate::app::cli::paste_cli(app, cmds, n, &s);
     } else if !float && app.agent.view.shown() && app.focus == Focus::Claude {
         paste_into_chat(app, cmds, s);
