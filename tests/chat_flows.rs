@@ -339,7 +339,7 @@ async fn pasted_images_are_numbered_chips() {
     assert_eq!(a.composer().input().text(), "⟦Image #1⟧ ⟦Image #2⟧ ");
     // Delete the first chip with the key, as the user does.
     a.composer_mut().input_mut().home();
-    assert!(a.composer_mut().chip_key(KeyCode::Delete));
+    assert!(a.composer_mut().chip_key(zendo::keys::ChatAct::Delete));
     a.composer_mut().input_mut().move_to_end();
     a.attach_pasted_image(png("paste-3"));
     assert!(a.composer().input().text().ends_with("⟦Image #1⟧ "), "the free number: {}", a.composer().input().text());

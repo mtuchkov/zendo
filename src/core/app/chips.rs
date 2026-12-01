@@ -230,16 +230,17 @@ impl Composer {
     }
 
     /// Left, right, backspace and delete in the chat input: a chip is one unit. True when it was a chip.
-    pub fn chip_key(&mut self, code: KeyCode) -> bool {
-        let range = match code {
-            KeyCode::Left | KeyCode::Backspace => self.chip_at(true),
-            KeyCode::Right | KeyCode::Delete => self.chip_at(false),
+    pub fn chip_key(&mut self, act: crate::keys::ChatAct) -> bool {
+        use crate::keys::ChatAct;
+        let range = match act {
+            ChatAct::Left | ChatAct::Backspace => self.chip_at(true),
+            ChatAct::Right | ChatAct::Delete => self.chip_at(false),
             _ => None,
         };
         let Some((a, b)) = range else { return false };
-        match code {
-            KeyCode::Left => self.input.col = a,
-            KeyCode::Right => self.input.col = b,
+        match act {
+            ChatAct::Left => self.input.col = a,
+            ChatAct::Right => self.input.col = b,
             _ => {
                 let line = &mut self.input.lines[self.input.row];
                 let label: String = line.chars().skip(a).take(b - a).collect();

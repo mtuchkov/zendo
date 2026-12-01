@@ -40,7 +40,25 @@ impl App {
 
     /// The actions that change the text, then the moves.
     fn write_edit(&mut self, a: WriteAct) -> Option<bool> {
+        let page = self.view_height() as isize - 2;
+        let rows = [(WriteAct::Up, -1), (WriteAct::Down, 1), (WriteAct::PageUp, -page), (WriteAct::PageDown, page)];
+        if let Some((_, delta)) = rows.iter().find(|(act, _)| *act == a) {
+            self.writer.editor_mut().clear_selection();
+            self.write_vertical(*delta);
+            return Some(false);
+        }
+        let prose = !self.writer.file().is_some_and(crate::text::code::is_code);
+        let e = self.writer.editor_mut();
         match a {
+            // Prose goes on with the list and closes a fence; code keeps the indent of the line.
+            WriteAct::Newline => e.enter(prose),
+            WriteAct::Backspace => e.delete_selection_or(Editor::backspace),
+            WriteAct::Delete => e.delete_selection_or(Editor::delete),
+            WriteAct::Left | WriteAct::Right => {
+                e.clear_selection();
+                if a == WriteAct::Left { e.left() } else { e.right() }
+                return Some(false);
+            }
             WriteAct::Paste => {
                 // The text goes into the editor when the runtime has read the clipboard.
                 self.held.hold(self.now.instant);
@@ -62,44 +80,20 @@ impl App {
         Some(true)
     }
 
-    /// A key with no action: typing, deleting and the arrows. True when the text changed.
+    /// A key with no action: the char that it types. True when the text changed.
     fn write_key(&mut self, k: KeyEvent) -> bool {
+        let Some(c) = crate::keys::typed(&k) else { return false };
         let w = self.text_width();
-        let page = self.view_height() as isize - 2;
-        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-        let rows = [(KeyCode::Up, -1), (KeyCode::Down, 1), (KeyCode::PageUp, -page), (KeyCode::PageDown, page)];
-        if let Some((_, delta)) = rows.iter().find(|(c, _)| *c == k.code) {
-            self.writer.editor_mut().clear_selection();
-            self.write_vertical(*delta);
-            return false;
-        }
         let prose = !self.writer.file().is_some_and(crate::text::code::is_code);
         let (today, dates) = (self.now.today(), self.machine.dates);
         let e = self.writer.editor_mut();
-        match k.code {
-            KeyCode::Char(c) if !ctrl => {
-                e.type_over(c);
-                if prose && c == '/' {
-                    Self::slashes_to_date(e, today, dates);
-                }
-                // A line of prose longer than the text column breaks at a word; code only wraps.
-                if prose {
-                    e.hard_wrap(w);
-                }
-            }
-            // Prose goes on with the list and closes a fence; code keeps the indent of the line.
-            KeyCode::Enter => e.enter(prose),
-            KeyCode::Backspace => e.delete_selection_or(Editor::backspace),
-            KeyCode::Delete => e.delete_selection_or(Editor::delete),
-            _ => {
-                e.clear_selection();
-                match k.code {
-                    KeyCode::Left => e.left(),
-                    KeyCode::Right => e.right(),
-                    _ => {}
-                }
-                return false;
-            }
+        e.type_over(c);
+        if prose && c == '/' {
+            Self::slashes_to_date(e, today, dates);
+        }
+        // A line of prose longer than the text column breaks at a word; code only wraps.
+        if prose {
+            e.hard_wrap(w);
         }
         true
     }

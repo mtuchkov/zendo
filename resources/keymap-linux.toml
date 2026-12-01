@@ -103,6 +103,12 @@ quit = ["q"]  # quit
 
 [write]
 # navigation
+left = ["left"]  # cursor left
+right = ["right"]  # cursor right
+up = ["up"]  # cursor up
+down = ["down"]  # cursor down
+page_up = ["pageup"]  # page up
+page_down = ["pagedown"]  # page down
 word_left = ["ctrl-left", "alt-left"]  # word left
 word_right = ["ctrl-right", "alt-right"]  # word right
 home = ["home"]  # line start
@@ -121,6 +127,9 @@ copy = ["ctrl-c"]  # copy
 
 # editing
 done = ["esc"]  # save and read; write mode saves by itself after a pause
+newline = ["enter"]  # new line; in a list the next item
+backspace = ["backspace"]  # delete the char before
+delete = ["delete"]  # delete the char after
 cut = ["ctrl-x"]  # cut
 paste = ["ctrl-v"]  # paste
 undo = ["ctrl-z"]  # undo the last change
@@ -143,6 +152,10 @@ toggle_tree = ["alt-b", "ctrl-shift-b", "ctrl-e"]  # file tree
 
 [chat]
 # navigation
+left = ["left"]  # cursor left
+right = ["right"]  # cursor right
+up = ["up"]  # line up; in the first line the message before
+down = ["down"]  # line down; in the last line the next message
 scroll_up = ["pageup"]  # scroll up
 scroll_down = ["pagedown"]  # scroll down
 word_left = ["ctrl-left", "alt-left"]  # word left
@@ -165,6 +178,8 @@ copy = ["ctrl-c"]  # copy
 send = ["enter"]  # send; in a code block a new line
 send_now = ["alt-enter", "ctrl-enter"]  # send, also from a code block
 newline = ["ctrl-j", "shift-enter"]  # new line
+backspace = ["backspace"]  # delete the char before
+delete = ["delete"]  # delete the char after
 delete_word = ["ctrl-w", "alt-backspace", "ctrl-backspace"]  # delete the word before
 clear = ["ctrl-u"]  # clear the input
 paste = ["ctrl-v"]  # paste

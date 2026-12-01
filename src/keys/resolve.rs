@@ -13,6 +13,14 @@ pub enum Input {
     Text(char),
 }
 
+/// The char that a key types: a printable key without `ctrl` (KEYMAP-4).
+pub fn typed(key: &KeyEvent) -> Option<char> {
+    match key.code {
+        KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => Some(c),
+        _ => None,
+    }
+}
+
 impl Keymap {
     /// The action of `key` in the pane of `A`, as a type.
     pub fn get<A: PaneAct>(&self, key: &KeyEvent) -> Option<A> {

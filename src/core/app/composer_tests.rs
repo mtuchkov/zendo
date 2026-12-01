@@ -16,7 +16,7 @@ fn a_chip_has_a_free_label_and_is_one_unit() {
     assert_eq!(c.add_chip("note".into(), None, None, false), "⟦note 2⟧");
     assert_eq!(c.input().text(), "⟦note⟧ ⟦note 2⟧ ");
     c.input_mut().left();
-    assert!(c.chip_key(KeyCode::Backspace), "the chip before the cursor");
+    assert!(c.chip_key(crate::keys::ChatAct::Backspace), "the chip before the cursor");
     assert_eq!(c.input().text(), "⟦note⟧  ");
     assert_eq!(c.chips().len(), 1);
     c.clear();
@@ -196,7 +196,7 @@ fn a_recalled_message_brings_its_text_chips_back() {
     assert_eq!(c.chips().len(), 1);
     assert_eq!(c.chips()[0].label, label);
     c.input_mut().move_to_end();
-    assert!(c.chip_key(KeyCode::Left), "the recalled chip is one unit");
+    assert!(c.chip_key(crate::keys::ChatAct::Left), "the recalled chip is one unit");
     assert!(c.recall_forward(&h));
     assert_eq!(c.chips().len(), 1);
     assert!(c.chips()[0].label.starts_with("⟦draft text"), "the draft has its own chip again");

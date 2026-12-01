@@ -100,38 +100,31 @@ impl App {
             ChatAct::Templates => self.pick_template(),
             ChatAct::SelectUp => self.composer_mut().input_mut().select_with(|e| e.vertical(-1, w)),
             ChatAct::SelectDown => self.composer_mut().input_mut().select_with(|e| e.vertical(1, w)),
+            // A chip is one unit for the moves and the deletes.
+            ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete if self.composer().input().selection().is_none() && self.composer_mut().chip_key(a) => {}
+            // On the edge of the input, up and down take the messages before (HISTORY-1).
+            ChatAct::Up | ChatAct::Down if self.recall(a == ChatAct::Up, w) => {}
+            ChatAct::Backspace => self.composer_mut().input_mut().delete_selection_or(Editor::backspace),
+            ChatAct::Delete => self.composer_mut().input_mut().delete(),
+            ChatAct::Left => self.composer_mut().input_mut().left(),
+            ChatAct::Right => self.composer_mut().input_mut().right(),
+            ChatAct::Up => self.composer_mut().input_mut().vertical(-1, w),
+            ChatAct::Down => self.composer_mut().input_mut().vertical(1, w),
             _ => drop(text_edit::rich_action(self.chat.composer_mut(self.state.session).input_mut(), a.name(), &mut self.pointer)),
         }
     }
 
-    /// A key with no action: typing and the arrows in the chat input.
+    /// A key with no action: the char that it types in the chat input.
     fn input_key(&mut self, k: KeyEvent) {
-        if self.composer_mut().input_mut().selection().is_none() && self.composer_mut().chip_key(k.code) {
-            return;
-        }
-        let w = self.input_width().max(10);
-        if k.modifiers.is_empty() && matches!(k.code, KeyCode::Up | KeyCode::Down) && self.recall(k.code == KeyCode::Up, w) {
-            return;
-        }
-        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        let Some(c) = crate::keys::typed(&k) else { return };
         let (today, dates) = (self.now.today(), self.machine.dates);
         let e = self.composer_mut().input_mut();
-        match k.code {
-            KeyCode::Char(c) if !ctrl => {
-                e.type_over(c);
-                if c == '/' {
-                    Self::slashes_to_date(e, today, dates);
-                }
-            }
-            KeyCode::Backspace => e.delete_selection_or(Editor::backspace),
-            KeyCode::Delete => e.delete(),
-            KeyCode::Left => e.left(),
-            KeyCode::Right => e.right(),
-            KeyCode::Up => e.vertical(-1, w),
-            KeyCode::Down => e.vertical(1, w),
-            _ => {}
+        e.type_over(c);
+        if c == '/' {
+            Self::slashes_to_date(e, today, dates);
         }
     }
+
 
     /// The message that goes now goes into the history of the active session, with its text
     /// chips (HISTORY-1, HISTORY-7). `/clear` starts a new conversation, as `ctrl-n` does: the
