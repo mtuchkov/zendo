@@ -150,3 +150,29 @@ fn each_event_goes_through_update() {
     let direct = lines_with(&code(&["src/tui"]), &handlers);
     assert!(direct.is_empty(), "the loop calls a handler of the state directly: {direct:?}");
 }
+
+/// The lines of each component of `src/core` that name its parent, the root, or a sibling: the
+/// parents (`agent`, `docs`, `jobs`) and the modules of the root (`app`, `ui`, `work`) are not components.
+fn neighbors() -> Vec<(String, usize)> {
+    let files: Vec<(PathBuf, String)> = code(&CORE).into_iter().filter(|(path, _)| path.parent() == Some(Path::new("src/core"))).collect();
+    let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
+    let parents = ["mod", "agent", "docs", "jobs"];
+    let components: Vec<String> = files.iter().map(|(path, _)| stem(path)).filter(|s| !parents.contains(&s.as_str())).collect();
+    let named = |me: &str, line: &str| {
+        let sibling = components.iter().filter(|other| *other != me && !other.starts_with(&format!("{me}_"))).any(|other| line.contains(&format!("crate::core::{other}::")));
+        sibling || line.contains("crate::app::") || line.contains("crate::core::app::") || line.contains("crate::core::agent::") || line.contains("crate::core::docs::")
+    };
+    files
+        .iter()
+        .filter(|(path, _)| components.contains(&stem(path)))
+        .map(|(path, text)| (path.display().to_string(), text.lines().filter(|line| named(&stem(path), line)).count()))
+        .filter(|(_, n)| *n > 0)
+        .collect()
+}
+
+// COMP-2, the acceptance test of components.md: a component names no type of its parent or of a
+// sibling. The lines that still do are the baseline (S12 of the plan).
+#[test]
+fn a_component_names_no_neighbor() {
+    check("component_neighbors", &neighbors());
+}

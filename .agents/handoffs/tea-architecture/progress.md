@@ -1297,3 +1297,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   writer) no change needed as S10-30; S11-9 (old commit body) skipped; the `Scanned` mutation of
   S11-7 has no cheap test (the scan answer needs a full `Scan`): covered by the tree tests of the
   app. `cargo clean` again (disk full).
+- 2026-12-02 S12 (early): `a_component_names_no_neighbor` (COMP-2) runs as a ratchet in
+  tests/core_source.rs: the lines of the components of `src/core` (not the parents `agent`,
+  `docs`, `jobs`, nor `app`, `ui`, `work`) that name the root, a parent or a sibling;
+  `component_neighbors = 21` in tests/core-baseline.toml. components.md still says "not written
+  yet": the acceptance holds at 0, which S12 reaches.
