@@ -1494,3 +1494,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (the bare name at a word boundary) and names only handlers that exist; S12-3: the comment of
   driver_steps.rs says "function"; S12-4 (34 `pub fn` of the newly `pub` modules have no caller
   outside the crate) proposed for after step 3, when the driver loses `DerefMut`.
+- 2026-12-02 The review of stage 5 part 11 (S12 step 1) is completed
+  (review-2026-12-02-tea-stage5-part11.md): S12-1..3 fixed, S12-4 skipped until step 3.
