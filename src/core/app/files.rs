@@ -251,7 +251,7 @@ impl App {
             self.mark_tree();
         }
         self.sync_visit();
-        self.track_recent();
+        crate::app::find::track_recent(self);
         self.worktree_recap_tick();
         crate::agent::work::names::api_tick(self);
         crate::agent::work::recap_tick(self);

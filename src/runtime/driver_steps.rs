@@ -70,7 +70,7 @@ settled! {
     fn save(&mut self) = App::save;
     fn open_file(&mut self, path: PathBuf) = App::open_file;
     fn toggle_tree(&mut self) = App::toggle_tree;
-    fn open_find(&mut self) = App::open_find;
+    fn open_find(&mut self) = crate::app::find::open_find;
     fn open_panel(&mut self) = App::open_panel;
     fn switch_session(&mut self, n: usize) = App::switch_session;
     fn sync_visit(&mut self) = App::sync_visit;

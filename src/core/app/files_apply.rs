@@ -122,7 +122,7 @@ fn keys_moved(app: &mut App, old: &Path, target: &Path) {
         crate::app::cmd::save_state(app);
     }
     app.rename_session_docs(old, target);
-    app.rename_recent(&ok, &nk);
+    crate::app::find::rename_recent(app, &ok, &nk);
     // The undo history and the facts of the file follow it: the old name is free.
     if let Some(facts) = app.state.files.remove(&ok) {
         app.state.files.insert(nk.clone(), facts);

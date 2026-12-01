@@ -116,7 +116,7 @@ fn key_question(app: &mut App, top: Overlay, k: KeyEvent) {
             app.did(Pane::Global, "quit");
             app.quit = true;
         }
-        _ => app.key_find(k),
+        _ => crate::app::find::key_find(app, k),
     }
 }
 
@@ -151,7 +151,7 @@ fn key_comes(app: &mut App, k: &KeyEvent) -> bool {
     if app.peek_key(k) {
         return true;
     }
-    app.track_recent();
+    crate::app::find::track_recent(app);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(app.now.instant))));
     app.tab_run.key();
     // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
@@ -260,7 +260,7 @@ fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
         GlobalAct::ToggleTree => app.toggle_tree(),
         GlobalAct::NewNote => crate::app::float::open_float(app),
         GlobalAct::Music => crate::app::music::music_msg(app, crate::core::music::Msg::Toggle),
-        GlobalAct::Find => app.open_find(),
+        GlobalAct::Find => crate::app::find::open_find(app),
         GlobalAct::NextSession | GlobalAct::PrevSession => crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session })),
         GlobalAct::Terminal => crate::app::terminal::terminal_key(app, false),
         GlobalAct::TerminalRun => crate::app::terminal::terminal_key(app, true),

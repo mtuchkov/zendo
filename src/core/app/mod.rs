@@ -31,7 +31,7 @@ mod files;
 pub(crate) mod files_apply;
 mod files_state;
 mod field_keys;
-mod find;
+pub(crate) mod find;
 pub mod float;
 mod fonts;
 mod jobs;

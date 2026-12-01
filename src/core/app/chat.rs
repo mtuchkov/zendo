@@ -32,7 +32,7 @@ impl App {
     /// chat opens on it.
     pub fn switch_session(&mut self, n: usize) {
         // The place in the document of the session that the user leaves (FILES-54).
-        self.track_recent();
+        crate::app::find::track_recent(self);
         crate::app::events::agent_msg(self, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(None)));
         self.state.session = n % SESSIONS;
         // The checkout of the session and its last document can be new or gone: the look tells,

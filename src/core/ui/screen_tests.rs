@@ -40,7 +40,7 @@ fn an_overlay_does_not_change_the_geometry_under_it() {
     let mut app = app();
     let panes = layout(&app).panes().to_vec();
     assert!(panes.len() >= 2, "the tree and the note: {panes:?}");
-    app.open_find();
+    crate::app::find::open_find(&mut app);
     let lay = layout(&app);
     assert_eq!(overlays(&lay), [Overlay::Find]);
     assert_eq!(lay.panes(), &panes[..], "the find panel does not move the panes");

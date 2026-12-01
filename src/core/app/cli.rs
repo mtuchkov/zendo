@@ -200,7 +200,7 @@ fn quit_now(app: &mut App) -> bool {
         app.save();
     }
     app.end_visit();
-    app.track_recent();
+    crate::app::find::track_recent(app);
     app.save_drafts();
     app.end_actions();
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Quit));

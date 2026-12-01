@@ -52,7 +52,7 @@ pub fn close_float(app: &mut App) {
     app.place_when_open();
     // The new note is a recent file (FIND-6).
     if let Some(p) = made {
-        app.add_recent(&p);
+        crate::app::find::add_recent(app, &p);
     }
 }
 

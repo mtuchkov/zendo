@@ -1434,3 +1434,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `docs_msg`, `file_done`, `key_file_prompt`, `move_file`, `note_placed`); `app_methods` 193.
 - 2026-12-02 S12 step 1: the methods of `mouse.rs` are free functions (`drag_to`, `max_width`,
   `mouse_in`, `pane_key`, `resize`, `start_drag`); `app_methods` 187.
+- 2026-12-02 S12 step 1: the methods of `find.rs` are free functions (`add_recent`, `close_find`,
+  `key_find`, `open_find`, `rename_recent`, `toggle_find_regex`, `track_recent`); `app_methods` 180.

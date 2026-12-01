@@ -20,7 +20,7 @@ pub(super) fn mouse_in(app: &mut App, p: Pointed) {
         let off = down && p.on(&Target::Backdrop(top)) && !p.on(&Target::Layer(top));
         match top {
             Overlay::Help if off => return app.overlays.close(Overlay::Help),
-            Overlay::Find if off => return app.close_find(),
+            Overlay::Find if off => return crate::app::find::close_find(app),
             // A click off the float closes it, as `esc` does (PANES-47).
             Overlay::Float if off => return crate::app::float::close_float(app),
             // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
@@ -191,7 +191,7 @@ fn click_button(app: &mut App, p: &Pointed) -> bool {
     if p.on(&Target::Music) {
         crate::app::music::music_msg(app, crate::core::music::Msg::Toggle);
     } else if p.on(&Target::FindRegex) {
-        if app.overlays.has(Overlay::Find) { app.toggle_find_regex() } else { drop(super::tree::tree(app, crate::app::TreeMsg::FilterRegex)) }
+        if app.overlays.has(Overlay::Find) { crate::app::find::toggle_find_regex(app) } else { drop(super::tree::tree(app, crate::app::TreeMsg::FilterRegex)) }
     } else if p.on(&Target::Sound) {
         crate::app::attention::attention_msg(app, crate::core::attention::Msg::ToggleSound);
     } else if p.on(&Target::Spec) {

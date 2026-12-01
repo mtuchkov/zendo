@@ -73,7 +73,7 @@ fn the_float_is_an_overlay_of_the_stack() {
     let at = At::default();
     let mut app = App::default();
     crate::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);
-    app.open_find();
+    crate::app::find::open_find(&mut app);
     crate::app::float::open_float(&mut app);
     crate::app::step::update(&mut app, Msg::Tick, at);
     assert_eq!(app.overlays.bottom_up().collect::<Vec<_>>(), [Overlay::Find, Overlay::Float]);
