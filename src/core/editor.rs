@@ -66,6 +66,10 @@ pub enum Msg {
     /// The text with a new title line: the cursor and the selection stay on their chars
     /// (FLOAT-18, FLOAT-20); the history stays, the next save takes it (UNDO-16).
     Retitle(String),
+    /// The stored history of the document goes on (UNDO-4, UNDO-6, UNDO-15).
+    Resume { log: crate::text::loglet::Loglet, text: String },
+    /// The history goes to the store: the editor gives it (UNDO-4).
+    History,
 }
 
 /// What the editor tells its parent.
@@ -77,6 +81,8 @@ pub enum Out {
     Copy(String),
     /// The action is no shared edit: the parent may do it.
     Unused,
+    /// The history of the document and the text that it ends with.
+    History { log: crate::text::loglet::Loglet, text: String },
 }
 
 /// The active editor of the writer after the message.
@@ -131,6 +137,10 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
             false
         }
         Msg::Rich(act) => return rich(e, act),
+        Msg::History => {
+            let (log, text) = e.history();
+            return vec![Out::History { log, text }];
+        }
         Msg::TypeStr(text) => {
             e.type_str(&text);
             true
@@ -173,6 +183,7 @@ fn life(writer: &mut Writer, msg: Msg) {
             }
         }
         Msg::Retitle(new) => retitle(writer.editor_mut(), &new),
+        Msg::Resume { log, text } => writer.editor_mut().resume(log, &text),
         _ => {}
     }
 }

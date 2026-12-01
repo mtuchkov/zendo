@@ -48,8 +48,8 @@ impl App {
     pub(crate) fn after_write(&mut self, step: AfterWrite) {
         match step {
             AfterWrite::Undo if self.docs.writer.editor().external_next() => self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(true))),
-            AfterWrite::Undo => undone(self, Editor::undo),
-            AfterWrite::Redo => undone(self, Editor::redo),
+            AfterWrite::Undo => undone(self, "undo"),
+            AfterWrite::Redo => undone(self, "redo"),
         }
     }
 
@@ -85,12 +85,14 @@ impl App {
         let Some(path) = self.docs.writer.path().cloned() else { return };
         let Some(d) = self.docs.logs.get(&self.rel(&path)) else { return };
         let (log, text) = (d.log.clone(), d.text.clone());
-        self.docs.writer.editor_mut().resume(log, &text);
+        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Resume { log, text }));
     }
 
     /// The document is on disk in `path`: its loglet goes to `.zendo/db.log.json` (UNDO-4).
     pub(crate) fn keep_log(&mut self, path: &Path) {
-        let (log, text) = self.docs.writer.editor_mut().history();
+        let outs = self.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::History));
+        let history = outs.into_iter().find_map(|o| if let crate::core::docs::Out::Editor(crate::core::editor::Out::History { log, text }) = o { Some((log, text)) } else { None });
+        let Some((log, text)) = history else { return };
         let rel = self.rel(path);
         self.docs_msg(crate::core::docs::Msg::Logs(crate::app::LogsMsg::Put { rel, log, text, at: self.now.local }));
         self.out.push(Cmd::Write { file: Own::Logs, text: self.docs.logs.text() });
@@ -108,8 +110,9 @@ fn when_written(app: &mut App, step: AfterWrite) {
 
 /// Undo or redo the document, and write the text after it to the file at once: the file is
 /// the head of the loglet again.
-fn undone(app: &mut App, step: fn(&mut Editor) -> bool) {
-    if step(app.docs.writer.editor_mut()) {
+fn undone(app: &mut App, step: &'static str) {
+    let outs = app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Rich(step)));
+    if outs.iter().any(|o| matches!(o, crate::core::docs::Out::Editor(crate::core::editor::Out::Edited))) {
         app.write_note();
     }
 }
@@ -117,7 +120,7 @@ fn undone(app: &mut App, step: fn(&mut Editor) -> bool) {
 fn answer_external(app: &mut App, undo_it: Option<bool>) {
     app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(false)));
     match undo_it {
-        Some(true) => undone(app, Editor::undo),
+        Some(true) => undone(app, "undo"),
         Some(false) => {
             app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::KeepExternal));
             app.write_undo();

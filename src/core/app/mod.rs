@@ -141,7 +141,6 @@ pub use writer::{Draft, Writer};
 pub use worktree::{RECAP_EVERY, TreeAct, WorktreeUi};
 
 use crate::agent::{self, Attachment, Event};
-use crate::text::editor::Editor;
 use crate::docs::notes::{self, Note, Store};
 use crate::setup::state::{self, State};
 use crate::ui::theme::{self, THEMES, Theme};

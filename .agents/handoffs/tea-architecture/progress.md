@@ -1264,3 +1264,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   the editor use `editor()`. Test `a_new_title_keeps_the_cursor_on_its_char`. Left: the shared
   helpers that take `&mut Editor` of either pane (selection, dates) and the undo of the history
   (`resume`, `history`, the undo step).
+- 2026-12-02 S11 step 15: the history of the note editor by messages: `editor::Msg::Resume`,
+  `Msg::History` (`Out::History { log, text }`), and undo/redo as `Rich("undo"/"redo")`. Left of
+  the editors: the shared helpers on `&mut Editor` of either pane (selection: `selection.rs`,
+  dates: `date_keys.rs`).
