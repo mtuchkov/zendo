@@ -180,7 +180,7 @@ fn click(app: &mut App, p: &Pointed) {
     match region {
         Region::Panel if app.focus == Focus::Claude && app.agent.cli.pane.is_none() => {
             app.click_rows(dy, usize::from(at.height), dx);
-            app.click_step();
+            crate::app::steps::click_step(app);
         }
         Region::Panel => {}
         Region::Note if super::info::reads(app) => place_reader(app, dy, dx),

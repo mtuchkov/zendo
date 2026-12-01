@@ -20,10 +20,10 @@ pub(crate) fn key_transcript(app: &mut App, act: Option<TranscriptAct>) {
     }
     match act {
         TranscriptAct::Copy => copy_transcript(app),
-        TranscriptAct::AddToChat if app.step_to_chat() => {}
+        TranscriptAct::AddToChat if crate::app::steps::step_to_chat(app) => {}
         TranscriptAct::AddToChat => transcript_to_chat(app),
         TranscriptAct::OpenStep => {
-            app.toggle_step();
+            crate::app::steps::toggle_step(app);
         }
         _ => {}
     }

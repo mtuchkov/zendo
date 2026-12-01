@@ -2,62 +2,60 @@
 //! question (docs/zendo/interactivity.md: INTER-2, INTER-9, INTER-10).
 use super::*;
 
-impl App {
-    /// `o` or a click on a step: open or close it; on the line of a run, all of its steps (INTER-2).
-    /// True when the cursor is on a step.
-    pub(crate) fn toggle_step(&mut self) -> bool {
-        let Some((item, step)) = step_at_cursor(self) else { return false };
-        let key = self.key();
-        if !matches!(self.agent.threads.get(&key).and_then(|t| t.items.get(item)), Some(Item::Tools { .. })) {
-            return false;
-        }
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Step { key, item, step }));
-        // The rows below the step move: the transcript freezes the new ones (PANES-56).
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::Step)));
-        true
+/// `o` or a click on a step: open or close it; on the line of a run, all of its steps (INTER-2).
+/// True when the cursor is on a step.
+pub(crate) fn toggle_step(app: &mut App) -> bool {
+    let Some((item, step)) = step_at_cursor(app) else { return false };
+    let key = app.key();
+    if !matches!(app.agent.threads.get(&key).and_then(|t| t.items.get(item)), Some(Item::Tools { .. })) {
+        return false;
     }
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Step { key, item, step }));
+    // The rows below the step move: the transcript freezes the new ones (PANES-56).
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::Step)));
+    true
+}
 
-    /// A click in the transcript: on the file of a step, the file opens at its line (INTER-9); on
-    /// another part of a step, the step opens or closes (INTER-2).
-    pub(crate) fn click_step(&mut self) {
-        let (row, col) = self.agent.view.transcript().cursor();
-        let Some((place, line)) = step_file_at(self, row, col) else {
-            self.toggle_step();
-            return;
-        };
-        // The runtime tells whether the place is a file here; the file opens with its answer.
-        let source = crate::docs::disk::Source::File(self.cfg.root.join(&place));
-        self.out.push(Cmd::Read { why: Why::Step { place, line }, source });
-    }
+/// A click in the transcript: on the file of a step, the file opens at its line (INTER-9); on
+/// another part of a step, the step opens or closes (INTER-2).
+pub(crate) fn click_step(app: &mut App) {
+    let (row, col) = app.agent.view.transcript().cursor();
+    let Some((place, line)) = step_file_at(app, row, col) else {
+        toggle_step(app);
+        return;
+    };
+    // The runtime tells whether the place is a file here; the file opens with its answer.
+    let source = crate::docs::disk::Source::File(app.cfg.root.join(&place));
+    app.out.push(Cmd::Read { why: Why::Step { place, line }, source });
+}
 
-    /// The file of a step was read: it opens at its line, or the place is no file here.
-    pub(crate) fn step_read(&mut self, place: String, line: Option<u32>, there: bool) {
-        if !there {
-            return self.flash(format!("{place} is not a file here"));
-        }
-        self.open_file(self.cfg.root.join(&place));
-        if let Some(l) = line {
-            self.when_open(Place::Row(l.saturating_sub(1) as usize));
-        }
+/// The file of a step was read: it opens at its line, or the place is no file here.
+pub(crate) fn step_read(app: &mut App, place: String, line: Option<u32>, there: bool) {
+    if !there {
+        return app.flash(format!("{place} is not a file here"));
     }
+    app.open_file(app.cfg.root.join(&place));
+    if let Some(l) = line {
+        app.when_open(Place::Row(l.saturating_sub(1) as usize));
+    }
+}
 
-    /// `a` on a step without a selection: its title, its input and its output go to the question
-    /// as a chip (INTER-10). True when the cursor is on a step.
-    pub(crate) fn step_to_chat(&mut self) -> bool {
-        if self.agent.view.transcript().selecting() {
-            return false;
-        }
-        let Some((item, Some(j))) = step_at_cursor(self) else { return false };
-        let Some(u) = step(self, item, j) else { return false };
-        let mut ctx = format!("A step of the agent in this chat: {}\n", u.title);
-        ctx.extend(u.info.input.iter().map(|i| format!("Input: {i}\n")));
-        ctx.extend(u.info.exit.iter().map(|c| format!("Exit code: {c}\n")));
-        ctx.extend(u.info.output.iter().map(|l| format!("> {l}\n")));
-        let base = format!("{CHAT_MARK} {}", chips::text_label(&u.title));
-        let label = super::chat::label_of(super::chat::input(self, crate::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
-        self.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
-        true
+/// `a` on a step without a selection: its title, its input and its output go to the question
+/// as a chip (INTER-10). True when the cursor is on a step.
+pub(crate) fn step_to_chat(app: &mut App) -> bool {
+    if app.agent.view.transcript().selecting() {
+        return false;
     }
+    let Some((item, Some(j))) = step_at_cursor(app) else { return false };
+    let Some(u) = step(app, item, j) else { return false };
+    let mut ctx = format!("A step of the agent in this chat: {}\n", u.title);
+    ctx.extend(u.info.input.iter().map(|i| format!("Input: {i}\n")));
+    ctx.extend(u.info.exit.iter().map(|c| format!("Exit code: {c}\n")));
+    ctx.extend(u.info.output.iter().map(|l| format!("> {l}\n")));
+    let base = format!("{CHAT_MARK} {}", chips::text_label(&u.title));
+    let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
+    app.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
+    true
 }
 
 /// The item and the step at the row of the transcript cursor; no step for the line of a run.
