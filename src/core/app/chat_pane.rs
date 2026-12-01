@@ -53,6 +53,17 @@ impl ChatPane {
         self.sessions.iter().position(|s| s.composer.chips().iter().any(&f))
     }
 
+    /// The name of the image at `path` labels its chip, in the input of the session where the
+    /// user pasted it, while the chip is there (CLAUDE-38, CLAUDE-47).
+    pub fn label_image(&mut self, path: &std::path::Path, name: &str) {
+        let has = |c: &Chip| matches!(&c.attach, Some(crate::agent::Attachment::Image(p)) if p == path);
+        let Some(n) = self.session_with(has) else { return };
+        let c = self.composer_mut(n);
+        if let Some(old) = c.chips().iter().find(|c| has(c)).map(|c| c.label.clone()) {
+            c.rename_chip(&old, &format!("Image: {name}"));
+        }
+    }
+
     /// The drafts of the sessions that have something in their input.
     pub fn drafts(&self) -> BTreeMap<usize, InputDraft> {
         self.sessions.iter().enumerate().filter(|(_, s)| !s.composer.is_blank()).map(|(n, s)| (n, s.composer.draft())).collect()

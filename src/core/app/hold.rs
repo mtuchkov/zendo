@@ -1,33 +1,10 @@
 //! The waiting view in the app (docs/zendo/handoff.md): the parent maps its keys, stops the turn
 //! with the agent, marks a turn that did not stop, and starts Claude Code (COMP-3, COMP-7).
 use super::*;
-use crate::core::hold::{Msg as HoldMsg, Out as HoldOut};
+use crate::core::hold::Msg as HoldMsg;
 use crate::keys::Pane;
 
 impl App {
-    /// A message of the waiting view.
-    pub fn hold_msg(&mut self, msg: HoldMsg) {
-        let mut late = false;
-        for out in crate::core::hold::update(&mut self.agent.hold, msg) {
-            match out {
-                HoldOut::Cancel(n) => self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Cancel { key: session_key(n) })),
-                HoldOut::Late(n) => {
-                    self.transcript_msg(crate::core::transcript::Msg::Late { key: session_key(n), now: self.now.instant });
-                    late = true;
-                }
-                // The queued questions go to the chat input first (HANDOFF-11).
-                HoldOut::Start { n, stopped } => {
-                    self.queue_to_input(&session_key(n));
-                    self.start_cli(n, stopped.then_some(CONTINUE));
-                }
-            }
-        }
-        // After the start of Claude Code: this message stays (HANDOFF-6).
-        if late {
-            self.flash("the turn did not stop within 5 s: Claude Code started anyway");
-        }
-    }
-
     /// The waiting view is on the thread `key`.
     pub(crate) fn holds(&self, key: &str) -> bool {
         self.agent.hold.is_some_and(|h| session_key(h.n) == key)
@@ -48,15 +25,15 @@ impl App {
 pub(crate) fn key_hold(app: &mut App, k: KeyEvent) {
     if app.keys.get::<crate::keys::ChatAct>(&k) == Some(crate::keys::ChatAct::Handoff) {
         app.did(Pane::Chat, "handoff");
-        return app.hold_msg(HoldMsg::Again(app.now.instant));
+        return app.agent_msg(crate::core::agent::Msg::Hold(HoldMsg::Again(app.now.instant)));
     }
     if app.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
         app.did(Pane::Session, "leave");
-        return app.hold_msg(HoldMsg::Leave);
+        return app.agent_msg(crate::core::agent::Msg::Hold(HoldMsg::Leave));
     }
     let global = app.keys.get::<crate::keys::GlobalAct>(&k);
     if global.is_some_and(|a| a != crate::keys::GlobalAct::TerminalRun && count::session_action(a)) {
-        app.hold_msg(HoldMsg::Leave);
+        app.agent_msg(crate::core::agent::Msg::Hold(HoldMsg::Leave));
         app.on_key(k);
     }
 }

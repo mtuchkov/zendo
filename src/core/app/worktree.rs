@@ -91,7 +91,7 @@ impl App {
             return;
         }
         let text = format!("{PROMPT}Worktree: {rel}\n--- the changes against the merge base with main ---\n{diff}\n");
-        self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Prompt { key: format!("{RECAP_PREFIX}{rel}"), known: None, text, attach: vec![] }));
+        self.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Prompt { key: format!("{RECAP_PREFIX}{rel}"), known: None, text, attach: vec![] })));
         self.work.start(RecapJob { rel, hash, text: String::new(), buf: String::new(), auto: true, failed: None, meta: None, review: false, name: None, title: None });
     }
 }

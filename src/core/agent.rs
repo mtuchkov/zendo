@@ -24,3 +24,124 @@ pub struct Agent {
     /// The closed floats and the questions for their titles (FLOAT-19).
     pub titles: crate::core::titles::Titles,
 }
+
+/// A message of the agent group: the message of one child (COMP-5).
+#[derive(Debug)]
+pub enum Msg {
+    Link(crate::app::LinkMsg),
+    Transcript(crate::core::transcript::Msg),
+    Hold(crate::core::hold::Msg),
+}
+
+/// What the agent group tells the root.
+#[derive(Debug)]
+pub enum Out {
+    /// A line for the status bar.
+    Flash(String),
+    /// What the transcript tells, where the root has to act.
+    Transcript(crate::core::transcript::Out),
+    /// A held turn ended: the agent may have changed files.
+    Reload,
+    /// Start Claude Code for agent session `n`, with the prompt to continue after a stop
+    /// (HANDOFF-5, HANDOFF-11).
+    StartCli { n: usize, stopped: bool },
+}
+
+impl Agent {
+    /// The message goes to its child; the out-messages that one child gives another stay in the
+    /// group (COMP-7, COMP-8), the others go to the root. `now`: the time of the message.
+    pub fn update(&mut self, msg: Msg, now: std::time::Instant) -> Vec<Out> {
+        let mut out = Vec::new();
+        self.route(msg, now, &mut out);
+        out
+    }
+
+    fn route(&mut self, msg: Msg, now: std::time::Instant, out: &mut Vec<Out>) {
+        match msg {
+            Msg::Link(msg) => self.link.update(msg).into_iter().for_each(|o| self.link_said(o, now, out)),
+            Msg::Transcript(msg) => crate::core::transcript::update(&mut self.threads, msg).into_iter().for_each(|o| self.transcript_said(o, now, out)),
+            Msg::Hold(msg) => {
+                let outs = crate::core::hold::update(&mut self.hold, msg);
+                self.hold_said(outs, now, out);
+            }
+        }
+    }
+
+    fn link_said(&mut self, o: crate::app::LinkOut, now: std::time::Instant, out: &mut Vec<Out>) {
+        use crate::agent::{Attachment, Cmd};
+        use crate::app::{LinkMsg, LinkOut};
+        use crate::core::images::{IMAGE_PROMPT, Out as Images};
+        let send = |cmd| Msg::Link(LinkMsg::Send(cmd));
+        match o {
+            LinkOut::Flash(text) => out.push(Out::Flash(text)),
+            LinkOut::Images(Images::AskApi(path)) => {
+                let question = crate::agent::api::Question::Image(path.clone());
+                self.route(Msg::Link(LinkMsg::AskApi { question, prompt: IMAGE_PROMPT.into(), image: Some(path) }), now, out);
+            }
+            LinkOut::Images(Images::Ask { key, path }) => {
+                if let Some(model) = self.link.name_model() {
+                    self.route(send(Cmd::Model { key: key.clone(), model }), now, out);
+                }
+                let attach = vec![Attachment::Image(path)];
+                self.route(send(Cmd::Prompt { key, known: None, text: IMAGE_PROMPT.into(), attach }), now, out);
+            }
+            LinkOut::Images(Images::Forget(key)) => self.route(send(Cmd::Forget { key }), now, out),
+            LinkOut::Images(Images::Named { path, name }) => self.chat.label_image(&path, &name),
+        }
+    }
+
+    fn transcript_said(&mut self, o: crate::core::transcript::Out, now: std::time::Instant, out: &mut Vec<Out>) {
+        use crate::core::transcript::Out as T;
+        match o {
+            T::Prompt { key, known, text, attach } => {
+                self.route(Msg::Link(crate::app::LinkMsg::Send(crate::agent::Cmd::Prompt { key, known, text, attach })), now, out);
+            }
+            T::Reply { request, picks } => {
+                let to = picks.as_deref().and_then(|p| p.first()).and_then(|p| p.values.first()).and_then(|v| v.parse().ok());
+                let board = self.board.update(crate::core::board_link::Msg::Reply { request, to });
+                if !board.iter().any(|o| matches!(o, crate::core::board_link::Out::Replied)) {
+                    self.route(Msg::Link(crate::app::LinkMsg::Send(crate::agent::Cmd::Reply { request, picks })), now, out);
+                }
+            }
+            T::Held(key) => {
+                out.push(Out::Reload);
+                self.route(Msg::Hold(crate::core::hold::Msg::TurnEnded(session_of(&key))), now, out);
+            }
+            other => out.push(Out::Transcript(other)),
+        }
+    }
+
+    fn hold_said(&mut self, outs: Vec<crate::core::hold::Out>, now: std::time::Instant, out: &mut Vec<Out>) {
+        use crate::core::hold::Out as H;
+        use crate::core::transcript::Msg as T;
+        let mut late = false;
+        for o in outs {
+            match o {
+                H::Cancel(n) => self.route(Msg::Link(crate::app::LinkMsg::Send(crate::agent::Cmd::Cancel { key: crate::app::session_key(n) })), now, out),
+                H::Late(n) => {
+                    self.route(Msg::Transcript(T::Late { key: crate::app::session_key(n), now }), now, out);
+                    late = true;
+                }
+                // The queued questions go to the chat input first (HANDOFF-11).
+                H::Start { n, stopped } => {
+                    self.route(Msg::Transcript(T::TakeQueue(crate::app::session_key(n))), now, out);
+                    out.push(Out::StartCli { n, stopped });
+                }
+            }
+        }
+        // After the start of Claude Code: this message stays (HANDOFF-6).
+        if late {
+            out.push(Out::Flash("the turn did not stop within 5 s: Claude Code started anyway".into()));
+        }
+    }
+}
+
+/// The number of the agent session of the thread `key`; `SESSIONS` for another thread.
+pub fn session_of(key: &str) -> usize {
+    use crate::app::{SESSIONS, session_key};
+    (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(SESSIONS)
+}
+
+#[cfg(test)]
+#[path = "agent_tests.rs"]
+mod tests;

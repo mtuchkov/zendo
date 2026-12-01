@@ -99,7 +99,7 @@ impl App {
         if self.writer.mode() == Mode::Write {
             self.save();
         }
-        self.hold_msg(crate::core::hold::Msg::Leave);
+        self.agent_msg(crate::core::agent::Msg::Hold(crate::core::hold::Msg::Leave));
         let view = self.agent.cli.view;
         self.terms_msg(crate::core::terms::Msg::View(None));
         let f = &mut self.files.find;

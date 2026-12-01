@@ -42,7 +42,7 @@ impl App {
     /// The agent asks: the question goes into its thread, and the user who does not see the
     /// session hears the bell and sees the blink (ACT-4, ACT-11).
     pub(crate) fn on_question(&mut self, key: String, request: u64, questions: Vec<Question>) {
-        self.transcript_msg(crate::core::transcript::Msg::Item { key: key.to_string(), item: Item::Question(Box::new(Ask::new(request, questions))), now: self.now.instant });
+        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: key.to_string(), item: Item::Question(Box::new(Ask::new(request, questions))), now: self.now.instant }));
         if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
             self.turn_ended(n);
         }
@@ -64,12 +64,12 @@ impl App {
             Some(ChatAct::Send | ChatAct::SendNow) if a.current().is_some() => Choice::Answer(self.composer_mut().input_mut().take().trim().to_string()),
             _ => return false,
         };
-        self.transcript_msg(crate::core::transcript::Msg::Choose { key, choice });
+        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Choose { key, choice }));
         true
     }
 
     /// The turn stops: an open question of it is cancelled.
     pub(crate) fn cancel_question(&mut self, key: &str) {
-        self.transcript_msg(crate::core::transcript::Msg::Choose { key: key.to_string(), choice: crate::core::transcript::Choice::Cancel });
+        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Choose { key: key.to_string(), choice: crate::core::transcript::Choice::Cancel }));
     }
 }

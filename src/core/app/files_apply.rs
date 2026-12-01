@@ -97,7 +97,7 @@ fn file_deleted(app: &mut App, key: String) {
         app.out.push(Cmd::Write { file: Own::Logs, text: app.logs.text() });
     }
     app.save_state();
-    app.transcript_msg(crate::core::transcript::Msg::Remove(key.clone()));
+    app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key.clone())));
     app.scan_tree();
     app.flash(format!("deleted {key}"));
 }
@@ -148,7 +148,7 @@ fn keys_moved(app: &mut App, old: &Path, target: &Path) {
     if app.logs.rename(&ok, &nk) {
         app.out.push(Cmd::Write { file: Own::Logs, text: app.logs.text() });
     }
-    app.transcript_msg(crate::core::transcript::Msg::Rename { old: ok, new: nk });
+    app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Rename { old: ok, new: nk }));
 }
 
 /// A file operation that the runtime did not do shows why (FAIL-1). A move that the model

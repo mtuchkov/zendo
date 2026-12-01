@@ -67,7 +67,7 @@ impl App {
             match out {
                 // The runtime writes the signal into `.zendo/agent.log` (BG-3, BG-9).
                 BgOut::Signal { pgid, force, label } => self.out.push(Cmd::StopGroup { pgid, force, label }),
-                BgOut::Info { key, text } => self.transcript_msg(crate::core::transcript::Msg::Item { key, item: Item::Info(text), now: self.now.instant }),
+                BgOut::Info { key, text } => self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key, item: Item::Info(text), now: self.now.instant })),
                 BgOut::Flash(text) => self.flash(text),
                 BgOut::MayQuit(may) => {
                     self.quit &= may;

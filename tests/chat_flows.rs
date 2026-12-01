@@ -366,7 +366,7 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
     assert_eq!(a.composer().chips().iter().map(|c| c.label.as_str()).collect::<Vec<_>>(), ["⟦Image: red button⟧"]);
     assert!(a.agent.threads.values().all(|t| t.items.is_empty()), "no message in a thread");
     let name = a.agent.link.name().unwrap_or_default().to_string();
-    a.link_msg(zendo::app::LinkMsg::Ready { name, images: false });
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Ready { name, images: false }));
     a.attach_pasted_image(png);
     assert!(a.agent.link.image_names().idle(), "no question without images");
     assert!(a.composer().input().text().ends_with("⟦Image #1⟧ "), "{}", a.composer().input().text());

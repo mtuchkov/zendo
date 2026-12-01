@@ -97,7 +97,7 @@ impl App {
     /// The light models that the runtime found on the machine: the one of the names counts after
     /// its check, the one of the key hints asks with low effort (REKEY-6).
     pub(crate) fn api_found(&mut self, names: Option<Api>, hints: Option<Api>) {
-        self.link_msg(crate::app::LinkMsg::StartApi(names));
+        self.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::StartApi(names)));
         self.rekey.api = hints.map(|a| Api { effort: Some("low".into()), ..a });
     }
 }

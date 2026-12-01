@@ -290,9 +290,9 @@ async fn the_terminal_in_the_chat_pane_is_the_active_button() {
 async fn a_light_model_names_the_session() {
     let root = repo("names-model", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
-    a.link_msg(zendo::app::LinkMsg::NameModel(Some("light".into())));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::NameModel(Some("light".into()))));
     assert_eq!(named(&mut a, 0).await, "light");
-    a.link_msg(zendo::app::LinkMsg::NameModel(Some("no-such-model".into())));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::NameModel(Some("no-such-model".into()))));
     assert_eq!(named(&mut a, 1).await, "mock");
     done(&root, &mut a);
 }
@@ -306,7 +306,7 @@ async fn claude_p_names_a_claude_session() {
     let root = repo("names-claude-p", &[("README.txt", "no notes\n")]);
     let cli = mock_claude(&root.join(".claude-mock"), "hooks, layout");
     let mut a = app(&root);
-    a.link_msg(zendo::app::LinkMsg::Api(Some(cli.api("haiku"))));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Api(Some(cli.api("haiku")))));
     assert_eq!(named(&mut a, 0).await, "hooks");
     let asked = cli.asked();
     assert_eq!(asked.len(), 1, "{asked:#?}");
@@ -325,7 +325,7 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     let root = repo("names-image-api", &[("README.txt", "no notes\n")]);
     let cli = mock_claude(&root.join(".claude-mock"), "Login form");
     let mut a = app(&root);
-    a.link_msg(zendo::app::LinkMsg::Api(Some(cli.api("haiku"))));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Api(Some(cli.api("haiku")))));
     a.open_panel();
     a.focus = Focus::Claude;
     let png = root.join("paste.png");
@@ -348,7 +348,7 @@ async fn an_error_of_the_light_model_shows_once() {
     let root = repo("names-api-error", &[("README.txt", "no notes\n")]);
     let cli = mock_claude_with(&root.join(".claude-mock"), Err("Not logged in"), 0.0);
     let mut a = app(&root);
-    a.link_msg(zendo::app::LinkMsg::Api(Some(cli.api("haiku"))));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Api(Some(cli.api("haiku")))));
     ask(&mut a, 0, "first question").await;
     until(&mut a, |a| a.status.flash.as_ref().is_some_and(|(f, _)| f.contains("claude: Not logged in"))).await;
     assert_eq!(a.session_name(0), None);

@@ -111,7 +111,7 @@ fn start_recap(app: &mut App, input: RecapInput, auto: bool) {
     let prompt = recap_prompt(&app.cfg.root.join(&input.rel), &input);
     let key = format!("{RECAP_PREFIX}{}", input.rel);
     app.work.start(RecapJob { rel: input.rel, hash: state::hash(&input.text), text: input.text, auto, ..RecapJob::default() });
-    app.link_msg(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] }));
+    app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] })));
 }
 
 /// Keep the recap of `rel`, and say that it is ready.
@@ -125,7 +125,7 @@ fn keep_recap(app: &mut App, rel: String, recap: Recap) {
 /// The turn of a job ended: its answer goes to the part that asked; the throwaway session goes.
 pub(crate) fn recap_done(app: &mut App, key: String) {
     let Some(job) = app.work.take_job() else { return };
-    app.link_msg(crate::app::LinkMsg::Send(Cmd::Forget { key }));
+    app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Forget { key })));
     if job.meta.is_some() {
         return meta::meta_done(app, job);
     }

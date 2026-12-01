@@ -7,7 +7,7 @@ impl App {
             return;
         }
         let log = state::dir(&self.cfg.root).join("agent.log");
-        self.link_msg(crate::app::LinkMsg::Start { command: self.cfg.agent.clone(), env: self.cfg.agent_env.vars.clone(), root: self.cfg.root.clone(), log, now: self.now.instant });
+        self.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Start { command: self.cfg.agent.clone(), env: self.cfg.agent_env.vars.clone(), root: self.cfg.root.clone(), log, now: self.now.instant }));
     }
 
     pub fn open_panel(&mut self) {
@@ -54,7 +54,7 @@ impl App {
     /// messages, and the agent sends its slash commands.
     pub(crate) fn open_session(&mut self) {
         let key = self.key();
-        self.transcript_msg(crate::core::transcript::Msg::Open(key));
+        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Open(key)));
     }
 
     /// Ask in the one chat thread. `scope` is what the question is about: a file key, the new
@@ -100,7 +100,7 @@ impl App {
         let sent = file.as_ref().map(|p| self.rel(p));
         let out = Outgoing { question: shown, text, attach, sent, command, n: self.agent.threads.number(), fresh: is_new };
         self.agent.threads.to_end();
-        self.transcript_msg(crate::core::transcript::Msg::Ask { key, out });
+        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Ask { key, out }));
     }
 
     /// Send a question to the agent now.
@@ -110,7 +110,7 @@ impl App {
         }
         // The session that the repository kept before this question (CLAUDE-5, CLAUDE-40).
         let known = self.state.session(&self.cfg.threads_key(), &key);
-        self.transcript_msg(crate::core::transcript::Msg::Send { key, out, known, now: self.now.instant });
+        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Send { key, out, known, now: self.now.instant }));
     }
 
     /// Put a file or an image into the chat input as a chip; it goes with the next prompt.

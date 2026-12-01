@@ -148,7 +148,7 @@ fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::Screens(snaps) => app.agent.cli.screens(snaps),
         Msg::TermFailed { n, error } => app.term_failed(n, &error),
         Msg::ApiFound { names, hints } => app.api_found(names, hints),
-        Msg::ApiChecked(api) => app.link_msg(crate::app::LinkMsg::Api(api)),
+        Msg::ApiChecked(api) => app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Api(api))),
         Msg::ApiAnswer { question, result } => app.api_answer(question, result),
         other => return Some(other),
     }

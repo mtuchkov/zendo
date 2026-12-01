@@ -1094,3 +1094,19 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (COMP-5) and keeps the links between them (transcript → board, images → chat input) out of the
   root (COMP-7, COMP-8); the `<child>_msg` methods of the app shrink to the outs that need the
   root.
+- 2026-12-02 Review of stage 5 part 6 (images, recaps, transcript: 4f0d30c..5455339): S10-15
+  (the first prompt named a session that was just kept; CLAUDE-40) and S10-16 (questions, steps,
+  rename wrote thread content outside the transcript) fixed in b6dd60f (`Send { known }`,
+  `Msg::Choose`/`Choice`, `Msg::Step`, `Msg::Rename`, `Out::Reply`; src/core/transcript_ask.rs);
+  S10-17/18 recap tests fixed; S10-19 (the transcript has no model of its own: `Threads` holds
+  the view of the chat pane too) and S10-20 (old commit bodies) proposed as skipped. Waits for
+  the re-check of the critic.
+- 2026-12-02 S10 the agent parent, step 2: `Agent::update(Msg, now) -> Vec<Out>` with `Msg {
+  Link, Transcript, Hold }` (COMP-5) keeps the links inside the group (COMP-7, COMP-8): the
+  image names ask the link and label the chip (`ChatPane::label_image`); the prompt and the reply
+  of a question go to the link or the board; a held turn ends the hold; the hold cancels through
+  the link, ends a late turn in the transcript and takes the queue. `Out { Flash, Transcript,
+  Reload, StartCli }` go to the root: `App::agent_msg` replaces `link_msg`, `transcript_msg`,
+  `hold_msg`; `board_reply` goes. Tests `the_name_of_an_image_reaches_its_chip_in_the_group`,
+  `the_waiting_view_and_the_transcript_talk_in_the_group`. `app_methods` 326. Next: the board,
+  the terminals, the names and titles, and the chat input as messages of the group.

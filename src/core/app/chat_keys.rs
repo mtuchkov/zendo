@@ -50,7 +50,7 @@ impl App {
 
     /// The queued questions of a thread go back into the chat input, before what it holds.
     pub(crate) fn queue_to_input(&mut self, key: &str) {
-        self.transcript_msg(crate::core::transcript::Msg::TakeQueue(key.to_string()));
+        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::TakeQueue(key.to_string())));
     }
 }
 
@@ -70,7 +70,7 @@ fn send_to_claude_code(app: &mut App) {
 /// (CLAUDE-34).
 fn stop_answer(app: &mut App, key: String) {
     app.cancel_question(&key);
-    app.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Cancel { key: key.clone() }));
+    app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Cancel { key: key.clone() })));
     app.queue_to_input(&key);
 }
 

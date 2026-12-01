@@ -2,7 +2,7 @@
 //! and the question of the session of a task without a target; the board decides them
 //! (BOARD-1 to BOARD-3, BOARD-6, BOARD-10, BOARD-11, BOARD-37).
 use super::*;
-use crate::agent::{Pick, Question};
+use crate::agent::Question;
 use crate::board::{FUSE, Msg, label, tagged};
 
 impl App {
@@ -32,30 +32,22 @@ impl App {
 
     /// The fuse holds the messages of session `r`: its chat tells the user once (BOARD-37).
     pub(super) fn board_held(&mut self, r: usize) {
-        self.transcript_msg(crate::core::transcript::Msg::Item { key: session_key(r), item: Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")), now: self.now.instant });
+        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: session_key(r), item: Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")), now: self.now.instant }));
         self.turn_ended(r);
     }
 
     /// A message that a watch printed shows in the chat of its session (BOARD-21).
     pub(super) fn board_show_watched(&mut self, r: usize, m: &Msg) {
         let shown = format!("{} · watched", label(m, &self.session_name(m.from).unwrap_or_default()));
-        self.transcript_msg(crate::core::transcript::Msg::Item { key: session_key(r), item: Item::User(shown), now: self.now.instant });
+        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: session_key(r), item: Item::User(shown), now: self.now.instant }));
     }
 
     /// A task without a target: its chat asks the user which session takes it (BOARD-10).
     pub(super) fn board_ask(&mut self, request: u64, m: &Msg) {
         let choices = (0..SESSIONS).filter(|n| *n != m.from).map(|n| (n.to_string(), board_choice_title(self, n))).collect();
         let q = Question { field: "session".into(), text: format!("Session {} hands off a task. Which session takes it?\n\n{}", m.from, m.text), choices, many: false, other: None };
-        self.transcript_msg(crate::core::transcript::Msg::Item { key: session_key(m.from), item: Item::Question(Box::new(Ask::new(request, vec![q]))), now: self.now.instant });
+        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: session_key(m.from), item: Item::Question(Box::new(Ask::new(request, vec![q]))), now: self.now.instant }));
         self.turn_ended(m.from);
-    }
-
-    /// The answer to a question of the board: the chosen session, or `esc`. True when `request`
-    /// was a question of the board (BOARD-10, BOARD-12).
-    pub(crate) fn board_reply(&mut self, request: u64, picks: Option<&[Pick]>) -> bool {
-        let to = picks.and_then(|p| p.first()).and_then(|p| p.values.first()).and_then(|v| v.parse().ok());
-        let outs = self.agent.board.update(crate::core::board_link::Msg::Reply { request, to });
-        outs.iter().any(|out| matches!(out, crate::core::board_link::Out::Replied))
     }
 }
 
@@ -63,7 +55,7 @@ impl App {
 fn board_send_cli(app: &mut App, r: usize, shown: &str, text: &str) {
     app.agent.cli.paste(r, text, true, true);
     let (sent, shown) = (crate::session::plain(text), shown.to_string());
-    app.transcript_msg(crate::core::transcript::Msg::ToCli { key: session_key(r), sent, shown, info: false, now: app.now.instant });
+    app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key: session_key(r), sent, shown, info: false, now: app.now.instant }));
 }
 
 fn board_choice_title(app: &App, n: usize) -> String {

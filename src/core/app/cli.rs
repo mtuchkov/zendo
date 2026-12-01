@@ -18,7 +18,7 @@ impl App {
             return;
         }
         if self.agent.threads.get(&key).is_some_and(|t| t.busy.is_some()) {
-            return self.hold_msg(crate::core::hold::Msg::Start { n, at: self.now.instant });
+            return self.agent_msg(crate::core::agent::Msg::Hold(crate::core::hold::Msg::Start { n, at: self.now.instant }));
         }
         self.start_cli(n, None);
     }
@@ -88,8 +88,8 @@ impl App {
         cli_messages(self);
         for n in self.agent.cli.tick().into_iter().filter(|n| *n < SESSIONS) {
             let key = session_key(n);
-            self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() }));
-            self.transcript_msg(crate::core::transcript::Msg::Remove(key));
+            self.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() })));
+            self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key)));
             if self.agent.threads.shown() && active(self) == n {
                 self.open_session();
             }
@@ -120,7 +120,7 @@ impl App {
         self.agent.cli.paste(n, &text, true, true);
         self.board_msg(crate::core::board_link::Msg::UserAsked);
         let (key, now) = (self.key(), self.now.instant);
-        self.transcript_msg(crate::core::transcript::Msg::ToCli { key, sent, shown, info: true, now });
+        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key, sent, shown, info: true, now }));
         self.agent.threads.to_end();
         self.save_drafts();
     }
@@ -133,7 +133,7 @@ impl App {
         }
         let shows = self.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();
         let key = self.key();
-        self.transcript_msg(crate::core::transcript::Msg::Item { key: key.to_string(), item: Item::Info(format!("this agent session is open in Claude Code{shows}")), now: self.now.instant });
+        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: key.to_string(), item: Item::Info(format!("this agent session is open in Claude Code{shows}")), now: self.now.instant }));
         true
     }
 
@@ -181,7 +181,7 @@ fn cli_messages(app: &mut App) {
     for (n, message) in app.agent.cli.messages() {
         match message {
             crate::session::Message::Session { id, clear } => app.claude_session_started(n, id, clear),
-            message => app.transcript_msg(crate::core::transcript::Msg::Cli { key: session_key(n), message, now: app.now.instant }),
+            message => app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Cli { key: session_key(n), message, now: app.now.instant })),
         }
     }
 }

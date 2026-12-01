@@ -469,7 +469,7 @@ async fn closing_the_float_starts_the_agent_for_its_title() {
     let mut a = app(&root);
     alt(&mut a, 'n');
     typ(&mut a, "Only one line.");
-    a.link_msg(zendo::app::LinkMsg::Down("gone".into()));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Down("gone".into())));
     key(&mut a, KeyCode::Esc);
     assert!(a.agent.link.running(), "the agent starts for the title");
     a.agent.cli.stop_all();
@@ -489,7 +489,7 @@ async fn the_api_titles_the_note_after_three_lines() {
     let root = repo("float-title-api", &files());
     let mut a = app(&root);
     let cli = title_api(&root, "Kinds of tea");
-    a.link_msg(zendo::app::LinkMsg::Api(Some(cli.api("haiku"))));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Api(Some(cli.api("haiku")))));
     alt(&mut a, 'n');
     lines(&mut a, &["Green tea.", "Black tea.", "White"]);
     a.save();
@@ -511,7 +511,7 @@ async fn closing_the_float_titles_the_note_through_the_api() {
     let root = repo("float-title-close-api", &files());
     let mut a = app(&root);
     let cli = title_api(&root, "Single sentence");
-    a.link_msg(zendo::app::LinkMsg::Api(Some(cli.api("haiku"))));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Api(Some(cli.api("haiku")))));
     alt(&mut a, 'n');
     typ(&mut a, "Only one line.");
     key(&mut a, KeyCode::Esc);

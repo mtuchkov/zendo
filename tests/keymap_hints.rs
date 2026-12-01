@@ -141,7 +141,7 @@ fn the_handoff_hints_name_its_key() {
     let (root, mut a) = with_notes("hints-handoff");
     let cfg: KeyConfig = toml::from_str("[chat]\nhandoff = [\"ctrl-k\"]\n").unwrap();
     a.keys = Keymap::new(None, &cfg).0;
-    a.hold_msg(zendo::core::hold::Msg::Start { n: 0, at: std::time::Instant::now() });
+    a.agent_msg(zendo::core::agent::Msg::Hold(zendo::core::hold::Msg::Start { n: 0, at: std::time::Instant::now() }));
     assert!(a.hold_line().contains("^k again"), "{}", a.hold_line());
     assert_eq!(a.keys.first(Pane::Chat, "handoff"), "^k");
     let _ = std::fs::remove_dir_all(&root);
