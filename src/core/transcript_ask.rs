@@ -2,7 +2,7 @@
 //! (docs/zendo/activity.md: ACT-4, ACT-5, ACT-11; docs/zendo/interactivity.md: INTER-2): the user
 //! moves the cursor over the choices, picks, answers or cancels; a step opens or closes.
 use super::{Item, Out, Threads};
-use crate::app::Ask;
+use crate::core::shared::Ask;
 
 /// What the user does with the question of the agent that waits in a thread.
 #[derive(Clone, Debug, PartialEq, Eq)]

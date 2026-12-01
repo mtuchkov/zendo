@@ -181,22 +181,3 @@ impl Msg {
         }
     }
 }
-
-/// The time of a message, as the runtime read it: on the clock that only goes forward, and on the
-/// calendar of the user.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct At {
-    pub instant: Instant,
-    pub local: chrono::DateTime<Local>,
-}
-
-impl At {
-    /// The time from `earlier` to this time; zero if `earlier` is later.
-    pub fn since(&self, earlier: Instant) -> Duration {
-        self.instant.saturating_duration_since(earlier)
-    }
-
-    pub fn today(&self) -> chrono::NaiveDate {
-        self.local.date_naive()
-    }
-}

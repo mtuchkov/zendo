@@ -3,7 +3,11 @@
 //! thread. The parent routes the events of the throwaway sessions elsewhere, answers the agent,
 //! keeps the session IDs and starts the next message of the queue (COMP-7).
 use crate::agent::ToolState;
-use crate::app::{At, Item, Outgoing, Threads, ToolUse};
+use crate::core::shared::{At, Item, Outgoing, ToolUse};
+mod thread;
+mod threads;
+pub use thread::{ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key};
+pub use threads::Threads;
 use std::time::Instant;
 
 /// A message of the transcript: an event of the agent for the thread `key`.

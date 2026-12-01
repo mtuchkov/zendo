@@ -2,33 +2,7 @@
 //! `enter`, or types an own answer; `esc` stops the turn and cancels the question
 //! (docs/zendo/activity.md: ACT-4, ACT-5, ACT-11).
 use super::*;
-use crate::agent::{Pick, Question};
-
-/// A question of the agent in a thread, and what the user picked so far.
-#[derive(Clone, Debug, Default)]
-pub struct Ask {
-    pub request: u64,
-    pub questions: Vec<Question>,
-    pub picks: Vec<Pick>,
-    /// The question that the user answers now.
-    pub at: usize,
-    /// The choice under the cursor.
-    pub cursor: usize,
-    /// The answer went to the agent, or the user cancelled the question.
-    pub done: bool,
-}
-
-impl Ask {
-    pub fn new(request: u64, questions: Vec<Question>) -> Self {
-        let picks = vec![Pick::default(); questions.len()];
-        Ask { request, questions, picks, ..Default::default() }
-    }
-
-    /// The question that waits for the user.
-    pub fn current(&self) -> Option<&Question> {
-        self.questions.get(self.at).filter(|_| !self.done)
-    }
-}
+use crate::agent::Question;
 
 impl Thread {
     /// The question of the agent that waits for the user in this thread.

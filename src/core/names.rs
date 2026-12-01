@@ -5,7 +5,7 @@
 //! and does not change while that session lasts (NAMES-3, NAMES-17). The component decides when a
 //! question is due and which word names the session; the parent asks the agent or its API, and
 //! keeps the names in the state of the repository (COMP-7).
-use crate::app::Item;
+use crate::core::shared::Item;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 

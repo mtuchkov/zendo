@@ -1,5 +1,6 @@
 //! A chat thread and its items.
-use super::*;
+use crate::core::shared::{Item, Outgoing};
+use std::time::Instant;
 
 /// The key of the first chat thread.
 pub const CHAT_KEY: &str = "(chat)";
@@ -13,34 +14,6 @@ pub fn session_key(n: usize) -> String {
 pub const NEW_KEY: &str = "(new note)";
 /// A file goes with a question when it did not go with one of the last this many questions.
 pub const ATTACH_EVERY: usize = 20;
-
-#[derive(Clone, Debug, Default)]
-pub struct ToolUse {
-    pub id: String,
-    pub title: String,
-    pub kind: String,
-    /// Where the call is in its life (ACT-1, ACT-8).
-    pub state: crate::agent::ToolState,
-    /// Its file, error, input, output and exit code; the file from the root of the repository
-    /// when it is inside it (ACT-6, ACT-8, INTER-2).
-    pub info: crate::agent::ToolInfo,
-    /// The user opened the step: its input and output show under its line (INTER-2).
-    pub open: bool,
-    /// When zendo got the call: a command that starts after it belongs to it (BG-1).
-    pub started: Option<Instant>,
-}
-
-#[derive(Clone, Debug)]
-pub enum Item {
-    User(String),
-    Agent(String),
-    Tools { uses: Vec<ToolUse>, started: Instant, took: Option<Duration> },
-    Blocked(String),
-    Info(String),
-    Error(String),
-    /// A question of the agent with choices (ACT-4).
-    Question(Box<crate::app::Ask>),
-}
 
 #[derive(Default)]
 pub struct Thread {
@@ -67,25 +40,6 @@ pub struct Thread {
     /// The chat ended a stopped turn that the agent did not end: the late messages of that turn do
     /// not show (HANDOFF-6).
     pub dropped: bool,
-}
-
-/// A question as it goes to the agent: the text with its context, and the files.
-#[derive(Clone, Debug)]
-pub struct Outgoing {
-    /// What the user asked, as the thread shows it.
-    pub question: String,
-    pub text: String,
-    pub attach: Vec<Attachment>,
-    /// The file that went with it, for CLAUDE-26.
-    pub sent: Option<String>,
-    /// A slash command: no context.
-    pub command: bool,
-    /// The number of the question among the questions of this zendo process (`Threads::number`):
-    /// what the user waits for, until its answer ends (RESP-1).
-    pub n: usize,
-    /// `/new`: a new thread first; an empty `text` sends nothing (HISTORY-8, HISTORY-9). `question`
-    /// keeps `/new`, for the queue and for the way back into the chat input (CLAUDE-34).
-    pub fresh: bool,
 }
 
 impl Thread {
@@ -122,15 +76,6 @@ impl Thread {
     pub fn question_waits(&self) -> bool {
         self.queue.iter().any(|o| !o.text.is_empty())
     }
-}
-
-/// A chip in the chat input: a selection that goes as context, or a file or an image that goes
-/// with the prompt.
-#[derive(Clone, Debug)]
-pub struct Chip {
-    pub label: String,
-    pub context: Option<String>,
-    pub attach: Option<Attachment>,
 }
 
 impl Thread {
