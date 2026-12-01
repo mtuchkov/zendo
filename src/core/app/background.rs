@@ -1,41 +1,10 @@
 //! The background processes of the agent and of the Claude Code sessions (docs/zendo/background.md,
 //! ADR 0016): zendo finds them in its own process tree, shows them, stops one, and asks at quit.
 use super::*;
+use crate::core::background::{Msg as BgMsg, Out as BgOut};
+pub use crate::core::background::{Background, Bg, ran};
 use crate::procs::{self, Proc};
 
-/// A background process that the chat shows.
-#[derive(Clone, Debug)]
-pub struct Bg {
-    pub pgid: u32,
-    /// What it runs, as the background line says it (BG-1).
-    pub label: String,
-    pub started: Instant,
-    /// The thread of the agent session that it belongs to.
-    pub key: String,
-    /// The user stopped it at this time; after `FORCE_AFTER` it ends by force (BG-9).
-    pub stopping: Option<Instant>,
-}
-
-#[derive(Default)]
-pub struct Background {
-    pub list: Vec<Bg>,
-    /// The quit asked about the background processes at this time (BG-4).
-    pub quit_asked: Option<Instant>,
-    /// The next key answers the question of the quit: `enter` or `esc` (BG-4).
-    quit_open: bool,
-    /// The list of the background processes is open under `⏷` (BG-11).
-    pub open: bool,
-}
-
-impl Background {
-    /// The background processes of the thread `key`.
-    pub fn of<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a Bg> + 'a {
-        self.list.iter().filter(move |b| b.key == key)
-    }
-}
-
-/// A stopped process that does not end within this time ends by force (BG-9).
-const FORCE_AFTER: Duration = Duration::from_secs(5);
 /// A process that starts this soon after a step belongs to that step.
 const SLACK: Duration = Duration::from_secs(2);
 
@@ -51,11 +20,6 @@ fn scan_wanted<'a>(threads: impl IntoIterator<Item = &'a Thread>, empty: bool, n
     !empty || threads.into_iter().any(|t| exec_step(t, now, true).is_some() || recent(t))
 }
 
-/// How long a process ran, as a line says it: `40 s`, `14 min`.
-pub fn ran(d: Duration) -> String {
-    let s = d.as_secs();
-    if s < 60 { format!("{s} s") } else { format!("{} min", s / 60) }
-}
 
 /// The start of the newest step of `t` that runs commands and started before `at` (with slack);
 /// `running` keeps only the steps that have not ended.
@@ -79,41 +43,40 @@ impl App {
     }
 
     /// A scan of the process tree came: `me` is the process of zendo, `exist` are the groups of
-    /// the list that are still there.
+    /// the list that are still there. The parent finds the thread of each new group; a command
+    /// that a step runs now is not in the background yet.
     pub(crate) fn on_procs(&mut self, me: u32, procs: &[Proc], exist: &[u32]) {
         let terminals: Vec<u32> = (SESSIONS..SESSIONS + crate::session::TERMINALS).filter_map(|n| self.cli.pid(n)).collect();
         let now = self.now.instant;
+        let mut found = Vec::new();
         for g in procs::groups(procs, me, &terminals) {
             let started = now.checked_sub(Duration::from_secs(g.secs)).unwrap_or(now);
             let key = self.owner(g.under, started);
-            let seen = self.bg.list.iter().any(|b| b.pgid == g.pgid);
-            // A command that a step runs now is not in the background yet.
-            let step = self.threads.get(&key).and_then(|t| exec_step(t, started, true));
-            if !seen && step.is_none() {
-                self.bg.list.push(Bg { pgid: g.pgid, label: g.label, started, key, stopping: None });
+            if self.threads.get(&key).and_then(|t| exec_step(t, started, true)).is_none() {
+                found.push(Bg { pgid: g.pgid, label: g.label, started, key, stopping: None });
             }
         }
-        let (alive, ended): (Vec<Bg>, Vec<Bg>) = std::mem::take(&mut self.bg.list).into_iter().partition(|b| procs::alive(procs, b.pgid) || exist.contains(&b.pgid));
-        self.bg.list = alive;
-        for b in ended {
-            let time = ran(self.now.since(b.started));
-            self.add_item(&b.key, Item::Info(format!("{} ended · {time}", b.label)));
+        self.background_msg(BgMsg::Scanned { found, procs: procs.to_vec(), exist: exist.to_vec(), at: now });
+    }
+
+    /// A message of the background processes. True when the quit may go on, or a key answered
+    /// the question of the quit (BG-4).
+    pub(crate) fn background_msg(&mut self, msg: BgMsg) -> bool {
+        let mut goes = false;
+        for out in self.bg.update(msg) {
+            match out {
+                // The runtime writes the signal into `.zendo/agent.log` (BG-3, BG-9).
+                BgOut::Signal { pgid, force, label } => self.out.push(Cmd::StopGroup { pgid, force, label }),
+                BgOut::Info { key, text } => self.add_item(&key, Item::Info(text)),
+                BgOut::Flash(text) => self.flash(text),
+                BgOut::MayQuit(may) => {
+                    self.quit &= may;
+                    goes = may;
+                }
+                BgOut::Quit => (self.quit, goes) = (true, true),
+            }
         }
-        let late: Vec<u32> = self.bg.list.iter().filter(|b| b.stopping.is_some_and(|t| self.now.since(t) >= FORCE_AFTER)).map(|b| b.pgid).collect();
-        late.into_iter().for_each(|pgid| self.signal(pgid, true));
-    }
-
-    /// Ask the runtime to send the signal to the group `pgid`; it writes the signal into
-    /// `.zendo/agent.log` (BG-3, BG-9).
-    fn signal(&mut self, pgid: u32, force: bool) {
-        let label = self.bg.list.iter().find(|b| b.pgid == pgid).map(|b| b.label.clone()).unwrap_or_default();
-        self.out.push(Cmd::StopGroup { pgid, force, label });
-    }
-
-    /// `procs::may_stop` refused the group: it got no signal, and it leaves the list (BG-3).
-    pub(crate) fn stop_refused(&mut self, pgid: u32, label: &str) {
-        self.bg.list.retain(|b| b.pgid != pgid);
-        self.flash(format!("zendo did not stop {label}: its group {pgid} is not a background process"));
+        goes
     }
 
     /// The thread of a process: the Claude Code session that it runs under, or the agent session
@@ -128,63 +91,8 @@ impl App {
             .max_by_key(|(_, s)| *s)
             .map_or_else(|| self.key(), |(k, _)| k)
     }
-
-    /// Stop one background process and the processes that it started (BG-3).
-    pub fn stop_background(&mut self, pgid: u32) {
-        if let Some(b) = self.bg.list.iter_mut().find(|b| b.pgid == pgid && b.stopping.is_none()) {
-            b.stopping = Some(self.now.instant);
-            self.signal(pgid, false);
-        }
-    }
-
-    /// The whole command of a background process, in its chat (BG-8).
-    pub fn show_background(&mut self, pgid: u32) {
-        if let Some(b) = self.bg.list.iter().find(|b| b.pgid == pgid).cloned() {
-            let time = ran(self.now.since(b.started));
-            self.add_item(&b.key, Item::Info(format!("runs in the background since {time} ago: {}", b.label)));
-        }
-    }
-
-    /// True when the quit may go on. While background processes run, the first quit asks; a second
-    /// quit or `enter` stops them, `esc` leaves them running (BG-4).
-    pub(crate) fn settle_background_quit(&mut self) -> bool {
-        if self.bg.list.is_empty() || self.bg.quit_asked.is_some_and(|t| self.now.since(t) < crate::session::QUIT_AGAIN) {
-            let all: Vec<u32> = self.bg.list.iter().map(|b| b.pgid).collect();
-            all.into_iter().for_each(|pgid| self.signal(pgid, false));
-            return true;
-        }
-        self.quit = false;
-        self.bg.quit_asked = Some(self.now.instant);
-        self.bg.quit_open = true;
-        let n = self.bg.list.len();
-        let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("es", "run", "them") };
-        self.flash(format!("{n} background process{s} {run}: quit again or enter stops {them}, esc leaves {them} running"));
-        false
-    }
-
-    /// `enter` or `esc` right after the question of BG-4. True when the key went to the question.
-    /// Another key, such as the quit key again, goes on as usual, and a second quit stops them.
-    pub(crate) fn background_quit_key(&mut self, k: &KeyEvent) -> bool {
-        if !std::mem::take(&mut self.bg.quit_open) || self.bg.quit_asked.is_none_or(|t| self.now.since(t) >= crate::session::QUIT_AGAIN) {
-            return false;
-        }
-        match k.code {
-            _ if self.keys.get::<crate::keys::QuestionAct>(k) == Some(crate::keys::QuestionAct::Ok) => self.quit = true,
-            KeyCode::Esc => {
-                self.bg.list.clear();
-                self.quit = true;
-            }
-            _ => return false,
-        }
-        true
-    }
-
-    /// `⏵` of the background line opens the list of the processes, `⏷` closes it (BG-11).
-    pub fn toggle_background_list(&mut self) {
-        self.bg.open = !self.bg.open;
-    }
 }
 
 #[cfg(test)]
-#[path = "background_tests.rs"]
+#[path = "background_app_tests.rs"]
 mod tests;

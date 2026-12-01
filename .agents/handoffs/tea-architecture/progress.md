@@ -884,3 +884,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `the_attention_runs_alone`. The parent decides whether the user sees a slot
   (`app::attention::sees`, a free function now) and makes a call a chime or the bell
   (`App::attention_msg`, COMP-7). `toggle_sound` goes. `app_methods` 498.
+- 2026-12-01 S9 background done: `src/core/background.rs` (`Background`, `Bg`, `ran` moved there,
+  `Msg { Scanned, Stop, Show, Refused, Quit, Answer, ToggleList }`, `Out { Signal, Info, Flash,
+  MayQuit, Quit }`), test `the_background_runs_alone`. The parent finds the groups and their
+  threads (`on_procs`, `owner`, `exec_step` stay in app/background.rs) and does the out-messages
+  (`App::background_msg`, which tells whether the quit goes on). Six methods go
+  (`signal`, `stop_refused`, `stop_background`, `show_background`, `settle_background_quit`,
+  `background_quit_key`, `toggle_background_list`). `app_methods` 492.

@@ -11,7 +11,9 @@ pub const EXTERNAL_QUESTION: &str = "The next undo takes back a change of the fi
 
 impl App {
     pub(crate) fn on_key(&mut self, k: KeyEvent) {
-        if self.background_quit_key(&k) {
+        // A key right after the question of the quit (BG-4): `ok` stops them, `esc` leaves them.
+        let (ok, esc) = (self.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Ok), k.code == KeyCode::Esc);
+        if self.background_msg(crate::core::background::Msg::Answer { ok, esc, at: self.now.instant }) {
             return;
         }
         self.key_in(k);

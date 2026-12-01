@@ -210,7 +210,7 @@ impl App {
             return false;
         }
         self.cli.quit_decided();
-        if !self.settle_background_quit() {
+        if !self.background_msg(crate::core::background::Msg::Quit { at: self.now.instant }) {
             return false;
         }
         if !self.cli.any_running() {

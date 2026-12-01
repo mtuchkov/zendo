@@ -168,9 +168,11 @@ impl App {
         } else if p.on(&Target::NewTerminal) {
             self.new_terminal();
         } else if p.on(&Target::BgToggle) {
-            self.toggle_background_list();
+            self.background_msg(crate::core::background::Msg::ToggleList);
         } else if let Some((pgid, stop)) = p.find(|t| if let Target::Bg(pgid, stop) = t { Some((*pgid, *stop)) } else { None }) {
-            if stop { self.stop_background(pgid) } else { self.show_background(pgid) }
+            use crate::core::background::Msg as Bg;
+            let at = self.now.instant;
+            self.background_msg(if stop { Bg::Stop { pgid, at } } else { Bg::Show { pgid, at } });
         } else if let Some(cmd) = p.find(|t| if let Target::Play(cmd) = t { Some(cmd.clone()) } else { None }) {
             self.did_by_mouse(crate::keys::Pane::Global, "terminal");
             self.put_into_terminal(&cmd, false);
