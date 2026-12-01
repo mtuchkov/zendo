@@ -7,7 +7,7 @@ parent: "files.md"
 prev: "files-view-column.md"
 next: "files-code.md"
 level: "the actions on a file in the file tree: filter, rename, move, delete, new, add to the chat"
-note: "Split from files.md revision 2 (user, 2026-11-14). Revision 2 (approved by the user on 2026-11-17): the filter moves from `/` to `` ` ``, `/` opens the find panel (FIND-22), and the filter gets the regex button (FILES-67). On 2026-11-18 the user made the status bar one line (PANES-49): FILES-16 moved the question into the line of the status bar; this change is not reviewed."
+note: "Split from files.md revision 2 (user, 2026-11-14). Revision 2 (approved by the user on 2026-11-17): the filter moves from `/` to `` ` ``, `/` opens the find panel (FIND-22), and the filter gets the regex button (FILES-67). On 2026-11-18 the user made the status bar one line (PANES-49): FILES-16 moved the question into the line of the status bar; this change is not reviewed. On 2026-12-01 the user approved the new text of FILES-12 to 15, 18 and 67: a requirement names the action of the keymap, not its key."
 ---
 
 # File tree: actions
@@ -32,13 +32,13 @@ status bar while the question is open (PANES-49).
 | ID       | Pattern    | Requirement | Source |
 | -------- | ---------- | ----------- | ------ |
 | FILES-11 | Event | When the user types after `` ` `` in the file tree, the system shall show only the files whose path has every typed word, without regard to letter case. | User, 2026-11-12; key: User, 2026-11-17 |
-| FILES-67 | Event | When the user clicks `[.*]` at the end of the filter line or presses `alt-r` in the filter of the file tree, the system shall match the typed text as a regular expression in the path, without regard to letter case, or as words again. | User, 2026-11-17 |
-| FILES-12 | Event | When the user presses `delete` on a file in the file tree, the system shall ask, and delete the file only after `y`. | User, 2026-11-12 |
-| FILES-13 | Event | When the user presses `f2` on a file in the file tree and types a name, the system shall rename the file in its folder, keep the extension when the name has none. | User, 2026-11-12 |
-| FILES-14 | Event | When the user presses `m` on a file in the file tree and types a folder of the repository, the system shall move the file there, make the folder when it is not there. | User, 2026-11-12 |
-| FILES-15 | Event | When the user presses `a` on a file in the file tree, the system shall add the file to the chat as an attachment and keep the focus in the tree. | User, 2026-11-12 |
+| FILES-67 | Event | When the user clicks `[.*]` at the end of the filter line or runs the action `list.regex` in the filter of the file tree, the system shall match the typed text as a regular expression in the path, without regard to letter case, or as words again. | User, 2026-11-17 |
+| FILES-12 | Event | When the user runs the action `tree.delete` on a file, the system shall ask, and delete the file only after the action `question.yes`. | User, 2026-11-12 |
+| FILES-13 | Event | When the user runs the action `tree.rename` on a file and types a name, the system shall rename the file in its folder, keep the extension when the name has none. | User, 2026-11-12 |
+| FILES-14 | Event | When the user runs the action `tree.move` on a file and types a folder of the repository, the system shall move the file there, make the folder when it is not there. | User, 2026-11-12 |
+| FILES-15 | Event | When the user runs the action `tree.add_to_chat` on a file, the system shall add the file to the chat as an attachment and keep the focus in the tree. | User, 2026-11-12 |
 | FILES-16 | Ubiquitous | The system shall ask the questions of a delete, a rename, a move and a new file or folder in the line of the status bar, in place of the key hints. | User, 2026-11-12; User, 2026-11-18 |
-| FILES-18 | Event | When the user presses `f3` or `f4` in the file tree, the system shall ask for the path of a new file or folder, start the field with the folder of the selection, and complete a folder name on `tab`. | User, 2026-11-12 |
+| FILES-18 | Event | When the user runs the action `tree.new_file` or `tree.new_folder`, the system shall ask for the path of a new file or folder, start the field with the folder of the selection, and complete a folder name on the action `question.complete`. | User, 2026-11-12 |
 | FILES-19 | Event | When the user makes a new markdown file in a folder whose entry names a `template`, the system shall start the file from the template, with the title from the file name. | User, 2026-11-12 |
 
 Tests that verify detailed requirements: `find_filters_files_by_name` (FILES-11), `the_tree_filter_takes_a_regex` (FILES-67),

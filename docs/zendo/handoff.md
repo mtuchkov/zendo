@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "session-names/session-names.md"
 next: "cli-messages.md"
 level: "ctrl-o while the chat answers: the waiting session view, the stop, and the start of Claude Code"
-note: "Draft from the decisions of the user on 2026-11-13 in chat. It replaces SESSIONS-15 of sessions.md. Not reviewed by the user as a document. The requirement IDs are proposals until the user reviews this document."
+note: "Draft from the decisions of the user on 2026-11-13 in chat. It replaces SESSIONS-15 of sessions.md. Not reviewed by the user as a document. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the user approved the new text of HANDOFF-1, 4, 7 and 9: a requirement names the action of the keymap, not its key."
 ---
 
 # Hand-off during a turn
@@ -36,10 +36,10 @@ so. The chat shows `stopped`, its timer stops, and later messages of that turn d
 
 | ID        | Pattern  | Requirement                                                                                                                                                        | Source           |
 | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
-| HANDOFF-1 | Event    | When the user presses `ctrl-o` while the chat of the active agent session answers, the system shall show the session view at once, with the answer of the chat in it. | User, 2026-11-13 |
+| HANDOFF-1 | Event    | When the user runs the action `chat.handoff` while the chat of the active agent session answers, the system shall show the session view at once, with the answer of the chat in it. | User, 2026-11-13 |
 | HANDOFF-2 | State    | While the chat answers in the session view, the system shall not start the Claude Code session.                                                                     | User, 2026-11-13 |
 | HANDOFF-3 | Event    | When the turn ends while the session view waits, the system shall start the Claude Code session in the session view.                                                 | User, 2026-11-13 |
-| HANDOFF-4 | Event    | When the user presses `ctrl-o` again within 5 s while the session view waits, the system shall stop the turn.                                                       | User, 2026-11-13 |
+| HANDOFF-4 | Event    | When the user runs the action `chat.handoff` again within 5 s while the session view waits, the system shall stop the turn.                                                       | User, 2026-11-13 |
 | HANDOFF-5 | Event    | When a turn that the user stopped from the session view ends, the system shall start the Claude Code session with a first prompt to continue the stopped turn.       | User, 2026-11-13 |
 | HANDOFF-6 | Unwanted | If the turn does not end within 5 s after the stop, then the system shall end the turn in the chat and not show its later messages, start the Claude Code session, and say that the turn did not stop. | User, 2026-11-13; User, 2026-11-15 |
 
@@ -73,9 +73,9 @@ The tests are in `tests/handoff.rs`, with the mock agent and the mock command li
 
 | ID        | Pattern | Requirement                                                                                                                                         | Source           |
 | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| HANDOFF-7 | State   | While the session view waits, the system shall show on its bottom line that Claude Code starts when the turn ends, and that `ctrl-o` again stops the turn. | User, 2026-11-13 |
+| HANDOFF-7 | State   | While the session view waits, the system shall show on its bottom line that Claude Code starts when the turn ends, and that the action `chat.handoff` again stops the turn. | User, 2026-11-13 |
 | HANDOFF-8 | State   | While the session view waits after a stop, the system shall show `stopping the turn…` on its bottom line.                                            | User, 2026-11-13 |
-| HANDOFF-9 | State   | While the session view waits, the system shall keep `alt-q`, `F5` to `F10`, `alt-]`, `alt-[` (`alt-}` on macOS), `alt-n` and `alt-/`, and shall ignore all other keys and paste.                     | User, 2026-11-13 |
+| HANDOFF-9 | State   | While the session view waits, the system shall keep the actions `session.leave`, `global.terminal`, `global.session_0` to `global.session_4`, `global.next_session`, `global.prev_session`, `global.new_note` and `global.find`, and shall ignore all other keys and paste.                     | User, 2026-11-13 |
 | HANDOFF-10 | Event  | When the user leaves the session view while it waits, the system shall not start the Claude Code session when the turn ends.                         | Design           |
 | HANDOFF-11 | Event  | When the turn ends while the session view waits, the system shall put the queued questions of the chat into the chat input, and shall not send them to the agent. | Design |
 

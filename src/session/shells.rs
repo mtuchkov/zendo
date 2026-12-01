@@ -60,11 +60,11 @@ impl Sessions {
     }
 }
 
-/// The variables that select the startup files of a shell: zendo does not change them (TERM-55).
+/// The variables that select the startup files of a shell: zendo does not change them (TERM-77).
 const STARTUP_FILES: [&str; 3] = ["ZDOTDIR", "ENV", "BASH_ENV"];
 
 /// The variables of the agents for the shell of a terminal, so that an agent that the user starts
-/// there gets them (ENV-1); without the ones of the startup files of the shell (TERM-55).
+/// there gets them (ENV-1); without the ones of the startup files of the shell (TERM-77).
 pub(super) fn agent_env_for_shell(b: &mut CommandBuilder, env: &std::collections::BTreeMap<String, String>) {
     env.iter().filter(|(k, _)| !STARTUP_FILES.contains(&k.as_str())).for_each(|(k, v)| b.env(k, v));
 }

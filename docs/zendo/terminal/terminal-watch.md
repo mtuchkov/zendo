@@ -6,7 +6,7 @@ parent: "terminal.md"
 prev: "terminal-output.md"
 next: "terminal-mouse.md"
 level: "watched commands: the play-and-watch button, what output goes to the agent, push and pull, the check-in, the end of a watch"
-note: "Draft from the requests of the user on 2026-11-17. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. See ADR 0018."
+note: "Draft from the requests of the user on 2026-11-17. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. See ADR 0018. On 2026-12-01 the user approved the new text of TERM-55: a requirement names the action of the keymap, not its key."
 ---
 
 # Watched commands
@@ -54,7 +54,7 @@ agent waits for the user (ASK-2).
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| TERM-55 | Event      | When the user presses `alt-F5` or clicks `▶▶` on a shell block, the system shall run the command as TERM-21 does, and watch it for the agent session of the answer that holds the block. | User, 2026-11-17 |
+| TERM-55 | Event      | When the user runs the action `global.terminal_run` or clicks `▶▶` on a shell block, the system shall run the command as TERM-21 does, and watch it for the agent session of the answer that holds the block. | User, 2026-11-17 |
 | TERM-56 | Event      | When a watched command ends, the system shall send to the thread of its session, as a message of zendo, the command, the exit code and the output that the agent did not get yet. | User, 2026-11-17 |
 | TERM-57 | State      | While a watched command runs, the system shall send its new output to the thread of its session after each progress interval in which new output came. | User, 2026-11-17 |
 | TERM-58 | State      | While the agent of a session is in a turn, the system shall keep the output for that session and send it as one message when the turn ends. | User, 2026-11-17 |

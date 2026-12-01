@@ -981,3 +981,14 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   components, so their entry points are `edit` and `window`), S10-6 no change needed (the map of the
   keys of the waiting view belongs to the parent, KEYMAP-1). The disk filled again (557 GB of
   `target`); `cargo clean` once more.
+- 2026-12-02 `main` (24b2f21, PR #60 of session 1: requirements name keymap actions as
+  `pane.action`) merged into the branch. Conflicts: NOTE-24 (main) beside NOTE-35, TEXT-4 (main)
+  beside TEXT-18, the note of notes.md (both), the env helpers of pty.rs (the branch has them in
+  shells.rs; their citations TERM-55 are TERM-77 now), Cargo.toml (the branch version), Cargo.lock
+  (the branch side, then `cargo update -p zendo`). Left for later, from PR #60: the requirements
+  name actions that the keymap of the branch does not have yet: `date.*` (TEXT-16/17; the branch
+  uses the arrows of the pane and `h j k l`), `chip.*` (CLAUDE-50; the branch uses `[list]`),
+  `tip.ok`/`tip.toggle` (TIPS-3/5; the branch uses `[question] ok`/`toggle`), `options.*`
+  (ASK-8), `chat.agent_mode` (INTER-5, CLIACT-8), `chat.take_suggestion` (INTER-3),
+  `chat.steer_now` (INTER-7). Session 1 gave this branch the rewording of PANES-10, 15, 22 and 46
+  (they wait for the approval of the user).

@@ -99,7 +99,7 @@ impl Cli {
 
     /// Start the shell `program` of a terminal in `cwd`, with the variables of the agents `env`
     /// (ENV-1) and with `home` as the home directory if it is given (TERM-12). The shell starts as it
-    /// is: zendo gives it no startup file and no variable for its startup files (TERM-55).
+    /// is: zendo gives it no startup file and no variable for its startup files (TERM-77).
     pub fn spawn_shell((program, env): (&str, &std::collections::BTreeMap<String, String>), cwd: &Path, home: Option<&Path>, size: (u16, u16), notify: Arc<tokio::sync::Notify>) -> std::io::Result<Cli> {
         let mut b = CommandBuilder::new(program);
         agent_env_for_shell(&mut b, env);

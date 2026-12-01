@@ -7,7 +7,7 @@ parent: "text-input.md"
 prev: "date-selector.md"
 next: "undo-documents.md"
 level: "undo and redo in every input: the keys, the loglets, where zendo keeps them"
-note: "Written from the requests of the user on 2026-11-18; revision 2 moved the changes from outside to their own document; revision 3 moved all of the documents to undo-documents.md. Approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/undo.rs pass."
+note: "Written from the requests of the user on 2026-11-18; revision 2 moved the changes from outside to their own document; revision 3 moved all of the documents to undo-documents.md. Approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/undo.rs pass. On 2026-12-01 the text of UNDO-1 and 7 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Undo and redo
@@ -41,7 +41,7 @@ of its own: a paste, a cut, a mark, `enter`.
 
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
-| UNDO-1 | Event      | When the user presses `ctrl-z` in an input, the system shall undo the last change of that input; when the user presses `ctrl-y`, the system shall do the last undone change again. | User, 2026-11-18 |
+| UNDO-1 | Event      | When the user runs the action `undo` of an input (`write`, `chat` or `textbox`), the system shall undo the last change of that input; when the user runs its action `redo`, the system shall do the last undone change again. | User, 2026-11-18 |
 | UNDO-2 | Ubiquitous | The system shall keep the changes of each input as operations in a loglet with a head, and undo and redo shall move the head. | User, 2026-11-18 |
 | UNDO-3 | Event      | When the user makes a change other than redo after an undo, the system shall remove the operations after the head of the loglet. | User, 2026-11-18 |
 | UNDO-5 | Ubiquitous | The system shall keep the loglets of the chat input and of the text fields only in memory. | User, 2026-11-18 |
@@ -72,7 +72,7 @@ of its own: a paste, a cut, a mark, `enter`.
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| UNDO-7  | Ubiquitous | In the chat input and in the text fields, the system shall keep a word that the user types, with the space after it, as one operation, and a run of `backspace` or of `delete` as one operation. | Design |
+| UNDO-7  | Ubiquitous | In the chat input and in the text fields, the system shall keep a word that the user types, with the space after it, as one operation, and a run of deletes of one character before the cursor, or after it, as one operation. | Design |
 | UNDO-8  | Event      | When undo or redo applies an operation, the system shall put the cursor at the end of the changed text and clear the selection. | Design |
 | UNDO-9  | Unwanted   | If the loglet has no operation to undo or to redo, then the system shall not change the text. | Design |
 | UNDO-10 | Ubiquitous | The system shall take the keys of undo and redo from `[write]`, `[chat]` and `[textbox]` of the keymap, and show them in the help. | Design |
