@@ -255,7 +255,7 @@ impl App {
         self.worktree_recap_tick();
         crate::agent::work::names::api_tick(self);
         crate::agent::work::recap_tick(self);
-        self.board_tick();
+        crate::app::board::board_tick(self);
         crate::app::events::agent_msg(self, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Tick(self.now.instant)));
         self.attention_tick();
         self.doc_msg(false);

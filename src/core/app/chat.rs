@@ -238,7 +238,7 @@ fn prompt_text(app: &mut App, question: &str, scope: &str, key: &str, fresh: boo
         text.push('\n');
     }
     if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
-        text.push_str(&app.board_posts_context(n));
+        text.push_str(&crate::app::board::board_posts_context(app, n));
     }
     text.push_str(&format!("Question: {question}"));
     (text, file)

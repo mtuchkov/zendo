@@ -3,7 +3,7 @@
 mod at_keys;
 pub(crate) mod attention;
 pub(crate) mod background;
-mod board;
+pub mod board;
 mod board_deliver;
 mod questions;
 mod steps;

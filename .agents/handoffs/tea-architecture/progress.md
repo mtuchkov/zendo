@@ -1416,3 +1416,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `review_key`, `review_now`, `review_of`); `app_methods` 240.
 - 2026-12-02 S12 step 1: the methods of `at_keys.rs` are free functions (`ask_folders`,
   `files_listed`, `key_at`, `pick_template`, `update_at`); `app_methods` 235.
+- 2026-12-02 S12 step 1: the methods of `board.rs` are free functions (`board_posts_context`,
+  `board_running`, `board_state_name`, `board_sub`, `board_tick`); `app_methods` 230.

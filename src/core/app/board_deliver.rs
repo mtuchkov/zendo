@@ -20,7 +20,7 @@ pub(crate) fn board_send(app: &mut App, r: usize, msgs: &[Msg]) {
         text.push_str(app.docs.files.prompt_text());
         text.push_str("\n\n");
     }
-    text.push_str(&app.board_posts_context(r));
+    text.push_str(&crate::app::board::board_posts_context(app, r));
     text.push_str(&tags);
     let n = app.agent.threads.number();
     app.dispatch(key, Outgoing { question: shown, text, attach: Vec::new(), sent: None, command: false, n, fresh: false });
@@ -58,5 +58,5 @@ fn board_send_cli(app: &mut App, r: usize, shown: &str, text: &str) {
 
 fn board_choice_title(app: &App, n: usize) -> String {
     let name = crate::agent::work::names::session_name(app, n).map(|s| format!(" · {s}")).unwrap_or_default();
-    format!("session {n}{name} · {}", app.board_state_name(n))
+    format!("session {n}{name} · {}", crate::app::board::board_state_name(app, n))
 }

@@ -176,9 +176,9 @@ async fn a_post_reaches_another_repository() {
     tool(&other, "post", json!({ "resource": "port:5220", "text": "dev server" }));
     drive(&mut [&mut a], 5, |x| x[0].agent.board.state.live_posts().count() == 1).await;
     assert!(a.agent.threads.values().all(|t| t.busy.is_none()), "no turn starts for a post");
-    let first = a.board_posts_context(1);
+    let first = zendo::app::board::board_posts_context(&mut a, 1);
     assert!(first.contains("port:5220") && first.contains("/another/repo"), "{first}");
-    assert_eq!(a.board_posts_context(1), "", "one time");
+    assert_eq!(zendo::app::board::board_posts_context(&mut a, 1), "", "one time");
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -201,8 +201,8 @@ async fn an_expired_lease_shows_its_age() {
     let v = tool(&server(&a, 4), "posts", json!({}));
     assert_eq!(v["posts"][0]["lease_live"], false);
     assert!(v["posts"][0]["expired_for_seconds"].is_u64());
-    assert!(a.board_posts_context(4).contains("lease expired"));
-    assert_eq!(a.board_posts_context(4), "", "one time");
+    assert!(zendo::app::board::board_posts_context(&mut a, 4).contains("lease expired"));
+    assert_eq!(zendo::app::board::board_posts_context(&mut a, 4), "", "one time");
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -256,9 +256,9 @@ async fn the_author_hears_of_a_tombstone_once() {
     let j = zendo::board::Journal::at(a.agent.board.dir.clone().unwrap());
     j.append(&[zendo::board::Event::Expired { post: p.clone() }, zendo::board::Event::Tombstone { post: p, repo: "/other".into(), session: 1 }]).unwrap();
     drive(&mut [&mut a], 5, |x| x[0].agent.board.state.history().count() == 1).await;
-    let text = a.board_posts_context(2);
+    let text = zendo::app::board::board_posts_context(&mut a, 2);
     assert!(text.contains("tombstoned by session 1 of /other"), "{text}");
-    assert_eq!(a.board_posts_context(2), "");
+    assert_eq!(zendo::app::board::board_posts_context(&mut a, 2), "");
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
