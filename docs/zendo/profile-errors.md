@@ -27,8 +27,8 @@ without `env` or `agent` no agent starts; without `system_ca` no certificate is 
 `name_models` no model names a session or a note.
 
 **The message.** At its start zendo shows each such error in red: the setting, its file and line,
-and the feature that is off. `zendo doctor` checks the config and every profile file, and explains
-each error with its fix.
+and the feature that is off. `zendo doctor` checks the config and the profile file of the run, by
+`--profile` or by `[profile_dirs]`, and explains each error with its fix.
 
 A strict setting falls back only where a requirement of its own allows it and gives the reason.
 One does: the checks of `zendo doctor` need an agent, so with an error in `env` doctor asks in the
@@ -44,7 +44,7 @@ Only a setting that is not there passes the choice on to the config, then to the
 | PROFILE-15 | Unwanted   | If a setting of zendo itself, which changes only the screen, the sounds, the keys or the own files of zendo, has an error in a profile file, then the system shall use the setting of the config, else the default, and shall name the error. | User, 2026-11-30 |
 | PROFILE-16 | State      | While the `notes` of a run has an error, the system shall show the error in the float of a new note in place of the note, and shall save no note. | User, 2026-11-30 |
 | PROFILE-19 | Event      | When zendo starts with a strict setting that has an error, the system shall show the error in red, with the setting, its file and line, and the feature that is off. | User, 2026-11-30 |
-| PROFILE-20 | Event      | When the user runs `zendo doctor`, the system shall check the config and every profile file, and shall explain each error of a strict setting: the setting, its file and line, the feature that is off, and the fix. | User, 2026-11-30 |
+| PROFILE-20 | Event      | When the user runs `zendo doctor`, the system shall check the config and the profile file of the run, and shall explain each error of a strict setting: the setting, its file and line, the feature that is off, and the fix. | User, 2026-11-30 |
 | PROFILE-21 | Event      | When `zendo doctor` would start an agent while the `env` of the run has an error, the system shall ask in the terminal whether to start it without the variables of the profile, start it so only after the answer `y`, and say so in its output; without a terminal or with another answer, it shall start no agent. | User, 2026-11-30 |
 
 Property tests check PROFILE-14 and PROFILE-15 on generated configs and profile files, each
