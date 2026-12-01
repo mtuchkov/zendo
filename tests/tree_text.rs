@@ -16,7 +16,7 @@ fn the_text_view_opens_a_code_file_with_its_colors() {
     let mut a = app(&root);
     a.toggle_tree();
     a.focus = Focus::Tree;
-    a.show_tree_view(View::Text);
+    zendo::app::tree::show_tree_view(&mut a, View::Text);
     a.settle_tree();
     draw(&mut a, 140, 30);
     a.docs.files.reveal(std::path::Path::new("src/main.rs"));
@@ -64,7 +64,7 @@ fn the_extensions_have_the_colors_of_the_theme() {
     a.toggle_tree();
     a.focus = Focus::Tree;
     // As a click on its letter: `v` would dim the tree under its hint (FILES-74).
-    a.show_tree_view(View::Text);
+    zendo::app::tree::show_tree_view(&mut a, View::Text);
     a.settle_tree();
     a.docs.files.reveal(std::path::Path::new("src/main.rs"));
     let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();

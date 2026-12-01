@@ -69,7 +69,7 @@ macro_rules! settled {
 settled! {
     fn save(&mut self) = App::save;
     fn open_file(&mut self, path: PathBuf) = App::open_file;
-    fn toggle_tree(&mut self) = App::toggle_tree;
+    fn toggle_tree(&mut self) = crate::app::tree::toggle_tree;
     fn open_find(&mut self) = crate::app::find::open_find;
     fn open_panel(&mut self) = App::open_panel;
     fn switch_session(&mut self, n: usize) = App::switch_session;
@@ -79,7 +79,7 @@ settled! {
     fn music_msg(&mut self, msg: crate::core::music::Msg) = crate::app::music::music_msg;
     fn reload(&mut self) = App::reload;
     fn scan_tree(&mut self) = App::scan_tree;
-    fn load_structure(&mut self) = App::load_structure;
+    fn load_structure(&mut self) = crate::app::tree::load_structure;
     fn tips_msg(&mut self, msg: crate::core::tips::Msg) = crate::app::tips::tips_msg;
     fn agent_msg(&mut self, msg: crate::core::agent::Msg) = crate::app::events::agent_msg;
 }

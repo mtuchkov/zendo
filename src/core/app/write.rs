@@ -27,7 +27,7 @@ fn write_action(app: &mut App, a: WriteAct) -> Option<bool> {
             app.toggle_delta();
             app.focus = Focus::Note;
         }
-        WriteAct::ToggleTree => app.toggle_tree(),
+        WriteAct::ToggleTree => crate::app::tree::toggle_tree(app),
         WriteAct::Say => crate::app::say::start_say(app),
         WriteAct::Review => crate::agent::work::review::review_key(app),
         WriteAct::Chat => {

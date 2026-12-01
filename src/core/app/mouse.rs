@@ -125,13 +125,13 @@ fn click_tree(app: &mut App, p: &Pointed) -> bool {
     if let Some(v) = p.find(|t| if let Target::TreeView(v) = t { Some(*v) } else { None }) {
         app.focus = Focus::Tree;
         crate::app::count::did_by_mouse(app, crate::keys::Pane::Tree, "view");
-        app.show_tree_view(v);
+        crate::app::tree::show_tree_view(app, v);
     } else if let Some(open) = p.find(|t| if let Target::TreeFold(open) = t { Some(*open) } else { None }) {
-        app.fold_all(open);
+        crate::app::tree::fold_all(app, open);
     } else if let Some(i) = p.find(|t| if let Target::TreeRow(i) = t { Some(*i) } else { None }) {
         super::tree::tree(app, crate::app::TreeMsg::SelectRow(i));
         crate::app::count::did_by_mouse(app, crate::keys::Pane::Tree, "preview");
-        app.tree_activate(false);
+        crate::app::tree::tree_activate(app, false);
     } else {
         return false;
     }

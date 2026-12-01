@@ -47,7 +47,7 @@ fn tree_in(root: &Path, view: View) -> App {
     a.state.session = 1;
     a.toggle_tree();
     // As a click on its letter: `v` would show the hint over the tree (FILES-73, FILES-74).
-    a.show_tree_view(view);
+    zendo::app::tree::show_tree_view(&mut a, view);
     // FILES-79: the text views walk the files on a thread.
     a.settle_tree();
     a
@@ -698,7 +698,7 @@ fn session_0_shows_the_changes_against_origin_main() {
     let mut a = app(&root);
     a.state.session = 0;
     a.toggle_tree();
-    a.show_tree_view(View::WorktreeChanged);
+    zendo::app::tree::show_tree_view(&mut a, View::WorktreeChanged);
     settle(&mut a);
     let rows: Vec<String> = a.docs.files.tree().rows().iter().map(|r| r.rel.display().to_string()).collect();
     assert_eq!(rows, vec!["b.md", "c.md"], "{rows:?}");
@@ -716,7 +716,7 @@ fn session_0_cannot_choose_the_worktree_view() {
     let screen = draw(&mut a, 120, 30);
     assert!(screen.iter().any(|l| l.starts_with('W')), "W shows: {}", screen.join("\n"));
     assert!(!a.screen().view_buttons().iter().any(|(_, v)| *v == View::Worktree), "W takes no click");
-    a.show_tree_view(View::Text);
+    zendo::app::tree::show_tree_view(&mut a, View::Text);
     a.focus = Focus::Tree;
     key(&mut a, KeyCode::Char('v'));
     assert_eq!(a.docs.files.tree().view, View::WorktreeChanged, "v passes W");

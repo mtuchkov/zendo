@@ -37,9 +37,9 @@ pub(crate) fn key_delta(app: &mut App, act: Option<DeltaAct>) {
 /// `o`: the tree in the Notes view, with the focus in it (FILES-76).
 pub fn open_notes(app: &mut App) {
     if !app.state.tree {
-        app.toggle_tree();
+        crate::app::tree::toggle_tree(app);
     }
-    app.show_tree_view(crate::docs::tree::View::Notes);
+    crate::app::tree::show_tree_view(app, crate::docs::tree::View::Notes);
     app.focus = Focus::Tree;
 }
 

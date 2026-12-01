@@ -80,7 +80,7 @@ pub(crate) fn state_loaded(app: &mut App, saved: Saved) {
     app.agent.chat.load(&drafts);
     super::tree::tree(app, crate::app::TreeMsg::FollowAtLook);
     app.look_now();
-    app.load_structure();
+    crate::app::tree::load_structure(app);
 }
 
 /// The first documents came.

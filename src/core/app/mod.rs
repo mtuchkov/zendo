@@ -70,7 +70,7 @@ mod chat_view;
 mod transcript;
 mod transcript_keys;
 mod transcript_mouse;
-mod tree;
+pub mod tree;
 mod undo;
 mod upgrade;
 mod work;

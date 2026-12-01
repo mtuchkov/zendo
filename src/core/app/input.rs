@@ -205,7 +205,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
         return;
     }
     if app.docs.files.filtering() && key_pane(app) == Pane::Tree {
-        return app.key_tree_find(k);
+        return crate::app::tree::key_tree_find(app, k);
     }
     let pane = key_pane(app);
     if crate::app::date_keys::date_key(app, pane, &k) || app.selection_key(pane, &k) {
@@ -225,7 +225,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
         Pane::Chat => crate::app::chat_keys::key_panel(app, k, keys.get(&k)),
         Pane::Transcript => crate::app::transcript_keys::key_transcript(app, keys.get(&k)),
         Pane::Delta => crate::app::modes::key_delta(app, keys.get(&k)),
-        Pane::Tree => app.key_tree(keys.get(&k)),
+        Pane::Tree => crate::app::tree::key_tree(app, keys.get(&k)),
         Pane::Write => crate::app::write::key_write(app, k, keys.get(&k)),
         _ => crate::app::read::key_read(app, keys.get(&k)),
     }
@@ -255,7 +255,7 @@ fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
             }
             app.quit = true;
         }
-        GlobalAct::ToggleTree => app.toggle_tree(),
+        GlobalAct::ToggleTree => crate::app::tree::toggle_tree(app),
         GlobalAct::NewNote => crate::app::float::open_float(app),
         GlobalAct::Music => crate::app::music::music_msg(app, crate::core::music::Msg::Toggle),
         GlobalAct::Find => crate::app::find::open_find(app),

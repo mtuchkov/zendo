@@ -184,7 +184,7 @@ fn the_first_frame_does_not_wait() {
     // in the note pane and in the notes view of the tree.
     assert!(first_frame.contains("Reading the notes") && !first_frame.contains("No notes yet"), "{first_frame}");
     core.state.tree = true;
-    core.show_tree_view(zendo::docs::tree::View::Notes);
+    zendo::app::tree::show_tree_view(&mut core, zendo::docs::tree::View::Notes);
     let with_tree = frame(&mut core, at);
     assert_eq!(with_tree.matches("Reading the notes").count(), 2, "the note pane and the tree: {with_tree}");
     let ticket = first.iter().find_map(|c| match c {
@@ -333,7 +333,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     let scans = |commands: &[Cmd]| commands.iter().filter_map(|c| if let Cmd::ScanTree(scan) = c { Some(scan.clone()) } else { None }).collect::<Vec<_>>();
     let closed = zendo::app::sub::subscriptions(&core);
     assert!(!closed.iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree is closed: no source");
-    core.toggle_tree();
+    zendo::app::tree::toggle_tree(&mut core);
     let mut asked = scans(&zendo::app::step::take_out(&mut core));
     asked.extend(scans(&zendo::app::step::update(&mut core, Msg::Tick, later(at, 10))));
     let [scan] = &asked[..] else { panic!("one scan when the tree opens: {asked:?}") };
@@ -349,7 +349,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     // The source found one more file.
     zendo::app::step::update(&mut core, Msg::TreeScanned(Box::new(found(&["docs/notes/a.md", "docs/notes/b.md"]))), later(at, 61_000));
     assert_eq!(core.docs.files.tree().files.len(), 2, "the answer of the source shows");
-    core.toggle_tree();
+    zendo::app::tree::toggle_tree(&mut core);
     assert!(!zendo::app::sub::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree closed: the source stops");
 }
 

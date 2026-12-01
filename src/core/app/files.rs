@@ -216,7 +216,7 @@ impl App {
             if changed.worktree && self.state.tree {
                 self.scan_tree();
             }
-            self.follow_open_file();
+            crate::app::tree::follow_open_file(self);
         }
         if changed.follow {
             crate::app::new::start_has_disk(self);
@@ -226,7 +226,7 @@ impl App {
             crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Find(crate::app::FindMsg::Run));
         }
         if changed.structure {
-            self.load_structure();
+            crate::app::tree::load_structure(self);
         }
         if changed.notes {
             self.reload();
@@ -272,7 +272,7 @@ impl App {
         let path = self.session_path(&path);
         crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Files(crate::app::FilesMsg::Open(path)));
         // FILES-58: the tree shows the file, also when it was open before.
-        self.follow_open_file();
+        crate::app::tree::follow_open_file(self);
         crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToTop));
         crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Work(crate::app::WorkMsg::Top));
         crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));

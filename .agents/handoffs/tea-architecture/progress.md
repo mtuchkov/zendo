@@ -1453,3 +1453,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 S12 step 1: the methods of `cli.rs` are free functions (`cli_blocks`, `cli_tick`,
   `key_cli`, `open_cli`, `paste_cli`, `send_to_cli`, `settle_quit`, `start_cli`, `term_failed`,
   `writes_done`); `app_methods` 132.
+- 2026-12-02 S12 step 1: the methods of `tree.rs` are free functions (`apply_tree_view`, `fold_all`,
+  `follow_open_file`, `key_tree`, `key_tree_find`, `load_structure`, `show_tree_view`,
+  `toggle_tree`, `toggle_tree_filter`, `tree_activate`, `tree_stale_at`); `app_methods` 121.

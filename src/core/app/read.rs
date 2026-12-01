@@ -61,7 +61,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Theme => crate::app::modes::picker_msg(app, crate::core::picker::Msg::Open),
         ReadAct::Help => crate::app::input::open_help(app, crate::keys::Pane::Read),
         ReadAct::Delta => app.toggle_delta(),
-        ReadAct::Tree => app.toggle_tree(),
+        ReadAct::Tree => crate::app::tree::toggle_tree(app),
         ReadAct::Upgrade => crate::app::upgrade::version_msg(app, crate::core::version::Msg::Upgrade),
         ReadAct::Recap => crate::agent::work::recap::recap_now(app),
         ReadAct::PeekMain => app.peek_at(version::Other::Main),
