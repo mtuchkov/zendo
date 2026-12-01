@@ -89,13 +89,13 @@ impl App {
         let Some(path) = self.docs.files.current().cloned() else { return };
         let rel = self.rel(&path);
         let ctx = SPLIT_PROMPT.replace("{{FILE}}", &rel).replace("{{WORDS}}", &words.to_string()).replace("{{LIMIT}}", &limit.to_string());
-        self.open_panel();
+        crate::app::chat::open_panel(self);
         if !self.agent.view.shown() {
             return;
         }
         crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Context(ctx) });
         let scope = self.scope();
-        self.ask(format!("Split {rel}: {words} words, the limit is {limit}. Keep the altitude."), scope);
+        crate::app::chat::ask(self, format!("Split {rel}: {words} words, the limit is {limit}. Keep the altitude."), scope);
     }
 
     /// What the notes sync wants the user to know, if anything.

@@ -8,7 +8,7 @@ use crate::core::meta::{Meta, Msg as MetaMsg, Out as MetaOut, needs, prompt};
 /// a file that waited.
 pub(crate) fn meta_said(app: &mut App, out: MetaOut) -> bool {
     match out {
-        MetaOut::Waits => app.ensure_agent(),
+        MetaOut::Waits => crate::app::chat::ensure_agent(app),
         MetaOut::Ask(rel) => {
             ask_meta(app, rel);
             return true;

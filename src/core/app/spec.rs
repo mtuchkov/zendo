@@ -48,9 +48,9 @@ fn send_to_spec(app: &mut App, path: &Path) {
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(None)));
     let Some(n) = free_session(app) else { return spec_into_input(app, path, &rel) };
     if n == app.state.session {
-        app.open_panel();
+        crate::app::chat::open_panel(app);
     } else {
-        app.switch_session(n);
+        crate::app::chat::switch_session(app, n);
     }
     // The note pane shows the note where the user wrote it, also in a session with a checkout
     // of its own, and the task names that file (SPEC-11).
@@ -67,7 +67,7 @@ fn send_to_spec(app: &mut App, path: &Path) {
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(crate::core::titles::Msg::KeepName(path.to_path_buf())));
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Context(spec_task(&rel)) });
     let scope = app.scope();
-    app.ask_about(spec_question(&rel), scope, path.to_path_buf());
+    crate::app::chat::ask_about(app, spec_question(&rel), scope, path.to_path_buf());
     // A task that did not go leaves no context for the next question.
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::DropContext });
 }
@@ -85,7 +85,7 @@ fn free_session(app: &App) -> Option<usize> {
 /// with it. The chat input of a session in Claude Code goes to Claude Code: no task goes into
 /// it (SPEC-10, SPEC-12, SESSIONS-4).
 fn spec_into_input(app: &mut App, path: &Path, rel: &str) {
-    app.open_panel();
+    crate::app::chat::open_panel(app);
     if !app.agent.view.shown() || crate::app::cli::cli_blocks(app) {
         return;
     }

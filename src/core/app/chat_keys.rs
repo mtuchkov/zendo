@@ -98,7 +98,7 @@ fn chat_input_msg(app: &mut App, msg: crate::core::chat_input::Msg) {
             Out::Send if app.agent.cli.running(app.state.session.min(SESSIONS - 1)) => send_to_claude_code(app),
             Out::Send => {
                 remember_input(app);
-                app.send_input();
+                crate::app::chat::send_input(app);
             }
         }
     }

@@ -95,7 +95,7 @@ fn places() -> Vec<Place> {
             a.start_write(false);
         }),
         ("the chat input", |a, _| {
-            a.toggle_chat();
+            zendo::app::chat::toggle_chat(a);
             a.focus = Focus::Claude;
         }),
         ("the file tree", |a, _| {
@@ -158,7 +158,7 @@ async fn a_key_with_a_modifier_and_no_action_does_what_the_plain_key_does() {
     press(&mut a, KeyCode::Up, KeyModifiers::CONTROL);
     assert_eq!(a.docs.writer.editor().row, row - 1, "ctrl-up moves up");
     key(&mut a, KeyCode::Esc);
-    a.toggle_chat();
+    zendo::app::chat::toggle_chat(&mut a);
     a.focus = Focus::Claude;
     typ(&mut a, "ab");
     press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
@@ -204,7 +204,7 @@ async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
     let mut a = app(&root);
     let session = a.state.session;
     a.state.history.push(session, "old message", Vec::new(), chrono::Local::now());
-    a.toggle_chat();
+    zendo::app::chat::toggle_chat(&mut a);
     a.focus = Focus::Claude;
     typ(&mut a, "draft");
     press(&mut a, KeyCode::Up, KeyModifiers::CONTROL);
@@ -221,7 +221,7 @@ async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
 async fn a_modified_arrow_moves_the_choice_of_the_suggestions() {
     let root = repo("active-panel-slash-arrow", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
-    a.toggle_chat();
+    zendo::app::chat::toggle_chat(&mut a);
     a.focus = Focus::Claude;
     let command = |name: &str| zendo::agent::Command { name: name.into(), description: String::new(), hint: None };
     a.composer_mut().set_commands(vec![command("review"), command("recap")]);

@@ -23,7 +23,7 @@ pub(crate) fn dispatch_fresh(app: &mut App, key: String, out: Outgoing) {
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Fresh { key: key.clone(), keep_queue: true }));
     if !out.text.is_empty() {
         let question = strip_new(&out.question).unwrap_or(&out.question).to_string();
-        return app.dispatch(key, Outgoing { fresh: false, question, ..out });
+        return crate::app::chat::dispatch(app, key, Outgoing { fresh: false, question, ..out });
     }
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Next(key)));
 }

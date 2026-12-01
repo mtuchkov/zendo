@@ -111,7 +111,7 @@ fn jobs_said(app: &mut App, out: crate::core::jobs::Out) -> bool {
 fn from_transcript(app: &mut App, out: TOut) {
     match out {
         TOut::KeepSession(key) => keep_session(app, &key),
-        TOut::Dispatch { key, out } => app.dispatch(key, out),
+        TOut::Dispatch { key, out } => crate::app::chat::dispatch(app, key, out),
         TOut::Queued { key, parts } => {
             // The input of the session of the thread, also while another one is active (CLAUDE-47).
             let n = (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(app.state.session);
@@ -130,7 +130,7 @@ fn from_transcript(app: &mut App, out: TOut) {
             }
             app.reload();
             if let Some(out) = next {
-                app.dispatch(key, out);
+                crate::app::chat::dispatch(app, key, out);
             }
         }
         // The agent group does these itself.

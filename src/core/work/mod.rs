@@ -122,7 +122,7 @@ pub fn ask_about_delta(app: &mut App) {
     }
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Context(format!("Changes in this note ({label}):\n{d}")) });
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Default { question: crate::app::DELTA_QUESTION.into(), about: "the changes" } });
-    app.open_panel();
+    crate::app::chat::open_panel(app);
 }
 
 // ----- recaps ------------------------------------------------------------

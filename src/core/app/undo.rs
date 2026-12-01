@@ -20,7 +20,7 @@ pub(crate) fn on_key(app: &mut App, k: KeyEvent) {
 }
 
 pub(crate) fn on_paste(app: &mut App, s: String) {
-    app.paste_in(s);
+    crate::app::chat::paste_in(app, s);
     commit_edits(app);
 }
 

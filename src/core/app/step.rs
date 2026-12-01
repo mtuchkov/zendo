@@ -75,7 +75,7 @@ fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::Clipboard { into, image, text, files } => crate::app::field_keys::clipboard(app, into, image, text, files),
         Msg::ScreenText { text, chat } => crate::app::selection::selected(app, text, chat, false),
         Msg::Dropped { text, files } => {
-            app.pasted_into_chat(&text, files);
+            crate::app::chat::pasted_into_chat(app, &text, files);
             crate::app::undo::commit_edits(app);
             if app.held.answered() {
                 crate::app::held::play_held(app);

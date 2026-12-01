@@ -330,7 +330,7 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     a.focus = Focus::Claude;
     let png = root.join("paste.png");
     std::fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
-    a.attach_pasted_image(png);
+    zendo::app::chat::attach_pasted_image(&mut a, png);
     until(&mut a, |a| a.composer().input().text().contains("login form")).await;
     assert_eq!(a.composer().input().text(), "⟦Image: login form⟧ ");
     let asked = cli.asked();

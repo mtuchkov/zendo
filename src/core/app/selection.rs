@@ -104,7 +104,7 @@ pub fn mouse_to_chat(app: &mut App, text: String) {
         Region::Panel => format!("Text from this chat:\n{quoted}"),
     };
     let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base: chips::text_label(&text), context: Some(ctx), attach: None, at_end: true }));
-    app.open_panel();
+    crate::app::chat::open_panel(app);
     if app.agent.view.shown() && app.docs.writer.float().is_none() {
         app.focus = Focus::Claude;
         crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
@@ -121,7 +121,7 @@ pub fn ask_about_selection(app: &mut App) {
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Context(ctx) });
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Default { question: "Look at the selected text: what is unclear, missing or wrong?".into(), about: "the selection" } });
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
-    app.open_panel();
+    crate::app::chat::open_panel(app);
 }
 
 /// `+`: add the selection to the chat input as a `[selection]` chip; the focus stays here.
@@ -134,7 +134,7 @@ pub fn add_to_chat(app: &mut App) {
     let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
     let back = app.focus;
-    app.open_panel();
+    crate::app::chat::open_panel(app);
     if app.agent.view.shown() {
         app.focus = back;
         app.flash(format!("{label} is in the chat"));
@@ -162,7 +162,7 @@ pub(crate) fn add_line_to_chat(app: &mut App) {
     let ctx = format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1);
     let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base: chips::text_label(&text), context: Some(ctx), attach: None, at_end: true }));
     let back = app.focus;
-    app.open_panel();
+    crate::app::chat::open_panel(app);
     if app.agent.view.shown() {
         app.focus = back;
         app.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));

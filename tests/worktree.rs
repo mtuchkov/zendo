@@ -120,7 +120,7 @@ async fn the_changed_view_reads_git_off_the_ui_thread() {
     a.switch_session(2);
     a.send(zendo::app::Msg::Resize { width: 120, height: 30 });
     // The step alone: the scan is a command that the runtime has not done yet.
-    a.core().switch_session(1);
+    zendo::app::chat::switch_session(a.core(), 1);
     assert!(a.docs.files.tree().scanning(), "git runs away from the UI loop");
     assert!(a.docs.files.tree().files.is_empty(), "{:?}", a.docs.files.tree().files);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
@@ -254,7 +254,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     let wt = root.join(".worktrees/1");
     write(wt.join("a.md"), "# a\n\nchanged\n");
     let mut a = tree_in(&root, View::WorktreeChanged);
-    a.ensure_agent();
+    zendo::app::chat::ensure_agent(&mut a);
     until(&mut a, |a| a.agent.link.ready()).await;
     let recap = |a: &App| a.state.files.get(".worktrees/1").and_then(|f| f.recap.as_ref()).map(|r| (r.text.clone(), r.of_hash.clone()));
 

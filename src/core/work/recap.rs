@@ -23,7 +23,7 @@ pub fn recap_now(app: &mut App) {
 pub(crate) fn recaps_said(app: &mut App, out: RecapsOut) {
     match out {
         RecapsOut::Asked => {
-            app.ensure_agent();
+            crate::app::chat::ensure_agent(app);
             app.state.show_recap = true;
             app.flash("writing a recap");
         }
@@ -80,7 +80,7 @@ pub(crate) fn recap_tick(app: &mut App) {
     // (FLOAT-18, FLOAT-19, NAMES-16).
     let no_api = app.agent.link.api().is_none() && !app.agent.link.api_pending();
     if title::wants_title(app) && no_api && app.agent.link.down().is_none() {
-        app.ensure_agent();
+        crate::app::chat::ensure_agent(app);
     }
     if !agent_free(app) {
         return;

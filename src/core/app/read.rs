@@ -57,7 +57,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Write => app.start_write(false),
         ReadAct::New => crate::app::float::open_float(app),
         ReadAct::Notes => crate::app::modes::open_notes(app),
-        ReadAct::Chat => app.toggle_chat(),
+        ReadAct::Chat => crate::app::chat::toggle_chat(app),
         ReadAct::Theme => crate::app::modes::picker_msg(app, crate::core::picker::Msg::Open),
         ReadAct::Help => crate::app::input::open_help(app, crate::keys::Pane::Read),
         ReadAct::Delta => crate::agent::work::toggle_delta(app),

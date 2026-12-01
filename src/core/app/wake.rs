@@ -70,7 +70,7 @@ pub fn next_wake(app: &App) -> Option<Instant> {
 /// The editor saves after a pause; the message of the status bar goes after its time.
 pub(crate) fn settle_times(app: &mut App) {
     if app.agent.chat.due(app.now.instant) {
-        app.save_drafts();
+        crate::app::chat::save_drafts(app);
     }
     if app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty && app.docs.writer.idle(app.now.instant) > AUTOSAVE {
         app.wakes.autosaved = Some(app.docs.writer.last_edit());

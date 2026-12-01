@@ -211,7 +211,7 @@ fn click_button(app: &mut App, p: &Pointed) -> bool {
 fn click_panel_button(app: &mut App, p: &Pointed) -> bool {
     if let Some(n) = p.find(|t| if let Target::Session(n) = t { Some(*n) } else { None }) {
         crate::app::count::count_session_button(app, n);
-        if n < SESSIONS { app.switch_session(n) } else { crate::app::terminal::open_terminal(app, n - SESSIONS) }
+        if n < SESSIONS { crate::app::chat::switch_session(app, n) } else { crate::app::terminal::open_terminal(app, n - SESSIONS) }
     } else if p.on(&Target::NewTerminal) {
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::New));
     } else if p.on(&Target::BgToggle) {

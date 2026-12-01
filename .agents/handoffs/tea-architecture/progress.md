@@ -1470,3 +1470,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `follow_session`, `name_known`, `new_note_path`, `open_session_doc`, `peek_at`, `peek_end`,
   `peek_ends_at`, `peek_key`, `peek_tick`, `peeked`, `rename_session_docs`, `session_path`,
   `track_session_doc`); `app_methods` 69.
+- 2026-12-02 S12 step 1: the methods of `chat.rs` are free functions (`ask`, `ask_about`,
+  `ask_question`, `attach`, `attach_pasted_image`, `dispatch`, `ensure_agent`, `open_panel`,
+  `open_session`, `paste_in`, `paste_into_chat`, `pasted_into_chat`, `save_drafts`, `send_input`,
+  `switch_session`, `toggle_chat`); `app_methods` 53.

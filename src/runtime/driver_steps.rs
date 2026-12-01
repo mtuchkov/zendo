@@ -71,8 +71,8 @@ settled! {
     fn open_file(&mut self, path: PathBuf) = App::open_file;
     fn toggle_tree(&mut self) = crate::app::tree::toggle_tree;
     fn open_find(&mut self) = crate::app::find::open_find;
-    fn open_panel(&mut self) = App::open_panel;
-    fn switch_session(&mut self, n: usize) = App::switch_session;
+    fn open_panel(&mut self) = crate::app::chat::open_panel;
+    fn switch_session(&mut self, n: usize) = crate::app::chat::switch_session;
     fn sync_visit(&mut self) = crate::agent::work::sync_visit;
     fn end_visit(&mut self) = crate::agent::work::end_visit;
     fn attention_msg(&mut self, msg: crate::core::attention::Msg) = crate::app::attention::attention_msg;

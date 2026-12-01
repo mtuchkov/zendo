@@ -70,7 +70,7 @@ pub(crate) fn key_cli(app: &mut App, n: usize, k: KeyEvent) {
     };
     if let Some(m) = session {
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Full(m)));
-        return app.switch_session(m);
+        return crate::app::chat::switch_session(app, m);
     }
     let app_cursor = app.agent.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: keys::encode(&k, app_cursor) }));
@@ -113,7 +113,7 @@ pub(crate) fn send_to_cli(app: &mut App) {
     let (key, now) = (app.key(), app.now.instant);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key, sent, shown, info: true, now }));
     crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::ToEnd));
-    app.save_drafts();
+    crate::app::chat::save_drafts(app);
 }
 
 /// Other questions of the chat of an agent session whose Claude Code session runs, such as a
@@ -182,7 +182,7 @@ pub(crate) fn io_said(app: &mut App, out: crate::core::terms_io::Out) {
             crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() })));
             crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key)));
             if app.agent.view.shown() && active(app) == n {
-                app.open_session();
+                crate::app::chat::open_session(app);
             }
             app.flash(format!("Claude Code session {} ended", n + 1));
         }
@@ -199,7 +199,7 @@ fn quit_now(app: &mut App) -> bool {
     }
     crate::agent::work::end_visit(app);
     crate::app::find::track_recent(app);
-    app.save_drafts();
+    crate::app::chat::save_drafts(app);
     crate::app::count::end_actions(app);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Quit));
     true

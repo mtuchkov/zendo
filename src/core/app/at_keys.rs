@@ -35,7 +35,7 @@ pub(crate) fn key_at(app: &mut App, k: KeyEvent) -> bool {
         AtKey::Taken(rel, templates) => (rel, templates),
     };
     if !templates {
-        app.attach(Attachment::of(app.cfg.root.join(rel)));
+        crate::app::chat::attach(app, Attachment::of(app.cfg.root.join(rel)));
         return true;
     }
     let ctx = template_context(app, &rel);

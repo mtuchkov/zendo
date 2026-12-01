@@ -101,7 +101,7 @@ pub(crate) fn terms_said(app: &mut App, out: crate::core::terms::Out) {
     use crate::core::terms::Out;
     match out {
         Out::Open(i) => open_terminal(app, i),
-        Out::Session(n) => app.switch_session(n),
+        Out::Session(n) => crate::app::chat::switch_session(app, n),
         Out::Flash(text) => app.flash(text),
         // After the open: the command goes into the terminal that runs now.
         Out::Then { i, command, run } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::PutInto { i, command, run })),

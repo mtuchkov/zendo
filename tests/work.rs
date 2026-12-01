@@ -83,7 +83,7 @@ async fn recaps_on_request_and_when_idle() {
     git(&root, &["add", "."]);
     git(&root, &["commit", "-q", "-m", "add the event log"]);
     let mut a = app(&root);
-    a.ensure_agent();
+    zendo::app::chat::ensure_agent(&mut a);
     until(&mut a, |a| a.agent.link.ready()).await;
 
     // On request.
@@ -120,7 +120,7 @@ async fn recaps_on_request_and_when_idle() {
 async fn no_auto_recap_while_the_user_is_active() {
     let root = repo("active");
     let mut a = app(&root);
-    a.ensure_agent();
+    zendo::app::chat::ensure_agent(&mut a);
     until(&mut a, |a| a.agent.link.ready()).await;
     zendo::agent::work::interact(&mut a, ENGAGED);
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now()))));
@@ -141,7 +141,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     let mut a = app(&root);
     a.reload();
     a.open_file(root.join(REL));
-    a.ensure_agent();
+    zendo::app::chat::ensure_agent(&mut a);
     until(&mut a, |a| a.agent.link.ready()).await;
     let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
     a.on_key(ctrl_r);

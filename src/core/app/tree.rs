@@ -88,7 +88,7 @@ pub(crate) fn key_tree(app: &mut App, act: Option<TreeKey>) {
         // FILES-69: `n` writes a new note in the Notes view.
         TreeKey::NewNote if app.docs.files.tree().view == crate::docs::tree::View::Notes => crate::app::float::open_float(app),
         TreeKey::Delta => crate::agent::work::toggle_delta(app),
-        TreeKey::Chat => app.toggle_chat(),
+        TreeKey::Chat => crate::app::chat::toggle_chat(app),
         _ => {}
     }
 }
@@ -147,9 +147,9 @@ pub(crate) fn tree_said(app: &mut App, out: &TreeOut) {
 /// `a` in the tree: the file goes to the chat as an attachment; the focus stays in the tree.
 fn attach_tree_file(app: &mut App) {
     let Some(rel) = app.docs.files.tree_file() else { return app.flash("select a file first") };
-    app.attach(Attachment::of(app.cfg.root.join(rel)));
+    crate::app::chat::attach(app, Attachment::of(app.cfg.root.join(rel)));
     let back = app.focus;
-    app.open_panel();
+    crate::app::chat::open_panel(app);
     if app.agent.view.shown() {
         app.focus = back;
     }

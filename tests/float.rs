@@ -204,7 +204,7 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
 async fn the_float_leaves_the_focus_of_the_screen_behind() {
     let root = repo("float-behind-focus", &files());
     let mut a = app(&root);
-    a.toggle_chat();
+    zendo::app::chat::toggle_chat(&mut a);
     a.focus = Focus::Claude;
     alt(&mut a, 'n');
     typ(&mut a, "Typed");

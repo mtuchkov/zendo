@@ -32,7 +32,7 @@ fn write_action(app: &mut App, a: WriteAct) -> Option<bool> {
         WriteAct::Review => crate::agent::work::review::review_key(app),
         WriteAct::Chat => {
             app.save();
-            app.toggle_chat();
+            crate::app::chat::toggle_chat(app);
         }
         WriteAct::AddToChat => crate::app::selection::add_line_to_chat(app),
         _ => return write_edit(app, a),

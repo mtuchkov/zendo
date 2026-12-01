@@ -197,8 +197,8 @@ fn find_enter(app: &mut App) {
         crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
         crate::app::modes::picker_msg(app, crate::core::picker::Msg::Close);
         crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Pin(ALL_KEY.to_string())));
-        app.open_panel();
-        return app.ask(q, ALL_KEY.into());
+        crate::app::chat::open_panel(app);
+        return crate::app::chat::ask(app, q, ALL_KEY.into());
     }
     let Some(item) = app.docs.files.find.items.get(app.docs.files.find.sel).cloned() else { return };
     close_find(app);

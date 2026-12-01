@@ -47,7 +47,7 @@ pub(crate) fn reviews_said(app: &mut App, out: ReviewOut) -> bool {
                 app.flash(format!("{k} again: Claude marks the confusing lines"));
             }
         }
-        ReviewOut::Asked => app.ensure_agent(),
+        ReviewOut::Asked => crate::app::chat::ensure_agent(app),
         ReviewOut::Start(rel) => return start_review(app, rel),
         ReviewOut::Flash(text) => app.flash(text),
     }

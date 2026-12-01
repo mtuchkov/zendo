@@ -60,7 +60,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
     app.out.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind), env: app.cfg.agent_env.vars.clone() });
     app.reload();
     if connect {
-        app.ensure_agent();
+        crate::app::chat::ensure_agent(&mut app);
     }
     let first = crate::app::step::take_out(&mut app);
     (app, first)

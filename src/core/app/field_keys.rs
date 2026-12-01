@@ -65,10 +65,10 @@ pub(crate) fn clipboard(app: &mut App, into: PasteInto, image: Option<PathBuf>, 
     let text = text.or_else(|| app.pointer.last_copy());
     match (into, image, text) {
         // An image on the clipboard is an attachment; text may be dropped files.
-        (PasteInto::Chat, Some(path), _) => app.attach_pasted_image(path),
+        (PasteInto::Chat, Some(path), _) => crate::app::chat::attach_pasted_image(app, path),
         // The text that zendo copied itself: the runtime tells whether it names files.
-        (PasteInto::Chat, None, Some(text)) if own => app.paste_into_chat(text),
-        (PasteInto::Chat, None, Some(text)) => app.pasted_into_chat(&text, files),
+        (PasteInto::Chat, None, Some(text)) if own => crate::app::chat::paste_into_chat(app, text),
+        (PasteInto::Chat, None, Some(text)) => crate::app::chat::pasted_into_chat(app, &text, files),
         (PasteInto::Chat, None, None) => {}
         (PasteInto::Editor, _, Some(text)) => {
             crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::TypeStr(text.to_string())));

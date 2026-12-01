@@ -14,7 +14,7 @@ pub(crate) fn board_send(app: &mut App, r: usize, msgs: &[Msg]) {
     if app.agent.cli.running(r) {
         return board_send_cli(app, r, &shown, &tags);
     }
-    app.ensure_agent();
+    crate::app::chat::ensure_agent(app);
     let mut text = String::new();
     if !app.agent.threads.get(&key).is_some_and(|t| t.primed) {
         text.push_str(app.docs.files.prompt_text());
@@ -23,7 +23,7 @@ pub(crate) fn board_send(app: &mut App, r: usize, msgs: &[Msg]) {
     text.push_str(&crate::app::board::board_posts_context(app, r));
     text.push_str(&tags);
     let n = app.agent.threads.number();
-    app.dispatch(key, Outgoing { question: shown, text, attach: Vec::new(), sent: None, command: false, n, fresh: false });
+    crate::app::chat::dispatch(app, key, Outgoing { question: shown, text, attach: Vec::new(), sent: None, command: false, n, fresh: false });
     if !super::attention::sees(app, r) {
         crate::app::attention::attention_msg(app, crate::core::attention::Msg::Blink { slot: r, at: app.now.instant });
     }
