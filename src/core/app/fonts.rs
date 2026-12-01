@@ -42,71 +42,69 @@ impl FontTip {
     }
 }
 
-impl App {
-    /// The picker opens: the runtime looks at the fonts on the machine and at the recipe of the
-    /// terminal; the list shows with its answer.
-    pub(crate) fn look_at_fonts(&mut self) {
-        let tip = &mut self.font_tip;
-        tip.list = None;
-        self.out.push(Cmd::LookAtFonts { dirs: tip.dirs.clone(), recipes: tip.recipes.clone(), terminal: tip.terminal.clone() });
-    }
+/// The picker opens: the runtime looks at the fonts on the machine and at the recipe of the
+/// terminal; the list shows with its answer.
+pub(crate) fn look_at_fonts(app: &mut App) {
+    let tip = &mut app.font_tip;
+    tip.list = None;
+    app.out.push(Cmd::LookAtFonts { dirs: tip.dirs.clone(), recipes: tip.recipes.clone(), terminal: tip.terminal.clone() });
+}
 
-    /// What the runtime found: the names of the recommended fonts that are not on the machine,
-    /// whether the recipe of the terminal works, and the font that it set last (FONT-34).
-    pub(crate) fn fonts_seen(&mut self, missing: &[String], works: bool, current: Option<String>) {
-        let tip = &mut self.font_tip;
-        tip.missing = !missing.is_empty();
-        tip.installed = fonts::FONTS.iter().filter(|f| !missing.iter().any(|name| name == f.name)).collect();
-        (tip.works, tip.current) = (works, current);
-    }
+/// What the runtime found: the names of the recommended fonts that are not on the machine,
+/// whether the recipe of the terminal works, and the font that it set last (FONT-34).
+pub(crate) fn fonts_seen(app: &mut App, missing: &[String], works: bool, current: Option<String>) {
+    let tip = &mut app.font_tip;
+    tip.missing = !missing.is_empty();
+    tip.installed = fonts::FONTS.iter().filter(|f| !missing.iter().any(|name| name == f.name)).collect();
+    (tip.works, tip.current) = (works, current);
+}
 
-    /// `f` or a click on the font list: the list opens at the current font (FONT-36).
-    pub(super) fn open_font_list(&mut self) {
-        let tip = &mut self.font_tip;
-        if tip.shows_list() {
-            let at = tip.installed.iter().position(|f| Some(f.family) == tip.current.as_deref());
-            tip.list = Some(at.unwrap_or(0));
+/// `f` or a click on the font list: the list opens at the current font (FONT-36).
+pub(super) fn open_font_list(app: &mut App) {
+    let tip = &mut app.font_tip;
+    if tip.shows_list() {
+        let at = tip.installed.iter().position(|f| Some(f.family) == tip.current.as_deref());
+        tip.list = Some(at.unwrap_or(0));
+    }
+}
+
+/// A key while the font list is open: the keys of the theme picker move, keep and close it.
+pub(super) fn key_font_list(app: &mut App, k: KeyEvent, i: usize) {
+    let n = app.font_tip.installed.len().max(1);
+    match (k.code, app.keys.get::<crate::keys::ThemeAct>(&k)) {
+        (_, Some(crate::keys::ThemeAct::Down)) => app.font_tip.list = Some((i + 1) % n),
+        (_, Some(crate::keys::ThemeAct::Up)) => app.font_tip.list = Some((i + n - 1) % n),
+        (_, Some(crate::keys::ThemeAct::Keep)) => set_font(app, i),
+        (KeyCode::Esc, _) | (_, Some(crate::keys::ThemeAct::Cancel)) | (_, Some(crate::keys::ThemeAct::Font)) => app.font_tip.list = None,
+        _ => {}
+    }
+}
+
+/// A click on a font of the open list.
+pub(super) fn click_font_list(app: &mut App, p: &Pointed) -> bool {
+    let hit = p.find(|t| if let Target::FontItem(i) = t { Some(*i) } else { None });
+    hit.inspect(|i| set_font(app, *i)).is_some()
+}
+
+/// Ask the runtime to set the font in the terminal by the recipe, without the agent
+/// (FONT-35).
+pub fn set_font(app: &mut App, i: usize) {
+    app.font_tip.list = None;
+    let Some(font) = app.font_tip.installed.get(i).copied() else { return };
+    let tip = &app.font_tip;
+    app.out.push(Cmd::SetFont { recipes: tip.recipes.clone(), terminal: tip.terminal.clone(), family: font.family.to_string(), name: font.name.to_string() });
+}
+
+/// The recipe set the font, with an escape sequence that the terminal has to get, or it
+/// failed: the failure goes to the flash line with the repair (FONT-38).
+pub(crate) fn font_set(app: &mut App, family: String, name: &str, result: Result<Option<String>, String>) {
+    match result {
+        Ok(escape) => {
+            app.font_tip.current = Some(family);
+            app.flash(format!("Font: {name}"));
+            app.out.extend(escape.map(Cmd::Escape));
         }
-    }
-
-    /// A key while the font list is open: the keys of the theme picker move, keep and close it.
-    pub(super) fn key_font_list(&mut self, k: KeyEvent, i: usize) {
-        let n = self.font_tip.installed.len().max(1);
-        match (k.code, self.keys.get::<crate::keys::ThemeAct>(&k)) {
-            (_, Some(crate::keys::ThemeAct::Down)) => self.font_tip.list = Some((i + 1) % n),
-            (_, Some(crate::keys::ThemeAct::Up)) => self.font_tip.list = Some((i + n - 1) % n),
-            (_, Some(crate::keys::ThemeAct::Keep)) => self.set_font(i),
-            (KeyCode::Esc, _) | (_, Some(crate::keys::ThemeAct::Cancel)) | (_, Some(crate::keys::ThemeAct::Font)) => self.font_tip.list = None,
-            _ => {}
-        }
-    }
-
-    /// A click on a font of the open list.
-    pub(super) fn click_font_list(&mut self, p: &Pointed) -> bool {
-        let hit = p.find(|t| if let Target::FontItem(i) = t { Some(*i) } else { None });
-        hit.inspect(|i| self.set_font(*i)).is_some()
-    }
-
-    /// Ask the runtime to set the font in the terminal by the recipe, without the agent
-    /// (FONT-35).
-    pub fn set_font(&mut self, i: usize) {
-        self.font_tip.list = None;
-        let Some(font) = self.font_tip.installed.get(i).copied() else { return };
-        let tip = &self.font_tip;
-        self.out.push(Cmd::SetFont { recipes: tip.recipes.clone(), terminal: tip.terminal.clone(), family: font.family.to_string(), name: font.name.to_string() });
-    }
-
-    /// The recipe set the font, with an escape sequence that the terminal has to get, or it
-    /// failed: the failure goes to the flash line with the repair (FONT-38).
-    pub(crate) fn font_set(&mut self, family: String, name: &str, result: Result<Option<String>, String>) {
-        match result {
-            Ok(escape) => {
-                self.font_tip.current = Some(family);
-                self.flash(format!("Font: {name}"));
-                self.out.extend(escape.map(Cmd::Escape));
-            }
-            Err(e) => self.flash(format!("The font recipe failed: {e}. Run `zendo doctor --fix --agent`.")),
-        }
+        Err(e) => app.flash(format!("The font recipe failed: {e}. Run `zendo doctor --fix --agent`.")),
     }
 }
 

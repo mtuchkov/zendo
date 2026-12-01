@@ -141,11 +141,11 @@ fn click_tree(app: &mut App, p: &Pointed) -> bool {
 /// A click: a row of the tree opens, a click in a text starts a selection and moves the focus.
 fn click(app: &mut App, p: &Pointed) {
     app.pointer.clear();
-    if app.picker.open && app.font_tip.list.is_some() && app.click_font_list(p) {
+    if app.picker.open && app.font_tip.list.is_some() && crate::app::fonts::click_font_list(app, p) {
         return;
     }
     if app.picker.open && p.on(&Target::FontButton) {
-        return app.open_font_list();
+        return crate::app::fonts::open_font_list(app);
     }
     if crate::app::rekey::click_key(app, p) {
         return;
