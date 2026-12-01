@@ -343,6 +343,16 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   the changed blocks (DOC-7); (g) the highlight apart, in the cache of the view (DOC-3, DOC-6).
   The latent problems of the survey (`steps.rs` line as row, `source_rows` width, the three wrap
   paths) get tests on the way.
+  Done: (a) bff7313, (b) 660e21f, the acceptance tests of DOC-1 and DOC-2.
+  Design of (c) (2026-12-01): `ReadRows` holds the styled lines (the decoration) and the geometry
+  (`text`, `rows`, `words`) together. The geometry does not depend on the theme: the widths are the
+  same in each theme. So (c) adds a `Geometry { text, rows, words, head }` of the open document to
+  the model of the editor, keyed by the version of the text, the width of the column and the head
+  rows; the root computes the width and the head (title, date, recap, review) in `fit` and sends
+  them with a message, and `update` renders the geometry with the default theme and keeps it. The
+  functions of the core that read `fit::shown(app).text/rows/words` read the geometry of the model;
+  only the view renders the styled lines (memo, the cache of the view) for the theme. A test pins
+  that the styled lines of each theme have the rows of the geometry.
 - [ ] 6.2 The open is one command; the previous document stays; the shimmer (DOC-9, DOC-12 to
   DOC-14).
 - [ ] 6.3 The tail after a change of the structure (DOC-10, DOC-11, DOC-17, DOC-18).
