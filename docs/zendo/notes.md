@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "panes/panes.md"
 next: "write.md"
 level: "the note pane: read mode and write mode"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. On 2026-12-01 the text of NOTE-5, 6, 17 and 18 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
+note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. On 2026-12-01 the text of NOTE-5, 6, 17 and 18 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Notes

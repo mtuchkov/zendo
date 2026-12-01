@@ -6,7 +6,7 @@ date: "2026-11-18"
 parent: "text-input.md"
 next: "date-selector.md"
 level: "how a rich editor formats markdown as the user types: marks, lists, quotes, tasks, code blocks"
-note: "Written from the requests of the user on 2026-11-17 and 2026-11-18; approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/text_input.rs pass. On 2026-12-01 the text of TEXT-10 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user. On 2026-12-01 the text of TEXT-5, 7, 8, 9 and 12 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
+note: "Written from the requests of the user on 2026-11-17 and 2026-11-18; approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/text_input.rs pass. On 2026-12-01 the text of TEXT-10 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of TEXT-5, 7, 8, 9 and 12 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Formatting

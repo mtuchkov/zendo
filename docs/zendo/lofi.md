@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "site.md"
 next: "usage.md"
 level: "what the user hears when zendo plays lofi music, and the decisions of the user"
-note: "From the requests of the user on 2026-11-13 and the answers of 2026-11-14: the music button, on by default, the question at the first start, the chime in the music, both platforms, the pause without focus. LOFI-9 is retired. Approved by the user on 2026-11-14. On 2026-11-18 the user moved the branch left of the buttons (LOFI-10). The notes of the first implementation are in ADR 0006. On 2026-12-01 the text of LOFI-8 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
+note: "From the requests of the user on 2026-11-13 and the answers of 2026-11-14: the music button, on by default, the question at the first start, the chime in the music, both platforms, the pause without focus. LOFI-9 is retired. Approved by the user on 2026-11-14. On 2026-11-18 the user moved the branch left of the buttons (LOFI-10). The notes of the first implementation are in ADR 0006. On 2026-12-01 the text of LOFI-8 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Lofi music

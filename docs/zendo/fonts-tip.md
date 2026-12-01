@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "fonts.md"
 next: "fonts-recipe.md"
 level: "how the user finds the recommended fonts, and how the font list of the theme picker sets the font of the terminal"
-note: "Draft of the decisions of the user on 2026-11-18, split from fonts.md revision 2. Approved by the user on 2026-11-18. Revision 2: implemented in zendo 0.96.0. Revision 3, a draft of the request of the user on 2026-11-18: a font list in the theme picker in place of the font button of the agent; the agent only in `zendo setup fonts` and `zendo doctor` (fonts-recipe.md). FONT-5, FONT-6, FONT-13 to FONT-16, FONT-20 and FONT-21 are retired. Approved by the user on 2026-11-18. Implemented in zendo 0.116.0. On 2026-12-01 the text of FONT-36 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
+note: "Draft of the decisions of the user on 2026-11-18, split from fonts.md revision 2. Approved by the user on 2026-11-18. Revision 2: implemented in zendo 0.96.0. Revision 3, a draft of the request of the user on 2026-11-18: a font list in the theme picker in place of the font button of the agent; the agent only in `zendo setup fonts` and `zendo doctor` (fonts-recipe.md). FONT-5, FONT-6, FONT-13 to FONT-16, FONT-20 and FONT-21 are retired. Approved by the user on 2026-11-18. Implemented in zendo 0.116.0. On 2026-12-01 the text of FONT-36 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Font tip

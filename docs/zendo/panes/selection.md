@@ -5,7 +5,7 @@ date: "2026-11-14"
 parent: "panes.md"
 next: "transcript-selection.md"
 level: "how the user selects and copies text in the panes: the mouse, tables, the selection keys"
-note: "Draft, split from panes.md on 2026-11-14; no requirement changed. PANES-34 to PANES-45 are drafts. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the text of PANES-37 and 38 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user. On 2026-12-01 the text of PANES-42 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
+note: "Draft, split from panes.md on 2026-11-14; no requirement changed. PANES-34 to PANES-45 are drafts. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the text of PANES-37 and 38 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of PANES-42 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Text selection

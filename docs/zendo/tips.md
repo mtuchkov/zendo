@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "usage.md"
 next: "fonts.md"
 level: "the tip menu at start and the tip in the status bar"
-note: "Draft from the requests of the user on 2026-11-17, moved out of panes/key-change.md (REKEY-19 to REKEY-24). Revision 2: the option stops only the tip menu, the setting is in the config, the status bar shows a tip at random. Revision 3: every message comes before the tip. Approved by the user on 2026-11-18. Implemented in zendo 0.94.0. TIPS-9 from the request of the user on 2026-11-18, changed by the user on the same day: the status bar is one line (PANES-49), not reviewed. On 2026-12-01 the text of TIPS-3 and 5 (the actions of `tip` are new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
+note: "Draft from the requests of the user on 2026-11-17, moved out of panes/key-change.md (REKEY-19 to REKEY-24). Revision 2: the option stops only the tip menu, the setting is in the config, the status bar shows a tip at random. Revision 3: every message comes before the tip. Approved by the user on 2026-11-18. Implemented in zendo 0.94.0. TIPS-9 from the request of the user on 2026-11-18, changed by the user on the same day: the status bar is one line (PANES-49), not reviewed. On 2026-12-01 the text of TIPS-3 and 5 (the actions of `tip` are new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Tips

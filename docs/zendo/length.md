@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "notes-repo.md"
 next: "files/files.md"
 level: "the word limit of a document and the help to split it"
-note: "Draft of the design that the user decided on 2026-11-11. Not reviewed by the user. On 2026-12-01 the text of LENGTH-2 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
+note: "Draft of the design that the user decided on 2026-11-11. Not reviewed by the user. On 2026-12-01 the text of LENGTH-2 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Length

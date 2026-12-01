@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "say.md"
 next: "note-to-spec.md"
 level: "notes: titles, tags and links, the notes list, search"
-note: "Draft, split from notes.md. Not reviewed by the user. 2026-11-18: the notes list moves into the tree as the Notes view (files-view-column.md); NOTE-15 retired. On 2026-12-01 the text of NOTE-24 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
+note: "Draft, split from notes.md. Not reviewed by the user. 2026-11-18: the notes list moves into the tree as the Notes view (files-view-column.md); NOTE-15 retired. On 2026-12-01 the text of NOTE-24 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Notes list and search

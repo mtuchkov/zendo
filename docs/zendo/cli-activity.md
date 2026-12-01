@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "cli-messages.md"
 next: "codex-cli.md"
 level: "what the chat of a running Claude Code session shows about its turn, from the hooks of that run, and what the user can do there"
-note: "Draft from the answer of the user on 2026-11-18 in chat: the chat of a Claude Code session shall show the same detail as the chat of the agent. Revision 2: the user answers questions and permissions of Claude Code in the chat; zendo needs the latest Claude Code (User, 2026-11-18). Approved by the user on 2026-11-18. On 2026-12-01 the text of CLIACT-8 (the action `chat.agent_mode` is new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
+note: "Draft from the answer of the user on 2026-11-18 in chat: the chat of a Claude Code session shall show the same detail as the chat of the agent. Revision 2: the user answers questions and permissions of Claude Code in the chat; zendo needs the latest Claude Code (User, 2026-11-18). Approved by the user on 2026-11-18. On 2026-12-01 the text of CLIACT-8 (the action `chat.agent_mode` is new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Activity of a Claude Code session

@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "find-background.md"
 next: "notes-repo.md"
 level: "the regex button of the find panel and of the filter of the file tree"
-note: "Design that the user decided and approved on 2026-11-17. On 2026-12-01 the text of FIND-44 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
+note: "Design that the user decided and approved on 2026-11-17. On 2026-12-01 the text of FIND-44 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Find: regex

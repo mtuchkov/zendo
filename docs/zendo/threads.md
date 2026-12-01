@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "questions.md"
 next: "sessions.md"
 level: "the threads of the chat: the five agent sessions, how the user chooses one, and how zendo keeps and resumes them"
-note: "Split from claude.md, revision 4, by topic. Rewrite of the reference of zendo 0.9.1. Revision 2: the chat input of each agent session (CLAUDE-43 to CLAUDE-47, ADR 0011), asked by the user on 2026-11-17. The user approved the document on 2026-11-17. Revision 3: the sessions count from 0, session 0 in the main checkout (the user, 2026-11-18). Revision 4: the button of session 0 has the third accent (the user, 2026-11-30). On 2026-12-01 the user approved the new text of CLAUDE-10 and CLAUDE-31: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of CLAUDE-35 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
+note: "Split from claude.md, revision 4, by topic. Rewrite of the reference of zendo 0.9.1. Revision 2: the chat input of each agent session (CLAUDE-43 to CLAUDE-47, ADR 0011), asked by the user on 2026-11-17. The user approved the document on 2026-11-17. Revision 3: the sessions count from 0, session 0 in the main checkout (the user, 2026-11-18). Revision 4: the button of session 0 has the third accent (the user, 2026-11-30). On 2026-12-01 the user approved the new text of CLAUDE-10 and CLAUDE-31: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of CLAUDE-35 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Threads
