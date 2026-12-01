@@ -100,7 +100,7 @@ fn fit_screen(app: &mut App) {
     if app.state.tree {
         app.docs.files.follow_current();
     }
-    app.drop_old_review();
+    crate::agent::work::review::drop_old_review(app);
     // The focus stays on a pane that is on the screen; the panes can depend on the focus.
     let visible: Vec<Focus> = crate::ui::layout(app).panes().iter().map(|(pane, _)| *pane).collect();
     if !visible.is_empty() {

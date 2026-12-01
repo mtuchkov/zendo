@@ -68,7 +68,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Recap => crate::agent::work::recap::recap_now(app),
         ReadAct::PeekMain => app.peek_at(version::Other::Main),
         ReadAct::PeekDisk => app.peek_at(version::Other::Disk),
-        ReadAct::Review => app.review_key(),
+        ReadAct::Review => crate::agent::work::review::review_key(app),
         ReadAct::RecapToggle => {
             app.state.show_recap = !app.state.show_recap;
             crate::app::cmd::save_state(app);

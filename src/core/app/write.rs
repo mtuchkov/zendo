@@ -29,7 +29,7 @@ fn write_action(app: &mut App, a: WriteAct) -> Option<bool> {
         }
         WriteAct::ToggleTree => app.toggle_tree(),
         WriteAct::Say => crate::app::say::start_say(app),
-        WriteAct::Review => app.review_key(),
+        WriteAct::Review => crate::agent::work::review::review_key(app),
         WriteAct::Chat => {
             app.save();
             app.toggle_chat();

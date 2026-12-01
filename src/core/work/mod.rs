@@ -4,7 +4,7 @@ mod image_names;
 mod meta;
 pub mod names;
 pub mod recap;
-mod review;
+pub mod review;
 mod title;
 
 pub(crate) use image_names::{name_image, on_image_event};

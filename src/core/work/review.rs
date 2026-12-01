@@ -4,37 +4,35 @@ use super::*;
 use crate::core::reviews::{Msg as ReviewMsg, Out as ReviewOut, REVIEW_PROMPT};
 pub use crate::core::reviews::{REVIEW_CHORD, REVIEW_LINES, Review, Reviews, parse_review};
 
-impl App {
-    /// `ctrl-r`, or the review key of the keymap: the first press waits for the second; the
-    /// second asks for the review.
-    pub fn review_key(&mut self) {
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Key(self.now.instant))));
-    }
+/// `ctrl-r`, or the review key of the keymap: the first press waits for the second; the
+/// second asks for the review.
+pub fn review_key(app: &mut App) {
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Key(app.now.instant))));
+}
 
-    /// Ask Claude to review the open file now.
-    pub fn review_now(&mut self) {
-        let Some(path) = crate::app::info::active_doc(self).cloned() else { return };
-        if self.cfg.offline {
-            return self.flash("offline: start zendo without --offline to use Claude");
-        }
-        if self.docs.writer.mode() == Mode::Write && self.docs.writer.editor().dirty {
-            self.save();
-        }
-        let rel = self.rel(&path);
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Ask(rel))));
-        self.flash("Claude reads the file for confusing lines");
+/// Ask Claude to review the open file now.
+pub fn review_now(app: &mut App) {
+    let Some(path) = crate::app::info::active_doc(app).cloned() else { return };
+    if app.cfg.offline {
+        return app.flash("offline: start zendo without --offline to use Claude");
     }
+    if app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty {
+        app.save();
+    }
+    let rel = app.rel(&path);
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Ask(rel))));
+    app.flash("Claude reads the file for confusing lines");
+}
 
-    /// The review of a file, while it is the open file.
-    pub fn review_of(&self, rel: &str) -> Option<&Review> {
-        self.agent.jobs.reviews().shown.as_ref().filter(|r| r.rel == rel)
-    }
+/// The review of a file, while it is the open file.
+pub fn review_of<'a>(app: &'a App, rel: &str) -> Option<&'a Review> {
+    app.agent.jobs.reviews().shown.as_ref().filter(|r| r.rel == rel)
+}
 
-    /// The user opened another file: the review goes.
-    pub fn drop_old_review(&mut self) {
-        let here = self.docs.files.current_path().map(|p| self.rel(p));
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Here(here))));
-    }
+/// The user opened another file: the review goes.
+pub fn drop_old_review(app: &mut App) {
+    let here = app.docs.files.current_path().map(|p| app.rel(p));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Here(here))));
 }
 
 /// The review of `rel` starts: the agent gets the file with line numbers. True also when the text
@@ -42,7 +40,7 @@ impl App {
 /// when a review started.
 pub(crate) fn reviews_said(app: &mut App, out: ReviewOut) -> bool {
     match out {
-        ReviewOut::Now => app.review_now(),
+        ReviewOut::Now => review_now(app),
         ReviewOut::Hint => {
             let pane = if app.docs.writer.mode() == crate::app::Mode::Write { crate::keys::Pane::Write } else { crate::keys::Pane::Read };
             if let Some(k) = app.keys.key(pane, "review") {
