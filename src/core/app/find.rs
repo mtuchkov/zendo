@@ -124,7 +124,7 @@ impl App {
             (_, Some(crate::keys::ListAct::NextMode)) => FindMsg::Mode { back: false },
             (_, Some(crate::keys::ListAct::PrevMode)) => FindMsg::Mode { back: true },
             (_, Some(crate::keys::ListAct::Regex)) => FindMsg::Regex,
-            _ if self.field_key(&k, crate::core::docs::FieldAt::Find) == Some(true) => FindMsg::Run,
+            _ if crate::app::field_keys::field_key(self, &k, crate::core::docs::FieldAt::Find) == Some(true) => FindMsg::Run,
             _ => return,
         };
         self.docs_msg(crate::core::docs::Msg::Find(msg));

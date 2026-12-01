@@ -97,7 +97,7 @@ impl App {
     /// Typing in the file name filter of the tree.
     pub(crate) fn key_tree_find(&mut self, k: KeyEvent) {
         // The filter takes the keys of `[textbox]`; the files do the typing (TEXT-1).
-        if let Some(changed) = self.field_action(&k, crate::core::docs::FieldAt::Filter) {
+        if let Some(changed) = crate::app::field_keys::field_action(self, &k, crate::core::docs::FieldAt::Filter) {
             if changed {
                 tree(self, TreeMsg::FilterChanged);
             }

@@ -27,7 +27,7 @@ impl App {
     /// The keys while a question about a file is open.
     pub(crate) fn key_file_prompt(&mut self, k: KeyEvent) {
         // The name or the folder takes the keys of `[textbox]`; the files do the typing (TEXT-1).
-        if self.field_action(&k, crate::core::docs::FieldAt::Prompt).is_some() {
+        if crate::app::field_keys::field_action(self, &k, crate::core::docs::FieldAt::Prompt).is_some() {
             return;
         }
         let act = self.keys.get::<crate::keys::QuestionAct>(&k);

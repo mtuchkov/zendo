@@ -1400,3 +1400,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `on_question`, `question_key`); `app_methods` 272.
 - 2026-12-02 S12 step 1: the methods of `board_deliver.rs` are free functions (`board_ask`,
   `board_held`, `board_send`, `board_show_watched`); `app_methods` 268.
+- 2026-12-02 S12 step 1: the methods of `field_keys.rs` are free functions (`clipboard`,
+  `field_action`, `field_key`, `paste_into_field`); `app_methods` 264.

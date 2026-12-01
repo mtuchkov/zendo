@@ -72,7 +72,7 @@ fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
         // A timer message: `after` runs what the time changes.
         Msg::Tick => {}
         Msg::Pulse => app.edge_scroll(),
-        Msg::Clipboard { into, image, text, files } => app.clipboard(into, image, text, files),
+        Msg::Clipboard { into, image, text, files } => crate::app::field_keys::clipboard(app, into, image, text, files),
         Msg::ScreenText { text, chat } => app.selected(text, chat, false),
         Msg::Dropped { text, files } => {
             app.pasted_into_chat(&text, files);

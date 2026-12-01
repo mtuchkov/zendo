@@ -158,7 +158,7 @@ impl App {
         use super::overlays::{Overlay, Panel};
         let float = match super::overlays::active(self) {
             Panel::Overlay(Overlay::Float) => true,
-            Panel::Overlay(_) | Panel::Pane(_) if self.paste_into_field(&s) => return,
+            Panel::Overlay(_) | Panel::Pane(_) if crate::app::field_keys::paste_into_field(self, &s) => return,
             Panel::Overlay(_) => return,
             Panel::Pane(_) => false,
         };
