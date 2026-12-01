@@ -629,7 +629,7 @@ async fn a_paste_goes_into_the_float_on_top() {
     assert!(a.docs.writer.editor().text().contains("PASTED") && a.docs.files.find().query.text().is_empty(), "over the find panel");
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Esc);
-    a.arrange(|app| app.docs.files.ask(zendo::app::FilePrompt::Rename(NOTE.into(), Default::default())));
+    a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(NOTE.into()), 'r'), works: false });
     alt(&mut a, 'n');
     a.on_paste("AGAIN".to_string());
     assert!(a.docs.writer.editor().text().contains("AGAIN"), "over a file question: {:?}", a.docs.writer.editor().text());
@@ -755,7 +755,7 @@ fn app_with_off(root: &std::path::Path, off: &str) -> App {
     let off_map = [(off.to_string(), format!("/h/.zendo/profiles/work.toml line 2: {off}: broken: the setting is off"))].into();
     let agent_env = zendo::setup::config::AgentEnv { off: off_map, ..Default::default() };
     let offline = off == "env" || off == "agent";
-    App::new(zendo::app::Config { agent_env, offline, ..std::mem::take(&mut app(root).core().cfg) }).unwrap()
+    App::new(zendo::app::Config { agent_env, offline, ..config(root) }).unwrap()
 }
 
 /// A few ticks of `a`, for a test that waits for nothing to happen.

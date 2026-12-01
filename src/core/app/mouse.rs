@@ -236,8 +236,7 @@ fn focus_pane_at(app: &mut App, cmds: &mut Commands, p: &Pointed) {
         return;
     }
     if let Some(pane) = p.find(|t| if let Target::Pane(pane) = t { Some(*pane) } else { None }) {
-        app.focus = pane;
-        crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
+        crate::app::input::focus_on(app, cmds, pane);
     }
 }
 

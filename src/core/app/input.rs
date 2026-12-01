@@ -13,11 +13,18 @@ pub(crate) fn keep_focus_in(app: &mut App, panes: &[Focus]) {
     }
 }
 
-/// The focus goes to `pane`, as a click in it moves it: in the chat pane the keys go to the
-/// input (PANES-46).
-pub fn focus_on(app: &mut App, cmds: &mut Commands, pane: Focus) {
+/// The focus goes to `pane`, as a click moves it: in the chat the keys go to the input (PANES-46).
+pub(crate) fn focus_on(app: &mut App, cmds: &mut Commands, pane: Focus) {
     app.focus = pane;
     crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
+}
+
+/// The quit key: the text of write mode is saved, and the loop ends.
+pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
+    if app.docs.writer.mode() == Mode::Write {
+        crate::app::files::save(app, cmds);
+    }
+    app.quit = true;
 }
 
 /// Tab: the next pane on screen.
@@ -256,12 +263,7 @@ fn slash_types(app: &App, k: &KeyEvent) -> bool {
 
 fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: crate::keys::Pane) -> bool {
     match act {
-        GlobalAct::Quit => {
-            if app.docs.writer.mode() == Mode::Write {
-                crate::app::files::save(app, cmds);
-            }
-            app.quit = true;
-        }
+        GlobalAct::Quit => quit(app, cmds),
         GlobalAct::ToggleTree => crate::app::tree::toggle_tree(app, cmds),
         GlobalAct::NewNote => crate::app::float::open_float(app, cmds),
         GlobalAct::Music => crate::app::music::music_msg(app, cmds, crate::core::music::Msg::Toggle),

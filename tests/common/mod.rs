@@ -33,8 +33,9 @@ pub fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
     d
 }
 
-pub fn app(root: &Path) -> App {
-    App::new(Config {
+/// The config of a test app in `root`, with the mock agent.
+pub fn config(root: &Path) -> Config {
+    Config {
         root: root.to_path_buf(),
         notes_dir: root.join("docs/notes"),
         agent: env!("CARGO_BIN_EXE_zendo-mock-agent").to_string(),
@@ -43,8 +44,11 @@ pub fn app(root: &Path) -> App {
         notes_repo: None,
         notes_off: None,
         user_config: root.join("zendo-config.toml"),
-    })
-    .unwrap()
+    }
+}
+
+pub fn app(root: &Path) -> App {
+    App::new(config(root)).unwrap()
 }
 
 /// Draw one frame on a test terminal; the screen as text, one line for each row.

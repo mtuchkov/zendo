@@ -14,10 +14,8 @@ fn busy_chat(name: &str) -> (std::path::PathBuf, App) {
     a.open_panel();
     a.focus_on(Focus::Claude);
     let now = Instant::now();
-    a.arrange(|app| {
-        let t = app.agent.threads.entry(&session_key(0));
-        (t.busy, t.news) = (Some(now), Some(now));
-    });
+    a.arrange(|app| app.agent.threads.entry(&session_key(0)).busy = Some(now));
+    a.arrange(|app| app.agent.threads.entry(&session_key(0)).news = Some(now));
     (root, a)
 }
 
@@ -67,10 +65,8 @@ async fn a_step_without_a_file_names_its_title() {
 async fn a_quiet_turn_shows_the_time_since_the_last_update() {
     let (root, mut a) = busy_chat("act-quiet");
     let then = Instant::now().checked_sub(Duration::from_secs(61)).unwrap();
-    a.arrange(|app| {
-        let t = app.agent.threads.entry(&session_key(0));
-        (t.busy, t.news) = (Some(then), Some(then));
-    });
+    a.arrange(|app| app.agent.threads.entry(&session_key(0)).busy = Some(then));
+    a.arrange(|app| app.agent.threads.entry(&session_key(0)).news = Some(then));
     let s = screen(&mut a);
     assert!(s.contains("thinking · 61 s · no news for 1 min"), "{s}");
 

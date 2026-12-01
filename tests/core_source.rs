@@ -203,10 +203,13 @@ fn the_model_holds_no_command() {
 
 #[test]
 fn the_writes_of_the_tests_into_the_model_are_the_baseline() {
-    // MSG-2: a test changes the model through messages and the steps of the driver; `arrange`
-    // writes the world of a test that no message makes yet (the mark is split, so that this line
-    // does not count).
-    check("test_arrange", &lines_with(&code(&["tests"]), &[concat!(".arr", "ange(")]));
+    // MODEL-3: a test changes the model through messages and the steps of the driver; `arrange`
+    // writes the world of a test that no message makes yet, one write a line, and a step writes
+    // nothing itself (the marks are split, so that these lines do not count).
+    let tests = code(&["tests"]);
+    let blocks = lines_with(&tests, &[concat!(".arr", "ange(|app| {"), concat!("step(|app, _| app", "."), concat!("step(|app, cmds| app", ".")]);
+    assert!(blocks.is_empty(), "a write in a block of `arrange` or in a step: {blocks:?}");
+    check("test_arrange", &lines_with(&tests, &[concat!(".arr", "ange(")]));
 }
 
 #[test]

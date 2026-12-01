@@ -22,4 +22,4 @@ component_neighbors = 15
 # Lines of tests that write into the model with `Driver::arrange`: the world of a test that no
 # message makes yet, such as a mock program or a saved session (MSG-2). Stage 5, S12 step 3; a
 # write goes when a message or the config of the test gives it.
-test_arrange = 143
+test_arrange = 128

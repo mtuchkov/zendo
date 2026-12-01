@@ -1528,6 +1528,16 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   moved to `Commands.clip`; `BoardLink.asks` is a named exception (QUEUES). Report completed.
 - 2026-12-01 S12 step 3 done: `focus_on` step; `driver_msgs.rs` (docs, reader, editor, tree,
   files, composer, transcript messages; `arrange`; `commands_of`); `DerefMut` of `Driver` gone;
-  `test_arrange` = 143 in tests/core-baseline.toml; 52 `pub fn` of src/core without outside
-  callers are private, five dead ones gone. Decision for the user to review: `arrange` keeps the
+  `test_arrange` = 143 in tests/core-baseline.toml; 47 `pub fn` of src/core without outside
+  callers are private, five unused ones gone (two of them were unused before). Decision for the user to review: `arrange` keeps the
   fixtures (mock commands, config paths, saved sessions, turn times) as direct writes, counted.
+- 2026-12-01 Review of S12 step 3 (part 13, review-2026-12-01-tea-stage5-part13.md): P13-1 the
+  ENV-7 test ticks the root again; P13-2 `Driver::core()` is gone (`commands_of`, `draw_alone`,
+  `asks_now`, `common::config`), the steps write nothing themselves, and the check fails on a
+  write in a step or in a block of `arrange`; the writes of tests/core_messages.rs into a bare
+  model stay (no driver there); P13-3 quit, file questions, the tree, its view and one blink go
+  through steps and messages (`test_arrange` 128); P13-4 `focus_pane_at` calls `focus_on`;
+  P13-5 `chat::input` is `pub(crate)`; P13-6 the check names MODEL-3; P13-8 asserts that the
+  flash is over. S12 step 4 (073e75f): no `App::default()`, no `Default for At`. S12 step 5 in
+  progress: `core::shared` (SESSIONS), the board command and the terminals model moved,
+  `component_neighbors` 15.

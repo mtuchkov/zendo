@@ -111,8 +111,10 @@ fn the_screen_without_notes_names_its_keys() {
 #[test]
 fn the_empty_docs_view_names_the_view_key() {
     let (root, mut a) = without_notes("hints-tree");
-    a.arrange(|app| app.state.tree = true);
-    a.arrange(|app| app.docs.files.set_view(View::Docs));
+    if !a.state.tree {
+        a.toggle_tree();
+    }
+    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Docs));
     a.focus_on(Focus::Tree);
     let s = screen(&mut a);
     assert!(s.contains("Press V to show all."), "{s}");

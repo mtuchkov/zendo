@@ -124,7 +124,7 @@ async fn the_changed_view_reads_git_off_the_ui_thread() {
     assert!(a.docs.files.tree().scanning(), "git runs away from the UI loop");
     assert!(a.docs.files.tree().files.is_empty(), "{:?}", a.docs.files.tree().files);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
-    term.draw(|f| drop(zendo::app::fit::draw(a.core(), f, zendo::runtime::clock::now()))).unwrap();
+    term.draw(|f| drop(a.draw_alone(f, zendo::runtime::clock::now()))).unwrap();
     let screen: String = term.backend().buffer().content().iter().map(|cell| cell.symbol()).collect();
     assert!(screen.contains("Reading the changes"), "{screen}");
     settle(&mut a);
@@ -193,7 +193,7 @@ async fn the_worktree_views_follow_the_agent_session() {
     assert!(a.docs.files.tree().files.is_empty(), "{:?}", a.docs.files.tree().files);
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains("has no") && screen.contains("worktree yet"), "{screen}");
-    a.arrange(|app| app.docs.files.set_view(View::Text));
+    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Text));
     key(&mut a, KeyCode::Char('v'));
     a.settle_tree();
     assert!(!a.docs.files.tree().view.is_worktree(), "v skips the worktree views: {:?}", a.docs.files.tree().view);
@@ -459,13 +459,13 @@ async fn a_late_answer_for_a_held_key_is_dropped() {
         read.expect("the key asks for a version")
     };
     let late = || Some("# a\n\nlate text\n".to_string());
-    let why = asked(zendo::app::step::update(a.core(), down('m'), at));
-    zendo::app::step::update(a.core(), Msg::Key(KeyEvent::new_with_kind(KeyCode::Char('m'), KeyModifiers::NONE, KeyEventKind::Release)), at);
-    zendo::app::step::update(a.core(), Msg::WasRead { why, text: late() }, at);
+    let why = asked(a.commands_of(down('m'), at));
+    a.commands_of(Msg::Key(KeyEvent::new_with_kind(KeyCode::Char('m'), KeyModifiers::NONE, KeyEventKind::Release)), at);
+    a.commands_of(Msg::WasRead { why, text: late() }, at);
     assert!(screen(&mut a).contains("body one"), "the key is up: the version of the session stays");
-    let why = asked(zendo::app::step::update(a.core(), down('m'), at));
-    asked(zendo::app::step::update(a.core(), down('u'), at));
-    zendo::app::step::update(a.core(), Msg::WasRead { why, text: late() }, at);
+    let why = asked(a.commands_of(down('m'), at));
+    asked(a.commands_of(down('u'), at));
+    a.commands_of(Msg::WasRead { why, text: late() }, at);
     assert!(!screen(&mut a).contains("late text"), "`u` is held: the answer for `m` is dropped");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -601,7 +601,7 @@ async fn the_last_document_of_a_session_follows_a_rename() {
     a.switch_session(4);
     a.settle_tree();
     open_in(&mut a, &root, "c.md");
-    a.arrange(|app| app.docs.files.ask(zendo::app::FilePrompt::Rename(PathBuf::from("b.md"), "b.md".into())));
+    a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(PathBuf::from("b.md")), 'r'), works: false });
     for _ in 0.."b.md".len() {
         key(&mut a, KeyCode::Backspace);
     }
@@ -675,7 +675,7 @@ async fn zendo_starts_on_the_last_document_of_the_active_session() {
     open_in(&mut a, &root, ".worktrees/1/long.md");
     scroll_down(&mut a, 80);
     let left = place(&a);
-    a.arrange(|app| app.quit = true);
+    a.quit();
     assert!(a.settle_quit());
     drop(a);
     let mut a = app(&root);

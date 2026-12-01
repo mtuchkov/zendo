@@ -251,10 +251,9 @@ fn the_messages_of_the_start_show_one_after_another() {
     let root = repo("agent-env-said", &[("docs/notes/a.md", "# A\n")]);
     let mut a = app_in(&root, AgentEnv::default());
     let ends = |a: &mut App| {
-        // The time of the flash is over.
+        // The tick of the root comes when the time of the flash is over.
         let over = a.status.flash.as_ref().unwrap().1 + Duration::from_secs(5);
-        a.arrange(|app| app.status.update(zendo::core::status::Msg::Tick(over)));
-        a.tick();
+        a.send_at(zendo::app::Msg::Tick, zendo::runtime::clock::at(over));
     };
     a.step(|app, _| zendo::app::info::flash_each(app, ["[keys] 1 problem(s)".to_string(), ".envrc: zendo skipped line 5".to_string()]));
     assert_eq!(a.status.flash.as_ref().map(|f| f.0.as_str()), Some("[keys] 1 problem(s)"));

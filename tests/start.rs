@@ -21,7 +21,7 @@ async fn the_start_does_not_open_a_last_document_that_is_gone() {
     a.tick();
     draw(&mut a, 120, 30);
     a.tick();
-    a.arrange(|app| app.quit = true);
+    a.quit();
     assert!(a.settle_quit());
     assert!(a.state.session_docs.values().any(|doc| doc.path == B), "the session keeps its last document");
     drop(a);

@@ -6,7 +6,7 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
-use zendo::app::{FilePrompt, Focus, Mode};
+use zendo::app::{Focus, Mode};
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/a.md";
@@ -60,14 +60,14 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     let at = zendo::runtime::clock::now();
     let down = Msg::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
     let asked = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::FindPreview { ticket, path } = c { Some((ticket, path)) } else { None });
-    let (old, _) = asked(zendo::app::step::update(a.core(), down, at)).expect("a move asks for the preview");
+    let (old, _) = asked(a.commands_of(down, at)).expect("a move asks for the preview");
     assert_eq!(a.docs.files.find().preview().map(|n| n.title.clone()), Some(first), "the last preview shows");
     let up = Msg::Key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
-    let (new, path) = asked(zendo::app::step::update(a.core(), up, at)).expect("the move back asks again");
+    let (new, path) = asked(a.commands_of(up, at)).expect("the move back asks again");
     let note = |title: &str| Some(Box::new(zendo::docs::notes::Note::of(&path, format!("# {title}\n"), chrono::Local::now())));
-    zendo::app::step::update(a.core(), Msg::FindPreview { ticket: old, note: note("Late") }, at);
+    a.commands_of(Msg::FindPreview { ticket: old, note: note("Late") }, at);
     assert_ne!(a.docs.files.find().preview().map(|n| n.title.as_str()), Some("Late"), "the answer for the row that the selection left");
-    zendo::app::step::update(a.core(), Msg::FindPreview { ticket: new, note: note("Now") }, at);
+    a.commands_of(Msg::FindPreview { ticket: new, note: note("Now") }, at);
     assert_eq!(a.docs.files.find().preview().map(|n| n.title.as_str()), Some("Now"));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -200,7 +200,7 @@ async fn a_rename_keeps_the_recent_place() {
     open(&mut a, &root, A);
     open(&mut a, &root, B);
     open(&mut a, &root, C);
-    a.arrange(|app| app.docs.files.ask(FilePrompt::Rename(PathBuf::from(A), "a.md".into())));
+    a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(PathBuf::from(A)), 'r'), works: false });
     for _ in 0.."a.md".len() {
         key(&mut a, KeyCode::Backspace);
     }

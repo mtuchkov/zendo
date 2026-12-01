@@ -108,6 +108,7 @@ fn the_status_bar_is_one_line_in_every_pane() {
         for flash in [false, true] {
             a.focus_on(focus);
             a.arrange(|app| app.status.update(zendo::core::status::Msg::Tick(std::time::Instant::now() + std::time::Duration::from_secs(3600))));
+            assert!(a.status.flash.is_none(), "the flash is over, and no other waits");
             if flash {
                 a.step(|app, _| zendo::app::info::flash(app, msg));
             }

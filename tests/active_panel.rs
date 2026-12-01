@@ -49,7 +49,7 @@ async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
     let b = "docs/notes/2026-11-30-b.md";
     let root = repo("active-panel-keys", &[(A, "# A\n\nfirst line\n"), (b, "# B\n")]);
     let mut a = app(&root);
-    a.arrange(|app| app.docs.files.ask(zendo::app::FilePrompt::Delete(b.into())));
+    a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(b.into()), 'd'), works: false });
     key(&mut a, KeyCode::Char('y'));
     assert!(!root.join(b).exists(), "the tree confirmed the delete");
     a.open_file(root.join(A));
@@ -99,14 +99,16 @@ fn places() -> Vec<Place> {
             a.focus_on(Focus::Claude);
         }),
         ("the file tree", |a, _| {
-            a.arrange(|app| app.state.tree = true);
+            if !a.state.tree {
+                a.toggle_tree();
+            }
             a.focus_on(Focus::Tree);
         }),
         ("the tips", |a, _| a.arrange(|app| app.tips.open = true)),
         ("the music question", |a, _| a.arrange(|app| app.music.asking = true)),
         ("the help", |a, _| a.step(|app, _| zendo::app::input::open_help(app, zendo::keys::Pane::Read))),
         ("the find panel", |a, _| a.open_find()),
-        ("a file question", |a, _| a.arrange(|app| app.docs.files.ask(zendo::app::FilePrompt::Rename(A.into(), Default::default())))),
+        ("a file question", |a, _| a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(A.into()), 'r'), works: false })),
         ("the theme picker", |a, root| {
             a.open_file(root.join(A));
             a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
@@ -123,7 +125,9 @@ async fn a_global_action_works_everywhere() {
     for (name, enter) in places() {
         let mut a = app(&root);
         enter(&mut a, &root);
-        a.arrange(|app| app.state.tree = false);
+        if a.state.tree {
+            a.toggle_tree();
+        }
         let width = zendo::app::info::column_width(&a);
         a.on_key(KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT));
         assert_eq!(zendo::app::info::column_width(&a), width + 4, "alt-= in {name}");

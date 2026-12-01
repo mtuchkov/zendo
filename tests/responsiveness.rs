@@ -72,10 +72,8 @@ async fn an_action_waits_for_the_work_that_it_started() {
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
     // The action started a turn: the thread of the chat answers.
     let key = zendo::app::info::key(&a);
-    a.arrange(|app| {
-        let t = app.agent.threads.entry(&key);
-        (t.busy, t.turn) = (Some(t0), Some(1));
-    });
+    a.arrange(|app| app.agent.threads.entry(&key).busy = Some(t0));
+    a.arrange(|app| app.agent.threads.entry(&key).turn = Some(1));
     draw(&mut a, 140, 30);
     a.drawn_at(t0 + Duration::from_millis(10));
     assert!(waits(&a, Pane::Global, "toggle_tree").is_empty(), "the screen shows the turn, the answer is not there");

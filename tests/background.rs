@@ -128,7 +128,7 @@ async fn quit_asks_about_background_processes() {
     let mut a = app(&root);
     ask(&mut a, "background 6401").await;
     scan_until(&mut a, |a| a.bg.list.len() == 1);
-    a.arrange(|app| app.quit = true);
+    a.quit();
     assert!(!a.settle_quit(), "the first quit asks");
     assert!(a.status.flash.as_ref().is_some_and(|(m, _)| m.contains("1 background process runs: quit again or enter stops it, esc leaves it running")), "{:?}", a.status.flash);
     key(&mut a, KeyCode::Enter);

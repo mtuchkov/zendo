@@ -64,11 +64,6 @@ impl Driver {
         self.context.opener = opener;
     }
 
-    /// The core alone: the commands of `update` on it go to the caller, not to the driver.
-    pub fn core(&mut self) -> &mut App {
-        &mut self.app
-    }
-
     /// One message with the time of now, and each command that it asks for.
     pub fn send(&mut self, msg: Msg) {
         let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_));

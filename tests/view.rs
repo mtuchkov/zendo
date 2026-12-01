@@ -51,7 +51,7 @@ async fn the_view_does_not_change_the_model() {
     let second = frame(&mut terminal, &a);
     assert_eq!(places(&a), before, "the draws changed no place");
     assert_eq!(first, second);
-    assert!(zendo::app::step::finish(a.core(), Default::default()).is_empty(), "the draws asked for no command");
+    assert!(a.asks_now().is_empty(), "the draws asked for no command");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -78,10 +78,10 @@ async fn the_same_model_gives_the_same_screen() {
 }
 
 /// One frame of `app` at the time `at`: its cells, and the elements that it names for the mouse.
-fn frame_at(app: &mut zendo::app::App, at: std::time::Instant) -> (ratatui::buffer::Buffer, Vec<(ratatui::layout::Rect, zendo::app::Target)>) {
+fn frame_at(app: &mut zendo::runtime::Driver, at: std::time::Instant) -> (ratatui::buffer::Buffer, Vec<(ratatui::layout::Rect, zendo::app::Target)>) {
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
     let mut hits = Vec::new();
-    terminal.draw(|f| hits = zendo::app::fit::draw(app, f, zendo::runtime::clock::at(at))).unwrap();
+    terminal.draw(|f| hits = app.draw_alone(f, zendo::runtime::clock::at(at))).unwrap();
     (terminal.backend().buffer().clone(), hits)
 }
 
@@ -93,8 +93,8 @@ async fn an_animation_changes_only_the_style() {
     use std::time::{Duration, Instant};
     let (root, mut a) = long_document("view-blink");
     let start = Instant::now();
-    a.arrange(|app| app.attention.blink_since(1, start));
-    let frames: Vec<_> = [0, 100, 500].map(|ms| frame_at(a.core(), start + Duration::from_millis(ms))).into();
+    a.attention_msg(zendo::core::attention::Msg::Blink { slot: 1, at: start });
+    let frames: Vec<_> = [0, 100, 500].map(|ms| frame_at(&mut a, start + Duration::from_millis(ms))).into();
     let symbols = |buffer: &ratatui::buffer::Buffer| buffer.content().iter().map(|cell| cell.symbol().to_string()).collect::<Vec<_>>();
     assert!(symbols(&frames[0].0).concat().contains("F7"), "the button of the blinking session shows");
     for (buffer, hits) in &frames[1..] {
@@ -114,7 +114,7 @@ async fn the_draw_does_not_change_the_time_of_the_model() {
     let before = a.now;
     let later = zendo::runtime::clock::at(before.instant + Duration::from_secs(90_000));
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
-    terminal.draw(|f| drop(zendo::app::fit::draw(a.core(), f, later))).unwrap();
+    terminal.draw(|f| drop(a.draw_alone(f, later))).unwrap();
     assert_eq!(a.now, before, "the draw left the time of the model as it was");
     let _ = std::fs::remove_dir_all(&root);
 }

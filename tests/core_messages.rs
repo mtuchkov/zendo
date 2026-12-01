@@ -81,7 +81,7 @@ async fn the_clipboard_comes_as_a_message() {
     let at = clock::now();
     let pasted = |into, text: &str| Msg::Clipboard { into, image: None, text: Some(text.to_string()), files: None };
     app.step(|app, cmds| zendo::app::files::start_write(app, cmds, true));
-    let commands = zendo::app::step::update(app.core(), Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
+    let commands = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Editor })), "{commands:?}");
     app.send_at(pasted(PasteInto::Editor, "from the clipboard"), at);
     assert!(app.docs.writer.editor().text().contains("from the clipboard"));
@@ -108,7 +108,7 @@ async fn the_keys_after_the_paste_key_come_after_the_paste() {
     app.open_panel();
     app.focus_on(Focus::Claude);
     typ(&mut app, "look at ");
-    let commands = zendo::app::step::update(app.core(), paste_key(), at);
+    let commands = app.commands_of(paste_key(), at);
     assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Chat })), "{commands:?}");
     typ(&mut app, "x");
     assert_eq!(zendo::app::info::composer(&app).input().text(), "look at ", "the key waits for the paste");
@@ -128,7 +128,7 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     let at = clock::now();
     app.focus_on(Focus::Note);
     app.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
-    let _ = zendo::app::step::update(app.core(), Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
+    let _ = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     key(&mut app, KeyCode::Esc);
     assert_eq!(app.docs.writer.mode(), Mode::Write, "esc waits for the paste");
     app.send_at(Msg::Clipboard { into: PasteInto::Editor, image: None, text: Some("PASTED".into()), files: None }, at);
@@ -147,10 +147,10 @@ async fn the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer() {
     let at = clock::now();
     app.open_panel();
     app.focus_on(Focus::Claude);
-    let _ = zendo::app::step::update(app.core(), Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
+    let _ = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     app.send_at(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), later(at, 10));
     assert_eq!(zendo::app::info::composer(&app).input().text(), "");
-    assert!(zendo::app::wake::next_wake(app.core()).is_some_and(|wake| wake <= later(at, 2000).instant), "the core asks for a wake at the limit");
+    assert!(zendo::app::wake::next_wake(&app).is_some_and(|wake| wake <= later(at, 2000).instant), "the core asks for a wake at the limit");
     app.send_at(Msg::Tick, later(at, 2100));
     assert_eq!(zendo::app::info::composer(&app).input().text(), "x");
     let _ = std::fs::remove_dir_all(root);

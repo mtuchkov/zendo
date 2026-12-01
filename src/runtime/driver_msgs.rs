@@ -46,6 +46,17 @@ impl Driver {
         self.arrange(|app| crate::app::step::update(app, msg, at))
     }
 
+    /// The draw of the view alone, at `at`: no message of the runtime comes first, and the
+    /// elements of the frame go to the caller.
+    pub fn draw_alone(&mut self, frame: &mut ratatui::Frame, at: crate::app::At) -> Vec<(ratatui::layout::Rect, crate::app::Target)> {
+        self.arrange(|app| crate::app::fit::draw(app, frame, at))
+    }
+
+    /// The commands that the end of a step with no change asks for, which the driver does not do.
+    pub fn asks_now(&mut self) -> Vec<crate::app::Cmd> {
+        self.arrange(|app| crate::app::step::finish(app, Default::default()))
+    }
+
     /// The world of a test, before the step that needs it: what a real run takes from the
     /// config, the machine or the saved state (a mock program, a config file, a saved session).
     /// No command comes from it.

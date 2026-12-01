@@ -78,7 +78,7 @@ fn the_buttons_write_the_file_that_sets_the_setting() {
     std::fs::create_dir_all(root.join("profiles")).unwrap();
     std::fs::write(root.join("profiles/work.toml"), "sound = false\ntips = false\n").unwrap();
     let agent_env = zendo::setup::config::AgentEnv { profile: Some("work".into()), ..Default::default() };
-    let mut a = App::new(Config { agent_env, ..std::mem::take(&mut app_with_config(&root, file.clone()).core().cfg) }).unwrap();
+    let mut a = App::new(Config { agent_env, ..config(&root) }).unwrap();
     assert!(!a.attention.sound, "sound = false of the profile");
     a.tips_msg(zendo::core::tips::Msg::Start);
     assert!(!a.tips.open, "tips = false of the profile");

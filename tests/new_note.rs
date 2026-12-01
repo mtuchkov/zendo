@@ -94,7 +94,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         a.tick();
         draw(&mut a, 120, 30);
         a.tick();
-        a.arrange(|app| app.quit = true);
+        a.quit();
         assert!(a.settle_quit());
     }
     let before = std::fs::read_to_string(root.join(&plan)).unwrap();

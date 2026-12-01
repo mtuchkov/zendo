@@ -12,7 +12,7 @@ const A: &str = "docs/notes/2026-11-30-a.md";
 
 /// The panes of the screen left to right, and the area of the theme picker.
 fn screen(a: &mut App) -> (Vec<Focus>, Option<Rect>) {
-    let Base::Rows(rows) = layout(a.core()).base else { panic!("not the rows") };
+    let Base::Rows(rows) = layout(a).base else { panic!("not the rows") };
     let Body::Panes(panes) = rows.body;
     (panes.into_iter().map(|(pane, _)| pane).collect(), rows.themes)
 }
@@ -70,7 +70,7 @@ async fn the_theme_picker_is_a_side_panel() {
     a.settle();
     let (panes, themes) = screen(&mut a);
     assert_eq!(panes, [Focus::Note], "the chat gives its place");
-    let (note, themes) = (layout(a.core()).note_area().expect("the note"), themes.expect("the picker"));
+    let (note, themes) = (layout(&a).note_area().expect("the note"), themes.expect("the picker"));
     assert!(themes.x >= note.x + note.width, "the picker on the right of the note");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
