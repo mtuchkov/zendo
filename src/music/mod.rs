@@ -167,14 +167,12 @@ pub struct Music {
     open: bool,
     /// The chimes that the model asked for.
     chimes: u32,
-    /// What the next step of the model asks of the player.
-    asks: Vec<Ask>,
 }
 
 impl Default for Music {
     fn default() -> Self {
         // No config file: `App::new` names it (`Config::user_config`). Not started: no output.
-        Music { on: true, asked: true, ask_pending: false, asking: false, focused: true, config: PathBuf::new(), open: false, chimes: 0, asks: Vec::new() }
+        Music { on: true, asked: true, ask_pending: false, asking: false, focused: true, config: PathBuf::new(), open: false, chimes: 0 }
     }
 }
 
@@ -185,11 +183,12 @@ impl Music {
     }
 
     /// Ask for `output`; the music plays if the user wants it. The output of the system opens
-    /// later: the runtime tells when it plays. The output of a test plays at once.
-    pub fn start(&mut self, output: Output) {
+    /// later: the runtime tells when it plays. The output of a test plays at once. What the
+    /// player has to do goes into `asks`, here and in the other changes.
+    pub fn start(&mut self, output: Output, asks: &mut Vec<Ask>) {
         self.open = output == Output::Test;
-        self.asks.push(Ask::Start(output));
-        self.sync();
+        asks.push(Ask::Start(output));
+        self.sync(asks);
     }
 
     /// The runtime told that the output plays, or that it died (LOFI-3).
@@ -211,24 +210,24 @@ impl Music {
     }
 
     /// Turn the music on or off (LOFI-8).
-    pub fn set(&mut self, on: bool) {
+    pub fn set(&mut self, on: bool, asks: &mut Vec<Ask>) {
         self.on = on;
-        self.sync();
+        self.sync(asks);
     }
 
     /// The terminal got or lost the focus (LOFI-15).
-    pub fn focus(&mut self, focused: bool) {
+    pub fn focus(&mut self, focused: bool, asks: &mut Vec<Ask>) {
         self.focused = focused;
-        self.sync();
+        self.sync(asks);
     }
 
     /// A chime in the music, if the music sounds; false otherwise, so the system sound rings
     /// (LOFI-13).
-    pub fn chime(&mut self) -> bool {
+    pub fn chime(&mut self, asks: &mut Vec<Ask>) -> bool {
         let sounds = self.sounds();
         if sounds {
             self.chimes += 1;
-            self.asks.push(Ask::Chime);
+            asks.push(Ask::Chime);
         }
         sounds
     }
@@ -243,13 +242,8 @@ impl Music {
         self.open = false;
     }
 
-    fn sync(&mut self) {
-        self.asks.push(Ask::Play(self.on && self.focused));
-    }
-
-    /// What the model asked of the player since the last call.
-    pub fn take_asks(&mut self) -> Vec<Ask> {
-        std::mem::take(&mut self.asks)
+    fn sync(&self, asks: &mut Vec<Ask>) {
+        asks.push(Ask::Play(self.on && self.focused));
     }
 }
 

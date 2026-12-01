@@ -15,9 +15,10 @@ fn the_config_sets_the_music() {
 #[test]
 fn no_output_means_not_available() {
     let mut m = Music::default();
-    m.start(Output::Missing);
+    let mut asks = Vec::new();
+    m.start(Output::Missing, &mut asks);
     assert_eq!(m.state(), State::Unavailable);
-    m.set(true);
+    m.set(true, &mut asks);
     assert!(!m.sounds());
 }
 
@@ -25,12 +26,13 @@ fn no_output_means_not_available() {
 #[test]
 fn the_music_follows_the_setting_and_the_focus() {
     let mut m = Music::default();
-    m.start(Output::Test);
+    let mut asks = Vec::new();
+    m.start(Output::Test, &mut asks);
     assert_eq!((m.state(), m.sounds()), (State::Plays, true));
-    m.focus(false);
+    m.focus(false, &mut asks);
     assert_eq!((m.state(), m.sounds()), (State::Plays, false));
-    m.focus(true);
-    m.set(false);
+    m.focus(true, &mut asks);
+    m.set(false, &mut asks);
     assert_eq!((m.state(), m.sounds()), (State::Stopped, false));
 }
 
@@ -38,10 +40,11 @@ fn the_music_follows_the_setting_and_the_focus() {
 #[test]
 fn a_chime_goes_to_the_music_only_while_it_sounds() {
     let mut m = Music::default();
-    m.start(Output::Test);
-    assert!(m.chime());
-    m.set(false);
-    assert!(!m.chime());
+    let mut asks = Vec::new();
+    m.start(Output::Test, &mut asks);
+    assert!(m.chime(&mut asks));
+    m.set(false, &mut asks);
+    assert!(!m.chime(&mut asks));
     assert_eq!(m.chimes(), 1);
 }
 
@@ -49,11 +52,12 @@ fn a_chime_goes_to_the_music_only_while_it_sounds() {
 #[test]
 fn the_synth_follows_the_control() {
     let mut m = Music::default();
-    m.start(Output::Test);
-    m.chime();
+    let mut asks = Vec::new();
+    m.start(Output::Test, &mut asks);
+    m.chime(&mut asks);
     // The runtime gives what the model asked to the player.
     let mut player = Player::default();
-    m.take_asks().into_iter().for_each(|ask| player.ask(ask));
+    asks.into_iter().for_each(|ask| player.ask(ask));
     assert_eq!(player.news(), Some(true), "the output of a test plays");
     assert!(player.control().playing());
     let mut s = synth::Synth::new(8000, 1);

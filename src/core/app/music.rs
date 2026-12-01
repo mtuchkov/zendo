@@ -18,6 +18,7 @@ pub fn music_msg(app: &mut App, cmds: &mut Commands, msg: MusicMsg) {
                 let setting = Setting::Music { on, word };
                 cmds.push(Cmd::SetConfig { config: app.music.config.clone(), setting });
             }
+            MusicOut::Ask(ask) => cmds.music.push(Cmd::Music(ask)),
         }
     }
 }

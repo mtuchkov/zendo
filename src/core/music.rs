@@ -1,7 +1,7 @@
 //! The lofi music as a component (COMP-1, COMP-4; docs/zendo/lofi.md). Its model is
 //! `crate::music::Music`; its messages come from the parent, which knows the keys, the clicks and
 //! the runtime, and it tells the parent what to say and what to save (COMP-3).
-use crate::music::{Music, Output, State};
+use crate::music::{Ask, Music, Output, State};
 
 /// A message of the music.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,29 +29,39 @@ pub enum Out {
     Save { on: bool, word: String },
     /// The music does not sound: the call needs the bell (LOFI-13).
     Ring,
+    /// What the player of the runtime has to do.
+    Ask(Ask),
 }
 
 impl Music {
+    /// The music after the message: what it tells, and then what the player has to do.
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+        let mut asks = Vec::new();
+        let mut out = self.said(msg, &mut asks);
+        out.extend(asks.into_iter().map(Out::Ask));
+        out
+    }
+
+    fn said(&mut self, msg: Msg, asks: &mut Vec<Ask>) -> Vec<Out> {
         match msg {
             // Without the setting in the config, the question waits for the output (LOFI-12).
             Msg::Start(output) => {
-                self.start(output);
+                self.start(output, asks);
                 self.ask_pending = !self.asked;
             }
             Msg::Output(open) => self.output(open),
             // Without an audio output, say so (LOFI-3).
             Msg::Toggle if self.state() == State::Unavailable => return vec![Out::Flash("music: no audio output".into())],
             Msg::Toggle => {
-                self.set(!self.on);
+                self.set(!self.on, asks);
                 return vec![self.save(if self.on { "music on" } else { "music off" })];
             }
-            Msg::Call if self.chime() => {}
+            Msg::Call if self.chime(asks) => {}
             Msg::Call => return vec![Out::Ring],
-            Msg::Focus(focused) => self.focus(focused),
+            Msg::Focus(focused) => self.focus(focused, asks),
             Msg::Answer(keep) => {
                 (self.asking, self.asked) = (false, true);
-                self.set(keep);
+                self.set(keep, asks);
                 return vec![self.save(if keep { "music on at each start" } else { "music off; alt-m or [music] plays it" })];
             }
         }
