@@ -58,3 +58,42 @@ fn the_exit_waits_for_the_writes() {
     executor.finish();
     assert_eq!([text(answers.try_recv().ok()), text(answers.try_recv().ok())], ["150", "0"]);
 }
+
+/// The next look at the disk among the results, within `wait`.
+async fn next_look(answers: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, wait: Duration) -> Option<crate::docs::disk::Seen> {
+    let end = tokio::time::Instant::now() + wait;
+    loop {
+        match tokio::time::timeout_at(end, answers.recv()).await {
+            Ok(Some(Msg::DiskSeen(seen))) => return Some(*seen),
+            Ok(Some(_)) => {}
+            _ => return None,
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence() {
+    // SUB-3, TICKET-1: the source of the disk looks first; then a note comes, and a look that the
+    // core asked for tells two notes. The note goes: the source tells it, because it compares the
+    // disk with the last fact that the core got, also from a look of the core.
+    let root = std::env::temp_dir().join(format!("zendo-executor-looks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
+    let look = crate::docs::disk::Look { root: root.clone(), notes: root.join("docs"), number: 1, ..Default::default() };
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start(Context::new(root.clone()), results);
+    executor.subscribe(&[crate::app::Sub::Disk(look.clone())]);
+    let first = next_look(&mut answers, Duration::from_secs(3)).await.expect("the first look of the source");
+    assert_eq!(first.notes.0, 1);
+    std::fs::write(root.join("docs/b.md"), "# B\n").unwrap();
+    executor.run(Cmd::LookAtDisk(look));
+    let by_core = next_look(&mut answers, Duration::from_secs(3)).await.expect("the look of the core");
+    assert_eq!(by_core.notes.0, 2);
+    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    let told = next_look(&mut answers, Duration::from_millis(2500)).await;
+    executor.subscribe(&[]);
+    executor.finish();
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(told.map(|seen| seen.notes.0), Some(1), "the source tells that the note is gone");
+}

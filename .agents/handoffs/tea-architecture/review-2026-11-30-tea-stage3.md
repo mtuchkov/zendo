@@ -27,11 +27,12 @@ notes sync, `src/tea_demo`.
 
 | ID   | Severity | Location | Finding | Requirement | Outcome |
 | ---- | -------- | -------- | ------- | ----------- | ------- |
-| S3-1 | medium | `src/app/wake.rs:66` | The end of the hint of the tree view was in no wake and no frame wait: the hint stayed until another message came. | FILES-74, VIEW-9 | |
+| S3-1 | medium | `src/app/wake.rs:66` | The end of the hint of the tree view was in no wake and no frame wait: the hint stayed until another message came. | FILES-74, VIEW-9 | fixed |
 | S3-2 | low | `src/tui/mod.rs:119` | The loop still asks its services for news each 250 ms, also with no terminal. | ASYNC-1, ASYNC-3 | skipped |
-| S3-3 | low | `src/tui/mod.rs:154` | Each frame of an animation called `update` with `Msg::Drawn`. | VIEW-10 | |
-| S3-4 | low | `src/app/files.rs:181` | A look of the core for new paths had the number of the subscription: a change after it could stay unseen by the source of the disk. | SUB-3, TICKET-1 | |
-| S3-5 | low | `src/session/pty.rs:264` | A terminal that does not show woke the loop on each output. | SUB-2 | |
+| S3-3 | low | `src/tui/mod.rs:154` | Each frame of an animation called `update` with `Msg::Drawn`. | VIEW-10 | fixed |
+| S3-4 | low | `src/app/files.rs:181` | A look of the core for new paths had the number of the subscription: a change after it could stay unseen by the source of the disk. | SUB-3, TICKET-1 | fixed |
+| S3-5 | low | `src/session/pty.rs:264` | A terminal that does not show woke the loop on each output. | SUB-2 | fixed |
+| S3-6 | low | `src/runtime/sources.rs:111` | Found in the re-check of S3-4: when the source looks with the new number before the late look of the core, a change after both stays unseen. | SUB-3, TICKET-1 | |
 
 ### S3-1: the hint of the tree view has no end
 
@@ -58,6 +59,11 @@ carries, so the next look of the source is new to it.
 Suggested fix: the reader thread of a terminal wakes the loop only while the model watches its
 screen.
 
+### S3-6: a late look of the core hides a change from the source
+
+Suggested fix: the looks of the core and of the source make one sequence of facts, and the source
+compares the disk with the last fact of that sequence.
+
 ## Fixes
 
 - S3-1: `Files::view_hint_ends_at` is in `App::next_wake`. Test:
@@ -67,6 +73,9 @@ screen.
   check of `tests/responsiveness.rs` names the new file.
 - S3-4: `look_for_new_paths` takes `next_look()`. Test:
   `tests/core_messages.rs::a_look_of_the_core_does_not_hide_a_change_from_the_source`.
+- S3-6: `Sources::look_now` does a look of the core; `Executor::run` gives `Cmd::LookAtDisk` to
+  it. The source and the looks of the core store the last fact in one `Told` and send it under its
+  lock. Test: `runtime::executor::tests::a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence`.
 - S3-5: each `Cli` has a `watched` flag that the reader thread reads; `Sessions::watch` sets it.
   Test: `session::tests::only_a_watched_terminal_wakes_the_loop`.
 
@@ -74,7 +83,12 @@ screen.
 
 | Finding | Fix | Critic | Verdict | Note |
 | ------- | --- | ------ | ------- | ---- |
-| S3-1, S3-3, S3-4, S3-5 | the commit "close the findings of the stage 3 review" | | | waits for the critic |
+| S3-1 | 403af64 | the critic of the review | accepted | its core test and its test of the program pass; the loop log ends the hint with one timer message and no wake after it |
+| S3-3 | 403af64 | the critic of the review | accepted | 16 frames of an animation give 0 `update`; each draw after messages still gives `Msg::Drawn` |
+| S3-4 | 403af64 | the critic of the review | accepted | the reported case passes; the re-check found S3-6 |
+| S3-5 | 403af64 | the critic of the review | accepted | a hidden shell with 100 lines a second gives 0 wakes; a terminal that shows again shows its output |
+| S3-2 skip | - | the critic of the review | accepted | the core still gets news only when it changes; the plan names task 8.5 |
+| S3-6 | the commit "make one sequence of the facts of the disk" | | | waits for the critic |
 
 ## Checks run
 

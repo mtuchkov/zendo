@@ -48,6 +48,11 @@ impl Executor {
     /// Starts one command and returns at once (COMMAND-6).
     pub fn run(&self, command: Cmd) {
         let Some(command) = self.services.borrow_mut().take(command) else { return };
+        // A look of the core is in the sequence of the facts of the source of the disk (SUB-3).
+        let command = match command {
+            Cmd::LookAtDisk(look) => return self.sources.borrow().look_now(look),
+            other => other,
+        };
         if command.in_order() {
             if let Some(ordered) = &self.ordered {
                 let _ = ordered.send(command);

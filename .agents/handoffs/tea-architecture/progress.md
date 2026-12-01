@@ -674,3 +674,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (`Cli.watched`, set by `Sessions::watch`; the reader wakes the loop only while watched). S3-2
   (the 250 ms poll of the services) is skipped to stage 8. The fixes wait for the critic.
   `src/session/shells.rs` took `agent_env_for_shell` and `for_terminal` from `pty.rs` (size).
+- 2026-11-30 Re-check of the stage 3 fixes: S3-1, S3-3, S3-4, S3-5 accepted; the skip of S3-2
+  accepted (plan task 8.5 now names it, and 3.5 no longer says that the 250 ms poll is gone).
+  New S3-6: a look of the core that ran after a look of the source with the same number hid a
+  later change. Fix: `Sources::look_now` (the executor gives `Cmd::LookAtDisk` to it); the source
+  and the looks of the core share `Told` and send under its lock. Test
+  `a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence`. Waits for the critic.

@@ -155,8 +155,10 @@ One task for each class of IO in `map-io.md`. In each: the handler pushes a `Cmd
   drafts, the holds, the quit prompt, the recaps, the names.
 - [x] 3.4 Animations: the model keeps the start time, the view tells the time of the next frame,
   the runtime draws with no message (VIEW-8 to VIEW-10).
-- [x] 3.5 `tick` and the 250 ms and 100 ms intervals are gone. Tests:
+- [x] 3.5 `tick` and the 100 ms interval are gone. Tests:
   `nothing_runs_while_nothing_changes` (SUB-3), `keys_change_the_screen_while_a_terminal_floods`.
+  The 250 ms poll of the services (`POLL` in `src/tui/mod.rs`) is left: task 8.5 (S3-2 of the
+  stage 3 review).
 
 ## Stage 4: layout, the pure view, the hit map (LAYOUT, MOUSE, VIEW-1 to VIEW-7, VIEW-12)
 
@@ -215,4 +217,8 @@ One task for each class of IO in `map-io.md`. In each: the handler pushes a `Cmd
 - [ ] 8.3 The specifications of the internals get the status `implemented`; `tests/traceability`
   passes with no new gap; `tests/core-baseline.toml` is gone; the milestone has its completion
   record; ADR 0009, 0017, 0024, 0026 get a note where ADR 0028 changes them.
-- [ ] 8.4 A review of the whole branch by a critic with a new context; then one commit on `main`.
+- [ ] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
+  review): the end of a program, the hook state and the messages of Claude Code, the busy state of
+  a shell, the music output, the telemetry flush and the sync label.
+- [ ] 8.4 A review of the whole branch by a critic with a new context, which checks 8.5 too; then
+  one commit on `main`.
