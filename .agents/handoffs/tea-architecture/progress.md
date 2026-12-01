@@ -743,3 +743,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   still gives `Body::Find` (the panes are not laid out under it): S4c makes it a layer
   (LAYOUT-6). No visit counts while the panel is open (`sync_visit`). Tests read
   `a.overlays.has(Overlay::Find)`.
+- 2026-11-30 `docs/zendo/panes/side-panels.md` approved by the user (revision 4, SIDE-1 to
+  SIDE-11): the class of the screen comes from the width of the terminal window (narrow under 120
+  columns, ultrawide from 180); narrow shows the side panel that opened last, standard the last of
+  each side, ultrawide all, the file tree and the chat next to the note; the widths of the user
+  can only lower the number; the chat and a terminal share one side panel. `panes.md` revision 7
+  retires PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21. The plan gets slice S14, after S9.

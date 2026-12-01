@@ -1,11 +1,12 @@
 ---
-status: "draft"
+status: "approved"
 revision: "4"
+approved: "2026-11-30"
 date: "2026-11-30"
 parent: "panes.md"
 prev: "key-hints.md"
 level: "the side panels beside the note, and the width of the terminal window that decides how many of them show"
-note: "From the decisions of the user of 2026-11-30. Revision 3: the width of the terminal window decides the class, the file tree and the chat stand next to the note, the classes replace the layout presets, the chat and a terminal share one side panel, and the widths that the user gave the panels can only lower the number of side panels that show. The requirement IDs are proposals until the user reviews this document."
+note: "From the decisions of the user of 2026-11-30, approved by the user on 2026-11-30. Revision 4: the widths that the user gave the panels can only lower the number of side panels that show. On approval, PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21 of panes.md retire."
 ---
 
 # Side panels and the width of the screen
@@ -48,8 +49,8 @@ The widths that the user gave the panels (PANES-12) can make the screen show few
 than its class, never more (User, 2026-11-30).
 
 The classes replace the two layout presets, wide screen and standard (PANES-4 to PANES-9), and the
-hiding of panes from the edges (PANES-1, PANES-2, PANES-21). Those requirements retire when the
-user approves this document (User, 2026-11-30).
+hiding of panes from the edges (PANES-1, PANES-2, PANES-21). Those requirements are retired (User,
+2026-11-30).
 
 ## Architecturally significant requirements
 

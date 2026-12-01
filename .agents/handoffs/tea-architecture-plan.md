@@ -192,9 +192,14 @@ Planned 2026-11-30 from the code at `0b56fd4`. Decisions of the user, 2026-11-30
   float.
 - The theme picker is a side panel, not an overlay: "one side panel is shown at a time, if the
   screen is not ultrawide. ultrawide mode (new undefined category atm) needs a new subspec."
-  The rule of one side panel and the ultrawide mode wait for that specification: the draft is
-  `docs/zendo/panes/side-panels.md` (SIDE-1 to SIDE-8, revision 2 with the sides and the narrow screen; four open points for the user); stage 5
-  keeps the layout of the panes as it is.
+  `docs/zendo/panes/side-panels.md` (SIDE-1 to SIDE-11, approved 2026-11-30, revision 4) is that
+  specification: the width of the terminal window gives the class of the screen (narrow under 120
+  columns, ultrawide from 180, standard between); a narrow screen shows the side panel that opened
+  last, a standard one the last of each side, an ultrawide one all, with the file tree and the chat
+  next to the note; the widths of the user can only lower the number; the chat and a terminal
+  share one side panel. It retires the layout presets and the hiding of panes (PANES-1, PANES-2,
+  PANES-4 to PANES-9, PANES-21). Slice S14 builds it; this changes what the user sees (a minor
+  version): `w` and the wide/standard choice go.
 
 The component tree: the root holds the one active panel, the overlay stack, the pointer, the
 screen size, the keymap and the build of the saved state. Two groups bring the root down from
@@ -235,6 +240,15 @@ Slices, each one or a few commits with the suite green:
 - [ ] S12 The root as free functions; `App.out`, `take_out`, `App::default()` and
   `impl Default for At` go; `Driver` drops `DerefMut`; `app_methods` 0. Tests
   `a_component_names_no_neighbor`, `only_update_changes_the_model`.
+- [ ] S14 The side panels (SIDE-1 to SIDE-11), after S9 (the theme becomes a leaf component) and
+  before S13: the model keeps the open side panels in the order of their opening; `layout` takes
+  the class of the screen from the width and picks the shown panels (SIDE-2 to SIDE-5, SIDE-10,
+  SIDE-11); the theme picker leaves `Mode` and becomes a side panel on the right (`Body::Theme`
+  goes); `hide_to_fit`, `state.wide()`, the layout key `w` and its keymap action go, with the tests
+  of PANES-1, PANES-2, PANES-21 (`panes_hide_from_the_right_then_the_left_by_turns`,
+  `the_pane_in_focus_stays`, `the_delta_closes_the_tree_when_it_does_not_fit`). Tests: the four
+  acceptance tests of `side-panels.md`, and one for SIDE-10 and SIDE-11. Then `side-panels.md`
+  gets `implemented`.
 - [ ] S13 The aliases go (`zendo::app::` becomes `zendo::core::app::` in the tests); the critic
   review of the stage.
 
