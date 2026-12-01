@@ -32,6 +32,28 @@ pub enum Msg {
     Work(crate::app::WorkMsg),
     Writes(crate::app::WritesMsg),
     Logs(crate::app::LogsMsg),
+    /// A key or a paste in the one-line field `at` (TEXT-1, TEXT-3).
+    Field { at: FieldAt, msg: FieldMsg },
+}
+
+/// The one-line fields of the docs group.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldAt {
+    /// The query of the find panel.
+    Find,
+    /// The name filter of the tree.
+    Filter,
+    /// The name or the folder of a question about a file.
+    Prompt,
+}
+
+/// What goes into a one-line field.
+#[derive(Clone, Debug)]
+pub enum FieldMsg {
+    /// A key, with its action of `[textbox]`, or none for typing.
+    Key { act: Option<&'static str>, key: ratatui::crossterm::event::KeyEvent },
+    /// A paste from the terminal.
+    Paste(String),
 }
 
 /// What the docs group tells the root.
@@ -47,6 +69,8 @@ pub enum Out {
     Writes(crate::app::WritesOut),
     /// The undo history changed: the history file is written again.
     Logs,
+    /// What a key did in a field.
+    Typed(crate::text::field::Typed),
 }
 
 impl Docs {
@@ -62,6 +86,21 @@ impl Docs {
             Msg::Files(msg) => self.files.update(msg).into_iter().map(Out::Files).collect(),
             Msg::Writes(msg) => self.writes.update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => crate::app::logs_update(&mut self.logs, msg).then_some(Out::Logs).into_iter().collect(),
+            Msg::Field { at, msg } => {
+                let field = match at {
+                    FieldAt::Find => Some(&mut self.files.find_mut().query),
+                    FieldAt::Filter => self.files.filter_field(),
+                    FieldAt::Prompt => self.files.prompt_field(),
+                };
+                let typed = field.map(|f| match msg {
+                    FieldMsg::Key { act, key } => f.key(act, &key),
+                    FieldMsg::Paste(text) => {
+                        f.paste(&text);
+                        crate::text::field::Typed::Changed
+                    }
+                });
+                typed.map(Out::Typed).into_iter().collect()
+            }
             Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
             Msg::Tree(msg) => self.files.tree_update(msg).into_iter().map(Out::Tree).collect(),
             Msg::Find(msg) => self.files.find_mut().update(msg).into_iter().map(Out::Find).collect(),

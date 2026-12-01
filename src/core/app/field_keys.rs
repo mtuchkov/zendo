@@ -1,16 +1,16 @@
 //! The keys of every one-line text field: find, search, the tree filter, a file name. The field
 //! does the text; the app does the clipboard (TEXT-1, TEXT-2, TEXT-3).
 use super::*;
-use crate::text::field::{Field, Typed};
+use crate::text::field::Typed;
 
 /// The field that a key goes to.
-pub(crate) type FieldOf = fn(&mut App) -> Option<&mut Field>;
+pub(crate) type FieldOf = crate::core::docs::FieldAt;
 
 impl App {
     /// A key in a field: the keys of `[textbox]`, then typing, deleting and the arrows.
     /// `Some(changed)` when the field took the key; `None` when the view of the field does it.
     pub(crate) fn field_key(&mut self, k: &KeyEvent, field: FieldOf) -> Option<bool> {
-        self.field_action(k, field).or_else(|| match field(self)?.key(None, k) {
+        self.field_action(k, field).or_else(|| match field_typed(self, field, None, k)? {
             Typed::Changed => Some(true),
             Typed::Not => None,
             _ => Some(false),
@@ -20,7 +20,7 @@ impl App {
     /// A key of `[textbox]` in a field, with the clipboard. `None` when the key has no action there.
     pub(crate) fn field_action(&mut self, k: &KeyEvent, field: FieldOf) -> Option<bool> {
         let act = self.keys.get::<crate::keys::FieldAct>(k)?.name();
-        let typed = field(self)?.key(Some(act), k);
+        let typed = field_typed(self, field, Some(act), k)?;
         if typed != Typed::Not {
             self.did(crate::keys::Pane::Field, act);
         }
@@ -49,8 +49,8 @@ impl App {
     /// A paste from the terminal into the field that has the keys now; false when no field has
     /// them (TEXT-3).
     pub(crate) fn paste_into_field(&mut self, text: &str) -> bool {
-        let Some(f) = field_now(self) else { return false };
-        f.paste(text);
+        let Some(at) = field_now(self) else { return false };
+        self.docs_msg(crate::core::docs::Msg::Field { at, msg: crate::core::docs::FieldMsg::Paste(text.to_string()) });
         match super::overlays::active(self) {
             super::overlays::Panel::Overlay(Overlay::Find) => self.docs_msg(crate::core::docs::Msg::Find(crate::app::FindMsg::Run)),
             super::overlays::Panel::Overlay(_) => {}
@@ -87,12 +87,18 @@ impl App {
 
 /// The field of the active panel: a file name, the find panel, the tree filter; none for
 /// another overlay on top, such as the float (OVERLAY-5).
-fn field_now(app: &mut App) -> Option<&mut Field> {
+fn field_now(app: &App) -> Option<FieldOf> {
     use super::overlays::Panel;
     match super::overlays::active(app) {
-        Panel::Overlay(Overlay::FilePrompt) => app.docs.files.prompt_field(),
-        Panel::Overlay(Overlay::Find) => Some(&mut app.docs.files.find.query),
-        Panel::Pane(_) if app.docs.files.filtering() && app.key_pane() == crate::keys::Pane::Tree => app.docs.files.filter_field(),
+        Panel::Overlay(Overlay::FilePrompt) => Some(FieldOf::Prompt),
+        Panel::Overlay(Overlay::Find) => Some(FieldOf::Find),
+        Panel::Pane(_) if app.docs.files.filtering() && app.key_pane() == crate::keys::Pane::Tree => Some(FieldOf::Filter),
         _ => None,
     }
+}
+
+/// A key in the field `at`: what it did; none when the field is not there.
+fn field_typed(app: &mut App, at: FieldOf, act: Option<&'static str>, k: &KeyEvent) -> Option<Typed> {
+    let outs = app.docs.update(crate::core::docs::Msg::Field { at, msg: crate::core::docs::FieldMsg::Key { act, key: *k } });
+    outs.into_iter().find_map(|o| if let crate::core::docs::Out::Typed(t) = o { Some(t) } else { None })
 }

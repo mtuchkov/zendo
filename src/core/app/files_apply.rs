@@ -17,8 +17,8 @@ impl App {
                 crate::core::docs::Out::Tree(out) => super::tree::tree_said(self, &out),
                 crate::core::docs::Out::Work(out) => crate::agent::work::work_said(self, out),
                 crate::core::docs::Out::Logs => self.out.push(Cmd::Write { file: Own::Logs, text: self.docs.logs.text() }),
-                // The callers of the writes read them (`writes`).
-                crate::core::docs::Out::Writes(_) => {}
+                // The callers of the writes and of the fields read them (`writes`, `field_key`).
+                crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) => {}
             }
         }
     }
@@ -26,7 +26,7 @@ impl App {
     /// The keys while a question about a file is open.
     pub(crate) fn key_file_prompt(&mut self, k: KeyEvent) {
         // The name or the folder takes the keys of `[textbox]`; the files do the typing (TEXT-1).
-        if self.field_action(&k, |a| a.docs.files.prompt_field()).is_some() {
+        if self.field_action(&k, crate::core::docs::FieldAt::Prompt).is_some() {
             return;
         }
         let act = self.keys.get::<crate::keys::QuestionAct>(&k);

@@ -1279,3 +1279,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 S11: the acceptance test `a_component_runs_alone` (COMP-1, COMP-4) is written
   (files_state_tests.rs: the library alone, the delete and its confirmation by `FilesMsg`);
   components.md says so (a reference-only edit). Both S11 acceptance tests exist now.
+- 2026-12-02 S12 (first item, done early): the one-line fields by messages: `docs::Msg::Field {
+  at: FieldAt { Find, Filter, Prompt }, msg: FieldMsg { Key, Paste } }`, `docs::Out::Typed`;
+  `field_key`/`field_action` take the `FieldAt` and read the `Typed` (`field_typed`); the paste
+  of the terminal goes the same way.
