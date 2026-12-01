@@ -680,3 +680,4 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   later change. Fix: `Sources::look_now` (the executor gives `Cmd::LookAtDisk` to it); the source
   and the looks of the core share `Told` and send under its lock. Test
   `a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence`. Waits for the critic.
+- 2026-11-30 S3-6 accepted by the critic. The stage 3 report is `completed`.

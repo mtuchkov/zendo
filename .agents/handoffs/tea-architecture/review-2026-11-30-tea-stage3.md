@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "completed"
 date: "2026-11-30"
 scope: "branch tea-architecture, stage 3 (subscriptions, deadlines, no tick): 38f9855..bc90ac6 and 2dfe622, at head 29b1601"
 reviewer: "a critic with a new context that did not write the code"
@@ -10,7 +10,8 @@ level: "the findings of one code review, the suggested fixes, and the critic rev
 
 The review covers the subscriptions, the timed changes of the model and the loop without a tick.
 The critic rejected the stage: the hint of the tree view had no end in the real program, the loop
-still polls its services, and three smaller defects; each one is proven by an experiment.
+still polls its services, and three smaller defects; each one is proven by an experiment. Five
+findings are fixed, and the critic accepted each fix; the poll waits for stage 8.
 
 ## Scope
 
@@ -32,7 +33,7 @@ notes sync, `src/tea_demo`.
 | S3-3 | low | `src/tui/mod.rs:154` | Each frame of an animation called `update` with `Msg::Drawn`. | VIEW-10 | fixed |
 | S3-4 | low | `src/app/files.rs:181` | A look of the core for new paths had the number of the subscription: a change after it could stay unseen by the source of the disk. | SUB-3, TICKET-1 | fixed |
 | S3-5 | low | `src/session/pty.rs:264` | A terminal that does not show woke the loop on each output. | SUB-2 | fixed |
-| S3-6 | low | `src/runtime/sources.rs:111` | Found in the re-check of S3-4: when the source looks with the new number before the late look of the core, a change after both stays unseen. | SUB-3, TICKET-1 | |
+| S3-6 | low | `src/runtime/sources.rs:111` | Found in the re-check of S3-4: when the source looks with the new number before the late look of the core, a change after both stays unseen. | SUB-3, TICKET-1 | fixed |
 
 ### S3-1: the hint of the tree view has no end
 
@@ -88,12 +89,12 @@ compares the disk with the last fact of that sequence.
 | S3-4 | 403af64 | the critic of the review | accepted | the reported case passes; the re-check found S3-6 |
 | S3-5 | 403af64 | the critic of the review | accepted | a hidden shell with 100 lines a second gives 0 wakes; a terminal that shows again shows its output |
 | S3-2 skip | - | the critic of the review | accepted | the core still gets news only when it changes; the plan names task 8.5 |
-| S3-6 | the commit "make one sequence of the facts of the disk" | | | waits for the critic |
+| S3-6 | f5a143c | the critic of the review | accepted | its test through the executor fails at 403af64 and passes at f5a143c; a slow look cannot block the loop, which never takes the lock |
 
 ## Checks run
 
 - `cargo clippy --all-targets -- -D warnings`: no warning.
-- `cargo nextest run`: 1,355 tests passed.
+- `cargo nextest run`: 1,356 tests passed at f5a143c; the critic ran 1,357 with its own test.
 
 ## Follow-up
 
