@@ -104,7 +104,7 @@ impl App {
         let rel = self.rel(&path);
         let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref()));
         let rewrite = picked.is_some();
-        self.reader.unselect();
+        self.writer.view_mut().unselect();
         self.open_panel();
         let key = self.key();
         self.writer.start_say(Say { path, line: mark.0, col: mark.1, key, rewrite });
@@ -124,7 +124,7 @@ impl App {
         let (start, end) = match self.read_selection() {
             Some((a, b)) => (to_src(a), to_src(b)),
             None => {
-                let p = to_src(self.reader.cursor());
+                let p = to_src(self.writer.view().cursor());
                 (p, p)
             }
         };

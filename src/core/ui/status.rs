@@ -116,7 +116,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
         return ("CHAT", t.acc, with_next(v));
     }
     match app.mode {
-        Mode::Read if app.reader.anchor().is_some() => ("SELECT", t.acc2, hints(Pane::Read, &[("select_down", "extend"), ("ask", "ask claude"), ("add_to_chat", "add to chat"), ("copy", "copy"), ("back", "cancel")])),
+        Mode::Read if app.writer.view().anchor().is_some() => ("SELECT", t.acc2, hints(Pane::Read, &[("select_down", "extend"), ("ask", "ask claude"), ("add_to_chat", "add to chat"), ("copy", "copy"), ("back", "cancel")])),
         Mode::Read => ("READ", t.acc, read_hints(app, fr)),
         Mode::Write => {
             let mut v = selected(app.writer.editor());

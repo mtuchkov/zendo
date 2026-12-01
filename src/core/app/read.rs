@@ -4,13 +4,15 @@ use super::*;
 impl App {
     /// Move the read cursor by rows; the view follows it, the column stays where it can.
     pub fn move_cursor(&mut self, by: isize) {
-        self.reader.move_rows(&self.shown().text, by);
+        let shown = self.shown();
+        self.writer.view_mut().move_rows(&shown.text, by);
         self.interact(1);
     }
 
     /// Move the read cursor by chars, across rows.
     pub(crate) fn move_col(&mut self, by: isize) {
-        self.reader.move_col(&self.shown().text, by > 0);
+        let shown = self.shown();
+        self.writer.view_mut().move_col(&shown.text, by > 0);
         self.interact(1);
     }
 
@@ -18,17 +20,18 @@ impl App {
         let page = self.view_height().saturating_sub(3).max(1) as isize;
         let Some(act) = act else { return };
         if act.starts_with("select_") {
-            self.reader.select();
+            self.writer.view_mut().select();
         }
-        let before = self.reader.cursor();
+        let before = self.writer.view().cursor();
         self.read_action(act, page);
-        self.reader.soft_stop(&self.shown().text, act, before, self.now.instant);
+        let shown = self.shown();
+        self.writer.view_mut().soft_stop(&shown.text, act, before, self.now.instant);
     }
 
     fn read_action(&mut self, act: &str, page: isize) {
         match act {
             "back" if self.writer.say().is_some() => self.writer.end_say(),
-            "back" if self.reader.anchor().is_some() => self.reader.unselect(),
+            "back" if self.writer.view().anchor().is_some() => self.writer.view_mut().unselect(),
             "back" if self.threads.shown() => self.threads.hide(),
             "back" if self.work.delta_open() => self.work.close_delta(),
             "quit" => self.quit = true,
@@ -64,7 +67,7 @@ impl App {
             "page_up" => self.move_cursor(-page),
             "top" => self.move_cursor(-(isize::MAX / 4)),
             "bottom" => self.move_cursor(isize::MAX / 4),
-            "select" => self.reader.toggle_select(),
+            "select" => self.writer.view_mut().toggle_select(),
             "ask" => self.ask_about_selection(),
             "add_to_chat" => self.add_to_chat(),
             "say" => self.start_say(),
@@ -84,13 +87,14 @@ impl App {
         let i = self.note_index().unwrap_or(0) as isize + d;
         let i = i.clamp(0, self.files.notes().len() as isize - 1) as usize;
         self.files.show_note(i);
-        self.reader.to_start();
+        self.writer.view_mut().to_start();
         self.threads.unpin();
     }
 
     /// The cursor to the start of the next word, or of this or the previous word.
     pub(crate) fn move_word(&mut self, right: bool) {
-        let steps = self.reader.move_word(&self.shown().text, right);
+        let shown = self.shown();
+        let steps = self.writer.view_mut().move_word(&shown.text, right);
         self.interact(steps);
     }
 }

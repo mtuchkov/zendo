@@ -213,13 +213,12 @@ pub struct App {
     pub theme_before: usize,
     pub state: State,
 
-    /// The view of the note: the read cursor, the selection, and the scroll.
     /// The check for a newer zendo, and the upgrade at the quit.
     pub update: Update,
     /// The help of the keys: its pane, the keymap file, the problems of the keymap.
     pub key_help: KeyHelp,
-    pub reader: Reader,
-    /// Write mode: the draft in the editor, the float, the mark of "say it here".
+    /// The note pane and the float: the draft in the editor and its view (the read cursor, the
+    /// selection, the scroll), the float, the mark of "say it here".
     pub writer: Writer,
     /// The loglets of the documents, in `.zendo/db.log.json` (UNDO-4).
     pub logs: crate::setup::logs::Logs,

@@ -122,7 +122,7 @@ impl App {
             return;
         }
         let (doc, read) = (self.doc_key(p), self.mode == Mode::Read);
-        let (scroll, row, col) = (self.reader.scroll(), self.reader.row(), self.reader.col());
+        let (scroll, row, col) = (self.writer.view().scroll(), self.writer.view().row(), self.writer.view().col());
         let last = self.state.session_docs.entry(self.state.session).or_default();
         let new = last.path != doc;
         if new {

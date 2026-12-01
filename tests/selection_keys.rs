@@ -25,7 +25,7 @@ fn writing(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
     draw(&mut a, 120, 30);
     let row = a.shown().text.iter().position(|r| r.starts_with("The first")).unwrap();
     let col = 0;
-    a.reader.place(row, col);
+    a.writer.view_mut().place(row, col);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     assert_eq!(a.mode, Mode::Write);

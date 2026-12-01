@@ -40,17 +40,18 @@ fn the_time_since_the_last_edit_counts_from_the_touch() {
     assert!(w.idle(now) < Duration::from_secs(1));
 }
 
-// ADR 0008, FLOAT-1, FLOAT-17: the float and the screen behind it swap their drafts, and swap back.
+// ADR 0008, FLOAT-1, FLOAT-17: the float is a second editor: while it is open, the writer edits
+// its new note; when it closes, the draft of the note pane is as it was.
 #[test]
-fn two_drafts_swap() {
+fn the_float_is_the_active_editor_while_it_is_open() {
     let mut w = Writer::default();
     w.start_on("behind", "/r/a.md".into());
-    let mut other = Draft::new_note();
-    w.swap_draft(&mut other);
-    assert_eq!((w.editor().text().as_str(), w.path()), (NEW_NOTE, None));
+    w.view_mut().place(0, 3);
+    w.set_float(Float::new(chrono::Local::now()));
+    assert_eq!((w.editor().text().as_str(), w.path(), w.view().cursor()), (NEW_NOTE, None, (0, 0)));
     w.editor_mut().type_str("New");
-    w.swap_draft(&mut other);
-    assert_eq!((w.editor().text().as_str(), w.file()), ("behind", Some(Path::new("/r/a.md"))));
+    assert!(w.take_float().is_some_and(|float| float.draft.editor.text().contains("New")));
+    assert_eq!((w.editor().text().as_str(), w.file(), w.view().cursor()), ("behind", Some(Path::new("/r/a.md")), (0, 3)));
     assert!(w.float().is_none() && w.take_float().is_none());
 }
 

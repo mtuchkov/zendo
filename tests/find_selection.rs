@@ -35,10 +35,10 @@ fn row(a: &App, text: &str) -> usize {
 
 /// Select in read mode from the start of row `from` to the end of row `to`, and press `/`.
 fn select_and_find(a: &mut App, from: usize, to: usize) {
-    a.reader.place(from, 0);
-    a.reader.select();
+    a.writer.view_mut().place(from, 0);
+    a.writer.view_mut().select();
     let end = a.shown().text[to].trim_end().chars().count() - 1;
-    a.reader.place(to, end);
+    a.writer.view_mut().place(to, end);
     key(a, KeyCode::Char('/'));
     // The search in the text runs on the worker (ADR 0017).
     a.settle_find();
@@ -67,7 +67,7 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     );
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        (a.mode, a.reader.row()),
+        (a.mode, a.writer.view().row()),
         (Mode::Read, one),
         "enter opens the file at the match"
     );

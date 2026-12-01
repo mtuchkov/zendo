@@ -762,3 +762,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   comes), because the layout has no clock. Tests `the_layout_gives_a_layer_for_each_overlay_in_
   the_order_of_the_stack`, `an_overlay_does_not_change_the_geometry_under_it` (`screen_tests.rs`),
   `a_modal_layer_covers_the_elements_under_it` (backdrop). `app_methods` 510.
+- 2026-11-30 S6a done: the float is a second editor of the writer. `Writer` keeps the draft and
+  the view (`Reader`) of the note pane, and `Float` its own `draft` and `view`; `Writer::view()`,
+  `view_mut()`, `editor()` and the other methods of the draft address the active one: the float
+  while it is in the writer, else the note pane. `App.reader` is gone (`a.writer.view()` in the
+  tests); `swap_draft` and `swap_view` are gone. `Float::swap` swaps only the mode, the focus, the
+  open document and the pinned thread now (6b). `Writer::moved` follows a moved file in both
+  drafts. Test `the_float_is_the_active_editor_while_it_is_open` (`writer_tests.rs`).

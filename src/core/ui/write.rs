@@ -22,7 +22,7 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let h = col.height as usize;
     // `update` moved the view to the cursor (LAYOUT-3).
     if let Some(row) = fr.over_limit {
-        let y0 = col.y as i64 + row as i64 - app.reader.scroll() as i64;
+        let y0 = col.y as i64 + row as i64 - app.writer.view().scroll() as i64;
         draw_over_limit(f, app, fr, t, area, col, y0.max(col.y as i64) as u16);
     }
     let head_rows: Vec<String> = (0..head.min(HEAD_ROWS).min(r.lines.len())).map(|i| line_at(i).spans.iter().map(|s| s.content.as_ref()).collect()).collect();
@@ -31,7 +31,7 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let rel = app.writer.file().map(|p| app.rel(p)).unwrap_or_default();
     let marks = confusing_rows(app, &rel, &rows, r.lines.len());
     let sel_bg = delta::mix(t.bg, t.acc2, 0.42);
-    let view: Vec<Line> = (app.reader.scroll()..r.lines.len())
+    let view: Vec<Line> = (app.writer.view().scroll()..r.lines.len())
         .take(h)
         .map(|i| (i, line_at(i)))
         .map(|(i, l)| match lit.iter().find(|(row, ..)| *row == i) {
@@ -53,14 +53,14 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
         spec_button_on(f, app, fr, t, col, &date, &head_rows);
     }
     if code {
-        draw_gutter(f, t, gut, &rows, app.reader.scroll(), Some(vrow));
+        draw_gutter(f, t, gut, &rows, app.writer.view().scroll(), Some(vrow));
     }
     if let Some(say) = app.writer.say().filter(|s| app.writer.path() == Some(&s.path)) {
         let row = if say.line == app.writer.editor().row { vrow } else if title == Some(say.line) { 0 } else { head + r.rows.get(say.line).copied().unwrap_or(0) };
         say_arrow(f, app, t, area, col, row);
     }
     if !(app.threads.shown() && app.focus == Focus::Claude) {
-        f.set_cursor_position((col.x + vx.min(wide.width as usize) as u16, col.y + vrow.saturating_sub(app.reader.scroll()) as u16));
+        f.set_cursor_position((col.x + vx.min(wide.width as usize) as u16, col.y + vrow.saturating_sub(app.writer.view().scroll()) as u16));
     }
 }
 

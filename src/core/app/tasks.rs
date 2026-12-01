@@ -6,7 +6,7 @@ use crate::text::markdown::{task_box, toggle_task};
 impl App {
     /// A click at `dx`, `dy` of the note: true when it hit the box of a task and changed it.
     pub(crate) fn click_task(&mut self, dy: usize, dx: usize) -> bool {
-        let at = self.reader.scroll() + dy;
+        let at = self.writer.view().scroll() + dy;
         if self.mode == Mode::Write {
             return self.click_task_in_write(at, dx);
         }

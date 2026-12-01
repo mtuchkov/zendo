@@ -260,18 +260,6 @@ impl Reader {
         self.scroll = self.scroll.min(total.saturating_sub(h));
         self.cursor_y = vrow.saturating_sub(self.scroll);
     }
-
-    /// The float and the screen behind it each have a view: the cursor, the selection, the scroll.
-    pub(crate) fn swap_view(&mut self, other: &mut Reader) {
-        use std::mem::swap;
-        swap(&mut self.scroll, &mut other.scroll);
-        swap(&mut self.row, &mut other.row);
-        swap(&mut self.col, &mut other.col);
-        swap(&mut self.want, &mut other.want);
-        swap(&mut self.anchor, &mut other.anchor);
-        swap(&mut self.cursor_y, &mut other.cursor_y);
-        swap(&mut self.keep_y, &mut other.keep_y);
-    }
 }
 
 #[cfg(test)]

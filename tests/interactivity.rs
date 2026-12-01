@@ -91,7 +91,7 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
     a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
     a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
     assert_eq!(a.files.current().map(|p| p.ends_with("docs/a.md")), Some(true), "the file opened");
-    assert_eq!(a.reader.row(), 4, "at its line");
+    assert_eq!(a.writer.view().row(), 4, "at its line");
     let _ = std::fs::remove_dir_all(&root);
 }
 

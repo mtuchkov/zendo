@@ -104,9 +104,9 @@ async fn esc_saves_the_float_and_restores_the_screen() {
     let mut a = app(&root);
     a.open_file(root.join(DESIGN));
     draw(&mut a, 120, 40);
-    a.reader.to_row(12);
-    a.reader.select_from((10, 0));
-    let scroll = a.reader.scroll();
+    a.writer.view_mut().to_row(12);
+    a.writer.view_mut().select_from((10, 0));
+    let scroll = a.writer.view().scroll();
     alt(&mut a, 'n');
     typ(&mut a, "A line of text.");
     title(&mut a, "Tea");
@@ -120,7 +120,7 @@ async fn esc_saves_the_float_and_restores_the_screen() {
     let text = std::fs::read_to_string(root.join("docs/notes").join(&saved[0])).unwrap();
     assert!(text.starts_with("# Tea\n") && text.contains("A line of text."), "{text}");
     assert_eq!(a.files.current_path(), Some(root.join(DESIGN).as_path()), "the same file");
-    assert_eq!((a.mode, a.focus, a.reader.row(), a.reader.anchor(), a.reader.scroll()), (Mode::Read, Focus::Note, 12, Some((10, 0)), scroll));
+    assert_eq!((a.mode, a.focus, a.writer.view().row(), a.writer.view().anchor(), a.writer.view().scroll()), (Mode::Read, Focus::Note, 12, Some((10, 0)), scroll));
     assert!(a.files.notes().iter().any(|n| n.title == "Tea"), "the new note is in the notes list");
     let _ = std::fs::remove_dir_all(&root);
 }

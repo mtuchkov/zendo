@@ -110,7 +110,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     let h = col.height as usize;
     // `update` kept the cursor in the text and the view on the cursor (LAYOUT-3).
     if let Some(r) = fr.over_limit {
-        let y0 = col.y as i64 + r as i64 - app.reader.scroll() as i64;
+        let y0 = col.y as i64 + r as i64 - app.writer.view().scroll() as i64;
         draw_over_limit(f, app, fr, t, area, col, y0.max(col.y as i64) as u16);
     }
     // The cursor and the selection show only where the keys go.
@@ -118,21 +118,21 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     let marks = confusing_rows(app, &app.rel(&note.path), &fr.read_rows, shown.lines.len());
     let w = col.width as usize;
     // The frame of this draw, not the stored one: the app has none while `ui` draws.
-    let table = if active { app.reader.table(&fr.read_text) } else { None };
+    let table = if active { app.writer.view().table(&fr.read_text) } else { None };
     let view: Vec<Line> = shown
         .lines
         .iter()
         .cloned()
         .enumerate()
-        .skip(app.reader.scroll())
+        .skip(app.writer.view().scroll())
         .take(h)
         .map(|(i, l)| if marks.contains(&i) { tint(l, confusing(t), w) } else { l })
-        .zip(app.reader.scroll()..)
+        .zip(app.writer.view().scroll()..)
         .map(|(l, i)| if active { mark_row(app, fr, t, i, l, w, table.as_ref()) } else { l })
         .collect();
     f.render_widget(Paragraph::new(view), col);
     if code {
-        draw_gutter(f, t, gut, &fr.read_rows, app.reader.scroll(), active.then_some(app.reader.row()));
+        draw_gutter(f, t, gut, &fr.read_rows, app.writer.view().scroll(), active.then_some(app.writer.view().row()));
     }
     if let Some(row) = say_row_read(app, fr, &note) {
         say_arrow(f, app, t, area, col, row);
@@ -140,10 +140,10 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     let head: Vec<String> = fr.read_text.iter().take(HEAD_ROWS).cloned().collect();
     draw_spec_button(f, app, fr, t, col, &note, &head);
     // The block cursor on the current char; the terminal makes it blink.
-    if active && app.reader.row() >= app.reader.scroll() && app.reader.row() < app.reader.scroll() + h {
-        let row = fr.read_text.get(app.reader.row()).cloned().unwrap_or_default();
-        let x: usize = row.chars().take(app.reader.col()).map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)).sum();
-        f.set_cursor_position((col.x + (x as u16).min(col.width.saturating_sub(1)), col.y + (app.reader.row() - app.reader.scroll()) as u16));
+    if active && app.writer.view().row() >= app.writer.view().scroll() && app.writer.view().row() < app.writer.view().scroll() + h {
+        let row = fr.read_text.get(app.writer.view().row()).cloned().unwrap_or_default();
+        let x: usize = row.chars().take(app.writer.view().col()).map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)).sum();
+        f.set_cursor_position((col.x + (x as u16).min(col.width.saturating_sub(1)), col.y + (app.writer.view().row() - app.writer.view().scroll()) as u16));
     }
 }
 
@@ -161,7 +161,7 @@ pub(crate) fn draw_spec_button(f: &mut Frame, app: &App, fr: &mut Cache, t: &The
 /// `[ → spec ]` at the right end of the row of `rows` that starts with `date`, when it fits there.
 pub(crate) fn spec_button_on(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect, date: &str, rows: &[String]) {
     let Some(row) = rows.iter().position(|r| r.starts_with(date)) else { return };
-    let Some(y) = row.checked_sub(app.reader.scroll()).filter(|y| *y < col.height as usize) else { return };
+    let Some(y) = row.checked_sub(app.writer.view().scroll()).filter(|y| *y < col.height as usize) else { return };
     let used = rows[row].trim_end().width();
     let w = crate::app::SPEC_BUTTON.width();
     if used + 2 + w > col.width as usize {
@@ -222,7 +222,7 @@ fn draw_no_notes(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
 
 /// The cursor line and the selection on one row; `table` is the selection in a table (PANES-34).
 fn mark_row(app: &App, fr: &Cache, t: &Theme, i: usize, l: Line<'static>, width: usize, table: Option<&crate::text::boxtable::Range>) -> Line<'static> {
-    let l = if i == app.reader.row() { tint(l, cursor_line(t), width) } else { l };
+    let l = if i == app.writer.view().row() { tint(l, cursor_line(t), width) } else { l };
     if let Some(r) = table {
         return match r.chars(&fr.read_text, i) {
             Some((a, b)) => paint(l, a, b, delta::mix(t.bg, t.acc2, 0.42)),
@@ -250,10 +250,10 @@ fn say_row_read(app: &App, fr: &Cache, note: &Note) -> Option<usize> {
 /// The arrow of "say it here": in the empty space left of the marked row.
 pub(crate) fn say_arrow(f: &mut Frame, app: &App, t: &Theme, area: Rect, col: Rect, row: usize) {
     let h = col.height as usize;
-    if row < app.reader.scroll() || row >= app.reader.scroll() + h || col.x < area.x + 2 {
+    if row < app.writer.view().scroll() || row >= app.writer.view().scroll() + h || col.x < area.x + 2 {
         return;
     }
-    let y = col.y + (row - app.reader.scroll()) as u16;
+    let y = col.y + (row - app.writer.view().scroll()) as u16;
     let arrow = Span::styled("→", Style::new().fg(t.acc).add_modifier(Modifier::BOLD));
     f.render_widget(Paragraph::new(Line::from(arrow)), Rect { x: col.x - 2, y, width: 1, height: 1 });
 }

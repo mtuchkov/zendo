@@ -26,7 +26,7 @@ fn the_keys_of_read_mode_select_in_a_column() {
     draw(&mut a, 120, 30);
     let row = a.shown().text.iter().position(|r| r.contains("keep it")).expect("the table row");
     let col = a.shown().text[row].chars().position(|c| c == 'k').unwrap();
-    a.reader.place(row, col);
+    a.writer.view_mut().place(row, col);
     key(&mut a, KeyCode::Char('v'));
     key(&mut a, KeyCode::Char('j'));
     key(&mut a, KeyCode::Char('j'));
@@ -80,17 +80,17 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     draw(&mut a, 120, 30);
     let row = a.shown().text.iter().position(|r| r.contains("keep it")).expect("the table row");
     let col = a.shown().text[row].chars().position(|c| c == 'N').unwrap();
-    a.reader.place(row, col);
+    a.writer.view_mut().place(row, col);
     key(&mut a, KeyCode::Char('v'));
     for _ in 0..12 {
         key(&mut a, KeyCode::Char('l'));
     }
-    let one = a.reader.table(&a.shown().text).expect("a selection in the table").cols;
-    let row = a.shown().text[a.reader.row()].clone();
-    assert_eq!(row.chars().nth(a.reader.col() + 1), Some('│'), "the cursor stops before the line: {row}");
+    let one = a.writer.view().table(&a.shown().text).expect("a selection in the table").cols;
+    let row = a.shown().text[a.writer.view().row()].clone();
+    assert_eq!(row.chars().nth(a.writer.view().col() + 1), Some('│'), "the cursor stops before the line: {row}");
     std::thread::sleep(std::time::Duration::from_millis(150));
     key(&mut a, KeyCode::Char('l'));
-    let two = a.reader.table(&a.shown().text).expect("a selection in the table").cols;
+    let two = a.writer.view().table(&a.shown().text).expect("a selection in the table").cols;
     assert!(two.unwrap().1 > one.unwrap().1, "the next column: {one:?} {two:?}");
     let _ = std::fs::remove_dir_all(&root);
 }

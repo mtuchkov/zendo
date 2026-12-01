@@ -185,7 +185,7 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
     a.open_file(root.join(A));
     draw(&mut a, 140, 30);
     let at = a.shown().text.iter().position(|r| r.contains("one")).unwrap();
-    a.reader.to_row(at);
+    a.writer.view_mut().to_row(at);
     a.on_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::ALT));
     assert_eq!(a.composer().input().text(), "⟦write here :3⟧ ");
     key(&mut a, KeyCode::Enter);
@@ -415,7 +415,7 @@ async fn marks_in_a_pasted_or_added_text_are_escaped() {
     a.focus = Focus::Note;
     draw(&mut a, 120, 30);
     let at = a.shown().text.iter().position(|r| r.starts_with("The ")).unwrap();
-    a.reader.to_row(at);
+    a.writer.view_mut().to_row(at);
     a.on_key(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::ALT));
     let chip = a.composer().chips().last().cloned().expect("a chip of the line");
     assert!(chip.context.as_deref().is_some_and(|c| c.contains("> The \\⟦y\\⟧ mark")), "{chip:?}");

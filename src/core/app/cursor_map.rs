@@ -56,7 +56,7 @@ impl App {
         let src: Vec<String> = self.writer.editor().lines.clone();
         let src: Vec<&str> = src.iter().map(String::as_str).collect();
         let shown = self.shown();
-        let (line, col) = shown_to_source(&shown.text, &shown.rows, &src, self.reader.cursor());
+        let (line, col) = shown_to_source(&shown.text, &shown.rows, &src, self.writer.view().cursor());
         let e = self.writer.editor_mut();
         e.row = line.min(e.lines.len().saturating_sub(1));
         e.col = col.min(e.lines[e.row].chars().count());
@@ -68,7 +68,7 @@ impl App {
         let shown = self.shown();
         let src: Vec<&str> = note.body.lines().collect();
         let (row, col) = source_to_shown(&shown.text, &shown.rows, &src, (self.writer.editor_mut().row, self.writer.editor_mut().col));
-        self.reader.place(row, col);
+        self.writer.view_mut().place(row, col);
     }
 }
 

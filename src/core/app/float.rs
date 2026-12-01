@@ -1,6 +1,7 @@
-//! The new note in a float (FLOAT-1 to FLOAT-15). While the float is open, the app has the state
-//! of write mode on the new note, so every key of write mode works as in the note pane; the state
-//! of the screen behind waits in the float and comes back when the float closes.
+//! The new note in a float (FLOAT-1 to FLOAT-15): a second editor, with a draft and a view of its
+//! own, that the writer makes active while the float is open, so every key of write mode works as
+//! in the note pane. The mode, the focus and the document of the screen behind still wait in the
+//! float and come back when the float closes.
 use super::*;
 use crate::keys::Pane;
 
@@ -12,19 +13,20 @@ pub struct Float {
     pub rect: Rect,
     /// The title of the note: asked, and the one of the agent (FLOAT-18, FLOAT-19).
     pub title: crate::agent::work::Titling,
+    /// The text of the new note, and its view.
+    pub(super) draft: Draft,
+    pub(super) view: Reader,
     behind: Behind,
 }
 
 /// The state of the app that the float takes for itself, and gives back.
 struct Behind {
-    draft: Draft,
     mode: Mode,
     focus: Focus,
     current: Option<PathBuf>,
     /// The mark of that document: it shows as it is in each session (SPEC-11).
     as_is: Option<PathBuf>,
     pinned: Option<String>,
-    view: Reader,
 }
 
 macro_rules! swap_fields {
@@ -32,29 +34,26 @@ macro_rules! swap_fields {
 }
 
 impl Behind {
-    /// Write mode on an empty note, without a title line (FLOAT-17).
+    /// Write mode on a note with no file.
     fn new_note() -> Self {
-        Self {
-            draft: Draft::new_note(),
-            mode: Mode::Write,
-            focus: Focus::Note,
-            current: None,
-            as_is: None,
-            pinned: None,
-            view: Reader::default(),
-        }
+        Self { mode: Mode::Write, focus: Focus::Note, current: None, as_is: None, pinned: None }
     }
 }
 
 impl Float {
+    /// A float with a new note, opened at `opened`: an empty title line, the cursor on the first
+    /// line of the body (FLOAT-17).
+    pub(crate) fn new(opened: chrono::DateTime<Local>) -> Self {
+        let (draft, view) = (Draft::new_note(), Reader::default());
+        Self { opened, rect: Rect::default(), title: Default::default(), draft, view, behind: Behind::new_note() }
+    }
+
     /// Give the app the other state: the float's or the screen's behind it.
     pub fn swap(&mut self, app: &mut App) {
         let b = &mut self.behind;
         swap_fields!(app, b, mode, focus);
-        app.writer.swap_draft(&mut b.draft);
         app.files.swap_current(&mut b.current, &mut b.as_is);
         app.threads.swap_pinned(&mut b.pinned);
-        app.reader.swap_view(&mut b.view);
     }
 }
 
@@ -68,7 +67,7 @@ impl App {
         if self.mode == Mode::Write {
             self.save();
         }
-        let mut fl = Float { opened: self.now.local, rect: Rect::default(), title: Default::default(), behind: Behind::new_note() };
+        let mut fl = Float::new(self.now.local);
         fl.swap(self);
         self.writer.set_float(fl);
     }

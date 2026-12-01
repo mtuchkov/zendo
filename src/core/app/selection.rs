@@ -5,16 +5,16 @@ use crate::docs::search::NEW_LINE;
 impl App {
     /// The selection in read mode, start before end, both ends in it: ((row, col), (row, col)).
     pub fn read_selection(&self) -> Option<((usize, usize), (usize, usize))> {
-        self.reader.selection()
+        self.writer.view().selection()
     }
 
     /// The selected rows; without a selection, the paragraph under the cursor.
     pub fn selection_rows(&self) -> (usize, usize) {
-        self.reader.selection_rows(&self.shown().text)
+        self.writer.view().selection_rows(&self.shown().text)
     }
 
     pub(crate) fn selection_text(&self) -> String {
-        self.reader.selection_text(&self.shown().text)
+        self.writer.view().selection_text(&self.shown().text)
     }
 
     /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
@@ -22,7 +22,7 @@ impl App {
     pub(crate) fn find_seed(&self) -> String {
         let text = match self.mode {
             Mode::Write => self.writer.editor().selected_text().unwrap_or_default(),
-            Mode::Read if self.reader.table(&self.shown().text).is_some() => self.selection_text(),
+            Mode::Read if self.writer.view().table(&self.shown().text).is_some() => self.selection_text(),
             Mode::Read => self.read_seed(),
             _ => String::new(),
         };
@@ -31,7 +31,7 @@ impl App {
 
     /// The selected rows of read mode: a new line before a row that starts a source line.
     fn read_seed(&self) -> String {
-        let Some((r1, parts)) = self.reader.selected_rows(&self.shown().text) else { return String::new() };
+        let Some((r1, parts)) = self.writer.view().selected_rows(&self.shown().text) else { return String::new() };
         let starts: std::collections::HashSet<usize> = self.shown().rows.iter().copied().collect();
         let sep = |r: usize| if starts.contains(&r) { "\n" } else { " " };
         parts.iter().enumerate().fold(String::new(), |s, (i, p)| if i == 0 { p.clone() } else { s + sep(r1 + i) + p })
@@ -121,7 +121,7 @@ impl App {
         let rel = |a: &Self, p: Option<&std::path::PathBuf>| p.map(|p| a.rel(p)).unwrap_or_default();
         let ctx = match s.region {
             Region::Note if self.mode == Mode::Read => {
-                let row = |y: u16| self.reader.scroll() + y.saturating_sub(s.rect.y) as usize;
+                let row = |y: u16| self.writer.view().scroll() + y.saturating_sub(s.rect.y) as usize;
                 self.read_context(&text, row(s.anchor.1.min(s.head.1)), row(s.anchor.1.max(s.head.1)))
             }
             Region::Note => format!("Selected text from {}:\n{quoted}", rel(self, self.writer.path())),
@@ -146,7 +146,7 @@ impl App {
         };
         self.composer_mut().set_context(ctx);
         self.composer_mut().set_default("Look at the selected text: what is unclear, missing or wrong?".into(), "the selection");
-        self.reader.unselect();
+        self.writer.view_mut().unselect();
         self.open_panel();
     }
 
@@ -158,7 +158,7 @@ impl App {
         };
         let base = chips::text_label(&self.selection_text());
         let label = self.composer_mut().add_chip(base, Some(ctx), None, true);
-        self.reader.unselect();
+        self.writer.view_mut().unselect();
         let back = self.focus;
         self.open_panel();
         if self.threads.shown() {
@@ -171,7 +171,7 @@ impl App {
         let text = self.selection_text();
         if !text.is_empty() {
             self.pointer.copy(text);
-            self.reader.unselect();
+            self.writer.view_mut().unselect();
         }
     }
 

@@ -1,6 +1,6 @@
 //! Write mode: the draft in the editor, the new note in a float, the mark of "say it here", and the
 //! files that wait for a title or front matter (ADR 0008). The writer does not see the app.
-use super::{Float, Say};
+use super::{Float, Reader, Say};
 use crate::agent::work::TitleJob;
 use crate::text::editor::Editor;
 use chrono::{DateTime, Local};
@@ -52,7 +52,9 @@ fn document(text: &str) -> Editor {
 }
 
 pub struct Writer {
+    /// The text of the note pane, and its view.
     draft: Draft,
+    view: Reader,
     /// `alt-n`: the new note in a float; the screen behind waits in it (FLOAT-1).
     float: Option<Float>,
     /// `ctrl-shift-s`: the arrow in the note, until the answer ends or `esc`.
@@ -78,97 +80,117 @@ const CLOSED: usize = 8;
 
 impl Default for Writer {
     fn default() -> Self {
-        Self { draft: Draft::empty(), float: None, say: None, meta_queue: VecDeque::new(), titles: VecDeque::new(), closed: VecDeque::new() }
+        Self { draft: Draft::empty(), view: Reader::default(), float: None, say: None, meta_queue: VecDeque::new(), titles: VecDeque::new(), closed: VecDeque::new() }
     }
 }
 
 impl Writer {
+    /// The draft of the active editor: the float while one is open, else the note pane.
+    fn active(&self) -> &Draft {
+        self.float.as_ref().map_or(&self.draft, |float| &float.draft)
+    }
+
+    fn active_mut(&mut self) -> &mut Draft {
+        match &mut self.float {
+            Some(float) => &mut float.draft,
+            None => &mut self.draft,
+        }
+    }
+
+    /// The view of the active editor: the cursor, the selection and the scroll.
+    pub fn view(&self) -> &Reader {
+        self.float.as_ref().map_or(&self.view, |float| &float.view)
+    }
+
+    pub fn view_mut(&mut self) -> &mut Reader {
+        match &mut self.float {
+            Some(float) => &mut float.view,
+            None => &mut self.view,
+        }
+    }
+
     pub fn editor(&self) -> &Editor {
-        &self.draft.editor
+        &self.active().editor
     }
 
     /// The editor, for the keys that edit the text.
     pub fn editor_mut(&mut self) -> &mut Editor {
-        &mut self.draft.editor
+        &mut self.active_mut().editor
     }
 
     /// The file of the text in the editor.
     pub fn path(&self) -> Option<&PathBuf> {
-        self.draft.path.as_ref()
+        self.active().path.as_ref()
     }
 
     pub fn file(&self) -> Option<&Path> {
-        self.draft.path.as_deref()
+        self.active().path.as_deref()
     }
 
     /// Write mode on a new note: an empty title line, no file yet, not saved (FLOAT-17).
     pub fn start_new(&mut self) {
-        self.draft.editor = new_note_editor();
-        self.draft.path = None;
+        self.active_mut().editor = new_note_editor();
+        self.active_mut().path = None;
     }
 
     /// Write mode on the text of a file.
     pub fn start_on(&mut self, text: &str, path: PathBuf) {
-        self.draft.editor = document(text);
-        self.draft.path = Some(path);
+        self.active_mut().editor = document(text);
+        self.active_mut().path = Some(path);
     }
 
     /// Write mode starts: the status bar shows no save yet.
     pub fn not_saved(&mut self) {
-        self.draft.saved_at = None;
+        self.active_mut().saved_at = None;
     }
 
     /// The text is on disk in `path`.
     pub fn saved(&mut self, path: PathBuf, at: chrono::DateTime<Local>) {
-        self.draft.editor.dirty = false;
-        self.draft.saved_at = Some(at);
-        self.draft.path = Some(path);
+        self.active_mut().editor.dirty = false;
+        self.active_mut().saved_at = Some(at);
+        self.active_mut().path = Some(path);
     }
 
     /// The file `old` is `new` now: the document of the editor and the notes of the closed
     /// floats follow it.
     pub fn moved(&mut self, old: &Path, new: &Path) {
-        let paths = self.draft.path.iter_mut().chain(self.closed.iter_mut().map(|c| &mut c.path));
+        let float = self.float.iter_mut().flat_map(|float| float.draft.path.iter_mut());
+        let paths = self.draft.path.iter_mut().chain(float).chain(self.closed.iter_mut().map(|c| &mut c.path));
         paths.filter(|path| path.as_path() == old).for_each(|path| *path = new.to_path_buf());
     }
 
     pub fn saved_at(&self) -> Option<DateTime<Local>> {
-        self.draft.saved_at
+        self.active().saved_at
     }
 
     /// The question before the undo of an external change is open (UNDO-12).
     pub fn asks_external(&self) -> bool {
-        self.draft.asks_external
+        self.active().asks_external
     }
 
     pub fn set_asks_external(&mut self, on: bool) {
-        self.draft.asks_external = on;
+        self.active_mut().asks_external = on;
     }
 
     /// A key changed the text now.
     pub fn touch(&mut self, now: Instant) {
-        self.draft.last_edit = Some(now);
+        self.active_mut().last_edit = Some(now);
     }
 
     /// The last edit was at `at`.
     pub fn edited_at(&mut self, at: Instant) {
-        self.draft.last_edit = Some(at);
+        self.active_mut().last_edit = Some(at);
     }
 
     /// The time since the last edit.
     /// The time of the last change of the text by a key.
     pub fn last_edit(&self) -> Option<Instant> {
-        self.draft.last_edit
+        self.active().last_edit
     }
 
     pub fn idle(&self, now: Instant) -> Duration {
         // A text that no key changed is idle since ever.
-        self.draft.last_edit.map_or(Duration::MAX, |at| now.saturating_duration_since(at))
-    }
-
-    /// The float and the screen behind it swap their drafts.
-    pub(crate) fn swap_draft(&mut self, other: &mut Draft) {
-        std::mem::swap(&mut self.draft, other);
+        self.active().last_edit.map_or(Duration::MAX, |at| now.saturating_duration_since(at))
     }
 
     pub fn float(&self) -> Option<&Float> {

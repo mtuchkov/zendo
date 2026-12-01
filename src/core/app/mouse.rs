@@ -193,10 +193,10 @@ impl App {
     /// A click in the note in read mode: the cursor goes to the char under the pointer.
     fn place_reader(&mut self, dy: usize, dx: usize) {
         self.interact(1);
-        let at = self.reader.scroll() + dy;
+        let at = self.writer.view().scroll() + dy;
         let row = self.shown().text.get(at).cloned().unwrap_or_default();
-        self.reader.place(at, crate::text::select::col_at(&row, dx));
-        self.reader.unselect();
+        self.writer.view_mut().place(at, crate::text::select::col_at(&row, dx));
+        self.writer.view_mut().unselect();
     }
 
     /// The wheel scrolls the pane under the pointer.
@@ -221,7 +221,7 @@ impl App {
                 self.writer.editor_mut().vertical(if up { -ni } else { ni }, width)
             }
             Some(Region::Note) => {
-                self.reader.wheel(up, n);
+                self.writer.view_mut().wheel(up, n);
                 self.interact(1);
             }
             None => {}

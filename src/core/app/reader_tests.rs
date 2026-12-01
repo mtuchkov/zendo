@@ -102,15 +102,11 @@ fn a_mode_change_keeps_the_screen_row_of_the_cursor() {
     assert_eq!(r.cursor_y(), 16, "the next draw follows with the margin again");
 }
 
-// ADR 0008, FLOAT-1: the float and the screen behind it swap their views.
+// ADR 0008: a jump puts the row in the view, with a margin above it.
 #[test]
-fn two_views_swap() {
-    let (mut a, mut b) = (Reader::default(), Reader::default());
+fn a_jump_puts_the_row_in_the_view() {
+    let mut a = Reader::default();
     a.place(12, 3);
-    a.select_from((10, 0));
-    a.swap_view(&mut b);
-    assert_eq!((a.cursor(), a.anchor()), ((0, 0), None));
-    assert_eq!((b.cursor(), b.anchor()), ((12, 3), Some((10, 0))));
     a.to_start();
     a.jump(40);
     assert_eq!((a.row(), a.scroll()), (40, 37));

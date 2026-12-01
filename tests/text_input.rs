@@ -248,7 +248,7 @@ fn a_click_on_a_task_box_in_write_mode() {
     a.open_file(root.join(TASKS));
     draw(&mut a, 120, 30);
     let at = a.shown().text.iter().position(|r| r.starts_with("intro")).unwrap();
-    a.reader.to_row(at);
+    a.writer.view_mut().to_row(at);
     key(&mut a, KeyCode::Char('i'));
     let screen = draw(&mut a, 120, 30);
     let (x, y) = find_on(&screen, '☐');

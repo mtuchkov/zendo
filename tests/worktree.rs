@@ -623,7 +623,7 @@ fn long_doc(root: &Path) {
 
 /// The place of the read cursor and the view: (scroll, row).
 fn place(a: &App) -> (usize, usize) {
-    (a.reader.scroll(), a.reader.row())
+    (a.writer.view().scroll(), a.writer.view().row())
 }
 
 /// Down in read mode `n` times, with a frame before and after, as the user does.

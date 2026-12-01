@@ -71,7 +71,7 @@ impl App {
         if let Some(area) = lay.note_area().filter(|_| self.sized && self.mode != Mode::Write) {
             let plan = crate::ui::read_plan(self, area);
             if let Some(shown) = &plan.shown {
-                self.reader.fit(&shown.text, usize::from(plan.col.height));
+                self.writer.view_mut().fit(&shown.text, usize::from(plan.col.height));
             }
         }
         if self.mode == Mode::Write {
@@ -103,7 +103,7 @@ impl App {
     fn fit_editor(&mut self, lay: &crate::ui::ScreenLayout) {
         let Some(area) = lay.editor_area().filter(|_| self.sized) else { return };
         let plan = crate::ui::write_plan(self, area);
-        self.reader.follow(plan.vrow, usize::from(plan.col.height), plan.shown.r.lines.len());
+        self.writer.view_mut().follow(plan.vrow, usize::from(plan.col.height), plan.shown.r.lines.len());
     }
 
     /// The rows of the main area: the keys that move by a page take them.

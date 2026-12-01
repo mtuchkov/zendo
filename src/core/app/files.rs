@@ -36,12 +36,12 @@ impl App {
         }
         match self.files.place.take() {
             None => {}
-            Some(Place::Row(row)) => self.reader.jump(row),
+            Some(Place::Row(row)) => self.writer.view_mut().jump(row),
             Some(Place::Line(line)) => {
                 let rows = crate::ui::source_rows(self, self.column_width() as usize);
-                self.reader.jump(rows.get(line).copied().unwrap_or(0));
+                self.writer.view_mut().jump(rows.get(line).copied().unwrap_or(0));
             }
-            Some(Place::At { scroll, row, col }) => self.reader.set_place(scroll, row, col),
+            Some(Place::At { scroll, row, col }) => self.writer.view_mut().set_place(scroll, row, col),
         }
     }
 
@@ -55,7 +55,7 @@ impl App {
             self.writer.start_on(body.trim_end_matches('\n'), path);
             self.resume_log();
             self.cursor_to_editor();
-            self.reader.keep_screen_row();
+            self.writer.view_mut().keep_screen_row();
         } else {
             return self.start_write(true);
         }
@@ -157,7 +157,7 @@ impl App {
         self.mode = Mode::Read;
         // The read cursor on the char of the write cursor, at the same height on the screen.
         self.cursor_to_read();
-        self.reader.keep_screen_row();
+        self.writer.view_mut().keep_screen_row();
     }
 
     /// Ask for a look at the disk now: an event of the user needs the facts of this moment. The
@@ -283,7 +283,7 @@ impl App {
         self.files.open(path);
         // FILES-58: the tree shows the file, also when it was open before.
         self.follow_open_file();
-        self.reader.to_top();
+        self.writer.view_mut().to_top();
         self.work.delta_top();
         self.threads.unpin();
         if !matches!(self.mode, Mode::Read | Mode::Write) {
