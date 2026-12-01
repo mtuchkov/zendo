@@ -99,7 +99,7 @@ impl Composer {
     }
 
     /// An empty input without chips.
-    pub fn clear(&mut self) {
+    pub(in crate::core::chat_input) fn clear(&mut self) {
         self.input.take();
         self.chips.clear();
         self.recall = None;

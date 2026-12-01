@@ -160,13 +160,13 @@ impl Terminals {
     }
 
     /// The program of slot `n` did not start.
-    pub(crate) fn failed(&mut self, n: usize) {
+    pub(in crate::core::terms_io) fn failed(&mut self, n: usize) {
         self.slots[n] = None;
         self.close_ended();
     }
 
     /// Input for session `n`: keys, paste.
-    pub fn write(&mut self, n: usize, bytes: &[u8], asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn write(&mut self, n: usize, bytes: &[u8], asks: &mut Vec<TermCmd>) {
         if self.running(n) {
             asks.push(TermCmd::Write { n, bytes: bytes.to_vec() });
         }
@@ -175,7 +175,7 @@ impl Terminals {
     /// Paste `text` into the program of session `n`. The service brackets the paste where the
     /// program asks for it at that moment. `soft`: else a new line goes as alt-enter and does
     /// not send the text. `submit`: press enter after it.
-    pub fn paste(&mut self, n: usize, text: &str, soft: bool, submit: bool, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn paste(&mut self, n: usize, text: &str, soft: bool, submit: bool, asks: &mut Vec<TermCmd>) {
         if self.running(n) {
             asks.push(TermCmd::Paste { n, text: text.to_string(), soft, submit });
         }
@@ -188,7 +188,7 @@ impl Terminals {
     }
 
     /// Scroll the screen of session `n` back (`up`) or forward through the lines that left it.
-    pub fn scroll(&mut self, n: usize, up: bool, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn scroll(&mut self, n: usize, up: bool, asks: &mut Vec<TermCmd>) {
         if self.running(n) {
             asks.push(TermCmd::Scroll { n, up });
         }
@@ -200,7 +200,7 @@ impl Terminals {
     }
 
     /// The size of the screen of each session that is not in the chat pane (SESSIONS-16, TERM-40).
-    pub fn resize(&mut self, rows: u16, cols: u16, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn resize(&mut self, rows: u16, cols: u16, asks: &mut Vec<TermCmd>) {
         self.size = (rows.max(2), cols.max(10));
         let pane = self.in_pane();
         (0..SLOTS).filter(|n| Some(*n) != pane).for_each(|n| self.fit(n, self.size, asks));
@@ -227,7 +227,7 @@ impl Terminals {
 
     /// The service told what is new: the facts of each slot. A screen stays until its next
     /// snapshot; the screen of a program that ended goes.
-    pub(crate) fn news(&mut self, news: News) {
+    pub(in crate::core::terms_io) fn news(&mut self, news: News) {
         self.told = self.told.map(|_| true);
         for (n, fact) in news.facts.into_iter().enumerate().take(SLOTS) {
             let screen = self.slots[n].take().and_then(|slot| slot.screen);
@@ -239,7 +239,7 @@ impl Terminals {
     }
 
     /// The snapshots of the screens that changed.
-    pub(crate) fn screens(&mut self, snaps: Vec<(usize, Snap)>) {
+    pub(in crate::core::terms_io) fn screens(&mut self, snaps: Vec<(usize, Snap)>) {
         for (n, snap) in snaps {
             if let Some(slot) = self.slots.get_mut(n).and_then(Option::as_mut) {
                 slot.screen = Some(snap);
@@ -258,23 +258,23 @@ impl Terminals {
     }
 
     /// Take the sessions that ended since the last call: their numbers.
-    pub fn tick(&mut self) -> Vec<usize> {
+    pub(in crate::core::terms_io) fn tick(&mut self) -> Vec<usize> {
         self.close_ended();
         std::mem::take(&mut self.ended)
     }
 
     /// The prompts and answers of each Claude Code session since the last call (CLIMSG-1).
-    pub fn messages(&mut self) -> Vec<(usize, Message)> {
+    pub(in crate::core::terms_io) fn messages(&mut self) -> Vec<(usize, Message)> {
         std::mem::take(&mut self.messages)
     }
 
     /// The sessions whose turn or command ended since the last call (ATTN-1).
-    pub fn finished(&mut self) -> Vec<usize> {
+    pub(in crate::core::terms_io) fn finished(&mut self) -> Vec<usize> {
         std::mem::take(&mut self.finished)
     }
 
     /// Stop each session.
-    pub fn stop_all(&mut self, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn stop_all(&mut self, asks: &mut Vec<TermCmd>) {
         self.slots.iter_mut().for_each(|slot| *slot = None);
         self.view = None;
         self.pane = None;

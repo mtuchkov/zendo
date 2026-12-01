@@ -30,7 +30,7 @@ impl Terminals {
     }
 
     /// The user views terminal slot `n` (TERM-24).
-    pub fn touch(&mut self, n: usize) {
+    pub(in crate::core::terms_io) fn touch(&mut self, n: usize) {
         self.viewed.retain(|m| *m != n);
         self.viewed.insert(0, n);
     }
