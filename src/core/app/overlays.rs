@@ -21,6 +21,12 @@ pub enum Overlay {
     Find,
     /// The float with a new note: a second editor over the screen (FLOAT-1).
     Float,
+    /// The window with the text of a chip of the chat (CLAUDE-50).
+    ChipView,
+    /// The question before a file action in a worktree while its agent answers (FILES-37).
+    WorktreeConfirm,
+    /// The question or the field of a file action in the status bar (FILES-30).
+    FilePrompt,
 }
 
 /// The open overlays, the one opened last at the end.
@@ -71,8 +77,11 @@ impl Overlays {
 
 /// Which overlays are open in `app` now. The state of each is in its part: the stack keeps their
 /// order.
-pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 5] {
+pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 8] {
     [
+        (Overlay::ChipView, app.composer().view().is_some()),
+        (Overlay::WorktreeConfirm, app.files.worktree.confirm.is_some()),
+        (Overlay::FilePrompt, app.files.prompt().is_some()),
         (Overlay::Float, app.writer.float().is_some()),
         (Overlay::MusicQuestion, app.music.asking),
         (Overlay::Tips, app.tips.open),

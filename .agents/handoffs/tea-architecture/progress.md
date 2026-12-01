@@ -784,3 +784,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (`Overlays::over`). Test `the_float_is_an_overlay_of_the_stack` (`overlays_tests.rs`). Left
   for S7: the mode and the focus in `Behind`, `Float::swap`, the swap in `fit` and `draw`,
   `float.rect` in the model.
+- 2026-11-30 S7a done: `Overlay::ChipView`, `WorktreeConfirm` and `FilePrompt` are in the stack
+  (`open_now` follows `composer().view()`, `files.worktree.confirm`, `files.prompt()`). The chip
+  window takes the keys and the mouse as the top overlay; its area comes from the chat places in
+  `layout` (`chip_view_rect`), and the popup of a worktree from `confirm_rect`; both are drawn by
+  `draw_overlays`. The two questions of a file action still take their keys in `key_in`, after the
+  global keys (KEYMAP-3; S8 makes that the rule for each overlay). The question of BG-4 is not an
+  overlay: a key other than `enter` and `esc` goes on as usual.

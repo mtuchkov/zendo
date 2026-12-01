@@ -179,13 +179,22 @@ fn columns<T>(groups: Vec<Vec<T>>, height: usize) -> Vec<Vec<T>> {
     cols
 }
 
-/// FILES-37: the popup before a file action in a worktree while the agent of the session answers.
-pub(crate) fn draw_confirm(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
-    let Some(text) = app.confirm_text() else { return };
+/// The lines of the popup before a file action in a worktree, `width` wide.
+fn confirm_lines(app: &App, t: &Theme, width: u16) -> Vec<Line<'static>> {
+    let text = app.confirm_text().unwrap_or_default();
+    markdown::wrap(vec![Span::styled(text, Style::new().fg(t.fg))], width.saturating_sub(4) as usize, "  ", "  ")
+}
+
+/// The area of the popup in the middle of `area`: 60 chars wide, as high as its text.
+pub(super) fn confirm_rect(app: &App, t: &Theme, area: Rect) -> Rect {
     let w = 60.min(area.width);
-    let lines = markdown::wrap(vec![Span::styled(text, Style::new().fg(t.fg))], w.saturating_sub(4) as usize, "  ", "  ");
-    let h = (lines.len() as u16 + 2).min(area.height);
-    let r = Rect { x: area.x + (area.width - w) / 2, y: area.y + (area.height - h) / 2, width: w, height: h };
+    super::layers::centered(area, w, confirm_lines(app, t, w).len() as u16 + 2)
+}
+
+/// FILES-37: the popup before a file action in a worktree while the agent of the session answers,
+/// in the area `r` of its layer.
+pub(crate) fn draw_confirm(f: &mut Frame, app: &App, t: &Theme, r: Rect) {
+    let lines = confirm_lines(app, t, r.width);
     f.render_widget(Clear, r);
     let block = Block::bordered().title(" the agent works ").border_style(Style::new().fg(t.acc2)).style(Style::new().bg(t.panel));
     f.render_widget(Paragraph::new(lines).block(block), r);
@@ -216,6 +225,12 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             // `draw_float` draws the float, with the screen behind it dim, before the layers over it.
             Overlay::Float if pass == super::Pass::Float => {}
             Overlay::Float => continue,
+            // The chip window and the popup of a worktree belong to the screen behind a float.
+            Overlay::ChipView | Overlay::WorktreeConfirm if pass == super::Pass::Float => continue,
+            Overlay::ChipView => draw_chip_view(f, app, fr, &theme, r),
+            Overlay::WorktreeConfirm => draw_confirm(f, app, &theme, r),
+            // The status bar draws the question of a file action in its line.
+            Overlay::FilePrompt => {}
             Overlay::MusicQuestion => fr.music_answers = question(f, &theme, r, " lofi music ", MUSIC_QUESTION, ("[ keep on · y ]", "[ turn off · n ]")),
             Overlay::Tips => super::tips::draw_tips(f, app, fr, &theme, r),
             Overlay::KeyFloat => super::rekey::draw_key_float(f, app, fr, &theme, r),

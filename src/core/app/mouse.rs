@@ -9,11 +9,6 @@ impl App {
         if self.hold.is_some() {
             return;
         }
-        // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
-        if self.composer().view().is_some() {
-            let by = match p.kind { MouseEventKind::ScrollUp => -1, MouseEventKind::ScrollDown => 1, _ => 0 };
-            return self.composer_mut().scroll_view(by);
-        }
         if !matches!(p.kind, MouseEventKind::Moved) {
             self.work.input_now(self.now.instant);
             self.tab_run.end();
@@ -29,7 +24,12 @@ impl App {
                 Overlay::Find if off => return self.close_find(),
                 // A click off the float closes it, as `esc` does (PANES-47).
                 Overlay::Float if off => return self.close_float(),
-                Overlay::Help | Overlay::Find | Overlay::Float => {}
+                // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
+                Overlay::ChipView => {
+                    let by = match p.kind { MouseEventKind::ScrollUp => -1, MouseEventKind::ScrollDown => 1, _ => 0 };
+                    return self.composer_mut().scroll_view(by);
+                }
+                Overlay::Help | Overlay::Find | Overlay::Float | Overlay::WorktreeConfirm | Overlay::FilePrompt => {}
                 _ if !down => return,
                 question => {
                     self.pointer.clear();

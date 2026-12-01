@@ -138,13 +138,11 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
         }
         Body::Panes(panes) => {
             draw_panes(f, app, fr, &t, panes);
-            draw_chip_view(f, app, fr, &t);
         }
     }
     // After the panes: the top line shows the blinking sessions whose buttons are not on the screen.
     draw_top(f, app, fr, &t, rows.top);
     draw_bottom(f, app, fr, &t, rows.status);
-    draw_confirm(f, app, &t, area);
     overlays::draw_overlays(f, app, fr, &lay, Pass::Screen);
 
     draw_selection(f, app, fr, &t);

@@ -39,21 +39,27 @@ pub(crate) fn draw_doc_line(f: &mut Frame, app: &App, t: &Theme, area: Rect) -> 
     Some(r)
 }
 
-/// The chip window: its bottom right corner at the top right corner of the chat input, as wide as
-/// its longest line up to the text column, as high as its text up to the top of the transcript.
-pub(crate) fn draw_chip_view(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme) {
-    let (Some(v), Some(input)) = (app.composer().view(), fr.input_rect) else { return };
-    let top = fr.regions.iter().find(|(r, _)| *r == Region::Panel).map_or(0, |(_, b)| b.y);
-    let close = " [ esc close ] ";
-    let longest = v.lines.iter().map(|(l, _)| l.width()).max().unwrap_or(0).max(v.label.width() + close.width() + 3);
+const CLOSE_BUTTON: &str = " [ esc close ] ";
+
+/// The area of the chip window in the chat pane `chat`: its bottom right corner at the top right
+/// corner of the chat input, as wide as its longest line up to the text column, as high as its
+/// text up to the top of the transcript. None when the chat has no input or too few rows.
+pub(super) fn chip_view_rect(app: &App, chat: Rect) -> Option<Rect> {
+    let v = app.composer().view()?;
+    let rows = super::chat_places(app, chat).rows?;
+    let (input, top) = (rows.input, rows.body.y);
+    let longest = v.lines.iter().map(|(l, _)| l.width()).max().unwrap_or(0).max(v.label.width() + CLOSE_BUTTON.width() + 3);
     let inner = (longest as u16).min(app.column_width()).min(input.right().saturating_sub(4)).max(1);
-    let rows: usize = v.lines.iter().map(|(l, _)| l.width().div_ceil(inner as usize).max(1)).sum();
-    let h = (rows as u16 + 2).min(input.y.saturating_sub(top));
-    if h < 3 {
-        return;
-    }
+    let lines: usize = v.lines.iter().map(|(l, _)| l.width().div_ceil(inner as usize).max(1)).sum();
+    let h = (lines as u16 + 2).min(input.y.saturating_sub(top));
     let w = inner + 4;
-    let r = Rect { x: input.right() - w, y: input.y - h, width: w, height: h };
+    (h >= 3).then(|| Rect { x: input.right() - w, y: input.y - h, width: w, height: h })
+}
+
+/// The chip window in the area `r` of its layer.
+pub(crate) fn draw_chip_view(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
+    let Some(v) = app.composer().view().filter(|_| !r.is_empty()) else { return };
+    let close = CLOSE_BUTTON;
     let color = chip_styles(t)[v.style].bg.unwrap_or(t.acc2);
     let bg = delta::mix(t.panel, color, CHIP_DIM);
     let block = Block::bordered()

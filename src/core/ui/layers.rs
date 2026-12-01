@@ -30,6 +30,17 @@ fn area_of(app: &App, overlay: Overlay, screen: Rect, rows: Option<&Rows>) -> Re
         Overlay::KeyFloat => super::rekey::key_float_rect(app, &t, screen),
         Overlay::MusicQuestion => super::overlays::question_rect(&t, screen, super::overlays::MUSIC_QUESTION),
         Overlay::ExternalQuestion => super::overlays::question_rect(&t, screen, crate::app::EXTERNAL_QUESTION),
+        Overlay::WorktreeConfirm => super::overlays::confirm_rect(app, &t, screen),
+        Overlay::FilePrompt => rows.map_or(Rect::default(), |rows| rows.status),
+        Overlay::ChipView => chat_area(rows).and_then(|chat| super::chip_view::chip_view_rect(app, chat)).unwrap_or_default(),
+    }
+}
+
+/// The area of the chat pane, while it is on the screen.
+fn chat_area(rows: Option<&Rows>) -> Option<Rect> {
+    match &rows?.body {
+        Body::Panes(panes) => panes.iter().find(|(pane, _)| *pane == Focus::Claude).map(|(_, area)| *area),
+        Body::Theme { .. } => None,
     }
 }
 

@@ -58,24 +58,24 @@ impl App {
         // (UNDO-12).
         // The find panel takes its keys below: the float and some global keys open over it
         // (FLOAT-14, FIND-15).
-        if let Some(top) = self.overlays.top().filter(|top| *top != Overlay::Find) {
+        // The questions of a file action take their keys in `key_in`, after the global keys.
+        let later = |top: &Overlay| matches!(top, Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt);
+        if let Some(top) = self.overlays.top().filter(|top| !later(top)) {
             match top {
                 Overlay::MusicQuestion => self.key_music_question(k),
                 Overlay::Tips => self.key_tips(k),
                 Overlay::KeyFloat => self.key_key_float(k),
                 Overlay::ExternalQuestion => self.key_external_question(k),
                 Overlay::Help => self.overlays.close(Overlay::Help),
-                // The chip window of the chat takes every key, also over the float (CLAUDE-50).
-                Overlay::Float if self.composer().view().is_some() => self.key_chip_view(k),
                 Overlay::Float => self.key_float(k),
-                Overlay::Find => {}
+                // The chip window takes every key (CLAUDE-50).
+                Overlay::ChipView => self.key_chip_view(k),
+                Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => {}
             }
             return true;
         }
         let (global, find) = (self.global_of(&k), self.overlays.has(Overlay::Find));
         match (self.cli.view, self.pane_terminal()) {
-            // The chip window takes every key (CLAUDE-50).
-            _ if self.composer().view().is_some() => self.key_chip_view(k),
             _ if global == Some("new_note") => drop(self.global_key("new_note", crate::keys::Pane::Global)),
             _ if global == Some("music") => drop(self.global_key("music", crate::keys::Pane::Global)),
             _ if global == Some("find") && !find => drop(self.global_key("find", crate::keys::Pane::Global)),
