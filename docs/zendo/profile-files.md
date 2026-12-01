@@ -17,14 +17,14 @@ of the file takes the place of that setting of the config: a table key by key, a
 
 ```toml
 # ~/.zendo/profiles/work.toml
+width = 100                    # the text column; a setting before the first table
+
 [env]                          # the variables of the agents
 CLAUDE_CONFIG_DIR = "~/.claude-work"
 
 [notes]                        # the notes repo of the profile
 path = "~/work-notes"
 machine = "mbp"
-
-width = 100
 ```
 
 The variables of the agents are `[env]` of the profile file. `trusted_dirs` and `profile_dirs`
