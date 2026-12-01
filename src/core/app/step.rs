@@ -123,10 +123,7 @@ impl App {
                 }
             }
             Msg::SyncLabel(label) => self.files.set_sync(label),
-            Msg::MusicOutput(open) => {
-                self.music.output(open);
-                self.music_tick();
-            }
+            Msg::MusicOutput(open) => self.music_msg(crate::core::music::Msg::Output(open)),
             Msg::Procs { me, procs, exist } => self.on_procs(me, &procs, &exist),
             Msg::StopRefused { pgid, label } => self.stop_refused(pgid, &label),
             Msg::Terms(news) => {

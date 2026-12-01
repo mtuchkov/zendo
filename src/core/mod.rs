@@ -2,5 +2,6 @@
 //! does no IO and reads no clock; the runtime (`crate::runtime`, `crate::tui`) does.
 
 pub mod app;
+pub mod music;
 pub mod ui;
 pub mod work;

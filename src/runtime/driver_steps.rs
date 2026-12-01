@@ -76,8 +76,7 @@ settled! {
     fn sync_visit(&mut self);
     fn end_visit(&mut self);
     fn toggle_sound(&mut self);
-    fn toggle_music(&mut self);
-    fn answer_music(&mut self, keep: bool);
+    fn music_msg(&mut self, msg: crate::core::music::Msg);
     fn reload(&mut self);
     fn reload_after_agent(&mut self);
     fn scan_tree(&mut self);

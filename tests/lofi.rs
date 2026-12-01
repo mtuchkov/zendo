@@ -24,7 +24,7 @@ fn app_with(name: &str, music: Option<bool>, output: Output) -> (std::path::Path
     a.attention.sound = true;
     a.music = Music::from_config(&UserConfig::load_from(&config));
     a.music.config = config.clone();
-    a.start_music(output);
+    a.music_msg(zendo::core::music::Msg::Start(output));
     a.files.set_branch(Some("main".into()));
     (root, a)
 }
@@ -118,7 +118,7 @@ fn lofi_asks_at_the_first_start() {
     assert!(saved(&root).contains("music = false"), "{}", saved(&root));
     a.music = Music::from_config(&UserConfig::load_from(&root.join("config.toml")));
     a.music.config = root.join("config.toml");
-    a.start_music(Output::Test);
+    a.music_msg(zendo::core::music::Msg::Start(Output::Test));
     assert!(!a.music.asking && !screen(&frame(&mut a)).contains("lofi music"), "the next start does not ask");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -154,7 +154,7 @@ fn lofi_chime_in_place_of_the_bell() {
     let (root, mut a) = app_with("lofi-chime", Some(true), Output::Test);
     a.on_agent(Event::TurnEnd { key: session_key(3), stop: "end_turn".into() });
     assert_eq!((a.attention.bells, a.music.chimes()), (0, 1));
-    a.toggle_music();
+    a.music_msg(zendo::core::music::Msg::Toggle);
     a.on_agent(Event::TurnEnd { key: session_key(2), stop: "end_turn".into() });
     assert_eq!((a.attention.bells, a.music.chimes()), (1, 1));
     let _ = std::fs::remove_dir_all(&root);
@@ -181,9 +181,9 @@ fn a_line_with_an_error_stays_when_the_music_is_saved() {
     std::fs::write(&config, "width = \"wide\"\nsound = true\n").unwrap();
     a.music = Music::from_config(&UserConfig::load_from(&config));
     a.music.config = config.clone();
-    a.start_music(Output::Test);
+    a.music_msg(zendo::core::music::Msg::Start(Output::Test));
     assert!(a.music.asking, "no setting `music`: the first start");
-    a.answer_music(false);
+    a.music_msg(zendo::core::music::Msg::Answer(false));
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "width = \"wide\"\nsound = true\nmusic = false\n");
     let _ = std::fs::remove_dir_all(&root);
 }

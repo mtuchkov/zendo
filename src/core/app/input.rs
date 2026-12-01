@@ -165,7 +165,7 @@ impl App {
             }
             GlobalAct::ToggleTree => self.toggle_tree(),
             GlobalAct::NewNote => self.open_float(),
-            GlobalAct::Music => self.toggle_music(),
+            GlobalAct::Music => self.music_msg(crate::core::music::Msg::Toggle),
             GlobalAct::Find => self.open_find(),
             GlobalAct::NextSession => self.step_in_chat(true),
             GlobalAct::PrevSession => self.step_in_chat(false),
@@ -237,7 +237,7 @@ fn key_overlay(app: &mut App, top: Overlay, k: KeyEvent) {
         return;
     }
     match top {
-        Overlay::MusicQuestion => app.key_music_question(k),
+        Overlay::MusicQuestion => super::music::key_music(app, &k),
         Overlay::Tips => app.key_tips(k),
         Overlay::KeyFloat => app.key_key_float(k),
         Overlay::ExternalQuestion => app.key_external_question(k),

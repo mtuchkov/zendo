@@ -857,3 +857,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   the exception (keymap.md revision 3). The open point of the critic (a modified arrow in the
   suggestions of `/` and `@` moved the cursor, not the choice) is fixed too:
   `Keymap::get_or_plain`, test `a_modified_arrow_moves_the_choice_of_the_suggestions`. Next: S9.
+- 2026-12-01 S9 music done: `src/core/music.rs` (`Msg { Start, Output, Toggle, Answer }`,
+  `Out { Flash, Save }`, `Music::update`), test of the component alone `the_music_runs_alone`,
+  `the_button_needs_an_output` (COMP-1, COMP-4). `App::music_msg` replaces seven methods
+  (`start_music`, `music_tick`, `toggle_music`, `answer_music`, `key_music_question`,
+  `click_music_question`, `save_music`); the keys of the question are `music::key_music` in the
+  parent. The question opens when the output plays (in `update`), not in `settle`.
+  `app_methods` 504.

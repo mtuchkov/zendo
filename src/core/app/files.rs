@@ -246,7 +246,6 @@ impl App {
 
     /// The steps that follow the state and the time, after a message (`App::after`).
     pub(crate) fn settle(&mut self) {
-        self.music_tick();
         self.tips_tick();
         self.peek_tick();
         if self.state.tree && self.files.tree_stale() {

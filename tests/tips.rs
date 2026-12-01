@@ -20,7 +20,7 @@ fn start(root: &Path, config: &Path) -> App {
     a.music = Music::from_config(&UserConfig::load_from(config));
     a.music.config = config.to_path_buf();
     a.tips.config = config.to_path_buf();
-    a.start_music(Output::Test);
+    a.music_msg(zendo::core::music::Msg::Start(Output::Test));
     a.start_tips();
     a.tick();
     a

@@ -245,6 +245,11 @@ Slices, each one or a few commits with the suite green:
 - [x] S8 Each key handler takes `Act`; the string shim goes; `key_literals` 0. Test
   `a_global_action_works_everywhere` (after the revision of KEYMAP-3).
 - [ ] S9 The leaf components: status, version, help, theme, music, attention, background, board.
+  The pattern (music, done): a module in `src/core/<name>.rs` with `Msg`, `Out` and
+  `update(&mut model, Msg) -> Vec<Out>` on the model of the part, and a test of the component
+  alone (COMP-4); the app has one method `<name>_msg` that gives it a message and does its
+  out-messages (COMP-3, COMP-5); keys and clicks become messages in the parent (KEYMAP-1); the
+  driver step of the tests is that method. Each component lowers `app_methods`.
 - [ ] S10 The agent group: link, terms, threads, chat, jobs, then the `agent` parent.
 - [ ] S11 The docs group: library, tree, find, delta, the editor, writes and logs, then the `docs`
   parent; `Effect` and `apply` become `Out` and links. Tests `a_component_runs_alone`,
