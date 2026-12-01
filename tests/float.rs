@@ -598,3 +598,89 @@ async fn a_question_over_the_float_takes_an_answer_outside_it() {
     assert!(!a.writer.asks_external() && a.writer.float().is_some(), "the external answer at {at:?}: asking {}, float {}", a.writer.asks_external(), a.writer.float().is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// OVERLAY-5, FLOAT-10: the float on top takes a paste, also when it opened over the find panel or
+// over the field of a file action: the order comes from the stack.
+#[tokio::test]
+async fn a_paste_goes_into_the_float_on_top() {
+    let root = repo("float-paste-on-top", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(NOTE));
+    draw(&mut a, 140, 40);
+    a.open_find();
+    alt(&mut a, 'n');
+    a.on_paste("PASTED".to_string());
+    assert!(a.writer.editor().text().contains("PASTED") && a.files.find().query.text().is_empty(), "over the find panel");
+    key(&mut a, KeyCode::Esc);
+    key(&mut a, KeyCode::Esc);
+    a.files.ask(zendo::app::FilePrompt::Rename(NOTE.into(), Default::default()));
+    alt(&mut a, 'n');
+    a.on_paste("AGAIN".to_string());
+    assert!(a.writer.editor().text().contains("AGAIN"), "over a file question: {:?}", a.writer.editor().text());
+    a.cli.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FLOAT-3, FLOAT-10: `say` in the float moves no focus of the screen behind: after `esc` the
+// screen is as it was.
+#[tokio::test]
+async fn say_in_the_float_leaves_the_focus_behind() {
+    let root = repo("float-say-focus", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(NOTE));
+    draw(&mut a, 140, 40);
+    alt(&mut a, 'n');
+    typ(&mut a, "Hello world");
+    a.save();
+    a.on_key(KeyEvent::new(KeyCode::Char('S'), KeyModifiers::CONTROL | KeyModifiers::SHIFT));
+    assert!(a.composer().input().text().contains("write here"), "say ran: {:?}", a.composer().input().text());
+    key(&mut a, KeyCode::Esc);
+    assert_eq!(a.focus, Focus::Note);
+    a.cli.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-12, UNDO-13: a change from outside of the document that the note pane writes reaches the
+// note pane also while a float is open: the next save of the note pane keeps it.
+#[tokio::test]
+async fn a_change_from_outside_reaches_the_note_pane_behind_the_float() {
+    let root = repo("float-outside-behind", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(NOTE));
+    a.start_write(false);
+    alt(&mut a, 'n');
+    let disk = std::fs::read_to_string(root.join(NOTE)).unwrap();
+    std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
+    a.reload_after_agent();
+    a.settle();
+    key(&mut a, KeyCode::Esc);
+    assert!(a.writer.float().is_none());
+    a.save();
+    a.settle();
+    let saved = std::fs::read_to_string(root.join(NOTE)).unwrap();
+    assert!(saved.starts_with("theirs"), "the change from outside is lost: {saved:?}");
+    a.cli.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FLOAT-3: a place to open that came while the float was open applies when the float closes.
+#[tokio::test]
+async fn a_place_that_came_under_the_float_applies_at_its_close() {
+    let root = repo("float-place-at-close", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(DESIGN));
+    draw(&mut a, 140, 40);
+    for _ in 0..3 {
+        key(&mut a, KeyCode::PageDown);
+    }
+    draw(&mut a, 140, 40);
+    assert!(a.writer.view().scroll() > 0, "the note pane scrolled first");
+    alt(&mut a, 'n');
+    a.update(zendo::app::Msg::WasRead { why: zendo::app::Why::Step { place: NOTE.into(), line: Some(1) }, text: Some("x".into()) }, zendo::app::At::default());
+    key(&mut a, KeyCode::Esc);
+    draw(&mut a, 140, 40);
+    assert_eq!(a.files.current_path(), Some(root.join(NOTE).as_path()));
+    assert_eq!((a.writer.view().scroll(), a.writer.view().cursor().0), (0, 0), "the place of the step applied");
+    a.cli.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}

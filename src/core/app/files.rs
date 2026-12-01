@@ -15,9 +15,12 @@ impl App {
         if !self.files.loaded(ticket, notes, gone, |path| writes.waits(path)) {
             return;
         }
-        let open = self.writer.path().filter(|path| self.writer.mode() == Mode::Write && !self.writes.waits(path));
-        if let Some(disk) = open.and_then(|path| self.files.text_of(path)) {
-            self.writer.editor_mut().external(&disk);
+        // Each editor that writes a document takes its change: the float, and the note pane
+        // behind it (WRITE-12).
+        for path in self.writer.written_docs().into_iter().filter(|path| !self.writes.waits(path)) {
+            if let Some(disk) = self.files.text_of(&path) {
+                self.writer.external(&path, &disk);
+            }
         }
         self.place_when_open();
         self.start_has_notes();
@@ -30,7 +33,7 @@ impl App {
         self.place_when_open();
     }
 
-    fn place_when_open(&mut self) {
+    pub(super) fn place_when_open(&mut self) {
         // The place is in the open document: it waits while the float has the view.
         if self.note().is_none() || self.writer.float().is_some() {
             return;
@@ -117,9 +120,7 @@ impl App {
     /// A job of zendo gave the document `path` the text `body`: the model has it at once, and
     /// an editor that holds the document takes it as a change from outside (SPEC-7, UNDO-13).
     pub(crate) fn change_doc(&mut self, path: PathBuf, body: String) {
-        if self.writer.mode() == Mode::Write && self.writer.path() == Some(&path) {
-            self.writer.editor_mut().external(body.trim_end_matches('\n'));
-        }
+        self.writer.external(&path, body.trim_end_matches('\n'));
         self.write_doc(path, body);
     }
 
@@ -134,9 +135,7 @@ impl App {
                 self.writes.failed(&path);
                 self.flash(format!("not saved: {error}"));
                 // WRITE-3: the text stays in the editor, marked as not saved.
-                if self.writer.path() == Some(&path) {
-                    self.writer.editor_mut().dirty = true;
-                }
+                self.writer.not_written(&path);
             }
         }
     }
@@ -147,9 +146,7 @@ impl App {
     /// with the text that is not saved yet moved over it (UNDO-6, UNDO-13, WRITE-12).
     pub(crate) fn note_outside(&mut self, path: PathBuf, disk: String) {
         let Some(merged) = self.writes.outside(&path, &disk) else { return };
-        if self.writer.mode() == Mode::Write && self.writer.path() == Some(&path) {
-            self.writer.editor_mut().external(&merged);
-        }
+        self.writer.external(&path, &merged);
         let body = format!("{merged}\n");
         self.files.has_text(path.clone(), &body, self.now.local);
         self.out.push(Cmd::WriteNote { path, body, base: Some(disk), new: false });

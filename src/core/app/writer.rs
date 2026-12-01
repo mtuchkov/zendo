@@ -86,41 +86,6 @@ impl Default for Writer {
 }
 
 impl Writer {
-    /// The draft of the active editor: the float while one is open, else the note pane.
-    fn active(&self) -> &Draft {
-        self.float.as_ref().map_or(&self.draft, |float| &float.draft)
-    }
-
-    fn active_mut(&mut self) -> &mut Draft {
-        match &mut self.float {
-            Some(float) => &mut float.draft,
-            None => &mut self.draft,
-        }
-    }
-
-    /// The mode of the active editor: write mode in the float, else the mode of the note pane
-    /// (ACTIVE-2).
-    pub fn mode(&self) -> Mode {
-        if self.float.is_some() { Mode::Write } else { self.mode }
-    }
-
-    /// The note pane goes into `mode`.
-    pub fn set_mode(&mut self, mode: Mode) {
-        self.mode = mode;
-    }
-
-    /// The view of the active editor: the cursor, the selection and the scroll.
-    pub fn view(&self) -> &Reader {
-        self.float.as_ref().map_or(&self.view, |float| &float.view)
-    }
-
-    pub fn view_mut(&mut self) -> &mut Reader {
-        match &mut self.float {
-            Some(float) => &mut float.view,
-            None => &mut self.view,
-        }
-    }
-
     pub fn editor(&self) -> &Editor {
         &self.active().editor
     }
@@ -294,6 +259,9 @@ impl Writer {
         !self.titles.is_empty()
     }
 }
+
+#[path = "writer_active.rs"]
+mod active;
 
 #[cfg(test)]
 #[path = "writer_tests.rs"]

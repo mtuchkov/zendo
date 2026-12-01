@@ -131,7 +131,7 @@ impl App {
         };
         let label = self.composer_mut().add_chip(chips::text_label(&text), Some(ctx), None, true);
         self.open_panel();
-        if self.threads.shown() {
+        if self.threads.shown() && self.writer.float().is_none() {
             self.focus = Focus::Claude;
             self.threads.transcript_mut().focus(false);
         }

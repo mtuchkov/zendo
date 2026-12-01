@@ -20,8 +20,11 @@ impl App {
             self.writer.set_mode(Mode::Read);
         }
         self.threads.show();
-        self.focus = Focus::Claude;
-        self.threads.transcript_mut().focus(false);
+        // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
+        if self.writer.float().is_none() {
+            self.focus = Focus::Claude;
+            self.threads.transcript_mut().focus(false);
+        }
         self.threads.to_end();
         self.open_session();
     }

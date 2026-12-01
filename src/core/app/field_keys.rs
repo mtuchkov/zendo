@@ -84,14 +84,14 @@ impl App {
         }
     }
 
-    /// The field that has the keys now: a file name, the find panel, the tree filter.
+    /// The field of the active panel: a file name, the find panel, the tree filter; none for
+    /// another overlay on top, such as the float (OVERLAY-5).
     fn field_now(&mut self) -> Option<&mut Field> {
-        if self.files.prompt().is_some() {
-            return self.files.prompt_field();
-        }
-        match () {
-            _ if self.overlays.has(Overlay::Find) => Some(&mut self.files.find.query),
-            _ if self.files.filtering() && self.key_pane() == crate::keys::Pane::Tree => self.files.filter_field(),
+        use super::overlays::Panel;
+        match super::overlays::active(self) {
+            Panel::Overlay(Overlay::FilePrompt) => self.files.prompt_field(),
+            Panel::Overlay(Overlay::Find) => Some(&mut self.files.find.query),
+            Panel::Pane(_) if self.files.filtering() && self.key_pane() == crate::keys::Pane::Tree => self.files.filter_field(),
             _ => None,
         }
     }

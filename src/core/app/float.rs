@@ -50,6 +50,8 @@ impl App {
         if self.writer.take_float().is_none() {
             return;
         }
+        // A place to open that came while the float had the view (FLOAT-3).
+        self.place_when_open();
         // The new note is a recent file (FIND-6).
         if let Some(p) = made {
             self.add_recent(&p);

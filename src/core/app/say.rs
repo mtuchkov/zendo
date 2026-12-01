@@ -112,7 +112,10 @@ impl App {
         self.composer_mut().clear();
         // The chip brings the place and the task; the user writes the idea after it.
         self.composer_mut().add_chip(say_label(rewrite, mark.0), Some(format!("{ctx}\nThe idea of the user is the question.")), None, false);
-        self.focus = Focus::Claude;
+        // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
+        if self.writer.float().is_none() {
+            self.focus = Focus::Claude;
+        }
     }
 
     /// The mark, the source lines around it, the selected text, and the source: from the read cursor.
