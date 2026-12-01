@@ -2,56 +2,54 @@
 use super::*;
 use crate::keys::ChatAct;
 
-impl App {
-    pub(crate) fn key_panel(&mut self, k: KeyEvent, act: Option<ChatAct>) {
-        if act != Some(ChatAct::Back) && self.question_key(&k, act) {
-            return;
-        }
-        let key = self.key();
-        let busy = self.agent.threads.get(&key).is_some_and(|t| t.busy.is_some());
-        match act {
-            Some(ChatAct::Back) if busy => stop_answer(self, key),
-            Some(ChatAct::Back) if self.docs.writer.say().is_some() => {
-                self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
-                super::chat::input(self, crate::app::ComposerMsg::TakeText);
-                self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::DropContext });
-                self.focus = Focus::Note;
-            }
-            Some(ChatAct::Back) => {
-                if self.composer().input().is_empty() {
-                    self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Hide));
-                    self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
-                    self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::ClearChips });
-                }
-                self.focus = Focus::Note;
-            }
-            Some(ChatAct::NewThread) => new_thread(self, key),
-            Some(ChatAct::Handoff) => self.open_cli(),
-            Some(ChatAct::InsertOutput) => self.insert_output(),
-            Some(ChatAct::ScrollUp) => self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up: true, n: self.view_height() / 2 })),
-            Some(ChatAct::ScrollDown) => self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up: false, n: self.view_height() / 2 })),
-
-            // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
-            // Up and down only move the cursor then: the history is for the plain keys (HISTORY-5).
-            None => match self.keys.get::<ChatAct>(&crate::keys::plain(&k)).filter(|_| crate::keys::typed(&k).is_none()) {
-                Some(a @ (ChatAct::Up | ChatAct::Down)) => chat_input_msg(self, crate::core::chat_input::Msg::Move { up: a == ChatAct::Up, width: self.input_width().max(10) }),
-                Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => chat_input_msg(self, input_act(self, a)),
-                _ => {
-                    if let Some(c) = crate::keys::typed(&k) {
-                        chat_input_msg(self, crate::core::chat_input::Msg::Type { c, today: self.now.today(), dates: self.machine.dates });
-                    }
-                }
-            },
-            Some(a) => chat_input_msg(self, input_act(self, a)),
-        }
-        self.update_at();
-        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::UpdateSlash });
+pub(crate) fn key_panel(app: &mut App, k: KeyEvent, act: Option<ChatAct>) {
+    if act != Some(ChatAct::Back) && app.question_key(&k, act) {
+        return;
     }
+    let key = app.key();
+    let busy = app.agent.threads.get(&key).is_some_and(|t| t.busy.is_some());
+    match act {
+        Some(ChatAct::Back) if busy => stop_answer(app, key),
+        Some(ChatAct::Back) if app.docs.writer.say().is_some() => {
+            app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
+            super::chat::input(app, crate::app::ComposerMsg::TakeText);
+            app.agent_msg(crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::DropContext });
+            app.focus = Focus::Note;
+        }
+        Some(ChatAct::Back) => {
+            if app.composer().input().is_empty() {
+                app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Hide));
+                app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
+                app.agent_msg(crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::ClearChips });
+            }
+            app.focus = Focus::Note;
+        }
+        Some(ChatAct::NewThread) => new_thread(app, key),
+        Some(ChatAct::Handoff) => app.open_cli(),
+        Some(ChatAct::InsertOutput) => app.insert_output(),
+        Some(ChatAct::ScrollUp) => app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up: true, n: app.view_height() / 2 })),
+        Some(ChatAct::ScrollDown) => app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up: false, n: app.view_height() / 2 })),
 
-    /// The queued questions of a thread go back into the chat input, before what it holds.
-    pub(crate) fn queue_to_input(&mut self, key: &str) {
-        self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::TakeQueue(key.to_string())));
+        // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
+        // Up and down only move the cursor then: the history is for the plain keys (HISTORY-5).
+        None => match app.keys.get::<ChatAct>(&crate::keys::plain(&k)).filter(|_| crate::keys::typed(&k).is_none()) {
+            Some(a @ (ChatAct::Up | ChatAct::Down)) => chat_input_msg(app, crate::core::chat_input::Msg::Move { up: a == ChatAct::Up, width: app.input_width().max(10) }),
+            Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => chat_input_msg(app, input_act(app, a)),
+            _ => {
+                if let Some(c) = crate::keys::typed(&k) {
+                    chat_input_msg(app, crate::core::chat_input::Msg::Type { c, today: app.now.today(), dates: app.machine.dates });
+                }
+            }
+        },
+        Some(a) => chat_input_msg(app, input_act(app, a)),
     }
+    app.update_at();
+    app.agent_msg(crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::UpdateSlash });
+}
+
+/// The queued questions of a thread go back into the chat input, before what it holds.
+pub(crate) fn queue_to_input(app: &mut App, key: &str) {
+    app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::TakeQueue(key.to_string())));
 }
 
 /// `enter` while Claude Code runs in the session: the input goes to Claude Code (SESSIONS-4).
@@ -71,7 +69,7 @@ fn send_to_claude_code(app: &mut App) {
 fn stop_answer(app: &mut App, key: String) {
     app.cancel_question(&key);
     app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Cancel { key: key.clone() })));
-    app.queue_to_input(&key);
+    queue_to_input(app, &key);
 }
 
 fn new_thread(app: &mut App, key: String) {

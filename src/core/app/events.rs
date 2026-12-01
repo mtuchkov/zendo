@@ -218,5 +218,5 @@ fn on_exited(app: &mut App, text: String) {
     if app.holds(&key) {
         return app.agent_msg(crate::core::agent::Msg::Hold(crate::core::hold::Msg::TurnEnded(session_of(&key))));
     }
-    app.queue_to_input(&key);
+    crate::app::chat_keys::queue_to_input(app, &key);
 }
