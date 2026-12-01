@@ -7,7 +7,6 @@ pub enum Mode {
     #[default]
     Read,
     Write,
-    Find,
     Theme,
 }
 

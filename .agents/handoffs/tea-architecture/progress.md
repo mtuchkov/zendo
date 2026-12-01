@@ -736,3 +736,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `rekey::Active = (Focus, Mode, Option<Overlay>)` (REKEY-30). The status bar under the help
   shows the mode of the pane now (WRITE in write mode); before it said READ. Tests read
   `a.overlays.has(Overlay::Help)` and call `a.open_help(pane)`.
+- 2026-11-30 S5b done: the find panel is `Overlay::Find`; `Mode` is `Read`, `Write`, `Theme`.
+  `FindState.back` keeps the focus and the session on the full screen. The find panel takes its
+  keys in `key_in` (`key_find`), after the float and the global keys of `key_to_view` (FLOAT-14,
+  FIND-15); the mouse gate of the stack leaves Help and Find to `click_off_panel`. The layout
+  still gives `Body::Find` (the panes are not laid out under it): S4c makes it a layer
+  (LAYOUT-6). No visit counts while the panel is open (`sync_visit`). Tests read
+  `a.overlays.has(Overlay::Find)`.

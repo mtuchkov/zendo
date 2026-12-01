@@ -17,6 +17,8 @@ pub enum Overlay {
     ExternalQuestion,
     /// The keys of a pane (PANES-30); any key closes it (PANES-47).
     Help,
+    /// The find panel over the panes (FIND-1, FIND-12).
+    Find,
 }
 
 /// The open overlays, the one opened last at the end.

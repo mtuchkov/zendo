@@ -109,7 +109,7 @@ async fn undo_in_the_chat_input_and_a_field() {
     assert_eq!(a.composer().input().text(), "hello world");
     a.focus = Focus::Note;
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
-    assert_eq!(a.mode, Mode::Find);
+    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find));
     typ(&mut a, "zen");
     ctrl(&mut a, 'z');
     assert_eq!(a.files.find().query.text(), "");

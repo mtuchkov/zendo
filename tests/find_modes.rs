@@ -98,7 +98,7 @@ async fn notes_mode_keeps_questions() {
     alt(&mut a, '/');
     typ(&mut a, "?what is find");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.mode, Mode::Find, "Docs mode does not ask");
+    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find), "Docs mode does not ask");
     a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.mode, Mode::Read, "Notes mode asks the agent");
@@ -139,7 +139,7 @@ async fn slash_opens_find_where_no_text_is_typed() {
         setup(&mut a);
         draw(&mut a, 140, 40);
         key(&mut a, KeyCode::Char('/'));
-        assert_eq!(a.mode == Mode::Find, opens, "{name}");
+        assert_eq!(a.overlays.has(zendo::app::overlays::Overlay::Find), opens, "{name}");
         a.cli.stop_all();
     }
     let _ = std::fs::remove_dir_all(&root);

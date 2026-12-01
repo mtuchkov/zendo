@@ -51,9 +51,9 @@ impl App {
     pub(crate) fn paste_into_field(&mut self, text: &str) -> bool {
         let Some(f) = self.field_now() else { return false };
         f.paste(text);
-        match self.mode {
+        match () {
             _ if self.files.prompt().is_some() => {}
-            Mode::Find => self.run_find(),
+            _ if self.overlays.has(Overlay::Find) => self.run_find(),
             _ => self.files.filter_changed(),
         }
         true
@@ -89,8 +89,8 @@ impl App {
         if self.files.prompt().is_some() {
             return self.files.prompt_field();
         }
-        match self.mode {
-            Mode::Find => Some(&mut self.files.find.query),
+        match () {
+            _ if self.overlays.has(Overlay::Find) => Some(&mut self.files.find.query),
             _ if self.files.filtering() && self.key_pane() == crate::keys::Pane::Tree => self.files.filter_field(),
             _ => None,
         }

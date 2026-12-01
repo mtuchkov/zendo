@@ -215,7 +215,7 @@ Slices, each one or a few commits with the suite green:
 - [ ] S4 (S4a done: the stack; S4b: the components; S4c: the layers) The overlay stack, with Tips, MusicQuestion and KeyFloat as the first components; layers
   in the layout, hits with their layer, a backdrop target (MOUSE-5). Tests
   `the_top_overlay_gets_the_keys_and_is_drawn_on_top`, `a_closed_overlay_gives_the_keys_back`.
-- [ ] S5 (S5a done: Help) Help and Find become overlays; `Mode` keeps Read and Write; `back` and `find.back` go.
+- [x] S5 Help and Find become overlays; `Mode` keeps Read and Write; `back` and `find.back` go.
   The theme picker stays a side panel.
 - [ ] S6 The float as a second editor: an `Editor` struct for the note pane (6a), the keys, save,
   selection and date selector take the active editor (6b), `Overlay::Float(Editor)` and the swap

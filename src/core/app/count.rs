@@ -50,7 +50,7 @@ impl App {
     /// panel, and the answer to each question of each thread.
     fn in_flight(&self) -> BTreeSet<Work> {
         let f = &self.files.find;
-        let walk = f.walking(self.mode == Mode::Find).then_some(Work::Walk);
+        let walk = f.walking(self.overlays.has(Overlay::Find)).then_some(Work::Walk);
         let search = f.searching().map(Work::Search);
         let answers = self.threads.values().flat_map(|t| t.waiting()).map(Work::Answer);
         walk.into_iter().chain(search).chain(answers).collect()

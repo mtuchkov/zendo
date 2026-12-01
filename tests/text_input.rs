@@ -160,7 +160,7 @@ async fn the_find_field_is_a_text_box() {
     let mut a = app(&root);
     draw(&mut a, 120, 30);
     alt(&mut a, '/');
-    assert_eq!(a.mode, Mode::Find);
+    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find));
     typ(&mut a, "docs zendo");
     press(&mut a, KeyCode::Left, KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Backspace, KeyModifiers::NONE);

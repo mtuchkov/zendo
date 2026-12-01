@@ -72,7 +72,7 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
     assert_eq!(a.files.find().sel, 1);
     press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
-    assert_eq!(a.mode, Mode::Find, "enter is not the key any more");
+    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find), "enter is not the key any more");
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
     assert_eq!(a.mode, Mode::Read);
 }

@@ -20,7 +20,7 @@ impl App {
         }
         // The top overlay takes the mouse: only its buttons count, also where they lie outside the
         // float (OVERLAY-2; TIPS-3, REKEY-12, REKEY-25, REKEY-29, LOFI-12, UNDO-12).
-        if let Some(top) = self.overlays.top().filter(|top| *top != Overlay::Help) {
+        if let Some(top) = self.overlays.top().filter(|top| !matches!(top, Overlay::Help | Overlay::Find)) {
             if p.kind == MouseEventKind::Down(MouseButton::Left) {
                 self.pointer.clear();
                 match top {
@@ -28,7 +28,7 @@ impl App {
                     Overlay::KeyFloat => self.click_key_float(&p),
                     Overlay::MusicQuestion => self.click_music_question(&p),
                     Overlay::ExternalQuestion => self.click_external_question(&p),
-                    Overlay::Help => {}
+                    Overlay::Help | Overlay::Find => {}
                 }
             }
             return;
@@ -134,7 +134,7 @@ impl App {
         if p.on(&Target::Music) {
             self.toggle_music();
         } else if p.on(&Target::FindRegex) {
-            if self.mode == Mode::Find { self.toggle_find_regex() } else { self.files.toggle_filter_regex() }
+            if self.overlays.has(Overlay::Find) { self.toggle_find_regex() } else { self.files.toggle_filter_regex() }
         } else if p.on(&Target::Sound) {
             self.toggle_sound();
         } else if p.on(&Target::Spec) {
@@ -173,12 +173,11 @@ impl App {
     }
 
     fn click_off_panel(&mut self, p: &Pointed) -> bool {
-        let help = self.overlays.top() == Some(Overlay::Help);
-        match self.mode {
-            _ if help && !p.on(&Target::Overlay) => self.overlays.close(Overlay::Help),
-            Mode::Find if !p.on(&Target::Overlay) => self.close_find(),
-            _ if help => return false,
-            Mode::Find => return false,
+        let (top, over) = (self.overlays.top(), p.on(&Target::Overlay));
+        match top {
+            Some(Overlay::Help) if !over => self.overlays.close(Overlay::Help),
+            Some(Overlay::Find) if !over => self.close_find(),
+            Some(Overlay::Help | Overlay::Find) => return false,
             _ if self.writer.float().is_some() && !p.on(&Target::Float) => self.close_float(),
             _ => return false,
         }

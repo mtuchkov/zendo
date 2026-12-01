@@ -33,8 +33,8 @@ pub struct Find {
     previewed: Option<PathBuf>,
     /// The file that zendo saw last in the note pane.
     pub(crate) seen: Option<PathBuf>,
-    /// What the panel stands over: the mode, the focus, a session on the full screen (FIND-12).
-    back: Option<(Mode, Focus, Option<usize>)>,
+    /// What the panel stands over: the focus and a session on the full screen (FIND-12).
+    back: Option<(Focus, Option<usize>)>,
     pub mode: FindMode,
     /// `[.*]`: the query is a regular expression (FIND-44); it stays from one open to the next.
     pub regex: bool,
@@ -89,7 +89,7 @@ impl App {
     /// `alt-/`, `/`: open the find panel in Docs mode, with the selected text as the query
     /// (FIND-1, FIND-15, FIND-19, FIND-22, FIND-27).
     pub fn open_find(&mut self) {
-        if self.mode == Mode::Find {
+        if self.overlays.has(Overlay::Find) {
             return;
         }
         self.track_recent();
@@ -101,7 +101,7 @@ impl App {
         }
         self.hold = None;
         let f = &mut self.files.find;
-        f.back = Some((self.mode, self.focus, self.cli.view.take()));
+        f.back = Some((self.focus, self.cli.view.take()));
         f.query.set(&seed);
         f.mode = FindMode::Docs;
         (f.files, f.hits) = (None, Vec::new());
@@ -109,7 +109,7 @@ impl App {
         let roots: Vec<PathBuf> = std::iter::once(self.cfg.root.clone()).chain(self.repo_notes_outside()).collect();
         self.out.push(Cmd::Find(FindCmd::Walk(roots)));
         self.files.find.id_patterns = self.id_patterns();
-        self.mode = Mode::Find;
+        self.overlays.open(Overlay::Find);
         self.run_find();
     }
 
@@ -123,8 +123,9 @@ impl App {
 
     /// `esc`: the screen as it was under the panel (FIND-12).
     pub(crate) fn close_find(&mut self) {
-        let (mode, focus, view) = self.files.find.back.take().unwrap_or((Mode::Read, self.focus, None));
-        (self.mode, self.focus, self.cli.view) = (mode, focus, view);
+        let (focus, view) = self.files.find.back.take().unwrap_or((self.focus, None));
+        (self.focus, self.cli.view) = (focus, view);
+        self.overlays.close(Overlay::Find);
         let f = &mut self.files.find;
         f.seq += 1;
         (f.files, f.hits, f.items, f.running) = (None, Vec::new(), Vec::new(), false);

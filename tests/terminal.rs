@@ -280,7 +280,7 @@ async fn alt_slash_opens_find_over_a_full_screen_session() {
     ctrl(&mut a, 'o');
     assert_eq!(a.cli.view, Some(shell(0)));
     alt(&mut a, '/');
-    assert_eq!(a.mode, zendo::app::Mode::Find, "the find panel is open");
+    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find), "the find panel is open");
     let screen = draw(&mut a, 120, 40).join("\n");
     assert!(screen.contains(" FIND "), "the panel is on the screen:\n{screen}");
     key(&mut a, KeyCode::Esc);
@@ -300,7 +300,7 @@ async fn slash_goes_to_a_full_screen_session() {
     wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains('$'));
     typ(&mut a, "echo a/b");
     key(&mut a, KeyCode::Enter);
-    assert_ne!(a.mode, zendo::app::Mode::Find, "the panel does not open");
+    assert!(!a.overlays.has(zendo::app::overlays::Overlay::Find), "the panel does not open");
     wait(&mut a, 10, |a| a.terminal_text(shell(0)).lines().any(|l| l.trim_end() == "a/b"));
     done(&root, &mut a);
 }

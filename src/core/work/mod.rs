@@ -51,10 +51,8 @@ impl App {
 
     /// Start a visit for the note on screen; end the visit of the note we left.
     pub fn sync_visit(&mut self) {
-        let here = match self.mode {
-            Mode::Read | Mode::Write | Mode::Theme => self.files.current().cloned(),
-            _ => None,
-        };
+        // The find panel stands over the note: no visit counts while it is open.
+        let here = self.files.current().cloned().filter(|_| !self.overlays.has(crate::app::overlays::Overlay::Find));
         if self.work.visit().map(|v| &v.path) == here.as_ref() {
             return;
         }

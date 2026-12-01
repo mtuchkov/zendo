@@ -3,7 +3,7 @@ use super::*;
 
 /// The chat pane has the keys.
 fn claude(app: &App) -> bool {
-    app.threads.shown() && app.focus == Focus::Claude && matches!(app.mode, Mode::Read | Mode::Write)
+    app.threads.shown() && app.focus == Focus::Claude && matches!(app.mode, Mode::Read | Mode::Write) && !app.overlays.has(crate::app::overlays::Overlay::Find)
 }
 
 /// The badge, its color, and the key hints with the key of the help first: it is always on the
@@ -84,6 +84,9 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
     if app.pointer.sel().is_some_and(|s| !s.done) {
         return mouse_selection(t);
     }
+    if app.overlays.has(crate::app::overlays::Overlay::Find) {
+        return ("FIND", t.acc, list_keys(app, "open"));
+    }
     if tree {
         return ("FILES", t.acc, with_next(hints(Pane::Tree, &[("down", "move"), ("open", "open"), ("view", "view"), ("search", "name"), ("add_to_chat", "to chat"), ("rename", "rename"), ("move", "move to"), ("delete", "delete"), ("close", "close")])));
     }
@@ -120,7 +123,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
             v.extend(hints(Pane::Write, &[("done", "read"), ("chat", "chat"), ("add_to_chat", "to chat"), ("say", "say here"), ("bold", "bold"), ("italic", "italic"), ("underline", "underline"), ("toggle_tree", "files"), ("delta", "delta")]));
             ("WRITE", t.acc2, v)
         }
-        Mode::Find => ("FIND", t.acc, list_keys(app, "open")),
+
         Mode::Theme => {
             let mut v = hints(Pane::Theme, &[("down", "preview"), ("keep", "keep")]);
             v.push(("esc".into(), "cancel".into(), Vec::new()));
@@ -179,6 +182,9 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
     if claude {
         return if app.link.ready() { app.agent_short() } else { String::new() };
     }
+    if app.overlays.has(crate::app::overlays::Overlay::Find) {
+        return format!("{} files", app.files.find().items.len());
+    }
     match app.mode {
         Mode::Write => {
             // The words of prose, as the word limit counts them.
@@ -191,7 +197,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
             };
             format!("{words} words · {saved}")
         }
-        Mode::Find => format!("{} files", app.files.find().items.len()),
+
         Mode::Theme => THEMES[app.theme].name.to_string(),
         _ if app.note().is_some() && fr.word_limit > 0 => format!("{} / {} words", fr.word_count, fr.word_limit),
         _ => app.note().map(|_| format!("{} words", fr.word_count)).unwrap_or_default(),

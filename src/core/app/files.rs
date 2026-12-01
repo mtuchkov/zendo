@@ -222,7 +222,7 @@ impl App {
         if changed.follow {
             self.start_has_disk();
         }
-        if changed.absent && self.mode == Mode::Find {
+        if changed.absent && self.overlays.has(Overlay::Find) {
             // A recent file that is gone does not show (FIND-7).
             self.run_find();
         }

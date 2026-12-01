@@ -56,25 +56,28 @@ impl App {
         // until it has an answer (LOFI-12), the tips (TIPS-3), the key float with the next key as
         // the new key (REKEY-2, REKEY-14), the question before the undo of an external change
         // (UNDO-12).
-        if let Some(top) = self.overlays.top() {
+        // The find panel takes its keys below: the float and some global keys open over it
+        // (FLOAT-14, FIND-15).
+        if let Some(top) = self.overlays.top().filter(|top| *top != Overlay::Find) {
             match top {
                 Overlay::MusicQuestion => self.key_music_question(k),
                 Overlay::Tips => self.key_tips(k),
                 Overlay::KeyFloat => self.key_key_float(k),
                 Overlay::ExternalQuestion => self.key_external_question(k),
                 Overlay::Help => self.overlays.close(Overlay::Help),
+                Overlay::Find => {}
             }
             return true;
         }
-        let global = self.global_of(&k);
+        let (global, find) = (self.global_of(&k), self.overlays.has(Overlay::Find));
         match (self.cli.view, self.pane_terminal()) {
             // The chip window takes every key (CLAUDE-50).
             _ if self.composer().view().is_some() => self.key_chip_view(k),
             _ if self.writer.float().is_some() => self.key_float(k),
             _ if global == Some("new_note") => drop(self.global_key("new_note", crate::keys::Pane::Global)),
             _ if global == Some("music") => drop(self.global_key("music", crate::keys::Pane::Global)),
-            _ if global == Some("find") && self.mode != Mode::Find => drop(self.global_key("find", crate::keys::Pane::Global)),
-            _ if self.mode == Mode::Find => return false,
+            _ if global == Some("find") && !find => drop(self.global_key("find", crate::keys::Pane::Global)),
+            _ if find => return false,
             _ if self.hold.is_some() => self.key_hold(k),
             (Some(n), _) => self.key_cli(n, k),
             (None, Some(n)) => self.key_pane_terminal(n, k),
@@ -100,17 +103,14 @@ impl App {
         if self.files.prompt().is_some() {
             return self.key_file_prompt(k);
         }
-        if !matches!(self.mode, Mode::Read | Mode::Write) {
+        let find = self.overlays.has(Overlay::Find);
+        if find || self.mode == Mode::Theme {
             if self.keys.local(Pane::Global, &k) == Some("quit") {
                 self.did(Pane::Global, "quit");
                 self.quit = true;
                 return;
             }
-            return match self.mode {
-                Mode::Find => self.key_find(k),
-                Mode::Theme => self.key_theme(k),
-                _ => {}
-            };
+            return if find { self.key_find(k) } else { self.key_theme(k) };
         }
         if self.composer().at().is_some() && self.key_pane() == Pane::Chat && self.key_at(k) {
             return;
@@ -204,8 +204,9 @@ impl App {
     /// The pane whose keys the help shows: the pane in focus, or only the global keys.
     fn help_pane_now(&self) -> crate::keys::Pane {
         match self.mode {
+            _ if self.overlays.has(Overlay::Find) => crate::keys::Pane::Global,
             Mode::Read | Mode::Write => self.key_pane(),
-            _ => crate::keys::Pane::Global,
+            Mode::Theme => crate::keys::Pane::Global,
         }
     }
 

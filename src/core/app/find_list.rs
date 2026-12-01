@@ -68,7 +68,7 @@ impl App {
     pub(crate) fn found(&mut self, out: Out) {
         let f = &mut self.files.find;
         match out {
-            Out::Files(files) if self.mode == Mode::Find => f.files = Some(files),
+            Out::Files(files) if self.overlays.has(Overlay::Find) => f.files = Some(files),
             Out::Hits { seq, hits } if seq == f.seq => (f.hits, f.running) = (hits, false),
             _ => return,
         }
@@ -77,13 +77,13 @@ impl App {
 
     /// The walk or the search of an open panel has not ended: a test waits for it.
     pub fn finding(&self) -> bool {
-        (self.files.find.running || self.files.find.files.is_none()) && self.mode == Mode::Find
+        (self.files.find.running || self.files.find.files.is_none()) && self.overlays.has(Overlay::Find)
     }
 
     /// The titles of files came: the rows that waited for them show.
     pub(crate) fn find_meta_read(&mut self, metas: Vec<(PathBuf, String, bool)>) {
         self.files.find.meta.extend(metas.into_iter().map(|(path, title, text)| (path, (title, text))));
-        if self.mode == Mode::Find {
+        if self.overlays.has(Overlay::Find) {
             self.make_find_list();
         }
     }

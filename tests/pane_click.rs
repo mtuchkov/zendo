@@ -125,7 +125,7 @@ fn a_click_off_the_find_panel_closes_it() {
     a.open_find();
     draw(&mut a, 160, 30);
     click(&mut a, 40, 10);
-    assert_eq!(a.mode, Mode::Find, "a click in the panel keeps it");
+    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find), "a click in the panel keeps it");
     click(&mut a, 0, 10);
     assert_eq!((a.mode, a.focus), (Mode::Read, Focus::Note));
     let _ = std::fs::remove_dir_all(&root);

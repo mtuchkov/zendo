@@ -59,7 +59,7 @@ fn rows(app: &App, area: Rect) -> Rows {
     let heights = [Constraint::Length(1), Constraint::Length(1), Constraint::Min(1), Constraint::Length(1), Constraint::Length(1)];
     let [top, _, main, rule, status] = Layout::vertical(heights).areas(area);
     let body = match app.mode {
-        Mode::Find => Body::Find,
+        _ if app.overlays.has(crate::app::overlays::Overlay::Find) => Body::Find,
         Mode::Theme => {
             let w = 40.min(main.width / 2);
             let [read, themes] = Layout::horizontal([Constraint::Min(1), Constraint::Length(w)]).areas(main);

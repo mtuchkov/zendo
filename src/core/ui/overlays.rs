@@ -193,8 +193,9 @@ pub(crate) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme,
                 let t = if app.writer.float().is_some() { t.on_float() } else { *t };
                 draw_external_question(f, app, fr, &t, area);
             }
-            // The help is drawn over the panes or over the float, under the top line.
-            Overlay::Help => {}
+            // The help is drawn over the panes or over the float, under the top line, and the find
+            // panel in the main area (`Body::Find`).
+            Overlay::Help | Overlay::Find => {}
         }
     }
 }

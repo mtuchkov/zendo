@@ -95,7 +95,7 @@ async fn alt_slash_opens_find_from_every_pane() {
         } else {
             alt(&mut a, '/');
         }
-        assert_eq!((a.mode, a.files.find().query.text()), (Mode::Find, ""), "{name}");
+        assert_eq!((a.overlays.has(zendo::app::overlays::Overlay::Find), a.files.find().query.text()), (true, ""), "{name}");
         assert!(!std::fs::read_to_string(root.join(A)).unwrap().contains('/'), "{name}: no `/` typed");
         a.cli.stop_all();
     }
@@ -309,7 +309,7 @@ async fn slash_in_the_notes_list_opens_find() {
     key(&mut a, KeyCode::Char('o'));
     assert_eq!(a.focus, Focus::Tree);
     key(&mut a, KeyCode::Char('/'));
-    assert_eq!(a.mode, Mode::Find);
+    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -380,7 +380,7 @@ async fn the_find_panel_draws_on_a_low_terminal() {
     a.send(Msg::Resize { width: 80, height: 30 });
     a.open_file(root.join("docs/notes/2026-11-20-a.md"));
     key(&mut a, KeyCode::Char('/'));
-    assert_eq!(a.mode, zendo::app::Mode::Find);
+    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find));
     for height in (1..10).rev() {
         a.send(Msg::Resize { width: 80, height });
         draw(&mut a, 80, height);

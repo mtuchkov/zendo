@@ -56,8 +56,8 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     let (one, two) = (row(&a, "• item one"), row(&a, "• item two"));
     select_and_find(&mut a, one, two);
     assert_eq!(
-        (a.mode, a.files.find().query.text()),
-        (Mode::Find, "• item one⏎• item two")
+        (a.overlays.has(zendo::app::overlays::Overlay::Find), a.files.find().query.text()),
+        (true, "• item one⏎• item two")
     );
     let item = a.files.find().items.first().expect("a match");
     assert_eq!(
@@ -105,8 +105,8 @@ async fn alt_slash_in_write_mode_takes_the_selection() {
     (e.anchor, e.row, e.col) = (Some((5, 0)), 6, e.lines[6].chars().count());
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     assert_eq!(
-        (a.mode, a.files.find().query.text()),
-        (Mode::Find, "- item one⏎- item two")
+        (a.overlays.has(zendo::app::overlays::Overlay::Find), a.files.find().query.text()),
+        (true, "- item one⏎- item two")
     );
     cleanup(&root);
 }
@@ -116,7 +116,7 @@ async fn alt_slash_in_write_mode_takes_the_selection() {
 async fn slash_without_a_selection_opens_an_empty_query() {
     let (root, mut a) = open("find-sel-none");
     key(&mut a, KeyCode::Char('/'));
-    assert_eq!((a.mode, a.files.find().query.text()), (Mode::Find, ""));
+    assert_eq!((a.overlays.has(zendo::app::overlays::Overlay::Find), a.files.find().query.text()), (true, ""));
     cleanup(&root);
 }
 
