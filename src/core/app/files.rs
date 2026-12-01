@@ -67,6 +67,10 @@ pub fn save(app: &mut App, cmds: &mut Commands) {
 
 /// Write the text of the editor to its file. A new note gets its file name from the title.
 pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
+    // PROFILE-16: the float with the notes off writes no note.
+    if crate::app::float::notes_off(app) {
+        return;
+    }
     let text = app.docs.writer.editor().text();
     let body = format!("{}\n", text.trim_end());
     let empty = text.trim().is_empty() || text.trim() == "#";

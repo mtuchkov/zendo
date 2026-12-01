@@ -679,11 +679,19 @@ async fn a_change_from_outside_reaches_the_note_pane_behind_the_float() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FLOAT-3: a place to open that came while the float was open applies when the float closes.
+// FLOAT-3: a place to open that came while the float was open applies when the float closes; also
+// when the notes are off (PROFILE-16; the review of the merge of main, R-2).
 #[tokio::test]
 async fn a_place_that_came_under_the_float_applies_at_its_close() {
-    let root = repo("float-place-at-close", &files());
+    for off in [None, Some("notes: broken: notes are off".to_string())] {
+        place_applies_at_close(off).await;
+    }
+}
+
+async fn place_applies_at_close(off: Option<String>) {
+    let root = repo(&format!("float-place-at-close-{}", off.is_some()), &files());
     let mut a = app(&root);
+    a.arrange(|app| app.cfg.notes_off = off);
     a.open_file(root.join(DESIGN));
     draw(&mut a, 140, 40);
     for _ in 0..3 {
@@ -692,7 +700,7 @@ async fn a_place_that_came_under_the_float_applies_at_its_close() {
     draw(&mut a, 140, 40);
     assert!(a.docs.writer.view().scroll() > 0, "the note pane scrolled first");
     alt(&mut a, 'n');
-    zendo::app::step::update(&mut a, zendo::app::Msg::WasRead { why: zendo::app::Why::Step { place: NOTE.into(), line: Some(1) }, text: Some("x".into()) }, zendo::app::At::default());
+    a.send(zendo::app::Msg::WasRead { why: zendo::app::Why::Step { place: NOTE.into(), line: Some(1) }, text: Some("x".into()) });
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 140, 40);
     assert_eq!(a.docs.files.current_path(), Some(root.join(NOTE).as_path()));
@@ -717,6 +725,25 @@ async fn the_float_shows_the_error_of_the_notes() {
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Esc);
     assert!(a.docs.writer.float().is_none(), "esc closes the float");
+    assert_eq!(notes(&root), ["2026-11-12-idea.md"], "no note");
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// PROFILE-16: with the notes off, a paste goes into no float, and a save (the autosave, `[ → spec ]`)
+// writes no note (the review of the merge of main, R-1).
+#[tokio::test]
+async fn the_float_with_the_notes_off_saves_no_paste() {
+    let root = repo("float-notes-off-paste", &files());
+    let mut a = app(&root);
+    a.arrange(|app| app.cfg.notes_off = Some("notes: missing field `machine`: notes are off".into()));
+    draw(&mut a, 160, 40);
+    alt(&mut a, 'n');
+    a.on_paste("Pasted text.".into());
+    assert!(!a.docs.writer.editor().text().contains("Pasted"), "the paste goes nowhere");
+    // Text that came into the float all the same: the save writes no note.
+    a.editor(zendo::core::editor::Msg::TypeStr("Typed text.".into()));
+    a.save();
     assert_eq!(notes(&root), ["2026-11-12-idea.md"], "no note");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);

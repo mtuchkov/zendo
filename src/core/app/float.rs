@@ -43,8 +43,9 @@ pub fn open_float(app: &mut App, cmds: &mut Commands) {
 /// A note without text makes no file (FLOAT-3, FLOAT-12, FLOAT-13, FLOAT-19).
 pub fn close_float(app: &mut App, cmds: &mut Commands) {
     // PROFILE-16: with the notes off, the float saves no note.
-    if app.docs.writer.float().is_some_and(|f| f.error.is_some()) {
-        return crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
+    if notes_off(app) {
+        crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
+        return crate::app::files::place_when_open(app, cmds);
     }
     crate::app::files::save(app, cmds);
     let made = app.docs.writer.path().cloned();
@@ -63,6 +64,11 @@ pub fn close_float(app: &mut App, cmds: &mut Commands) {
     }
 }
 
+/// The float is open with the notes off: it shows their error and keeps no text (PROFILE-16).
+pub(crate) fn notes_off(app: &App) -> bool {
+    app.docs.writer.float().is_some_and(|f| f.error.is_some())
+}
+
 /// A key in the float: the keys of write mode; the keys that open a pane or move the focus do
 /// nothing (FLOAT-10).
 pub(crate) fn key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
@@ -77,7 +83,7 @@ pub(crate) fn key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     }
     let local = app.keys.get::<crate::keys::WriteAct>(&k);
     // PROFILE-16: with the notes off, only the keys that close the float work.
-    if app.docs.writer.float().is_some_and(|f| f.error.is_some()) {
+    if notes_off(app) {
         return match (local, global) {
             (Some(WriteAct::Done), _) => close_float(app, cmds),
             (None, Some(GlobalAct::Quit)) => {

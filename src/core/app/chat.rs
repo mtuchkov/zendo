@@ -154,6 +154,8 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
     // The active panel takes it (OVERLAY-2); the float before a session behind it (FLOAT-14).
     use super::overlays::{Overlay, Panel};
     let float = match super::overlays::active(app) {
+        // PROFILE-16: the float with the notes off takes no text.
+        Panel::Overlay(Overlay::Float) if crate::app::float::notes_off(app) => return,
         Panel::Overlay(Overlay::Float) => true,
         Panel::Overlay(_) | Panel::Pane(_) if crate::app::field_keys::paste_into_field(app, cmds, &s) => return,
         Panel::Overlay(_) => return,

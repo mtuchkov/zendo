@@ -151,8 +151,6 @@ pub fn flash(app: &mut App, s: impl Into<String>) {
     app.status.update(crate::core::status::Msg::Say(s.into(), app.now.instant));
 }
 
-/// Show `messages` one after another, each for the time of a flash, so that no message hides
-/// another (ENV-7).
 /// Why no agent starts in this run: the error of `env`, `agent` or `[profile_dirs]` (PROFILE-14).
 pub(crate) fn agents_off(app: &App) -> Option<String> {
     app.cfg.agent_env.agents_error().map(|(_, m)| m.clone())
@@ -179,6 +177,8 @@ pub fn flash_red(app: &mut App, messages: impl IntoIterator<Item = String>) {
     flash_each(app, messages);
 }
 
+/// Show `messages` one after another, each for the time of a flash, so that no message hides
+/// another (ENV-7).
 pub fn flash_each(app: &mut App, messages: impl IntoIterator<Item = String>) {
     app.status.update(crate::core::status::Msg::SayEach(messages.into_iter().collect(), app.now.instant));
 }

@@ -131,3 +131,7 @@ fn start_step(app: &mut App, cmds: &mut Commands, came: u8) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "new_tests.rs"]
+mod tests;
