@@ -150,12 +150,13 @@ struct List {
 /// whole header, as `[notes]`, ends the list that a typo left open, unless the list can go on
 /// there and a TOML reader reads the line as the next values of the list, as `[2]` or `[[1]`.
 fn is_header(t: &str, list: List) -> bool {
-    let whole = t.starts_with('[') && t.ends_with(']') && !t.contains(['=', ',']);
+    // A whole header reads as a header of TOML alone, also with `=` or `,` in a quoted key.
+    let whole = || t.starts_with('[') && t.ends_with(']') && format!("{t}\n").parse::<toml::Table>().is_ok();
     let values = || {
         let text = format!("v = {}{t}{}\n", "[".repeat(list.depth), "]".repeat(list.after));
         list.depth.max(list.after) <= DEEPEST && text.parse::<toml::Table>().is_ok()
     };
-    list.depth == 0 || (whole && !(list.goes_on && values()))
+    list.depth == 0 || (whole() && !(list.goes_on && values()))
 }
 
 /// The char after the end of a string over several lines that the quote `q` closes, on a line

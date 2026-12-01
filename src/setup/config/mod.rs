@@ -282,5 +282,8 @@ pub fn resolve_agent(flag: Option<String>, cfg: &UserConfig) -> (String, Source)
 }
 
 #[cfg(test)]
+#[path = "properties_tests.rs"]
+mod properties;
+#[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;

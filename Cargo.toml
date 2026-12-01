@@ -1,6 +1,6 @@
 [package]
 name = "zendo"
-version = "0.132.27"
+version = "0.132.28"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -41,6 +41,8 @@ cpal = "0.18.2"
 libc = "0.2"
 
 [dev-dependencies]
+# Property tests: generated files against a strict reader (docs/zendo/cli/config-errors.md).
+proptest = { version = "1", default-features = false, features = ["std"] }
 serial_test = "3"
 syn = { version = "2", features = ["full", "visit"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
