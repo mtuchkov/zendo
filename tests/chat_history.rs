@@ -170,7 +170,7 @@ async fn new_starts_a_thread_and_sends_its_text() {
     send(&mut a, "/new").await;
     assert_eq!(prompts(&root).len(), before, "`/new` alone sends nothing");
     assert_ne!(session_id(&a), Some(new), "`/new` alone starts a new thread");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -190,7 +190,7 @@ async fn new_waits_for_the_turn_end() {
     let (first, last) = (&p[0], p.last().unwrap());
     assert!(last.1.ends_with("Question: after the turn"), "{}", last.1);
     assert_ne!(last.0, first.0, "the queued text goes to the new thread");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -223,7 +223,7 @@ async fn a_question_behind_a_queued_new_is_the_first_of_the_new_thread() {
     assert_ne!(last.0, first.0, "the question goes to the new thread");
     let prime = first.1.lines().next().expect("the prompt of zendo");
     assert!(last.1.starts_with(prime), "the new thread gets the prompt of zendo:\n{}", last.1);
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -240,7 +240,7 @@ async fn a_queued_new_goes_back_into_the_input_as_new() {
     assert_eq!(queued, ["/new after the turn"], "the queue shows the command");
     key(&mut a, KeyCode::Esc);
     assert_eq!(input(&a), "/new after the turn");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -263,6 +263,6 @@ async fn new_does_not_go_to_claude_code() {
     assert_eq!(input(&a), "/new a task", "the command stays in the chat input");
     let said = a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in Claude Code"))));
     assert!(said, "zendo says why");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

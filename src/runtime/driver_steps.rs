@@ -55,6 +55,27 @@ impl Driver {
         quits
     }
 
+    /// Each terminal stops, as at the quit (SESSIONS-6).
+    pub fn stop_all(&mut self) {
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::StopAll));
+    }
+
+    /// Bytes for the program of slot `n`.
+    pub fn term_write(&mut self, n: usize, bytes: &[u8]) {
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: bytes.to_vec() }));
+    }
+
+    /// Start the shell of terminal `i` in `root`, if it does not run (TERM-12).
+    pub fn open_shell(&mut self, i: usize, root: &std::path::Path) {
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::OpenShell { i, root: root.to_path_buf() }));
+    }
+
+    /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
+    /// `enter` (TERM-1, TERM-21).
+    pub fn term_put(&mut self, i: usize, command: &str, run: bool) {
+        self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::PutInto { i, command: command.to_string(), run }));
+    }
+
     /// The log of the actions of a test.
     pub fn set_telemetry(&mut self, telemetry: crate::telemetry::Telemetry) {
         self.services.telemetry = telemetry;

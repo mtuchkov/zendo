@@ -222,7 +222,7 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
         a.on_key(KeyEvent::new(KeyCode::Char(']'), KeyModifiers::ALT));
         assert_eq!((a.state.session, a.agent.cli.pane), want);
     }
-    a.agent.cli.stop_all();
+    a.stop_all();
     assert!(a.agent.threads[CHAT_KEY].items.iter().any(|i| matches!(i, Item::User(s) if s == "first session")), "the first thread is still there");
     assert_eq!(app(&root).state.session, 0, "kept for the repository");
     let _ = std::fs::remove_dir_all(&root);

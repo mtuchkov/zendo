@@ -48,7 +48,7 @@ fn alt_q(a: &mut App) {
 
 /// The size of the screen of the shell of slot `n`, as `stty size` gives it: `rows cols`.
 fn stty_size(a: &mut App, n: usize) -> String {
-    a.agent.cli.write(n, b"echo size=$(stty size)=\r");
+    a.term_write(n, b"echo size=$(stty size)=\r");
     let tag = |a: &App| a.terminal_text(n).rsplit("size=").next().and_then(|t| t.split_once('=')).map(|(v, _)| v.to_string());
     wait(a, 10, |a| a.terminal_text(n).matches("size=").count() >= 2 && tag(a).is_some_and(|v| !v.contains('$')));
     tag(a).unwrap()
@@ -65,7 +65,7 @@ fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
 }
 
 fn done(root: &std::path::Path, a: &mut App) {
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -174,7 +174,7 @@ async fn play_button_and_terminal_buttons() {
     a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Focus(false)));
     f5(&mut a, false);
     assert_eq!(a.agent.cli.pane, Some(SESSIONS), "F5 elsewhere shows the F5 terminal");
-    a.agent.cli.put(0, "sleep 30", true);
+    a.term_put(0, "sleep 30", true);
     wait(&mut a, 10, |a| a.agent.cli.busy(0));
     alt_q(&mut a);
     let screen = draw(&mut a, 120, 40).join("\n");

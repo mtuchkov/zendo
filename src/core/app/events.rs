@@ -66,14 +66,15 @@ pub(crate) fn agent_step(app: &mut App, cmds: &mut Commands, msg: crate::core::a
     agent_said(app, cmds, outs)
 }
 
-/// A message of the agent group: the commands of the link go into their part of the step, after
-/// the asks of the library; the other outs come back to the caller.
+/// A message of the agent group: the commands of the link and of the terminals go into their
+/// parts of the step, after the asks of the library; the other outs come back to the caller.
 pub(crate) fn agent_update(app: &mut App, cmds: &mut Commands, msg: crate::core::agent::Msg) -> Vec<AgentOut> {
     let outs = app.agent.update(msg, app.now.instant);
     let mut rest = Vec::new();
     for out in outs {
         match out {
             AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
+            AgentOut::TermsAsk(cmd) => cmds.terms.push(cmd),
             other => rest.push(other),
         }
     }
@@ -103,6 +104,7 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             // `chip_msg`).
             AgentOut::Input { .. } | AgentOut::Edit { .. } | AgentOut::Window { .. } => {}
             AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
+            AgentOut::TermsAsk(cmd) => cmds.terms.push(cmd),
         }
     }
     asked

@@ -2,7 +2,7 @@
 //! the shells (docs/zendo/sessions.md, docs/zendo/terminal/terminal.md). The processes are a
 //! service of the runtime; the model asks it with commands, and keeps the facts and the
 //! snapshots of the screens that come as messages (MODEL-2, MODEL-5, ADR 0028).
-use super::{Cmd, SESSIONS, TermCmd};
+use super::{SESSIONS, TermCmd};
 use crate::session::{Command, Fact, Message, News, SLOTS, Snap, State, TERMINALS, shell};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -47,8 +47,6 @@ pub struct Terminals {
     ended: Vec<usize>,
     finished: Vec<usize>,
     messages: Vec<(usize, Message)>,
-    /// The commands that the next step of the model gives to the runtime, in their order.
-    pub(super) out: Vec<Cmd>,
     /// The quit asked the service for the facts of this moment: false while their answer has
     /// not come.
     pub(super) told: Option<bool>,
@@ -77,7 +75,6 @@ impl Default for Terminals {
             ended: Vec::new(),
             finished: Vec::new(),
             messages: Vec::new(),
-            out: Vec::new(),
             told: None,
             born: None,
         }
@@ -144,21 +141,21 @@ impl Terminals {
 
     /// Start the Claude Code session of agent session `n` with the session ID `id` and the
     /// first prompt `prompt`, if it does not run (HANDOFF-5).
-    pub fn open(&mut self, n: usize, command: &Command, id: &str, prompt: Option<&str>, root: &Path) {
+    pub fn open(&mut self, n: usize, command: &Command, id: &str, prompt: Option<&str>, root: &Path, asks: &mut Vec<TermCmd>) {
         if self.running(n) {
             return;
         }
         self.started(n, State::Works, self.size);
-        self.out.push(Cmd::Term(TermCmd::Open { n, command: command.clone(), env: self.env.clone(), id: id.to_string(), prompt: prompt.map(str::to_string), root: root.to_path_buf(), size: self.size }));
+        asks.push(TermCmd::Open { n, command: command.clone(), env: self.env.clone(), id: id.to_string(), prompt: prompt.map(str::to_string), root: root.to_path_buf(), size: self.size });
     }
 
     /// Start terminal `i` in `root`, if its shell does not run (TERM-12).
-    pub fn open_shell(&mut self, i: usize, root: &Path) {
+    pub fn open_shell(&mut self, i: usize, root: &Path, asks: &mut Vec<TermCmd>) {
         if self.running(shell(i)) {
             return;
         }
         self.started(shell(i), State::Idle, self.pane_size);
-        self.out.push(Cmd::Term(TermCmd::OpenShell { i, root: root.to_path_buf(), shell: self.shell.clone(), env: self.shell_env.clone(), home: self.home.clone(), size: self.pane_size }));
+        asks.push(TermCmd::OpenShell { i, root: root.to_path_buf(), shell: self.shell.clone(), env: self.shell_env.clone(), home: self.home.clone(), size: self.pane_size });
     }
 
     /// The program of slot `n` did not start.
@@ -168,18 +165,18 @@ impl Terminals {
     }
 
     /// Input for session `n`: keys, paste.
-    pub fn write(&mut self, n: usize, bytes: &[u8]) {
+    pub fn write(&mut self, n: usize, bytes: &[u8], asks: &mut Vec<TermCmd>) {
         if self.running(n) {
-            self.out.push(Cmd::Term(TermCmd::Write { n, bytes: bytes.to_vec() }));
+            asks.push(TermCmd::Write { n, bytes: bytes.to_vec() });
         }
     }
 
     /// Paste `text` into the program of session `n`. The service brackets the paste where the
     /// program asks for it at that moment. `soft`: else a new line goes as alt-enter and does
     /// not send the text. `submit`: press enter after it.
-    pub fn paste(&mut self, n: usize, text: &str, soft: bool, submit: bool) {
+    pub fn paste(&mut self, n: usize, text: &str, soft: bool, submit: bool, asks: &mut Vec<TermCmd>) {
         if self.running(n) {
-            self.out.push(Cmd::Term(TermCmd::Paste { n, text: text.to_string(), soft, submit }));
+            asks.push(TermCmd::Paste { n, text: text.to_string(), soft, submit });
         }
     }
 
@@ -190,9 +187,9 @@ impl Terminals {
     }
 
     /// Scroll the screen of session `n` back (`up`) or forward through the lines that left it.
-    pub fn scroll(&mut self, n: usize, up: bool) {
+    pub fn scroll(&mut self, n: usize, up: bool, asks: &mut Vec<TermCmd>) {
         if self.running(n) {
-            self.out.push(Cmd::Term(TermCmd::Scroll { n, up }));
+            asks.push(TermCmd::Scroll { n, up });
         }
     }
 
@@ -202,28 +199,28 @@ impl Terminals {
     }
 
     /// The size of the screen of each session that is not in the chat pane (SESSIONS-16, TERM-40).
-    pub fn resize(&mut self, rows: u16, cols: u16) {
+    pub fn resize(&mut self, rows: u16, cols: u16, asks: &mut Vec<TermCmd>) {
         self.size = (rows.max(2), cols.max(10));
         let pane = self.in_pane();
-        (0..SLOTS).filter(|n| Some(*n) != pane).for_each(|n| self.fit(n, self.size));
+        (0..SLOTS).filter(|n| Some(*n) != pane).for_each(|n| self.fit(n, self.size, asks));
     }
 
     /// The size of a terminal in the chat pane (TERM-40).
-    pub fn resize_pane(&mut self, rows: u16, cols: u16) {
+    pub fn resize_pane(&mut self, rows: u16, cols: u16, asks: &mut Vec<TermCmd>) {
         self.pane_size = (rows.max(2), cols.max(10));
         if let Some(n) = self.in_pane() {
-            self.fit(n, self.pane_size);
+            self.fit(n, self.pane_size, asks);
         }
     }
 
     /// Give slot `n` the size `size`, if it has another one.
-    fn fit(&mut self, n: usize, size: (u16, u16)) {
+    fn fit(&mut self, n: usize, size: (u16, u16), asks: &mut Vec<TermCmd>) {
         if self.sizes[n] == size {
             return;
         }
         self.sizes[n] = size;
         if self.running(n) {
-            self.out.push(Cmd::Term(TermCmd::Size { n, size }));
+            asks.push(TermCmd::Size { n, size });
         }
     }
 
@@ -276,16 +273,11 @@ impl Terminals {
     }
 
     /// Stop each session.
-    pub fn stop_all(&mut self) {
+    pub fn stop_all(&mut self, asks: &mut Vec<TermCmd>) {
         self.slots.iter_mut().for_each(|slot| *slot = None);
         self.view = None;
         self.pane = None;
-        self.out.push(Cmd::Term(TermCmd::StopAll));
-    }
-
-    /// The commands for the runtime that the terminals collected.
-    pub(crate) fn take_out(&mut self) -> Vec<Cmd> {
-        std::mem::take(&mut self.out)
+        asks.push(TermCmd::StopAll);
     }
 }
 

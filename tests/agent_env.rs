@@ -152,9 +152,9 @@ async fn a_terminal_shell_gets_the_agent_env() {
     let env = AgentEnv { vars: vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), node_before_ca: Some(Some("--trace".into())), ..Default::default() };
     let mut a = app_in(&root, env);
     a.agent.cli.shell = Some("/bin/sh".into());
-    a.agent.cli.open_shell(0, &root);
+    a.open_shell(0, &root);
     let n = zendo::session::shell(0);
-    a.agent.cli.write(n, b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r");
+    a.term_write(n, b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r");
     a.settle();
     let want = format!("got=1:{}:{}:--trace=", std::env::var("ZDOTDIR").unwrap_or_default(), std::env::var("BASH_ENV").unwrap_or_default());
     let end = Instant::now() + Duration::from_secs(10);

@@ -138,7 +138,10 @@ pub fn writes_done(app: &App) -> bool {
 pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     // The quit stays asked for until the service told the terminals as they are now. The
     // background processes get their signal after it, one time.
-    if !app.quit || !app.agent.cli.fresh_for_quit() {
+    let mut asks = Vec::new();
+    let fresh = app.quit && app.agent.cli.fresh_for_quit(&mut asks);
+    cmds.terms.extend(asks.into_iter().map(Cmd::Term));
+    if !fresh {
         return false;
     }
     crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::QuitDecided));
@@ -187,6 +190,7 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: crate::core::term
             crate::app::info::flash(app, format!("Claude Code session {} ended", n + 1));
         }
         Out::Finished(n) => crate::app::attention::turn_ended(app, cmds, n),
+        Out::Cmd(cmd) => cmds.terms.push(Cmd::Term(cmd)),
     }
 }
 

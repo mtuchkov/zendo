@@ -82,12 +82,12 @@ async fn a_claude_code_session_shows_its_background_process() {
     ctrl(&mut a, 'o');
     until(&mut a, |a| a.agent.cli.running(0)).await;
     for c in "background 6201\r".chars() {
-        a.agent.cli.write(0, c.to_string().as_bytes());
+        a.term_write(0, c.to_string().as_bytes());
     }
     a.agent.cli.view = None;
     scan_until(&mut a, |a| a.bg.of(&session_key(0)).count() == 1);
     assert!(screen(&mut a).contains("sleep 6201"), "the chat of the session shows it");
-    a.agent.cli.stop_all();
+    a.stop_all();
     clean(&["6201"]);
     let _ = std::fs::remove_dir_all(&root);
 }

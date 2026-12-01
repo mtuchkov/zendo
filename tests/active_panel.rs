@@ -79,7 +79,7 @@ async fn a_paste_goes_only_to_the_active_panel() {
     key(&mut a, KeyCode::Esc);
     a.on_paste("QUERY".to_string());
     assert_eq!(a.docs.files.find().query.text(), "QUERY", "the find panel took it");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -130,7 +130,7 @@ async fn a_global_action_works_everywhere() {
         a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
         assert!(a.state.tree, "alt-b in {name}");
         a.on_key(KeyEvent::new(KeyCode::Char('-'), KeyModifiers::ALT));
-        a.agent.cli.stop_all();
+        a.stop_all();
     }
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -163,7 +163,7 @@ async fn a_key_with_a_modifier_and_no_action_does_what_the_plain_key_does() {
     typ(&mut a, "ab");
     press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
     assert_eq!(zendo::app::info::composer(&a).input().text(), "a", "shift-backspace in the chat input");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -192,7 +192,7 @@ async fn the_music_key_works_in_the_float() {
     press(&mut a, KeyCode::Char('m'), KeyModifiers::ALT);
     let said = a.status.flash.as_ref().is_some_and(|(text, _)| text.contains("music"));
     assert!(a.music.on != on || said, "alt-m in the float");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -211,7 +211,7 @@ async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
     assert_eq!(zendo::app::info::composer(&a).input().text(), "draft", "ctrl-up keeps the draft");
     press(&mut a, KeyCode::Up, KeyModifiers::NONE);
     assert_eq!(zendo::app::info::composer(&a).input().text(), "old message", "up takes the message before");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -229,7 +229,7 @@ async fn a_modified_arrow_moves_the_choice_of_the_suggestions() {
     assert!(zendo::app::info::composer(&a).slash().open && zendo::app::info::composer(&a).slash().hits.len() > 1, "the suggestions of /");
     press(&mut a, KeyCode::Down, KeyModifiers::CONTROL);
     assert_eq!(zendo::app::info::composer(&a).slash().sel, 1, "ctrl-down chooses the next one");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -251,7 +251,7 @@ async fn the_chat_closes_the_theme_picker() {
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
     a.open_panel();
     assert!(a.picker.open, "the picker behind the float stays");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 

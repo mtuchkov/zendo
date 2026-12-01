@@ -39,7 +39,7 @@ fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
 
 /// Run `command` in terminal `i` when its prompt is ready, and wait for its result.
 fn run(a: &mut App, i: usize, command: &str) {
-    a.agent.cli.put(i, command, true);
+    a.term_put(i, command, true);
     wait(a, 10, |a| a.agent.cli.result(shell(i)).is_some_and(|o| o.done && o.command.contains(command)));
 }
 
@@ -55,7 +55,7 @@ fn input(a: &App) -> String {
 }
 
 fn done(root: &Path, a: &mut App) {
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -102,7 +102,7 @@ async fn a_shell_without_marks_gives_the_output_and_no_exit_code() {
 fn two_results(name: &str) -> (PathBuf, App) {
     let (root, mut a) = app_with(name, "/bin/sh", "");
     key(&mut a, KeyCode::F(5));
-    a.agent.cli.put(0, "sleep 1; echo first", true);
+    a.term_put(0, "sleep 1; echo first", true);
     wait(&mut a, 10, |a| a.agent.cli.busy(0));
     a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::Put { command: "echo second".into(), run: true }));
     assert_eq!(a.agent.cli.pane, Some(shell(1)), "the [>] terminal");
@@ -130,7 +130,7 @@ async fn alt_o_takes_the_terminal_viewed_last() {
 #[tokio::test(flavor = "multi_thread")]
 async fn alt_o_again_goes_through_the_terminals() {
     let (root, mut a) = two_results("out-again");
-    a.agent.cli.open_shell(2, &root);
+    a.open_shell(2, &root);
     for want in ["first", "second", "first"] {
         alt(&mut a, 'o');
         let text = input(&a);
@@ -144,7 +144,7 @@ async fn alt_o_again_goes_through_the_terminals() {
 async fn a_command_that_runs_gives_output_that_is_not_complete() {
     let (root, mut a) = app_with("out-runs", "/bin/sh", "");
     key(&mut a, KeyCode::F(5));
-    a.agent.cli.put(0, "echo part; sleep 30", true);
+    a.term_put(0, "echo part; sleep 30", true);
     wait(&mut a, 10, |a| a.agent.cli.result(shell(0)).is_some_and(|o| o.text.contains("part")));
     to_input(&mut a);
     alt(&mut a, 'o');

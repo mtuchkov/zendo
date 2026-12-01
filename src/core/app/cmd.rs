@@ -106,7 +106,7 @@ pub enum Cmd {
 
 /// What the model asks of the service of the terminals. `n` is a slot: an agent session, or
 /// `shell(i)` for terminal `i`. A size is rows, columns.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TermCmd {
     /// Start the Claude Code session of agent session `n` with the session ID `id` and the
     /// first prompt `prompt`; `env`: the variables of the agents (ENV-1).

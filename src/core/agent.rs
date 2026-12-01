@@ -76,6 +76,24 @@ pub enum Out {
     Window { session: usize, out: crate::core::chip_window::Out },
     /// A command of the link for the runtime: it goes after the asks of the library.
     LinkAsk(crate::app::Cmd),
+    /// A command of the terminals for the runtime: it goes after those of the link.
+    TermsAsk(crate::app::Cmd),
+}
+
+/// What the choice of a terminal tells: a command goes on to the root.
+fn terms_said(o: crate::core::terms::Out) -> Out {
+    match o {
+        crate::core::terms::Out::Cmd(cmd) => Out::TermsAsk(crate::app::Cmd::Term(cmd)),
+        o => Out::Terms(o),
+    }
+}
+
+/// What the terminals tell: a command goes on to the root.
+fn term_io_said(o: crate::core::terms_io::Out) -> Out {
+    match o {
+        crate::core::terms_io::Out::Cmd(cmd) => Out::TermsAsk(crate::app::Cmd::Term(cmd)),
+        o => Out::TermIo(o),
+    }
 }
 
 impl Agent {
@@ -97,7 +115,7 @@ impl Agent {
             }
             Msg::Board(msg) => out.extend(self.board.update(msg).into_iter().map(Out::Board)),
             // The root opens a terminal before its command goes in: the order stays with the root.
-            Msg::Terms(msg) => out.extend(self.cli.choose(msg).into_iter().map(Out::Terms)),
+            Msg::Terms(msg) => out.extend(self.cli.choose(msg).into_iter().map(terms_said)),
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => out.extend(self.view.update(msg).into_iter().map(Out::View)),
@@ -108,7 +126,7 @@ impl Agent {
             Msg::Jobs(msg) => self.jobs.update(msg).into_iter().for_each(|o| self.job_said(o, now, out)),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
-            Msg::TermIo(msg) => out.extend(crate::core::terms_io::update(&mut self.cli, msg).into_iter().map(Out::TermIo)),
+            Msg::TermIo(msg) => out.extend(crate::core::terms_io::update(&mut self.cli, msg).into_iter().map(term_io_said)),
         }
     }
 

@@ -9,22 +9,19 @@ fn command() -> Command {
     Command { program: "claude".into(), args: vec!["--resume".into()], claude: true }
 }
 
-fn term_commands(t: &mut Terminals) -> Vec<TermCmd> {
-    t.take_out().into_iter().filter_map(|c| if let Cmd::Term(term) = c { Some(term) } else { None }).collect()
-}
-
 // COMMAND-1, SESSIONS-7: the model counts a session as running from its start, and asks the
 // service with commands; input for a slot without a program goes nowhere.
 #[test]
 fn a_session_runs_from_its_start_and_takes_commands() {
     let mut t = Terminals::default();
-    t.write(0, b"x");
-    assert!(!t.running(0) && term_commands(&mut t).is_empty());
-    t.open(0, &command(), "id-1", Some("go on"), Path::new("/repo"));
-    t.open(0, &command(), "id-1", None, Path::new("/repo"));
-    t.write(0, b"x");
+    let mut asks = Vec::new();
+    t.write(0, b"x", &mut asks);
+    assert!(!t.running(0) && std::mem::take(&mut asks).is_empty());
+    t.open(0, &command(), "id-1", Some("go on"), Path::new("/repo"), &mut asks);
+    t.open(0, &command(), "id-1", None, Path::new("/repo"), &mut asks);
+    t.write(0, b"x", &mut asks);
     assert!(t.running(0) && t.any_running() && t.state(0) == Some(State::Works));
-    let asked = term_commands(&mut t);
+    let asked = std::mem::take(&mut asks);
     assert!(matches!(&asked[..], [TermCmd::Open { n: 0, id, prompt: Some(_), .. }, TermCmd::Write { n: 0, .. }] if id == "id-1"), "{asked:?}");
     t.view = Some(0);
     t.failed(0);
@@ -36,8 +33,9 @@ fn a_session_runs_from_its_start_and_takes_commands() {
 #[test]
 fn the_news_of_the_service_are_the_facts_of_the_model() {
     let mut t = Terminals::default();
-    t.open(1, &command(), "id", None, Path::new("/repo"));
-    t.open_shell(0, Path::new("/repo"));
+    let mut asks = Vec::new();
+    t.open(1, &command(), "id", None, Path::new("/repo"), &mut asks);
+    t.open_shell(0, Path::new("/repo"), &mut asks);
     t.view = Some(1);
     let mut facts: Vec<Option<Fact>> = vec![None; SLOTS];
     (facts[1], facts[shell(0)]) = (Some(fact(State::Waits, false)), Some(fact(State::Works, true)));
@@ -56,14 +54,15 @@ fn the_news_of_the_service_are_the_facts_of_the_model() {
 #[test]
 fn a_terminal_gets_a_size_when_its_size_changes() {
     let mut t = Terminals::default();
-    t.open(0, &command(), "id", None, Path::new("/repo"));
-    t.open_shell(0, Path::new("/repo"));
-    term_commands(&mut t);
+    let mut asks = Vec::new();
+    t.open(0, &command(), "id", None, Path::new("/repo"), &mut asks);
+    t.open_shell(0, Path::new("/repo"), &mut asks);
+    std::mem::take(&mut asks);
     t.pane = Some(shell(0));
-    t.resize(40, 120);
-    t.resize(40, 120);
-    t.resize_pane(30, 50);
-    let sizes: Vec<(usize, (u16, u16))> = term_commands(&mut t).into_iter().filter_map(|c| if let TermCmd::Size { n, size } = c { Some((n, size)) } else { None }).collect();
+    t.resize(40, 120, &mut asks);
+    t.resize(40, 120, &mut asks);
+    t.resize_pane(30, 50, &mut asks);
+    let sizes: Vec<(usize, (u16, u16))> = std::mem::take(&mut asks).into_iter().filter_map(|c| if let TermCmd::Size { n, size } = c { Some((n, size)) } else { None }).collect();
     assert_eq!(sizes, vec![(0, (40, 120)), (shell(0), (30, 50))]);
 }
 
@@ -72,7 +71,8 @@ fn a_terminal_gets_a_size_when_its_size_changes() {
 #[test]
 fn a_snapshot_is_the_screen_of_the_model() {
     let mut t = Terminals::default();
-    t.open(0, &command(), "id", None, Path::new("/repo"));
+    let mut asks = Vec::new();
+    t.open(0, &command(), "id", None, Path::new("/repo"), &mut asks);
     assert_eq!(t.text(0), "", "no snapshot yet");
     let mut parser = vt100::Parser::new(5.try_into().unwrap(), 20.try_into().unwrap(), 100);
     parser.process(b"one\r\ntwo\x1b[?2004h\x1b[?1h");

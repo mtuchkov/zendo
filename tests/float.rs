@@ -54,7 +54,7 @@ async fn alt_n_opens_a_float_from_every_pane() {
         alt(&mut a, 'n');
         assert!(in_float(&a), "{name}: a float with an empty note");
         assert_eq!((a.docs.writer.editor().row, a.docs.writer.editor().col), (2, 0), "{name}: the cursor on the first line of the body");
-        a.agent.cli.stop_all();
+        a.stop_all();
     }
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -80,7 +80,7 @@ async fn the_float_hides_the_panes_and_the_hints() {
     let (dim, fg, ink) = (float_colors(&mut a, 120, 40), zendo::app::info::theme(&a).fg, zendo::app::info::theme(&a).on_float().fg);
     assert_ne!(dim.0, fg, "the screen behind is dim");
     assert_eq!(dim.1, ink, "the note in the float is not: it has the ink of the float");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -275,7 +275,7 @@ async fn a_narrow_note_pane_centers_the_float() {
     let screen = draw(&mut a, 100, 40);
     let (l, r) = float_box(&screen);
     assert!(((l + r) / 2).abs_diff(50) <= 1, "at the center: {l}..{r}");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -299,7 +299,7 @@ async fn pane_keys_do_nothing_in_the_float() {
     assert_eq!(a.docs.writer.editor().text(), "# \n\nTea", "the same note");
     key(&mut a, KeyCode::Tab);
     assert_eq!(a.focus, Focus::Note, "tab does not move the focus");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -336,7 +336,7 @@ async fn the_float_has_the_float_color_of_the_theme() {
     let tea = (r.top()..r.bottom()).flat_map(|y| (r.left()..r.right() - 2).map(move |x| (x, y))).find(|&(x, y)| buf[(x, y)].symbol() == "T" && buf[(x + 1, y)].symbol() == "e" && buf[(x + 2, y)].symbol() == "a").unwrap();
     assert_eq!(buf[tea].fg, t.on_float().fg, "the text of the float has the ink of the float");
     assert_eq!(buf[(0, 0)].bg, t.bg, "the screen behind keeps the note color");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -365,7 +365,7 @@ async fn the_rows_of_the_float_have_its_ink() {
     let cup = cells(leaf.1).skip_while(|&p| p != leaf).find(|&p| buf[p].symbol() == "c").unwrap();
     assert_eq!(buf[cup].bg, ink.panel, "inline code stands on the code panel of the float");
     assert_ne!(buf[cup].bg, buf[leaf].bg, "inline code stands out of the text");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -428,7 +428,7 @@ async fn the_name_model_titles_the_note_after_three_lines() {
     assert_eq!(a.docs.writer.path(), Some(&named), "the file has the name of the title: {:?}", notes(&root));
     assert!(std::fs::read_to_string(&named).unwrap().contains("White tea."));
     assert_eq!(notes(&root).len(), 2, "no file of the old name: {:?}", notes(&root));
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -457,7 +457,7 @@ async fn closing_the_float_titles_or_updates_the_note() {
     until(&mut a, |_| note_with(&root, "mock-title-of-4-lines").is_some()).await;
     assert!(note_with(&root, "mock-title-of-4-lines").unwrap().starts_with("# Mock title of 4 lines\n"));
     assert!(note_with(&root, "mine").is_some_and(|t| t.starts_with("# Mine\n")), "the title of the user stays: {:?}", notes(&root));
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -472,7 +472,7 @@ async fn closing_the_float_starts_the_agent_for_its_title() {
     a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Down("gone".into())));
     key(&mut a, KeyCode::Esc);
     assert!(a.agent.link.running(), "the agent starts for the title");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -632,7 +632,7 @@ async fn a_paste_goes_into_the_float_on_top() {
     alt(&mut a, 'n');
     a.on_paste("AGAIN".to_string());
     assert!(a.docs.writer.editor().text().contains("AGAIN"), "over a file question: {:?}", a.docs.writer.editor().text());
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -651,7 +651,7 @@ async fn say_in_the_float_leaves_the_focus_behind() {
     assert!(zendo::app::info::composer(&a).input().text().contains("write here"), "say ran: {:?}", zendo::app::info::composer(&a).input().text());
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.focus, Focus::Note);
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -674,7 +674,7 @@ async fn a_change_from_outside_reaches_the_note_pane_behind_the_float() {
     a.settle();
     let saved = std::fs::read_to_string(root.join(NOTE)).unwrap();
     assert!(saved.starts_with("theirs"), "the change from outside is lost: {saved:?}");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -696,6 +696,6 @@ async fn a_place_that_came_under_the_float_applies_at_its_close() {
     draw(&mut a, 140, 40);
     assert_eq!(a.docs.files.current_path(), Some(root.join(NOTE).as_path()));
     assert_eq!((a.docs.writer.view().scroll(), a.docs.writer.view().cursor().0), (0, 0), "the place of the step applied");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

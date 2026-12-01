@@ -57,7 +57,7 @@ fn answered(a: &App, text: &str) -> bool {
 }
 
 fn done(root: &std::path::Path, a: &mut App) {
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -98,7 +98,7 @@ async fn the_end_of_the_session_replaces_the_messages() {
     key(&mut a, KeyCode::Enter);
     leave(&mut a);
     wait(&mut a, 5, |a| answered(a, "answer: hello"));
-    a.agent.cli.write(0, b"q");
+    a.term_write(0, b"q");
     wait(&mut a, 5, |a| !a.agent.cli.running(0));
     assert!(!answered(&a, "answer: hello"), "the messages go: {:?}", items(&a));
     done(&root, &mut a);
@@ -130,7 +130,7 @@ async fn the_steps_of_a_turn_show_in_the_chat() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_steps_show_after_a_clear() {
     let (root, mut a) = running("climsg-clear");
-    a.agent.cli.write(0, &[0x0c]);
+    a.term_write(0, &[0x0c]);
     typ(&mut a, "next");
     key(&mut a, KeyCode::Enter);
     leave(&mut a);

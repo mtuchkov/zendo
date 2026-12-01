@@ -33,7 +33,7 @@ fn app_here(name: &str) -> (std::path::PathBuf, App) {
 }
 
 fn done(root: &std::path::Path, a: &mut App) {
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -74,10 +74,10 @@ fn start_cli(a: &mut App) {
 
 /// One turn of the mock command line: the hooks report *works*, then *idle*.
 fn turn(a: &mut App) {
-    a.agent.cli.write(0, b"r");
+    a.term_write(0, b"r");
     wait(a, 5, |a| a.agent.cli.state(0) == Some(State::Works) && a.terminal_text(0).contains("tick "));
     idle(a, 100);
-    a.agent.cli.write(0, b"i");
+    a.term_write(0, b"i");
     wait(a, 5, |a| a.agent.cli.state(0) == Some(State::Idle));
     idle(a, 100);
 }
@@ -154,7 +154,7 @@ async fn the_end_of_a_terminal_command_rings_and_blinks() {
     key(&mut a, KeyCode::F(5));
     assert_eq!(a.agent.cli.pane, Some(shell(0)), "F5 shows the F5 terminal");
     wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains('$') || a.terminal_text(shell(0)).contains('#'));
-    a.agent.cli.write(shell(0), b"sleep 1\r");
+    a.term_write(shell(0), b"sleep 1\r");
     wait(&mut a, 5, |a| a.agent.cli.busy(0));
     leave(&mut a);
     wait(&mut a, 5, |a| !a.agent.cli.busy(0));

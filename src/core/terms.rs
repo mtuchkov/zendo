@@ -1,7 +1,7 @@
 //! The choice of a terminal as a component (COMP-1, COMP-4; docs/zendo/terminal): which terminal
 //! `F5` shows, which one a shell block goes to, and a new one. The model is the terminals of the
 //! app (`app::Terms`); where a terminal shows, the parent decides (COMP-7).
-use crate::app::SESSIONS;
+use crate::app::{SESSIONS, TermCmd};
 use crate::app::Terminals as Terms;
 use crate::session::{TERMINALS, shell};
 
@@ -46,6 +46,8 @@ pub enum Out {
     ThenFull(usize),
     /// A line for the status bar.
     Flash(String),
+    /// A command for the service of the terminals.
+    Cmd(TermCmd),
 }
 
 impl Terms {
@@ -92,9 +94,11 @@ impl Terms {
                 self.view = None;
             }
             Msg::PutInto { i, command, run } => {
+                let mut asks = Vec::new();
                 if self.running(shell(i)) {
-                    self.put(i, &command, run);
+                    self.put(i, &command, run, &mut asks);
                 }
+                return asks.into_iter().map(Out::Cmd).collect();
             }
         }
         Vec::new()

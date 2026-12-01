@@ -159,7 +159,7 @@ async fn a_message_reaches_claude_code() {
     tool(&server(&a, 3), "assign", json!({ "to": "session:0", "text": "rebase the branch" }));
     screen(&mut a, "rebase the branch").await;
     assert!(a.agent.threads[&session_key(0)].busy.is_none(), "no prompt went to the agent");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }

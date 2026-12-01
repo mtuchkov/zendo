@@ -83,7 +83,7 @@ async fn left_sessions_keep_running() {
     let last = counter(&a, 0);
     let screen = draw(&mut a, 80, 24).join("\n");
     assert!(screen.contains(&format!("tick {last}")), "the view shows the screen as it is now:\n{screen}");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -102,7 +102,7 @@ async fn chat_of_an_open_session_goes_to_claude_code() {
     let t = &a.agent.threads[&session_key(0)];
     assert!(t.busy.is_none(), "no prompt went to the agent");
     wait(&mut a, 5, |a| a.terminal_text(0).contains("got: hello"));
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -125,7 +125,7 @@ async fn claude_code_gets_the_chips_at_their_places() {
     let got = a.terminal_text(0);
     assert!(got.contains("see ⟦Text that the user pasted:"), "{got}");
     assert!(got.contains("> two⟧ @docs/notes/2026-11-12-a.md now"), "{got}");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -145,7 +145,7 @@ async fn chat_shows_the_state_of_its_claude_code_session() {
     wait(&mut a, 5, |a| a.agent.cli.state(0) == Some(State::Waits));
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("Claude Code waits for you"), "{screen}");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -160,7 +160,7 @@ async fn a_button_has_no_dot_while_its_session_works_or_is_idle() {
     assert!(matches!(a.agent.cli.state(0), Some(State::Works | State::Idle)), "{:?}", a.agent.cli.state(0));
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("F6") && !screen.contains("F6•") && !screen.contains("F6·"), "{screen}");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -178,7 +178,7 @@ async fn state_shows_within_a_second() {
     assert!(from.elapsed() < Duration::from_secs(1), "took {:?}", from.elapsed());
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("F6!"), "the button of session 1 shows waits:\n{screen}");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -221,7 +221,7 @@ async fn ctrl_o_resumes_the_codex_thread() {
     let text = a.terminal_text(0);
     assert!(text.lines().any(|l| l.trim_end() == "mock cli: resume s1"), "the thread ID after `resume`: {text}");
     assert!(!text.contains("--settings") && !text.contains("--mcp-config"), "no options of Claude Code: {text}");
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -244,7 +244,7 @@ async fn a_session_without_hooks_takes_its_state_from_its_terminal() {
     key(&mut a, KeyCode::Enter);
     leave(&mut a);
     wait(&mut a, 5, |a| a.agent.cli.state(0) == Some(State::Idle));
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 

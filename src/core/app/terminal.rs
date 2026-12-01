@@ -106,5 +106,6 @@ pub(crate) fn terms_said(app: &mut App, cmds: &mut Commands, out: crate::core::t
         // After the open: the command goes into the terminal that runs now.
         Out::Then { i, command, run } => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::PutInto { i, command, run })),
         Out::ThenFull(n) => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Full(n))),
+        Out::Cmd(cmd) => cmds.terms.push(Cmd::Term(cmd)),
     }
 }

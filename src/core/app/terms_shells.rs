@@ -17,10 +17,10 @@ impl Terminals {
 
     /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
     /// `enter` (TERM-1, TERM-21).
-    pub fn put(&mut self, i: usize, command: &str, run: bool) {
+    pub fn put(&mut self, i: usize, command: &str, run: bool, asks: &mut Vec<TermCmd>) {
         if let Some(slot) = self.slots[shell(i)].as_mut() {
             slot.fact.pending = Some(command.to_string());
-            self.out.push(Cmd::Term(TermCmd::Put { i, command: command.to_string(), run }));
+            asks.push(TermCmd::Put { i, command: command.to_string(), run });
         }
     }
 
@@ -51,13 +51,13 @@ impl Terminals {
     /// quarter of a second old, and a command that started a moment ago counts: with a terminal
     /// that runs, the quit asks the service once and goes on with its answer. True when the
     /// facts are of now.
-    pub(crate) fn fresh_for_quit(&mut self) -> bool {
+    pub(crate) fn fresh_for_quit(&mut self, asks: &mut Vec<TermCmd>) -> bool {
         if self.slots.iter().all(Option::is_none) {
             return true;
         }
         if self.told.is_none() {
             self.told = Some(false);
-            self.out.push(Cmd::Term(TermCmd::Tell));
+            asks.push(TermCmd::Tell);
         }
         self.told == Some(true)
     }

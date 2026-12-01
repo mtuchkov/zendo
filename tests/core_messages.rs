@@ -391,10 +391,10 @@ fn the_model_decides_which_sources_run() {
         subs.sync(&zendo::app::sub::subscriptions(core), service);
     };
     step(&mut core, &mut service);
-    core.agent.cli.open(1, &claude(), "id-1", None, &root);
+    core.agent.cli.open(1, &claude(), "id-1", None, &root, &mut Vec::new());
     core.agent.cli.view = Some(1);
     step(&mut core, &mut service);
-    core.agent.cli.open_shell(0, &root);
+    core.agent.cli.open_shell(0, &root, &mut Vec::new());
     core.agent.cli.pane = Some(terminal);
     step(&mut core, &mut service);
     core.agent.cli.view = None;
@@ -412,7 +412,7 @@ fn a_source_pushes_its_events() {
     use zendo::runtime::sources::PtySubs;
     let (mut core, at, root) = bare("push");
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
-    core.agent.cli.open(1, &claude(), "id-1", None, &root);
+    core.agent.cli.open(1, &claude(), "id-1", None, &root, &mut Vec::new());
     core.agent.cli.view = Some(1);
     subs.sync(&zendo::app::sub::subscriptions(&core), &mut service);
     for ms in [300, 600, 900] {

@@ -2,8 +2,8 @@
 //! docs/zendo/terminal): open a Claude Code session or a shell, the keys, pastes and wheel turns
 //! that go into them, their sizes, the news of the runtime, and the stop on quit. It works on the
 //! model of the terminals, as the choice of a terminal (`crate::core::terms`) does; the commands
-//! for the runtime wait in the model until the step ends.
-use crate::app::Terminals;
+//! for the runtime go to the parent as outs.
+use crate::app::{TermCmd, Terminals};
 use crate::session::{Command, Message, News, Snap};
 use std::path::PathBuf;
 use std::time::Instant;
@@ -54,20 +54,29 @@ pub enum Out {
     Finished(usize),
     /// A message of the Claude Code session of agent session `n` (CLIMSG-1).
     Message(usize, Message),
+    /// A command for the service of the terminals.
+    Cmd(TermCmd),
 }
 
-/// The terminals after the message.
+/// The terminals after the message: what they tell, and the commands for their service.
 pub fn update(t: &mut Terminals, msg: Msg) -> Vec<Out> {
+    let mut asks = Vec::new();
+    let mut out = said(t, msg, &mut asks);
+    out.extend(asks.into_iter().map(Out::Cmd));
+    out
+}
+
+fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Out> {
     match msg {
-        Msg::Open { n, command, id, prompt, root } => t.open(n, &command, &id, prompt.as_deref(), &root),
-        Msg::OpenShell { i, root } => t.open_shell(i, &root),
+        Msg::Open { n, command, id, prompt, root } => t.open(n, &command, &id, prompt.as_deref(), &root, asks),
+        Msg::OpenShell { i, root } => t.open_shell(i, &root, asks),
         Msg::Failed(n) => t.failed(n),
         Msg::Touch(n) => t.touch(n),
-        Msg::Write { n, bytes } => t.write(n, &bytes),
-        Msg::Paste { n, text, soft, submit } => t.paste(n, &text, soft, submit),
-        Msg::Scroll { n, up } => t.scroll(n, up),
-        Msg::Resize { rows, cols } => t.resize(rows, cols),
-        Msg::ResizePane { rows, cols } => t.resize_pane(rows, cols),
+        Msg::Write { n, bytes } => t.write(n, &bytes, asks),
+        Msg::Paste { n, text, soft, submit } => t.paste(n, &text, soft, submit, asks),
+        Msg::Scroll { n, up } => t.scroll(n, up, asks),
+        Msg::Resize { rows, cols } => t.resize(rows, cols, asks),
+        Msg::ResizePane { rows, cols } => t.resize_pane(rows, cols, asks),
         Msg::Pressed(pressed) => t.pressed = pressed,
         Msg::News(news) => t.news(*news),
         Msg::Screens(snaps) => t.screens(snaps),
@@ -78,7 +87,7 @@ pub fn update(t: &mut Terminals, msg: Msg) -> Vec<Out> {
         Msg::Finished => return t.finished().into_iter().map(Out::Finished).collect(),
         Msg::QuitDecided => t.quit_decided(),
         Msg::QuitAsked(at) => t.quit_asked = Some(at),
-        Msg::StopAll => t.stop_all(),
+        Msg::StopAll => t.stop_all(asks),
     }
     Vec::new()
 }

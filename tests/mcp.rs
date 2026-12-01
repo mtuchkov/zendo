@@ -64,7 +64,7 @@ async fn a_claude_code_session_gets_the_server_of_its_session() {
     let server_args: Vec<String> = serde_json::from_value(server["args"].clone()).unwrap();
     assert_eq!(session_id(&ask(env!("CARGO_BIN_EXE_zendo"), &server_args)), 2);
     assert!(std::path::Path::new(server["command"].as_str().unwrap()).is_absolute());
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 

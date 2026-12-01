@@ -44,7 +44,7 @@ fn buttons(a: &mut App, w: u16) -> String {
 }
 
 fn done(root: &std::path::Path, a: &mut App) {
-    a.agent.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
