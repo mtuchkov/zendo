@@ -1,13 +1,13 @@
 ---
 status: "approved"
 approved: "2026-11-30"
-revision: "2"
-date: "2026-11-21"
+revision: "3"
+date: "2026-11-30"
 parent: "internals.md"
 prev: "active-panel-and-overlays.md"
 next: "subscriptions.md"
 level: "the way of a key to a message: the key, the action, the active panel, the global keys, and sequences with time"
-note: "From the chapter The keymap of the zendo book, the target architecture (User, 2026-11-20). Revision 2: KEYMAP-3 limits a global action on a printable symbol alone (User, 2026-11-30)."
+note: "From the chapter The keymap of the zendo book, the target architecture (User, 2026-11-20). Revision 2: KEYMAP-3 limits a global action on a printable symbol alone (User, 2026-11-30). Revision 3: KEYMAP-3 does not hold in an overlay that takes the next key as its answer (REKEY-2; User, 2026-11-30)."
 ---
 
 # The keymap
@@ -35,8 +35,8 @@ A key goes to the keymap of the [active panel](active-panel-and-overlays.md) or 
 keymap. If neither has an action for the key, then nothing occurs. The keymap of a panel depends on
 its mode.
 
-**Global actions.** A global action with `ctrl` or `alt` works in all panels, modes and overlays.
-A key that does not work in one place is not global: it is a key of each panel.
+**Global actions.** A global action with `ctrl` or `alt` works in all panels, modes and overlays,
+but not in the key float, which takes the next key as its answer (REKEY-2).
 
 The key of a global action can be a printable symbol (User, 2026-11-21), but such a key cannot
 work everywhere (User, 2026-11-30): a panel that takes text, and an overlay that waits for an
@@ -59,7 +59,7 @@ comparison in `update`.
 | -- | ------- | ----------- | ------ |
 | KEYMAP-1 | Event | When a key comes, the core shall take its action from the keymap, and then the message of that action from the active panel; a component shall work with actions and shall not know the keys. | User, 2026-11-20 |
 | KEYMAP-2 | Event | When a key comes, the core shall look for its action only in the keymap of the active panel, for the mode of that panel, and in the global keymap. | User, 2026-11-20 |
-| KEYMAP-3 | Ubiquitous | A global action whose key has `ctrl` or `alt` shall work in each panel, each mode and each overlay; a global action whose key is a printable symbol alone shall work where the active panel does not take that symbol, and a panel that takes text and an overlay that waits for an answer take it. | User, 2026-11-20; User, 2026-11-30 |
+| KEYMAP-3 | Ubiquitous | A global action whose key has `ctrl` or `alt` shall work in each panel, each mode and each overlay; a global action whose key is a printable symbol alone shall work where the active panel does not take that symbol, and a panel that takes text and an overlay that waits for an answer take it; except in an overlay that takes the next key as its answer (REKEY-2). | User, 2026-11-20; User, 2026-11-30 |
 | KEYMAP-4 | Optional | Where the key of a global action is a printable symbol, a panel or a mode that takes text shall take the symbol alone as text, and shall do the action for the symbol together with `ctrl` or `alt`. | User, 2026-11-21 |
 
 ### Acceptance tests
