@@ -18,6 +18,9 @@ pub(super) struct Parts {
     pub good: toml::Table,
     pub bad: BTreeMap<String, Problem>,
     pub problems: Vec<Problem>,
+    /// The older tables `[profiles.<name>]` with a line that does not read: only the run of that
+    /// profile loses its variables (PROFILE-14).
+    pub torn_profiles: BTreeMap<String, Problem>,
 }
 
 impl Parts {
@@ -53,8 +56,16 @@ fn torn_costs_all(k: &str) -> bool {
 pub(super) fn parts(raw: Raw, origin: Origin) -> Parts {
     let Raw { all, mut problems, at, torn } = raw;
     let line = |k: &str| at.get(k).copied().unwrap_or(0);
-    let mut parts = Parts { good: toml::Table::new(), bad: BTreeMap::new(), problems: Vec::new() };
-    for (k, v) in all {
+    let mut parts = Parts { good: toml::Table::new(), bad: BTreeMap::new(), problems: Vec::new(), torn_profiles: BTreeMap::new() };
+    // A strict setting with a line that does not read has that error only: the check of the rest of
+    // it would name an error that the line makes.
+    // `[env]` of the config and a setting of the user in a profile file are not used anyway.
+    let used = |k: &str| match origin {
+        Origin::Config => k != "env",
+        Origin::Profile => !OF_THE_USER.contains(&k),
+    };
+    let costs = |k: &str| torn_costs_all(k) && torn.contains_key(k) && used(k);
+    for (k, v) in all.into_iter().filter(|(k, _)| !costs(k)) {
         let named = |error: String| Problem { line: Some(line(&k)), error };
         let error = match (origin, k.as_str()) {
             // PROFILE-5, PROFILE-24: the variables of the agents are in a profile file only.
@@ -86,8 +97,15 @@ pub(super) fn parts(raw: Raw, origin: Origin) -> Parts {
             }
         }
     }
+    // An older profile with a line that does not read gives no variable.
+    for (name, p) in torn.iter().filter_map(|(k, p)| k.strip_prefix("profiles.").map(|n| (n.to_string(), p))).filter(|_| origin == Origin::Config) {
+        if let Some(toml::Value::Table(all)) = parts.good.get_mut("profiles") {
+            all.remove(&name);
+        }
+        parts.torn_profiles.insert(name, p.clone());
+    }
     // A strict setting with a line that does not read is not used in part (PROFILE-14).
-    for (k, p) in torn.into_iter().filter(|(k, _)| torn_costs_all(k) && !(origin == Origin::Config && k == "env")) {
+    for (k, p) in torn.iter().filter(|(k, _)| costs(k)).map(|(k, p)| (k.clone(), p.clone())).collect::<Vec<_>>() {
         parts.good.remove(&k);
         parts.bad.entry(k.clone()).or_insert(Problem { error: format!("{k}: {}", p.error), ..p });
     }
@@ -99,7 +117,7 @@ pub(super) fn parts(raw: Raw, origin: Origin) -> Parts {
 /// A setting that the config reads alone.
 pub(super) fn check(k: &str, v: toml::Value) -> Result<toml::Value, String> {
     let one = toml::Table::from_iter([(k.to_string(), v.clone())]);
-    toml::Value::Table(one).try_into::<UserConfig>().map(|_| v).map_err(|e| e.message().to_string())
+    toml::Value::Table(one).try_into::<UserConfig>().map(|_| v).map_err(|e| e.message().trim().to_string())
 }
 
 /// A variable of the agents: a text, or a number or `true` or `false` as its text.

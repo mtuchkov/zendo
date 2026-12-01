@@ -112,11 +112,17 @@ fn a_new_key_goes_where_the_profile_sets_it() {
     assert_eq!(write_keys(&cfg, Some(&profile), Pane::Read, "ask", &keys(&["alt-x"])).unwrap(), profile);
     assert!(std::fs::read_to_string(&profile).unwrap().contains("ask = [\"alt-x\"]"));
     assert_eq!(std::fs::read_to_string(&cfg).unwrap(), "[keys.read]\nask = [\"alt-a\"]\n", "the config stays");
+    std::fs::write(&cfg, "width = 80\n").unwrap();
     let mine = d.join("work-keys.toml");
     std::fs::write(&profile, format!("keymap = \"{}\"\n", mine.display())).unwrap();
     assert_eq!(write_keys(&cfg, Some(&profile), Pane::Read, "ask", &keys(&["alt-y"])).unwrap(), mine);
     assert!(std::fs::read_to_string(&mine).unwrap().contains("ask = [\"alt-y\"]"));
+    // `[keys]` of the config goes over the keymap file of the profile: the key goes there.
+    std::fs::write(&cfg, "[keys.global]\ntoggle_tree = [\"alt-b\"]\n").unwrap();
+    assert_eq!(write_keys(&cfg, Some(&profile), Pane::Global, "toggle_tree", &keys(&["alt-t"])).unwrap(), cfg);
+    assert!(std::fs::read_to_string(&cfg).unwrap().contains("toggle_tree = [\"alt-t\"]"));
     std::fs::write(&profile, "width = 90\n").unwrap();
+    std::fs::write(&cfg, "[keys.read]\nask = [\"alt-a\"]\n").unwrap();
     assert_eq!(write_keys(&cfg, Some(&profile), Pane::Read, "ask", &keys(&["alt-z"])).unwrap(), cfg);
     assert_eq!(std::fs::read_to_string(&profile).unwrap(), "width = 90\n", "the profile stays");
 }

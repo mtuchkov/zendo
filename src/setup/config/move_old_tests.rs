@@ -69,3 +69,19 @@ fn a_broken_profile_file_keeps_the_table() {
     assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{m:?}");
     assert_eq!(read(&profile_file(&config, "work")), "[env]\nB = \"2\n");
 }
+
+// PROFILE-18: a comment on the line of the header stays in the config; a table that the config
+// writes twice stays, with both, and zendo names it.
+#[test]
+fn a_comment_of_the_header_stays_and_a_table_written_twice_stays() {
+    let config = files("header", "# mine\n[profiles.work] # my work account\nA = \"1\"\n", &[]);
+    let m = move_profiles(&config);
+    assert_eq!(m.moved, ["work"]);
+    assert_eq!(read(&config), "# mine\n# my work account\n");
+    let text = "[profiles.work]\nA = \"1\"\n[profiles.work]\nA = \"2\"\n";
+    let config = files("twice", text, &[]);
+    let m = move_profiles(&config);
+    assert_eq!((m.moved.len(), m.kept.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>()), (0, vec!["work"]));
+    assert!(m.kept[0].1.contains("twice"), "{:?}", m.kept);
+    assert_eq!(read(&config), text);
+}

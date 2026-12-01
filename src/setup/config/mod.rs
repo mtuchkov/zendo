@@ -180,13 +180,18 @@ impl UserConfig {
     /// Save in `path` the settings that differ from `before`: only their lines change, every other
     /// line stays as it is (CMD-19). Without a file, a new one, with its head comment first.
     pub fn save_changes(&self, path: &Path, before: &Self) -> Result<(), String> {
+        self.save_over(path, read_file(path)?, before)
+    }
+
+    /// Save in `path`, whose text is `bytes` (None: no file), the settings that differ from
+    /// `before`.
+    pub(super) fn save_over(&self, path: &Path, bytes: Option<Vec<u8>>, before: &Self) -> Result<(), String> {
         if path.as_os_str().is_empty() {
             return Err("no config file".into());
         }
-        let (head, bytes) = match std::fs::read(path) {
-            Ok(bytes) => (&[][..], bytes),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (CONFIG_HEAD.as_bytes(), Vec::new()),
-            Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
+        let (head, bytes) = match bytes {
+            Some(bytes) => (&[][..], bytes),
+            None => (CONFIG_HEAD.as_bytes(), Vec::new()),
         };
         let write = || -> std::io::Result<()> {
             if let Some(dir) = path.parent() {
@@ -262,6 +267,15 @@ pub fn resolve_agent(flag: Option<String>, cfg: &UserConfig) -> (String, Source)
 #[cfg(test)]
 #[path = "properties_tests.rs"]
 mod properties;
+/// The bytes of the file `path`; None when it is not there.
+pub(super) fn read_file(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("cannot read {}: {e}", path.display())),
+    }
+}
+
 #[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;

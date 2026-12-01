@@ -65,6 +65,14 @@ pub(super) fn line_path(line: &str) -> Option<String> {
     (!name.is_empty() && !name.starts_with('#') && path.iter().all(|s| !s.is_empty())).then(|| path.join("."))
 }
 
+/// The setting that a line that does not read costs, from its whole name: the first key, as
+/// `notes` for `notes.path`; for an older profile, its table, as `profiles.work` (PROFILE-14).
+fn torn_key(path: &str) -> String {
+    let keys: Vec<&str> = path.split('.').collect();
+    let n = if keys[0] == "profiles" && keys.len() > 1 { 2 } else { 1 };
+    keys[..n].join(".")
+}
+
 /// What the reader found so far.
 #[derive(Default)]
 struct Reader {
@@ -91,6 +99,16 @@ impl Reader {
     fn problem(&mut self, line: usize, error: impl std::fmt::Display) {
         let error = error.to_string();
         self.problems.push(Problem { line: Some(line), error: error.lines().next().unwrap_or("").trim().to_string() });
+    }
+
+    /// The setting that a line of the block `b` that does not read costs: from the keys of its
+    /// header as TOML reads them, else from its name (PROFILE-14).
+    fn block_key(&self, b: &Block) -> Option<String> {
+        match self.header.as_deref() {
+            Some([first, name, ..]) if first == "profiles" => Some(format!("profiles.{name}")),
+            Some([first, ..]) => Some(first.clone()),
+            _ => b.name.as_deref().map(torn_key),
+        }
     }
 
     /// A line of the setting `key` that does not read: a problem, and an error of the setting
@@ -130,7 +148,7 @@ impl Reader {
     fn settings(&mut self, lines: &[&str], b: &Block) {
         let head = b.name.as_ref().map(|_| format!("{}\n", lines[b.start]));
         if let Some(Err(e)) = head.as_ref().map(|h| h.parse::<toml::Table>()) {
-            return self.torn(b.start + 1, b.key().map(str::to_string), e.message());
+            return self.torn(b.start + 1, self.block_key(b), e.message());
         }
         let head = head.unwrap_or_default();
         let parse = |i: usize, j: usize| format!("{head}{}", lines[i..j].join("\n")).parse::<toml::Table>();
@@ -142,7 +160,7 @@ impl Reader {
             match (parse(i, i + size), row.as_mut()) {
                 (Ok(mut t), Some(all)) => self.add_to_row(all, &mut t, i + 1, b.name.as_deref().unwrap_or("")),
                 (Ok(t), None) => self.take(t, i + 1),
-                (Err(e), _) => self.torn(i + 1, b.key().map(str::to_string).or_else(|| line_key(lines[i])), e.message()),
+                (Err(e), _) => self.torn(i + 1, self.block_key(b).or_else(|| line_path(lines[i]).as_deref().map(torn_key)), e.message()),
             }
             i += size;
         }

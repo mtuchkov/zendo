@@ -28,6 +28,8 @@ pub struct Layered {
     pub problems: Vec<(Origin, Problem)>,
     /// The name of the profile of the file over the config.
     pub profile: Option<String>,
+    /// The older tables `[profiles.<name>]` of the config with a line that does not read.
+    pub torn_profiles: BTreeMap<String, Problem>,
 }
 
 /// Put the setting `v` of a profile over `into`: a table key by key, any other value in its place
@@ -44,6 +46,7 @@ pub fn layer(config: &str, profile: Option<&str>) -> Layered {
     let raw = read_raw(config);
     let (under, torn, at) = (raw.all.clone(), raw.torn.keys().cloned().collect::<Vec<_>>(), raw.at.clone());
     let base = parts(raw, Origin::Config);
+    let torn_profiles = base.torn_profiles.clone();
     let mut good = base.good;
     let off_of = |origin, p: &Problem| Off { origin, problem: p.clone() };
     let mut off: BTreeMap<String, Off> = base.bad.iter().filter(|(k, _)| !OWN.contains(&k.as_str())).map(|(k, p)| (k.clone(), off_of(Origin::Config, p))).collect();
@@ -51,7 +54,7 @@ pub fn layer(config: &str, profile: Option<&str>) -> Layered {
     let mut l = Layered::default();
     if let Some(text) = profile {
         let mut raw = read_raw(text);
-        let alone = raw.all.clone();
+        let (alone, torn_here) = (raw.all.clone(), raw.torn.keys().cloned().collect::<Vec<_>>());
         // PROFILE-11: a table lies over the table of the config, and the check is of the result; a
         // setting of zendo itself lies over the one of the config that has no error.
         for (k, v) in raw.all.iter_mut().filter(|(k, _)| k.as_str() != "env") {
@@ -81,14 +84,14 @@ pub fn layer(config: &str, profile: Option<&str>) -> Layered {
         // the config when the profile alone has none.
         for (k, p) in over.bad.iter().filter(|(k, _)| !OWN.contains(&k.as_str())) {
             good.remove(k);
-            let of_config = k != "env" && under.contains_key(k) && alone.get(k).is_some_and(|v| check(k, v.clone()).is_ok());
+            let of_config = k != "env" && !torn_here.contains(k) && under.contains_key(k) && alone.get(k).is_some_and(|v| check(k, v.clone()).is_ok());
             let problem = |p: &Problem| base.bad.get(k).cloned().unwrap_or(Problem { line: at.get(k).copied(), error: p.error.clone() });
             off.insert(k.clone(), if of_config { off_of(Origin::Config, &problem(p)) } else { off_of(Origin::Profile, p) });
         }
         problems.extend(over.problems.into_iter().map(|p| (Origin::Profile, p)));
     }
     l.cfg = toml::Value::Table(good).try_into().unwrap_or_default();
-    Layered { off, problems, ..l }
+    Layered { off, problems, torn_profiles, ..l }
 }
 
 /// The profile of this run of zendo: `UserConfig::load` reads its file over the config.
@@ -152,16 +155,24 @@ pub fn settings_file(config: &Path, flag: Option<&str>) -> PathBuf {
 pub fn save_into(path: &Path, before: &UserConfig, after: &UserConfig) -> Result<(), String> {
     let table = |c: &UserConfig| toml::Table::try_from(c).unwrap_or_default();
     let (old, new) = (table(before), table(after));
-    let own = UserConfig::load_from(path);
+    let changed: Vec<String> = old.keys().chain(new.keys()).filter(|k| old.get(*k) != new.get(*k)).cloned().collect();
+    // A setting whose lines do not read, or a table that becomes a value, goes as a whole, but its
+    // comments (CMD-27).
+    let bytes = super::read_file(path)?.map(|b| {
+        let raw = read_raw(&String::from_utf8_lossy(&b));
+        let whole: Vec<String> = changed.iter().filter(|k| raw.torn.contains_key(*k) || (raw.all.get(*k).is_some_and(toml::Value::is_table) && !new.get(*k).is_some_and(toml::Value::is_table))).cloned().collect();
+        if whole.is_empty() { b } else { super::move_old::cut_settings(&b, &whole) }
+    });
+    let own = bytes.as_ref().map(|b| super::read::read_text(&String::from_utf8_lossy(b)).0).unwrap_or_default();
     let mut mine = table(&own);
-    for k in old.keys().chain(new.keys()).filter(|k| old.get(*k) != new.get(*k)) {
+    for k in &changed {
         match new.get(k) {
             Some(v) => drop(mine.insert(k.clone(), v.clone())),
             None => drop(mine.remove(k)),
         }
     }
     let mine: UserConfig = toml::Value::Table(mine).try_into().map_err(|e: toml::de::Error| e.to_string())?;
-    mine.save_changes(path, &own)
+    mine.save_over(path, bytes, &own)
 }
 
 /// The profile `name` is there: its file, or a table `[profiles.<name>]` of an older config
@@ -185,7 +196,8 @@ pub fn load(config: &Path, name: Option<&str>) -> Layered {
         l.env = l.cfg.profiles.get(n).cloned();
         // The older tables of the profiles with an error: the variables of the profile are not
         // known, so they are off (PROFILE-14).
-        if let Some(o) = l.off.get("profiles").filter(|_| l.env.is_none()).cloned() {
+        let torn = l.torn_profiles.get(n).map(|p| Off { origin: Origin::Config, problem: p.clone() });
+        if let Some(o) = l.off.get("profiles").cloned().or(torn).filter(|_| l.env.is_none()) {
             l.off.insert("env".into(), o);
         }
     }

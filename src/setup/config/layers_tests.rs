@@ -96,24 +96,27 @@ fn laid(under: Option<toml::Value>, over: toml::Value) -> toml::Value {
     }
 }
 
-/// What the run has of the setting `s`: its value, and whether it is off (PROFILE-11, PROFILE-14,
-/// PROFILE-15), from the requirements alone.
-fn expected(s: &Setting, base: State, over: State) -> (Option<toml::Value>, bool) {
+/// What the run has of the setting `s`: its value, and the file whose error turned it off
+/// (PROFILE-11, PROFILE-14, PROFILE-15, PROFILE-19), from the requirements alone. The error is of
+/// the config when the setting of the profile alone has none.
+fn expected(s: &Setting, base: State, over: State) -> (Option<toml::Value>, Option<Origin>) {
     let below = raw(s, base, false).filter(|_| base != State::Torn);
     let base_value = below.clone().and_then(|v| valid(s.name, v));
-    let base_off = !s.own && (base == State::Torn || (below.is_some() && base_value.is_none()));
+    let base_off = (!s.own && (base == State::Torn || (below.is_some() && base_value.is_none()))).then_some(Origin::Config);
     match (over, s.own) {
         (State::Missing, _) => (base_value, base_off),
-        (State::Torn | State::Broken, true) => (base_value, false),
-        (_, true) => (raw(s, over, true).map(|v| laid(base_value.clone(), v)).and_then(|v| valid(s.name, v)).or(base_value), false),
-        (State::Torn | State::Broken, false) => (None, true),
+        (State::Torn | State::Broken, true) => (base_value, None),
+        (_, true) => (raw(s, over, true).map(|v| laid(base_value.clone(), v)).and_then(|v| valid(s.name, v)).or(base_value), None),
+        (State::Torn | State::Broken, false) => (None, Some(Origin::Profile)),
         (_, false) => {
             let v = raw(s, over, true).expect("a good value reads");
             if base == State::Torn && v.is_table() {
-                return (None, true);
+                return (None, Some(Origin::Config));
             }
-            let merged = valid(s.name, laid(below, v));
-            (merged.clone(), merged.is_none())
+            let alone = valid(s.name, v.clone()).is_some();
+            let merged = valid(s.name, laid(below.clone(), v));
+            let origin = if below.is_some() && alone { Origin::Config } else { Origin::Profile };
+            (merged.clone(), merged.is_none().then_some(origin))
         }
     }
 }
@@ -138,7 +141,7 @@ proptest! {
         for (i, s) in SETTINGS.iter().enumerate() {
             let (want, off) = expected(s, base[i], over[i]);
             prop_assert_eq!(value(&l, s.name), want, "{}\n--- config\n{}\n--- profile\n{}", s.name, b, p);
-            prop_assert_eq!(l.off.contains_key(s.name), off, "{}: {:?}\n--- config\n{}\n--- profile\n{}", s.name, l.off, b, p);
+            prop_assert_eq!(l.off.get(s.name).map(|o| o.origin), off, "{}: {:?}\n--- config\n{}\n--- profile\n{}", s.name, l.off, b, p);
         }
     }
 }
@@ -173,6 +176,15 @@ fn a_torn_env_is_off() {
     }
 }
 
+// PROFILE-13: a setting of the user with a line that does not read in a profile file is named, and
+// turns nothing off.
+#[test]
+fn a_torn_setting_of_the_user_in_a_profile_is_named_only() {
+    let l = layer("", Some("[profile_dirs]\n\"/a\" = \"x\n"));
+    assert!(l.off.is_empty(), "{:?}", l.off);
+    assert!(l.problems.iter().any(|(o, p)| *o == Origin::Profile && p.line == Some(2)), "{:?}", l.problems);
+}
+
 // PROFILE-24: `[env]` in the config is a notice: it turns nothing off, and gives no variable.
 #[test]
 fn an_env_in_the_config_is_a_notice() {
@@ -203,12 +215,19 @@ fn an_unknown_setting_of_a_profile_is_named() {
     assert!(named.iter().any(|p| p.starts_with("agnet")) && named.iter().any(|p| p.starts_with("nots")), "{named:?}");
 }
 
-// PROFILE-14: the older table of a profile with an error turns the variables of that profile off.
+// PROFILE-14: the older table of a profile with an error turns the variables of that profile off,
+// and of no other profile.
 #[test]
 fn a_torn_older_profile_turns_its_env_off() {
-    let config = files("old-torn", "[profiles.work]\nA = \"1\"\nB = \"2\n", &[]);
+    let config = files("old-torn", "[profiles.work]\nA = \"1\"\nB = \"2\n[profiles.home]\nC = \"3\"\n", &[("other", "width = 90\n")]);
     let l = load(&config, Some("work"));
-    assert!(l.env.is_none() && l.off.contains_key("env"), "{:?} {:?}", l.env, l.off);
+    assert!(l.env.is_none() && l.off.get("env").is_some_and(|o| o.problem.line == Some(3)), "{:?} {:?}", l.env, l.off);
+    let l = load(&config, Some("home"));
+    assert_eq!((l.env.map(|e| e["C"].clone()), l.off.len()), (Some("3".into()), 0), "{:?}", l.off);
+    let l = load(&config, Some("other"));
+    assert_eq!((l.env, l.off.len()), (None, 0), "{:?}", l.off);
+    let l = load(&config, None);
+    assert!(l.off.is_empty() && l.problems.iter().any(|(_, p)| p.line == Some(3)), "{:?}", l.off);
 }
 
 // PROFILE-13: `trusted_dirs` and `profile_dirs` of a profile file are not used, and are named.
@@ -307,4 +326,25 @@ fn a_change_goes_into_the_file_that_sets_it() {
     assert_eq!(file_for(&config, Some("work"), "tips"), config);
     assert_eq!(file_for(&config, Some("home"), "music"), config, "no file of the profile");
     assert_eq!(file_for(&config, None, "music"), config);
+}
+
+// PROFILE-17, CMD-27: a setting that changes from a table that does not read, or from a table to a
+// value, changes as a whole: the file reads back with the new value and no problem, and the
+// comments of the table stay.
+#[test]
+fn a_torn_table_changes_as_a_whole() {
+    for (name, text) in [("torn", "[notes]\npath = \"/b\nmachine = \"n\"\n"), ("table", "# head\nwidth = 90\n[notes] # mine\npath = \"/b\"\nmachine = \"n\"\n# after\n")] {
+        let config = files(&format!("whole-{name}"), "", &[("work", text)]);
+        let file = profile_file(&config, "work");
+        let mut cfg = load(&config, Some("work")).cfg;
+        let before = cfg.copy();
+        cfg.notes = Some(super::super::Notes::Off);
+        save_into(&file, &before, &cfg).unwrap();
+        let after = std::fs::read_to_string(&file).unwrap();
+        let (read, problems) = super::super::read::read_text(&after);
+        assert!(matches!(read.notes, Some(super::super::Notes::Off)) && problems.is_empty(), "{after}: {problems:?}");
+        for comment in ["# head", "# mine", "# after"].iter().filter(|c| text.contains(*c)) {
+            assert!(after.contains(comment), "{comment}: {after}");
+        }
+    }
 }

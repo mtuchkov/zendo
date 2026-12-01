@@ -36,8 +36,9 @@ pub(super) fn check_profile_file(env: &config::AgentEnv, config: &Path, o: &Out)
     let Some(name) = env.profile.as_deref() else { return };
     let file = config::layers::profile_file(config, name);
     let run = config::layers::load(config, Some(name));
-    let strict = |e: &str| run.off.values().any(|o| o.problem.error == e);
-    for (_, p) in run.problems.iter().filter(|(origin, p)| *origin == config::parts::Origin::Profile && !strict(&p.error)) {
+    let profile = config::parts::Origin::Profile;
+    let strict = |p: &config::Problem| run.off.values().any(|o| o.origin == profile && o.problem.line == p.line);
+    for (_, p) in run.problems.iter().filter(|(origin, p)| *origin == profile && !strict(p)) {
         let line = p.line.map(|n| format!(" line {n}")).unwrap_or_default();
         o.warn("profile", format!("{}{line}: {}", file.display(), p.error));
     }

@@ -78,11 +78,11 @@ fn doctor_names_the_problems_of_the_profile_file() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("profiles")).unwrap();
     std::fs::write(dir.join("config.toml"), "").unwrap();
-    std::fs::write(dir.join("profiles/work.toml"), "width = \"wide\"\nagent = 5\n").unwrap();
+    std::fs::write(dir.join("profiles/work.toml"), "width = \"wide\"\nagent = 5\n[notes]\npath = \"/b\n").unwrap();
     let env = config::AgentEnv { profile: Some("work".into()), off: [("agent".to_string(), "agent: off".to_string())].into(), ..Default::default() };
     let o = Out::new();
     check_profile_file(&env, &dir.join("config.toml"), &o);
     let text = o.text();
     assert!(text.contains("profiles/work.toml line 1") && text.contains("width"), "{text}");
-    assert!(!text.contains("agent"), "the strict one is named as off only: {text}");
+    assert!(!text.contains("agent") && !text.contains("line 4"), "the strict ones are named as off only: {text}");
 }

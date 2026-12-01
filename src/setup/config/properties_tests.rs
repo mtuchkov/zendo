@@ -150,13 +150,24 @@ fn strict(text: &str) -> toml::Value {
 }
 
 /// What zendo reads from `text` without a typo, less the strict setting whose block holds the typo
-/// at the item `at`: a line with an error costs a strict setting whole (PROFILE-14).
+/// at the item `at`: a line with an error costs a strict setting whole, and an older profile its
+/// own table (PROFILE-14).
 fn without_torn(f: &File, at: usize, valid: &str) -> toml::Value {
     let mut v = reading(valid).0;
     let header = f.items[..at].iter().rev().find_map(|i| i.lines().next().filter(|l| l.starts_with('[')));
-    let key = header.map(|h| h.trim_start_matches('[').split([']', '.']).next().unwrap_or("").trim_matches(['"', '\'']).to_string());
-    if let (Some(k), Some(t)) = (key.filter(|k| ["notes", "profiles", "name_models"].contains(&k.as_str())), v.as_table_mut()) {
-        t.remove(&k);
+    let Some(header) = header.and_then(|h| toml::from_str::<toml::Table>(&format!("{h}\n")).ok()) else { return v };
+    let Some(t) = v.as_table_mut() else { return v };
+    match header.iter().next() {
+        Some((k, toml::Value::Table(profiles))) if k == "profiles" => {
+            if let (Some(toml::Value::Table(all)), Some(name)) = (t.get_mut("profiles"), profiles.keys().next()) {
+                all.remove(name);
+            }
+            if t.get("profiles").and_then(toml::Value::as_table).is_some_and(toml::Table::is_empty) {
+                t.remove("profiles");
+            }
+        }
+        Some((k, _)) if ["notes", "name_models"].contains(&k.as_str()) => drop(t.remove(k)),
+        _ => {}
     }
     v
 }

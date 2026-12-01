@@ -3,7 +3,7 @@
 //! of the config stays.
 
 use super::layers::profile_file;
-use super::read::{blocks_of, headers};
+use super::read::{blocks_of, headers, line_key};
 use std::path::Path;
 
 /// What the move did: the profiles that moved, and each table that stays with its reason.
@@ -54,11 +54,17 @@ fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
     let is = headers(lines);
     let blocks = blocks_of(lines, &is);
     let deeper = |name: &str| blocks.iter().any(|b| b.name.as_deref().is_some_and(|n| n.starts_with(&format!("profiles.{name}."))));
+    let names: Vec<Option<String>> = blocks.iter().map(|b| b.name.as_ref().and_then(|_| profile_of(lines[b.start]))).collect();
+    let twice = |name: &str| names.iter().flatten().filter(|n| *n == name).count() > 1;
     let (mut old, mut kept) = (Vec::new(), Vec::new());
-    for b in blocks.iter().filter(|b| b.name.is_some()) {
-        let Some(name) = profile_of(lines[b.start]) else { continue };
+    for (b, name) in blocks.iter().zip(&names) {
+        let Some(name) = name.clone() else { continue };
+        if twice(&name) && kept.iter().any(|(n, _)| *n == name) {
+            continue;
+        }
         let end = last_setting(lines, b.start, b.end);
         match movable(lines, b.start, end, &name) {
+            _ if twice(&name) => kept.push((name, "the config writes it twice".into())),
             _ if deeper(&name) => kept.push((name, "it has a table under it".into())),
             Ok(vars) => old.push(Old { name, start: b.start, end, vars }),
             Err(e) => kept.push((name, e)),
@@ -113,10 +119,52 @@ pub fn move_profiles(config: &Path) -> Moved {
     Moved { moved, kept }
 }
 
-/// Write `bytes` without the lines that `gone` marks; each other byte stays, also a line end `\r\n`.
+/// The comment after the header `line`, as `# my work account` of `[profiles.work] # my work account`.
+fn header_comment(line: &[u8]) -> Option<&[u8]> {
+    let mut quote = None;
+    let close = line.iter().position(|&c| {
+        match (quote, c) {
+            (None, b'"' | b'\'') => quote = Some(c),
+            (Some(q), _) if c == q => quote = None,
+            _ => {}
+        }
+        quote.is_none() && c == b']'
+    })?;
+    let rest = line[close + 1..].trim_ascii_start();
+    rest.starts_with(b"#").then_some(rest)
+}
+
+/// `bytes` without the lines that `gone` marks, but the comment of a header; each other byte stays,
+/// also a line end `\r\n`.
+fn cut(bytes: &[u8], gone: &[bool]) -> Vec<u8> {
+    let keep: Vec<&[u8]> = bytes
+        .split(|&b| b == b'\n')
+        .enumerate()
+        .filter_map(|(i, l)| if gone.get(i).copied().unwrap_or(false) { header_comment(l) } else { Some(l) })
+        .collect();
+    keep.join(&b'\n')
+}
+
+/// Write `bytes` without the lines that `gone` marks.
 fn remove_lines(config: &Path, bytes: &[u8], gone: &[bool]) -> std::io::Result<()> {
-    let keep: Vec<&[u8]> = bytes.split(|&b| b == b'\n').enumerate().filter(|(i, _)| !gone.get(*i).copied().unwrap_or(false)).map(|(_, l)| l).collect();
-    crate::atomic::write(config, keep.join(&b'\n'))
+    crate::atomic::write(config, cut(bytes, gone))
+}
+
+/// `bytes` without the lines of the settings `keys`, but their comments: a table from its header to
+/// its last setting, and the line of a key before the first table (PROFILE-17, CMD-27).
+pub(super) fn cut_settings(bytes: &[u8], keys: &[String]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(bytes).replace("\r\n", "\n");
+    let lines: Vec<&str> = text.split('\n').collect();
+    let mut gone = vec![false; lines.len()];
+    let ours = |k: &str| keys.iter().any(|x| x == k);
+    for b in blocks_of(&lines, &headers(&lines)) {
+        match b.key() {
+            Some(k) if ours(k) => gone[b.start..last_setting(&lines, b.start, b.end)].fill(true),
+            Some(_) => {}
+            None => b.body().filter(|&i| line_key(lines[i]).is_some_and(|k| ours(&k))).for_each(|i| gone[i] = true),
+        }
+    }
+    cut(bytes, &gone)
 }
 
 /// The config of before 0.11.1 becomes `config.toml`, and the profiles of an older config move into
