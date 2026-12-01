@@ -3,7 +3,7 @@
 //! error costs only its own setting.
 
 use super::UserConfig;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// A line of the config with an error (CMD-18).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,6 +73,15 @@ struct Reader {
     at: HashMap<String, usize>,
     /// The number of lines of the setting that starts at each line of the file.
     sizes: Vec<usize>,
+    /// The lists of tables that headers as `[[trusted_dirs]]` made so far.
+    rows: HashSet<String>,
+    /// The name of the header of the block that the reader reads.
+    header: Option<String>,
+}
+
+/// The header line `line` starts a table of a list, as `[[trusted_dirs]]`.
+fn row_header(line: &str) -> bool {
+    line.trim_start_matches('\u{feff}').trim_start().starts_with("[[")
 }
 
 impl Reader {
@@ -85,16 +94,21 @@ impl Reader {
     /// problem, and the last one counts.
     fn take(&mut self, t: toml::Table, line: usize) {
         let mut twice = Vec::new();
-        merge(&mut self.all, t, "", &mut twice);
+        let Reader { all, rows, header, .. } = self;
+        merge(all, t, "", &mut twice, &Lists { rows, header: header.as_deref() });
         if !twice.is_empty() {
             self.problem(line, format!("{} set twice; zendo uses the last", twice.join(", ")));
         }
     }
 
     fn block(&mut self, lines: &[&str], b: &Block) {
+        self.header = b.name.clone();
         match lines[b.start..b.end].join("\n").parse::<toml::Table>() {
             Ok(t) => self.take(t, b.start + 1),
             Err(_) => self.settings(lines, b),
+        }
+        if let Some(name) = b.name.clone().filter(|_| row_header(lines[b.start])) {
+            self.rows.insert(name);
         }
     }
 
@@ -108,12 +122,12 @@ impl Reader {
         let head = head.unwrap_or_default();
         let parse = |i: usize, j: usize| format!("{head}{}", lines[i..j].join("\n")).parse::<toml::Table>();
         // The settings of a table of a list, as `[[trusted_dirs]]`, make one table of the list.
-        let mut row = lines[b.start].trim_start().starts_with("[[").then(|| head.parse::<toml::Table>().unwrap_or_default());
+        let mut row = (b.name.is_some() && row_header(lines[b.start])).then(|| head.parse::<toml::Table>().unwrap_or_default());
         let mut i = b.body().start;
         while i < b.end {
             let size = self.sizes.get(i).copied().unwrap_or(1).clamp(1, b.end - i);
             match (parse(i, i + size), row.as_mut()) {
-                (Ok(mut t), Some(all)) => self.add_to_row(all, &mut t, i + 1),
+                (Ok(mut t), Some(all)) => self.add_to_row(all, &mut t, i + 1, b.name.as_deref().unwrap_or("")),
                 (Ok(t), None) => self.take(t, i + 1),
                 (Err(e), _) => self.problem(i + 1, e.message()),
             }
@@ -124,10 +138,10 @@ impl Reader {
 
     /// Put the settings of `t`, a table of a list with one setting, into the table of the list of
     /// `all`; a setting that was there already is a problem at `line`, and the last one counts.
-    fn add_to_row(&mut self, all: &mut toml::Table, t: &mut toml::Table, line: usize) {
+    fn add_to_row(&mut self, all: &mut toml::Table, t: &mut toml::Table, line: usize, name: &str) {
         let mut twice = Vec::new();
         if let (Some(row), Some(new)) = (row_of(all), row_of(t)) {
-            merge(row, std::mem::take(new), "", &mut twice);
+            merge(row, std::mem::take(new), name, &mut twice, &Lists { rows: &HashSet::new(), header: None });
         }
         if !twice.is_empty() {
             self.problem(line, format!("{} set twice; zendo uses the last", twice.join(", ")));
@@ -212,26 +226,34 @@ fn row_of(t: &mut toml::Table) -> Option<&mut toml::Table> {
     }
 }
 
+/// The lists of tables that headers made, and the name of the header of the block of the settings
+/// that the reader puts in.
+struct Lists<'a> {
+    rows: &'a HashSet<String>,
+    header: Option<&'a str>,
+}
+
 /// Put the settings of `from` into `into`: the tables of one setting, as `[keys.read]` and
 /// `[keys.write]`, go together; a value that was there already goes into `twice`.
-fn merge(into: &mut toml::Table, from: toml::Table, path: &str, twice: &mut Vec<String>) {
+fn merge(into: &mut toml::Table, from: toml::Table, path: &str, twice: &mut Vec<String>, lists: &Lists) {
     for (k, v) in from {
         let name = if path.is_empty() { k.clone() } else { format!("{path}.{k}") };
         if let (Some(toml::Value::Table(a)), toml::Value::Table(b)) = (into.get_mut(&k), &v) {
-            merge(a, b.clone(), &name, twice);
+            merge(a, b.clone(), &name, twice, lists);
             continue;
         }
-        // A table under a table of a list, as `[trusted_dirs.meta]` after `[[trusted_dirs]]`, belongs
-        // to the last table of the list, as TOML reads it.
-        if let (Some(toml::Value::Array(a)), toml::Value::Table(b)) = (into.get_mut(&k), &v)
+        // Only a list that headers as `[[trusted_dirs]]` made takes more: a header under it, as
+        // `[trusted_dirs.meta]` or `[[trusted_dirs.more]]`, puts its table into the last table of the
+        // list, and another header of the list puts a table at its end, as TOML reads them.
+        let made = lists.rows.contains(&name);
+        let under = made && lists.header.is_some_and(|h| h.starts_with(&format!("{name}.")));
+        if let (true, Some(toml::Value::Array(a)), toml::Value::Table(b)) = (under, into.get_mut(&k), &v)
             && let Some(toml::Value::Table(last)) = a.last_mut()
         {
-            merge(last, b.clone(), &name, twice);
+            merge(last, b.clone(), &name, twice, lists);
             continue;
         }
-        // The tables of one list, as `[[trusted_dirs]]`, each in a block of its own, go together.
-        let tables = |v: &toml::Value| v.as_array().is_some_and(|a| !a.is_empty() && a.iter().all(toml::Value::is_table));
-        if let (Some(toml::Value::Array(a)), true, toml::Value::Array(b)) = (into.get_mut(&k).filter(|a| tables(a)), tables(&v), &v) {
+        if let (true, Some(toml::Value::Array(a)), toml::Value::Array(b)) = (made && !under, into.get_mut(&k), &v) {
             a.extend(b.clone());
             continue;
         }

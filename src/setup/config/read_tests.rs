@@ -204,3 +204,36 @@ fn a_table_under_a_table_of_a_list_keeps_the_list() {
         assert_eq!(meta.and_then(|m| m.get("a").cloned()), Some(toml::Value::Integer(1)));
     }
 }
+
+// CMD-18: only a table under a table of a list, as `[x.y]` after `[[x]]`, goes into the last table
+// of the list; a table of the same name as a list, or a table under a list in brackets, is an
+// error of the file, and zendo shows it.
+#[test]
+fn a_table_that_meets_a_list_otherwise_is_a_problem() {
+    for text in [
+        "[[x]]\na = 1\n[x]\nb = 2\n",
+        "x = [ { a = 1 } ]\n[x.y]\nb = 2\n",
+        "[[x]]\ny = [{a = 1}]\n[x.y]\nb = 2\n",
+        "[[x]]\na = 1\n[[x.y]]\nb = 2\n[x]\nc = 3\n",
+        "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\"\n[trusted_dirs]\nsound = true\n",
+    ] {
+        let (_, problems) = read_text(text);
+        assert!(problems.iter().any(|p| p.error.contains("set twice")), "{text}: {problems:?}");
+    }
+    let (_, problems) = read_text("[[x]]\na = 1\n[x.y]\nb = 2\n[[x]]\na = 2\n");
+    assert!(problems.is_empty(), "{problems:?}");
+}
+
+// CMD-17, CMD-18: a table of a list with an error after a byte order mark is one table of the list;
+// a first line that only starts as `[[` is no header; a key written twice in a table of a list is
+// named with its list.
+#[test]
+fn the_edges_of_a_table_of_a_list_with_an_error() {
+    let (cfg, _) = read_text("\u{feff}[[trusted_dirs]]\ndir = \"/x\"\noops\nuser = \"bob\"\n[[trusted_dirs]]\ndir = \"/y\"\nuser = \"carol\"\n");
+    assert_eq!(cfg.trusted_dirs.iter().map(|r| r.user()).collect::<Vec<_>>(), ["bob", "carol"]);
+    for text in ["[[\"\"\"\nsound = true\n", "[['''\nsound = true\n"] {
+        assert_eq!(read_text(text).0.sound, Some(true), "{text}");
+    }
+    let (_, problems) = read_text("[[trusted_dirs]]\ndir = \"/x\"\ndir = \"/y\"\noops\n");
+    assert!(problems.iter().any(|p| p.error.contains("trusted_dirs.dir set twice")), "{problems:?}");
+}
