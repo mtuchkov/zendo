@@ -960,3 +960,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   tests/side_panels.rs (the four acceptance tests of side-panels.md and SIDE-10, SIDE-11);
   side-panels.md is `implemented`. Seen by the user: the class of the window decides the panels,
   the theme picker stands beside the note and the chat, `w` does nothing. `app_methods` 466.
+- 2026-12-01 S11/S12 find list: the queries that build the rows of the find panel are free
+  functions of app/find_list.rs (`find_kind`, `find_rows`, `recent_rows`, `path_rows`,
+  `shown_path`, `text_rows`, `find_meta`, `find_item`): functions of the model, as S12 wants for
+  the root. `app_methods` 458.
