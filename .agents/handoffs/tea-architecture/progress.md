@@ -1335,3 +1335,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   the old name, the flash); `undo_move` sends `Moved { editors: false }`: `move_file` moved
   neither the editors nor the writes, so the undo leaves them as they are (the exact inverse; the
   old code moved the editor back, which held the old name already). The column test names NOTE-32.
+- 2026-12-02 The review of stage 5 part 9 is completed (review-2026-12-02-tea-stage5-part9.md):
+  S11-1..4, 6..8, 10 fixed, S11-5 no change needed, S11-9 skipped. Part 10 waits for its re-check.
