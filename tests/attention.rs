@@ -271,7 +271,7 @@ async fn the_sound_button_changes_only_its_line() {
 async fn a_blinking_session_shows_in_the_top_line_while_the_chat_is_closed() {
     let (root, mut a) = app_here("attn-top");
     chat_on(&mut a, 0);
-    a.agent.view.hide();
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Hide));
     a.on_agent(Event::TurnEnd { key: session_key(1), stop: "end_turn".into() });
     assert!(a.blink(1).is_some());
     let buf = frame(&mut a, 160, 40);

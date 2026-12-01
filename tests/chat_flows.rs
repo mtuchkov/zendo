@@ -159,7 +159,7 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
     let row = a.agent.view.transcript().rows()[a.agent.view.transcript().cursor().0].clone();
     let at = a.agent.view.transcript().cursor().0;
-    a.agent.view.transcript_mut().place(at, row[..row.find("what").unwrap()].chars().count());
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Place { row: at, col: row[..row.find("what").unwrap()].chars().count() }));
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     key(&mut a, KeyCode::Char('h'));
     key(&mut a, KeyCode::Char('h'));

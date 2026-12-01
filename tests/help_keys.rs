@@ -14,7 +14,7 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
     let bar = |a: &mut zendo::runtime::Driver| status_bar(&draw(a, 160, 30));
     for (setup, pane) in [(0, Pane::Read), (1, Pane::Write), (2, Pane::Chat), (3, Pane::Tree), (4, Pane::Global)] {
         a.writer.set_mode(Mode::Read);
-        a.agent.view.hide();
+        a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Hide));
         a.focus = Focus::Note;
         match setup {
             1 => key(&mut a, KeyCode::Char('i')),

@@ -1123,3 +1123,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   threads and the numbers of the questions, the model of the transcript component (closes the
   reason of S10-13 and S10-19). Tests split into chat_view_tests.rs and threads_tests.rs; the
   frozen tests use the view. Next: the view, the terminals and the chat inputs get messages.
+- 2026-12-02 S10 the view of the chat pane gets messages: `ViewMsg { Show, Hide, Pin, Unpin,
+  ToEnd, Scroll, Click, Drag, EdgeScroll, Focus, Unselect, Place, Key, Refreeze }`, `ViewOut {
+  Unused }`, through `agent::Msg::View`; its setters are private or gone (`transcript_mut` only
+  for the unit tests). A transcript key asks the group with `agent.update` to see `Unused`.
+  `fit` still calls `view_rows` and `fit` of the view: they are the correction of the model before
+  the draw (LAYOUT-3), not a change by an event. Test `the_view_changes_by_its_messages`.

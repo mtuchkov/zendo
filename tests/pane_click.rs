@@ -30,7 +30,7 @@ fn three_panes(name: &str) -> (std::path::PathBuf, App) {
     let mut a = app(&root);
     a.open_file(root.join("docs/notes/n.md"));
     a.toggle_tree();
-    a.agent.view.show();
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Show));
     a.focus = Focus::Note;
     draw(&mut a, 160, 30);
     (root, a)

@@ -75,6 +75,8 @@ pub(crate) fn agent_step(app: &mut App, msg: crate::core::agent::Msg) -> bool {
             AgentOut::Terms(out) => super::terminal::terms_said(app, out),
             AgentOut::Names(out) => asked |= crate::agent::work::names_said(app, out),
             AgentOut::Titles(out) => asked |= crate::agent::work::titles_said(app, out),
+            // A key that the transcript did not use: the caller asks the group itself.
+            AgentOut::View(_) => {}
         }
     }
     asked

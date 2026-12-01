@@ -121,7 +121,7 @@ impl App {
         self.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::UserAsked));
         let (key, now) = (self.key(), self.now.instant);
         self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key, sent, shown, info: true, now }));
-        self.agent.view.to_end();
+        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::ToEnd));
         self.save_drafts();
     }
 

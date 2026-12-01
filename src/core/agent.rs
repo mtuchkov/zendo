@@ -37,6 +37,7 @@ pub enum Msg {
     Terms(crate::core::terms::Msg),
     Names(crate::core::names::Msg),
     Titles(crate::core::titles::Msg),
+    View(crate::app::ViewMsg),
 }
 
 /// What the agent group tells the root.
@@ -56,6 +57,7 @@ pub enum Out {
     Terms(crate::core::terms::Out),
     Names(crate::core::names::Out),
     Titles(crate::core::titles::Out),
+    View(crate::app::ViewOut),
 }
 
 impl Agent {
@@ -80,6 +82,7 @@ impl Agent {
             Msg::Terms(msg) => out.extend(self.cli.choose(msg).into_iter().map(Out::Terms)),
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
+            Msg::View(msg) => out.extend(self.view.update(msg).into_iter().map(Out::View)),
         }
     }
 

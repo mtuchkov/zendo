@@ -47,7 +47,7 @@ fn run(a: &mut App, i: usize, command: &str) {
 fn to_input(a: &mut App) {
     alt(a, 'q');
     a.focus = Focus::Claude;
-    a.agent.view.transcript_mut().focus(false);
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Focus(false)));
 }
 
 fn input(a: &App) -> String {

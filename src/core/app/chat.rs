@@ -18,13 +18,13 @@ impl App {
         self.ensure_agent();
         if self.writer.mode() != Mode::Write { self.writer.set_mode(Mode::Read) }
         if self.writer.float().is_none() { self.picker_msg(crate::core::picker::Msg::Close) } // the chat takes the screen (PANES-15)
-        self.agent.view.show();
+        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
         // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
         if self.writer.float().is_none() {
             self.focus = Focus::Claude;
-            self.agent.view.transcript_mut().focus(false);
+            self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
         }
-        self.agent.view.to_end();
+        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::ToEnd));
         self.open_session();
     }
 
@@ -99,7 +99,7 @@ impl App {
         }
         let sent = file.as_ref().map(|p| self.rel(p));
         let out = Outgoing { question: shown, text, attach, sent, command, n: self.agent.threads.number(), fresh: is_new };
-        self.agent.view.to_end();
+        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::ToEnd));
         self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Ask { key, out }));
     }
 
@@ -175,8 +175,8 @@ impl App {
     /// `c` and `[ chat ]`: open the chat, or close it when it is open.
     pub fn toggle_chat(&mut self) {
         if self.agent.view.shown() {
-            self.agent.view.hide();
-            self.agent.view.unpin();
+            self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Hide));
+            self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
             if self.focus == Focus::Claude {
                 self.focus = Focus::Note;
             }

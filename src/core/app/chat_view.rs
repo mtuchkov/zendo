@@ -21,25 +21,80 @@ pub struct ChatView {
     shown: bool,
 }
 
+/// A message of the view of the chat pane.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Msg {
+    /// The chat pane opens, or closes.
+    Show,
+    Hide,
+    /// The thread `key` shows regardless of the note, until the unpin.
+    Pin(String),
+    Unpin,
+    /// The view shows the end of the thread.
+    ToEnd,
+    /// Scroll by `n` rows: up is away from the end.
+    Scroll { up: bool, n: usize },
+    /// A click on row `y` and column `x` of a view of `h` rows (PANES-46).
+    Click { y: usize, h: usize, x: usize },
+    /// A drag to row `y` and column `x` of a view of `h` rows; `free`: a free selection (PANES-50).
+    Drag { y: usize, h: usize, x: usize, free: bool },
+    /// The edge scroll of a drag moves the selection by `by` rows (PANES-52).
+    EdgeScroll(isize),
+    /// The transcript gets the keys, or gives them back.
+    Focus(bool),
+    /// The selection of the transcript goes.
+    Unselect,
+    /// The cursor of the transcript goes to row `row`, char `col`.
+    Place { row: usize, col: usize },
+    /// The action `act` of the transcript, with `page` rows a page, at `now`.
+    Key { act: &'static str, page: isize, now: std::time::Instant },
+    /// The next draw freezes the rows again (PANES-54, PANES-56).
+    Refreeze(Refreeze),
+}
+
+/// What the view tells its parent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Out {
+    /// The transcript did nothing with the key: the parent may.
+    Unused,
+}
+
 impl ChatView {
+    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+        match msg {
+            Msg::Show => self.shown = true,
+            Msg::Hide => self.shown = false,
+            Msg::Pin(key) => self.pinned = Some(key),
+            Msg::Unpin => self.pinned = None,
+            Msg::ToEnd => self.scroll = 0,
+            Msg::Scroll { up, n } => self.scroll_by(up, n),
+            Msg::Click { y, h, x } => self.click(y, h, x),
+            Msg::Drag { y, h, x, free } => {
+                self.transcript.set_free(free);
+                self.drag(y, h, x);
+            }
+            Msg::EdgeScroll(by) => self.transcript.move_rows(by),
+            Msg::Focus(on) => self.transcript.focus(on),
+            Msg::Unselect => self.transcript.unselect(),
+            Msg::Place { row, col } => self.transcript.place(row, col),
+            Msg::Key { act, page, now } => return (!self.transcript.key(act, page, now)).then_some(Out::Unused).into_iter().collect(),
+            Msg::Refreeze(why) => self.freeze.refreeze(why),
+        }
+        vec![]
+    }
+
     /// The chat pane is open.
     pub fn shown(&self) -> bool {
         self.shown
-    }
-
-    pub fn show(&mut self) {
-        self.shown = true;
-    }
-
-    pub fn hide(&mut self) {
-        self.shown = false;
     }
 
     pub fn transcript(&self) -> &Transcript {
         &self.transcript
     }
 
-    pub fn transcript_mut(&mut self) -> &mut Transcript {
+    /// The transcript, for the tests of the view and of its rows.
+    #[cfg(test)]
+    pub(crate) fn transcript_mut(&mut self) -> &mut Transcript {
         &mut self.transcript
     }
 
@@ -47,25 +102,12 @@ impl ChatView {
         self.pinned.as_deref()
     }
 
-    pub fn pin(&mut self, key: &str) {
-        self.pinned = Some(key.to_string());
-    }
-
-    pub fn unpin(&mut self) {
-        self.pinned = None;
-    }
-
     pub fn details(&self) -> bool {
         self.details
     }
 
-    /// The view shows the end of the thread.
-    pub fn to_end(&mut self) {
-        self.scroll = 0;
-    }
-
     /// Scroll by `n` rows: up is away from the end.
-    pub fn scroll_by(&mut self, up: bool, n: usize) {
+    fn scroll_by(&mut self, up: bool, n: usize) {
         self.scroll = if up { self.scroll + n } else { self.scroll.saturating_sub(n) };
     }
 
@@ -108,14 +150,14 @@ impl ChatView {
 
     /// A click on row `y` and column `x` of a view of `h` rows: the transcript gets the keys, with
     /// the cursor under the pointer, so the view does not move (PANES-46).
-    pub fn click(&mut self, y: usize, h: usize, x: usize) {
+    fn click(&mut self, y: usize, h: usize, x: usize) {
         let (row, col) = self.under(y, h, x);
         self.transcript.enter_at(row, col);
     }
 
     /// A drag to row `y` and column `x` of a view of `h` rows: the selection grows to the char
     /// there (PANES-50).
-    pub fn drag(&mut self, y: usize, h: usize, x: usize) {
+    fn drag(&mut self, y: usize, h: usize, x: usize) {
         let (row, col) = self.under(y, h, x);
         self.transcript.drag_to(row, col);
     }
@@ -136,11 +178,6 @@ impl ChatView {
     /// What `view_rows` gives for the same input, with no change of the state.
     pub fn peek_rows(&self, key: &str, width: usize, hold: bool, live: Rows) -> (Rows, usize) {
         self.freeze.peek((key, width), hold, live)
-    }
-
-    /// The next draw freezes the rows again (PANES-54, PANES-56).
-    pub fn refreeze(&mut self, why: Refreeze) {
-        self.freeze.refreeze(why);
     }
 }
 

@@ -120,7 +120,7 @@ pub use tab::{TAB_PAUSE, TabRun};
 pub use thread::*;
 pub use frozen::{Refreeze, Rows};
 pub use threads::Threads;
-pub use chat_view::ChatView;
+pub use chat_view::{ChatView, Msg as ViewMsg, Out as ViewOut};
 pub use transcript::{CHAT_MARK, Transcript};
 pub use modes::Mode;
 pub use pointer::Pointer;

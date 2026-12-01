@@ -33,7 +33,7 @@ impl App {
         if self.writer.float().is_none() {
             self.picker_msg(crate::core::picker::Msg::Close);
         }
-        self.agent.view.show();
+        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
         self.focus = Focus::Claude;
         self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(Some(shell(i)))));
         self.agent.cli.touch(shell(i));

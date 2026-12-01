@@ -23,12 +23,12 @@ fn app_with_shell(name: &str) -> (std::path::PathBuf, App) {
 fn answer(a: &mut App, command: &str) {
     a.agent.threads.entry(&session_key(0)).items.push(Item::Agent(format!("Run this:\n\n```sh\n{command}\n```\n")));
     a.focus = Focus::Claude;
-    a.agent.view.transcript_mut().focus(true);
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Focus(true)));
     draw(a, 120, 40);
     key(a, KeyCode::End);
     draw(a, 120, 40);
     let row = a.agent.view.transcript().blocks().last().expect("a shell block").0 + 1;
-    a.agent.view.transcript_mut().place(row, 0);
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Place { row, col: 0 }));
 }
 
 fn f5(a: &mut App, alt: bool) {
@@ -171,7 +171,7 @@ async fn play_button_and_terminal_buttons() {
     assert!(f5_row == f10 + 2 && screen[f5_row].trim_end().ends_with("F5"), "F5 at the top of the right edge:\n{}", screen.join("\n"));
     assert!(!screen[..f5_row].iter().any(|l| l.trim_end().ends_with("────")), "no line above it:\n{}", screen.join("\n"));
     a.focus = Focus::Note;
-    a.agent.view.transcript_mut().focus(false);
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Focus(false)));
     f5(&mut a, false);
     assert_eq!(a.agent.cli.pane, Some(SESSIONS), "F5 elsewhere shows the F5 terminal");
     a.agent.cli.put(0, "sleep 30", true);

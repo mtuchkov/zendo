@@ -13,7 +13,7 @@ impl App {
         }
         self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Step { key, item, step }));
         // The rows below the step move: the transcript freezes the new ones (PANES-56).
-        self.agent.view.refreeze(Refreeze::Step);
+        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::Step)));
         true
     }
 

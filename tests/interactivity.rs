@@ -30,8 +30,8 @@ fn screen(a: &mut App) -> String {
 fn cursor_on(a: &mut App, text: &str) -> usize {
     screen(a);
     let row = a.agent.view.transcript().rows().iter().position(|r| r.contains(text)).expect("the row is on screen");
-    a.agent.view.transcript_mut().focus(true);
-    a.agent.view.transcript_mut().place(row, 0);
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Focus(true)));
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Place { row, col: 0 }));
     row
 }
 

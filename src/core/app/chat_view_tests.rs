@@ -12,7 +12,7 @@ fn the_view_scrolls_from_the_end_of_the_thread() {
     assert_eq!(t.fit(100, 20, false), 0, "the start of the thread is the limit");
     t.scroll_by(false, 10);
     assert_eq!(t.fit(100, 20, false), 10);
-    t.to_end();
+    t.update(Msg::ToEnd);
     assert_eq!(t.fit(100, 20, false), 80);
     assert_eq!(t.fit(5, 20, false), 0, "a short thread does not scroll");
 }
@@ -50,14 +50,14 @@ fn a_click_puts_the_cursor_of_the_transcript_under_the_pointer() {
 #[test]
 fn a_thread_stays_pinned_until_the_unpin() {
     let mut t = ChatView::default();
-    t.pin("(all notes)");
+    t.update(Msg::Pin("(all notes)".into()));
     assert_eq!(t.pinned(), Some("(all notes)"));
-    t.unpin();
+    t.update(Msg::Unpin);
     assert_eq!(t.pinned(), None);
     assert!(!t.details() && !t.shown());
-    t.show();
+    t.update(Msg::Show);
     assert!(t.shown());
-    t.hide();
+    t.update(Msg::Hide);
     assert!(!t.shown());
 }
 
@@ -74,4 +74,20 @@ fn a_scrolled_view_keeps_its_rows_when_rows_come_below() {
     assert_eq!(t.fit(109, 20, false), 55, "nor do rows that go");
     t.scroll_by(false, 1000);
     assert_eq!(t.fit(120, 20, false), 100, "back at the end, the view follows again");
+}
+
+// COMP-4, PANES-46, PANES-50: the view changes by its messages: a click gives the transcript the
+// keys; a key that the transcript does not know goes back to the parent.
+#[test]
+fn the_view_changes_by_its_messages() {
+    let mut t = ChatView::default();
+    t.transcript_mut().show_rows((0..10).map(|i| format!("row {i}")).collect());
+    t.update(Msg::Click { y: 2, h: 10, x: 1 });
+    assert!(t.transcript().on() && t.transcript().cursor() == (2, 1));
+    t.update(Msg::Focus(false));
+    assert!(!t.transcript().on());
+    let now = std::time::Instant::now();
+    assert_eq!(t.update(Msg::Key { act: "copy", page: 5, now }), [Out::Unused]);
+    t.update(Msg::Place { row: 4, col: 0 });
+    assert_eq!(t.transcript().cursor(), (4, 0));
 }
