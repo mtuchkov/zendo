@@ -12,7 +12,7 @@ impl App {
         let tags = msgs.iter().map(tagged).collect::<Vec<_>>().join("\n\n");
         let key = session_key(r);
         if self.cli.running(r) {
-            return self.board_send_cli(r, &shown, &tags);
+            return board_send_cli(self, r, &shown, &tags);
         }
         self.ensure_agent();
         let mut text = String::new();
@@ -29,15 +29,6 @@ impl App {
         }
     }
 
-    /// The messages go to Claude Code, which queues them while it works (BOARD-8).
-    fn board_send_cli(&mut self, r: usize, shown: &str, text: &str) {
-        self.cli.paste(r, text, true, true);
-        let now = self.now.instant;
-        let t = self.thread(&session_key(r));
-        t.sent_to_cli.push(crate::session::plain(text));
-        t.push(Item::User(shown.to_string()), now);
-    }
-
     /// The fuse holds the messages of session `r`: its chat tells the user once (BOARD-37).
     pub(super) fn board_held(&mut self, r: usize) {
         self.add_item(&session_key(r), Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")));
@@ -52,15 +43,10 @@ impl App {
 
     /// A task without a target: its chat asks the user which session takes it (BOARD-10).
     pub(super) fn board_ask(&mut self, request: u64, m: &Msg) {
-        let choices = (0..SESSIONS).filter(|n| *n != m.from).map(|n| (n.to_string(), self.board_choice_title(n))).collect();
+        let choices = (0..SESSIONS).filter(|n| *n != m.from).map(|n| (n.to_string(), board_choice_title(self, n))).collect();
         let q = Question { field: "session".into(), text: format!("Session {} hands off a task. Which session takes it?\n\n{}", m.from, m.text), choices, many: false, other: None };
         self.add_item(&session_key(m.from), Item::Question(Box::new(Ask::new(request, vec![q]))));
         self.turn_ended(m.from);
-    }
-
-    fn board_choice_title(&self, n: usize) -> String {
-        let name = self.session_name(n).map(|s| format!(" · {s}")).unwrap_or_default();
-        format!("session {n}{name} · {}", self.board_state_name(n))
     }
 
     /// The answer to a question of the board: the chosen session, or `esc`. True when `request`
@@ -70,4 +56,18 @@ impl App {
         let outs = self.board.update(crate::core::board_link::Msg::Reply { request, to });
         outs.iter().any(|out| matches!(out, crate::core::board_link::Out::Replied))
     }
+}
+
+/// The messages go to Claude Code, which queues them while it works (BOARD-8).
+fn board_send_cli(app: &mut App, r: usize, shown: &str, text: &str) {
+    app.cli.paste(r, text, true, true);
+    let now = app.now.instant;
+    let t = app.thread(&session_key(r));
+    t.sent_to_cli.push(crate::session::plain(text));
+    t.push(Item::User(shown.to_string()), now);
+}
+
+fn board_choice_title(app: &App, n: usize) -> String {
+    let name = app.session_name(n).map(|s| format!(" · {s}")).unwrap_or_default();
+    format!("session {n}{name} · {}", app.board_state_name(n))
 }

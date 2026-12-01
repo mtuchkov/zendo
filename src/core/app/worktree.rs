@@ -95,3 +95,5 @@ impl App {
         self.work.start(RecapJob { rel, hash, text: String::new(), buf: String::new(), auto: true, failed: None, meta: None, review: false, name: None, title: None });
     }
 }
+
+

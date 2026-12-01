@@ -49,7 +49,7 @@ impl App {
     /// A paste from the terminal into the field that has the keys now; false when no field has
     /// them (TEXT-3).
     pub(crate) fn paste_into_field(&mut self, text: &str) -> bool {
-        let Some(f) = self.field_now() else { return false };
+        let Some(f) = field_now(self) else { return false };
         f.paste(text);
         match super::overlays::active(self) {
             super::overlays::Panel::Overlay(Overlay::Find) => self.run_find(),
@@ -83,16 +83,16 @@ impl App {
             self.play_held();
         }
     }
+}
 
-    /// The field of the active panel: a file name, the find panel, the tree filter; none for
-    /// another overlay on top, such as the float (OVERLAY-5).
-    fn field_now(&mut self) -> Option<&mut Field> {
-        use super::overlays::Panel;
-        match super::overlays::active(self) {
-            Panel::Overlay(Overlay::FilePrompt) => self.files.prompt_field(),
-            Panel::Overlay(Overlay::Find) => Some(&mut self.files.find.query),
-            Panel::Pane(_) if self.files.filtering() && self.key_pane() == crate::keys::Pane::Tree => self.files.filter_field(),
-            _ => None,
-        }
+/// The field of the active panel: a file name, the find panel, the tree filter; none for
+/// another overlay on top, such as the float (OVERLAY-5).
+fn field_now(app: &mut App) -> Option<&mut Field> {
+    use super::overlays::Panel;
+    match super::overlays::active(app) {
+        Panel::Overlay(Overlay::FilePrompt) => app.files.prompt_field(),
+        Panel::Overlay(Overlay::Find) => Some(&mut app.files.find.query),
+        Panel::Pane(_) if app.files.filtering() && app.key_pane() == crate::keys::Pane::Tree => app.files.filter_field(),
+        _ => None,
     }
 }

@@ -9,7 +9,7 @@ impl App {
     /// The branch in the top line (FILES-59, FILES-60, FILES-61).
     pub fn top_branch(&self) -> Option<String> {
         match self.focus {
-            Focus::Tree if self.state.tree => self.view_branch(),
+            Focus::Tree if self.state.tree => view_branch(self),
             Focus::Note if !self.picker.open => self.doc_branch(),
             _ => self.session_branch(),
         }
@@ -20,7 +20,7 @@ impl App {
     pub fn session_branch(&self) -> Option<String> {
         match self.files.worktree_of(self.state.session) {
             Some(wt) => self.files.branch_at(&self.cfg.root.join(wt)),
-            None => self.main_branch(),
+            None => main_branch(self),
         }
     }
 
@@ -30,36 +30,11 @@ impl App {
     pub fn doc_branch(&self) -> Option<String> {
         let path = match (self.files.peek().on, self.writer.mode()) {
             (Some(Other::Main), _) => return Some("main".into()),
-            (Some(Other::Disk), _) => return self.main_branch(),
+            (Some(Other::Disk), _) => return main_branch(self),
             (None, Mode::Write) => self.writer.path().map(PathBuf::as_path),
             (None, _) => self.files.current_path(),
         };
-        path.map_or_else(|| self.session_branch(), |p| self.branch_at(p))
-    }
-
-    /// The branch of the checkout that the view of the tree lists; none in a worktree view while
-    /// the session has no worktree (FILES-61, FILES-64).
-    fn view_branch(&self) -> Option<String> {
-        let tree = self.files.tree();
-        match tree.view.is_worktree() {
-            true => tree.worktree.as_ref().and_then(|wt| self.files.branch_at(&self.cfg.root.join(wt))),
-            false => self.main_branch(),
-        }
-    }
-
-    /// The branch of the checkout that holds a file: a worktree, the main checkout, or another repo.
-    fn branch_at(&self, p: &Path) -> Option<String> {
-        let rel = p.strip_prefix(&self.cfg.root).ok().map(|r| r.to_string_lossy().into_owned());
-        match rel {
-            Some(r) if worktree::split(&r).is_none() => self.main_branch(),
-            _ => self.files.branch_at(p),
-        }
-    }
-
-    /// The branch of the main checkout, as the last look at the disk found it; the branch of the
-    /// start where git does not say it (FILES-65).
-    fn main_branch(&self) -> Option<String> {
-        self.files.branch_at(&self.cfg.root).or_else(|| self.files.branch().filter(|b| !b.is_empty()).map(str::to_string))
+        path.map_or_else(|| self.session_branch(), |p| branch_at(self, p))
     }
 
     /// The paths that the screen names and whose file can be gone: the files of the chips in the
@@ -85,4 +60,29 @@ impl App {
         let outside = |p: &PathBuf| p.strip_prefix(root).map_or(true, |rel| worktree::split(&rel.to_string_lossy()).is_some());
         std::iter::once(root.clone()).chain(sessions).chain(view).chain(docs.into_iter().flatten().filter(outside)).collect()
     }
+}
+
+/// The branch of the checkout that the view of the tree lists; none in a worktree view while
+/// the session has no worktree (FILES-61, FILES-64).
+fn view_branch(app: &App) -> Option<String> {
+    let tree = app.files.tree();
+    match tree.view.is_worktree() {
+        true => tree.worktree.as_ref().and_then(|wt| app.files.branch_at(&app.cfg.root.join(wt))),
+        false => main_branch(app),
+    }
+}
+
+/// The branch of the checkout that holds a file: a worktree, the main checkout, or another repo.
+fn branch_at(app: &App, p: &Path) -> Option<String> {
+    let rel = p.strip_prefix(&app.cfg.root).ok().map(|r| r.to_string_lossy().into_owned());
+    match rel {
+        Some(r) if worktree::split(&r).is_none() => main_branch(app),
+        _ => app.files.branch_at(p),
+    }
+}
+
+/// The branch of the main checkout, as the last look at the disk found it; the branch of the
+/// start where git does not say it (FILES-65).
+fn main_branch(app: &App) -> Option<String> {
+    app.files.branch_at(&app.cfg.root).or_else(|| app.files.branch().filter(|b| !b.is_empty()).map(str::to_string))
 }

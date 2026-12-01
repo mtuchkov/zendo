@@ -85,7 +85,7 @@ impl App {
             TreeKey::Move => self.tree_act(file(self, 'm')),
             TreeKey::NewFile => self.tree_act(TreeAct::New { folder: false }),
             TreeKey::NewFolder => self.tree_act(TreeAct::New { folder: true }),
-            TreeKey::AddToChat => self.attach_tree_file(),
+            TreeKey::AddToChat => attach_tree_file(self),
             // FILES-69: `n` writes a new note in the Notes view.
             TreeKey::NewNote if self.files.tree().view == crate::docs::tree::View::Notes => self.open_float(),
             TreeKey::Delta => self.toggle_delta(),
@@ -121,15 +121,15 @@ impl App {
         self.did_by_mouse(crate::keys::Pane::Tree, if open { "expand_all" } else { "collapse_all" });
         if open { self.files.expand_all() } else { self.files.collapse_all() }
     }
+}
 
-    /// `a` in the tree: the file goes to the chat as an attachment; the focus stays in the tree.
-    fn attach_tree_file(&mut self) {
-        let Some(rel) = self.files.tree_file() else { return self.flash("select a file first") };
-        self.attach(Attachment::of(self.cfg.root.join(rel)));
-        let back = self.focus;
-        self.open_panel();
-        if self.threads.shown() {
-            self.focus = back;
-        }
+/// `a` in the tree: the file goes to the chat as an attachment; the focus stays in the tree.
+fn attach_tree_file(app: &mut App) {
+    let Some(rel) = app.files.tree_file() else { return app.flash("select a file first") };
+    app.attach(Attachment::of(app.cfg.root.join(rel)));
+    let back = app.focus;
+    app.open_panel();
+    if app.threads.shown() {
+        app.focus = back;
     }
 }

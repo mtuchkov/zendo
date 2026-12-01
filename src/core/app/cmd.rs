@@ -246,3 +246,5 @@ impl App {
         self.out.push(Cmd::Write { file: Own::State, text: self.state.text() });
     }
 }
+
+

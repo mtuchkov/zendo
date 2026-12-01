@@ -36,18 +36,9 @@ impl App {
         match e {
             Event::Text { key, text } => self.link.image_text(&key, &text),
             Event::Permission { request, .. } => self.link.send(Cmd::Answer { request, option: None }),
-            Event::TurnEnd { key, .. } => self.image_named(&key, true),
-            Event::Error { key: Some(key), .. } => self.image_named(&key, false),
+            Event::TurnEnd { key, .. } => image_named(self, &key, true),
+            Event::Error { key: Some(key), .. } => image_named(self, &key, false),
             _ => {}
-        }
-    }
-
-    /// The naming turn ended in its throwaway session.
-    fn image_named(&mut self, key: &str, ok: bool) {
-        let Some((path, buf)) = self.link.take_image(key) else { return };
-        self.link.send(Cmd::Forget { key: key.to_string() });
-        if ok {
-            self.label_image(&path, &buf);
         }
     }
 
@@ -75,6 +66,15 @@ pub fn image_name(answer: &str) -> Option<String> {
         false => acc,
     });
     (!name.is_empty()).then_some(name)
+}
+
+/// The naming turn ended in its throwaway session.
+fn image_named(app: &mut App, key: &str, ok: bool) {
+    let Some((path, buf)) = app.link.take_image(key) else { return };
+    app.link.send(Cmd::Forget { key: key.to_string() });
+    if ok {
+        app.label_image(&path, &buf);
+    }
 }
 
 #[cfg(test)]

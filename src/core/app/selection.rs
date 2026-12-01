@@ -24,17 +24,9 @@ impl App {
             _ if self.picker.open => String::new(),
             Mode::Write => self.writer.editor().selected_text().unwrap_or_default(),
             Mode::Read if self.writer.view().table(&self.shown().text).is_some() => self.selection_text(),
-            Mode::Read => self.read_seed(),
+            Mode::Read => read_seed(self),
         };
         text.trim().replace('\n', &NEW_LINE.to_string())
-    }
-
-    /// The selected rows of read mode: a new line before a row that starts a source line.
-    fn read_seed(&self) -> String {
-        let Some((r1, parts)) = self.writer.view().selected_rows(&self.shown().text) else { return String::new() };
-        let starts: std::collections::HashSet<usize> = self.shown().rows.iter().copied().collect();
-        let sep = |r: usize| if starts.contains(&r) { "\n" } else { " " };
-        parts.iter().enumerate().fold(String::new(), |s, (i, p)| if i == 0 { p.clone() } else { s + sep(r1 + i) + p })
     }
 
     /// The selection, or the paragraph under the cursor, quoted with its file and source lines.
@@ -44,24 +36,7 @@ impl App {
             return None;
         }
         let (a, b) = self.selection_rows();
-        Some(self.read_context(&text, a, b))
-    }
-
-    /// `text` from rows `a` to `b` of read mode, quoted with its file and source lines.
-    fn read_context(&self, text: &str, a: usize, b: usize) -> String {
-        // Source lines of the selection, 1-based, for Claude to find them in the file.
-        // Lines that share a row (a paragraph, or a skipped title and blank line): take the first
-        // line with text that is not the title.
-        let src: Vec<String> = self.note_text().unwrap_or_default().lines().map(str::to_string).collect();
-        let text_at = |i: usize| src.get(i).is_some_and(|l| !(l.trim().is_empty() || (i == 0 && l.starts_with("# "))));
-        let shown = self.shown();
-        let lo = shown.rows.iter().rposition(|r| *r <= a).unwrap_or(0);
-        let row = shown.rows.get(lo).copied().unwrap_or(0);
-        let lo = (0..shown.rows.len()).find(|i| shown.rows[*i] == row && text_at(*i)).unwrap_or(lo);
-        let hi = shown.rows.iter().rposition(|r| *r <= b).unwrap_or(lo);
-        let rel = self.files.current().map(|p| self.rel(p)).unwrap_or_default();
-        let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
-        format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1)
+        Some(read_context(self, &text, a, b))
     }
 
     /// A drag moves the end of the selection, until the button is up.
@@ -122,7 +97,7 @@ impl App {
         let ctx = match s.region {
             Region::Note if super::info::reads(self) => {
                 let row = |y: u16| self.writer.view().scroll() + y.saturating_sub(s.rect.y) as usize;
-                self.read_context(&text, row(s.anchor.1.min(s.head.1)), row(s.anchor.1.max(s.head.1)))
+                read_context(self, &text, row(s.anchor.1.min(s.head.1)), row(s.anchor.1.max(s.head.1)))
             }
             Region::Note => format!("Selected text from {}:\n{quoted}", rel(self, self.writer.path())),
             Region::Delta => format!("Selected text from the delta:\n{quoted}"),
@@ -220,4 +195,29 @@ impl App {
         self.did(Pane::Selected, act.name());
         true
     }
+}
+
+/// The selected rows of read mode: a new line before a row that starts a source line.
+fn read_seed(app: &App) -> String {
+    let Some((r1, parts)) = app.writer.view().selected_rows(&app.shown().text) else { return String::new() };
+    let starts: std::collections::HashSet<usize> = app.shown().rows.iter().copied().collect();
+    let sep = |r: usize| if starts.contains(&r) { "\n" } else { " " };
+    parts.iter().enumerate().fold(String::new(), |s, (i, p)| if i == 0 { p.clone() } else { s + sep(r1 + i) + p })
+}
+
+/// `text` from rows `a` to `b` of read mode, quoted with its file and source lines.
+fn read_context(app: &App, text: &str, a: usize, b: usize) -> String {
+    // Source lines of the selection, 1-based, for Claude to find them in the file.
+    // Lines that share a row (a paragraph, or a skipped title and blank line): take the first
+    // line with text that is not the title.
+    let src: Vec<String> = app.note_text().unwrap_or_default().lines().map(str::to_string).collect();
+    let text_at = |i: usize| src.get(i).is_some_and(|l| !(l.trim().is_empty() || (i == 0 && l.starts_with("# "))));
+    let shown = app.shown();
+    let lo = shown.rows.iter().rposition(|r| *r <= a).unwrap_or(0);
+    let row = shown.rows.get(lo).copied().unwrap_or(0);
+    let lo = (0..shown.rows.len()).find(|i| shown.rows[*i] == row && text_at(*i)).unwrap_or(lo);
+    let hi = shown.rows.iter().rposition(|r| *r <= b).unwrap_or(lo);
+    let rel = app.files.current().map(|p| app.rel(p)).unwrap_or_default();
+    let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
+    format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1)
 }

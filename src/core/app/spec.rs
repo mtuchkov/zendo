@@ -31,90 +31,90 @@ impl App {
     /// `s` or a click on `[ → spec ]`: the open note, or the note of the float, goes to spec.
     pub(crate) fn note_to_spec(&mut self) {
         if self.writer.float().is_some() {
-            return self.float_to_spec();
+            return float_to_spec(self);
         }
         let Some(path) = self.files.current().cloned() else { return self.flash("open a note first") };
-        self.send_to_spec(&path);
+        send_to_spec(self, &path);
     }
+}
 
-    /// The task for the note `path`: to the free agent session with the lowest id, which the chat
-    /// shows; the task waits there while the chat answers (SPEC-1, SPEC-5, SPEC-9). With no free
-    /// session, into the chat input of the active one (SPEC-10).
-    fn send_to_spec(&mut self, path: &Path) {
-        if !self.is_note(path) {
-            return self.flash(format!("only a note of {} turns into a spec", self.rel(&self.cfg.notes_dir)));
-        }
-        let rel = self.rel(path);
-        // The chat with the task shows, not a terminal in its place (TERM-37).
-        self.cli.pane = None;
-        let Some(n) = self.free_session() else { return self.spec_into_input(path, &rel) };
-        if n == self.state.session {
-            self.open_panel();
-        } else {
-            self.switch_session(n);
-        }
-        // The note pane shows the note where the user wrote it, also in a session with a checkout
-        // of its own, and the task names that file (SPEC-11).
-        if self.session_path(path) != path {
-            self.files.keep_as_is(path.to_path_buf());
-        }
-        if self.files.current().map(PathBuf::as_path) != Some(path) {
-            self.open_file(path.to_path_buf());
-        }
-        if !self.threads.shown() || self.cfg.offline {
-            return;
-        }
-        // The task names this file: a title that comes later does not rename it (SPEC-7).
-        self.writer.keep_name_of(path);
-        self.composer_mut().set_context(spec_task(&rel));
-        let scope = self.scope();
-        self.ask_about(spec_question(&rel), scope, path.to_path_buf());
-        // A task that did not go leaves no context for the next question.
-        self.composer_mut().drop_context();
+/// The task for the note `path`: to the free agent session with the lowest id, which the chat
+/// shows; the task waits there while the chat answers (SPEC-1, SPEC-5, SPEC-9). With no free
+/// session, into the chat input of the active one (SPEC-10).
+fn send_to_spec(app: &mut App, path: &Path) {
+    if !app.is_note(path) {
+        return app.flash(format!("only a note of {} turns into a spec", app.rel(&app.cfg.notes_dir)));
     }
+    let rel = app.rel(path);
+    // The chat with the task shows, not a terminal in its place (TERM-37).
+    app.cli.pane = None;
+    let Some(n) = free_session(app) else { return spec_into_input(app, path, &rel) };
+    if n == app.state.session {
+        app.open_panel();
+    } else {
+        app.switch_session(n);
+    }
+    // The note pane shows the note where the user wrote it, also in a session with a checkout
+    // of its own, and the task names that file (SPEC-11).
+    if app.session_path(path) != path {
+        app.files.keep_as_is(path.to_path_buf());
+    }
+    if app.files.current().map(PathBuf::as_path) != Some(path) {
+        app.open_file(path.to_path_buf());
+    }
+    if !app.threads.shown() || app.cfg.offline {
+        return;
+    }
+    // The task names this file: a title that comes later does not rename it (SPEC-7).
+    app.writer.keep_name_of(path);
+    app.composer_mut().set_context(spec_task(&rel));
+    let scope = app.scope();
+    app.ask_about(spec_question(&rel), scope, path.to_path_buf());
+    // A task that did not go leaves no context for the next question.
+    app.composer_mut().drop_context();
+}
 
-    /// The agent session with the lowest id that never got a question, has no session ID, no
-    /// Claude Code session, and an empty chat input (SPEC-9).
-    fn free_session(&self) -> Option<usize> {
-        let asked = |n: usize| self.threads.get(&session_key(n)).is_some_and(|t| t.busy.is_some() || t.items.iter().any(|i| matches!(i, Item::User(_))));
-        let kept = |n: usize| self.state.session(&self.cfg.threads_key(), &session_key(n)).is_some();
-        (0..SESSIONS).find(|&n| !kept(n) && !asked(n) && !self.cli.running(n) && self.chat.composer(n).is_blank())
-    }
+/// The agent session with the lowest id that never got a question, has no session ID, no
+/// Claude Code session, and an empty chat input (SPEC-9).
+fn free_session(app: &App) -> Option<usize> {
+    let asked = |n: usize| app.threads.get(&session_key(n)).is_some_and(|t| t.busy.is_some() || t.items.iter().any(|i| matches!(i, Item::User(_))));
+    let kept = |n: usize| app.state.session(&app.cfg.threads_key(), &session_key(n)).is_some();
+    (0..SESSIONS).find(|&n| !kept(n) && !asked(n) && !app.cli.running(n) && app.chat.composer(n).is_blank())
+}
 
-    /// No free session: `/new` and the task at the start of the chat input of the active session,
-    /// the draft under them; nothing goes. The instructions are a chip of the task, so they go only
-    /// with it. The chat input of a session in Claude Code goes to Claude Code: no task goes into
-    /// it (SPEC-10, SPEC-12, SESSIONS-4).
-    fn spec_into_input(&mut self, path: &Path, rel: &str) {
-        self.open_panel();
-        if !self.threads.shown() || self.cli_blocks() {
-            return;
-        }
-        // The task in the input names this file: a title does not rename it (SPEC-7).
-        self.writer.keep_name_of(path);
-        let (question, c) = (spec_question(rel), self.composer());
-        let text = c.input().text();
-        // The task is in the input already, with `/new` or without it, and with its instructions.
-        let rules = c.chips().iter().any(|chip| chip.label.contains(SPEC_CHIP) && text.contains(chip.label.as_str()));
-        if rules && text.contains(&question) {
-            return self.flash("the task is in the chat input");
-        }
-        self.composer_mut().put_first(&format!("/new {question}"), SPEC_CHIP, &spec_task(rel));
-        self.flash("no free agent session: enter starts a new thread with the task; delete /new to ask in this one");
+/// No free session: `/new` and the task at the start of the chat input of the active session,
+/// the draft under them; nothing goes. The instructions are a chip of the task, so they go only
+/// with it. The chat input of a session in Claude Code goes to Claude Code: no task goes into
+/// it (SPEC-10, SPEC-12, SESSIONS-4).
+fn spec_into_input(app: &mut App, path: &Path, rel: &str) {
+    app.open_panel();
+    if !app.threads.shown() || app.cli_blocks() {
+        return;
     }
+    // The task in the input names this file: a title does not rename it (SPEC-7).
+    app.writer.keep_name_of(path);
+    let (question, c) = (spec_question(rel), app.composer());
+    let text = c.input().text();
+    // The task is in the input already, with `/new` or without it, and with its instructions.
+    let rules = c.chips().iter().any(|chip| chip.label.contains(SPEC_CHIP) && text.contains(chip.label.as_str()));
+    if rules && text.contains(&question) {
+        return app.flash("the task is in the chat input");
+    }
+    app.composer_mut().put_first(&format!("/new {question}"), SPEC_CHIP, &spec_task(rel));
+    app.flash("no free agent session: enter starts a new thread with the task; delete /new to ask in this one");
+}
 
-    /// `[ → spec ]` in the float: save the note, close the float, open the note in the note pane,
-    /// and send the task at once, with the name that the file has. A title that comes later goes
-    /// into the note and does not rename the file (SPEC-6, SPEC-7, SPEC-8).
-    fn float_to_spec(&mut self) {
-        self.save();
-        let Some(path) = self.writer.path().cloned() else { return self.flash("the note has no text yet") };
-        self.close_float();
-        // A float over a session on the full screen: the note and the chat show (FLOAT-14).
-        self.cli.view = None;
-        self.open_file(path.clone());
-        self.send_to_spec(&path);
-    }
+/// `[ → spec ]` in the float: save the note, close the float, open the note in the note pane,
+/// and send the task at once, with the name that the file has. A title that comes later goes
+/// into the note and does not rename the file (SPEC-6, SPEC-7, SPEC-8).
+fn float_to_spec(app: &mut App) {
+    app.save();
+    let Some(path) = app.writer.path().cloned() else { return app.flash("the note has no text yet") };
+    app.close_float();
+    // A float over a session on the full screen: the note and the chat show (FLOAT-14).
+    app.cli.view = None;
+    app.open_file(path.clone());
+    send_to_spec(app, &path);
 }
 
 #[cfg(test)]

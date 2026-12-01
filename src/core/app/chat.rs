@@ -102,7 +102,7 @@ impl App {
         let key = self.key();
         // A slash command goes to the agent as the user typed it.
         let command = question.starts_with('/');
-        let (text, file) = if command || question.is_empty() { (question.clone(), None) } else { self.prompt_text(&question, &scope, &key, is_new, q.doc) };
+        let (text, file) = if command || question.is_empty() { (question.clone(), None) } else { prompt_text(self, &question, &scope, &key, is_new, q.doc) };
         let mut attach = self.composer_mut().take_attach();
         if let Some(p) = &file {
             attach.push(Attachment::File(p.clone()));
@@ -135,64 +135,6 @@ impl App {
         self.link.send(agent::Cmd::Prompt { key, known, text: out.text, attach: out.attach });
     }
 
-    /// The text of a question with its context, and the file to attach: the file on screen when
-    /// it did not go with one of the last ATTACH_EVERY questions. `fresh`: for a new thread (`/new`).
-    /// `doc`: the file that the question is about, in place of the file on screen. A question in
-    /// the queue goes to the thread as the questions before it leave it (HISTORY-10).
-    fn prompt_text(&mut self, question: &str, scope: &str, key: &str, fresh: bool, doc: Option<PathBuf>) -> (String, Option<PathBuf>) {
-        let mut text = String::new();
-        if fresh || !self.threads.get(key).is_some_and(Thread::primed_for_next) {
-            text.push_str(self.files.prompt_text());
-            text.push_str("\n\n");
-        }
-        let mut file = None;
-        if let Some(p) = doc {
-            file = self.file_lines(&p, key, fresh, &mut text);
-        } else if scope == ALL_KEY {
-            text.push_str(&format!("Notes folder: {}\nSearch across all notes in that folder.\n", self.cfg.notes_dir.display()));
-        } else if self.doc_line() == Some(false) {
-            // The user unselected the open document: nothing of it goes (CLAUDE-55).
-        } else if self.files.open_missing() {
-            // No version of the document in this session: no note file (FILES-40).
-        } else if let Some(p) = self.files.current().map(|p| self.session_path(p)).filter(|_| scope != NEW_KEY) {
-            file = self.file_lines(&p, key, fresh, &mut text);
-            if self.writer.mode() == Mode::Write
-                && let Some(line) = self.writer.editor().lines.get(self.writer.editor().row).filter(|l| !l.trim().is_empty()) {
-                    text.push_str(&format!("Current line: {line}\n"));
-                }
-        } else {
-            text.push_str(&format!("The note is not saved yet. Its text:\n{}\n", self.writer.editor_mut().text()));
-        }
-        if let Some(c) = self.composer_mut().take_context() {
-            text.push_str(&c);
-            text.push('\n');
-        }
-        if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
-            text.push_str(&self.board_posts_context(n));
-        }
-        text.push_str(&format!("Question: {question}"));
-        (text, file)
-    }
-
-    /// The lines of a question for the file `p`: its rules, when the file did not go with one of
-    /// the last questions, and its path. The file to attach, when it has to go.
-    fn file_lines(&self, p: &Path, key: &str, fresh: bool, text: &mut String) -> Option<PathBuf> {
-        let rel = self.rel(p);
-        let goes = fresh || !self.threads.get(key).is_some_and(|t| t.sent_lately_for_next(&rel));
-        if goes {
-            text.push_str(&self.rules_for(p));
-        }
-        text.push_str(&format!("Note file: {}\n", p.display()));
-        goes.then(|| p.to_path_buf())
-    }
-
-    /// The rules of project-structure.toml for a file: project rules first, then each folder.
-    fn rules_for(&self, p: &Path) -> String {
-        let Some(st) = self.files.structure() else { return String::new() };
-        let rules = st.rules_for(self.files.store().rel(p));
-        if rules.is_empty() { rules } else { rules + "\n" }
-    }
-
     /// The agent may have written a note. Pick up the change. The file of the last save is no
     /// change: the editor keeps the empty lines at the end and the cursor (NOTE-3). A change in
     /// write mode is one external operation of the loglet, merged with the text that is not saved
@@ -204,7 +146,7 @@ impl App {
     /// Put a file or an image into the chat input as a chip; it goes with the next prompt.
     pub fn attach(&mut self, a: Attachment) {
         let label = chips::file_label(a.path());
-        self.attach_as(label, a);
+        attach_as(self, label, a);
     }
 
     /// Put an image from the clipboard into the chat input as the chip `Image #n`, with the lowest
@@ -212,13 +154,8 @@ impl App {
     pub fn attach_pasted_image(&mut self, path: PathBuf) {
         let free = |n: &usize| !self.composer().chips().iter().any(|c| c.label == format!("{}Image #{n}{}", chips::OPEN, chips::CLOSE));
         let n = (1..).find(free).expect("a free number");
-        self.attach_as(format!("Image #{n}"), Attachment::Image(path.clone()));
+        attach_as(self, format!("Image #{n}"), Attachment::Image(path.clone()));
         self.name_image(path);
-    }
-
-    fn attach_as(&mut self, label: String, a: Attachment) {
-        let label = self.composer_mut().add_chip(label, None, Some(a), false);
-        self.flash(format!("attached {}", label.trim_matches([chips::OPEN, chips::CLOSE])));
     }
 
     /// Text pasted into the chat: the runtime tells whether it is dropped files, and the input
@@ -296,4 +233,67 @@ impl App {
         self.save_state();
         self.chat.mark_saved();
     }
+}
+
+/// The text of a question with its context, and the file to attach: the file on screen when
+/// it did not go with one of the last ATTACH_EVERY questions. `fresh`: for a new thread (`/new`).
+/// `doc`: the file that the question is about, in place of the file on screen. A question in
+/// the queue goes to the thread as the questions before it leave it (HISTORY-10).
+fn prompt_text(app: &mut App, question: &str, scope: &str, key: &str, fresh: bool, doc: Option<PathBuf>) -> (String, Option<PathBuf>) {
+    let mut text = String::new();
+    if fresh || !app.threads.get(key).is_some_and(Thread::primed_for_next) {
+        text.push_str(app.files.prompt_text());
+        text.push_str("\n\n");
+    }
+    let mut file = None;
+    if let Some(p) = doc {
+        file = file_lines(app, &p, key, fresh, &mut text);
+    } else if scope == ALL_KEY {
+        text.push_str(&format!("Notes folder: {}\nSearch across all notes in that folder.\n", app.cfg.notes_dir.display()));
+    } else if app.doc_line() == Some(false) {
+        // The user unselected the open document: nothing of it goes (CLAUDE-55).
+    } else if app.files.open_missing() {
+        // No version of the document in this session: no note file (FILES-40).
+    } else if let Some(p) = app.files.current().map(|p| app.session_path(p)).filter(|_| scope != NEW_KEY) {
+        file = file_lines(app, &p, key, fresh, &mut text);
+        if app.writer.mode() == Mode::Write
+            && let Some(line) = app.writer.editor().lines.get(app.writer.editor().row).filter(|l| !l.trim().is_empty()) {
+                text.push_str(&format!("Current line: {line}\n"));
+            }
+    } else {
+        text.push_str(&format!("The note is not saved yet. Its text:\n{}\n", app.writer.editor_mut().text()));
+    }
+    if let Some(c) = app.composer_mut().take_context() {
+        text.push_str(&c);
+        text.push('\n');
+    }
+    if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
+        text.push_str(&app.board_posts_context(n));
+    }
+    text.push_str(&format!("Question: {question}"));
+    (text, file)
+}
+
+/// The lines of a question for the file `p`: its rules, when the file did not go with one of
+/// the last questions, and its path. The file to attach, when it has to go.
+fn file_lines(app: &App, p: &Path, key: &str, fresh: bool, text: &mut String) -> Option<PathBuf> {
+    let rel = app.rel(p);
+    let goes = fresh || !app.threads.get(key).is_some_and(|t| t.sent_lately_for_next(&rel));
+    if goes {
+        text.push_str(&rules_for(app, p));
+    }
+    text.push_str(&format!("Note file: {}\n", p.display()));
+    goes.then(|| p.to_path_buf())
+}
+
+/// The rules of project-structure.toml for a file: project rules first, then each folder.
+fn rules_for(app: &App, p: &Path) -> String {
+    let Some(st) = app.files.structure() else { return String::new() };
+    let rules = st.rules_for(app.files.store().rel(p));
+    if rules.is_empty() { rules } else { rules + "\n" }
+}
+
+fn attach_as(app: &mut App, label: String, a: Attachment) {
+    let label = app.composer_mut().add_chip(label, None, Some(a), false);
+    app.flash(format!("attached {}", label.trim_matches([chips::OPEN, chips::CLOSE])));
 }

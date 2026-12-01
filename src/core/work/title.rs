@@ -75,52 +75,24 @@ pub fn with_title(text: &str, title: &str, old: Option<&str>) -> Option<String> 
 impl App {
     /// The float waits for a title, or a closed float does: the agent has to run.
     pub(super) fn wants_title(&self) -> bool {
-        self.writer.titles_wait() || self.live_title().is_some()
-    }
-
-    /// The float with a body of three lines and no title, not asked yet (FLOAT-18, FLOAT-23).
-    fn live_title(&self) -> Option<DateTime<Local>> {
-        let fl = self.writer.float().filter(|f| !f.title.asked)?;
-        let text = self.writer.editor().text();
-        (title_of(&text).is_none() && ripe(&text)).then_some(fl.opened)
+        self.writer.titles_wait() || live_title(self).is_some()
     }
 
     /// Ask the name model for the title of the float, or of a closed float. True when it asked.
     pub(super) fn title_tick(&mut self) -> bool {
-        if let Some(opened) = self.live_title() {
+        if let Some(opened) = live_title(self) {
             if let Some(fl) = self.writer.float_mut() {
                 fl.title.asked = true;
             }
             let rel = self.writer.path().map_or_else(|| "new note".to_string(), |p| self.rel(p));
             let text = self.writer.editor().text();
-            return self.send_title(TitleJob { opened, old: None }, rel, text);
+            return send_title(self, TitleJob { opened, old: None }, rel, text);
         }
         let Some(job) = self.writer.next_title() else { return false };
         let Some(path) = self.writer.closed_note(job.opened).cloned() else { return true };
         let Some(text) = self.files.body_of(&path).map(str::to_string) else { return true };
         let rel = self.rel(&path);
-        self.send_title(job, rel, text)
-    }
-
-    /// The question for a title: through the API of the agent, else in a throwaway session of the
-    /// name model (FLOAT-18, NAMES-15, NAMES-16).
-    fn send_title(&mut self, job: TitleJob, rel: String, text: String) -> bool {
-        let prompt = META_PROMPT
-            .replace("{{PARTS}}", "TITLE: <the title>\n")
-            .replace("{{TODAY}}", &self.now.local.format("%Y-%m-%d").to_string())
-            .replace("{{FILE}}", &rel)
-            .replace("{{TEXT}}", &text);
-        if self.link.api().is_some() {
-            self.link.ask_api(Question::Title { opened: job.opened, old: job.old }, prompt, None);
-            return true;
-        }
-        let key = format!("{RECAP_PREFIX}{TITLE_KEY}");
-        self.work.start(RecapJob { rel, hash: state::hash(&text), text, title: Some(job), ..RecapJob::default() });
-        if let Some(model) = self.link.name_model() {
-            self.link.send(Cmd::Model { key: key.clone(), model });
-        }
-        self.link.send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] });
-        true
+        send_title(self, job, rel, text)
     }
 
     /// The float closes with its note in `path`: ask for a title when the note has none, or has the
@@ -136,19 +108,13 @@ impl App {
         };
         self.writer.float_closed(opened, path);
         // A question that runs for this float puts its title into the file.
-        if self.cfg.offline || self.title_runs(opened) {
+        if self.cfg.offline || title_runs(self, opened) {
             return;
         }
         self.writer.ask_title(TitleJob { opened, old });
         if self.link.api().is_none() {
             self.ensure_agent();
         }
-    }
-
-    /// A question for the title of the float that opened at `opened` runs.
-    fn title_runs(&self, opened: DateTime<Local>) -> bool {
-        let in_api = self.link.api_asks().iter().any(|q| matches!(q, Question::Title { opened: o, .. } if *o == opened));
-        in_api || self.work.job().and_then(|j| j.title.as_ref()).is_some_and(|j| j.opened == opened)
     }
 
     /// The title turn ended in its throwaway session.
@@ -167,67 +133,101 @@ impl App {
             return;
         };
         if self.writer.float().is_some_and(|f| f.opened == tj.opened) {
-            self.title_into_float(&title, tj.old.as_deref());
+            title_into_float(self, &title, tj.old.as_deref());
         } else {
-            self.title_into_file(&tj, &title);
+            title_into_file(self, &tj, &title);
         }
     }
+}
 
-    /// The title as the first line of the note in the float; the cursor stays on its char
-    /// (FLOAT-18, FLOAT-20).
-    fn title_into_float(&mut self, title: &str, old: Option<&str>) {
-        let text = self.writer.editor().text();
-        let Some(new) = with_title(&text, title, old) else { return };
-        let shift = new.split('\n').count().saturating_sub(text.split('\n').count());
-        let e = self.writer.editor_mut();
-        let (row, col, anchor) = (e.row + shift, e.col, e.anchor.map(|(r, c)| (r + shift, c)));
-        // The loglet stays: the title goes into the file with the next save (UNDO-16).
-        e.set_text(&new);
-        e.row = row.min(e.lines.len() - 1);
-        e.col = col.min(e.lines[e.row].chars().count());
-        e.anchor = anchor;
-        e.dirty = true;
-        if let Some(fl) = self.writer.float_mut() {
-            fl.title.agent = Some((title.trim().to_string(), body_of(&new).to_string()));
-        }
-        self.save();
-        if let Some(target) = self.writer.path().cloned().and_then(|p| self.name_by_title(&p, title)) {
-            self.writer.saved(target, self.now.local);
-        }
-    }
+/// The float with a body of three lines and no title, not asked yet (FLOAT-18, FLOAT-23).
+fn live_title(app: &App) -> Option<DateTime<Local>> {
+    let fl = app.writer.float().filter(|f| !f.title.asked)?;
+    let text = app.writer.editor().text();
+    (title_of(&text).is_none() && ripe(&text)).then_some(fl.opened)
+}
 
-    /// The title into the file of a closed float (FLOAT-19, FLOAT-20). A note that went to spec
-    /// keeps the name of its file, and nothing but the note changes: an editor that holds the note
-    /// takes the title as a change from outside (SPEC-7).
-    fn title_into_file(&mut self, tj: &TitleJob, title: &str) {
-        let Some(path) = self.writer.closed_note(tj.opened).cloned() else { return };
-        let Some(now) = self.files.body_of(&path).map(str::to_string) else { return };
-        // A note that went to spec gets a title only where it has none (SPEC-7).
-        let kept = self.writer.keeps_name(tj.opened);
-        let Some(new) = with_title(&now, title, tj.old.as_deref().filter(|_| !kept)) else { return };
-        // The model has the text at once; a write that fails says so by itself (WRITE-3).
-        self.change_doc(path.clone(), new);
-        let target = if kept { None } else { self.name_by_title(&path, title) };
-        if let Some(t) = &target {
-            self.writer.closed_moved(tj.opened, t.clone());
-        }
-        self.flash(format!("added a title to {}", self.rel(target.as_ref().unwrap_or(&path))));
+/// The question for a title: through the API of the agent, else in a throwaway session of the
+/// name model (FLOAT-18, NAMES-15, NAMES-16).
+fn send_title(app: &mut App, job: TitleJob, rel: String, text: String) -> bool {
+    let prompt = META_PROMPT
+        .replace("{{PARTS}}", "TITLE: <the title>\n")
+        .replace("{{TODAY}}", &app.now.local.format("%Y-%m-%d").to_string())
+        .replace("{{FILE}}", &rel)
+        .replace("{{TEXT}}", &text);
+    if app.link.api().is_some() {
+        app.link.ask_api(Question::Title { opened: job.opened, old: job.old }, prompt, None);
+        return true;
     }
+    let key = format!("{RECAP_PREFIX}{TITLE_KEY}");
+    app.work.start(RecapJob { rel, hash: state::hash(&text), text, title: Some(job), ..RecapJob::default() });
+    if let Some(model) = app.link.name_model() {
+        app.link.send(Cmd::Model { key: key.clone(), model });
+    }
+    app.link.send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] });
+    true
+}
 
-    /// Rename a note to its date and a short form of its title (FLOAT-20, NOTE-7). The new path,
-    /// when the name changed.
-    fn name_by_title(&mut self, path: &Path, title: &str) -> Option<PathBuf> {
-        let dir = path.parent()?.to_path_buf();
-        let stem = path.file_stem()?.to_string_lossy().into_owned();
-        let date = stem.get(..10).and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()).unwrap_or_else(|| self.now.today());
-        let slug = Some(notes::slug(title)).filter(|s| !s.is_empty()).unwrap_or_else(|| "note".to_string());
-        if dir.join(format!("{}-{slug}.md", date.format("%Y-%m-%d"))) == path {
-            return None;
-        }
-        let target = self.files.free_path(&dir, title, date, |path| self.name_known(path));
-        self.move_file(path, &target);
-        Some(target)
+/// A question for the title of the float that opened at `opened` runs.
+fn title_runs(app: &App, opened: DateTime<Local>) -> bool {
+    let in_api = app.link.api_asks().iter().any(|q| matches!(q, Question::Title { opened: o, .. } if *o == opened));
+    in_api || app.work.job().and_then(|j| j.title.as_ref()).is_some_and(|j| j.opened == opened)
+}
+
+/// The title as the first line of the note in the float; the cursor stays on its char
+/// (FLOAT-18, FLOAT-20).
+fn title_into_float(app: &mut App, title: &str, old: Option<&str>) {
+    let text = app.writer.editor().text();
+    let Some(new) = with_title(&text, title, old) else { return };
+    let shift = new.split('\n').count().saturating_sub(text.split('\n').count());
+    let e = app.writer.editor_mut();
+    let (row, col, anchor) = (e.row + shift, e.col, e.anchor.map(|(r, c)| (r + shift, c)));
+    // The loglet stays: the title goes into the file with the next save (UNDO-16).
+    e.set_text(&new);
+    e.row = row.min(e.lines.len() - 1);
+    e.col = col.min(e.lines[e.row].chars().count());
+    e.anchor = anchor;
+    e.dirty = true;
+    if let Some(fl) = app.writer.float_mut() {
+        fl.title.agent = Some((title.trim().to_string(), body_of(&new).to_string()));
     }
+    app.save();
+    if let Some(target) = app.writer.path().cloned().and_then(|p| name_by_title(app, &p, title)) {
+        app.writer.saved(target, app.now.local);
+    }
+}
+
+/// The title into the file of a closed float (FLOAT-19, FLOAT-20). A note that went to spec
+/// keeps the name of its file, and nothing but the note changes: an editor that holds the note
+/// takes the title as a change from outside (SPEC-7).
+fn title_into_file(app: &mut App, tj: &TitleJob, title: &str) {
+    let Some(path) = app.writer.closed_note(tj.opened).cloned() else { return };
+    let Some(now) = app.files.body_of(&path).map(str::to_string) else { return };
+    // A note that went to spec gets a title only where it has none (SPEC-7).
+    let kept = app.writer.keeps_name(tj.opened);
+    let Some(new) = with_title(&now, title, tj.old.as_deref().filter(|_| !kept)) else { return };
+    // The model has the text at once; a write that fails says so by itself (WRITE-3).
+    app.change_doc(path.clone(), new);
+    let target = if kept { None } else { name_by_title(app, &path, title) };
+    if let Some(t) = &target {
+        app.writer.closed_moved(tj.opened, t.clone());
+    }
+    app.flash(format!("added a title to {}", app.rel(target.as_ref().unwrap_or(&path))));
+}
+
+/// Rename a note to its date and a short form of its title (FLOAT-20, NOTE-7). The new path,
+/// when the name changed.
+fn name_by_title(app: &mut App, path: &Path, title: &str) -> Option<PathBuf> {
+    let dir = path.parent()?.to_path_buf();
+    let stem = path.file_stem()?.to_string_lossy().into_owned();
+    let date = stem.get(..10).and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()).unwrap_or_else(|| app.now.today());
+    let slug = Some(notes::slug(title)).filter(|s| !s.is_empty()).unwrap_or_else(|| "note".to_string());
+    if dir.join(format!("{}-{slug}.md", date.format("%Y-%m-%d"))) == path {
+        return None;
+    }
+    let target = app.files.free_path(&dir, title, date, |path| app.name_known(path));
+    app.move_file(path, &target);
+    Some(target)
 }
 
 #[cfg(test)]

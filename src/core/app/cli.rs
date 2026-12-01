@@ -5,11 +5,6 @@ use crate::keys::Pane;
 use crate::session::{QUIT_AGAIN, keys};
 
 impl App {
-    /// The agent session of the chat.
-    fn active(&self) -> usize {
-        self.state.session.min(SESSIONS - 1)
-    }
-
     /// `ctrl-o`: show the Claude Code session of the active agent session; start it first if it
     /// does not run. While the chat answers, the session view waits for the end of the turn
     /// (SESSIONS-7, HANDOFF-1).
@@ -17,7 +12,7 @@ impl App {
         if self.handoff_cli().is_none() {
             return self.flash(format!("{} has no command line with a resume", self.agent_label()));
         }
-        let (n, key) = (self.active(), self.key());
+        let (n, key) = (active(self), self.key());
         if self.cli.running(n) {
             self.cli.view = Some(n);
             return;
@@ -90,46 +85,15 @@ impl App {
     /// The states, and the sessions that ended: zendo goes back, and opens the agent session again,
     /// so the chat shows what happened in Claude Code (SESSIONS-12, SESSIONS-13).
     pub(crate) fn cli_tick(&mut self) {
-        self.cli_messages();
+        cli_messages(self);
         for n in self.cli.tick().into_iter().filter(|n| *n < SESSIONS) {
             let key = session_key(n);
             self.link.send(agent::Cmd::Forget { key: key.clone() });
             self.threads.remove(&key);
-            if self.threads.shown() && self.active() == n {
+            if self.threads.shown() && active(self) == n {
                 self.open_session();
             }
             self.flash(format!("Claude Code session {} ended", n + 1));
-        }
-    }
-
-    /// The prompts, the steps and the answers of the Claude Code sessions go to the chats of their
-    /// agent sessions; a question that the chat sent shows once (CLIMSG-1, CLIMSG-4, CLIMSG-8).
-    fn cli_messages(&mut self) {
-        use crate::session::{Message, plain};
-        for (n, m) in self.cli.messages() {
-            if let Message::Session { id, clear } = m {
-                self.claude_session_started(n, id, clear);
-                continue;
-            }
-            let now = self.now.instant;
-            let t = self.thread(&session_key(n));
-            match m {
-                Message::Prompt(p) => match t.sent_to_cli.iter().position(|s| *s == plain(&p)) {
-                    Some(i) => drop(t.sent_to_cli.remove(i)),
-                    None => t.push(Item::User(plain(&p)), now),
-                },
-                Message::Answer(a) => {
-                    t.push(Item::Agent(a), now);
-                    self.board_msg(crate::core::board_link::Msg::TurnEnded(n));
-                }
-                Message::Text(a) => t.push(Item::Agent(a), now),
-                // The tool calls between two texts are one item, as the tools of the agent (CLIMSG-9).
-                Message::Tool { id, title, kind } => match t.items.last_mut() {
-                    Some(Item::Tools { uses, .. }) => uses.push(cli_tool(id, title, kind)),
-                    _ => t.push(Item::Tools { uses: vec![cli_tool(id, title, kind)], started: now, took: None }, now),
-                },
-                Message::Session { .. } => {}
-            }
         }
     }
 
@@ -138,7 +102,7 @@ impl App {
     /// at its place: a text as `⟦` its text `⟧`, a file as `@path`, the file of a red chip as its
     /// label (CLAUDE-57, CLAUDE-59, CLAUDE-60).
     pub(crate) fn send_to_cli(&mut self) {
-        let n = self.active();
+        let n = active(self);
         let (q, chips) = self.composer_mut().take_message();
         let (root, absent) = (self.cfg.root.clone(), self.files.absent().clone());
         let cli_chip = |c: &Chip| match (&c.context, &c.attach) {
@@ -167,27 +131,12 @@ impl App {
     /// Other questions of the chat of an agent session whose Claude Code session runs, such as a
     /// split or a question about the delta, do not go (SESSIONS-4). True when it says so.
     pub(crate) fn cli_blocks(&mut self) -> bool {
-        if !self.cli.running(self.active()) {
+        if !self.cli.running(active(self)) {
             return false;
         }
         let shows = self.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();
         let key = self.key();
         self.add_item(&key, Item::Info(format!("this agent session is open in Claude Code{shows}")));
-        true
-    }
-
-    /// zendo quits: the text of write mode is saved, the visit of the open document ends, and
-    /// the state keeps the place in the last document of the session (FILES-54). The runtime
-    /// does these writes before the program ends (WRITE-7).
-    fn quit_now(&mut self) -> bool {
-        if self.writer.mode() == Mode::Write {
-            self.save();
-        }
-        self.end_visit();
-        self.track_recent();
-        self.save_drafts();
-        self.end_actions();
-        self.board_msg(crate::core::board_link::Msg::Quit);
         true
     }
 
@@ -209,11 +158,11 @@ impl App {
             return false;
         }
         if !self.cli.any_running() {
-            return self.quit_now();
+            return quit_now(self);
         }
         if self.cli.quit_asked.is_some_and(|t| self.now.since(t) < QUIT_AGAIN) {
             self.cli.stop_all();
-            return self.quit_now();
+            return quit_now(self);
         }
         self.quit = false;
         self.cli.quit_asked = Some(self.now.instant);
@@ -227,4 +176,55 @@ impl App {
 /// A tool call of a Claude Code session: its transcript tells no state, so it counts as done.
 fn cli_tool(id: String, title: String, kind: String) -> ToolUse {
     ToolUse { id, title, kind, state: crate::agent::ToolState::Done, ..Default::default() }
+}
+
+/// The agent session of the chat.
+fn active(app: &App) -> usize {
+    app.state.session.min(SESSIONS - 1)
+}
+
+/// The prompts, the steps and the answers of the Claude Code sessions go to the chats of their
+/// agent sessions; a question that the chat sent shows once (CLIMSG-1, CLIMSG-4, CLIMSG-8).
+fn cli_messages(app: &mut App) {
+    use crate::session::{Message, plain};
+    for (n, m) in app.cli.messages() {
+        if let Message::Session { id, clear } = m {
+            app.claude_session_started(n, id, clear);
+            continue;
+        }
+        let now = app.now.instant;
+        let t = app.thread(&session_key(n));
+        match m {
+            Message::Prompt(p) => match t.sent_to_cli.iter().position(|s| *s == plain(&p)) {
+                Some(i) => drop(t.sent_to_cli.remove(i)),
+                None => t.push(Item::User(plain(&p)), now),
+            },
+            Message::Answer(a) => {
+                t.push(Item::Agent(a), now);
+                app.board_msg(crate::core::board_link::Msg::TurnEnded(n));
+            }
+            Message::Text(a) => t.push(Item::Agent(a), now),
+            // The tool calls between two texts are one item, as the tools of the agent (CLIMSG-9).
+            Message::Tool { id, title, kind } => match t.items.last_mut() {
+                Some(Item::Tools { uses, .. }) => uses.push(cli_tool(id, title, kind)),
+                _ => t.push(Item::Tools { uses: vec![cli_tool(id, title, kind)], started: now, took: None }, now),
+            },
+            Message::Session { .. } => {}
+        }
+    }
+}
+
+/// zendo quits: the text of write mode is saved, the visit of the open document ends, and
+/// the state keeps the place in the last document of the session (FILES-54). The runtime
+/// does these writes before the program ends (WRITE-7).
+fn quit_now(app: &mut App) -> bool {
+    if app.writer.mode() == Mode::Write {
+        app.save();
+    }
+    app.end_visit();
+    app.track_recent();
+    app.save_drafts();
+    app.end_actions();
+    app.board_msg(crate::core::board_link::Msg::Quit);
+    true
 }

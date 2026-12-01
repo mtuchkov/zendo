@@ -197,3 +197,5 @@ pub(crate) fn active_doc(app: &App) -> Option<&PathBuf> {
 pub(crate) fn reads(app: &App) -> bool {
     app.writer.mode() == Mode::Read && !app.picker.open
 }
+
+

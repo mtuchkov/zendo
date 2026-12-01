@@ -111,13 +111,6 @@ impl App {
         }
         self.load_preview();
     }
-
-
-
-
-
-
-
 }
 
 /// Notes, Docs or Code: the kind of a file (FIND-28 to FIND-30).
@@ -241,3 +234,5 @@ fn find_item(app: &App, r: Row) -> Option<FindItem> {
     };
     (text || !r.snippets.is_empty()).then_some(FindItem { path: r.path, title, at: r.at, snippets: r.snippets })
 }
+
+

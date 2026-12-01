@@ -16,34 +16,34 @@ impl App {
             return;
         }
         match act {
-            TranscriptAct::Copy => self.copy_transcript(),
+            TranscriptAct::Copy => copy_transcript(self),
             TranscriptAct::AddToChat if self.step_to_chat() => {}
-            TranscriptAct::AddToChat => self.transcript_to_chat(),
+            TranscriptAct::AddToChat => transcript_to_chat(self),
             TranscriptAct::OpenStep => {
                 self.toggle_step();
             }
             _ => {}
         }
     }
+}
 
-    fn copy_transcript(&mut self) {
-        let text = self.threads.transcript().text();
-        if !text.is_empty() {
-            self.pointer.copy(text);
-            self.threads.transcript_mut().unselect();
-        }
+fn copy_transcript(app: &mut App) {
+    let text = app.threads.transcript().text();
+    if !text.is_empty() {
+        app.pointer.copy(text);
+        app.threads.transcript_mut().unselect();
     }
+}
 
-    /// `a`: the selected text of the chat goes to the input as a chip of its own color.
-    fn transcript_to_chat(&mut self) {
-        let text = self.threads.transcript().text();
-        if text.is_empty() {
-            return self.flash("nothing to add here");
-        }
-        let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
-        let ctx = format!("Text from this chat:\n{quoted}");
-        let label = self.composer_mut().add_chip(format!("{CHAT_MARK} {}", chips::text_label(&text)), Some(ctx), None, true);
-        self.threads.transcript_mut().unselect();
-        self.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
+/// `a`: the selected text of the chat goes to the input as a chip of its own color.
+fn transcript_to_chat(app: &mut App) {
+    let text = app.threads.transcript().text();
+    if text.is_empty() {
+        return app.flash("nothing to add here");
     }
+    let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
+    let ctx = format!("Text from this chat:\n{quoted}");
+    let label = app.composer_mut().add_chip(format!("{CHAT_MARK} {}", chips::text_label(&text)), Some(ctx), None, true);
+    app.threads.transcript_mut().unselect();
+    app.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
 }

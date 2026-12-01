@@ -64,33 +64,8 @@ impl App {
             Some(ChatAct::Down) if empty => a.cursor = (a.cursor + 1) % n,
             // The toggle key in the empty input picks a choice of a question with many answers.
             None if empty && toggle && a.current().is_some_and(|q| q.many) => self::toggle(a),
-            Some(ChatAct::Send | ChatAct::SendNow) => return self.answer_question(key),
+            Some(ChatAct::Send | ChatAct::SendNow) => return answer_question(self, key),
             _ => return false,
-        }
-        true
-    }
-
-    /// `enter`: the own text of the input, or the choice under the cursor, answers the question;
-    /// after the last one, the picks go to the agent.
-    fn answer_question(&mut self, key: String) -> bool {
-        let own = self.composer_mut().input_mut().take().trim().to_string();
-        let Some(a) = self.thread(&key).asking_mut() else { return false };
-        let Some(q) = a.current().cloned() else { return false };
-        let pick = &mut a.picks[a.at];
-        if !own.is_empty() {
-            pick.own = own;
-        } else if pick.values.is_empty() {
-            pick.values.extend(q.choices.get(a.cursor).map(|(v, _)| v.clone()));
-        }
-        a.at += 1;
-        a.cursor = 0;
-        if a.at < a.questions.len() {
-            return true;
-        }
-        a.done = true;
-        let (request, picks) = (a.request, a.picks.clone());
-        if !self.board_reply(request, Some(&picks)) {
-            self.link.send(agent::Cmd::Reply { request, picks: Some(picks) });
         }
         true
     }
@@ -115,4 +90,29 @@ fn toggle(a: &mut Ask) {
         Some(i) => drop(values.remove(i)),
         None => values.push(v),
     }
+}
+
+/// `enter`: the own text of the input, or the choice under the cursor, answers the question;
+/// after the last one, the picks go to the agent.
+fn answer_question(app: &mut App, key: String) -> bool {
+    let own = app.composer_mut().input_mut().take().trim().to_string();
+    let Some(a) = app.thread(&key).asking_mut() else { return false };
+    let Some(q) = a.current().cloned() else { return false };
+    let pick = &mut a.picks[a.at];
+    if !own.is_empty() {
+        pick.own = own;
+    } else if pick.values.is_empty() {
+        pick.values.extend(q.choices.get(a.cursor).map(|(v, _)| v.clone()));
+    }
+    a.at += 1;
+    a.cursor = 0;
+    if a.at < a.questions.len() {
+        return true;
+    }
+    a.done = true;
+    let (request, picks) = (a.request, a.picks.clone());
+    if !app.board_reply(request, Some(&picks)) {
+        app.link.send(agent::Cmd::Reply { request, picks: Some(picks) });
+    }
+    true
 }

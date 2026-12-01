@@ -28,13 +28,8 @@ impl App {
         self.flash("writing a recap");
     }
 
-    /// The agent runs and has no job in the background.
-    fn agent_free(&self) -> bool {
-        self.link.running() && self.link.ready() && self.work.free()
-    }
-
     pub(super) fn agent_idle(&self) -> bool {
-        self.agent_free() && self.threads.values().all(|t| t.busy.is_none())
+        agent_free(self) && self.threads.values().all(|t| t.busy.is_none())
     }
 
     /// The files for an automatic recap, the last one worked on first: worked on in the last
@@ -76,7 +71,7 @@ impl App {
         if self.wants_title() && no_api && self.link.down().is_none() {
             self.ensure_agent();
         }
-        if !self.agent_free() {
+        if !agent_free(self) {
             return;
         }
         let idle = self.agent_idle();
@@ -110,7 +105,7 @@ impl App {
             }
             return;
         };
-        if !self.agent_free() {
+        if !agent_free(self) {
             // The recap that the user asked for waits; an automatic one comes again by itself.
             asked.into_iter().for_each(|rel| self.work.recap_first(rel));
             return;
@@ -167,4 +162,9 @@ fn recap_prompt(path: &std::path::Path, input: &RecapInput) -> String {
         _ => prompt.push_str("--- the file is not in git yet ---\n"),
     }
     prompt
+}
+
+/// The agent runs and has no job in the background.
+fn agent_free(app: &App) -> bool {
+    app.link.running() && app.link.ready() && app.work.free()
 }

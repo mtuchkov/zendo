@@ -64,172 +64,13 @@ impl App {
                 self.save_state();
             }
             MouseEventKind::Down(MouseButton::Left) => {
-                self.click(&p);
+                click(self, &p);
                 self.pointer.hold(p.mods);
             }
             MouseEventKind::Drag(MouseButton::Left) => self.drag_selection(&p),
             MouseEventKind::Up(MouseButton::Left) => self.end_selection(p.mods),
-            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => self.wheel(&p, p.kind == MouseEventKind::ScrollUp),
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => wheel(self, &p, p.kind == MouseEventKind::ScrollUp),
             _ => {}
-        }
-    }
-
-    /// A click in the tree: a view letter (FILES-73), `[+]` or `[-]`, a row. True when it hit one.
-    fn click_tree(&mut self, p: &Pointed) -> bool {
-        if let Some(v) = p.find(|t| if let Target::TreeView(v) = t { Some(*v) } else { None }) {
-            self.focus = Focus::Tree;
-            self.did_by_mouse(crate::keys::Pane::Tree, "view");
-            self.show_tree_view(v);
-        } else if let Some(open) = p.find(|t| if let Target::TreeFold(open) = t { Some(*open) } else { None }) {
-            self.fold_all(open);
-        } else if let Some(i) = p.find(|t| if let Target::TreeRow(i) = t { Some(*i) } else { None }) {
-            self.files.select_row(i);
-            self.did_by_mouse(crate::keys::Pane::Tree, "preview");
-            self.tree_activate(false);
-        } else {
-            return false;
-        }
-        true
-    }
-
-    /// A click: a row of the tree opens, a click in a text starts a selection and moves the focus.
-    fn click(&mut self, p: &Pointed) {
-        self.pointer.clear();
-        if self.picker.open && self.font_tip.list.is_some() && self.click_font_list(p) {
-            return;
-        }
-        if self.picker.open && p.on(&Target::FontButton) {
-            return self.open_font_list();
-        }
-        if self.click_key(p) {
-            return;
-        }
-        self.focus_pane_at(p);
-        if self.click_button(p) || self.click_panel_button(p) {
-            return;
-        }
-        if let Some(label) = p.find(|t| if let Target::Chip(label) = t { Some(label.clone()) } else { None }) {
-            self.focus = Focus::Claude;
-            return self.chip_msg(self.state.session, crate::core::chip_window::Msg::ClickChip { label, at: self.now.instant });
-        }
-        if let Some(content) = p.find(|t| if let Target::MessageChip(content) = t { Some(content.clone()) } else { None }) {
-            return self.chip_msg(self.state.session, crate::core::chip_window::Msg::ClickMessage { content, at: self.now.instant });
-        }
-        if p.on(&Target::DocLine) {
-            return self.doc_msg(true);
-        }
-        if self.click_tree(p) {
-            return;
-        }
-        let Some((region, at)) = p.region() else { return };
-        // The selection is in the cells of its region, whose first cell is (0, 0) (MOUSE-2).
-        self.pointer.press(Some(Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y)));
-        let (dx, dy) = (usize::from(at.x), usize::from(at.y));
-        if region == Region::Note && self.click_task(dy, dx) {
-            self.pointer.clear();
-            return self.interact(1);
-        }
-        match region {
-            Region::Panel if self.focus == Focus::Claude && self.cli.pane.is_none() => {
-                self.click_rows(dy, usize::from(at.height), dx);
-                self.click_step();
-            }
-            Region::Panel => {}
-            Region::Note if super::info::reads(self) => self.place_reader(dy, dx),
-            _ => self.interact(1),
-        }
-    }
-
-    /// A button of the top line, of the find panel or of the note. True when the click hit one.
-    fn click_button(&mut self, p: &Pointed) -> bool {
-        if p.on(&Target::Music) {
-            self.music_msg(crate::core::music::Msg::Toggle);
-        } else if p.on(&Target::FindRegex) {
-            if self.overlays.has(Overlay::Find) { self.toggle_find_regex() } else { self.files.toggle_filter_regex() }
-        } else if p.on(&Target::Sound) {
-            self.attention_msg(crate::core::attention::Msg::ToggleSound);
-        } else if p.on(&Target::Spec) {
-            self.did_by_mouse(crate::keys::Pane::Read, "to_spec");
-            self.note_to_spec();
-        } else if p.on(&Target::Upgrade) {
-            self.did_by_mouse(crate::keys::Pane::Read, "upgrade");
-            self.version_msg(crate::core::version::Msg::Upgrade);
-        } else {
-            return false;
-        }
-        true
-    }
-
-    /// A button of the chat panel: a session, a new terminal, the background line (BG-3, BG-8, BG-11), or
-    /// the play button of a shell block. True when the click hit one.
-    fn click_panel_button(&mut self, p: &Pointed) -> bool {
-        if let Some(n) = p.find(|t| if let Target::Session(n) = t { Some(*n) } else { None }) {
-            self.count_session_button(n);
-            if n < SESSIONS { self.switch_session(n) } else { self.open_terminal(n - SESSIONS) }
-        } else if p.on(&Target::NewTerminal) {
-            self.terms_msg(crate::core::terms::Msg::New);
-        } else if p.on(&Target::BgToggle) {
-            self.background_msg(crate::core::background::Msg::ToggleList);
-        } else if let Some((pgid, stop)) = p.find(|t| if let Target::Bg(pgid, stop) = t { Some((*pgid, *stop)) } else { None }) {
-            use crate::core::background::Msg as Bg;
-            let at = self.now.instant;
-            self.background_msg(if stop { Bg::Stop { pgid, at } } else { Bg::Show { pgid, at } });
-        } else if let Some(cmd) = p.find(|t| if let Target::Play(cmd) = t { Some(cmd.clone()) } else { None }) {
-            self.did_by_mouse(crate::keys::Pane::Global, "terminal");
-            self.terms_msg(crate::core::terms::Msg::Put { command: cmd, run: false });
-        } else {
-            return false;
-        }
-        true
-    }
-
-    /// A click in a pane moves the focus there, as `tab` does; in the chat pane the keys go to the
-    /// input, and to the transcript only for a click in it (PANES-46).
-    fn focus_pane_at(&mut self, p: &Pointed) {
-        if self.picker.open {
-            return;
-        }
-        if let Some(pane) = p.find(|t| if let Target::Pane(pane) = t { Some(*pane) } else { None }) {
-            self.focus = pane;
-            self.threads.transcript_mut().focus(false);
-        }
-    }
-
-    /// A click in the note in read mode: the cursor goes to the char under the pointer.
-    fn place_reader(&mut self, dy: usize, dx: usize) {
-        self.interact(1);
-        let at = self.writer.view().scroll() + dy;
-        let row = self.shown().text.get(at).cloned().unwrap_or_default();
-        self.writer.view_mut().place(at, crate::text::select::col_at(&row, dx));
-        self.writer.view_mut().unselect();
-    }
-
-    /// The wheel scrolls the pane under the pointer.
-    fn wheel(&mut self, p: &Pointed, up: bool) {
-        self.pointer.clear();
-        let n = self.pointer.scroll_step(self.now.instant);
-        let ni = n as isize;
-        if p.find(|t| matches!(t, Target::TreeRow(_)).then_some(())).is_some() {
-            self.files.scroll_tree(up, n);
-            return;
-        }
-        match p.region().map(|(r, _)| r) {
-            // The wheel over a terminal in the chat pane scrolls through the lines that left it.
-            Some(Region::Panel) if self.cli.pane.is_some() => self.cli.scroll(self.cli.pane.unwrap_or_default(), up),
-            Some(Region::Panel) => self.threads.scroll_by(up, n),
-            Some(Region::Delta) => {
-                self.work.scroll_delta(up, n);
-                self.interact(1);
-            }
-            Some(Region::Note) if self.writer.mode() == Mode::Write => {
-                let width = self.text_width();
-                self.writer.editor_mut().vertical(if up { -ni } else { ni }, width)
-            }
-            Some(Region::Note) => {
-                self.writer.view_mut().wheel(up, n);
-                self.interact(1);
-            }
-            None => {}
         }
     }
 
@@ -278,5 +119,164 @@ impl App {
         let w = i32::from(width) + if grows_right { dx } else { -dx };
         let max = self.max_width(pane);
         self.state.widths.insert(key.into(), (w.max(0) as u16).clamp(20, max));
+    }
+}
+
+/// A click in the tree: a view letter (FILES-73), `[+]` or `[-]`, a row. True when it hit one.
+fn click_tree(app: &mut App, p: &Pointed) -> bool {
+    if let Some(v) = p.find(|t| if let Target::TreeView(v) = t { Some(*v) } else { None }) {
+        app.focus = Focus::Tree;
+        app.did_by_mouse(crate::keys::Pane::Tree, "view");
+        app.show_tree_view(v);
+    } else if let Some(open) = p.find(|t| if let Target::TreeFold(open) = t { Some(*open) } else { None }) {
+        app.fold_all(open);
+    } else if let Some(i) = p.find(|t| if let Target::TreeRow(i) = t { Some(*i) } else { None }) {
+        app.files.select_row(i);
+        app.did_by_mouse(crate::keys::Pane::Tree, "preview");
+        app.tree_activate(false);
+    } else {
+        return false;
+    }
+    true
+}
+
+/// A click: a row of the tree opens, a click in a text starts a selection and moves the focus.
+fn click(app: &mut App, p: &Pointed) {
+    app.pointer.clear();
+    if app.picker.open && app.font_tip.list.is_some() && app.click_font_list(p) {
+        return;
+    }
+    if app.picker.open && p.on(&Target::FontButton) {
+        return app.open_font_list();
+    }
+    if app.click_key(p) {
+        return;
+    }
+    focus_pane_at(app, p);
+    if click_button(app, p) || click_panel_button(app, p) {
+        return;
+    }
+    if let Some(label) = p.find(|t| if let Target::Chip(label) = t { Some(label.clone()) } else { None }) {
+        app.focus = Focus::Claude;
+        return app.chip_msg(app.state.session, crate::core::chip_window::Msg::ClickChip { label, at: app.now.instant });
+    }
+    if let Some(content) = p.find(|t| if let Target::MessageChip(content) = t { Some(content.clone()) } else { None }) {
+        return app.chip_msg(app.state.session, crate::core::chip_window::Msg::ClickMessage { content, at: app.now.instant });
+    }
+    if p.on(&Target::DocLine) {
+        return app.doc_msg(true);
+    }
+    if click_tree(app, p) {
+        return;
+    }
+    let Some((region, at)) = p.region() else { return };
+    // The selection is in the cells of its region, whose first cell is (0, 0) (MOUSE-2).
+    app.pointer.press(Some(Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y)));
+    let (dx, dy) = (usize::from(at.x), usize::from(at.y));
+    if region == Region::Note && app.click_task(dy, dx) {
+        app.pointer.clear();
+        return app.interact(1);
+    }
+    match region {
+        Region::Panel if app.focus == Focus::Claude && app.cli.pane.is_none() => {
+            app.click_rows(dy, usize::from(at.height), dx);
+            app.click_step();
+        }
+        Region::Panel => {}
+        Region::Note if super::info::reads(app) => place_reader(app, dy, dx),
+        _ => app.interact(1),
+    }
+}
+
+/// A button of the top line, of the find panel or of the note. True when the click hit one.
+fn click_button(app: &mut App, p: &Pointed) -> bool {
+    if p.on(&Target::Music) {
+        app.music_msg(crate::core::music::Msg::Toggle);
+    } else if p.on(&Target::FindRegex) {
+        if app.overlays.has(Overlay::Find) { app.toggle_find_regex() } else { app.files.toggle_filter_regex() }
+    } else if p.on(&Target::Sound) {
+        app.attention_msg(crate::core::attention::Msg::ToggleSound);
+    } else if p.on(&Target::Spec) {
+        app.did_by_mouse(crate::keys::Pane::Read, "to_spec");
+        app.note_to_spec();
+    } else if p.on(&Target::Upgrade) {
+        app.did_by_mouse(crate::keys::Pane::Read, "upgrade");
+        app.version_msg(crate::core::version::Msg::Upgrade);
+    } else {
+        return false;
+    }
+    true
+}
+
+/// A button of the chat panel: a session, a new terminal, the background line (BG-3, BG-8, BG-11), or
+/// the play button of a shell block. True when the click hit one.
+fn click_panel_button(app: &mut App, p: &Pointed) -> bool {
+    if let Some(n) = p.find(|t| if let Target::Session(n) = t { Some(*n) } else { None }) {
+        app.count_session_button(n);
+        if n < SESSIONS { app.switch_session(n) } else { app.open_terminal(n - SESSIONS) }
+    } else if p.on(&Target::NewTerminal) {
+        app.terms_msg(crate::core::terms::Msg::New);
+    } else if p.on(&Target::BgToggle) {
+        app.background_msg(crate::core::background::Msg::ToggleList);
+    } else if let Some((pgid, stop)) = p.find(|t| if let Target::Bg(pgid, stop) = t { Some((*pgid, *stop)) } else { None }) {
+        use crate::core::background::Msg as Bg;
+        let at = app.now.instant;
+        app.background_msg(if stop { Bg::Stop { pgid, at } } else { Bg::Show { pgid, at } });
+    } else if let Some(cmd) = p.find(|t| if let Target::Play(cmd) = t { Some(cmd.clone()) } else { None }) {
+        app.did_by_mouse(crate::keys::Pane::Global, "terminal");
+        app.terms_msg(crate::core::terms::Msg::Put { command: cmd, run: false });
+    } else {
+        return false;
+    }
+    true
+}
+
+/// A click in a pane moves the focus there, as `tab` does; in the chat pane the keys go to the
+/// input, and to the transcript only for a click in it (PANES-46).
+fn focus_pane_at(app: &mut App, p: &Pointed) {
+    if app.picker.open {
+        return;
+    }
+    if let Some(pane) = p.find(|t| if let Target::Pane(pane) = t { Some(*pane) } else { None }) {
+        app.focus = pane;
+        app.threads.transcript_mut().focus(false);
+    }
+}
+
+/// A click in the note in read mode: the cursor goes to the char under the pointer.
+fn place_reader(app: &mut App, dy: usize, dx: usize) {
+    app.interact(1);
+    let at = app.writer.view().scroll() + dy;
+    let row = app.shown().text.get(at).cloned().unwrap_or_default();
+    app.writer.view_mut().place(at, crate::text::select::col_at(&row, dx));
+    app.writer.view_mut().unselect();
+}
+
+/// The wheel scrolls the pane under the pointer.
+fn wheel(app: &mut App, p: &Pointed, up: bool) {
+    app.pointer.clear();
+    let n = app.pointer.scroll_step(app.now.instant);
+    let ni = n as isize;
+    if p.find(|t| matches!(t, Target::TreeRow(_)).then_some(())).is_some() {
+        app.files.scroll_tree(up, n);
+        return;
+    }
+    match p.region().map(|(r, _)| r) {
+        // The wheel over a terminal in the chat pane scrolls through the lines that left it.
+        Some(Region::Panel) if app.cli.pane.is_some() => app.cli.scroll(app.cli.pane.unwrap_or_default(), up),
+        Some(Region::Panel) => app.threads.scroll_by(up, n),
+        Some(Region::Delta) => {
+            app.work.scroll_delta(up, n);
+            app.interact(1);
+        }
+        Some(Region::Note) if app.writer.mode() == Mode::Write => {
+            let width = app.text_width();
+            app.writer.editor_mut().vertical(if up { -ni } else { ni }, width)
+        }
+        Some(Region::Note) => {
+            app.writer.view_mut().wheel(up, n);
+            app.interact(1);
+        }
+        None => {}
     }
 }

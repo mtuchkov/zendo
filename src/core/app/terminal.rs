@@ -111,3 +111,5 @@ fn output_text(name: &str, o: &crate::session::output::Output) -> String {
     let dropped = if o.dropped > 0 { format!("\n({} earlier lines dropped)", o.dropped) } else { String::new() };
     format!("Terminal {name}: `{}` · {state}{dropped}\n```text\n{}\n```\n", o.command, o.text)
 }
+
+

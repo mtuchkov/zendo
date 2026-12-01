@@ -3,24 +3,10 @@
 use super::*;
 
 impl App {
-    /// The item and the step at the row of the transcript cursor; no step for the line of a run.
-    fn step_at_cursor(&self) -> Option<(usize, Option<usize>)> {
-        let tr = self.threads.transcript();
-        tr.step_at(tr.cursor().0)
-    }
-
-    /// The step `j` of the item `item` of the thread on screen.
-    fn step(&self, item: usize, j: usize) -> Option<&ToolUse> {
-        match self.threads.get(&self.key())?.items.get(item)? {
-            Item::Tools { uses, .. } => uses.get(j),
-            _ => None,
-        }
-    }
-
     /// `o` or a click on a step: open or close it; on the line of a run, all of its steps (INTER-2).
     /// True when the cursor is on a step.
     pub(crate) fn toggle_step(&mut self) -> bool {
-        let Some((item, step)) = self.step_at_cursor() else { return false };
+        let Some((item, step)) = step_at_cursor(self) else { return false };
         let key = self.key();
         let Some(Item::Tools { uses, .. }) = self.thread(&key).items.get_mut(item) else { return false };
         match step {
@@ -39,7 +25,7 @@ impl App {
     /// another part of a step, the step opens or closes (INTER-2).
     pub(crate) fn click_step(&mut self) {
         let (row, col) = self.threads.transcript().cursor();
-        let Some((place, line)) = self.step_file_at(row, col) else {
+        let Some((place, line)) = step_file_at(self, row, col) else {
             self.toggle_step();
             return;
         };
@@ -59,24 +45,14 @@ impl App {
         }
     }
 
-    /// The file of the step at `row` and its line, when `col` is on the file in that row.
-    fn step_file_at(&self, row: usize, col: usize) -> Option<(String, Option<u32>)> {
-        let (item, Some(j)) = self.threads.transcript().step_at(row)? else { return None };
-        let u = self.step(item, j)?;
-        let place = u.info.place.clone().filter(|p| !p.is_empty())?;
-        let text = self.threads.transcript().rows().get(row)?;
-        let start = text[..text.find(&place)?].chars().count();
-        (start..start + place.chars().count()).contains(&col).then_some((place, u.info.line))
-    }
-
     /// `a` on a step without a selection: its title, its input and its output go to the question
     /// as a chip (INTER-10). True when the cursor is on a step.
     pub(crate) fn step_to_chat(&mut self) -> bool {
         if self.threads.transcript().selecting() {
             return false;
         }
-        let Some((item, Some(j))) = self.step_at_cursor() else { return false };
-        let Some(u) = self.step(item, j) else { return false };
+        let Some((item, Some(j))) = step_at_cursor(self) else { return false };
+        let Some(u) = step(self, item, j) else { return false };
         let mut ctx = format!("A step of the agent in this chat: {}\n", u.title);
         ctx.extend(u.info.input.iter().map(|i| format!("Input: {i}\n")));
         ctx.extend(u.info.exit.iter().map(|c| format!("Exit code: {c}\n")));
@@ -86,4 +62,28 @@ impl App {
         self.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
         true
     }
+}
+
+/// The item and the step at the row of the transcript cursor; no step for the line of a run.
+fn step_at_cursor(app: &App) -> Option<(usize, Option<usize>)> {
+    let tr = app.threads.transcript();
+    tr.step_at(tr.cursor().0)
+}
+
+/// The step `j` of the item `item` of the thread on screen.
+fn step(app: &App, item: usize, j: usize) -> Option<&ToolUse> {
+    match app.threads.get(&app.key())?.items.get(item)? {
+        Item::Tools { uses, .. } => uses.get(j),
+        _ => None,
+    }
+}
+
+/// The file of the step at `row` and its line, when `col` is on the file in that row.
+fn step_file_at(app: &App, row: usize, col: usize) -> Option<(String, Option<u32>)> {
+    let (item, Some(j)) = app.threads.transcript().step_at(row)? else { return None };
+    let u = step(app, item, j)?;
+    let place = u.info.place.clone().filter(|p| !p.is_empty())?;
+    let text = app.threads.transcript().rows().get(row)?;
+    let start = text[..text.find(&place)?].chars().count();
+    (start..start + place.chars().count()).contains(&col).then_some((place, u.info.line))
 }

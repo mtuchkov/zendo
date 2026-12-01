@@ -24,56 +24,9 @@ impl App {
             self.writer.view_mut().select();
         }
         let before = self.writer.view().cursor();
-        self.read_action(act, page);
+        read_action(self, act, page);
         let shown = self.shown();
         self.writer.view_mut().soft_stop(&shown.text, act.name(), before, self.now.instant);
-    }
-
-    fn read_action(&mut self, act: ReadAct, page: isize) {
-        match act {
-            ReadAct::Back if self.writer.say().is_some() => self.writer.end_say(),
-            ReadAct::Back if self.writer.view().anchor().is_some() => self.writer.view_mut().unselect(),
-            ReadAct::Back if self.threads.shown() => self.threads.hide(),
-            ReadAct::Back if self.work.delta_open() => self.work.close_delta(),
-            ReadAct::Quit => self.quit = true,
-            ReadAct::Write => self.start_write(false),
-            ReadAct::New => self.open_float(),
-            ReadAct::Notes => self.open_notes(),
-            ReadAct::Chat => self.toggle_chat(),
-            ReadAct::Theme => self.picker_msg(crate::core::picker::Msg::Open),
-            ReadAct::Help => self.open_help(crate::keys::Pane::Read),
-            ReadAct::Delta => self.toggle_delta(),
-            ReadAct::Tree => self.toggle_tree(),
-            ReadAct::Upgrade => self.version_msg(crate::core::version::Msg::Upgrade),
-            ReadAct::Recap => self.recap_now(),
-            ReadAct::PeekMain => self.peek_at(version::Other::Main),
-            ReadAct::PeekDisk => self.peek_at(version::Other::Disk),
-            ReadAct::Review => self.review_key(),
-            ReadAct::RecapToggle => {
-                self.state.show_recap = !self.state.show_recap;
-                self.save_state();
-            }
-            ReadAct::Down | ReadAct::SelectDown => self.move_cursor(1),
-            ReadAct::Up | ReadAct::SelectUp => self.move_cursor(-1),
-            ReadAct::Left | ReadAct::SelectLeft => self.move_col(-1),
-            ReadAct::Right | ReadAct::SelectRight => self.move_col(1),
-            ReadAct::SelectWordLeft => self.move_word(false),
-            ReadAct::SelectWordRight => self.move_word(true),
-            ReadAct::PageDown => self.move_cursor(page),
-            ReadAct::PageUp => self.move_cursor(-page),
-            ReadAct::Top => self.move_cursor(-(isize::MAX / 4)),
-            ReadAct::Bottom => self.move_cursor(isize::MAX / 4),
-            ReadAct::Select => self.writer.view_mut().toggle_select(),
-            ReadAct::Ask => self.ask_about_selection(),
-            ReadAct::AddToChat => self.add_to_chat(),
-            ReadAct::Say => self.start_say(),
-            ReadAct::Copy => self.copy_selection(),
-            ReadAct::Split => self.split_document(),
-            ReadAct::ToSpec => self.note_to_spec(),
-            ReadAct::NextNote => self.step_note(1),
-            ReadAct::PrevNote => self.step_note(-1),
-            _ => {}
-        }
     }
 
     pub(crate) fn step_note(&mut self, d: isize) {
@@ -92,5 +45,52 @@ impl App {
         let shown = self.shown();
         let steps = self.writer.view_mut().move_word(&shown.text, right);
         self.interact(steps);
+    }
+}
+
+fn read_action(app: &mut App, act: ReadAct, page: isize) {
+    match act {
+        ReadAct::Back if app.writer.say().is_some() => app.writer.end_say(),
+        ReadAct::Back if app.writer.view().anchor().is_some() => app.writer.view_mut().unselect(),
+        ReadAct::Back if app.threads.shown() => app.threads.hide(),
+        ReadAct::Back if app.work.delta_open() => app.work.close_delta(),
+        ReadAct::Quit => app.quit = true,
+        ReadAct::Write => app.start_write(false),
+        ReadAct::New => app.open_float(),
+        ReadAct::Notes => app.open_notes(),
+        ReadAct::Chat => app.toggle_chat(),
+        ReadAct::Theme => app.picker_msg(crate::core::picker::Msg::Open),
+        ReadAct::Help => app.open_help(crate::keys::Pane::Read),
+        ReadAct::Delta => app.toggle_delta(),
+        ReadAct::Tree => app.toggle_tree(),
+        ReadAct::Upgrade => app.version_msg(crate::core::version::Msg::Upgrade),
+        ReadAct::Recap => app.recap_now(),
+        ReadAct::PeekMain => app.peek_at(version::Other::Main),
+        ReadAct::PeekDisk => app.peek_at(version::Other::Disk),
+        ReadAct::Review => app.review_key(),
+        ReadAct::RecapToggle => {
+            app.state.show_recap = !app.state.show_recap;
+            app.save_state();
+        }
+        ReadAct::Down | ReadAct::SelectDown => app.move_cursor(1),
+        ReadAct::Up | ReadAct::SelectUp => app.move_cursor(-1),
+        ReadAct::Left | ReadAct::SelectLeft => app.move_col(-1),
+        ReadAct::Right | ReadAct::SelectRight => app.move_col(1),
+        ReadAct::SelectWordLeft => app.move_word(false),
+        ReadAct::SelectWordRight => app.move_word(true),
+        ReadAct::PageDown => app.move_cursor(page),
+        ReadAct::PageUp => app.move_cursor(-page),
+        ReadAct::Top => app.move_cursor(-(isize::MAX / 4)),
+        ReadAct::Bottom => app.move_cursor(isize::MAX / 4),
+        ReadAct::Select => app.writer.view_mut().toggle_select(),
+        ReadAct::Ask => app.ask_about_selection(),
+        ReadAct::AddToChat => app.add_to_chat(),
+        ReadAct::Say => app.start_say(),
+        ReadAct::Copy => app.copy_selection(),
+        ReadAct::Split => app.split_document(),
+        ReadAct::ToSpec => app.note_to_spec(),
+        ReadAct::NextNote => app.step_note(1),
+        ReadAct::PrevNote => app.step_note(-1),
+        _ => {}
     }
 }

@@ -47,7 +47,7 @@ impl App {
         let in_chat = matches!(pane, Pane::Chat | Pane::Transcript);
         // The pane of the pair where the run comes into the chat goes on to its sister.
         if in_chat && (pane == Pane::Transcript) == from_transcript {
-            return self.show_transcript(pane == Pane::Chat);
+            return show_transcript(self, pane == Pane::Chat);
         }
         self.threads.transcript_mut().focus(false);
         self.next_pane();
@@ -58,11 +58,11 @@ impl App {
             // No other pane on screen.
             self.focus = Focus::Note;
         } else {
-            self.show_transcript(from_transcript);
+            show_transcript(self, from_transcript);
         }
     }
+}
 
-    fn show_transcript(&mut self, on: bool) {
-        self.threads.transcript_mut().focus(on);
-    }
+fn show_transcript(app: &mut App, on: bool) {
+    app.threads.transcript_mut().focus(on);
 }

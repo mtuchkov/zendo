@@ -41,40 +41,23 @@ impl App {
     /// opens and nothing changes yet (UNDO-12, UNDO-16). `None`: the work is done.
     pub(super) fn write_undo(&mut self) -> Option<bool> {
         self.save();
-        self.when_written(AfterWrite::Undo);
+        when_written(self, AfterWrite::Undo);
         None
-    }
-
-    /// `step` goes on when the save before it is on disk: the save can meet a change of another
-    /// writer, and the step must see it (UNDO-12).
-    fn when_written(&mut self, step: AfterWrite) {
-        let waits = self.writer.path().cloned().is_some_and(|path| self.writes.then(&path, step));
-        if !waits {
-            self.after_write(step);
-        }
     }
 
     pub(crate) fn after_write(&mut self, step: AfterWrite) {
         match step {
             AfterWrite::Undo if self.writer.editor().external_next() => self.writer.set_asks_external(true),
-            AfterWrite::Undo => self.undone(Editor::undo),
-            AfterWrite::Redo => self.undone(Editor::redo),
+            AfterWrite::Undo => undone(self, Editor::undo),
+            AfterWrite::Redo => undone(self, Editor::redo),
         }
     }
 
     /// `redo` in write mode: the save comes first, so a new change trims the tail (UNDO-3).
     pub(super) fn write_redo(&mut self) -> Option<bool> {
         self.save();
-        self.when_written(AfterWrite::Redo);
+        when_written(self, AfterWrite::Redo);
         None
-    }
-
-    /// Undo or redo the document, and write the text after it to the file at once: the file is
-    /// the head of the loglet again.
-    fn undone(&mut self, step: fn(&mut Editor) -> bool) {
-        if step(self.writer.editor_mut()) {
-            self.write_note();
-        }
     }
 
     /// A key while the question is open: `y` undoes the external change, `n` keeps it and undoes
@@ -86,25 +69,13 @@ impl App {
             Some(QuestionAct::No) => Some(false),
             _ => None,
         };
-        self.answer_external(answer);
+        answer_external(self, answer);
     }
 
     /// A click while the question is open: on one of its answers.
     pub(super) fn click_external_question(&mut self, p: &Pointed) {
         if let Some(undo_it) = p.find(|t| if let Target::ExternalAnswer(yes) = t { Some(*yes) } else { None }) {
-            self.answer_external(Some(undo_it));
-        }
-    }
-
-    fn answer_external(&mut self, undo_it: Option<bool>) {
-        self.writer.set_asks_external(false);
-        match undo_it {
-            Some(true) => self.undone(Editor::undo),
-            Some(false) => {
-                self.writer.editor_mut().keep_external();
-                self.write_undo();
-            }
-            None => {}
+            answer_external(self, Some(undo_it));
         }
     }
 
@@ -123,5 +94,34 @@ impl App {
         let rel = self.rel(path);
         self.logs.put(&rel, log, text, self.now.local);
         self.out.push(Cmd::Write { file: Own::Logs, text: self.logs.text() });
+    }
+}
+
+/// `step` goes on when the save before it is on disk: the save can meet a change of another
+/// writer, and the step must see it (UNDO-12).
+fn when_written(app: &mut App, step: AfterWrite) {
+    let waits = app.writer.path().cloned().is_some_and(|path| app.writes.then(&path, step));
+    if !waits {
+        app.after_write(step);
+    }
+}
+
+/// Undo or redo the document, and write the text after it to the file at once: the file is
+/// the head of the loglet again.
+fn undone(app: &mut App, step: fn(&mut Editor) -> bool) {
+    if step(app.writer.editor_mut()) {
+        app.write_note();
+    }
+}
+
+fn answer_external(app: &mut App, undo_it: Option<bool>) {
+    app.writer.set_asks_external(false);
+    match undo_it {
+        Some(true) => undone(app, Editor::undo),
+        Some(false) => {
+            app.writer.editor_mut().keep_external();
+            app.write_undo();
+        }
+        None => {}
     }
 }

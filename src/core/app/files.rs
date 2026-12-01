@@ -282,3 +282,5 @@ impl App {
         self.picker_msg(crate::core::picker::Msg::Close);
     }
 }
+
+

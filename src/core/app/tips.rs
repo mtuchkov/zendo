@@ -42,3 +42,5 @@ pub(super) fn click_tips(app: &mut App, p: &Pointed) {
         None => {}
     }
 }
+
+

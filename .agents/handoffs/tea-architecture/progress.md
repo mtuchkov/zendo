@@ -964,3 +964,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   functions of app/find_list.rs (`find_kind`, `find_rows`, `recent_rows`, `path_rows`,
   `shown_path`, `text_rows`, `find_meta`, `find_item`): functions of the model, as S12 wants for
   the root. `app_methods` 458.
+- 2026-12-01 S12 (part): every private method of `impl App` (about 110, in 37 files) is a free
+  function of its file, `fn name(app: &App | &mut App, ...)`: the root as free functions, as S12
+  wants. Done by a script (`free.py` in /data0/tmp/s8) that moved each block and changed the calls
+  in the file; write.rs stayed (its methods borrow parts across one another), and so do the
+  public and `pub(crate)` methods, which other files call. tests/responsiveness.rs now looks for
+  `.responsiveness.ran(` and `.input_read()` with any receiver. `app_methods` 349.

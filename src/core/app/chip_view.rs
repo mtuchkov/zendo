@@ -97,28 +97,9 @@ impl App {
         }
     }
 
-    /// The open document of the question and the stamp of its text; None when the line of the
-    /// open document does not show: all notes, a slash command, no document (CLAUDE-54).
-    fn doc_id(&self) -> Option<(String, u64)> {
-        let scope = self.scope();
-        if scope == ALL_KEY || self.composer().input().text().starts_with('/') {
-            return None;
-        }
-        if scope == NEW_KEY {
-            use std::hash::{Hash, Hasher};
-            let mut h = std::collections::hash_map::DefaultHasher::new();
-            self.writer.editor().lines.hash(&mut h);
-            return Some((NEW_KEY.to_string(), h.finish()));
-        }
-        // The stamp is of the text of the model: it changes when the file changes.
-        let p = self.files.current().map(|p| self.session_path(p))?;
-        let stamp = text_stamp(self.files.body_of(&p)?);
-        Some((p.display().to_string(), stamp))
-    }
-
     /// The line of the open document: Some(true) for `[x]`, Some(false) for `[ ]`, None for no line.
     pub fn doc_line(&self) -> Option<bool> {
-        let (id, stamp) = self.doc_id()?;
+        let (id, stamp) = doc_id(self)?;
         Some(self.composer().doc_selected(&id, stamp))
     }
 
@@ -126,7 +107,7 @@ impl App {
     /// after a message (CLAUDE-55, CLAUDE-56).
     pub(crate) fn doc_msg(&mut self, toggle: bool) {
         use crate::core::chip_window::Msg;
-        if let Some((id, stamp)) = self.doc_id() {
+        if let Some((id, stamp)) = doc_id(self) {
             self.chip_msg(self.state.session, if toggle { Msg::ToggleDoc { id, stamp } } else { Msg::SyncDoc { id, stamp } });
         }
     }
@@ -149,6 +130,25 @@ pub(crate) fn key_chip_view(app: &mut App, k: KeyEvent) {
         _ => return,
     };
     app.chip_msg(app.state.session, msg);
+}
+
+/// The open document of the question and the stamp of its text; None when the line of the
+/// open document does not show: all notes, a slash command, no document (CLAUDE-54).
+fn doc_id(app: &App) -> Option<(String, u64)> {
+    let scope = app.scope();
+    if scope == ALL_KEY || app.composer().input().text().starts_with('/') {
+        return None;
+    }
+    if scope == NEW_KEY {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        app.writer.editor().lines.hash(&mut h);
+        return Some((NEW_KEY.to_string(), h.finish()));
+    }
+    // The stamp is of the text of the model: it changes when the file changes.
+    let p = app.files.current().map(|p| app.session_path(p))?;
+    let stamp = text_stamp(app.files.body_of(&p)?);
+    Some((p.display().to_string(), stamp))
 }
 
 #[cfg(test)]

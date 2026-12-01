@@ -96,7 +96,7 @@ impl App {
     /// The last document of the active session, where the user left it (FILES-50, FILES-54,
     /// FILES-55). False when the session has none in its checkout.
     pub(crate) fn open_session_doc(&mut self) -> bool {
-        let Some((p, last)) = self.session_doc() else { return false };
+        let Some((p, last)) = session_doc(self) else { return false };
         if self.files.current() != Some(&p) {
             self.open_file(p);
         }
@@ -104,13 +104,6 @@ impl App {
             self.when_open(Place::At { scroll: last.scroll, row: last.row, col: last.col });
         }
         true
-    }
-
-    /// The last document of the active session in its checkout, while it exists there (FILES-51).
-    fn session_doc(&self) -> Option<(PathBuf, LastDoc)> {
-        let last = self.state.session_docs.get(&self.state.session)?;
-        let p = self.session_path(&self.cfg.root.join(&last.path));
-        self.files.is_there(&p).then(|| (p, last.clone()))
     }
 
     /// A file on the screen is the last document of the active session, and in read mode the place
@@ -121,7 +114,7 @@ impl App {
         if self.files.body_of(p).is_none() {
             return;
         }
-        let (doc, read) = (self.doc_key(p), self.writer.mode() == Mode::Read);
+        let (doc, read) = (doc_key(self, p), self.writer.mode() == Mode::Read);
         let (scroll, row, col) = (self.writer.view().scroll(), self.writer.view().row(), self.writer.view().col());
         let last = self.state.session_docs.entry(self.state.session).or_default();
         let new = last.path != doc;
@@ -138,15 +131,8 @@ impl App {
 
     /// A rename or a move in zendo: the sessions whose last document it was keep it (FILES-53).
     pub(crate) fn rename_session_docs(&mut self, old: &Path, new: &Path) {
-        let (old, new) = (self.doc_key(old), self.doc_key(new));
+        let (old, new) = (doc_key(self, old), doc_key(self, new));
         self.state.session_docs.values_mut().filter(|d| d.path == old).for_each(|d| d.path = new.clone());
-    }
-
-    /// The key of a document in the state: its path in the repo without the worktree, else its
-    /// whole path.
-    fn doc_key(&self, p: &Path) -> String {
-        let p = self.cfg.root.join(p);
-        self.doc_rel(&p).unwrap_or_else(|| p.display().to_string())
     }
 
     /// `m` or `u` in read mode: show the other version, or note one more auto-repeat of the key.
@@ -210,4 +196,18 @@ impl App {
             self.peek_end();
         }
     }
+}
+
+/// The last document of the active session in its checkout, while it exists there (FILES-51).
+fn session_doc(app: &App) -> Option<(PathBuf, LastDoc)> {
+    let last = app.state.session_docs.get(&app.state.session)?;
+    let p = app.session_path(&app.cfg.root.join(&last.path));
+    app.files.is_there(&p).then(|| (p, last.clone()))
+}
+
+/// The key of a document in the state: its path in the repo without the worktree, else its
+/// whole path.
+fn doc_key(app: &App, p: &Path) -> String {
+    let p = app.cfg.root.join(p);
+    app.doc_rel(&p).unwrap_or_else(|| p.display().to_string())
 }

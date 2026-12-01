@@ -86,32 +86,12 @@ impl App {
 
     /// The first documents came.
     pub(crate) fn start_has_notes(&mut self) {
-        self.start_step(NOTES);
+        start_step(self, NOTES);
     }
 
     /// The first look at the disk with the saved state came.
     pub(crate) fn start_has_disk(&mut self) {
-        self.start_step(DISK);
-    }
-
-    /// One thing of the start came. With the documents and the look: the document on the screen
-    /// is not a new recent file, and the tree that was open last time fills; with no document,
-    /// zendo starts in it.
-    fn start_step(&mut self, came: u8) {
-        if self.start_waits & came == 0 {
-            return;
-        }
-        self.start_waits &= !came;
-        if self.start_waits != 0 {
-            return;
-        }
-        self.files.find.seen = self.files.current().cloned();
-        if self.state.tree {
-            self.scan_tree();
-            if self.files.current().is_none() {
-                self.focus = Focus::Tree;
-            }
-        }
+        start_step(self, DISK);
     }
 
     /// The light models that the runtime found on the machine: the one of the names counts after
@@ -119,5 +99,25 @@ impl App {
     pub(crate) fn api_found(&mut self, names: Option<Api>, hints: Option<Api>) {
         self.link.start_api(names);
         self.rekey.api = hints.map(|a| Api { effort: Some("low".into()), ..a });
+    }
+}
+
+/// One thing of the start came. With the documents and the look: the document on the screen
+/// is not a new recent file, and the tree that was open last time fills; with no document,
+/// zendo starts in it.
+fn start_step(app: &mut App, came: u8) {
+    if app.start_waits & came == 0 {
+        return;
+    }
+    app.start_waits &= !came;
+    if app.start_waits != 0 {
+        return;
+    }
+    app.files.find.seen = app.files.current().cloned();
+    if app.state.tree {
+        app.scan_tree();
+        if app.files.current().is_none() {
+            app.focus = Focus::Tree;
+        }
     }
 }

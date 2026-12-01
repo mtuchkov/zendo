@@ -136,8 +136,8 @@ impl App {
         let Some(b) = p.find(|t| if let Target::KeyFloat(button) = t { Some(*button) } else { None }) else { return };
         match b {
             FloatButton::Choice(c) => self.rekey.float.iter_mut().for_each(|f| f.choice = c),
-            FloatButton::Remove => self.remove_key(),
-            FloatButton::Suggestion(k) => self.take_key(k),
+            FloatButton::Remove => remove_key(self),
+            FloatButton::Suggestion(k) => take_key(self, k),
         }
     }
 
@@ -147,59 +147,7 @@ impl App {
         if k.code == KeyCode::Esc {
             return self.rekey.close();
         }
-        self.take_key(Key::from_event(&k));
-    }
-
-    /// The new key: a free one goes to the keymap, one that clashes stays out, with the reason and
-    /// suggestions.
-    fn take_key(&mut self, key: Key) {
-        let Some(f) = self.rekey.float.as_ref() else { return };
-        let (t, choice) = (f.target, f.choice);
-        if choice == Choice::Replace && key == t.key {
-            return self.rekey.close();
-        }
-        if let Some(c) = crate::keys::clash(&self.keys, t.pane, t.action, key) {
-            return self.clash(key, c);
-        }
-        // The new key once; it takes the place of the old key, or comes first (REKEY-9, REKEY-25).
-        let mut keys: Vec<Key> = self.keys.keys_of(t.pane, t.action).into_iter().filter(|k| *k != key).collect();
-        match keys.iter().position(|k| *k == t.key).filter(|_| choice == Choice::Replace) {
-            Some(i) => keys[i] = key,
-            None => keys.insert(0, key),
-        }
-        let word = match choice {
-            Choice::Add => format!("{}: {} added", t.action, key.label()),
-            Choice::Replace => format!("{} → {}", t.key.label(), key.label()),
-        };
-        self.save_keys(t, &keys, &word);
-    }
-
-    fn clash(&mut self, key: Key, c: Clash) {
-        let Some(f) = self.rekey.float.as_mut() else { return };
-        f.message = Some(c.text(key));
-        if c != Clash::Esc {
-            f.suggestions = crate::keys::suggest(&self.keys, f.target.pane, f.target.action, &[f.target.key, key], 3);
-            f.from_model = false;
-            self.hints_ask(key);
-        }
-    }
-
-    /// `[remove]`: the key goes, but not the last key of a frequent action (REKEY-29, REKEY-31).
-    fn remove_key(&mut self) {
-        let Some(t) = self.rekey.float.as_ref().map(|f| f.target) else { return };
-        let mut keys = self.keys.keys_of(t.pane, t.action);
-        keys.retain(|k| *k != t.key);
-        if keys.is_empty() && crate::keys::frequent(t.pane, t.action) {
-            let msg = format!("{} is the last key of {}: a frequent action keeps a key", t.key.label(), t.action);
-            return self.rekey.float.iter_mut().for_each(|f| f.message = Some(msg.clone()));
-        }
-        self.save_keys(t, &keys, &format!("{}: {} removed", t.action, t.key.label()));
-    }
-
-    /// Write the keys, apply the keymap at once and say what changed; a failed write keeps the
-    /// float open with the error (REKEY-2, REKEY-16, REKEY-27).
-    fn save_keys(&mut self, t: KeyTarget, keys: &[Key], word: &str) {
-        self.out.push(Cmd::WriteKeys { config: self.rekey.config.clone(), target: t, keys: keys.to_vec(), word: word.to_string() });
+        take_key(self, Key::from_event(&k));
     }
 
     /// The keys are in their file: the keymap that the runtime read again applies at once, so
@@ -217,4 +165,56 @@ impl App {
             Err(e) => self.rekey.float.iter_mut().for_each(|f| f.message = Some(e.clone())),
         }
     }
+}
+
+/// The new key: a free one goes to the keymap, one that clashes stays out, with the reason and
+/// suggestions.
+fn take_key(app: &mut App, key: Key) {
+    let Some(f) = app.rekey.float.as_ref() else { return };
+    let (t, choice) = (f.target, f.choice);
+    if choice == Choice::Replace && key == t.key {
+        return app.rekey.close();
+    }
+    if let Some(c) = crate::keys::clash(&app.keys, t.pane, t.action, key) {
+        return clash(app, key, c);
+    }
+    // The new key once; it takes the place of the old key, or comes first (REKEY-9, REKEY-25).
+    let mut keys: Vec<Key> = app.keys.keys_of(t.pane, t.action).into_iter().filter(|k| *k != key).collect();
+    match keys.iter().position(|k| *k == t.key).filter(|_| choice == Choice::Replace) {
+        Some(i) => keys[i] = key,
+        None => keys.insert(0, key),
+    }
+    let word = match choice {
+        Choice::Add => format!("{}: {} added", t.action, key.label()),
+        Choice::Replace => format!("{} → {}", t.key.label(), key.label()),
+    };
+    save_keys(app, t, &keys, &word);
+}
+
+fn clash(app: &mut App, key: Key, c: Clash) {
+    let Some(f) = app.rekey.float.as_mut() else { return };
+    f.message = Some(c.text(key));
+    if c != Clash::Esc {
+        f.suggestions = crate::keys::suggest(&app.keys, f.target.pane, f.target.action, &[f.target.key, key], 3);
+        f.from_model = false;
+        app.hints_ask(key);
+    }
+}
+
+/// `[remove]`: the key goes, but not the last key of a frequent action (REKEY-29, REKEY-31).
+fn remove_key(app: &mut App) {
+    let Some(t) = app.rekey.float.as_ref().map(|f| f.target) else { return };
+    let mut keys = app.keys.keys_of(t.pane, t.action);
+    keys.retain(|k| *k != t.key);
+    if keys.is_empty() && crate::keys::frequent(t.pane, t.action) {
+        let msg = format!("{} is the last key of {}: a frequent action keeps a key", t.key.label(), t.action);
+        return app.rekey.float.iter_mut().for_each(|f| f.message = Some(msg.clone()));
+    }
+    save_keys(app, t, &keys, &format!("{}: {} removed", t.action, t.key.label()));
+}
+
+/// Write the keys, apply the keymap at once and say what changed; a failed write keeps the
+/// float open with the error (REKEY-2, REKEY-16, REKEY-27).
+fn save_keys(app: &mut App, t: KeyTarget, keys: &[Key], word: &str) {
+    app.out.push(Cmd::WriteKeys { config: app.rekey.config.clone(), target: t, keys: keys.to_vec(), word: word.to_string() });
 }

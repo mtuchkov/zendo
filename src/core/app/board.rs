@@ -16,7 +16,7 @@ impl App {
         let dir = self.board.dir.clone()?;
         let repo = self.board.repo.clone();
         let posts = self.board.state.live_posts().filter(|p| p.post.repo == repo).filter_map(|p| Some((p.post.id.clone(), p.post.pid?, p.post.start))).collect();
-        let sessions = (0..SESSIONS).map(|n| SessionInfo { id: n, name: self.session_name(n).unwrap_or_default(), state: self.board_state(n).into() }).collect();
+        let sessions = (0..SESSIONS).map(|n| SessionInfo { id: n, name: self.session_name(n).unwrap_or_default(), state: board_state(self, n).into() }).collect();
         Some(Sub::Board(BoardWatch { dir, repo, posts, sessions }))
     }
 
@@ -49,18 +49,7 @@ impl App {
     }
 
     pub(crate) fn board_state_name(&self, n: usize) -> &'static str {
-        self.board_state(n)
-    }
-
-    fn board_state(&self, n: usize) -> &'static str {
-        let t = self.threads.get(&session_key(n));
-        match () {
-            _ if self.cli.running(n) => "claude code",
-            _ if t.is_some_and(|t| t.busy.is_some()) => "works",
-            _ if t.is_some_and(|t| t.asking().is_some()) => "waits",
-            _ if t.is_some_and(|t| t.session.is_some()) => "idle",
-            _ => "no thread",
-        }
+        board_state(self, n)
     }
 
     /// The posts that session `n` did not see yet, and the posts whose lease expired since it saw
@@ -69,5 +58,16 @@ impl App {
         let now = self.now.local.timestamp_millis().max(0) as u64;
         let outs = self.board.update(BoardMsg::Context { n, now });
         outs.into_iter().find_map(|out| if let BoardOut::Context(text) = out { Some(text) } else { None }).unwrap_or_default()
+    }
+}
+
+fn board_state(app: &App, n: usize) -> &'static str {
+    let t = app.threads.get(&session_key(n));
+    match () {
+        _ if app.cli.running(n) => "claude code",
+        _ if t.is_some_and(|t| t.busy.is_some()) => "works",
+        _ if t.is_some_and(|t| t.asking().is_some()) => "waits",
+        _ if t.is_some_and(|t| t.session.is_some()) => "idle",
+        _ => "no thread",
     }
 }

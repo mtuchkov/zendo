@@ -99,7 +99,7 @@ impl App {
     /// start of the sentence.
     pub(crate) fn start_say(&mut self) {
         let Some(path) = super::info::active_doc(self).cloned() else { return self.flash("open a note first") };
-        let (mark, range, picked, lines) = if self.writer.mode() == Mode::Write { self.say_in_editor() } else { self.say_in_read() };
+        let (mark, range, picked, lines) = if self.writer.mode() == Mode::Write { say_in_editor(self) } else { say_in_read(self) };
         let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
         let rel = self.rel(&path);
         let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref()));
@@ -117,31 +117,31 @@ impl App {
             self.focus = Focus::Claude;
         }
     }
+}
 
-    /// The mark, the source lines around it, the selected text, and the source: from the read cursor.
-    fn say_in_read(&self) -> Place {
-        let lines: Vec<String> = self.note_text().unwrap_or_default().lines().map(str::to_string).collect();
-        let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-        let shown = self.shown();
-        let to_src = |p| cursor_map::shown_to_source(&shown.text, &shown.rows, &refs, p);
-        let (start, end) = match self.read_selection() {
-            Some((a, b)) => (to_src(a), to_src(b)),
-            None => {
-                let p = to_src(self.writer.view().cursor());
-                (p, p)
-            }
-        };
-        let picked = self.read_selection().map(|_| self.selection_text());
-        (start, (start.0, end.0), picked, lines)
-    }
-
-    /// The same from the editor in write mode.
-    fn say_in_editor(&self) -> Place {
-        let e = self.writer.editor();
-        match e.selection() {
-            Some((a, b)) => (a, (a.0, b.0), e.selected_text(), e.lines.clone()),
-            None => ((e.row, e.col), (e.row, e.row), None, e.lines.clone()),
+/// The mark, the source lines around it, the selected text, and the source: from the read cursor.
+fn say_in_read(app: &App) -> Place {
+    let lines: Vec<String> = app.note_text().unwrap_or_default().lines().map(str::to_string).collect();
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let shown = app.shown();
+    let to_src = |p| cursor_map::shown_to_source(&shown.text, &shown.rows, &refs, p);
+    let (start, end) = match app.read_selection() {
+        Some((a, b)) => (to_src(a), to_src(b)),
+        None => {
+            let p = to_src(app.writer.view().cursor());
+            (p, p)
         }
+    };
+    let picked = app.read_selection().map(|_| app.selection_text());
+    (start, (start.0, end.0), picked, lines)
+}
+
+/// The same from the editor in write mode.
+fn say_in_editor(app: &App) -> Place {
+    let e = app.writer.editor();
+    match e.selection() {
+        Some((a, b)) => (a, (a.0, b.0), e.selected_text(), e.lines.clone()),
+        None => ((e.row, e.col), (e.row, e.row), None, e.lines.clone()),
     }
 }
 

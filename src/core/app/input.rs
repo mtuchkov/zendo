@@ -24,172 +24,26 @@ impl App {
         self.focus = visible[(i + 1) % visible.len()];
     }
 
-    /// What any key ends: `m` or `u` held in read mode, a run of `alt-o` or `tab`, a mouse
-    /// selection. True when the key went up: then it is done (FILES-45, FILES-47).
-    fn key_comes(&mut self, k: &KeyEvent) -> bool {
-        if self.peek_key(k) {
-            return true;
-        }
-        self.track_recent();
-        self.work.input_now(self.now.instant);
-        self.tab_run.key();
-        // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
-        if self.keys.get::<crate::keys::ChatAct>(k) != Some(crate::keys::ChatAct::InsertOutput) {
-            self.composer_mut().drop_pick();
-        }
-        // Any key ends a mouse selection; the text is already copied.
-        self.pointer.clear();
-        false
-    }
-
     /// A key, before the commit of the changes of the editors (`undo.rs`). The active panel takes
     /// it: the top overlay, else the screen of the panes (ACTIVE-1, OVERLAY-2, KEYMAP-2).
     pub(super) fn key_in(&mut self, k: KeyEvent) {
-        if self.key_comes(&k) {
+        if key_comes(self, &k) {
             return;
         }
         match overlays::active(self) {
             overlays::Panel::Overlay(top) => key_overlay(self, top, k),
-            overlays::Panel::Pane(_) => self.key_screen(k),
+            overlays::Panel::Pane(_) => key_screen(self, k),
         }
-    }
-
-    /// A key with no overlay open: a global key that opens a view, the waiting view, a session on
-    /// the full screen or a terminal in the chat pane, the help, the theme picker, and the panes.
-    fn key_screen(&mut self, k: KeyEvent) {
-        use crate::keys::Pane;
-        // The float and find open over every pane and view, also a session on the full screen
-        // (FLOAT-14, FIND-15).
-        if let Some(act @ (GlobalAct::NewNote | GlobalAct::Music | GlobalAct::Find)) = self.global_of(&k) {
-            self.global_key(act, Pane::Global);
-            return;
-        }
-        match (self.cli.view, self.pane_terminal()) {
-            _ if self.hold.is_some() => return super::hold::key_hold(self, k),
-            (Some(n), _) => return self.key_cli(n, k),
-            (None, Some(n)) => return self.key_pane_terminal(n, k),
-            (None, None) => {}
-        }
-        // f1 shows the keys of the pane or the mode, from everywhere.
-        if self.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Help) {
-            self.did(Pane::Global, "help");
-            return self.open_help(self.help_pane_now());
-        }
-        if self.picker.open {
-            // KEYMAP-3: a global key with ctrl or alt that the theme picker does not take.
-            let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-            if let Some(act) = self.global_of(&k).filter(|_| modified && self.keys.act(Pane::Theme, &k).is_none()) {
-                self.global_key(act, Pane::Global);
-                return;
-            }
-            if self.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Quit) {
-                self.did(Pane::Global, "quit");
-                self.quit = true;
-                return;
-            }
-            return super::modes::key_theme(self, k);
-        }
-        if self.composer().at().is_some() && self.key_pane() == Pane::Chat && self.key_at(k) {
-            return;
-        }
-        let (chat, take) = (self.keys.get_or_plain(&k, |a: &crate::keys::ChatAct| matches!(a, crate::keys::ChatAct::Up | crate::keys::ChatAct::Down)), self.keys.get(&k) == Some(GlobalAct::NextPane));
-        if self.composer().slash().open && self.key_pane() == Pane::Chat && self.composer_mut().key_slash(&k, chat, take) {
-            return;
-        }
-        if self.files.filtering() && self.key_pane() == Pane::Tree {
-            return self.key_tree_find(k);
-        }
-        let pane = self.key_pane();
-        if self.date_key(pane, &k) || self.selection_key(pane, &k) {
-            return;
-        }
-        // The action of the panel comes first, then the global one (KEYMAP-2).
-        let local = self.keys.act(pane, &k);
-        if local.is_none()
-            && let Some(act) = self.global_of(&k)
-            && self.global_key(act, pane)
-        {
-            return;
-        }
-        self.did_some(pane, local.map(crate::keys::Act::name));
-        let keys = &self.keys;
-        match pane {
-            Pane::Chat => self.key_panel(k, keys.get(&k)),
-            Pane::Transcript => self.key_transcript(keys.get(&k)),
-            Pane::Delta => self.key_delta(keys.get(&k)),
-            Pane::Tree => self.key_tree(keys.get(&k)),
-            Pane::Write => self.key_write(k, keys.get(&k)),
-            _ => self.key_read(keys.get(&k)),
-        }
-    }
-
-    /// The global action of a key; not `find` for a `/` that types (FIND-22, FIND-23).
-    fn global_of(&self, k: &KeyEvent) -> Option<GlobalAct> {
-        self.keys.get::<crate::keys::GlobalAct>(k).filter(|a| *a != GlobalAct::Find || !self.slash_types(k))
-    }
-
-    /// A `/` without alt where the focus takes text: write mode, the chat input, a session or a
-    /// terminal, the float, a question field, the filter of the tree (FIND-23).
-    fn slash_types(&self, k: &KeyEvent) -> bool {
-        use crate::keys::Pane;
-        let slash = crate::keys::typed(k) == Some('/') && !k.modifiers.contains(KeyModifiers::ALT);
-        let field = self.files.prompt().is_some() || self.files.worktree.confirm.is_some() || self.writer.float().is_some() || self.hold.is_some();
-        let pane = self.key_pane();
-        let typing = matches!(pane, Pane::Write | Pane::Chat) || self.files.filtering() && pane == Pane::Tree;
-        slash && (field || typing || self.music.asking || self.cli.view.is_some() || self.pane_terminal().is_some())
     }
 
     /// A key of no pane: quit, the tree, the text width, help, the next pane, the pane edges. True
     /// when it did something; then the action counts (USAGE-1).
     pub(super) fn global_key(&mut self, act: GlobalAct, pane: crate::keys::Pane) -> bool {
-        let ran = self.run_global(act, pane);
+        let ran = run_global(self, act, pane);
         if ran {
             self.did(crate::keys::Pane::Global, act.name());
         }
         ran
-    }
-
-    fn run_global(&mut self, act: GlobalAct, pane: crate::keys::Pane) -> bool {
-        match act {
-            GlobalAct::Quit => {
-                if self.writer.mode() == Mode::Write {
-                    self.save();
-                }
-                self.quit = true;
-            }
-            GlobalAct::ToggleTree => self.toggle_tree(),
-            GlobalAct::NewNote => self.open_float(),
-            GlobalAct::Music => self.music_msg(crate::core::music::Msg::Toggle),
-            GlobalAct::Find => self.open_find(),
-            GlobalAct::NextSession | GlobalAct::PrevSession => self.terms_msg(crate::core::terms::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: self.state.session }),
-            GlobalAct::Terminal => self.terminal_key(false),
-            GlobalAct::TerminalRun => self.terminal_key(true),
-            GlobalAct::Session0 => self.switch_session(0),
-            GlobalAct::Session1 => self.switch_session(1),
-            GlobalAct::Session2 => self.switch_session(2),
-            GlobalAct::Session3 => self.switch_session(3),
-            GlobalAct::Session4 => self.switch_session(4),
-            GlobalAct::Wider => self.change_width(4),
-            GlobalAct::Narrower => self.change_width(-4),
-            GlobalAct::Help => self.open_help(pane),
-            GlobalAct::NextPane => self.tab(pane),
-            e @ (GlobalAct::EdgeLeft | GlobalAct::EdgeRight) if matches!(self.focus, Focus::Tree | Focus::Claude | Focus::Delta) => {
-                let left = e == GlobalAct::EdgeLeft;
-                // The edge between this pane and the note moves; the tree's edge is on its right.
-                let wider = if self.focus == Focus::Tree { !left } else { left };
-                self.resize(self.focus, if wider { 4 } else { -4 });
-            }
-            _ => return false,
-        }
-        true
-    }
-
-    /// The pane whose keys the help shows: the pane in focus, or only the global keys.
-    fn help_pane_now(&self) -> crate::keys::Pane {
-        if self.overlays.has(Overlay::Find) || self.picker.open {
-            return crate::keys::Pane::Global;
-        }
-        self.key_pane()
     }
 
     pub fn open_help(&mut self, pane: crate::keys::Pane) {
@@ -246,14 +100,14 @@ fn key_overlay(app: &mut App, top: Overlay, k: KeyEvent) {
 fn key_question(app: &mut App, top: Overlay, k: KeyEvent) {
     use crate::keys::Pane;
     let opens = |act: GlobalAct| matches!(act, GlobalAct::NewNote | GlobalAct::Music) || act == GlobalAct::Find && !app.overlays.has(Overlay::Find);
-    if let Some(act) = app.global_of(&k).filter(|act| opens(*act)) {
+    if let Some(act) = global_of(app, &k).filter(|act| opens(*act)) {
         app.global_key(act, Pane::Global);
         return;
     }
     let global = app.keys.get::<GlobalAct>(&k);
     if global == Some(GlobalAct::Help) {
         app.did(Pane::Global, "help");
-        return app.open_help(app.help_pane_now());
+        return app.open_help(help_pane_now(app));
     }
     match top {
         Overlay::WorktreeConfirm => app.key_confirm(k),
@@ -279,7 +133,7 @@ fn global_over(app: &mut App, top: Overlay, k: &KeyEvent) -> bool {
         _ => &[Pane::Question],
     };
     let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-    let Some(act) = app.global_of(k).filter(|_| modified && !own.iter().any(|pane| app.keys.act(*pane, k).is_some())) else { return false };
+    let Some(act) = global_of(app, k).filter(|_| modified && !own.iter().any(|pane| app.keys.act(*pane, k).is_some())) else { return false };
     if top == Overlay::Help {
         app.overlays.close(Overlay::Help);
         // The key of the help closes it, as any key does (PANES-47).
@@ -287,6 +141,152 @@ fn global_over(app: &mut App, top: Overlay, k: &KeyEvent) -> bool {
             return true;
         }
     }
-    let pane = app.help_pane_now();
+    let pane = help_pane_now(app);
     app.global_key(act, pane)
+}
+
+/// What any key ends: `m` or `u` held in read mode, a run of `alt-o` or `tab`, a mouse
+/// selection. True when the key went up: then it is done (FILES-45, FILES-47).
+fn key_comes(app: &mut App, k: &KeyEvent) -> bool {
+    if app.peek_key(k) {
+        return true;
+    }
+    app.track_recent();
+    app.work.input_now(app.now.instant);
+    app.tab_run.key();
+    // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
+    if app.keys.get::<crate::keys::ChatAct>(k) != Some(crate::keys::ChatAct::InsertOutput) {
+        app.composer_mut().drop_pick();
+    }
+    // Any key ends a mouse selection; the text is already copied.
+    app.pointer.clear();
+    false
+}
+
+/// A key with no overlay open: a global key that opens a view, the waiting view, a session on
+/// the full screen or a terminal in the chat pane, the help, the theme picker, and the panes.
+fn key_screen(app: &mut App, k: KeyEvent) {
+    use crate::keys::Pane;
+    // The float and find open over every pane and view, also a session on the full screen
+    // (FLOAT-14, FIND-15).
+    if let Some(act @ (GlobalAct::NewNote | GlobalAct::Music | GlobalAct::Find)) = global_of(app, &k) {
+        app.global_key(act, Pane::Global);
+        return;
+    }
+    match (app.cli.view, app.pane_terminal()) {
+        _ if app.hold.is_some() => return super::hold::key_hold(app, k),
+        (Some(n), _) => return app.key_cli(n, k),
+        (None, Some(n)) => return app.key_pane_terminal(n, k),
+        (None, None) => {}
+    }
+    // f1 shows the keys of the pane or the mode, from everywhere.
+    if app.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Help) {
+        app.did(Pane::Global, "help");
+        return app.open_help(help_pane_now(app));
+    }
+    if app.picker.open {
+        // KEYMAP-3: a global key with ctrl or alt that the theme picker does not take.
+        let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+        if let Some(act) = global_of(app, &k).filter(|_| modified && app.keys.act(Pane::Theme, &k).is_none()) {
+            app.global_key(act, Pane::Global);
+            return;
+        }
+        if app.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Quit) {
+            app.did(Pane::Global, "quit");
+            app.quit = true;
+            return;
+        }
+        return super::modes::key_theme(app, k);
+    }
+    if app.composer().at().is_some() && app.key_pane() == Pane::Chat && app.key_at(k) {
+        return;
+    }
+    let (chat, take) = (app.keys.get_or_plain(&k, |a: &crate::keys::ChatAct| matches!(a, crate::keys::ChatAct::Up | crate::keys::ChatAct::Down)), app.keys.get(&k) == Some(GlobalAct::NextPane));
+    if app.composer().slash().open && app.key_pane() == Pane::Chat && app.composer_mut().key_slash(&k, chat, take) {
+        return;
+    }
+    if app.files.filtering() && app.key_pane() == Pane::Tree {
+        return app.key_tree_find(k);
+    }
+    let pane = app.key_pane();
+    if app.date_key(pane, &k) || app.selection_key(pane, &k) {
+        return;
+    }
+    // The action of the panel comes first, then the global one (KEYMAP-2).
+    let local = app.keys.act(pane, &k);
+    if local.is_none()
+        && let Some(act) = global_of(app, &k)
+        && app.global_key(act, pane)
+    {
+        return;
+    }
+    app.did_some(pane, local.map(crate::keys::Act::name));
+    let keys = &app.keys;
+    match pane {
+        Pane::Chat => app.key_panel(k, keys.get(&k)),
+        Pane::Transcript => app.key_transcript(keys.get(&k)),
+        Pane::Delta => app.key_delta(keys.get(&k)),
+        Pane::Tree => app.key_tree(keys.get(&k)),
+        Pane::Write => app.key_write(k, keys.get(&k)),
+        _ => app.key_read(keys.get(&k)),
+    }
+}
+
+/// The global action of a key; not `find` for a `/` that types (FIND-22, FIND-23).
+fn global_of(app: &App, k: &KeyEvent) -> Option<GlobalAct> {
+    app.keys.get::<crate::keys::GlobalAct>(k).filter(|a| *a != GlobalAct::Find || !slash_types(app, k))
+}
+
+/// A `/` without alt where the focus takes text: write mode, the chat input, a session or a
+/// terminal, the float, a question field, the filter of the tree (FIND-23).
+fn slash_types(app: &App, k: &KeyEvent) -> bool {
+    use crate::keys::Pane;
+    let slash = crate::keys::typed(k) == Some('/') && !k.modifiers.contains(KeyModifiers::ALT);
+    let field = app.files.prompt().is_some() || app.files.worktree.confirm.is_some() || app.writer.float().is_some() || app.hold.is_some();
+    let pane = app.key_pane();
+    let typing = matches!(pane, Pane::Write | Pane::Chat) || app.files.filtering() && pane == Pane::Tree;
+    slash && (field || typing || app.music.asking || app.cli.view.is_some() || app.pane_terminal().is_some())
+}
+
+fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
+    match act {
+        GlobalAct::Quit => {
+            if app.writer.mode() == Mode::Write {
+                app.save();
+            }
+            app.quit = true;
+        }
+        GlobalAct::ToggleTree => app.toggle_tree(),
+        GlobalAct::NewNote => app.open_float(),
+        GlobalAct::Music => app.music_msg(crate::core::music::Msg::Toggle),
+        GlobalAct::Find => app.open_find(),
+        GlobalAct::NextSession | GlobalAct::PrevSession => app.terms_msg(crate::core::terms::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session }),
+        GlobalAct::Terminal => app.terminal_key(false),
+        GlobalAct::TerminalRun => app.terminal_key(true),
+        GlobalAct::Session0 => app.switch_session(0),
+        GlobalAct::Session1 => app.switch_session(1),
+        GlobalAct::Session2 => app.switch_session(2),
+        GlobalAct::Session3 => app.switch_session(3),
+        GlobalAct::Session4 => app.switch_session(4),
+        GlobalAct::Wider => app.change_width(4),
+        GlobalAct::Narrower => app.change_width(-4),
+        GlobalAct::Help => app.open_help(pane),
+        GlobalAct::NextPane => app.tab(pane),
+        e @ (GlobalAct::EdgeLeft | GlobalAct::EdgeRight) if matches!(app.focus, Focus::Tree | Focus::Claude | Focus::Delta) => {
+            let left = e == GlobalAct::EdgeLeft;
+            // The edge between this pane and the note moves; the tree's edge is on its right.
+            let wider = if app.focus == Focus::Tree { !left } else { left };
+            app.resize(app.focus, if wider { 4 } else { -4 });
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// The pane whose keys the help shows: the pane in focus, or only the global keys.
+fn help_pane_now(app: &App) -> crate::keys::Pane {
+    if app.overlays.has(Overlay::Find) || app.picker.open {
+        return crate::keys::Pane::Global;
+    }
+    app.key_pane()
 }

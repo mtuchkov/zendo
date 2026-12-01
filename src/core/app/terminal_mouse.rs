@@ -29,7 +29,7 @@ impl App {
         let bytes = mouse::encode(&MouseEvent { kind: p.kind, column, row, modifiers: p.mods }, mode, encoding);
         if !bytes.is_empty() {
             if matches!(p.kind, MouseEventKind::Down(_)) {
-                self.press_in_session(n, (column, row, size.0, size.1));
+                press_in_session(self, n, (column, row, size.0, size.1));
             }
             self.cli.write(n, &bytes);
             return true;
@@ -45,17 +45,6 @@ impl App {
         let lines = self.pointer.scroll_step(self.now.instant);
         self.cli.write(n, &keys::encode(&key, app_cursor).repeat(lines));
         true
-    }
-
-    /// The program of session `n` got the press of a button at the cell `at` of its screen, of
-    /// the size in `at`: it has the mouse until the release, and a terminal in the chat pane gets
-    /// the keys, as after a click in the transcript (TERM-47).
-    fn press_in_session(&mut self, n: usize, at: (u16, u16, u16, u16)) {
-        self.cli.pressed = Some((n, at));
-        self.pointer.clear();
-        if self.cli.view.is_none() && !self.picker.open {
-            self.focus = Focus::Claude;
-        }
     }
 
     /// The mouse on the full screen of a session whose program does not take it: the wheel scrolls
@@ -74,5 +63,16 @@ impl App {
             MouseEventKind::Up(MouseButton::Left) => self.end_selection(p.mods),
             _ => {}
         }
+    }
+}
+
+/// The program of session `n` got the press of a button at the cell `at` of its screen, of
+/// the size in `at`: it has the mouse until the release, and a terminal in the chat pane gets
+/// the keys, as after a click in the transcript (TERM-47).
+fn press_in_session(app: &mut App, n: usize, at: (u16, u16, u16, u16)) {
+    app.cli.pressed = Some((n, at));
+    app.pointer.clear();
+    if app.cli.view.is_none() && !app.picker.open {
+        app.focus = Focus::Claude;
     }
 }

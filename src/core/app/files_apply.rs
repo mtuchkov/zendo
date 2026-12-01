@@ -8,9 +8,9 @@ impl App {
         match effect {
             None => {}
             Some(Effect::Flash(text)) => self.flash(text),
-            Some(Effect::Deleted(key)) => self.file_deleted(key),
-            Some(Effect::Moved { old, target, done }) => self.file_moved(&old, &target, done),
-            Some(Effect::MadeFile(path)) => self.file_made(path),
+            Some(Effect::Deleted(key)) => file_deleted(self, key),
+            Some(Effect::Moved { old, target, done }) => file_moved(self, &old, &target, done),
+            Some(Effect::MadeFile(path)) => file_made(self, path),
             Some(Effect::Do(op)) => self.out.push(Cmd::File(op)),
             Some(Effect::MadeFolder(path)) => {
                 self.scan_tree();
@@ -37,76 +37,13 @@ impl App {
         self.files.complete_folder(text)
     }
 
-    /// The thread, the session and the history of a deleted file go with it: its name is free
-    /// for a new note (NOTE-35).
-    fn file_deleted(&mut self, key: String) {
-        self.state.forget_note(&key);
-        self.state.files.remove(&key);
-        self.state.recent.retain(|opened| opened.path != key);
-        if self.logs.remove(&key) {
-            self.out.push(Cmd::Write { file: Own::Logs, text: self.logs.text() });
-        }
-        self.save_state();
-        self.threads.remove(&key);
-        self.scan_tree();
-        self.flash(format!("deleted {key}"));
-    }
-
-    /// A new file opens to write.
-    fn file_made(&mut self, path: PathBuf) {
-        self.scan_tree();
-        let rel = path.strip_prefix(&self.cfg.root).unwrap_or(&path).to_path_buf();
-        self.files.reveal(&rel);
-        self.open_file(path);
-        self.focus = Focus::Note;
-        self.start_write(false);
-    }
-
-    /// A renamed or moved file shows in the tree and the notes list under its new name.
-    fn file_moved(&mut self, old: &Path, target: &Path, done: &str) {
-        self.keys_moved(old, target);
-        // An editor that holds the document follows the file: its next save goes there. A save
-        // that the model asked for before this answer the runtime gave to the file under its
-        // new name already (FILES-13).
-        self.writer.moved(old, target);
-        self.writes.renamed(old, target);
-        self.out.push(Cmd::NoteFollowed { asked: old.to_path_buf() });
-        self.scan_tree();
-        // Show the file under its new name, also when a name filter found it.
-        self.files.close_filter();
-        let new_rel = target.strip_prefix(&self.cfg.root).unwrap_or(target).to_path_buf();
-        self.files.reveal(&new_rel);
-        self.flash(format!("{done} to {}", self.rel(target)));
-    }
-
-    /// The session, the place in the recent files, the last document of the agent sessions and the
-    /// thread of a file follow its new path.
-    fn keys_moved(&mut self, old: &Path, target: &Path) {
-        let (ok, nk) = (self.rel(old), self.rel(target));
-        if self.state.move_note(&ok, &nk) {
-            self.save_state();
-        }
-        self.rename_session_docs(old, target);
-        self.rename_recent(&ok, &nk);
-        self.work.visit_moved(old, target);
-        // The undo history and the facts of the file follow it: the old name is free.
-        if let Some(facts) = self.state.files.remove(&ok) {
-            self.state.files.insert(nk.clone(), facts);
-            self.save_state();
-        }
-        if self.logs.rename(&ok, &nk) {
-            self.out.push(Cmd::Write { file: Own::Logs, text: self.logs.text() });
-        }
-        self.threads.rename(&ok, nk);
-    }
-
     /// The runtime gave a new note the file `at`: a file with the name `asked` was there, of a
     /// worktree or of another program. The document, its writes that wait, its undo history and
     /// its keys follow the file (NOTE-35).
     pub(crate) fn note_placed(&mut self, asked: &Path, at: &Path) {
         self.writes.renamed(asked, at);
         self.files.moved(asked, at);
-        self.keys_moved(asked, at);
+        keys_moved(self, asked, at);
         self.writer.moved(asked, at);
         self.out.push(Cmd::NoteFollowed { asked: asked.to_path_buf() });
         self.flash(format!("saved as {}: a file with the first name is there", self.rel(at)));
@@ -116,7 +53,7 @@ impl App {
     /// runtime moves the file after the writes of the old path that wait.
     pub(crate) fn move_file(&mut self, old: &Path, target: &Path) {
         self.files.moved(old, target);
-        self.keys_moved(old, target);
+        keys_moved(self, old, target);
         self.out.push(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }));
         // A load of the notes that runs now has the file under its old name: one more load,
         // after the move, makes its answer old (TICKET-1).
@@ -128,50 +65,113 @@ impl App {
         match (op, result) {
             (FileOp::Delete { path }, Ok(_)) => {
                 let key = self.files.deleted(&path);
-                self.file_deleted(key);
+                file_deleted(self, key);
             }
             (FileOp::Move { old, target, done: Some(done) }, Ok(_)) => {
                 self.files.moved(&old, &target);
-                self.file_moved(&old, &target, done);
+                file_moved(self, &old, &target, done);
             }
             // The model follows the file since it asked for the move (`move_file`).
             (FileOp::Move { old, done: None, .. }, Ok(_)) => self.out.push(Cmd::NoteFollowed { asked: old }),
             (FileOp::Make { path, .. }, Ok(body)) => {
                 self.files.made(&path, &body.unwrap_or_default(), self.now.local);
-                self.file_made(path);
+                file_made(self, path);
             }
             (FileOp::MakeFolder { path }, Ok(_)) => {
                 self.files.folder_made();
                 self.apply(Some(Effect::MadeFolder(path)));
             }
-            (op, Err(refusal)) => self.file_refused(op, refusal),
+            (op, Err(refusal)) => file_refused(self, op, refusal),
         }
     }
+}
 
-    /// A file operation that the runtime did not do shows why (FAIL-1). A move that the model
-    /// made by itself goes back to the old path.
-    fn file_refused(&mut self, op: FileOp, refusal: Refusal) {
-        let why = match refusal {
-            Refusal::Exists => return self.undo_move(&op, "a file with that name exists".to_string()),
-            Refusal::Failed(error) => error,
-        };
-        let text = match &op {
-            FileOp::Delete { .. } => format!("delete failed: {why}"),
-            FileOp::Move { done, .. } => format!("{} failed: {why}", done.unwrap_or("rename")),
-            FileOp::Make { .. } => format!("could not make the file: {why}"),
-            FileOp::MakeFolder { .. } => format!("could not make the folder: {why}"),
-        };
-        self.undo_move(&op, text);
+/// The thread, the session and the history of a deleted file go with it: its name is free
+/// for a new note (NOTE-35).
+fn file_deleted(app: &mut App, key: String) {
+    app.state.forget_note(&key);
+    app.state.files.remove(&key);
+    app.state.recent.retain(|opened| opened.path != key);
+    if app.logs.remove(&key) {
+        app.out.push(Cmd::Write { file: Own::Logs, text: app.logs.text() });
     }
+    app.save_state();
+    app.threads.remove(&key);
+    app.scan_tree();
+    app.flash(format!("deleted {key}"));
+}
 
-    fn undo_move(&mut self, op: &FileOp, text: String) {
-        if let FileOp::Move { old, target, done: None } = op {
-            self.files.moved(target, old);
-            self.keys_moved(target, old);
-            self.writer.moved(target, old);
-        }
-        self.flash(text);
+/// A new file opens to write.
+fn file_made(app: &mut App, path: PathBuf) {
+    app.scan_tree();
+    let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
+    app.files.reveal(&rel);
+    app.open_file(path);
+    app.focus = Focus::Note;
+    app.start_write(false);
+}
+
+/// A renamed or moved file shows in the tree and the notes list under its new name.
+fn file_moved(app: &mut App, old: &Path, target: &Path, done: &str) {
+    keys_moved(app, old, target);
+    // An editor that holds the document follows the file: its next save goes there. A save
+    // that the model asked for before this answer the runtime gave to the file under its
+    // new name already (FILES-13).
+    app.writer.moved(old, target);
+    app.writes.renamed(old, target);
+    app.out.push(Cmd::NoteFollowed { asked: old.to_path_buf() });
+    app.scan_tree();
+    // Show the file under its new name, also when a name filter found it.
+    app.files.close_filter();
+    let new_rel = target.strip_prefix(&app.cfg.root).unwrap_or(target).to_path_buf();
+    app.files.reveal(&new_rel);
+    app.flash(format!("{done} to {}", app.rel(target)));
+}
+
+/// The session, the place in the recent files, the last document of the agent sessions and the
+/// thread of a file follow its new path.
+fn keys_moved(app: &mut App, old: &Path, target: &Path) {
+    let (ok, nk) = (app.rel(old), app.rel(target));
+    if app.state.move_note(&ok, &nk) {
+        app.save_state();
     }
+    app.rename_session_docs(old, target);
+    app.rename_recent(&ok, &nk);
+    app.work.visit_moved(old, target);
+    // The undo history and the facts of the file follow it: the old name is free.
+    if let Some(facts) = app.state.files.remove(&ok) {
+        app.state.files.insert(nk.clone(), facts);
+        app.save_state();
+    }
+    if app.logs.rename(&ok, &nk) {
+        app.out.push(Cmd::Write { file: Own::Logs, text: app.logs.text() });
+    }
+    app.threads.rename(&ok, nk);
+}
+
+/// A file operation that the runtime did not do shows why (FAIL-1). A move that the model
+/// made by itself goes back to the old path.
+fn file_refused(app: &mut App, op: FileOp, refusal: Refusal) {
+    let why = match refusal {
+        Refusal::Exists => return undo_move(app, &op, "a file with that name exists".to_string()),
+        Refusal::Failed(error) => error,
+    };
+    let text = match &op {
+        FileOp::Delete { .. } => format!("delete failed: {why}"),
+        FileOp::Move { done, .. } => format!("{} failed: {why}", done.unwrap_or("rename")),
+        FileOp::Make { .. } => format!("could not make the file: {why}"),
+        FileOp::MakeFolder { .. } => format!("could not make the folder: {why}"),
+    };
+    undo_move(app, &op, text);
+}
+
+fn undo_move(app: &mut App, op: &FileOp, text: String) {
+    if let FileOp::Move { old, target, done: None } = op {
+        app.files.moved(target, old);
+        keys_moved(app, target, old);
+        app.writer.moved(target, old);
+    }
+    app.flash(text);
 }
 
 #[cfg(test)]

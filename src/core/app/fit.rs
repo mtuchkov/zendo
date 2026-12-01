@@ -31,76 +31,17 @@ impl App {
         self.side.update(crate::core::side::Msg::Follow(overlays::sides_now(self)));
         match self.writer.take_float() {
             Some(mut float) => {
-                self.fit_screen();
+                fit_screen(self);
                 // The float stands over the note pane of the screen behind it (FLOAT-8).
                 float.rect = crate::ui::float_rect(self, &crate::ui::layout(self));
                 self.writer.set_float(float);
-                self.fit_editor(&crate::ui::layout(self));
+                fit_editor(self, &crate::ui::layout(self));
             }
-            None => self.fit_screen(),
+            None => fit_screen(self),
         }
         // The button of a key follows the focus and the mode of the screen in front, also with a
         // float open (REKEY-30).
         self.rekey.follow((self.focus, self.writer.mode(), self.overlays.top()));
-    }
-
-    fn fit_screen(&mut self) {
-        // FILES-58: while the tree shows, it shows the open document, whatever changed it.
-        if self.state.tree {
-            self.files.follow_current();
-        }
-        self.drop_old_review();
-        // The focus stays on a pane that is on the screen; the panes can depend on the focus.
-        let visible: Vec<Focus> = crate::ui::layout(self).panes().iter().map(|(pane, _)| *pane).collect();
-        if !visible.is_empty() {
-            self.keep_focus_in(&visible);
-        }
-        let lay = crate::ui::layout(self);
-        // The terminals have the size of their areas (TERM-40), once the size of the screen is
-        // known: a terminal does not start in a size that the screen does not have.
-        let (rows, cols) = lay.terminal_size();
-        let pane = lay.pane(Focus::Claude).map(|area| crate::ui::chat_places(self, area).terminal);
-        if self.sized {
-            self.cli.resize(rows, cols);
-            pane.into_iter().for_each(|terminal| self.cli.resize_pane(terminal.height, terminal.width));
-        }
-        // The cursor of the reader stays in the text, and the view follows it, with a margin.
-        if let Some(area) = lay.note_area().filter(|_| self.sized && self.writer.mode() != Mode::Write) {
-            let plan = crate::ui::read_plan(self, area);
-            if let Some(shown) = &plan.shown {
-                self.writer.view_mut().fit(&shown.text, usize::from(plan.col.height));
-            }
-        }
-        if self.writer.mode() == Mode::Write {
-            self.fit_editor(&lay);
-        }
-        self.fit_panes(&lay);
-    }
-
-    /// The tree keeps its selection in its rows and in its view, the delta keeps its scroll in
-    /// its rows, and the transcript freezes its rows while it has the keys and follows its
-    /// cursor.
-    fn fit_panes(&mut self, lay: &crate::ui::ScreenLayout) {
-        if let Some(plan) = lay.pane(Focus::Tree).map(|area| crate::ui::tree_plan(self, area)).filter(|plan| !plan.rows.is_empty()) {
-            self.files.fit_tree(plan.rows.len(), usize::from(plan.body.height));
-        }
-        if let Some(plan) = lay.pane(Focus::Delta).map(|area| crate::ui::delta_plan(self, area)).filter(|plan| plan.shown.lines.is_some()) {
-            self.work.fit_delta(plan.max());
-        }
-        let chat = lay.pane(Focus::Claude).map(|area| crate::ui::chat_places(self, area));
-        if let Some(body) = chat.and_then(|places| places.rows.map(|rows| rows.body)) {
-            let (w, hold) = (usize::from(body.width), crate::ui::transcript_holds(self));
-            let live = crate::ui::transcript_live(self, self.theme(), w, self.now);
-            let (rows, _) = self.threads.view_rows(&self.key(), w, hold, live);
-            self.threads.fit(rows.lines.len(), usize::from(body.height), hold);
-        }
-    }
-
-    /// The view of write mode follows the cursor of the editor.
-    fn fit_editor(&mut self, lay: &crate::ui::ScreenLayout) {
-        let Some(area) = lay.editor_area().filter(|_| self.sized) else { return };
-        let plan = crate::ui::write_plan(self, area);
-        self.writer.view_mut().follow(plan.vrow, usize::from(plan.col.height), plan.shown.r.lines.len());
     }
 
     /// The rows of the main area: the keys that move by a page take them.
@@ -152,4 +93,63 @@ impl App {
         let area = lay.note_area().unwrap_or_else(|| lay.main());
         crate::ui::read_plan(self, area).shown.unwrap_or_default()
     }
+}
+
+fn fit_screen(app: &mut App) {
+    // FILES-58: while the tree shows, it shows the open document, whatever changed it.
+    if app.state.tree {
+        app.files.follow_current();
+    }
+    app.drop_old_review();
+    // The focus stays on a pane that is on the screen; the panes can depend on the focus.
+    let visible: Vec<Focus> = crate::ui::layout(app).panes().iter().map(|(pane, _)| *pane).collect();
+    if !visible.is_empty() {
+        app.keep_focus_in(&visible);
+    }
+    let lay = crate::ui::layout(app);
+    // The terminals have the size of their areas (TERM-40), once the size of the screen is
+    // known: a terminal does not start in a size that the screen does not have.
+    let (rows, cols) = lay.terminal_size();
+    let pane = lay.pane(Focus::Claude).map(|area| crate::ui::chat_places(app, area).terminal);
+    if app.sized {
+        app.cli.resize(rows, cols);
+        pane.into_iter().for_each(|terminal| app.cli.resize_pane(terminal.height, terminal.width));
+    }
+    // The cursor of the reader stays in the text, and the view follows it, with a margin.
+    if let Some(area) = lay.note_area().filter(|_| app.sized && app.writer.mode() != Mode::Write) {
+        let plan = crate::ui::read_plan(app, area);
+        if let Some(shown) = &plan.shown {
+            app.writer.view_mut().fit(&shown.text, usize::from(plan.col.height));
+        }
+    }
+    if app.writer.mode() == Mode::Write {
+        fit_editor(app, &lay);
+    }
+    fit_panes(app, &lay);
+}
+
+/// The tree keeps its selection in its rows and in its view, the delta keeps its scroll in
+/// its rows, and the transcript freezes its rows while it has the keys and follows its
+/// cursor.
+fn fit_panes(app: &mut App, lay: &crate::ui::ScreenLayout) {
+    if let Some(plan) = lay.pane(Focus::Tree).map(|area| crate::ui::tree_plan(app, area)).filter(|plan| !plan.rows.is_empty()) {
+        app.files.fit_tree(plan.rows.len(), usize::from(plan.body.height));
+    }
+    if let Some(plan) = lay.pane(Focus::Delta).map(|area| crate::ui::delta_plan(app, area)).filter(|plan| plan.shown.lines.is_some()) {
+        app.work.fit_delta(plan.max());
+    }
+    let chat = lay.pane(Focus::Claude).map(|area| crate::ui::chat_places(app, area));
+    if let Some(body) = chat.and_then(|places| places.rows.map(|rows| rows.body)) {
+        let (w, hold) = (usize::from(body.width), crate::ui::transcript_holds(app));
+        let live = crate::ui::transcript_live(app, app.theme(), w, app.now);
+        let (rows, _) = app.threads.view_rows(&app.key(), w, hold, live);
+        app.threads.fit(rows.lines.len(), usize::from(body.height), hold);
+    }
+}
+
+/// The view of write mode follows the cursor of the editor.
+fn fit_editor(app: &mut App, lay: &crate::ui::ScreenLayout) {
+    let Some(area) = lay.editor_area().filter(|_| app.sized) else { return };
+    let plan = crate::ui::write_plan(app, area);
+    app.writer.view_mut().follow(plan.vrow, usize::from(plan.col.height), plan.shown.r.lines.len());
 }

@@ -30,40 +30,16 @@ pub struct Asked {
 }
 
 impl App {
-    /// The session ID of the Claude session of agent session `n`.
-    fn claude_session(&self, n: usize) -> Option<String> {
-        self.state.session(&self.cfg.threads_key(), &session_key(n))
-    }
-
     /// The name of agent session `n`, if its Claude session has one (NAMES-3).
     pub fn session_name(&self, n: usize) -> Option<String> {
-        self.claude_session(n).and_then(|id| self.state.names.get(&id).cloned())
-    }
-
-    /// The names of the other agent sessions (NAMES-2).
-    fn taken_names(&self, n: usize) -> Vec<String> {
-        (0..SESSIONS).filter(|m| *m != n).filter_map(|m| self.session_name(m)).collect()
-    }
-
-    /// The first agent session to ask for its name: it has none, its conversation has a question
-    /// and an agent message, and it is due (NAMES-1, NAMES-10, NAMES-17). Its number, session ID,
-    /// size and messages.
-    fn to_name(&self) -> Option<(usize, String, usize, String)> {
-        let now = self.now.instant;
-        (0..SESSIONS).filter(|n| self.session_name(*n).is_none()).find_map(|n| {
-            let id = self.claude_session(n)?;
-            let t = self.threads.get(&session_key(n))?;
-            let items = t.items.get(t.name_from..)?;
-            let size = told(items, t.busy.is_some())?;
-            due(size, t.busy, self.link.asked(&id), now).then(|| (n, id, size, conversation(items)))
-        })
+        claude_session(self, n).and_then(|id| self.state.names.get(&id).cloned())
     }
 
     /// The time at which a running turn is long enough for the next question for a name
     /// (NAMES-10); none when no turn of a session without a name runs, or the time is over.
     pub(crate) fn name_at(&self) -> Option<Instant> {
         let at = |n: usize| {
-            let (id, t) = (self.claude_session(n)?, self.threads.get(&session_key(n))?);
+            let (id, t) = (claude_session(self, n)?, self.threads.get(&session_key(n))?);
             Some(t.busy?.max(self.link.asked(&id)?.at) + STEP_TIME)
         };
         (0..SESSIONS).filter(|n| self.session_name(*n).is_none()).filter_map(at).filter(|at| *at > self.now.instant).min()
@@ -75,9 +51,9 @@ impl App {
         if self.link.api_pending() {
             return false;
         }
-        let Some((n, id, size, messages)) = self.to_name() else { return false };
+        let Some((n, id, size, messages)) = to_name(self) else { return false };
         self.link.ask_name(&id, size, self.now.instant);
-        let prompt = NAME_PROMPT.replace("{{TAKEN}}", &self.taken_names(n).join(", ")).replace("{{MESSAGES}}", &messages);
+        let prompt = NAME_PROMPT.replace("{{TAKEN}}", &taken_names(self, n).join(", ")).replace("{{MESSAGES}}", &messages);
         if self.link.api().is_some() {
             self.link.ask_api(Question::Name { n, id }, prompt, None);
             return true;
@@ -94,19 +70,7 @@ impl App {
     /// The name turn ended in its throwaway session.
     pub(super) fn name_done(&mut self, job: RecapJob) {
         if let Some((n, id)) = job.name {
-            self.named(n, id, &job.buf);
-        }
-    }
-
-    /// The answer for the name of agent session `n`: its first free word names the session, while
-    /// its Claude session is still `id` and has no name yet (NAMES-2, NAMES-10, NAMES-17).
-    fn named(&mut self, n: usize, id: String, answer: &str) {
-        if self.claude_session(n).as_ref() != Some(&id) || self.state.names.contains_key(&id) {
-            return;
-        }
-        if let Some(name) = pick(answer, &self.taken_names(n)) {
-            self.state.names.insert(id, name);
-            self.save_state();
+            named(self, n, id, &job.buf);
         }
     }
 
@@ -132,7 +96,7 @@ impl App {
             String::new()
         });
         match question {
-            Question::Name { n, id } => self.named(n, id, &text),
+            Question::Name { n, id } => named(self, n, id, &text),
             Question::Image(path) => self.label_image(&path, &text),
             Question::Title { opened, old } => self.titled(TitleJob { opened, old }, &text, None),
             Question::Keys(_) => {}
@@ -144,7 +108,7 @@ impl App {
     /// NAMES-7). The agent session continues the new session ID afterwards.
     pub(crate) fn claude_session_started(&mut self, n: usize, id: String, clear: bool) {
         let key = session_key(n);
-        let old = self.claude_session(n);
+        let old = claude_session(self, n);
         if old.as_deref() == Some(id.as_str()) {
             return;
         }
@@ -203,6 +167,42 @@ pub fn pick(answer: &str, taken: &[String]) -> Option<String> {
         .map(|w| w.trim_matches('-').to_lowercase())
         .filter(|w| (2..=LONGEST).contains(&w.chars().count()))
         .find(|w| !taken.contains(w))
+}
+
+/// The session ID of the Claude session of agent session `n`.
+fn claude_session(app: &App, n: usize) -> Option<String> {
+    app.state.session(&app.cfg.threads_key(), &session_key(n))
+}
+
+/// The names of the other agent sessions (NAMES-2).
+fn taken_names(app: &App, n: usize) -> Vec<String> {
+    (0..SESSIONS).filter(|m| *m != n).filter_map(|m| app.session_name(m)).collect()
+}
+
+/// The first agent session to ask for its name: it has none, its conversation has a question
+/// and an agent message, and it is due (NAMES-1, NAMES-10, NAMES-17). Its number, session ID,
+/// size and messages.
+fn to_name(app: &App) -> Option<(usize, String, usize, String)> {
+    let now = app.now.instant;
+    (0..SESSIONS).filter(|n| app.session_name(*n).is_none()).find_map(|n| {
+        let id = claude_session(app, n)?;
+        let t = app.threads.get(&session_key(n))?;
+        let items = t.items.get(t.name_from..)?;
+        let size = told(items, t.busy.is_some())?;
+        due(size, t.busy, app.link.asked(&id), now).then(|| (n, id, size, conversation(items)))
+    })
+}
+
+/// The answer for the name of agent session `n`: its first free word names the session, while
+/// its Claude session is still `id` and has no name yet (NAMES-2, NAMES-10, NAMES-17).
+fn named(app: &mut App, n: usize, id: String, answer: &str) {
+    if claude_session(app, n).as_ref() != Some(&id) || app.state.names.contains_key(&id) {
+        return;
+    }
+    if let Some(name) = pick(answer, &taken_names(app, n)) {
+        app.state.names.insert(id, name);
+        app.save_state();
+    }
 }
 
 #[cfg(test)]

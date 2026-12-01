@@ -8,7 +8,7 @@ impl App {
     pub(crate) fn click_task(&mut self, dy: usize, dx: usize) -> bool {
         let at = self.writer.view().scroll() + dy;
         if self.writer.mode() == Mode::Write {
-            return self.click_task_in_write(at, dx);
+            return click_task_in_write(self, at, dx);
         }
         let row = self.shown().text.get(at).cloned().unwrap_or_default();
         let under = row.chars().nth(crate::text::select::col_at(&row, dx));
@@ -24,27 +24,27 @@ impl App {
         self.write_doc(path, format!("{}\n", lines.join("\n").trim_end()));
         true
     }
+}
 
-    /// Write mode: the box is where the row of the task starts; on the cursor row the source shows,
-    /// and the box is the `[ ]` after the bullet.
-    fn click_task_in_write(&mut self, at: usize, dx: usize) -> bool {
-        let plan = self.written();
-        let spans = &plan.shown.spans;
-        let Some(k) = spans.iter().position(|s| s.row == at) else { return false };
-        let line = spans[k].chars.first().map_or(spans[k].end.0, |c| c.0.0);
-        let first = !spans[..k].iter().any(|s| s.chars.first().map_or(s.end.0, |c| c.0.0) == line);
-        let e = self.writer.editor();
-        let Some(text) = e.lines.get(line).filter(|l| first && task_box(l).is_some()) else { return false };
-        let indent = text.len() - text.trim_start().len();
-        let shown = indent.min(8);
-        let on_box = if line == e.row { (indent + 2..indent + 5).contains(&dx) } else { (shown..shown + 2).contains(&dx) };
-        if !on_box {
-            return false;
-        }
-        let e = self.writer.editor_mut();
-        e.lines[line] = toggle_task(&e.lines[line]).unwrap_or_default();
-        e.dirty = true;
-        self.writer.touch(self.now.instant);
-        true
+/// Write mode: the box is where the row of the task starts; on the cursor row the source shows,
+/// and the box is the `[ ]` after the bullet.
+fn click_task_in_write(app: &mut App, at: usize, dx: usize) -> bool {
+    let plan = app.written();
+    let spans = &plan.shown.spans;
+    let Some(k) = spans.iter().position(|s| s.row == at) else { return false };
+    let line = spans[k].chars.first().map_or(spans[k].end.0, |c| c.0.0);
+    let first = !spans[..k].iter().any(|s| s.chars.first().map_or(s.end.0, |c| c.0.0) == line);
+    let e = app.writer.editor();
+    let Some(text) = e.lines.get(line).filter(|l| first && task_box(l).is_some()) else { return false };
+    let indent = text.len() - text.trim_start().len();
+    let shown = indent.min(8);
+    let on_box = if line == e.row { (indent + 2..indent + 5).contains(&dx) } else { (shown..shown + 2).contains(&dx) };
+    if !on_box {
+        return false;
     }
+    let e = app.writer.editor_mut();
+    e.lines[line] = toggle_task(&e.lines[line]).unwrap_or_default();
+    e.dirty = true;
+    app.writer.touch(app.now.instant);
+    true
 }

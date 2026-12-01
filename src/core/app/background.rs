@@ -51,7 +51,7 @@ impl App {
         let mut found = Vec::new();
         for g in procs::groups(procs, me, &terminals) {
             let started = now.checked_sub(Duration::from_secs(g.secs)).unwrap_or(now);
-            let key = self.owner(g.under, started);
+            let key = owner(self, g.under, started);
             if self.threads.get(&key).and_then(|t| exec_step(t, started, true)).is_none() {
                 found.push(Bg { pgid: g.pgid, label: g.label, started, key, stopping: None });
             }
@@ -78,19 +78,19 @@ impl App {
         }
         goes
     }
+}
 
-    /// The thread of a process: the Claude Code session that it runs under, or the agent session
-    /// whose last command step started before it.
-    fn owner(&self, under: u32, started: Instant) -> String {
-        if let Some(n) = (0..SESSIONS).find(|n| self.cli.pid(*n) == Some(under)) {
-            return session_key(n);
-        }
-        (0..SESSIONS)
-            .map(session_key)
-            .filter_map(|k| self.threads.get(&k).and_then(|t| exec_step(t, started, false)).map(|s| (k, s)))
-            .max_by_key(|(_, s)| *s)
-            .map_or_else(|| self.key(), |(k, _)| k)
+/// The thread of a process: the Claude Code session that it runs under, or the agent session
+/// whose last command step started before it.
+fn owner(app: &App, under: u32, started: Instant) -> String {
+    if let Some(n) = (0..SESSIONS).find(|n| app.cli.pid(*n) == Some(under)) {
+        return session_key(n);
     }
+    (0..SESSIONS)
+        .map(session_key)
+        .filter_map(|k| app.threads.get(&k).and_then(|t| exec_step(t, started, false)).map(|s| (k, s)))
+        .max_by_key(|(_, s)| *s)
+        .map_or_else(|| app.key(), |(k, _)| k)
 }
 
 #[cfg(test)]
