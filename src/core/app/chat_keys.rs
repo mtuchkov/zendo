@@ -1,22 +1,23 @@
 //! Keys of the chat input.
 use super::*;
+use crate::keys::ChatAct;
 
 impl App {
-    pub(crate) fn key_panel(&mut self, k: KeyEvent, act: Option<&str>) {
-        if act != Some("back") && self.question_key(&k, act) {
+    pub(crate) fn key_panel(&mut self, k: KeyEvent, act: Option<ChatAct>) {
+        if act != Some(ChatAct::Back) && self.question_key(&k, act.map(ChatAct::name)) {
             return;
         }
         let key = self.key();
         let busy = self.threads.get(&key).is_some_and(|t| t.busy.is_some());
         match act {
-            Some("back") if busy => self.stop_answer(key),
-            Some("back") if self.writer.say().is_some() => {
+            Some(ChatAct::Back) if busy => self.stop_answer(key),
+            Some(ChatAct::Back) if self.writer.say().is_some() => {
                 self.writer.end_say();
                 self.composer_mut().input_mut().take();
                 self.composer_mut().drop_context();
                 self.focus = Focus::Note;
             }
-            Some("back") => {
+            Some(ChatAct::Back) => {
                 if self.composer_mut().input_mut().is_empty() {
                     self.threads.hide();
                     self.threads.unpin();
@@ -24,21 +25,21 @@ impl App {
                 }
                 self.focus = Focus::Note;
             }
-            Some("new_thread") => self.new_thread(key),
-            Some("handoff") => self.open_cli(),
-            Some("insert_output") => self.insert_output(),
-            Some("scroll_up") => self.threads.scroll_by(true, self.view_height() / 2),
-            Some("scroll_down") => self.threads.scroll_by(false, self.view_height() / 2),
+            Some(ChatAct::NewThread) => self.new_thread(key),
+            Some(ChatAct::Handoff) => self.open_cli(),
+            Some(ChatAct::InsertOutput) => self.insert_output(),
+            Some(ChatAct::ScrollUp) => self.threads.scroll_by(true, self.view_height() / 2),
+            Some(ChatAct::ScrollDown) => self.threads.scroll_by(false, self.view_height() / 2),
             // `\` and Enter is a new line in every terminal, as in Claude Code: a terminal without the
             // kitty keyboard protocol sends Shift-Enter as a plain Enter.
-            Some("send") if self.composer().ends_with_backslash() => {
+            Some(ChatAct::Send) if self.composer().ends_with_backslash() => {
                 self.composer_mut().input_mut().backspace();
                 self.composer_mut().input_mut().enter(true);
             }
             // In a code block, and after the fence that opens it, Enter is a new line (TEXT-10).
-            Some("send") if self.composer().in_code() => self.composer_mut().input_mut().enter(true),
-            Some("send" | "send_now") if self.cli.running(self.state.session.min(SESSIONS - 1)) => self.send_to_claude_code(),
-            Some("send" | "send_now") => {
+            Some(ChatAct::Send) if self.composer().in_code() => self.composer_mut().input_mut().enter(true),
+            Some(ChatAct::Send | ChatAct::SendNow) if self.cli.running(self.state.session.min(SESSIONS - 1)) => self.send_to_claude_code(),
+            Some(ChatAct::Send | ChatAct::SendNow) => {
                 self.remember_input();
                 self.send_input();
             }
@@ -86,20 +87,20 @@ impl App {
     }
 
     /// The edit actions of the chat input; the shared ones are in `text_edit.rs` (TEXT-4, TEXT-5).
-    fn input_action(&mut self, a: &str) {
+    fn input_action(&mut self, a: ChatAct) {
         let w = self.input_width().max(10);
         match a {
-            "newline" => self.composer_mut().input_mut().enter(true),
+            ChatAct::Newline => self.composer_mut().input_mut().enter(true),
             // The clear can be undone; the chips stay for their labels (UNDO-1).
-            "clear" => self.composer_mut().input_mut().clear_text(),
-            "paste" => {
+            ChatAct::Clear => self.composer_mut().input_mut().clear_text(),
+            ChatAct::Paste => {
                 self.held.hold(self.now.instant);
                 self.out.push(Cmd::ReadClipboard { into: PasteInto::Chat });
             }
-            "templates" => self.pick_template(),
-            "select_up" => self.composer_mut().input_mut().select_with(|e| e.vertical(-1, w)),
-            "select_down" => self.composer_mut().input_mut().select_with(|e| e.vertical(1, w)),
-            _ => drop(text_edit::rich_action(self.chat.composer_mut(self.state.session).input_mut(), a, &mut self.pointer)),
+            ChatAct::Templates => self.pick_template(),
+            ChatAct::SelectUp => self.composer_mut().input_mut().select_with(|e| e.vertical(-1, w)),
+            ChatAct::SelectDown => self.composer_mut().input_mut().select_with(|e| e.vertical(1, w)),
+            _ => drop(text_edit::rich_action(self.chat.composer_mut(self.state.session).input_mut(), a.name(), &mut self.pointer)),
         }
     }
 

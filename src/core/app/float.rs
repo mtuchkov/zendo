@@ -61,26 +61,28 @@ impl App {
     /// A key in the float: the keys of write mode; the keys that open a pane or move the focus do
     /// nothing (FLOAT-10).
     pub(crate) fn key_float(&mut self, k: KeyEvent) {
-        let global = self.keys.local(Pane::Global, &k);
-        if global == Some("help") {
+        use crate::keys::{GlobalAct, WriteAct};
+        let global = self.keys.local(Pane::Global, &k).and_then(GlobalAct::of);
+        if global == Some(GlobalAct::Help) {
             self.did(Pane::Global, "help");
             return self.open_help(Pane::Write);
         }
         if self.date_key(Pane::Write, &k) || self.selection_key(Pane::Write, &k) {
             return;
         }
-        let local = self.keys.local(Pane::Write, &k);
-        // The keys that do nothing in the float run no action (FLOAT-10).
-        self.did_some(Pane::Write, local.filter(|a| !matches!(*a, "chat" | "delta" | "toggle_tree" | "add_to_chat")));
+        let local = self.keys.local(Pane::Write, &k).and_then(WriteAct::of);
+        // The keys that open a pane or move the focus do nothing in the float (FLOAT-10).
+        let inert = |a: &WriteAct| matches!(a, WriteAct::Chat | WriteAct::Delta | WriteAct::ToggleTree | WriteAct::AddToChat);
+        self.did_some(Pane::Write, local.filter(|a| !inert(a)).map(WriteAct::name));
         match (local, global) {
-            (Some("done"), _) => self.close_float(),
-            (Some("chat" | "delta" | "toggle_tree" | "add_to_chat"), _) => {}
+            (Some(WriteAct::Done), _) => self.close_float(),
+            (Some(a), _) if inert(&a) => {}
             (Some(_), _) | (None, None) => self.key_write(k, local),
-            (None, Some("quit")) => {
+            (None, Some(GlobalAct::Quit)) => {
                 self.close_float();
-                self.global_key("quit", Pane::Write);
+                self.global_key(GlobalAct::Quit, Pane::Write);
             }
-            (None, Some(a @ ("wider" | "narrower"))) => {
+            (None, Some(a @ (GlobalAct::Wider | GlobalAct::Narrower))) => {
                 self.global_key(a, Pane::Write);
             }
             (None, Some(_)) => {}

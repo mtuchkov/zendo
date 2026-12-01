@@ -96,7 +96,7 @@ impl App {
             self.cli.view = Some(n);
             return;
         }
-        match self.keys.local(Pane::Global, &k) {
+        match self.keys.local(Pane::Global, &k).and_then(crate::keys::GlobalAct::of) {
             Some(a) if count::session_action(a) => drop(self.global_key(a, Pane::Chat)),
             _ => {
                 let app_cursor = self.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);

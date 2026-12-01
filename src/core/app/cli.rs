@@ -62,15 +62,23 @@ impl App {
             self.cli.view = None;
             return;
         }
-        let global = self.keys.local(Pane::Global, &k).filter(|a| *a != "terminal_run" && count::session_action(a));
-        self.did_some(Pane::Global, global);
-        if let Some(a @ ("next_session" | "prev_session")) = global {
-            return self.step_full_screen(a == "next_session");
+        use crate::keys::GlobalAct;
+        let global = self.keys.local(Pane::Global, &k).and_then(GlobalAct::of).filter(|a| *a != GlobalAct::TerminalRun && count::session_action(*a));
+        self.did_some(Pane::Global, global.map(GlobalAct::name));
+        if let Some(a @ (GlobalAct::NextSession | GlobalAct::PrevSession)) = global {
+            return self.step_full_screen(a == GlobalAct::NextSession);
         }
-        if global == Some("terminal") {
+        if global == Some(GlobalAct::Terminal) {
             return self.next_terminal();
         }
-        let session = global.and_then(|a| a.strip_prefix("session_")).and_then(|s| s.parse::<usize>().ok());
+        let session = match global {
+            Some(GlobalAct::Session0) => Some(0),
+            Some(GlobalAct::Session1) => Some(1),
+            Some(GlobalAct::Session2) => Some(2),
+            Some(GlobalAct::Session3) => Some(3),
+            Some(GlobalAct::Session4) => Some(4),
+            _ => None,
+        };
         if let Some(m) = session {
             self.cli.view = self.cli.running(m).then_some(m);
             return self.switch_session(m);

@@ -8,8 +8,9 @@ use crate::telemetry::Trigger;
 use std::collections::BTreeSet;
 
 /// The global actions that choose what the chat pane shows: an agent session or a terminal.
-pub(crate) fn session_action(act: &str) -> bool {
-    matches!(act, "next_session" | "prev_session" | "terminal" | "terminal_run") || act.starts_with("session_")
+pub(crate) fn session_action(act: crate::keys::GlobalAct) -> bool {
+    use crate::keys::GlobalAct::*;
+    matches!(act, NextSession | PrevSession | Terminal | TerminalRun | Session0 | Session1 | Session2 | Session3 | Session4)
 }
 
 impl App {

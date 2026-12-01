@@ -1,6 +1,7 @@
 //! The keys of the file tree that change only the files: the moves in the tree, its name filter,
 //! and the popup before a file action in a worktree view (FILES-37).
 use super::{Effect, Files};
+use crate::keys::TreeAct as TreeKey;
 use crate::app::TreeAct;
 use crate::docs::tree::Kind;
 use crate::text::field::{Field, Typed};
@@ -45,31 +46,31 @@ impl Files {
     }
 
     /// A key of the tree that only moves in it. False: the action is not one of them.
-    pub fn key_tree(&mut self, act: &str) -> bool {
+    pub fn key_tree(&mut self, act: TreeKey) -> bool {
         let rows = self.tree.rows();
         let sel = self.tree.sel;
         let row = rows.get(sel);
         let notes = self.tree.view == crate::docs::tree::View::Notes;
         match act {
-            "down" | "up" | "top" | "bottom" => self.move_in_tree(act, &rows),
+            TreeKey::Down | TreeKey::Up | TreeKey::Top | TreeKey::Bottom => self.move_in_tree(act, &rows),
             // FILES-77: the Notes view has no folders.
-            "unfold" | "fold" | "expand_all" | "collapse_all" if notes => {}
+            TreeKey::Unfold | TreeKey::Fold | TreeKey::ExpandAll | TreeKey::CollapseAll if notes => {}
             // Unfold or fold the folder: [+] / [-].
-            "unfold" | "fold" => {
-                let want_open = act == "unfold";
+            TreeKey::Unfold | TreeKey::Fold => {
+                let want_open = act == TreeKey::Unfold;
                 if let Some(r) = row.filter(|r| matches!(r.kind, Kind::Dir { open } if open != want_open)) {
                     self.tree.toggle(&r.rel);
                 }
             }
-            "expand_all" => self.tree.expand_all(),
-            "collapse_all" => self.tree.collapse_all(),
+            TreeKey::ExpandAll => self.tree.expand_all(),
+            TreeKey::CollapseAll => self.tree.collapse_all(),
             // Close the folder, or jump to the parent folder.
-            "close_folder" => match row {
+            TreeKey::CloseFolder => match row {
                 Some(r) if matches!(r.kind, Kind::Dir { open: true }) => self.tree.toggle(&r.rel),
                 Some(r) => self.tree.sel = rows[..sel].iter().rposition(|p| p.depth + 1 == r.depth).unwrap_or(sel),
                 None => {}
             },
-            "search" => {
+            TreeKey::Search => {
                 self.tree.find = Some(Field::default());
                 self.tree.sel = 0;
             }
@@ -79,7 +80,7 @@ impl Files {
     }
 
     /// `j`, `k`, `g`, `G`: the selection moves, over the heads of the Notes view.
-    fn move_in_tree(&mut self, act: &str, rows: &[crate::docs::tree::Row]) {
+    fn move_in_tree(&mut self, act: TreeKey, rows: &[crate::docs::tree::Row]) {
         let n = rows.len();
         if n == 0 {
             return;
@@ -87,9 +88,9 @@ impl Files {
         let ok = |i: &usize| rows[*i].kind != Kind::Head;
         let sel = self.tree.sel;
         let to = match act {
-            "down" => (sel + 1..n).find(ok),
-            "up" => (0..sel).rev().find(ok),
-            "top" => (0..n).find(ok),
+            TreeKey::Down => (sel + 1..n).find(ok),
+            TreeKey::Up => (0..sel).rev().find(ok),
+            TreeKey::Top => (0..n).find(ok),
             _ => (0..n).rev().find(ok),
         };
         self.tree.sel = to.unwrap_or(sel.min(n - 1));

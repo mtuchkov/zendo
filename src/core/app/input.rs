@@ -1,5 +1,6 @@
 //! Key input: the dispatch to the pane in focus.
 use super::*;
+use crate::keys::GlobalAct;
 
 impl App {
     pub fn switch_base(&mut self) {
@@ -65,7 +66,7 @@ impl App {
         use crate::keys::Pane;
         // The float and find open over every pane and view, also a session on the full screen
         // (FLOAT-14, FIND-15).
-        if let Some(act @ ("new_note" | "music" | "find")) = self.global_of(&k) {
+        if let Some(act @ (GlobalAct::NewNote | GlobalAct::Music | GlobalAct::Find)) = self.global_of(&k) {
             self.global_key(act, Pane::Global);
             return;
         }
@@ -109,19 +110,20 @@ impl App {
             return;
         }
         self.did_some(pane, local);
+        use crate::keys::{ChatAct, DeltaAct, ReadAct, TranscriptAct, TreeAct, WriteAct};
         match pane {
-            Pane::Chat => self.key_panel(k, local),
-            Pane::Transcript => self.key_transcript(local),
-            Pane::Delta => self.key_delta(local),
-            Pane::Tree => self.key_tree(local),
-            Pane::Write => self.key_write(k, local),
-            _ => self.key_read(local),
+            Pane::Chat => self.key_panel(k, local.and_then(ChatAct::of)),
+            Pane::Transcript => self.key_transcript(local.and_then(TranscriptAct::of)),
+            Pane::Delta => self.key_delta(local.and_then(DeltaAct::of)),
+            Pane::Tree => self.key_tree(local.and_then(TreeAct::of)),
+            Pane::Write => self.key_write(k, local.and_then(WriteAct::of)),
+            _ => self.key_read(local.and_then(ReadAct::of)),
         }
     }
 
     /// The global action of a key; not `find` for a `/` that types (FIND-22, FIND-23).
-    fn global_of(&self, k: &KeyEvent) -> Option<&'static str> {
-        self.keys.local(crate::keys::Pane::Global, k).filter(|a| *a != "find" || !self.slash_types(k))
+    fn global_of(&self, k: &KeyEvent) -> Option<GlobalAct> {
+        self.keys.local(crate::keys::Pane::Global, k).and_then(GlobalAct::of).filter(|a| *a != GlobalAct::Find || !self.slash_types(k))
     }
 
     /// A `/` without alt where the focus takes text: write mode, the chat input, a session or a
@@ -137,37 +139,41 @@ impl App {
 
     /// A key of no pane: quit, the tree, the text width, help, the next pane, the pane edges. True
     /// when it did something; then the action counts (USAGE-1).
-    pub(super) fn global_key(&mut self, act: &str, pane: crate::keys::Pane) -> bool {
+    pub(super) fn global_key(&mut self, act: GlobalAct, pane: crate::keys::Pane) -> bool {
         let ran = self.run_global(act, pane);
         if ran {
-            self.did(crate::keys::Pane::Global, act);
+            self.did(crate::keys::Pane::Global, act.name());
         }
         ran
     }
 
-    fn run_global(&mut self, act: &str, pane: crate::keys::Pane) -> bool {
+    fn run_global(&mut self, act: GlobalAct, pane: crate::keys::Pane) -> bool {
         match act {
-            "quit" => {
+            GlobalAct::Quit => {
                 if self.writer.mode() == Mode::Write {
                     self.save();
                 }
                 self.quit = true;
             }
-            "toggle_tree" => self.toggle_tree(),
-            "new_note" => self.open_float(),
-            "music" => self.toggle_music(),
-            "find" => self.open_find(),
-            "next_session" => self.step_in_chat(true),
-            "prev_session" => self.step_in_chat(false),
-            "terminal" => self.terminal_key(false),
-            "terminal_run" => self.terminal_key(true),
-            s if s.starts_with("session_") => self.switch_session(s[8..].parse::<usize>().unwrap_or(0)),
-            "wider" => self.change_width(4),
-            "narrower" => self.change_width(-4),
-            "help" => self.open_help(pane),
-            "next_pane" => self.tab(pane),
-            e @ ("edge_left" | "edge_right") if matches!(self.focus, Focus::Tree | Focus::Claude | Focus::Delta) => {
-                let left = e == "edge_left";
+            GlobalAct::ToggleTree => self.toggle_tree(),
+            GlobalAct::NewNote => self.open_float(),
+            GlobalAct::Music => self.toggle_music(),
+            GlobalAct::Find => self.open_find(),
+            GlobalAct::NextSession => self.step_in_chat(true),
+            GlobalAct::PrevSession => self.step_in_chat(false),
+            GlobalAct::Terminal => self.terminal_key(false),
+            GlobalAct::TerminalRun => self.terminal_key(true),
+            GlobalAct::Session0 => self.switch_session(0),
+            GlobalAct::Session1 => self.switch_session(1),
+            GlobalAct::Session2 => self.switch_session(2),
+            GlobalAct::Session3 => self.switch_session(3),
+            GlobalAct::Session4 => self.switch_session(4),
+            GlobalAct::Wider => self.change_width(4),
+            GlobalAct::Narrower => self.change_width(-4),
+            GlobalAct::Help => self.open_help(pane),
+            GlobalAct::NextPane => self.tab(pane),
+            e @ (GlobalAct::EdgeLeft | GlobalAct::EdgeRight) if matches!(self.focus, Focus::Tree | Focus::Claude | Focus::Delta) => {
+                let left = e == GlobalAct::EdgeLeft;
                 // The edge between this pane and the note moves; the tree's edge is on its right.
                 let wider = if self.focus == Focus::Tree { !left } else { left };
                 self.resize(self.focus, if wider { 4 } else { -4 });
@@ -236,8 +242,8 @@ fn key_overlay(app: &mut App, top: Overlay, k: KeyEvent) {
 /// find panel; the other keys are theirs.
 fn key_question(app: &mut App, top: Overlay, k: KeyEvent) {
     use crate::keys::Pane;
-    let opens = |act: &str| matches!(act, "new_note" | "music") || act == "find" && !app.overlays.has(Overlay::Find);
-    if let Some(act) = app.global_of(&k).filter(|act| opens(act)) {
+    let opens = |act: GlobalAct| matches!(act, GlobalAct::NewNote | GlobalAct::Music) || act == GlobalAct::Find && !app.overlays.has(Overlay::Find);
+    if let Some(act) = app.global_of(&k).filter(|act| opens(*act)) {
         app.global_key(act, Pane::Global);
         return;
     }

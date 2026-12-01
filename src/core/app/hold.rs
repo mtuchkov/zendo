@@ -41,8 +41,8 @@ impl App {
             self.hold = None;
             return;
         }
-        let global = self.keys.local(Pane::Global, &k);
-        if global.is_some_and(|a| a != "terminal_run" && count::session_action(a)) {
+        let global = self.keys.local(Pane::Global, &k).and_then(crate::keys::GlobalAct::of);
+        if global.is_some_and(|a| a != crate::keys::GlobalAct::TerminalRun && count::session_action(a)) {
             self.hold = None;
             self.on_key(k);
         }

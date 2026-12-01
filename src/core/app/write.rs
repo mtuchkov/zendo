@@ -1,8 +1,9 @@
 //! Write mode keys.
 use super::*;
+use crate::keys::WriteAct;
 
 impl App {
-    pub(crate) fn key_write(&mut self, k: KeyEvent, act: Option<&str>) {
+    pub(crate) fn key_write(&mut self, k: KeyEvent, act: Option<WriteAct>) {
         let edited = match act {
             Some(a) => match self.write_action(a) {
                 Some(edited) => edited,
@@ -16,47 +17,47 @@ impl App {
     }
 
     /// An action of the keymap. `Some(edited)`, or `None` when the action needs no more work.
-    fn write_action(&mut self, a: &str) -> Option<bool> {
+    fn write_action(&mut self, a: WriteAct) -> Option<bool> {
         match a {
-            "done" => self.finish_write(),
-            "delta" => {
+            WriteAct::Done => self.finish_write(),
+            WriteAct::Delta => {
                 self.toggle_delta();
                 self.focus = Focus::Note;
                 self.make_room_for_delta();
             }
-            "toggle_tree" => self.toggle_tree(),
-            "say" => self.start_say(),
-            "review" => self.review_key(),
-            "chat" => {
+            WriteAct::ToggleTree => self.toggle_tree(),
+            WriteAct::Say => self.start_say(),
+            WriteAct::Review => self.review_key(),
+            WriteAct::Chat => {
                 self.save();
                 self.toggle_chat();
             }
-            "add_to_chat" => self.add_line_to_chat(),
+            WriteAct::AddToChat => self.add_line_to_chat(),
             _ => return self.write_edit(a),
         }
         None
     }
 
     /// The actions that change the text, then the moves.
-    fn write_edit(&mut self, a: &str) -> Option<bool> {
+    fn write_edit(&mut self, a: WriteAct) -> Option<bool> {
         match a {
-            "paste" => {
+            WriteAct::Paste => {
                 // The text goes into the editor when the runtime has read the clipboard.
                 self.held.hold(self.now.instant);
                 self.out.push(Cmd::ReadClipboard { into: PasteInto::Editor });
                 return None;
             }
-            "indent" => self.writer.editor_mut().type_str("  "),
-            "undo" => return self.write_undo(),
-            "redo" => return self.write_redo(),
-            "select_up" | "select_down" => {
+            WriteAct::Indent => self.writer.editor_mut().type_str("  "),
+            WriteAct::Undo => return self.write_undo(),
+            WriteAct::Redo => return self.write_redo(),
+            WriteAct::SelectUp | WriteAct::SelectDown => {
                 let e = self.writer.editor();
                 let anchor = e.anchor.unwrap_or((e.row, e.col));
-                self.write_vertical(if a == "select_up" { -1 } else { 1 });
+                self.write_vertical(if a == WriteAct::SelectUp { -1 } else { 1 });
                 self.writer.editor_mut().anchor = Some(anchor);
                 return Some(false);
             }
-            _ => return text_edit::rich_action(self.writer.editor_mut(), a, &mut self.pointer),
+            _ => return text_edit::rich_action(self.writer.editor_mut(), a.name(), &mut self.pointer),
         }
         Some(true)
     }

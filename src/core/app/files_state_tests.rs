@@ -191,10 +191,10 @@ fn the_tree_moves_and_filters_without_the_app() {
     let (root, mut f) = repo("tree");
     select(&mut f, &root, "docs/a.md");
     let at = f.tree().sel;
-    assert!(f.key_tree("down") && f.tree().sel == at + 1);
-    assert!(f.key_tree("up") && f.key_tree("top") && f.tree().sel == 0);
-    assert!(!f.key_tree("delete") && !f.key_tree("open"), "the app does these");
-    assert!(f.key_tree("search") && f.tree().find.as_deref() == Some(""));
+    assert!(f.key_tree(crate::keys::TreeAct::of("down").unwrap()) && f.tree().sel == at + 1);
+    assert!(f.key_tree(crate::keys::TreeAct::of("up").unwrap()) && f.key_tree(crate::keys::TreeAct::of("top").unwrap()) && f.tree().sel == 0);
+    assert!(!f.key_tree(crate::keys::TreeAct::of("delete").unwrap()) && !f.key_tree(crate::keys::TreeAct::of("open").unwrap()), "the app does these");
+    assert!(f.key_tree(crate::keys::TreeAct::of("search").unwrap()) && f.tree().find.as_deref() == Some(""));
     "b.md".chars().for_each(|c| assert!(matches!(f.key_filter(key(KeyCode::Char(c)), action_of(Pane::List, key(KeyCode::Char(c)))), FilterKey::Done)));
     assert_eq!(f.tree().find.as_deref(), Some("b.md"));
     assert!(matches!(f.key_filter(key(KeyCode::Enter), action_of(Pane::List, key(KeyCode::Enter))), FilterKey::Open(rel) if rel == Path::new("docs/b.md")));

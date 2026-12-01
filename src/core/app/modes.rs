@@ -1,5 +1,6 @@
 //! The modes of the screen; the delta, the notes list, search and the theme picker.
 use super::*;
+use crate::keys::DeltaAct;
 
 /// What the screen shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -11,27 +12,27 @@ pub enum Mode {
 }
 
 impl App {
-    pub(crate) fn key_delta(&mut self, act: Option<&str>) {
+    pub(crate) fn key_delta(&mut self, act: Option<DeltaAct>) {
         let page = self.view_height().saturating_sub(3).max(1);
         match act {
-            Some("close") => {
+            Some(DeltaAct::Close) => {
                 self.work.close_delta();
                 self.focus = Focus::Note;
             }
-            Some("base") => self.switch_base(),
-            Some("ask") => self.ask_about_delta(),
-            Some("recap") => self.recap_now(),
-            Some("layout") => self.toggle_layout(),
-            Some("write") if self.writer.mode() == Mode::Read => self.start_write(false),
-            Some("down") => self.work.scroll_delta(false, 1),
-            Some("up") => self.work.scroll_delta(true, 1),
-            Some("page_down") => self.work.scroll_delta(false, page),
-            Some("page_up") => self.work.scroll_delta(true, page),
-            Some("top") => self.work.delta_top(),
-            Some("bottom") => self.work.delta_bottom(),
+            Some(DeltaAct::Base) => self.switch_base(),
+            Some(DeltaAct::Ask) => self.ask_about_delta(),
+            Some(DeltaAct::Recap) => self.recap_now(),
+            Some(DeltaAct::Layout) => self.toggle_layout(),
+            Some(DeltaAct::Write) if self.writer.mode() == Mode::Read => self.start_write(false),
+            Some(DeltaAct::Down) => self.work.scroll_delta(false, 1),
+            Some(DeltaAct::Up) => self.work.scroll_delta(true, 1),
+            Some(DeltaAct::PageDown) => self.work.scroll_delta(false, page),
+            Some(DeltaAct::PageUp) => self.work.scroll_delta(true, page),
+            Some(DeltaAct::Top) => self.work.delta_top(),
+            Some(DeltaAct::Bottom) => self.work.delta_bottom(),
             _ => return,
         }
-        if matches!(act, Some("down" | "up" | "page_down" | "page_up")) {
+        if matches!(act, Some(DeltaAct::Down | DeltaAct::Up | DeltaAct::PageDown | DeltaAct::PageUp)) {
             self.interact(1);
         }
     }

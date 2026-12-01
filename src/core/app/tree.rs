@@ -1,5 +1,6 @@
 //! The file tree: views, the structure, opening files, the name filter.
 use super::*;
+use crate::keys::TreeAct as TreeKey;
 
 impl App {
     pub fn toggle_tree(&mut self) {
@@ -70,26 +71,26 @@ impl App {
         }
     }
 
-    pub(crate) fn key_tree(&mut self, act: Option<&str>) {
-        let Some(act) = act.filter(|a| !self.files.key_tree(a)) else { return };
+    pub(crate) fn key_tree(&mut self, act: Option<TreeKey>) {
+        let Some(act) = act.filter(|a| !self.files.key_tree(*a)) else { return };
         let file = |a: &Self, what| TreeAct::File(a.files.tree_file(), what);
         match act {
-            "close" => self.toggle_tree(),
-            "open" => self.tree_activate(true),
-            "preview" => self.tree_activate(false),
-            "view" => self.toggle_tree_filter(),
-            "notes" => self.open_notes(),
-            "delete" => self.tree_act(file(self, 'd')),
-            "rename" => self.tree_act(file(self, 'r')),
-            "move" => self.tree_act(file(self, 'm')),
-            "new_file" => self.tree_act(TreeAct::New { folder: false }),
-            "new_folder" => self.tree_act(TreeAct::New { folder: true }),
-            "add_to_chat" => self.attach_tree_file(),
+            TreeKey::Close => self.toggle_tree(),
+            TreeKey::Open => self.tree_activate(true),
+            TreeKey::Preview => self.tree_activate(false),
+            TreeKey::View => self.toggle_tree_filter(),
+            TreeKey::Notes => self.open_notes(),
+            TreeKey::Delete => self.tree_act(file(self, 'd')),
+            TreeKey::Rename => self.tree_act(file(self, 'r')),
+            TreeKey::Move => self.tree_act(file(self, 'm')),
+            TreeKey::NewFile => self.tree_act(TreeAct::New { folder: false }),
+            TreeKey::NewFolder => self.tree_act(TreeAct::New { folder: true }),
+            TreeKey::AddToChat => self.attach_tree_file(),
             // FILES-69: `n` writes a new note in the Notes view.
-            "new_note" if self.files.tree().view == crate::docs::tree::View::Notes => self.open_float(),
-            "layout" => self.toggle_layout(),
-            "delta" => self.toggle_delta(),
-            "chat" => self.toggle_chat(),
+            TreeKey::NewNote if self.files.tree().view == crate::docs::tree::View::Notes => self.open_float(),
+            TreeKey::Layout => self.toggle_layout(),
+            TreeKey::Delta => self.toggle_delta(),
+            TreeKey::Chat => self.toggle_chat(),
             _ => {}
         }
     }
