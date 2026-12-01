@@ -35,42 +35,7 @@ impl Block {
     }
 }
 
-/// `[` and `]` outside strings and comments: the depth that `line` adds to an array.
-fn brackets(line: &str) -> i32 {
-    let (mut quote, mut depth) = (None, 0);
-    for c in line.chars() {
-        match (quote, c) {
-            (Some(q), c) if c == q => quote = None,
-            (Some(_), _) => {}
-            (None, '"' | '\'') => quote = Some(c),
-            (None, '#') => break,
-            (None, '[') => depth += 1,
-            (None, ']') => depth -= 1,
-            _ => {}
-        }
-    }
-    depth
-}
-
-/// A whole header on its own line, as `[notes]`: no `=` and no `,` before its end.
-fn whole_header(t: &str) -> bool {
-    let t = t.split(" #").next().unwrap_or(t).trim_end();
-    t.starts_with('[') && t.ends_with(']') && !t.contains(['=', ','])
-}
-
-/// Which lines are table headers: a `[` first on its line, outside an array over several lines and
-/// a string over several lines. A whole header ends an array that a typo left open.
-pub(super) fn headers(lines: &[&str]) -> Vec<bool> {
-    let (mut depth, mut long) = (0, false);
-    let mut header = |line: &&str| {
-        let t = line.trim_start();
-        long ^= line.matches("\"\"\"").count() % 2 == 1 || line.matches("'''").count() % 2 == 1;
-        let is = !long && t.starts_with('[') && (depth == 0 || whole_header(t));
-        depth = if is { 0 } else if long { depth } else { (depth + brackets(line)).max(0) };
-        is
-    };
-    lines.iter().map(&mut header).collect()
-}
+pub(super) use super::scan::headers;
 
 /// The name of a header line: `keys.read` for `[keys.read]`, `name_models` for `[name_models`.
 fn header_name(line: &str) -> String {
