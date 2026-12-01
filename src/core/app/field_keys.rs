@@ -77,7 +77,7 @@ pub(crate) fn clipboard(app: &mut App, into: PasteInto, image: Option<PathBuf>, 
         (PasteInto::Field, _, Some(text)) => drop(paste_into_field(app, &text)),
         (_, _, None) => app.flash("the clipboard is empty, or zendo cannot read it here"),
     }
-    app.commit_edits();
+    crate::app::undo::commit_edits(app);
     if app.held.answered() {
         crate::app::held::play_held(app);
     }

@@ -9,90 +9,88 @@ use super::*;
 /// The question before the undo of an external change (UNDO-12).
 pub const EXTERNAL_QUESTION: &str = "The next undo takes back a change of the file from outside zendo: the agent, git or another editor. Undo it? n keeps it and undoes your change before it; esc does nothing.";
 
-impl App {
-    pub(crate) fn on_key(&mut self, k: KeyEvent) {
-        // A key right after the question of the quit (BG-4): `ok` stops them, `esc` leaves them.
-        let (ok, esc) = (self.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Ok), k.code == KeyCode::Esc);
-        if crate::app::background::background_msg(self, crate::core::background::Msg::Answer { ok, esc, at: self.now.instant }) {
-            return;
-        }
-        crate::app::input::key_in(self, k);
-        self.commit_edits();
+pub(crate) fn on_key(app: &mut App, k: KeyEvent) {
+    // A key right after the question of the quit (BG-4): `ok` stops them, `esc` leaves them.
+    let (ok, esc) = (app.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Ok), k.code == KeyCode::Esc);
+    if crate::app::background::background_msg(app, crate::core::background::Msg::Answer { ok, esc, at: app.now.instant }) {
+        return;
     }
+    crate::app::input::key_in(app, k);
+    commit_edits(app);
+}
 
-    pub(crate) fn on_paste(&mut self, s: String) {
-        self.paste_in(s);
-        self.commit_edits();
-    }
+pub(crate) fn on_paste(app: &mut App, s: String) {
+    app.paste_in(s);
+    commit_edits(app);
+}
 
-    pub(crate) fn on_mouse(&mut self, p: Pointed) {
-        crate::app::mouse::mouse_in(self, p);
-        self.commit_edits();
-    }
+pub(crate) fn on_mouse(app: &mut App, p: Pointed) {
+    crate::app::mouse::mouse_in(app, p);
+    commit_edits(app);
+}
 
-    /// The chat input records what changed (UNDO-2). The text fields record their changes by
-    /// themselves; a document records at each save (UNDO-16).
-    pub(crate) fn commit_edits(&mut self) {
-        super::chat::input(self, crate::app::ComposerMsg::Commit);
-    }
+/// The chat input records what changed (UNDO-2). The text fields record their changes by
+/// themselves; a document records at each save (UNDO-16).
+pub(crate) fn commit_edits(app: &mut App) {
+    super::chat::input(app, crate::app::ComposerMsg::Commit);
+}
 
-    /// `undo` in write mode: the save comes first, so the loglet has the text of the user, and
-    /// the file gets the text after the undo. Before a change of another writer, the question
-    /// opens and nothing changes yet (UNDO-12, UNDO-16). `None`: the work is done.
-    pub(super) fn write_undo(&mut self) -> Option<bool> {
-        self.save();
-        when_written(self, AfterWrite::Undo);
-        None
-    }
+/// `undo` in write mode: the save comes first, so the loglet has the text of the user, and
+/// the file gets the text after the undo. Before a change of another writer, the question
+/// opens and nothing changes yet (UNDO-12, UNDO-16). `None`: the work is done.
+pub(super) fn write_undo(app: &mut App) -> Option<bool> {
+    app.save();
+    when_written(app, AfterWrite::Undo);
+    None
+}
 
-    pub(crate) fn after_write(&mut self, step: AfterWrite) {
-        match step {
-            AfterWrite::Undo if self.docs.writer.editor().external_next() => crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(true))),
-            AfterWrite::Undo => undone(self, "undo"),
-            AfterWrite::Redo => undone(self, "redo"),
-        }
+pub(crate) fn after_write(app: &mut App, step: AfterWrite) {
+    match step {
+        AfterWrite::Undo if app.docs.writer.editor().external_next() => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(true))),
+        AfterWrite::Undo => undone(app, "undo"),
+        AfterWrite::Redo => undone(app, "redo"),
     }
+}
 
-    /// `redo` in write mode: the save comes first, so a new change trims the tail (UNDO-3).
-    pub(super) fn write_redo(&mut self) -> Option<bool> {
-        self.save();
-        when_written(self, AfterWrite::Redo);
-        None
-    }
+/// `redo` in write mode: the save comes first, so a new change trims the tail (UNDO-3).
+pub(super) fn write_redo(app: &mut App) -> Option<bool> {
+    app.save();
+    when_written(app, AfterWrite::Redo);
+    None
+}
 
-    /// A key while the question is open: `y` undoes the external change, `n` keeps it and undoes
-    /// the change of the user before it, `esc` and every other key do nothing (UNDO-12, UNDO-14).
-    pub(super) fn key_external_question(&mut self, k: KeyEvent) {
-        use crate::keys::QuestionAct;
-        let answer = match self.keys.get::<QuestionAct>(&k) {
-            Some(QuestionAct::Yes) => Some(true),
-            Some(QuestionAct::No) => Some(false),
-            _ => None,
-        };
-        answer_external(self, answer);
-    }
+/// A key while the question is open: `y` undoes the external change, `n` keeps it and undoes
+/// the change of the user before it, `esc` and every other key do nothing (UNDO-12, UNDO-14).
+pub(super) fn key_external_question(app: &mut App, k: KeyEvent) {
+    use crate::keys::QuestionAct;
+    let answer = match app.keys.get::<QuestionAct>(&k) {
+        Some(QuestionAct::Yes) => Some(true),
+        Some(QuestionAct::No) => Some(false),
+        _ => None,
+    };
+    answer_external(app, answer);
+}
 
-    /// A click while the question is open: on one of its answers.
-    pub(super) fn click_external_question(&mut self, p: &Pointed) {
-        if let Some(undo_it) = p.find(|t| if let Target::ExternalAnswer(yes) = t { Some(*yes) } else { None }) {
-            answer_external(self, Some(undo_it));
-        }
+/// A click while the question is open: on one of its answers.
+pub(super) fn click_external_question(app: &mut App, p: &Pointed) {
+    if let Some(undo_it) = p.find(|t| if let Target::ExternalAnswer(yes) = t { Some(*yes) } else { None }) {
+        answer_external(app, Some(undo_it));
     }
+}
 
-    /// Write mode on a document: its stored loglet goes on. A change of the file since the last
-    /// save is one external operation (UNDO-4, UNDO-6, UNDO-15).
-    pub(crate) fn resume_log(&mut self) {
-        let Some(path) = self.docs.writer.path().cloned() else { return };
-        let Some(d) = self.docs.logs.get(&self.rel(&path)) else { return };
-        let (log, text) = (d.log.clone(), d.text.clone());
-        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Resume { log, text }));
-    }
+/// Write mode on a document: its stored loglet goes on. A change of the file since the last
+/// save is one external operation (UNDO-4, UNDO-6, UNDO-15).
+pub(crate) fn resume_log(app: &mut App) {
+    let Some(path) = app.docs.writer.path().cloned() else { return };
+    let Some(d) = app.docs.logs.get(&app.rel(&path)) else { return };
+    let (log, text) = (d.log.clone(), d.text.clone());
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Resume { log, text }));
+}
 
-    /// The document is on disk in `path`: its loglet goes to `.zendo/db.log.json` (UNDO-4).
-    pub(crate) fn keep_log(&mut self, path: &Path) {
-        let rel = self.rel(path);
-        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::KeepLog { rel, at: self.now.local });
-    }
+/// The document is on disk in `path`: its loglet goes to `.zendo/db.log.json` (UNDO-4).
+pub(crate) fn keep_log(app: &mut App, path: &Path) {
+    let rel = app.rel(path);
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::KeepLog { rel, at: app.now.local });
 }
 
 /// `step` goes on when the save before it is on disk: the save can meet a change of another
@@ -100,7 +98,7 @@ impl App {
 fn when_written(app: &mut App, step: AfterWrite) {
     let waits = app.docs.writer.path().cloned().is_some_and(|path| super::docs_calls::writes(app, crate::app::WritesMsg::Then { path, step }).iter().any(|o| matches!(o, crate::app::WritesOut::Waits)));
     if !waits {
-        app.after_write(step);
+        after_write(app, step);
     }
 }
 
@@ -119,7 +117,7 @@ fn answer_external(app: &mut App, undo_it: Option<bool>) {
         Some(true) => undone(app, "undo"),
         Some(false) => {
             crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::KeepExternal));
-            app.write_undo();
+            write_undo(app);
         }
         None => {}
     }

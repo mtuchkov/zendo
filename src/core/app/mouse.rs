@@ -40,7 +40,7 @@ pub(super) fn mouse_in(app: &mut App, p: Pointed) {
                             crate::app::music::music_msg(app, crate::core::music::Msg::Answer(keep));
                         }
                     }
-                    _ => app.click_external_question(&p),
+                    _ => crate::app::undo::click_external_question(app, &p),
                 };
             }
         }

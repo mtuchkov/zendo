@@ -65,8 +65,8 @@ fn write_edit(app: &mut App, a: WriteAct) -> Option<bool> {
             return None;
         }
         WriteAct::Indent => Edit::Indent,
-        WriteAct::Undo => return app.write_undo(),
-        WriteAct::Redo => return app.write_redo(),
+        WriteAct::Undo => return crate::app::undo::write_undo(app),
+        WriteAct::Redo => return crate::app::undo::write_redo(app),
         WriteAct::SelectUp | WriteAct::SelectDown => {
             let e = app.docs.writer.editor();
             let anchor = e.anchor.unwrap_or((e.row, e.col));

@@ -32,7 +32,7 @@ pub(crate) fn key_hold(app: &mut App, k: KeyEvent) {
     let global = app.keys.get::<crate::keys::GlobalAct>(&k);
     if global.is_some_and(|a| a != crate::keys::GlobalAct::TerminalRun && count::session_action(a)) {
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Hold(HoldMsg::Leave));
-        app.on_key(k);
+        crate::app::undo::on_key(app, k);
     }
 }
 

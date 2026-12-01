@@ -63,9 +63,9 @@ fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
     }
     match msg {
         Msg::Drawn => crate::app::count::drawn(app),
-        Msg::Key(key) => app.on_key(key),
-        Msg::Paste(text) => app.on_paste(text),
-        Msg::Pointer(pointed) => app.on_mouse(pointed),
+        Msg::Key(key) => crate::app::undo::on_key(app, key),
+        Msg::Paste(text) => crate::app::undo::on_paste(app, text),
+        Msg::Pointer(pointed) => crate::app::undo::on_mouse(app, pointed),
         Msg::Focus(focused) => crate::app::attention::on_focus(app, focused),
         Msg::Resize { width, height } => (app.screen, app.sized) = (ratatui::layout::Size::new(width, height), true),
         Msg::Agent(event) => crate::app::events::on_agent(app, event),
@@ -76,7 +76,7 @@ fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::ScreenText { text, chat } => app.selected(text, chat, false),
         Msg::Dropped { text, files } => {
             app.pasted_into_chat(&text, files);
-            app.commit_edits();
+            crate::app::undo::commit_edits(app);
             if app.held.answered() {
                 crate::app::held::play_held(app);
             }

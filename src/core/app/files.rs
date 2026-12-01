@@ -49,7 +49,7 @@ impl App {
             let body = n.body.clone();
             let path = n.path.clone();
             crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: body.trim_end_matches('\n').to_string(), path }));
-            self.resume_log();
+            crate::app::undo::resume_log(self);
             crate::app::cursor_map::cursor_to_editor(self);
             crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::KeepScreenRow));
         } else {
@@ -85,7 +85,7 @@ impl App {
         // The model takes the text as saved now: the loglet of the document has it as the text
         // on disk (UNDO-16), and a write that fails comes back as a message.
         crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Flush(text.trim_end().to_string())));
-        self.keep_log(&path);
+        crate::app::undo::keep_log(self, &path);
         crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: path.clone(), at: self.now.local }));
         self.write_doc(path.clone(), body.clone());
         // A new note does not take a file that is there (NOTE-35).
@@ -121,7 +121,7 @@ impl App {
                 let steps = writes(self, crate::app::WritesMsg::Written { path, disk });
                 for out in steps {
                     if let crate::app::WritesOut::Go(steps) = out {
-                        steps.into_iter().for_each(|step| self.after_write(step));
+                        steps.into_iter().for_each(|step| crate::app::undo::after_write(self, step));
                     }
                 }
             }
