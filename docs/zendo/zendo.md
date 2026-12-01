@@ -24,6 +24,7 @@ children:
   - "envrc.md"
   - "agent-profiles.md"
   - "profile-files.md"
+  - "profile-errors.md"
   - "trust.md"
   - "trust-records.md"
   - "questions.md"

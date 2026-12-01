@@ -36,6 +36,7 @@ part of zendo.
 | [The `.envrc` file](envrc.md)                | The lines of `.envrc` that zendo takes, without a run           |
 | [Agent profiles](agent-profiles.md)          | `--profile`, `[profile_dirs]`, the profile of a thread         |
 | [The file of a profile](profile-files.md) | `~/.zendo/profiles/<name>.toml` over the config; strict and other settings |
+| [Errors of the settings of a profile](profile-errors.md) | Which settings fall back on an error, which are strict, the red message and doctor |
 | [Trusted folders](trust.md)                  | The question before zendo uses a repository, `trusted_dirs`     |
 | [Records of the trust](trust-records.md)     | Whose trust a record is, and what zendo says when it finds one  |
 | [Questions of the agent](questions.md)       | Which tool calls zendo allows, the quick action in the chat, a command in a terminal |
