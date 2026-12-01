@@ -19,7 +19,7 @@ impl App {
     /// Show terminal `i` in the chat pane; start its shell first if it does not run (TERM-12,
     /// TERM-37, TERM-42). Offline there is no chat pane: the terminal takes the full screen.
     pub(crate) fn open_terminal(&mut self, i: usize) {
-        self.agent.cli.open_shell(i, &self.cfg.root);
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::OpenShell { i, root: self.cfg.root.clone() }));
         self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
         if self.cfg.offline {
             self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(shell(i)))));
@@ -36,7 +36,7 @@ impl App {
         self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
         self.focus = Focus::Claude;
         self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(Some(shell(i)))));
-        self.agent.cli.touch(shell(i));
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Touch(shell(i))));
     }
 
     /// `alt-o` in the input of a chat: the result of the terminal viewed last goes into the input;
@@ -77,7 +77,7 @@ impl App {
             Some(a) if count::session_action(a) => drop(self.global_key(a, Pane::Chat)),
             _ => {
                 let app_cursor = self.agent.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
-                self.agent.cli.write(n, &crate::session::keys::encode(&k, app_cursor));
+                self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: crate::session::keys::encode(&k, app_cursor) }));
             }
         }
     }

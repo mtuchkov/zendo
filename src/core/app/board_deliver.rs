@@ -53,7 +53,7 @@ impl App {
 
 /// The messages go to Claude Code, which queues them while it works (BOARD-8).
 fn board_send_cli(app: &mut App, r: usize, shown: &str, text: &str) {
-    app.agent.cli.paste(r, text, true, true);
+    app.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Paste { n: r, text: text.to_string(), soft: true, submit: true }));
     let (sent, shown) = (crate::session::plain(text), shown.to_string());
     app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key: session_key(r), sent, shown, info: false, now: app.now.instant }));
 }

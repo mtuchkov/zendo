@@ -142,10 +142,10 @@ fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
             app.background_msg(crate::core::background::Msg::Refused { pgid, label });
         }
         Msg::Terms(news) => {
-            app.agent.cli.news(*news);
+            app.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::News(news)));
             app.cli_tick();
         }
-        Msg::Screens(snaps) => app.agent.cli.screens(snaps),
+        Msg::Screens(snaps) => app.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Screens(snaps))),
         Msg::TermFailed { n, error } => app.term_failed(n, &error),
         Msg::ApiFound { names, hints } => app.api_found(names, hints),
         Msg::ApiChecked(api) => app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Api(api))),

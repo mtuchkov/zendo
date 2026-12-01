@@ -1129,3 +1129,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   for the unit tests). A transcript key asks the group with `agent.update` to see `Unused`.
   `fit` still calls `view_rows` and `fit` of the view: they are the correction of the model before
   the draw (LAYOUT-3), not a change by an event. Test `the_view_changes_by_its_messages`.
+- 2026-12-02 S10 the terminals and their programs: `src/core/terms_io.rs` (`update(&mut
+  Terminals, Msg)`: `Open`, `OpenShell`, `Failed`, `Touch`, `Write`, `Paste`, `Scroll`,
+  `Resize`, `ResizePane`, `Pressed`, `News`, `Screens`, `Tick`, `Finished`, `QuitDecided`,
+  `QuitAsked`, `StopAll`; `Out { Ended, Finished, Message }`) through `agent::Msg::TermIo`. The
+  group puts the messages of Claude Code into the threads and, for a session that ended, forgets
+  it at the agent and drops its thread; the root opens the session again, flashes, keeps a new
+  Claude session and rings for a turn that ended (`cli::io_said`). `born_at` and the env stay in
+  the constructor. Test `the_terminals_change_by_their_messages`.

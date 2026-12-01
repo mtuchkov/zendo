@@ -38,6 +38,7 @@ pub enum Msg {
     Names(crate::core::names::Msg),
     Titles(crate::core::titles::Msg),
     View(crate::app::ViewMsg),
+    TermIo(crate::core::terms_io::Msg),
 }
 
 /// What the agent group tells the root.
@@ -58,6 +59,7 @@ pub enum Out {
     Names(crate::core::names::Out),
     Titles(crate::core::titles::Out),
     View(crate::app::ViewOut),
+    TermIo(crate::core::terms_io::Out),
 }
 
 impl Agent {
@@ -83,6 +85,29 @@ impl Agent {
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => out.extend(self.view.update(msg).into_iter().map(Out::View)),
+            Msg::TermIo(msg) => crate::core::terms_io::update(&mut self.cli, msg).into_iter().for_each(|o| self.io_said(o, now, out)),
+        }
+    }
+
+    /// What the terminals tell: the messages of Claude Code go into the threads; a session that
+    /// ended leaves the agent and its thread goes (CLIMSG-1, SESSIONS-12). The root gets the new
+    /// sessions, the ends and the turns that ended.
+    fn io_said(&mut self, o: crate::core::terms_io::Out, now: std::time::Instant, out: &mut Vec<Out>) {
+        use crate::core::terms_io::Out as Io;
+        use crate::session::Message;
+        match o {
+            Io::Message(n, message) if !matches!(message, Message::Session { .. }) => {
+                let key = crate::app::session_key(n);
+                self.route(Msg::Transcript(crate::core::transcript::Msg::Cli { key, message, now }), now, out);
+            }
+            Io::Ended(n) if n < crate::app::SESSIONS => {
+                let key = crate::app::session_key(n);
+                self.route(Msg::Link(crate::app::LinkMsg::Send(crate::agent::Cmd::Forget { key: key.clone() })), now, out);
+                self.route(Msg::Transcript(crate::core::transcript::Msg::Remove(key)), now, out);
+                out.push(Out::TermIo(Io::Ended(n)));
+            }
+            Io::Ended(_) => {}
+            other => out.push(Out::TermIo(other)),
         }
     }
 

@@ -34,13 +34,13 @@ impl App {
         };
         // The model counts the session as running at once; a start that fails comes back as a
         // message (`term_failed`).
-        self.agent.cli.open(n, &cmd, &id, prompt, &self.cfg.root);
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Open { n, command: cmd, id, prompt: prompt.map(str::to_string), root: self.cfg.root.clone() }));
         self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(n))));
     }
 
     /// The program of slot `n` did not start: the model shows no terminal for it.
     pub(crate) fn term_failed(&mut self, n: usize, error: &str) {
-        self.agent.cli.failed(n);
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Failed(n)));
         let what = if n < SESSIONS { self.handoff_cli().map_or_else(|| "Claude Code".to_string(), |cmd| cmd.program) } else { "the shell".to_string() };
         self.flash(format!("could not start {what}: {error}"));
     }
@@ -74,27 +74,18 @@ impl App {
             return self.switch_session(m);
         }
         let app_cursor = self.agent.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
-        self.agent.cli.write(n, &keys::encode(&k, app_cursor));
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: keys::encode(&k, app_cursor) }));
     }
 
     /// Paste in the session view.
     pub(crate) fn paste_cli(&mut self, n: usize, s: &str) {
-        self.agent.cli.paste(n, s, false, false);
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Paste { n, text: s.to_string(), soft: false, submit: false }));
     }
 
     /// The states, and the sessions that ended: zendo goes back, and opens the agent session again,
     /// so the chat shows what happened in Claude Code (SESSIONS-12, SESSIONS-13).
     pub(crate) fn cli_tick(&mut self) {
-        cli_messages(self);
-        for n in self.agent.cli.tick().into_iter().filter(|n| *n < SESSIONS) {
-            let key = session_key(n);
-            self.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() })));
-            self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key)));
-            if self.agent.view.shown() && active(self) == n {
-                self.open_session();
-            }
-            self.flash(format!("Claude Code session {} ended", n + 1));
-        }
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Tick));
     }
 
     /// `enter` in the chat of an agent session whose Claude Code session runs: the question goes to
@@ -117,7 +108,7 @@ impl App {
         }
         // Without bracketed paste a new line would send the question: alt-enter is a new line.
         let sent = crate::session::plain(&text);
-        self.agent.cli.paste(n, &text, true, true);
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Paste { n, text: text.clone(), soft: true, submit: true }));
         self.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::UserAsked));
         let (key, now) = (self.key(), self.now.instant);
         self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key, sent, shown, info: true, now }));
@@ -150,7 +141,7 @@ impl App {
         if !self.quit || !self.agent.cli.fresh_for_quit() {
             return false;
         }
-        self.agent.cli.quit_decided();
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::QuitDecided));
         if !self.background_msg(crate::core::background::Msg::Quit { at: self.now.instant }) {
             return false;
         }
@@ -158,11 +149,11 @@ impl App {
             return quit_now(self);
         }
         if self.agent.cli.quit_asked.is_some_and(|t| self.now.since(t) < QUIT_AGAIN) {
-            self.agent.cli.stop_all();
+            self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::StopAll));
             return quit_now(self);
         }
         self.quit = false;
-        self.agent.cli.quit_asked = Some(self.now.instant);
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::QuitAsked(self.now.instant)));
         let n = self.agent.cli.count();
         let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
         self.flash(format!("{n} Claude Code session{s} or terminal command{s} {run}: quit again to stop {them}"));
@@ -175,14 +166,21 @@ fn active(app: &App) -> usize {
     app.state.session.min(SESSIONS - 1)
 }
 
-/// The prompts, the steps and the answers of the Claude Code sessions go to the chats of their
-/// agent sessions; a question that the chat sent shows once (CLIMSG-1, CLIMSG-4, CLIMSG-8).
-fn cli_messages(app: &mut App) {
-    for (n, message) in app.agent.cli.messages() {
-        match message {
-            crate::session::Message::Session { id, clear } => app.claude_session_started(n, id, clear),
-            message => app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Cli { key: session_key(n), message, now: app.now.instant })),
+/// What the terminals tell the root: a Claude session started; a Claude Code session ended, so
+/// zendo goes back and opens the agent session again, so the chat shows what happened in Claude
+/// Code; a turn or a command ended (SESSIONS-12, SESSIONS-13, NAMES-4, ATTN-1).
+pub(crate) fn io_said(app: &mut App, out: crate::core::terms_io::Out) {
+    use crate::core::terms_io::Out;
+    match out {
+        Out::Message(n, crate::session::Message::Session { id, clear }) => app.claude_session_started(n, id, clear),
+        Out::Message(..) => {}
+        Out::Ended(n) => {
+            if app.agent.view.shown() && active(app) == n {
+                app.open_session();
+            }
+            app.flash(format!("Claude Code session {} ended", n + 1));
         }
+        Out::Finished(n) => app.turn_ended(n),
     }
 }
 

@@ -112,8 +112,8 @@ fn fit_screen(app: &mut App) {
     let (rows, cols) = lay.terminal_size();
     let pane = lay.pane(Focus::Claude).map(|area| crate::ui::chat_places(app, area).terminal);
     if app.sized {
-        app.agent.cli.resize(rows, cols);
-        pane.into_iter().for_each(|terminal| app.agent.cli.resize_pane(terminal.height, terminal.width));
+        app.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Resize { rows, cols }));
+        pane.into_iter().for_each(|terminal| app.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::ResizePane { rows: terminal.height, cols: terminal.width })));
     }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
     if let Some(area) = lay.note_area().filter(|_| app.sized && app.writer.mode() != Mode::Write) {

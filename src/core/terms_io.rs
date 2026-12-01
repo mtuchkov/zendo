@@ -1,0 +1,88 @@
+//! The terminals and their programs as a component (COMP-1, COMP-4; docs/zendo/sessions.md,
+//! docs/zendo/terminal): open a Claude Code session or a shell, the keys, pastes and wheel turns
+//! that go into them, their sizes, the news of the runtime, and the stop on quit. It works on the
+//! model of the terminals, as the choice of a terminal (`crate::core::terms`) does; the commands
+//! for the runtime wait in the model until the step ends.
+use crate::app::Terminals;
+use crate::session::{Command, Message, News, Snap};
+use std::path::PathBuf;
+use std::time::Instant;
+
+/// A message of the terminals.
+#[derive(Clone, Debug)]
+pub enum Msg {
+    /// Start the Claude Code session of agent session `n` with `command`, resuming `id`; `prompt`:
+    /// its first prompt (HANDOFF-5).
+    Open { n: usize, command: Command, id: String, prompt: Option<String>, root: PathBuf },
+    /// Start the shell of terminal `i`, if it does not run.
+    OpenShell { i: usize, root: PathBuf },
+    /// The program of slot `n` did not start.
+    Failed(usize),
+    /// Slot `n` shows now: it is the one viewed last.
+    Touch(usize),
+    /// Bytes for the program of slot `n`.
+    Write { n: usize, bytes: Vec<u8> },
+    /// A paste into slot `n`; `soft`: bracketed; `submit`: enter after it.
+    Paste { n: usize, text: String, soft: bool, submit: bool },
+    /// A turn of the wheel on slot `n`.
+    Scroll { n: usize, up: bool },
+    /// The size of the full screen, and of the terminal in the chat pane.
+    Resize { rows: u16, cols: u16 },
+    ResizePane { rows: u16, cols: u16 },
+    /// The press of a button in slot `n`, at its place, for a click; none: released.
+    Pressed(Option<(usize, (u16, u16, u16, u16))>),
+    /// The news and the screens that the runtime told.
+    News(Box<News>),
+    Screens(Vec<(usize, Snap)>),
+    /// After the news: the messages of the Claude Code sessions, and the sessions that ended.
+    Tick,
+    /// Each tick: the turns and the commands that ended (ATTN-1).
+    Finished,
+    /// The quit: the runtime told the terminals as they are; the first quit asked at this time;
+    /// stop each session.
+    QuitDecided,
+    QuitAsked(Instant),
+    StopAll,
+}
+
+/// What the terminals tell their parent.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Out {
+    /// The Claude Code session of agent session `n` ended (SESSIONS-12).
+    Ended(usize),
+    /// The turn or the command of slot `n` ended (ATTN-1).
+    Finished(usize),
+    /// A message of the Claude Code session of agent session `n` (CLIMSG-1).
+    Message(usize, Message),
+}
+
+/// The terminals after the message.
+pub fn update(t: &mut Terminals, msg: Msg) -> Vec<Out> {
+    match msg {
+        Msg::Open { n, command, id, prompt, root } => t.open(n, &command, &id, prompt.as_deref(), &root),
+        Msg::OpenShell { i, root } => t.open_shell(i, &root),
+        Msg::Failed(n) => t.failed(n),
+        Msg::Touch(n) => t.touch(n),
+        Msg::Write { n, bytes } => t.write(n, &bytes),
+        Msg::Paste { n, text, soft, submit } => t.paste(n, &text, soft, submit),
+        Msg::Scroll { n, up } => t.scroll(n, up),
+        Msg::Resize { rows, cols } => t.resize(rows, cols),
+        Msg::ResizePane { rows, cols } => t.resize_pane(rows, cols),
+        Msg::Pressed(pressed) => t.pressed = pressed,
+        Msg::News(news) => t.news(*news),
+        Msg::Screens(snaps) => t.screens(snaps),
+        Msg::Tick => {
+            let messages = t.messages().into_iter().map(|(n, m)| Out::Message(n, m));
+            return messages.chain(t.tick().into_iter().map(Out::Ended)).collect();
+        }
+        Msg::Finished => return t.finished().into_iter().map(Out::Finished).collect(),
+        Msg::QuitDecided => t.quit_decided(),
+        Msg::QuitAsked(at) => t.quit_asked = Some(at),
+        Msg::StopAll => t.stop_all(),
+    }
+    Vec::new()
+}
+
+#[cfg(test)]
+#[path = "terms_io_tests.rs"]
+mod tests;

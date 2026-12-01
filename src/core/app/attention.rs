@@ -50,9 +50,7 @@ impl App {
     /// Each tick: the turns that ended, and the end of the blink of each session that the user
     /// sees (ATTN-4).
     pub(crate) fn attention_tick(&mut self) {
-        for n in self.agent.cli.finished() {
-            self.turn_ended(n);
-        }
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Finished));
         let seen: Vec<usize> = self.attention.blinks().filter(|n| sees(self, *n)).collect();
         if !seen.is_empty() {
             self.attention_msg(AttentionMsg::Seen(seen));

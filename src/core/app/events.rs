@@ -77,6 +77,7 @@ pub(crate) fn agent_step(app: &mut App, msg: crate::core::agent::Msg) -> bool {
             AgentOut::Titles(out) => asked |= crate::agent::work::titles_said(app, out),
             // A key that the transcript did not use: the caller asks the group itself.
             AgentOut::View(_) => {}
+            AgentOut::TermIo(out) => super::cli::io_said(app, out),
         }
     }
     asked

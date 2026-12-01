@@ -12,7 +12,7 @@ impl App {
         // The program that got the press gets the drag and the release, also outside its screen.
         let pressed = self.agent.cli.pressed.filter(|(slot, _)| *slot == n).map(|(_, at)| at);
         if matches!(p.kind, MouseEventKind::Up(_)) {
-            self.agent.cli.pressed = None;
+            self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Pressed(None)));
         }
         let over = p.region().filter(|(region, _)| *region == Region::Panel).map(|(_, at)| (at.x, at.y, at.width, at.height));
         // The cell of the screen of the program: under the pointer, or as near to it as its
@@ -31,7 +31,7 @@ impl App {
             if matches!(p.kind, MouseEventKind::Down(_)) {
                 press_in_session(self, n, (column, row, size.0, size.1));
             }
-            self.agent.cli.write(n, &bytes);
+            self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes }));
             return true;
         }
         let key = match p.kind {
@@ -43,7 +43,7 @@ impl App {
             return false;
         }
         let lines = self.pointer.scroll_step(self.now.instant);
-        self.agent.cli.write(n, &keys::encode(&key, app_cursor).repeat(lines));
+        self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: keys::encode(&key, app_cursor).repeat(lines) }));
         true
     }
 
@@ -53,7 +53,7 @@ impl App {
         match p.kind {
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
                 self.pointer.clear();
-                self.agent.cli.scroll(n, p.kind == MouseEventKind::ScrollUp);
+                self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Scroll { n, up: p.kind == MouseEventKind::ScrollUp }));
             }
             MouseEventKind::Down(MouseButton::Left) => {
                 let start = |(region, at): (Region, &Under)| Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y).with(p.mods);
@@ -70,7 +70,7 @@ impl App {
 /// the size in `at`: it has the mouse until the release, and a terminal in the chat pane gets
 /// the keys, as after a click in the transcript (TERM-47).
 fn press_in_session(app: &mut App, n: usize, at: (u16, u16, u16, u16)) {
-    app.agent.cli.pressed = Some((n, at));
+    app.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Pressed(Some((n, at)))));
     app.pointer.clear();
     if app.agent.cli.view.is_none() && !app.picker.open {
         app.focus = Focus::Claude;
