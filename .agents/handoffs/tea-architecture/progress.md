@@ -825,3 +825,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (`writer_active.rs`: `external`, `not_written`, `written_docs`); the float applies at its close
   a place that waited. S5-5 (no requirement for "Reading the notes…" of the fix of R-13) waits
   for the user; the report stays `draft` until then.
+- 2026-11-30 S5-5 fixed: NOTE-36 in `docs/zendo/notes.md` (the text of the user), tested in the
+  note pane and the tree (`the_first_frame_does_not_wait`). The review of stage 5 part 1 is
+  `completed`. The user approved REKEY-2 (revision 7 of key-change.md) and the exception of
+  KEYMAP-3 for the key float (revision 3 of internals/keymap.md); `esc` stays named in the
+  requirements. Session 1 cleans the other requirements of key names on its own branch
+  `docs/requirements-name-actions`; it does not touch panes.md, key-change.md, internals/ and
+  side-panels.md. Next: S8.

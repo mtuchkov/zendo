@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "completed"
 date: "2026-11-30"
 scope: "branch tea-architecture, stage 5 part 1 (S1 to S7e): the code commits of 0b56fd4..870be41, and aa04d1e (the fix of R-13 of the stage 2 review)"
 reviewer: "a critic with a new context that did not write the code"
@@ -36,7 +36,7 @@ on the full screen, the offline mode, the agent events of the board, the text of
 | S5-2 | medium | `src/core/app/say.rs:115`, `src/core/app/selection.rs:135` | Since S7c, `say` (and an alt-drag) in the float moves the focus of the screen behind to the chat, and it stays there after `esc`. | FLOAT-3, FLOAT-10 | fixed |
 | S5-3 | high | `src/core/app/files.rs:13`, `:119`, `:127`, `:148` | While a float is open, an outside change of the document of the note pane in write mode does not reach its draft, and the next save of the note pane writes the old text over the change (before the stage too). | UNDO-6, UNDO-13, WRITE-12, WRITE-3 | fixed |
 | S5-4 | low | `src/core/app/files.rs:33`, `src/core/app/float.rs:44` | A place to open that comes while a float is open waits, and `close_float` does not apply it: the file shows at the old scroll, and a later load of the documents makes the view jump. | DOC-9, INTER-9 | fixed |
-| S5-5 | low | `src/core/ui/tree.rs:76`, `tests/core_messages.rs:184` | The fix of R-13 adds a text that no requirement states, and no test covers the text of the tree. | - | - |
+| S5-5 | low | `src/core/ui/tree.rs:76`, `tests/core_messages.rs:184` | The fix of R-13 adds a text that no requirement states, and no test covers the text of the tree. | - | fixed |
 
 ### S5-1: a paste in a float goes to the field under it
 
@@ -149,6 +149,10 @@ Suggested fix: add a requirement for the text while the first documents have not
 spec of the start or of the read pane, with the user), and a test that opens the Notes view of
 the tree before `NotesLoaded`.
 
+Note (re-check of 6e2a081): fixed. NOTE-36 in `docs/zendo/notes.md` states the text, with the words
+of the user; `the_first_frame_does_not_wait` names NOTE-36 and checks the notes view of the tree.
+Deleting the line of `src/core/ui/tree.rs:77` now fails that test.
+
 ## Fix review
 
 | Finding | Fix | Critic | Verdict | Note |
@@ -156,6 +160,7 @@ the tree before `NotesLoaded`.
 | S5-1 | c7dd347 | a critic with a new context that did not write the fix | rejected | A paste under the help over the find panel now goes into the note in write mode (`g1`). |
 | S5-1 | 0e939f5 | a critic with a new context that did not write the fix | rejected | A paste in a float over a full-screen terminal goes to the terminal (`critic_g2`). |
 | S5-1 | b3ae348 | a critic with a new context that did not write the fix | accepted | `g1`, `g2`, `g3`, `r1`, `r1b` pass; no other paste path changed in a way that no requirement allows. |
+| S5-5 | 6e2a081 | a critic with a new context that did not write the fix | accepted | NOTE-36 states the text; the test of the first frame fails without the line of the tree. |
 | S5-2 | c7dd347 | a critic with a new context that did not write the fix | accepted | `r3` passes; no other key of the float moves the focus. |
 | S5-3 | c7dd347 | a critic with a new context that did not write the fix | accepted | `r2` passes; the four sites address each draft that writes the path. |
 | S5-4 | c7dd347 | a critic with a new context that did not write the fix | accepted | `r6` passes; `close_float` is the only end of a float. |
@@ -175,6 +180,8 @@ the tree before `NotesLoaded`.
   `r1b` pass; `critic_g2` fails (S5-1).
 - Re-check at b3ae348: `cargo nextest run` 1389 passed, 3 skipped; clippy no warning; `g1`, `g2`,
   `g3`, `r1`, `r1b` pass.
+- Re-check at 6e2a081: `cargo nextest run --test core_messages --test traceability --test
+  doc_limits` 24 passed; with the line of `src/core/ui/tree.rs:77` deleted, `the_first_frame_does_not_wait` fails.
 
 ## Follow-up
 
