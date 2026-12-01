@@ -3,7 +3,8 @@
 //! session, keeps the threads and the leases, and gives each session the posts it did not see.
 //! The parent tells it the sessions as they are (COMP-7). The model holds no file:
 //! each command names the folder of the journal and the place that the model read to (ADR 0028).
-use crate::app::Cmd;
+mod cmd;
+pub use cmd::{BoardAsk, Cmd};
 use crate::core::shared::SESSIONS;
 use crate::board::{Event, Line, SessionInfo, State};
 use std::collections::{HashMap, HashSet};
@@ -11,21 +12,6 @@ use std::path::PathBuf;
 
 /// The request ids of the questions of the board in a chat: above those of the agent.
 pub const BOARD_REQUEST: u64 = 1 << 62;
-
-/// One thing that the model asks of the journal. The runtime does the asks of a command in
-/// their order, under the lock of the journal where it counts (BOARD-28).
-#[derive(Clone, Debug)]
-pub enum BoardAsk {
-    /// Read the new lines of the journal: its source told that it changed.
-    Poll,
-    /// Claim each message for its session; only one zendo wins a message.
-    Claim(Vec<(usize, Vec<String>)>),
-    Append(Vec<Event>),
-    /// The messages that the session took land: its turn ended (BOARD-9).
-    Land { session: usize, ids: Vec<String> },
-    /// zendo quits: no heartbeat stays behind.
-    Unbeat,
-}
 
 /// The answer to a command of the board: the journal from the place that the model read to.
 #[derive(Clone, Debug, Default)]
@@ -105,7 +91,7 @@ impl BoardLink {
     fn take_command(&mut self) -> Option<Cmd> {
         let dir = self.dir.clone().filter(|_| !self.busy && !self.asks.is_empty())?;
         self.busy = true;
-        Some(Cmd::Board { dir, repo: self.repo.clone(), at: (self.offset, self.file), asks: std::mem::take(&mut self.asks) })
+        Some(Cmd { dir, repo: self.repo.clone(), at: (self.offset, self.file), asks: std::mem::take(&mut self.asks) })
     }
 
     /// Fold the lines that the runtime read. After a compaction, the state folds the new file
@@ -211,7 +197,7 @@ impl BoardLink {
                 }
             }
             Msg::UserAsked => (self.turns, self.held_shown) = (0, false),
-            Msg::Quit => return self.dir.clone().map(|dir| Out::Command(Cmd::Board { dir, repo: self.repo.clone(), at: (self.offset, self.file), asks: vec![BoardAsk::Unbeat] })).into_iter().collect(),
+            Msg::Quit => return self.dir.clone().map(|dir| Out::Command(Cmd { dir, repo: self.repo.clone(), at: (self.offset, self.file), asks: vec![BoardAsk::Unbeat] })).into_iter().collect(),
             Msg::Context { n, now } => return vec![Out::Context(self.posts_context(n, now))],
             Msg::Send => return self.take_command().map(Out::Command).into_iter().collect(),
         }

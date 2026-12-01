@@ -134,10 +134,11 @@ impl Waiting {
 }
 
 impl<'ast> Visit<'ast> for Waiting {
-    // `Commands` of `commands.rs` is the context of one step, which `update` makes and returns:
-    // not the model.
+    // `Commands` of `commands.rs` is the context of one step, which `update` makes and returns,
+    // and a command of a component (`Cmd`) carries what it asks: not the model.
     fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
-        if !(item.ident == "Commands" && self.path.ends_with("src/core/app/commands.rs")) {
+        let step = item.ident == "Commands" && self.path.ends_with("src/core/app/commands.rs");
+        if !step && item.ident != "Cmd" {
             syn::visit::visit_item_struct(self, item);
         }
     }
@@ -253,18 +254,23 @@ fn each_event_goes_through_update() {
 /// The lines of each component of `src/core` that name its parent, the root, or a sibling: the
 /// parents (`agent`, `docs`, `jobs`) and the modules of the root (`app`, `ui`, `work`) are not components.
 fn neighbors() -> Vec<(String, usize)> {
-    let files: Vec<(PathBuf, String)> = code(&CORE).into_iter().filter(|(path, _)| path.parent() == Some(Path::new("src/core"))).collect();
+    let core = Path::new("src/core");
+    let top: Vec<(PathBuf, String)> = code(&CORE).into_iter().filter(|(path, _)| path.parent() == Some(core)).collect();
     let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
     let parents = ["mod", "agent", "docs", "jobs", "shared"];
-    let components: Vec<String> = files.iter().map(|(path, _)| stem(path)).filter(|s| !parents.contains(&s.as_str())).collect();
+    let components: Vec<String> = top.iter().map(|(path, _)| stem(path)).filter(|s| !parents.contains(&s.as_str())).collect();
+    // A file in the folder of a component (`src/core/terms_io/terminals.rs`) is a part of it.
+    let inner: Vec<(PathBuf, String)> = components.iter().flat_map(|c| if core.join(c).is_dir() { code(&[&format!("src/core/{c}")]) } else { Vec::new() }).collect();
+    let owner = |path: &Path| path.strip_prefix(core).ok().and_then(|rest| rest.iter().next()).map(|first| Path::new(first).file_stem().unwrap().to_string_lossy().into_owned()).unwrap_or_default();
+    let files: Vec<(PathBuf, String)> = top.into_iter().chain(inner).collect();
     let named = |me: &str, line: &str| {
         let sibling = components.iter().filter(|other| *other != me && !other.starts_with(&format!("{me}_"))).any(|other| line.contains(&format!("crate::core::{other}::")));
         sibling || line.contains("crate::app::") || line.contains("crate::core::app::") || line.contains("crate::core::agent::") || line.contains("crate::core::docs::")
     };
     files
         .iter()
-        .filter(|(path, _)| components.contains(&stem(path)))
-        .map(|(path, text)| (path.display().to_string(), text.lines().filter(|line| named(&stem(path), line)).count()))
+        .filter(|(path, _)| components.contains(&owner(path)))
+        .map(|(path, text)| (path.display().to_string(), text.lines().filter(|line| named(&owner(path), line)).count()))
         .filter(|(_, n)| *n > 0)
         .collect()
 }

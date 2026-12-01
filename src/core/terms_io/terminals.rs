@@ -2,7 +2,8 @@
 //! the shells (docs/zendo/sessions.md, docs/zendo/terminal/terminal.md). The processes are a
 //! service of the runtime; the model asks it with commands, and keeps the facts and the
 //! snapshots of the screens that come as messages (MODEL-2, MODEL-5, ADR 0028).
-use super::{SESSIONS, TermCmd};
+use super::TermCmd;
+use crate::core::shared::SESSIONS;
 use crate::session::{Command, Fact, Message, News, SLOTS, Snap, State, TERMINALS, shell};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -281,9 +282,9 @@ impl Terminals {
     }
 }
 
-#[path = "terms_shells.rs"]
+#[path = "terminals_shells.rs"]
 mod shells;
 
 #[cfg(test)]
-#[path = "terms_tests.rs"]
+#[path = "terminals_tests.rs"]
 mod tests;

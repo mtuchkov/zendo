@@ -3,10 +3,37 @@
 //! that go into them, their sizes, the news of the runtime, and the stop on quit. It works on the
 //! model of the terminals, as the choice of a terminal (`crate::core::terms`) does; the commands
 //! for the runtime go to the parent as outs.
-use crate::app::{TermCmd, Terminals};
+mod terminals;
+pub use terminals::Terminals;
 use crate::session::{Command, Message, News, Snap};
 use std::path::PathBuf;
 use std::time::Instant;
+
+/// What the model asks of the service of the terminals. `n` is a slot: an agent session, or
+/// `shell(i)` for terminal `i`. A size is rows, columns.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TermCmd {
+    /// Start the Claude Code session of agent session `n` with the session ID `id` and the
+    /// first prompt `prompt`; `env`: the variables of the agents (ENV-1).
+    Open { n: usize, command: crate::session::Command, env: std::collections::BTreeMap<String, String>, id: String, prompt: Option<String>, root: PathBuf, size: (u16, u16) },
+    /// Start the shell of terminal `i`; `shell`: its program, `env`: the variables of the agents
+    /// for a shell (ENV-5), `home`: its home directory.
+    OpenShell { i: usize, root: PathBuf, shell: Option<String>, env: std::collections::BTreeMap<String, String>, home: Option<PathBuf>, size: (u16, u16) },
+    /// Input for the program of slot `n`.
+    Write { n: usize, bytes: Vec<u8> },
+    /// Paste `text` into the program of slot `n`, bracketed where the program asks for it.
+    /// `soft`: without bracketed paste a new line goes as alt-enter. `submit`: then enter.
+    Paste { n: usize, text: String, soft: bool, submit: bool },
+    /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
+    /// `enter`.
+    Put { i: usize, command: String, run: bool },
+    /// Scroll the screen of slot `n` through the lines that left it.
+    Scroll { n: usize, up: bool },
+    Size { n: usize, size: (u16, u16) },
+    /// Tell the facts of the terminals as they are now: the quit decides with them.
+    Tell,
+    StopAll,
+}
 
 /// A message of the terminals.
 #[derive(Clone, Debug)]

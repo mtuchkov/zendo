@@ -1,9 +1,8 @@
 //! The choice of a terminal as a component (COMP-1, COMP-4; docs/zendo/terminal): which terminal
 //! `F5` shows, which one a shell block goes to, and a new one. The model is the terminals of the
 //! app (`app::Terms`); where a terminal shows, the parent decides (COMP-7).
-use crate::app::TermCmd;
 use crate::core::shared::SESSIONS;
-use crate::app::Terminals as Terms;
+use crate::core::terms_io::{TermCmd, Terminals as Terms};
 use crate::session::{TERMINALS, shell};
 
 /// A message of the choice of a terminal.

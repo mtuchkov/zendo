@@ -150,7 +150,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             lines.iter().for_each(|line| log_line(&context.root, line));
             Vec::new()
         }
-        Cmd::Board { dir, at, asks, .. } => vec![Msg::Board(Box::new(board(&dir, at, asks)))],
+        Cmd::Board(crate::core::board_link::Cmd { dir, at, asks, .. }) => vec![Msg::Board(Box::new(board(&dir, at, asks)))],
         Cmd::LookAtFonts { dirs, recipes, terminal } => vec![fonts_seen(&dirs, &recipes, &terminal)],
         Cmd::SetFont { recipes, terminal, family, name } => {
             let result = set_font(&recipes, &terminal, &family);

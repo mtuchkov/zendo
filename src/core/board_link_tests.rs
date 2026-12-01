@@ -14,7 +14,7 @@ fn the_board_runs_alone() {
     b.update(Msg::Stirred(Vec::new()));
     b.update(Msg::Tick { sessions: Vec::new(), offline: false });
     assert!(matches!(b.asks.last(), Some(BoardAsk::Poll)), "a stir reads the journal first");
-    assert!(matches!(b.update(Msg::Quit).as_slice(), [Out::Command(Cmd::Board { .. })]));
+    assert!(matches!(b.update(Msg::Quit).as_slice(), [Out::Command(Cmd { .. })]));
     b.turns = 3;
     b.update(Msg::UserAsked);
     assert_eq!(b.turns, 0);
