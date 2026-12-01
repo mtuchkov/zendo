@@ -345,6 +345,12 @@ fn a_move_of_zendo_goes_only_when_git_no_longer_lists_it() {
     assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "an error of git");
     t.take_changes(p(""), Ok(Vec::new()));
     assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "the main checkout does not list the worktrees");
-    t.take_changes(wt, Ok(Vec::new()));
+    t.take_changes(wt.clone(), Ok(Vec::new()));
     assert!(t.own_moves().is_empty(), "git lists neither place");
+    // The answers for worktree 1 leave the moves of the main checkout and of worktree 2.
+    let (main, other) = ((p("docs/a.md"), p("docs/b.md")), (p(".worktrees/2/x.md"), p(".worktrees/2/y.md")));
+    t.set_own_moves(vec![main.clone(), other.clone(), mv]);
+    t.take_changes(wt.clone(), Ok(Vec::new()));
+    t.take_changes(wt, Ok(Vec::new()));
+    assert_eq!(t.own_moves(), [main, other], "the moves of other folders stay");
 }

@@ -81,7 +81,10 @@ impl Tree {
             })
             .collect();
         if answered {
-            prune(&mut self.git.own, &std::mem::take(&mut self.git.fresh), &wt, &kinds);
+            // The moves since the last answer for this folder are fresh no more; the others stay.
+            let (seen, other): (Vec<PathBuf>, Vec<PathBuf>) = std::mem::take(&mut self.git.fresh).into_iter().partition(|p| p.starts_with(&wt));
+            self.git.fresh = other;
+            prune(&mut self.git.own, &seen, &wt, &kinds);
         }
         self.git.kinds = pair_own(kinds, &self.git.own);
         for (rel, kind) in &self.git.kinds {
