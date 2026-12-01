@@ -927,3 +927,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   the leave of the full screen are messages of the terminals (`StepInChat`, `StepFull`, `Full`,
   `Leave`; `Out::Session`, `ThenFull`); `step_in_chat` and `step_full_screen` go.
   `app_methods` 480.
+- 2026-12-01 S10 chat input done: `src/core/chat_input.rs` (`Composer::edit`, `Msg { Act, Type }`,
+  `Out { Paste, Templates, Shared }`), test `the_chat_input_runs_alone`. The parent gives the
+  width and the history of the session (`input_act`) and does the clipboard, the templates and
+  the shared edits with the copy of the pointer (`chat_input_msg`); `input_action`, `input_key`
+  and `recall` go. `app_methods` 479.

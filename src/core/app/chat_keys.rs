@@ -50,10 +50,14 @@ impl App {
                     let w = self.input_width().max(10);
                     self.composer_mut().input_mut().vertical(if a == ChatAct::Up { -1 } else { 1 }, w);
                 }
-                Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => self.input_action(a),
-                _ => self.input_key(k),
+                Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => self.chat_input_msg(self.input_act(a)),
+                _ => {
+                    if let Some(c) = crate::keys::typed(&k) {
+                        self.chat_input_msg(crate::core::chat_input::Msg::Type { c, today: self.now.today(), dates: self.machine.dates });
+                    }
+                }
             },
-            Some(a) => self.input_action(a),
+            Some(a) => self.chat_input_msg(self.input_act(a)),
         }
         self.update_at();
         self.composer_mut().update_slash();
@@ -95,45 +99,27 @@ impl App {
         self.flash("new thread");
     }
 
-    /// The edit actions of the chat input; the shared ones are in `text_edit.rs` (TEXT-4, TEXT-5).
-    fn input_action(&mut self, a: ChatAct) {
-        let w = self.input_width().max(10);
-        match a {
-            ChatAct::Newline => self.composer_mut().input_mut().enter(true),
-            // The clear can be undone; the chips stay for their labels (UNDO-1).
-            ChatAct::Clear => self.composer_mut().input_mut().clear_text(),
-            ChatAct::Paste => {
-                self.held.hold(self.now.instant);
-                self.out.push(Cmd::ReadClipboard { into: PasteInto::Chat });
+    /// A message of the chat input: the parent gives it the width and the history, and does
+    /// the clipboard, the templates and the shared edits (COMP-3, COMP-7).
+    fn chat_input_msg(&mut self, msg: crate::core::chat_input::Msg) {
+        use crate::core::chat_input::Out;
+        for out in self.composer_mut().edit(msg) {
+            match out {
+                Out::Paste => {
+                    self.held.hold(self.now.instant);
+                    self.out.push(Cmd::ReadClipboard { into: PasteInto::Chat });
+                }
+                Out::Templates => self.pick_template(),
+                Out::Shared(a) => drop(text_edit::rich_action(self.chat.composer_mut(self.state.session).input_mut(), a.name(), &mut self.pointer)),
             }
-            ChatAct::Templates => self.pick_template(),
-            ChatAct::SelectUp => self.composer_mut().input_mut().select_with(|e| e.vertical(-1, w)),
-            ChatAct::SelectDown => self.composer_mut().input_mut().select_with(|e| e.vertical(1, w)),
-            // A chip is one unit for the moves and the deletes.
-            ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete if self.composer().input().selection().is_none() && self.composer_mut().chip_key(a) => {}
-            // On the edge of the input, up and down take the messages before (HISTORY-1).
-            ChatAct::Up | ChatAct::Down if self.recall(a == ChatAct::Up, w) => {}
-            ChatAct::Backspace => self.composer_mut().input_mut().delete_selection_or(Editor::backspace),
-            ChatAct::Delete => self.composer_mut().input_mut().delete(),
-            ChatAct::Left => self.composer_mut().input_mut().left(),
-            ChatAct::Right => self.composer_mut().input_mut().right(),
-            ChatAct::Up => self.composer_mut().input_mut().vertical(-1, w),
-            ChatAct::Down => self.composer_mut().input_mut().vertical(1, w),
-            _ => drop(text_edit::rich_action(self.chat.composer_mut(self.state.session).input_mut(), a.name(), &mut self.pointer)),
         }
     }
 
-    /// A key with no action: the char that it types in the chat input.
-    fn input_key(&mut self, k: KeyEvent) {
-        let Some(c) = crate::keys::typed(&k) else { return };
-        let (today, dates) = (self.now.today(), self.machine.dates);
-        let e = self.composer_mut().input_mut();
-        e.type_over(c);
-        if c == '/' {
-            Self::slashes_to_date(e, today, dates);
-        }
+    /// An action of `[chat]` on the input, with its width and the history of the session.
+    fn input_act(&self, act: ChatAct) -> crate::core::chat_input::Msg {
+        let history = self.state.history.list(self.state.session.min(SESSIONS - 1));
+        crate::core::chat_input::Msg::Act { act, width: self.input_width().max(10), history }
     }
-
 
     /// The message that goes now goes into the history of the active session, with its text
     /// chips (HISTORY-1, HISTORY-7). `/clear` starts a new conversation, as `ctrl-n` does: the
@@ -150,15 +136,5 @@ impl App {
             self.state.history.merge(session, self.now.local);
         }
         self.save_state();
-    }
-
-    /// `up` on the first row or `down` on the last row: the history of the session (HISTORY-5).
-    /// False when the cursor can move, or the history has nothing there.
-    fn recall(&mut self, back: bool, w: usize) -> bool {
-        if !self.composer().input().on_edge(if back { -1 } else { 1 }, w) {
-            return false;
-        }
-        let list = self.state.history.list(self.state.session.min(SESSIONS - 1));
-        if back { self.composer_mut().recall_back(&list) } else { self.composer_mut().recall_forward(&list) }
     }
 }
