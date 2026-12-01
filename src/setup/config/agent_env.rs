@@ -138,7 +138,7 @@ pub fn select_profile(cfg: &UserConfig, flag: Option<&str>, at: &Path, home: &Pa
         None => (nearest(&cfg.profile_dirs, at, home), "[profile_dirs]"),
     };
     match name {
-        Some(n) if !cfg.profiles.contains_key(&n) && !super::layers::profile_file(config, &n).is_file() => {
+        Some(n) if !cfg.profiles.contains_key(&n) && !super::layers::profile_is_there(config, &n) => {
             let of = if flag.is_some() { String::new() } else { format!(" of {}", config.display()) };
             Err(format!("no profile `{n}` from {from}{of}: there is no file {} beside {}", super::layers::profile_file(config, &n).display(), config.display()))
         }

@@ -31,6 +31,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use tokio::process::Command;
 
+#[derive(Clone)]
 pub struct Paths {
     pub root: PathBuf,
     /// Where the notes of this run are: the folder in the repo, or the folder in the notes repo.

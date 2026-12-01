@@ -55,6 +55,10 @@ fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
     let blocks = blocks_of(lines, &is);
     let deeper = |name: &str| blocks.iter().any(|b| b.name.as_deref().is_some_and(|n| n.starts_with(&format!("profiles.{name}."))));
     let names: Vec<Option<String>> = blocks.iter().map(|b| b.name.as_ref().and_then(|_| profile_of(lines[b.start]))).collect();
+    // The variables of each profile as the reader reads the whole config: more than the table
+    // has means that the config writes the profile in another place too.
+    let all = super::read::read_raw(&lines.join("\n")).all;
+    let read = |name: &str| all.get("profiles").and_then(|p| p.get(name)).and_then(toml::Value::as_table).map(|t| t.keys().cloned().collect::<std::collections::BTreeSet<_>>()).unwrap_or_default();
     let twice = |name: &str| names.iter().flatten().filter(|n| *n == name).count() > 1;
     let (mut old, mut kept) = (Vec::new(), Vec::new());
     for (b, name) in blocks.iter().zip(&names) {
@@ -65,6 +69,7 @@ fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
         let end = last_setting(lines, b.start, b.end);
         match movable(lines, b.start, end, &name) {
             _ if twice(&name) => kept.push((name, "the config writes it twice".into())),
+            Ok(vars) if vars.iter().map(|(k, _)| k.to_string()).collect::<std::collections::BTreeSet<_>>() != read(&name) => kept.push((name, "the config writes it in more than one place".into())),
             _ if deeper(&name) => kept.push((name, "it has a table under it".into())),
             Ok(vars) => old.push(Old { name, start: b.start, end, vars }),
             Err(e) => kept.push((name, e)),
@@ -98,7 +103,7 @@ pub fn move_profiles(config: &Path) -> Moved {
     let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
     let lines: Vec<&str> = text.split('\n').collect();
     let (old, mut kept) = old_tables(&lines);
-    let mut gone = vec![false; lines.len()];
+    let mut gone = vec![Line::Keep; lines.len()];
     let mut moved = Vec::new();
     for o in old {
         let file = profile_file(config, &o.name);
@@ -107,7 +112,8 @@ pub fn move_profiles(config: &Path) -> Moved {
         });
         match write {
             Ok(()) => {
-                gone[o.start..o.end].iter_mut().for_each(|g| *g = true);
+                gone[o.start..o.end].fill(Line::Gone);
+                gone[o.start] = Line::Header;
                 moved.push(o.name);
             }
             Err(e) => kept.push((o.name, e)),
@@ -134,19 +140,37 @@ fn header_comment(line: &[u8]) -> Option<&[u8]> {
     rest.starts_with(b"#").then_some(rest)
 }
 
+/// What a cut does with a line.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Line {
+    Keep,
+    Gone,
+    /// The header of a table that goes: only its comment stays.
+    Header,
+}
+
 /// `bytes` without the lines that `gone` marks, but the comment of a header; each other byte stays,
-/// also a line end `\r\n`.
-fn cut(bytes: &[u8], gone: &[bool]) -> Vec<u8> {
+/// also a byte order mark and a line end `\r\n`.
+fn cut(bytes: &[u8], gone: &[Line]) -> Vec<u8> {
+    const BOM: &[u8] = "\u{feff}".as_bytes();
+    if let Some(rest) = bytes.strip_prefix(BOM) {
+        return [BOM, &cut(rest, gone)].concat();
+    }
+    let line = |i: usize| gone.get(i).copied().unwrap_or(Line::Keep);
     let keep: Vec<&[u8]> = bytes
         .split(|&b| b == b'\n')
         .enumerate()
-        .filter_map(|(i, l)| if gone.get(i).copied().unwrap_or(false) { header_comment(l) } else { Some(l) })
+        .filter_map(|(i, l)| match line(i) {
+            Line::Keep => Some(l),
+            Line::Gone => None,
+            Line::Header => header_comment(l),
+        })
         .collect();
     keep.join(&b'\n')
 }
 
 /// Write `bytes` without the lines that `gone` marks.
-fn remove_lines(config: &Path, bytes: &[u8], gone: &[bool]) -> std::io::Result<()> {
+fn remove_lines(config: &Path, bytes: &[u8], gone: &[Line]) -> std::io::Result<()> {
     crate::atomic::write(config, cut(bytes, gone))
 }
 
@@ -155,13 +179,18 @@ fn remove_lines(config: &Path, bytes: &[u8], gone: &[bool]) -> std::io::Result<(
 pub(super) fn cut_settings(bytes: &[u8], keys: &[String]) -> Vec<u8> {
     let text = String::from_utf8_lossy(bytes).replace("\r\n", "\n");
     let lines: Vec<&str> = text.split('\n').collect();
-    let mut gone = vec![false; lines.len()];
+    let mut gone = vec![Line::Keep; lines.len()];
     let ours = |k: &str| keys.iter().any(|x| x == k);
+    // The comments of a table that goes stay: they are of the user, and no setting moves them.
+    let comment = |i: usize| lines[i].trim_start().trim_start_matches('\u{feff}').starts_with('#');
     for b in blocks_of(&lines, &headers(&lines)) {
         match b.key() {
-            Some(k) if ours(k) => gone[b.start..last_setting(&lines, b.start, b.end)].fill(true),
+            Some(k) if ours(k) => {
+                (b.start..last_setting(&lines, b.start, b.end)).filter(|&i| !comment(i)).for_each(|i| gone[i] = Line::Gone);
+                gone[b.start] = Line::Header;
+            }
             Some(_) => {}
-            None => b.body().filter(|&i| line_key(lines[i]).is_some_and(|k| ours(&k))).for_each(|i| gone[i] = true),
+            None => b.body().filter(|&i| line_key(lines[i]).is_some_and(|k| ours(&k))).for_each(|i| gone[i] = Line::Gone),
         }
     }
     cut(bytes, &gone)

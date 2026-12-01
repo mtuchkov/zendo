@@ -139,3 +139,19 @@ fn notes_repo_off_in_a_profile_is_false() {
     setup::set_notes_repo(&mut cfg, Some("off"), false, &mut o);
     assert!(cfg.notes.is_none());
 }
+
+// PROFILE-20: after a save, the checks of setup see the settings as they are now: an error that the
+// save fixed is not named.
+#[test]
+fn setup_checks_the_settings_that_it_saved() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/setup-saved-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("profiles")).unwrap();
+    let config = dir.join("config.toml");
+    std::fs::write(&config, "").unwrap();
+    std::fs::write(dir.join("profiles/work.toml"), "notes = false\n").unwrap();
+    let env = config::AgentEnv { profile: Some("work".into()), off: [("notes".to_string(), "notes: broken".to_string())].into(), ..Default::default() };
+    let p = std::path::PathBuf::from("/r");
+    let paths = Paths { root: p.clone(), notes_dir: p.clone(), repo_notes: p.clone(), env, agents_off: None, settings: dir.join("profiles/work.toml") };
+    assert!(setup::with_saved(&paths, &config).env.off.is_empty());
+}

@@ -349,3 +349,17 @@ fn the_agents_get_the_env_of_the_profile_file() {
     let said = env.off.get("env").cloned().unwrap_or_default();
     assert!(said.contains("profiles/work.toml line 3") && said.contains("env.BAD") && said.contains("no agent starts"), "{said}");
 }
+
+// PROFILE-3, PROFILE-14: an older profile with a line that does not read is there, and its run has
+// an error of `env`: no agent starts with only some of its variables, or without them unasked.
+#[test]
+fn a_torn_older_profile_turns_its_run_off() {
+    let t = fresh("profile-torn-old");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    std::fs::write(&path, format!("{}\n[profile_dirs]\n\"{}\" = \"home\"\n[profiles.home]\nA = \"1\nB = \"2\"\n", record(&t), t.display())).unwrap();
+    let env = run(&path, &main, true, None).0.unwrap();
+    assert_eq!(env.profile.as_deref(), Some("home"), "{:?}", env.problems);
+    assert!(env.agents_error().is_some_and(|(k, m)| k == "env" && m.contains("does not read")), "{:?}", env.off);
+    assert!(!env.vars.contains_key("B"));
+}

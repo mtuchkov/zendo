@@ -73,6 +73,25 @@ fn torn_key(path: &str) -> String {
     keys[..n].join(".")
 }
 
+/// The keys of a header that may not read, as `["profiles", "a.b"]` for `[profiles."a.b"`: split
+/// at each `.` outside quotes, up to the `]` outside quotes.
+fn header_path(line: &str) -> Vec<String> {
+    let name = line.trim().trim_start_matches('\u{feff}').trim_start_matches('[');
+    let (mut keys, mut key, mut quote) = (Vec::new(), String::new(), None);
+    for c in name.chars() {
+        match (quote, c) {
+            (None, '"' | '\'') => quote = Some(c),
+            (Some(q), _) if c == q => quote = None,
+            (None, ']') => break,
+            (None, '.') => keys.push(std::mem::take(&mut key)),
+            (None, ' ' | '\t') => {}
+            _ => key.push(c),
+        }
+    }
+    keys.push(key);
+    keys.into_iter().filter(|k| !k.is_empty()).collect()
+}
+
 /// What the reader found so far.
 #[derive(Default)]
 struct Reader {
@@ -101,13 +120,16 @@ impl Reader {
         self.problems.push(Problem { line: Some(line), error: error.lines().next().unwrap_or("").trim().to_string() });
     }
 
-    /// The setting that a line of the block `b` that does not read costs: from the keys of its
-    /// header as TOML reads them, else from its name (PROFILE-14).
-    fn block_key(&self, b: &Block) -> Option<String> {
-        match self.header.as_deref() {
-            Some([first, name, ..]) if first == "profiles" => Some(format!("profiles.{name}")),
-            Some([first, ..]) => Some(first.clone()),
-            _ => b.name.as_deref().map(torn_key),
+    /// The setting that the line `line` of the block with the header `head` costs when it does not
+    /// read; None for the header itself: from the keys of the header as TOML reads them, else as
+    /// its text gives them. Under `[profiles]`, a line costs the profile of its key (PROFILE-14).
+    fn block_key(&self, head: &str, line: Option<&str>) -> Option<String> {
+        let keys = self.header.clone().unwrap_or_else(|| header_path(head));
+        match keys.as_slice() {
+            [first] if first == "profiles" => Some(line.and_then(line_path).map_or_else(|| first.clone(), |p| torn_key(&format!("profiles.{p}")))),
+            [first, name, ..] if first == "profiles" => Some(format!("profiles.{name}")),
+            [first, ..] => Some(first.clone()),
+            [] => None,
         }
     }
 
@@ -148,7 +170,7 @@ impl Reader {
     fn settings(&mut self, lines: &[&str], b: &Block) {
         let head = b.name.as_ref().map(|_| format!("{}\n", lines[b.start]));
         if let Some(Err(e)) = head.as_ref().map(|h| h.parse::<toml::Table>()) {
-            return self.torn(b.start + 1, self.block_key(b), e.message());
+            return self.torn(b.start + 1, self.block_key(lines[b.start], None), e.message());
         }
         let head = head.unwrap_or_default();
         let parse = |i: usize, j: usize| format!("{head}{}", lines[i..j].join("\n")).parse::<toml::Table>();
@@ -160,7 +182,10 @@ impl Reader {
             match (parse(i, i + size), row.as_mut()) {
                 (Ok(mut t), Some(all)) => self.add_to_row(all, &mut t, i + 1, b.name.as_deref().unwrap_or("")),
                 (Ok(t), None) => self.take(t, i + 1),
-                (Err(e), _) => self.torn(i + 1, self.block_key(b).or_else(|| line_path(lines[i]).as_deref().map(torn_key)), e.message()),
+                (Err(e), _) => {
+                    let key = if b.name.is_some() { self.block_key(lines[b.start], Some(lines[i])) } else { line_path(lines[i]).as_deref().map(torn_key) };
+                    self.torn(i + 1, key, e.message());
+                }
             }
             i += size;
         }

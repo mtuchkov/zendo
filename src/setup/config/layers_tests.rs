@@ -228,6 +228,13 @@ fn a_torn_older_profile_turns_its_env_off() {
     assert_eq!((l.env, l.off.len()), (None, 0), "{:?}", l.off);
     let l = load(&config, None);
     assert!(l.off.is_empty() && l.problems.iter().any(|(_, p)| p.line == Some(3)), "{:?}", l.off);
+    // A line under `[profiles]` costs the profile of its key; a torn header with a quoted name
+    // costs that name.
+    let config = files("old-torn-forms", "[profiles]\nwork.A = \"1\nhome.C = \"3\"\n[profiles.\"a.b\"\nD = \"4\"\n", &[("a.b", "width = 90\n")]);
+    let l = load(&config, Some("home"));
+    assert_eq!((l.env.map(|e| e["C"].clone()), l.off.len()), (Some("3".into()), 0), "{:?}", l.off);
+    assert!(load(&config, Some("work")).off.contains_key("env"));
+    assert!(load(&config, Some("a.b")).off.contains_key("env"), "{:?}", load(&config, Some("a.b")).off);
 }
 
 // PROFILE-13: `trusted_dirs` and `profile_dirs` of a profile file are not used, and are named.
@@ -333,7 +340,12 @@ fn a_change_goes_into_the_file_that_sets_it() {
 // comments of the table stay.
 #[test]
 fn a_torn_table_changes_as_a_whole() {
-    for (name, text) in [("torn", "[notes]\npath = \"/b\nmachine = \"n\"\n"), ("table", "# head\nwidth = 90\n[notes] # mine\npath = \"/b\"\nmachine = \"n\"\n# after\n")] {
+    let cases = [
+        ("torn", "[notes]\npath = \"/b\nmachine = \"n\"\n"),
+        ("table", "# head\nwidth = 90\n[notes] # mine\npath = \"/b\"\nmachine = \"n\"\n# after\n"),
+        ("bom", "\u{feff}[notes] # mine\n# inside\npath = \"/b\nmachine = \"n\"\n# after\n"),
+    ];
+    for (name, text) in cases {
         let config = files(&format!("whole-{name}"), "", &[("work", text)]);
         let file = profile_file(&config, "work");
         let mut cfg = load(&config, Some("work")).cfg;
@@ -343,7 +355,8 @@ fn a_torn_table_changes_as_a_whole() {
         let after = std::fs::read_to_string(&file).unwrap();
         let (read, problems) = super::super::read::read_text(&after);
         assert!(matches!(read.notes, Some(super::super::Notes::Off)) && problems.is_empty(), "{after}: {problems:?}");
-        for comment in ["# head", "# mine", "# after"].iter().filter(|c| text.contains(*c)) {
+        assert_eq!(after.starts_with('\u{feff}'), text.starts_with('\u{feff}'), "{after:?}");
+        for comment in ["# head", "# mine", "# inside", "# after"].iter().filter(|c| text.contains(*c)) {
             assert!(after.contains(comment), "{comment}: {after}");
         }
     }

@@ -47,7 +47,9 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
     // The zendo section in the instructions of the user (SESSIONS-22).
     apply(user_changes(&user_files(&env)), &mut o);
 
-    // 4. Check the whole path.
+    // 4. Check the whole path, with the settings as setup saved them.
+    let saved = with_saved(paths, &config::config_path());
+    let paths = &saved;
     let ok = checks(paths, None, false, true, &mut o).await;
     // 5. The notes repo is new: Claude moves the notes of this repo into it.
     let mut moved = true;
@@ -79,6 +81,14 @@ pub(super) async fn fix_adapter(paths: &Paths, o: &mut Out) -> bool {
     }
     let system_ca = matches!(run("node", &[SYSTEM_CA, "-e", "0"], &BTreeMap::new(), 20).await, Some((true, _)));
     install_adapter(profile, &env, system_ca, &mut cfg, o).await && config::layers::save_into(&paths.settings, &before, &cfg).is_ok()
+}
+
+/// `paths` with the errors of the strict settings of the files as they are now: a save of setup can
+/// fix one (PROFILE-20).
+pub(super) fn with_saved(paths: &Paths, config: &Path) -> Paths {
+    let run = config::layers::load(config, paths.env.profile.as_deref());
+    let env = config::AgentEnv { off: config::layers::off_messages(&run, config), ..paths.env.clone() };
+    Paths { env, ..paths.clone() }
 }
 
 /// `--notes-repo`: turn the notes repo on or off; off is `notes = false` in a profile file, which

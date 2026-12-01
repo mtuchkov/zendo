@@ -178,7 +178,7 @@ pub fn save_into(path: &Path, before: &UserConfig, after: &UserConfig) -> Result
 /// The profile `name` is there: its file, or a table `[profiles.<name>]` of an older config
 /// (PROFILE-3).
 pub fn profile_is_there(config: &Path, name: &str) -> bool {
-    profile_file(config, name).is_file() || UserConfig::load_from(config).profiles.contains_key(name)
+    profile_file(config, name).is_file() || load(config, None).cfg.profiles.contains_key(name) || load(config, None).torn_profiles.contains_key(name)
 }
 
 fn text_of(path: &Path) -> String {
