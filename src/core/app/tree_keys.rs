@@ -98,7 +98,7 @@ impl Files {
 
     /// Typing in the file name filter of the tree.
     /// `act` is the action of the key in `[list]`; `esc` is fixed (PANES-48).
-    pub fn key_filter(&mut self, k: KeyEvent, act: Option<&str>) -> FilterKey {
+    pub fn key_filter(&mut self, k: KeyEvent, act: Option<crate::keys::ListAct>) -> FilterKey {
         let last = self.tree.rows().len().saturating_sub(1);
         let Some(empty) = self.tree.find.as_ref().map(|f| f.is_empty()) else { return FilterKey::Done };
         match (k.code, act) {
@@ -111,9 +111,9 @@ impl Files {
                 }
             }
             // The keys of the files work on the selected match too.
-            (_, Some("rename")) => return FilterKey::Act(TreeAct::File(self.tree_file(), 'r')),
-            (_, Some("delete")) => return FilterKey::Act(TreeAct::File(self.tree_file(), 'd')),
-            (_, Some("open")) => {
+            (_, Some(crate::keys::ListAct::Rename)) => return FilterKey::Act(TreeAct::File(self.tree_file(), 'r')),
+            (_, Some(crate::keys::ListAct::Delete)) => return FilterKey::Act(TreeAct::File(self.tree_file(), 'd')),
+            (_, Some(crate::keys::ListAct::Open)) => {
                 let picked = self.tree.rows().get(self.tree.sel).map(|r| r.rel.clone());
                 self.tree.find = None;
                 if let Some(rel) = picked.filter(|r| !self.tree.deleted.contains(r)) {
@@ -121,10 +121,10 @@ impl Files {
                 }
             }
             (KeyCode::Backspace, _) if empty => self.tree.find = None,
-            (_, Some("down")) => self.tree.sel = (self.tree.sel + 1).min(last),
-            (_, Some("up")) => self.tree.sel = self.tree.sel.saturating_sub(1),
+            (_, Some(crate::keys::ListAct::Down)) => self.tree.sel = (self.tree.sel + 1).min(last),
+            (_, Some(crate::keys::ListAct::Up)) => self.tree.sel = self.tree.sel.saturating_sub(1),
             // FILES-67: `[.*]` of the filter.
-            (_, Some("regex")) => self.toggle_filter_regex(),
+            (_, Some(crate::keys::ListAct::Regex)) => self.toggle_filter_regex(),
             _ => {
                 if self.tree.find.as_mut().is_some_and(|f| f.key(None, &k) == Typed::Changed) {
                     self.tree.sel = 0;

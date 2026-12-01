@@ -199,7 +199,8 @@ impl App {
     /// `[selection]` come first: `c` copies and `x` cuts (PANES-37). True when the key did that.
     pub(crate) fn selection_key(&mut self, pane: crate::keys::Pane, k: &KeyEvent) -> bool {
         use crate::keys::Pane;
-        let Some(act) = self.keys.local(Pane::Selected, k) else { return false };
+        use crate::keys::SelectedAct;
+        let Some(act) = self.keys.get::<SelectedAct>(k) else { return false };
         let e = match pane {
             Pane::Write => self.writer.editor_mut(),
             Pane::Chat => self.composer_mut().input_mut(),
@@ -207,16 +208,16 @@ impl App {
         };
         let Some(text) = e.selected_text().filter(|_| e.selection().is_some()) else { return false };
         match act {
-            "cut" => {
+            SelectedAct::Cut => {
                 e.delete_selection();
             }
             _ => e.clear_selection(),
         }
         self.pointer.copy(text);
-        if pane == Pane::Write && act == "cut" {
+        if pane == Pane::Write && act == SelectedAct::Cut {
             self.writer.touch(self.now.instant);
         }
-        self.did(Pane::Selected, act);
+        self.did(Pane::Selected, act.name());
         true
     }
 }

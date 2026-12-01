@@ -190,7 +190,7 @@ impl App {
     /// the event is done with.
     pub(crate) fn peek_key(&mut self, k: &KeyEvent) -> bool {
         let up = k.kind == ratatui::crossterm::event::KeyEventKind::Release;
-        let held = matches!(self.keys.local(crate::keys::Pane::Read, k), Some("peek_main" | "peek_disk"));
+        let held = matches!(self.keys.get::<crate::keys::ReadAct>(k), Some(crate::keys::ReadAct::PeekMain | crate::keys::ReadAct::PeekDisk));
         if self.files.peek.on.is_some() && (up || !held) {
             self.peek_end();
         }

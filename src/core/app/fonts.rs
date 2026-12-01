@@ -72,11 +72,11 @@ impl App {
     /// A key while the font list is open: the keys of the theme picker move, keep and close it.
     pub(super) fn key_font_list(&mut self, k: KeyEvent, i: usize) {
         let n = self.font_tip.installed.len().max(1);
-        match (k.code, self.keys.local(crate::keys::Pane::Theme, &k)) {
-            (_, Some("down")) => self.font_tip.list = Some((i + 1) % n),
-            (_, Some("up")) => self.font_tip.list = Some((i + n - 1) % n),
-            (_, Some("keep")) => self.set_font(i),
-            (KeyCode::Esc, _) | (_, Some("cancel")) | (_, Some("font")) => self.font_tip.list = None,
+        match (k.code, self.keys.get::<crate::keys::ThemeAct>(&k)) {
+            (_, Some(crate::keys::ThemeAct::Down)) => self.font_tip.list = Some((i + 1) % n),
+            (_, Some(crate::keys::ThemeAct::Up)) => self.font_tip.list = Some((i + n - 1) % n),
+            (_, Some(crate::keys::ThemeAct::Keep)) => self.set_font(i),
+            (KeyCode::Esc, _) | (_, Some(crate::keys::ThemeAct::Cancel)) | (_, Some(crate::keys::ThemeAct::Font)) => self.font_tip.list = None,
             _ => {}
         }
     }

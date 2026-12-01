@@ -40,7 +40,7 @@ impl App {
         self.work.input_now(self.now.instant);
         self.tab_run.key();
         // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
-        if self.keys.local(crate::keys::Pane::Chat, k) != Some("insert_output") {
+        if self.keys.get::<crate::keys::ChatAct>(k) != Some(crate::keys::ChatAct::InsertOutput) {
             self.composer_mut().drop_pick();
         }
         // Any key ends a mouse selection; the text is already copied.
@@ -77,12 +77,12 @@ impl App {
             (None, None) => {}
         }
         // f1 shows the keys of the pane or the mode, from everywhere.
-        if self.keys.local(Pane::Global, &k) == Some("help") {
+        if self.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Help) {
             self.did(Pane::Global, "help");
             return self.open_help(self.help_pane_now());
         }
         if self.writer.mode() == Mode::Theme {
-            if self.keys.local(Pane::Global, &k) == Some("quit") {
+            if self.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Quit) {
                 self.did(Pane::Global, "quit");
                 self.quit = true;
                 return;
@@ -102,28 +102,29 @@ impl App {
         if self.date_key(pane, &k) || self.selection_key(pane, &k) {
             return;
         }
-        let local = self.keys.local(pane, &k);
+        // The action of the panel comes first, then the global one (KEYMAP-2).
+        let local = self.keys.act(pane, &k);
         if local.is_none()
             && let Some(act) = self.global_of(&k)
             && self.global_key(act, pane)
         {
             return;
         }
-        self.did_some(pane, local);
-        use crate::keys::{ChatAct, DeltaAct, ReadAct, TranscriptAct, TreeAct, WriteAct};
+        self.did_some(pane, local.map(crate::keys::Act::name));
+        let keys = &self.keys;
         match pane {
-            Pane::Chat => self.key_panel(k, local.and_then(ChatAct::of)),
-            Pane::Transcript => self.key_transcript(local.and_then(TranscriptAct::of)),
-            Pane::Delta => self.key_delta(local.and_then(DeltaAct::of)),
-            Pane::Tree => self.key_tree(local.and_then(TreeAct::of)),
-            Pane::Write => self.key_write(k, local.and_then(WriteAct::of)),
-            _ => self.key_read(local.and_then(ReadAct::of)),
+            Pane::Chat => self.key_panel(k, keys.get(&k)),
+            Pane::Transcript => self.key_transcript(keys.get(&k)),
+            Pane::Delta => self.key_delta(keys.get(&k)),
+            Pane::Tree => self.key_tree(keys.get(&k)),
+            Pane::Write => self.key_write(k, keys.get(&k)),
+            _ => self.key_read(keys.get(&k)),
         }
     }
 
     /// The global action of a key; not `find` for a `/` that types (FIND-22, FIND-23).
     fn global_of(&self, k: &KeyEvent) -> Option<GlobalAct> {
-        self.keys.local(crate::keys::Pane::Global, k).and_then(GlobalAct::of).filter(|a| *a != GlobalAct::Find || !self.slash_types(k))
+        self.keys.get::<crate::keys::GlobalAct>(k).filter(|a| *a != GlobalAct::Find || !self.slash_types(k))
     }
 
     /// A `/` without alt where the focus takes text: write mode, the chat input, a session or a
@@ -247,15 +248,15 @@ fn key_question(app: &mut App, top: Overlay, k: KeyEvent) {
         app.global_key(act, Pane::Global);
         return;
     }
-    let global = app.keys.local(Pane::Global, &k);
-    if global == Some("help") {
+    let global = app.keys.get::<GlobalAct>(&k);
+    if global == Some(GlobalAct::Help) {
         app.did(Pane::Global, "help");
         return app.open_help(app.help_pane_now());
     }
     match top {
         Overlay::WorktreeConfirm => app.key_confirm(k),
         Overlay::FilePrompt => app.key_file_prompt(k),
-        _ if global == Some("quit") => {
+        _ if global == Some(GlobalAct::Quit) => {
             app.did(Pane::Global, "quit");
             app.quit = true;
         }

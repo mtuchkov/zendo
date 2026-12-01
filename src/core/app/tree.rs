@@ -104,7 +104,7 @@ impl App {
             }
             return;
         }
-        let act = self.keys.local(crate::keys::Pane::List, &k);
+        let act = self.keys.get::<crate::keys::ListAct>(&k);
         match self.files.key_filter(k, act) {
             FilterKey::Done => {}
             FilterKey::Act(act) => self.tree_act(act),

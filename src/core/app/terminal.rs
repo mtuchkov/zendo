@@ -86,17 +86,17 @@ impl App {
     /// terminal, or a key for the shell (TERM-13, TERM-22, TERM-38).
     pub(crate) fn key_pane_terminal(&mut self, n: usize, k: KeyEvent) {
         use crate::keys::Pane;
-        if self.keys.local(Pane::Session, &k) == Some("leave") {
+        if self.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
             self.did(Pane::Session, "leave");
             self.cli.pane = None;
             return;
         }
-        if self.keys.local(Pane::Chat, &k) == Some("handoff") {
+        if self.keys.get::<crate::keys::ChatAct>(&k) == Some(crate::keys::ChatAct::Handoff) {
             self.did(Pane::Chat, "handoff");
             self.cli.view = Some(n);
             return;
         }
-        match self.keys.local(Pane::Global, &k).and_then(crate::keys::GlobalAct::of) {
+        match self.keys.get::<crate::keys::GlobalAct>(&k) {
             Some(a) if count::session_action(a) => drop(self.global_key(a, Pane::Chat)),
             _ => {
                 let app_cursor = self.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);

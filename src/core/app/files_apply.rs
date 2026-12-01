@@ -27,7 +27,7 @@ impl App {
         if self.field_action(&k, |a| a.files.prompt_field()).is_some() {
             return;
         }
-        let act = self.keys.local(crate::keys::Pane::Question, &k);
+        let act = self.keys.get::<crate::keys::QuestionAct>(&k);
         let done = self.files.key_prompt(k, act, &self.cfg.root);
         self.apply(done);
     }

@@ -19,7 +19,7 @@ impl App {
 
     /// A key of `[textbox]` in a field, with the clipboard. `None` when the key has no action there.
     pub(crate) fn field_action(&mut self, k: &KeyEvent, field: FieldOf) -> Option<bool> {
-        let act = self.keys.local(crate::keys::Pane::Field, k)?;
+        let act = self.keys.get::<crate::keys::FieldAct>(k)?.name();
         let typed = field(self)?.key(Some(act), k);
         if typed != Typed::Not {
             self.did(crate::keys::Pane::Field, act);

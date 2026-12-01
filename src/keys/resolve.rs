@@ -1,7 +1,7 @@
 //! From a key to the input of a panel: the action of the panel, the global action, or the text
 //! of a printable key (KEYMAP-1, KEYMAP-2, KEYMAP-4).
 use super::super::{Keymap, Pane};
-use super::Act;
+use super::{Act, PaneAct};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// What a key is for the active panel.
@@ -14,6 +14,11 @@ pub enum Input {
 }
 
 impl Keymap {
+    /// The action of `key` in the pane of `A`, as a type.
+    pub fn get<A: PaneAct>(&self, key: &KeyEvent) -> Option<A> {
+        self.local(A::PANE, key).and_then(A::of)
+    }
+
     /// The action of `key` in `pane` only, as a type.
     pub fn act(&self, pane: Pane, key: &KeyEvent) -> Option<Act> {
         self.local(pane, key).and_then(|name| Act::of(pane, name))

@@ -4,7 +4,7 @@ use crate::keys::ChatAct;
 
 impl App {
     pub(crate) fn key_panel(&mut self, k: KeyEvent, act: Option<ChatAct>) {
-        if act != Some(ChatAct::Back) && self.question_key(&k, act.map(ChatAct::name)) {
+        if act != Some(ChatAct::Back) && self.question_key(&k, act) {
             return;
         }
         let key = self.key();

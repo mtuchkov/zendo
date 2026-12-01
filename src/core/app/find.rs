@@ -137,14 +137,14 @@ impl App {
 
     /// A key in the find panel: the keys of `[list]`, then the field; `esc` is fixed (PANES-48).
     pub(crate) fn key_find(&mut self, k: KeyEvent) {
-        match (k.code, self.keys.local(crate::keys::Pane::List, &k)) {
+        match (k.code, self.keys.get::<crate::keys::ListAct>(&k)) {
             (KeyCode::Esc, _) => self.close_find(),
-            (_, Some("open")) => self.find_enter(),
-            (_, Some("down")) => self.find_move(true),
-            (_, Some("up")) => self.find_move(false),
-            (_, Some("next_mode")) => self.find_mode(false),
-            (_, Some("prev_mode")) => self.find_mode(true),
-            (_, Some("regex")) => self.toggle_find_regex(),
+            (_, Some(crate::keys::ListAct::Open)) => self.find_enter(),
+            (_, Some(crate::keys::ListAct::Down)) => self.find_move(true),
+            (_, Some(crate::keys::ListAct::Up)) => self.find_move(false),
+            (_, Some(crate::keys::ListAct::NextMode)) => self.find_mode(false),
+            (_, Some(crate::keys::ListAct::PrevMode)) => self.find_mode(true),
+            (_, Some(crate::keys::ListAct::Regex)) => self.toggle_find_regex(),
             _ => {
                 if self.field_key(&k, |a| Some(&mut a.files.find.query)) == Some(true) {
                     self.run_find();

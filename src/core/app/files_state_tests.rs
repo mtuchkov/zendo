@@ -1,7 +1,6 @@
 //! The files without an app (ADR 0008).
 use super::*;
 use std::time::Instant;
-use crate::keys::Pane;
 use crate::docs::disk::{Seen, StructureNow};
 use crate::docs::structure;
 use super::disk::Changed;
@@ -10,8 +9,8 @@ use crate::app::{FileOp, FilterKey, TreeAct};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// The action of a key in `pane` of the default keymap.
-fn action_of(pane: Pane, k: KeyEvent) -> Option<&'static str> {
-    crate::keys::Keymap::defaults().local(pane, &k)
+fn action_of<A: crate::keys::PaneAct>(k: KeyEvent) -> Option<A> {
+    crate::keys::Keymap::defaults().get(&k)
 }
 
 /// A repository with two notes in `docs/`; an earlier run of the test leaves nothing.
@@ -45,8 +44,8 @@ fn key(code: KeyCode) -> KeyEvent {
 }
 
 fn typ(f: &mut Files, root: &Path, text: &str) -> Option<Effect> {
-    text.chars().for_each(|c| assert_eq!(f.key_prompt(key(KeyCode::Char(c)), action_of(Pane::Question, key(KeyCode::Char(c))), root), None));
-    f.key_prompt(key(KeyCode::Enter), action_of(Pane::Question, key(KeyCode::Enter)), root)
+    text.chars().for_each(|c| assert_eq!(f.key_prompt(key(KeyCode::Char(c)), action_of::<crate::keys::QuestionAct>(key(KeyCode::Char(c))), root), None));
+    f.key_prompt(key(KeyCode::Enter), action_of::<crate::keys::QuestionAct>(key(KeyCode::Enter)), root)
 }
 
 fn select(f: &mut Files, root: &Path, rel: &str) {
@@ -120,7 +119,7 @@ fn a_rename_asks_for_the_move_and_the_lists_follow() {
     assert_eq!(f.ask_file(None, 'r'), Effect::flash("select a file first"));
     assert_eq!(f.ask_file(Some("docs/a.md".into()), 'r'), None);
     assert_eq!(f.prompt(), Some(&FilePrompt::Rename("docs/a.md".into(), "a.md".into())));
-    (0..4).for_each(|_| drop(f.key_prompt(key(KeyCode::Backspace), action_of(Pane::Question, key(KeyCode::Backspace)), &root)));
+    (0..4).for_each(|_| drop(f.key_prompt(key(KeyCode::Backspace), action_of::<crate::keys::QuestionAct>(key(KeyCode::Backspace)), &root)));
     let (old, target) = (root.join("docs/a.md"), root.join("docs/c.md"));
     assert_eq!(typ(&mut f, &root, "c"), Some(Effect::Do(FileOp::Move { old: old.clone(), target: target.clone(), done: Some("renamed") })));
     assert!(old.exists() && f.prompt().is_none(), "the files change nothing on disk");
@@ -128,7 +127,7 @@ fn a_rename_asks_for_the_move_and_the_lists_follow() {
     assert_eq!(f.current_path(), Some(target.as_path()));
     assert!(f.notes().iter().any(|n| n.path == target && n.title == "A") && !f.notes().iter().any(|n| n.path == old));
     f.ask(FilePrompt::Move("docs/c.md".into(), "../out".into()));
-    assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of(Pane::Question, key(KeyCode::Enter)), &root), Effect::flash("give a folder inside the repository"));
+    assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of::<crate::keys::QuestionAct>(key(KeyCode::Enter)), &root), Effect::flash("give a folder inside the repository"));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -140,10 +139,10 @@ fn a_delete_asks_the_runtime_and_gives_the_key() {
     let path = root.join("docs/a.md");
     f.open(path.clone());
     f.ask(FilePrompt::Delete("docs/a.md".into()));
-    assert_eq!(f.key_prompt(key(KeyCode::Char('n')), action_of(Pane::Question, key(KeyCode::Char('n'))), &root), None);
+    assert_eq!(f.key_prompt(key(KeyCode::Char('n')), action_of::<crate::keys::QuestionAct>(key(KeyCode::Char('n'))), &root), None);
     assert!(f.prompt().is_none());
     f.ask(FilePrompt::Delete("docs/a.md".into()));
-    assert_eq!(f.key_prompt(key(KeyCode::Char('y')), action_of(Pane::Question, key(KeyCode::Char('y'))), &root), Some(Effect::Do(FileOp::Delete { path: path.clone() })));
+    assert_eq!(f.key_prompt(key(KeyCode::Char('y')), action_of::<crate::keys::QuestionAct>(key(KeyCode::Char('y'))), &root), Some(Effect::Do(FileOp::Delete { path: path.clone() })));
     assert!(path.exists(), "the files change nothing on disk");
     assert_eq!(f.deleted(&path), "docs/a.md");
     assert_eq!((f.notes().len(), f.current()), (1, None), "no document is open");
@@ -163,9 +162,9 @@ fn a_new_file_and_a_new_folder_ask_the_runtime() {
     f.made(&path, "# Audit log\n\n", chrono::Local::now());
     assert_eq!((f.notes().len(), f.notes().iter().any(|n| n.path == path && n.title == "Audit log")), (3, true));
     f.ask(FilePrompt::NewFile("../x".into()));
-    assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of(Pane::Question, key(KeyCode::Enter)), &root), Effect::flash("give a path inside the repository"));
+    assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of::<crate::keys::QuestionAct>(key(KeyCode::Enter)), &root), Effect::flash("give a path inside the repository"));
     f.ask(FilePrompt::NewFolder("docs/de".into()));
-    assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of(Pane::Question, key(KeyCode::Enter)), &root), Some(Effect::Do(FileOp::MakeFolder { path: root.join("docs/de") })));
+    assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of::<crate::keys::QuestionAct>(key(KeyCode::Enter)), &root), Some(Effect::Do(FileOp::MakeFolder { path: root.join("docs/de") })));
     f.folder_made();
     assert!(f.tree().view == View::Text, "the text view shows a new folder (FILES-17)");
     // FILES-18: the model asks once for the folders that the typed path can go on with, and
@@ -175,7 +174,7 @@ fn a_new_file_and_a_new_folder_ask_the_runtime() {
     assert_eq!((f.folders_wanted().as_deref(), f.folders_wanted()), (Some("docs"), None));
     f.folders_listed("docs".into(), vec!["de".into(), "notes".into()]);
     assert_eq!(f.complete_folder("docs/d").as_deref(), Some("docs/de/"));
-    assert_eq!(f.key_prompt(key(KeyCode::Tab), action_of(Pane::Question, key(KeyCode::Tab)), &root), None);
+    assert_eq!(f.key_prompt(key(KeyCode::Tab), action_of::<crate::keys::QuestionAct>(key(KeyCode::Tab)), &root), None);
     assert_eq!(f.prompt(), Some(&FilePrompt::NewFile("docs/de/".into())), "tab completes the folder");
     assert_eq!(f.folders_wanted().as_deref(), Some("docs/de"), "the next part of the path");
     assert_eq!(f.key_prompt(key(KeyCode::Esc), None, &root), None);
@@ -195,9 +194,9 @@ fn the_tree_moves_and_filters_without_the_app() {
     assert!(f.key_tree(crate::keys::TreeAct::of("up").unwrap()) && f.key_tree(crate::keys::TreeAct::of("top").unwrap()) && f.tree().sel == 0);
     assert!(!f.key_tree(crate::keys::TreeAct::of("delete").unwrap()) && !f.key_tree(crate::keys::TreeAct::of("open").unwrap()), "the app does these");
     assert!(f.key_tree(crate::keys::TreeAct::of("search").unwrap()) && f.tree().find.as_deref() == Some(""));
-    "b.md".chars().for_each(|c| assert!(matches!(f.key_filter(key(KeyCode::Char(c)), action_of(Pane::List, key(KeyCode::Char(c)))), FilterKey::Done)));
+    "b.md".chars().for_each(|c| assert!(matches!(f.key_filter(key(KeyCode::Char(c)), action_of::<crate::keys::ListAct>(key(KeyCode::Char(c)))), FilterKey::Done)));
     assert_eq!(f.tree().find.as_deref(), Some("b.md"));
-    assert!(matches!(f.key_filter(key(KeyCode::Enter), action_of(Pane::List, key(KeyCode::Enter))), FilterKey::Open(rel) if rel == Path::new("docs/b.md")));
+    assert!(matches!(f.key_filter(key(KeyCode::Enter), action_of::<crate::keys::ListAct>(key(KeyCode::Enter))), FilterKey::Open(rel) if rel == Path::new("docs/b.md")));
     assert!(f.tree().find.is_none());
     select(&mut f, &root, "docs/b.md");
     assert_eq!(f.activate(), tree_keys::Picked::File("docs/b.md".into()));
@@ -211,7 +210,7 @@ fn a_file_action_waits_for_the_popup_while_the_agent_works() {
     let act = || TreeAct::File(Some("docs/a.md".into()), 'd');
     assert_eq!(f.tree_act(act(), true), None);
     assert!(f.prompt().is_some() && f.confirm_text(0).is_none(), "not a worktree view: no popup");
-    f.key_prompt(key(KeyCode::Esc), action_of(Pane::Question, key(KeyCode::Esc)), &root);
+    f.key_prompt(key(KeyCode::Esc), action_of::<crate::keys::QuestionAct>(key(KeyCode::Esc)), &root);
     f.set_view(View::Worktree);
     assert_eq!(f.tree_act(act(), true), None);
     assert!(f.prompt().is_none() && f.confirm_text(1).is_some_and(|t| t.contains("session 2") && t.contains("delete")));

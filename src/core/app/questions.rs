@@ -52,7 +52,7 @@ impl App {
     }
 
     /// A key of the chat input while a question waits. True when the key went to the question.
-    pub(crate) fn question_key(&mut self, k: &KeyEvent, act: Option<&str>) -> bool {
+    pub(crate) fn question_key(&mut self, k: &KeyEvent, act: Option<crate::keys::ChatAct>) -> bool {
         let key = self.key();
         let empty = self.composer().input().is_empty();
         let Some(a) = self.thread(&key).asking_mut() else { return false };
@@ -61,7 +61,7 @@ impl App {
             (KeyCode::Up, _) if empty => a.cursor = (a.cursor + n - 1) % n,
             (KeyCode::Down, _) if empty => a.cursor = (a.cursor + 1) % n,
             (KeyCode::Char(' '), _) if empty && a.current().is_some_and(|q| q.many) => toggle(a),
-            (_, Some("send" | "send_now")) => return self.answer_question(key),
+            (_, Some(crate::keys::ChatAct::Send | crate::keys::ChatAct::SendNow)) => return self.answer_question(key),
             _ => return false,
         }
         true

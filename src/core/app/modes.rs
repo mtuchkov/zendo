@@ -52,16 +52,16 @@ impl App {
             return self.key_font_list(k, i);
         }
         let n = THEMES.len();
-        match (k.code, self.keys.local(crate::keys::Pane::Theme, &k)) {
-            (_, Some("font")) => self.open_font_list(),
-            (_, Some("down")) => self.theme = (self.theme + 1) % n,
-            (_, Some("up")) => self.theme = (self.theme + n - 1) % n,
-            (_, Some("keep")) => {
+        match (k.code, self.keys.get::<crate::keys::ThemeAct>(&k)) {
+            (_, Some(crate::keys::ThemeAct::Font)) => self.open_font_list(),
+            (_, Some(crate::keys::ThemeAct::Down)) => self.theme = (self.theme + 1) % n,
+            (_, Some(crate::keys::ThemeAct::Up)) => self.theme = (self.theme + n - 1) % n,
+            (_, Some(crate::keys::ThemeAct::Keep)) => {
                 self.state.theme = THEMES[self.theme].name.to_string();
                 self.save_state();
                 self.writer.set_mode(Mode::Read);
             }
-            (KeyCode::Esc, _) | (_, Some("cancel")) => {
+            (KeyCode::Esc, _) | (_, Some(crate::keys::ThemeAct::Cancel)) => {
                 self.theme = self.theme_before;
                 self.writer.set_mode(Mode::Read);
             }

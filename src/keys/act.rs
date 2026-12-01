@@ -269,6 +269,25 @@ impl Act {
     }
 }
 
+/// An enum of the actions of one pane: the keymap gives one of them for a key (`Keymap::get`).
+pub trait PaneAct: Copy + Sized {
+    const PANE: Pane;
+    fn of(name: &str) -> Option<Self>;
+}
+
+macro_rules! pane_acts {
+    ($($name:ident: $pane:ident),*) => {
+        $(impl PaneAct for $name {
+            const PANE: Pane = Pane::$pane;
+            fn of(name: &str) -> Option<Self> {
+                $name::of(name)
+            }
+        })*
+    };
+}
+
+pane_acts!(GlobalAct: Global, ReadAct: Read, WriteAct: Write, ChatAct: Chat, SelectedAct: Selected, FieldAct: Field, TranscriptAct: Transcript, TreeAct: Tree, DeltaAct: Delta, SessionAct: Session, ListAct: List, ThemeAct: Theme, QuestionAct: Question);
+
 #[cfg(test)]
 #[path = "act_tests.rs"]
 mod tests;

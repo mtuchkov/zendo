@@ -32,16 +32,16 @@ impl App {
     /// A key in the waiting view: `ctrl-o`, the leave key, the keys of the sessions and the
     /// terminal; no other key goes anywhere (HANDOFF-4, HANDOFF-9, HANDOFF-10).
     pub(crate) fn key_hold(&mut self, k: KeyEvent) {
-        if self.keys.local(Pane::Chat, &k) == Some("handoff") {
+        if self.keys.get::<crate::keys::ChatAct>(&k) == Some(crate::keys::ChatAct::Handoff) {
             self.did(Pane::Chat, "handoff");
             return self.hold_again();
         }
-        if self.keys.local(Pane::Session, &k) == Some("leave") {
+        if self.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
             self.did(Pane::Session, "leave");
             self.hold = None;
             return;
         }
-        let global = self.keys.local(Pane::Global, &k).and_then(crate::keys::GlobalAct::of);
+        let global = self.keys.get::<crate::keys::GlobalAct>(&k);
         if global.is_some_and(|a| a != crate::keys::GlobalAct::TerminalRun && count::session_action(a)) {
             self.hold = None;
             self.on_key(k);

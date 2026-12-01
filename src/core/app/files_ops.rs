@@ -29,18 +29,18 @@ impl Files {
     /// The keys while a question is open: `y` or not for a delete; `tab`, `enter` and `esc` for a
     /// name or a folder. `root` is the repository. The app gives the other keys to the field.
     /// `act` is the action of the key in `[question]`; `esc` is fixed (PANES-48).
-    pub fn key_prompt(&mut self, k: KeyEvent, act: Option<&str>, root: &Path) -> Option<Effect> {
+    pub fn key_prompt(&mut self, k: KeyEvent, act: Option<crate::keys::QuestionAct>, root: &Path) -> Option<Effect> {
         let mut prompt = self.prompt.take()?;
         let Some(text) = prompt.field_mut() else {
             return match (&prompt, act) {
-                (FilePrompt::Delete(rel), Some("yes")) => self.delete(root, rel),
+                (FilePrompt::Delete(rel), Some(crate::keys::QuestionAct::Yes)) => self.delete(root, rel),
                 _ => None,
             };
         };
         match (k.code, act) {
             (KeyCode::Esc, _) => return None,
-            (_, Some("ok")) => return self.finish(prompt, root),
-            (_, Some("complete")) => {
+            (_, Some(crate::keys::QuestionAct::Ok)) => return self.finish(prompt, root),
+            (_, Some(crate::keys::QuestionAct::Complete)) => {
                 if let Some(t) = complete_folder(&self.folders, text.text()) {
                     text.set(&t);
                 }
