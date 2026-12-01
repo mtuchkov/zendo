@@ -4,7 +4,7 @@ use crate::core::side::Side;
 
 /// The width of a pane: the one you dragged, else a default.
 pub fn pane_width(app: &App, p: Focus, total: u16) -> u16 {
-    let key = App::pane_key(p).unwrap_or("note");
+    let key = crate::app::mouse::pane_key(p).unwrap_or("note");
     if let Some(w) = app.state.widths.get(key) {
         return *w;
     }

@@ -277,7 +277,7 @@ fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
             let left = e == GlobalAct::EdgeLeft;
             // The edge between this pane and the note moves; the tree's edge is on its right.
             let wider = if app.focus == Focus::Tree { !left } else { left };
-            app.resize(app.focus, if wider { 4 } else { -4 });
+            crate::app::mouse::resize(app, app.focus, if wider { 4 } else { -4 });
         }
         _ => return false,
     }

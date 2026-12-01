@@ -1,125 +1,123 @@
 //! The mouse: clicks, drags, the wheel, and pane widths.
 use super::*;
 
-impl App {
-    /// Mouse: drag selects inside one panel, release copies, the wheel scrolls the panel under it.
-    /// A program in a terminal that takes the mouse gets it first (TERM-43, TERM-44). The event
-    /// names the elements under the pointer; the core gets no place of the screen (MOUSE-7).
-    pub(super) fn mouse_in(&mut self, p: Pointed) {
-        if self.agent.hold.is_some() {
-            return;
-        }
-        if !matches!(p.kind, MouseEventKind::Moved) {
-            crate::app::events::agent_msg(self, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(self.now.instant))));
-            self.tab_run.end();
-        }
-        // The top overlay takes the mouse: only its buttons count, also where they lie outside the
-        // float (OVERLAY-2; TIPS-3, REKEY-12, REKEY-25, REKEY-29, LOFI-12, UNDO-12). A click on
-        // its background, off its layer, is a click off it (MOUSE-5, PANES-47).
-        let down = p.kind == MouseEventKind::Down(MouseButton::Left);
-        if let Some(top) = self.overlays.top() {
-            let off = down && p.on(&Target::Backdrop(top)) && !p.on(&Target::Layer(top));
-            match top {
-                Overlay::Help if off => return self.overlays.close(Overlay::Help),
-                Overlay::Find if off => return self.close_find(),
-                // A click off the float closes it, as `esc` does (PANES-47).
-                Overlay::Float if off => return crate::app::float::close_float(self),
-                // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
-                Overlay::ChipView => {
-                    let by = match p.kind { MouseEventKind::ScrollUp => -1, MouseEventKind::ScrollDown => 1, _ => 0 };
-                    return crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Scroll(by) });
-                }
-                Overlay::Help | Overlay::Find | Overlay::Float | Overlay::WorktreeConfirm | Overlay::FilePrompt => {}
-                _ if !down => return,
-                question => {
-                    self.pointer.clear();
-                    return match question {
-                        Overlay::Tips => super::tips::click_tips(self, &p),
-                        Overlay::KeyFloat => crate::app::rekey::click_key_float(self, &p),
-                        Overlay::MusicQuestion => {
-                            if let Some(keep) = p.find(|t| if let Target::MusicAnswer(keep) = t { Some(*keep) } else { None }) {
-                                crate::app::music::music_msg(self, crate::core::music::Msg::Answer(keep));
-                            }
+/// Mouse: drag selects inside one panel, release copies, the wheel scrolls the panel under it.
+/// A program in a terminal that takes the mouse gets it first (TERM-43, TERM-44). The event
+/// names the elements under the pointer; the core gets no place of the screen (MOUSE-7).
+pub(super) fn mouse_in(app: &mut App, p: Pointed) {
+    if app.agent.hold.is_some() {
+        return;
+    }
+    if !matches!(p.kind, MouseEventKind::Moved) {
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(app.now.instant))));
+        app.tab_run.end();
+    }
+    // The top overlay takes the mouse: only its buttons count, also where they lie outside the
+    // float (OVERLAY-2; TIPS-3, REKEY-12, REKEY-25, REKEY-29, LOFI-12, UNDO-12). A click on
+    // its background, off its layer, is a click off it (MOUSE-5, PANES-47).
+    let down = p.kind == MouseEventKind::Down(MouseButton::Left);
+    if let Some(top) = app.overlays.top() {
+        let off = down && p.on(&Target::Backdrop(top)) && !p.on(&Target::Layer(top));
+        match top {
+            Overlay::Help if off => return app.overlays.close(Overlay::Help),
+            Overlay::Find if off => return app.close_find(),
+            // A click off the float closes it, as `esc` does (PANES-47).
+            Overlay::Float if off => return crate::app::float::close_float(app),
+            // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
+            Overlay::ChipView => {
+                let by = match p.kind { MouseEventKind::ScrollUp => -1, MouseEventKind::ScrollDown => 1, _ => 0 };
+                return crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Scroll(by) });
+            }
+            Overlay::Help | Overlay::Find | Overlay::Float | Overlay::WorktreeConfirm | Overlay::FilePrompt => {}
+            _ if !down => return,
+            question => {
+                app.pointer.clear();
+                return match question {
+                    Overlay::Tips => super::tips::click_tips(app, &p),
+                    Overlay::KeyFloat => crate::app::rekey::click_key_float(app, &p),
+                    Overlay::MusicQuestion => {
+                        if let Some(keep) = p.find(|t| if let Target::MusicAnswer(keep) = t { Some(*keep) } else { None }) {
+                            crate::app::music::music_msg(app, crate::core::music::Msg::Answer(keep));
                         }
-                        _ => self.click_external_question(&p),
-                    };
-                }
+                    }
+                    _ => app.click_external_question(&p),
+                };
             }
         }
-        // The float takes the mouse: only what happens over it counts.
-        if self.docs.writer.float().is_some() {
-            if !p.on(&Target::Float) {
-                return;
-            }
-        } else if crate::app::terminal_mouse::mouse_to_program(self, &p) {
+    }
+    // The float takes the mouse: only what happens over it counts.
+    if app.docs.writer.float().is_some() {
+        if !p.on(&Target::Float) {
             return;
-        } else if let Some(n) = self.agent.cli.view {
-            return crate::app::terminal_mouse::mouse_cli(self, n, &p);
         }
-        match p.kind {
-            MouseEventKind::Down(MouseButton::Left) if self.start_drag(&p) => {}
-            MouseEventKind::Drag(MouseButton::Left) if self.pointer.grabbed().is_some() => self.drag_to(p.moved.0),
-            MouseEventKind::Up(MouseButton::Left) if self.pointer.grabbed().is_some() => {
-                self.pointer.let_go();
-                crate::app::cmd::save_state(self);
-            }
-            MouseEventKind::Down(MouseButton::Left) => {
-                click(self, &p);
-                self.pointer.hold(p.mods);
-            }
-            MouseEventKind::Drag(MouseButton::Left) => self.drag_selection(&p),
-            MouseEventKind::Up(MouseButton::Left) => self.end_selection(p.mods),
-            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => wheel(self, &p, p.kind == MouseEventKind::ScrollUp),
-            _ => {}
+    } else if crate::app::terminal_mouse::mouse_to_program(app, &p) {
+        return;
+    } else if let Some(n) = app.agent.cli.view {
+        return crate::app::terminal_mouse::mouse_cli(app, n, &p);
+    }
+    match p.kind {
+        MouseEventKind::Down(MouseButton::Left) if start_drag(app, &p) => {}
+        MouseEventKind::Drag(MouseButton::Left) if app.pointer.grabbed().is_some() => drag_to(app, p.moved.0),
+        MouseEventKind::Up(MouseButton::Left) if app.pointer.grabbed().is_some() => {
+            app.pointer.let_go();
+            crate::app::cmd::save_state(app);
         }
-    }
-
-    pub fn pane_key(f: Focus) -> Option<&'static str> {
-        match f {
-            Focus::Tree => Some("tree"),
-            Focus::Claude => Some("chat"),
-            Focus::Delta => Some("delta"),
-            Focus::Note => None,
+        MouseEventKind::Down(MouseButton::Left) => {
+            click(app, &p);
+            app.pointer.hold(p.mods);
         }
+        MouseEventKind::Drag(MouseButton::Left) => app.drag_selection(&p),
+        MouseEventKind::Up(MouseButton::Left) => app.end_selection(p.mods),
+        MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => wheel(app, &p, p.kind == MouseEventKind::ScrollUp),
+        _ => {}
     }
+}
 
-    /// Change a pane width by `by` columns, from its width on the screen.
-    pub fn resize(&mut self, pane: Focus, by: i32) {
-        let Some(key) = App::pane_key(pane) else { return };
-        let now = crate::ui::layout(self).pane(pane).map_or(40, |area| area.width);
-        let w = (now as i32 + by).clamp(20, self.max_width(pane) as i32) as u16;
-        self.state.widths.insert(key.into(), w);
-        crate::app::cmd::save_state(self);
+pub fn pane_key(f: Focus) -> Option<&'static str> {
+    match f {
+        Focus::Tree => Some("tree"),
+        Focus::Claude => Some("chat"),
+        Focus::Delta => Some("delta"),
+        Focus::Note => None,
     }
+}
 
-    /// The widest a pane can get: the note keeps 50 columns, the other panes keep theirs.
-    pub(crate) fn max_width(&self, pane: Focus) -> u16 {
-        let lay = crate::ui::layout(self);
-        let total: u16 = lay.panes().iter().map(|(_, r)| r.width).sum();
-        let others: u16 = lay.panes().iter().filter(|(p, _)| *p != pane && *p != Focus::Note).map(|(_, r)| r.width).sum();
-        let note = if lay.pane(Focus::Note).is_some() { 50 } else { 0 };
-        total.saturating_sub(others + note).max(20)
-    }
+/// Change a pane width by `by` columns, from its width on the screen.
+pub fn resize(app: &mut App, pane: Focus, by: i32) {
+    let Some(key) = pane_key(pane) else { return };
+    let now = crate::ui::layout(app).pane(pane).map_or(40, |area| area.width);
+    let w = (now as i32 + by).clamp(20, max_width(app, pane) as i32) as u16;
+    app.state.widths.insert(key.into(), w);
+    crate::app::cmd::save_state(app);
+}
 
-    /// A press on the edge between two panes, or one column beside it, starts a drag; returns true
-    /// when it did (PANES-10). The drag changes the width that the pane has now.
-    pub(crate) fn start_drag(&mut self, p: &Pointed) -> bool {
-        let Some(right) = p.find(|t| if let Target::Edge(pane) = t { Some(*pane) } else { None }) else { return false };
-        let lay = crate::ui::layout(self);
-        let Some(&[(left, lr), (_, rr)]) = lay.panes().windows(2).find(|w| w[1].0 == right) else { return false };
-        // The note fills the rest: resize the other pane of the edge.
-        self.pointer.grab(if right == Focus::Note { (left, lr.width, true) } else { (right, rr.width, false) });
-        true
-    }
+/// The widest a pane can get: the note keeps 50 columns, the other panes keep theirs.
+pub(crate) fn max_width(app: &App, pane: Focus) -> u16 {
+    let lay = crate::ui::layout(app);
+    let total: u16 = lay.panes().iter().map(|(_, r)| r.width).sum();
+    let others: u16 = lay.panes().iter().filter(|(p, _)| *p != pane && *p != Focus::Note).map(|(_, r)| r.width).sum();
+    let note = if lay.pane(Focus::Note).is_some() { 50 } else { 0 };
+    total.saturating_sub(others + note).max(20)
+}
 
-    /// The pointer is `dx` columns right of the press on the edge.
-    pub(crate) fn drag_to(&mut self, dx: i32) {
-        let Some((pane, width, grows_right)) = self.pointer.grabbed() else { return };
-        let Some(key) = App::pane_key(pane) else { return };
-        let w = i32::from(width) + if grows_right { dx } else { -dx };
-        let max = self.max_width(pane);
-        self.state.widths.insert(key.into(), (w.max(0) as u16).clamp(20, max));
-    }
+/// A press on the edge between two panes, or one column beside it, starts a drag; returns true
+/// when it did (PANES-10). The drag changes the width that the pane has now.
+pub(crate) fn start_drag(app: &mut App, p: &Pointed) -> bool {
+    let Some(right) = p.find(|t| if let Target::Edge(pane) = t { Some(*pane) } else { None }) else { return false };
+    let lay = crate::ui::layout(app);
+    let Some(&[(left, lr), (_, rr)]) = lay.panes().windows(2).find(|w| w[1].0 == right) else { return false };
+    // The note fills the rest: resize the other pane of the edge.
+    app.pointer.grab(if right == Focus::Note { (left, lr.width, true) } else { (right, rr.width, false) });
+    true
+}
+
+/// The pointer is `dx` columns right of the press on the edge.
+pub(crate) fn drag_to(app: &mut App, dx: i32) {
+    let Some((pane, width, grows_right)) = app.pointer.grabbed() else { return };
+    let Some(key) = pane_key(pane) else { return };
+    let w = i32::from(width) + if grows_right { dx } else { -dx };
+    let max = max_width(app, pane);
+    app.state.widths.insert(key.into(), (w.max(0) as u16).clamp(20, max));
 }
 
 /// A click in the tree: a view letter (FILES-73), `[+]` or `[-]`, a row. True when it hit one.

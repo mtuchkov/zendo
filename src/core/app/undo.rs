@@ -26,7 +26,7 @@ impl App {
     }
 
     pub(crate) fn on_mouse(&mut self, p: Pointed) {
-        self.mouse_in(p);
+        crate::app::mouse::mouse_in(self, p);
         self.commit_edits();
     }
 

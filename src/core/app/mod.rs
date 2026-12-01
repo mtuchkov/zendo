@@ -43,7 +43,7 @@ mod file_prompt;
 pub(crate) mod info;
 mod input;
 pub mod modes;
-mod mouse;
+pub(crate) mod mouse;
 pub(crate) mod music;
 mod fresh;
 pub mod new;
