@@ -518,3 +518,45 @@ async fn the_key_float_shows_over_the_float() {
     assert!(screen.contains("change a key"), "the key float shows:\n{screen}");
     assert!(!buttons.is_empty(), "its buttons take the mouse");
 }
+
+/// A float over the note pane, right of a wide tree, on a wide screen: a dialog in the middle of
+/// the screen lies partly outside the float.
+fn float_right_of_a_wide_tree(name: &str) -> (std::path::PathBuf, App) {
+    let root = repo(name, &files());
+    let mut a = app(&root);
+    a.send(zendo::app::Msg::Resize { width: 200, height: 40 });
+    a.open_file(root.join(NOTE));
+    a.toggle_tree();
+    a.state.widths.insert("tree".into(), 50);
+    a.send(zendo::app::Msg::Tick);
+    alt(&mut a, 'n');
+    (root, a)
+}
+
+/// Click the element `want` of the last frame; its place.
+fn click_on(a: &mut App, want: &zendo::app::Target) -> ratatui::layout::Rect {
+    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    draw(a, 200, 40);
+    let at = a.place_of(want).unwrap_or_else(|| panic!("{want:?} is on the screen"));
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: at.x, row: at.y, modifiers: KeyModifiers::NONE });
+    }
+    at
+}
+
+// LOFI-12, UNDO-12, MOUSE-1: a question over the float takes a click on each of its answers,
+// also on one outside the float, and the float stays.
+#[tokio::test]
+async fn a_question_over_the_float_takes_an_answer_outside_it() {
+    use zendo::app::Target;
+    let (root, mut a) = float_right_of_a_wide_tree("float-music-wide");
+    a.music.asking = true;
+    let at = click_on(&mut a, &Target::MusicAnswer(true));
+    assert!(!a.music.asking && a.writer.float().is_some(), "the music answer at {at:?}: asking {}, float {}", a.music.asking, a.writer.float().is_some());
+    let _ = std::fs::remove_dir_all(&root);
+    let (root, mut a) = float_right_of_a_wide_tree("float-external-wide");
+    a.writer.set_asks_external(true);
+    let at = click_on(&mut a, &Target::ExternalAnswer(true));
+    assert!(!a.writer.asks_external() && a.writer.float().is_some(), "the external answer at {at:?}: asking {}, float {}", a.writer.asks_external(), a.writer.float().is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}

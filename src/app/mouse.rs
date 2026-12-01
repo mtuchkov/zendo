@@ -26,6 +26,15 @@ impl App {
             }
             return;
         }
+        // A question takes the mouse too: a click on one of its answers answers it, also where it
+        // lies outside the float (LOFI-12, UNDO-12).
+        if self.music.asking || self.writer.asks_external() {
+            if p.kind == MouseEventKind::Down(MouseButton::Left) {
+                self.pointer.clear();
+                if self.music.asking { self.click_music_question(&p) } else { self.click_external_question(&p) }
+            }
+            return;
+        }
         if p.kind == MouseEventKind::Down(MouseButton::Left) && self.click_off_panel(&p) {
             return;
         }
@@ -78,12 +87,6 @@ impl App {
     /// A click: a row of the tree opens, a click in a text starts a selection and moves the focus.
     fn click(&mut self, p: &Pointed) {
         self.pointer.clear();
-        if self.music.asking {
-            return self.click_music_question(p);
-        }
-        if self.writer.asks_external() {
-            return self.click_external_question(p);
-        }
         if self.mode == Mode::Theme && self.font_tip.list.is_some() && self.click_font_list(p) {
             return;
         }
