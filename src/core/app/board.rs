@@ -20,21 +20,6 @@ impl App {
         Some(Sub::Board(BoardWatch { dir, repo, posts, sessions }))
     }
 
-    /// A message of the board: the messages that it won go to their sessions, and the chats get
-    /// what it tells (BOARD-2, BOARD-10, BOARD-21, BOARD-37).
-    pub fn board_msg(&mut self, msg: BoardMsg) {
-        for out in self.agent.board.update(msg) {
-            match out {
-                BoardOut::Won { session, msgs } => self.board_send(session, &msgs),
-                BoardOut::Held(r) => self.board_held(r),
-                BoardOut::Watched { session, msg } => self.board_show_watched(session, &msg),
-                BoardOut::Ask { request, msg } => self.board_ask(request, &msg),
-                BoardOut::Command(cmd) => self.out.push(cmd),
-                BoardOut::Context(_) | BoardOut::Replied => {}
-            }
-        }
-    }
-
     /// After a message: the board reads the journal when its source told a change, and decides
     /// what follows from the board and from the sessions as they are now. One command runs at a
     /// time: while one runs, the state of the board is not the newest.
@@ -45,7 +30,7 @@ impl App {
             crate::core::board_link::Session { thread: t.and_then(|t| t.session.clone()), ready: !busy || self.agent.cli.running(n), running: self.board_running(n) }
         };
         let sessions = (0..SESSIONS).map(session).collect();
-        self.board_msg(BoardMsg::Tick { sessions, offline: self.cfg.offline });
+        self.agent_msg(crate::core::agent::Msg::Board(BoardMsg::Tick { sessions, offline: self.cfg.offline }));
     }
 
     pub(crate) fn board_state_name(&self, n: usize) -> &'static str {
@@ -69,5 +54,18 @@ fn board_state(app: &App, n: usize) -> &'static str {
         _ if t.is_some_and(|t| t.asking().is_some()) => "waits",
         _ if t.is_some_and(|t| t.session.is_some()) => "idle",
         _ => "no thread",
+    }
+}
+
+/// What the board tells: the messages that it won go to their sessions, and the chats get what
+/// it tells (BOARD-2, BOARD-10, BOARD-21, BOARD-37).
+pub(crate) fn board_said(app: &mut App, out: BoardOut) {
+    match out {
+        BoardOut::Won { session, msgs } => app.board_send(session, &msgs),
+        BoardOut::Held(r) => app.board_held(r),
+        BoardOut::Watched { session, msg } => app.board_show_watched(session, &msg),
+        BoardOut::Ask { request, msg } => app.board_ask(request, &msg),
+        BoardOut::Command(cmd) => app.out.push(cmd),
+        BoardOut::Context(_) | BoardOut::Replied => {}
     }
 }

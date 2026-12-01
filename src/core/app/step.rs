@@ -53,7 +53,7 @@ impl App {
         self.out.append(&mut self.agent.link.take_out());
         self.out.append(&mut self.agent.cli.take_out());
         self.out.extend(self.music.take_asks().into_iter().map(Cmd::Music));
-        self.board_msg(crate::core::board_link::Msg::Send);
+        self.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::Send));
         std::mem::take(&mut self.out)
     }
 }
@@ -116,8 +116,8 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
         Msg::KeysWritten { word, result } => app.keys_written(word, result),
         Msg::StateLoaded(saved) => app.state_loaded(saved),
-        Msg::BoardStirred { alive } => app.board_msg(crate::core::board_link::Msg::Stirred(alive)),
-        Msg::Board(news) => app.board_msg(crate::core::board_link::Msg::News(*news)),
+        Msg::BoardStirred { alive } => app.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive))),
+        Msg::Board(news) => app.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::News(*news))),
         Msg::TipsLoaded(wanted) => app.tips_msg(crate::core::tips::Msg::Loaded(wanted)),
         Msg::FontsSeen { missing, works, current } => app.fonts_seen(&missing, works, current),
         Msg::FontSet { family, name, result } => app.font_set(family, &name, result),

@@ -215,7 +215,7 @@ fn click_panel_button(app: &mut App, p: &Pointed) -> bool {
         app.count_session_button(n);
         if n < SESSIONS { app.switch_session(n) } else { app.open_terminal(n - SESSIONS) }
     } else if p.on(&Target::NewTerminal) {
-        app.terms_msg(crate::core::terms::Msg::New);
+        app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::New));
     } else if p.on(&Target::BgToggle) {
         app.background_msg(crate::core::background::Msg::ToggleList);
     } else if let Some((pgid, stop)) = p.find(|t| if let Target::Bg(pgid, stop) = t { Some((*pgid, *stop)) } else { None }) {
@@ -224,7 +224,7 @@ fn click_panel_button(app: &mut App, p: &Pointed) -> bool {
         app.background_msg(if stop { Bg::Stop { pgid, at } } else { Bg::Show { pgid, at } });
     } else if let Some(cmd) = p.find(|t| if let Target::Play(cmd) = t { Some(cmd.clone()) } else { None }) {
         app.did_by_mouse(crate::keys::Pane::Global, "terminal");
-        app.terms_msg(crate::core::terms::Msg::Put { command: cmd, run: false });
+        app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Put { command: cmd, run: false }));
     } else {
         return false;
     }

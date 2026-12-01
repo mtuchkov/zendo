@@ -11,25 +11,20 @@ use std::path::{Path, PathBuf};
 /// The name of the throwaway session that writes titles.
 const TITLE_KEY: &str = "title";
 
-impl App {
-    /// A message of the titles: the parent asks for a title, or writes it (COMP-3). True when it
-    /// asked, or the question that it took had no float any more.
-    pub(crate) fn titles_msg(&mut self, msg: TitlesMsg) -> bool {
-        let mut asked = false;
-        for out in self.agent.titles.update(msg) {
-            match out {
-                TitlesOut::Waits if self.agent.link.api().is_none() => self.ensure_agent(),
-                TitlesOut::Waits => {}
-                TitlesOut::AskFloat(job) => asked |= ask_for_float(self, job),
-                TitlesOut::Ask { job, path } => asked |= ask_for_file(self, job, &path),
-                TitlesOut::Gone => asked = true,
-                TitlesOut::IntoFloat { title, text } => title_into_float(self, &title, &text),
-                TitlesOut::IntoFile { path, title, old, rename } => title_into_file(self, &path, &title, old.as_deref(), rename),
-                TitlesOut::Flash(text) => self.flash(text),
-            }
-        }
-        asked
+/// What the titles tell the root: ask for a title, or write it (COMP-3). True when it asked, or
+/// the question that it took had no float any more.
+pub(crate) fn titles_said(app: &mut App, out: TitlesOut) -> bool {
+    match out {
+        TitlesOut::Waits if app.agent.link.api().is_none() => app.ensure_agent(),
+        TitlesOut::Waits => {}
+        TitlesOut::AskFloat(job) => return ask_for_float(app, job),
+        TitlesOut::Ask { job, path } => return ask_for_file(app, job, &path),
+        TitlesOut::Gone => return true,
+        TitlesOut::IntoFloat { title, text } => title_into_float(app, &title, &text),
+        TitlesOut::IntoFile { path, title, old, rename } => title_into_file(app, &path, &title, old.as_deref(), rename),
+        TitlesOut::Flash(text) => app.flash(text),
     }
+    false
 }
 
 /// The float waits for a title, or a closed float does: the agent has to run.
@@ -40,7 +35,7 @@ pub(super) fn wants_title(app: &App) -> bool {
 /// Ask the name model for the title of the float, or of a closed float. True when it asked.
 pub(super) fn title_tick(app: &mut App) -> bool {
     let typed = app.writer.float().map(|fl| TitlesMsg::Typed { opened: fl.opened, text: app.writer.editor().text() });
-    typed.is_some_and(|msg| app.titles_msg(msg)) || app.titles_msg(TitlesMsg::Next)
+    typed.is_some_and(|msg| crate::core::app::agent_step(app, crate::core::agent::Msg::Titles(msg))) || crate::core::app::agent_step(app, crate::core::agent::Msg::Titles(TitlesMsg::Next))
 }
 
 /// The float closes with its note in `path`: the titles decide whether a title is asked
@@ -48,13 +43,13 @@ pub(super) fn title_tick(app: &mut App) -> bool {
 pub(crate) fn title_on_close(app: &mut App, path: PathBuf) {
     let Some(opened) = app.writer.float().map(|fl| fl.opened) else { return };
     let quiet = app.cfg.offline || title_runs(app, opened);
-    app.titles_msg(TitlesMsg::Closed { opened, path, text: app.writer.editor().text(), quiet });
+    app.agent_msg(crate::core::agent::Msg::Titles(TitlesMsg::Closed { opened, path, text: app.writer.editor().text(), quiet }));
 }
 
 /// The answer for a title: the title goes into the float, or into the file of the closed float.
 pub(crate) fn titled(app: &mut App, job: TitleJob, answer: &str, failed: Option<String>) {
     let float = app.writer.float().filter(|f| f.opened == job.opened).map(|_| app.writer.editor().text());
-    app.titles_msg(TitlesMsg::Answer { job, title: crate::core::meta::parse_meta(answer).0, failed, float });
+    app.agent_msg(crate::core::agent::Msg::Titles(TitlesMsg::Answer { job, title: crate::core::meta::parse_meta(answer).0, failed, float }));
 }
 
 /// The question for the title of the note of the open float (FLOAT-18).
@@ -123,7 +118,7 @@ fn title_into_file(app: &mut App, path: &Path, title: &str, old: Option<&str>, r
     app.change_doc(path.to_path_buf(), new);
     let target = if rename { name_by_title(app, path, title) } else { None };
     if let Some(t) = &target {
-        app.titles_msg(TitlesMsg::Moved { old: path.to_path_buf(), new: t.clone() });
+        app.agent_msg(crate::core::agent::Msg::Titles(TitlesMsg::Moved { old: path.to_path_buf(), new: t.clone() }));
     }
     app.flash(format!("added a title to {}", app.rel(target.as_deref().unwrap_or(path))));
 }

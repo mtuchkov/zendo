@@ -11,23 +11,8 @@ impl App {
     pub(crate) fn terminal_key(&mut self, run: bool) {
         let on_block = self.agent.threads.shown() && self.focus == Focus::Claude && self.agent.cli.pane.is_none() && self.agent.threads.transcript().on();
         match self.agent.threads.transcript().block().filter(|_| on_block).map(str::to_string) {
-            Some(command) => self.terms_msg(crate::core::terms::Msg::Put { command, run }),
-            None => self.terms_msg(crate::core::terms::Msg::Next),
-        }
-    }
-
-    /// A message of the choice of a terminal: the parent shows the terminal that it chose, and
-    /// then puts the command into it (COMP-3).
-    pub fn terms_msg(&mut self, msg: crate::core::terms::Msg) {
-        use crate::core::terms::{Msg as TermsMsg, Out};
-        for out in self.agent.cli.choose(msg) {
-            match out {
-                Out::Open(i) => self.open_terminal(i),
-                Out::Then { i, command, run } => drop(self.agent.cli.choose(TermsMsg::PutInto { i, command, run })),
-                Out::Session(n) => self.switch_session(n),
-                Out::ThenFull(n) => drop(self.agent.cli.choose(TermsMsg::Full(n))),
-                Out::Flash(text) => self.flash(text),
-            }
+            Some(command) => self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Put { command, run })),
+            None => self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Next)),
         }
     }
 
@@ -35,9 +20,9 @@ impl App {
     /// TERM-37, TERM-42). Offline there is no chat pane: the terminal takes the full screen.
     pub(crate) fn open_terminal(&mut self, i: usize) {
         self.agent.cli.open_shell(i, &self.cfg.root);
-        self.terms_msg(crate::core::terms::Msg::View(None));
+        self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
         if self.cfg.offline {
-            self.terms_msg(crate::core::terms::Msg::View(Some(shell(i))));
+            self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(shell(i)))));
             return;
         }
         if self.writer.mode() != Mode::Write {
@@ -50,7 +35,7 @@ impl App {
         }
         self.agent.threads.show();
         self.focus = Focus::Claude;
-        self.terms_msg(crate::core::terms::Msg::Pane(Some(shell(i))));
+        self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(Some(shell(i)))));
         self.agent.cli.touch(shell(i));
     }
 
@@ -80,12 +65,12 @@ impl App {
         use crate::keys::Pane;
         if self.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
             self.did(Pane::Session, "leave");
-            self.terms_msg(crate::core::terms::Msg::Pane(None));
+            self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(None)));
             return;
         }
         if self.keys.get::<crate::keys::ChatAct>(&k) == Some(crate::keys::ChatAct::Handoff) {
             self.did(Pane::Chat, "handoff");
-            self.terms_msg(crate::core::terms::Msg::View(Some(n)));
+            self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(n))));
             return;
         }
         match self.keys.get::<crate::keys::GlobalAct>(&k) {
@@ -112,4 +97,15 @@ fn output_text(name: &str, o: &crate::session::output::Output) -> String {
     format!("Terminal {name}: `{}` · {state}{dropped}\n```text\n{}\n```\n", o.command, o.text)
 }
 
-
+/// What the choice of a terminal tells the root: show the terminal, switch the session (COMP-3).
+pub(crate) fn terms_said(app: &mut App, out: crate::core::terms::Out) {
+    use crate::core::terms::Out;
+    match out {
+        Out::Open(i) => app.open_terminal(i),
+        Out::Session(n) => app.switch_session(n),
+        Out::Flash(text) => app.flash(text),
+        // After the open: the command goes into the terminal that runs now.
+        Out::Then { i, command, run } => app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::PutInto { i, command, run })),
+        Out::ThenFull(n) => app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Full(n))),
+    }
+}

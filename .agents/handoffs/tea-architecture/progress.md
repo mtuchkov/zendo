@@ -1110,3 +1110,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `hold_msg`; `board_reply` goes. Tests `the_name_of_an_image_reaches_its_chip_in_the_group`,
   `the_waiting_view_and_the_transcript_talk_in_the_group`. `app_methods` 326. Next: the board,
   the terminals, the names and titles, and the chat input as messages of the group.
+- 2026-12-02 The critic accepted S10-15 to S10-18 (b6dd60f); S10-19 and S10-20 skipped; the
+  review of stage 5 part 6 is completed (review-2026-12-02-tea-stage5-part6.md).
+- 2026-12-02 S10 the agent parent, step 3: `agent::Msg` wraps the board, the terminals, the names
+  and the titles too; their outs go to the root (the root opens a terminal before its next
+  command goes in: inside the group the command came before the open and got lost) (`board_said`, `terms_said`, `names_said`, `titles_said`, free
+  functions). `App::agent_msg` is the one entry; `agent_step` (free) tells whether a question for
+  a name or a title went. `board_msg`, `terms_msg`, `names_msg`, `titles_msg` go.
+  `app_methods` 322.

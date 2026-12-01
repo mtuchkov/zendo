@@ -14,7 +14,7 @@ impl App {
         }
         let (n, key) = (active(self), self.key());
         if self.agent.cli.running(n) {
-            self.terms_msg(crate::core::terms::Msg::View(Some(n)));
+            self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(n))));
             return;
         }
         if self.agent.threads.get(&key).is_some_and(|t| t.busy.is_some()) {
@@ -35,7 +35,7 @@ impl App {
         // The model counts the session as running at once; a start that fails comes back as a
         // message (`term_failed`).
         self.agent.cli.open(n, &cmd, &id, prompt, &self.cfg.root);
-        self.terms_msg(crate::core::terms::Msg::View(Some(n)));
+        self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(n))));
     }
 
     /// The program of slot `n` did not start: the model shows no terminal for it.
@@ -50,16 +50,16 @@ impl App {
     pub(crate) fn key_cli(&mut self, n: usize, k: KeyEvent) {
         if self.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
             self.did(Pane::Session, "leave");
-            return self.terms_msg(crate::core::terms::Msg::Leave(n));
+            return self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Leave(n)));
         }
         use crate::keys::GlobalAct;
         let global = self.keys.get::<crate::keys::GlobalAct>(&k).filter(|a| *a != GlobalAct::TerminalRun && count::session_action(*a));
         self.did_some(Pane::Global, global.map(GlobalAct::name));
         if let Some(a @ (GlobalAct::NextSession | GlobalAct::PrevSession)) = global {
-            return self.terms_msg(crate::core::terms::Msg::StepFull { forward: a == GlobalAct::NextSession });
+            return self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::StepFull { forward: a == GlobalAct::NextSession }));
         }
         if global == Some(GlobalAct::Terminal) {
-            return self.terms_msg(crate::core::terms::Msg::Next);
+            return self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Next));
         }
         let session = match global {
             Some(GlobalAct::Session0) => Some(0),
@@ -70,7 +70,7 @@ impl App {
             _ => None,
         };
         if let Some(m) = session {
-            self.terms_msg(crate::core::terms::Msg::Full(m));
+            self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Full(m)));
             return self.switch_session(m);
         }
         let app_cursor = self.agent.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
@@ -118,7 +118,7 @@ impl App {
         // Without bracketed paste a new line would send the question: alt-enter is a new line.
         let sent = crate::session::plain(&text);
         self.agent.cli.paste(n, &text, true, true);
-        self.board_msg(crate::core::board_link::Msg::UserAsked);
+        self.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::UserAsked));
         let (key, now) = (self.key(), self.now.instant);
         self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key, sent, shown, info: true, now }));
         self.agent.threads.to_end();
@@ -197,6 +197,6 @@ fn quit_now(app: &mut App) -> bool {
     app.track_recent();
     app.save_drafts();
     app.end_actions();
-    app.board_msg(crate::core::board_link::Msg::Quit);
+    app.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::Quit));
     true
 }

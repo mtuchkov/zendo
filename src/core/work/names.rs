@@ -12,23 +12,6 @@ impl App {
         claude_session(self, n).and_then(|id| self.state.names.get(&id).cloned())
     }
 
-    /// A message of the names: the parent asks for a name, or keeps it (COMP-3). True when it
-    /// asked.
-    pub(crate) fn names_msg(&mut self, msg: NamesMsg) -> bool {
-        let outs = self.agent.names.update(msg);
-        let asked = outs.iter().any(|out| matches!(out, NamesOut::Ask { .. }));
-        for out in outs {
-            match out {
-                NamesOut::Ask { n, id } => ask_name(self, n, id),
-                NamesOut::Named { id, name } => {
-                    self.state.names.insert(id, name);
-                    self.save_state();
-                }
-            }
-        }
-        asked
-    }
-
     /// Called on every tick: take the answers of the API, and ask it for a title or a name that is
     /// due. A question through the API waits neither for the agent nor for the recaps (ADR 0010).
     pub(crate) fn api_tick(&mut self) {
@@ -85,6 +68,21 @@ fn taken_names(app: &App, n: usize) -> Vec<String> {
     (0..SESSIONS).filter(|m| *m != n).filter_map(|m| app.session_name(m)).collect()
 }
 
+/// What the names tell the root: ask for a name, or keep it (COMP-3). True when it asked.
+pub(crate) fn names_said(app: &mut App, out: NamesOut) -> bool {
+    match out {
+        NamesOut::Ask { n, id } => {
+            ask_name(app, n, id);
+            true
+        }
+        NamesOut::Named { id, name } => {
+            app.state.names.insert(id, name);
+            app.save_state();
+            false
+        }
+    }
+}
+
 /// The time at which a running turn is long enough for the next question for a name
 /// (NAMES-10); none when no turn of a session without a name runs, or the time is over.
 pub(crate) fn name_at(app: &App) -> Option<Instant> {
@@ -104,7 +102,7 @@ pub(super) fn name_tick(app: &mut App) -> bool {
         Some(NamesMsg::Check { n, id, size, busy: t.busy, now: app.now.instant })
     };
     let checks: Vec<NamesMsg> = (0..SESSIONS).filter(|n| app.session_name(*n).is_none()).filter_map(check).collect();
-    checks.into_iter().any(|msg| app.names_msg(msg))
+    checks.into_iter().any(|msg| crate::core::app::agent_step(app, crate::core::agent::Msg::Names(msg)))
 }
 
 /// Ask for the name of agent session `n` now: through the API of the agent, else in a throwaway
@@ -129,5 +127,5 @@ fn ask_name(app: &mut App, n: usize, id: String) {
 pub(super) fn named(app: &mut App, n: usize, id: String, answer: &str) {
     let open = claude_session(app, n).as_ref() == Some(&id) && !app.state.names.contains_key(&id);
     let msg = NamesMsg::Answer { id, open, taken: taken_names(app, n), answer: answer.to_string() };
-    app.names_msg(msg);
+    app.agent_msg(crate::core::agent::Msg::Names(msg));
 }

@@ -56,15 +56,28 @@ impl App {
 
     /// A message of the agent group: the root does what the group cannot do alone (COMP-3).
     pub fn agent_msg(&mut self, msg: crate::core::agent::Msg) {
-        for out in self.agent.update(msg, self.now.instant) {
-            match out {
-                AgentOut::Flash(text) => self.flash(text),
-                AgentOut::Reload => self.reload(),
-                AgentOut::StartCli { n, stopped } => self.start_cli(n, stopped.then_some(CONTINUE)),
-                AgentOut::Transcript(out) => from_transcript(self, out),
-            }
+        agent_step(self, msg);
+    }
+}
+
+
+/// A message of the agent group, and whether a question for a name or a title went: the ticks of
+/// the names and the titles ask one at a time.
+pub(crate) fn agent_step(app: &mut App, msg: crate::core::agent::Msg) -> bool {
+    let mut asked = false;
+    for out in app.agent.update(msg, app.now.instant) {
+        match out {
+            AgentOut::Flash(text) => app.flash(text),
+            AgentOut::Reload => app.reload(),
+            AgentOut::StartCli { n, stopped } => app.start_cli(n, stopped.then_some(CONTINUE)),
+            AgentOut::Transcript(out) => from_transcript(app, out),
+            AgentOut::Board(out) => super::board::board_said(app, out),
+            AgentOut::Terms(out) => super::terminal::terms_said(app, out),
+            AgentOut::Names(out) => asked |= crate::agent::work::names_said(app, out),
+            AgentOut::Titles(out) => asked |= crate::agent::work::titles_said(app, out),
         }
     }
+    asked
 }
 
 /// What the transcript tells the root: keep the session, reload, end the turn, send the next
@@ -82,12 +95,12 @@ fn from_transcript(app: &mut App, out: TOut) {
             let known = app.state.session(&app.cfg.threads_key(), &key);
             app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Open { key, known })));
         }
-        TOut::CliAnswered(key) => app.board_msg(crate::core::board_link::Msg::TurnEnded(session_of(&key))),
+        TOut::CliAnswered(key) => app.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::TurnEnded(session_of(&key)))),
         TOut::Reload => app.reload(),
         TOut::Ended { key, stop, follows, next } => {
             app.chat_turn_ended(&key, &stop, follows);
             if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
-                app.board_msg(crate::core::board_link::Msg::TurnEnded(n));
+                app.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::TurnEnded(n)));
             }
             app.reload();
             if let Some(out) = next {

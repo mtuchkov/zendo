@@ -33,7 +33,7 @@ impl App {
     pub fn switch_session(&mut self, n: usize) {
         // The place in the document of the session that the user leaves (FILES-54).
         self.track_recent();
-        self.terms_msg(crate::core::terms::Msg::Pane(None));
+        self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(None)));
         self.state.session = n % SESSIONS;
         // The checkout of the session and its last document can be new or gone: the look tells,
         // and the screen follows the session with its answer (`disk_seen`).
@@ -88,7 +88,7 @@ impl App {
             self.save();
         }
         self.ensure_agent();
-        self.board_msg(crate::core::board_link::Msg::UserAsked);
+        self.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::UserAsked));
         let key = self.key();
         // A slash command goes to the agent as the user typed it.
         let command = question.starts_with('/');

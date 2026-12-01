@@ -31,6 +31,10 @@ pub enum Msg {
     Link(crate::app::LinkMsg),
     Transcript(crate::core::transcript::Msg),
     Hold(crate::core::hold::Msg),
+    Board(crate::core::board_link::Msg),
+    Terms(crate::core::terms::Msg),
+    Names(crate::core::names::Msg),
+    Titles(crate::core::titles::Msg),
 }
 
 /// What the agent group tells the root.
@@ -45,6 +49,11 @@ pub enum Out {
     /// Start Claude Code for agent session `n`, with the prompt to continue after a stop
     /// (HANDOFF-5, HANDOFF-11).
     StartCli { n: usize, stopped: bool },
+    /// What the board, the terminals, the names and the titles tell the root.
+    Board(crate::core::board_link::Out),
+    Terms(crate::core::terms::Out),
+    Names(crate::core::names::Out),
+    Titles(crate::core::titles::Out),
 }
 
 impl Agent {
@@ -64,6 +73,11 @@ impl Agent {
                 let outs = crate::core::hold::update(&mut self.hold, msg);
                 self.hold_said(outs, now, out);
             }
+            Msg::Board(msg) => out.extend(self.board.update(msg).into_iter().map(Out::Board)),
+            // The root opens a terminal before its command goes in: the order stays with the root.
+            Msg::Terms(msg) => out.extend(self.cli.choose(msg).into_iter().map(Out::Terms)),
+            Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
+            Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
         }
     }
 

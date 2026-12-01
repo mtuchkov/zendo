@@ -101,7 +101,7 @@ impl App {
         }
         self.agent_msg(crate::core::agent::Msg::Hold(crate::core::hold::Msg::Leave));
         let view = self.agent.cli.view;
-        self.terms_msg(crate::core::terms::Msg::View(None));
+        self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
         let f = &mut self.files.find;
         f.back = Some((self.focus, view));
         f.query.set(&seed);
@@ -119,7 +119,7 @@ impl App {
     pub(crate) fn close_find(&mut self) {
         let (focus, view) = self.files.find.back.take().unwrap_or((self.focus, None));
         self.focus = focus;
-        self.terms_msg(crate::core::terms::Msg::View(view));
+        self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(view)));
         self.overlays.close(Overlay::Find);
         let f = &mut self.files.find;
         f.seq += 1;
@@ -243,7 +243,7 @@ fn find_enter(app: &mut App) {
     }
     let Some(item) = app.files.find.items.get(app.files.find.sel).cloned() else { return };
     app.close_find();
-    app.terms_msg(crate::core::terms::Msg::View(None));
+    app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
     app.open_file(item.path);
     app.writer.set_mode(Mode::Read);
     app.focus = Focus::Note;
