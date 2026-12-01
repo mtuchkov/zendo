@@ -246,6 +246,11 @@ async fn the_chat_closes_the_theme_picker() {
     press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
     assert!(!a.picker.open, "the chat closed the picker");
     assert_eq!(a.theme().name, shown, "the preview stays on the screen");
+    // From the float the chat opens behind it, and the picker behind the float stays.
+    a.picker_msg(zendo::core::picker::Msg::Open);
+    press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
+    a.open_panel();
+    assert!(a.picker.open, "the picker behind the float stays");
     a.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

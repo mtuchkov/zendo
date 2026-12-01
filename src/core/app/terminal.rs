@@ -56,8 +56,11 @@ impl App {
         if self.writer.mode() != Mode::Write {
             self.writer.set_mode(Mode::Read);
         }
-        // The chat takes the screen: the theme picker closes, its theme stays (PANES-15).
-        self.picker_msg(crate::core::picker::Msg::Close);
+        // The chat takes the screen: the theme picker closes, its theme stays (PANES-15); behind
+        // a float the screen stays as it is.
+        if self.writer.float().is_none() {
+            self.picker_msg(crate::core::picker::Msg::Close);
+        }
         self.threads.show();
         self.focus = Focus::Claude;
         self.cli.pane = Some(shell(i));
