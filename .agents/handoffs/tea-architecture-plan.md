@@ -251,8 +251,12 @@ Slices, each one or a few commits with the suite green:
   alone (COMP-4); the app has one method `<name>_msg` that gives it a message and does its
   out-messages (COMP-3, COMP-5); keys and clicks become messages in the parent (KEYMAP-1); the
   driver step of the tests is that method. Each component lowers `app_methods`.
-- [ ] S10 The agent group: link, terms, threads, chat, jobs, the board, then the `agent` parent.
-- [ ] S11 The docs group: library, tree, find, delta, the editor, writes and logs, then the `docs`
+- [x] S10 The agent group: link, terms, threads, chat, jobs, the board, then the `agent` parent.
+  Done (2026-12-02, up to 5810431): `src/core/agent.rs` holds `link`, `threads`, `view`, `cli`,
+  `chat`, `board`, `hold`, `names`, `titles`, `jobs`; `Agent::update` wraps their messages and keeps
+  their links (COMP-5, COMP-7, COMP-8); `App::agent_msg` does the rest. Moved to S11: the direct
+  edits of the chat inputs (`composer_mut()`), which share the editor with the note pane.
+- [ ] S11 The docs group: library, tree, find, delta, the editor (also the chat inputs), writes and logs, then the `docs`
   parent; `Effect` and `apply` become `Out` and links. Tests `a_component_runs_alone`,
   `the_parent_routes_an_out_message`.
 - [ ] S12 The root as free functions; `App.out`, `take_out`, `App::default()` and
