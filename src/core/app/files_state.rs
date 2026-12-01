@@ -247,14 +247,6 @@ impl Files {
             self.reload();
         }
     }
-
-    /// The float and the screen behind it each have an open document, or none, and its mark
-    /// that it shows as it is (SPEC-11).
-    pub(crate) fn swap_current(&mut self, other: &mut Option<PathBuf>, as_is: &mut Option<PathBuf>) {
-        std::mem::swap(&mut self.current, other);
-        std::mem::swap(&mut self.as_is, as_is);
-    }
-
 }
 
 #[path = "files_tree.rs"]

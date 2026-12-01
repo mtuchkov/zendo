@@ -179,6 +179,25 @@ async fn the_top_line_shows_the_path_after_the_first_save() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// FLOAT-1, SPEC-11: the float is about its own note: a save of the float leaves the open document
+// of the screen behind, and the question of a chat is about the note of the float.
+#[tokio::test]
+async fn a_save_of_the_float_leaves_the_open_document_behind() {
+    let root = repo("float-behind-doc", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(DESIGN));
+    alt(&mut a, 'n');
+    assert_eq!(a.scope(), zendo::app::NEW_KEY, "a new note before its first save");
+    typ(&mut a, "Green builds");
+    a.save();
+    let saved = a.writer.path().cloned().expect("the float has a file");
+    assert_eq!(a.files.current_path(), Some(root.join(DESIGN).as_path()), "the document behind stays open");
+    assert_eq!(a.scope(), saved.strip_prefix(&root).unwrap().to_string_lossy(), "the question is about the float note");
+    key(&mut a, KeyCode::Esc);
+    assert_eq!(a.files.current_path(), Some(root.join(DESIGN).as_path()));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // FLOAT-24: a long path loses its first chars, so that it fits before the branch and the button.
 #[tokio::test]
 async fn a_long_path_loses_its_head_to_fit_the_buttons() {

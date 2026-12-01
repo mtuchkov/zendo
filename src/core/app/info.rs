@@ -132,15 +132,16 @@ impl App {
         session_key(self.state.session.min(SESSIONS - 1))
     }
 
-    /// What a question is about: the file on screen, a new note, or all notes.
+    /// What a question is about: the file on screen, a new note, or all notes. The float is
+    /// about its own note.
     pub fn scope(&self) -> String {
-        if let Some(p) = self.threads.pinned() {
+        if let Some(p) = self.threads.pinned().filter(|_| self.writer.float().is_none()) {
             return p.to_string();
         }
         if self.mode == Mode::Write && self.writer.path().is_none() {
             return NEW_KEY.into();
         }
-        match self.files.current() {
+        match active_doc(self) {
             Some(p) => self.rel(p),
             None => ALL_KEY.into(),
         }
@@ -177,10 +178,19 @@ impl App {
     /// `alt-=` and `alt--`: a wider or a narrower column, kept for the repository: the code column
     /// on a code file, else the text column.
     pub fn change_width(&mut self, by: i16) {
-        let code = self.files.current_path().is_some_and(crate::text::code::is_code);
+        let code = active_doc(self).is_some_and(|path| crate::text::code::is_code(path));
         let w = ((if code { self.code_width() } else { self.column_width() }) as i16 + by).clamp(30, 300) as u16;
         *(if code { &mut self.state.code_column } else { &mut self.state.column }) = Some(w);
         self.save_state();
         self.flash(format!("{} width {w}", if code { "code" } else { "text" }));
+    }
+}
+
+/// The file of the editor that has the keys: the note of the float while one is open (none before
+/// its first save), else the open document.
+pub(crate) fn active_doc(app: &App) -> Option<&PathBuf> {
+    match app.writer.float() {
+        Some(_) => app.writer.path(),
+        None => app.files.current(),
     }
 }

@@ -105,11 +105,6 @@ impl Threads {
         self.pinned = None;
     }
 
-    /// The float and the screen behind it each have a pinned thread, or none.
-    pub(crate) fn swap_pinned(&mut self, other: &mut Option<String>) {
-        std::mem::swap(&mut self.pinned, other);
-    }
-
     pub fn details(&self) -> bool {
         self.details
     }

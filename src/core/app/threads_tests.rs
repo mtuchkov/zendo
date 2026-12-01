@@ -63,15 +63,12 @@ fn a_click_puts_the_cursor_of_the_transcript_under_the_pointer() {
     assert_eq!(t.transcript().cursor(), (1, 0), "a click below a short thread goes to its last row");
 }
 
-// ADR 0008, FLOAT-1: a thread stays pinned until the unpin; the float swaps it with its own.
+// ADR 0008: a thread stays pinned until the unpin.
 #[test]
-fn the_pinned_thread_swaps_with_the_one_of_the_float() {
+fn a_thread_stays_pinned_until_the_unpin() {
     let mut t = Threads::default();
     t.pin("(all notes)");
-    let mut other = None;
-    t.swap_pinned(&mut other);
-    assert_eq!((t.pinned(), other.as_deref()), (None, Some("(all notes)")));
-    t.swap_pinned(&mut other);
+    assert_eq!(t.pinned(), Some("(all notes)"));
     t.unpin();
     assert_eq!(t.pinned(), None);
     assert!(!t.details() && !t.shown());

@@ -1,7 +1,7 @@
 //! The new note in a float (FLOAT-1 to FLOAT-15): a second editor, with a draft and a view of its
 //! own, that the writer makes active while the float is open, so every key of write mode works as
-//! in the note pane. The mode, the focus and the document of the screen behind still wait in the
-//! float and come back when the float closes.
+//! in the note pane. The mode and the focus of the screen behind still wait in the float and come
+//! back when the float closes (S7 makes the float a panel with its own).
 use super::*;
 use crate::keys::Pane;
 
@@ -23,10 +23,6 @@ pub struct Float {
 struct Behind {
     mode: Mode,
     focus: Focus,
-    current: Option<PathBuf>,
-    /// The mark of that document: it shows as it is in each session (SPEC-11).
-    as_is: Option<PathBuf>,
-    pinned: Option<String>,
 }
 
 macro_rules! swap_fields {
@@ -36,7 +32,7 @@ macro_rules! swap_fields {
 impl Behind {
     /// Write mode on a note with no file.
     fn new_note() -> Self {
-        Self { mode: Mode::Write, focus: Focus::Note, current: None, as_is: None, pinned: None }
+        Self { mode: Mode::Write, focus: Focus::Note }
     }
 }
 
@@ -52,8 +48,6 @@ impl Float {
     pub fn swap(&mut self, app: &mut App) {
         let b = &mut self.behind;
         swap_fields!(app, b, mode, focus);
-        app.files.swap_current(&mut b.current, &mut b.as_is);
-        app.threads.swap_pinned(&mut b.pinned);
     }
 }
 

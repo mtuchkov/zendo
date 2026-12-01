@@ -31,7 +31,8 @@ impl App {
     }
 
     fn place_when_open(&mut self) {
-        if self.note().is_none() {
+        // The place is in the open document: it waits while the float has the view.
+        if self.note().is_none() || self.writer.float().is_some() {
             return;
         }
         match self.files.place.take() {
@@ -96,8 +97,11 @@ impl App {
         if let Some(Cmd::WriteNote { new: fresh, .. }) = self.out.last_mut() {
             *fresh = new;
         }
-        // The document of the editor is the open one.
-        self.files.saved(path, &body, self.now.local);
+        // The document of the editor is the open one; the note of a float is not, and the open
+        // document of the screen behind stays.
+        if self.writer.float().is_none() {
+            self.files.saved(path, &body, self.now.local);
+        }
         self.mark_edited();
     }
 

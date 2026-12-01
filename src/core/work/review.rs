@@ -61,7 +61,7 @@ impl App {
 
     /// Ask Claude to review the open file now.
     pub fn review_now(&mut self) {
-        let Some(path) = self.files.current().cloned() else { return };
+        let Some(path) = crate::app::info::active_doc(self).cloned() else { return };
         if self.cfg.offline {
             return self.flash("offline: start zendo without --offline to use Claude");
         }

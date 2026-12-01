@@ -40,7 +40,7 @@ mod fit;
 mod hold;
 mod held;
 mod file_prompt;
-mod info;
+pub(crate) mod info;
 mod input;
 mod modes;
 mod mouse;

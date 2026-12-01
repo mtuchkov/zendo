@@ -769,3 +769,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   tests); `swap_draft` and `swap_view` are gone. `Float::swap` swaps only the mode, the focus, the
   open document and the pinned thread now (6b). `Writer::moved` follows a moved file in both
   drafts. Test `the_float_is_the_active_editor_while_it_is_open` (`writer_tests.rs`).
+- 2026-11-30 S6b done: the open document, its as-is mark and the pinned thread leave the swap
+  (`files.swap_current`, `threads.swap_pinned` gone; `Behind` keeps the mode and the focus). The
+  sites of `tea-architecture/float-swap-audit.md` that want the file of the editor with the keys
+  use `app::info::active_doc(app)` (the note of the float, else the open document): `scope`,
+  `change_width`, `sync_visit`, `start_say`, `review_now`. A save of the float does not make its
+  note the open document (`write_note`), and a place to open waits while the float has the view
+  (`place_when_open`). The pinned thread does not count for the scope of a float. Test
+  `a_save_of_the_float_leaves_the_open_document_behind` (`tests/float.rs`).
