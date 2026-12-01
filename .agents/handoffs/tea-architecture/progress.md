@@ -1428,3 +1428,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `click_key_float`, `key_key_float`, `keys_written`, `open_key_float`); `app_methods` 210.
 - 2026-12-02 S12 step 1: the methods of `terminal.rs` are free functions (`insert_output`,
   `key_pane_terminal`, `open_terminal`, `pane_terminal`, `terminal_key`); `app_methods` 205.
+- 2026-12-02 S12 step 1: the methods of `attention.rs` are free functions (`attention_msg`,
+  `attention_tick`, `blink`, `chat_turn_ended`, `on_focus`, `turn_ended`); `app_methods` 199.

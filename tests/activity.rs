@@ -148,6 +148,6 @@ async fn a_question_away_rings_and_blinks() {
     let q = zendo::agent::Question { field: "question_0".into(), text: "Go on?".into(), choices: vec![("yes".into(), "Yes".into())], ..Default::default() };
     a.on_agent(Event::Question { key: session_key(0), request: 1, questions: vec![q] });
     assert_eq!(a.attention.bells, 1, "the bell");
-    assert!(a.blink(0).is_some(), "the blink of its button");
+    assert!(zendo::app::attention::blink(&a, 0).is_some(), "the blink of its button");
     let _ = std::fs::remove_dir_all(&root);
 }

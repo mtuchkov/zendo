@@ -188,7 +188,7 @@ pub(crate) fn io_said(app: &mut App, out: crate::core::terms_io::Out) {
             }
             app.flash(format!("Claude Code session {} ended", n + 1));
         }
-        Out::Finished(n) => app.turn_ended(n),
+        Out::Finished(n) => crate::app::attention::turn_ended(app, n),
     }
 }
 

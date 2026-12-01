@@ -25,14 +25,14 @@ pub(crate) fn board_send(app: &mut App, r: usize, msgs: &[Msg]) {
     let n = app.agent.threads.number();
     app.dispatch(key, Outgoing { question: shown, text, attach: Vec::new(), sent: None, command: false, n, fresh: false });
     if !super::attention::sees(app, r) {
-        app.attention_msg(crate::core::attention::Msg::Blink { slot: r, at: app.now.instant });
+        crate::app::attention::attention_msg(app, crate::core::attention::Msg::Blink { slot: r, at: app.now.instant });
     }
 }
 
 /// The fuse holds the messages of session `r`: its chat tells the user once (BOARD-37).
 pub(super) fn board_held(app: &mut App, r: usize) {
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: session_key(r), item: Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")), now: app.now.instant }));
-    app.turn_ended(r);
+    crate::app::attention::turn_ended(app, r);
 }
 
 /// A message that a watch printed shows in the chat of its session (BOARD-21).
@@ -46,7 +46,7 @@ pub(super) fn board_ask(app: &mut App, request: u64, m: &Msg) {
     let choices = (0..SESSIONS).filter(|n| *n != m.from).map(|n| (n.to_string(), board_choice_title(app, n))).collect();
     let q = Question { field: "session".into(), text: format!("Session {} hands off a task. Which session takes it?\n\n{}", m.from, m.text), choices, many: false, other: None };
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: session_key(m.from), item: Item::Question(Box::new(Ask::new(request, vec![q]))), now: app.now.instant }));
-    app.turn_ended(m.from);
+    crate::app::attention::turn_ended(app, m.from);
 }
 
 /// The messages go to Claude Code, which queues them while it works (BOARD-8).

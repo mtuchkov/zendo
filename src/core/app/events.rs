@@ -124,7 +124,7 @@ fn from_transcript(app: &mut App, out: TOut) {
         TOut::CliAnswered(key) => agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::TurnEnded(session_of(&key)))),
         TOut::Reload => app.reload(),
         TOut::Ended { key, stop, follows, next } => {
-            app.chat_turn_ended(&key, &stop, follows);
+            crate::app::attention::chat_turn_ended(app, &key, &stop, follows);
             if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
                 agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::TurnEnded(n)));
             }

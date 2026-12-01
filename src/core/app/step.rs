@@ -66,7 +66,7 @@ fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::Key(key) => app.on_key(key),
         Msg::Paste(text) => app.on_paste(text),
         Msg::Pointer(pointed) => app.on_mouse(pointed),
-        Msg::Focus(focused) => app.on_focus(focused),
+        Msg::Focus(focused) => crate::app::attention::on_focus(app, focused),
         Msg::Resize { width, height } => (app.screen, app.sized) = (ratatui::layout::Size::new(width, height), true),
         Msg::Agent(event) => crate::app::events::on_agent(app, event),
         // A timer message: `after` runs what the time changes.

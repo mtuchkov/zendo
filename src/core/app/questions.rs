@@ -43,7 +43,7 @@ impl Thread {
 pub(crate) fn on_question(app: &mut App, key: String, request: u64, questions: Vec<Question>) {
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: key.to_string(), item: Item::Question(Box::new(Ask::new(request, questions))), now: app.now.instant }));
     if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
-        app.turn_ended(n);
+        crate::app::attention::turn_ended(app, n);
     }
 }
 

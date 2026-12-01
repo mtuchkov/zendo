@@ -257,7 +257,7 @@ impl App {
         crate::agent::work::recap_tick(self);
         crate::app::board::board_tick(self);
         crate::app::events::agent_msg(self, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Tick(self.now.instant)));
-        self.attention_tick();
+        crate::app::attention::attention_tick(self);
         self.doc_msg(false);
         crate::app::wake::settle_times(self);
     }

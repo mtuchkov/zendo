@@ -195,7 +195,7 @@ fn click_button(app: &mut App, p: &Pointed) -> bool {
     } else if p.on(&Target::FindRegex) {
         if app.overlays.has(Overlay::Find) { app.toggle_find_regex() } else { drop(super::tree::tree(app, crate::app::TreeMsg::FilterRegex)) }
     } else if p.on(&Target::Sound) {
-        app.attention_msg(crate::core::attention::Msg::ToggleSound);
+        crate::app::attention::attention_msg(app, crate::core::attention::Msg::ToggleSound);
     } else if p.on(&Target::Spec) {
         app.did_by_mouse(crate::keys::Pane::Read, "to_spec");
         crate::app::spec::note_to_spec(app);
