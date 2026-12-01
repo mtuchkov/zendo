@@ -911,3 +911,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   decides the deliveries with the sessions (board_deliver.rs). Left for the agent group: the
   deliveries still write `board.turns`, `held_shown`, `shown`, `asked`, `choices` directly
   (COMP-11). `app_methods` 485.
+- 2026-12-01 S10 board (part 2) done: the deliveries are decisions of the board
+  (`BoardLink::deliver`, `watched`, `choose`, the fuse, `Msg::Reply`); the parent tells it the
+  sessions (`board_link::Session { thread, ready, running }` in `Msg::Tick`) and writes into the
+  chats what it tells (`Out::Held`, `Watched`, `Ask`, `Replied`). No parent writes the fields of
+  the board now (COMP-11). The leases and the posts are in `src/core/board_posts.rs`.
+  `app_methods` 484.

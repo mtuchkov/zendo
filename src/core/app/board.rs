@@ -1,9 +1,8 @@
-//! The board component in the app (BOARD, ADR 0021): the parent gives it the threads of the
-//! sessions, delivers what it won, and decides the deliveries with the sessions (COMP-3, COMP-7).
+//! The board component in the app (BOARD, ADR 0021): the parent tells it the sessions as they
+//! are, delivers what it won, and writes into the chats what it tells (COMP-3, COMP-7).
 use super::*;
 use crate::board::SessionInfo;
 use crate::core::board_link::{Msg as BoardMsg, Out as BoardOut};
-pub(crate) use crate::core::board_link::BOARD_REQUEST;
 
 impl App {
     /// The agent of session `n` runs: a thread with an agent session, or Claude Code (BOARD-3).
@@ -21,19 +20,17 @@ impl App {
         Some(Sub::Board(BoardWatch { dir, repo, posts, sessions }))
     }
 
-    /// A message of the board: the messages that it won go to their sessions; with the newest
-    /// state, the parent decides the deliveries (BOARD-2, BOARD-10, BOARD-21).
+    /// A message of the board: the messages that it won go to their sessions, and the chats get
+    /// what it tells (BOARD-2, BOARD-10, BOARD-21, BOARD-37).
     pub fn board_msg(&mut self, msg: BoardMsg) {
         for out in self.board.update(msg) {
             match out {
                 BoardOut::Won { session, msgs } => self.board_send(session, &msgs),
-                BoardOut::Decide => {
-                    self.board_deliver();
-                    self.board_watched();
-                    self.board_choose();
-                }
+                BoardOut::Held(r) => self.board_held(r),
+                BoardOut::Watched { session, msg } => self.board_show_watched(session, &msg),
+                BoardOut::Ask { request, msg } => self.board_ask(request, &msg),
                 BoardOut::Command(cmd) => self.out.push(cmd),
-                BoardOut::Context(_) => {}
+                BoardOut::Context(_) | BoardOut::Replied => {}
             }
         }
     }
@@ -42,8 +39,13 @@ impl App {
     /// what follows from the board and from the sessions as they are now. One command runs at a
     /// time: while one runs, the state of the board is not the newest.
     pub fn board_tick(&mut self) {
-        let threads = (0..SESSIONS).map(|n| self.threads.get(&session_key(n)).and_then(|t| t.session.clone())).collect();
-        self.board_msg(BoardMsg::Tick(threads));
+        let session = |n: usize| {
+            let t = self.threads.get(&session_key(n));
+            let busy = t.is_some_and(|t| t.busy.is_some() || t.asking().is_some());
+            crate::core::board_link::Session { thread: t.and_then(|t| t.session.clone()), ready: !busy || self.cli.running(n), running: self.board_running(n) }
+        };
+        let sessions = (0..SESSIONS).map(session).collect();
+        self.board_msg(BoardMsg::Tick { sessions, offline: self.cfg.offline });
     }
 
     pub(crate) fn board_state_name(&self, n: usize) -> &'static str {

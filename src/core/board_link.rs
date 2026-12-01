@@ -127,8 +127,11 @@ pub enum Msg {
     Stirred(Vec<String>),
     /// The journal answered: its new lines, and the messages that this zendo won.
     News(BoardNews),
-    /// After a message: the agent session of the thread of each session, as it is now.
-    Tick(Vec<Option<String>>),
+    /// After a message: each session as it is now.
+    Tick { sessions: Vec<Session>, offline: bool },
+    /// The answer to a question of the board: the session that takes the task, or none (BOARD-10,
+    /// BOARD-12).
+    Reply { request: u64, to: Option<usize> },
     /// The turn of session `n` ended: the initiations that it took land (BOARD-9).
     TurnEnded(usize),
     /// The user asked a question: the fuse starts again (BOARD-37).
@@ -139,13 +142,30 @@ pub enum Msg {
     Context { n: usize, now: u64 },
 }
 
+/// A session as the parent knows it (COMP-7).
+#[derive(Clone, Debug, Default)]
+pub struct Session {
+    /// The agent session of its thread.
+    pub thread: Option<String>,
+    /// It waits for nothing: no answer runs and no question waits, or Claude Code runs.
+    pub ready: bool,
+    /// An agent runs in it: a thread with an agent session, or Claude Code (BOARD-3).
+    pub running: bool,
+}
+
 /// What the board tells its parent.
 #[derive(Debug)]
 pub enum Out {
     /// This zendo won these messages for session `session`.
     Won { session: usize, msgs: Vec<crate::board::Msg> },
-    /// No command runs and the state is the newest: the parent decides the deliveries.
-    Decide,
+    /// The fuse holds the messages of session `session`: tell the user once (BOARD-37).
+    Held(usize),
+    /// A message that a watch printed, for the chat of session `session`, once (BOARD-21).
+    Watched { session: usize, msg: crate::board::Msg },
+    /// A task without a target: the chat of its session asks which session takes it (BOARD-10).
+    Ask { request: u64, msg: crate::board::Msg },
+    /// The reply was for a question of the board.
+    Replied,
     /// A command that goes at once, also while another one runs.
     Command(Cmd),
     /// The posts for the next question of a session.
@@ -163,13 +183,24 @@ impl BoardLink {
                 self.turns += won.len();
                 return won;
             }
-            Msg::Tick(_) if self.dir.is_none() || self.busy => {}
-            Msg::Tick(_) if std::mem::take(&mut self.stirred) => self.ask(BoardAsk::Poll),
-            Msg::Tick(threads) => {
-                self.new_threads(threads);
+            Msg::Tick { .. } if self.dir.is_none() || self.busy => {}
+            Msg::Tick { .. } if std::mem::take(&mut self.stirred) => self.ask(BoardAsk::Poll),
+            Msg::Tick { sessions, offline } => {
+                let mut out = if offline { Vec::new() } else { self.deliver(&sessions) };
+                out.extend(self.watched());
+                out.extend(self.choose());
+                self.new_threads(sessions.into_iter().map(|s| s.thread).collect());
                 self.leases();
-                return vec![Out::Decide];
+                return out;
             }
+            Msg::Reply { request, to } => match self.choices.remove(&request) {
+                Some(msg) => {
+                    self.append(vec![Event::Choice { msg, to }]);
+                    return vec![Out::Replied];
+                }
+                None if request >= BOARD_REQUEST => return vec![Out::Replied],
+                None => {}
+            },
             Msg::TurnEnded(n) => {
                 let ids = self.state.taken(&self.repo, n);
                 if !ids.is_empty() {
@@ -181,6 +212,58 @@ impl BoardLink {
             Msg::Context { n, now } => return vec![Out::Context(self.posts_context(n, now))],
         }
         Vec::new()
+    }
+
+    /// Each session that waits for nothing claims its waiting messages; the ones that this zendo
+    /// wins come back with the answer of the journal. Offline, no agent runs: the messages wait
+    /// for a zendo that can deliver them (BOARD-1 to BOARD-3, BOARD-37).
+    fn deliver(&mut self, sessions: &[Session]) -> Vec<Out> {
+        let running = |n: usize| sessions.get(n).is_some_and(|s| s.running);
+        let mut claims = Vec::new();
+        let mut out = Vec::new();
+        for (r, _) in sessions.iter().enumerate().filter(|(_, s)| s.ready) {
+            let ids: Vec<String> = self.state.pending(&self.repo, r, &running).iter().map(|m| m.id.clone()).collect();
+            if ids.is_empty() {
+                continue;
+            }
+            // The fuse holds the messages after FUSE turns in a row that the board started.
+            if self.turns >= crate::board::FUSE {
+                if !std::mem::replace(&mut self.held_shown, true) {
+                    out.push(Out::Held(r));
+                }
+                continue;
+            }
+            claims.push((r, ids));
+        }
+        if !claims.is_empty() {
+            self.ask(BoardAsk::Claim(claims));
+        }
+        out
+    }
+
+    /// The messages that a watch printed, once each (BOARD-21).
+    fn watched(&mut self) -> Vec<Out> {
+        let mut out = Vec::new();
+        for r in 0..SESSIONS {
+            for m in self.state.taken_as(&self.repo, r, crate::board::How::Watched) {
+                if self.shown.insert(m.id.clone()) {
+                    out.push(Out::Watched { session: r, msg: m.clone() });
+                }
+            }
+        }
+        out
+    }
+
+    /// A task without a target from a session of this repository: a question of its chat, with a
+    /// request id above those of the agent (BOARD-10).
+    fn choose(&mut self) -> Vec<Out> {
+        let open: Vec<crate::board::Msg> = self.state.msgs.iter().map(|(_, m)| m).filter(|m| m.repo == self.repo && m.to.is_none() && self.state.choice(&m.id).is_none() && !self.asked.contains(&m.id)).cloned().collect();
+        open.into_iter().map(|msg| {
+            self.asked.insert(msg.id.clone());
+            let request = BOARD_REQUEST + self.asked.len() as u64;
+            self.choices.insert(request, msg.id.clone());
+            Out::Ask { request, msg }
+        }).collect()
     }
 
     /// A new thread in a session ends its channels and its posts (BOARD-7, BOARD-15).
@@ -197,59 +280,10 @@ impl BoardLink {
         }
     }
 
-    /// The lease of a post ends with its process, and goes on when the process runs again after a
-    /// restart (BOARD-30, BOARD-31): the source told which posts have a running process.
-    fn leases(&mut self) {
-        let (alive, repo) = (&self.alive, &self.repo);
-        let ev: Vec<Event> = self.state.live_posts().filter(|p| p.post.repo == *repo && p.post.pid.is_some()).filter_map(|p| {
-            let id = p.post.id.clone();
-            match (alive.contains(&id), p.expired()) {
-                (false, false) => Some(Event::Expired { post: id }),
-                (true, true) => Some(Event::Renewed { post: id }),
-                _ => None,
-            }
-        }).collect();
-        if !ev.is_empty() {
-            self.append(ev);
-        }
-    }
-
-    /// The posts that session `n` did not see yet, and the posts whose lease expired since it saw
-    /// them, as context of its next question (BOARD-17). The source of the board beats each
-    /// second for this repository: its newest heartbeat is of `now`.
-    fn posts_context(&mut self, n: usize, now: u64) -> String {
-        let beat = Some(now);
-        let seen = self.seen.entry(n).or_default();
-        let mut lines = Vec::new();
-        for p in self.state.live_posts() {
-            let lease = p.lease(now, if p.post.repo == self.repo { beat } else { Some(now) });
-            let new = match seen.get(&p.post.id) {
-                None => true,
-                Some(expired) => !*expired && !lease.live,
-            };
-            if new {
-                seen.insert(p.post.id.clone(), !lease.live);
-                let state = if lease.live { "lease live".to_string() } else { format!("lease expired {} s ago", now.saturating_sub(lease.since) / 1000) };
-                lines.push(format!("- {} · post {} · session {} of {}: {} ({state})", p.post.resource, p.post.id, p.post.session, p.post.repo, p.post.text));
-            }
-        }
-        lines.extend(self.tombstones(n));
-        if lines.is_empty() { String::new() } else { format!("Board posts about shared resources of the machine:\n{}\n", lines.join("\n")) }
-    }
-
-    /// The posts of session `n` that another session tombstoned, once (BOARD-35).
-    fn tombstones(&mut self, n: usize) -> Vec<String> {
-        let seen = self.seen.entry(n).or_default();
-        let mut lines = Vec::new();
-        for p in self.state.history().filter(|p| p.post.repo == self.repo && p.post.session == n) {
-            let Some(crate::board::End::Tombstone { repo, session }) = &p.end else { continue };
-            if seen.insert(format!("tombstone {}", p.post.id), true).is_none() {
-                lines.push(format!("- your post {} about {} was tombstoned by session {session} of {repo}: post again if you still use it", p.post.id, p.post.resource));
-            }
-        }
-        lines
-    }
 }
+
+#[path = "board_posts.rs"]
+mod posts;
 
 #[cfg(test)]
 #[path = "board_link_tests.rs"]

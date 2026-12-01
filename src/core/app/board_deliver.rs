@@ -1,53 +1,10 @@
 //! The delivery of the messages of the board to the sessions, and the choice of the session of a
 //! task without a target (BOARD-1 to BOARD-3, BOARD-6, BOARD-10, BOARD-11, BOARD-37).
-use super::board::BOARD_REQUEST;
-use crate::core::board_link::BoardAsk;
 use super::*;
 use crate::agent::{Pick, Question};
-use crate::board::{Event, FUSE, How, Msg, label, tagged};
+use crate::board::{FUSE, Msg, label, tagged};
 
 impl App {
-    /// Each session that waits for nothing claims its waiting messages; the ones that this
-    /// zendo wins come back with the answer of the journal, squashed into one question
-    /// (`board_news`).
-    pub(crate) fn board_deliver(&mut self) {
-        // Offline, no agent runs: the messages wait for a zendo that can deliver them.
-        if self.cfg.offline {
-            return;
-        }
-        let mut claims = Vec::new();
-        for r in 0..SESSIONS {
-            let key = session_key(r);
-            let busy = self.threads.get(&key).is_some_and(|t| t.busy.is_some() || t.asking().is_some());
-            if busy && !self.cli.running(r) {
-                continue;
-            }
-            let running = |n: usize| self.board_running(n);
-            let ids: Vec<String> = self.board.state.pending(&self.board.repo, r, &running).iter().map(|m| m.id.clone()).collect();
-            if !ids.is_empty() && !self.board_fused(r) {
-                claims.push((r, ids));
-            }
-        }
-        if !claims.is_empty() {
-            self.board.ask(BoardAsk::Claim(claims));
-        }
-    }
-
-    /// The fuse holds the messages after FUSE turns in a row that the board started; it tells the
-    /// user one time (BOARD-37).
-    fn board_fused(&mut self, r: usize) -> bool {
-        if self.board.turns < FUSE {
-            return false;
-        }
-        if !self.board.held_shown {
-            self.board.held_shown = true;
-            let key = session_key(r);
-            self.add_item(&key, Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")));
-            self.turn_ended(r);
-        }
-        true
-    }
-
     /// Send `msgs` to session `r` as one question: to Claude Code while it runs, else to the
     /// current thread of the chat, which opens if no agent runs (BOARD-2, BOARD-8, BOARD-9).
     pub(crate) fn board_send(&mut self, r: usize, msgs: &[Msg]) {
@@ -81,33 +38,24 @@ impl App {
         t.push(Item::User(shown.to_string()), now);
     }
 
-    /// The messages that a watch printed show in the chat of their session, once (BOARD-21).
-    pub(crate) fn board_watched(&mut self) {
-        let repo = self.board.repo.clone();
-        for r in 0..SESSIONS {
-            let new: Vec<Msg> = self.board.state.taken_as(&repo, r, How::Watched).into_iter().filter(|m| !self.board.shown.contains(&m.id)).cloned().collect();
-            for m in new {
-                self.board.shown.insert(m.id.clone());
-                let shown = format!("{} · watched", label(&m, &self.session_name(m.from).unwrap_or_default()));
-                self.add_item(&session_key(r), Item::User(shown));
-            }
-        }
+    /// The fuse holds the messages of session `r`: its chat tells the user once (BOARD-37).
+    pub(super) fn board_held(&mut self, r: usize) {
+        self.add_item(&session_key(r), Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")));
+        self.turn_ended(r);
     }
 
-    /// A task without a target from a session of this repository: its chat asks the user which
-    /// session takes it (BOARD-10).
-    pub(crate) fn board_choose(&mut self) {
-        let repo = self.board.repo.clone();
-        let open: Vec<Msg> = self.board.state.msgs.iter().map(|(_, m)| m).filter(|m| m.repo == repo && m.to.is_none() && self.board.state.choice(&m.id).is_none() && !self.board.asked.contains(&m.id)).cloned().collect();
-        for m in open {
-            self.board.asked.insert(m.id.clone());
-            let request = BOARD_REQUEST + self.board.asked.len() as u64;
-            self.board.choices.insert(request, m.id.clone());
-            let choices = (0..SESSIONS).filter(|n| *n != m.from).map(|n| (n.to_string(), self.board_choice_title(n))).collect();
-            let q = Question { field: "session".into(), text: format!("Session {} hands off a task. Which session takes it?\n\n{}", m.from, m.text), choices, many: false, other: None };
-            self.add_item(&session_key(m.from), Item::Question(Box::new(Ask::new(request, vec![q]))));
-            self.turn_ended(m.from);
-        }
+    /// A message that a watch printed shows in the chat of its session (BOARD-21).
+    pub(super) fn board_show_watched(&mut self, r: usize, m: &Msg) {
+        let shown = format!("{} · watched", label(m, &self.session_name(m.from).unwrap_or_default()));
+        self.add_item(&session_key(r), Item::User(shown));
+    }
+
+    /// A task without a target: its chat asks the user which session takes it (BOARD-10).
+    pub(super) fn board_ask(&mut self, request: u64, m: &Msg) {
+        let choices = (0..SESSIONS).filter(|n| *n != m.from).map(|n| (n.to_string(), self.board_choice_title(n))).collect();
+        let q = Question { field: "session".into(), text: format!("Session {} hands off a task. Which session takes it?\n\n{}", m.from, m.text), choices, many: false, other: None };
+        self.add_item(&session_key(m.from), Item::Question(Box::new(Ask::new(request, vec![q]))));
+        self.turn_ended(m.from);
     }
 
     fn board_choice_title(&self, n: usize) -> String {
@@ -118,9 +66,8 @@ impl App {
     /// The answer to a question of the board: the chosen session, or `esc`. True when `request`
     /// was a question of the board (BOARD-10, BOARD-12).
     pub(crate) fn board_reply(&mut self, request: u64, picks: Option<&[Pick]>) -> bool {
-        let Some(msg) = self.board.choices.remove(&request) else { return request >= BOARD_REQUEST };
         let to = picks.and_then(|p| p.first()).and_then(|p| p.values.first()).and_then(|v| v.parse().ok());
-        self.board.append(vec![Event::Choice { msg, to }]);
-        true
+        let outs = self.board.update(crate::core::board_link::Msg::Reply { request, to });
+        outs.iter().any(|out| matches!(out, crate::core::board_link::Out::Replied))
     }
 }
