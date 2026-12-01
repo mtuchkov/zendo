@@ -56,7 +56,7 @@ impl App {
         let key = self.key();
         let empty = self.composer().input().is_empty();
         let toggle = self.keys.get::<crate::keys::QuestionAct>(k) == Some(crate::keys::QuestionAct::Toggle);
-        let Some(a) = self.thread(&key).asking_mut() else { return false };
+        let Some(a) = self.threads.entry(&key).asking_mut() else { return false };
         let n = a.current().map_or(0, |q| q.choices.len()).max(1);
         use crate::keys::ChatAct;
         match act {
@@ -96,7 +96,7 @@ fn toggle(a: &mut Ask) {
 /// after the last one, the picks go to the agent.
 fn answer_question(app: &mut App, key: String) -> bool {
     let own = app.composer_mut().input_mut().take().trim().to_string();
-    let Some(a) = app.thread(&key).asking_mut() else { return false };
+    let Some(a) = app.threads.entry(&key).asking_mut() else { return false };
     let Some(q) = a.current().cloned() else { return false };
     let pick = &mut a.picks[a.at];
     if !own.is_empty() {

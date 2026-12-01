@@ -27,7 +27,7 @@ fn app_here(name: &str) -> (std::path::PathBuf, App) {
     a.cli.shell = Some("/bin/sh".into());
     a.attention.config = root.join("config.toml");
     a.attention.sound = true;
-    a.thread(&session_key(0)).session = Some("s1".into());
+    a.threads.entry(&session_key(0)).session = Some("s1".into());
     a.open_panel();
     (root, a)
 }
@@ -186,7 +186,7 @@ async fn the_end_of_a_chat_answer_rings_and_blinks() {
 async fn the_end_of_an_answer_rings_when_only_new_waits() {
     let (root, mut a) = app_here("attn-new");
     a.switch_session(2);
-    a.thread(&session_key(2)).busy = Some(std::time::Instant::now());
+    a.threads.entry(&session_key(2)).busy = Some(std::time::Instant::now());
     a.focus = Focus::Claude;
     typ(&mut a, "/new");
     key(&mut a, KeyCode::Enter);

@@ -60,9 +60,14 @@ impl App {
         for out in crate::core::transcript::update(&mut self.threads, msg) {
             match out {
                 TOut::KeepSession(key) => keep_session(self, &key),
-                TOut::Reload => self.reload_after_agent(),
+                TOut::Dispatch { key, out } => self.dispatch(key, out),
+                TOut::Prompt { key, text, attach } => {
+                    let known = self.state.session(&self.cfg.threads_key(), &key);
+                    self.link.send(agent::Cmd::Prompt { key, known, text, attach });
+                }
+                TOut::Reload => self.reload(),
                 TOut::Held(key) => {
-                    self.reload_after_agent();
+                    self.reload();
                     self.hold_msg(crate::core::hold::Msg::TurnEnded(session_of(&key)));
                 }
                 TOut::Ended { key, stop, follows, next } => {
@@ -70,7 +75,7 @@ impl App {
                     if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
                         self.board_msg(crate::core::board_link::Msg::TurnEnded(n));
                     }
-                    self.reload_after_agent();
+                    self.reload();
                     if let Some(out) = next {
                         self.dispatch(key, out);
                     }

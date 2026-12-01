@@ -29,6 +29,10 @@ pub enum Msg {
     TurnEnd { key: String, stop: String, held: bool, now: At },
     /// The agent process ended: no turn runs.
     Exited,
+    /// The user asks `out` in the thread: it waits in the queue while a turn runs (CLAUDE-66).
+    Ask { key: String, out: Outgoing },
+    /// `out` goes to the agent now: the thread shows it and its turn runs.
+    Send { key: String, out: Outgoing, now: Instant },
 }
 
 /// What the transcript tells its parent.
@@ -43,6 +47,10 @@ pub enum Out {
     /// The turn ended. `follows`: a question of the agent waits; `next`: the next message of the
     /// queue, to send now.
     Ended { key: String, stop: String, follows: bool, next: Option<Outgoing> },
+    /// Send `out` to the agent now.
+    Dispatch { key: String, out: Outgoing },
+    /// Send the prompt `text` with `attach` to the agent in the thread `key`.
+    Prompt { key: String, text: String, attach: Vec<crate::agent::Attachment> },
 }
 
 /// The transcript after the event.
@@ -73,6 +81,11 @@ pub fn update(threads: &mut Threads, msg: Msg) -> Vec<Out> {
         Msg::Tool { key, tool, now } => return tool_call(threads, &key, tool, now).into_iter().collect(),
         Msg::Item { key, item, now } => threads.entry(&key).push(item, now),
         Msg::TurnEnd { key, stop, held, now } => return turn_end(threads, key, stop, held, now),
+        Msg::Ask { key, out } => match threads.get_mut(&key).filter(|t| t.busy.is_some()) {
+            Some(t) => t.queue.push(out),
+            None => return vec![Out::Dispatch { key, out }],
+        },
+        Msg::Send { key, out, now } => return send(threads, key, out, now),
         Msg::Exited => {
             for t in threads.values_mut() {
                 (t.busy, t.dropped, t.primed, t.opened) = (None, false, false, false);
@@ -80,6 +93,18 @@ pub fn update(threads: &mut Threads, msg: Msg) -> Vec<Out> {
         }
     }
     vec![]
+}
+
+/// The question shows in the thread and its turn runs; the session of the thread is kept with
+/// its first question (CLAUDE-40).
+fn send(threads: &mut Threads, key: String, out: Outgoing, now: Instant) -> Vec<Out> {
+    let t = threads.entry(&key);
+    t.push(Item::User(out.question), now);
+    (t.busy, t.turn, t.news, t.dropped) = (Some(now), Some(out.n), Some(now), false);
+    t.primed |= !out.command;
+    t.files.push(out.sent);
+    let keep = t.session.is_some().then(|| Out::KeepSession(key.clone()));
+    keep.into_iter().chain([Out::Prompt { key, text: out.text, attach: out.attach }]).collect()
 }
 
 /// A session without a question has no messages to resume: it is kept with its first one

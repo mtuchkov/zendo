@@ -8,7 +8,7 @@ impl App {
     pub(crate) fn toggle_step(&mut self) -> bool {
         let Some((item, step)) = step_at_cursor(self) else { return false };
         let key = self.key();
-        let Some(Item::Tools { uses, .. }) = self.thread(&key).items.get_mut(item) else { return false };
+        let Some(Item::Tools { uses, .. }) = self.threads.entry(&key).items.get_mut(item) else { return false };
         match step {
             Some(j) => uses.iter_mut().skip(j).take(1).for_each(|u| u.open = !u.open),
             None => {

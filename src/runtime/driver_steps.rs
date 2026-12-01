@@ -78,7 +78,6 @@ settled! {
     fn attention_msg(&mut self, msg: crate::core::attention::Msg);
     fn music_msg(&mut self, msg: crate::core::music::Msg);
     fn reload(&mut self);
-    fn reload_after_agent(&mut self);
     fn scan_tree(&mut self);
     fn load_structure(&mut self);
     fn tips_msg(&mut self, msg: crate::core::tips::Msg);

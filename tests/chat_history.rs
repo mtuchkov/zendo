@@ -251,7 +251,7 @@ async fn new_does_not_go_to_claude_code() {
     let root = repo("history-new-cli", &[(A, "# A\n")]);
     let mut a = app(&root);
     a.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
-    a.thread(&session_key(0)).session = Some("s1".into());
+    a.threads.entry(&session_key(0)).session = Some("s1".into());
     a.open_panel();
     a.focus = Focus::Claude;
     ctrl(&mut a, 'o');

@@ -19,7 +19,7 @@ fn running(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     a.cli.command = Some(mock());
-    a.thread(&session_key(0)).session = Some("s1".into());
+    a.threads.entry(&session_key(0)).session = Some("s1".into());
     a.switch_session(0);
     a.focus = Focus::Claude;
     ctrl(&mut a, 'o');

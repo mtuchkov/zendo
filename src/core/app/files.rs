@@ -2,6 +2,8 @@
 use super::*;
 
 impl App {
+    /// Read the documents again: also after the agent may have written a note. The file of the
+    /// last save is no change: the editor keeps the empty lines at the end and the cursor (NOTE-3).
     pub fn reload(&mut self) {
         self.files.reload();
     }
@@ -231,7 +233,7 @@ impl App {
             self.load_structure();
         }
         if changed.notes {
-            self.reload_after_agent();
+            self.reload();
             self.mark_tree();
         }
     }

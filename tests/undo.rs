@@ -128,7 +128,7 @@ fn agent_wrote(name: &str) -> (std::path::PathBuf, App) {
     a.save();
     let disk = std::fs::read_to_string(root.join(NOTE)).unwrap();
     std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
-    a.reload_after_agent();
+    a.reload();
     assert!(text(&a).starts_with("theirs") && text(&a).ends_with("mine"), "{}", text(&a));
     (root, a)
 }
@@ -173,7 +173,7 @@ async fn an_external_change_merges_with_unsaved_text() {
     typ(&mut a, "unsaved");
     let disk = std::fs::read_to_string(root.join(NOTE)).unwrap();
     std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
-    a.reload_after_agent();
+    a.reload();
     a.save();
     let saved = std::fs::read_to_string(root.join(NOTE)).unwrap();
     assert!(saved.starts_with("theirs") && saved.trim_end().ends_with("unsaved"), "{saved}");
@@ -189,7 +189,7 @@ async fn a_change_while_the_note_was_closed() {
     key(&mut a, KeyCode::Esc);
     let disk = std::fs::read_to_string(root.join(NOTE)).unwrap();
     std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
-    a.reload_after_agent();
+    a.reload();
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.writer.mode(), Mode::Write);
     ctrl(&mut a, 'z');

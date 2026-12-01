@@ -78,7 +78,7 @@ async fn all_skips_sessions_without_an_agent() {
     let root = repo("board-all", &[("README.txt", "x\n")]);
     let dir = board_dir("all");
     let mut a = app_on(&root, &dir);
-    a.thread(&session_key(2)).session = Some("s2".into());
+    a.threads.entry(&session_key(2)).session = Some("s2".into());
     tool(&server(&a, 3), "ask", json!({ "to": "all", "text": "who uses port 5220?" }));
     drive(&mut [&mut a], 20, |x| from_board(x[0], 2).len() == 1).await;
     assert!(from_board(&a, 4).is_empty() && from_board(&a, 1).is_empty());
@@ -148,7 +148,7 @@ async fn a_message_reaches_claude_code() {
     let dir = board_dir("cli");
     let mut a = app_on(&root, &dir);
     a.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true });
-    a.thread(&session_key(0)).session = Some("s1".into());
+    a.threads.entry(&session_key(0)).session = Some("s1".into());
     a.open_panel();
     a.switch_session(0);
     a.focus = Focus::Claude;
@@ -270,7 +270,7 @@ async fn delivery_goes_on_after_a_compaction() {
     let root = repo("board-compact", &[("README.txt", "x\n")]);
     let dir = board_dir("compact");
     let mut a = app_on(&root, &dir);
-    a.thread(&session_key(2)).session = Some("s2".into());
+    a.threads.entry(&session_key(2)).session = Some("s2".into());
     let s3 = server(&a, 3);
     tool(&s3, "assign", json!({ "to": "session:2", "text": "first" }));
     drive(&mut [&mut a], 20, |x| from_board(x[0], 2).len() == 1 && x[0].threads[&session_key(2)].busy.is_none()).await;

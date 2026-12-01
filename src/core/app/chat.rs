@@ -55,16 +55,12 @@ impl App {
     pub(crate) fn open_session(&mut self) {
         let key = self.key();
         let known = self.state.session(&self.cfg.threads_key(), &key);
-        let t = self.thread(&key);
+        let t = self.threads.entry(&key);
         if t.opened || t.session.is_some() {
             return;
         }
         t.opened = true;
         self.link.send(agent::Cmd::Open { key, known });
-    }
-
-    pub fn thread(&mut self, key: &str) -> &mut Thread {
-        self.threads.entry(key)
     }
 
     /// Ask in the one chat thread. `scope` is what the question is about: a file key, the new
@@ -110,10 +106,7 @@ impl App {
         let sent = file.as_ref().map(|p| self.rel(p));
         let out = Outgoing { question: shown, text, attach, sent, command, n: self.threads.number(), fresh: is_new };
         self.threads.to_end();
-        match self.threads.get_mut(&key).filter(|t| t.busy.is_some()) {
-            Some(t) => t.queue.push(out),
-            None => self.dispatch(key, out),
-        }
+        self.transcript_msg(crate::core::transcript::Msg::Ask { key, out });
     }
 
     /// Send a question to the agent now.
@@ -121,26 +114,7 @@ impl App {
         if out.fresh {
             return self.dispatch_fresh(key, out);
         }
-        let known = self.state.session(&self.cfg.threads_key(), &key);
-        let now = self.now.instant;
-        let t = self.thread(&key);
-        t.push(Item::User(out.question), now);
-        t.busy = Some(now);
-        t.turn = Some(out.n);
-        t.news = t.busy;
-        t.dropped = false;
-        t.primed |= !out.command;
-        t.files.push(out.sent);
-        super::events::keep_session(self, &key);
-        self.link.send(agent::Cmd::Prompt { key, known, text: out.text, attach: out.attach });
-    }
-
-    /// The agent may have written a note. Pick up the change. The file of the last save is no
-    /// change: the editor keeps the empty lines at the end and the cursor (NOTE-3). A change in
-    /// write mode is one external operation of the loglet, merged with the text that is not saved
-    /// yet (UNDO-6, UNDO-13).
-    pub fn reload_after_agent(&mut self) {
-        self.reload();
+        self.transcript_msg(crate::core::transcript::Msg::Send { key, out, now: self.now.instant });
     }
 
     /// Put a file or an image into the chat input as a chip; it goes with the next prompt.

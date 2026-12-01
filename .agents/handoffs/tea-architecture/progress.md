@@ -1067,3 +1067,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `App::on_agent` routes the events and makes them messages; `App::transcript_msg` keeps the
   session, reloads and ends the turn. `add_item` goes (its callers send `Msg::Item`);
   `keep_session` is a free function of events.rs. `app_methods` 331.
+- 2026-12-02 S10 the send of a question: `transcript::Msg::Ask` (queue while a turn runs, else
+  `Out::Dispatch`) and `Msg::Send` (the thread shows the question, its turn runs; `Out::KeepSession`
+  then `Out::Prompt`), test `a_question_waits_or_goes_to_the_agent`. `App::thread` and
+  `reload_after_agent` go (callers use `threads.entry` and `reload`). `app_methods` 329.

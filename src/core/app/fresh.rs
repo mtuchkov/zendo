@@ -26,12 +26,12 @@ impl App {
     pub(crate) fn dispatch_fresh(&mut self, key: String, out: Outgoing) {
         let queue = self.threads.get_mut(&key).map(|t| std::mem::take(&mut t.queue)).unwrap_or_default();
         self.fresh_thread(&key);
-        self.thread(&key).queue = queue;
+        self.threads.entry(&key).queue = queue;
         if !out.text.is_empty() {
             let question = strip_new(&out.question).unwrap_or(&out.question).to_string();
             return self.dispatch(key, Outgoing { fresh: false, question, ..out });
         }
-        let t = self.thread(&key);
+        let t = self.threads.entry(&key);
         if let Some(next) = (!t.queue.is_empty()).then(|| t.queue.remove(0)) {
             self.dispatch(key, next);
         }

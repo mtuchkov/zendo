@@ -73,7 +73,7 @@ impl App {
         }
         self.state.set_session(&self.cfg.threads_key(), &key, id.clone());
         self.save_state();
-        let t = self.thread(&key);
+        let t = self.threads.entry(&key);
         t.session = Some(id);
         if clear {
             t.name_from = t.items.len();

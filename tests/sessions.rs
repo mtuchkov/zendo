@@ -18,8 +18,8 @@ fn app_with_cli(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n\n- one\n")]);
     let mut a = app(&root);
     a.cli.command = Some(mock());
-    a.thread(&session_key(0)).session = Some("s1".into());
-    a.thread(&session_key(1)).session = Some("s2".into());
+    a.threads.entry(&session_key(0)).session = Some("s1".into());
+    a.threads.entry(&session_key(1)).session = Some("s2".into());
     a.open_panel();
     (root, a)
 }

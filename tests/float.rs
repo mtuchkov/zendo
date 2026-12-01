@@ -666,7 +666,7 @@ async fn a_change_from_outside_reaches_the_note_pane_behind_the_float() {
     alt(&mut a, 'n');
     let disk = std::fs::read_to_string(root.join(NOTE)).unwrap();
     std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
-    a.reload_after_agent();
+    a.reload();
     a.settle();
     key(&mut a, KeyCode::Esc);
     assert!(a.writer.float().is_none());

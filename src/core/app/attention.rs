@@ -66,7 +66,7 @@ impl App {
         self.attention_msg(AttentionMsg::Focus(focused));
         self.music_msg(crate::core::music::Msg::Focus(focused));
         if focused && self.writer.mode() == Mode::Write {
-            self.reload_after_agent();
+            self.reload();
         }
     }
 }

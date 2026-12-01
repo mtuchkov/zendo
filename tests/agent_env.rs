@@ -82,7 +82,7 @@ async fn agent_env_reaches_every_agent() {
     let mut a = app_in(&wt, env.clone());
     let script = "printf 'probe=%s:%s:%s\\n' \"$CLAUDE_CONFIG_DIR\" \"$FROM_ENVRC\" \"$HOME\"; sleep 5".to_string();
     a.cli.command = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false });
-    a.thread(&session_key(0)).session = Some("s1".into());
+    a.threads.entry(&session_key(0)).session = Some("s1".into());
     a.switch_session(0);
     a.focus = Focus::Claude;
     ctrl(&mut a, 'o');

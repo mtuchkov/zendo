@@ -120,7 +120,7 @@ impl App {
         self.cli.paste(n, &text, true, true);
         self.board_msg(crate::core::board_link::Msg::UserAsked);
         let (key, now) = (self.key(), self.now.instant);
-        let t = self.thread(&key);
+        let t = self.threads.entry(&key);
         t.sent_to_cli.push(sent);
         t.push(Item::User(shown), now);
         t.push(Item::Info("sent to Claude Code; it queues the message while it works".into()), now);
@@ -193,7 +193,7 @@ fn cli_messages(app: &mut App) {
             continue;
         }
         let now = app.now.instant;
-        let t = app.thread(&session_key(n));
+        let t = app.threads.entry(&session_key(n));
         match m {
             Message::Prompt(p) => match t.sent_to_cli.iter().position(|s| *s == plain(&p)) {
                 Some(i) => drop(t.sent_to_cli.remove(i)),

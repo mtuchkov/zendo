@@ -63,7 +63,7 @@ impl App {
 fn board_send_cli(app: &mut App, r: usize, shown: &str, text: &str) {
     app.cli.paste(r, text, true, true);
     let now = app.now.instant;
-    let t = app.thread(&session_key(r));
+    let t = app.threads.entry(&session_key(r));
     t.sent_to_cli.push(crate::session::plain(text));
     t.push(Item::User(shown.to_string()), now);
 }

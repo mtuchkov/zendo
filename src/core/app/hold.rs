@@ -13,7 +13,7 @@ impl App {
                 HoldOut::Cancel(n) => self.link.send(agent::Cmd::Cancel { key: session_key(n) }),
                 HoldOut::Late(n) => {
                     let now = self.now.instant;
-                    let t = self.thread(&session_key(n));
+                    let t = self.threads.entry(&session_key(n));
                     (t.busy, t.thinking, t.dropped) = (None, false, true);
                     t.push(Item::Info("stopped".into()), now);
                     late = true;

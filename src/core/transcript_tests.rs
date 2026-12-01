@@ -50,3 +50,19 @@ fn the_end_of_a_turn_gives_the_next_message() {
     let held = update(&mut th, Msg::TurnEnd { key: "k".into(), stop: "end_turn".into(), held: true, now: at });
     assert!(matches!(&held[..], [Out::Held(k)] if k == "k"));
 }
+
+// COMP-4, CLAUDE-5, CLAUDE-66: a question waits in the queue while a turn runs; sent, it shows in
+// the thread, its turn runs, and the session of the thread is kept before the prompt goes.
+#[test]
+fn a_question_waits_or_goes_to_the_agent() {
+    let (mut th, t0) = (Threads::default(), Instant::now());
+    assert!(matches!(&update(&mut th, Msg::Ask { key: "k".into(), out: outgoing("one") })[..], [Out::Dispatch { out, .. }] if out.text == "one"));
+    assert!(matches!(&update(&mut th, Msg::Send { key: "k".into(), out: outgoing("one"), now: t0 })[..], [Out::Prompt { text, .. }] if text == "one"), "no session to keep yet");
+    let t = th.get("k").unwrap();
+    assert!(t.busy == Some(t0) && t.turn == Some(1) && t.primed && matches!(&t.items[..], [Item::User(q)] if q == "one"));
+    assert!(update(&mut th, Msg::Ask { key: "k".into(), out: outgoing("two") }).is_empty(), "the turn runs");
+    assert_eq!(th.get("k").unwrap().queue.len(), 1);
+    th.entry("k").session = Some("s1".into());
+    let sent = update(&mut th, Msg::Send { key: "k".into(), out: outgoing("two"), now: t0 });
+    assert!(matches!(&sent[..], [Out::KeepSession(_), Out::Prompt { .. }]));
+}
