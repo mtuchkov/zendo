@@ -7,6 +7,7 @@ mod paths;
 mod profile;
 mod read;
 mod scan;
+mod sizes;
 pub mod trust;
 mod write;
 

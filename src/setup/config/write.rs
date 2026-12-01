@@ -3,8 +3,8 @@
 //! an error, with CRLF line endings, or with bytes that are not UTF-8.
 
 use super::UserConfig;
-use super::read::{Block, blocks, line_key, line_path};
-use super::scan::sizes;
+use super::read::{Block, blocks_of, headers, line_key, line_path};
+use super::sizes::sizes;
 use std::ops::Range;
 
 /// One setting that changed: its path, as `["notes", "machine"]`, and its new value; None removes
@@ -165,7 +165,8 @@ impl Lines {
 fn scan(lines: &[Vec<u8>]) -> Lines {
     let text: Vec<String> = lines.iter().map(|l| String::from_utf8_lossy(l).into_owned()).collect();
     let refs: Vec<&str> = text.iter().map(String::as_str).collect();
-    let (blocks, size) = (blocks(&refs), sizes(&refs));
+    let is = headers(&refs);
+    let (blocks, size) = (blocks_of(&refs, &is), sizes(&refs, &is));
     let mut inner = vec![false; text.len()];
     size.iter().enumerate().for_each(|(i, n)| inner[i + 1..i + n].iter_mut().for_each(|x| *x = true));
     Lines { text, blocks, size, inner }
