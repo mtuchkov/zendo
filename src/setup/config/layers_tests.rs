@@ -2,45 +2,66 @@ use super::*;
 use super::super::parts::Origin;
 use proptest::prelude::*;
 
-/// A setting in a file: there with a value, not there, or with an error.
+/// A setting in a file: there with a value, there with some keys of its table, not there, with a
+/// value of a wrong type, or with a line that does not read.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum State {
     Missing,
     Good,
+    Part,
     Broken,
+    Torn,
 }
 
 /// The settings of the test: a name, a good value in the config, a good value in the profile, a
-/// value with an error, and whether the setting is of zendo itself.
+/// table with some of its keys, a value of a wrong type, a line that does not read, and whether
+/// the setting is of zendo itself.
 struct Setting {
     name: &'static str,
     base: &'static str,
     profile: &'static str,
+    part: &'static str,
     broken: &'static str,
+    torn: &'static str,
     own: bool,
 }
 
 const SETTINGS: [Setting; 6] = [
-    Setting { name: "width", base: "width = 80", profile: "width = 100", broken: "width = \"wide\"", own: true },
-    Setting { name: "sound", base: "sound = true", profile: "sound = false", broken: "sound = 5", own: true },
-    Setting { name: "agent", base: "agent = \"a\"", profile: "agent = \"b\"", broken: "agent = 5", own: false },
-    Setting { name: "system_ca", base: "system_ca = true", profile: "system_ca = false", broken: "system_ca = \"x\"", own: false },
-    Setting { name: "notes", base: "[notes]\npath = \"/a\"\nmachine = \"m\"", profile: "[notes]\npath = \"/b\"\nmachine = \"m\"", broken: "[notes]\npath = \"/b\"", own: false },
-    Setting { name: "name_models", base: "[name_models]\nclaude = \"a\"", profile: "[name_models]\nclaude = \"b\"", broken: "name_models = 5", own: false },
+    Setting { name: "width", base: "width = 80", profile: "width = 100", part: "width = 100", broken: "width = \"wide\"", torn: "width = 1 0", own: true },
+    Setting { name: "sound", base: "sound = true", profile: "sound = false", part: "sound = false", broken: "sound = 5", torn: "sound = tru", own: true },
+    Setting { name: "agent", base: "agent = \"a\"", profile: "agent = \"b\"", part: "agent = \"b\"", broken: "agent = 5", torn: "agent = \"b", own: false },
+    Setting { name: "system_ca", base: "system_ca = true", profile: "system_ca = false", part: "system_ca = false", broken: "system_ca = \"x\"", torn: "system_ca = fals", own: false },
+    Setting {
+        name: "notes",
+        base: "[notes]\npath = \"/a\"\nmachine = \"m\"",
+        profile: "[notes]\npath = \"/b\"\nmachine = \"n\"",
+        part: "[notes]\nmachine = \"p\"",
+        broken: "[notes]\npath = \"/b\"\nsync_seconds = \"x\"",
+        torn: "[notes]\npath = \"/b\"\nmachine = m",
+        own: false,
+    },
+    Setting { name: "name_models", base: "[name_models]\nclaude = \"a\"", profile: "[name_models]\nclaude = \"b\"", part: "[name_models]\ncodex = \"c\"", broken: "name_models = 5", torn: "[name_models]\nclaude = b", own: false },
 ];
 
 fn state() -> impl Strategy<Value = State> {
-    prop_oneof![Just(State::Missing), Just(State::Good), Just(State::Broken)]
+    prop_oneof![Just(State::Missing), Just(State::Good), Just(State::Part), Just(State::Broken), Just(State::Torn)]
+}
+
+/// The text of the setting `s` in the state `st`.
+fn text(s: &Setting, st: State, profile: bool) -> Option<&'static str> {
+    match st {
+        State::Missing => None,
+        State::Good if profile => Some(s.profile),
+        State::Good | State::Part if !profile => Some(s.base),
+        State::Good | State::Part => Some(s.part),
+        State::Broken => Some(s.broken),
+        State::Torn => Some(s.torn),
+    }
 }
 
 /// A file with the settings in the states `states`; the settings before the first table first.
 fn file(states: &[State], profile: bool) -> String {
-    let line = |(s, st): (&Setting, &State)| match st {
-        State::Missing => None,
-        State::Good => Some(if profile { s.profile } else { s.base }),
-        State::Broken => Some(s.broken),
-    };
-    let lines: Vec<&str> = SETTINGS.iter().zip(states).filter_map(line).collect();
+    let lines: Vec<&str> = SETTINGS.iter().zip(states).filter_map(|(s, st)| text(s, *st, profile)).collect();
     let (root, tables): (Vec<&str>, Vec<&str>) = lines.into_iter().partition(|l| !l.starts_with('['));
     root.into_iter().chain(tables).collect::<Vec<_>>().join("\n") + "\n"
 }
@@ -50,11 +71,51 @@ fn value(l: &Layered, name: &str) -> Option<toml::Value> {
     toml::Table::try_from(&l.cfg).ok()?.remove(name)
 }
 
-/// The value of the setting `s` when it comes from the config or the profile.
-fn from(s: &Setting, profile: bool) -> Option<toml::Value> {
-    let text = if profile { s.profile } else { s.base };
-    let cfg: UserConfig = toml::from_str(text).ok()?;
-    toml::Table::try_from(&cfg).ok()?.remove(s.name)
+/// The value of `s` in its text as a TOML reader reads it; None for a line that does not read.
+fn raw(s: &Setting, st: State, profile: bool) -> Option<toml::Value> {
+    toml::from_str::<toml::Table>(text(s, st, profile)?).ok()?.remove(s.name)
+}
+
+/// The value `v` of the setting `name` as zendo has it, when it has no error.
+fn valid(name: &str, v: toml::Value) -> Option<toml::Value> {
+    let cfg: UserConfig = toml::Value::Table(toml::Table::from_iter([(name.to_string(), v)])).try_into().ok()?;
+    toml::Table::try_from(&cfg).ok()?.remove(name)
+}
+
+/// `over` laid over `under`: a table key by key, any other value in its place.
+fn laid(under: Option<toml::Value>, over: toml::Value) -> toml::Value {
+    match (under, over) {
+        (Some(toml::Value::Table(mut a)), toml::Value::Table(b)) => {
+            for (k, v) in b {
+                let v = laid(a.remove(&k), v);
+                a.insert(k, v);
+            }
+            toml::Value::Table(a)
+        }
+        (_, v) => v,
+    }
+}
+
+/// What the run has of the setting `s`: its value, and whether it is off (PROFILE-11, PROFILE-14,
+/// PROFILE-15), from the requirements alone.
+fn expected(s: &Setting, base: State, over: State) -> (Option<toml::Value>, bool) {
+    let below = raw(s, base, false).filter(|_| base != State::Torn);
+    let base_value = below.clone().and_then(|v| valid(s.name, v));
+    let base_off = !s.own && (base == State::Torn || (below.is_some() && base_value.is_none()));
+    match (over, s.own) {
+        (State::Missing, _) => (base_value, base_off),
+        (State::Torn | State::Broken, true) => (base_value, false),
+        (_, true) => (raw(s, over, true).map(|v| laid(base_value.clone(), v)).and_then(|v| valid(s.name, v)).or(base_value), false),
+        (State::Torn | State::Broken, false) => (None, true),
+        (_, false) => {
+            let v = raw(s, over, true).expect("a good value reads");
+            if base == State::Torn && v.is_table() {
+                return (None, true);
+            }
+            let merged = valid(s.name, laid(below, v));
+            (merged.clone(), merged.is_none())
+        }
+    }
 }
 
 proptest! {
@@ -66,23 +127,16 @@ proptest! {
         ..ProptestConfig::default()
     })]
 
-    // PROFILE-11, PROFILE-14, PROFILE-15: each setting takes the value of the profile file when it
-    // is there; a setting of zendo itself with an error in the profile takes the config, else the
-    // default; any other setting with an error is off, and is taken from no other place.
+    // PROFILE-11, PROFILE-14, PROFILE-15: a setting of the profile file lies over the one of the
+    // config, a table key by key, and the result is checked; a setting of zendo itself with an error
+    // in the profile takes the config, else the default; any other setting with an error, also in
+    // one line, is off, and is taken from no other place.
     #[test]
     fn a_profile_lies_over_the_config(base in prop::collection::vec(state(), 6), over in prop::collection::vec(state(), 6)) {
         let (b, p) = (file(&base, false), file(&over, true));
         let l = layer(&b, Some(&p));
         for (i, s) in SETTINGS.iter().enumerate() {
-            let (want, off) = match (over[i], base[i]) {
-                (State::Good, _) => (from(s, true), false),
-                (State::Broken, State::Good) if s.own => (from(s, false), false),
-                (State::Broken, _) if s.own => (None, false),
-                (State::Broken, _) => (None, true),
-                (State::Missing, State::Good) => (from(s, false), false),
-                (State::Missing, State::Broken) => (None, !s.own),
-                (State::Missing, State::Missing) => (None, false),
-            };
+            let (want, off) = expected(s, base[i], over[i]);
             prop_assert_eq!(value(&l, s.name), want, "{}\n--- config\n{}\n--- profile\n{}", s.name, b, p);
             prop_assert_eq!(l.off.contains_key(s.name), off, "{}: {:?}\n--- config\n{}\n--- profile\n{}", s.name, l.off, b, p);
         }
@@ -100,6 +154,61 @@ fn the_env_of_a_profile_is_strict() {
     assert!(l.off["env"].problem.error.contains("env.T"), "{:?}", l.off);
     let l = layer("", None);
     assert_eq!((l.env.is_none(), l.off.is_empty()), (true, true));
+}
+
+// PROFILE-14, PROFILE-19: a line of `[env]` that does not read, or its header, turns the whole
+// `env` off: the agents get no variable of the profile, not some of them (the review of the code,
+// D1). The error names the line.
+#[test]
+fn a_torn_env_is_off() {
+    for (profile, line) in [
+        ("[env]\nCLAUDE_CONFIG_DIR = \"~/.claude-work\nCODEX_HOME = \"~/.codex-work\"\n", 2),
+        ("[env]\nCLAUDE_CONFIG_DIR = \"~/.claude-work\n", 2),
+        ("[env\nA = \"1\"\n", 1),
+        ("[env]\nA = \"1\"\n\nBAD = { x = 1 }\n", 4),
+    ] {
+        let l = layer("", Some(profile));
+        assert!(l.env.is_none(), "{profile}: {:?}", l.env);
+        assert_eq!(l.off.get("env").map(|o| (o.origin, o.problem.line)), Some((Origin::Profile, Some(line))), "{profile}: {:?}", l.off);
+    }
+}
+
+// PROFILE-24: `[env]` in the config is a notice: it turns nothing off, and gives no variable.
+#[test]
+fn an_env_in_the_config_is_a_notice() {
+    let l = layer("sound = true\n[env]\nA = \"1\"\nB = no quotes\n", None);
+    assert!(l.off.is_empty() && l.env.is_none(), "{:?}", l.off);
+    assert!(l.problems.iter().any(|(o, p)| *o == Origin::Config && p.error.contains("[env] is not used here")), "{:?}", l.problems);
+    let l = layer("[env]\nA = \"1\"\n", Some("[env]\nB = \"2\"\n"));
+    assert_eq!((l.off.len(), l.env.map(|e| e.into_keys().collect::<Vec<_>>())), (0, Some(vec!["B".to_string()])));
+}
+
+// PROFILE-22: `notes = false` in a profile file turns off the notes repo of the config.
+#[test]
+fn notes_false_turns_the_notes_repo_off() {
+    let config = "[notes]\npath = \"/all\"\nmachine = \"m\"\n";
+    let l = layer(config, Some("notes = false\n"));
+    assert!(l.cfg.notes_repo().is_none() && l.off.is_empty(), "{:?}", l.off);
+    assert!(layer(config, None).cfg.notes_repo().is_some());
+    let l = layer(config, Some("notes = true\n"));
+    assert!(l.cfg.notes_repo().is_none() && l.off.contains_key("notes"), "true is no notes repo: {:?}", l.off);
+}
+
+// PROFILE-13: a setting of a profile file that zendo does not know is not used, and is named.
+#[test]
+fn an_unknown_setting_of_a_profile_is_named() {
+    let l = layer("agent = \"a\"\n", Some("agnet = \"b\"\n[nots]\npath = \"/x\"\n"));
+    assert_eq!(l.cfg.agent.as_deref(), Some("a"));
+    let named: Vec<&str> = l.problems.iter().filter(|(o, _)| *o == Origin::Profile).map(|(_, p)| p.error.as_str()).collect();
+    assert!(named.iter().any(|p| p.starts_with("agnet")) && named.iter().any(|p| p.starts_with("nots")), "{named:?}");
+}
+
+// PROFILE-14: the older table of a profile with an error turns the variables of that profile off.
+#[test]
+fn a_torn_older_profile_turns_its_env_off() {
+    let config = files("old-torn", "[profiles.work]\nA = \"1\"\nB = \"2\n", &[]);
+    let l = load(&config, Some("work"));
+    assert!(l.env.is_none() && l.off.contains_key("env"), "{:?} {:?}", l.env, l.off);
 }
 
 // PROFILE-13: `trusted_dirs` and `profile_dirs` of a profile file are not used, and are named.
@@ -142,33 +251,10 @@ fn a_profile_is_a_file_beside_the_config() {
     let config = files("file", "width = 80\n[notes]\npath = \"/all\"\nmachine = \"m\"\n", &[("work", "width = 100\n[env]\nA = \"1\"\n[notes]\npath = \"/work\"\nmachine = \"m\"\n")]);
     assert_eq!(profile_file(&config, "work"), config.with_file_name("profiles").join("work.toml"));
     let l = load(&config, Some("work"));
-    assert_eq!((l.cfg.width, l.cfg.notes.map(|n| n.path.display().to_string())), (Some(100), Some("/work".into())));
+    assert_eq!((l.cfg.width, l.cfg.notes_repo().cloned().map(|n| n.path.display().to_string())), (Some(100), Some("/work".into())));
     assert_eq!(l.env.map(|e| e.into_iter().collect::<Vec<_>>()), Some(vec![("A".into(), "1".into())]));
     let l = load(&config, None);
     assert_eq!((l.cfg.width, l.env), (Some(80), None));
-}
-
-// PROFILE-18: the tables `[profiles.<name>]` of an older config move into `[env]` of their profile
-// files; a variable that the file has already stays as the file has it; the rest of the config
-// stays. Without a file to write, the table stays, and gives the variables.
-#[test]
-fn an_older_profile_moves_into_its_file() {
-    let config = files("move", "# mine\nsound = false\n\n[profiles.work]\nA = \"1\"\nB = 2\n\n[profiles.home]\nC = \"3\"\n", &[("home", "width = 90\n[env]\nC = \"mine\"\n")]);
-    let moved = move_profiles(&config);
-    assert_eq!(moved, ["home", "work"]);
-    let text = std::fs::read_to_string(&config).unwrap();
-    assert!(text.starts_with("# mine\nsound = false\n") && !text.contains("profiles"), "{text}");
-    let l = load(&config, Some("work"));
-    assert_eq!(l.env.map(|e| e.into_iter().collect::<Vec<_>>()), Some(vec![("A".into(), "1".into()), ("B".into(), "2".into())]));
-    let l = load(&config, Some("home"));
-    assert_eq!((l.cfg.width, l.env.map(|e| e["C"].clone())), (Some(90), Some("mine".into())));
-    assert!(move_profiles(&config).is_empty(), "nothing more to move");
-    // A profile folder that is a file: zendo cannot write, and reads the table as before.
-    let config = files("nomove", "[profiles.work]\nA = \"1\"\n", &[]);
-    std::fs::remove_dir_all(config.with_file_name("profiles")).unwrap();
-    std::fs::write(config.with_file_name("profiles"), "").unwrap();
-    assert!(move_profiles(&config).is_empty());
-    assert_eq!(load(&config, Some("work")).env.map(|e| e["A"].clone()), Some("1".into()));
 }
 
 // PROFILE-3: a profile is there when its file is there, or an older table of it.
@@ -186,10 +272,39 @@ fn setup_writes_the_settings_into_the_profile_file() {
     assert_eq!((settings_file(&config, Some("work")), settings_file(&config, None)), (profile_file(&config, "work"), config.clone()));
     let mut cfg = load(&config, Some("work")).cfg;
     let before = cfg.copy();
-    cfg.notes = Some(super::super::NotesRepo { path: "/work".into(), machine: "m".into(), sync_seconds: 15 });
+    cfg.notes = Some(super::super::Notes::Repo(super::super::NotesRepo { path: "/work".into(), machine: "m".into(), sync_seconds: 15 }));
     save_into(&settings_file(&config, Some("work")), &before, &cfg).unwrap();
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "# mine\n[notes]\npath = \"/all\"\nmachine = \"m\"\n", "the config stays");
     let l = load(&config, Some("work"));
-    assert_eq!((l.cfg.notes.map(|n| n.path.display().to_string()), l.env.map(|e| e["A"].clone())), (Some("/work".into()), Some("1".into())));
-    assert_eq!(load(&config, None).cfg.notes.map(|n| n.path.display().to_string()), Some("/all".into()));
+    assert_eq!((l.cfg.notes_repo().cloned().map(|n| n.path.display().to_string()), l.env.map(|e| e["A"].clone())), (Some("/work".into()), Some("1".into())));
+    assert_eq!(load(&config, None).cfg.notes_repo().cloned().map(|n| n.path.display().to_string()), Some("/all".into()));
+}
+
+// PROFILE-17, PROFILE-22: a new profile file gets the head comment first, and `notes = false`
+// turns off the notes repo of the config in the runs of the profile only.
+#[test]
+fn setup_writes_notes_false_into_a_new_profile_file() {
+    let config = files("notes-off", "[notes]\npath = \"/all\"\nmachine = \"m\"\n", &[]);
+    let file = settings_file(&config, Some("work"));
+    let mut cfg = load(&config, Some("work")).cfg;
+    let before = cfg.copy();
+    cfg.notes = Some(super::super::Notes::Off);
+    save_into(&file, &before, &cfg).unwrap();
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(text.starts_with("# zendo config.") && text.trim_end().ends_with("notes = false"), "{text}");
+    assert!(load(&config, Some("work")).cfg.notes_repo().is_none());
+    assert!(load(&config, None).cfg.notes_repo().is_some());
+}
+
+// PROFILE-23: a change in zendo goes into the profile file of the run when it sets the setting,
+// also with an error, else into the config.
+#[test]
+fn a_change_goes_into_the_file_that_sets_it() {
+    let config = files("file-for", "sound = true\n", &[("work", "music = false\nsound = 5\n")]);
+    let profile = profile_file(&config, "work");
+    assert_eq!(file_for(&config, Some("work"), "music"), profile);
+    assert_eq!(file_for(&config, Some("work"), "sound"), profile);
+    assert_eq!(file_for(&config, Some("work"), "tips"), config);
+    assert_eq!(file_for(&config, Some("home"), "music"), config, "no file of the profile");
+    assert_eq!(file_for(&config, None, "music"), config);
 }

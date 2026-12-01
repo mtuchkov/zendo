@@ -347,5 +347,5 @@ fn the_agents_get_the_env_of_the_profile_file() {
     let env = run(&path, &main, true, None).0.unwrap();
     assert!(!env.vars.contains_key("FROM_PROFILE"), "{:?}", env.vars);
     let said = env.off.get("env").cloned().unwrap_or_default();
-    assert!(said.contains("profiles/work.toml line 1") && said.contains("env.BAD") && said.contains("no agent starts"), "{said}");
+    assert!(said.contains("profiles/work.toml line 3") && said.contains("env.BAD") && said.contains("no agent starts"), "{said}");
 }

@@ -63,7 +63,7 @@ pub(super) async fn checks(paths: &Paths, agent_flag: Option<String>, live: bool
     let env = agent_vars(&cfg, paths);
     check_repo(paths, &cfg, quiet_outside_repo, o);
     check_agent_env(&paths.env, o);
-    off::check_off(&paths.env, o);
+    off::check_off(paths, o);
     off::check_profile_file(&paths.env, &config::config_path(), o);
     check_settings(&cfg, o);
     check_music(&cfg, o);
@@ -109,13 +109,15 @@ fn check_repo(paths: &Paths, cfg: &UserConfig, quiet_outside_repo: bool, o: &mut
     let rel = paths.notes_dir.strip_prefix(&paths.root).unwrap_or(&paths.notes_dir).display().to_string();
     match std::fs::read_dir(&paths.notes_dir) {
         _ if !in_repo && quiet_outside_repo => {}
+        // PROFILE-14: with an error in `notes`, no note opens, saves or syncs anywhere.
+        _ if paths.env.off.contains_key("notes") => o.warn("notes", "off: no note opens, saves or syncs; see the settings below"),
         Ok(d) => {
             let n = d.filter_map(|e| e.ok()).filter(|e| e.path().extension().is_some_and(|x| x == "md")).count();
             o.ok("notes", format!("{rel} · {n} notes"));
         }
         Err(_) => o.warn("notes", format!("{rel} does not exist yet; zendo creates it on the first note")),
     }
-    if let Some(n) = &cfg.notes {
+    if let Some(n) = cfg.notes_repo() {
         notes_repo_check(n, o);
     }
 }

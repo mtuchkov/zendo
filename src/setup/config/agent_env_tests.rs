@@ -99,10 +99,11 @@ fn profile_dirs_select_nearest() {
 #[test]
 fn unknown_profile_stops_start() {
     let cfg = config("[profile_dirs]\n\"/r\" = \"gone\"\n");
-    let err = select_profile(&cfg, Some("home"), Path::new("/x"), Path::new("/h"), Path::new("")).unwrap_err();
-    assert!(err.contains("`home`") && err.contains("profiles/home.toml"), "{err}");
-    let err = select_profile(&cfg, None, Path::new("/r/app"), Path::new("/h"), Path::new("")).unwrap_err();
-    assert!(err.contains("`gone`") && err.contains("[profile_dirs]"), "{err}");
+    let config = Path::new("/h/.zendo/config.toml");
+    let err = select_profile(&cfg, Some("home"), Path::new("/x"), Path::new("/h"), config).unwrap_err();
+    assert!(err.contains("`home`") && err.contains("/h/.zendo/profiles/home.toml") && err.contains("beside /h/.zendo/config.toml"), "{err}");
+    let err = select_profile(&cfg, None, Path::new("/r/app"), Path::new("/h"), config).unwrap_err();
+    assert!(err.contains("`gone`") && err.contains("[profile_dirs] of /h/.zendo/config.toml"), "{err}");
 }
 
 // ENV-5: `system_ca` adds the option of the system CA to NODE_OPTIONS once, with and without a

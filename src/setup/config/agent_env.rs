@@ -2,7 +2,7 @@
 //! the variables that zendo gives to each agent that it starts, over the environment of zendo.
 
 use super::envrc::{read_envrc, stopped_problem};
-use super::{UserConfig, config_path};
+use super::UserConfig;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -32,6 +32,13 @@ pub struct AgentEnv {
 }
 
 impl AgentEnv {
+    /// The strict setting whose error keeps every agent of this run from starting, and what zendo
+    /// says about it: `agent`, `env`, or `[profile_dirs]` when no `--profile` names the profile
+    /// (PROFILE-14).
+    pub fn agents_error(&self) -> Option<(&str, &String)> {
+        ["agent", "env"].into_iter().chain(self.profile.is_none().then_some("profile_dirs")).find_map(|k| self.off.get(k).map(|m| (k, m)))
+    }
+
     /// The variables for the shell of a terminal: without the system CA that zendo adds for the
     /// agents, because an old Node.js of the user does not start with it (ENV-5).
     pub fn shell_vars(&self) -> BTreeMap<String, String> {
@@ -132,7 +139,8 @@ pub fn select_profile(cfg: &UserConfig, flag: Option<&str>, at: &Path, home: &Pa
     };
     match name {
         Some(n) if !cfg.profiles.contains_key(&n) && !super::layers::profile_file(config, &n).is_file() => {
-            Err(format!("no profile `{n}` (from {from}): add the file {}", super::layers::profile_file(&config_path(), &n).display()))
+            let of = if flag.is_some() { String::new() } else { format!(" of {}", config.display()) };
+            Err(format!("no profile `{n}` from {from}{of}: there is no file {} beside {}", super::layers::profile_file(config, &n).display(), config.display()))
         }
         n => Ok(n),
     }

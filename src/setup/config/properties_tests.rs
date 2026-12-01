@@ -149,6 +149,18 @@ fn strict(text: &str) -> toml::Value {
     toml::Value::try_from(&cfg).unwrap()
 }
 
+/// What zendo reads from `text` without a typo, less the strict setting whose block holds the typo
+/// at the item `at`: a line with an error costs a strict setting whole (PROFILE-14).
+fn without_torn(f: &File, at: usize, valid: &str) -> toml::Value {
+    let mut v = reading(valid).0;
+    let header = f.items[..at].iter().rev().find_map(|i| i.lines().next().filter(|l| l.starts_with('[')));
+    let key = header.map(|h| h.trim_start_matches('[').split([']', '.']).next().unwrap_or("").trim_matches(['"', '\'']).to_string());
+    if let (Some(k), Some(t)) = (key.filter(|k| ["notes", "profiles", "name_models"].contains(&k.as_str())), v.as_table_mut()) {
+        t.remove(&k);
+    }
+    v
+}
+
 const TYPOS: [&str; 8] = ["oops", "= 1", "x y = 1", "a = \"x", "a = 'x", "]", "oops = [", "oops = {"];
 
 proptest! {
@@ -167,15 +179,16 @@ proptest! {
         prop_assert_eq!(reading(&text), (strict(&text), 0), "{}", text);
     }
 
-    // CMD-24, CMD-25: one typo costs only its line: every setting reads as in the file without it,
-    // and the problems name the line of the typo.
+    // CMD-24, CMD-25, PROFILE-14: one typo costs only its line: every setting reads as in the file
+    // without it, but a strict setting whose block holds it, and the problems name the line of the
+    // typo.
     #[test]
     fn a_typo_costs_only_its_line(f in file(), at in 0usize..16, typo in 0usize..TYPOS.len()) {
         let at = at % (f.items.len() + 1);
         let (text, valid) = (f.text(Some((at, TYPOS[typo]))), f.text(None));
         let line = 1 + f.items[..at].iter().map(|i| i.split('\n').count()).sum::<usize>();
         let (cfg, problems) = read_text(&text);
-        prop_assert_eq!(toml::Value::try_from(&cfg).unwrap(), reading(&valid).0, "{}", text);
+        prop_assert_eq!(toml::Value::try_from(&cfg).unwrap(), without_torn(&f, at, &valid), "{}", text);
         prop_assert!(problems.iter().any(|p| p.line == Some(line)), "line {}: {:?}\n{}", line, problems, text);
     }
 
@@ -188,7 +201,7 @@ proptest! {
         prop_assume!(!f.items[at..].iter().any(|i| i.contains(q)));
         let typo = format!("oops = {q}x");
         let text = f.text(Some((at, &typo)));
-        prop_assert_eq!(reading(&text).0, reading(&f.text(None)).0, "{}", text);
+        prop_assert_eq!(reading(&text).0, without_torn(&f, at, &f.text(None)), "{}", text);
     }
 
     // CMD-27: a save reads back with the new value and every other setting as before, in a valid

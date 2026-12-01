@@ -146,6 +146,17 @@ impl App {
     }
 
     /// Show `messages` in red, one after another: errors that turned a feature off (PROFILE-19).
+    /// The settings of the run: the profile file over the config (PROFILE-11).
+    pub(crate) fn settings(&self, config: &std::path::Path) -> crate::setup::config::UserConfig {
+        crate::setup::config::layers::load(config, self.cfg.agent_env.profile.as_deref()).cfg
+    }
+
+    /// The file that a change of the setting `key` goes to: the profile file of the run when it
+    /// sets it, else `config` (PROFILE-23).
+    pub(crate) fn file_for(&self, config: &std::path::Path, key: &str) -> std::path::PathBuf {
+        crate::setup::config::layers::file_for(config, self.cfg.agent_env.profile.as_deref(), key)
+    }
+
     pub fn flash_red(&mut self, messages: impl IntoIterator<Item = String>) {
         let messages: Vec<String> = messages.into_iter().collect();
         self.red.extend(messages.iter().cloned());

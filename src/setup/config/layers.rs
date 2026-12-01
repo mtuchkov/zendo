@@ -2,15 +2,12 @@
 //! the settings of the run, the variables of the agents, and the settings that an error turned off.
 
 use super::UserConfig;
-use super::parts::{Origin, parts};
+use super::parts::{Origin, check, parts};
 use super::read::{Problem, read_raw};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// The settings of zendo itself: they change only its screen, its sounds, its keys and its own
-/// files, so with an error in a profile file they fall back (PROFILE-15). Every other setting is
-/// strict (PROFILE-14).
-pub const OWN: [&str; 9] = ["width", "sound", "music", "keys", "keymap", "highlight", "tips", "stats", "usage"];
+pub use super::parts::OWN;
 
 /// A strict setting with an error: the file, and its problem.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,30 +41,54 @@ fn lay(into: &mut toml::Table, k: String, v: toml::Value) {
 
 /// The settings of a run from the text of the config and of the profile file.
 pub fn layer(config: &str, profile: Option<&str>) -> Layered {
-    let base = parts(read_raw(config), Origin::Config);
+    let raw = read_raw(config);
+    let (under, torn, at) = (raw.all.clone(), raw.torn.keys().cloned().collect::<Vec<_>>(), raw.at.clone());
+    let base = parts(raw, Origin::Config);
     let mut good = base.good;
     let off_of = |origin, p: &Problem| Off { origin, problem: p.clone() };
     let mut off: BTreeMap<String, Off> = base.bad.iter().filter(|(k, _)| !OWN.contains(&k.as_str())).map(|(k, p)| (k.clone(), off_of(Origin::Config, p))).collect();
     let mut problems: Vec<(Origin, Problem)> = base.problems.into_iter().map(|p| (Origin::Config, p)).collect();
-    let mut env = None;
+    let mut l = Layered::default();
     if let Some(text) = profile {
-        let over = parts(read_raw(text), Origin::Profile);
-        for (k, v) in over.good {
-            off.remove(&k);
-            match (k.as_str(), v) {
-                ("env", toml::Value::Table(vars)) => env = Some(vars.into_iter().filter_map(|(k, v)| v.as_str().map(|s| (k, s.to_string()))).collect()),
-                (_, v) => lay(&mut good, k, v),
+        let mut raw = read_raw(text);
+        let alone = raw.all.clone();
+        // PROFILE-11: a table lies over the table of the config, and the check is of the result; a
+        // setting of zendo itself lies over the one of the config that has no error.
+        for (k, v) in raw.all.iter_mut().filter(|(k, _)| k.as_str() != "env") {
+            let below = if OWN.contains(&k.as_str()) { good.get(k) } else { under.get(k) };
+            if let (Some(below @ toml::Value::Table(_)), toml::Value::Table(_)) = (below, &*v) {
+                let mut t = toml::Table::from_iter([(k.clone(), below.clone())]);
+                lay(&mut t, k.clone(), std::mem::replace(v, toml::Value::Boolean(false)));
+                *v = t.remove(k).unwrap_or(toml::Value::Boolean(false));
             }
         }
-        // A setting of zendo itself keeps the one of the config; any other is off.
+        let over = parts(raw, Origin::Profile);
+        // A table of the config with a line that does not read keeps its error under a table of the
+        // profile: the result would miss that line (PROFILE-14).
+        let keeps = |k: &String| torn.contains(k) && !OWN.contains(&k.as_str()) && matches!(alone.get(k), Some(toml::Value::Table(_)));
+        for (k, v) in over.good {
+            if keeps(&k) {
+                good.remove(&k);
+                continue;
+            }
+            off.remove(&k);
+            match (k.as_str(), v) {
+                ("env", toml::Value::Table(vars)) => l.env = Some(vars.into_iter().filter_map(|(k, v)| v.as_str().map(|s| (k, s.to_string()))).collect()),
+                (_, v) => drop(good.insert(k, v)),
+            }
+        }
+        // A setting of zendo itself keeps the one of the config; any other is off. The error is of
+        // the config when the profile alone has none.
         for (k, p) in over.bad.iter().filter(|(k, _)| !OWN.contains(&k.as_str())) {
             good.remove(k);
-            off.insert(k.clone(), off_of(Origin::Profile, p));
+            let of_config = k != "env" && under.contains_key(k) && alone.get(k).is_some_and(|v| check(k, v.clone()).is_ok());
+            let problem = |p: &Problem| base.bad.get(k).cloned().unwrap_or(Problem { line: at.get(k).copied(), error: p.error.clone() });
+            off.insert(k.clone(), if of_config { off_of(Origin::Config, &problem(p)) } else { off_of(Origin::Profile, p) });
         }
         problems.extend(over.problems.into_iter().map(|p| (Origin::Profile, p)));
     }
-    let cfg = toml::Value::Table(good).try_into().unwrap_or_default();
-    Layered { cfg, env, off, problems, profile: None }
+    l.cfg = toml::Value::Table(good).try_into().unwrap_or_default();
+    Layered { off, problems, ..l }
 }
 
 /// The profile of this run of zendo: `UserConfig::load` reads its file over the config.
@@ -83,14 +104,20 @@ pub fn run_profile() -> Option<&'static str> {
     RUN.get().map(String::as_str)
 }
 
+/// The feature that an error of `env` or `agent` turns off (PROFILE-19).
+pub const NO_AGENT: &str = "no agent starts";
+
 /// What zendo says about each strict setting of `run` with an error: the file and the line, the
 /// error, and the feature that is off (PROFILE-19).
 pub fn off_messages(run: &Layered, config: &Path) -> BTreeMap<String, String> {
     let feature = |k: &str| match k {
         "notes" => "notes are off",
-        "env" | "agent" => "no agent starts",
+        "env" | "agent" => NO_AGENT,
+        "profile_dirs" => "no folder chooses a profile; without --profile, no agent starts",
+        "profiles" => "the older tables of the profiles give no variable",
         "system_ca" => "no certificates of the system are added",
-        "name_models" => "no model names a session or a note",
+        "name_models" => "nothing names a session, a note or an image",
+        "hint_models" => "no key hint comes",
         _ => "the setting is off",
     };
     let file = |o: &Off| match (o.origin, &run.profile) {
@@ -105,6 +132,12 @@ pub fn off_messages(run: &Layered, config: &Path) -> BTreeMap<String, String> {
 /// (PROFILE-1).
 pub fn profile_file(config: &Path, name: &str) -> PathBuf {
     config.with_file_name("profiles").join(format!("{name}.toml"))
+}
+
+/// The file that a change of the setting `key` in zendo goes to: the profile file of the run when it
+/// sets the setting, else the config (PROFILE-23).
+pub fn file_for(config: &Path, profile: Option<&str>, key: &str) -> PathBuf {
+    profile.map(|n| profile_file(config, n)).filter(|p| read_raw(&text_of(p)).all.contains_key(key)).unwrap_or_else(|| config.to_path_buf())
 }
 
 /// The file that `zendo setup` writes: the profile file with `--profile <name>`, else the config
@@ -150,34 +183,13 @@ pub fn load(config: &Path, name: Option<&str>) -> Layered {
     l.profile = name.map(str::to_string);
     if let (None, false, Some(n)) = (&l.env, l.off.contains_key("env"), name) {
         l.env = l.cfg.profiles.get(n).cloned();
-    }
-    l
-}
-
-/// Move the tables `[profiles.<name>]` of the config file `config` into `[env]` of their profile
-/// files, and remove them from the config: a variable that the file has already stays as it is
-/// (PROFILE-18). The names of the profiles that moved; a profile whose file zendo cannot write
-/// stays in the config.
-pub fn move_profiles(config: &Path) -> Vec<String> {
-    let old = UserConfig::load_from(config).profiles;
-    let moved: Vec<String> = old.iter().filter(|(name, vars)| add_env(&profile_file(config, name), vars).is_ok()).map(|(name, _)| name.clone()).collect();
-    if !moved.is_empty() && UserConfig::update(config, |c| moved.iter().for_each(|n| drop(c.profiles.remove(n)))).is_err() {
-        return Vec::new();
-    }
-    moved
-}
-
-/// Add `vars` to `[env]` of the profile file `file`, without a change of what the file has.
-fn add_env(file: &Path, vars: &BTreeMap<String, String>) -> std::io::Result<()> {
-    let mut doc: toml_edit::DocumentMut = text_of(file).parse().map_err(|e| std::io::Error::other(format!("{e}")))?;
-    let env = doc.entry("env").or_insert(toml_edit::table()).as_table_mut().ok_or_else(|| std::io::Error::other("env is no table"))?;
-    for (k, v) in vars {
-        if !env.contains_key(k) {
-            env.insert(k, toml_edit::value(v.as_str()));
+        // The older tables of the profiles with an error: the variables of the profile are not
+        // known, so they are off (PROFILE-14).
+        if let Some(o) = l.off.get("profiles").filter(|_| l.env.is_none()).cloned() {
+            l.off.insert("env".into(), o);
         }
     }
-    std::fs::create_dir_all(file.parent().unwrap_or(Path::new(".")))?;
-    crate::atomic::write(file, doc.to_string())
+    l
 }
 
 #[cfg(test)]

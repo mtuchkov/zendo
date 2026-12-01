@@ -21,7 +21,6 @@ fn app(root: &std::path::Path) -> App {
         offline: false,
         notes_repo: None,
         notes_off: None,
-        name_models_off: false,
         user_config: root.join("zendo-config.toml"),
     })
     .unwrap()

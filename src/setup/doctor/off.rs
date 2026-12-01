@@ -7,18 +7,24 @@ use crate::setup::config::trust::Terminal;
 fn fix(k: &str) -> &'static str {
     match k {
         "notes" => "[notes] needs path and machine, as `zendo setup --notes-repo` writes them",
-        "env" => "each variable of [env] is a text, a number, true or false",
+        "env" => "each line of [env] is NAME = \"value\": a text, a number, true or false",
         "agent" => "agent is the command of the agent, a text, as `zendo setup --agent-cmd` writes it",
         "system_ca" => "system_ca is true or false",
         "name_models" => "[name_models] gives claude, codex or other the name of a model, a text",
+        "hint_models" => "[hint_models] gives claude, codex or other the name of a model, a text",
+        "profile_dirs" => "each line of [profile_dirs] is \"<folder>\" = \"<profile>\"",
+        "profiles" => "each line of [profiles.<name>] is NAME = \"value\"",
         _ => "fix the line by hand",
     }
 }
 
 /// Each strict setting of the run with an error: its file and line, the feature that is off, and
-/// the fix (PROFILE-20).
-pub(super) fn check_off(env: &config::AgentEnv, o: &mut Out) {
-    for (k, said) in &env.off {
+/// the fix (PROFILE-20). After the answer `y`, the error that stopped the agents says that the
+/// checks start them without a profile (PROFILE-21).
+pub(super) fn check_off(paths: &Paths, o: &mut Out) {
+    let started = paths.agents_off.is_none().then(|| paths.env.agents_error().map(|(k, _)| k)).flatten();
+    for (k, said) in &paths.env.off {
+        let said = if started == Some(k.as_str()) { said.replace(config::layers::NO_AGENT, "the checks start the agent without the variables of the profile") } else { said.clone() };
         o.fail("settings", said);
         o.hint(fix(k));
     }
@@ -41,10 +47,10 @@ pub(super) fn check_profile_file(env: &config::AgentEnv, config: &Path, o: &Out)
 /// asks in `terminal` whether to start the agents of its checks without the variables of the
 /// profile, and they start only after `y` (PROFILE-21); with an error in `agent`, nothing starts.
 pub fn agents_off(env: &config::AgentEnv, doctor: bool, terminal: Option<Terminal>) -> Option<String> {
-    if let Some(said) = env.off.get("agent") {
+    let (k, said) = env.agents_error()?;
+    if k == "agent" {
         return Some(said.clone());
     }
-    let said = env.off.get("env")?;
     let Some(t) = terminal.filter(|_| doctor) else { return Some(said.clone()) };
     let profile = env.profile.as_deref().unwrap_or("");
     let _ = write!(t.out, "zendo: {said}\n  Start the agents of the checks without the variables of the profile {profile}? [y/N] ");
@@ -65,7 +71,7 @@ pub fn agents_off_here(env: &config::AgentEnv, doctor: bool) -> Option<String> {
 /// What doctor says about the agents of its checks: none start, or they start without the
 /// variables of a profile with an error (PROFILE-21). True when they start.
 pub(super) fn say_agents(paths: &Paths, o: &mut Out) -> bool {
-    match (&paths.agents_off, paths.env.off.contains_key("env")) {
+    match (&paths.agents_off, paths.env.agents_error().is_some()) {
         (Some(why), _) => {
             o.warn("agent", format!("{why}: the checks start no agent"));
             false

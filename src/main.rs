@@ -38,7 +38,7 @@ fn parse() -> Result<Run> {
     if !home.as_deref().is_some_and(Path::is_absolute) {
         bail!("zendo needs the variable HOME with the full path of your home folder");
     }
-    move_old_settings();
+    config::move_old::move_old_settings();
     let repo_notes = if Path::new(&a.notes).is_absolute() { PathBuf::from(&a.notes) } else { root.join(&a.notes) };
     let user = UserConfig::load();
     // One agent environment for the whole run, after the question about the trust (TRUST-2); a
@@ -88,24 +88,10 @@ fn parse() -> Result<Run> {
         _ => {
             let (agent, _) = config::resolve_agent(a.agent, &run);
             // PROFILE-14: `env` or `agent` with an error starts no agent: the run is offline.
-            let off = |k: &str| env.off.contains_key(k);
-            let offline = a.offline || off("env") || off("agent");
-            let name_models_off = off("name_models");
-            Run::Tui(Config { root, notes_dir, agent, agent_env: env, offline, notes_repo: notes_cfg, notes_off, name_models_off, user_config: config::config_path() })
+            let offline = a.offline || env.agents_error().is_some();
+            Run::Tui(Config { root, notes_dir, agent, agent_env: env, offline, notes_repo: notes_cfg, notes_off, user_config: config::config_path() })
         }
     })
-}
-
-/// The config of before 0.11.1 becomes `config.toml`, and the profiles of an older config move into
-/// their files (PROFILE-18); zendo says so.
-fn move_old_settings() {
-    if let Some((old, new)) = config::old_config_to_toml() {
-        eprintln!("zendo: moved {} to {}", old.display(), new.display());
-    }
-    let moved = config::layers::move_profiles(&config::config_path());
-    if !moved.is_empty() {
-        eprintln!("zendo: moved the profile(s) {} into {}", moved.join(", "), config::config_dir().join("profiles").display());
-    }
 }
 
 /// The notes of the run: its notes repo, the error that turned the notes off, and the notes folder.
@@ -113,7 +99,7 @@ fn move_old_settings() {
 /// goes over both.
 fn notes_of_run(run: &UserConfig, env: &config::AgentEnv, notes_set: bool, root: &Path, repo_notes: &Path) -> (Option<config::NotesRepo>, Option<String>, PathBuf) {
     let off = env.off.get("notes").cloned().filter(|_| !notes_set);
-    let repo = run.notes.clone().filter(|_| !notes_set && off.is_none());
+    let repo = run.notes_repo().cloned().filter(|_| !notes_set && off.is_none());
     let dir = match (&repo, &off) {
         (Some(n), _) => n.location(root),
         (None, Some(_)) => config::data_dir().join("notes-off"),

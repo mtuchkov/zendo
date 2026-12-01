@@ -4,7 +4,7 @@
 
 use super::UserConfig;
 use super::merge::{Lists, Path, header_keys, merge, row_of};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// A line of the config with an error (CMD-18).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,8 +70,10 @@ pub(super) fn line_path(line: &str) -> Option<String> {
 struct Reader {
     all: toml::Table,
     problems: Vec<Problem>,
-    /// The first line of each setting.
+    /// The first line of each setting, and of each key of a table, as `env.A`.
     at: HashMap<String, usize>,
+    /// The settings with a line or a header that does not read, and the first such problem.
+    torn: BTreeMap<String, Problem>,
     /// The number of lines of the setting that starts at each line of the file.
     sizes: Vec<usize>,
     /// The keys of the lists of tables that headers as `[[trusted_dirs]]` made so far.
@@ -89,6 +91,15 @@ impl Reader {
     fn problem(&mut self, line: usize, error: impl std::fmt::Display) {
         let error = error.to_string();
         self.problems.push(Problem { line: Some(line), error: error.lines().next().unwrap_or("").trim().to_string() });
+    }
+
+    /// A line of the setting `key` that does not read: a problem, and an error of the setting
+    /// (PROFILE-14).
+    fn torn(&mut self, line: usize, key: Option<String>, error: impl std::fmt::Display) {
+        self.problem(line, error);
+        if let (Some(k), Some(p)) = (key, self.problems.last().cloned()) {
+            self.torn.entry(k).or_insert(Problem { error: format!("line {line} does not read: {}", p.error), ..p });
+        }
     }
 
     /// Take the settings of `t`, which start at `line`; a setting that was there already is a
@@ -119,7 +130,7 @@ impl Reader {
     fn settings(&mut self, lines: &[&str], b: &Block) {
         let head = b.name.as_ref().map(|_| format!("{}\n", lines[b.start]));
         if let Some(Err(e)) = head.as_ref().map(|h| h.parse::<toml::Table>()) {
-            return self.problem(b.start + 1, e.message());
+            return self.torn(b.start + 1, b.key().map(str::to_string), e.message());
         }
         let head = head.unwrap_or_default();
         let parse = |i: usize, j: usize| format!("{head}{}", lines[i..j].join("\n")).parse::<toml::Table>();
@@ -131,7 +142,7 @@ impl Reader {
             match (parse(i, i + size), row.as_mut()) {
                 (Ok(mut t), Some(all)) => self.add_to_row(all, &mut t, i + 1, b.name.as_deref().unwrap_or("")),
                 (Ok(t), None) => self.take(t, i + 1),
-                (Err(e), _) => self.problem(i + 1, e.message()),
+                (Err(e), _) => self.torn(i + 1, b.key().map(str::to_string).or_else(|| line_key(lines[i])), e.message()),
             }
             i += size;
         }
@@ -157,7 +168,10 @@ impl Reader {
                 Some(k) => vec![(k.to_string(), b.start + 1)],
                 None => b.body().filter_map(|i| line_key(lines[i]).map(|k| (k, i + 1))).collect(),
             };
-            for (k, n) in found {
+            // The keys of a table, as `env.A` for `A = "1"` under `[env]`, at their own lines.
+            let prefix = b.name.as_ref().map(|n| format!("{n}.")).unwrap_or_default();
+            let keys = b.body().filter_map(|i| line_path(lines[i]).map(|p| (format!("{prefix}{p}"), i + 1)));
+            for (k, n) in found.into_iter().chain(keys) {
                 self.at.entry(k).or_insert(n);
             }
         }
@@ -176,6 +190,8 @@ pub(super) struct Raw {
     pub all: toml::Table,
     pub problems: Vec<Problem>,
     pub at: HashMap<String, usize>,
+    /// The settings with a line that does not read (PROFILE-14).
+    pub torn: BTreeMap<String, Problem>,
 }
 
 /// The settings of `text`, block by block (CMD-17).
@@ -190,7 +206,7 @@ pub(super) fn read_raw(text: &str) -> Raw {
         r.block(&lines, b);
     }
     r.lines_of_settings(&lines, &blocks);
-    Raw { all: r.all, problems: r.problems, at: r.at }
+    Raw { all: r.all, problems: r.problems, at: r.at, torn: r.torn }
 }
 
 #[cfg(test)]

@@ -5,7 +5,7 @@ use super::*;
 pub async fn notes(paths: &Paths, agent_flag: Option<String>, action: &str) -> bool {
     let mut o = Out::new();
     o.head(&format!("zendo notes {action}"));
-    let Some(n) = UserConfig::load().notes else {
+    let Some(n) = UserConfig::load().notes_repo().cloned() else {
         o.fail("notes repo", "off");
         o.hint("Turn it on: zendo setup --notes-repo <folder or git URL>");
         return false;

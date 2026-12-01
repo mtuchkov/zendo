@@ -6,6 +6,12 @@ fn env_off(keys: &[&str]) -> config::AgentEnv {
     config::AgentEnv { profile: Some("work".into()), off, ..Default::default() }
 }
 
+/// The paths of a doctor run with `env`, whose agents are off for `agents_off`.
+fn paths(env: config::AgentEnv, agents_off: Option<String>) -> Paths {
+    let p = std::path::PathBuf::from("/r");
+    Paths { root: p.clone(), notes_dir: p.join("docs/notes"), repo_notes: p.join("docs/notes"), env, agents_off, settings: p.join("config.toml") }
+}
+
 /// The decision about the agents for `env`, with `answer` typed in a terminal, or no terminal.
 fn decide(env: &config::AgentEnv, answer: Option<&str>) -> (Option<String>, String) {
     let (mut input, mut out) = (answer.unwrap_or("").as_bytes(), Vec::new());
@@ -39,12 +45,29 @@ fn doctor_asks_before_an_agent_runs_without_the_env_of_the_profile() {
 #[test]
 fn doctor_explains_each_strict_setting_with_an_error() {
     let mut o = Out::new();
-    check_off(&env_off(&["notes", "env"]), &mut o);
+    let env = env_off(&["notes", "env"]);
+    check_off(&paths(env.clone(), Some("env: bad".into())), &mut o);
     assert!(o.failed);
     let text = o.text();
-    for want in ["notes: bad", "env: bad", "profiles/work.toml line 2", "[notes]", "[env]"] {
+    for want in ["notes: bad", "env: bad", "profiles/work.toml line 2", "[notes]", "[env]", "no agent starts"] {
         assert!(text.contains(want), "{want}: {text}");
     }
+    // PROFILE-21: after `y`, the error says that the checks start the agent without the profile.
+    let mut o = Out::new();
+    check_off(&paths(env, None), &mut o);
+    let text = o.text();
+    assert!(text.contains("env: bad: the checks start the agent without the variables") && !text.contains("env: bad: no agent starts"), "{text}");
+}
+
+// PROFILE-14: `[profile_dirs]` with an error stops the agents when no `--profile` names the
+// profile: zendo cannot know which profile the folder has.
+#[test]
+fn a_broken_profile_dirs_stops_the_agents_without_a_profile() {
+    let mut env = env_off(&["profile_dirs"]);
+    assert_eq!(env.agents_error().map(|(k, _)| k), None, "--profile names the profile");
+    env.profile = None;
+    assert_eq!(env.agents_error().map(|(k, _)| k), Some("profile_dirs"));
+    assert!(decide(&env, None).0.is_some());
 }
 
 // PROFILE-15, PROFILE-20: doctor names the other problems of the profile file of the run too, each

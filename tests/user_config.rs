@@ -14,7 +14,6 @@ fn app_with_config(root: &std::path::Path, user_config: std::path::PathBuf) -> A
         offline: false,
         notes_repo: None,
         notes_off: None,
-        name_models_off: false,
         user_config,
     })
     .unwrap()
@@ -65,4 +64,28 @@ fn a_default_app_names_no_config_file() {
     assert_eq!([&a.attention.config, &a.music.config, &a.tips.config, &a.rekey.config], [&none; 4]);
     let saved = zendo::setup::config::UserConfig::update(&none, |u| u.sound = Some(false));
     assert!(saved.is_err(), "no file to save to");
+}
+
+// PROFILE-11, PROFILE-23: with a profile, the start reads its file over the config, and a button
+// writes the profile file when it sets the setting, else the config.
+#[test]
+fn the_buttons_write_the_file_that_sets_the_setting() {
+    let root = repo("user-config-profile", &[]);
+    let file = root.join("zendo-config.toml");
+    std::fs::write(&file, "music = false\nsound = true\n").unwrap();
+    std::fs::create_dir_all(root.join("profiles")).unwrap();
+    std::fs::write(root.join("profiles/work.toml"), "sound = false\ntips = false\n").unwrap();
+    let agent_env = zendo::setup::config::AgentEnv { profile: Some("work".into()), ..Default::default() };
+    let mut a = App::new(Config { agent_env, ..app_with_config(&root, file.clone()).cfg }).unwrap();
+    assert!(!a.attention.sound, "sound = false of the profile");
+    a.start_tips();
+    assert!(!a.tips.open, "tips = false of the profile");
+    a.toggle_sound();
+    assert_eq!(std::fs::read_to_string(root.join("profiles/work.toml")).unwrap(), "sound = true\ntips = false\n");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "music = false\nsound = true\n", "the config stays");
+    // Without the setting in the profile file, the button writes the config.
+    std::fs::write(root.join("profiles/work.toml"), "tips = false\n").unwrap();
+    a.toggle_sound();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "music = false\nsound = false\n");
+    let _ = std::fs::remove_dir_all(&root);
 }

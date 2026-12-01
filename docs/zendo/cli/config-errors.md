@@ -41,7 +41,7 @@ opens a text over several lines takes the lines up to the next end of such a tex
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
 | CMD-23 | Ubiquitous | The system shall read a config file that is valid TOML as a TOML reader reads it, and shall show no problem. | CMD-17 |
-| CMD-24 | Unwanted   | If a config file holds one typo, then the system shall read every setting of the file without the typo as it reads that file, except the forms of "What is not clear". | CMD-17 |
+| CMD-24 | Unwanted   | If a config file holds one typo, then the system shall read every setting of the file without the typo as it reads that file, except the forms of "What is not clear" and a strict setting whose lines hold the typo, which has an error (PROFILE-14). | CMD-17 |
 | CMD-25 | Unwanted   | If a config file holds a typo, then the system shall show the line of the typo. | CMD-18 |
 | CMD-26 | Unwanted   | If two blocks give a setting of one name in a way that TOML does not allow, as `[x]` after `[[x]]`, then the system shall show it as written twice and shall use the last. | CMD-18 |
 | CMD-27 | Event      | When zendo saves a setting in a config file, valid or with a typo, the system shall read the file after the save with the new value and every other setting as before, and shall keep each line of the other settings, the line end at the end of the file and a byte order mark; a list of tables, as `[[trusted_dirs]]`, is out of this requirement: the trust writes its records itself (TRUST-5). | CMD-19 |

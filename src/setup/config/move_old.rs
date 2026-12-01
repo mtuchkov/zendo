@@ -1,0 +1,140 @@
+//! The move of the tables `[profiles.<name>]` of an older config into `[env]` of their profile
+//! files (docs/zendo/profile-files.md, PROFILE-18): each line moves as it is, and every other line
+//! of the config stays.
+
+use super::layers::profile_file;
+use super::read::{blocks_of, headers};
+use std::path::Path;
+
+/// What the move did: the profiles that moved, and each table that stays with its reason.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Moved {
+    pub moved: Vec<String>,
+    pub kept: Vec<(String, String)>,
+}
+
+/// A table `[profiles.<name>]` of the config: its name, its first line, the line after its last
+/// variable, and its variables with their comments.
+struct Old {
+    name: String,
+    start: usize,
+    end: usize,
+    vars: toml_edit::Table,
+}
+
+/// The name of a header `[profiles.<name>]`: no list of tables, no deeper table.
+fn profile_of(header: &str) -> Option<String> {
+    let doc: toml_edit::DocumentMut = format!("{header}\n").parse().ok()?;
+    let profiles = doc.get("profiles")?.as_table()?;
+    let (name, t) = profiles.iter().next()?;
+    (t.as_table().is_some_and(|t| t.is_empty()) && !header.trim_start().starts_with("[[")).then(|| name.to_string())
+}
+
+/// The table of `lines[start..end]` when each of its lines moves as it is: each variable a text, a
+/// number, `true` or `false`, and no table under it.
+fn movable(lines: &[&str], start: usize, end: usize, name: &str) -> Result<toml_edit::Table, String> {
+    let text = lines[start..end].join("\n");
+    let doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.message().to_string())?;
+    let t = doc.get("profiles").and_then(|p| p.get(name)).and_then(|t| t.as_table()).ok_or("no table")?;
+    let plain = |v: &toml_edit::Value| matches!(v, toml_edit::Value::String(_) | toml_edit::Value::Integer(_) | toml_edit::Value::Float(_) | toml_edit::Value::Boolean(_));
+    match t.iter().find(|(_, item)| !item.as_value().is_some_and(plain)) {
+        Some((k, _)) => Err(format!("{k} is no text, number, true or false")),
+        None => Ok(t.clone()),
+    }
+}
+
+/// The line after the last line of `lines[start..end]` that is no comment and not blank: the
+/// comments after it stay in the config, as they may be of the next table.
+fn last_setting(lines: &[&str], start: usize, end: usize) -> usize {
+    (start..end).rev().find(|&i| !lines[i].trim().is_empty() && !lines[i].trim_start().starts_with('#')).map_or(start + 1, |i| i + 1)
+}
+
+/// Each table `[profiles.<name>]` of `lines`, or why it cannot move.
+fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
+    let is = headers(lines);
+    let blocks = blocks_of(lines, &is);
+    let deeper = |name: &str| blocks.iter().any(|b| b.name.as_deref().is_some_and(|n| n.starts_with(&format!("profiles.{name}."))));
+    let (mut old, mut kept) = (Vec::new(), Vec::new());
+    for b in blocks.iter().filter(|b| b.name.is_some()) {
+        let Some(name) = profile_of(lines[b.start]) else { continue };
+        let end = last_setting(lines, b.start, b.end);
+        match movable(lines, b.start, end, &name) {
+            _ if deeper(&name) => kept.push((name, "it has a table under it".into())),
+            Ok(vars) => old.push(Old { name, start: b.start, end, vars }),
+            Err(e) => kept.push((name, e)),
+        }
+    }
+    (old, kept)
+}
+
+/// The profile file `text` with `vars` added to its `[env]`, each with its comments; a variable that
+/// the file has already stays as it is.
+fn with_env(text: &str, vars: &toml_edit::Table) -> Result<String, String> {
+    let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| format!("the profile file does not read: {}", e.message()))?;
+    let env = doc.entry("env").or_insert(toml_edit::table()).as_table_mut().ok_or("env of the profile file is no table")?;
+    for (k, item) in vars.iter() {
+        if let (false, Some(key)) = (env.contains_key(k), vars.key(k)) {
+            env.insert_formatted(key, item.clone());
+        }
+    }
+    Ok(doc.to_string())
+}
+
+fn text_of(path: &Path) -> String {
+    std::fs::read(path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
+}
+
+/// Move the tables `[profiles.<name>]` of the config file `config` into `[env]` of their profile
+/// files, and remove their lines from the config (PROFILE-18). A table stays when zendo cannot
+/// write its profile file, or cannot move each of its lines as it is.
+pub fn move_profiles(config: &Path) -> Moved {
+    let Ok(bytes) = std::fs::read(config) else { return Moved::default() };
+    let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
+    let lines: Vec<&str> = text.split('\n').collect();
+    let (old, mut kept) = old_tables(&lines);
+    let mut gone = vec![false; lines.len()];
+    let mut moved = Vec::new();
+    for o in old {
+        let file = profile_file(config, &o.name);
+        let write = with_env(&text_of(&file), &o.vars).and_then(|t| {
+            std::fs::create_dir_all(file.parent().unwrap_or(Path::new("."))).and_then(|_| crate::atomic::write(&file, t)).map_err(|e| format!("cannot write {}: {e}", file.display()))
+        });
+        match write {
+            Ok(()) => {
+                gone[o.start..o.end].iter_mut().for_each(|g| *g = true);
+                moved.push(o.name);
+            }
+            Err(e) => kept.push((o.name, e)),
+        }
+    }
+    if !moved.is_empty() && remove_lines(config, &bytes, &gone).is_err() {
+        kept.extend(moved.drain(..).map(|n| (n, format!("cannot write {}", config.display()))));
+    }
+    Moved { moved, kept }
+}
+
+/// Write `bytes` without the lines that `gone` marks; each other byte stays, also a line end `\r\n`.
+fn remove_lines(config: &Path, bytes: &[u8], gone: &[bool]) -> std::io::Result<()> {
+    let keep: Vec<&[u8]> = bytes.split(|&b| b == b'\n').enumerate().filter(|(i, _)| !gone.get(*i).copied().unwrap_or(false)).map(|(_, l)| l).collect();
+    crate::atomic::write(config, keep.join(&b'\n'))
+}
+
+/// The config of before 0.11.1 becomes `config.toml`, and the profiles of an older config move into
+/// their files (PROFILE-18); zendo says so, and names each table that stays.
+pub fn move_old_settings() {
+    if let Some((old, new)) = super::old_config_to_toml() {
+        eprintln!("zendo: moved {} to {}", old.display(), new.display());
+    }
+    let config = super::config_path();
+    let m = move_profiles(&config);
+    if !m.moved.is_empty() {
+        eprintln!("zendo: moved the profile(s) {} into {}", m.moved.join(", "), super::config_dir().join("profiles").display());
+    }
+    for (name, why) in m.kept {
+        eprintln!("zendo: [profiles.{name}] stays in {}: {why}", config.display());
+    }
+}
+
+#[cfg(test)]
+#[path = "move_old_tests.rs"]
+mod tests;

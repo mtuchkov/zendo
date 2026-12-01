@@ -34,18 +34,19 @@ fn a_list_in_a_list_is_no_header() {
     assert_eq!(heads("x = [1, 2\n[notes]\npath = \"/n\""), [2], "a typo left the list open");
 }
 
-// CMD-17, CMD-18: the forms of the review of pull request 58 cost only their own line.
+// CMD-17, CMD-18: the forms of the review of pull request 58 cost only their own line; the typo is
+// in a table of a setting of zendo itself, which a typo costs only its line (PROFILE-14).
 #[test]
 fn a_typo_costs_only_its_line_after_a_string() {
     let files = [
-        "trusted_dirs = [\"a\\\"]\", \"b\"]\n[notes]#c\npath = \"/n\"\nmachine = \"m\"\noops\n",
-        "zz = [\n  [1],\n  [2]\n]\n[notes]\npath = \"/n\"\nmachine = \"m\"\noops\n",
-        "# a '''\n[notes]\npath = \"/n\"\nmachine = \"m\"\noops\n",
-        "s = \"\"\"\n[notes]\npath = \"/evil\"\n\"\"\"\n[notes]\npath = \"/n\"\nmachine = \"m\"\noops\n",
+        "trusted_dirs = [\"a\\\"]\", \"b\"]\n[notes]#c\npath = \"/n\"\nmachine = \"m\"\n[highlight]\noops\n",
+        "zz = [\n  [1],\n  [2]\n]\n[notes]\npath = \"/n\"\nmachine = \"m\"\n[highlight]\noops\n",
+        "# a '''\n[notes]\npath = \"/n\"\nmachine = \"m\"\n[highlight]\noops\n",
+        "s = \"\"\"\n[notes]\npath = \"/evil\"\n\"\"\"\n[notes]\npath = \"/n\"\nmachine = \"m\"\n[highlight]\noops\n",
     ];
     for text in files {
         let (cfg, problems) = read_text(text);
-        assert_eq!(cfg.notes.map(|n| n.path.display().to_string()).as_deref(), Some("/n"), "{text}: {problems:?}");
+        assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"), "{text}: {problems:?}");
         assert_eq!(problems.len(), 1, "{text}: {problems:?}");
     }
 }
@@ -66,7 +67,7 @@ fn a_header_ends_a_list_that_a_typo_left_open() {
     let text = "trusted_dirs = [\n  \"/a\",\n  \"/b\",\n\n[notes]\npath = \"/n\"\nmachine = \"m\"\n\n[profiles.work]\nX = \"1\"\n";
     assert_eq!(heads(text), [5, 9]);
     let (cfg, problems) = read_text(text);
-    assert_eq!(cfg.notes.map(|n| n.path.display().to_string()).as_deref(), Some("/n"), "{problems:?}");
+    assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"), "{problems:?}");
     assert_eq!(cfg.profiles.get("work").and_then(|p| p.get("X")).map(String::as_str), Some("1"), "{problems:?}");
     assert_eq!(heads("x = [1,\n[[trusted_dirs]]\ndir = \"/a\""), [2]);
     assert_eq!(heads("x = [1, 2\n[notes]\t# c\npath = \"/n\""), [2], "a comment after a tab");
@@ -76,21 +77,21 @@ fn a_header_ends_a_list_that_a_typo_left_open() {
 // after it are read as code, and the tables there are read.
 #[test]
 fn a_text_that_does_not_close_costs_only_its_line() {
-    let text = "sound = false\n[notes]\npath = \"/n\"\nmachine = \"m\"\noops = \"\"\"x\n[profiles.work]\nX = \"1\"\n";
-    assert_eq!(heads(text), [2, 6]);
+    let text = "sound = false\n[notes]\npath = \"/n\"\nmachine = \"m\"\n[highlight]\noops = \"\"\"x\n[profiles.work]\nX = \"1\"\n";
+    assert_eq!(heads(text), [2, 5, 7]);
     let (cfg, problems) = read_text(text);
     assert_eq!(cfg.profiles.get("work").and_then(|p| p.get("X")).map(String::as_str), Some("1"), "{problems:?}");
-    assert_eq!((cfg.notes.map(|n| n.path.display().to_string()).as_deref(), problems.len()), (Some("/n"), 1), "{problems:?}");
+    assert_eq!((cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), problems.len()), (Some("/n"), 1), "{problems:?}");
     assert_eq!(heads("a = '''x\n[x]\nb = \"\"\"\n[y]\n\"\"\"\n[z]"), [2, 6], "a text that closes after it still counts");
 }
 
 // CMD-17: a byte order mark before the first header is no part of it.
 #[test]
 fn a_byte_order_mark_is_no_part_of_the_first_header() {
-    let text = "\u{feff}[notes]\npath = \"/n\"\nmachine = \"m\"\noops\n";
-    assert_eq!(heads(text), [1]);
+    let text = "\u{feff}[notes]\npath = \"/n\"\nmachine = \"m\"\n[highlight]\noops\n";
+    assert_eq!(heads(text), [1, 4]);
     let (cfg, problems) = read_text(text);
-    assert_eq!((cfg.notes.map(|n| n.path.display().to_string()).as_deref(), problems.len()), (Some("/n"), 1), "{problems:?}");
+    assert_eq!((cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), problems.len()), (Some("/n"), 1), "{problems:?}");
 }
 
 // CMD-17: a comment and a string of a header line are no part of its name: a `]`, an `=` or a `,`
@@ -176,10 +177,10 @@ fn a_list_goes_on_after_a_text_that_does_not_close() {
 // open, so the text before it is a typo too: two of them do not hide the tables between them.
 #[test]
 fn two_texts_that_do_not_close_do_not_pair_up() {
-    let text = "sound = false\noops1 = \"\"\"x\n[notes]\npath = \"/n\"\nmachine = \"m\"\noops2 = \"\"\"y\n[profiles.work]\nX = \"1\"\n";
-    assert_eq!(heads(text), [3, 7]);
+    let text = "sound = false\noops1 = \"\"\"x\n[notes]\npath = \"/n\"\nmachine = \"m\"\n[highlight]\noops2 = \"\"\"y\n[profiles.work]\nX = \"1\"\n";
+    assert_eq!(heads(text), [3, 6, 8]);
     let (cfg, problems) = read_text(text);
-    assert_eq!(cfg.notes.map(|n| n.path.display().to_string()).as_deref(), Some("/n"), "{problems:?}");
+    assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"), "{problems:?}");
     assert_eq!(cfg.profiles.get("work").and_then(|p| p.get("X")).map(String::as_str), Some("1"), "{problems:?}");
     // A valid end: a comma, a bracket, a comment.
     assert_eq!(heads("a = [\"\"\"\nx\n\"\"\", 1]\nb = \"\"\"\n[y]\n\"\"\" # c\n[notes]"), [7]);

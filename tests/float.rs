@@ -488,3 +488,56 @@ async fn the_float_shows_the_error_of_the_notes() {
     a.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The app of `root` with the strict setting `off` broken: `env` and `agent` also make it offline
+/// (PROFILE-14).
+fn app_with_off(root: &std::path::Path, off: &str) -> App {
+    let off_map = [(off.to_string(), format!("/h/.zendo/profiles/work.toml line 2: {off}: broken: the setting is off"))].into();
+    let agent_env = zendo::setup::config::AgentEnv { off: off_map, ..Default::default() };
+    let offline = off == "env" || off == "agent";
+    App::new(zendo::app::Config { agent_env, offline, ..app(root).cfg }).unwrap()
+}
+
+/// A few ticks of `a`, for a test that waits for nothing to happen.
+async fn idle(a: &mut App) {
+    for _ in 0..20 {
+        a.tick();
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+}
+
+// PROFILE-14: with an error in `env`, `agent` or `name_models`, nothing names a note: no question
+// goes to the light model, which would run without the variables of the profile, and no agent
+// starts for a title (the review of the code, D2, D3).
+#[cfg(unix)]
+#[tokio::test]
+async fn a_broken_strict_setting_names_no_note() {
+    for off in ["env", "agent", "name_models"] {
+        let root = repo(&format!("float-title-off-{off}"), &files());
+        let mut a = app_with_off(&root, off);
+        let cli = title_api(&root, "Leaked");
+        a.link.set_api(Some(cli.api("haiku")));
+        alt(&mut a, 'n');
+        lines(&mut a, &["Green tea.", "Black tea.", "White"]);
+        a.save();
+        key(&mut a, KeyCode::Esc);
+        idle(&mut a).await;
+        assert!(cli.asked().is_empty(), "{off}: {:#?}", cli.asked());
+        assert!(!a.link.running(), "{off}: no agent starts for a title");
+        assert!(note_with(&root, "leaked").is_none(), "{off}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+// PROFILE-14: with an error in `env`, `ctrl-o` starts no Claude Code session, and says why in red.
+#[tokio::test]
+async fn a_broken_env_starts_no_session_of_claude_code() {
+    let root = repo("cli-env-off", &files());
+    let mut a = app_with_off(&root, "env");
+    a.switch_session(0);
+    a.focus = Focus::Claude;
+    ctrl(&mut a, 'o');
+    assert!(!a.cli.running(0), "no Claude Code session");
+    assert!(a.red.iter().any(|m| m.contains("env: broken")), "{:?}", a.red);
+    let _ = std::fs::remove_dir_all(&root);
+}

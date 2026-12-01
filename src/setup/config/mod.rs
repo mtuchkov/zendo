@@ -6,6 +6,8 @@ mod keys_write;
 pub mod layers;
 pub mod parts;
 mod merge;
+pub mod move_old;
+mod notes;
 mod paths;
 mod profile;
 mod read;
@@ -17,6 +19,7 @@ mod write;
 pub use agent_env::{AgentEnv, SYSTEM_CA, add_system_ca, main_checkout, select_profile};
 pub use envrc::read_envrc;
 pub use keys_write::write_keys;
+pub use notes::{Notes, NotesRepo};
 pub use paths::*;
 pub use profile::*;
 pub use read::Problem;
@@ -88,41 +91,10 @@ pub struct UserConfig {
     /// TIPS-7).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tips: Option<bool>,
-    /// The private notes repo, when the user turned it on.
+    /// The private notes repo, when the user turned it on; `false` in a profile file turns off the
+    /// one of the config (PROFILE-22).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub notes: Option<NotesRepo>,
-}
-
-/// Notes in a private git repo, one folder for each machine and repo root.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct NotesRepo {
-    /// The local clone of the notes repo.
-    pub path: PathBuf,
-    /// The name of this machine in the notes repo.
-    pub machine: String,
-    /// Commit and push every this many seconds.
-    #[serde(default = "default_sync_seconds")]
-    pub sync_seconds: u64,
-}
-
-fn default_sync_seconds() -> u64 {
-    crate::setup::sync::DEFAULT_SECONDS
-}
-
-impl NotesRepo {
-    /// The notes folder of `root` on this machine.
-    pub fn location(&self, root: &Path) -> PathBuf {
-        let home = std::env::var_os("HOME").filter(|h| !h.is_empty()).map(PathBuf::from);
-        crate::setup::sync::location_dir(&self.path, &self.machine, root, home.as_deref())
-    }
-
-    /// Make the folder and write its location file: machine, path, git origin.
-    pub fn prepare(&self, root: &Path) -> std::io::Result<PathBuf> {
-        let dir = self.location(root);
-        let loc = crate::setup::sync::Location { machine: self.machine.clone(), path: root.display().to_string(), origin: crate::setup::sync::origin_of(root) };
-        crate::setup::sync::prepare(&dir, &loc)?;
-        Ok(dir)
-    }
+    pub notes: Option<Notes>,
 }
 
 const CONFIG_HEAD: &str = "# zendo config. `zendo setup` writes it, and you can edit it.\n\n";
@@ -206,21 +178,21 @@ impl UserConfig {
     }
 
     /// Save in `path` the settings that differ from `before`: only their lines change, every other
-    /// line stays as it is (CMD-19). Without a file, a new one.
+    /// line stays as it is (CMD-19). Without a file, a new one, with its head comment first.
     pub fn save_changes(&self, path: &Path, before: &Self) -> Result<(), String> {
         if path.as_os_str().is_empty() {
             return Err("no config file".into());
         }
-        let bytes = match std::fs::read(path) {
-            Ok(bytes) => bytes,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => CONFIG_HEAD.as_bytes().to_vec(),
+        let (head, bytes) = match std::fs::read(path) {
+            Ok(bytes) => (&[][..], bytes),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (CONFIG_HEAD.as_bytes(), Vec::new()),
             Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
         };
         let write = || -> std::io::Result<()> {
             if let Some(dir) = path.parent() {
                 std::fs::create_dir_all(dir)?;
             }
-            crate::atomic::write(path, write::edit_bytes(&bytes, before, self))
+            crate::atomic::write(path, [head, &write::edit_bytes(&bytes, before, self)].concat())
         };
         write().map_err(|e| format!("cannot write {}: {e}", path.display()))
     }

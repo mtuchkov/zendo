@@ -11,7 +11,7 @@ fn a_line_with_an_error_does_not_hide_the_others() {
     let text = "agent = \"my-agent\"\nwidth = \"wide\"\nsound = true\n\n[name_models\nclaude = \"sonnet\"\n\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
     let (cfg, problems) = read_text(text);
     assert_eq!((cfg.agent.as_deref(), cfg.sound), (Some("my-agent"), Some(true)));
-    assert_eq!(cfg.notes.as_ref().map(|n| n.machine.as_str()), Some("m"));
+    assert_eq!(cfg.notes_repo().map(|n| n.machine.as_str()), Some("m"));
     assert_eq!(cfg.width, None, "the value with an error is not read");
     assert_eq!(lines_of(&problems), [2, 5], "{problems:?}");
     assert!(problems.iter().all(|p| !p.error.is_empty() && !p.error.contains('\n')), "{problems:?}");
@@ -24,9 +24,31 @@ fn a_syntax_error_costs_only_its_line() {
     let (cfg, problems) = read_text("agent = \"my-agent\"\nsound = tru\nmusic = false\n");
     assert_eq!((cfg.agent.as_deref(), cfg.sound, cfg.music), (Some("my-agent"), None, Some(false)));
     assert_eq!(lines_of(&problems), [2], "{problems:?}");
-    let (cfg, problems) = read_text("[profile_dirs]\nA = \"1\"\nB = no quotes\nC = \"3\"\n");
-    assert_eq!(cfg.profile_dirs.keys().map(String::as_str).collect::<Vec<_>>(), ["A", "C"]);
+    let (cfg, problems) = read_text("[keys.read]\nask = \"a\"\nquit = no quotes\nfind = \"c\"\n");
+    assert_eq!(cfg.keys["read"].keys().map(String::as_str).collect::<Vec<_>>(), ["ask", "find"]);
     assert_eq!(lines_of(&problems), [3], "{problems:?}");
+}
+
+// PROFILE-14: a line with an error in a strict setting is an error of the whole setting: zendo
+// uses none of its lines, and names the setting with the line.
+#[test]
+fn a_typo_in_a_strict_setting_costs_the_setting() {
+    for (text, key, line) in [
+        ("[profile_dirs]\nA = \"1\"\nB = no quotes\nC = \"3\"\n", "profile_dirs", 3),
+        ("sound = true\n[notes]\npath = \"/n\"\nmachine = \"m\"\nsync_seconds = 5x\n", "notes", 5),
+        ("[notes\npath = \"/n\"\nmachine = \"m\"\n", "notes", 1),
+        ("agent = \"b\nsound = true\n", "agent", 1),
+        ("system_ca = fals\n", "system_ca", 1),
+        ("[name_models]\nclaude = sonnet\ncodex = \"x\"\n", "name_models", 2),
+    ] {
+        let parts = super::super::parts::parts(read_raw(text), super::super::parts::Origin::Config);
+        assert!(!parts.good.contains_key(key), "{text}: {:?}", parts.good);
+        assert_eq!(parts.bad.get(key).and_then(|p| p.line), Some(line), "{text}: {:?}", parts.bad);
+        assert_eq!(parts.problems.iter().filter(|p| p.line == Some(line)).count(), 1, "one problem: {:?}", parts.problems);
+    }
+    // A record of the trust keeps its own rule: the records without an error stay (TRUST-9).
+    let (cfg, _) = read_text("[[trusted_dirs]]\ndir = \"/a\"\nuser = \"u\"\noops\n");
+    assert_eq!(cfg.trusted_dirs.len(), 1);
 }
 
 // CMD-17: an array over several lines is one setting, also in a block with an error.
@@ -115,7 +137,7 @@ fn a_long_file_with_many_typos_is_read_fast() {
     let start = std::time::Instant::now();
     let (cfg, _) = read_text(&text);
     assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
-    assert_eq!(cfg.notes.map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
+    assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
 }
 
 // CMD-17, CMD-18: a typo that leaves a list, a table in braces or a text open costs only its line:
@@ -147,7 +169,7 @@ fn many_open_lists_read_fast() {
     let start = std::time::Instant::now();
     let (cfg, _) = read_text(&text);
     assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
-    assert_eq!(cfg.notes.map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
+    assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
 }
 
 // CMD-17: the size of a setting comes from its brackets and strings only: a line in brackets
@@ -178,7 +200,7 @@ fn many_open_lists_with_quotes_read_and_write_fast() {
     new.sound = Some(true);
     let _ = super::super::write::edit_bytes(text.as_bytes(), &cfg, &new);
     assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
-    assert_eq!(cfg.notes.map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
+    assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
 }
 
 // CMD-17: a long line reads fast: the reader does not count a run of chars again for each char.

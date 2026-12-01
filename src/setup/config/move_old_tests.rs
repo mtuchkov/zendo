@@ -1,0 +1,71 @@
+use super::*;
+use crate::setup::config::layers::load;
+
+/// A clean folder of the test `name` with a config file `config` and profile files `profiles`.
+fn files(name: &str, config: &str, profiles: &[(&str, &str)]) -> std::path::PathBuf {
+    // A folder of the project, not of the system (the test writes no file outside the project).
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/move-old-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("profiles")).unwrap();
+    std::fs::write(dir.join("config.toml"), config).unwrap();
+    for (p, text) in profiles {
+        std::fs::write(dir.join(format!("profiles/{p}.toml")), text).unwrap();
+    }
+    dir.join("config.toml")
+}
+
+fn read(path: &Path) -> String {
+    std::fs::read_to_string(path).unwrap()
+}
+
+// PROFILE-18: the tables `[profiles.<name>]` of an older config move into `[env]` of their profile
+// files, with their comments; a variable that the file has already stays as the file has it; every
+// other line of the config stays.
+#[test]
+fn an_older_profile_moves_into_its_file() {
+    let config = files("move", "# mine\nsound = false\n\n# the work account\n[profiles.work]\n# the folder\nA = \"1\"\nB = 2\n\n# home next\n[profiles.home]\nC = \"3\"\n", &[("home", "width = 90\n[env]\nC = \"mine\"\n")]);
+    let m = move_profiles(&config);
+    assert_eq!((m.moved, m.kept), (vec!["work".to_string(), "home".into()], vec![]));
+    assert_eq!(read(&config), "# mine\nsound = false\n\n# the work account\n\n# home next\n");
+    assert_eq!(read(&profile_file(&config, "work")), "[env]\n# the folder\nA = \"1\"\nB = 2\n");
+    let l = load(&config, Some("work"));
+    assert_eq!(l.env.map(|e| e.into_iter().collect::<Vec<_>>()), Some(vec![("A".into(), "1".into()), ("B".into(), "2".into())]));
+    let l = load(&config, Some("home"));
+    assert_eq!((l.cfg.width, l.env.map(|e| e["C"].clone())), (Some(90), Some("mine".into())));
+    assert_eq!(move_profiles(&config), Moved::default(), "nothing more to move");
+}
+
+// PROFILE-18: a table with a variable that is no text, number, `true` or `false`, or with a table
+// under it, stays in the config with each of its lines, and zendo names it.
+#[test]
+fn a_table_that_cannot_move_as_it_is_stays() {
+    let text = "# mine\n[profiles.work]\nA = \"1\"\nT = { x = 1 } # my table\n[profiles.home]\nB = \"2\"\n[profiles.home.deep]\nC = \"3\"\n";
+    let config = files("stay", text, &[]);
+    let m = move_profiles(&config);
+    assert_eq!(m.moved, Vec::<String>::new());
+    assert_eq!(m.kept.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["work", "home"]);
+    assert!(m.kept[0].1.contains('T'), "{:?}", m.kept);
+    assert_eq!(read(&config), text, "the config stays");
+    assert!(!profile_file(&config, "work").exists());
+}
+
+// PROFILE-18: without a file to write, the table stays, and gives the variables as before.
+#[test]
+fn a_table_stays_when_its_file_cannot_be_written() {
+    let config = files("nomove", "[profiles.work]\r\nA = \"1\"\r\n", &[]);
+    std::fs::remove_dir_all(config.with_file_name("profiles")).unwrap();
+    std::fs::write(config.with_file_name("profiles"), "").unwrap();
+    let m = move_profiles(&config);
+    assert_eq!((m.moved.len(), m.kept.len()), (0, 1));
+    assert_eq!(read(&config), "[profiles.work]\r\nA = \"1\"\r\n");
+    assert_eq!(load(&config, Some("work")).env.map(|e| e["A"].clone()), Some("1".into()));
+}
+
+// PROFILE-18: a profile file that does not read takes no variable: the table stays.
+#[test]
+fn a_broken_profile_file_keeps_the_table() {
+    let config = files("broken", "[profiles.work]\nA = \"1\"\n", &[("work", "[env]\nB = \"2\n")]);
+    let m = move_profiles(&config);
+    assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{m:?}");
+    assert_eq!(read(&profile_file(&config, "work")), "[env]\nB = \"2\n");
+}

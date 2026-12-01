@@ -58,7 +58,7 @@ fn a_setting_goes_before_the_first_table() {
 // the file and without.
 #[test]
 fn a_setting_in_a_table_changes_one_line() {
-    let machine = save(BROKEN, |c| c.notes.as_mut().unwrap().machine = "laptop".into());
+    let machine = save(BROKEN, |c| c.notes_repo_mut().unwrap().machine = "laptop".into());
     assert_eq!(machine, BROKEN.replace("machine = \"m\"", "machine = \"laptop\""));
     let env = save(BROKEN, |c| drop(c.profile_dirs.insert("NODE_OPTIONS".into(), "--use-system-ca".into())));
     assert_eq!(env, BROKEN.replace("A = \"1\"\n", "A = \"1\"\nNODE_OPTIONS = \"--use-system-ca\"\n"));
@@ -136,8 +136,8 @@ fn crlf_reads_back() {
 #[test]
 fn a_table_written_twice_saves_into_the_last() {
     let text = "sound = tru\n[notes]\npath = \"/n\"\nmachine = \"a\"\n[notes]\npath = \"/n\"\nmachine = \"b\"\n";
-    let out = save(text, |c| c.notes.as_mut().unwrap().machine = "c".into());
-    assert_eq!(read_text(&out).0.notes.map(|n| n.machine), Some("c".into()));
+    let out = save(text, |c| c.notes_repo_mut().unwrap().machine = "c".into());
+    assert_eq!(read_text(&out).0.notes_repo().cloned().map(|n| n.machine), Some("c".into()));
     assert_eq!(out, text.replace("machine = \"b\"", "machine = \"c\""));
 }
 
@@ -145,7 +145,7 @@ fn a_table_written_twice_saves_into_the_last() {
 #[test]
 fn a_dotted_setting_changes_its_line() {
     let text = "sound = tru\nnotes.path = \"/n\"\nnotes.machine = \"m\"\n";
-    let out = save(text, |c| c.notes.as_mut().unwrap().machine = "c".into());
+    let out = save(text, |c| c.notes_repo_mut().unwrap().machine = "c".into());
     assert_eq!(out, text.replace("notes.machine = \"m\"", "notes.machine = \"c\""));
 }
 
@@ -163,7 +163,7 @@ fn a_key_with_a_control_character_reads_back() {
 #[test]
 fn a_new_dotted_setting_joins_the_others() {
     let text = "sound = tru\nnotes.path = \"/n\"\nnotes.machine = \"m\"\nmusic = true\n";
-    let out = save(text, |c| c.notes.as_mut().unwrap().sync_seconds = 99);
+    let out = save(text, |c| c.notes_repo_mut().unwrap().sync_seconds = 99);
     assert_eq!(out, text.replace("notes.machine = \"m\"\n", "notes.machine = \"m\"\nnotes.sync_seconds = 99\n"));
 }
 
@@ -171,11 +171,11 @@ fn a_new_dotted_setting_joins_the_others() {
 // before the first table of a file with an error.
 #[test]
 fn a_byte_order_mark_stays_first() {
-    for text in ["\u{feff}[notes]\npath = \"/n\"\nmachine = \"m\"\noops\n", "\u{feff}[notes]\npath = \"/n\"\nmachine = \"m\"\n"] {
+    for text in ["\u{feff}[notes]\npath = \"/n\"\nmachine = \"m\"\n[highlight]\noops\n", "\u{feff}[notes]\npath = \"/n\"\nmachine = \"m\"\n"] {
         let after = save(text, |c| c.sound = Some(false));
         assert!(after.starts_with('\u{feff}') && after.matches('\u{feff}').count() == 1, "{after:?}");
         let (cfg, _) = read_text(&after);
-        assert_eq!((cfg.sound, cfg.notes.map(|n| n.path.display().to_string())), (Some(false), Some("/n".into())), "{after:?}");
+        assert_eq!((cfg.sound, cfg.notes_repo().cloned().map(|n| n.path.display().to_string())), (Some(false), Some("/n".into())), "{after:?}");
     }
 }
 
@@ -213,9 +213,9 @@ fn the_line_end_at_the_end_stays() {
 #[test]
 fn a_value_with_a_line_end_reads_back() {
     for text in ["[notes]\npath = \"/n\"\nmachine = \"m\"\n", "oops\n[notes]\npath = \"/n\"\nmachine = \"m\"\n[profiles.w]\nA = \"1\"\n"] {
-        let out = save(text, |c| c.notes.as_mut().unwrap().machine = "a\nb".into());
+        let out = save(text, |c| c.notes_repo_mut().unwrap().machine = "a\nb".into());
         let (cfg, _) = read_text(&out);
-        assert_eq!(cfg.notes.map(|n| n.machine).as_deref(), Some("a\nb"), "{out}");
+        assert_eq!(cfg.notes_repo().cloned().map(|n| n.machine).as_deref(), Some("a\nb"), "{out}");
     }
 }
 

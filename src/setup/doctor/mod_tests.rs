@@ -125,3 +125,17 @@ fn the_checks_look_at_the_agent_environment() {
     assert!(o.failed, "the CA file of the agent environment is missing");
     assert!(has_api_key(&env));
 }
+
+// PROFILE-17, PROFILE-22: `--notes-repo off` with `--profile` is `notes = false`, which goes over the
+// notes repo of the config; without `--profile` it removes `[notes]`.
+#[test]
+fn notes_repo_off_in_a_profile_is_false() {
+    let mut o = Out::new();
+    let repo = || Some(config::Notes::Repo(config::NotesRepo { path: "/n".into(), machine: "m".into(), sync_seconds: 15 }));
+    let mut cfg = UserConfig { notes: repo(), ..Default::default() };
+    assert_eq!(setup::set_notes_repo(&mut cfg, Some("off"), true, &mut o), Some(false));
+    assert!(matches!(cfg.notes, Some(config::Notes::Off)), "{:?}", cfg.notes);
+    let mut cfg = UserConfig { notes: repo(), ..Default::default() };
+    setup::set_notes_repo(&mut cfg, Some("off"), false, &mut o);
+    assert!(cfg.notes.is_none());
+}

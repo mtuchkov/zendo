@@ -27,37 +27,69 @@ impl Parts {
     }
 }
 
+/// The settings of zendo itself: they change only its screen, its sounds, its keys and its own
+/// files, so with an error in a profile file they fall back (PROFILE-15). Every other setting is
+/// strict (PROFILE-14).
+pub const OWN: [&str; 9] = ["width", "sound", "music", "keys", "keymap", "highlight", "tips", "stats", "usage"];
+
+/// The strict settings that a profile file can set (PROFILE-14).
+pub const STRICT: [&str; 6] = ["agent", "system_ca", "name_models", "hint_models", "notes", "env"];
+
 /// The settings of the user, which a profile does not set (PROFILE-13).
-const OF_THE_USER: [&str; 3] = ["trusted_dirs", "profile_dirs", "profiles"];
+pub const OF_THE_USER: [&str; 3] = ["trusted_dirs", "profile_dirs", "profiles"];
+
+/// A setting that zendo knows.
+pub fn known(k: &str) -> bool {
+    OWN.contains(&k) || STRICT.contains(&k) || OF_THE_USER.contains(&k)
+}
+
+/// A line that does not read costs the whole setting: a strict setting, not a record of the trust,
+/// which has a rule of its own (PROFILE-14, TRUST-9).
+fn torn_costs_all(k: &str) -> bool {
+    known(k) && !OWN.contains(&k) && k != "trusted_dirs"
+}
 
 /// Check each setting of `raw`, a file of `origin`.
 pub(super) fn parts(raw: Raw, origin: Origin) -> Parts {
-    let Raw { all, mut problems, at } = raw;
+    let Raw { all, mut problems, at, torn } = raw;
     let line = |k: &str| at.get(k).copied().unwrap_or(0);
     let mut parts = Parts { good: toml::Table::new(), bad: BTreeMap::new(), problems: Vec::new() };
     for (k, v) in all {
+        let named = |error: String| Problem { line: Some(line(&k)), error };
         let error = match (origin, k.as_str()) {
-            // PROFILE-5: the variables of the agents are in a profile file only.
-            (Origin::Config, "env") => Err("[env] is not used here: put the variables of the agents into [env] of a profile file, ~/.zendo/profiles/<name>.toml; for the CA certificates of the system, set system_ca = true".to_string()),
+            // PROFILE-5, PROFILE-24: the variables of the agents are in a profile file only.
+            (Origin::Config, "env") => {
+                problems.push(named("[env] is not used here: put the variables of the agents into [env] of a profile file, ~/.zendo/profiles/<name>.toml; for the CA certificates of the system, set system_ca = true".into()));
+                continue;
+            }
             (Origin::Config, "profiles") => profiles(v).map(|(v, errors)| {
                 problems.extend(errors.into_iter().map(|e| Problem { line: Some(line(&k)), error: e }));
                 v
-            }),
+            }).map_err(|e| (e, None)),
             (Origin::Profile, name) if OF_THE_USER.contains(&name) => {
-                problems.push(Problem { line: Some(line(&k)), error: format!("{k} is a setting of ~/.zendo/config.toml, not of a profile: zendo does not use it here") });
+                problems.push(named(format!("{k} is a setting of ~/.zendo/config.toml, not of a profile: zendo does not use it here")));
                 continue;
             }
-            (Origin::Profile, "env") => env(v).map(toml::Value::Table),
-            _ => check(&k, v),
+            (Origin::Profile, name) if !known(name) => {
+                problems.push(named(format!("{k} is no setting of zendo: zendo does not use it")));
+                continue;
+            }
+            (Origin::Profile, "env") => env(v).map(toml::Value::Table).map_err(|(e, var)| (e, at.get(&format!("env.{var}")).copied())),
+            _ => check(&k, v).map_err(|e| (e, None)),
         };
         match error {
             Ok(v) => drop(parts.good.insert(k, v)),
-            Err(e) => {
-                let p = Problem { line: Some(line(&k)), error: if e.starts_with(&k) { e } else { format!("{k}: {e}") } };
+            Err((e, at)) => {
+                let p = Problem { line: Some(at.unwrap_or(line(&k))), error: if e.starts_with(&k) { e } else { format!("{k}: {e}") } };
                 problems.push(p.clone());
                 parts.bad.insert(k, p);
             }
         }
+    }
+    // A strict setting with a line that does not read is not used in part (PROFILE-14).
+    for (k, p) in torn.into_iter().filter(|(k, _)| torn_costs_all(k) && !(origin == Origin::Config && k == "env")) {
+        parts.good.remove(&k);
+        parts.bad.entry(k.clone()).or_insert(Problem { error: format!("{k}: {}", p.error), ..p });
     }
     problems.sort_by_key(|p| p.line);
     parts.problems = problems;
@@ -65,7 +97,7 @@ pub(super) fn parts(raw: Raw, origin: Origin) -> Parts {
 }
 
 /// A setting that the config reads alone.
-fn check(k: &str, v: toml::Value) -> Result<toml::Value, String> {
+pub(super) fn check(k: &str, v: toml::Value) -> Result<toml::Value, String> {
     let one = toml::Table::from_iter([(k.to_string(), v.clone())]);
     toml::Value::Table(one).try_into::<UserConfig>().map(|_| v).map_err(|e| e.message().to_string())
 }
@@ -81,11 +113,13 @@ fn variable(v: &toml::Value) -> Option<String> {
 
 /// `[env]` of a profile file: every variable a text, else the whole table has an error, which
 /// turns the variables off (PROFILE-9, PROFILE-12, PROFILE-14).
-fn env(v: toml::Value) -> Result<toml::Table, String> {
-    let toml::Value::Table(vars) = v else { return Err("env is a table, [env]".into()) };
-    let bad: Vec<String> = vars.iter().filter(|(_, v)| variable(v).is_none()).map(|(k, _)| format!("env.{k}")).collect();
-    if !bad.is_empty() {
-        return Err(format!("{}: a variable of the agents is a text, a number, true or false", bad.join(", ")));
+/// The error names the first variable with one, for its line (PROFILE-19).
+fn env(v: toml::Value) -> Result<toml::Table, (String, String)> {
+    let toml::Value::Table(vars) = v else { return Err(("env is a table, [env]".into(), String::new())) };
+    let bad: Vec<&String> = vars.iter().filter(|(_, v)| variable(v).is_none()).map(|(k, _)| k).collect();
+    if let Some(first) = bad.first() {
+        let names: Vec<String> = bad.iter().map(|k| format!("env.{k}")).collect();
+        return Err((format!("{}: a variable of the agents is a text, a number, true or false", names.join(", ")), first.to_string()));
     }
     Ok(vars.iter().filter_map(|(k, v)| variable(v).map(|s| (k.clone(), toml::Value::String(s)))).collect())
 }

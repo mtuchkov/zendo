@@ -148,8 +148,6 @@ pub struct Config {
     pub notes_repo: Option<crate::setup::config::NotesRepo>,
     /// The error of the `notes` of the run: no note opens, saves or syncs (PROFILE-14, PROFILE-16).
     pub notes_off: Option<String>,
-    /// `name_models` of the run has an error: no model names a session or a note (PROFILE-14).
-    pub name_models_off: bool,
     /// The config file of the user that the app reads and writes: `~/.zendo/config.toml`, a file
     /// of its own in a test.
     pub user_config: PathBuf,
