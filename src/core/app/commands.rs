@@ -33,3 +33,7 @@ impl Commands {
         root
     }
 }
+
+#[cfg(test)]
+#[path = "commands_tests.rs"]
+mod tests;

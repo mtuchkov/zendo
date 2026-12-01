@@ -1502,3 +1502,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 S12 step 2: the terminals give their commands: the methods that ask take `asks: &mut Vec<TermCmd>`, `terms_io::Out::Cmd` and `terms::Out::Cmd` carry them, the agent group passes them on as `agent::Out::TermsAsk` into `cmds.terms`; `Terminals.out` and `take_out` go. The tests use the driver steps `stop_all`, `term_write`, `term_put` and `open_shell`.
 - 2026-12-02 S12 step 2: the music gives what the player has to do: `Music::start`, `set`, `focus` and `chime` put it into `asks`, `music::Out::Ask` carries it, and `music_msg` puts it into `cmds.music`; `Music.asks` and `take_asks` go.
 - 2026-12-02 S12 step 2 done: `the_model_holds_no_command` (tests/core_source.rs) finds no field of `Vec<Cmd>`, `Vec<TermCmd>` or `Vec<FindCmd>` and no `take_out` or `take_asks` in `src/core` and `src/music` (`Commands`, the context of a step, aside); it fails on the code before step 2. The handoff names `Commands` and `step::finish`.
+- 2026-12-02 Review of stage 5 part 12 (S12 step 2): no command is dropped; S12-10 the held input
+  played in a nested step put the commands of the outer step after its own: `step::update_into`
+  goes on with the commands of the step (test `held_input_goes_after_the_commands_before_it`,
+  which fails on the old code); S12-11 test `the_commands_keep_the_order_of_their_parts` (no
+  requirement states the order of the parts: COMMAND-6 at most; the user may add one); S12-12 the
+  check finds a command in any type of a struct field (a queue, an option, a tuple); S12-13 the
+  last outboxes (`Pointer.clip`, `BoardLink.asks`) are noted for step 3; S12-14 the handoff.

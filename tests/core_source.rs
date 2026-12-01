@@ -124,15 +124,14 @@ impl<'ast> Visit<'ast> for Waiting {
         }
     }
 
+    // An enum is a message, an out or a command itself: it carries commands, it keeps none.
+    fn visit_item_enum(&mut self, _: &'ast syn::ItemEnum) {}
+
     fn visit_field(&mut self, field: &'ast syn::Field) {
-        let commands = |segment: &syn::PathSegment| ["Cmd", "TermCmd", "FindCmd"].contains(&segment.ident.to_string().as_str());
-        let held = |arg: &syn::GenericArgument| matches!(arg, syn::GenericArgument::Type(syn::Type::Path(inner)) if inner.path.segments.last().is_some_and(commands));
-        if let syn::Type::Path(path) = &field.ty
-            && let Some(last) = path.path.segments.last()
-            && let syn::PathArguments::AngleBracketed(args) = &last.arguments
-            && last.ident == "Vec"
-            && args.args.iter().any(held)
-        {
+        // A command in any type of the field: a list, a queue, an option, a tuple.
+        let mut names = CommandTypes(false);
+        names.visit_type(&field.ty);
+        if names.0 {
             self.0.push(format!("field {}", field.ident.as_ref().map_or("_".into(), ToString::to_string)));
         }
         syn::visit::visit_field(self, field);
@@ -142,6 +141,16 @@ impl<'ast> Visit<'ast> for Waiting {
         if ["take_out", "take_asks"].contains(&sig.ident.to_string().as_str()) {
             self.0.push(format!("fn {}", sig.ident));
         }
+    }
+}
+
+/// A type that names a command of the runtime.
+struct CommandTypes(bool);
+
+impl<'ast> Visit<'ast> for CommandTypes {
+    fn visit_path_segment(&mut self, segment: &'ast syn::PathSegment) {
+        self.0 |= ["Cmd", "TermCmd", "FindCmd"].contains(&segment.ident.to_string().as_str());
+        syn::visit::visit_path_segment(self, segment);
     }
 }
 

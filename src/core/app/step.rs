@@ -8,7 +8,12 @@ use super::*;
 /// back to the runtime (MSG-2, COMMAND-6). The commands of the step wait in `cmds`, not in the
 /// model (MODEL-2).
 pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
-    let mut cmds = Commands::default();
+    update_into(app, Commands::default(), msg, at)
+}
+
+/// A step that goes on with the commands that a step before it in the same message made: they
+/// keep their place before the commands of this one (`held::play_held`).
+pub(crate) fn update_into(app: &mut App, mut cmds: Commands, msg: Msg, at: At) -> Vec<Cmd> {
     step(app, &mut cmds, msg, at);
     finish(app, cmds)
 }

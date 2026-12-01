@@ -67,8 +67,9 @@ pub(crate) fn play_held(app: &mut App, cmds: &mut Commands) {
     let mut input = std::mem::take(&mut app.held.input).into_iter();
     while !app.held.waits() {
         let Some((msg, at)) = input.next() else { break };
-        let commands = crate::app::step::update(app, msg, at);
-        cmds.root.extend(commands);
+        // The commands of the step so far go first, in their order, as the runtime needs them.
+        let before = std::mem::take(cmds);
+        cmds.root = crate::app::step::update_into(app, before, msg, at);
     }
     let rest: Vec<(Msg, At)> = input.chain(std::mem::take(&mut app.held.input)).collect();
     app.held.since = app.held.since.or((!rest.is_empty()).then_some(now.instant));

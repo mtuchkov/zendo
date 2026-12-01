@@ -305,12 +305,12 @@ The plan has the tasks. Notes from the work so far:
   jobs (recaps, reviews, meta), library (`FilesMsg`, out `Effect`), tree (`TreeMsg`), find
   (`FindMsg`), editor (write mode, the float, the history), reader (read view), work (delta,
   visit), writes, logs. `fit` keeps the direct correction calls before the draw (LAYOUT-3).
-  `app_methods` 316. Reviews: parts 4–8 completed; part 9 (the S11 steps up to 82be2da) is with
-  a critic; the steps after it (the library answers, the writer, the delta, the writes, the
-  chat inputs, the looks, `a_component_runs_alone`) need the next review. Next: S12 — the root
-  as free functions; `App.out`, `take_out`, `App::default()`, `impl Default for At`; the driver
-  without `DerefMut` (then the `pub` mutators of the children go); the fields
-  (`field_key`); `app_methods` 0; tests `a_component_names_no_neighbor`,
+  Reviews: parts 4–11 completed, part 12 (S12 step 2) at its re-check. S12 steps 1 and 2 are done: the root is free functions
+  (`app_methods` 0), and the commands of a step live in `Commands` (src/core/app/commands.rs),
+  not in the model (`the_model_holds_no_command`). Next: S12 step 3, the driver without
+  `DerefMut` (then the `pub` mutators of the children and the 34 `pub fn` without outside
+  callers go; `Pointer.clip` and `BoardLink.asks` are the last outboxes); step 4,
+  `App::default()` and `impl Default for At`; step 5, `component_neighbors` 0 and
   `only_update_changes_the_model`. Then S13 (the aliases, the critic review of the stage).
   The keymap lacks `options.*` (ASK-8), `chat.agent_mode`, `chat.take_suggestion`,
   `chat.steer_now`.
