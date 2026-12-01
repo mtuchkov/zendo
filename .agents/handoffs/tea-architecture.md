@@ -292,19 +292,26 @@ Things that I am least sure of, to name in the request:
 
 The plan has the tasks. Notes from the work so far:
 
-- **Stage 5, as it stands (2026-12-02).** The components so far are modules of `src/core`:
-  `music`, `tips`, `picker` (the theme picker), `version`, `attention`, `background`, `status`,
-  `help`, `board_link` (+ `board_posts`), `terms` (the choice of a terminal), `chat_input`,
-  `chip_window`, `hold` (the waiting view), `side` (the side panels). Each has `Msg`, `Out` and an
-  `update` (or `edit`/`window`/`choose` on a shared model) and a test of the component alone; the
-  app has one `<name>_msg` method for each, which does the out-messages. Every private method of
-  `impl App` is a free function of its file (76fa599). Left for S10: the agent link, the threads
-  and the jobs (`src/core/work`: titles, names, recaps, reviews, meta), then the `agent` parent
-  that groups them (and moves the models of the terminals and the chat input into it, S10-4).
-  S11: the docs group (library, tree, find, delta, the editor, writes and logs). S12: the root as
-  free functions, `App.out`, `take_out`, `App::default()`. The keymap names the actions of the
-  requirements of main (PR #60) but `options.*` (ASK-8), `chat.agent_mode`, `chat.take_suggestion`,
-  `chat.steer_now`.
+- **Stage 5, as it stands (2026-12-02, 7210e37).** The components are modules of `src/core`:
+  `music`, `tips`, `picker`, `version`, `attention`, `background`, `status`, `help`, `side`,
+  `board_link` (+ `board_posts`), `terms`, `chat_input`, `chip_window`, `hold`, `reviews`,
+  `names`, `titles`, `meta`, `images`, `recaps`, `transcript` (+ `transcript_cli`,
+  `transcript_ask`), and the link (`app::AgentLink::update`). Each has `Msg`, `Out`, an update and
+  a test alone. The agent group has its parent `src/core/agent.rs`: `App.agent` holds `link`,
+  `threads`, `cli`, `chat`, `board`, `hold`, `names`, `titles`; `Agent::update(Msg, now)` wraps
+  `Link`, `Transcript`, `Hold`, `Board`, `Terms`, `Names`, `Titles` and keeps their links inside
+  the group (image names → link and chip; prompt and reply → link or board; hold ↔ transcript);
+  `App::agent_msg` (and the free `agent_step`, which tells whether a question went) does the
+  outs that need the root. `Work` hosts the models of the jobs (`reviews`, `meta`, `recaps`) and
+  the job slot. `app_methods` 322. Left for S10 (COMP-11, the direct calls that change a child):
+  the view of the chat pane inside `Threads` (shown, pinned, the cursor, the scroll, the freeze:
+  split it from the threads, which closes S10-19), the terminals (`cli.write`, `paste`, `open`,
+  `resize`, `scroll`), the chat inputs (`chat.composer_mut`), and the jobs of `Work` into the
+  group. The commands of the link still wait in `link.out` (order after `files.asks`) until S12.
+  Reviews of stage 5: parts 4, 5, 6 completed (`tea-architecture/review-*.md`); the next critic
+  review covers 864474e..7210e37 (the link messages and the agent parent). S11: the docs group.
+  S12: the root as free functions, `App.out`, `take_out`, `App::default()`. The keymap lacks
+  `options.*` (ASK-8), `chat.agent_mode`, `chat.take_suggestion`, `chat.steer_now`.
 - **Disk.** The `target` folder of the main checkout grows to about 550 GB in a day of this work
   (many test binaries, incremental builds); `cargo clean` when `/data0` is near full. The user
   allowed it.
