@@ -3,6 +3,7 @@
 
 pub mod app;
 pub mod attention;
+pub mod help;
 pub mod background;
 pub mod music;
 pub mod picker;

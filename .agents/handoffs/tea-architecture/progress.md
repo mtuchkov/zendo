@@ -895,3 +895,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   SayEach, Tick }`, `FLASH`), test `the_status_runs_alone`. `App.flash` and `App.said_later` are
   `App.status` (`a.status.flash` in the tests); `App::flash` and `flash_each` send its messages,
   and `settle_times` its tick.
+- 2026-12-01 S9 help done: `src/core/help.rs` (`KeyHelp` moved from app/key_help.rs,
+  `Msg { Show, Keymap }`), test `the_help_runs_alone`; a new keymap reaches the help as a message
+  (COMP-11). Its open state stays in the stack of the overlays (OVERLAY-1).

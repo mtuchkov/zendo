@@ -210,7 +210,7 @@ impl App {
                 let KeysNow { path, mut keys, problems, file } = *now;
                 keys.legacy = self.keys.legacy;
                 self.keys = keys;
-                self.key_help = KeyHelp::new(problems, file);
+                self.key_help.update(crate::core::help::Msg::Keymap { problems, file });
                 self.rekey.close();
                 self.flash(format!("{word}, saved in {}", path.display()));
             }

@@ -200,7 +200,7 @@ impl App {
     }
 
     pub fn open_help(&mut self, pane: crate::keys::Pane) {
-        self.key_help.show(pane);
+        self.key_help.update(crate::core::help::Msg::Show(pane));
         self.overlays.open(Overlay::Help);
     }
 
