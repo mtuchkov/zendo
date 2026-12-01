@@ -102,7 +102,7 @@ impl App {
             if self.threads.shown() && self.active() == n {
                 self.open_session();
             }
-            self.flash(format!("Claude Code session {} ended", n + 1));
+            self.flash(format!("{} session {} ended", self.names().cli, n + 1));
         }
     }
 
@@ -161,11 +161,11 @@ impl App {
         self.cli.write(n, &keys::paste(&body, bracketed));
         self.cli.write(n, b"\r");
         self.board_user_asked();
-        let key = self.key();
+        let (key, cli) = (self.key(), self.names().cli);
         let t = self.thread(&key);
         t.sent_to_cli.push(sent);
         t.push(Item::User(shown));
-        t.push(Item::Info("sent to Claude Code; it queues the message while it works".into()));
+        t.push(Item::Info(format!("sent to {cli}; it queues the message while it works")));
         self.threads.to_end();
         self.save_drafts();
     }
@@ -177,8 +177,8 @@ impl App {
             return false;
         }
         let shows = self.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();
-        let key = self.key();
-        self.thread(&key).push(Item::Info(format!("this agent session is open in Claude Code{shows}")));
+        let (key, cli) = (self.key(), self.names().cli);
+        self.thread(&key).push(Item::Info(format!("this agent session is open in {cli}{shows}")));
         true
     }
 
@@ -206,7 +206,7 @@ impl App {
         self.cli.quit_asked = Some(Instant::now());
         let n = self.cli.count();
         let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
-        self.flash(format!("{n} Claude Code session{s} or terminal command{s} {run}: quit again to stop {them}"));
+        self.flash(format!("{n} {} session{s} or terminal command{s} {run}: quit again to stop {them}", self.names().cli));
         false
     }
 }

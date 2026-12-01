@@ -25,6 +25,8 @@ pub struct Profile {
     pub dir: &'static str,
     /// The command-line tool of the agent, for the login check.
     pub cli: &'static str,
+    /// The name of the command-line tool in the text of the UI (CODEXCLI-4).
+    pub cli_name: &'static str,
     /// Hand the thread to the command-line tool (`ctrl-o`): the arguments before the session ID.
     pub handoff: Option<&'static [&'static str]>,
 }
@@ -38,6 +40,7 @@ pub const CLAUDE: Profile = Profile {
     entry: "dist/index.js",
     dir: "agent",
     cli: "claude",
+    cli_name: "Claude Code",
     handoff: Some(&["--resume"]),
 };
 
@@ -50,9 +53,26 @@ pub const CODEX: Profile = Profile {
     entry: "dist/index.js",
     dir: "agent-codex",
     cli: "codex",
+    cli_name: "Codex",
     // codex-acp makes the ACP session ID from the Codex thread ID, so `codex resume` takes it.
     handoff: Some(&["resume"]),
 };
+
+/// The names of the agent in the text of the UI, from the config (CODEXCLI-4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Names {
+    /// The agent of the chat: "Claude", "Codex", or the name that another agent gave.
+    pub agent: String,
+    /// Its command-line tool: "Claude Code", "Codex", or the program of the hand-off.
+    pub cli: String,
+}
+
+impl Names {
+    /// `text` with the marks `{agent}` and `{cli}` replaced by the names.
+    pub fn fill(&self, text: &str) -> String {
+        text.replace("{agent}", &self.agent).replace("{cli}", &self.cli)
+    }
+}
 
 impl Profile {
     pub fn by_id(id: &str) -> Option<&'static Profile> {
@@ -86,6 +106,11 @@ impl Profile {
     pub fn handoff_command(&self) -> Option<crate::session::Command> {
         let args = self.handoff?.iter().map(|s| s.to_string()).collect();
         Some(crate::session::Command { program: self.cli.into(), args, claude: self.kind == Kind::Claude })
+    }
+
+    /// The names of this agent in the text of the UI (CODEXCLI-4).
+    pub fn names(&self) -> Names {
+        Names { agent: self.name.into(), cli: self.cli_name.into() }
     }
 
     /// The command: the installed adapter, else npx.

@@ -16,7 +16,7 @@ impl App {
     pub(super) fn hints_ask(&mut self, pressed: Key) {
         self.rekey.generation += 1;
         let (Some(api), Some(f)) = (self.rekey.api.as_ref(), self.rekey.float()) else { return };
-        let prompt = prompt(&self.rekey.keymap_text, f.target, pressed, f.message().unwrap_or_default());
+        let prompt = prompt(&self.rekey.keymap_text, f.target, pressed, f.message().unwrap_or_default(), &self.names());
         let q = Question::Keys(self.rekey.generation);
         self.rekey.asker.ask(api, q, prompt, None);
     }
@@ -49,8 +49,8 @@ fn keymap_text(map: &Keymap) -> String {
 
 /// The question for the model: the keymap, the action, the old key, the pressed key and why it
 /// clashed.
-fn prompt(keymap: &str, t: rekey::KeyTarget, pressed: Key, why: &str) -> String {
-    let help = ACTIONS.iter().find(|a| a.pane == t.pane && a.name == t.action).map_or("", |a| a.help);
+fn prompt(keymap: &str, t: rekey::KeyTarget, pressed: Key, why: &str, names: &crate::setup::config::Names) -> String {
+    let help = names.fill(ACTIONS.iter().find(|a| a.pane == t.pane && a.name == t.action).map_or("", |a| a.help));
     format!(
         "You suggest keys for zendo, a terminal app. The keys of an action of a pane come first, then the \
          global keys; where the user types text (write, chat), a key needs ctrl or alt. esc stays fixed.\n\n\

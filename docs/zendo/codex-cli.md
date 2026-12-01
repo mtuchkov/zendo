@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "cli-activity.md"
 next: "back-to-the-agent.md"
 level: "the hand-off of a Codex thread to `codex resume` in a terminal of zendo, and what differs from a Claude Code session"
-note: "Draft from the requirements of the user on 2026-11-18 in chat. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the user approved the new text of CODEXCLI-1: a requirement names the action of the keymap, not its key."
+note: "Draft from the requirements of the user on 2026-11-18 in chat. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. CODEXCLI-4 comes from the request of the user on 2026-12-01 in chat. On 2026-12-01 the user approved the new text of CODEXCLI-1: a requirement names the action of the keymap, not its key."
 ---
 
 # Codex in its terminal
@@ -22,6 +22,11 @@ arguments before the thread ID: `claude --resume` for Claude, `codex resume` for
 Claude Code gets the options of Claude Code: the hooks of zendo and the MCP server of the zendo
 session ([zendo session](zendo-session.md)). Codex gets none of them.
 
+**The names come from the profile.** Each text of the UI that names the agent or its tool takes
+the names from the profile of the agent in the config: "Claude" and "Claude Code" for Claude,
+"Codex" for Codex. Another agent is named by the name that it gives over ACP, and its tool by the
+program of the hand-off.
+
 **State from the terminal.** Codex sends zendo no hooks. Its state comes from the activity of its
 terminal: *works* while it prints, *idle* when it is quiet. It never shows *waits*.
 
@@ -36,6 +41,7 @@ opens the agent session again, and the chat shows the thread as the adapter load
 | ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | CODEXCLI-1 | Event      | When the user runs the action `chat.handoff` in a Codex session, the system shall start `codex resume <thread id>` in the terminal of that session.               | User, 2026-11-18 |
 | CODEXCLI-2 | Ubiquitous | The system shall build the arguments of the command line from the profile of the agent, and shall give the Claude Code options only to Claude Code. | User, 2026-11-18 |
+| CODEXCLI-4 | Ubiquitous | The system shall take the names of the agent and of its command-line tool in each text of the UI from the profile of the agent in the config. | User, 2026-12-01 |
 
 ### Acceptance tests
 
@@ -55,6 +61,18 @@ CODEXCLI-2)
 - When zendo builds the command line of the hand-off of each.
 - Then Claude gets `claude --resume` with the options of Claude Code, and Codex gets
   `codex resume` without them.
+
+**`the_ui_names_codex_when_codex_is_the_agent`** (mock command line; verifies CODEXCLI-4)
+
+- Given Codex as the agent, and its session running in a terminal of zendo.
+- When the user goes back to the chat.
+- Then the chat shows "Codex works", and no text on the screen names Claude.
+
+**`the_profile_names_the_agent_in_the_ui`** (unit test; verifies CODEXCLI-4)
+
+- Given the profiles of Claude and Codex.
+- When zendo fills a text with the marks `{agent}` and `{cli}`.
+- Then Claude gives "Claude" and "Claude Code", and Codex gives "Codex" twice.
 
 ## Detailed requirements
 

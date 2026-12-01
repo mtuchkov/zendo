@@ -96,6 +96,8 @@ async fn the_question_about_a_selection_names_the_send_key() {
 #[test]
 fn the_screen_without_notes_names_its_keys() {
     let (root, mut a) = without_notes("hints-empty");
+    // CODEXCLI-4: the texts name Claude Code when Claude is the agent; the mock agent is another one.
+    a.cfg.agent = "claude".into();
     let s = screen(&mut a);
     assert!(s.contains("Press N to write the first one"), "{s}");
     assert!(s.contains("Press C to talk to Claude, f12 for keys."), "{s}");

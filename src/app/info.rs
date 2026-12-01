@@ -44,6 +44,18 @@ impl App {
         }
     }
 
+    /// The names of the agent and its command-line tool in the text of the UI, from the config
+    /// (CODEXCLI-4). Another agent: the name that it gave, and the program of the hand-off.
+    pub fn names(&self) -> crate::setup::config::Names {
+        if let Some(p) = self.profile() {
+            return p.names();
+        }
+        let agent = self.link.name().filter(|n| !n.is_empty()).unwrap_or("the agent").to_string();
+        let program = self.handoff_cli().map(|c| c.program);
+        let cli = program.as_deref().and_then(|p| Path::new(p).file_name()).map_or("the command line".into(), |n| n.to_string_lossy().into_owned());
+        crate::setup::config::Names { agent, cli }
+    }
+
     pub fn agent_label(&self) -> &'static str {
         self.profile().map_or("this agent", |p| p.name)
     }

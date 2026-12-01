@@ -89,7 +89,7 @@ fn tree_foot(app: &App, t: &Theme, w: usize) -> Vec<Line<'static>> {
     let rules: Vec<&str> = st.covering(rel).iter().filter_map(|e| e.claude.as_deref()).collect();
     if let Some(last) = rules.last() {
         let first = last.trim().split(['\n', '.']).next().unwrap_or("").trim();
-        let text = format!("for Claude: {first}{}", if rules.len() > 1 { format!(" (+{} more)", rules.len() - 1) } else { String::new() });
+        let text = format!("for {}: {first}{}", app.names().agent, if rules.len() > 1 { format!(" (+{} more)", rules.len() - 1) } else { String::new() });
         foot.extend(markdown::wrap(vec![Span::styled(text, dim.add_modifier(Modifier::ITALIC))], fw, " ", " ").into_iter().take(2));
     }
     foot

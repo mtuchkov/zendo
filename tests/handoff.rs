@@ -62,6 +62,8 @@ fn done(root: &std::path::Path, a: &mut App) {
 #[tokio::test(flavor = "multi_thread")]
 async fn ctrl_o_during_a_turn_waits_for_its_end() {
     let (root, mut a) = asking("handoff-wait").await;
+    // CODEXCLI-4: the texts name Claude Code when Claude is the agent; the mock agent is another one.
+    a.cfg.agent = "claude".into();
     ctrl(&mut a, 'o');
     assert!(a.hold.is_some(), "the session view waits");
     assert!(!a.cli.running(0), "Claude Code does not start while the turn runs");

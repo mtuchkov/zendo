@@ -10,6 +10,17 @@ fn the_profile_builds_the_command_line_of_the_handoff() {
     assert_eq!((claude.program.as_str(), claude.args, claude.claude), ("claude", vec!["--resume".to_string()], true));
 }
 
+// CODEXCLI-4: each profile names its agent and its command-line tool, and the names fill the
+// marks `{agent}` and `{cli}` of a text of the UI.
+#[test]
+fn the_profile_names_the_agent_in_the_ui() {
+    let (claude, codex) = (CLAUDE.names(), CODEX.names());
+    assert_eq!((claude.agent.as_str(), claude.cli.as_str()), ("Claude", "Claude Code"));
+    assert_eq!((codex.agent.as_str(), codex.cli.as_str()), ("Codex", "Codex"));
+    assert_eq!(codex.fill("ask {agent}; open in {cli}"), "ask Codex; open in Codex");
+    assert_eq!(claude.fill("ask {agent}; open in {cli}"), "ask Claude; open in Claude Code");
+}
+
 // The JSON config of before 0.11.1 becomes the TOML config once.
 #[test]
 fn the_json_config_becomes_toml_once() {
