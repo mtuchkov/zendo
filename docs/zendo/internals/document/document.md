@@ -74,7 +74,7 @@ does not wrap: one line of the text is one row on the screen.
 - When the message of a typed symbol comes, and then the view draws two times.
 - Then the text has the symbol and a new version after the message, and the draws change neither.
 
-**`update_moves_the_cursor_by_screen_rows`** (unit test, not written yet; verifies DOC-2)
+**`update_moves_the_cursor_by_screen_rows`** (`tests/layout.rs`; verifies DOC-2)
 
 - Given a model with a paragraph that wraps to three rows, the cursor on its first row, an empty
   cache, and no frame drawn.

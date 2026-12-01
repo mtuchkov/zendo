@@ -188,3 +188,23 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     reader_shows(&a, "behind the float, after the resize");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-2: `update_moves_the_cursor_by_screen_rows`: with a paragraph that wraps to three rows, the
+// cursor on its first row, and no frame drawn, `j` moves the cursor to the second row of the same
+// paragraph: `update` knows the rows after the wrap.
+#[tokio::test]
+async fn update_moves_the_cursor_by_screen_rows() {
+    let words = "word ".repeat(40);
+    let root = repo("layout-doc-rows", &[(A, &format!("# A\n\n{}\n\nnext\n", words.trim_end()))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    let rows = zendo::core::app::fit::shown(&a).text.clone();
+    let first = rows.iter().position(|text| text.starts_with("word")).expect("the paragraph");
+    assert!(rows[first + 1].starts_with("word") && rows[first + 2].starts_with("word"), "it wraps to three rows: {rows:#?}");
+    a.reader(zendo::core::editor::read::Msg::Place { row: first, col: 0 });
+    a.focus_on(Focus::Note);
+    key(&mut a, ratatui::crossterm::event::KeyCode::Char('j'));
+    assert_eq!(a.docs.writer.view().row(), first + 1, "the second row of the paragraph");
+    let _ = std::fs::remove_dir_all(&root);
+}
