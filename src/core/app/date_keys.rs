@@ -3,31 +3,29 @@
 use super::*;
 use crate::text::editor::DateKey;
 
-impl App {
-    /// A key while the date selector is on. True when the selector took it.
-    pub(crate) fn date_key(&mut self, pane: crate::keys::Pane, k: &KeyEvent) -> bool {
-        use crate::keys::{DateAct, Pane};
-        // The actions of `[date]`, and `esc`, which takes the date as `done` does (TEXT-16, TEXT-17).
-        let key = match self.keys.get::<DateAct>(k) {
-            Some(DateAct::Greater) => DateKey::Up,
-            Some(DateAct::Smaller) => DateKey::Down,
-            Some(DateAct::PrevPart) => DateKey::Left,
-            Some(DateAct::NextPart) => DateKey::Right,
-            Some(DateAct::Done) => DateKey::Enter,
-            None if k.code == KeyCode::Esc => DateKey::Enter,
-            None => DateKey::Other,
-        };
-        let took = match pane {
-            Pane::Write => {
-                let outs = self.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Date(key)));
-                outs.iter().any(|o| matches!(o, crate::core::docs::Out::Editor(crate::core::editor::Out::Edited)))
-            }
-            Pane::Chat => super::chat::input(self, crate::app::ComposerMsg::Date(key)).iter().any(|o| matches!(o, crate::app::ComposerOut::Took)),
-            _ => false,
-        };
-        if took && pane == Pane::Write {
-            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
+/// A key while the date selector is on. True when the selector took it.
+pub(crate) fn date_key(app: &mut App, pane: crate::keys::Pane, k: &KeyEvent) -> bool {
+    use crate::keys::{DateAct, Pane};
+    // The actions of `[date]`, and `esc`, which takes the date as `done` does (TEXT-16, TEXT-17).
+    let key = match app.keys.get::<DateAct>(k) {
+        Some(DateAct::Greater) => DateKey::Up,
+        Some(DateAct::Smaller) => DateKey::Down,
+        Some(DateAct::PrevPart) => DateKey::Left,
+        Some(DateAct::NextPart) => DateKey::Right,
+        Some(DateAct::Done) => DateKey::Enter,
+        None if k.code == KeyCode::Esc => DateKey::Enter,
+        None => DateKey::Other,
+    };
+    let took = match pane {
+        Pane::Write => {
+            let outs = app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Date(key)));
+            outs.iter().any(|o| matches!(o, crate::core::docs::Out::Editor(crate::core::editor::Out::Edited)))
         }
-        took
+        Pane::Chat => super::chat::input(app, crate::app::ComposerMsg::Date(key)).iter().any(|o| matches!(o, crate::app::ComposerOut::Took)),
+        _ => false,
+    };
+    if took && pane == Pane::Write {
+        app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
     }
+    took
 }

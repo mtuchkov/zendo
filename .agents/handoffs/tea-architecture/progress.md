@@ -1368,3 +1368,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   the re-exports of the first nine files go: `app/mod.rs` stays under 300 lines.
 - 2026-12-02 S12 step 1: the methods of `write_rows.rs` are free functions (`write_vertical`);
   `app_methods` 305.
+- 2026-12-02 S12 step 1: the methods of `date_keys.rs` are free functions (`date_key`);
+  `app_methods` 304.

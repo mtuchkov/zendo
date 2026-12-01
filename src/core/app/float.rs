@@ -66,7 +66,7 @@ impl App {
             self.did(Pane::Global, "help");
             return self.open_help(Pane::Write);
         }
-        if self.date_key(Pane::Write, &k) || self.selection_key(Pane::Write, &k) {
+        if crate::app::date_keys::date_key(self, Pane::Write, &k) || self.selection_key(Pane::Write, &k) {
             return;
         }
         let local = self.keys.get::<crate::keys::WriteAct>(&k);

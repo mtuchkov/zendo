@@ -210,7 +210,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
         return app.key_tree_find(k);
     }
     let pane = app.key_pane();
-    if app.date_key(pane, &k) || app.selection_key(pane, &k) {
+    if crate::app::date_keys::date_key(app, pane, &k) || app.selection_key(pane, &k) {
         return;
     }
     // The action of the panel comes first, then the global one (KEYMAP-2).
