@@ -6,56 +6,54 @@ use crate::agent::api::Question;
 use crate::app::{SESSIONS, session_key};
 use crate::core::names::{Msg as NamesMsg, NAME_PROMPT, Out as NamesOut, conversation, told};
 
-impl App {
-    /// The name of agent session `n`, if its Claude session has one (NAMES-3).
-    pub fn session_name(&self, n: usize) -> Option<String> {
-        claude_session(self, n).and_then(|id| self.state.names.get(&id).cloned())
-    }
+/// The name of agent session `n`, if its Claude session has one (NAMES-3).
+pub fn session_name(app: &App, n: usize) -> Option<String> {
+    claude_session(app, n).and_then(|id| app.state.names.get(&id).cloned())
+}
 
-    /// Called on every tick: take the answers of the API, and ask it for a title or a name that is
-    /// due. A question through the API waits neither for the agent nor for the recaps (ADR 0010).
-    pub(crate) fn api_tick(&mut self) {
-        if self.agent.link.api().is_some() && !title::title_tick(self) {
-            name_tick(self);
-        }
+/// Called on every tick: take the answers of the API, and ask it for a title or a name that is
+/// due. A question through the API waits neither for the agent nor for the recaps (ADR 0010).
+pub(crate) fn api_tick(app: &mut App) {
+    if app.agent.link.api().is_some() && !title::title_tick(app) {
+        name_tick(app);
     }
+}
 
-    /// The light model answered one question, or failed. An error of the names shows once
-    /// (NAMES-19).
-    pub(crate) fn api_answer(&mut self, question: Question, answer: Result<String, String>) {
-        if let Question::Keys(generation) = question {
-            return crate::app::key_hints::hints_answer(self, generation, answer.ok());
-        }
-        let (text, error) = match answer {
-            Ok(text) => (text, None),
-            Err(e) => (String::new(), Some(e)),
-        };
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::Link(crate::app::LinkMsg::Answered { question: question.clone(), error }));
-        match question {
-            Question::Name { n, id } => named(self, n, id, &text),
-            Question::Image(path) => crate::app::events::agent_msg(self, crate::core::agent::Msg::Link(crate::app::LinkMsg::Images(crate::core::images::Msg::Answer { path, answer: text }))),
-            Question::Title { opened, old } => title::titled(self, crate::core::titles::TitleJob { opened, old }, &text, None),
-            Question::Keys(_) => {}
-        }
+/// The light model answered one question, or failed. An error of the names shows once
+/// (NAMES-19).
+pub(crate) fn api_answer(app: &mut App, question: Question, answer: Result<String, String>) {
+    if let Question::Keys(generation) = question {
+        return crate::app::key_hints::hints_answer(app, generation, answer.ok());
     }
+    let (text, error) = match answer {
+        Ok(text) => (text, None),
+        Err(e) => (String::new(), Some(e)),
+    };
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Answered { question: question.clone(), error }));
+    match question {
+        Question::Name { n, id } => named(app, n, id, &text),
+        Question::Image(path) => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Images(crate::core::images::Msg::Answer { path, answer: text }))),
+        Question::Title { opened, old } => title::titled(app, crate::core::titles::TitleJob { opened, old }, &text, None),
+        Question::Keys(_) => {}
+    }
+}
 
-    /// Claude Code started a Claude session in agent session `n`. After `/clear` it is a new
-    /// conversation without a name; a resume keeps the name, also under a new session ID (NAMES-4,
-    /// NAMES-7). The agent session continues the new session ID afterwards.
-    pub(crate) fn claude_session_started(&mut self, n: usize, id: String, clear: bool) {
-        let key = session_key(n);
-        let old = claude_session(self, n);
-        if old.as_deref() == Some(id.as_str()) {
-            return;
-        }
-        let name = old.and_then(|o| self.state.names.remove(&o)).filter(|_| !clear);
-        if let Some(name) = name {
-            self.state.names.insert(id.clone(), name);
-        }
-        self.state.set_session(&self.cfg.threads_key(), &key, id.clone());
-        crate::app::cmd::save_state(self);
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Started { key, id, clear }));
+/// Claude Code started a Claude session in agent session `n`. After `/clear` it is a new
+/// conversation without a name; a resume keeps the name, also under a new session ID (NAMES-4,
+/// NAMES-7). The agent session continues the new session ID afterwards.
+pub(crate) fn claude_session_started(app: &mut App, n: usize, id: String, clear: bool) {
+    let key = session_key(n);
+    let old = claude_session(app, n);
+    if old.as_deref() == Some(id.as_str()) {
+        return;
     }
+    let name = old.and_then(|o| app.state.names.remove(&o)).filter(|_| !clear);
+    if let Some(name) = name {
+        app.state.names.insert(id.clone(), name);
+    }
+    app.state.set_session(&app.cfg.threads_key(), &key, id.clone());
+    crate::app::cmd::save_state(app);
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Started { key, id, clear }));
 }
 
 /// The session ID of the Claude session of agent session `n`.
@@ -65,7 +63,7 @@ fn claude_session(app: &App, n: usize) -> Option<String> {
 
 /// The names of the other agent sessions (NAMES-2).
 fn taken_names(app: &App, n: usize) -> Vec<String> {
-    (0..SESSIONS).filter(|m| *m != n).filter_map(|m| app.session_name(m)).collect()
+    (0..SESSIONS).filter(|m| *m != n).filter_map(|m| session_name(app, m)).collect()
 }
 
 /// What the names tell the root: ask for a name, or keep it (COMP-3). True when it asked.
@@ -87,7 +85,7 @@ pub(crate) fn names_said(app: &mut App, out: NamesOut) -> bool {
 /// (NAMES-10); none when no turn of a session without a name runs, or the time is over.
 pub(crate) fn name_at(app: &App) -> Option<Instant> {
     let at = |n: usize| app.agent.names.next_at(&claude_session(app, n)?, app.agent.threads.get(&session_key(n))?.busy?);
-    (0..SESSIONS).filter(|n| app.session_name(*n).is_none()).filter_map(at).filter(|at| *at > app.now.instant).min()
+    (0..SESSIONS).filter(|n| session_name(app, *n).is_none()).filter_map(at).filter(|at| *at > app.now.instant).min()
 }
 
 /// Ask for the name of the first agent session that is due: it has none, and its conversation
@@ -101,7 +99,7 @@ pub(super) fn name_tick(app: &mut App) -> bool {
         let size = told(t.items.get(t.name_from..)?, t.busy.is_some())?;
         Some(NamesMsg::Check { n, id, size, busy: t.busy, now: app.now.instant })
     };
-    let checks: Vec<NamesMsg> = (0..SESSIONS).filter(|n| app.session_name(*n).is_none()).filter_map(check).collect();
+    let checks: Vec<NamesMsg> = (0..SESSIONS).filter(|n| session_name(app, *n).is_none()).filter_map(check).collect();
     checks.into_iter().any(|msg| crate::core::app::agent_step(app, crate::core::agent::Msg::Names(msg)))
 }
 

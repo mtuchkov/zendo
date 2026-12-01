@@ -16,7 +16,7 @@ impl App {
         let dir = self.agent.board.dir.clone()?;
         let repo = self.agent.board.repo.clone();
         let posts = self.agent.board.state.live_posts().filter(|p| p.post.repo == repo).filter_map(|p| Some((p.post.id.clone(), p.post.pid?, p.post.start))).collect();
-        let sessions = (0..SESSIONS).map(|n| SessionInfo { id: n, name: self.session_name(n).unwrap_or_default(), state: board_state(self, n).into() }).collect();
+        let sessions = (0..SESSIONS).map(|n| SessionInfo { id: n, name: crate::agent::work::names::session_name(self, n).unwrap_or_default(), state: board_state(self, n).into() }).collect();
         Some(Sub::Board(BoardWatch { dir, repo, posts, sessions }))
     }
 

@@ -145,7 +145,7 @@ fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::TermFailed { n, error } => app.term_failed(n, &error),
         Msg::ApiFound { names, hints } => app.api_found(names, hints),
         Msg::ApiChecked(api) => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Api(api))),
-        Msg::ApiAnswer { question, result } => app.api_answer(question, result),
+        Msg::ApiAnswer { question, result } => crate::agent::work::names::api_answer(app, question, result),
         other => return Some(other),
     }
     None

@@ -97,7 +97,7 @@ pub(crate) fn name(app: &App, n: usize) -> String {
 /// (NAMES-6).
 pub(crate) fn titled(app: &App, n: usize) -> String {
     let key = name(app, n);
-    match app.session_name(n).filter(|_| n < crate::app::SESSIONS) {
+    match crate::agent::work::names::session_name(app, n).filter(|_| n < crate::app::SESSIONS) {
         Some(s) => format!("{key} {s}"),
         None => key,
     }

@@ -2,7 +2,7 @@
 
 mod image_names;
 mod meta;
-mod names;
+pub mod names;
 pub mod recap;
 mod review;
 mod title;

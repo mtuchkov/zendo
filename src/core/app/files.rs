@@ -253,7 +253,7 @@ impl App {
         self.sync_visit();
         self.track_recent();
         self.worktree_recap_tick();
-        self.api_tick();
+        crate::agent::work::names::api_tick(self);
         crate::agent::work::recap_tick(self);
         self.board_tick();
         crate::app::events::agent_msg(self, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Tick(self.now.instant)));

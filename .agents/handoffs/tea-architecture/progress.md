@@ -1410,3 +1410,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `next_wake`, `settle_times`); `app_methods` 252.
 - 2026-12-02 S12 step 1: the methods of `write.rs` are free functions (`key_write`, `write_action`,
   `write_edit`, `write_key`); `app_methods` 248.
+- 2026-12-02 S12 step 1: the methods of `names.rs` are free functions (`api_answer`, `api_tick`,
+  `claude_session_started`, `session_name`); `app_methods` 244.

@@ -173,7 +173,7 @@ fn active(app: &App) -> usize {
 pub(crate) fn io_said(app: &mut App, out: crate::core::terms_io::Out) {
     use crate::core::terms_io::Out;
     match out {
-        Out::Message(n, crate::session::Message::Session { id, clear }) => app.claude_session_started(n, id, clear),
+        Out::Message(n, crate::session::Message::Session { id, clear }) => crate::agent::work::names::claude_session_started(app, n, id, clear),
         Out::Message(n, message) => {
             let msg = crate::core::transcript::Msg::Cli { key: session_key(n), message, now: app.now.instant };
             crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(msg));

@@ -8,7 +8,7 @@ use crate::board::{FUSE, Msg, label, tagged};
 /// Send `msgs` to session `r` as one question: to Claude Code while it runs, else to the
 /// current thread of the chat, which opens if no agent runs (BOARD-2, BOARD-8, BOARD-9).
 pub(crate) fn board_send(app: &mut App, r: usize, msgs: &[Msg]) {
-    let shown = msgs.iter().map(|m| label(m, &app.session_name(m.from).unwrap_or_default())).collect::<Vec<_>>().join("\n");
+    let shown = msgs.iter().map(|m| label(m, &crate::agent::work::names::session_name(app, m.from).unwrap_or_default())).collect::<Vec<_>>().join("\n");
     let tags = msgs.iter().map(tagged).collect::<Vec<_>>().join("\n\n");
     let key = session_key(r);
     if app.agent.cli.running(r) {
@@ -37,7 +37,7 @@ pub(super) fn board_held(app: &mut App, r: usize) {
 
 /// A message that a watch printed shows in the chat of its session (BOARD-21).
 pub(super) fn board_show_watched(app: &mut App, r: usize, m: &Msg) {
-    let shown = format!("{} · watched", label(m, &app.session_name(m.from).unwrap_or_default()));
+    let shown = format!("{} · watched", label(m, &crate::agent::work::names::session_name(app, m.from).unwrap_or_default()));
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: session_key(r), item: Item::User(shown), now: app.now.instant }));
 }
 
@@ -57,6 +57,6 @@ fn board_send_cli(app: &mut App, r: usize, shown: &str, text: &str) {
 }
 
 fn board_choice_title(app: &App, n: usize) -> String {
-    let name = app.session_name(n).map(|s| format!(" · {s}")).unwrap_or_default();
+    let name = crate::agent::work::names::session_name(app, n).map(|s| format!(" · {s}")).unwrap_or_default();
     format!("session {n}{name} · {}", app.board_state_name(n))
 }

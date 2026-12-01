@@ -191,7 +191,7 @@ const SHORTEST_NAME: usize = 3;
 /// `SHORTEST_NAME`. None: the row does not fit (NAMES-6, NAMES-8).
 pub(super) fn agent_row(app: &App, room: usize) -> Option<Vec<String>> {
     use crate::app::SESSIONS;
-    let names: Vec<String> = (0..SESSIONS).map(|n| app.session_name(n).unwrap_or_default()).collect();
+    let names: Vec<String> = (0..SESSIONS).map(|n| crate::agent::work::names::session_name(app, n).unwrap_or_default()).collect();
     let labels = |k: usize| -> Vec<String> { (0..SESSIONS).map(|n| format!(" {} ", agent_label(app, n, &names[n].chars().take(k).collect::<String>()))).collect() };
     let longest = names.iter().map(|s| s.chars().count()).max().unwrap_or(0);
     let lengths: Vec<usize> = if longest == 0 { vec![0] } else { (SHORTEST_NAME.min(longest)..=longest).rev().collect() };
