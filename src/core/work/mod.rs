@@ -10,6 +10,7 @@ mod title;
 pub(crate) use image_names::{name_image, on_image_event};
 pub(crate) use meta::ask_for_meta;
 pub(crate) use names::name_at;
+pub(crate) use recap::{recap_at, recap_done, recap_input, recap_tick};
 pub use review::*;
 pub(crate) use title::title_on_close;
 
@@ -83,7 +84,7 @@ impl App {
         f.seen = Some(Snapshot { hash: state::hash(&text), text, at: self.now.local });
         self.save_state();
         self.mark_tree();
-        self.work.stir();
+        self.recaps_msg(crate::core::recaps::Msg::Stir);
     }
 
     /// Δ marks for the tree: files whose text differs from the last visit that counted.

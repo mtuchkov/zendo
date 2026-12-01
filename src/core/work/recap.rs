@@ -1,5 +1,6 @@
 //! Recaps: when they run, and what they keep.
 use super::*;
+use crate::core::recaps::{Msg as RecapsMsg, Out as RecapsOut};
 
 const RECAP_PROMPT: &str = "Write a recap of this file, for me to read tomorrow morning.\n\
     Rules: at most 4 short markdown bullets, no preamble, no heading. Do not use tools and do not edit files.\n\
@@ -14,142 +15,131 @@ impl App {
     pub fn recap_now(&mut self) {
         let Some(path) = self.files.current().cloned() else { return };
         let rel = self.rel(&path);
-        if self.work.recap_waits(&rel) {
-            self.flash("the recap is on its way");
-            return;
-        }
-        if self.cfg.offline {
-            self.flash("offline: start zendo without --offline to use Claude");
-            return;
-        }
-        self.ensure_agent();
-        self.work.ask_recap(rel);
-        self.state.show_recap = true;
-        self.flash("writing a recap");
+        let in_work = self.work.job().is_some_and(|j| j.rel == rel);
+        self.recaps_msg(RecapsMsg::Ask { rel, in_work, offline: self.cfg.offline });
     }
 
-    pub(super) fn agent_idle(&self) -> bool {
-        agent_free(self) && self.threads.values().all(|t| t.busy.is_none())
-    }
-
-    /// The files for an automatic recap, the last one worked on first: worked on in the last
-    /// week, each with the hash of the text that its recap is of. Any markdown file counts, also
-    /// files opened from the tree (WORK-10).
-    pub(super) fn auto_candidates(&self) -> Vec<(String, Option<String>)> {
-        let week = chrono::Duration::days(7);
-        let here = self.work.visit().filter(|_| self.visit_counts()).map(|v| self.rel(&v.path));
-        let known = self.state.files.keys().cloned();
-        let rels = known.chain(here.clone().filter(|h| !self.state.files.contains_key(h)));
-        let mut candidates: Vec<(chrono::DateTime<Local>, String, Option<String>)> = rels
-            .filter_map(|rel| {
-                let file = self.state.files.get(&rel);
-                let worked = file.and_then(|f| f.worked_at).filter(|t| self.now.local - *t < week);
-                let when = if here.as_deref() == Some(rel.as_str()) { Some(self.now.local) } else { worked }?;
-                let of = file.and_then(|f| f.recap.as_ref()).map(|r| r.of_hash.clone());
-                Some((when, rel, of))
-            })
-            .collect();
-        candidates.sort_by(|a, b| (&b.0, &b.1).cmp(&(&a.0, &a.1)));
-        candidates.into_iter().map(|(_, rel, of)| (rel, of)).collect()
-    }
-
-    /// The time at which an automatic recap can start, while the agent is idle and a file was
-    /// worked on in the last week.
-    pub(crate) fn recap_at(&self) -> Option<Instant> {
-        let week = chrono::Duration::days(7);
-        let worked = self.state.files.values().any(|f| f.worked_at.is_some_and(|t| self.now.local - t < week));
-        let ready = !self.cfg.offline && self.agent_idle() && (worked || self.visit_counts());
-        ready.then(|| self.work.auto_at(self.now.instant))
-    }
-
-    /// Called on every tick: start a requested recap, or an automatic one when all is idle. A
-    /// question for a name does not wait for the turns of the chat (NAMES-1).
-    pub fn recap_tick(&mut self) {
-        // A title does not wait for the user: the agent starts for it, where no API answers
-        // (FLOAT-18, FLOAT-19, NAMES-16).
-        let no_api = self.link.api().is_none() && !self.link.api_pending();
-        if title::wants_title(self) && no_api && self.link.down().is_none() {
-            self.ensure_agent();
-        }
-        if !agent_free(self) {
-            return;
-        }
-        let idle = self.agent_idle();
-        if idle && (self.review_msg(crate::core::reviews::Msg::Next) || self.meta_msg(crate::core::meta::Msg::Next)) {
-            return;
-        }
-        if title::title_tick(self) || names::name_tick(self) || !idle {
-            return;
-        }
-        // The runtime reads the file and git; the recap starts when the input comes.
-        let asked = self.work.next_recap();
-        let candidates = match &asked {
-            Some(rel) => vec![(rel.clone(), None)],
-            None if self.work.auto_allowed(self.now.instant) => self.auto_candidates(),
-            None => return,
-        };
-        if candidates.is_empty() {
-            return;
-        }
-        let auto = asked.is_none();
-        self.work.read_input(asked);
-        self.out.push(crate::app::Cmd::RecapInput { root: self.cfg.root.clone(), candidates, auto });
-    }
-
-    /// The input of a recap came: the recap starts, when the agent still has time for it.
-    pub(crate) fn recap_input(&mut self, auto: bool, input: Option<RecapInput>) {
-        let asked = self.work.input_read();
-        let Some(input) = input else {
-            if auto {
-                self.work.rest(self.now.instant);
+    /// A message of the recaps: the parent reads the input, asks the agent and keeps the recap
+    /// (COMP-3).
+    pub fn recaps_msg(&mut self, msg: RecapsMsg) {
+        for out in self.work.recaps_msg(msg) {
+            match out {
+                RecapsOut::Asked => {
+                    self.ensure_agent();
+                    self.state.show_recap = true;
+                    self.flash("writing a recap");
+                }
+                RecapsOut::Auto => {
+                    let candidates = auto_candidates(self);
+                    self.recaps_msg(RecapsMsg::Auto(candidates));
+                }
+                // The runtime reads the file and git; the recap starts when the input comes.
+                RecapsOut::Read { candidates, auto } => self.out.push(crate::app::Cmd::RecapInput { root: self.cfg.root.clone(), candidates, auto }),
+                RecapsOut::Start { input, auto } => start_recap(self, input, auto),
+                RecapsOut::Keep { rel, text, of_hash, of_text, auto } => keep_recap(self, rel, Recap { text, of_hash, of_text, at: self.now.local, auto }),
+                RecapsOut::Flash(text) => self.flash(text),
             }
-            return;
-        };
-        if !agent_free(self) {
-            // The recap that the user asked for waits; an automatic one comes again by itself.
-            asked.into_iter().for_each(|rel| self.work.recap_first(rel));
-            return;
         }
-        if auto {
-            self.work.count_auto(self.now.instant);
-        }
-        let prompt = recap_prompt(&self.cfg.root.join(&input.rel), &input);
-        let key = format!("{RECAP_PREFIX}{}", input.rel);
-        self.work.start(RecapJob { rel: input.rel, hash: state::hash(&input.text), text: input.text, auto, ..RecapJob::default() });
-        self.link.send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] });
     }
+}
 
-    /// The recap turn ended: keep the text, drop the throwaway session.
-    pub fn recap_done(&mut self, key: String) {
-        let Some(job) = self.work.take_job() else { return };
-        self.link.send(Cmd::Forget { key });
-        if job.meta.is_some() {
-            return meta::meta_done(self, job);
-        }
-        if let Some(tj) = job.title {
-            return title::titled(self, tj, &job.buf, job.failed);
-        }
-        if let Some((n, id)) = job.name {
-            return names::named(self, n, id, &job.buf);
-        }
-        if job.review {
-            self.review_msg(crate::core::reviews::Msg::Done { rel: job.rel, buf: job.buf, failed: job.failed, at: self.now.local });
-            return;
-        }
-        let text = job.buf.trim().to_string();
-        if let Some(e) = job.failed.filter(|_| text.is_empty()) {
-            self.flash(format!("recap failed: {}", e.lines().next().unwrap_or("")));
-            return;
-        }
-        if text.is_empty() {
-            return;
-        }
-        let rel = job.rel.clone();
-        self.state.file(&rel).recap = Some(Recap { text, of_hash: job.hash, of_text: job.text, at: self.now.local, auto: job.auto });
-        self.save_state();
-        let title = self.files.notes().iter().find(|n| self.rel(&n.path) == rel).map(|n| n.title.clone()).unwrap_or(rel);
-        self.flash(format!("recap ready: {title}"));
+fn agent_idle(app: &App) -> bool {
+    agent_free(app) && app.threads.values().all(|t| t.busy.is_none())
+}
+
+/// The files for an automatic recap, the last one worked on first: worked on in the last
+/// week, each with the hash of the text that its recap is of. Any markdown file counts, also
+/// files opened from the tree (WORK-10).
+fn auto_candidates(app: &App) -> Vec<(String, Option<String>)> {
+    let week = chrono::Duration::days(7);
+    let here = app.work.visit().filter(|_| app.visit_counts()).map(|v| app.rel(&v.path));
+    let known = app.state.files.keys().cloned();
+    let rels = known.chain(here.clone().filter(|h| !app.state.files.contains_key(h)));
+    let mut candidates: Vec<(chrono::DateTime<Local>, String, Option<String>)> = rels
+        .filter_map(|rel| {
+            let file = app.state.files.get(&rel);
+            let worked = file.and_then(|f| f.worked_at).filter(|t| app.now.local - *t < week);
+            let when = if here.as_deref() == Some(rel.as_str()) { Some(app.now.local) } else { worked }?;
+            let of = file.and_then(|f| f.recap.as_ref()).map(|r| r.of_hash.clone());
+            Some((when, rel, of))
+        })
+        .collect();
+    candidates.sort_by(|a, b| (&b.0, &b.1).cmp(&(&a.0, &a.1)));
+    candidates.into_iter().map(|(_, rel, of)| (rel, of)).collect()
+}
+
+/// The time at which an automatic recap can start, while the agent is idle and a file was
+/// worked on in the last week.
+pub(crate) fn recap_at(app: &App) -> Option<Instant> {
+    let week = chrono::Duration::days(7);
+    let worked = app.state.files.values().any(|f| f.worked_at.is_some_and(|t| app.now.local - t < week));
+    let ready = !app.cfg.offline && agent_idle(app) && (worked || app.visit_counts());
+    ready.then(|| app.work.recaps().auto_at(app.now.instant))
+}
+
+/// Called on every tick: start a requested recap, or an automatic one when all is idle. A
+/// question for a name does not wait for the turns of the chat (NAMES-1).
+pub(crate) fn recap_tick(app: &mut App) {
+    // A title does not wait for the user: the agent starts for it, where no API answers
+    // (FLOAT-18, FLOAT-19, NAMES-16).
+    let no_api = app.link.api().is_none() && !app.link.api_pending();
+    if title::wants_title(app) && no_api && app.link.down().is_none() {
+        app.ensure_agent();
     }
+    if !agent_free(app) {
+        return;
+    }
+    let idle = agent_idle(app);
+    if idle && (app.review_msg(crate::core::reviews::Msg::Next) || app.meta_msg(crate::core::meta::Msg::Next)) {
+        return;
+    }
+    if title::title_tick(app) || names::name_tick(app) || !idle {
+        return;
+    }
+    app.recaps_msg(RecapsMsg::Next(app.now.instant));
+}
+
+/// The input of a recap came: the recap starts, when the agent still has time for it.
+pub(crate) fn recap_input(app: &mut App, auto: bool, input: Option<RecapInput>) {
+    // The input that comes ends the read: the agent is free when it runs and has no job.
+    let free = app.link.running() && app.link.ready() && app.work.job().is_none();
+    app.recaps_msg(RecapsMsg::Read { auto, input, free, now: app.now.instant });
+}
+
+/// Ask the agent for the recap of `input`.
+fn start_recap(app: &mut App, input: RecapInput, auto: bool) {
+    let prompt = recap_prompt(&app.cfg.root.join(&input.rel), &input);
+    let key = format!("{RECAP_PREFIX}{}", input.rel);
+    app.work.start(RecapJob { rel: input.rel, hash: state::hash(&input.text), text: input.text, auto, ..RecapJob::default() });
+    app.link.send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] });
+}
+
+/// Keep the recap of `rel`, and say that it is ready.
+fn keep_recap(app: &mut App, rel: String, recap: Recap) {
+    app.state.file(&rel).recap = Some(recap);
+    app.save_state();
+    let title = app.files.notes().iter().find(|n| app.rel(&n.path) == rel).map(|n| n.title.clone()).unwrap_or(rel);
+    app.flash(format!("recap ready: {title}"));
+}
+
+/// The turn of a job ended: its answer goes to the part that asked; the throwaway session goes.
+pub(crate) fn recap_done(app: &mut App, key: String) {
+    let Some(job) = app.work.take_job() else { return };
+    app.link.send(Cmd::Forget { key });
+    if job.meta.is_some() {
+        return meta::meta_done(app, job);
+    }
+    if let Some(tj) = job.title {
+        return title::titled(app, tj, &job.buf, job.failed);
+    }
+    if let Some((n, id)) = job.name {
+        return names::named(app, n, id, &job.buf);
+    }
+    if job.review {
+        app.review_msg(crate::core::reviews::Msg::Done { rel: job.rel, buf: job.buf, failed: job.failed, at: app.now.local });
+        return;
+    }
+    app.recaps_msg(RecapsMsg::Done { rel: job.rel, answer: job.buf, failed: job.failed, of_hash: job.hash, of_text: job.text, auto: job.auto });
 }
 
 /// The recap prompt: the file, and its changes against git HEAD, or else its last commit (WORK-12).

@@ -1042,3 +1042,21 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   AskApi, Ask, Forget, Named }`), test `the_name_of_an_image_comes_in_parts` (moved from the link).
   `App::images_msg` sends the questions and labels the chip; `name_image` and `on_image_event` are
   free functions. `app_methods` 337.
+- 2026-12-02 Review of stage 5 part 5 (names, titles, meta: 76a9f38..d129dca) completed
+  (review-2026-12-02-tea-stage5-part5.md). S10-9 (the close of a float did not start the agent:
+  `Out::Waits` was never sent) fixed in 4f0d30c with test
+  `closing_the_float_starts_the_agent_for_its_title`; S10-10 (the open-float half of the titles
+  stayed in the parent) fixed: `Float.title` went into `Titles.float`, `Msg::Typed`,
+  `Out::AskFloat`, `Out::IntoFloat { title, text }`; S10-11, 12, 14 fixed; S10-13 (`names` reads
+  `app::Item`) skipped until the threads model moves with the agent parent. Leftover noted by the
+  critic: a float that closes without a file leaves a stale `Titles.float`, matched by `opened`,
+  harmless. From now on, a commit of many files gets a Motivation/Modifications/Result body.
+- 2026-12-02 S10 recaps done: `src/core/recaps.rs` (`Recaps` with the queue, the read of the
+  input, the rest, the automatic recaps of the hour and the last input, moved from `Work`, which
+  hosts the model: `Work::recaps_msg`, `Work::recaps()`; `Msg { Ask, Input, Stir, Next, Auto,
+  Read, Done }`, `Out { Asked, Auto, Read, Start, Keep, Flash }`), tests
+  `a_recap_on_request_waits_once_and_goes_first`,
+  `automatic_recaps_wait_for_an_idle_user_and_the_hour`, `the_answer_is_the_recap`. The Work tests
+  of the queue go through `Work::recaps_msg`. `App::recaps_msg` reads the input, asks the agent and
+  keeps the recap; `recap_at`, `recap_tick`, `recap_input`, `recap_done` (the router of every job
+  turn) are free functions. `app_methods` 332.

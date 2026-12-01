@@ -1,5 +1,6 @@
 //! The work without an app (ADR 0008).
 use super::*;
+use std::time::Instant;
 
 fn job(rel: &str) -> RecapJob {
     RecapJob { rel: rel.into(), ..RecapJob::default() }
@@ -48,39 +49,18 @@ fn a_visit_counts_after_an_edit_or_enough_moves() {
     assert!(w.visit().is_none());
 }
 
-// ADR 0008: the agent has one job in the background; a recap that is in work or waits is not asked again.
+// ADR 0008: the agent has one job in the background.
 #[test]
-fn a_recap_waits_in_the_queue_or_in_the_job() {
+fn the_agent_has_one_job_in_the_background() {
     let mut w = Work::default();
-    assert!(w.free() && !w.recap_waits("a.md"));
-    w.ask_recap("a.md".into());
-    assert!(w.recap_waits("a.md") && w.free());
-    assert_eq!(w.next_recap().as_deref(), Some("a.md"));
-    assert!(!w.recap_waits("a.md") && w.next_recap().is_none());
+    assert!(w.free());
     w.start(job("a.md"));
-    assert!(w.recap_waits("a.md") && !w.free());
+    assert!(!w.free());
     w.job_mut().unwrap().buf.push_str("text");
     assert_eq!(w.job().map(|j| j.buf.as_str()), Some("text"));
     assert_eq!(w.take_job().map(|j| j.rel), Some("a.md".into()));
     assert!(w.free());
 }
-
-// ADR 0008: an automatic recap waits until the user is idle, and the hour has a limit.
-#[test]
-fn automatic_recaps_wait_for_an_idle_user_and_have_a_limit() {
-    let mut w = Work::default();
-    let now = Instant::now();
-    // The start of zendo counts as the last input.
-    w.input_now(now);
-    assert!(!w.auto_allowed(now), "a key came now");
-    w.input_at(now - IDLE - Duration::from_secs(1));
-    assert!(w.auto_allowed(now));
-    (0..AUTO_PER_HOUR).for_each(|_| w.count_auto(now));
-    assert!(!w.auto_allowed(now), "the hour is full");
-    w.input_now(now);
-    assert!(!w.auto_allowed(now));
-}
-
 
 // TICKET-4, TICKET-5: the model asks once for the file of the delta in git HEAD, again after a
 // look at the disk, and takes only the answer to its last question.
@@ -105,27 +85,18 @@ fn the_head_of_the_delta_is_asked_once_and_takes_the_last_answer() {
 // recap counts as waiting. A recap whose input came when the agent had no time goes first.
 #[test]
 fn the_input_of_a_recap_holds_the_work() {
-    let mut w = Work::default();
-    w.read_input(Some("a.md".into()));
-    assert!(!w.free() && w.recap_waits("a.md") && !w.recap_waits("b.md"));
-    assert_eq!(w.input_read().as_deref(), Some("a.md"));
-    assert!(w.free() && !w.recap_waits("a.md"));
-    w.ask_recap("b.md".into());
-    w.recap_first("a.md".into());
-    assert_eq!(w.next_recap().as_deref(), Some("a.md"));
-    w.read_input(None);
+    use crate::core::recaps::{Msg, Out};
+    let (mut w, now) = (Work::default(), Instant::now());
+    let ask = |rel: &str| Msg::Ask { rel: rel.into(), in_work: false, offline: false };
+    w.recaps_msg(ask("a.md"));
+    w.recaps_msg(Msg::Next(now));
+    assert!(!w.free() && w.recaps().waits("a.md") && !w.recaps().waits("b.md"));
+    w.recaps_msg(ask("b.md"));
+    let input = crate::docs::disk::RecapInput { rel: "a.md".into(), ..Default::default() };
+    assert_eq!(w.recaps_msg(Msg::Read { auto: false, input: Some(input), free: false, now }), []);
+    assert!(w.free());
+    assert_eq!(w.recaps_msg(Msg::Next(now)), [Out::Read { candidates: vec![("a.md".into(), None)], auto: false }], "it goes first");
+    w.recaps_msg(Msg::Read { auto: false, input: None, free: true, now });
+    w.recaps_msg(Msg::Auto(vec![("c.md".into(), None)]));
     assert!(!w.free(), "the input of an automatic recap");
-    assert_eq!(w.input_read(), None);
-}
-
-// WORK-2: after the answer that no file needs an automatic recap, the model asks again only
-// after a rest.
-#[test]
-fn no_file_for_an_automatic_recap_gives_a_rest() {
-    let mut w = Work::default();
-    let now = Instant::now() + crate::app::IDLE + Duration::from_secs(1);
-    assert!(w.auto_allowed(now));
-    w.rest(now);
-    assert!(!w.auto_allowed(now + Duration::from_millis(500)));
-    assert!(w.auto_allowed(now + crate::app::AUTO_REST));
 }

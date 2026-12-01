@@ -152,7 +152,7 @@ fn key_comes(app: &mut App, k: &KeyEvent) -> bool {
         return true;
     }
     app.track_recent();
-    app.work.input_now(app.now.instant);
+    app.recaps_msg(crate::core::recaps::Msg::Input(app.now.instant));
     app.tab_run.key();
     // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
     if app.keys.get::<crate::keys::ChatAct>(k) != Some(crate::keys::ChatAct::InsertOutput) {

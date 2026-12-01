@@ -113,7 +113,7 @@ fn on_recap_event(app: &mut App, e: Event) {
                 j.failed = Some(text);
             }
         }
-        Event::TurnEnd { key, .. } => app.recap_done(key),
+        Event::TurnEnd { key, .. } => crate::agent::work::recap_done(app, key),
         _ => {}
     }
 }

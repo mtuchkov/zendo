@@ -48,7 +48,7 @@ impl App {
         for config in [&mut app.attention.config, &mut app.music.config, &mut app.tips.config, &mut app.rekey.config] {
             config.clone_from(&app.cfg.user_config);
         }
-        app.work.input_now(at.instant);
+        app.recaps_msg(crate::core::recaps::Msg::Input(at.instant));
         app.cli.born_at(at.instant);
         app.tips.pick(at.local.timestamp_subsec_nanos());
         app.cli.env = app.cfg.agent_env.vars.clone();

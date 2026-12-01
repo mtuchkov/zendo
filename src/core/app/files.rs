@@ -128,7 +128,7 @@ impl App {
     pub(crate) fn note_written(&mut self, path: PathBuf, result: Result<String, String>) {
         match result {
             Ok(disk) => {
-                self.work.stir();
+                self.recaps_msg(crate::core::recaps::Msg::Stir);
                 self.writes.written(&path, &disk).into_iter().for_each(|step| self.after_write(step));
             }
             Err(error) => {
@@ -208,7 +208,7 @@ impl App {
         // The file of the delta pane in git HEAD can be different now.
         if changed.git || changed.notes {
             self.work.head_again();
-            self.work.stir();
+            self.recaps_msg(crate::core::recaps::Msg::Stir);
         }
         if changed.worktree || changed.follow {
             // The checkout of the active agent session came or went, or the session is a
@@ -256,7 +256,7 @@ impl App {
         self.track_recent();
         self.worktree_recap_tick();
         self.api_tick();
-        self.recap_tick();
+        crate::agent::work::recap_tick(self);
         self.board_tick();
         self.hold_msg(crate::core::hold::Msg::Tick(self.now.instant));
         self.attention_tick();

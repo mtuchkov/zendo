@@ -1,11 +1,10 @@
 //! The work on a document: the delta and its base, the visit that counts, and the jobs that the
 //! agent does in the background: recaps and reviews (ADR 0008). The work does not see the app.
-use super::{AUTO_PER_HOUR, AUTO_REST, Base, ENGAGED, IDLE, Latest, RecapJob, Ticket, Visit};
+use super::{Base, ENGAGED, Latest, RecapJob, Ticket, Visit};
 use crate::core::meta::Metadata;
+use crate::core::recaps::Recaps;
 use crate::core::reviews::Reviews;
-use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
 
 #[derive(smart_default::SmartDefault)]
 pub struct Work {
@@ -15,24 +14,15 @@ pub struct Work {
     visit: Option<Visit>,
     /// The job of the agent in the background: one at a time.
     job: Option<RecapJob>,
-    /// The files whose recap the user asked for.
-    queue: VecDeque<String>,
-    /// The runtime reads the input of a recap: of this file, which the user asked for, or of
-    /// the file that needs an automatic one.
-    input: Option<Option<String>>,
-    /// The time of the last answer that no file needs an automatic recap.
-    rested: Option<Instant>,
+    /// The recaps that wait, and when an automatic one can start.
+    recaps: Recaps,
     reviews: Reviews,
     /// The files that wait for a title or front matter.
     meta: Metadata,
-    /// The times of the automatic recaps of the last hour.
-    auto: Vec<Instant>,
     /// The file of the delta pane in git HEAD: its path, and its text there; none: a new file.
     head: Latest<Option<(String, Option<String>)>>,
     /// The path whose text in git HEAD the model asked for last.
     head_asked: Option<String>,
-    /// The time of the last key or click: recaps wait until the user is idle.
-    last_input: Option<Instant>,
 }
 
 impl Work {
@@ -157,27 +147,7 @@ impl Work {
 
     /// The agent has no job in the background.
     pub fn free(&self) -> bool {
-        self.job.is_none() && self.input.is_none()
-    }
-
-    /// The model asks for the input of a recap: of `asked`, or of an automatic one.
-    pub fn read_input(&mut self, asked: Option<String>) {
-        self.input = Some(asked);
-    }
-
-    /// The input came. The file that the user asked for, when the answer has none to give.
-    pub fn input_read(&mut self) -> Option<String> {
-        self.input.take().flatten()
-    }
-
-    /// The recap of `rel` goes first: its input came while the agent had no time for it.
-    pub fn recap_first(&mut self, rel: String) {
-        self.queue.push_front(rel);
-    }
-
-    /// No file needs an automatic recap now: the model asks again after `AUTO_REST`.
-    pub fn rest(&mut self, now: Instant) {
-        self.rested = Some(now);
+        self.job.is_none() && !self.recaps.reads()
     }
 
     pub fn start(&mut self, job: RecapJob) {
@@ -188,57 +158,14 @@ impl Work {
         self.job.take()
     }
 
-    /// A recap of the file is in work, or waits.
-    pub fn recap_waits(&self, rel: &str) -> bool {
-        let read = self.input.as_ref().is_some_and(|asked| asked.as_deref() == Some(rel));
-        read || self.job.as_ref().is_some_and(|j| j.rel == rel) || self.queue.iter().any(|r| r == rel)
+    /// A message of the recaps (COMP-5).
+    pub fn recaps_msg(&mut self, msg: crate::core::recaps::Msg) -> Vec<crate::core::recaps::Out> {
+        self.recaps.update(msg)
     }
 
-    /// The user asked for a recap of the file.
-    pub fn ask_recap(&mut self, rel: String) {
-        self.queue.push_back(rel);
-    }
-
-    pub fn next_recap(&mut self) -> Option<String> {
-        self.queue.pop_front()
-    }
-
-    /// A key or a click came now.
-    pub fn input_now(&mut self, now: Instant) {
-        self.last_input = Some(now);
-    }
-
-    /// The last key or click came at `at`.
-    pub fn input_at(&mut self, at: Instant) {
-        self.last_input = Some(at);
-    }
-
-    /// An automatic recap can start: the user is idle long enough, and the hour has room.
-    pub fn auto_allowed(&mut self, now: Instant) -> bool {
-        self.auto.retain(|t| now.saturating_duration_since(*t) < Duration::from_secs(3600));
-        let rests = self.rested.is_some_and(|t| now.saturating_duration_since(t) < AUTO_REST);
-        let idle = self.last_input.is_none_or(|at| now.saturating_duration_since(at) >= IDLE);
-        !rests && idle && self.auto.len() < AUTO_PER_HOUR
-    }
-
-    /// The time at which an automatic recap can start: the user is idle long enough, the rest
-    /// after "no file" is over, and the hour has room.
-    pub fn auto_at(&self, now: Instant) -> Instant {
-        let idle = self.last_input.map_or(now, |at| at + IDLE);
-        let rest = self.rested.map_or(now, |at| at + AUTO_REST);
-        let full = self.auto.len() >= AUTO_PER_HOUR;
-        let room = self.auto.iter().min().filter(|_| full).map_or(now, |first| *first + Duration::from_secs(3600));
-        idle.max(rest).max(room)
-    }
-
-    /// Something changed that can give a file a new text: the rest after "no file" ends.
-    pub fn stir(&mut self) {
-        self.rested = None;
-    }
-
-    /// An automatic recap starts now.
-    pub fn count_auto(&mut self, now: Instant) {
-        self.auto.push(now);
+    /// The recaps: the ones that wait, and when an automatic one can start.
+    pub fn recaps(&self) -> &Recaps {
+        &self.recaps
     }
 
     /// A message of the reviews (COMP-5).

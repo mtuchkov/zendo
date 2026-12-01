@@ -103,7 +103,7 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::FilesListed { session, files } => app.files_listed(session, files),
         Msg::FoldersListed { parent, names } => app.files.folders_listed(parent, names),
         Msg::ChipOpened { session, ticket, label, opened } => app.chip_msg(session, crate::core::chip_window::Msg::Opened { ticket, label, opened }),
-        Msg::RecapInput { auto, input } => app.recap_input(auto, input.map(|input| *input)),
+        Msg::RecapInput { auto, input } => crate::agent::work::recap_input(app, auto, input.map(|input| *input)),
         Msg::DiskSeen(seen) => app.disk_seen(*seen),
         Msg::StructureLoaded(now) => app.structure_loaded(*now),
         Msg::FilesMarked(changed) => app.files.mark_changed(changed),
