@@ -107,14 +107,30 @@ impl Reader {
         }
         let head = head.unwrap_or_default();
         let parse = |i: usize, j: usize| format!("{head}{}", lines[i..j].join("\n")).parse::<toml::Table>();
+        // The settings of a table of a list, as `[[trusted_dirs]]`, make one table of the list.
+        let mut row = lines[b.start].trim_start().starts_with("[[").then(|| head.parse::<toml::Table>().unwrap_or_default());
         let mut i = b.body().start;
         while i < b.end {
             let size = self.sizes.get(i).copied().unwrap_or(1).clamp(1, b.end - i);
-            match parse(i, i + size) {
-                Ok(t) => self.take(t, i + 1),
-                Err(e) => self.problem(i + 1, e.message()),
+            match (parse(i, i + size), row.as_mut()) {
+                (Ok(mut t), Some(all)) => self.add_to_row(all, &mut t, i + 1),
+                (Ok(t), None) => self.take(t, i + 1),
+                (Err(e), _) => self.problem(i + 1, e.message()),
             }
             i += size;
+        }
+        row.into_iter().for_each(|all| self.take(all, b.start + 1));
+    }
+
+    /// Put the settings of `t`, a table of a list with one setting, into the table of the list of
+    /// `all`; a setting that was there already is a problem at `line`, and the last one counts.
+    fn add_to_row(&mut self, all: &mut toml::Table, t: &mut toml::Table, line: usize) {
+        let mut twice = Vec::new();
+        if let (Some(row), Some(new)) = (row_of(all), row_of(t)) {
+            merge(row, std::mem::take(new), "", &mut twice);
+        }
+        if !twice.is_empty() {
+            self.problem(line, format!("{} set twice; zendo uses the last", twice.join(", ")));
         }
     }
 
@@ -187,6 +203,15 @@ impl Reader {
     }
 }
 
+/// The table of the list in `t`, a table read from a header `[[name]]` and its settings.
+fn row_of(t: &mut toml::Table) -> Option<&mut toml::Table> {
+    match t.iter_mut().next()?.1 {
+        toml::Value::Array(list) => list.first_mut()?.as_table_mut(),
+        toml::Value::Table(inner) => row_of(inner),
+        _ => None,
+    }
+}
+
 /// Put the settings of `from` into `into`: the tables of one setting, as `[keys.read]` and
 /// `[keys.write]`, go together; a value that was there already goes into `twice`.
 fn merge(into: &mut toml::Table, from: toml::Table, path: &str, twice: &mut Vec<String>) {
@@ -194,6 +219,14 @@ fn merge(into: &mut toml::Table, from: toml::Table, path: &str, twice: &mut Vec<
         let name = if path.is_empty() { k.clone() } else { format!("{path}.{k}") };
         if let (Some(toml::Value::Table(a)), toml::Value::Table(b)) = (into.get_mut(&k), &v) {
             merge(a, b.clone(), &name, twice);
+            continue;
+        }
+        // A table under a table of a list, as `[trusted_dirs.meta]` after `[[trusted_dirs]]`, belongs
+        // to the last table of the list, as TOML reads it.
+        if let (Some(toml::Value::Array(a)), toml::Value::Table(b)) = (into.get_mut(&k), &v)
+            && let Some(toml::Value::Table(last)) = a.last_mut()
+        {
+            merge(last, b.clone(), &name, twice);
             continue;
         }
         // The tables of one list, as `[[trusted_dirs]]`, each in a block of its own, go together.

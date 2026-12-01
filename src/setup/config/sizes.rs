@@ -26,7 +26,8 @@ impl Effect {
         let mut i = from;
         while i < s.len() {
             let c = s[i];
-            let n = run(&s[i..], c);
+            // The quotes in a row at a quote; nothing to count at another char.
+            let n = if c == '"' || c == '\'' { run(&s[i..], c) } else { 0 };
             i += match c {
                 '#' => break,
                 '"' | '\'' if n >= 3 => match end_of(&s[i + 3..], c) {
