@@ -223,14 +223,16 @@ Slices, each one or a few commits with the suite green:
   `the_top_overlay_gets_the_keys_and_is_drawn_on_top`, `a_closed_overlay_gives_the_keys_back`.
 - [x] S5 Help and Find become overlays; `Mode` keeps Read and Write; `back` and `find.back` go.
   The theme picker stays a side panel.
-- [ ] S6 The float as a second editor. 6a done: the float has a draft and a view of its own in
+- [x] S6 The float as a second editor. 6a done: the float has a draft and a view of its own in
   the writer. 6b done: the document of the active editor (`writer.path()` in a float), a save of the
   float leaves the open document of the screen behind as it is, and the open document, its as-is
   mark and the pinned thread leave the swap (the sites are in
   `tea-architecture/float-swap-audit.md`). 6c done: `Overlay::Float` in the stack. The mode and the
   focus leave the swap in S7, where the float is a panel; then `Behind`, `Float::swap`, the swap
   in `fit` and `draw` and `float.rect` go, and `draw` takes `&self`.
-- [ ] S7 The other overlays and one active panel (`focus` becomes `Panel`); `key_to_view` and the
+- [ ] S7 The other overlays and one active panel (`focus` becomes `Panel`, and the float is a
+  panel with its own mode, so `Behind`, `Float::swap`, the swap in `fit` and `draw` and
+  `float.rect` go, and `draw` takes `&self`); `key_to_view` and the
   gates of `key_in` and `mouse_in` go. Tests `the_mode_belongs_to_its_panel`,
   `a_key_goes_to_the_active_panel_or_to_the_global_keymap`.
 - [ ] S8 Each key handler takes `Act`; the string shim goes; `key_literals` 0. Test
