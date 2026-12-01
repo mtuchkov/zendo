@@ -60,6 +60,7 @@ use overlays::Overlay;
 pub mod rekey;
 pub mod tips;
 mod say;
+pub(crate) use say::start_say;
 mod spec;
 mod selection;
 mod tab;

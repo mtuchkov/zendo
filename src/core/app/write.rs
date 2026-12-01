@@ -29,7 +29,7 @@ impl App {
                 self.focus = Focus::Note;
             }
             WriteAct::ToggleTree => self.toggle_tree(),
-            WriteAct::Say => self.start_say(),
+            WriteAct::Say => crate::app::start_say(self),
             WriteAct::Review => self.review_key(),
             WriteAct::Chat => {
                 self.save();

@@ -86,7 +86,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Select => app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToggleSelect)),
         ReadAct::Ask => app.ask_about_selection(),
         ReadAct::AddToChat => app.add_to_chat(),
-        ReadAct::Say => app.start_say(),
+        ReadAct::Say => crate::app::start_say(app),
         ReadAct::Copy => app.copy_selection(),
         ReadAct::Split => app.split_document(),
         ReadAct::ToSpec => app.note_to_spec(),
