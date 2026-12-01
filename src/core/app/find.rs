@@ -100,8 +100,10 @@ impl App {
             self.save();
         }
         self.hold_msg(crate::core::hold::Msg::Leave);
+        let view = self.cli.view;
+        self.terms_msg(crate::core::terms::Msg::View(None));
         let f = &mut self.files.find;
-        f.back = Some((self.focus, self.cli.view.take()));
+        f.back = Some((self.focus, view));
         f.query.set(&seed);
         f.mode = FindMode::Docs;
         (f.files, f.hits) = (None, Vec::new());
