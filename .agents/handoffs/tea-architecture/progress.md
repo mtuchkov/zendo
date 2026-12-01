@@ -1168,3 +1168,12 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `files_said`. `Effect` stays the name of the out-message of the library. Acceptance test
   `the_parent_routes_an_out_message` (COMP-3) written (files_apply_tests.rs); components.md says
   so (a reference-only edit).
+- 2026-12-02 S11 step 3: the editor of the note pane and the float as a component:
+  `src/core/editor.rs` (`update(&mut Writer, Msg)`: `Type`, `Newline`, `Backspace`, `Delete`,
+  `Left`, `Right`, `Indent`, `Unselect`, `Vertical`, `Place`, `Anchor`, `Rich`; `Out { Edited,
+  Copy, Unused }`) through `docs::Msg::Editor`. Write mode maps the keys and computes the moves
+  by the rows of the view (`write_vertical` sends `Place`); paste, undo and redo stay with the
+  parent (the clipboard, the history of the document). `rich_action` and `slashes_to_date` go.
+  Tests `the_editor_types_and_moves`, `the_editor_copies_and_gives_back_other_actions`.
+  `app_methods` 318. Next: the chat inputs on the same editor messages, the selection, dates and
+  undo; then the library, the tree and find.

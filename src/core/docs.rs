@@ -25,6 +25,7 @@ pub struct Docs {
 #[derive(Debug)]
 pub enum Msg {
     Files(crate::app::FilesMsg),
+    Editor(crate::core::editor::Msg),
 }
 
 /// What the docs group tells the root.
@@ -32,6 +33,7 @@ pub enum Msg {
 pub enum Out {
     /// What the library asks the root for: a flash, a file op, a file that went or moved.
     Files(crate::app::Effect),
+    Editor(crate::core::editor::Out),
 }
 
 impl Docs {
@@ -39,6 +41,7 @@ impl Docs {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             Msg::Files(msg) => self.files.update(msg).into_iter().map(Out::Files).collect(),
+            Msg::Editor(msg) => crate::core::editor::update(&mut self.writer, msg).into_iter().map(Out::Editor).collect(),
         }
     }
 }

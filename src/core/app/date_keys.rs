@@ -1,7 +1,7 @@
 //! The keys of the date selector in the note in write mode, the float and the chat input: they come
 //! before every other key while the selector is on (TEXT-15, TEXT-16, TEXT-17).
 use super::*;
-use crate::text::editor::{DateFormat, DateKey};
+use crate::text::editor::DateKey;
 
 impl App {
     /// A key while the date selector is on. True when the selector took it.
@@ -30,10 +30,5 @@ impl App {
             self.docs.writer.touch(self.now.instant);
         }
         took
-    }
-
-    /// `/` was typed: `//` at the start of a word becomes the date of today (TEXT-15).
-    pub(crate) fn slashes_to_date(e: &mut crate::text::editor::Editor, today: chrono::NaiveDate, dates: DateFormat) {
-        e.slashes_to_date(today, dates);
     }
 }

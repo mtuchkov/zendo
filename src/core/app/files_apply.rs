@@ -8,6 +8,9 @@ impl App {
         for out in self.docs.update(msg) {
             match out {
                 crate::core::docs::Out::Files(effect) => files_said(self, effect),
+                crate::core::docs::Out::Editor(crate::core::editor::Out::Copy(text)) => self.pointer.copy(text),
+                // The keys of write mode see the edits themselves (`write.rs`).
+                crate::core::docs::Out::Editor(_) => {}
             }
         }
     }

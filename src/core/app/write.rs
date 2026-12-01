@@ -43,61 +43,66 @@ impl App {
 
     /// The actions that change the text, then the moves.
     fn write_edit(&mut self, a: WriteAct) -> Option<bool> {
+        use crate::core::editor::Msg as Edit;
         let page = self.view_height() as isize - 2;
         let rows = [(WriteAct::Up, -1), (WriteAct::Down, 1), (WriteAct::PageUp, -page), (WriteAct::PageDown, page)];
         if let Some((_, delta)) = rows.iter().find(|(act, _)| *act == a) {
-            self.docs.writer.editor_mut().clear_selection();
+            edit(self, Edit::Unselect);
             self.write_vertical(*delta);
             return Some(false);
         }
         let prose = !self.docs.writer.file().is_some_and(crate::text::code::is_code);
-        let e = self.docs.writer.editor_mut();
-        match a {
+        let msg = match a {
             // Prose goes on with the list and closes a fence; code keeps the indent of the line.
-            WriteAct::Newline => e.enter(prose),
-            WriteAct::Backspace => e.delete_selection_or(Editor::backspace),
-            WriteAct::Delete => e.delete_selection_or(Editor::delete),
-            WriteAct::Left | WriteAct::Right => {
-                e.clear_selection();
-                if a == WriteAct::Left { e.left() } else { e.right() }
-                return Some(false);
-            }
+            WriteAct::Newline => Edit::Newline { prose },
+            WriteAct::Backspace => Edit::Backspace,
+            WriteAct::Delete => Edit::Delete,
+            WriteAct::Left => Edit::Left,
+            WriteAct::Right => Edit::Right,
             WriteAct::Paste => {
                 // The text goes into the editor when the runtime has read the clipboard.
                 self.held.hold(self.now.instant);
                 self.out.push(Cmd::ReadClipboard { into: PasteInto::Editor });
                 return None;
             }
-            WriteAct::Indent => self.docs.writer.editor_mut().type_str("  "),
+            WriteAct::Indent => Edit::Indent,
             WriteAct::Undo => return self.write_undo(),
             WriteAct::Redo => return self.write_redo(),
             WriteAct::SelectUp | WriteAct::SelectDown => {
                 let e = self.docs.writer.editor();
                 let anchor = e.anchor.unwrap_or((e.row, e.col));
                 self.write_vertical(if a == WriteAct::SelectUp { -1 } else { 1 });
-                self.docs.writer.editor_mut().anchor = Some(anchor);
+                edit(self, Edit::Anchor(anchor));
                 return Some(false);
             }
-            _ => return text_edit::rich_action(self.docs.writer.editor_mut(), a.name(), &mut self.pointer),
-        }
-        Some(true)
+            _ => Edit::Rich(a.name()),
+        };
+        edit(self, msg)
     }
 
     /// A key with no action: the char that it types. True when the text changed.
     fn write_key(&mut self, k: KeyEvent) -> bool {
         let Some(c) = crate::keys::typed(&k) else { return false };
-        let w = self.text_width();
+        let width = self.text_width();
         let prose = !self.docs.writer.file().is_some_and(crate::text::code::is_code);
         let (today, dates) = (self.now.today(), self.machine.dates);
-        let e = self.docs.writer.editor_mut();
-        e.type_over(c);
-        if prose && c == '/' {
-            Self::slashes_to_date(e, today, dates);
-        }
-        // A line of prose longer than the text column breaks at a word; code only wraps.
-        if prose {
-            e.hard_wrap(w);
-        }
+        edit(self, crate::core::editor::Msg::Type { c, prose, width, today, dates });
         true
     }
+}
+
+/// A message of the editor: the parent copies what it copies. `Some(edited)`; none when the
+/// action is no edit of the editor.
+fn edit(app: &mut App, msg: crate::core::editor::Msg) -> Option<bool> {
+    use crate::core::editor::Out;
+    let mut edited = false;
+    for out in app.docs.update(crate::core::docs::Msg::Editor(msg)) {
+        match out {
+            crate::core::docs::Out::Editor(Out::Edited) => edited = true,
+            crate::core::docs::Out::Editor(Out::Copy(text)) => app.pointer.copy(text),
+            crate::core::docs::Out::Editor(Out::Unused) => return None,
+            crate::core::docs::Out::Files(_) => {}
+        }
+    }
+    Some(edited)
 }

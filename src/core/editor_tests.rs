@@ -1,0 +1,39 @@
+//! The editor of the note pane and the float without an app (COMP-4).
+use super::*;
+
+fn writer(text: &str) -> Writer {
+    let mut w = Writer::default();
+    w.editor_mut().set_text(text);
+    w
+}
+
+// COMP-4, TEXT-1, TEXT-15: a key types its char; in prose `//` becomes the date and a long line
+// breaks at a word; a move does not change the text.
+#[test]
+fn the_editor_types_and_moves() {
+    let mut w = writer("");
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 2).expect("a date");
+    let ty = |c| Msg::Type { c, prose: true, width: 80, today, dates: DateFormat::default() };
+    assert_eq!(update(&mut w, ty('a')), [Out::Edited]);
+    update(&mut w, ty(' '));
+    update(&mut w, ty('/'));
+    update(&mut w, ty('/'));
+    assert!(w.editor().text().starts_with("a 2026"), "{}", w.editor().text());
+    assert_eq!(update(&mut w, Msg::Left), []);
+    assert_eq!(update(&mut w, Msg::Newline { prose: true }), [Out::Edited]);
+    assert_eq!(update(&mut w, Msg::Place { row: 0, col: 1, want_x: 1 }), []);
+    assert_eq!((w.editor().row, w.editor().col, w.editor().want_x), (0, 1, Some(1)));
+}
+
+// COMP-4, TEXT-4: a copy gives the selected text to the parent; an action that is no shared edit
+// goes back.
+#[test]
+fn the_editor_copies_and_gives_back_other_actions() {
+    let mut w = writer("one two");
+    w.editor_mut().anchor = Some((0, 0));
+    w.editor_mut().col = 3;
+    assert_eq!(update(&mut w, Msg::Rich("copy")), [Out::Copy("one".into())]);
+    assert_eq!(update(&mut w, Msg::Rich("no_such_action")), [Out::Unused]);
+    assert_eq!(update(&mut w, Msg::Rich("cut")), [Out::Copy("one".into()), Out::Edited]);
+    assert_eq!(w.editor().text(), " two");
+}
