@@ -192,7 +192,7 @@ impl Files {
 
 /// The new path of `old` for a typed name: in the same folder, with the old extension when the
 /// name has none.
-pub(crate) fn rename_target(old: &Path, name: &str) -> Result<PathBuf, String> {
+fn rename_target(old: &Path, name: &str) -> Result<PathBuf, String> {
     let name = name.trim();
     if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\']) {
         return Err("give a file name, without a folder".into());

@@ -19,7 +19,7 @@ pub const SAY_HERE: &str = "Write here what fits between the paragraph above and
 pub const SAY_DIFFERENTLY: &str = "Write the selected text again, clearer and shorter.";
 
 /// The chip of say here: what the agent does, and the line of the mark, as `write here :386`.
-pub fn say_label(rewrite: bool, line: usize) -> String {
+fn say_label(rewrite: bool, line: usize) -> String {
     format!("{} :{}", if rewrite { "rewrite this" } else { "write here" }, line + 1)
 }
 
@@ -38,12 +38,12 @@ pub fn paragraph(lines: &[&str], i: usize) -> Option<(usize, usize)> {
 }
 
 /// The paragraph that ends before line `i`.
-pub fn paragraph_before(lines: &[&str], i: usize) -> Option<(usize, usize)> {
+fn paragraph_before(lines: &[&str], i: usize) -> Option<(usize, usize)> {
     (0..i).rev().find(|k| !blank(lines, *k)).and_then(|k| paragraph(lines, k))
 }
 
 /// The paragraph that starts after line `i`.
-pub fn paragraph_after(lines: &[&str], i: usize) -> Option<(usize, usize)> {
+fn paragraph_after(lines: &[&str], i: usize) -> Option<(usize, usize)> {
     (i + 1..lines.len()).find(|k| !blank(lines, *k)).and_then(|k| paragraph(lines, k))
 }
 
@@ -55,12 +55,12 @@ fn quote(lines: &[&str], p: Option<(usize, usize)>) -> String {
 }
 
 /// Where the cursor is, for the agent: the line and the column, from 1.
-pub fn cursor_place(rel: &str, (line, col): (usize, usize)) -> String {
+fn cursor_place(rel: &str, (line, col): (usize, usize)) -> String {
     format!("The cursor is at line {}, column {} of {rel}.", line + 1, col + 1)
 }
 
 /// What the agent gets with the idea: the place, the paragraphs around it, and the task.
-pub fn say_context(rel: &str, lines: &[&str], (lo, hi): (usize, usize), selection: Option<&str>) -> String {
+fn say_context(rel: &str, lines: &[&str], (lo, hi): (usize, usize), selection: Option<&str>) -> String {
     match selection {
         None => {
             let here = paragraph(lines, lo);

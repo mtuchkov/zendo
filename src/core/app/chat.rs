@@ -68,7 +68,7 @@ pub(crate) fn ask_about(app: &mut App, cmds: &mut Commands, question: String, sc
 }
 
 /// A question as the transcript shows it and as it goes to the agent (CLAUDE-59, CLAUDE-62).
-pub(crate) fn ask_question(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
+fn ask_question(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
     let (shown, question) = (q.shown.trim().to_string(), q.text.trim().to_string());
     // `/new` is a command of zendo: a new thread, then the text (HISTORY-8, ADR 0027). The
     // queue keeps the command as the user typed it; the new thread shows the text (CLAUDE-34).

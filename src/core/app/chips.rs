@@ -140,11 +140,6 @@ pub fn inline(text: &str, chips: &[Chip], chip: impl Fn(&Chip) -> String) -> Str
     out
 }
 
-/// The text without its chips.
-pub fn without_chips(q: &str) -> String {
-    cut(q, chip_ranges(q))
-}
-
 /// The text without the char ranges, in the order of `chip_ranges`.
 fn cut(q: &str, ranges: Vec<(usize, usize)>) -> String {
     ranges.into_iter().rev().fold(q.to_string(), |t, (a, b)| t.chars().take(a).chain(t.chars().skip(b)).collect())

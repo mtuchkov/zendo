@@ -55,7 +55,7 @@ impl RowSpan {
     }
 
     /// The source position at a column: the char there, or the last place on the row.
-    pub fn at_x(&self, x: usize) -> (usize, usize) {
+    fn at_x(&self, x: usize) -> (usize, usize) {
         let mut w = self.indent;
         for (p, ch) in &self.chars {
             let cw = crate::text::editor::char_width(*ch);

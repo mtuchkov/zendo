@@ -53,7 +53,7 @@ pub(crate) fn shows_code(path: &std::path::Path) -> bool {
 }
 
 /// The recap block under the title, when there is one.
-pub(crate) fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'static>> {
+fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'static>> {
     if !app.state.show_recap {
         return vec![];
     }

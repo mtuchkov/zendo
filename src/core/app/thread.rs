@@ -97,7 +97,7 @@ impl Thread {
     }
 
     /// The file went with one of the last ATTACH_EVERY questions.
-    pub fn sent_lately(&self, rel: &str) -> bool {
+    fn sent_lately(&self, rel: &str) -> bool {
         self.files.iter().rev().take(ATTACH_EVERY).any(|f| f.as_deref() == Some(rel))
     }
 

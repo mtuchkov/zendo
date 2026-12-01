@@ -94,7 +94,7 @@ pub(crate) fn follow_session(app: &mut App, cmds: &mut Commands) {
 
 /// The last document of the active session, where the user left it (FILES-50, FILES-54,
 /// FILES-55). False when the session has none in its checkout.
-pub(crate) fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
+fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
     let Some((p, last)) = session_doc(app) else { return false };
     if app.docs.files.current() != Some(&p) {
         crate::app::files::open_file(app, cmds, p);
@@ -166,7 +166,7 @@ pub(crate) fn peeked(app: &mut App, other: Other, ticket: Ticket, text: Option<S
 }
 
 /// The held key went up, or another key came: the version of the session again.
-pub(crate) fn peek_end(app: &mut App) {
+fn peek_end(app: &mut App) {
     app.docs.files.peek.on = None;
     *app.docs.files.peek.note.edit() = None;
 }

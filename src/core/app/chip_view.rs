@@ -67,7 +67,7 @@ impl Composer {
     }
 
     /// The open document `id` with the stamp of its text goes with the question (CLAUDE-55).
-    pub fn doc_selected(&self, id: &str, stamp: u64) -> bool {
+    fn doc_selected(&self, id: &str, stamp: u64) -> bool {
         self.doc_skip.as_ref().is_none_or(|(i, s)| i != id || *s != stamp)
     }
 

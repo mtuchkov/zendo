@@ -92,7 +92,7 @@ pub fn resize(app: &mut App, cmds: &mut Commands, pane: Focus, by: i32) {
 }
 
 /// The widest a pane can get: the note keeps 50 columns, the other panes keep theirs.
-pub(crate) fn max_width(app: &App, pane: Focus) -> u16 {
+fn max_width(app: &App, pane: Focus) -> u16 {
     let lay = crate::ui::layout(app);
     let total: u16 = lay.panes().iter().map(|(_, r)| r.width).sum();
     let others: u16 = lay.panes().iter().filter(|(p, _)| *p != pane && *p != Focus::Note).map(|(_, r)| r.width).sum();
@@ -102,7 +102,7 @@ pub(crate) fn max_width(app: &App, pane: Focus) -> u16 {
 
 /// A press on the edge between two panes, or one column beside it, starts a drag; returns true
 /// when it did (PANES-10). The drag changes the width that the pane has now.
-pub(crate) fn start_drag(app: &mut App, p: &Pointed) -> bool {
+fn start_drag(app: &mut App, p: &Pointed) -> bool {
     let Some(right) = p.find(|t| if let Target::Edge(pane) = t { Some(*pane) } else { None }) else { return false };
     let lay = crate::ui::layout(app);
     let Some(&[(left, lr), (_, rr)]) = lay.panes().windows(2).find(|w| w[1].0 == right) else { return false };

@@ -117,7 +117,7 @@ impl Titles {
     }
 
     /// The file of the note of the closed float that opened at `opened`.
-    pub fn closed_note(&self, opened: DateTime<Local>) -> Option<&PathBuf> {
+    fn closed_note(&self, opened: DateTime<Local>) -> Option<&PathBuf> {
         self.closed.iter().find(|c| c.opened == opened).map(|c| &c.path)
     }
 
@@ -193,7 +193,7 @@ pub fn body_of(text: &str) -> &str {
 }
 
 /// The body has enough text for a title: three lines with text, or 200 chars (FLOAT-18).
-pub fn ripe(text: &str) -> bool {
+fn ripe(text: &str) -> bool {
     let lines: Vec<&str> = body_of(text).lines().filter(|l| !l.trim().is_empty()).collect();
     lines.len() >= TITLE_LINES || lines.iter().map(|l| l.chars().count()).sum::<usize>() >= TITLE_CHARS
 }

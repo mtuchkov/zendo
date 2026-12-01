@@ -49,7 +49,7 @@ impl ChatPane {
     }
 
     /// The session whose input has a chip that `f` picks.
-    pub fn session_with(&self, f: impl Fn(&Chip) -> bool) -> Option<usize> {
+    fn session_with(&self, f: impl Fn(&Chip) -> bool) -> Option<usize> {
         self.sessions.iter().position(|s| s.composer.chips().iter().any(&f))
     }
 

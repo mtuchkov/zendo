@@ -143,7 +143,7 @@ impl ChatView {
     }
 
     /// The first row of the view that `fit` chose for `total` rows in a view of `h` rows.
-    pub fn view_start(&self, total: usize, h: usize) -> usize {
+    fn view_start(&self, total: usize, h: usize) -> usize {
         let max = total.saturating_sub(h);
         max - self.scroll.min(max)
     }

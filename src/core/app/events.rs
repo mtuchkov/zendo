@@ -156,7 +156,7 @@ fn from_transcript(app: &mut App, cmds: &mut Commands, out: TOut) {
 }
 
 /// Keep the session ID of the thread `key` in the repository (CLAUDE-5).
-pub(crate) fn keep_session(app: &mut App, cmds: &mut Commands, key: &str) {
+fn keep_session(app: &mut App, cmds: &mut Commands, key: &str) {
     let Some(id) = app.agent.threads.get(key).and_then(|t| t.session.clone()) else { return };
     if app.state.session(&app.cfg.threads_key(), key).as_ref() != Some(&id) {
         app.state.set_session(&app.cfg.threads_key(), key, id);

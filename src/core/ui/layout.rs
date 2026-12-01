@@ -3,7 +3,7 @@ use super::*;
 use crate::core::side::Side;
 
 /// The width of a pane: the one you dragged, else a default.
-pub fn pane_width(app: &App, p: Focus, total: u16) -> u16 {
+fn pane_width(app: &App, p: Focus, total: u16) -> u16 {
     let key = crate::app::mouse::pane_key(p).unwrap_or("note");
     if let Some(w) = app.state.widths.get(key) {
         return *w;
@@ -21,7 +21,7 @@ pub const NOTE_MIN: u16 = 50;
 
 /// The least width of a side panel; the limits of the classes of the screen come from them
 /// (SIDE-5).
-pub fn side_min(side: Side) -> u16 {
+fn side_min(side: Side) -> u16 {
     match side {
         Side::Tree => 28,
         Side::Chat | Side::Theme => 40,
@@ -54,7 +54,7 @@ pub fn side_widths(app: &App, sides: &[Side], total: u16) -> Vec<u16> {
 }
 
 /// The width of a side panel in a screen `total` wide.
-pub fn side_width(app: &App, side: Side, total: u16) -> u16 {
+fn side_width(app: &App, side: Side, total: u16) -> u16 {
     match side {
         Side::Tree => pane_width(app, Focus::Tree, total),
         Side::Chat => pane_width(app, Focus::Claude, total),

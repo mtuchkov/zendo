@@ -140,7 +140,7 @@ impl Files {
     }
 
     /// A head of the Notes view is no place for the selection.
-    pub(super) fn first_selectable(&mut self) {
+    fn first_selectable(&mut self) {
         let rows = self.tree.rows();
         if rows.get(self.tree.sel).is_some_and(|r| r.kind == Kind::Head) {
             self.tree.sel = rows.iter().position(|r| r.kind != Kind::Head).unwrap_or(0);

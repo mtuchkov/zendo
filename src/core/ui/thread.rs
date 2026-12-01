@@ -123,7 +123,7 @@ fn cli_line(app: &App, t: &Theme, now: crate::app::At) -> Option<Line<'static>> 
 }
 
 /// The question in a message that zendo sent: a replayed message has the context before it.
-pub fn question_of(s: &str) -> &str {
+fn question_of(s: &str) -> &str {
     s.rsplit_once("\nQuestion: ").map(|(_, q)| q).or_else(|| s.strip_prefix("Question: ")).unwrap_or(s)
 }
 
@@ -134,7 +134,7 @@ pub fn user_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
 
 /// The same, and the places of its chips: each `⟦…⟧` shows as a chip with a label from its text
 /// (CLAUDE-62, CLAUDE-64).
-pub(crate) fn user_lines_chips(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, MessageChips) {
+fn user_lines_chips(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, MessageChips) {
     let (spans, contents) = message_spans(s, Style::new().fg(t.fg), chip_styles(t));
     let mut lines = markdown::wrap(spans, w.saturating_sub(1), " › ", "   ");
     if let Some(first) = lines.first_mut().and_then(|l| l.spans.first_mut()) {
@@ -225,11 +225,6 @@ fn empty_thread(app: &App, key: &str, dim: Style, w: usize) -> Vec<Line<'static>
         out.extend(markdown::wrap(vec![Span::styled(s, dim)], w, "", ""));
     }
     out
-}
-
-/// Text with its chips shown as chips: `⟦label⟧` shows as ` label ` on the chip color.
-pub fn chip_spans(text: &str, base: Style, chip: [Style; 3]) -> Vec<Span<'static>> {
-    chip_spans_at(text, 0, base, chip, None, &[])
 }
 
 /// The styles of a chip: a selection or a file, text from the chat, and a chip whose file is gone

@@ -82,7 +82,7 @@ fn the_view_follows_the_cursor() {
     r.fit(&t, 20);
     assert_eq!(r.cursor(), (99, 5), "the last row and its last char");
     assert_eq!((r.scroll(), r.cursor_y()), (80, 19), "the view ends with the text");
-    r.to_row(50);
+    r.place(50, 5);
     r.fit(&t, 20);
     assert_eq!((r.scroll(), r.cursor_y()), (47, 3), "a margin of three rows");
     r.wheel(false, 10);

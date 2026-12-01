@@ -5,7 +5,7 @@ use crate::board::SessionInfo;
 use crate::core::board_link::{Msg as BoardMsg, Out as BoardOut};
 
 /// The agent of session `n` runs: a thread with an agent session, or Claude Code (BOARD-3).
-pub(crate) fn board_running(app: &App, n: usize) -> bool {
+fn board_running(app: &App, n: usize) -> bool {
     app.agent.cli.running(n) || app.agent.threads.get(&session_key(n)).is_some_and(|t| t.session.is_some())
 }
 

@@ -29,7 +29,7 @@ pub(crate) fn find_seed(app: &App) -> String {
 }
 
 /// The selection, or the paragraph under the cursor, quoted with its file and source lines.
-pub(crate) fn selection_context(app: &App) -> Option<String> {
+fn selection_context(app: &App) -> Option<String> {
     let text = selection_text(app);
     if text.is_empty() {
         return None;
@@ -86,7 +86,7 @@ pub(crate) fn clip_out(app: &mut App, cmds: &mut Commands) {
 
 /// Alt and a drag of the mouse: the text goes to the chat input as a chip, with where it comes
 /// from, and the focus goes to the input (PANES-44).
-pub fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String) {
+fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String) {
     let Some(s) = app.pointer.take() else { return };
     if text.trim().is_empty() {
         return crate::app::info::flash(app, "nothing to add here");

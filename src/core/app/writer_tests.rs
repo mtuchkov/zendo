@@ -34,7 +34,7 @@ fn write_mode_on_a_file_takes_its_text() {
 fn the_time_since_the_last_edit_counts_from_the_touch() {
     let mut w = Writer::default();
     let now = Instant::now();
-    w.edited_at(now - Duration::from_secs(5));
+    w.touch(now - Duration::from_secs(5));
     assert!(w.idle(now) >= Duration::from_secs(5));
     w.touch(now);
     assert!(w.idle(now) < Duration::from_secs(1));

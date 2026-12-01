@@ -114,7 +114,7 @@ fn show(n: usize) -> Out {
 }
 
 /// The item after `now` in the ring, or before it; the first item when `now` is not in it.
-pub fn ring_step(all: &[usize], now: usize, forward: bool) -> usize {
+fn ring_step(all: &[usize], now: usize, forward: bool) -> usize {
     let step = if forward { 1 } else { all.len().saturating_sub(1) };
     all.iter().position(|n| *n == now).map_or(all.first().copied().unwrap_or(0), |i| all[(i + step) % all.len()])
 }

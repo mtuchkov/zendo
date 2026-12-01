@@ -134,11 +134,6 @@ impl Writer {
         self.active_mut().last_edit = Some(now);
     }
 
-    /// The last edit was at `at`.
-    pub fn edited_at(&mut self, at: Instant) {
-        self.active_mut().last_edit = Some(at);
-    }
-
     /// The time of the last change of the text by a key.
     pub fn last_edit(&self) -> Option<Instant> {
         self.active().last_edit

@@ -36,7 +36,7 @@ impl TreeAct {
 }
 
 /// The agent of session `n` answers: in the chat, or in its Claude Code session.
-pub fn session_works(app: &App, n: usize) -> bool {
+fn session_works(app: &App, n: usize) -> bool {
     let chat = app.agent.threads.get(&session_key(n)).is_some_and(|t| t.busy.is_some());
     chat || app.agent.cli.state(n) == Some(crate::session::State::Works)
 }

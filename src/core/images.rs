@@ -79,7 +79,7 @@ impl ImageNames {
 
 /// The name in the answer: the last line that has letters, in lowercase words, cut at a word to
 /// `LONGEST` chars.
-pub fn image_name(answer: &str) -> Option<String> {
+fn image_name(answer: &str) -> Option<String> {
     let line = answer.lines().rev().find(|l| l.chars().any(char::is_alphanumeric))?;
     let words = line.split(|c: char| !c.is_alphanumeric() && c != '-').filter(|w| !w.is_empty()).map(str::to_lowercase);
     let name = words.fold(String::new(), |acc, w| match acc.is_empty() {

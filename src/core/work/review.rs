@@ -11,7 +11,7 @@ pub fn review_key(app: &mut App, cmds: &mut crate::app::Commands) {
 }
 
 /// Ask Claude to review the open file now.
-pub fn review_now(app: &mut App, cmds: &mut crate::app::Commands) {
+fn review_now(app: &mut App, cmds: &mut crate::app::Commands) {
     let Some(path) = crate::app::info::active_doc(app).cloned() else { return };
     if app.cfg.offline {
         return crate::app::info::flash(app, "offline: start zendo without --offline to use Claude");

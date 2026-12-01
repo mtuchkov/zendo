@@ -76,7 +76,7 @@ impl Frame {
 
     /// Forget the buttons of the panes of the last draw: the sessions, the new terminal, the play
     /// buttons, the background line, and the fold of the tree.
-    pub(super) fn clear_pane_buttons(&mut self) {
+    fn clear_pane_buttons(&mut self) {
         self.session_buttons.clear();
         self.play_buttons.clear();
         self.bg_buttons.clear();

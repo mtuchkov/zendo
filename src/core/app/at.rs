@@ -19,7 +19,7 @@ pub struct AtPick {
 pub const AT_ROWS: usize = 4;
 
 /// The edit distance of two strings: inserts, deletes and changes of one char.
-pub fn distance(a: &str, b: &str) -> usize {
+fn distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
     let first: Vec<usize> = (0..=b.len()).collect();
     let last = a.chars().enumerate().fold(first, |row, (i, ca)| {
@@ -62,7 +62,7 @@ pub fn rank(files: &[PathBuf], q: &str) -> Vec<PathBuf> {
 }
 
 /// The templates: the ones that project-structure.toml names, and the files of `templates` folders.
-pub fn template_files(named: &[PathBuf], files: &[PathBuf]) -> Vec<PathBuf> {
+fn template_files(named: &[PathBuf], files: &[PathBuf]) -> Vec<PathBuf> {
     let in_folder = files.iter().filter(|f| f.parent().is_some_and(|p| p.components().any(|c| c.as_os_str() == "templates")));
     let mut all: Vec<PathBuf> = named.iter().chain(in_folder).cloned().collect();
     all.sort();

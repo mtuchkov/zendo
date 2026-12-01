@@ -3,7 +3,7 @@ use super::*;
 use crate::keys::ReadAct;
 
 /// Move the read cursor by rows; the view follows it, the column stays where it can.
-pub fn move_cursor(app: &mut App, cmds: &mut Commands, by: isize) {
+fn move_cursor(app: &mut App, cmds: &mut Commands, by: isize) {
     let rows = crate::app::fit::shown(app);
     crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::reader::Msg::MoveRows { rows, by }));
     crate::agent::work::interact(app, cmds, 1);
@@ -28,7 +28,7 @@ pub(crate) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<ReadAct>)
     crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::reader::Msg::SoftStop { rows, act: act.name(), before, now: app.now.instant }));
 }
 
-pub(crate) fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
+fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
     if app.docs.files.notes().is_empty() {
         return;
     }

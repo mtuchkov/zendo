@@ -84,7 +84,7 @@ fn draw_float_top(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
 
 /// The text in `width` columns: when it is longer, its first chars go, and `…` stands in their
 /// place (FLOAT-24).
-pub(crate) fn fit_head(text: &str, width: usize) -> String {
+fn fit_head(text: &str, width: usize) -> String {
     if text.width() <= width {
         return text.to_string();
     }

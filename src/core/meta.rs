@@ -95,7 +95,7 @@ pub struct Meta {
 }
 
 /// The front matter (without its `---` lines), and the rest.
-pub fn split_front(text: &str) -> (Option<&str>, &str) {
+fn split_front(text: &str) -> (Option<&str>, &str) {
     if let Some(rest) = text.strip_prefix("---\n")
         && let Some(end) = rest.find("\n---\n").map(|i| (i, i + 5)).or_else(|| rest.strip_suffix("\n---").map(|r| (r.len(), rest.len())))
     {
@@ -136,7 +136,7 @@ pub fn parse_meta(answer: &str) -> (Option<String>, Option<String>) {
 }
 
 /// The text with the title and the front matter in, when the file still lacks them. None: nothing to add.
-pub fn with_meta(text: &str, meta: Meta, title: Option<&str>, front: Option<&str>) -> Option<String> {
+fn with_meta(text: &str, meta: Meta, title: Option<&str>, front: Option<&str>) -> Option<String> {
     let (old_front, body) = split_front(text);
     let add_front = meta.front && old_front.is_none() && front.is_some();
     let has_title = body.lines().find(|l| !l.trim().is_empty()).is_some_and(|l| l.starts_with("# "));

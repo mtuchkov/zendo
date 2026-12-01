@@ -16,7 +16,7 @@ pub fn top_branch(app: &App) -> Option<String> {
 
 /// The branch of the checkout of the active agent session: its worktree, or the main checkout
 /// while it has none (FILES-59).
-pub fn session_branch(app: &App) -> Option<String> {
+fn session_branch(app: &App) -> Option<String> {
     match app.docs.files.worktree_of(app.state.session) {
         Some(wt) => app.docs.files.branch_at(&app.cfg.root.join(wt)),
         None => main_branch(app),

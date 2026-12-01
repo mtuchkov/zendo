@@ -41,7 +41,7 @@ pub fn load_structure(app: &mut App, cmds: &mut Commands) {
     cmds.push(Cmd::LoadStructure { root: app.cfg.root.clone() });
 }
 
-pub fn toggle_tree_filter(app: &mut App, cmds: &mut Commands) {
+fn toggle_tree_filter(app: &mut App, cmds: &mut Commands) {
     tree(app, cmds, TreeMsg::NextView(app.now.instant));
     crate::app::info::scan_tree(app, cmds);
     tree(app, cmds, TreeMsg::RevealCurrent);

@@ -73,7 +73,7 @@ pub(super) fn help_rect(app: &App, t: &Theme, area: Rect) -> Rect {
 /// All keys of the pane where the help key was pressed, and the global keys, from the keymap, in
 /// groups (PANES-30); under them the keymap file and the version (PANES-31). `r` is the area of
 /// its layer.
-pub(crate) fn draw_help(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
+fn draw_help(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
     let (cols, footer) = help_parts(app, t, r.height);
     f.render_widget(Clear, r);
     f.render_widget(Block::new().style(Style::new().bg(t.panel).fg(t.fg)), r);
@@ -193,7 +193,7 @@ pub(super) fn confirm_rect(app: &App, t: &Theme, area: Rect) -> Rect {
 
 /// FILES-37: the popup before a file action in a worktree while the agent of the session answers,
 /// in the area `r` of its layer.
-pub(crate) fn draw_confirm(f: &mut Frame, app: &App, t: &Theme, r: Rect) {
+fn draw_confirm(f: &mut Frame, app: &App, t: &Theme, r: Rect) {
     let lines = confirm_lines(app, t, r.width);
     f.render_widget(Clear, r);
     let block = Block::bordered().title(" the agent works ").border_style(Style::new().fg(t.acc2)).style(Style::new().bg(t.panel));

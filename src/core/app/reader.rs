@@ -54,11 +54,6 @@ impl Reader {
         self.cursor_y
     }
 
-    /// The cursor on a row; the column stays.
-    pub fn to_row(&mut self, row: usize) {
-        self.row = row;
-    }
-
     /// The cursor on a char; up and down keep its column.
     pub fn place(&mut self, row: usize, col: usize) {
         (self.row, self.col, self.want) = (row, col, col);
@@ -89,11 +84,6 @@ impl Reader {
     /// Start a selection at the cursor, when there is none.
     pub fn select(&mut self) {
         self.anchor.get_or_insert((self.row, self.col));
-    }
-
-    /// A selection from `anchor` to the cursor.
-    pub fn select_from(&mut self, anchor: Pos) {
-        self.anchor = Some(anchor);
     }
 
     pub fn unselect(&mut self) {
