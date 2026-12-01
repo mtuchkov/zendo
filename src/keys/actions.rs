@@ -257,5 +257,5 @@ pub const ACTIONS: &[Action] = &[
     a(Question, App, "ok", "do it"),
     a(Question, App, "yes", "yes: delete the file, keep the music, undo the change from outside"),
     a(Question, App, "no", "no: turn the music off, keep the change from outside"),
-    a(Question, App, "toggle", "the tips: switch the option"),
+    a(Question, App, "toggle", "switch the option of the tips, or a choice of a question of the agent"),
 ];

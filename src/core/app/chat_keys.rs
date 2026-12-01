@@ -44,8 +44,13 @@ impl App {
                 self.send_input();
             }
             // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
+            // Up and down only move the cursor then: the history is for the plain keys (HISTORY-5).
             None => match self.keys.get::<ChatAct>(&crate::keys::plain(&k)).filter(|_| crate::keys::typed(&k).is_none()) {
-                Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Up | ChatAct::Down | ChatAct::Backspace | ChatAct::Delete)) => self.input_action(a),
+                Some(a @ (ChatAct::Up | ChatAct::Down)) => {
+                    let w = self.input_width().max(10);
+                    self.composer_mut().input_mut().vertical(if a == ChatAct::Up { -1 } else { 1 }, w);
+                }
+                Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => self.input_action(a),
                 _ => self.input_key(k),
             },
             Some(a) => self.input_action(a),

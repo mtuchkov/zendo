@@ -369,4 +369,4 @@ complete = ["tab"]  # complete the folder
 ok = ["enter"]  # do it
 yes = ["y", "Y"]  # yes: delete the file, keep the music, undo the change from outside
 no = ["n", "N"]  # no: turn the music off, keep the change from outside
-toggle = ["space"]  # the tips: switch the option
+toggle = ["space"]  # switch the option of the tips, or a choice of a question of the agent

@@ -195,3 +195,22 @@ async fn the_music_key_works_in_the_float() {
     a.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// HISTORY-5, TEXT-1: `ctrl-up` with no action of its own moves the cursor of the chat input as
+// `up` does, but does not take the message before from the history: only `up` does that.
+#[tokio::test]
+async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
+    let root = repo("active-panel-chat-history", &[(A, "# A\n\nfirst line\n")]);
+    let mut a = app(&root);
+    let session = a.state.session;
+    a.state.history.push(session, "old message", Vec::new(), chrono::Local::now());
+    a.toggle_chat();
+    a.focus = Focus::Claude;
+    typ(&mut a, "draft");
+    press(&mut a, KeyCode::Up, KeyModifiers::CONTROL);
+    assert_eq!(a.composer().input().text(), "draft", "ctrl-up keeps the draft");
+    press(&mut a, KeyCode::Up, KeyModifiers::NONE);
+    assert_eq!(a.composer().input().text(), "old message", "up takes the message before");
+    a.cli.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
