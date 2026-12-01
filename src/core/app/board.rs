@@ -7,15 +7,15 @@ use crate::core::board_link::{Msg as BoardMsg, Out as BoardOut};
 impl App {
     /// The agent of session `n` runs: a thread with an agent session, or Claude Code (BOARD-3).
     pub(crate) fn board_running(&self, n: usize) -> bool {
-        self.cli.running(n) || self.threads.get(&session_key(n)).is_some_and(|t| t.session.is_some())
+        self.agent.cli.running(n) || self.agent.threads.get(&session_key(n)).is_some_and(|t| t.session.is_some())
     }
 
     /// The board is a subscription while zendo has one: the source watches the journal and the
     /// processes of the posts, and beats.
     pub(crate) fn board_sub(&self) -> Option<Sub> {
-        let dir = self.board.dir.clone()?;
-        let repo = self.board.repo.clone();
-        let posts = self.board.state.live_posts().filter(|p| p.post.repo == repo).filter_map(|p| Some((p.post.id.clone(), p.post.pid?, p.post.start))).collect();
+        let dir = self.agent.board.dir.clone()?;
+        let repo = self.agent.board.repo.clone();
+        let posts = self.agent.board.state.live_posts().filter(|p| p.post.repo == repo).filter_map(|p| Some((p.post.id.clone(), p.post.pid?, p.post.start))).collect();
         let sessions = (0..SESSIONS).map(|n| SessionInfo { id: n, name: self.session_name(n).unwrap_or_default(), state: board_state(self, n).into() }).collect();
         Some(Sub::Board(BoardWatch { dir, repo, posts, sessions }))
     }
@@ -23,7 +23,7 @@ impl App {
     /// A message of the board: the messages that it won go to their sessions, and the chats get
     /// what it tells (BOARD-2, BOARD-10, BOARD-21, BOARD-37).
     pub fn board_msg(&mut self, msg: BoardMsg) {
-        for out in self.board.update(msg) {
+        for out in self.agent.board.update(msg) {
             match out {
                 BoardOut::Won { session, msgs } => self.board_send(session, &msgs),
                 BoardOut::Held(r) => self.board_held(r),
@@ -40,9 +40,9 @@ impl App {
     /// time: while one runs, the state of the board is not the newest.
     pub fn board_tick(&mut self) {
         let session = |n: usize| {
-            let t = self.threads.get(&session_key(n));
+            let t = self.agent.threads.get(&session_key(n));
             let busy = t.is_some_and(|t| t.busy.is_some() || t.asking().is_some());
-            crate::core::board_link::Session { thread: t.and_then(|t| t.session.clone()), ready: !busy || self.cli.running(n), running: self.board_running(n) }
+            crate::core::board_link::Session { thread: t.and_then(|t| t.session.clone()), ready: !busy || self.agent.cli.running(n), running: self.board_running(n) }
         };
         let sessions = (0..SESSIONS).map(session).collect();
         self.board_msg(BoardMsg::Tick { sessions, offline: self.cfg.offline });
@@ -56,15 +56,15 @@ impl App {
     /// them, as context of its next question (BOARD-17).
     pub fn board_posts_context(&mut self, n: usize) -> String {
         let now = self.now.local.timestamp_millis().max(0) as u64;
-        let outs = self.board.update(BoardMsg::Context { n, now });
+        let outs = self.agent.board.update(BoardMsg::Context { n, now });
         outs.into_iter().find_map(|out| if let BoardOut::Context(text) = out { Some(text) } else { None }).unwrap_or_default()
     }
 }
 
 fn board_state(app: &App, n: usize) -> &'static str {
-    let t = app.threads.get(&session_key(n));
+    let t = app.agent.threads.get(&session_key(n));
     match () {
-        _ if app.cli.running(n) => "claude code",
+        _ if app.agent.cli.running(n) => "claude code",
         _ if t.is_some_and(|t| t.busy.is_some()) => "works",
         _ if t.is_some_and(|t| t.asking().is_some()) => "waits",
         _ if t.is_some_and(|t| t.session.is_some()) => "idle",

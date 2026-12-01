@@ -40,8 +40,8 @@ async fn a_standard_screen_shows_one_side_panel_on_each_side() {
     a.open_panel();
     delta(&mut a);
     assert_eq!(screen(&mut a).0, [Focus::Tree, Focus::Note, Focus::Delta]);
-    assert!(a.threads.shown(), "the chat stays open");
-    a.cli.stop_all();
+    assert!(a.agent.threads.shown(), "the chat stays open");
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -56,7 +56,7 @@ async fn a_narrow_screen_shows_the_side_panel_that_opened_last() {
     assert_eq!(screen(&mut a).0, [Focus::Tree, Focus::Note], "the tree in the place of the chat");
     a.toggle_tree();
     assert_eq!(screen(&mut a).0, [Focus::Note, Focus::Claude], "the chat again");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -72,7 +72,7 @@ async fn the_theme_picker_is_a_side_panel() {
     assert_eq!(panes, [Focus::Note], "the chat gives its place");
     let (note, themes) = (layout(a.core()).note_area().expect("the note"), themes.expect("the picker"));
     assert!(themes.x >= note.x + note.width, "the picker on the right of the note");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -89,7 +89,7 @@ async fn an_ultrawide_screen_shows_the_side_panels_together() {
     assert_eq!(screen(&mut a).0, [Focus::Tree, Focus::Note, Focus::Delta]);
     a.send(Msg::Resize { width: 200, height: 40 });
     assert_eq!(screen(&mut a).0.len(), 4, "wider again: all show again");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -112,6 +112,6 @@ async fn the_widths_of_the_user_only_lower_the_number_of_side_panels() {
     a.state.widths.insert("chat".into(), 20);
     a.send(Msg::Resize { width: 100, height: 40 });
     assert_eq!(screen(&mut a).0.len(), 2, "a narrow screen shows one side panel, whatever the widths");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

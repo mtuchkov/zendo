@@ -60,7 +60,7 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
         say_arrow(f, app, t, area, col, row);
     }
     // The float has the keys, also while the focus of the screen behind is on the chat.
-    if app.writer.float().is_some() || !(app.threads.shown() && app.focus == Focus::Claude) {
+    if app.writer.float().is_some() || !(app.agent.threads.shown() && app.focus == Focus::Claude) {
         f.set_cursor_position((col.x + vx.min(wide.width as usize) as u16, col.y + vrow.saturating_sub(app.writer.view().scroll()) as u16));
     }
 }

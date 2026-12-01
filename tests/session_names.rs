@@ -16,14 +16,14 @@ use zendo::session::Command;
 
 /// Ask in the chat of agent session `n` and wait until the turn ends.
 async fn ask(a: &mut App, n: usize, q: &str) {
-    if a.state.session != n || !a.threads.shown() {
+    if a.state.session != n || !a.agent.threads.shown() {
         a.switch_session(n);
     }
     a.focus = Focus::Claude;
     typ(a, q);
     key(a, KeyCode::Enter);
     let key = session_key(n);
-    until(a, |a| a.threads.get(&key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
+    until(a, |a| a.agent.threads.get(&key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
 }
 
 /// One question in agent session `n`, and the name that comes after its answer.
@@ -44,7 +44,7 @@ fn buttons(a: &mut App, w: u16) -> String {
 }
 
 fn done(root: &std::path::Path, a: &mut App) {
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -63,7 +63,7 @@ async fn the_first_agent_message_names_the_session() {
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.session_name(0).is_some()).await;
     assert_eq!(a.session_name(0).as_deref(), Some("mock"));
-    let t = &a.threads[&session_key(0)];
+    let t = &a.agent.threads[&session_key(0)];
     assert!(t.busy.is_some(), "the turn still runs");
     assert!(t.items.iter().any(|i| matches!(i, Item::Agent(_))), "after the first agent message");
     let screen = draw(&mut a, 220, 30);
@@ -71,7 +71,7 @@ async fn the_first_agent_message_names_the_session() {
     assert!(screen[row].contains("F7") && screen[row].contains("F10"), "one row: {}", screen[row]);
     assert!(screen[row + 1].contains("CLAUDE") || screen[row + 1].contains("AGENT"), "above the header: {screen:#?}");
     assert!(screen.iter().any(|r| r.trim_end().ends_with("F5")), "the F5 button has no name: {screen:#?}");
-    let users: Vec<&Item> = a.threads[&session_key(0)].items.iter().filter(|i| matches!(i, Item::User(_))).collect();
+    let users: Vec<&Item> = a.agent.threads[&session_key(0)].items.iter().filter(|i| matches!(i, Item::User(_))).collect();
     assert_eq!(users.len(), 1, "the question for the name is not in the thread: {users:?}");
     done(&root, &mut a);
 }
@@ -83,15 +83,15 @@ async fn a_named_session_keeps_its_name() {
     let root = repo("names-keep", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     assert_eq!(named(&mut a, 0).await, "mock");
-    let id = a.threads[&session_key(0)].session.clone().unwrap();
-    let first = a.names.asked(&id).map(|c| c.size);
+    let id = a.agent.threads[&session_key(0)].session.clone().unwrap();
+    let first = a.agent.names.asked(&id).map(|c| c.size);
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     ask(&mut a, 0, &"a new topic ".repeat(30)).await;
     for _ in 0..25 {
         a.tick();
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    assert_eq!(a.names.asked(&id).map(|c| c.size), first, "no more questions for a name");
+    assert_eq!(a.agent.names.asked(&id).map(|c| c.size), first, "no more questions for a name");
     assert_eq!(a.session_name(0).as_deref(), Some("mock"));
     assert!(buttons(&mut a, 220).contains("F6 mock"));
     done(&root, &mut a);
@@ -155,7 +155,7 @@ async fn named_in_claude_code(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     named(&mut a, 0).await;
-    a.cli.command = Some(mock_cli());
+    a.agent.cli.command = Some(mock_cli());
     a.focus = Focus::Claude;
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| a.terminal_text(0).contains("tick 1"));
@@ -228,11 +228,11 @@ async fn narrow_chats_shorten_the_names_and_then_put_the_buttons_on_the_side() {
 async fn a_terminal_in_the_chat_pane_keeps_the_buttons_in_the_row() {
     let root = repo("names-terminal", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
-    a.cli.shell = Some("/bin/sh".into());
+    a.agent.cli.shell = Some("/bin/sh".into());
     a.open_panel();
     a.focus = Focus::Note;
     key(&mut a, KeyCode::F(5));
-    assert!(a.cli.pane.is_some(), "the terminal is in the chat pane");
+    assert!(a.agent.cli.pane.is_some(), "the terminal is in the chat pane");
     let screen = draw(&mut a, 160, 30);
     assert!(!on_the_side(&screen), "not on the side: {screen:#?}");
     let row = screen.iter().position(|r| r.contains(" F6 ") && r.contains(" F10 "));
@@ -264,21 +264,21 @@ fn button_bg(a: &mut App, key: &str) -> Color {
 async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     let root = repo("names-active-terminal", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
-    a.cli.shell = Some("/bin/sh".into());
+    a.agent.cli.shell = Some("/bin/sh".into());
     a.open_panel();
     a.focus = Focus::Note;
     let t = *a.theme();
     assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 is active: still the third accent");
     assert_eq!(button_bg(&mut a, "F5"), t.fg, "the terminal is not");
     key(&mut a, KeyCode::F(5));
-    assert!(a.cli.pane.is_some(), "the terminal is in the chat pane");
+    assert!(a.agent.cli.pane.is_some(), "the terminal is in the chat pane");
     assert_eq!(button_bg(&mut a, "F5"), t.acc, "the terminal is active");
     assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 has the third accent");
     for k in ["F7", "F8", "F9", "F10"] {
         assert_eq!(button_bg(&mut a, k), t.acc2, "{k} is not active");
     }
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
-    assert!(a.cli.pane.is_none(), "the terminal left the chat pane");
+    assert!(a.agent.cli.pane.is_none(), "the terminal left the chat pane");
     assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 is active again: still the third accent");
     assert_eq!(button_bg(&mut a, "F5"), t.fg, "the terminal is not");
     done(&root, &mut a);
@@ -336,7 +336,7 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     let asked = cli.asked();
     let source = &asked[0].message["message"]["content"][0]["source"];
     assert_eq!((source["media_type"].as_str(), source["data"].as_str()), (Some("image/png"), Some("iVBORw==")));
-    assert!(a.link.image_names().idle(), "no throwaway session");
+    assert!(a.agent.link.image_names().idle(), "no throwaway session");
     done(&root, &mut a);
 }
 

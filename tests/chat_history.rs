@@ -14,7 +14,7 @@ async fn send(a: &mut App, q: &str) {
     a.focus = Focus::Claude;
     typ(a, q);
     key(a, KeyCode::Enter);
-    until(a, |a| a.threads.values().all(|t| t.busy.is_none())).await;
+    until(a, |a| a.agent.threads.values().all(|t| t.busy.is_none())).await;
 }
 
 fn input(a: &App) -> String {
@@ -145,7 +145,7 @@ fn prompts(root: &std::path::Path) -> Vec<(String, String)> {
 
 /// The session ID of the thread of the active agent session.
 fn session_id(a: &App) -> Option<String> {
-    a.threads.get(&a.key()).and_then(|t| t.session.clone())
+    a.agent.threads.get(&a.key()).and_then(|t| t.session.clone())
 }
 
 // HISTORY-8, HISTORY-9: `/new <text>` starts a new thread and sends the text to it with the context
@@ -170,7 +170,7 @@ async fn new_starts_a_thread_and_sends_its_text() {
     send(&mut a, "/new").await;
     assert_eq!(prompts(&root).len(), before, "`/new` alone sends nothing");
     assert_ne!(session_id(&a), Some(new), "`/new` alone starts a new thread");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -183,14 +183,14 @@ async fn new_waits_for_the_turn_end() {
     answering(&mut a);
     typ(&mut a, "/new after the turn");
     key(&mut a, KeyCode::Enter);
-    let kept = a.threads.get(&a.key()).is_some_and(|t| t.busy.is_some() && t.queue.len() == 1 && t.items.iter().any(|i| matches!(i, Item::User(q) if q == "first question")));
+    let kept = a.agent.threads.get(&a.key()).is_some_and(|t| t.busy.is_some() && t.queue.len() == 1 && t.items.iter().any(|i| matches!(i, Item::User(q) if q == "first question")));
     assert!(kept, "the turn keeps its thread, and `/new` waits");
-    until(&mut a, |a| a.threads.values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
+    until(&mut a, |a| a.agent.threads.values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
     let p = prompts(&root);
     let (first, last) = (&p[0], p.last().unwrap());
     assert!(last.1.ends_with("Question: after the turn"), "{}", last.1);
     assert_ne!(last.0, first.0, "the queued text goes to the new thread");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -201,7 +201,7 @@ fn answering(a: &mut App) {
     a.focus = Focus::Claude;
     typ(a, "first question");
     key(a, KeyCode::Enter);
-    assert!(a.threads.get(&a.key()).is_some_and(|t| t.busy.is_some()), "the turn runs");
+    assert!(a.agent.threads.get(&a.key()).is_some_and(|t| t.busy.is_some()), "the turn runs");
 }
 
 // HISTORY-10: a question in the queue behind `/new` is the first question of the new thread: it
@@ -216,14 +216,14 @@ async fn a_question_behind_a_queued_new_is_the_first_of_the_new_thread() {
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "what next?");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.threads.values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
+    until(&mut a, |a| a.agent.threads.values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
     let p = prompts(&root);
     let (first, last) = (&p[0], p.last().unwrap());
     assert!(last.1.ends_with("Question: what next?"), "{}", last.1);
     assert_ne!(last.0, first.0, "the question goes to the new thread");
     let prime = first.1.lines().next().expect("the prompt of zendo");
     assert!(last.1.starts_with(prime), "the new thread gets the prompt of zendo:\n{}", last.1);
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -236,11 +236,11 @@ async fn a_queued_new_goes_back_into_the_input_as_new() {
     answering(&mut a);
     typ(&mut a, "/new after the turn");
     key(&mut a, KeyCode::Enter);
-    let queued: Vec<String> = a.threads.get(&a.key()).map_or(Vec::new(), |t| t.queue.iter().map(|o| o.question.clone()).collect());
+    let queued: Vec<String> = a.agent.threads.get(&a.key()).map_or(Vec::new(), |t| t.queue.iter().map(|o| o.question.clone()).collect());
     assert_eq!(queued, ["/new after the turn"], "the queue shows the command");
     key(&mut a, KeyCode::Esc);
     assert_eq!(input(&a), "/new after the turn");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -250,19 +250,19 @@ async fn a_queued_new_goes_back_into_the_input_as_new() {
 async fn new_does_not_go_to_claude_code() {
     let root = repo("history-new-cli", &[(A, "# A\n")]);
     let mut a = app(&root);
-    a.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
-    a.threads.entry(&session_key(0)).session = Some("s1".into());
+    a.agent.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
+    a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
     a.open_panel();
     a.focus = Focus::Claude;
     ctrl(&mut a, 'o');
-    until(&mut a, |a| a.cli.running(0)).await;
-    a.cli.view = None;
+    until(&mut a, |a| a.agent.cli.running(0)).await;
+    a.agent.cli.view = None;
     a.focus = Focus::Claude;
     typ(&mut a, "/new a task");
     key(&mut a, KeyCode::Enter);
     assert_eq!(input(&a), "/new a task", "the command stays in the chat input");
-    let said = a.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in Claude Code"))));
+    let said = a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in Claude Code"))));
     assert!(said, "zendo says why");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

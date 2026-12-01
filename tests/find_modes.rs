@@ -102,7 +102,7 @@ async fn notes_mode_keeps_questions() {
     a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.writer.mode(), Mode::Read, "Notes mode asks the agent");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -119,7 +119,7 @@ async fn slash_opens_find_where_no_text_is_typed() {
         ("transcript", true, |a| {
             a.open_panel();
             a.focus = Focus::Claude;
-            a.threads.transcript_mut().focus(true);
+            a.agent.threads.transcript_mut().focus(true);
         }),
         ("write", false, |a| key(a, KeyCode::Char('i'))),
         ("chat input", false, |a| {
@@ -140,7 +140,7 @@ async fn slash_opens_find_where_no_text_is_typed() {
         draw(&mut a, 140, 40);
         key(&mut a, KeyCode::Char('/'));
         assert_eq!(a.overlays.has(zendo::app::overlays::Overlay::Find), opens, "{name}");
-        a.cli.stop_all();
+        a.agent.cli.stop_all();
     }
     let _ = std::fs::remove_dir_all(&root);
 }

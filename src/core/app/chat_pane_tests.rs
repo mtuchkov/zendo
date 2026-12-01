@@ -47,12 +47,12 @@ fn the_drafts_are_due_two_seconds_after_the_last_change() {
 fn background_changes_go_to_the_input_of_their_session() {
     let mut a = App::default();
     let img = PathBuf::from("/tmp/zendo-test-paste.png");
-    a.chat.composer_mut(0).add_chip("Image #1".into(), None, Some(Attachment::Image(img.clone())), false);
-    a.threads.entry(&session_key(0)).queue.push(Outgoing { question: "queued".into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false });
+    a.agent.chat.composer_mut(0).add_chip("Image #1".into(), None, Some(Attachment::Image(img.clone())), false);
+    a.agent.threads.entry(&session_key(0)).queue.push(Outgoing { question: "queued".into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false });
     a.state.session = 1;
     a.queue_to_input(&session_key(0));
     a.link_msg(crate::app::LinkMsg::Images(crate::core::images::Msg::Answer { path: img.clone(), answer: "red car".into() }));
     assert_eq!(a.composer().input().text(), "", "the active session does not change");
-    let first = a.chat.composer(0).input().text();
+    let first = a.agent.chat.composer(0).input().text();
     assert!(first.contains("queued") && first.contains("⟦Image: red car⟧"), "{first}");
 }

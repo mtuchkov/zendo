@@ -46,7 +46,7 @@ pub enum Body {
 /// The geometry of the screen for the model as it is now.
 pub fn layout(app: &App) -> ScreenLayout {
     let area = Rect::new(0, 0, app.screen.width, app.screen.height);
-    let base = match (app.hold.is_some(), app.cli.view) {
+    let base = match (app.agent.hold.is_some(), app.agent.cli.view) {
         (true, _) => Base::Hold,
         (false, Some(n)) => Base::Terminal(n),
         (false, None) => Base::Rows(rows(app, area)),

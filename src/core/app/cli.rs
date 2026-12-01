@@ -13,11 +13,11 @@ impl App {
             return self.flash(format!("{} has no command line with a resume", self.agent_label()));
         }
         let (n, key) = (active(self), self.key());
-        if self.cli.running(n) {
+        if self.agent.cli.running(n) {
             self.terms_msg(crate::core::terms::Msg::View(Some(n)));
             return;
         }
-        if self.threads.get(&key).is_some_and(|t| t.busy.is_some()) {
+        if self.agent.threads.get(&key).is_some_and(|t| t.busy.is_some()) {
             return self.hold_msg(crate::core::hold::Msg::Start { n, at: self.now.instant });
         }
         self.start_cli(n, None);
@@ -28,19 +28,19 @@ impl App {
     pub(crate) fn start_cli(&mut self, n: usize, prompt: Option<&str>) {
         let Some(cmd) = self.handoff_cli() else { return };
         let key = session_key(n);
-        let id = self.threads.get(&key).and_then(|t| t.session.clone()).or_else(|| self.state.session(&self.cfg.threads_key(), &key));
+        let id = self.agent.threads.get(&key).and_then(|t| t.session.clone()).or_else(|| self.state.session(&self.cfg.threads_key(), &key));
         let Some(id) = id else {
             return self.flash("no thread yet: ask something first");
         };
         // The model counts the session as running at once; a start that fails comes back as a
         // message (`term_failed`).
-        self.cli.open(n, &cmd, &id, prompt, &self.cfg.root);
+        self.agent.cli.open(n, &cmd, &id, prompt, &self.cfg.root);
         self.terms_msg(crate::core::terms::Msg::View(Some(n)));
     }
 
     /// The program of slot `n` did not start: the model shows no terminal for it.
     pub(crate) fn term_failed(&mut self, n: usize, error: &str) {
-        self.cli.failed(n);
+        self.agent.cli.failed(n);
         let what = if n < SESSIONS { self.handoff_cli().map_or_else(|| "Claude Code".to_string(), |cmd| cmd.program) } else { "the shell".to_string() };
         self.flash(format!("could not start {what}: {error}"));
     }
@@ -73,24 +73,24 @@ impl App {
             self.terms_msg(crate::core::terms::Msg::Full(m));
             return self.switch_session(m);
         }
-        let app_cursor = self.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
-        self.cli.write(n, &keys::encode(&k, app_cursor));
+        let app_cursor = self.agent.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
+        self.agent.cli.write(n, &keys::encode(&k, app_cursor));
     }
 
     /// Paste in the session view.
     pub(crate) fn paste_cli(&mut self, n: usize, s: &str) {
-        self.cli.paste(n, s, false, false);
+        self.agent.cli.paste(n, s, false, false);
     }
 
     /// The states, and the sessions that ended: zendo goes back, and opens the agent session again,
     /// so the chat shows what happened in Claude Code (SESSIONS-12, SESSIONS-13).
     pub(crate) fn cli_tick(&mut self) {
         cli_messages(self);
-        for n in self.cli.tick().into_iter().filter(|n| *n < SESSIONS) {
+        for n in self.agent.cli.tick().into_iter().filter(|n| *n < SESSIONS) {
             let key = session_key(n);
             self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() }));
             self.transcript_msg(crate::core::transcript::Msg::Remove(key));
-            if self.threads.shown() && active(self) == n {
+            if self.agent.threads.shown() && active(self) == n {
                 self.open_session();
             }
             self.flash(format!("Claude Code session {} ended", n + 1));
@@ -117,18 +117,18 @@ impl App {
         }
         // Without bracketed paste a new line would send the question: alt-enter is a new line.
         let sent = crate::session::plain(&text);
-        self.cli.paste(n, &text, true, true);
+        self.agent.cli.paste(n, &text, true, true);
         self.board_msg(crate::core::board_link::Msg::UserAsked);
         let (key, now) = (self.key(), self.now.instant);
         self.transcript_msg(crate::core::transcript::Msg::ToCli { key, sent, shown, info: true, now });
-        self.threads.to_end();
+        self.agent.threads.to_end();
         self.save_drafts();
     }
 
     /// Other questions of the chat of an agent session whose Claude Code session runs, such as a
     /// split or a question about the delta, do not go (SESSIONS-4). True when it says so.
     pub(crate) fn cli_blocks(&mut self) -> bool {
-        if !self.cli.running(active(self)) {
+        if !self.agent.cli.running(active(self)) {
             return false;
         }
         let shows = self.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();
@@ -147,23 +147,23 @@ impl App {
     pub fn settle_quit(&mut self) -> bool {
         // The quit stays asked for until the service told the terminals as they are now. The
         // background processes get their signal after it, one time.
-        if !self.quit || !self.cli.fresh_for_quit() {
+        if !self.quit || !self.agent.cli.fresh_for_quit() {
             return false;
         }
-        self.cli.quit_decided();
+        self.agent.cli.quit_decided();
         if !self.background_msg(crate::core::background::Msg::Quit { at: self.now.instant }) {
             return false;
         }
-        if !self.cli.any_running() {
+        if !self.agent.cli.any_running() {
             return quit_now(self);
         }
-        if self.cli.quit_asked.is_some_and(|t| self.now.since(t) < QUIT_AGAIN) {
-            self.cli.stop_all();
+        if self.agent.cli.quit_asked.is_some_and(|t| self.now.since(t) < QUIT_AGAIN) {
+            self.agent.cli.stop_all();
             return quit_now(self);
         }
         self.quit = false;
-        self.cli.quit_asked = Some(self.now.instant);
-        let n = self.cli.count();
+        self.agent.cli.quit_asked = Some(self.now.instant);
+        let n = self.agent.cli.count();
         let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
         self.flash(format!("{n} Claude Code session{s} or terminal command{s} {run}: quit again to stop {them}"));
         false
@@ -178,7 +178,7 @@ fn active(app: &App) -> usize {
 /// The prompts, the steps and the answers of the Claude Code sessions go to the chats of their
 /// agent sessions; a question that the chat sent shows once (CLIMSG-1, CLIMSG-4, CLIMSG-8).
 fn cli_messages(app: &mut App) {
-    for (n, message) in app.cli.messages() {
+    for (n, message) in app.agent.cli.messages() {
         match message {
             crate::session::Message::Session { id, clear } => app.claude_session_started(n, id, clear),
             message => app.transcript_msg(crate::core::transcript::Msg::Cli { key: session_key(n), message, now: app.now.instant }),

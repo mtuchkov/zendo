@@ -148,7 +148,7 @@ fn keys_moved(app: &mut App, old: &Path, target: &Path) {
     if app.logs.rename(&ok, &nk) {
         app.out.push(Cmd::Write { file: Own::Logs, text: app.logs.text() });
     }
-    app.threads.rename(&ok, nk);
+    app.agent.threads.rename(&ok, nk);
 }
 
 /// A file operation that the runtime did not do shows why (FAIL-1). A move that the model

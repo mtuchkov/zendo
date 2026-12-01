@@ -91,7 +91,7 @@ fn in_flight(app: &App) -> BTreeSet<Work> {
     let f = &app.files.find;
     let walk = f.walking(app.overlays.has(Overlay::Find)).then_some(Work::Walk);
     let search = f.searching().map(Work::Search);
-    let answers = app.threads.values().flat_map(|t| t.waiting()).map(Work::Answer);
+    let answers = app.agent.threads.values().flat_map(|t| t.waiting()).map(Work::Answer);
     walk.into_iter().chain(search).chain(answers).collect()
 }
 

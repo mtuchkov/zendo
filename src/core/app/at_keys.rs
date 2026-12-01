@@ -5,7 +5,7 @@ impl App {
     /// After a key in the chat input: open, update or close the file suggestions.
     pub(crate) fn update_at(&mut self) {
         let (named, session) = (named_templates(self), self.state.session);
-        if self.chat.composer_mut(session).update_at(&named) {
+        if self.agent.chat.composer_mut(session).update_at(&named) {
             self.out.push(Cmd::ListFiles { root: self.cfg.root.clone(), session });
         }
     }
@@ -13,7 +13,7 @@ impl App {
     /// The files of the repository came for the suggestions of agent session `session`.
     pub(crate) fn files_listed(&mut self, session: usize, files: Vec<PathBuf>) {
         let named = named_templates(self);
-        self.chat.composer_mut(session).files_listed(files, &named);
+        self.agent.chat.composer_mut(session).files_listed(files, &named);
     }
 
     /// While a question about a file is open, the model asks for the folders that the typed

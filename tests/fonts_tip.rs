@@ -44,7 +44,7 @@ fn picker(a: &mut App) -> String {
 }
 
 fn users(a: &App) -> usize {
-    a.threads.get(CHAT_KEY).map_or(0, |t| t.items.iter().filter(|i| matches!(i, Item::User(_))).count())
+    a.agent.threads.get(CHAT_KEY).map_or(0, |t| t.items.iter().filter(|i| matches!(i, Item::User(_))).count())
 }
 
 /// The cell of the text on the screen.

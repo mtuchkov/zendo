@@ -226,19 +226,11 @@ pub struct App {
 
 
     pub focus: Focus,
-    /// The chat input of each agent session: what goes into its next question (ADR 0011).
-    pub chat: ChatPane,
-    /// The chat threads, the transcript cursor, the pinned thread, and the scroll of the chat pane.
-    pub threads: Threads,
+    /// The agent group: the link, the threads, the terminals, the chat inputs, the board (COMP-8).
+    pub agent: crate::core::agent::Agent,
     /// The keymap of every pane, and what is wrong in `[keys]` of the config.
     pub keys: crate::keys::Keymap,
 
-    /// The connection to the agent, and the questions for the names of sessions and images.
-    pub link: AgentLink,
-    /// The questions for the names of the agent sessions (NAMES-10).
-    pub names: crate::core::names::Names,
-    /// The closed floats and the questions for their titles (FLOAT-19).
-    pub titles: crate::core::titles::Titles,
     /// The delta, the visit that counts, and the recaps and reviews of the agent.
     pub work: Work,
     /// The run of `tab`s (CLAUDE-36).
@@ -250,16 +242,10 @@ pub struct App {
     /// The time of each action of the user; off until the start turns it on (RESP-1).
     pub responsiveness: crate::responsiveness::Responsiveness,
     pub quit: bool,
-    /// The Claude Code sessions of the agent sessions, in terminals that zendo owns.
-    pub cli: Terminals,
-    /// `ctrl-o` while the chat answers: the session view waits for the end of the turn (HANDOFF-1).
-    pub hold: Option<Hold>,
     /// The bell and the blinking buttons when a turn ends, and the sound button (ATTN-1 to ATTN-11).
     pub attention: Attention,
     /// The background processes of the agent and of the Claude Code sessions (BG-1 to BG-10).
     pub bg: Background,
-    /// The message board between the sessions (BOARD, ADR 0021); none without a folder.
-    pub board: BoardLink,
     /// The lofi music, its button, and the question at the first start (LOFI-8 to LOFI-15).
     pub music: crate::music::Music,
     /// The font list of the theme picker (FONT-34 to FONT-38).

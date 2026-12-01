@@ -23,17 +23,17 @@ fn mock() -> Command {
 fn app_here(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n\n- one\n")]);
     let mut a = app(&root);
-    a.cli.command = Some(mock());
-    a.cli.shell = Some("/bin/sh".into());
+    a.agent.cli.command = Some(mock());
+    a.agent.cli.shell = Some("/bin/sh".into());
     a.attention.config = root.join("config.toml");
     a.attention.sound = true;
-    a.threads.entry(&session_key(0)).session = Some("s1".into());
+    a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
     a.open_panel();
     (root, a)
 }
 
 fn done(root: &std::path::Path, a: &mut App) {
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -74,11 +74,11 @@ fn start_cli(a: &mut App) {
 
 /// One turn of the mock command line: the hooks report *works*, then *idle*.
 fn turn(a: &mut App) {
-    a.cli.write(0, b"r");
-    wait(a, 5, |a| a.cli.state(0) == Some(State::Works) && a.terminal_text(0).contains("tick "));
+    a.agent.cli.write(0, b"r");
+    wait(a, 5, |a| a.agent.cli.state(0) == Some(State::Works) && a.terminal_text(0).contains("tick "));
     idle(a, 100);
-    a.cli.write(0, b"i");
-    wait(a, 5, |a| a.cli.state(0) == Some(State::Idle));
+    a.agent.cli.write(0, b"i");
+    wait(a, 5, |a| a.agent.cli.state(0) == Some(State::Idle));
     idle(a, 100);
 }
 
@@ -152,12 +152,12 @@ async fn a_turn_on_the_screen_rings_only_without_the_focus() {
 async fn the_end_of_a_terminal_command_rings_and_blinks() {
     let (root, mut a) = app_here("attn-term");
     key(&mut a, KeyCode::F(5));
-    assert_eq!(a.cli.pane, Some(shell(0)), "F5 shows the F5 terminal");
+    assert_eq!(a.agent.cli.pane, Some(shell(0)), "F5 shows the F5 terminal");
     wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains('$') || a.terminal_text(shell(0)).contains('#'));
-    a.cli.write(shell(0), b"sleep 1\r");
-    wait(&mut a, 5, |a| a.cli.busy(0));
+    a.agent.cli.write(shell(0), b"sleep 1\r");
+    wait(&mut a, 5, |a| a.agent.cli.busy(0));
     leave(&mut a);
-    wait(&mut a, 5, |a| !a.cli.busy(0));
+    wait(&mut a, 5, |a| !a.agent.cli.busy(0));
     idle(&mut a, 100);
     assert_eq!(a.attention.bells, 1);
     assert!(a.blink(shell(0)).is_some(), "the F5 button blinks");
@@ -186,11 +186,11 @@ async fn the_end_of_a_chat_answer_rings_and_blinks() {
 async fn the_end_of_an_answer_rings_when_only_new_waits() {
     let (root, mut a) = app_here("attn-new");
     a.switch_session(2);
-    a.threads.entry(&session_key(2)).busy = Some(std::time::Instant::now());
+    a.agent.threads.entry(&session_key(2)).busy = Some(std::time::Instant::now());
     a.focus = Focus::Claude;
     typ(&mut a, "/new");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.threads.get(&session_key(2)).map(|t| t.queue.len()), Some(1), "`/new` waits in the queue");
+    assert_eq!(a.agent.threads.get(&session_key(2)).map(|t| t.queue.len()), Some(1), "`/new` waits in the queue");
     chat_on(&mut a, 0);
     a.on_agent(Event::TurnEnd { key: session_key(2), stop: "end_turn".into() });
     assert_eq!(a.attention.bells, 1, "the answer ended and no question follows");
@@ -271,7 +271,7 @@ async fn the_sound_button_changes_only_its_line() {
 async fn a_blinking_session_shows_in_the_top_line_while_the_chat_is_closed() {
     let (root, mut a) = app_here("attn-top");
     chat_on(&mut a, 0);
-    a.threads.hide();
+    a.agent.threads.hide();
     a.on_agent(Event::TurnEnd { key: session_key(1), stop: "end_turn".into() });
     assert!(a.blink(1).is_some());
     let buf = frame(&mut a, 160, 40);
@@ -279,7 +279,7 @@ async fn a_blinking_session_shows_in_the_top_line_while_the_chat_is_closed() {
     let chip = find(&buf, " F7 ").expect("the F7 chip in the top line");
     assert_eq!(chip.1, sound.1);
     click(&mut a, (chip.0 + 1, chip.1));
-    assert!(a.threads.shown() && a.state.session == 1, "the click opens the chat of session 2");
+    assert!(a.agent.threads.shown() && a.state.session == 1, "the click opens the chat of session 2");
     idle(&mut a, 300);
     assert_eq!(a.blink(1), None);
     done(&root, &mut a);

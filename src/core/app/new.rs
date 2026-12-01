@@ -40,7 +40,7 @@ impl App {
             attention: Attention::from_config(user),
             bg: Background::default(),
             music: crate::music::Music::from_config(user),
-            link: AgentLink::with_name_model(name_model.clone()),
+            agent: crate::core::agent::Agent { link: AgentLink::with_name_model(name_model.clone()), ..Default::default() },
             start_waits: NOTES | DISK,
             ..Default::default()
         };
@@ -49,10 +49,10 @@ impl App {
             config.clone_from(&app.cfg.user_config);
         }
         app.recaps_msg(crate::core::recaps::Msg::Input(at.instant));
-        app.cli.born_at(at.instant);
+        app.agent.cli.born_at(at.instant);
         app.tips.pick(at.local.timestamp_subsec_nanos());
-        app.cli.env = app.cfg.agent_env.vars.clone();
-        app.cli.shell_env = app.cfg.agent_env.shell_vars();
+        app.agent.cli.env = app.cfg.agent_env.vars.clone();
+        app.agent.cli.shell_env = app.cfg.agent_env.shell_vars();
         // TRUST-10: the records of the trust that zendo found, in the log of the repository.
         if !app.cfg.agent_env.trusted.is_empty() {
             app.out.push(Cmd::Log(app.cfg.agent_env.trusted.iter().map(|line| format!("zendo: {line}")).collect()));
@@ -78,7 +78,7 @@ impl App {
         self.picker.update(crate::core::picker::Msg::Show(theme::index_of(&state.theme)));
         (self.state, self.logs) = (*state, *logs);
         let drafts = self.state.drafts.clone();
-        self.chat.load(&drafts);
+        self.agent.chat.load(&drafts);
         self.files.follow_at_look();
         self.look_now();
         self.load_structure();

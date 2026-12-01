@@ -6,7 +6,7 @@ impl App {
     /// A click in the transcript: the keys go there, with the cursor under the pointer; a drag
     /// from here selects its rows (PANES-46, PANES-50).
     pub(crate) fn click_rows(&mut self, y: usize, h: usize, x: usize) {
-        self.threads.click(y, h, x);
+        self.agent.threads.click(y, h, x);
         self.pointer.in_rows();
     }
 
@@ -16,8 +16,8 @@ impl App {
         let Some(s) = self.pointer.sel().filter(|_| self.pointer.rows()) else { return };
         let (x, y) = self.pointer.at();
         let dy = y.clamp(0, i32::from(s.rect.height.saturating_sub(1)));
-        self.threads.transcript_mut().set_free(s.free);
-        self.threads.drag(dy as usize, s.rect.height as usize, x.max(0) as usize);
+        self.agent.threads.transcript_mut().set_free(s.free);
+        self.agent.threads.drag(dy as usize, s.rect.height as usize, x.max(0) as usize);
     }
 
     /// The direction of the edge scroll: up while a drag in the transcript holds the pointer on
@@ -35,7 +35,7 @@ impl App {
     /// A tick of the edge scroll: the selection grows by a row, and the view follows it (PANES-52).
     pub(crate) fn edge_scroll(&mut self) {
         if let Some(by) = self.edge_drag() {
-            self.threads.transcript_mut().move_rows(by);
+            self.agent.threads.transcript_mut().move_rows(by);
         }
     }
 }

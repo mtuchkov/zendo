@@ -152,7 +152,7 @@ async fn main() -> Result<()> {
     let (mut app, mut start) = open_app(cfg).await?;
     // The message board between the sessions, in the folder of the user (ADR 0021).
     if let Some(dir) = zendo::board::default_dir() {
-        app.board = zendo::app::BoardLink::open(dir, zendo::board::repo_of(&app.cfg.root));
+        app.agent.board = zendo::app::BoardLink::open(dir, zendo::board::repo_of(&app.cfg.root));
     }
 
     let mut term = ratatui::init();

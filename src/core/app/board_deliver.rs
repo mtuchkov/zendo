@@ -12,18 +12,18 @@ impl App {
         let shown = msgs.iter().map(|m| label(m, &self.session_name(m.from).unwrap_or_default())).collect::<Vec<_>>().join("\n");
         let tags = msgs.iter().map(tagged).collect::<Vec<_>>().join("\n\n");
         let key = session_key(r);
-        if self.cli.running(r) {
+        if self.agent.cli.running(r) {
             return board_send_cli(self, r, &shown, &tags);
         }
         self.ensure_agent();
         let mut text = String::new();
-        if !self.threads.get(&key).is_some_and(|t| t.primed) {
+        if !self.agent.threads.get(&key).is_some_and(|t| t.primed) {
             text.push_str(self.files.prompt_text());
             text.push_str("\n\n");
         }
         text.push_str(&self.board_posts_context(r));
         text.push_str(&tags);
-        let n = self.threads.number();
+        let n = self.agent.threads.number();
         self.dispatch(key, Outgoing { question: shown, text, attach: Vec::new(), sent: None, command: false, n, fresh: false });
         if !super::attention::sees(self, r) {
             self.attention_msg(crate::core::attention::Msg::Blink { slot: r, at: self.now.instant });
@@ -54,14 +54,14 @@ impl App {
     /// was a question of the board (BOARD-10, BOARD-12).
     pub(crate) fn board_reply(&mut self, request: u64, picks: Option<&[Pick]>) -> bool {
         let to = picks.and_then(|p| p.first()).and_then(|p| p.values.first()).and_then(|v| v.parse().ok());
-        let outs = self.board.update(crate::core::board_link::Msg::Reply { request, to });
+        let outs = self.agent.board.update(crate::core::board_link::Msg::Reply { request, to });
         outs.iter().any(|out| matches!(out, crate::core::board_link::Out::Replied))
     }
 }
 
 /// The messages go to Claude Code, which queues them while it works (BOARD-8).
 fn board_send_cli(app: &mut App, r: usize, shown: &str, text: &str) {
-    app.cli.paste(r, text, true, true);
+    app.agent.cli.paste(r, text, true, true);
     let (sent, shown) = (crate::session::plain(text), shown.to_string());
     app.transcript_msg(crate::core::transcript::Msg::ToCli { key: session_key(r), sent, shown, info: false, now: app.now.instant });
 }

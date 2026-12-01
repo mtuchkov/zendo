@@ -43,7 +43,7 @@ pub fn chat_places(app: &App, area: Rect) -> ChatPlaces {
     let top = u16::from(agents.is_some());
     let inner = Rect { x: area.x + 3, y: area.y + top, width, height: area.height.saturating_sub(top) };
     let terminal = Rect { y: inner.y + 2, height: inner.height.saturating_sub(2), ..inner };
-    let rows = app.cli.pane.is_none().then(|| chat_rows(app, inner));
+    let rows = app.agent.cli.pane.is_none().then(|| chat_rows(app, inner));
     ChatPlaces { side, agents, inner, terminal, rows }
 }
 
@@ -79,9 +79,9 @@ pub struct TranscriptPlan {
 pub fn transcript_live(app: &App, t: &Theme, w: usize, now: crate::app::At) -> crate::app::Rows {
     let (mut lines, blocks, steps, chips) = panel_lines(app, t, w, now);
     let dim = Style::new().fg(t.dim);
-    if let Some(down) = app.link.down() {
+    if let Some(down) = app.agent.link.down() {
         lines.extend(markdown::wrap(vec![Span::styled(format!("{down}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"), Style::new().fg(t.del))], w, "", ""));
-    } else if !app.link.ready() && app.link.running() {
+    } else if !app.agent.link.ready() && app.agent.link.running() {
         lines.push(Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.writer.idle(now.instant).as_millis() / 300) as usize % 4]), dim));
     }
     crate::app::Rows { lines, blocks, steps, chips }
@@ -89,14 +89,14 @@ pub fn transcript_live(app: &App, t: &Theme, w: usize, now: crate::app::At) -> c
 
 /// The transcript has the keys: its rows stay, and new output waits below (PANES-51).
 pub fn transcript_holds(app: &App) -> bool {
-    app.threads.transcript().on() && app.focus == Focus::Claude
+    app.agent.threads.transcript().on() && app.focus == Focus::Claude
 }
 
 /// The rows and the first row of the transcript in a view of `h` rows, with no change of the
 /// state: what `update` set at its last correction, and what the agent sent since.
 pub fn transcript_plan(app: &App, t: &Theme, w: usize, h: usize, now: crate::app::At) -> TranscriptPlan {
     let hold = transcript_holds(app);
-    let (rows, new) = app.threads.peek_rows(&app.key(), w, hold, transcript_live(app, t, w, now));
-    let start = app.threads.start(rows.lines.len(), h, hold);
+    let (rows, new) = app.agent.threads.peek_rows(&app.key(), w, hold, transcript_live(app, t, w, now));
+    let start = app.agent.threads.start(rows.lines.len(), h, hold);
     TranscriptPlan { rows, new, start }
 }

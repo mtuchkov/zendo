@@ -235,7 +235,7 @@ fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     assert!(a.files.prompt().is_none());
 
     // The agent of the session answers: a popup asks first; a key other than y cancels.
-    a.threads.entry(&zendo::app::session_key(1)).busy = Some(Instant::now());
+    a.agent.threads.entry(&zendo::app::session_key(1)).busy = Some(Instant::now());
     key(&mut a, KeyCode::Delete);
     assert!(a.files.prompt().is_none() && a.files.worktree().confirm.is_some());
     let screen = draw(&mut a, 120, 30).join("\n");
@@ -255,7 +255,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     write(wt.join("a.md"), "# a\n\nchanged\n");
     let mut a = tree_in(&root, View::WorktreeChanged);
     a.ensure_agent();
-    until(&mut a, |a| a.link.ready()).await;
+    until(&mut a, |a| a.agent.link.ready()).await;
     let recap = |a: &App| a.state.files.get(".worktrees/1").and_then(|f| f.recap.as_ref()).map(|r| (r.text.clone(), r.of_hash.clone()));
 
     // The first recap.
@@ -278,7 +278,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     a.files.worktree_mut().recap_check = Some(Instant::now() - Duration::from_secs(10 * 60));
     a.tick();
     assert!(a.work.free(), "no recap without a change");
-    assert!(a.threads.values().all(|t| t.items.is_empty()), "the chat has no recap");
+    assert!(a.agent.threads.values().all(|t| t.items.is_empty()), "the chat has no recap");
 }
 
 // WORK-12, FILES-34: the recap of a file of a worktree without changes tells the last commit of the
@@ -315,7 +315,7 @@ fn screen(a: &mut App) -> String {
 
 /// The file that the last question of agent session `n` attached, from the root.
 fn attached(a: &App, n: usize) -> Option<String> {
-    a.threads.get(&zendo::app::session_key(n))?.files.last().cloned().flatten()
+    a.agent.threads.get(&zendo::app::session_key(n))?.files.last().cloned().flatten()
 }
 
 /// Ask in the chat of the active session and wait until the agent answers.
@@ -326,7 +326,7 @@ async fn ask(a: &mut App) {
     }
     key(a, KeyCode::Enter);
     let k = a.key();
-    until(a, |a| a.threads.get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, zendo::app::Item::Agent(_))))).await;
+    until(a, |a| a.agent.threads.get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, zendo::app::Item::Agent(_))))).await;
 }
 
 // FILES-38
@@ -396,15 +396,15 @@ async fn a_missing_document_says_so_and_comes_back() {
 async fn choosing_a_terminal_keeps_the_document() {
     let root = two_worktrees("terminal");
     let mut a = app(&root);
-    a.cli.shell = Some("/bin/sh".into());
+    a.agent.cli.shell = Some("/bin/sh".into());
     a.switch_session(2);
     a.settle_tree();
     a.open_file(root.join("a.md"));
     a.focus = Focus::Note;
     key(&mut a, KeyCode::F(5));
-    assert!(a.cli.pane.is_some(), "the terminal is in the chat pane");
+    assert!(a.agent.cli.pane.is_some(), "the terminal is in the chat pane");
     assert_eq!(a.files.current_path(), Some(root.join(".worktrees/2/a.md").as_path()));
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -89,7 +89,7 @@ impl App {
     /// the file of a chip, and a line goes to the status bar (COMP-3).
     pub(crate) fn chip_msg(&mut self, session: usize, msg: crate::core::chip_window::Msg) {
         use crate::core::chip_window::Out;
-        for out in self.chat.composer_mut(session).window(msg) {
+        for out in self.agent.chat.composer_mut(session).window(msg) {
             match out {
                 Out::Fetch { ticket, label, path, image } => self.out.push(Cmd::OpenChip { session, ticket, label, path, image }),
                 Out::Flash(text) => self.flash(text),

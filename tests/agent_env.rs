@@ -81,8 +81,8 @@ async fn agent_env_reaches_every_agent() {
     // A Claude Code session in a terminal of zendo, in the worktree.
     let mut a = app_in(&wt, env.clone());
     let script = "printf 'probe=%s:%s:%s\\n' \"$CLAUDE_CONFIG_DIR\" \"$FROM_ENVRC\" \"$HOME\"; sleep 5".to_string();
-    a.cli.command = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false });
-    a.threads.entry(&session_key(0)).session = Some("s1".into());
+    a.agent.cli.command = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false });
+    a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
     a.switch_session(0);
     a.focus = Focus::Claude;
     ctrl(&mut a, 'o');
@@ -151,10 +151,10 @@ async fn a_terminal_shell_gets_the_agent_env() {
     let vars = [("FROM_ENVRC", "1"), ("ZDOTDIR", "/zendo-no-such"), ("BASH_ENV", "/zendo-no-such"), ("NODE_OPTIONS", "--trace --use-system-ca")];
     let env = AgentEnv { vars: vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), node_before_ca: Some(Some("--trace".into())), ..Default::default() };
     let mut a = app_in(&root, env);
-    a.cli.shell = Some("/bin/sh".into());
-    a.cli.open_shell(0, &root);
+    a.agent.cli.shell = Some("/bin/sh".into());
+    a.agent.cli.open_shell(0, &root);
     let n = zendo::session::shell(0);
-    a.cli.write(n, b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r");
+    a.agent.cli.write(n, b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r");
     a.settle();
     let want = format!("got=1:{}:{}:--trace=", std::env::var("ZDOTDIR").unwrap_or_default(), std::env::var("BASH_ENV").unwrap_or_default());
     let end = Instant::now() + Duration::from_secs(10);

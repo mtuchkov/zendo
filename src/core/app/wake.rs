@@ -60,17 +60,17 @@ impl App {
         let flash = self.status.ends_at().map(|at| at + MOMENT);
         let unsaved = self.writer.mode() == Mode::Write && self.writer.editor().dirty && w.autosaved != Some(self.writer.last_edit());
         let autosave = unsaved.then(|| self.writer.last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
-        let hold = self.hold.and_then(|h| h.stopped).map(|at| at + crate::app::HOLD_AGAIN + MOMENT);
+        let hold = self.agent.hold.and_then(|h| h.stopped).map(|at| at + crate::app::HOLD_AGAIN + MOMENT);
         let late = self.agent_late_at();
         // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
         let hint = self.files.view_hint_ends_at(now).map(|at| at + MOMENT);
-        let timed = [trailing, edge, flash, autosave, self.chat.due_at(), hold, self.peek_ends_at(), self.tree_stale_at(), self.worktree_recap_at(), crate::agent::work::recap_at(self), crate::agent::work::name_at(self), late, self.held.until(), hint];
+        let timed = [trailing, edge, flash, autosave, self.agent.chat.due_at(), hold, self.peek_ends_at(), self.tree_stale_at(), self.worktree_recap_at(), crate::agent::work::recap_at(self), crate::agent::work::name_at(self), late, self.held.until(), hint];
         timed.into_iter().flatten().min()
     }
 
     /// The editor saves after a pause; the message of the status bar goes after its time.
     pub(crate) fn settle_times(&mut self) {
-        if self.chat.due(self.now.instant) {
+        if self.agent.chat.due(self.now.instant) {
             self.save_drafts();
         }
         if self.writer.mode() == Mode::Write && self.writer.editor().dirty && self.writer.idle(self.now.instant) > AUTOSAVE {
@@ -88,9 +88,9 @@ impl App {
         if self.attention.blinking() {
             return Some(Duration::from_millis(100));
         }
-        let works = (0..crate::session::SLOTS).any(|n| self.cli.state(n) == Some(crate::session::State::Works));
-        let waits = self.link.running() && !self.link.ready();
-        let moves = works || waits || self.hold.is_some() || !self.bg.list.is_empty() || self.rekey.float().is_some() || self.threads.values().any(|t| t.busy.is_some());
+        let works = (0..crate::session::SLOTS).any(|n| self.agent.cli.state(n) == Some(crate::session::State::Works));
+        let waits = self.agent.link.running() && !self.agent.link.ready();
+        let moves = works || waits || self.agent.hold.is_some() || !self.bg.list.is_empty() || self.rekey.float().is_some() || self.agent.threads.values().any(|t| t.busy.is_some());
         moves.then_some(Duration::from_millis(250))
     }
 }

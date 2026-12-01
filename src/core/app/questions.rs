@@ -56,7 +56,7 @@ impl App {
         let key = self.key();
         let empty = self.composer().input().is_empty();
         let toggle = self.keys.get::<crate::keys::QuestionAct>(k) == Some(crate::keys::QuestionAct::Toggle);
-        let Some(a) = self.threads.entry(&key).asking_mut() else { return false };
+        let Some(a) = self.agent.threads.entry(&key).asking_mut() else { return false };
         let n = a.current().map_or(0, |q| q.choices.len()).max(1);
         use crate::keys::ChatAct;
         match act {
@@ -72,7 +72,7 @@ impl App {
 
     /// The turn stops: an open question of it is cancelled.
     pub(crate) fn cancel_question(&mut self, key: &str) {
-        if let Some(a) = self.threads.get_mut(key).and_then(Thread::asking_mut) {
+        if let Some(a) = self.agent.threads.get_mut(key).and_then(Thread::asking_mut) {
             a.done = true;
             let request = a.request;
             if !self.board_reply(request, None) {
@@ -96,7 +96,7 @@ fn toggle(a: &mut Ask) {
 /// after the last one, the picks go to the agent.
 fn answer_question(app: &mut App, key: String) -> bool {
     let own = app.composer_mut().input_mut().take().trim().to_string();
-    let Some(a) = app.threads.entry(&key).asking_mut() else { return false };
+    let Some(a) = app.agent.threads.entry(&key).asking_mut() else { return false };
     let Some(q) = a.current().cloned() else { return false };
     let pick = &mut a.picks[a.at];
     if !own.is_empty() {

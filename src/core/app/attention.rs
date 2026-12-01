@@ -6,10 +6,10 @@ use crate::core::attention::{Msg as AttentionMsg, Out as AttentionOut};
 /// The user sees session slot `n`: it is on the screen, or the chat of its agent session is, and
 /// the terminal has the focus (ATTN-11).
 pub(crate) fn sees(app: &App, n: usize) -> bool {
-    let chat = app.threads.shown() && !app.picker.open;
-    let shown = match app.cli.view {
+    let chat = app.agent.threads.shown() && !app.picker.open;
+    let shown = match app.agent.cli.view {
         Some(v) => v == n,
-        None => chat && app.cli.pane.map_or(n == app.state.session, |p| p == n),
+        None => chat && app.agent.cli.pane.map_or(n == app.state.session, |p| p == n),
     };
     app.attention.focused && shown
 }
@@ -50,7 +50,7 @@ impl App {
     /// Each tick: the turns that ended, and the end of the blink of each session that the user
     /// sees (ATTN-4).
     pub(crate) fn attention_tick(&mut self) {
-        for n in self.cli.finished() {
+        for n in self.agent.cli.finished() {
             self.turn_ended(n);
         }
         let seen: Vec<usize> = self.attention.blinks().filter(|n| sees(self, *n)).collect();

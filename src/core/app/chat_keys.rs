@@ -8,7 +8,7 @@ impl App {
             return;
         }
         let key = self.key();
-        let busy = self.threads.get(&key).is_some_and(|t| t.busy.is_some());
+        let busy = self.agent.threads.get(&key).is_some_and(|t| t.busy.is_some());
         match act {
             Some(ChatAct::Back) if busy => stop_answer(self, key),
             Some(ChatAct::Back) if self.writer.say().is_some() => {
@@ -19,8 +19,8 @@ impl App {
             }
             Some(ChatAct::Back) => {
                 if self.composer_mut().input_mut().is_empty() {
-                    self.threads.hide();
-                    self.threads.unpin();
+                    self.agent.threads.hide();
+                    self.agent.threads.unpin();
                     self.composer_mut().clear_chips();
                 }
                 self.focus = Focus::Note;
@@ -28,8 +28,8 @@ impl App {
             Some(ChatAct::NewThread) => new_thread(self, key),
             Some(ChatAct::Handoff) => self.open_cli(),
             Some(ChatAct::InsertOutput) => self.insert_output(),
-            Some(ChatAct::ScrollUp) => self.threads.scroll_by(true, self.view_height() / 2),
-            Some(ChatAct::ScrollDown) => self.threads.scroll_by(false, self.view_height() / 2),
+            Some(ChatAct::ScrollUp) => self.agent.threads.scroll_by(true, self.view_height() / 2),
+            Some(ChatAct::ScrollDown) => self.agent.threads.scroll_by(false, self.view_height() / 2),
 
             // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
             // Up and down only move the cursor then: the history is for the plain keys (HISTORY-5).
@@ -94,7 +94,7 @@ fn chat_input_msg(app: &mut App, msg: crate::core::chat_input::Msg) {
             Out::Templates => app.pick_template(),
             Out::Copy(text) => app.pointer.copy(text),
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
-            Out::Send if app.cli.running(app.state.session.min(SESSIONS - 1)) => send_to_claude_code(app),
+            Out::Send if app.agent.cli.running(app.state.session.min(SESSIONS - 1)) => send_to_claude_code(app),
             Out::Send => {
                 remember_input(app);
                 app.send_input();

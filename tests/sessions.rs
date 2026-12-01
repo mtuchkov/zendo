@@ -17,9 +17,9 @@ fn mock() -> Command {
 fn app_with_cli(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n\n- one\n")]);
     let mut a = app(&root);
-    a.cli.command = Some(mock());
-    a.threads.entry(&session_key(0)).session = Some("s1".into());
-    a.threads.entry(&session_key(1)).session = Some("s2".into());
+    a.agent.cli.command = Some(mock());
+    a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
+    a.agent.threads.entry(&session_key(1)).session = Some("s2".into());
     a.open_panel();
     (root, a)
 }
@@ -56,25 +56,25 @@ async fn left_sessions_keep_running() {
     let (root, mut a) = app_with_cli("sessions-run");
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');
-    assert_eq!(a.cli.view, Some(0), "ctrl-o shows the Claude Code session");
+    assert_eq!(a.agent.cli.view, Some(0), "ctrl-o shows the Claude Code session");
     wait(&mut a, 10, |a| counter(a, 0) >= 2);
     assert!(a.terminal_text(0).contains("--resume s1"), "started with the session ID: {}", a.terminal_text(0));
     leave(&mut a);
-    assert_eq!(a.cli.view, None, "alt-q goes back to zendo");
+    assert_eq!(a.agent.cli.view, None, "alt-q goes back to zendo");
     chat_on(&mut a, 1);
     ctrl(&mut a, 'o');
-    assert_eq!(a.cli.view, Some(1));
+    assert_eq!(a.agent.cli.view, Some(1));
     wait(&mut a, 10, |a| counter(a, 1) >= 2);
     leave(&mut a);
     let (c0, c1) = (counter(&a, 0), counter(&a, 1));
     std::thread::sleep(Duration::from_millis(600));
     a.tick();
     assert!(counter(&a, 0) > c0 && counter(&a, 1) > c1, "both ran while the user was away");
-    assert!(a.cli.running(0) && a.cli.running(1));
-    assert_ne!(a.cli.pid(0), a.cli.pid(1), "two processes");
+    assert!(a.agent.cli.running(0) && a.agent.cli.running(1));
+    assert_ne!(a.agent.cli.pid(0), a.agent.cli.pid(1), "two processes");
     #[cfg(target_os = "linux")]
     for n in 0..2 {
-        let stat = std::fs::read_to_string(format!("/proc/{}/stat", a.cli.pid(n).unwrap())).unwrap();
+        let stat = std::fs::read_to_string(format!("/proc/{}/stat", a.agent.cli.pid(n).unwrap())).unwrap();
         let ppid: u32 = stat.rsplit(')').next().unwrap().split_whitespace().nth(1).unwrap().parse().unwrap();
         assert_eq!(ppid, std::process::id(), "zendo itself runs the process, no multiplexer");
     }
@@ -83,7 +83,7 @@ async fn left_sessions_keep_running() {
     let last = counter(&a, 0);
     let screen = draw(&mut a, 80, 24).join("\n");
     assert!(screen.contains(&format!("tick {last}")), "the view shows the screen as it is now:\n{screen}");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -99,10 +99,10 @@ async fn chat_of_an_open_session_goes_to_claude_code() {
     a.focus = Focus::Claude;
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
-    let t = &a.threads[&session_key(0)];
+    let t = &a.agent.threads[&session_key(0)];
     assert!(t.busy.is_none(), "no prompt went to the agent");
     wait(&mut a, 5, |a| a.terminal_text(0).contains("got: hello"));
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -125,7 +125,7 @@ async fn claude_code_gets_the_chips_at_their_places() {
     let got = a.terminal_text(0);
     assert!(got.contains("see ⟦Text that the user pasted:"), "{got}");
     assert!(got.contains("> two⟧ @docs/notes/2026-11-12-a.md now"), "{got}");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -142,10 +142,10 @@ async fn chat_shows_the_state_of_its_claude_code_session() {
     ctrl(&mut a, 'o');
     typ(&mut a, "w");
     leave(&mut a);
-    wait(&mut a, 5, |a| a.cli.state(0) == Some(State::Waits));
+    wait(&mut a, 5, |a| a.agent.cli.state(0) == Some(State::Waits));
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("Claude Code waits for you"), "{screen}");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -157,10 +157,10 @@ async fn a_button_has_no_dot_while_its_session_works_or_is_idle() {
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| counter(a, 0) >= 1);
     leave(&mut a);
-    assert!(matches!(a.cli.state(0), Some(State::Works | State::Idle)), "{:?}", a.cli.state(0));
+    assert!(matches!(a.agent.cli.state(0), Some(State::Works | State::Idle)), "{:?}", a.agent.cli.state(0));
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("F6") && !screen.contains("F6•") && !screen.contains("F6·"), "{screen}");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -174,11 +174,11 @@ async fn state_shows_within_a_second() {
     typ(&mut a, "w");
     leave(&mut a);
     let from = Instant::now();
-    wait(&mut a, 5, |a| a.cli.state(0) == Some(State::Waits));
+    wait(&mut a, 5, |a| a.agent.cli.state(0) == Some(State::Waits));
     assert!(from.elapsed() < Duration::from_secs(1), "took {:?}", from.elapsed());
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("F6!"), "the button of session 1 shows waits:\n{screen}");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -192,10 +192,10 @@ async fn quit_asks_while_sessions_run() {
     ctrl(&mut a, 'q');
     assert!(!a.settle_quit(), "the first quit asks");
     assert!(a.status.flash.as_ref().is_some_and(|(s, _)| s.contains("Claude Code")), "{:?}", a.status.flash);
-    assert!(a.cli.running(0), "the session runs");
+    assert!(a.agent.cli.running(0), "the session runs");
     ctrl(&mut a, 'q');
     assert!(a.settle_quit(), "the second quit quits");
-    assert!(!a.cli.running(0), "the session stopped");
+    assert!(!a.agent.cli.running(0), "the session stopped");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -210,18 +210,18 @@ fn codex_mock() -> Command {
 async fn ctrl_o_resumes_the_codex_thread() {
     let (root, mut a) = app_with_cli("sessions-codex");
     a.cfg.agent = "codex".into();
-    a.cli.command = None;
+    a.agent.cli.command = None;
     let cmd = a.handoff_cli().expect("Codex has a hand-off");
     assert_eq!((cmd.program.as_str(), cmd.args, cmd.claude), ("codex", vec!["resume".to_string()], false));
-    a.cli.command = Some(codex_mock());
+    a.agent.cli.command = Some(codex_mock());
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');
-    assert_eq!(a.cli.view, Some(0), "ctrl-o shows the session");
+    assert_eq!(a.agent.cli.view, Some(0), "ctrl-o shows the session");
     wait(&mut a, 10, |a| counter(a, 0) >= 1);
     let text = a.terminal_text(0);
     assert!(text.lines().any(|l| l.trim_end() == "mock cli: resume s1"), "the thread ID after `resume`: {text}");
     assert!(!text.contains("--settings") && !text.contains("--mcp-config"), "no options of Claude Code: {text}");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -229,7 +229,7 @@ async fn ctrl_o_resumes_the_codex_thread() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_session_without_hooks_takes_its_state_from_its_terminal() {
     let (root, mut a) = app_with_cli("sessions-no-hooks");
-    a.cli.command = Some(codex_mock());
+    a.agent.cli.command = Some(codex_mock());
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| counter(a, 0) >= 1);
@@ -238,13 +238,13 @@ async fn a_session_without_hooks_takes_its_state_from_its_terminal() {
     key(&mut a, KeyCode::Enter);
     std::thread::sleep(Duration::from_millis(300));
     a.tick();
-    assert_eq!(a.cli.state(0), Some(State::Works), "it prints, so it works");
+    assert_eq!(a.agent.cli.state(0), Some(State::Works), "it prints, so it works");
     // The line `hush`: the mock stops printing.
     typ(&mut a, "hush");
     key(&mut a, KeyCode::Enter);
     leave(&mut a);
-    wait(&mut a, 5, |a| a.cli.state(0) == Some(State::Idle));
-    a.cli.stop_all();
+    wait(&mut a, 5, |a| a.agent.cli.state(0) == Some(State::Idle));
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -256,8 +256,8 @@ async fn exit_goes_back_and_opens_the_agent_session_again() {
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| counter(a, 0) >= 1);
     typ(&mut a, "q");
-    wait(&mut a, 5, |a| a.cli.view.is_none());
-    assert!(!a.cli.running(0));
-    assert!(a.threads.get(&session_key(0)).is_none_or(|t| t.opened && t.items.is_empty()), "the thread opens again");
+    wait(&mut a, 5, |a| a.agent.cli.view.is_none());
+    assert!(!a.agent.cli.running(0));
+    assert!(a.agent.threads.get(&session_key(0)).is_none_or(|t| t.opened && t.items.is_empty()), "the thread opens again");
     let _ = std::fs::remove_dir_all(&root);
 }

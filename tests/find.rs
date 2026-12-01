@@ -97,7 +97,7 @@ async fn alt_slash_opens_find_from_every_pane() {
         }
         assert_eq!((a.overlays.has(zendo::app::overlays::Overlay::Find), a.files.find().query.text()), (true, ""), "{name}");
         assert!(!std::fs::read_to_string(root.join(A)).unwrap().contains('/'), "{name}: no `/` typed");
-        a.cli.stop_all();
+        a.agent.cli.stop_all();
     }
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -140,7 +140,7 @@ async fn the_recent_files_stay_after_a_restart() {
     let (root, mut a) = find_app("find-restart");
     open(&mut a, &root, A);
     open(&mut a, &root, B);
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     drop(a);
     let mut a = app(&root);
     open(&mut a, &root, C);

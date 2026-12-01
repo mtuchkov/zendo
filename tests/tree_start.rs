@@ -18,11 +18,11 @@ async fn the_tree_starts_in_the_structure_view() {
     key(&mut a, KeyCode::Char('v'));
     key(&mut a, KeyCode::Char('v'));
     assert_eq!(a.files.tree().view, View::Text);
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     drop(a);
     let mut a = app(&root);
     assert_eq!(a.files.tree().view, View::Structure, "the next start shows the structure view again");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -34,10 +34,10 @@ async fn without_main_materials_the_tree_starts_in_the_docs_view() {
     a.toggle_tree();
     key(&mut a, KeyCode::Char('v'));
     assert_ne!(a.files.tree().view, View::Docs);
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     drop(a);
     let mut a = app(&root);
     assert_eq!(a.files.tree().view, View::Docs, "no structure: the docs view");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

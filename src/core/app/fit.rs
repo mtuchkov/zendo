@@ -112,8 +112,8 @@ fn fit_screen(app: &mut App) {
     let (rows, cols) = lay.terminal_size();
     let pane = lay.pane(Focus::Claude).map(|area| crate::ui::chat_places(app, area).terminal);
     if app.sized {
-        app.cli.resize(rows, cols);
-        pane.into_iter().for_each(|terminal| app.cli.resize_pane(terminal.height, terminal.width));
+        app.agent.cli.resize(rows, cols);
+        pane.into_iter().for_each(|terminal| app.agent.cli.resize_pane(terminal.height, terminal.width));
     }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
     if let Some(area) = lay.note_area().filter(|_| app.sized && app.writer.mode() != Mode::Write) {
@@ -142,8 +142,8 @@ fn fit_panes(app: &mut App, lay: &crate::ui::ScreenLayout) {
     if let Some(body) = chat.and_then(|places| places.rows.map(|rows| rows.body)) {
         let (w, hold) = (usize::from(body.width), crate::ui::transcript_holds(app));
         let live = crate::ui::transcript_live(app, app.theme(), w, app.now);
-        let (rows, _) = app.threads.view_rows(&app.key(), w, hold, live);
-        app.threads.fit(rows.lines.len(), usize::from(body.height), hold);
+        let (rows, _) = app.agent.threads.view_rows(&app.key(), w, hold, live);
+        app.agent.threads.fit(rows.lines.len(), usize::from(body.height), hold);
     }
 }
 

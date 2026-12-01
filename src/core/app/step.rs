@@ -50,8 +50,8 @@ impl App {
         self.ask_folders();
         self.ask_delta_head();
         self.out.append(&mut self.files.asks);
-        self.out.append(&mut self.link.take_out());
-        self.out.append(&mut self.cli.take_out());
+        self.out.append(&mut self.agent.link.take_out());
+        self.out.append(&mut self.agent.cli.take_out());
         self.out.extend(self.music.take_asks().into_iter().map(Cmd::Music));
         self.board_msg(crate::core::board_link::Msg::Send);
         std::mem::take(&mut self.out)
@@ -142,10 +142,10 @@ fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
             app.background_msg(crate::core::background::Msg::Refused { pgid, label });
         }
         Msg::Terms(news) => {
-            app.cli.news(*news);
+            app.agent.cli.news(*news);
             app.cli_tick();
         }
-        Msg::Screens(snaps) => app.cli.screens(snaps),
+        Msg::Screens(snaps) => app.agent.cli.screens(snaps),
         Msg::TermFailed { n, error } => app.term_failed(n, &error),
         Msg::ApiFound { names, hints } => app.api_found(names, hints),
         Msg::ApiChecked(api) => app.link_msg(crate::app::LinkMsg::Api(api)),

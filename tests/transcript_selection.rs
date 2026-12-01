@@ -33,10 +33,10 @@ fn at(screen: &[String], text: &str) -> (u16, u16) {
 fn chat_with_rows(name: &str, n: usize) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/n.md", "# N\n")]);
     let mut a = app(&root);
-    a.threads.show();
+    a.agent.threads.show();
     a.focus = Focus::Claude;
     let k = a.key();
-    a.threads.entry(&k).items.extend((0..n).map(|i| Item::Info(format!("row {i}"))));
+    a.agent.threads.entry(&k).items.extend((0..n).map(|i| Item::Info(format!("row {i}"))));
     (root, a)
 }
 
@@ -89,19 +89,19 @@ async fn new_output_waits_below_a_selection() {
     mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 3, y + 2);
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 3, y + 2);
     let before = shown(&draw(&mut a, 140, 30), b);
-    let selected = a.threads.transcript().text();
+    let selected = a.agent.threads.transcript().text();
     assert!(selected.starts_with("row 35") && selected.ends_with("row"), "{selected}");
-    let frozen = a.threads.transcript().rows().len();
+    let frozen = a.agent.threads.transcript().rows().len();
     let k = a.key();
-    until(&mut a, |a| a.threads.get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
+    until(&mut a, |a| a.agent.threads.get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
     let after = shown(&draw(&mut a, 140, 30), b);
     let last = after.len() - 1;
     assert_eq!(after[..last], before[..last], "the rows in view stay");
     assert!(after[last].contains('↓') && after[last].contains("new row") && after[last].ends_with("· End"), "{}", after[last]);
-    assert_eq!(a.threads.transcript().text(), selected, "the selection stays on its text");
+    assert_eq!(a.agent.threads.transcript().text(), selected, "the selection stays on its text");
     key(&mut a, KeyCode::End);
     draw(&mut a, 140, 30);
-    let tr = a.threads.transcript();
+    let tr = a.agent.threads.transcript();
     let end = tr.rows().iter().rposition(|r| !r.trim().is_empty()).expect("rows with text");
     assert!(tr.rows().len() > frozen, "the new rows are in the transcript");
     assert_eq!(tr.cursor(), (end, 0), "the cursor is on the last row with text");

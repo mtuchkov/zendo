@@ -57,9 +57,9 @@ impl App {
         // The float is an editor in write mode over the panes (ACTIVE-2).
         if self.writer.float().is_some() {
             Pane::Write
-        } else if self.threads.shown() && self.focus == Focus::Claude && self.threads.transcript().on() {
+        } else if self.agent.threads.shown() && self.focus == Focus::Claude && self.agent.threads.transcript().on() {
             Pane::Transcript
-        } else if self.threads.shown() && self.focus == Focus::Claude {
+        } else if self.agent.threads.shown() && self.focus == Focus::Claude {
             Pane::Chat
         } else if self.work.delta_open() && self.focus == Focus::Delta {
             Pane::Delta
@@ -173,8 +173,8 @@ fn key_screen(app: &mut App, k: KeyEvent) {
         app.global_key(act, Pane::Global);
         return;
     }
-    match (app.cli.view, app.pane_terminal()) {
-        _ if app.hold.is_some() => return super::hold::key_hold(app, k),
+    match (app.agent.cli.view, app.pane_terminal()) {
+        _ if app.agent.hold.is_some() => return super::hold::key_hold(app, k),
         (Some(n), _) => return app.key_cli(n, k),
         (None, Some(n)) => return app.key_pane_terminal(n, k),
         (None, None) => {}
@@ -242,10 +242,10 @@ fn global_of(app: &App, k: &KeyEvent) -> Option<GlobalAct> {
 fn slash_types(app: &App, k: &KeyEvent) -> bool {
     use crate::keys::Pane;
     let slash = crate::keys::typed(k) == Some('/') && !k.modifiers.contains(KeyModifiers::ALT);
-    let field = app.files.prompt().is_some() || app.files.worktree.confirm.is_some() || app.writer.float().is_some() || app.hold.is_some();
+    let field = app.files.prompt().is_some() || app.files.worktree.confirm.is_some() || app.writer.float().is_some() || app.agent.hold.is_some();
     let pane = app.key_pane();
     let typing = matches!(pane, Pane::Write | Pane::Chat) || app.files.filtering() && pane == Pane::Tree;
-    slash && (field || typing || app.music.asking || app.cli.view.is_some() || app.pane_terminal().is_some())
+    slash && (field || typing || app.music.asking || app.agent.cli.view.is_some() || app.pane_terminal().is_some())
 }
 
 fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {

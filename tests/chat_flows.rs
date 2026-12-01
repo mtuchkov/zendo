@@ -16,7 +16,7 @@ fn files() -> Vec<(&'static str, &'static str)> {
 
 /// The text of the agent after the last question.
 fn last_answer(a: &App) -> String {
-    let items = &a.threads[CHAT_KEY].items;
+    let items = &a.agent.threads[CHAT_KEY].items;
     let from = items.iter().rposition(|i| matches!(i, Item::User(_))).unwrap_or(0);
     items[from..].iter().filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect()
 }
@@ -26,7 +26,7 @@ async fn ask(a: &mut App, q: &str) -> String {
     a.focus = Focus::Claude;
     typ(a, q);
     key(a, KeyCode::Enter);
-    until(a, |a| a.threads.get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
+    until(a, |a| a.agent.threads.get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
     last_answer(a)
 }
 
@@ -46,9 +46,9 @@ async fn one_thread_for_every_file_and_the_file_goes_once() {
     a.open_panel();
     let other = ask(&mut a, "and this one").await;
     assert!(other.contains("2026-11-12-b.md"), "the other file goes with its first question: {other}");
-    let users = a.threads[CHAT_KEY].items.iter().filter(|i| matches!(i, Item::User(_))).count();
+    let users = a.agent.threads[CHAT_KEY].items.iter().filter(|i| matches!(i, Item::User(_))).count();
     assert_eq!(users, 3, "one thread has all the questions");
-    assert_eq!(a.threads.keys().filter(|k| !k.starts_with("(recap)")).count(), 1, "{:?}", a.threads.keys().collect::<Vec<_>>());
+    assert_eq!(a.agent.threads.keys().filter(|k| !k.starts_with("(recap)")).count(), 1, "{:?}", a.agent.threads.keys().collect::<Vec<_>>());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -113,7 +113,7 @@ async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
     assert!(!a.composer().slash().open);
     typ(&mut a, "the risks");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.threads[CHAT_KEY].busy.is_none() && last_answer(a).contains("ran the command")).await;
+    until(&mut a, |a| a.agent.threads[CHAT_KEY].busy.is_none() && last_answer(a).contains("ran the command")).await;
     assert_eq!(last_answer(&a), "ran the command: /review the risks", "no context before the command");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -129,7 +129,7 @@ async fn the_chat_shows_the_last_session_when_it_opens() {
     drop(a);
     let mut b = app(&root);
     b.open_panel();
-    until(&mut b, |b| b.threads.get(CHAT_KEY).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Agent(s) if s.contains("replayed"))))).await;
+    until(&mut b, |b| b.agent.threads.get(CHAT_KEY).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Agent(s) if s.contains("replayed"))))).await;
     let screen = draw(&mut b, 160, 30);
     let row = |s: &str| screen.iter().position(|r| r.contains(s)).unwrap_or_else(|| panic!("{s}: {screen:#?}"));
     assert!(row("(earlier question)") < row("(earlier answer"), "the question comes before its answer: {screen:#?}");
@@ -147,19 +147,19 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     ask(&mut a, "what is in it").await;
     draw(&mut a, 160, 30);
     key(&mut a, KeyCode::Tab);
-    assert!(a.threads.transcript().on() && a.focus == Focus::Claude, "tab: the transcript");
+    assert!(a.agent.threads.transcript().on() && a.focus == Focus::Claude, "tab: the transcript");
     let bar = draw(&mut a, 160, 30).into_iter().rev().find(|r| r.contains("TRANSCRIPT")).unwrap_or_default();
     assert!(bar.contains("y copy") && bar.contains("a to chat"), "{bar}");
-    while !a.threads.transcript().rows()[a.threads.transcript().cursor().0].trim_start().starts_with("› what is in it") {
+    while !a.agent.threads.transcript().rows()[a.agent.threads.transcript().cursor().0].trim_start().starts_with("› what is in it") {
         key(&mut a, KeyCode::Char('k'));
     }
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(a.clip(), Some("what is in it"), "no selection: the message");
     a.take_clip();
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
-    let row = a.threads.transcript().rows()[a.threads.transcript().cursor().0].clone();
-    let at = a.threads.transcript().cursor().0;
-    a.threads.transcript_mut().place(at, row[..row.find("what").unwrap()].chars().count());
+    let row = a.agent.threads.transcript().rows()[a.agent.threads.transcript().cursor().0].clone();
+    let at = a.agent.threads.transcript().cursor().0;
+    a.agent.threads.transcript_mut().place(at, row[..row.find("what").unwrap()].chars().count());
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     key(&mut a, KeyCode::Char('h'));
     key(&mut a, KeyCode::Char('h'));
@@ -172,7 +172,7 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     let at = (0..30u16).flat_map(|y| (0..160u16).map(move |x| (x, y))).find(|p| buf[*p].symbol() == "↩").expect("the chip on the screen");
     assert_eq!(buf[at].bg, a.theme().add, "a chip of the chat has its own color");
     key(&mut a, KeyCode::Esc);
-    assert!(!a.threads.transcript().on(), "esc: back to the input");
+    assert!(!a.agent.threads.transcript().on(), "esc: back to the input");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -189,8 +189,8 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
     a.on_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::ALT));
     assert_eq!(a.composer().input().text(), "⟦write here :3⟧ ");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.threads.get(CHAT_KEY).is_some_and(|t| !t.items.is_empty())).await;
-    let asked = a.threads[CHAT_KEY].items.iter().find_map(|i| if let Item::User(s) = i { Some(s.clone()) } else { None }).unwrap();
+    until(&mut a, |a| a.agent.threads.get(CHAT_KEY).is_some_and(|t| !t.items.is_empty())).await;
+    let asked = a.agent.threads[CHAT_KEY].items.iter().find_map(|i| if let Item::User(s) = i { Some(s.clone()) } else { None }).unwrap();
     // The transcript keeps the label of the chip and its text (CLAUDE-62).
     assert!(asked.starts_with("⟦write here :3\u{2063}") && asked.ends_with(&format!("⟧ {}", zendo::app::SAY_HERE)), "{asked}");
     let _ = std::fs::remove_dir_all(&root);
@@ -203,13 +203,13 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
 async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
     let root = repo("chat-sessions", &files());
     let mut a = app(&root);
-    a.cli.shell = Some("/bin/sh".into());
+    a.agent.cli.shell = Some("/bin/sh".into());
     a.open_file(root.join(A));
     a.open_panel();
     ask(&mut a, "first session").await;
     key(&mut a, KeyCode::F(8));
     assert_eq!((a.state.session, a.key()), (2, "(chat 3)".to_string()));
-    assert!(a.threads.shown() && a.threads.get("(chat 3)").is_none_or(|t| !t.items.iter().any(|i| matches!(i, Item::User(_)))), "its own thread");
+    assert!(a.agent.threads.shown() && a.agent.threads.get("(chat 3)").is_none_or(|t| !t.items.iter().any(|i| matches!(i, Item::User(_)))), "its own thread");
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
@@ -220,10 +220,10 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
     assert_eq!(buf[find("F7")].bg, a.theme().acc2, "the others in the second accent");
     for want in [(3, None), (4, None), (4, Some(zendo::session::shell(0))), (0, None)] {
         a.on_key(KeyEvent::new(KeyCode::Char(']'), KeyModifiers::ALT));
-        assert_eq!((a.state.session, a.cli.pane), want);
+        assert_eq!((a.state.session, a.agent.cli.pane), want);
     }
-    a.cli.stop_all();
-    assert!(a.threads[CHAT_KEY].items.iter().any(|i| matches!(i, Item::User(s) if s == "first session")), "the first thread is still there");
+    a.agent.cli.stop_all();
+    assert!(a.agent.threads[CHAT_KEY].items.iter().any(|i| matches!(i, Item::User(s) if s == "first session")), "the first thread is still there");
     assert_eq!(app(&root).state.session, 0, "kept for the repository");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -250,11 +250,11 @@ async fn edit_is_applied_without_a_question() {
     a.focus = Focus::Claude;
     typ(&mut a, "what is missing");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.threads.get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
+    until(&mut a, |a| a.agent.threads.get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
     let text = std::fs::read_to_string(root.join(A)).unwrap();
     assert!(text.contains("- WHEN the mock agent"), "the edit is in the file: {text}");
     draw(&mut a, 160, 50);
-    let chat = a.threads.transcript().rows().join("\n");
+    let chat = a.agent.threads.transcript().rows().join("\n");
     assert!(!chat.contains("WHEN the mock agent") && !chat.contains("discard"), "no diff and no question in the chat:\n{chat}");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -262,7 +262,7 @@ async fn edit_is_applied_without_a_question() {
 /// Where the keys go: the chat input, its transcript, or another pane.
 fn place(a: &App) -> &'static str {
     match a.focus {
-        Focus::Claude if a.threads.transcript().on() => "transcript",
+        Focus::Claude if a.agent.threads.transcript().on() => "transcript",
         Focus::Claude => "chat",
         Focus::Note => "note",
         Focus::Delta => "delta",
@@ -314,14 +314,14 @@ async fn a_session_id_is_kept_only_after_the_first_question() {
     let root = repo("chat-keep-after-question", &files());
     let mut a = app(&root);
     a.open_panel();
-    until(&mut a, |a| a.threads.get(&a.key()).is_some_and(|t| t.session.is_some())).await;
+    until(&mut a, |a| a.agent.threads.get(&a.key()).is_some_and(|t| t.session.is_some())).await;
     assert_eq!(kept(&a), None, "an opened session without a question is not kept");
     let k = a.key();
     a.focus = Focus::Claude;
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.threads.get(&a.key()).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
-    assert_eq!(kept(&a), a.threads[&k].session.clone(), "the first question keeps the session ID");
+    until(&mut a, |a| a.agent.threads.get(&a.key()).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
+    assert_eq!(kept(&a), a.agent.threads[&k].session.clone(), "the first question keeps the session ID");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -355,7 +355,7 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
     let mut a = app(&root);
     a.open_panel();
     a.focus = Focus::Claude;
-    until(&mut a, |a| a.link.images()).await;
+    until(&mut a, |a| a.agent.link.images()).await;
     let png = root.join("docs/paste.png");
     std::fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
     a.attach_pasted_image(png.clone());
@@ -364,11 +364,11 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
     until(&mut a, |a| a.composer().input().text().contains("red button")).await;
     assert_eq!(a.composer().input().text(), "⟦Image: red button⟧ what is it");
     assert_eq!(a.composer().chips().iter().map(|c| c.label.as_str()).collect::<Vec<_>>(), ["⟦Image: red button⟧"]);
-    assert!(a.threads.values().all(|t| t.items.is_empty()), "no message in a thread");
-    let name = a.link.name().unwrap_or_default().to_string();
+    assert!(a.agent.threads.values().all(|t| t.items.is_empty()), "no message in a thread");
+    let name = a.agent.link.name().unwrap_or_default().to_string();
     a.link_msg(zendo::app::LinkMsg::Ready { name, images: false });
     a.attach_pasted_image(png);
-    assert!(a.link.image_names().idle(), "no question without images");
+    assert!(a.agent.link.image_names().idle(), "no question without images");
     assert!(a.composer().input().text().ends_with("⟦Image #1⟧ "), "{}", a.composer().input().text());
     let _ = std::fs::remove_dir_all(&root);
 }

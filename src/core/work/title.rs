@@ -16,9 +16,9 @@ impl App {
     /// asked, or the question that it took had no float any more.
     pub(crate) fn titles_msg(&mut self, msg: TitlesMsg) -> bool {
         let mut asked = false;
-        for out in self.titles.update(msg) {
+        for out in self.agent.titles.update(msg) {
             match out {
-                TitlesOut::Waits if self.link.api().is_none() => self.ensure_agent(),
+                TitlesOut::Waits if self.agent.link.api().is_none() => self.ensure_agent(),
                 TitlesOut::Waits => {}
                 TitlesOut::AskFloat(job) => asked |= ask_for_float(self, job),
                 TitlesOut::Ask { job, path } => asked |= ask_for_file(self, job, &path),
@@ -34,7 +34,7 @@ impl App {
 
 /// The float waits for a title, or a closed float does: the agent has to run.
 pub(super) fn wants_title(app: &App) -> bool {
-    app.titles.waits() || app.writer.float().is_some_and(|fl| app.titles.live(fl.opened, &app.writer.editor().text()))
+    app.agent.titles.waits() || app.writer.float().is_some_and(|fl| app.agent.titles.live(fl.opened, &app.writer.editor().text()))
 }
 
 /// Ask the name model for the title of the float, or of a closed float. True when it asked.
@@ -75,13 +75,13 @@ fn ask_for_file(app: &mut App, job: TitleJob, path: &Path) -> bool {
 /// name model (FLOAT-18, NAMES-15, NAMES-16).
 fn send_title(app: &mut App, job: TitleJob, rel: String, text: String) -> bool {
     let prompt = crate::core::meta::prompt("TITLE: <the title>\n", &app.now.local.format("%Y-%m-%d").to_string(), &rel, &text);
-    if app.link.api().is_some() {
+    if app.agent.link.api().is_some() {
         app.link_msg(crate::app::LinkMsg::AskApi { question: Question::Title { opened: job.opened, old: job.old }, prompt, image: None });
         return true;
     }
     let key = format!("{RECAP_PREFIX}{TITLE_KEY}");
     app.work.start(RecapJob { rel, hash: state::hash(&text), text, title: Some(job), ..RecapJob::default() });
-    if let Some(model) = app.link.name_model() {
+    if let Some(model) = app.agent.link.name_model() {
         app.link_msg(crate::app::LinkMsg::Send(Cmd::Model { key: key.clone(), model }));
     }
     app.link_msg(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] }));
@@ -90,7 +90,7 @@ fn send_title(app: &mut App, job: TitleJob, rel: String, text: String) -> bool {
 
 /// A question for the title of the float that opened at `opened` runs.
 fn title_runs(app: &App, opened: DateTime<Local>) -> bool {
-    let in_api = app.link.api_asks().iter().any(|q| matches!(q, Question::Title { opened: o, .. } if *o == opened));
+    let in_api = app.agent.link.api_asks().iter().any(|q| matches!(q, Question::Title { opened: o, .. } if *o == opened));
     in_api || app.work.job().and_then(|j| j.title.as_ref()).is_some_and(|j| j.opened == opened)
 }
 

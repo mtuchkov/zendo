@@ -49,7 +49,7 @@ impl App {
         if in_chat && (pane == Pane::Transcript) == from_transcript {
             return show_transcript(self, pane == Pane::Chat);
         }
-        self.threads.transcript_mut().focus(false);
+        self.agent.threads.transcript_mut().focus(false);
         self.next_pane();
         if self.focus != Focus::Claude {
             return;
@@ -64,5 +64,5 @@ impl App {
 }
 
 fn show_transcript(app: &mut App, on: bool) {
-    app.threads.transcript_mut().focus(on);
+    app.agent.threads.transcript_mut().focus(on);
 }

@@ -3,7 +3,7 @@ use super::*;
 
 impl App {
     pub fn ensure_agent(&mut self) {
-        if self.link.running() || self.cfg.offline {
+        if self.agent.link.running() || self.cfg.offline {
             return;
         }
         let log = state::dir(&self.cfg.root).join("agent.log");
@@ -18,13 +18,13 @@ impl App {
         self.ensure_agent();
         if self.writer.mode() != Mode::Write { self.writer.set_mode(Mode::Read) }
         if self.writer.float().is_none() { self.picker_msg(crate::core::picker::Msg::Close) } // the chat takes the screen (PANES-15)
-        self.threads.show();
+        self.agent.threads.show();
         // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
         if self.writer.float().is_none() {
             self.focus = Focus::Claude;
-            self.threads.transcript_mut().focus(false);
+            self.agent.threads.transcript_mut().focus(false);
         }
-        self.threads.to_end();
+        self.agent.threads.to_end();
         self.open_session();
     }
 
@@ -98,8 +98,8 @@ impl App {
             attach.push(Attachment::File(p.clone()));
         }
         let sent = file.as_ref().map(|p| self.rel(p));
-        let out = Outgoing { question: shown, text, attach, sent, command, n: self.threads.number(), fresh: is_new };
-        self.threads.to_end();
+        let out = Outgoing { question: shown, text, attach, sent, command, n: self.agent.threads.number(), fresh: is_new };
+        self.agent.threads.to_end();
         self.transcript_msg(crate::core::transcript::Msg::Ask { key, out });
     }
 
@@ -148,7 +148,7 @@ impl App {
 
     /// A paste, before the commit of the changes of the editors (`undo.rs`).
     pub(super) fn paste_in(&mut self, s: String) {
-        if self.hold.is_some() {
+        if self.agent.hold.is_some() {
             return;
         }
         self.tab_run.end();
@@ -160,9 +160,9 @@ impl App {
             Panel::Overlay(_) => return,
             Panel::Pane(_) => false,
         };
-        if let Some(n) = self.cli.view.or_else(|| self.pane_terminal()).filter(|_| !float) {
+        if let Some(n) = self.agent.cli.view.or_else(|| self.pane_terminal()).filter(|_| !float) {
             self.paste_cli(n, &s);
-        } else if !float && self.threads.shown() && self.focus == Focus::Claude {
+        } else if !float && self.agent.threads.shown() && self.focus == Focus::Claude {
             self.paste_into_chat(s);
         } else if self.writer.mode() == Mode::Write {
             self.writer.editor_mut().type_str(&s);
@@ -172,9 +172,9 @@ impl App {
 
     /// `c` and `[ chat ]`: open the chat, or close it when it is open.
     pub fn toggle_chat(&mut self) {
-        if self.threads.shown() {
-            self.threads.hide();
-            self.threads.unpin();
+        if self.agent.threads.shown() {
+            self.agent.threads.hide();
+            self.agent.threads.unpin();
             if self.focus == Focus::Claude {
                 self.focus = Focus::Note;
             }
@@ -187,7 +187,7 @@ impl App {
     pub(crate) fn send_input(&mut self) {
         let absent = self.files.absent().clone();
         let q = self.composer_mut().take_question(&absent);
-        if !self.link.images() && self.composer().sends_image() {
+        if !self.agent.link.images() && self.composer().sends_image() {
             self.flash(format!("{} takes no images here: they go as file links", self.agent_label()));
         }
         let scope = self.scope();
@@ -197,9 +197,9 @@ impl App {
 
     /// The chat inputs of the sessions go to the state with the rest of it (CLAUDE-45).
     pub(crate) fn save_drafts(&mut self) {
-        self.state.drafts = self.chat.drafts();
+        self.state.drafts = self.agent.chat.drafts();
         self.save_state();
-        self.chat.mark_saved();
+        self.agent.chat.mark_saved();
     }
 }
 
@@ -209,7 +209,7 @@ impl App {
 /// the queue goes to the thread as the questions before it leave it (HISTORY-10).
 fn prompt_text(app: &mut App, question: &str, scope: &str, key: &str, fresh: bool, doc: Option<PathBuf>) -> (String, Option<PathBuf>) {
     let mut text = String::new();
-    if fresh || !app.threads.get(key).is_some_and(Thread::primed_for_next) {
+    if fresh || !app.agent.threads.get(key).is_some_and(Thread::primed_for_next) {
         text.push_str(app.files.prompt_text());
         text.push_str("\n\n");
     }
@@ -246,7 +246,7 @@ fn prompt_text(app: &mut App, question: &str, scope: &str, key: &str, fresh: boo
 /// the last questions, and its path. The file to attach, when it has to go.
 fn file_lines(app: &App, p: &Path, key: &str, fresh: bool, text: &mut String) -> Option<PathBuf> {
     let rel = app.rel(p);
-    let goes = fresh || !app.threads.get(key).is_some_and(|t| t.sent_lately_for_next(&rel));
+    let goes = fresh || !app.agent.threads.get(key).is_some_and(|t| t.sent_lately_for_next(&rel));
     if goes {
         text.push_str(&rules_for(app, p));
     }

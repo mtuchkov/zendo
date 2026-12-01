@@ -44,7 +44,7 @@ impl App {
 }
 
 fn agent_idle(app: &App) -> bool {
-    agent_free(app) && app.threads.values().all(|t| t.busy.is_none())
+    agent_free(app) && app.agent.threads.values().all(|t| t.busy.is_none())
 }
 
 /// The files for an automatic recap, the last one worked on first: worked on in the last
@@ -82,8 +82,8 @@ pub(crate) fn recap_at(app: &App) -> Option<Instant> {
 pub(crate) fn recap_tick(app: &mut App) {
     // A title does not wait for the user: the agent starts for it, where no API answers
     // (FLOAT-18, FLOAT-19, NAMES-16).
-    let no_api = app.link.api().is_none() && !app.link.api_pending();
-    if title::wants_title(app) && no_api && app.link.down().is_none() {
+    let no_api = app.agent.link.api().is_none() && !app.agent.link.api_pending();
+    if title::wants_title(app) && no_api && app.agent.link.down().is_none() {
         app.ensure_agent();
     }
     if !agent_free(app) {
@@ -102,7 +102,7 @@ pub(crate) fn recap_tick(app: &mut App) {
 /// The input of a recap came: the recap starts, when the agent still has time for it.
 pub(crate) fn recap_input(app: &mut App, auto: bool, input: Option<RecapInput>) {
     // The input that comes ends the read: the agent is free when it runs and has no job.
-    let free = app.link.running() && app.link.ready() && app.work.job().is_none();
+    let free = app.agent.link.running() && app.agent.link.ready() && app.work.job().is_none();
     app.recaps_msg(RecapsMsg::Read { auto, input, free, now: app.now.instant });
 }
 
@@ -157,5 +157,5 @@ fn recap_prompt(path: &std::path::Path, input: &RecapInput) -> String {
 
 /// The agent runs and has no job in the background.
 fn agent_free(app: &App) -> bool {
-    app.link.running() && app.link.ready() && app.work.free()
+    app.agent.link.running() && app.agent.link.ready() && app.work.free()
 }

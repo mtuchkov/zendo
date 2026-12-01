@@ -70,7 +70,7 @@ async fn the_top_line_names_the_branch_of_the_session() {
     // The next look at the disk tells the new branch; zendo looks once a second.
     a.look();
     assert!(names(&mut a, "trunk"), "a new branch shows without a restart\n{}", top(&mut a));
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -90,7 +90,7 @@ async fn the_top_line_names_the_branch_of_the_document() {
     a.open_file(root.join("a.md"));
     a.focus = Focus::Note;
     assert!(names(&mut a, "agent"), "the version of session 1 is in its worktree\n{}", top(&mut a));
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&notes);
 }
@@ -117,7 +117,7 @@ async fn the_top_line_names_the_branch_of_the_view() {
     assert!(names(&mut a, "main") && !names(&mut a, "agent"), "the text view: the main checkout\n{}", top(&mut a));
     tree_in(&mut a, View::Worktree);
     assert!(names(&mut a, "agent") && !names(&mut a, "main"), "the worktree view: the worktree\n{}", top(&mut a));
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -132,7 +132,7 @@ async fn a_worktree_view_without_a_worktree_names_no_branch() {
     a.focus = Focus::Tree;
     assert!(a.files.tree().view.is_worktree(), "the view stays");
     assert!(!names(&mut a, "main") && !names(&mut a, "agent"), "no branch\n{}", top(&mut a));
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -151,7 +151,7 @@ async fn holding_m_and_u_names_their_branch() {
     a.files.peek_mut().on = None;
     key(&mut a, KeyCode::Char('u'));
     assert!(names(&mut a, "trunk") && !names(&mut a, "agent"), "u: the main checkout\n{}", top(&mut a));
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -168,7 +168,7 @@ async fn the_float_names_the_branch_of_the_document() {
     let screen = draw(&mut a, 120, 40);
     let line = screen.iter().find(|l| l.contains("close ]")).unwrap_or_else(|| panic!("no float:\n{}", screen.join("\n")));
     assert!(line.contains("agent"), "a new note goes to the checkout of the session (FILES-49)\n{line}");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&notes);
 }
@@ -185,6 +185,6 @@ async fn the_branch_stands_left_of_the_path() {
     let line = top(&mut a);
     assert!(line.trim_start().starts_with("agent · a.md"), "{line}");
     assert!(line.trim_end().ends_with("[sound]"), "{line}");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

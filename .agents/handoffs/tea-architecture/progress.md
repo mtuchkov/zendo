@@ -1088,3 +1088,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   after `files.asks`: a prompt must not go before the write of a note that the step saves (the
   order of the runtime); S12 replaces this queue. Test of the link: the API error shows once
   (NAMES-19).
+- 2026-12-02 S10 the agent parent, step 1: `src/core/agent.rs` `Agent { link, threads, cli, chat,
+  board, hold, names, titles }` is the field `App.agent`; every access is `app.agent.<child>`
+  (mechanical, also in the tests). Next: `Agent::update` wraps the messages of the children
+  (COMP-5) and keeps the links between them (transcript → board, images → chat input) out of the
+  root (COMP-7, COMP-8); the `<child>_msg` methods of the app shrink to the outs that need the
+  root.

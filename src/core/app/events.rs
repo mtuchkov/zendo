@@ -13,7 +13,7 @@ impl App {
         if event_key(&e).as_deref().is_some_and(|k| k.starts_with(RECAP_PREFIX)) {
             return on_recap_event(self, e);
         }
-        if event_key(&e).is_some_and(|k| self.threads.get(&k).is_some_and(|t| t.dropped)) {
+        if event_key(&e).is_some_and(|k| self.agent.threads.get(&k).is_some_and(|t| t.dropped)) {
             return on_dropped(self, e);
         }
         if event_key(&e).as_deref().is_some_and(|k| k.starts_with(crate::core::images::IMAGE_PREFIX)) {
@@ -48,7 +48,7 @@ impl App {
             }
             Event::Error { key, text } => TMsg::Item { key: key.unwrap_or_else(|| self.key()), item: Item::Error(error_text(text)), now },
             Event::Exited { text } => return on_exited(self, text),
-            Event::Commands { list } => return self.chat.set_commands(list),
+            Event::Commands { list } => return self.agent.chat.set_commands(list),
         };
         self.transcript_msg(msg);
     }
@@ -56,14 +56,14 @@ impl App {
     /// A message of the transcript: the parent keeps the session, reloads the files that the
     /// agent changed, and ends the turn (COMP-3).
     pub fn transcript_msg(&mut self, msg: TMsg) {
-        for out in crate::core::transcript::update(&mut self.threads, msg) {
+        for out in crate::core::transcript::update(&mut self.agent.threads, msg) {
             match out {
                 TOut::KeepSession(key) => keep_session(self, &key),
                 TOut::Dispatch { key, out } => self.dispatch(key, out),
                 TOut::Queued { key, parts } => {
                     // The input of the session of the thread, also while another one is active (CLAUDE-47).
                     let n = (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(self.state.session);
-                    self.chat.composer_mut(n).put_back(&parts.join("\n"));
+                    self.agent.chat.composer_mut(n).put_back(&parts.join("\n"));
                 }
                 TOut::Open(key) => {
                     let known = self.state.session(&self.cfg.threads_key(), &key);
@@ -96,7 +96,7 @@ impl App {
 
 /// Keep the session ID of the thread `key` in the repository (CLAUDE-5).
 pub(crate) fn keep_session(app: &mut App, key: &str) {
-    let Some(id) = app.threads.get(key).and_then(|t| t.session.clone()) else { return };
+    let Some(id) = app.agent.threads.get(key).and_then(|t| t.session.clone()) else { return };
     if app.state.session(&app.cfg.threads_key(), key).as_ref() != Some(&id) {
         app.state.set_session(&app.cfg.threads_key(), key, id);
         app.save_state();

@@ -13,7 +13,7 @@ use zendo::session::shell;
 fn app_with_shell(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")]);
     let mut a = app(&root);
-    a.cli.shell = Some("/bin/sh".into());
+    a.agent.cli.shell = Some("/bin/sh".into());
     a.open_panel();
     (root, a)
 }
@@ -21,14 +21,14 @@ fn app_with_shell(name: &str) -> (std::path::PathBuf, App) {
 /// An answer of the agent with one ` ```sh ` block, and the cursor of the transcript in that block.
 /// `End` takes the answer into a transcript that already has the keys (PANES-51, PANES-54).
 fn answer(a: &mut App, command: &str) {
-    a.threads.entry(&session_key(0)).items.push(Item::Agent(format!("Run this:\n\n```sh\n{command}\n```\n")));
+    a.agent.threads.entry(&session_key(0)).items.push(Item::Agent(format!("Run this:\n\n```sh\n{command}\n```\n")));
     a.focus = Focus::Claude;
-    a.threads.transcript_mut().focus(true);
+    a.agent.threads.transcript_mut().focus(true);
     draw(a, 120, 40);
     key(a, KeyCode::End);
     draw(a, 120, 40);
-    let row = a.threads.transcript().blocks().last().expect("a shell block").0 + 1;
-    a.threads.transcript_mut().place(row, 0);
+    let row = a.agent.threads.transcript().blocks().last().expect("a shell block").0 + 1;
+    a.agent.threads.transcript_mut().place(row, 0);
 }
 
 fn f5(a: &mut App, alt: bool) {
@@ -48,7 +48,7 @@ fn alt_q(a: &mut App) {
 
 /// The size of the screen of the shell of slot `n`, as `stty size` gives it: `rows cols`.
 fn stty_size(a: &mut App, n: usize) -> String {
-    a.cli.write(n, b"echo size=$(stty size)=\r");
+    a.agent.cli.write(n, b"echo size=$(stty size)=\r");
     let tag = |a: &App| a.terminal_text(n).rsplit("size=").next().and_then(|t| t.split_once('=')).map(|(v, _)| v.to_string());
     wait(a, 10, |a| a.terminal_text(n).matches("size=").count() >= 2 && tag(a).is_some_and(|v| !v.contains('$')));
     tag(a).unwrap()
@@ -65,7 +65,7 @@ fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
 }
 
 fn done(root: &std::path::Path, a: &mut App) {
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -76,13 +76,13 @@ async fn f5_puts_the_block_into_the_shell_and_does_not_run_it() {
     let (root, mut a) = app_with_shell("term-f5");
     answer(&mut a, "touch ran");
     f5(&mut a, false);
-    assert_eq!(a.cli.pane, Some(shell(0)), "the F5 terminal shows in the chat pane");
+    assert_eq!(a.agent.cli.pane, Some(shell(0)), "the F5 terminal shows in the chat pane");
     wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains("touch ran"));
     std::thread::sleep(Duration::from_millis(300));
     assert!(!root.join("ran").exists(), "F5 does not run the command");
     #[cfg(target_os = "linux")]
     {
-        let stat = std::fs::read_to_string(format!("/proc/{}/stat", a.cli.pid(shell(0)).unwrap())).unwrap();
+        let stat = std::fs::read_to_string(format!("/proc/{}/stat", a.agent.cli.pid(shell(0)).unwrap())).unwrap();
         let ppid: u32 = stat.rsplit(')').next().unwrap().split_whitespace().nth(1).unwrap().parse().unwrap();
         assert_eq!(ppid, std::process::id(), "zendo itself runs the shell, no multiplexer");
     }
@@ -112,7 +112,7 @@ async fn a_shell_block_does_not_run_by_itself() {
         std::thread::sleep(Duration::from_millis(20));
     }
     assert!(!root.join("ran").exists());
-    assert!(!a.cli.running(shell(0)), "no terminal started");
+    assert!(!a.agent.cli.running(shell(0)), "no terminal started");
     done(&root, &mut a);
 }
 
@@ -123,14 +123,14 @@ async fn a_busy_f5_terminal_opens_a_new_one() {
     let (root, mut a) = app_with_shell("term-busy");
     answer(&mut a, "sleep 30");
     f5(&mut a, true);
-    wait(&mut a, 10, |a| a.cli.busy(0));
+    wait(&mut a, 10, |a| a.agent.cli.busy(0));
     alt_q(&mut a);
-    assert_eq!((a.cli.view, a.cli.pane), (None, None), "alt-q goes back to zendo");
+    assert_eq!((a.agent.cli.view, a.agent.cli.pane), (None, None), "alt-q goes back to zendo");
     answer(&mut a, "echo two-$((1+1))");
     f5(&mut a, true);
-    assert_eq!(a.cli.pane, Some(shell(1)), "a [>] terminal");
+    assert_eq!(a.agent.cli.pane, Some(shell(1)), "a [>] terminal");
     wait(&mut a, 10, |a| a.terminal_text(shell(1)).contains("two-2"));
-    assert!(a.cli.busy(0), "sleep still runs");
+    assert!(a.agent.cli.busy(0), "sleep still runs");
     done(&root, &mut a);
 }
 
@@ -141,13 +141,13 @@ async fn five_busy_terminals_take_nothing() {
     answer(&mut a, "sleep 30");
     for i in 0..5 {
         f5(&mut a, true);
-        assert_eq!(a.cli.pane, Some(shell(i)));
-        wait(&mut a, 10, |a| a.cli.busy(i));
+        assert_eq!(a.agent.cli.pane, Some(shell(i)));
+        wait(&mut a, 10, |a| a.agent.cli.busy(i));
         alt_q(&mut a);
     }
     answer(&mut a, "touch ran");
     f5(&mut a, true);
-    assert_eq!(a.cli.pane, None, "no new terminal");
+    assert_eq!(a.agent.cli.pane, None, "no new terminal");
     assert!(a.status.flash.as_ref().is_some_and(|(s, _)| s.contains("terminals run")), "{:?}", a.status.flash);
     std::thread::sleep(Duration::from_millis(300));
     assert!(!root.join("ran").exists());
@@ -171,11 +171,11 @@ async fn play_button_and_terminal_buttons() {
     assert!(f5_row == f10 + 2 && screen[f5_row].trim_end().ends_with("F5"), "F5 at the top of the right edge:\n{}", screen.join("\n"));
     assert!(!screen[..f5_row].iter().any(|l| l.trim_end().ends_with("────")), "no line above it:\n{}", screen.join("\n"));
     a.focus = Focus::Note;
-    a.threads.transcript_mut().focus(false);
+    a.agent.threads.transcript_mut().focus(false);
     f5(&mut a, false);
-    assert_eq!(a.cli.pane, Some(SESSIONS), "F5 elsewhere shows the F5 terminal");
-    a.cli.put(0, "sleep 30", true);
-    wait(&mut a, 10, |a| a.cli.busy(0));
+    assert_eq!(a.agent.cli.pane, Some(SESSIONS), "F5 elsewhere shows the F5 terminal");
+    a.agent.cli.put(0, "sleep 30", true);
+    wait(&mut a, 10, |a| a.agent.cli.busy(0));
     alt_q(&mut a);
     let screen = draw(&mut a, 120, 40).join("\n");
     assert!(screen.contains("F5") && !screen.contains("F5•"), "the button has no dot:\n{screen}");
@@ -189,7 +189,7 @@ async fn a_terminal_shows_in_the_chat_pane() {
     let (root, mut a) = app_with_shell("term-pane");
     answer(&mut a, "true");
     f5(&mut a, true);
-    assert_eq!((a.cli.pane, a.cli.view), (Some(shell(0)), None), "the chat pane, not the full screen");
+    assert_eq!((a.agent.cli.pane, a.agent.cli.view), (Some(shell(0)), None), "the chat pane, not the full screen");
     let rows = draw(&mut a, 120, 40);
     let screen = rows.join("\n");
     assert!(screen.contains("# A") || screen.contains(" A"), "the note is on the screen:\n{screen}");
@@ -207,17 +207,17 @@ async fn a_terminal_shows_in_the_chat_pane() {
 async fn ctrl_o_makes_the_terminal_full_screen() {
     let (root, mut a) = app_with_shell("term-full");
     f5(&mut a, false);
-    assert_eq!(a.cli.pane, Some(shell(0)));
+    assert_eq!(a.agent.cli.pane, Some(shell(0)));
     ctrl(&mut a, 'o');
-    assert_eq!(a.cli.view, Some(shell(0)), "ctrl-o: the full screen");
+    assert_eq!(a.agent.cli.view, Some(shell(0)), "ctrl-o: the full screen");
     draw(&mut a, 120, 40);
     assert_eq!(stty_size(&mut a, shell(0)), "39 120", "the shell has the size of the screen");
     ctrl(&mut a, 'o');
-    assert_eq!(a.cli.view, Some(shell(0)), "ctrl-o on the full screen goes to the shell");
+    assert_eq!(a.agent.cli.view, Some(shell(0)), "ctrl-o on the full screen goes to the shell");
     alt_q(&mut a);
-    assert_eq!((a.cli.view, a.cli.pane), (None, None), "alt-q leaves the terminal");
+    assert_eq!((a.agent.cli.view, a.agent.cli.pane), (None, None), "alt-q leaves the terminal");
     f5(&mut a, false);
-    assert_eq!((a.cli.pane, a.cli.view), (Some(shell(0)), None), "the next time: the chat pane");
+    assert_eq!((a.agent.cli.pane, a.agent.cli.view), (Some(shell(0)), None), "the next time: the chat pane");
     let screen = draw(&mut a, 120, 40).join("\n");
     assert!(screen.contains(" A"), "the note is on the screen:\n{screen}");
     done(&root, &mut a);
@@ -230,25 +230,25 @@ async fn alt_bracket_goes_through_the_terminals() {
     let (root, mut a) = app_with_shell("term-alt-bracket");
     answer(&mut a, "sleep 30");
     f5(&mut a, true);
-    wait(&mut a, 10, |a| a.cli.busy(0));
+    wait(&mut a, 10, |a| a.agent.cli.busy(0));
     alt_q(&mut a);
     answer(&mut a, "true");
     f5(&mut a, false);
-    assert_eq!(a.cli.pane, Some(shell(1)), "a [>] terminal runs");
+    assert_eq!(a.agent.cli.pane, Some(shell(1)), "a [>] terminal runs");
     a.switch_session(SESSIONS - 1);
-    assert_eq!(a.cli.pane, None, "the chat shows agent session 5");
+    assert_eq!(a.agent.cli.pane, None, "the chat shows agent session 5");
     alt(&mut a, ']');
-    assert_eq!(a.cli.pane, Some(shell(0)), "after the last agent session: F5");
+    assert_eq!(a.agent.cli.pane, Some(shell(0)), "after the last agent session: F5");
     alt(&mut a, ']');
-    assert_eq!(a.cli.pane, Some(shell(1)), "then the [>] terminal");
+    assert_eq!(a.agent.cli.pane, Some(shell(1)), "then the [>] terminal");
     alt(&mut a, ']');
-    assert_eq!((a.cli.pane, a.state.session), (None, 0), "then agent session 1");
+    assert_eq!((a.agent.cli.pane, a.state.session), (None, 0), "then agent session 1");
     alt(&mut a, PREV);
-    assert_eq!(a.cli.pane, Some(shell(1)), "back: the [>] terminal");
+    assert_eq!(a.agent.cli.pane, Some(shell(1)), "back: the [>] terminal");
     alt(&mut a, PREV);
-    assert_eq!(a.cli.pane, Some(shell(0)), "then F5");
+    assert_eq!(a.agent.cli.pane, Some(shell(0)), "then F5");
     alt(&mut a, PREV);
-    assert_eq!((a.cli.pane, a.state.session), (None, SESSIONS - 1), "then agent session 5");
+    assert_eq!((a.agent.cli.pane, a.state.session), (None, SESSIONS - 1), "then agent session 5");
     done(&root, &mut a);
 }
 
@@ -259,7 +259,7 @@ async fn alt_n_opens_the_float_over_a_full_screen_session() {
     let (root, mut a) = app_with_shell("term-float");
     f5(&mut a, false);
     ctrl(&mut a, 'o');
-    assert_eq!(a.cli.view, Some(shell(0)));
+    assert_eq!(a.agent.cli.view, Some(shell(0)));
     alt(&mut a, 'n');
     assert!(a.writer.float().is_some(), "the float is open");
     let screen = draw(&mut a, 120, 40).join("\n");
@@ -267,7 +267,7 @@ async fn alt_n_opens_the_float_over_a_full_screen_session() {
     typ(&mut a, "x");
     assert_eq!(a.writer.editor().text(), "# \n\nx", "the keys go to the float");
     key(&mut a, KeyCode::Esc);
-    assert_eq!((a.writer.float().is_none(), a.cli.view), (true, Some(shell(0))), "back on the full screen");
+    assert_eq!((a.writer.float().is_none(), a.agent.cli.view), (true, Some(shell(0))), "back on the full screen");
     done(&root, &mut a);
 }
 
@@ -278,13 +278,13 @@ async fn alt_slash_opens_find_over_a_full_screen_session() {
     let (root, mut a) = app_with_shell("term-find");
     f5(&mut a, false);
     ctrl(&mut a, 'o');
-    assert_eq!(a.cli.view, Some(shell(0)));
+    assert_eq!(a.agent.cli.view, Some(shell(0)));
     alt(&mut a, '/');
     assert!(a.overlays.has(zendo::app::overlays::Overlay::Find), "the find panel is open");
     let screen = draw(&mut a, 120, 40).join("\n");
     assert!(screen.contains(" FIND "), "the panel is on the screen:\n{screen}");
     key(&mut a, KeyCode::Esc);
-    assert_eq!((a.writer.mode(), a.cli.view), (zendo::app::Mode::Read, Some(shell(0))), "back on the full screen");
+    assert_eq!((a.writer.mode(), a.agent.cli.view), (zendo::app::Mode::Read, Some(shell(0))), "back on the full screen");
     done(&root, &mut a);
 }
 
@@ -295,7 +295,7 @@ async fn slash_goes_to_a_full_screen_session() {
     let (root, mut a) = app_with_shell("term-slash");
     f5(&mut a, false);
     ctrl(&mut a, 'o');
-    assert_eq!(a.cli.view, Some(shell(0)));
+    assert_eq!(a.agent.cli.view, Some(shell(0)));
     // Keys typed before the prompt echo in front of it ("e$ cho a/b"): wait for the prompt first.
     wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains('$'));
     typ(&mut a, "echo a/b");
@@ -312,23 +312,23 @@ async fn alt_bracket_keeps_the_full_screen() {
     let (root, mut a) = app_with_shell("term-full-ring");
     answer(&mut a, "sleep 30");
     f5(&mut a, true);
-    wait(&mut a, 10, |a| a.cli.busy(0));
+    wait(&mut a, 10, |a| a.agent.cli.busy(0));
     alt_q(&mut a);
     answer(&mut a, "true");
     f5(&mut a, false);
-    assert_eq!(a.cli.pane, Some(shell(1)), "a [>] terminal runs");
+    assert_eq!(a.agent.cli.pane, Some(shell(1)), "a [>] terminal runs");
     alt(&mut a, PREV);
-    assert_eq!(a.cli.pane, Some(shell(0)), "F5 in the chat pane");
+    assert_eq!(a.agent.cli.pane, Some(shell(0)), "F5 in the chat pane");
     ctrl(&mut a, 'o');
-    assert_eq!(a.cli.view, Some(shell(0)), "F5 on the full screen");
+    assert_eq!(a.agent.cli.view, Some(shell(0)), "F5 on the full screen");
     alt(&mut a, ']');
-    assert_eq!(a.cli.view, Some(shell(1)), "the [>] terminal on the full screen");
+    assert_eq!(a.agent.cli.view, Some(shell(1)), "the [>] terminal on the full screen");
     alt(&mut a, PREV);
-    assert_eq!(a.cli.view, Some(shell(0)), "back: F5 on the full screen");
+    assert_eq!(a.agent.cli.view, Some(shell(0)), "back: F5 on the full screen");
     alt(&mut a, PREV);
-    assert_eq!((a.cli.view, a.cli.pane, a.state.session), (None, None, SESSIONS - 1), "agent session 5 runs no Claude Code: its chat");
+    assert_eq!((a.agent.cli.view, a.agent.cli.pane, a.state.session), (None, None, SESSIONS - 1), "agent session 5 runs no Claude Code: its chat");
     alt(&mut a, PREV);
-    assert_eq!((a.cli.view, a.cli.pane, a.state.session), (None, None, SESSIONS - 2), "from the chat: the ring of the chat");
+    assert_eq!((a.agent.cli.view, a.agent.cli.pane, a.state.session), (None, None, SESSIONS - 2), "from the chat: the ring of the chat");
     done(&root, &mut a);
 }
 
@@ -354,7 +354,7 @@ async fn the_plus_button_opens_a_new_terminal() {
     let (root, mut a) = app_with_shell("term-plus");
     for i in 1..5 {
         assert!(click_plus(&mut a), "the [+] button with {} [>] terminals", i - 1);
-        assert_eq!((a.cli.pane, a.cli.running(shell(i))), (Some(shell(i)), true), "[+] opens [>] {i}");
+        assert_eq!((a.agent.cli.pane, a.agent.cli.running(shell(i))), (Some(shell(i)), true), "[+] opens [>] {i}");
     }
     let screen = draw(&mut a, 120, 40).join("\n");
     assert_eq!(screen.lines().filter(|l| l.trim_end().ends_with("[>]")).count(), 4, "four [>] buttons:\n{screen}");
@@ -371,17 +371,17 @@ async fn f5_goes_through_the_terminals() {
     alt_q(&mut a);
     a.focus = Focus::Note;
     f5(&mut a, false);
-    assert_eq!(a.cli.pane, Some(shell(0)), "F5 outside a terminal: the F5 terminal");
+    assert_eq!(a.agent.cli.pane, Some(shell(0)), "F5 outside a terminal: the F5 terminal");
     f5(&mut a, false);
-    assert_eq!(a.cli.pane, Some(shell(1)), "then the first [>] terminal");
+    assert_eq!(a.agent.cli.pane, Some(shell(1)), "then the first [>] terminal");
     f5(&mut a, false);
-    assert_eq!(a.cli.pane, Some(shell(2)), "then the second [>] terminal");
+    assert_eq!(a.agent.cli.pane, Some(shell(2)), "then the second [>] terminal");
     f5(&mut a, false);
-    assert_eq!(a.cli.pane, Some(shell(0)), "then F5 again");
+    assert_eq!(a.agent.cli.pane, Some(shell(0)), "then F5 again");
     ctrl(&mut a, 'o');
-    assert_eq!(a.cli.view, Some(shell(0)), "the full screen");
+    assert_eq!(a.agent.cli.view, Some(shell(0)), "the full screen");
     f5(&mut a, false);
-    assert_eq!((a.cli.pane, a.cli.view), (Some(shell(1)), None), "F5 on the full screen: the next one in the chat pane");
+    assert_eq!((a.agent.cli.pane, a.agent.cli.view), (Some(shell(1)), None), "F5 on the full screen: the next one in the chat pane");
     done(&root, &mut a);
 }
 
@@ -392,7 +392,7 @@ async fn a_paste_in_the_float_over_a_full_screen_terminal_goes_into_the_float() 
     let (root, mut a) = app_with_shell("term-float-paste");
     f5(&mut a, false);
     ctrl(&mut a, 'o');
-    assert_eq!(a.cli.view, Some(shell(0)));
+    assert_eq!(a.agent.cli.view, Some(shell(0)));
     alt(&mut a, 'n');
     a.on_paste("PASTED".to_string());
     let text = a.writer.editor().text();

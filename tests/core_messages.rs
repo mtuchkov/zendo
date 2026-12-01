@@ -396,15 +396,15 @@ fn the_model_decides_which_sources_run() {
         subs.sync(&core.subscriptions(), service);
     };
     step(&mut core, &mut service);
-    core.cli.open(1, &claude(), "id-1", None, &root);
-    core.cli.view = Some(1);
+    core.agent.cli.open(1, &claude(), "id-1", None, &root);
+    core.agent.cli.view = Some(1);
     step(&mut core, &mut service);
-    core.cli.open_shell(0, &root);
-    core.cli.pane = Some(terminal);
+    core.agent.cli.open_shell(0, &root);
+    core.agent.cli.pane = Some(terminal);
     step(&mut core, &mut service);
-    core.cli.view = None;
+    core.agent.cli.view = None;
     step(&mut core, &mut service);
-    core.cli.pane = None;
+    core.agent.cli.pane = None;
     step(&mut core, &mut service);
     assert_eq!(service.0, ["start 1".to_string(), format!("start {terminal}"), "stop 1".to_string(), format!("stop {terminal}")]);
 }
@@ -417,8 +417,8 @@ fn a_source_pushes_its_events() {
     use zendo::runtime::sources::PtySubs;
     let (mut core, at, root) = bare("push");
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
-    core.cli.open(1, &claude(), "id-1", None, &root);
-    core.cli.view = Some(1);
+    core.agent.cli.open(1, &claude(), "id-1", None, &root);
+    core.agent.cli.view = Some(1);
     subs.sync(&core.subscriptions(), &mut service);
     for ms in [300, 600, 900] {
         core.update(Msg::Tick, later(at, ms));
@@ -426,11 +426,11 @@ fn a_source_pushes_its_events() {
         subs.sync(&core.subscriptions(), &mut service);
     }
     assert_eq!(service.0, ["start 1"], "the quiet source got no call after its start");
-    assert_eq!(core.cli.text(1), "", "the core got no message of the session");
+    assert_eq!(core.agent.cli.text(1), "", "the core got no message of the session");
     let mut printed = vt100::Parser::new(5.try_into().unwrap(), 40.try_into().unwrap(), 0);
     printed.process(b"one output");
     core.update(Msg::Screens(vec![(1, zendo::session::Snap::of(printed.screen()))]), later(at, 1000));
-    assert_eq!(core.cli.text(1), "one output");
+    assert_eq!(core.agent.cli.text(1), "one output");
 }
 
 /// A fake service of the screens: the test has no terminal.

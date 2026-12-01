@@ -8,7 +8,7 @@ impl App {
     /// A message of the waiting view.
     pub fn hold_msg(&mut self, msg: HoldMsg) {
         let mut late = false;
-        for out in crate::core::hold::update(&mut self.hold, msg) {
+        for out in crate::core::hold::update(&mut self.agent.hold, msg) {
             match out {
                 HoldOut::Cancel(n) => self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Cancel { key: session_key(n) })),
                 HoldOut::Late(n) => {
@@ -30,12 +30,12 @@ impl App {
 
     /// The waiting view is on the thread `key`.
     pub(crate) fn holds(&self, key: &str) -> bool {
-        self.hold.is_some_and(|h| session_key(h.n) == key)
+        self.agent.hold.is_some_and(|h| session_key(h.n) == key)
     }
 
     /// The text of the bottom line of the waiting view (HANDOFF-7, HANDOFF-8).
     pub fn hold_line(&self) -> String {
-        if self.hold.is_some_and(|h| h.stopped.is_some()) {
+        if self.agent.hold.is_some_and(|h| h.stopped.is_some()) {
             return "stopping the turn… Claude Code starts when it ends".into();
         }
         let again = self.keys.key(Pane::Chat, "handoff").map(|k| format!(" · {k} again: stop the turn and continue in Claude Code"));

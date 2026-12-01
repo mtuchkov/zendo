@@ -52,7 +52,7 @@ impl App {
     }
 
     pub fn start_write(&mut self, new: bool) {
-        self.threads.unpin();
+        self.agent.threads.unpin();
         if new {
             self.writer.start_new();
         } else if let Some(n) = self.note() {
@@ -279,7 +279,7 @@ impl App {
         self.follow_open_file();
         self.writer.view_mut().to_top();
         self.work.delta_top();
-        self.threads.unpin();
+        self.agent.threads.unpin();
         // A file that opens closes the theme picker; the theme that shows stays, not saved.
         self.picker_msg(crate::core::picker::Msg::Close);
     }

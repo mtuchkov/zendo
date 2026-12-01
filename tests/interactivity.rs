@@ -14,7 +14,7 @@ fn chat(name: &str) -> (std::path::PathBuf, App) {
     let mut a = app(&root);
     a.open_panel();
     a.focus = Focus::Claude;
-    a.threads.entry(&session_key(0)).busy = Some(Instant::now());
+    a.agent.threads.entry(&session_key(0)).busy = Some(Instant::now());
     (root, a)
 }
 
@@ -29,9 +29,9 @@ fn screen(a: &mut App) -> String {
 /// Put the transcript cursor on the row that holds `text`.
 fn cursor_on(a: &mut App, text: &str) -> usize {
     screen(a);
-    let row = a.threads.transcript().rows().iter().position(|r| r.contains(text)).expect("the row is on screen");
-    a.threads.transcript_mut().focus(true);
-    a.threads.transcript_mut().place(row, 0);
+    let row = a.agent.threads.transcript().rows().iter().position(|r| r.contains(text)).expect("the row is on screen");
+    a.agent.threads.transcript_mut().focus(true);
+    a.agent.threads.transcript_mut().place(row, 0);
     row
 }
 

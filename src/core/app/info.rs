@@ -40,7 +40,7 @@ impl App {
     pub fn agent_short(&self) -> String {
         match self.profile() {
             Some(p) => p.name.to_lowercase(),
-            None => self.link.name().unwrap_or_default().to_string(),
+            None => self.agent.link.name().unwrap_or_default().to_string(),
         }
     }
 
@@ -48,13 +48,13 @@ impl App {
     /// within its time limit. An adapter that `npx` downloads first has more time (ZENDO-2).
     pub fn agent_late(&self) -> bool {
         let limit = Duration::from_secs(if self.cfg.agent.starts_with("npx") { 180 } else { 60 });
-        self.link.late(self.now.instant, limit)
+        self.agent.link.late(self.now.instant, limit)
     }
 
     /// The time at which the agent that has not answered counts as late, for the status bar.
     pub(crate) fn agent_late_at(&self) -> Option<Instant> {
         let limit = Duration::from_secs(if self.cfg.agent.starts_with("npx") { 180 } else { 60 });
-        self.link.late_at(limit).filter(|at| *at > self.now.instant)
+        self.agent.link.late_at(limit).filter(|at| *at > self.now.instant)
     }
 
     pub fn agent_label(&self) -> &'static str {
@@ -64,7 +64,7 @@ impl App {
     /// The command line for `ctrl-o`, when the agent has one with a resume: the one that the app
     /// sets, else the one of the agent profile.
     pub fn handoff_cli(&self) -> Option<crate::session::Command> {
-        self.cli.command.clone().or_else(|| self.profile()?.handoff_command())
+        self.agent.cli.command.clone().or_else(|| self.profile()?.handoff_command())
     }
 
     /// A feature that the agent cannot do: its keys stay, and say so.
@@ -89,7 +89,7 @@ impl App {
         let rel = self.rel(&path);
         let ctx = SPLIT_PROMPT.replace("{{FILE}}", &rel).replace("{{WORDS}}", &words.to_string()).replace("{{LIMIT}}", &limit.to_string());
         self.open_panel();
-        if !self.threads.shown() {
+        if !self.agent.threads.shown() {
             return;
         }
         self.composer_mut().set_context(ctx);
@@ -121,11 +121,11 @@ impl App {
     /// The key of the chat thread: the thread of the active agent session, for every file.
     /// The chat input of the active agent session (ADR 0011).
     pub fn composer(&self) -> &Composer {
-        self.chat.composer(self.state.session)
+        self.agent.chat.composer(self.state.session)
     }
 
     pub fn composer_mut(&mut self) -> &mut Composer {
-        self.chat.composer_mut(self.state.session)
+        self.agent.chat.composer_mut(self.state.session)
     }
 
     pub fn key(&self) -> String {
@@ -135,7 +135,7 @@ impl App {
     /// What a question is about: the file on screen, a new note, or all notes. The float is
     /// about its own note.
     pub fn scope(&self) -> String {
-        if let Some(p) = self.threads.pinned().filter(|_| self.writer.float().is_none()) {
+        if let Some(p) = self.agent.threads.pinned().filter(|_| self.writer.float().is_none()) {
             return p.to_string();
         }
         if self.writer.mode() == Mode::Write && self.writer.path().is_none() {

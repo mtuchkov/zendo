@@ -9,8 +9,8 @@ impl App {
     /// terminal that does not run a command; without a block, the `F5` terminal shows (TERM-1,
     /// TERM-4, TERM-11, TERM-21).
     pub(crate) fn terminal_key(&mut self, run: bool) {
-        let on_block = self.threads.shown() && self.focus == Focus::Claude && self.cli.pane.is_none() && self.threads.transcript().on();
-        match self.threads.transcript().block().filter(|_| on_block).map(str::to_string) {
+        let on_block = self.agent.threads.shown() && self.focus == Focus::Claude && self.agent.cli.pane.is_none() && self.agent.threads.transcript().on();
+        match self.agent.threads.transcript().block().filter(|_| on_block).map(str::to_string) {
             Some(command) => self.terms_msg(crate::core::terms::Msg::Put { command, run }),
             None => self.terms_msg(crate::core::terms::Msg::Next),
         }
@@ -20,12 +20,12 @@ impl App {
     /// then puts the command into it (COMP-3).
     pub fn terms_msg(&mut self, msg: crate::core::terms::Msg) {
         use crate::core::terms::{Msg as TermsMsg, Out};
-        for out in self.cli.choose(msg) {
+        for out in self.agent.cli.choose(msg) {
             match out {
                 Out::Open(i) => self.open_terminal(i),
-                Out::Then { i, command, run } => drop(self.cli.choose(TermsMsg::PutInto { i, command, run })),
+                Out::Then { i, command, run } => drop(self.agent.cli.choose(TermsMsg::PutInto { i, command, run })),
                 Out::Session(n) => self.switch_session(n),
-                Out::ThenFull(n) => drop(self.cli.choose(TermsMsg::Full(n))),
+                Out::ThenFull(n) => drop(self.agent.cli.choose(TermsMsg::Full(n))),
                 Out::Flash(text) => self.flash(text),
             }
         }
@@ -34,7 +34,7 @@ impl App {
     /// Show terminal `i` in the chat pane; start its shell first if it does not run (TERM-12,
     /// TERM-37, TERM-42). Offline there is no chat pane: the terminal takes the full screen.
     pub(crate) fn open_terminal(&mut self, i: usize) {
-        self.cli.open_shell(i, &self.cfg.root);
+        self.agent.cli.open_shell(i, &self.cfg.root);
         self.terms_msg(crate::core::terms::Msg::View(None));
         if self.cfg.offline {
             self.terms_msg(crate::core::terms::Msg::View(Some(shell(i))));
@@ -48,30 +48,30 @@ impl App {
         if self.writer.float().is_none() {
             self.picker_msg(crate::core::picker::Msg::Close);
         }
-        self.threads.show();
+        self.agent.threads.show();
         self.focus = Focus::Claude;
         self.terms_msg(crate::core::terms::Msg::Pane(Some(shell(i))));
-        self.cli.touch(shell(i));
+        self.agent.cli.touch(shell(i));
     }
 
     /// `alt-o` in the input of a chat: the result of the terminal viewed last goes into the input;
     /// `alt-o` again takes the next terminal instead (TERM-24, TERM-28, TERM-31).
     pub(crate) fn insert_output(&mut self) {
-        let order = self.cli.results();
+        let order = self.agent.cli.results();
         if order.is_empty() {
             self.composer_mut().drop_pick();
             return self.flash("no terminal has the result of a command yet");
         }
         let next = self.composer_mut().next_pick(order.len());
-        let Some(o) = self.cli.result(order[next]) else { return };
+        let Some(o) = self.agent.cli.result(order[next]) else { return };
         let name = crate::ui::cli::name(self, order[next]);
         self.composer_mut().input_mut().type_str(&output_text(&name, &o));
     }
 
     /// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.
     pub(crate) fn pane_terminal(&self) -> Option<usize> {
-        let shown = self.threads.shown() && self.focus == Focus::Claude && self.writer.float().is_none() && !self.picker.open;
-        self.cli.pane.filter(|_| shown && self.cli.view.is_none())
+        let shown = self.agent.threads.shown() && self.focus == Focus::Claude && self.writer.float().is_none() && !self.picker.open;
+        self.agent.cli.pane.filter(|_| shown && self.agent.cli.view.is_none())
     }
 
     /// A key for the terminal in the chat pane: leave, the full screen, another session or
@@ -91,8 +91,8 @@ impl App {
         match self.keys.get::<crate::keys::GlobalAct>(&k) {
             Some(a) if count::session_action(a) => drop(self.global_key(a, Pane::Chat)),
             _ => {
-                let app_cursor = self.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
-                self.cli.write(n, &crate::session::keys::encode(&k, app_cursor));
+                let app_cursor = self.agent.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
+                self.agent.cli.write(n, &crate::session::keys::encode(&k, app_cursor));
             }
         }
     }

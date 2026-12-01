@@ -20,7 +20,7 @@ fn asked(a: &App) -> Vec<String> {
 
 /// The questions of the user in the chat of agent session `n`.
 fn asked_in(a: &App, n: usize) -> Vec<String> {
-    a.threads.get(&session_key(n)).map_or(Vec::new(), |t| t.items.iter().filter_map(|i| if let Item::User(s) = i { Some(s.clone()) } else { None }).collect())
+    a.agent.threads.get(&session_key(n)).map_or(Vec::new(), |t| t.items.iter().filter_map(|i| if let Item::User(s) = i { Some(s.clone()) } else { None }).collect())
 }
 
 /// A click of the left button at `x`, `y`.
@@ -72,7 +72,7 @@ async fn s_and_the_button_send_the_note_to_spec() {
     let q = asked(&a);
     assert_eq!(q.len(), 1, "one task: {q:?}");
     assert!(q[0].contains(NOTE) && q[0].contains("specifications"), "{q:?}");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -86,7 +86,7 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     a.focus = Focus::Claude;
     typ(&mut a, "first question");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.threads.values().all(|t| t.busy.is_none()) && a.state.session(&a.cfg.threads_key(), &session_key(0)).is_some()).await;
+    until(&mut a, |a| a.agent.threads.values().all(|t| t.busy.is_none()) && a.state.session(&a.cfg.threads_key(), &session_key(0)).is_some()).await;
     a.switch_session(1);
     a.focus = Focus::Claude;
     typ(&mut a, "draft");
@@ -97,9 +97,9 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     let q = asked_in(&a, 2);
     assert!(q.len() == 1 && q[0].contains(NOTE), "{q:?}");
     assert_eq!(asked_in(&a, 0), ["first question"]);
-    assert_eq!(a.chat.composer(1).input().text(), "draft", "the draft of session 1 stays");
+    assert_eq!(a.agent.chat.composer(1).input().text(), "draft", "the draft of session 1 stays");
     assert_eq!(a.files.current(), Some(&root.join(NOTE)), "the note stays open");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -123,9 +123,9 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     a.open_panel();
     typ(&mut a, "draft");
     let float = chrono::Local::now();
-    a.titles.update(zendo::core::titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true });
+    a.agent.titles.update(zendo::core::titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true });
     s_on_note(&mut a);
-    assert!(a.titles.keeps_name(float), "the task in the input names the file: it keeps its name");
+    assert!(a.agent.titles.keeps_name(float), "the task in the input names the file: it keeps its name");
     assert_eq!(a.state.session, 0, "the active session");
     let text = a.composer().input().text();
     assert!(text.starts_with(&format!("/new {}", spec_question(NOTE))) && text.ends_with("\ndraft"), "{text:?}");
@@ -152,7 +152,7 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     typ(&mut a, "another question");
     let q = a.composer_mut().take_question(&Default::default());
     assert!(q.text == "another question" && !a.composer().has_context(), "the next question goes alone: {q:?}");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -162,24 +162,24 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
 async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     let root = repo("note-to-spec-cli", &[(NOTE, "# Tea\n\nGreen tea is calm.\n")]);
     let mut a = app(&root);
-    a.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
+    a.agent.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
     no_session_is_free(&mut a);
-    a.threads.entry(&session_key(0)).session = Some("mock-old-0".into());
+    a.agent.threads.entry(&session_key(0)).session = Some("mock-old-0".into());
     a.open_panel();
     a.focus = Focus::Claude;
     ctrl(&mut a, 'o');
-    until(&mut a, |a| a.cli.running(0)).await;
-    a.cli.view = None;
+    until(&mut a, |a| a.agent.cli.running(0)).await;
+    a.agent.cli.view = None;
     a.open_file(root.join(NOTE));
     let float = chrono::Local::now();
-    a.titles.update(zendo::core::titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true });
+    a.agent.titles.update(zendo::core::titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true });
     s_on_note(&mut a);
-    assert!(!a.titles.keeps_name(float), "no task names the file: a title can still rename it");
+    assert!(!a.agent.titles.keeps_name(float), "no task names the file: a title can still rename it");
     assert_eq!(a.composer().input().text(), "", "no task in the input of Claude Code");
     assert!(a.composer().is_blank());
-    let said = a.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in Claude Code"))));
+    let said = a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in Claude Code"))));
     assert!(said, "zendo says why");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -195,7 +195,7 @@ async fn task_in_a_session_with_a_worktree(name: &str) -> (PathBuf, App) {
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
     assert_eq!(a.state.session, 1, "the free session with the lowest id");
-    until(&mut a, |a| a.threads.values().all(|t| t.busy.is_none())).await;
+    until(&mut a, |a| a.agent.threads.values().all(|t| t.busy.is_none())).await;
     (root, a)
 }
 
@@ -217,7 +217,7 @@ async fn the_note_of_the_user_stays_after_a_float_and_a_rename() {
     a.files.moved(&note, &moved);
     assert_eq!(a.files.current(), Some(&moved));
     assert_eq!(a.session_path(&moved), moved, "the note of the user under its new name");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -237,13 +237,13 @@ async fn the_task_names_the_note_where_it_is() {
     a.focus = Focus::Claude;
     typ(&mut a, "and now?");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| asked(a).len() == 2 && a.threads.values().all(|t| t.busy.is_none())).await;
+    until(&mut a, |a| asked(a).len() == 2 && a.agent.threads.values().all(|t| t.busy.is_none())).await;
     assert!(last_question(&root).contains(&format!("Note file: {real}")), "the next question names the note on the screen");
     // Another document ends it: the note opens in the version of the session again (FILES-38).
     a.open_file(root.join(DESIGN));
     a.open_file(root.join(NOTE));
     assert_eq!(a.files.current(), Some(&root.join(&old)), "the version of the session");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -290,7 +290,7 @@ async fn the_float_sends_the_note_to_spec_at_the_click() {
     assert_eq!(notes, std::slice::from_ref(&note), "the file keeps its name");
     assert_eq!(a.files.current(), Some(&note), "the note pane shows the note");
     assert_eq!(asked(&a).len(), 1, "one task: {:?}", asked(&a));
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -306,13 +306,13 @@ async fn the_float_over_a_full_screen_session_shows_the_note() {
     let screen = draw(&mut a, 120, 40);
     let (x, y) = find(&screen, BUTTON).unwrap_or_else(|| panic!("the button in the float:\n{}", screen.join("\n")));
     // A terminal in the chat pane, on the full screen (TERM-37, FLOAT-14).
-    (a.cli.view, a.cli.pane) = (Some(0), Some(0));
+    (a.agent.cli.view, a.agent.cli.pane) = (Some(0), Some(0));
     click(&mut a, x + 3, y);
     assert!(a.writer.float().is_none(), "the float is closed");
-    assert_eq!(a.cli.view, None, "the full screen is closed");
-    assert_eq!(a.cli.pane, None, "the chat shows, not the terminal in its place");
+    assert_eq!(a.agent.cli.view, None, "the full screen is closed");
+    assert_eq!(a.agent.cli.pane, None, "the chat shows, not the terminal in its place");
     assert_eq!(asked(&a).len(), 1, "the task went");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -331,7 +331,7 @@ async fn a_late_title_changes_only_the_note() {
     assert_eq!(a.files.current(), Some(&root.join(DESIGN)), "the open document stays");
     assert_eq!((a.state.session, a.writer.mode(), asked(&a).len()), before, "the session, the mode and the chat stay");
     assert_eq!(a.focus, Focus::Note, "the focus stays");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -353,7 +353,7 @@ async fn a_late_title_goes_into_the_open_editor() {
     until(&mut a, |_| titled(&note)).await;
     let text = a.writer.editor().text();
     assert!(text.starts_with("# Mock title of 1 lines") && text.trim_end().ends_with("Only one line. More."), "the title and the text of the user: {text:?}");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -374,7 +374,7 @@ async fn a_note_that_goes_to_spec_after_esc_keeps_its_name() {
     until(&mut a, |_| titled(&note)).await;
     let notes: Vec<_> = std::fs::read_dir(root.join("docs/notes")).unwrap().flatten().map(|e| e.path()).collect();
     assert_eq!(notes, std::slice::from_ref(&note), "the file keeps its name");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -400,7 +400,7 @@ async fn a_late_title_does_not_replace_the_title_of_a_note_that_went_to_spec() {
     until(&mut a, |a| !titling(a)).await;
     let text = std::fs::read_to_string(&note).unwrap();
     assert!(text.starts_with("# Mock title of 3 lines"), "the title of the click stays: {text:?}");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -421,7 +421,7 @@ async fn enter_sends_the_task_of_the_input_to_a_new_thread() {
     assert!(!prompt.contains("/new"), "zendo does `/new` itself:\n{prompt}");
     assert!(!prompt.contains("mock-old-0"), "the task goes to a new thread:\n{prompt}");
     assert!(a.composer().is_blank(), "the input is empty after the task went");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -441,6 +441,6 @@ async fn a_task_without_its_instructions_is_put_again() {
     let text = a.composer().input().text();
     let with_rules = |c: &zendo::app::Chip| text.contains(c.label.as_str()) && c.context.as_deref().is_some_and(|x| x.contains("Do not change the note"));
     assert!(a.composer().chips().iter().any(with_rules), "the task has its instructions again: {text:?}");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -6,7 +6,7 @@ impl App {
     /// A program in a terminal that takes the mouse gets it first (TERM-43, TERM-44). The event
     /// names the elements under the pointer; the core gets no place of the screen (MOUSE-7).
     pub(super) fn mouse_in(&mut self, p: Pointed) {
-        if self.hold.is_some() {
+        if self.agent.hold.is_some() {
             return;
         }
         if !matches!(p.kind, MouseEventKind::Moved) {
@@ -53,7 +53,7 @@ impl App {
             }
         } else if self.mouse_to_program(&p) {
             return;
-        } else if let Some(n) = self.cli.view {
+        } else if let Some(n) = self.agent.cli.view {
             return self.mouse_cli(n, &p);
         }
         match p.kind {
@@ -178,7 +178,7 @@ fn click(app: &mut App, p: &Pointed) {
         return app.interact(1);
     }
     match region {
-        Region::Panel if app.focus == Focus::Claude && app.cli.pane.is_none() => {
+        Region::Panel if app.focus == Focus::Claude && app.agent.cli.pane.is_none() => {
             app.click_rows(dy, usize::from(at.height), dx);
             app.click_step();
         }
@@ -239,7 +239,7 @@ fn focus_pane_at(app: &mut App, p: &Pointed) {
     }
     if let Some(pane) = p.find(|t| if let Target::Pane(pane) = t { Some(*pane) } else { None }) {
         app.focus = pane;
-        app.threads.transcript_mut().focus(false);
+        app.agent.threads.transcript_mut().focus(false);
     }
 }
 
@@ -263,8 +263,8 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
     }
     match p.region().map(|(r, _)| r) {
         // The wheel over a terminal in the chat pane scrolls through the lines that left it.
-        Some(Region::Panel) if app.cli.pane.is_some() => app.cli.scroll(app.cli.pane.unwrap_or_default(), up),
-        Some(Region::Panel) => app.threads.scroll_by(up, n),
+        Some(Region::Panel) if app.agent.cli.pane.is_some() => app.agent.cli.scroll(app.agent.cli.pane.unwrap_or_default(), up),
+        Some(Region::Panel) => app.agent.threads.scroll_by(up, n),
         Some(Region::Delta) => {
             app.work.scroll_delta(up, n);
             app.interact(1);

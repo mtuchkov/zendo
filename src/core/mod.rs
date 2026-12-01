@@ -1,6 +1,7 @@
 //! The core of the TUI (ADR 0028): the model, `update`, the view and the jobs of the agent. It
 //! does no IO and reads no clock; the runtime (`crate::runtime`, `crate::tui`) does.
 
+pub mod agent;
 pub mod app;
 pub mod attention;
 pub mod help;

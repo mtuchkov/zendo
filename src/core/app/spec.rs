@@ -62,7 +62,7 @@ fn send_to_spec(app: &mut App, path: &Path) {
     if app.files.current().map(PathBuf::as_path) != Some(path) {
         app.open_file(path.to_path_buf());
     }
-    if !app.threads.shown() || app.cfg.offline {
+    if !app.agent.threads.shown() || app.cfg.offline {
         return;
     }
     // The task names this file: a title that comes later does not rename it (SPEC-7).
@@ -77,9 +77,9 @@ fn send_to_spec(app: &mut App, path: &Path) {
 /// The agent session with the lowest id that never got a question, has no session ID, no
 /// Claude Code session, and an empty chat input (SPEC-9).
 fn free_session(app: &App) -> Option<usize> {
-    let asked = |n: usize| app.threads.get(&session_key(n)).is_some_and(|t| t.busy.is_some() || t.items.iter().any(|i| matches!(i, Item::User(_))));
+    let asked = |n: usize| app.agent.threads.get(&session_key(n)).is_some_and(|t| t.busy.is_some() || t.items.iter().any(|i| matches!(i, Item::User(_))));
     let kept = |n: usize| app.state.session(&app.cfg.threads_key(), &session_key(n)).is_some();
-    (0..SESSIONS).find(|&n| !kept(n) && !asked(n) && !app.cli.running(n) && app.chat.composer(n).is_blank())
+    (0..SESSIONS).find(|&n| !kept(n) && !asked(n) && !app.agent.cli.running(n) && app.agent.chat.composer(n).is_blank())
 }
 
 /// No free session: `/new` and the task at the start of the chat input of the active session,
@@ -88,7 +88,7 @@ fn free_session(app: &App) -> Option<usize> {
 /// it (SPEC-10, SPEC-12, SESSIONS-4).
 fn spec_into_input(app: &mut App, path: &Path, rel: &str) {
     app.open_panel();
-    if !app.threads.shown() || app.cli_blocks() {
+    if !app.agent.threads.shown() || app.cli_blocks() {
         return;
     }
     // The task in the input names this file: a title does not rename it (SPEC-7).

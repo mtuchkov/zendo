@@ -23,7 +23,7 @@ async fn ask(a: &mut App, q: &str) {
     a.focus = Focus::Claude;
     typ(a, q);
     key(a, KeyCode::Enter);
-    until(a, |a| a.threads.get(&session_key(0)).is_some_and(|t| t.busy.is_none() && t.items.len() > 1)).await;
+    until(a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.busy.is_none() && t.items.len() > 1)).await;
 }
 
 fn click(a: &mut App, column: u16, row: u16) {
@@ -75,19 +75,19 @@ async fn a_claude_code_session_shows_its_background_process() {
     clean(&["6201"]);
     let root = repo("bg-cli", &[]);
     let mut a = app(&root);
-    a.cli.command = Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
-    a.threads.entry(&session_key(0)).session = Some("s1".into());
+    a.agent.cli.command = Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
+    a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
     a.open_panel();
     a.focus = Focus::Claude;
     ctrl(&mut a, 'o');
-    until(&mut a, |a| a.cli.running(0)).await;
+    until(&mut a, |a| a.agent.cli.running(0)).await;
     for c in "background 6201\r".chars() {
-        a.cli.write(0, c.to_string().as_bytes());
+        a.agent.cli.write(0, c.to_string().as_bytes());
     }
-    a.cli.view = None;
+    a.agent.cli.view = None;
     scan_until(&mut a, |a| a.bg.of(&session_key(0)).count() == 1);
     assert!(screen(&mut a).contains("sleep 6201"), "the chat of the session shows it");
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     clean(&["6201"]);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -103,7 +103,7 @@ async fn one_process_stops_and_the_turn_goes_on() {
     a.focus = Focus::Claude;
     typ(&mut a, "background 6301 6302 slow");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, zendo::app::Item::Agent(s) if s.contains("parser"))))).await;
+    until(&mut a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, zendo::app::Item::Agent(s) if s.contains("parser"))))).await;
     scan_until(&mut a, |a| a.bg.list.len() == 2);
     screen(&mut a);
     let first = a.bg.list[0].pgid;
@@ -112,7 +112,7 @@ async fn one_process_stops_and_the_turn_goes_on() {
     scan_until(&mut a, |a| a.bg.list.len() == 1);
     assert_eq!(a.bg.list.len(), 1, "only the first one ended");
     assert_ne!(a.bg.list[0].pgid, first);
-    assert!(a.threads.get(&session_key(0)).unwrap().busy.is_some(), "the turn still runs");
+    assert!(a.agent.threads.get(&session_key(0)).unwrap().busy.is_some(), "the turn still runs");
     let s = screen(&mut a);
     assert!(shows_with_seconds(&s, "sleep 6301 ended · ", " s"), "{s}");
     clean(&["6301", "6302"]);

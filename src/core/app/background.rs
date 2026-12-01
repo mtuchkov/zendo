@@ -38,7 +38,7 @@ impl App {
     /// The runtime scans the process tree once a second, only while a command can have gone to
     /// the background (ADR 0023): the subscription exists then, with the groups of the list.
     pub(crate) fn background_sub(&self) -> Option<Sub> {
-        let wanted = scan_wanted(self.threads.values(), self.bg.list.is_empty(), self.now.instant);
+        let wanted = scan_wanted(self.agent.threads.values(), self.bg.list.is_empty(), self.now.instant);
         wanted.then(|| Sub::Procs(self.bg.list.iter().map(|b| b.pgid).collect()))
     }
 
@@ -46,13 +46,13 @@ impl App {
     /// the list that are still there. The parent finds the thread of each new group; a command
     /// that a step runs now is not in the background yet.
     pub(crate) fn on_procs(&mut self, me: u32, procs: &[Proc], exist: &[u32]) {
-        let terminals: Vec<u32> = (SESSIONS..SESSIONS + crate::session::TERMINALS).filter_map(|n| self.cli.pid(n)).collect();
+        let terminals: Vec<u32> = (SESSIONS..SESSIONS + crate::session::TERMINALS).filter_map(|n| self.agent.cli.pid(n)).collect();
         let now = self.now.instant;
         let mut found = Vec::new();
         for g in procs::groups(procs, me, &terminals) {
             let started = now.checked_sub(Duration::from_secs(g.secs)).unwrap_or(now);
             let key = owner(self, g.under, started);
-            if self.threads.get(&key).and_then(|t| exec_step(t, started, true)).is_none() {
+            if self.agent.threads.get(&key).and_then(|t| exec_step(t, started, true)).is_none() {
                 found.push(Bg { pgid: g.pgid, label: g.label, started, key, stopping: None });
             }
         }
@@ -83,12 +83,12 @@ impl App {
 /// The thread of a process: the Claude Code session that it runs under, or the agent session
 /// whose last command step started before it.
 fn owner(app: &App, under: u32, started: Instant) -> String {
-    if let Some(n) = (0..SESSIONS).find(|n| app.cli.pid(*n) == Some(under)) {
+    if let Some(n) = (0..SESSIONS).find(|n| app.agent.cli.pid(*n) == Some(under)) {
         return session_key(n);
     }
     (0..SESSIONS)
         .map(session_key)
-        .filter_map(|k| app.threads.get(&k).and_then(|t| exec_step(t, started, false)).map(|s| (k, s)))
+        .filter_map(|k| app.agent.threads.get(&k).and_then(|t| exec_step(t, started, false)).map(|s| (k, s)))
         .max_by_key(|(_, s)| *s)
         .map_or_else(|| app.key(), |(k, _)| k)
 }

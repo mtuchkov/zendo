@@ -24,7 +24,7 @@ pub(crate) type MessageChips = Vec<(usize, u16, u16, String)>;
 pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize, now: crate::app::At) -> (Vec<Line<'static>>, Blocks, super::steps::Steps, MessageChips) {
     let key = app.key();
     let dim = Style::new().fg(t.dim);
-    let Some(th) = app.threads.get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()) else {
+    let Some(th) = app.agent.threads.get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()) else {
         let mut out = empty_thread(app, &app.scope(), dim, w);
         out.extend(cli_line(app, t, now));
         return (out, Vec::new(), Vec::new(), Vec::new());
@@ -111,9 +111,9 @@ fn agent_blocks(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, Blocks) {
 /// The state of the Claude Code session of the agent session in the chat (SESSIONS-20).
 fn cli_line(app: &App, t: &Theme, now: crate::app::At) -> Option<Line<'static>> {
     use crate::session::State;
-    let state = app.cli.state(app.state.session.min(crate::app::SESSIONS - 1))?;
+    let state = app.agent.cli.state(app.state.session.min(crate::app::SESSIONS - 1))?;
     let shows = app.keys.key(crate::keys::Pane::Chat, "handoff").map(|k| format!(" · {k} shows it")).unwrap_or_default();
-    let spin = SPIN[(app.cli.since(now.instant).as_millis() / 300) as usize % 4];
+    let spin = SPIN[(app.agent.cli.since(now.instant).as_millis() / 300) as usize % 4];
     let (text, color) = match state {
         State::Works => (format!("Claude Code works {spin}"), t.dim),
         State::Waits => ("Claude Code waits for you".to_string(), t.acc),
@@ -270,8 +270,8 @@ pub fn chip_spans_at(text: &str, offset: usize, base: Style, chip: [Style; 3], h
 /// and the cursor row and the selection show.
 pub(super) fn draw_transcript(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, body: Rect, lines: Vec<Line<'static>>, (w, start): (usize, usize)) {
     let h = body.height as usize;
-    let on = app.threads.transcript().on() && app.focus == Focus::Claude;
-    let tr = app.threads.transcript();
+    let on = app.agent.threads.transcript().on() && app.focus == Focus::Claude;
+    let tr = app.agent.threads.transcript();
     let (row, col) = tr.cursor();
     let sel = delta::mix(t.bg, t.acc2, 0.42);
     let table = if on { tr.table() } else { None };
@@ -288,7 +288,7 @@ pub(super) fn draw_transcript(f: &mut Frame, app: &App, fr: &mut Cache, t: &Them
         .collect();
     f.render_widget(Paragraph::new(view), body);
     let shown = |(a, ..): &&(usize, usize, String)| *a >= start && *a < start + h;
-    let play = app.threads.transcript().blocks().iter().filter(shown).map(|(a, _, c)| (Rect { x: body.x + (w as u16).saturating_sub(2), y: body.y + (a - start) as u16, width: 2, height: 1 }, c.clone())).collect::<Vec<_>>();
+    let play = app.agent.threads.transcript().blocks().iter().filter(shown).map(|(a, _, c)| (Rect { x: body.x + (w as u16).saturating_sub(2), y: body.y + (a - start) as u16, width: 2, height: 1 }, c.clone())).collect::<Vec<_>>();
     fr.play_buttons = play;
     if on && row >= start && row < start + h {
         let x: usize = tr.rows()[row].chars().take(col).map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)).sum();

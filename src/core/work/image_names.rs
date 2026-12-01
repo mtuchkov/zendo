@@ -12,14 +12,14 @@ impl App {
     /// A message of the link: the parent shows its flash, and asks for the names of pasted images
     /// and labels their chips (COMP-3).
     pub fn link_msg(&mut self, msg: LinkMsg) {
-        for out in self.link.update(msg) {
+        for out in self.agent.link.update(msg) {
             match out {
                 LinkOut::Flash(text) => self.flash(text),
                 LinkOut::Images(ImagesOut::AskApi(path)) => {
                     self.link_msg(LinkMsg::AskApi { question: Question::Image(path.clone()), prompt: IMAGE_PROMPT.into(), image: Some(path) });
                 }
                 LinkOut::Images(ImagesOut::Ask { key, path }) => {
-                    if let Some(model) = self.link.name_model() {
+                    if let Some(model) = self.agent.link.name_model() {
                         self.link_msg(LinkMsg::Send(Cmd::Model { key: key.clone(), model }));
                     }
                     self.link_msg(LinkMsg::Send(Cmd::Prompt { key, known: None, text: IMAGE_PROMPT.into(), attach: vec![Attachment::Image(path)] }));
@@ -34,7 +34,7 @@ impl App {
 /// Ask the name model for a name of the pasted image at `path`: through the API of the agent,
 /// else in a throwaway session where the agent takes images (CLAUDE-37, CLAUDE-39, NAMES-15).
 pub(crate) fn name_image(app: &mut App, path: std::path::PathBuf) {
-    let (api, sessions) = (app.link.api().is_some(), app.link.running() && app.link.images());
+    let (api, sessions) = (app.agent.link.api().is_some(), app.agent.link.running() && app.agent.link.images());
     app.link_msg(LinkMsg::Images(ImagesMsg::Pasted { path, api, sessions }));
 }
 
@@ -53,8 +53,8 @@ pub(crate) fn on_image_event(app: &mut App, e: Event) {
 fn label_image(app: &mut App, path: &Path, name: &str) {
     let has = |c: &crate::app::Chip| matches!(&c.attach, Some(Attachment::Image(p)) if p == path);
     // The input of the session where the user pasted the image (CLAUDE-47).
-    let Some(n) = app.chat.session_with(has) else { return };
-    let c = app.chat.composer_mut(n);
+    let Some(n) = app.agent.chat.session_with(has) else { return };
+    let c = app.agent.chat.composer_mut(n);
     if let Some(old) = c.chips().iter().find(|c| has(c)).map(|c| c.label.clone()) {
         c.rename_chip(&old, &format!("Image: {name}"));
     }

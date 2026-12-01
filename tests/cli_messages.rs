@@ -18,8 +18,8 @@ fn mock() -> Command {
 fn running(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
-    a.cli.command = Some(mock());
-    a.threads.entry(&session_key(0)).session = Some("s1".into());
+    a.agent.cli.command = Some(mock());
+    a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
     a.switch_session(0);
     a.focus = Focus::Claude;
     ctrl(&mut a, 'o');
@@ -34,7 +34,7 @@ fn running(name: &str) -> (std::path::PathBuf, App) {
 fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
     let end = Instant::now() + Duration::from_secs(secs);
     while !done(a) {
-        assert!(Instant::now() < end, "timeout: {:?}", a.threads.get(&session_key(0)).map(|t| &t.items));
+        assert!(Instant::now() < end, "timeout: {:?}", a.agent.threads.get(&session_key(0)).map(|t| &t.items));
         a.tick();
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -45,7 +45,7 @@ fn leave(a: &mut App) {
 }
 
 fn items(a: &App) -> Vec<Item> {
-    a.threads.get(&session_key(0)).map(|t| t.items.clone()).unwrap_or_default()
+    a.agent.threads.get(&session_key(0)).map(|t| t.items.clone()).unwrap_or_default()
 }
 
 fn users(a: &App, text: &str) -> usize {
@@ -57,7 +57,7 @@ fn answered(a: &App, text: &str) -> bool {
 }
 
 fn done(root: &std::path::Path, a: &mut App) {
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -98,8 +98,8 @@ async fn the_end_of_the_session_replaces_the_messages() {
     key(&mut a, KeyCode::Enter);
     leave(&mut a);
     wait(&mut a, 5, |a| answered(a, "answer: hello"));
-    a.cli.write(0, b"q");
-    wait(&mut a, 5, |a| !a.cli.running(0));
+    a.agent.cli.write(0, b"q");
+    wait(&mut a, 5, |a| !a.agent.cli.running(0));
     assert!(!answered(&a, "answer: hello"), "the messages go: {:?}", items(&a));
     done(&root, &mut a);
 }
@@ -130,7 +130,7 @@ async fn the_steps_of_a_turn_show_in_the_chat() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_steps_show_after_a_clear() {
     let (root, mut a) = running("climsg-clear");
-    a.cli.write(0, &[0x0c]);
+    a.agent.cli.write(0, &[0x0c]);
     typ(&mut a, "next");
     key(&mut a, KeyCode::Enter);
     leave(&mut a);

@@ -30,7 +30,7 @@ fn three_panes(name: &str) -> (std::path::PathBuf, App) {
     let mut a = app(&root);
     a.open_file(root.join("docs/notes/n.md"));
     a.toggle_tree();
-    a.threads.show();
+    a.agent.threads.show();
     a.focus = Focus::Note;
     draw(&mut a, 160, 30);
     (root, a)
@@ -133,7 +133,7 @@ fn a_click_off_the_find_panel_closes_it() {
 
 /// What a click must not change while an overlay covers the screen.
 fn behind(a: &App) -> String {
-    format!("focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}", a.focus, a.writer.mode(), a.files.tree().sel, a.files.current().cloned(), a.writer.float().is_some(), a.threads.shown(), a.state.widths, a.cli.pane)
+    format!("focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}", a.focus, a.writer.mode(), a.files.tree().sel, a.files.current().cloned(), a.writer.float().is_some(), a.agent.threads.shown(), a.state.widths, a.agent.cli.pane)
 }
 
 /// The cells of `area`, a few apart, that a click tries.

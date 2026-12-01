@@ -38,8 +38,8 @@ impl TreeAct {
 impl App {
     /// The agent of session `n` answers: in the chat, or in its Claude Code session.
     pub fn session_works(&self, n: usize) -> bool {
-        let chat = self.threads.get(&session_key(n)).is_some_and(|t| t.busy.is_some());
-        chat || self.cli.state(n) == Some(crate::session::State::Works)
+        let chat = self.agent.threads.get(&session_key(n)).is_some_and(|t| t.busy.is_some());
+        chat || self.agent.cli.state(n) == Some(crate::session::State::Works)
     }
 
     /// A file action from the tree. In a worktree view, while its agent answers, a popup asks first.
@@ -63,7 +63,7 @@ impl App {
 
     /// The time of the next look at the changes of the worktree for its recap.
     pub(crate) fn worktree_recap_at(&self) -> Option<Instant> {
-        let ready = self.state.tree && self.files.tree().view.is_worktree() && self.work.free() && self.link.ready() && !self.cfg.offline;
+        let ready = self.state.tree && self.files.tree().view.is_worktree() && self.work.free() && self.agent.link.ready() && !self.cfg.offline;
         (ready && self.files.tree().worktree.is_some()).then(|| self.files.worktree.recap_check.map_or(self.now.instant, |at| at + RECAP_EVERY))
     }
 
@@ -71,7 +71,7 @@ impl App {
     /// its changes differ from those of the last recap, at most every 10 minutes. The agent does not
     /// need to be idle (FILES-29); the recap goes in a separate session without tools (FILES-36).
     pub fn worktree_recap_tick(&mut self) {
-        let ready = self.state.tree && self.files.tree().view.is_worktree() && self.work.free() && self.link.ready() && !self.cfg.offline;
+        let ready = self.state.tree && self.files.tree().view.is_worktree() && self.work.free() && self.agent.link.ready() && !self.cfg.offline;
         let Some(wt) = self.files.tree().worktree.clone().filter(|_| ready) else { return };
         if self.files.worktree.recap_check.is_some_and(|t| self.now.since(t) < RECAP_EVERY) {
             return;
@@ -87,7 +87,7 @@ impl App {
         let rel = wt.display().to_string();
         let hash = state::hash(&diff);
         let fresh = self.state.files.get(&rel).and_then(|f| f.recap.as_ref()).is_some_and(|r| r.of_hash == hash);
-        if fresh || diff.trim().is_empty() || !self.work.free() || !self.link.ready() {
+        if fresh || diff.trim().is_empty() || !self.work.free() || !self.agent.link.ready() {
             return;
         }
         let text = format!("{PROMPT}Worktree: {rel}\n--- the changes against the merge base with main ---\n{diff}\n");

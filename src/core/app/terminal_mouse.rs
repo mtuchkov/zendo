@@ -8,11 +8,11 @@ impl App {
     /// mouse gets the event (TERM-43), and the wheel over a program on the alternate screen is
     /// arrow keys (TERM-44). False: the program does not take the event, it is for zendo.
     pub(crate) fn mouse_to_program(&mut self, p: &Pointed) -> bool {
-        let Some(n) = self.cli.view.or(self.cli.pane) else { return false };
+        let Some(n) = self.agent.cli.view.or(self.agent.cli.pane) else { return false };
         // The program that got the press gets the drag and the release, also outside its screen.
-        let pressed = self.cli.pressed.filter(|(slot, _)| *slot == n).map(|(_, at)| at);
+        let pressed = self.agent.cli.pressed.filter(|(slot, _)| *slot == n).map(|(_, at)| at);
         if matches!(p.kind, MouseEventKind::Up(_)) {
-            self.cli.pressed = None;
+            self.agent.cli.pressed = None;
         }
         let over = p.region().filter(|(region, _)| *region == Region::Panel).map(|(_, at)| (at.x, at.y, at.width, at.height));
         // The cell of the screen of the program: under the pointer, or as near to it as its
@@ -24,14 +24,14 @@ impl App {
             (None, None) => return false,
         };
         let modes = |s: &vt100::Screen| (s.mouse_protocol_mode(), s.mouse_protocol_encoding(), s.application_cursor());
-        let Some((mode, encoding, app_cursor)) = self.cli.with_screen(n, modes) else { return false };
-        let alternate = self.cli.alternate(n);
+        let Some((mode, encoding, app_cursor)) = self.agent.cli.with_screen(n, modes) else { return false };
+        let alternate = self.agent.cli.alternate(n);
         let bytes = mouse::encode(&MouseEvent { kind: p.kind, column, row, modifiers: p.mods }, mode, encoding);
         if !bytes.is_empty() {
             if matches!(p.kind, MouseEventKind::Down(_)) {
                 press_in_session(self, n, (column, row, size.0, size.1));
             }
-            self.cli.write(n, &bytes);
+            self.agent.cli.write(n, &bytes);
             return true;
         }
         let key = match p.kind {
@@ -43,7 +43,7 @@ impl App {
             return false;
         }
         let lines = self.pointer.scroll_step(self.now.instant);
-        self.cli.write(n, &keys::encode(&key, app_cursor).repeat(lines));
+        self.agent.cli.write(n, &keys::encode(&key, app_cursor).repeat(lines));
         true
     }
 
@@ -53,7 +53,7 @@ impl App {
         match p.kind {
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
                 self.pointer.clear();
-                self.cli.scroll(n, p.kind == MouseEventKind::ScrollUp);
+                self.agent.cli.scroll(n, p.kind == MouseEventKind::ScrollUp);
             }
             MouseEventKind::Down(MouseButton::Left) => {
                 let start = |(region, at): (Region, &Under)| Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y).with(p.mods);
@@ -70,9 +70,9 @@ impl App {
 /// the size in `at`: it has the mouse until the release, and a terminal in the chat pane gets
 /// the keys, as after a click in the transcript (TERM-47).
 fn press_in_session(app: &mut App, n: usize, at: (u16, u16, u16, u16)) {
-    app.cli.pressed = Some((n, at));
+    app.agent.cli.pressed = Some((n, at));
     app.pointer.clear();
-    if app.cli.view.is_none() && !app.picker.open {
+    if app.agent.cli.view.is_none() && !app.picker.open {
         app.focus = Focus::Claude;
     }
 }

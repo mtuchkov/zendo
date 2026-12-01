@@ -48,8 +48,8 @@ fn zendo_mcp_answers_with_its_session() {
 async fn a_claude_code_session_gets_the_server_of_its_session() {
     let root = repo("mcp-cli", &[("docs/notes/2026-11-13-a.md", "# A\n")]);
     let mut a = app(&root);
-    a.cli.command = Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
-    a.threads.entry(&session_key(1)).session = Some("s2".into());
+    a.agent.cli.command = Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
+    a.agent.threads.entry(&session_key(1)).session = Some("s2".into());
     a.open_panel();
     a.switch_session(1);
     a.focus = Focus::Claude;
@@ -64,7 +64,7 @@ async fn a_claude_code_session_gets_the_server_of_its_session() {
     let server_args: Vec<String> = serde_json::from_value(server["args"].clone()).unwrap();
     assert_eq!(session_id(&ask(env!("CARGO_BIN_EXE_zendo"), &server_args)), 2);
     assert!(std::path::Path::new(server["command"].as_str().unwrap()).is_absolute());
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -104,7 +104,7 @@ async fn the_chat_opens_its_session_with_the_server() {
     a.focus = Focus::Claude;
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.threads.get(&session_key(1)).is_some_and(|t| t.session.is_some())).await;
+    until(&mut a, |a| a.agent.threads.get(&session_key(1)).is_some_and(|t| t.session.is_some())).await;
     let got: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".zendo/mock-mcp.json")).unwrap()).unwrap();
     assert_eq!(got[0]["name"], "zendo");
     assert_eq!(got[0]["args"], json!(["mcp", "--session", "1"]));

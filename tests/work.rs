@@ -84,7 +84,7 @@ async fn recaps_on_request_and_when_idle() {
     git(&root, &["commit", "-q", "-m", "add the event log"]);
     let mut a = app(&root);
     a.ensure_agent();
-    until(&mut a, |a| a.link.ready()).await;
+    until(&mut a, |a| a.agent.link.ready()).await;
 
     // On request.
     a.recap_now();
@@ -95,7 +95,7 @@ async fn recaps_on_request_and_when_idle() {
     assert!(r.text.contains("Last commit: add the event log"), "no changes: the last commit: {}", r.text);
     assert!(!r.text.contains("Open"), "{}", r.text);
     // Recaps never show up as chat threads.
-    assert!(a.threads.values().all(|t| t.items.is_empty()));
+    assert!(a.agent.threads.values().all(|t| t.items.is_empty()));
 
     // Work on the note, change it, then go idle: Claude writes a new recap by itself.
     a.interact(ENGAGED);
@@ -121,7 +121,7 @@ async fn no_auto_recap_while_the_user_is_active() {
     let root = repo("active");
     let mut a = app(&root);
     a.ensure_agent();
-    until(&mut a, |a| a.link.ready()).await;
+    until(&mut a, |a| a.agent.link.ready()).await;
     a.interact(ENGAGED);
     a.recaps_msg(zendo::core::recaps::Msg::Input(Instant::now()));
     for _ in 0..10 {
@@ -142,7 +142,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     a.reload();
     a.open_file(root.join(REL));
     a.ensure_agent();
-    until(&mut a, |a| a.link.ready()).await;
+    until(&mut a, |a| a.agent.link.ready()).await;
     let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
     a.on_key(ctrl_r);
     assert!(!a.work.reviews().waits(REL), "one ctrl-r waits for the second");

@@ -29,7 +29,7 @@ fn wait(a: &mut App, done: impl Fn(&App) -> bool) {
 fn open(name: &str, full: bool) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")]);
     let mut a = app(&root);
-    a.cli.shell = Some("/bin/sh".into());
+    a.agent.cli.shell = Some("/bin/sh".into());
     a.open_panel();
     a.on_key(KeyEvent::new(KeyCode::F(5), KeyModifiers::NONE));
     draw(&mut a, W, H);
@@ -43,7 +43,7 @@ fn open(name: &str, full: bool) -> (std::path::PathBuf, App) {
 /// The F5 terminal with 200 numbered lines printed.
 fn terminal(name: &str, full: bool) -> (std::path::PathBuf, App) {
     let (root, mut a) = open(name, full);
-    a.cli.write(shell(0), b"seq -f 'line-%g' 1 200\r");
+    a.agent.cli.write(shell(0), b"seq -f 'line-%g' 1 200\r");
     wait(&mut a, |a| a.terminal_text(shell(0)).contains("line-200"));
     std::thread::sleep(Duration::from_millis(200));
     (root, a)
@@ -54,7 +54,7 @@ fn terminal(name: &str, full: bool) -> (std::path::PathBuf, App) {
 fn program(name: &str, full: bool, modes: &str) -> (std::path::PathBuf, App, (u16, u16)) {
     let (root, mut a) = open(name, full);
     let command = format!("printf '{modes}\\033[2J\\033[HMARK'; stty -icanon -echo; cat -v\r");
-    a.cli.write(shell(0), command.as_bytes());
+    a.agent.cli.write(shell(0), command.as_bytes());
     wait(&mut a, |a| a.terminal_text(shell(0)).starts_with("MARK"));
     std::thread::sleep(Duration::from_millis(400));
     let at = find(&draw(&mut a, W, H), "MARK");
@@ -76,7 +76,7 @@ fn got(a: &mut App, want: &str) -> String {
 }
 
 fn done(root: std::path::PathBuf, mut a: App) {
-    a.cli.stop_all();
+    a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
