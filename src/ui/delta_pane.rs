@@ -36,7 +36,7 @@ pub fn delta_plan(app: &App, area: Rect) -> DeltaPlan {
     let new = app.note_text().unwrap_or_default();
     let (w, t) = (inner.width as usize, app.theme());
     // The diff and its rows are in the cache of the view under the hash of the two texts (VIEW-6).
-    let shown = memo::memo("delta-rows", memo::stamp((&old, &new, w, t)), || {
+    let shown = memo::memo("delta-rows", memo::stamp((&old, &new, w, t)), old.len() + new.len(), || {
         let d = delta::compute(&old, &new, 2);
         DeltaRows { added: d.added, removed: d.removed, lines: (!d.is_empty()).then(|| delta::render(&d, w, t)) }
     });

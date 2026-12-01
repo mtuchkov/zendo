@@ -70,3 +70,68 @@ async fn the_visit_of_a_renamed_document_goes_with_it() {
     assert!(facts.edits >= 1 && facts.seen.as_ref().is_some_and(|seen| seen.text.contains("edit")), "the edit and the text of the visit");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FILES-13: the runtime does the move and the writes in order on one thread, and the answer of
+// the move comes later. An autosave that the core asks for between the move and its answer goes
+// to the new name: one file, under the new name.
+#[tokio::test]
+async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
+    use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
+    use std::time::Duration;
+    use zendo::app::{Cmd, Msg};
+    use zendo::runtime::{clock, perform::{Context, perform}};
+    let root = repo("rename-race", &[(A, "# A\n\nfirst\n")]);
+    let mut a = app(&root);
+    a.focus = Focus::Note;
+    a.start_write(false);
+    typ(&mut a, "one ");
+    a.save();
+    a.tick();
+    typ(&mut a, "two ");
+    let start = std::time::Instant::now();
+    let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
+    let core = a.core();
+    core.update(Msg::Tick, at(0));
+    core.files.ask_file(Some(A.into()), 'r');
+    let press = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
+    let mut commands: Vec<Cmd> = (0..60).flat_map(|_| core.update(press(KeyCode::Backspace), at(1))).collect();
+    commands.extend("2026-11-20-z.md".chars().flat_map(|c| core.update(press(KeyCode::Char(c)), at(1))));
+    commands.extend(core.update(press(KeyCode::Enter), at(1)));
+    let context = Context::new(root.clone());
+    // The ordered thread does the move; its answer waits.
+    let answers: Vec<Msg> = commands.into_iter().filter(|c| matches!(c, Cmd::File(_))).flat_map(|c| perform(c, &context)).collect();
+    assert!(!answers.is_empty(), "the rename asked for a move");
+    // The autosave comes first.
+    let saves: Vec<Cmd> = core.update(Msg::Tick, at(3000)).into_iter().filter(|c| matches!(c, Cmd::WriteNote { .. })).collect();
+    assert!(!saves.is_empty(), "the autosave");
+    let written: Vec<Msg> = saves.into_iter().flat_map(|c| perform(c, &context)).collect();
+    written.into_iter().chain(answers).for_each(|msg| drop(core.update(msg, at(3001))));
+    let mut notes: Vec<String> = std::fs::read_dir(root.join("docs/notes")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    notes.sort();
+    let text = std::fs::read_to_string(root.join(Z)).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(notes, ["2026-11-20-z.md"], "one file, under the new name");
+    assert!(text.contains("one two"), "the new name has the text: {text}");
+}
+
+// FILES-13: a rename onto a name that a file has is refused: the editor and the open document
+// stay on the old name, and the next save goes there. The other file is as it was.
+#[tokio::test]
+async fn a_refused_rename_leaves_the_editor_on_the_old_name() {
+    let root = repo("rename-refused", &[(A, "# A\n\nfirst\n"), (Z, "# Z\n\nother\n")]);
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.focus = Focus::Note;
+    a.start_write(false);
+    typ(&mut a, "one ");
+    a.save();
+    rename(&mut a, A, "2026-11-20-z.md");
+    assert_eq!((a.writer.path(), a.files.current()), (Some(&root.join(A)), Some(&root.join(A))), "the editor and the document stay");
+    a.focus = Focus::Note;
+    typ(&mut a, "two ");
+    a.save();
+    a.tick();
+    assert!(std::fs::read_to_string(root.join(A)).unwrap().contains("one two"));
+    assert_eq!(std::fs::read_to_string(root.join(Z)).unwrap(), "# Z\n\nother\n", "the other file is as it was");
+    let _ = std::fs::remove_dir_all(&root);
+}

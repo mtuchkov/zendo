@@ -39,13 +39,13 @@ pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>
             // hash of its text, and the transcript is built for `update` and for the draw (VIEW-6).
             Item::User(s) => {
                 let question = question_of(s);
-                let made = memo::memo("user-message", memo::stamp((question, w, t)), || user_lines_chips(question, t, w));
+                let made = memo::memo("user-message", memo::stamp((question, w, t)), question.len(), || user_lines_chips(question, t, w));
                 let base = out.len();
                 chips.extend(made.1.iter().cloned().map(|(r, x, w, c)| (r + base, x, w, c)));
                 out.extend(made.0.iter().cloned());
             }
             Item::Agent(s) => {
-                let made = memo::memo("agent-message", memo::stamp((s, w, t)), || agent_blocks(s, t, w));
+                let made = memo::memo("agent-message", memo::stamp((s, w, t)), s.len(), || agent_blocks(s, t, w));
                 let base = out.len();
                 blocks.extend(made.1.iter().cloned().map(|(a, z, c)| (a + base, z + base, c)));
                 out.extend(made.0.iter().cloned());

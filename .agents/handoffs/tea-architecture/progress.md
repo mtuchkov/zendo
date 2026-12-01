@@ -681,3 +681,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   and the looks of the core share `Told` and send under its lock. Test
   `a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence`. Waits for the critic.
 - 2026-11-30 S3-6 accepted by the critic. The stage 3 report is `completed`.
+- 2026-11-30 Stage 4 review (`review-2026-11-30-tea-stage4.md`): rejected. R-15 and R-16 of the
+  stage 2 review accepted (outcome `fixed`). Fixed and waiting for the re-check: S4-1 (the cache
+  of the view has a weight per generation, `memo(kind, stamp, weight, make)`, 256 KB of input),
+  S4-2 (`Frame::cover` before the help and the float), S4-3 (the list height of the find panel),
+  B-1 (a move from the tree moves the document, the editor and its writes when asked for; a
+  refusal moves them back). S4-4 skipped to stage 5.

@@ -128,6 +128,7 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
             draw_chip_view(f, app, fr, &t);
             if app.mode == Mode::Help {
                 // Over the panes and the top line, not over the status bar.
+                fr.cover();
                 fr.overlay = Some(draw_help(f, app, fr, &t, Rect { height: rule.y - area.y, ..area }));
             }
         }

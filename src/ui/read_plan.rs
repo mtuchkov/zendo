@@ -20,7 +20,7 @@ pub(crate) fn read_rows(app: &App, note: &Note, width: usize, t: &Theme) -> std:
     let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
     let lang = code::is_code(&note.path).then(|| code::lang_of(&note.path));
     let key = memo::stamp((&head, &note.body, &lang, width, t));
-    memo::memo("read-rows", key, || {
+    memo::memo("read-rows", key, note.body.len(), || {
         let first = head.len();
         let body = match &lang {
             Some(lang) => code::render(&note.body.lines().map(str::to_string).collect::<Vec<_>>(), lang, width, t),

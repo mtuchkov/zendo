@@ -22,3 +22,18 @@ fn a_frame_names_its_elements_for_the_mouse() {
     assert_eq!(hits[at(Target::Edge(Focus::Note))].0, Rect::new(29, 2, 3, 20));
     assert!(!hits.iter().any(|(_, shown)| *shown == Target::Edge(Focus::Tree)), "the first pane has no edge at its left side");
 }
+
+// MOUSE-4, MOUSE-5: a modal layer covers what the frame drew before it: only the layer and what
+// it draws after it are elements for the mouse.
+#[test]
+fn a_modal_layer_covers_the_elements_under_it() {
+    let mut fr = Frame { pane_rects: vec![(Focus::Tree, Rect::new(0, 2, 30, 20))], ..Frame::default() };
+    fr.tree_rows.push((Rect::new(0, 3, 30, 1), 1));
+    fr.session_buttons.push((Rect::new(78, 2, 2, 1), 0));
+    fr.cover();
+    fr.overlay = Some(Rect::new(0, 0, 80, 23));
+    let key = crate::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "help", key: crate::keys::Key::parse("f1").unwrap() };
+    fr.key_targets.push((Rect::new(4, 5, 6, 1), key));
+    let hits: Vec<Target> = fr.hits().into_iter().map(|(_, target)| target).collect();
+    assert!(matches!(&hits[..], [Target::Overlay, Target::Key(_)]), "{hits:?}");
+}

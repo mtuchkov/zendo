@@ -38,8 +38,8 @@ and `session/mod.rs` branch by branch; music, syncer, fonts, telemetry; Linux.
 | R-12 | low | `src/agent/work/title.rs:227` | A title rename onto a file that the model does not list is refused. | - | no change needed |
 | R-13 | low | `src/ui/read.rs` | The first frame says "No notes yet" before the notes come. | - | |
 | R-14 | low | `src/app/board.rs` | A late `Beat` can follow `Unbeat` at the exit. | - | skipped |
-| R-15 | low | `src/agent/work/mod.rs:74` | The fix of R-8 lost the visit of a document that is renamed while it is open. | FILES-7 | |
-| R-16 | medium | `src/app/files_apply.rs` | A rename while the editor holds the document left the editor on the old path: the next save made a second file (the same before stage 2). | FILES-13 | |
+| R-15 | low | `src/agent/work/mod.rs:74` | The fix of R-8 lost the visit of a document that is renamed while it is open. | FILES-7 | fixed |
+| R-16 | medium | `src/app/files_apply.rs` | A rename while the editor holds the document left the editor on the old path: the next save made a second file (the same before stage 2). | FILES-13 | fixed |
 
 ## Fixes
 
@@ -49,8 +49,8 @@ and `session/mod.rs` branch by branch; music, syncer, fonts, telemetry; Linux.
 - R-8: commit 0fb9684 (a delete drops the history, a move takes it along, a document that is
   gone keeps no visit). Critic check of 0fb9684: closed, with experiments.
 - R-15, R-16: commit cc38b27 (`Work::visit_moved`, `writer.moved` in `file_moved`; tests in
-  `tests/rename.rs`). No critic review yet: the outcome stays empty until a critic checks the
-  commit.
+  `tests/rename.rs`). The critic of stage 4 accepted both; the race that R-16 left is B-1 of the
+  stage 4 report.
 - R-12: the note keeps its name and the status bar says why; no data is lost.
 - R-13: the commit "say that zendo reads the notes before they come": the read pane and the
   notes view of the tree say "Reading the notes…" until the first documents come (test

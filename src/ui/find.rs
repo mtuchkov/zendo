@@ -29,7 +29,8 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
         let lw = (w * 9 / 20).max(40);
         (Rect { width: lw, ..body }, Rect { x: body.x + lw + 2, width: w.saturating_sub(lw + 2), ..body })
     } else {
-        let lh = (list_lines(app, t, w).len() as u16).clamp(1, body.height / 2);
+        // A low screen gives the list at least its first row (LAYOUT-1).
+        let lh = (list_lines(app, t, w).len() as u16).min(body.height / 2).max(1);
         (Rect { height: lh, ..body }, Rect { y: body.y + lh + 1, height: body.height.saturating_sub(lh + 1), ..body })
     };
     draw_list(f, app, t, list);

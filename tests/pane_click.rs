@@ -130,3 +130,63 @@ fn a_click_off_the_find_panel_closes_it() {
     assert_eq!((a.mode, a.focus), (Mode::Read, Focus::Note));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// What a click must not change while an overlay covers the screen.
+fn behind(a: &App) -> String {
+    format!("focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}", a.focus, a.mode, a.files.tree().sel, a.files.current().cloned(), a.writer.float().is_some(), a.threads.shown(), a.state.widths, a.cli.pane)
+}
+
+/// The cells of `area`, a few apart, that a click tries.
+fn cells(area: Rect) -> impl Iterator<Item = (u16, u16)> {
+    (area.y..area.bottom()).step_by(2).flat_map(move |y| (area.x..area.right()).step_by(3).map(move |x| (x, y)))
+}
+
+/// Notes, the tree and the chat open, at 100 × 30 or 120 × 30.
+fn covered_screen(name: &str, width: u16) -> (std::path::PathBuf, App) {
+    use zendo::app::Msg;
+    let files = [("docs/notes/2026-11-20-a.md", "# A\n\nfirst\n"), ("docs/notes/2026-11-21-b.md", "# B\n\nsecond\n"), ("docs/c.md", "# C\n"), ("docs/d.md", "# D\n")];
+    let root = repo(name, &files);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width, height: 30 });
+    a.open_file(root.join(files[0].0));
+    a.toggle_tree();
+    a.open_panel();
+    a.focus = Focus::Note;
+    a.send(Msg::Tick);
+    draw(&mut a, width, 30);
+    (root, a)
+}
+
+// MOUSE-1, MOUSE-4, FLOAT-2: a click in the float gives only what the float shows there: the tree
+// rows, the panes and the buttons of the screen behind it get no click.
+#[tokio::test]
+async fn a_click_in_the_float_does_not_reach_the_screen_behind() {
+    let (root, mut a) = covered_screen("click-float", 100);
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
+    draw(&mut a, 100, 30);
+    let area = a.writer.float().expect("the float is open").rect;
+    let before = behind(&a);
+    for (x, y) in cells(Rect { y: area.y + 4, height: area.height.saturating_sub(5), x: area.x + 1, width: area.width - 2 }) {
+        click(&mut a, x, y);
+        assert_eq!(behind(&a), before, "a click at ({x}, {y}) in the float");
+        draw(&mut a, 100, 30);
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// MOUSE-1, MOUSE-4, PANES-47: a click on the help gives only what the help shows there: the
+// session buttons and the tree rows under it get no click.
+#[tokio::test]
+async fn a_click_in_the_help_does_not_reach_the_screen_behind() {
+    let (root, mut a) = covered_screen("click-help", 120);
+    a.back = Mode::Read;
+    a.mode = Mode::Help;
+    draw(&mut a, 120, 30);
+    let before = behind(&a);
+    for (x, y) in cells(Rect::new(0, 1, 120, 26)) {
+        click(&mut a, x, y);
+        assert_eq!(behind(&a), before, "a click at ({x}, {y}) on the help");
+        draw(&mut a, 120, 30);
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

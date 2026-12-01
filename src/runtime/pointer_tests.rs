@@ -33,6 +33,8 @@ fn a_click_becomes_the_message_of_the_element() {
     assert!(free.on(&Target::Pane(Focus::Note)) && !free.on(&Target::Overlay));
     let covered = pointed(&mut mouse, down, 66, 0);
     assert_eq!(covered.under.first().map(|under| &under.target), Some(&Target::Overlay));
+    // The runtime lists each element that the frame names; the view names no element under a
+    // modal layer (`Frame::cover`, MOUSE-4), so this one is not a modal layer.
     assert!(covered.on(&Target::Music), "the button is under the overlay");
     // MOUSE-6, MOUSE-7: the position is inside the element, not on the screen.
     let on_button = covered.under.iter().find(|under| under.target == Target::Music).unwrap();

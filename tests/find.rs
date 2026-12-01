@@ -369,3 +369,21 @@ async fn a_query_finds_the_notes_of_the_notes_repo() {
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&notes);
 }
+
+// FIND-1, LAYOUT-1: the find panel on a terminal of a few rows draws what fits, and zendo does not
+// stop.
+#[tokio::test]
+async fn the_find_panel_draws_on_a_low_terminal() {
+    use zendo::app::Msg;
+    let root = repo("find-low", &[("docs/notes/2026-11-20-a.md", "# A\n\nfirst\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join("docs/notes/2026-11-20-a.md"));
+    key(&mut a, KeyCode::Char('/'));
+    assert_eq!(a.mode, zendo::app::Mode::Find);
+    for height in (1..10).rev() {
+        a.send(Msg::Resize { width: 80, height });
+        draw(&mut a, 80, height);
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -12,11 +12,8 @@ pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
     let t = *app.theme();
     let area = f.area();
     dim(f, &t, area);
+    fr.cover();
     fr.float = Some(r);
-    fr.regions.clear();
-    fr.pane_rects.clear();
-    fr.spec_button = None;
-    fr.upgrade_button = None;
     f.render_widget(Clear, r);
     // The float has a background of its own (FLOAT-16).
     let t = t.on_float();
@@ -27,6 +24,7 @@ pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
     f.render_widget(Paragraph::new("─".repeat(inner.width as usize)).style(Style::new().fg(t.line)), Rect { y: inner.y + 1, height: 1, ..inner });
     draw_write(f, app, fr, &t, text);
     if app.mode == Mode::Help {
+        fr.cover();
         fr.overlay = Some(draw_help(f, app, fr, &t, area));
     }
     draw_selection(f, app, fr, &t);

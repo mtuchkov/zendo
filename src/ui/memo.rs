@@ -11,38 +11,56 @@ use std::rc::Rc;
 /// The results that one generation holds; an older generation goes when the new one is full.
 const GENERATION: usize = 2048;
 
+/// The weight of the inputs of one generation, in bytes: a rendered result is many times larger
+/// than its text, so a generation of large documents ends after a few of them.
+const WEIGHT: usize = 256 * 1024;
+
+type Entry = (Rc<dyn Any>, usize);
+
 #[derive(Default)]
 struct Memo {
-    new: HashMap<(&'static str, u64), Rc<dyn Any>>,
-    old: HashMap<(&'static str, u64), Rc<dyn Any>>,
+    new: HashMap<(&'static str, u64), Entry>,
+    old: HashMap<(&'static str, u64), Entry>,
+    /// The weight of the new generation.
+    weight: usize,
+}
+
+impl Memo {
+    /// Keep `entry` in the new generation; a full generation becomes the old one first.
+    fn keep(&mut self, key: (&'static str, u64), entry: Entry) {
+        let full = self.new.len() >= GENERATION || self.weight + entry.1 > WEIGHT;
+        if full && !self.new.is_empty() {
+            self.old = std::mem::take(&mut self.new);
+            self.weight = 0;
+        }
+        self.weight += entry.1;
+        self.new.insert(key, entry);
+    }
 }
 
 thread_local! {
     static MEMO: RefCell<Memo> = RefCell::new(Memo::default());
 }
 
-/// The result of `make` for the input with the hash `stamp`; `kind` names the function, so two
-/// functions with the same input do not share a result.
-pub(crate) fn memo<V: 'static>(kind: &'static str, stamp: u64, make: impl FnOnce() -> V) -> Rc<V> {
+/// The result of `make` for the input with the hash `stamp` and the size `weight` in bytes;
+/// `kind` names the function, so two functions with the same input do not share a result. The
+/// cache holds a bounded weight (VIEW-6).
+pub(crate) fn memo<V: 'static>(kind: &'static str, stamp: u64, weight: usize, make: impl FnOnce() -> V) -> Rc<V> {
     let key = (kind, stamp);
     let found = MEMO.with_borrow_mut(|memo| {
-        let hit = memo.new.get(&key).cloned().or_else(|| memo.old.remove(&key));
-        if let Some(hit) = &hit {
-            memo.new.insert(key, Rc::clone(hit));
+        if let Some((hit, _)) = memo.new.get(&key) {
+            return Some(Rc::clone(hit));
         }
-        hit
+        let (hit, weight) = memo.old.remove(&key)?;
+        memo.keep(key, (Rc::clone(&hit), weight));
+        Some(hit)
     });
     if let Some(value) = found.and_then(|hit| hit.downcast::<V>().ok()) {
         return value;
     }
     // `make` can ask the cache itself: it runs outside the borrow.
     let value = Rc::new(make());
-    MEMO.with_borrow_mut(|memo| {
-        if memo.new.len() >= GENERATION {
-            memo.old = std::mem::take(&mut memo.new);
-        }
-        memo.new.insert(key, Rc::clone(&value) as Rc<dyn Any>);
-    });
+    MEMO.with_borrow_mut(|memo| memo.keep(key, (Rc::clone(&value) as Rc<dyn Any>, weight.max(1))));
     value
 }
 

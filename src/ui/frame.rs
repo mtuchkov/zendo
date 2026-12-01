@@ -88,6 +88,19 @@ impl Frame {
         self.transcript_chips.clear();
     }
 
+    /// A modal layer covers the screen: no element drawn so far gets the mouse. Each cell names
+    /// the element that is drawn last into it, and what the layer draws comes after this
+    /// (MOUSE-4, MOUSE-5).
+    pub(super) fn cover(&mut self) {
+        self.clear_places();
+        self.clear_buttons();
+        self.pane_rects.clear();
+        self.tree_rows.clear();
+        self.view_buttons.clear();
+        (self.font_button, self.external_answers, self.music_answers, self.float) = (None, None, None, None);
+        self.font_items.clear();
+    }
+
     /// Before a draw: no button is on the screen yet.
     pub(super) fn clear_buttons(&mut self) {
         (self.sound_button, self.music_button, self.overlay, self.spec_button, self.upgrade_button) = (None, None, None, None, None);

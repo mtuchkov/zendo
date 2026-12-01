@@ -115,7 +115,8 @@ fn write_shown(app: &App, t: &Theme, w: usize) -> std::rc::Rc<WriteRows> {
     let lang = app.writer.file().filter(|p| code::is_code(p)).map(code::lang_of);
     let (head, title) = write_head(app, t, w);
     let key = memo::stamp((&head, title, &editor.lines, editor.row, &lang, w, t));
-    memo::memo("write-rows", key, || {
+    let weight = editor.lines.iter().map(|line| line.len() + 1).sum();
+    memo::memo("write-rows", key, weight, || {
         let first = head.len();
         let mut r = match &lang {
             Some(lang) => code::render(&editor.lines, lang, w, t),
