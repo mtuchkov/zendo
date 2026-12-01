@@ -132,7 +132,7 @@ fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::FindMeta(metas) => app.find_meta_read(metas),
         Msg::FindPreview { ticket, note } => app.docs_msg(crate::core::docs::Msg::Find(crate::app::FindMsg::PreviewRead { ticket, note: note.map(|note| *note) })),
         // CMD-11: the message names no commit and no key; the top line has the button.
-        Msg::UpdateFound(found) => app.version_msg(crate::core::version::Msg::Found(found)),
+        Msg::UpdateFound(found) => crate::app::upgrade::version_msg(app, crate::core::version::Msg::Found(found)),
         Msg::SyncLabel(label) => app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Sync(label))),
         Msg::MusicOutput(open) => crate::app::music_msg(app, crate::core::music::Msg::Output(open)),
         Msg::Procs { me, procs, exist } => app.on_procs(me, &procs, &exist),

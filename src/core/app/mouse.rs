@@ -201,7 +201,7 @@ fn click_button(app: &mut App, p: &Pointed) -> bool {
         app.note_to_spec();
     } else if p.on(&Target::Upgrade) {
         app.did_by_mouse(crate::keys::Pane::Read, "upgrade");
-        app.version_msg(crate::core::version::Msg::Upgrade);
+        crate::app::upgrade::version_msg(app, crate::core::version::Msg::Upgrade);
     } else {
         return false;
     }

@@ -1362,3 +1362,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   308.
 - 2026-12-02 S12 step 1: the methods of `transcript_keys.rs` are free functions (`key_transcript`);
   `app_methods` 307.
+- 2026-12-02 S12 step 1: the methods of `upgrade.rs` are free functions (`version_msg`);
+  `app_methods` 306.
