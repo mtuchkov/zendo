@@ -18,8 +18,9 @@ struct Scan {
     depth: usize,
     /// The string over several lines that is open.
     long: Option<Long>,
-    /// The lists that were open where the last line opened a string over several lines.
-    opened: Option<usize>,
+    /// Where the last line opened a string over several lines: the lists that were open, and the
+    /// last char of code before it.
+    opened: Option<(usize, Option<char>)>,
     /// The last char of code, without blanks and comments: after `,` or `[` a list goes on.
     last: Option<char>,
 }
@@ -94,10 +95,10 @@ impl Scan {
     /// `""` and `''` are empty, one quote opens one that ends on its line. The index after it.
     fn string(&mut self, s: &[char], i: usize, q: char) -> usize {
         let n = run(&s[i..], q);
-        self.last = Some(q);
+        let before = self.last.replace(q);
         if n >= 3 {
             self.long = Some(if q == '"' { Long::Basic } else { Long::Literal });
-            self.opened = Some(self.depth);
+            self.opened = Some((self.depth, before));
             return i + 3;
         }
         if n == 2 {
@@ -164,13 +165,14 @@ pub(super) fn headers(lines: &[&str]) -> Vec<bool> {
         let line = lines[out.len()];
         let line = if out.is_empty() { line.trim_start_matches('\u{feff}') } else { line };
         out.push(scan.line(line));
-        if let Some(depth) = scan.opened.filter(|_| scan.long.is_some()) {
-            opened = Some((out.len() - 1, depth));
+        if let Some((depth, last)) = scan.opened.filter(|_| scan.long.is_some()) {
+            opened = Some((out.len() - 1, depth, last));
         }
         let open_at_end = out.len() == lines.len() && scan.long.is_some();
-        if let Some((at, depth)) = opened.filter(|_| open_at_end) {
+        // The list goes on after the line as it was before the text, which is a typo.
+        if let Some((at, depth, last)) = opened.filter(|_| open_at_end) {
             out.truncate(at + 1);
-            scan = Scan { depth, ..Scan::default() };
+            scan = Scan { depth, last, ..Scan::default() };
             opened = None;
         }
     }
