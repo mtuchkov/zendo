@@ -64,6 +64,8 @@ pub enum Out {
     Unused,
     /// What a key did in the name filter.
     Filter(FilterKey),
+    /// Ask the runtime for a scan: the command goes after those of the root.
+    Ask(crate::app::Cmd),
 }
 
 impl Files {
@@ -71,13 +73,9 @@ impl Files {
         let out = match msg {
             Msg::Scan { root, notes, worktree, main } => {
                 self.set_main_checkout(main);
-                self.scan(&root, notes, worktree);
-                None
+                self.scan(&root, notes, worktree).map(Out::Ask)
             }
-            Msg::ScanIn { root, under } => {
-                self.scan_in(&root, &under);
-                None
-            }
+            Msg::ScanIn { root, under } => self.scan_in(&root, &under).map(Out::Ask),
             Msg::ScanAgain => {
                 self.scan_again();
                 None

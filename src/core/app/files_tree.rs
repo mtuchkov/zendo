@@ -22,13 +22,13 @@ impl Files {
     }
 
     /// Fill the tree from the repository `root`. `notes` is a notes folder outside it (FILES-25),
-    /// `worktree` the worktree of the active agent session (FILES-32).
-    pub fn scan(&mut self, root: &Path, notes: Option<PathBuf>, worktree: Option<PathBuf>) {
+    /// `worktree` the worktree of the active agent session (FILES-32). The scan to ask for.
+    pub fn scan(&mut self, root: &Path, notes: Option<PathBuf>, worktree: Option<PathBuf>) -> Option<Cmd> {
         self.tree.notes = notes;
         self.tree.worktree = worktree;
         let scan = self.tree.scan(root);
-        self.asks.extend(scan.map(Cmd::ScanTree));
         self.fill_notes_view(self.today);
+        scan.map(Cmd::ScanTree)
     }
 
     /// The active agent session works in the main checkout (SESSIONS-23).
@@ -66,10 +66,10 @@ impl Files {
         self.tree.notes_view = rows;
     }
 
-    /// Outside a repository: fill the tree with the files under `under` only.
-    pub fn scan_in(&mut self, root: &Path, under: &Path) {
-        let scan = self.tree.scan_in(root, under);
-        self.asks.extend(scan.map(Cmd::ScanTree));
+    /// Outside a repository: fill the tree with the files under `under` only. The scan to ask
+    /// for.
+    pub fn scan_in(&mut self, root: &Path, under: &Path) -> Option<Cmd> {
+        self.tree.scan_in(root, under).map(Cmd::ScanTree)
     }
 
     /// The time at which the tree is due for a new scan.

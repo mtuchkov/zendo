@@ -67,15 +67,13 @@ impl Files {
         let here = seen.open.filter(|(path, _)| self.current.as_ref() == Some(path));
         self.missing = here.as_ref().filter(|(_, there)| !there).map(|(path, _)| path.clone());
         // The open document came into being in the checkout of the session (FILES-44).
-        if here.is_some_and(|(_, there)| there) && self.peek.on.is_none() && self.note().is_none() {
-            self.reload();
-        }
+        let came = here.is_some_and(|(_, there)| there) && self.peek.on.is_none() && self.note().is_none();
         let structure = seen.structure != self.structure_seen;
         self.structure_seen = seen.structure;
         let first = self.disk.1.is_none() && self.disk.0 == 0;
         let notes = seen.notes != self.disk && !first;
         self.disk = seen.notes;
-        Changed { structure, notes, worktree, follow, absent, git }
+        Changed { structure, notes, worktree, follow, absent, git, came }
     }
 
     /// The worktree of agent session `n`, from the repo root, when the last look found it
@@ -176,4 +174,7 @@ pub struct Changed {
     pub absent: bool,
     /// The head of git moved: a commit, a checkout.
     pub git: bool,
+    /// The open document came into being in the checkout of the session: the library reads the
+    /// documents again (FILES-44).
+    pub came: bool,
 }

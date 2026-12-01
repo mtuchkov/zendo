@@ -125,7 +125,7 @@ pub fn fold_all(app: &mut App, cmds: &mut Commands, open: bool) {
 /// A message of the file tree; the outs for the caller come back, and the root keeps the view and
 /// draws a changed tree.
 pub(crate) fn tree(app: &mut App, cmds: &mut Commands, msg: TreeMsg) -> Vec<TreeOut> {
-    let outs = app.docs.update(crate::core::docs::Msg::Tree(msg));
+    let outs = crate::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Tree(msg));
     let tree: Vec<TreeOut> = outs.into_iter().filter_map(|o| if let crate::core::docs::Out::Tree(t) = o { Some(t) } else { None }).collect();
     tree.iter().for_each(|o| tree_said(app, cmds, o));
     tree
@@ -141,6 +141,8 @@ pub(crate) fn tree_said(app: &mut App, cmds: &mut Commands, out: &TreeOut) {
         TreeOut::Changed => crate::agent::work::mark_tree(app, cmds),
         // The caller reads them (`tree`).
         TreeOut::Picked(_) | TreeOut::Unused | TreeOut::Filter(_) => {}
+        // The docs group gives a scan as a command (`Out::Cmd`).
+        TreeOut::Ask(_) => {}
     }
 }
 

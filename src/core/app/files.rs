@@ -28,7 +28,7 @@ pub(super) fn place_when_open(app: &mut App, cmds: &mut Commands) {
     if crate::app::info::note(app).is_none() || app.docs.writer.float().is_some() {
         return;
     }
-    let place = files(app, crate::app::FilesMsg::TakePlace).into_iter().find_map(|e| if let Effect::Place(p) = e { Some(p) } else { None });
+    let place = files(app, cmds, crate::app::FilesMsg::TakePlace).into_iter().find_map(|e| if let Effect::Place(p) = e { Some(p) } else { None });
     match place {
         None => {}
         Some(Place::Row(row)) => crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Jump(row))),
@@ -117,7 +117,7 @@ pub(crate) fn note_written(app: &mut App, cmds: &mut Commands, path: PathBuf, re
     match result {
         Ok(disk) => {
             crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
-            let steps = writes(app, crate::app::WritesMsg::Written { path, disk });
+            let steps = writes(app, cmds, crate::app::WritesMsg::Written { path, disk });
             for out in steps {
                 if let crate::app::WritesOut::Go(steps) = out {
                     steps.into_iter().for_each(|step| crate::app::undo::after_write(app, cmds, step));
@@ -125,7 +125,7 @@ pub(crate) fn note_written(app: &mut App, cmds: &mut Commands, path: PathBuf, re
             }
         }
         Err(error) => {
-            writes(app, crate::app::WritesMsg::Failed(path.clone()));
+            writes(app, cmds, crate::app::WritesMsg::Failed(path.clone()));
             crate::app::info::flash(app, format!("not saved: {error}"));
             // WRITE-3: the text stays in the editor, marked as not saved.
             crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
@@ -154,10 +154,10 @@ pub fn finish_write(app: &mut App, cmds: &mut Commands) {
 /// changes made outside zendo (Claude Code, git pull, another editor) come by themselves: the
 /// disk is a subscription (`sub::subscriptions`).
 pub(crate) fn look_now(app: &mut App, cmds: &mut Commands) {
-    let number = look_number(app);
+    let number = look_number(app, cmds);
     // The look asks about each path that the screen names now.
     let named = crate::app::branch::named_paths(app);
-    files(app, crate::app::FilesMsg::Watch(named));
+    files(app, cmds, crate::app::FilesMsg::Watch(named));
     let look = crate::docs::disk::Look { number, ..look(app, crate::app::branch::branch_paths(app)) };
     cmds.push(Cmd::LookAtDisk(look));
 }
@@ -173,9 +173,9 @@ pub(crate) fn look(app: &App, branches: Vec<PathBuf>) -> crate::docs::disk::Look
 pub(crate) fn look_for_new_paths(app: &mut App, cmds: &mut Commands) {
     let unknown = app.docs.files.unknown_branches(crate::app::branch::branch_paths(app));
     let named = crate::app::branch::named_paths(app);
-    let new = files(app, crate::app::FilesMsg::Watch(named)).iter().any(|e| matches!(e, Effect::Watched));
+    let new = files(app, cmds, crate::app::FilesMsg::Watch(named)).iter().any(|e| matches!(e, Effect::Watched));
     if new || !unknown.is_empty() {
-        let number = look_number(app);
+        let number = look_number(app, cmds);
         let look = crate::docs::disk::Look { number, ..look(app, unknown) };
         cmds.push(Cmd::LookAtDisk(look));
     }
@@ -184,17 +184,17 @@ pub(crate) fn look_for_new_paths(app: &mut App, cmds: &mut Commands) {
 /// What a look at the disk found, and what follows from a change.
 pub(crate) fn disk_seen(app: &mut App, cmds: &mut Commands, seen: crate::docs::disk::Seen) {
     let session = app.state.session;
-    let seen = files(app, crate::app::FilesMsg::Seen { seen: Box::new(seen), session }).into_iter().find_map(|e| if let Effect::Seen(c) = e { Some(c) } else { None });
+    let seen = files(app, cmds, crate::app::FilesMsg::Seen { seen: Box::new(seen), session }).into_iter().find_map(|e| if let Effect::Seen(c) = e { Some(c) } else { None });
     let mut changed = seen.expect("the library tells what each look changed");
     // The facts of this look can name paths that no look was asked about, such as the last
     // document of the session in a worktree that the model did not know: the screen follows
     // the session at the answer of one more look, which asks about them (FILES-51).
     // The same holds when the worktree of the session came with this look (FILES-38).
-    let watched = |app: &mut App| {
+    let watched = |app: &mut App, cmds: &mut Commands| {
         let named = crate::app::branch::named_paths(app);
-        files(app, crate::app::FilesMsg::Watch(named)).iter().any(|e| matches!(e, Effect::Watched))
+        files(app, cmds, crate::app::FilesMsg::Watch(named)).iter().any(|e| matches!(e, Effect::Watched))
     };
-    if (changed.follow || changed.worktree) && watched(app) {
+    if (changed.follow || changed.worktree) && watched(app, cmds) {
         changed.follow = false;
         super::tree::tree(app, cmds, crate::app::TreeMsg::FollowAtLook);
         look_now(app, cmds);

@@ -84,13 +84,32 @@ pub enum Out {
     Typed(crate::text::field::Typed),
     /// Ask the runtime to write `body` to `path`; `base`: what the file has before.
     Write { path: std::path::PathBuf, body: String, base: Option<String> },
+    /// A command that the library asks for: a load of the documents, a scan of the tree. It goes
+    /// to the runtime after the commands of the root.
+    Cmd(crate::app::Cmd),
+}
+
+/// What the library tells: a load goes on as a command.
+fn files_said(effect: crate::app::Effect) -> Out {
+    match effect {
+        crate::app::Effect::Load { ticket, dir, extra } => Out::Cmd(crate::app::Cmd::LoadNotes { ticket, dir, extra }),
+        effect => Out::Files(effect),
+    }
+}
+
+/// What the tree tells: a scan goes on as a command.
+fn tree_said(out: crate::app::TreeOut) -> Out {
+    match out {
+        crate::app::TreeOut::Ask(cmd) => Out::Cmd(cmd),
+        out => Out::Tree(out),
+    }
 }
 
 impl Docs {
     /// The newest load came: each editor that writes a document takes its change, the float and
     /// the note pane behind it (WRITE-12), but where a write waits.
     fn loaded(&mut self, effect: crate::app::Effect) -> crate::app::Effect {
-        if effect == crate::app::Effect::Loaded {
+        if matches!(effect, crate::app::Effect::Loaded) {
             let docs = self.writer.written_docs().into_iter().filter(|path| !self.writes.waits(path));
             let changes: Vec<_> = docs.filter_map(|path| self.files.text_of(&path).map(|text| (path, text))).collect();
             for (path, text) in changes {
@@ -159,7 +178,7 @@ impl Docs {
             Msg::Files(crate::app::FilesMsg::Loaded { ticket, notes, gone, .. }) => {
                 let waiting = self.writes.waiting_paths();
                 let effects = self.files.update(crate::app::FilesMsg::Loaded { ticket, notes, gone, waiting });
-                effects.into_iter().map(|e| self.loaded(e)).map(Out::Files).collect()
+                effects.into_iter().map(|e| self.loaded(e)).map(files_said).collect()
             }
             Msg::Write { path, body, at } => vec![self.write(path, body, at)],
             Msg::Outside { path, disk, at } => self.outside(path, disk, at).into_iter().collect(),
@@ -171,7 +190,7 @@ impl Docs {
             Msg::KeepLog { rel, at } => self.keep_log(rel, at),
             Msg::Files(msg) => {
                 let effects = self.files.update(msg);
-                effects.into_iter().map(|e| self.moved(e)).map(Out::Files).collect()
+                effects.into_iter().map(|e| self.moved(e)).map(files_said).collect()
             }
             Msg::Writes(msg) => self.writes.update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => crate::app::logs_update(&mut self.logs, msg).then_some(Out::Logs).into_iter().collect(),
@@ -191,7 +210,7 @@ impl Docs {
                 typed.map(Out::Typed).into_iter().collect()
             }
             Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
-            Msg::Tree(msg) => self.files.tree_update(msg).into_iter().map(Out::Tree).collect(),
+            Msg::Tree(msg) => self.files.tree_update(msg).into_iter().map(tree_said).collect(),
             Msg::Find(msg) => self.files.find_mut().update(msg).into_iter().map(Out::Find).collect(),
             Msg::Reader(msg) => crate::core::reader::update(&mut self.writer, msg).into_iter().map(Out::Reader).collect(),
             Msg::Editor(msg) => crate::core::editor::update(&mut self.writer, msg).into_iter().map(Out::Editor).collect(),

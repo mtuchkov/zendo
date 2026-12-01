@@ -12,7 +12,7 @@ pub(crate) fn key_write(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
             Some(edited) => edited,
             None => return,
         },
-        None => write_key(app, k),
+        None => write_key(app, cmds, k),
     };
     if edited {
         crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
@@ -46,7 +46,7 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
     let page = crate::app::fit::view_height(app) as isize - 2;
     let rows = [(WriteAct::Up, -1), (WriteAct::Down, 1), (WriteAct::PageUp, -page), (WriteAct::PageDown, page)];
     if let Some((_, delta)) = rows.iter().find(|(act, _)| *act == a) {
-        edit(app, Edit::Unselect);
+        edit(app, cmds, Edit::Unselect);
         crate::app::write_rows::write_vertical(app, cmds, *delta);
         return Some(false);
     }
@@ -71,30 +71,30 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
             let e = app.docs.writer.editor();
             let anchor = e.anchor.unwrap_or((e.row, e.col));
             crate::app::write_rows::write_vertical(app, cmds, if a == WriteAct::SelectUp { -1 } else { 1 });
-            edit(app, Edit::Anchor(anchor));
+            edit(app, cmds, Edit::Anchor(anchor));
             return Some(false);
         }
         _ => Edit::Rich(a.name()),
     };
-    edit(app, msg)
+    edit(app, cmds, msg)
 }
 
 /// A key with no action: the char that it types. True when the text changed.
-fn write_key(app: &mut App, k: KeyEvent) -> bool {
+fn write_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
     let Some(c) = crate::keys::typed(&k) else { return false };
     let width = crate::app::fit::text_width(app);
     let prose = !app.docs.writer.file().is_some_and(crate::text::code::is_code);
     let (today, dates) = (app.now.today(), app.machine.dates);
-    edit(app, crate::core::editor::Msg::Type { c, prose, width, today, dates });
+    edit(app, cmds, crate::core::editor::Msg::Type { c, prose, width, today, dates });
     true
 }
 
 /// A message of the editor: the parent copies what it copies. `Some(edited)`; none when the
 /// action is no edit of the editor.
-fn edit(app: &mut App, msg: crate::core::editor::Msg) -> Option<bool> {
+fn edit(app: &mut App, cmds: &mut Commands, msg: crate::core::editor::Msg) -> Option<bool> {
     use crate::core::editor::Out;
     let mut edited = false;
-    for out in app.docs.update(crate::core::docs::Msg::Editor(msg)) {
+    for out in crate::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Editor(msg)) {
         match out {
             crate::core::docs::Out::Editor(Out::Edited) => edited = true,
             crate::core::docs::Out::Editor(Out::Copy(text)) => app.pointer.copy(text),

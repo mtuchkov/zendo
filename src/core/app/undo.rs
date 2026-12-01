@@ -96,7 +96,7 @@ pub(crate) fn keep_log(app: &mut App, cmds: &mut Commands, path: &Path) {
 /// `step` goes on when the save before it is on disk: the save can meet a change of another
 /// writer, and the step must see it (UNDO-12).
 fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
-    let waits = app.docs.writer.path().cloned().is_some_and(|path| super::docs_calls::writes(app, crate::app::WritesMsg::Then { path, step }).iter().any(|o| matches!(o, crate::app::WritesOut::Waits)));
+    let waits = app.docs.writer.path().cloned().is_some_and(|path| super::docs_calls::writes(app, cmds, crate::app::WritesMsg::Then { path, step }).iter().any(|o| matches!(o, crate::app::WritesOut::Waits)));
     if !waits {
         after_write(app, cmds, step);
     }
@@ -105,7 +105,7 @@ fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
 /// Undo or redo the document, and write the text after it to the file at once: the file is
 /// the head of the loglet again.
 fn undone(app: &mut App, cmds: &mut Commands, step: &'static str) {
-    let outs = app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Rich(step)));
+    let outs = crate::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Rich(step)));
     if outs.iter().any(|o| matches!(o, crate::core::docs::Out::Editor(crate::core::editor::Out::Edited))) {
         crate::app::files::write_note(app, cmds);
     }

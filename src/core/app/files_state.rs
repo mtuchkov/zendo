@@ -3,7 +3,7 @@
 //! sessions or the focus goes back as an `Effect`. The file actions are in `files_ops.rs` and
 //! `files_new.rs`, the tree in `files_tree.rs`, its keys in `tree_keys.rs`.
 use super::version::Peek;
-use super::{At, Cmd, Effect, FilePrompt, Find, Latest, Ticket, WorktreeUi};
+use super::{At, Effect, FilePrompt, Find, Latest, Ticket, WorktreeUi};
 use crate::docs::notes::{Note, Store};
 use crate::docs::tree::Tree;
 use std::path::{Path, PathBuf};
@@ -25,8 +25,6 @@ pub struct Files {
     /// The documents as the last load from the disk gave them, with the texts that zendo wrote
     /// since then (TICKET-2, TICKET-12).
     notes: Latest<Vec<Note>>,
-    /// The commands that the files ask for; the app gives them to the runtime with its own.
-    pub(crate) asks: Vec<Cmd>,
     /// Where the reader goes when the text of the open document comes.
     pub(crate) place: Option<Place>,
     current: Option<PathBuf>,
@@ -194,10 +192,11 @@ impl Files {
     /// Read the notes again, and the files opened outside the notes folder that still exist.
     /// Ask the runtime for the documents as they are on the disk: the notes of the notes folder,
     /// and the files opened from outside it. An answer to an older request is discarded
-    /// (TICKET-1).
-    pub fn reload(&mut self) {
+    /// (TICKET-1). The load goes to the parent.
+    #[must_use]
+    pub fn reload(&mut self) -> Effect {
         let (ticket, _) = self.notes.start();
-        self.asks.push(Cmd::LoadNotes { ticket, dir: self.store.dir.clone(), extra: self.extra.clone() });
+        Effect::Load { ticket, dir: self.store.dir.clone(), extra: self.extra.clone() }
     }
 
     /// The answer to `reload`: `loaded` is sorted, the newest first, and `gone` are the files
@@ -238,14 +237,15 @@ impl Files {
         self.as_is.as_deref() == Some(p)
     }
 
-    /// The file is the open document; a file outside the notes is read.
-    pub fn open(&mut self, path: PathBuf) {
+    /// The file is the open document; a file outside the notes is read: the load to ask for.
+    pub fn open(&mut self, path: PathBuf) -> Option<Effect> {
         self.as_is = self.as_is.take().filter(|p| *p == path);
         self.current = Some(path.clone());
-        if !self.notes().iter().any(|n| n.path == path) && !self.extra.contains(&path) {
-            self.extra.push(path);
-            self.reload();
+        if self.notes().iter().any(|n| n.path == path) || self.extra.contains(&path) {
+            return None;
         }
+        self.extra.push(path);
+        Some(self.reload())
     }
 }
 

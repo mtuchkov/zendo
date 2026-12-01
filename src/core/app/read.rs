@@ -42,7 +42,7 @@ pub(crate) fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
 /// The cursor to the start of the next word, or of this or the previous word.
 pub(crate) fn move_word(app: &mut App, cmds: &mut Commands, right: bool) {
     let rows = crate::app::fit::shown(app);
-    let outs = app.docs.update(crate::core::docs::Msg::Reader(crate::core::reader::Msg::MoveWord { rows, right }));
+    let outs = crate::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Reader(crate::core::reader::Msg::MoveWord { rows, right }));
     let steps = outs.iter().map(|out| if let crate::core::docs::Out::Reader(crate::core::reader::Out::Steps(n)) = out { *n } else { 0 }).sum();
     crate::agent::work::interact(app, cmds, steps);
 }

@@ -10,9 +10,8 @@ fn note(path: &str, body: &str) -> Note {
 
 /// The ticket of the load that the library asked for.
 fn load(d: &mut Docs) -> crate::app::Ticket {
-    d.update(Msg::Files(FilesMsg::Reload));
-    let asks = std::mem::take(&mut d.files.asks);
-    asks.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load")
+    let outs = d.update(Msg::Files(FilesMsg::Reload));
+    outs.into_iter().find_map(|o| if let Out::Cmd(Cmd::LoadNotes { ticket, .. }) = o { Some(ticket) } else { None }).expect("a load")
 }
 
 // COMP-7, TICKET-1: the group tells the library which documents wait for a write, so a

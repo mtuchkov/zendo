@@ -32,6 +32,9 @@ pub enum Effect {
     Seen(super::files_state::disk::Changed),
     /// Put the reader at this place of the open document.
     Place(super::Place),
+    /// Ask the runtime for the documents of load `ticket`: the notes of `dir` and the files
+    /// `extra` (TICKET-1). The docs group passes it on as a command.
+    Load { ticket: super::Ticket, dir: PathBuf, extra: Vec<PathBuf> },
 }
 
 impl Effect {

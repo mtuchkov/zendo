@@ -19,6 +19,7 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::docs::Msg)
             // The callers of the writes and of the fields read them (`writes`, `field_key`).
             crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) => {}
             crate::core::docs::Out::Write { path, body, base } => cmds.push(Cmd::WriteNote { path, body, base, new: false }),
+            crate::core::docs::Out::Cmd(cmd) => cmds.files.push(cmd),
         }
     }
 }
@@ -173,6 +174,8 @@ fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
         Effect::Loaded => notes_came(app, cmds),
         // The callers of the looks and of the place read them (`files::files`).
         Effect::Look(_) | Effect::Watched | Effect::Seen(_) | Effect::Place(_) => {}
+        // The docs group gives a load as a command (`Out::Cmd`).
+        Effect::Load { .. } => {}
         Effect::MadeFolder(path) => {
             crate::app::info::scan_tree(app, cmds);
             let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();

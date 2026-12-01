@@ -18,10 +18,10 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
     let mut cmds = crate::app::Commands::default();
     let (old, new) = (PathBuf::from("/r/docs/notes/2026-11-20-a.md"), PathBuf::from("/r/docs/notes/2026-11-20-b.md"));
     let note = |path: &Path| Note::of(path, "# A\n".to_string(), app_time());
-    app.docs.files.reload();
+    crate::app::files::reload(&mut app, &mut cmds);
     let first = load_in(&crate::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("a load");
     crate::app::files::notes_loaded(&mut app, &mut cmds, first, vec![note(&old)], &[]);
-    app.docs.files.reload();
+    crate::app::files::reload(&mut app, &mut cmds);
     let flying = load_in(&crate::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("a load that runs");
     super::move_file(&mut app, &mut cmds, &old, &new);
     let commands = crate::app::step::finish(&mut app, std::mem::take(&mut cmds));
@@ -91,7 +91,7 @@ fn a_refused_move_goes_back() {
     let mut cmds = crate::app::Commands::default();
     app.cfg.root = PathBuf::from("/r");
     let (old, new) = (PathBuf::from("/r/docs/notes/2026-11-20-a.md"), PathBuf::from("/r/docs/notes/2026-11-20-b.md"));
-    app.docs.files.reload();
+    crate::app::files::reload(&mut app, &mut cmds);
     let ticket = load_in(&crate::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("a load");
     crate::app::files::notes_loaded(&mut app, &mut cmds, ticket, vec![Note::of(&old, "# A\n".to_string(), app_time())], &[]);
     super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::StartVisit(Some(old.clone()))));

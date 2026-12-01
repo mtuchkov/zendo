@@ -178,7 +178,7 @@ pub(crate) fn selection_key(app: &mut App, cmds: &mut Commands, pane: crate::key
     let cut = act == SelectedAct::Cut;
     let text = match pane {
         Pane::Write => {
-            let outs = app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Selected { cut }));
+            let outs = crate::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Selected { cut }));
             outs.into_iter().find_map(|o| if let crate::core::docs::Out::Editor(crate::core::editor::Out::Copy(t)) = o { Some(t) } else { None })
         }
         Pane::Chat => super::chat::input(app, cmds, crate::app::ComposerMsg::Selected { cut }).into_iter().find_map(|o| if let crate::app::ComposerOut::Copied(t) = o { Some(t) } else { None }),

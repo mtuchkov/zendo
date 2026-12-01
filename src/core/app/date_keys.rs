@@ -18,7 +18,7 @@ pub(crate) fn date_key(app: &mut App, cmds: &mut Commands, pane: crate::keys::Pa
     };
     let took = match pane {
         Pane::Write => {
-            let outs = app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Date(key)));
+            let outs = crate::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Date(key)));
             outs.iter().any(|o| matches!(o, crate::core::docs::Out::Editor(crate::core::editor::Out::Edited)))
         }
         Pane::Chat => super::chat::input(app, cmds, crate::app::ComposerMsg::Date(key)).iter().any(|o| matches!(o, crate::app::ComposerOut::Took)),

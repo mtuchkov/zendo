@@ -9,7 +9,7 @@ pub(crate) type FieldOf = crate::core::docs::FieldAt;
 /// A key in a field: the keys of `[textbox]`, then typing, deleting and the arrows.
 /// `Some(changed)` when the field took the key; `None` when the view of the field does it.
 pub(crate) fn field_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent, field: FieldOf) -> Option<bool> {
-    field_action(app, cmds, k, field).or_else(|| match field_typed(app, field, None, k)? {
+    field_action(app, cmds, k, field).or_else(|| match field_typed(app, cmds, field, None, k)? {
         Typed::Changed => Some(true),
         Typed::Not => None,
         _ => Some(false),
@@ -19,7 +19,7 @@ pub(crate) fn field_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent, field:
 /// A key of `[textbox]` in a field, with the clipboard. `None` when the key has no action there.
 pub(crate) fn field_action(app: &mut App, cmds: &mut Commands, k: &KeyEvent, field: FieldOf) -> Option<bool> {
     let act = app.keys.get::<crate::keys::FieldAct>(k)?.name();
-    let typed = field_typed(app, field, Some(act), k)?;
+    let typed = field_typed(app, cmds, field, Some(act), k)?;
     if typed != Typed::Not {
         crate::app::count::did(app, cmds, crate::keys::Pane::Field, act);
     }
@@ -96,7 +96,7 @@ fn field_now(app: &App) -> Option<FieldOf> {
 }
 
 /// A key in the field `at`: what it did; none when the field is not there.
-fn field_typed(app: &mut App, at: FieldOf, act: Option<&'static str>, k: &KeyEvent) -> Option<Typed> {
-    let outs = app.docs.update(crate::core::docs::Msg::Field { at, msg: crate::core::docs::FieldMsg::Key { act, key: *k } });
+fn field_typed(app: &mut App, cmds: &mut Commands, at: FieldOf, act: Option<&'static str>, k: &KeyEvent) -> Option<Typed> {
+    let outs = crate::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Field { at, msg: crate::core::docs::FieldMsg::Key { act, key: *k } });
     outs.into_iter().find_map(|o| if let crate::core::docs::Out::Typed(t) = o { Some(t) } else { None })
 }

@@ -66,12 +66,13 @@ impl Files {
             Msg::Loaded { ticket, notes, gone, waiting } => self.loaded(ticket, notes, &gone, |path| waiting.iter().any(|w| w == path)).then_some(Effect::Loaded),
             Msg::NextLook => Some(Effect::Look(self.next_look())),
             Msg::Watch(paths) => self.watch(&paths).then_some(Effect::Watched),
-            Msg::Seen { seen, session } => Some(Effect::Seen(self.seen(*seen, session))),
-            Msg::TakePlace => self.place.take().map(Effect::Place),
-            other => {
-                self.change(other);
-                None
+            Msg::Seen { seen, session } => {
+                let changed = self.seen(*seen, session);
+                let load = changed.came.then(|| self.reload());
+                return [Some(Effect::Seen(changed)), load].into_iter().flatten().collect();
             }
+            Msg::TakePlace => self.place.take().map(Effect::Place),
+            other => self.change(other),
         };
         said.into_iter().collect()
     }
@@ -99,14 +100,14 @@ impl Files {
         })
     }
 
-    /// The changes that tell the parent nothing.
-    fn change(&mut self, msg: Msg) {
+    /// The changes that tell the parent nothing but a load of the documents to ask for.
+    fn change(&mut self, msg: Msg) -> Option<Effect> {
         match msg {
-            Msg::Reload => self.reload(),
+            Msg::Reload => return Some(self.reload()),
+            Msg::Open(path) => return self.open(path),
             Msg::Saved { path, body, at } => self.saved(path, &body, at),
             Msg::Moved { old, new } => self.moved(&old, &new),
             Msg::ShowNote(i) => self.show_note(i),
-            Msg::Open(path) => self.open(path),
             Msg::KeepAsIs(path) => self.keep_as_is(path),
             Msg::Sync(label) => self.set_sync(label),
             Msg::Marked(changed) => self.mark_changed(changed),
@@ -116,5 +117,6 @@ impl Files {
             Msg::WhenOpen(place) => self.place = Some(place),
             _ => {}
         }
+        None
     }
 }
