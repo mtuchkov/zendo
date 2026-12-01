@@ -331,6 +331,18 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   position in the text; the parse is incremental (DOC-1 to DOC-8, DOC-15, DOC-16). With it, 7d:
   the view of an editor takes the editor (the note pane or the float) as a parameter; `App::draw`
   takes `&self`; `float.rect` leaves the model.
+  Order of 6.1 (2026-12-01, from `tea-architecture/stage6-survey.md`): (a) a version of the text in
+  the editor, bumped by each change (DOC-1, its acceptance test); (b) one text for both modes: the
+  read view renders the text of the document of the writer, not `Note.body`; (c) the geometry of
+  the document as data in the model (blocks, wrapped rows, the start of each row in the text),
+  computed in `update` after each edit and resize, the head rows apart from it; `fit::shown` and
+  `fit::written` read it (DOC-2); (d) the cursor of the reader as a position in the text; the
+  messages of the reader carry no rows; `cursor_map` shrinks; `Place` and `LastDoc` in text
+  positions, with the old rows of the state read once (DOC-4); (e) one geometry for both modes,
+  the cursor line shown as source by the view, not by the geometry; (f) the incremental parse of
+  the changed blocks (DOC-7); (g) the highlight apart, in the cache of the view (DOC-3, DOC-6).
+  The latent problems of the survey (`steps.rs` line as row, `source_rows` width, the three wrap
+  paths) get tests on the way.
 - [ ] 6.2 The open is one command; the previous document stays; the shimmer (DOC-9, DOC-12 to
   DOC-14).
 - [ ] 6.3 The tail after a change of the structure (DOC-10, DOC-11, DOC-17, DOC-18).
