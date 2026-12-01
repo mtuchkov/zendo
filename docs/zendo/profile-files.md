@@ -5,8 +5,8 @@ date: "2026-11-30"
 parent: "zendo.md"
 prev: "agent-profiles.md"
 next: "trust.md"
-level: "the file of a profile: what it can set over config.toml, which settings are strict when they have an error, and how setup writes it"
-note: "From the requests of the user on 2026-11-30 in chat: each profile can use its own notes repo; a profile is a file that overrides any section of the config; an error costs according to its side effect: a setting that chooses a destination, the code that runs or a trust is strict, any other falls back. Not reviewed by the user."
+level: "the file of a profile: what it can set over config.toml, which settings fall back when they have an error, and how setup writes it"
+note: "From the requests of the user on 2026-11-30 in chat: each profile can use its own notes repo; a profile is a file that overrides any section of the config; a setting falls back on an error only when it changes the state of zendo itself, and any other fallback needs a requirement that gives its reason. Not reviewed by the user."
 ---
 
 # The file of a profile
@@ -35,19 +35,23 @@ zendo does not use them, and names them as a problem.
 ## An error in a setting
 
 A setting can have an error in the profile file or in the config. What zendo does then depends on
-what a wrong value does.
+what a wrong value reaches.
 
-**Strict settings** choose a destination, the code that runs, or a trust: a wrong value sends or
-writes data to another place (a folder, a repository, a server, an account), or changes which
-program runs or which certificates zendo trusts. They are `notes`, `env`, `agent` and `system_ca`.
-A strict setting with an error is used from no other place: the feature that needs it does not run
-in that run, and zendo shows the error. Without `notes`, zendo opens, writes and syncs no note, the
-float of a new note shows the error in place of the note, and `zendo notes` stops with the error.
-Without `env` or `agent`, zendo starts no agent. Without `system_ca`, zendo adds no certificates.
+**Settings of zendo itself** change only the state of zendo: its screen, its sounds, its keys and
+its own files in its data folder. They are `width`, `sound`, `music`, `keys`, `keymap`,
+`highlight`, `tips`, `stats` and `usage`. With an error in the profile file, zendo uses the setting
+of the config, else the default, and names the error with the problems of the config.
 
-**Every other setting**, as `width`, `sound`, `music`, `keys` or `name_models`, falls back: with an
-error in the profile file zendo uses the setting of the config, else the default, and names the
-error with the problems of the config.
+**Every other setting is strict**: `notes`, `env`, `agent`, `system_ca`, `name_models`, and each new
+setting. A wrong value of such a setting can send or write data to another place (a folder, a
+repository, a server, an account, a model), or change which program runs or which certificates
+zendo trusts. A strict setting with an error is used from no other place: the feature that needs it
+does not run in that run, and zendo shows the error. Without `notes`, zendo opens, writes and syncs
+no note, the float of a new note shows the error in place of the note, and `zendo notes` stops with
+the error. Without `env` or `agent`, zendo starts no agent. Without `system_ca`, zendo adds no
+certificates. Without `name_models`, zendo names no session and no note with a model.
+
+A strict setting falls back only where a requirement of its own allows it and gives the reason.
 
 Only a setting that is not there passes the choice on to the config and then to the default, as
 `[notes]` that a profile does not set.
@@ -77,8 +81,8 @@ These requirements change PROFILE-1, PROFILE-3, PROFILE-5 and PROFILE-9 of
 | PROFILE-11 | State      | While a profile applies, the system shall read each setting of `~/.zendo/profiles/<name>.toml` in place of the same setting of `~/.zendo/config.toml`, a table key by key. | User, 2026-11-30 |
 | PROFILE-12 | Ubiquitous | The system shall give the agents the table `[env]` of the profile file as their variables. | User, 2026-11-30 |
 | PROFILE-13 | Unwanted   | If a profile file holds `trusted_dirs` or `profile_dirs`, then the system shall not use them and shall name them with the problems of the config. | TRUST-9 |
-| PROFILE-14 | Unwanted   | If a strict setting, `notes`, `env`, `agent` or `system_ca`, has an error, then the system shall not take it from another place, shall not run the feature that needs it, and shall show the error. | User, 2026-11-30 |
-| PROFILE-15 | Unwanted   | If another setting of a profile file has an error, then the system shall use the setting of the config, else the default, and shall name the error. | User, 2026-11-30 |
+| PROFILE-14 | Unwanted   | If a setting that is no setting of zendo itself has an error, then the system shall not take it from another place, shall not run the feature that needs it, and shall show the error, unless a requirement of that setting allows a fallback and gives the reason. | User, 2026-11-30 |
+| PROFILE-15 | Unwanted   | If a setting of zendo itself, which changes only the screen, the sounds, the keys or the own files of zendo, has an error in a profile file, then the system shall use the setting of the config, else the default, and shall name the error. | User, 2026-11-30 |
 | PROFILE-16 | State      | While the `notes` of a run has an error, the system shall show the error in the float of a new note in place of the note, and shall save no note. | User, 2026-11-30 |
 | PROFILE-17 | Event      | When the user runs `zendo setup` with `--profile <name>`, the system shall write the settings that it changes into the profile file only. | User, 2026-11-20 |
 | PROFILE-18 | Event      | When zendo starts with a table `[profiles.<name>]` in the config, the system shall move its variables into `[env]` of the profile file, remove the table, and say so; if it cannot write the file, it shall read the table as before. | FAIL-1 |
