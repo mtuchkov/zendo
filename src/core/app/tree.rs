@@ -5,7 +5,7 @@ use crate::keys::TreeAct as TreeKey;
 impl App {
     pub fn toggle_tree(&mut self) {
         self.state.tree = !self.state.tree;
-        self.save_state();
+        crate::app::save_state(self);
         if self.state.tree {
             self.apply_tree_view();
             self.scan_tree();
@@ -138,7 +138,7 @@ pub(crate) fn tree_said(app: &mut App, out: &TreeOut) {
     match out {
         TreeOut::View(name) => {
             app.state.tree_view = (*name).to_string();
-            app.save_state();
+            crate::app::save_state(app);
         }
         TreeOut::Changed => app.mark_tree(),
         // The caller reads them (`tree`).

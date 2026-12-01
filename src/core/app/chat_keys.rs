@@ -127,5 +127,5 @@ fn remember_input(app: &mut App) {
     if text.split_whitespace().next() == Some("/clear") {
         app.state.history.merge(session, app.now.local);
     }
-    app.save_state();
+    crate::app::save_state(app);
 }

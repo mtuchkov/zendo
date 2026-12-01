@@ -145,7 +145,7 @@ pub(crate) fn keep_session(app: &mut App, key: &str) {
     let Some(id) = app.agent.threads.get(key).and_then(|t| t.session.clone()) else { return };
     if app.state.session(&app.cfg.threads_key(), key).as_ref() != Some(&id) {
         app.state.set_session(&app.cfg.threads_key(), key, id);
-        app.save_state();
+        crate::app::save_state(app);
     }
 }
 

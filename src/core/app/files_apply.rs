@@ -86,7 +86,7 @@ fn file_deleted(app: &mut App, key: String) {
     app.state.files.remove(&key);
     app.state.recent.retain(|opened| opened.path != key);
     app.docs_msg(crate::core::docs::Msg::Logs(crate::app::LogsMsg::Remove(key.clone())));
-    app.save_state();
+    crate::app::save_state(app);
     app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key.clone())));
     app.scan_tree();
     app.flash(format!("deleted {key}"));
@@ -121,14 +121,14 @@ fn file_moved(app: &mut App, old: &Path, target: &Path, done: &str) {
 fn keys_moved(app: &mut App, old: &Path, target: &Path) {
     let (ok, nk) = (app.rel(old), app.rel(target));
     if app.state.move_note(&ok, &nk) {
-        app.save_state();
+        crate::app::save_state(app);
     }
     app.rename_session_docs(old, target);
     app.rename_recent(&ok, &nk);
     // The undo history and the facts of the file follow it: the old name is free.
     if let Some(facts) = app.state.files.remove(&ok) {
         app.state.files.insert(nk.clone(), facts);
-        app.save_state();
+        crate::app::save_state(app);
     }
     app.docs_msg(crate::core::docs::Msg::Logs(crate::app::LogsMsg::Rename { old: ok.clone(), new: nk.clone() }));
     app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Rename { old: ok, new: nk }));

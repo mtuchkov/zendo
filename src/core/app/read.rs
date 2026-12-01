@@ -71,7 +71,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Review => app.review_key(),
         ReadAct::RecapToggle => {
             app.state.show_recap = !app.state.show_recap;
-            app.save_state();
+            crate::app::save_state(app);
         }
         ReadAct::Down | ReadAct::SelectDown => app.move_cursor(1),
         ReadAct::Up | ReadAct::SelectUp => app.move_cursor(-1),

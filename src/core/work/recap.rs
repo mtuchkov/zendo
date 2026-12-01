@@ -115,7 +115,7 @@ fn start_recap(app: &mut App, input: RecapInput, auto: bool) {
 /// Keep the recap of `rel`, and say that it is ready.
 fn keep_recap(app: &mut App, rel: String, recap: Recap) {
     app.state.file(&rel).recap = Some(recap);
-    app.save_state();
+    crate::app::save_state(app);
     let title = app.docs.files.notes().iter().find(|n| app.rel(&n.path) == rel).map(|n| n.title.clone()).unwrap_or(rel);
     app.flash(format!("recap ready: {title}"));
 }

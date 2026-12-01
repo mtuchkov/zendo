@@ -53,7 +53,7 @@ impl App {
                 Out::Opened => self.look_at_fonts(),
                 Out::Keep(name) => {
                     self.state.theme = name.to_string();
-                    self.save_state();
+                    crate::app::save_state(self);
                 }
             }
         }

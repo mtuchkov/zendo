@@ -10,6 +10,7 @@ mod steps;
 mod branch;
 mod chat;
 mod cmd;
+pub(crate) use cmd::save_state;
 mod msg;
 mod step;
 mod sub;

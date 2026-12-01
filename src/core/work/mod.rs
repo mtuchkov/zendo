@@ -164,7 +164,7 @@ fn visit_ended(app: &mut App, v: crate::app::Visit) {
     }
     f.worked_at = Some(app.now.local);
     f.seen = Some(Snapshot { hash: state::hash(&text), text, at: app.now.local });
-    app.save_state();
+    crate::app::save_state(app);
     app.mark_tree();
     app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
 }

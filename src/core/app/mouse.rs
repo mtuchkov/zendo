@@ -61,7 +61,7 @@ impl App {
             MouseEventKind::Drag(MouseButton::Left) if self.pointer.grabbed().is_some() => self.drag_to(p.moved.0),
             MouseEventKind::Up(MouseButton::Left) if self.pointer.grabbed().is_some() => {
                 self.pointer.let_go();
-                self.save_state();
+                crate::app::save_state(self);
             }
             MouseEventKind::Down(MouseButton::Left) => {
                 click(self, &p);
@@ -89,7 +89,7 @@ impl App {
         let now = crate::ui::layout(self).pane(pane).map_or(40, |area| area.width);
         let w = (now as i32 + by).clamp(20, self.max_width(pane) as i32) as u16;
         self.state.widths.insert(key.into(), w);
-        self.save_state();
+        crate::app::save_state(self);
     }
 
     /// The widest a pane can get: the note keeps 50 columns, the other panes keep theirs.

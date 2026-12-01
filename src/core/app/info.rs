@@ -179,7 +179,7 @@ impl App {
         let code = active_doc(self).is_some_and(|path| crate::text::code::is_code(path));
         let w = ((if code { self.code_width() } else { self.column_width() }) as i16 + by).clamp(30, 300) as u16;
         *(if code { &mut self.state.code_column } else { &mut self.state.column }) = Some(w);
-        self.save_state();
+        crate::app::save_state(self);
         self.flash(format!("{} width {w}", if code { "code" } else { "text" }));
     }
 }

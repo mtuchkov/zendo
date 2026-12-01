@@ -52,13 +52,13 @@ impl Driver {
     }
 }
 
-/// A step that a test takes with no key: the method of the state, and then each command that it
-/// asked for, as after a message.
+/// A step that a test takes with no key: the function of the state after `=`, and then each
+/// command that it asked for, as after a message.
 macro_rules! settled {
-    ($(fn $name:ident(&mut self $(, $arg:ident: $kind:ty)*) $(-> $out:ty)?;)*) => {
+    ($(fn $name:ident(&mut self $(, $arg:ident: $kind:ty)*) $(-> $out:ty)? = $step:path;)*) => {
         impl Driver {
             $(pub fn $name(&mut self $(, $arg: $kind)*) $(-> $out)? {
-                let out = self.app.$name($($arg),*);
+                let out = $step(&mut self.app $(, $arg)*);
                 self.settle();
                 out
             })*
@@ -67,21 +67,21 @@ macro_rules! settled {
 }
 
 settled! {
-    fn save(&mut self);
-    fn open_file(&mut self, path: PathBuf);
-    fn toggle_tree(&mut self);
-    fn open_find(&mut self);
-    fn open_panel(&mut self);
-    fn switch_session(&mut self, n: usize);
-    fn sync_visit(&mut self);
-    fn end_visit(&mut self);
-    fn attention_msg(&mut self, msg: crate::core::attention::Msg);
-    fn music_msg(&mut self, msg: crate::core::music::Msg);
-    fn reload(&mut self);
-    fn scan_tree(&mut self);
-    fn load_structure(&mut self);
-    fn tips_msg(&mut self, msg: crate::core::tips::Msg);
-    fn agent_msg(&mut self, msg: crate::core::agent::Msg);
+    fn save(&mut self) = App::save;
+    fn open_file(&mut self, path: PathBuf) = App::open_file;
+    fn toggle_tree(&mut self) = App::toggle_tree;
+    fn open_find(&mut self) = App::open_find;
+    fn open_panel(&mut self) = App::open_panel;
+    fn switch_session(&mut self, n: usize) = App::switch_session;
+    fn sync_visit(&mut self) = App::sync_visit;
+    fn end_visit(&mut self) = App::end_visit;
+    fn attention_msg(&mut self, msg: crate::core::attention::Msg) = App::attention_msg;
+    fn music_msg(&mut self, msg: crate::core::music::Msg) = App::music_msg;
+    fn reload(&mut self) = App::reload;
+    fn scan_tree(&mut self) = App::scan_tree;
+    fn load_structure(&mut self) = App::load_structure;
+    fn tips_msg(&mut self, msg: crate::core::tips::Msg) = App::tips_msg;
+    fn agent_msg(&mut self, msg: crate::core::agent::Msg) = App::agent_msg;
 }
 
 /// The terminal of a test: the cells of its last frame, and the text that zendo copied.

@@ -1345,3 +1345,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 The review of stage 5 part 10 is completed (review-2026-12-02-tea-stage5-part10.md):
   S11-20..23, 25..28 fixed, S11-24 no change needed, S11-29 skipped (waits for the user: the
   acceptance text of `a_component_runs_alone`). All reviews of S10 and S11 are completed. Next: S12.
+- 2026-12-02 S12 step 1: the methods of `cmd.rs` are free functions (`save_state`); `app_methods`
+  315.

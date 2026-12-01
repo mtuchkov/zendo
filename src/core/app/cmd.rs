@@ -240,11 +240,9 @@ impl Cmd {
     }
 }
 
-impl App {
-    /// The saved state changed: the runtime writes it.
-    pub(crate) fn save_state(&mut self) {
-        self.out.push(Cmd::Write { file: Own::State, text: self.state.text() });
-    }
+/// The saved state changed: the runtime writes it.
+pub(crate) fn save_state(app: &mut App) {
+    app.out.push(Cmd::Write { file: Own::State, text: app.state.text() });
 }
 
 

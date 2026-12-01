@@ -200,7 +200,7 @@ impl App {
     /// The chat inputs of the sessions go to the state with the rest of it (CLAUDE-45).
     pub(crate) fn save_drafts(&mut self) {
         self.state.drafts = self.agent.chat.drafts();
-        self.save_state();
+        crate::app::save_state(self);
         self.agent.chat.mark_saved();
     }
 }
