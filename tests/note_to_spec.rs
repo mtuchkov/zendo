@@ -103,12 +103,10 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// Give each of the five agent sessions a session ID: no session is free (SPEC-9).
-fn no_session_is_free(a: &mut App) {
-    for n in 0..5 {
-        let agent = a.cfg.agent.clone();
-        a.arrange(|app| app.state.set_session(&agent, &session_key(n), format!("mock-old-{n}")));
-    }
+/// An earlier run gave each of the five agent sessions a session ID: no session is free (SPEC-9).
+fn no_session_is_free(root: &std::path::Path) {
+    let agent = common::config(root).agent;
+    common::saved(root, |s| (0..5).for_each(|n| s.set_session(&agent, &session_key(n), format!("mock-old-{n}"))));
 }
 
 // SPEC-10: when no agent session is free, `/new` and the task go to the start of the chat input of
@@ -117,8 +115,8 @@ fn no_session_is_free(a: &mut App) {
 #[tokio::test]
 async fn no_free_session_puts_new_and_the_task_into_the_input() {
     let root = repo("note-to-spec-busy", &[(NOTE, "# Tea\n\nGreen tea is calm.\n")]);
+    no_session_is_free(&root);
     let mut a = app(&root);
-    no_session_is_free(&mut a);
     a.open_file(root.join(NOTE));
     a.open_panel();
     typ(&mut a, "draft");
@@ -161,8 +159,8 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
 #[tokio::test]
 async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     let root = repo("note-to-spec-cli", &[(NOTE, "# Tea\n\nGreen tea is calm.\n")]);
+    no_session_is_free(&root);
     let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs: zendo::app::Programs { handoff: Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true }), ..Default::default() }, ..common::config(&root) }).unwrap();
-    no_session_is_free(&mut a);
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "mock-old-0".into(), resumed: false });
     a.open_panel();
     a.focus_on(Focus::Claude);
@@ -188,9 +186,9 @@ async fn task_in_a_session_with_a_worktree(name: &str) -> (PathBuf, App) {
     let old = format!(".worktrees/1/{NOTE}");
     let root = repo(name, &[(NOTE, "# Tea\n\nGreen tea is calm.\n"), (&old, "# Tea\n\nAn old version.\n"), (DESIGN, "# Design\n")]);
     std::fs::write(root.join(".worktrees/1/.git"), "gitdir: ../../.git\n").unwrap();
+    let agent = common::config(&root).agent;
+    common::saved(&root, |s| s.set_session(&agent, &session_key(0), "mock-old-0".into()));
     let mut a = app(&root);
-    let agent = a.cfg.agent.clone();
-    a.arrange(|app| app.state.set_session(&agent, &session_key(0), "mock-old-0".into()));
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
     assert_eq!(a.state.session, 1, "the free session with the lowest id");
@@ -409,8 +407,8 @@ async fn a_late_title_does_not_replace_the_title_of_a_note_that_went_to_spec() {
 #[tokio::test]
 async fn enter_sends_the_task_of_the_input_to_a_new_thread() {
     let root = repo("note-to-spec-enter", &[(NOTE, "# Tea\n\nGreen tea is calm.\n")]);
+    no_session_is_free(&root);
     let mut a = app(&root);
-    no_session_is_free(&mut a);
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
     key(&mut a, KeyCode::Enter);
@@ -430,8 +428,8 @@ async fn enter_sends_the_task_of_the_input_to_a_new_thread() {
 #[tokio::test]
 async fn a_task_without_its_instructions_is_put_again() {
     let root = repo("note-to-spec-no-chip", &[(NOTE, "# Tea\n\nGreen tea is calm.\n")]);
+    no_session_is_free(&root);
     let mut a = app(&root);
-    no_session_is_free(&mut a);
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
     let label = zendo::app::info::composer(&a).chips()[0].label.clone();

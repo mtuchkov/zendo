@@ -208,9 +208,8 @@ async fn the_music_key_works_in_the_float() {
 #[tokio::test]
 async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
     let root = repo("active-panel-chat-history", &[(A, "# A\n\nfirst line\n")]);
+    common::saved(&root, |s| s.history.push(s.session, "old message", Vec::new(), chrono::Local::now()));
     let mut a = app(&root);
-    let session = a.state.session;
-    a.arrange(|app| app.state.history.push(session, "old message", Vec::new(), chrono::Local::now()));
     a.step(zendo::app::chat::toggle_chat);
     a.focus_on(Focus::Claude);
     typ(&mut a, "draft");

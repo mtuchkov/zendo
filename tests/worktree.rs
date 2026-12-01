@@ -42,9 +42,9 @@ fn repo(name: &str) -> PathBuf {
 
 /// The tree open in `view`.
 fn tree_in(root: &Path, view: View) -> App {
-    let mut a = app(root);
     // SESSIONS-23: agent session 1 has the worktree `.worktrees/1`; session 0 works in the main checkout.
-    a.arrange(|app| app.state.session = 1);
+    common::saved(root, |s| s.session = 1);
+    let mut a = app(root);
     a.toggle_tree();
     // As a click on its letter: `v` would show the hint over the tree (FILES-73, FILES-74).
     a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, view));
@@ -696,8 +696,8 @@ fn session_0_shows_the_changes_against_origin_main() {
     write(root.join("b.md"), "# b\n\ncommitted\n");
     git(&root, &["commit", "-q", "-am", "local"]);
     write(root.join("c.md"), "# c\n\nnot committed\n");
+    common::saved(&root, |s| s.session = 0);
     let mut a = app(&root);
-    a.arrange(|app| app.state.session = 0);
     a.toggle_tree();
     a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::WorktreeChanged));
     settle(&mut a);
@@ -711,8 +711,8 @@ fn session_0_shows_the_changes_against_origin_main() {
 #[test]
 fn session_0_cannot_choose_the_worktree_view() {
     let root = repo("session-0-no-w");
+    common::saved(&root, |s| s.session = 0);
     let mut a = app(&root);
-    a.arrange(|app| app.state.session = 0);
     a.toggle_tree();
     let screen = draw(&mut a, 120, 30);
     assert!(screen.iter().any(|l| l.starts_with('W')), "W shows: {}", screen.join("\n"));

@@ -227,10 +227,10 @@ fn typing_past_the_column_breaks_the_line() {
 fn write_mode_wraps_as_read_mode_and_keeps_the_head() {
     let long = "# Wrap\n\nA zendo is the hall where Zen practitioners sit for zazen, seated meditation.\nDeep thinking about the architecture of a project feels much the same: you sit\nwith a problem until it settles. zendo is a minimal, distraction-free place for\nthat work.\n";
     let root = repo("flow-wrap-same", &[("docs/notes/2026-11-12-wrap.md", long)]);
-    let mut a = app(&root);
     let rel = "docs/notes/2026-11-12-wrap.md";
     let recap = zendo::setup::state::Recap { text: "- Decides: the hall.".into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
-    a.arrange(|app| app.state.file(rel).recap = Some(recap));
+    common::saved(&root, |s| s.file(rel).recap = Some(recap));
+    let mut a = app(&root);
     let read = draw(&mut a, 100, 30);
     let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("A zendo is")).unwrap();
     a.reader(zendo::core::reader::Msg::Place { row, col: 0 });

@@ -200,13 +200,14 @@ fn on_the_side(screen: &[String]) -> bool {
 #[tokio::test(flavor = "multi_thread")]
 async fn narrow_chats_shorten_the_names_and_then_put_the_buttons_on_the_side() {
     let root = repo("names-narrow", &[("README.txt", "no notes\n")]);
+    let agent = common::config(&root).agent;
+    common::saved(&root, |s| {
+        for n in 0..5 {
+            s.set_session(&agent, &session_key(n), format!("id-{n}"));
+            s.names.insert(format!("id-{n}"), format!("abcdefghijk{n}"));
+        }
+    });
     let mut a = app(&root);
-    let agent = a.cfg.agent.clone();
-    for n in 0..5 {
-        let id = format!("id-{n}");
-        a.arrange(|app| app.state.set_session(&agent, &session_key(n), id.clone()));
-        a.arrange(|app| app.state.names.insert(id, format!("abcdefghijk{n}")));
-    }
     a.switch_session(0);
     a.arrange(|app| app.state.widths.insert("chat".into(), 100));
     let wide = buttons(&mut a, 220);

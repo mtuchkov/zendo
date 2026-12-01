@@ -48,6 +48,16 @@ pub fn config(root: &Path) -> Config {
     }
 }
 
+/// The state that an earlier run of zendo left in `root`, changed by `change`: the next start
+/// reads it.
+pub fn saved(root: &Path, change: impl FnOnce(&mut zendo::setup::state::State)) {
+    let mut state = zendo::setup::state::State::load(root);
+    change(&mut state);
+    let dir = zendo::setup::state::dir(root);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("db.json"), state.text()).unwrap();
+}
+
 pub fn app(root: &Path) -> App {
     App::new(config(root)).unwrap()
 }
