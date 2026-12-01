@@ -107,7 +107,7 @@ async fn claude_code_starts_if_the_turn_does_not_stop() {
         std::thread::sleep(Duration::from_millis(50));
     }
     assert!(from.elapsed() >= Duration::from_millis(4500), "zendo waited for the turn");
-    assert!(a.status.flash.as_ref().is_some_and(|(s, _)| s.contains("did not stop")), "{:?}", a.status.flash);
+    assert!(a.status.flash().as_ref().is_some_and(|(s, _)| s.contains("did not stop")), "{:?}", a.status.flash());
     assert!(!answering(&a), "the turn ended in the chat: its timer stops");
     let items = |a: &App| a.agent.threads[&session_key(0)].items.clone();
     let stopped = items(&a).iter().rposition(|i| matches!(i, Item::Info(s) if s == "stopped"));

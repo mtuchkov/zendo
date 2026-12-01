@@ -3,7 +3,7 @@ use super::*;
 
 /// The chat pane has the keys.
 fn claude(app: &App) -> bool {
-    app.agent.view.shown() && app.focus == Focus::Claude && !app.picker.open && !app.overlays.has(crate::app::overlays::Overlay::Find)
+    app.agent.view.shown() && app.focus == Focus::Claude && !app.picker.open() && !app.overlays.has(crate::app::overlays::Overlay::Find)
 }
 
 /// The badge, its color, and the key hints with the key of the help first: it is always on the
@@ -31,7 +31,7 @@ pub(crate) fn draw_bottom(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
 fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let (badge, color, keys) = bar_keys(app, fr, t);
     let mut spans = vec![Span::raw("  "), Span::styled(format!(" {badge} "), Style::new().bg(color).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  ")];
-    let message = app.status.flash.as_ref().map(|(m, _)| m.clone());
+    let message = app.status.flash().as_ref().map(|(m, _)| m.clone());
     let right = message.unwrap_or_else(|| status_right(app, fr, claude(app)));
     // The right side shows whole: the hints at the end give way, the help key stays.
     let room = (area.width as usize).saturating_sub(right.width() + 2 + spans.iter().map(|s| s.content.width()).sum::<usize>());
@@ -57,13 +57,13 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
     let mut pad = (area.width as usize).saturating_sub(used + right.width() + 2);
     // A tip after the hints, when no message shows and it has room: it gives way first (TIPS-6).
     let tip = app.tips.status();
-    if app.status.flash.is_none() && pad >= tip.width() + 3 {
+    if app.status.flash().is_none() && pad >= tip.width() + 3 {
         spans.push(Span::styled(tip, Style::new().fg(t.dim).add_modifier(Modifier::ITALIC)));
         pad -= tip.width();
     }
     spans.push(Span::raw(" ".repeat(pad)));
     // An error that turned a feature off shows in red (PROFILE-19).
-    let red = app.status.flash.as_ref().is_some_and(|(m, _)| app.red.contains(m));
+    let red = app.status.flash().as_ref().is_some_and(|(m, _)| app.red.contains(m));
     spans.push(Span::styled(right, Style::new().fg(if red { t.del } else { t.dim })));
     f.render_widget(Paragraph::new(Line::from(spans)), area);
 }
@@ -74,8 +74,8 @@ type Hints = Vec<(String, String, Vec<(crate::keys::Pane, &'static str)>)>;
 /// The badge of the pane in focus and its key hints, from the keymap: the first key of each action.
 fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str, Color, Hints) {
     use crate::keys::Pane;
-    let delta = app.docs.work.delta_open() && app.focus == Focus::Delta && !app.picker.open;
-    let tree = app.state.tree && app.focus == Focus::Tree && !app.picker.open;
+    let delta = app.docs.work.delta_open() && app.focus == Focus::Delta && !app.picker.open();
+    let tree = app.state.tree && app.focus == Focus::Tree && !app.picker.open();
     let hints = |p: Pane, list: &[(&'static str, &str)]| hints(app, p, list);
     let one = |p: Pane, a: &'static str, text: &str| one(app, p, a, text);
     let next = one(Pane::Global, "next_pane", "next pane");
@@ -117,7 +117,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
         v.push(one(Pane::Global, "next_session", "next session"));
         return ("CHAT", t.acc, with_next(v));
     }
-    if app.picker.open {
+    if app.picker.open() {
         let mut v = hints(Pane::Theme, &[("down", "preview"), ("keep", "keep")]);
         v.push(("esc".into(), "cancel".into(), Vec::new()));
         return ("THEME", t.acc, v);
@@ -200,7 +200,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
             format!("{words} words · {saved}")
         }
 
-        _ if app.picker.open => THEMES[app.picker.index].name.to_string(),
+        _ if app.picker.open() => THEMES[app.picker.index()].name.to_string(),
         _ if crate::app::info::note(app).is_some() && fr.word_limit > 0 => format!("{} / {} words", fr.word_count, fr.word_limit),
         _ => crate::app::info::note(app).map(|_| format!("{} words", fr.word_count)).unwrap_or_default(),
     }

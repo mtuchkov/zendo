@@ -31,6 +31,8 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
     let naming_off = light_off(&cfg, "name_models");
     let name_model = user.name_model(kind).filter(|_| !naming_off);
     let cmds = &mut Commands::default();
+    // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
+    let config_file = cfg.user_config.clone();
     let mut app = App {
         now: at,
         cfg,
@@ -38,7 +40,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
         keys,
         key_help: KeyHelp::new(key_problems, user.keymap.clone()),
         width_default: user.width.unwrap_or(crate::ui::COLUMN).clamp(30, 300),
-        attention: Attention::from_config(user),
+        attention: Attention::from_config(user).with_config(config_file.clone()),
         bg: Background::default(),
         music: crate::music::Music::from_config(user),
         agent: crate::core::agent::Agent { link: AgentLink::with_name_model(name_model.clone(), naming_off), ..Default::default() },
@@ -59,7 +61,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
         quit: false,
         font_tip: Default::default(),
         rekey: Default::default(),
-        tips: Default::default(),
+        tips: crate::core::tips::Tips::default().with_config(config_file),
         overlays: Default::default(),
         find_back: None,
         pointer: Default::default(),
@@ -68,7 +70,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
         write_failed: Vec::new(),
     };
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
-    for config in [&mut app.attention.config, &mut app.music.config, &mut app.tips.config, &mut app.rekey.config] {
+    for config in [&mut app.music.config, &mut app.rekey.config] {
         config.clone_from(&app.cfg.user_config);
     }
     crate::app::events::agent_msg(&mut app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));

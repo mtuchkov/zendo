@@ -19,11 +19,7 @@ fn app_with(name: &str, music: Option<bool>, output: Output) -> (std::path::Path
     let root = repo(name, &[("docs/notes/2026-11-14-a.md", "# A\n\n- one\n")]);
     let config = root.join("config.toml");
     UserConfig { music, ..Default::default() }.save_to(&config).unwrap();
-    let mut a = app(&root);
-    a.arrange(|app| app.attention.config = config.clone());
-    a.arrange(|app| app.attention.sound = true);
-    a.arrange(|app| app.music = Music::from_config(&UserConfig::load_from(&config)));
-    a.arrange(|app| app.music.config = config.clone());
+    let mut a = App::new(zendo::app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
     a.music_msg(zendo::core::music::Msg::Start(output));
     a.arrange(|app| app.docs.files.set_branch(Some("main".into())));
     (root, a)
@@ -153,10 +149,10 @@ fn lofi_pauses_without_focus() {
 fn lofi_chime_in_place_of_the_bell() {
     let (root, mut a) = app_with("lofi-chime", Some(true), Output::Test);
     a.on_agent(Event::TurnEnd { key: session_key(3), stop: "end_turn".into() });
-    assert_eq!((a.attention.bells, a.music.chimes()), (0, 1));
+    assert_eq!((a.attention.bells(), a.music.chimes()), (0, 1));
     a.music_msg(zendo::core::music::Msg::Toggle);
     a.on_agent(Event::TurnEnd { key: session_key(2), stop: "end_turn".into() });
-    assert_eq!((a.attention.bells, a.music.chimes()), (1, 1));
+    assert_eq!((a.attention.bells(), a.music.chimes()), (1, 1));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -168,7 +164,7 @@ fn a_dead_output_rings_the_bell_again() {
     a.arrange(|app| app.music.lose_output());
     assert_eq!(a.music.state(), State::Unavailable);
     a.on_agent(Event::TurnEnd { key: session_key(3), stop: "end_turn".into() });
-    assert_eq!((a.attention.bells, a.music.chimes()), (1, 0));
+    assert_eq!((a.attention.bells(), a.music.chimes()), (1, 0));
     let _ = std::fs::remove_dir_all(&root);
 }
 

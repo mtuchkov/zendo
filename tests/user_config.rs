@@ -28,7 +28,7 @@ fn the_app_reads_the_config_file_that_config_names() {
     std::fs::write(&file, "music = false\nsound = false\n").unwrap();
     let a = app_with_config(&root, file);
     assert!(!a.music.on, "music = false");
-    assert!(!a.attention.sound, "sound = false");
+    assert!(!a.attention.sound(), "sound = false");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -38,7 +38,7 @@ fn without_the_config_file_the_app_starts_with_the_defaults() {
     let root = repo("user-config-none", &[]);
     let a = app_with_config(&root, root.join("zendo-config.toml"));
     assert!(a.music.on && !a.music.asked, "the music plays and the question comes");
-    assert!(a.attention.sound);
+    assert!(a.attention.sound());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -48,7 +48,7 @@ fn the_settings_go_to_the_config_file_that_config_names() {
     let root = repo("user-config-write", &[]);
     let file = root.join("zendo-config.toml");
     let a = app_with_config(&root, file.clone());
-    assert_eq!([&a.attention.config, &a.music.config, &a.tips.config, &a.rekey.config], [&file; 4]);
+    assert_eq!([a.attention.config(), &a.music.config, a.tips.config(), &a.rekey.config], [&file; 4]);
     let mut a = a;
     a.attention_msg(zendo::core::attention::Msg::ToggleSound);
     let text = std::fs::read_to_string(&file).unwrap();
@@ -63,7 +63,7 @@ fn a_default_app_names_no_config_file() {
     let user = zendo::setup::config::UserConfig::default();
     let (a, _) = zendo::app::new::init(Config::default(), &user, zendo::runtime::clock::now(), false);
     let none = std::path::PathBuf::new();
-    assert_eq!([&a.attention.config, &a.music.config, &a.tips.config, &a.rekey.config], [&none; 4]);
+    assert_eq!([a.attention.config(), &a.music.config, a.tips.config(), &a.rekey.config], [&none; 4]);
     let saved = zendo::setup::config::UserConfig::update(&none, |u| u.sound = Some(false));
     assert!(saved.is_err(), "no file to save to");
 }
@@ -79,9 +79,9 @@ fn the_buttons_write_the_file_that_sets_the_setting() {
     std::fs::write(root.join("profiles/work.toml"), "sound = false\ntips = false\n").unwrap();
     let agent_env = zendo::setup::config::AgentEnv { profile: Some("work".into()), ..Default::default() };
     let mut a = App::new(Config { agent_env, ..config(&root) }).unwrap();
-    assert!(!a.attention.sound, "sound = false of the profile");
+    assert!(!a.attention.sound(), "sound = false of the profile");
     a.tips_msg(zendo::core::tips::Msg::Start);
-    assert!(!a.tips.open, "tips = false of the profile");
+    assert!(!a.tips.open(), "tips = false of the profile");
     a.attention_msg(zendo::core::attention::Msg::ToggleSound);
     assert_eq!(std::fs::read_to_string(root.join("profiles/work.toml")).unwrap(), "sound = true\ntips = false\n");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "music = false\nsound = true\n", "the config stays");

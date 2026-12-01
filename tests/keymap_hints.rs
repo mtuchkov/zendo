@@ -50,7 +50,7 @@ fn without_notes(name: &str) -> (std::path::PathBuf, App) {
 }
 
 fn flash(a: &App) -> String {
-    a.status.flash.as_ref().map(|(s, _)| s.clone()).unwrap_or_default()
+    a.status.flash().as_ref().map(|(s, _)| s.clone()).unwrap_or_default()
 }
 
 fn screen(a: &mut App) -> String {

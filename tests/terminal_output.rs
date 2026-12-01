@@ -160,7 +160,7 @@ async fn no_result_puts_nothing() {
     a.focus_on(Focus::Claude);
     alt(&mut a, 'o');
     assert_eq!(input(&a), "");
-    assert!(a.status.flash.as_ref().is_some_and(|(s, _)| s.contains("no terminal")), "{:?}", a.status.flash);
+    assert!(a.status.flash().as_ref().is_some_and(|(s, _)| s.contains("no terminal")), "{:?}", a.status.flash());
     done(&root, &mut a);
 }
 

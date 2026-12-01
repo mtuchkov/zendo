@@ -102,7 +102,7 @@ fn a_refused_move_goes_back() {
     assert!(app.docs.files.notes().iter().any(|n| n.path == old) && !app.docs.files.notes().iter().any(|n| n.path == new));
     assert_eq!(app.docs.work.visit().map(|v| &v.path), Some(&old), "the visit has the old name");
     assert!(app.docs.writes.waits(&old) && !app.docs.writes.waits(&new), "the write that waits keeps the old name");
-    let flash = app.status.flash.as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let flash = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
     assert!(flash.contains("disk full"), "{flash}");
 }
 

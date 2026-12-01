@@ -12,13 +12,13 @@ pub struct Tips {
     /// The tip menu waits for the music question (TIPS-1).
     pending: bool,
     /// The tip menu is open.
-    pub open: bool,
+    open: bool,
     /// `Do not show tips at start` is on (TIPS-4).
-    pub off: bool,
+    off: bool,
     /// The tip of the status bar, chosen at random at the start (TIPS-8).
-    pub tip: usize,
+    tip: usize,
     /// The config file that the option writes (TIPS-7). `App::new` names it.
-    pub config: PathBuf,
+    config: PathBuf,
 }
 
 /// A message of the tips.
@@ -46,6 +46,22 @@ pub enum Out {
 }
 
 impl Tips {
+    pub fn open(&self) -> bool {
+        self.open
+    }
+
+    pub fn off(&self) -> bool {
+        self.off
+    }
+
+    pub fn tip(&self) -> usize {
+        self.tip
+    }
+
+    pub fn config(&self) -> &PathBuf {
+        &self.config
+    }
+
     /// Choose the tip of the status bar from the nanoseconds of the start (TIPS-8).
     pub fn pick(&mut self, nanos: u32) {
         self.tip = nanos as usize % TIPS.len().max(1);
@@ -54,6 +70,11 @@ impl Tips {
     /// The tip of the status bar.
     pub fn status(&self) -> &'static str {
         TIPS[self.tip % TIPS.len()]
+    }
+
+    /// The model that saves its setting in the file `config` (TIPS-7).
+    pub fn with_config(self, config: PathBuf) -> Self {
+        Tips { config, ..self }
     }
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {

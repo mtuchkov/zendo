@@ -148,7 +148,7 @@ async fn five_busy_terminals_take_nothing() {
     answer(&mut a, "touch ran");
     f5(&mut a, true);
     assert_eq!(a.agent.cli.pane, None, "no new terminal");
-    assert!(a.status.flash.as_ref().is_some_and(|(s, _)| s.contains("terminals run")), "{:?}", a.status.flash);
+    assert!(a.status.flash().as_ref().is_some_and(|(s, _)| s.contains("terminals run")), "{:?}", a.status.flash());
     std::thread::sleep(Duration::from_millis(300));
     assert!(!root.join("ran").exists());
     ctrl(&mut a, 'q');

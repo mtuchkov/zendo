@@ -20,7 +20,7 @@ pub(crate) fn selection_text(app: &App) -> String {
 /// mode, a row that wraps the line before joins with a space (FIND-19).
 pub(crate) fn find_seed(app: &App) -> String {
     let text = match app.docs.writer.mode() {
-        _ if app.picker.open => String::new(),
+        _ if app.picker.open() => String::new(),
         Mode::Write => app.docs.writer.editor().selected_text().unwrap_or_default(),
         Mode::Read if app.docs.writer.view().table(&crate::app::fit::shown(app).text).is_some() => selection_text(app),
         Mode::Read => read_seed(app),

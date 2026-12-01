@@ -130,7 +130,7 @@ async fn quit_asks_about_background_processes() {
     scan_until(&mut a, |a| a.bg.list.len() == 1);
     a.quit();
     assert!(!a.settle_quit(), "the first quit asks");
-    assert!(a.status.flash.as_ref().is_some_and(|(m, _)| m.contains("1 background process runs: quit again or enter stops it, esc leaves it running")), "{:?}", a.status.flash);
+    assert!(a.status.flash().as_ref().is_some_and(|(m, _)| m.contains("1 background process runs: quit again or enter stops it, esc leaves it running")), "{:?}", a.status.flash());
     key(&mut a, KeyCode::Enter);
     assert!(a.settle_quit(), "enter quits");
     let pgid = a.bg.list[0].pgid;

@@ -55,7 +55,7 @@ pub(crate) fn insert_output(app: &mut App, cmds: &mut Commands) {
 
 /// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.
 pub(crate) fn pane_terminal(app: &App) -> Option<usize> {
-    let shown = app.agent.view.shown() && app.focus == Focus::Claude && app.docs.writer.float().is_none() && !app.picker.open;
+    let shown = app.agent.view.shown() && app.focus == Focus::Claude && app.docs.writer.float().is_none() && !app.picker.open();
     app.agent.cli.pane.filter(|_| shown && app.agent.cli.view.is_none())
 }
 

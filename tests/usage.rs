@@ -123,12 +123,12 @@ async fn a_failed_write_changes_nothing_on_the_screen() {
     // The screen of the two actions is drawn: their events are there for the write.
     a.drawn_at(Instant::now());
     a.telemetry_mut().tick(Instant::now() + Duration::from_secs(16));
-    assert_eq!(a.status.flash.as_ref().map(|f| f.0.clone()), None, "no message");
+    assert_eq!(a.status.flash().as_ref().map(|f| f.0.clone()), None, "no message");
     assert_eq!(draw(&mut a, 120, 40), before, "the screen is as before");
     alt(&mut a, 'b');
     assert_eq!(count(&mut a, Pane::Global, "toggle_tree", Trigger::Key), 1, "the next action works and counts");
     a.end_telemetry();
-    assert_eq!(a.status.flash.as_ref().map(|f| f.0.clone()), None, "no message at the exit");
+    assert_eq!(a.status.flash().as_ref().map(|f| f.0.clone()), None, "no message at the exit");
     let _ = std::fs::remove_file(&data);
     clean(&[&root]);
 }

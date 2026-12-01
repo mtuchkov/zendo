@@ -73,7 +73,7 @@ pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
         Side::Tree => app.state.tree,
         Side::Chat => app.agent.view.shown(),
         Side::Delta => app.docs.work.delta_open() && app.docs.files.current().is_some() && app.agent.view.pinned().is_none(),
-        Side::Theme => app.picker.open,
+        Side::Theme => app.picker.open(),
     };
     // Before the first size of the screen comes, the open side panels are all there.
     let class = if app.sized { crate::core::side::class(width) } else { crate::core::side::Class::Ultrawide };
@@ -152,7 +152,7 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
     let right = draw_top_right(f, app, fr, t, area);
 
     // CMD-11: a newer zendo shows as a message and the upgrade button, left of the other buttons.
-    if app.update.latest().is_some() && !app.picker.open {
+    if app.update.latest().is_some() && !app.picker.open() {
         let w = (UPGRADE_HINT.width() + 1 + UPGRADE.width()) as u16;
         let x = area.right().saturating_sub(right + 5 + w);
         if x > area.x + (lead + left.width()) as u16 + 4 {
@@ -187,7 +187,7 @@ fn draw_top_right(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rec
     let chip = |n: usize| Style::new().fg(t.bg).bg(pulse_bg(app, t, n, if n >= crate::app::SESSIONS { t.fg } else { super::cli::agent_bg(t, n) }, fr.now()));
     let mut pieces: Vec<(String, Style)> = chips.iter().map(|n| (format!(" {} ", titled(app, *n)), chip(*n))).collect();
     pieces.push((MUSIC.into(), switch(t, app.music.state() == crate::music::State::Plays)));
-    pieces.push((SOUND.into(), switch(t, app.attention.sound)));
+    pieces.push((SOUND.into(), switch(t, app.attention.sound())));
     let width = (pieces.iter().map(|(s, _)| s.width() + 2).sum::<usize>() - 2) as u16;
     let mut x = area.right().saturating_sub(width + 2);
     for (i, (text, style)) in pieces.into_iter().enumerate() {

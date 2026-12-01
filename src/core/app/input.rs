@@ -196,7 +196,7 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         crate::app::count::did(app, cmds, Pane::Global, "help");
         return open_help(app, help_pane_now(app));
     }
-    if app.picker.open {
+    if app.picker.open() {
         // KEYMAP-3: a global key with ctrl or alt that the theme picker does not take.
         let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
         if let Some(act) = global_of(app, &k).filter(|_| modified && app.keys.act(Pane::Theme, &k).is_none()) {
@@ -293,7 +293,7 @@ fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: crate::k
 
 /// The pane whose keys the help shows: the pane in focus, or only the global keys.
 fn help_pane_now(app: &App) -> crate::keys::Pane {
-    if app.overlays.has(Overlay::Find) || app.picker.open {
+    if app.overlays.has(Overlay::Find) || app.picker.open() {
         return crate::keys::Pane::Global;
     }
     key_pane(app)

@@ -141,10 +141,10 @@ fn click_tree(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 /// A click: a row of the tree opens, a click in a text starts a selection and moves the focus.
 fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     app.pointer.clear();
-    if app.picker.open && app.font_tip.list.is_some() && crate::app::fonts::click_font_list(app, cmds, p) {
+    if app.picker.open() && app.font_tip.list.is_some() && crate::app::fonts::click_font_list(app, cmds, p) {
         return;
     }
-    if app.picker.open && p.on(&Target::FontButton) {
+    if app.picker.open() && p.on(&Target::FontButton) {
         return crate::app::fonts::open_font_list(app);
     }
     if crate::app::rekey::click_key(app, p) {
@@ -232,7 +232,7 @@ fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 /// A click in a pane moves the focus there, as `tab` does; in the chat pane the keys go to the
 /// input, and to the transcript only for a click in it (PANES-46).
 fn focus_pane_at(app: &mut App, cmds: &mut Commands, p: &Pointed) {
-    if app.picker.open {
+    if app.picker.open() {
         return;
     }
     if let Some(pane) = p.find(|t| if let Target::Pane(pane) = t { Some(*pane) } else { None }) {

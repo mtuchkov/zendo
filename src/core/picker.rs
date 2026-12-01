@@ -7,9 +7,9 @@ use crate::ui::theme::THEMES;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ThemePicker {
     /// The list is open (it takes the keys of `[theme]`).
-    pub open: bool,
+    open: bool,
     /// The theme that shows: an index of `THEMES`.
-    pub index: usize,
+    index: usize,
     /// The theme before the list opened: `cancel` shows it again.
     before: usize,
 }
@@ -42,6 +42,14 @@ pub enum Out {
 }
 
 impl ThemePicker {
+    pub fn open(&self) -> bool {
+        self.open
+    }
+
+    pub fn index(&self) -> usize {
+        self.index
+    }
+
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         let n = THEMES.len();
         match msg {

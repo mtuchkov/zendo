@@ -103,7 +103,7 @@ pub fn sync_label(app: &App) -> Option<String> {
 }
 
 pub fn theme(app: &App) -> &Theme {
-    &THEMES[app.picker.index]
+    &THEMES[app.picker.index()]
 }
 
 pub fn note(app: &App) -> Option<&Note> {
@@ -220,7 +220,7 @@ pub(crate) fn active_doc(app: &App) -> Option<&PathBuf> {
 /// The note pane reads and has the keys of read mode: in read mode, and no theme picker beside it
 /// takes them (ACTIVE-2, PANES-15).
 pub(crate) fn reads(app: &App) -> bool {
-    app.docs.writer.mode() == Mode::Read && !app.picker.open
+    app.docs.writer.mode() == Mode::Read && !app.picker.open()
 }
 
 

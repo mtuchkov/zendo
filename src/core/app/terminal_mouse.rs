@@ -70,7 +70,7 @@ pub(crate) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p: &Pointe
 fn press_in_session(app: &mut App, cmds: &mut Commands, n: usize, at: (u16, u16, u16, u16)) {
     crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Pressed(Some((n, at)))));
     app.pointer.clear();
-    if app.agent.cli.view.is_none() && !app.picker.open {
+    if app.agent.cli.view.is_none() && !app.picker.open() {
         app.focus = Focus::Claude;
     }
 }

@@ -22,7 +22,8 @@ fn overlays(lay: &ScreenLayout) -> Vec<Overlay> {
 fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
     let mut app = app();
     assert!(layout(&app).layers.is_empty(), "no overlay, no layer");
-    app.tips.open = true;
+    app.tips.update(crate::core::tips::Msg::Loaded(true));
+    app.tips.update(crate::core::tips::Msg::MusicWaits(false));
     crate::app::step::update(&mut app, Msg::Tick, crate::runtime::clock::now());
     crate::app::input::open_help(&mut app, crate::keys::Pane::Read);
     let lay = layout(&app);

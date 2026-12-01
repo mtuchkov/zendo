@@ -9,7 +9,7 @@ use crate::docs::tree::worktree;
 pub fn top_branch(app: &App) -> Option<String> {
     match app.focus {
         Focus::Tree if app.state.tree => view_branch(app),
-        Focus::Note if !app.picker.open => doc_branch(app),
+        Focus::Note if !app.picker.open() => doc_branch(app),
         _ => session_branch(app),
     }
 }

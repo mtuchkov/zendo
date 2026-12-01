@@ -8,7 +8,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, Mo
 use std::path::{Path, PathBuf};
 use zendo::app::Focus;
 use zendo::runtime::Driver as App;
-use zendo::music::{Music, Output};
+use zendo::music::Output;
 use zendo::setup::config::UserConfig;
 
 const TIP: &str = "If a key does not work for you, double-click it to change it.";
@@ -16,10 +16,7 @@ const TIP: &str = "If a key does not work for you, double-click it to change it.
 /// An app of a repository with the config `config`, started as zendo starts: the music, then the
 /// tips.
 fn start(root: &Path, config: &Path) -> App {
-    let mut a = app(root);
-    a.arrange(|app| app.music = Music::from_config(&UserConfig::load_from(config)));
-    a.arrange(|app| app.music.config = config.to_path_buf());
-    a.arrange(|app| app.tips.config = config.to_path_buf());
+    let mut a = App::new(zendo::app::Config { user_config: config.to_path_buf(), ..common::config(root) }).unwrap();
     a.music_msg(zendo::core::music::Msg::Start(Output::Test));
     a.tips_msg(zendo::core::tips::Msg::Start);
     a.tick();
@@ -48,24 +45,24 @@ fn click(a: &mut App, (column, row): (u16, u16)) {
 fn the_tip_menu_follows_the_music_question() {
     let (root, cfg) = repo_with("tips-first", "");
     let mut a = start(&root, &cfg);
-    assert!(a.music.asking && !a.tips.open, "the music question first");
+    assert!(a.music.asking && !a.tips.open(), "the music question first");
     press(&mut a, KeyCode::Char('y'));
     a.tick();
-    assert!(a.tips.open, "the tip menu after the answer");
+    assert!(a.tips.open(), "the tip menu after the answer");
     assert!(screen(&frame(&mut a)).contains(TIP));
     press(&mut a, KeyCode::Esc);
     press(&mut a, KeyCode::Char('q'));
-    assert!(a.tips.open, "only [OK] closes it");
+    assert!(a.tips.open(), "only [OK] closes it");
     let db = std::fs::read_to_string(root.join(".zendo/db.json")).unwrap_or_default();
     press(&mut a, KeyCode::Char(' '));
     let buf = frame(&mut a);
     assert!(screen(&buf).contains("[x] Do not show tips at start"), "{}", screen(&buf));
     click(&mut a, find(&buf, "[ OK ]", None).expect("[ OK ]"));
-    assert!(!a.tips.open);
+    assert!(!a.tips.open());
     assert_eq!(UserConfig::load_from(&cfg).tips, Some(false));
     assert_eq!(std::fs::read_to_string(root.join(".zendo/db.json")).unwrap_or_default(), db);
     let mut b = start(&root, &cfg);
-    assert!(!b.tips.open, "no tip menu at the next start");
+    assert!(!b.tips.open(), "no tip menu at the next start");
     assert!(draw(&mut b, 260, 30).last().unwrap().contains(TIP), "the status bar still shows the tip");
 }
 
@@ -74,9 +71,9 @@ fn the_tip_menu_follows_the_music_question() {
 fn the_tip_menu_comes_at_each_start() {
     let (root, cfg) = repo_with("tips-each", "music = false\n");
     let mut a = start(&root, &cfg);
-    assert!(a.tips.open);
+    assert!(a.tips.open());
     press(&mut a, KeyCode::Enter);
-    assert!(!a.tips.open);
+    assert!(!a.tips.open());
     assert_eq!(UserConfig::load_from(&cfg).tips, None);
 }
 
@@ -108,7 +105,7 @@ fn the_status_bar_is_one_line_in_every_pane() {
         for flash in [false, true] {
             a.focus_on(focus);
             a.arrange(|app| app.status.update(zendo::core::status::Msg::Tick(std::time::Instant::now() + std::time::Duration::from_secs(3600))));
-            assert!(a.status.flash.is_none(), "the flash is over, and no other waits");
+            assert!(a.status.flash().is_none(), "the flash is over, and no other waits");
             if flash {
                 a.step(|app, _| zendo::app::info::flash(app, msg));
             }

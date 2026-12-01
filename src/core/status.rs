@@ -11,7 +11,7 @@ pub const FLASH: Duration = Duration::from_secs(4);
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Status {
     /// The message that shows, and since when.
-    pub flash: Option<(String, Instant)>,
+    flash: Option<(String, Instant)>,
     /// The messages that wait for the one that shows to end (ENV-7).
     later: VecDeque<String>,
 }
@@ -28,6 +28,10 @@ pub enum Msg {
 }
 
 impl Status {
+    pub fn flash(&self) -> &Option<(String, Instant)> {
+        &self.flash
+    }
+
     pub fn update(&mut self, msg: Msg) {
         match msg {
             Msg::Say(text, at) => self.flash = Some((text, at)),

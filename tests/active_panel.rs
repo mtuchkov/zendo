@@ -104,7 +104,10 @@ fn places() -> Vec<Place> {
             }
             a.focus_on(Focus::Tree);
         }),
-        ("the tips", |a, _| a.arrange(|app| app.tips.open = true)),
+        ("the tips", |a, _| {
+            a.tips_msg(zendo::core::tips::Msg::Loaded(true));
+            a.tips_msg(zendo::core::tips::Msg::MusicWaits(false));
+        }),
         ("the music question", |a, _| a.arrange(|app| app.music.asking = true)),
         ("the help", |a, _| a.step(|app, _| zendo::app::input::open_help(app, zendo::keys::Pane::Read))),
         ("the find panel", |a, _| a.open_find()),
@@ -194,7 +197,7 @@ async fn the_music_key_works_in_the_float() {
     assert!(a.docs.writer.float().is_some());
     let on = a.music.on;
     press(&mut a, KeyCode::Char('m'), KeyModifiers::ALT);
-    let said = a.status.flash.as_ref().is_some_and(|(text, _)| text.contains("music"));
+    let said = a.status.flash().as_ref().is_some_and(|(text, _)| text.contains("music"));
     assert!(a.music.on != on || said, "alt-m in the float");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -248,13 +251,13 @@ async fn the_chat_closes_the_theme_picker() {
     a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Next));
     let shown = zendo::app::info::theme(&a).name;
     press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
-    assert!(!a.picker.open, "the chat closed the picker");
+    assert!(!a.picker.open(), "the chat closed the picker");
     assert_eq!(zendo::app::info::theme(&a).name, shown, "the preview stays on the screen");
     // From the float the chat opens behind it, and the picker behind the float stays.
     a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
     a.open_panel();
-    assert!(a.picker.open, "the picker behind the float stays");
+    assert!(a.picker.open(), "the picker behind the float stays");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -270,7 +273,7 @@ async fn a_file_closes_the_theme_picker_and_keeps_the_preview() {
     a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Next));
     let shown = zendo::app::info::theme(&a).name;
     a.open_file(root.join(b));
-    assert_eq!((a.picker.open, zendo::app::info::theme(&a).name), (false, shown));
+    assert_eq!((a.picker.open(), zendo::app::info::theme(&a).name), (false, shown));
     let _ = std::fs::remove_dir_all(&root);
 }
 

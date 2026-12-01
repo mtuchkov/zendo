@@ -146,7 +146,7 @@ fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, crate::ap
     spans.extend(key_spans(app, t, "leave", " back to zendo"));
     spans.push(Span::styled("   wheel: earlier lines", Style::new().fg(t.dim)));
     // A message of zendo, such as a turn that did not stop (HANDOFF-6).
-    if let Some((msg, _)) = &app.status.flash {
+    if let Some((msg, _)) = &app.status.flash() {
         spans.push(Span::styled(format!("   {msg}"), Style::new().fg(t.acc)));
     }
     f.render_widget(Paragraph::new(Line::from(spans)).style(Style::new().bg(t.bg)), area);
@@ -184,6 +184,6 @@ pub(crate) fn pulse_bg(app: &App, t: &Theme, n: usize, bg: Color, now: crate::ap
 
 /// The pulse of the button of slot `n` at the time `now`, 0 to 1, while it blinks (ATTN-3).
 pub(crate) fn blink(app: &App, n: usize, now: crate::app::At) -> Option<f32> {
-    let at = app.attention.clock.unwrap_or(now.instant);
+    let at = now.instant;
     app.attention.since(n).map(|t| theme::pulse(at.saturating_duration_since(t)))
 }

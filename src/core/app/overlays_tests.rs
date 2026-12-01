@@ -24,7 +24,8 @@ fn tips_then_key_float() -> (App, At) {
     let at = crate::runtime::clock::now();
     let mut app = App { keys: crate::keys::Keymap::defaults(), ..crate::app::new::tests::app() };
     crate::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);
-    app.tips.open = true;
+    app.tips.update(crate::core::tips::Msg::Loaded(true));
+    app.tips.update(crate::core::tips::Msg::MusicWaits(false));
     crate::app::step::update(&mut app, Msg::Tick, at);
     let key = crate::keys::Key::parse("j").expect("a key");
     crate::app::rekey::open_key_float(&mut app, crate::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "down", key });
@@ -50,7 +51,7 @@ fn the_top_overlay_gets_the_keys_and_is_drawn_on_top() {
     let (mut app, at) = tips_then_key_float();
     assert_eq!(app.overlays.bottom_up().collect::<Vec<_>>(), [Overlay::Tips, Overlay::KeyFloat]);
     press(&mut app, KeyCode::Enter, at);
-    assert!(app.tips.open, "the tips under the window did not take the key");
+    assert!(app.tips.open(), "the tips under the window did not take the key");
     assert!(screen(&app, at).contains("change a key"), "the window is on top of the tips");
 }
 
@@ -60,10 +61,10 @@ fn a_closed_overlay_gives_the_keys_back() {
     // under them has the keys again.
     let (mut app, at) = tips_then_key_float();
     press(&mut app, KeyCode::Esc, at);
-    assert!(app.rekey.float().is_none() && app.tips.open, "the window closed, the tips stay");
+    assert!(app.rekey.float().is_none() && app.tips.open(), "the window closed, the tips stay");
     assert_eq!(app.overlays.top(), Some(Overlay::Tips));
     press(&mut app, KeyCode::Enter, at);
-    assert!(!app.tips.open && app.overlays.top().is_none(), "enter went to the tips and closed them");
+    assert!(!app.tips.open() && app.overlays.top().is_none(), "enter went to the tips and closed them");
 }
 
 #[test]

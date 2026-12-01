@@ -11,31 +11,50 @@ use std::time::Instant;
 /// The bell, the blinks, the sound setting, and the focus of the terminal.
 pub struct Attention {
     /// The bell rings (ATTN-1); the config sets it, the sound button changes it (ATTN-8, ATTN-9).
-    pub sound: bool,
+    sound: bool,
     /// The config file that the sound button writes.
-    pub config: PathBuf,
+    config: PathBuf,
     /// The terminal has the focus; without focus events, always (ATTN-11).
-    pub focused: bool,
+    focused: bool,
     /// The bells that zendo rang.
-    pub bells: usize,
+    bells: usize,
     /// For each session slot: since when its button blinks.
     blink: Vec<Option<Instant>>,
-    /// The time that the blinks read: the clock when none. A test fixes it, so that the time a
-    /// frame takes does not change the shade of a button.
-    pub clock: Option<Instant>,
 }
 
 impl Default for Attention {
     fn default() -> Self {
         // No config file: `App::new` names it (`Config::user_config`).
         let config = PathBuf::new();
-        Attention { sound: true, config, focused: true, bells: 0, blink: vec![None; SESSIONS + TERMINALS], clock: None }
+        Attention { sound: true, config, focused: true, bells: 0, blink: vec![None; SESSIONS + TERMINALS] }
     }
 }
 
 impl Attention {
+    pub fn sound(&self) -> bool {
+        self.sound
+    }
+
+    pub fn config(&self) -> &PathBuf {
+        &self.config
+    }
+
+    pub fn focused(&self) -> bool {
+        self.focused
+    }
+
+    pub fn bells(&self) -> usize {
+        self.bells
+    }
+
+
     pub fn from_config(user: &UserConfig) -> Self {
         Attention { sound: user.sound.unwrap_or(true), ..Default::default() }
+    }
+
+    /// The model that saves its setting in the file `config` (ATTN-8).
+    pub fn with_config(self, config: PathBuf) -> Self {
+        Attention { config, ..self }
     }
 
     /// Start the blink of slot `n`; a blink that runs keeps its start.

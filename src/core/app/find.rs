@@ -137,7 +137,7 @@ pub fn toggle_find_regex(app: &mut App, cmds: &mut Commands) {
 /// After a key or a tick: the file in the note pane is the most recent file, unless the float,
 /// the preview of the tree or a session on the full screen shows (FIND-6).
 pub(crate) fn track_recent(app: &mut App, cmds: &mut Commands) {
-    let shows = !app.picker.open && app.docs.writer.float().is_none() && app.focus != Focus::Tree && app.agent.cli.view.is_none();
+    let shows = !app.picker.open() && app.docs.writer.float().is_none() && app.focus != Focus::Tree && app.agent.cli.view.is_none();
     let Some(path) = app.docs.files.current().cloned().filter(|_| shows) else { return };
     crate::app::version::track_session_doc(app, cmds, &path);
     crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Seen(path)));

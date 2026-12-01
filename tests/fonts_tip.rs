@@ -39,7 +39,7 @@ const LINE: &str = "file = \"$ROOT/term.conf\"\nprefix = \"font\"\nline = \"font
 
 fn picker(a: &mut App) -> String {
     key(a, KeyCode::Char('t'));
-    assert!(a.picker.open);
+    assert!(a.picker.open());
     draw(a, 160, 40).join("\n")
 }
 
@@ -72,7 +72,7 @@ fn the_font_list_sets_the_font_by_the_recipe() {
     key(&mut a, KeyCode::Char('j'));
     key(&mut a, KeyCode::Enter);
     assert_eq!(std::fs::read_to_string(root.join("term.conf")).unwrap(), "theme = dark\nfont = Iosevka Term\n");
-    assert!(a.picker.open, "the picker stays open");
+    assert!(a.picker.open(), "the picker stays open");
     assert!(draw(&mut a, 160, 40).join("\n").contains("Font  [ Iosevka Term ▾ ]"));
     assert!(std::fs::read_to_string(&a.font_tip.recipes).unwrap().contains("font = \"Iosevka Term\""), "the recipe keeps the font");
     assert_eq!(users(&a), 0, "no request to the agent");
@@ -116,7 +116,7 @@ fn a_failed_recipe_names_doctor_in_the_flash_line() {
     picker(&mut a);
     key(&mut a, KeyCode::Char('f'));
     key(&mut a, KeyCode::Enter);
-    let flash = a.status.flash.as_ref().map(|f| f.0.clone()).unwrap_or_default();
+    let flash = a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
     assert!(flash.contains("term.conf") && flash.contains("zendo doctor --fix --agent"), "{flash}");
     let _ = std::fs::remove_dir_all(&root);
 }

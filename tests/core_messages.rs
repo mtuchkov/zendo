@@ -307,7 +307,7 @@ fn nothing_runs_while_nothing_changes() {
     let shows = end.duration_since(rest.instant);
     assert!(shows > Duration::from_secs(3) && shows < Duration::from_secs(5), "{shows:?}");
     zendo::app::step::update(&mut core, Msg::Tick, later(rest, shows.as_millis() as u64 + 1));
-    assert!(core.status.flash.is_none() && zendo::app::wake::next_wake(&core).is_none(), "the timer message ended it");
+    assert!(core.status.flash().is_none() && zendo::app::wake::next_wake(&core).is_none(), "the timer message ended it");
     // A change of the text in write mode is saved after a pause, with no key.
     let typed = later(rest, 10_000);
     zendo::app::step::update(&mut core, Msg::Key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE)), typed);
