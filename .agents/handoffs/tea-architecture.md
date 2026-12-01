@@ -46,7 +46,7 @@ ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the sta
 | ---- | ----- |
 | Checkout | the main checkout of the repository, on the branch `tea-architecture` (decision of the user, 2026-11-30) |
 | Branch | `tea-architecture`, on top of `main` at `3fc64d7`, with `main` at `24b2f21` merged |
-| Version | `0.139.0` in `Cargo.toml` |
+| Version | `0.139.1` in `Cargo.toml` |
 | Working tree | clean |
 | Remote | `origin` = `github.com/mtuchkov/zendo` (public). The branch tracks `origin/tea-architecture`. No pull request. |
 | Before the rebase | the local tag `tea-architecture-before-rebase` (`e385989`), on the machine of the rebase only |
@@ -237,7 +237,7 @@ notes before S1 name the old paths `src/app`, `src/ui`, `src/agent/work`; the mo
 | 2 | Commands, all IO out of the core, `init`, services | done; critic rejected it, the fixes passed three re-checks |
 | 3 | Subscriptions, deadlines, no tick | done; critic rejected it, each fix passed the re-check; the poll of the services goes in stage 8 (task 8.5) |
 | 4 | Layout, pure view, hit map | mostly done (see 7.2); critic rejected it, each fix passed the re-checks; S4-4 waits for stage 5 |
-| 5 | Components, overlays, keymap, `src/core` | planned (S1 to S14 in the plan); S1 to S7 done (S4b folded into S9, 7d moved to 6.1); `side-panels.md` approved for S14 |
+| 5 | Components, overlays, keymap, `src/core` | in progress: S1 to S9 and S14 done (S4b folded into S9, 7d moved to 6.1); S10 half done (board, terminals, chat input, chip window, waiting view); S11, S12, S13 left; `app_methods` 349, `key_literals` 0 |
 | 6 | The document (DOC-1 to DOC-24) | not started |
 | 7 | File writes in place with a backup (ADR 0029) | not started |
 | 8 | Frame writer, budget, the end | not started |
@@ -292,6 +292,22 @@ Things that I am least sure of, to name in the request:
 
 The plan has the tasks. Notes from the work so far:
 
+- **Stage 5, as it stands (2026-12-02).** The components so far are modules of `src/core`:
+  `music`, `tips`, `picker` (the theme picker), `version`, `attention`, `background`, `status`,
+  `help`, `board_link` (+ `board_posts`), `terms` (the choice of a terminal), `chat_input`,
+  `chip_window`, `hold` (the waiting view), `side` (the side panels). Each has `Msg`, `Out` and an
+  `update` (or `edit`/`window`/`choose` on a shared model) and a test of the component alone; the
+  app has one `<name>_msg` method for each, which does the out-messages. Every private method of
+  `impl App` is a free function of its file (76fa599). Left for S10: the agent link, the threads
+  and the jobs (`src/core/work`: titles, names, recaps, reviews, meta), then the `agent` parent
+  that groups them (and moves the models of the terminals and the chat input into it, S10-4).
+  S11: the docs group (library, tree, find, delta, the editor, writes and logs). S12: the root as
+  free functions, `App.out`, `take_out`, `App::default()`. The keymap names the actions of the
+  requirements of main (PR #60) but `options.*` (ASK-8), `chat.agent_mode`, `chat.take_suggestion`,
+  `chat.steer_now`.
+- **Disk.** The `target` folder of the main checkout grows to about 550 GB in a day of this work
+  (many test binaries, incremental builds); `cargo clean` when `/data0` is near full. The user
+  allowed it.
 - **Stage 5** is the largest. S4-4 of the stage 4 review: the time is a parameter of the view
   since S2 (`ui::draw(f, &App, at)`, `Cache.now`); the swap of the float goes in S6. The float is the first component to make: an editor component that
   exists two times (the note pane and the float) removes the state swap and `float.rect`. The
@@ -364,6 +380,11 @@ specification with the status `implemented`, so write the named test or rename b
   of the services) is `skipped` to plan task 8.5.
 - Stage 4 (`tea-architecture/review-2026-11-30-tea-stage4.md`): completed. S4-4 (the draw writes
   the time and swaps the float) is `skipped` to stage 5.
+- Stage 5 part 1, S1 to S7 (`review-2026-11-30-tea-stage5-part1.md`): completed.
+- Stage 5 part 2, S8 (`review-2026-12-01-tea-stage5-part2.md`): completed; S8-6 skipped.
+- Stage 5 part 3, S9 (`review-2026-12-01-tea-stage5-part3.md`): completed.
+- Stage 5 part 4, half of S10 (`.agents/code-reviews/2026-12-01-tea-stage5-part4.md`): the fixes
+  of 214cad4 wait for the re-check of the critic.
 - The critic agents of a session belong to it and are gone with it. Spawn a new one for each
   stage, with the commit range and the places to look at, not your conclusions; let it work in a
   clone outside the repository and prove each defect with an experiment. Expect each re-check to
