@@ -4,16 +4,14 @@ use super::*;
 impl App {
     /// After a key in the chat input: open, update or close the file suggestions.
     pub(crate) fn update_at(&mut self) {
-        let (named, session) = (named_templates(self), self.state.session);
-        if self.agent.chat.composer_mut(session).update_at(&named) {
-            self.out.push(Cmd::ListFiles { root: self.cfg.root.clone(), session });
-        }
+        let named = named_templates(self);
+        super::chat::input(self, crate::app::ComposerMsg::UpdateAt(named));
     }
 
     /// The files of the repository came for the suggestions of agent session `session`.
     pub(crate) fn files_listed(&mut self, session: usize, files: Vec<PathBuf>) {
         let named = named_templates(self);
-        self.agent.chat.composer_mut(session).files_listed(files, &named);
+        super::chat::input_of(self, session, crate::app::ComposerMsg::FilesListed { files, named });
     }
 
     /// While a question about a file is open, the model asks for the folders that the typed
@@ -31,7 +29,8 @@ impl App {
         // An arrow with a modifier moves the choice as the plain arrow (TEXT-1).
         let act = self.keys.get_or_plain(&k, |a: &ChatAct| matches!(a, ChatAct::Up | ChatAct::Down));
         let take = self.keys.get(&k) == Some(crate::keys::GlobalAct::NextPane);
-        let (rel, templates) = match self.composer_mut().key_at(&k, act, take) {
+        let at = super::chat::input(self, crate::app::ComposerMsg::KeyAt { key: k, act, take }).into_iter().find_map(|o| if let crate::app::ComposerOut::At(v) = o { Some(v) } else { None });
+        let (rel, templates) = match at.unwrap_or(AtKey::Unused) {
             AtKey::Unused => return false,
             AtKey::Used => return true,
             AtKey::Taken(rel, templates) => (rel, templates),
@@ -42,14 +41,14 @@ impl App {
         }
         let ctx = template_context(self, &rel);
         let file = Attachment::of(self.cfg.root.join(&rel));
-        let label = self.composer_mut().add_chip(chips::file_label(&rel), Some(ctx), Some(file), false);
+        let label = super::chat::label_of(super::chat::input(self, crate::app::ComposerMsg::AddChip { base: chips::file_label(&rel), context: Some(ctx), attach: Some(file), at_end: false }));
         self.flash(format!("template {}", label.trim_matches([chips::OPEN, chips::CLOSE])));
         true
     }
 
     /// `ctrl-t` in the chat: the suggestions show only templates.
     pub(crate) fn pick_template(&mut self) {
-        self.composer_mut().pick_template();
+        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::PickTemplate });
         self.update_at();
     }
 }

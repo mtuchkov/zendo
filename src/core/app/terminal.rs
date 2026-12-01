@@ -44,13 +44,14 @@ impl App {
     pub(crate) fn insert_output(&mut self) {
         let order = self.agent.cli.results();
         if order.is_empty() {
-            self.composer_mut().drop_pick();
+            self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::DropPick });
             return self.flash("no terminal has the result of a command yet");
         }
-        let next = self.composer_mut().next_pick(order.len());
+        let next = super::chat::input(self, crate::app::ComposerMsg::NextPick(order.len())).into_iter().find_map(|o| if let crate::app::ComposerOut::Pick(v) = o { Some(v) } else { None }).unwrap_or(0);
         let Some(o) = self.agent.cli.result(order[next]) else { return };
         let name = crate::ui::cli::name(self, order[next]);
-        self.composer_mut().input_mut().type_str(&output_text(&name, &o));
+        let text = output_text(&name, &o);
+        super::chat::input(self, crate::app::ComposerMsg::TypeStr(text));
     }
 
     /// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.

@@ -54,7 +54,7 @@ impl App {
         ctx.extend(u.info.exit.iter().map(|c| format!("Exit code: {c}\n")));
         ctx.extend(u.info.output.iter().map(|l| format!("> {l}\n")));
         let base = format!("{CHAT_MARK} {}", chips::text_label(&u.title));
-        let label = self.composer_mut().add_chip(base, Some(ctx), None, true);
+        let label = super::chat::label_of(super::chat::input(self, crate::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
         self.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
         true
     }

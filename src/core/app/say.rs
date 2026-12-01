@@ -108,10 +108,10 @@ impl App {
         self.open_panel();
         let key = self.key();
         self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
-        self.composer_mut().set_default((if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), if rewrite { "the selection" } else { "the mark" });
-        self.composer_mut().clear();
+        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Default { question: (if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
+        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Clear });
         // The chip brings the place and the task; the user writes the idea after it.
-        self.composer_mut().add_chip(say_label(rewrite, mark.0), Some(format!("{ctx}\nThe idea of the user is the question.")), None, false);
+        super::chat::label_of(super::chat::input(self, crate::app::ComposerMsg::AddChip { base: say_label(rewrite, mark.0), context: Some(format!("{ctx}\nThe idea of the user is the question.")), attach: None, at_end: false }));
         // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
         if self.docs.writer.float().is_none() {
             self.focus = Focus::Claude;

@@ -1250,3 +1250,12 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `src/core/app/writes_msg.rs`; the free `files::writes` gives the outs to the caller. Test
   `the_writes_change_by_their_messages`. Left: `files.has_text`, `writer.not_written`, the
   history `resume`/`history` of the editor (undo), the looks at the disk.
+- 2026-12-02 S11 step 13: the chat inputs change by messages: `app::ComposerMsg`
+  (`src/core/app/composer_msg.rs`, `Composer::update`: chips, paste, text, the queue back, the
+  context and its default, the picks, the file suggestions, the slash commands, what a question
+  takes out, scroll, commit; `ComposerOut { Label, Text, ListFiles, Pick, At, Slash, Question,
+  Message, Context, Attach }`), through `agent::Msg::Input { session, msg }`; the free
+  `chat::input`/`input_of` give the outs to the caller. Test
+  `the_chat_input_changes_by_its_messages`. Left: `input_mut()` for the shared editor helpers
+  (selection, dates). A mistake on the way: a conversion script dropped text of 14 files; they
+  were rebuilt from `git show HEAD:<file>` with the corrected script (no restore of the tree).

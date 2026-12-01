@@ -44,7 +44,7 @@ impl App {
         if self.state.tree {
             self.scan_tree();
         }
-        self.composer_mut().close_picks();
+        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::ClosePicks });
         self.open_panel();
         let f = self.keys.hint(crate::keys::Pane::Global, &format!("session_{}", self.state.session), "");
         self.flash(format!("agent session {}{}", self.state.session + 1, if f.is_empty() { f } else { format!(" · {f}") }));
@@ -93,7 +93,7 @@ impl App {
         // A slash command goes to the agent as the user typed it.
         let command = question.starts_with('/');
         let (text, file) = if command || question.is_empty() { (question.clone(), None) } else { prompt_text(self, &question, &scope, &key, is_new, q.doc) };
-        let mut attach = self.composer_mut().take_attach();
+        let mut attach = input(self, crate::app::ComposerMsg::TakeAttach).into_iter().find_map(|o| if let crate::app::ComposerOut::Attach(v) = o { Some(v) } else { None }).unwrap_or_default();
         if let Some(p) = &file {
             attach.push(Attachment::File(p.clone()));
         }
@@ -141,10 +141,10 @@ impl App {
         match files {
             Some(paths) => paths.into_iter().for_each(|p| self.attach(Attachment::of(p))),
             None if chips::paste_is_chip(s) => {
-                self.composer_mut().paste_chip(s);
+                input(self, crate::app::ComposerMsg::PasteChip(s.to_string()));
             }
             // The marks in a pasted text are text, not chips (CLAUDE-61).
-            None => self.composer_mut().input_mut().type_str(&chips::escape_marks(s)),
+            None => drop(input(self, crate::app::ComposerMsg::TypeStr(chips::escape_marks(s)))),
         }
     }
 
@@ -188,7 +188,7 @@ impl App {
     /// Send the chat input: the chips in it bring their text as context.
     pub(crate) fn send_input(&mut self) {
         let absent = self.docs.files.absent().clone();
-        let q = self.composer_mut().take_question(&absent);
+        let Some(q) = input(self, crate::app::ComposerMsg::TakeQuestion(absent)).into_iter().find_map(|o| if let crate::app::ComposerOut::Question(v) = o { Some(v) } else { None }) else { return };
         if !self.agent.link.images() && self.composer().sends_image() {
             self.flash(format!("{} takes no images here: they go as file links", self.agent_label()));
         }
@@ -233,7 +233,7 @@ fn prompt_text(app: &mut App, question: &str, scope: &str, key: &str, fresh: boo
     } else {
         text.push_str(&format!("The note is not saved yet. Its text:\n{}\n", app.docs.writer.editor_mut().text()));
     }
-    if let Some(c) = app.composer_mut().take_context() {
+    if let Some(c) = input(app, crate::app::ComposerMsg::TakeContext).into_iter().find_map(|o| if let crate::app::ComposerOut::Context(v) = o { Some(v) } else { None }).flatten() {
         text.push_str(&c);
         text.push('\n');
     }
@@ -264,6 +264,28 @@ fn rules_for(app: &App, p: &Path) -> String {
 }
 
 fn attach_as(app: &mut App, label: String, a: Attachment) {
-    let label = app.composer_mut().add_chip(label, None, Some(a), false);
+    let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base: label, context: None, attach: Some(a), at_end: false }));
     app.flash(format!("attached {}", label.trim_matches([chips::OPEN, chips::CLOSE])));
+}
+
+/// A message of the chat input of the active agent session; its outs come back to the caller.
+pub(crate) fn input(app: &mut App, msg: crate::app::ComposerMsg) -> Vec<crate::app::ComposerOut> {
+    let session = app.state.session;
+    input_of(app, session, msg)
+}
+
+/// A message of the chat input of agent session `session`; its outs come back to the caller, but
+/// the list of the files for the suggestions, which the runtime gives.
+pub(crate) fn input_of(app: &mut App, session: usize, msg: crate::app::ComposerMsg) -> Vec<crate::app::ComposerOut> {
+    let outs = app.agent.update(crate::core::agent::Msg::Input { session, msg }, app.now.instant);
+    let mine: Vec<crate::app::ComposerOut> = outs.into_iter().filter_map(|o| if let crate::core::agent::Out::Input { out, .. } = o { Some(out) } else { None }).collect();
+    if mine.iter().any(|o| matches!(o, crate::app::ComposerOut::ListFiles)) {
+        app.out.push(Cmd::ListFiles { root: app.cfg.root.clone(), session });
+    }
+    mine
+}
+
+/// The label that a chip got, from the outs of the chat input.
+pub(crate) fn label_of(outs: Vec<crate::app::ComposerOut>) -> String {
+    outs.into_iter().find_map(|o| if let crate::app::ComposerOut::Label(l) = o { Some(l) } else { None }).unwrap_or_default()
 }

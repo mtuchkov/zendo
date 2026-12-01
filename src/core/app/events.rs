@@ -86,6 +86,9 @@ pub(crate) fn agent_said(app: &mut App, outs: Vec<AgentOut>) -> bool {
             AgentOut::View(_) => {}
             AgentOut::TermIo(out) => super::cli::io_said(app, out),
             AgentOut::Jobs(out) => asked |= jobs_said(app, out),
+            AgentOut::Input { session, out: crate::app::ComposerOut::ListFiles } => app.out.push(Cmd::ListFiles { root: app.cfg.root.clone(), session }),
+            // The callers of the chat input read the other outs (`chat::input`).
+            AgentOut::Input { .. } => {}
         }
     }
     asked
@@ -113,7 +116,7 @@ fn from_transcript(app: &mut App, out: TOut) {
         TOut::Queued { key, parts } => {
             // The input of the session of the thread, also while another one is active (CLAUDE-47).
             let n = (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(app.state.session);
-            app.agent.chat.composer_mut(n).put_back(&parts.join("\n"));
+            app.agent_msg(crate::core::agent::Msg::Input { session: n, msg: crate::app::ComposerMsg::PutBack(parts.join("\n")) });
         }
         TOut::Open(key) => {
             let known = app.state.session(&app.cfg.threads_key(), &key);

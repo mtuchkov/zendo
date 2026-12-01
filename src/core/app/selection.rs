@@ -104,7 +104,7 @@ impl App {
             Region::Panel if self.agent.cli.pane.is_some() => format!("Text from the terminal:\n{quoted}"),
             Region::Panel => format!("Text from this chat:\n{quoted}"),
         };
-        let label = self.composer_mut().add_chip(chips::text_label(&text), Some(ctx), None, true);
+        let label = super::chat::label_of(super::chat::input(self, crate::app::ComposerMsg::AddChip { base: chips::text_label(&text), context: Some(ctx), attach: None, at_end: true }));
         self.open_panel();
         if self.agent.view.shown() && self.docs.writer.float().is_none() {
             self.focus = Focus::Claude;
@@ -119,8 +119,8 @@ impl App {
             self.flash("nothing to ask about here");
             return;
         };
-        self.composer_mut().set_context(ctx);
-        self.composer_mut().set_default("Look at the selected text: what is unclear, missing or wrong?".into(), "the selection");
+        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Context(ctx) });
+        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Default { question: "Look at the selected text: what is unclear, missing or wrong?".into(), about: "the selection" } });
         self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
         self.open_panel();
     }
@@ -132,7 +132,7 @@ impl App {
             return;
         };
         let base = chips::text_label(&self.selection_text());
-        let label = self.composer_mut().add_chip(base, Some(ctx), None, true);
+        let label = super::chat::label_of(super::chat::input(self, crate::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
         self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
         let back = self.focus;
         self.open_panel();
@@ -161,7 +161,7 @@ impl App {
         let rel = self.docs.writer.path().map(|p| self.rel(p)).unwrap_or_default();
         let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
         let ctx = format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1);
-        let label = self.composer_mut().add_chip(chips::text_label(&text), Some(ctx), None, true);
+        let label = super::chat::label_of(super::chat::input(self, crate::app::ComposerMsg::AddChip { base: chips::text_label(&text), context: Some(ctx), attach: None, at_end: true }));
         let back = self.focus;
         self.open_panel();
         if self.agent.view.shown() {

@@ -61,7 +61,7 @@ impl App {
             Some(ChatAct::Down) if empty => Choice::Down,
             // The toggle key in the empty input picks a choice of a question with many answers.
             None if empty && toggle && a.current().is_some_and(|q| q.many) => Choice::Toggle,
-            Some(ChatAct::Send | ChatAct::SendNow) if a.current().is_some() => Choice::Answer(self.composer_mut().input_mut().take().trim().to_string()),
+            Some(ChatAct::Send | ChatAct::SendNow) if a.current().is_some() => Choice::Answer(super::chat::input(self, crate::app::ComposerMsg::TakeText).into_iter().find_map(|o| if let crate::app::ComposerOut::Text(v) = o { Some(v) } else { None }).unwrap_or_default().trim().to_string()),
             _ => return false,
         };
         self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Choose { key, choice }));

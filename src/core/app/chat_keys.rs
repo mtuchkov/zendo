@@ -13,15 +13,15 @@ impl App {
             Some(ChatAct::Back) if busy => stop_answer(self, key),
             Some(ChatAct::Back) if self.docs.writer.say().is_some() => {
                 self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
-                self.composer_mut().input_mut().take();
-                self.composer_mut().drop_context();
+                super::chat::input(self, crate::app::ComposerMsg::TakeText);
+                self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::DropContext });
                 self.focus = Focus::Note;
             }
             Some(ChatAct::Back) => {
-                if self.composer_mut().input_mut().is_empty() {
+                if self.composer().input().is_empty() {
                     self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Hide));
                     self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
-                    self.composer_mut().clear_chips();
+                    self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::ClearChips });
                 }
                 self.focus = Focus::Note;
             }
@@ -45,7 +45,7 @@ impl App {
             Some(a) => chat_input_msg(self, input_act(self, a)),
         }
         self.update_at();
-        self.composer_mut().update_slash();
+        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::UpdateSlash });
     }
 
     /// The queued questions of a thread go back into the chat input, before what it holds.
@@ -115,7 +115,7 @@ fn input_act(app: &App, act: ChatAct) -> crate::core::chat_input::Msg {
 /// history of the session goes into the common history (HISTORY-2); `/new` goes first into the
 /// history of the new thread (HISTORY-8).
 fn remember_input(app: &mut App) {
-    let (text, chips) = app.composer_mut().history_entry();
+    let (text, chips) = app.composer().history_entry();
     let session = app.state.session.min(SESSIONS - 1);
     if fresh::strip_new(text.trim_start()).is_some() {
         app.state.history.merge(session, app.now.local);

@@ -156,7 +156,7 @@ fn key_comes(app: &mut App, k: &KeyEvent) -> bool {
     app.tab_run.key();
     // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
     if app.keys.get::<crate::keys::ChatAct>(k) != Some(crate::keys::ChatAct::InsertOutput) {
-        app.composer_mut().drop_pick();
+        app.agent_msg(crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::DropPick });
     }
     // Any key ends a mouse selection; the text is already copied.
     app.pointer.clear();
@@ -202,7 +202,8 @@ fn key_screen(app: &mut App, k: KeyEvent) {
         return;
     }
     let (chat, take) = (app.keys.get_or_plain(&k, |a: &crate::keys::ChatAct| matches!(a, crate::keys::ChatAct::Up | crate::keys::ChatAct::Down)), app.keys.get(&k) == Some(GlobalAct::NextPane));
-    if app.composer().slash().open && app.key_pane() == Pane::Chat && app.composer_mut().key_slash(&k, chat, take) {
+    let slash = app.composer().slash().open && app.key_pane() == Pane::Chat;
+    if slash && super::chat::input(app, crate::app::ComposerMsg::KeySlash { key: k, act: chat, take }).iter().any(|o| matches!(o, crate::app::ComposerOut::Slash)) {
         return;
     }
     if app.docs.files.filtering() && app.key_pane() == Pane::Tree {

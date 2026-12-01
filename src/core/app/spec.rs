@@ -67,11 +67,11 @@ fn send_to_spec(app: &mut App, path: &Path) {
     }
     // The task names this file: a title that comes later does not rename it (SPEC-7).
     app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::KeepName(path.to_path_buf())));
-    app.composer_mut().set_context(spec_task(&rel));
+    app.agent_msg(crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Context(spec_task(&rel)) });
     let scope = app.scope();
     app.ask_about(spec_question(&rel), scope, path.to_path_buf());
     // A task that did not go leaves no context for the next question.
-    app.composer_mut().drop_context();
+    app.agent_msg(crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::DropContext });
 }
 
 /// The agent session with the lowest id that never got a question, has no session ID, no
@@ -100,7 +100,7 @@ fn spec_into_input(app: &mut App, path: &Path, rel: &str) {
     if rules && text.contains(&question) {
         return app.flash("the task is in the chat input");
     }
-    app.composer_mut().put_first(&format!("/new {question}"), SPEC_CHIP, &spec_task(rel));
+    app.agent_msg(crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::PutFirst { text: format!("/new {question}"), label: SPEC_CHIP.to_string(), context: spec_task(rel) } });
     app.flash("no free agent session: enter starts a new thread with the task; delete /new to ask in this one");
 }
 

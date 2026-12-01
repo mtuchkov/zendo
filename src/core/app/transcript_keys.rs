@@ -47,7 +47,7 @@ fn transcript_to_chat(app: &mut App) {
     }
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
     let ctx = format!("Text from this chat:\n{quoted}");
-    let label = app.composer_mut().add_chip(format!("{CHAT_MARK} {}", chips::text_label(&text)), Some(ctx), None, true);
+    let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base: format!("{CHAT_MARK} {}", chips::text_label(&text)), context: Some(ctx), attach: None, at_end: true }));
     app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unselect));
     app.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
 }

@@ -121,8 +121,8 @@ impl App {
             self.flash("no changes to ask about");
             return;
         }
-        self.composer_mut().set_context(format!("Changes in this note ({label}):\n{d}"));
-        self.composer_mut().set_default(crate::app::DELTA_QUESTION.into(), "the changes");
+        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Context(format!("Changes in this note ({label}):\n{d}")) });
+        self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Default { question: crate::app::DELTA_QUESTION.into(), about: "the changes" } });
         self.open_panel();
     }
 

@@ -94,7 +94,8 @@ impl App {
     /// label (CLAUDE-57, CLAUDE-59, CLAUDE-60).
     pub(crate) fn send_to_cli(&mut self) {
         let n = active(self);
-        let (q, chips) = self.composer_mut().take_message();
+        let message = super::chat::input(self, crate::app::ComposerMsg::TakeMessage).into_iter().find_map(|o| if let crate::app::ComposerOut::Message(q, chips) = o { Some((q, chips)) } else { None });
+        let Some((q, chips)) = message else { return };
         let (root, absent) = (self.cfg.root.clone(), self.docs.files.absent().clone());
         let cli_chip = |c: &Chip| match (&c.context, &c.attach) {
             (Some(ctx), _) => format!("{}{ctx}{}", chips::OPEN, chips::CLOSE),

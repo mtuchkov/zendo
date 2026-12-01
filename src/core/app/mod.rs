@@ -83,6 +83,8 @@ mod files_msg;
 mod tree_msg;
 mod work_msg;
 mod writes_msg;
+mod composer_msg;
+pub use composer_msg::{Msg as ComposerMsg, Out as ComposerOut};
 pub use writes_msg::{LogsMsg, Msg as WritesMsg, Out as WritesOut, logs_update};
 pub use work_msg::{Msg as WorkMsg, Out as WorkOut};
 pub use tree_msg::{Msg as TreeMsg, Out as TreeOut};

@@ -27,7 +27,7 @@ impl App {
                 // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
                 Overlay::ChipView => {
                     let by = match p.kind { MouseEventKind::ScrollUp => -1, MouseEventKind::ScrollDown => 1, _ => 0 };
-                    return self.composer_mut().scroll_view(by);
+                    return self.agent_msg(crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Scroll(by) });
                 }
                 Overlay::Help | Overlay::Find | Overlay::Float | Overlay::WorktreeConfirm | Overlay::FilePrompt => {}
                 _ if !down => return,

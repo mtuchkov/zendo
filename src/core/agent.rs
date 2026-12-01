@@ -44,6 +44,8 @@ pub enum Msg {
     /// The slash commands of the agent, for the chat inputs.
     Commands(Vec<crate::agent::Command>),
     Jobs(crate::core::jobs::Msg),
+    /// A message of the chat input of agent session `session`.
+    Input { session: usize, msg: crate::app::ComposerMsg },
 }
 
 /// What the agent group tells the root.
@@ -66,6 +68,7 @@ pub enum Out {
     View(crate::app::ViewOut),
     TermIo(crate::core::terms_io::Out),
     Jobs(crate::core::jobs::Out),
+    Input { session: usize, out: crate::app::ComposerOut },
 }
 
 impl Agent {
@@ -92,6 +95,7 @@ impl Agent {
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => out.extend(self.view.update(msg).into_iter().map(Out::View)),
             Msg::Commands(list) => self.chat.set_commands(list),
+            Msg::Input { session, msg } => out.extend(self.chat.composer_mut(session).update(msg).into_iter().map(|o| Out::Input { session, out: o })),
             Msg::Jobs(msg) => self.jobs.update(msg).into_iter().for_each(|o| self.job_said(o, now, out)),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
