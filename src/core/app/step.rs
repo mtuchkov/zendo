@@ -110,7 +110,7 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         }
         Msg::FileDone { op, result } => app.file_done(op, result),
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
-        Msg::KeysWritten { word, result } => app.keys_written(word, result),
+        Msg::KeysWritten { word, result } => crate::app::rekey::keys_written(app, word, result),
         Msg::StateLoaded(saved) => crate::app::new::state_loaded(app, saved),
         Msg::BoardStirred { alive } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive))),
         Msg::Board(news) => crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::News(*news))),

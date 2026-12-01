@@ -108,62 +108,60 @@ impl Rekey {
     }
 }
 
-impl App {
-    /// A click on a key of the screen: the first makes it a button, the second opens the float
-    /// (REKEY-1). True when the click was on a key.
-    pub(super) fn click_key(&mut self, p: &Pointed) -> bool {
-        let Some(target) = p.find(|t| if let Target::Key(target) = t { Some(*target) } else { None }) else {
-            self.rekey.button = None;
-            return false;
-        };
-        if self.rekey.button() == Some(target) {
-            self.rekey.button = None;
-            self.open_key_float(target);
-        } else {
-            self.rekey.button = Some((target, (self.focus, self.docs.writer.mode(), self.overlays.top())));
-        }
-        true
+/// A click on a key of the screen: the first makes it a button, the second opens the float
+/// (REKEY-1). True when the click was on a key.
+pub(super) fn click_key(app: &mut App, p: &Pointed) -> bool {
+    let Some(target) = p.find(|t| if let Target::Key(target) = t { Some(*target) } else { None }) else {
+        app.rekey.button = None;
+        return false;
+    };
+    if app.rekey.button() == Some(target) {
+        app.rekey.button = None;
+        open_key_float(app, target);
+    } else {
+        app.rekey.button = Some((target, (app.focus, app.docs.writer.mode(), app.overlays.top())));
     }
+    true
+}
 
-    pub(super) fn open_key_float(&mut self, target: KeyTarget) {
-        self.rekey.generation += 1;
-        self.rekey.float = Some(KeyFloat { target, choice: Choice::Replace, message: None, suggestions: Vec::new(), from_model: false, opened: self.now.instant });
-        crate::app::key_hints::hints_open(self);
+pub(super) fn open_key_float(app: &mut App, target: KeyTarget) {
+    app.rekey.generation += 1;
+    app.rekey.float = Some(KeyFloat { target, choice: Choice::Replace, message: None, suggestions: Vec::new(), from_model: false, opened: app.now.instant });
+    crate::app::key_hints::hints_open(app);
+}
+
+/// A click while the float is open: on a choice, on `[remove]` or on a suggested key.
+pub(super) fn click_key_float(app: &mut App, p: &Pointed) {
+    let Some(b) = p.find(|t| if let Target::KeyFloat(button) = t { Some(*button) } else { None }) else { return };
+    match b {
+        FloatButton::Choice(c) => app.rekey.float.iter_mut().for_each(|f| f.choice = c),
+        FloatButton::Remove => remove_key(app),
+        FloatButton::Suggestion(k) => take_key(app, k),
     }
+}
 
-    /// A click while the float is open: on a choice, on `[remove]` or on a suggested key.
-    pub(super) fn click_key_float(&mut self, p: &Pointed) {
-        let Some(b) = p.find(|t| if let Target::KeyFloat(button) = t { Some(*button) } else { None }) else { return };
-        match b {
-            FloatButton::Choice(c) => self.rekey.float.iter_mut().for_each(|f| f.choice = c),
-            FloatButton::Remove => remove_key(self),
-            FloatButton::Suggestion(k) => take_key(self, k),
-        }
+/// A key while the float is open: `esc` closes it, any other key is the new key (REKEY-2,
+/// REKEY-3, REKEY-14).
+pub(super) fn key_key_float(app: &mut App, k: KeyEvent) {
+    if k.code == KeyCode::Esc {
+        return app.rekey.close();
     }
+    take_key(app, Key::from_event(&k));
+}
 
-    /// A key while the float is open: `esc` closes it, any other key is the new key (REKEY-2,
-    /// REKEY-3, REKEY-14).
-    pub(super) fn key_key_float(&mut self, k: KeyEvent) {
-        if k.code == KeyCode::Esc {
-            return self.rekey.close();
+/// The keys are in their file: the keymap that the runtime read again applies at once, so
+/// the hints, the help and the keys show the change. A failed write keeps the float open.
+pub(crate) fn keys_written(app: &mut App, word: String, result: Result<Box<KeysNow>, String>) {
+    match result {
+        Ok(now) => {
+            let KeysNow { path, mut keys, problems, file } = *now;
+            keys.legacy = app.keys.legacy;
+            app.keys = keys;
+            app.key_help.update(crate::core::help::Msg::Keymap { problems, file });
+            app.rekey.close();
+            app.flash(format!("{word}, saved in {}", path.display()));
         }
-        take_key(self, Key::from_event(&k));
-    }
-
-    /// The keys are in their file: the keymap that the runtime read again applies at once, so
-    /// the hints, the help and the keys show the change. A failed write keeps the float open.
-    pub(crate) fn keys_written(&mut self, word: String, result: Result<Box<KeysNow>, String>) {
-        match result {
-            Ok(now) => {
-                let KeysNow { path, mut keys, problems, file } = *now;
-                keys.legacy = self.keys.legacy;
-                self.keys = keys;
-                self.key_help.update(crate::core::help::Msg::Keymap { problems, file });
-                self.rekey.close();
-                self.flash(format!("{word}, saved in {}", path.display()));
-            }
-            Err(e) => self.rekey.float.iter_mut().for_each(|f| f.message = Some(e.clone())),
-        }
+        Err(e) => app.rekey.float.iter_mut().for_each(|f| f.message = Some(e.clone())),
     }
 }
 

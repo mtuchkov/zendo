@@ -35,7 +35,7 @@ impl App {
                     self.pointer.clear();
                     return match question {
                         Overlay::Tips => super::tips::click_tips(self, &p),
-                        Overlay::KeyFloat => self.click_key_float(&p),
+                        Overlay::KeyFloat => crate::app::rekey::click_key_float(self, &p),
                         Overlay::MusicQuestion => {
                             if let Some(keep) = p.find(|t| if let Target::MusicAnswer(keep) = t { Some(*keep) } else { None }) {
                                 crate::app::music::music_msg(self, crate::core::music::Msg::Answer(keep));
@@ -149,7 +149,7 @@ fn click(app: &mut App, p: &Pointed) {
     if app.picker.open && p.on(&Target::FontButton) {
         return app.open_font_list();
     }
-    if app.click_key(p) {
+    if crate::app::rekey::click_key(app, p) {
         return;
     }
     focus_pane_at(app, p);

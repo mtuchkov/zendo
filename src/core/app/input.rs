@@ -85,7 +85,7 @@ fn key_overlay(app: &mut App, top: Overlay, k: KeyEvent) {
     match top {
         Overlay::MusicQuestion => super::music::key_music(app, &k),
         Overlay::Tips => super::tips::key_tips(app, &k),
-        Overlay::KeyFloat => app.key_key_float(k),
+        Overlay::KeyFloat => crate::app::rekey::key_key_float(app, k),
         Overlay::ExternalQuestion => app.key_external_question(k),
         Overlay::Help => app.overlays.close(Overlay::Help),
         Overlay::Float => crate::app::float::key_float(app, k),

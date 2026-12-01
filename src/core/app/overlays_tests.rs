@@ -27,7 +27,7 @@ fn tips_then_key_float() -> (App, At) {
     app.tips.open = true;
     crate::app::step::update(&mut app, Msg::Tick, at);
     let key = crate::keys::Key::parse("j").expect("a key");
-    app.open_key_float(crate::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "down", key });
+    crate::app::rekey::open_key_float(&mut app, crate::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "down", key });
     crate::app::step::update(&mut app, Msg::Tick, at);
     (app, at)
 }

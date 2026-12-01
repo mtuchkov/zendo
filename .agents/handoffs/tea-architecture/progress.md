@@ -1424,3 +1424,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `start_has_disk`, `start_has_notes`, `state_loaded`); `app_methods` 220.
 - 2026-12-02 S12 step 1: the methods of `read.rs` are free functions (`key_read`, `move_col`,
   `move_cursor`, `move_word`, `step_note`); `app_methods` 215.
+- 2026-12-02 S12 step 1: the methods of `rekey.rs` are free functions (`click_key`,
+  `click_key_float`, `key_key_float`, `keys_written`, `open_key_float`); `app_methods` 210.
