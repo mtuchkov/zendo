@@ -31,7 +31,7 @@ pub fn open_float(app: &mut App) {
         return;
     }
     if app.docs.writer.mode() == Mode::Write {
-        app.save();
+        crate::app::files::save(app);
     }
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::OpenFloat(app.now.local)));
 }
@@ -39,7 +39,7 @@ pub fn open_float(app: &mut App) {
 /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
 /// A note without text makes no file (FLOAT-3, FLOAT-12, FLOAT-13, FLOAT-19).
 pub fn close_float(app: &mut App) {
-    app.save();
+    crate::app::files::save(app);
     let made = app.docs.writer.path().cloned();
     if let Some(p) = &made {
         crate::agent::work::title_on_close(app, p.clone());
@@ -49,7 +49,7 @@ pub fn close_float(app: &mut App) {
     }
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
     // A place to open that came while the float had the view (FLOAT-3).
-    app.place_when_open();
+    crate::app::files::place_when_open(app);
     // The new note is a recent file (FIND-6).
     if let Some(p) = made {
         crate::app::find::add_recent(app, &p);

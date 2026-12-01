@@ -58,7 +58,7 @@ fn send_to_spec(app: &mut App, path: &Path) {
         crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::KeepAsIs(path.to_path_buf())));
     }
     if app.docs.files.current().map(PathBuf::as_path) != Some(path) {
-        app.open_file(path.to_path_buf());
+        crate::app::files::open_file(app, path.to_path_buf());
     }
     if !app.agent.view.shown() || app.cfg.offline {
         return;
@@ -106,12 +106,12 @@ fn spec_into_input(app: &mut App, path: &Path, rel: &str) {
 /// and send the task at once, with the name that the file has. A title that comes later goes
 /// into the note and does not rename the file (SPEC-6, SPEC-7, SPEC-8).
 fn float_to_spec(app: &mut App) {
-    app.save();
+    crate::app::files::save(app);
     let Some(path) = app.docs.writer.path().cloned() else { return app.flash("the note has no text yet") };
     crate::app::float::close_float(app);
     // A float over a session on the full screen: the note and the chat show (FLOAT-14).
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
-    app.open_file(path.clone());
+    crate::app::files::open_file(app, path.clone());
     send_to_spec(app, &path);
 }
 

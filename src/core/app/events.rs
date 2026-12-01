@@ -72,7 +72,7 @@ pub(crate) fn agent_said(app: &mut App, outs: Vec<AgentOut>) -> bool {
     for out in outs {
         match out {
             AgentOut::Flash(text) => app.flash(text),
-            AgentOut::Reload => app.reload(),
+            AgentOut::Reload => crate::app::files::reload(app),
             AgentOut::StartCli { n, stopped } => crate::app::cli::start_cli(app, n, stopped.then_some(CONTINUE)),
             AgentOut::Transcript(out) => from_transcript(app, out),
             AgentOut::Board(out) => super::board::board_said(app, out),
@@ -122,13 +122,13 @@ fn from_transcript(app: &mut App, out: TOut) {
             agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Open { key, known })));
         }
         TOut::CliAnswered(key) => agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::TurnEnded(session_of(&key)))),
-        TOut::Reload => app.reload(),
+        TOut::Reload => crate::app::files::reload(app),
         TOut::Ended { key, stop, follows, next } => {
             crate::app::attention::chat_turn_ended(app, &key, &stop, follows);
             if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
                 agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::TurnEnded(n)));
             }
-            app.reload();
+            crate::app::files::reload(app);
             if let Some(out) = next {
                 crate::app::chat::dispatch(app, key, out);
             }

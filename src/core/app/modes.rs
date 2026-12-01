@@ -20,7 +20,7 @@ pub(crate) fn key_delta(app: &mut App, act: Option<DeltaAct>) {
         Some(DeltaAct::Base) => crate::app::input::switch_base(app),
         Some(DeltaAct::Ask) => crate::agent::work::ask_about_delta(app),
         Some(DeltaAct::Recap) => crate::agent::work::recap::recap_now(app),
-        Some(DeltaAct::Write) if app.docs.writer.mode() == Mode::Read => app.start_write(false),
+        Some(DeltaAct::Write) if app.docs.writer.mode() == Mode::Read => crate::app::files::start_write(app, false),
         Some(DeltaAct::Down) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: false, n: 1 })),
         Some(DeltaAct::Up) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: true, n: 1 })),
         Some(DeltaAct::PageDown) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: false, n: page })),

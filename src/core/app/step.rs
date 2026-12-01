@@ -45,7 +45,7 @@ pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
 /// The commands that the state asked for since the last call, those of the files with them.
 pub fn take_out(app: &mut App) -> Vec<Cmd> {
     crate::app::selection::clip_out(app);
-    app.look_for_new_paths();
+    crate::app::files::look_for_new_paths(app);
     crate::app::at_keys::ask_folders(app);
     crate::agent::work::ask_delta_head(app);
     app.out.append(&mut app.docs.files.asks);
@@ -90,10 +90,10 @@ fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
 fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
     match msg {
         Msg::Wrote { file, failure } => wrote(app, file, failure),
-        Msg::NoteWritten { path, result } => app.note_written(path, result),
-        Msg::NoteOutside { path, disk } => app.note_outside(path, disk),
+        Msg::NoteWritten { path, result } => crate::app::files::note_written(app, path, result),
+        Msg::NoteOutside { path, disk } => crate::app::files::note_outside(app, path, disk),
         Msg::NotePlaced { asked, at } => crate::app::files_apply::note_placed(app, &asked, &at),
-        Msg::NotesLoaded { ticket, notes, gone } => app.notes_loaded(ticket, notes, &gone),
+        Msg::NotesLoaded { ticket, notes, gone } => crate::app::files::notes_loaded(app, ticket, notes, &gone),
         Msg::WasRead { why: Why::Peek(other, ticket), text } => crate::app::version::peeked(app, other, ticket, text),
         Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::HeadRead { ticket, rel, text })),
         Msg::WasRead { why: Why::Step { place, line }, text } => crate::app::steps::step_read(app, place, line, text.is_some()),
@@ -102,8 +102,8 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::FoldersListed { parent, names } => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Folders { parent, names })),
         Msg::ChipOpened { session, ticket, label, opened } => app.chip_msg(session, crate::core::chip_window::Msg::Opened { ticket, label, opened }),
         Msg::RecapInput { auto, input } => crate::agent::work::recap_input(app, auto, input.map(|input| *input)),
-        Msg::DiskSeen(seen) => app.disk_seen(*seen),
-        Msg::StructureLoaded(now) => app.structure_loaded(*now),
+        Msg::DiskSeen(seen) => crate::app::files::disk_seen(app, *seen),
+        Msg::StructureLoaded(now) => crate::app::files::structure_loaded(app, *now),
         Msg::FilesMarked(changed) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Marked(changed))),
         Msg::TreeScanned(answer) => {
             super::tree::tree(app, crate::app::TreeMsg::Scanned { answer, now: app.now.instant });

@@ -15,7 +15,7 @@ pub(crate) fn meta_said(app: &mut App, out: MetaOut) -> bool {
         }
         MetaOut::Write { rel, text, what } => {
             // The model has the text at once; a write that fails says so by itself (WRITE-3).
-            app.change_doc(app.cfg.root.join(&rel), text);
+            crate::app::files::change_doc(app, app.cfg.root.join(&rel), text);
             app.flash(format!("added {what} to {rel}"));
         }
         MetaOut::Flash(text) => app.flash(text),

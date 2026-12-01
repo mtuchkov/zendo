@@ -19,7 +19,7 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
     let note = |path: &Path| Note::of(path, "# A\n".to_string(), app_time());
     app.docs.files.reload();
     let first = load_in(&crate::app::step::take_out(&mut app)).expect("a load");
-    app.notes_loaded(first, vec![note(&old)], &[]);
+    crate::app::files::notes_loaded(&mut app, first, vec![note(&old)], &[]);
     app.docs.files.reload();
     let flying = load_in(&crate::app::step::take_out(&mut app)).expect("a load that runs");
     super::move_file(&mut app, &old, &new);
@@ -27,7 +27,7 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
     let moved = commands.iter().position(|command| matches!(command, Cmd::File(FileOp::Move { .. }))).expect("the move");
     let load = commands.iter().position(|command| matches!(command, Cmd::LoadNotes { .. })).expect("a load after the move");
     assert!(moved < load, "the load runs after the move");
-    app.notes_loaded(flying, vec![note(&old)], &[]);
+    crate::app::files::notes_loaded(&mut app, flying, vec![note(&old)], &[]);
     let paths: Vec<&PathBuf> = app.docs.files.notes().iter().map(|n| &n.path).collect();
     assert_eq!(paths, vec![&new], "the answer from before the move changes nothing");
 }
@@ -89,9 +89,9 @@ fn a_refused_move_goes_back() {
     let (old, new) = (PathBuf::from("/r/docs/notes/2026-11-20-a.md"), PathBuf::from("/r/docs/notes/2026-11-20-b.md"));
     app.docs.files.reload();
     let ticket = load_in(&crate::app::step::take_out(&mut app)).expect("a load");
-    app.notes_loaded(ticket, vec![Note::of(&old, "# A\n".to_string(), app_time())], &[]);
+    crate::app::files::notes_loaded(&mut app, ticket, vec![Note::of(&old, "# A\n".to_string(), app_time())], &[]);
     super::docs_msg(&mut app, crate::core::docs::Msg::Work(crate::app::WorkMsg::StartVisit(Some(old.clone()))));
-    app.write_doc(old.clone(), "# A\n\nmine\n".into());
+    crate::app::files::write_doc(&mut app, old.clone(), "# A\n\nmine\n".into());
     super::move_file(&mut app, &old, &new);
     assert!(app.docs.files.notes().iter().any(|n| n.path == new), "the model has the new name at once");
     super::file_done(&mut app, FileOp::Move { old: old.clone(), target: new.clone(), done: None }, Err(Refusal::Failed("disk full".into())));
@@ -110,8 +110,8 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
     app.cfg.root = PathBuf::from("/r");
     let (old, new) = (PathBuf::from("/r/docs/notes/2026-11-20-a.md"), PathBuf::from("/r/docs/notes/2026-11-20-b.md"));
     super::docs_msg(&mut app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: "a".into(), path: old.clone() }));
-    app.write_doc(new.clone(), "# B\n".into());
-    app.write_doc(old.clone(), "# A\n".into());
+    crate::app::files::write_doc(&mut app, new.clone(), "# B\n".into());
+    crate::app::files::write_doc(&mut app, old.clone(), "# A\n".into());
     super::move_file(&mut app, &old, &new);
     assert_eq!(app.docs.writer.path(), Some(&old), "the editor waits for the answer of the move");
     assert!(app.docs.writes.waits(&old), "the write of the old name waits under it");

@@ -54,7 +54,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Back if app.agent.view.shown() => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Hide)),
         ReadAct::Back if app.docs.work.delta_open() => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Close)),
         ReadAct::Quit => app.quit = true,
-        ReadAct::Write => app.start_write(false),
+        ReadAct::Write => crate::app::files::start_write(app, false),
         ReadAct::New => crate::app::float::open_float(app),
         ReadAct::Notes => crate::app::modes::open_notes(app),
         ReadAct::Chat => crate::app::chat::toggle_chat(app),

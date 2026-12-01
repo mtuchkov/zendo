@@ -93,10 +93,10 @@ pub fn open_find(app: &mut App) {
     }
     track_recent(app);
     // The recent files can be gone: the look tells, and the list follows its answer.
-    app.look_now();
+    crate::app::files::look_now(app);
     let seed = crate::app::selection::find_seed(app);
     if app.docs.writer.mode() == Mode::Write {
-        app.save();
+        crate::app::files::save(app);
     }
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Leave));
     let view = app.agent.cli.view;
@@ -203,11 +203,11 @@ fn find_enter(app: &mut App) {
     let Some(item) = app.docs.files.find.items.get(app.docs.files.find.sel).cloned() else { return };
     close_find(app);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
-    app.open_file(item.path);
+    crate::app::files::open_file(app, item.path);
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     app.focus = Focus::Note;
     if let Some(line) = item.snippets.first().map(|s| s.line) {
-        app.when_open(Place::Line(line));
+        crate::app::files::when_open(app, Place::Line(line));
     }
     track_recent(app);
 }

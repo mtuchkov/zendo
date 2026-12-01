@@ -1474,3 +1474,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `ask_question`, `attach`, `attach_pasted_image`, `dispatch`, `ensure_agent`, `open_panel`,
   `open_session`, `paste_in`, `paste_into_chat`, `pasted_into_chat`, `save_drafts`, `send_input`,
   `switch_session`, `toggle_chat`); `app_methods` 53.
+- 2026-12-02 S12 step 1: the methods of `files.rs` are free functions (`change_doc`, `disk_seen`,
+  `finish_write`, `look`, `look_for_new_paths`, `look_now`, `note_outside`, `note_written`,
+  `notes_loaded`, `open_file`, `place_when_open`, `reload`, `save`, `settle`, `start_write`,
+  `structure_loaded`, `when_open`, `write_doc`, `write_note`); `app_methods` 34.

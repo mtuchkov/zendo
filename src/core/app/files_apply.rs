@@ -73,7 +73,7 @@ pub(crate) fn file_done(app: &mut App, op: FileOp, result: Result<Option<String>
 /// document goes on.
 fn notes_came(app: &mut App) {
     // The editors took the changes in the docs group (`Docs::loaded`).
-    app.place_when_open();
+    crate::app::files::place_when_open(app);
     crate::app::new::start_has_notes(app);
 }
 
@@ -95,9 +95,9 @@ fn file_made(app: &mut App, path: PathBuf) {
     app.scan_tree();
     let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
     super::tree::tree(app, crate::app::TreeMsg::Reveal(rel.clone()));
-    app.open_file(path);
+    crate::app::files::open_file(app, path);
     app.focus = Focus::Note;
-    app.start_write(false);
+    crate::app::files::start_write(app, false);
 }
 
 /// A renamed or moved file shows in the tree and the notes list under its new name.

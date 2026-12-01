@@ -477,7 +477,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     let mut a = app(&root);
     a.switch_session(1);
     a.settle_tree();
-    a.start_write(true);
+    zendo::app::files::start_write(&mut a, true);
     for c in "idea\n\nwritten in one".chars() {
         key(&mut a, if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) });
     }
@@ -489,7 +489,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     assert!(screen(&mut a).contains("written in one"));
     a.switch_session(3);
     a.settle_tree();
-    a.start_write(true);
+    zendo::app::files::start_write(&mut a, true);
     for c in "other".chars() {
         key(&mut a, KeyCode::Char(c));
     }
@@ -518,7 +518,7 @@ async fn a_new_note_of_a_notes_repo_stays_in_the_notes_repo() {
     .unwrap();
     a.switch_session(1);
     a.settle_tree();
-    a.start_write(true);
+    zendo::app::files::start_write(&mut a, true);
     for c in "kept".chars() {
         key(&mut a, KeyCode::Char(c));
     }

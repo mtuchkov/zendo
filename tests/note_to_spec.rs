@@ -344,7 +344,7 @@ async fn a_late_title_goes_into_the_open_editor() {
     float_with_a_line(&mut a, &root);
     let note = click_spec_in_the_float(&mut a);
     a.focus = Focus::Note;
-    a.start_write(false);
+    zendo::app::files::start_write(&mut a, false);
     for _ in 0..5 {
         key(&mut a, KeyCode::Down);
     }

@@ -195,7 +195,7 @@ pub(crate) fn io_said(app: &mut App, out: crate::core::terms_io::Out) {
 /// does these writes before the program ends (WRITE-7).
 fn quit_now(app: &mut App) -> bool {
     if app.docs.writer.mode() == Mode::Write {
-        app.save();
+        crate::app::files::save(app);
     }
     crate::agent::work::end_visit(app);
     crate::app::find::track_recent(app);

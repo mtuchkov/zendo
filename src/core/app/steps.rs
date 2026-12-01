@@ -34,9 +34,9 @@ pub(crate) fn step_read(app: &mut App, place: String, line: Option<u32>, there: 
     if !there {
         return app.flash(format!("{place} is not a file here"));
     }
-    app.open_file(app.cfg.root.join(&place));
+    crate::app::files::open_file(app, app.cfg.root.join(&place));
     if let Some(l) = line {
-        app.when_open(Place::Row(l.saturating_sub(1) as usize));
+        crate::app::files::when_open(app, Place::Row(l.saturating_sub(1) as usize));
     }
 }
 

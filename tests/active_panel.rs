@@ -15,7 +15,7 @@ async fn the_mode_belongs_to_its_panel() {
     let root = repo("active-panel-mode", &[(A, "# A\n\nfirst line\n"), ("docs/notes/2026-11-30-b.md", "# B\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.start_write(false);
+    zendo::app::files::start_write(&mut a, false);
     typ(&mut a, "new ");
     let text = a.docs.writer.editor().text();
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
@@ -53,7 +53,7 @@ async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
     key(&mut a, KeyCode::Char('y'));
     assert!(!root.join(b).exists(), "the tree confirmed the delete");
     a.open_file(root.join(A));
-    a.start_write(false);
+    zendo::app::files::start_write(&mut a, false);
     key(&mut a, KeyCode::Char('y'));
     assert!(a.docs.writer.editor().text().contains('y'), "the editor added the letter");
     key(&mut a, KeyCode::Esc);
@@ -71,7 +71,7 @@ async fn a_paste_goes_only_to_the_active_panel() {
     let root = repo("active-panel-paste", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.start_write(false);
+    zendo::app::files::start_write(&mut a, false);
     a.open_find();
     zendo::app::input::open_help(&mut a, zendo::keys::Pane::Global);
     a.on_paste("PASTED".to_string());
@@ -92,7 +92,7 @@ fn places() -> Vec<Place> {
         ("read mode", |a, root| a.open_file(root.join(A))),
         ("write mode", |a, root| {
             a.open_file(root.join(A));
-            a.start_write(false);
+            zendo::app::files::start_write(a, false);
         }),
         ("the chat input", |a, _| {
             zendo::app::chat::toggle_chat(a);
@@ -147,7 +147,7 @@ async fn a_key_with_a_modifier_and_no_action_does_what_the_plain_key_does() {
     let root = repo("active-panel-modified", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.start_write(false);
+    zendo::app::files::start_write(&mut a, false);
     typ(&mut a, "Xy");
     press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
     assert!(a.docs.writer.editor().text().contains('X') && !a.docs.writer.editor().text().contains("Xy"), "shift-backspace deletes");

@@ -27,7 +27,7 @@ mod date_keys;
 pub(crate) mod events;
 pub(crate) use events::{agent_said, agent_step};
 mod effect;
-mod files;
+pub mod files;
 pub(crate) mod files_apply;
 mod files_state;
 mod field_keys;

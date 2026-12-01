@@ -39,7 +39,7 @@ pub(crate) fn commit_edits(app: &mut App) {
 /// the file gets the text after the undo. Before a change of another writer, the question
 /// opens and nothing changes yet (UNDO-12, UNDO-16). `None`: the work is done.
 pub(super) fn write_undo(app: &mut App) -> Option<bool> {
-    app.save();
+    crate::app::files::save(app);
     when_written(app, AfterWrite::Undo);
     None
 }
@@ -54,7 +54,7 @@ pub(crate) fn after_write(app: &mut App, step: AfterWrite) {
 
 /// `redo` in write mode: the save comes first, so a new change trims the tail (UNDO-3).
 pub(super) fn write_redo(app: &mut App) -> Option<bool> {
-    app.save();
+    crate::app::files::save(app);
     when_written(app, AfterWrite::Redo);
     None
 }
@@ -107,7 +107,7 @@ fn when_written(app: &mut App, step: AfterWrite) {
 fn undone(app: &mut App, step: &'static str) {
     let outs = app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Rich(step)));
     if outs.iter().any(|o| matches!(o, crate::core::docs::Out::Editor(crate::core::editor::Out::Edited))) {
-        app.write_note();
+        crate::app::files::write_note(app);
     }
 }
 

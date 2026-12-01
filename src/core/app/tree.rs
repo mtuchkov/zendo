@@ -62,7 +62,7 @@ pub fn tree_activate(app: &mut App, focus_note: bool) {
         Picked::Nothing => {}
         Picked::Deleted => app.flash("deleted in the worktree: it does not open"),
         Picked::File(rel) => {
-            app.open_file(app.cfg.root.join(rel));
+            crate::app::files::open_file(app, app.cfg.root.join(rel));
             if focus_note {
                 app.focus = Focus::Note;
             }
@@ -108,7 +108,7 @@ pub(crate) fn key_tree_find(app: &mut App, k: KeyEvent) {
         FilterKey::Done => {}
         FilterKey::Act(act) => crate::app::worktree::tree_act(app, act),
         FilterKey::Open(rel) => {
-            app.open_file(app.cfg.root.join(&rel));
+            crate::app::files::open_file(app, app.cfg.root.join(&rel));
             tree(app, TreeMsg::Reveal(rel));
             app.focus = Focus::Note;
         }

@@ -88,7 +88,7 @@ pub(crate) fn follow_session(app: &mut App) {
         return;
     }
     if let Some(p) = app.docs.files.current().map(|p| session_path(app, p)).filter(|p| app.docs.files.current() != Some(p)) {
-        app.open_file(p);
+        crate::app::files::open_file(app, p);
     }
 }
 
@@ -97,10 +97,10 @@ pub(crate) fn follow_session(app: &mut App) {
 pub(crate) fn open_session_doc(app: &mut App) -> bool {
     let Some((p, last)) = session_doc(app) else { return false };
     if app.docs.files.current() != Some(&p) {
-        app.open_file(p);
+        crate::app::files::open_file(app, p);
     }
     if app.docs.writer.mode() == Mode::Read {
-        app.when_open(Place::At { scroll: last.scroll, row: last.row, col: last.col });
+        crate::app::files::when_open(app, Place::At { scroll: last.scroll, row: last.row, col: last.col });
     }
     true
 }

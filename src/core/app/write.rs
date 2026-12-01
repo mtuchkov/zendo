@@ -22,7 +22,7 @@ pub(crate) fn key_write(app: &mut App, k: KeyEvent, act: Option<WriteAct>) {
 /// An action of the keymap. `Some(edited)`, or `None` when the action needs no more work.
 fn write_action(app: &mut App, a: WriteAct) -> Option<bool> {
     match a {
-        WriteAct::Done => app.finish_write(),
+        WriteAct::Done => crate::app::files::finish_write(app),
         WriteAct::Delta => {
             crate::agent::work::toggle_delta(app);
             app.focus = Focus::Note;
@@ -31,7 +31,7 @@ fn write_action(app: &mut App, a: WriteAct) -> Option<bool> {
         WriteAct::Say => crate::app::say::start_say(app),
         WriteAct::Review => crate::agent::work::review::review_key(app),
         WriteAct::Chat => {
-            app.save();
+            crate::app::files::save(app);
             crate::app::chat::toggle_chat(app);
         }
         WriteAct::AddToChat => crate::app::selection::add_line_to_chat(app),

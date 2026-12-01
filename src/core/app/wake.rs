@@ -46,7 +46,7 @@ pub(crate) fn after(app: &mut App, timer: bool) {
     if app.held.late(app.now) {
         crate::app::held::play_held(app);
     }
-    app.settle();
+    crate::app::files::settle(app);
 }
 
 /// The time of the next change of the model that no other message brings; none: the model
@@ -74,7 +74,7 @@ pub(crate) fn settle_times(app: &mut App) {
     }
     if app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty && app.docs.writer.idle(app.now.instant) > AUTOSAVE {
         app.wakes.autosaved = Some(app.docs.writer.last_edit());
-        app.save();
+        crate::app::files::save(app);
     }
     // A message whose time is over goes; the next that waits shows (ENV-7).
     app.status.update(crate::core::status::Msg::Tick(app.now.instant));

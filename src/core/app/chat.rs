@@ -37,7 +37,7 @@ pub fn switch_session(app: &mut App, n: usize) {
     // The checkout of the session and its last document can be new or gone: the look tells,
     // and the screen follows the session with its answer (`disk_seen`).
     super::tree::tree(app, crate::app::TreeMsg::FollowAtLook);
-    app.look_now();
+    crate::app::files::look_now(app);
     save_drafts(app);
     // The tree lists the checkout of the session at once, as the model knows it (FILES-32).
     if app.state.tree {
@@ -84,7 +84,7 @@ pub(crate) fn ask_question(app: &mut App, q: Question, scope: String) {
         return;
     }
     if app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty {
-        app.save();
+        crate::app::files::save(app);
     }
     ensure_agent(app);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::UserAsked));

@@ -10,7 +10,7 @@ pub fn version_msg(app: &mut App, msg: crate::core::version::Msg) {
             Out::Flash(text) => app.flash(text),
             Out::Quit => {
                 if app.docs.writer.mode() == Mode::Write {
-                    app.save();
+                    crate::app::files::save(app);
                 }
                 app.quit = true;
             }

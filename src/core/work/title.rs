@@ -94,7 +94,7 @@ fn title_runs(app: &App, opened: DateTime<Local>) -> bool {
 fn title_into_float(app: &mut App, title: &str, new: &str) {
     // The loglet stays: the title goes into the file with the next save (UNDO-16).
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Retitle(new.to_string())));
-    app.save();
+    crate::app::files::save(app);
     if let Some(target) = app.docs.writer.path().cloned().and_then(|p| name_by_title(app, &p, title)) {
         crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: target, at: app.now.local }));
     }
@@ -107,7 +107,7 @@ fn title_into_file(app: &mut App, path: &Path, title: &str, old: Option<&str>, r
     let Some(now) = app.docs.files.body_of(path).map(str::to_string) else { return };
     let Some(new) = with_title(&now, title, old) else { return };
     // The model has the text at once; a write that fails says so by itself (WRITE-3).
-    app.change_doc(path.to_path_buf(), new);
+    crate::app::files::change_doc(app, path.to_path_buf(), new);
     let target = if rename { name_by_title(app, path, title) } else { None };
     if let Some(t) = &target {
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(TitlesMsg::Moved { old: path.to_path_buf(), new: t.clone() }));

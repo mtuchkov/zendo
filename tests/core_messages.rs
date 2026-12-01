@@ -80,7 +80,7 @@ async fn the_clipboard_comes_as_a_message() {
     let mut app = app(&root);
     let at = clock::now();
     let pasted = |into, text: &str| Msg::Clipboard { into, image: None, text: Some(text.to_string()), files: None };
-    app.start_write(true);
+    zendo::app::files::start_write(&mut app, true);
     let commands = zendo::app::step::update(app.core(), Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Editor })), "{commands:?}");
     app.send_at(pasted(PasteInto::Editor, "from the clipboard"), at);
@@ -127,7 +127,7 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     let mut app = app(&root);
     let at = clock::now();
     app.focus = Focus::Note;
-    app.start_write(false);
+    zendo::app::files::start_write(&mut app, false);
     let _ = zendo::app::step::update(app.core(), Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     key(&mut app, KeyCode::Esc);
     assert_eq!(app.docs.writer.mode(), Mode::Write, "esc waits for the paste");
@@ -222,9 +222,9 @@ fn a_late_answer_of_an_old_request_does_not_show() {
     use zendo::app::Cmd;
     let (mut core, at, root) = bare("late");
     let ticket = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None });
-    core.reload();
+    zendo::app::files::reload(&mut core);
     let old = ticket(zendo::app::step::take_out(&mut core)).expect("the first load");
-    core.reload();
+    zendo::app::files::reload(&mut core);
     let new = ticket(zendo::app::step::take_out(&mut core)).expect("the second load");
     zendo::app::step::update(&mut core, Msg::NotesLoaded { ticket: new, notes: vec![note(&root, "2026-11-20-new.md", "# New\n", at)], gone: Vec::new() }, at);
     zendo::app::step::update(&mut core, Msg::NotesLoaded { ticket: old, notes: vec![note(&root, "2026-11-19-old.md", "# Old\n", at)], gone: Vec::new() }, at);
@@ -262,7 +262,7 @@ fn a_replayed_log_gives_the_same_state() {
     use zendo::app::Cmd;
     let play = || {
         let (mut core, at, root) = bare("replay");
-        core.reload();
+        zendo::app::files::reload(&mut core);
         let ticket = zendo::app::step::take_out(&mut core).into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load");
         (core, at, root, ticket)
     };
@@ -298,7 +298,7 @@ fn later(at: zendo::app::At, ms: u64) -> zendo::app::At {
 fn nothing_runs_while_nothing_changes() {
     use zendo::app::{Cmd, Sub};
     let (mut core, at, root) = bare("rest");
-    core.reload();
+    zendo::app::files::reload(&mut core);
     let ticket = zendo::app::step::take_out(&mut core).into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load");
     zendo::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n\nfirst line\n", at)], gone: Vec::new() }, at);
     let rest = later(at, 1000);

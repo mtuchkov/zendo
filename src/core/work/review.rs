@@ -17,7 +17,7 @@ pub fn review_now(app: &mut App) {
         return app.flash("offline: start zendo without --offline to use Claude");
     }
     if app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty {
-        app.save();
+        crate::app::files::save(app);
     }
     let rel = app.rel(&path);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Ask(rel))));

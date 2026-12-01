@@ -251,7 +251,7 @@ fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
     match act {
         GlobalAct::Quit => {
             if app.docs.writer.mode() == Mode::Write {
-                app.save();
+                crate::app::files::save(app);
             }
             app.quit = true;
         }

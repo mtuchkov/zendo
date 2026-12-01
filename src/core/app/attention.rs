@@ -63,7 +63,7 @@ pub(crate) fn on_focus(app: &mut App, focused: bool) {
     attention_msg(app, AttentionMsg::Focus(focused));
     crate::app::music::music_msg(app, crate::core::music::Msg::Focus(focused));
     if focused && app.docs.writer.mode() == Mode::Write {
-        app.reload();
+        crate::app::files::reload(app);
     }
 }
 

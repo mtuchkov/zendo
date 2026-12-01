@@ -20,7 +20,7 @@ pub(crate) fn click_task(app: &mut App, dy: usize, dx: usize) -> bool {
     let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
     let Some(i) = hit else { return false };
     lines[i] = toggle_task(&lines[i]).unwrap_or_default();
-    app.write_doc(path, format!("{}\n", lines.join("\n").trim_end()));
+    crate::app::files::write_doc(app, path, format!("{}\n", lines.join("\n").trim_end()));
     true
 }
 

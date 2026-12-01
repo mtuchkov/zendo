@@ -58,7 +58,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
     }
     app.out.push(Cmd::LoadState { root: app.cfg.root.clone() });
     app.out.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind), env: app.cfg.agent_env.vars.clone() });
-    app.reload();
+    crate::app::files::reload(&mut app);
     if connect {
         crate::app::chat::ensure_agent(&mut app);
     }
@@ -79,7 +79,7 @@ pub(crate) fn state_loaded(app: &mut App, saved: Saved) {
     let drafts = app.state.drafts.clone();
     app.agent.chat.load(&drafts);
     super::tree::tree(app, crate::app::TreeMsg::FollowAtLook);
-    app.look_now();
+    crate::app::files::look_now(app);
     crate::app::tree::load_structure(app);
 }
 
