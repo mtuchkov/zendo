@@ -272,7 +272,7 @@ fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
         GlobalAct::Wider => app.change_width(4),
         GlobalAct::Narrower => app.change_width(-4),
         GlobalAct::Help => app.open_help(pane),
-        GlobalAct::NextPane => app.tab(pane),
+        GlobalAct::NextPane => crate::app::tab(app, pane),
         e @ (GlobalAct::EdgeLeft | GlobalAct::EdgeRight) if matches!(app.focus, Focus::Tree | Focus::Claude | Focus::Delta) => {
             let left = e == GlobalAct::EdgeLeft;
             // The edge between this pane and the note moves; the tree's edge is on its right.

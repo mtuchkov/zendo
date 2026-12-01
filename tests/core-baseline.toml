@@ -14,7 +14,7 @@ frame_reads = 0
 key_literals = 0
 
 # Methods of `impl App` (COMP-1). Stage 5.
-app_methods = 311
+app_methods = 310
 
 # Lines of a component of src/core that name its parent, the root or a sibling (COMP-2). Stage 5.
 component_neighbors = 21

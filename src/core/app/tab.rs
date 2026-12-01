@@ -40,26 +40,24 @@ impl TabRun {
     }
 }
 
-impl App {
-    /// `tab` in `pane`.
-    pub(crate) fn tab(&mut self, pane: Pane) {
-        let from_transcript = self.tab_run.step(pane, self.now.instant);
-        let in_chat = matches!(pane, Pane::Chat | Pane::Transcript);
-        // The pane of the pair where the run comes into the chat goes on to its sister.
-        if in_chat && (pane == Pane::Transcript) == from_transcript {
-            return show_transcript(self, pane == Pane::Chat);
-        }
-        self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
-        self.next_pane();
-        if self.focus != Focus::Claude {
-            return;
-        }
-        if in_chat {
-            // No other pane on screen.
-            self.focus = Focus::Note;
-        } else {
-            show_transcript(self, from_transcript);
-        }
+/// `tab` in `pane`.
+pub(crate) fn tab(app: &mut App, pane: Pane) {
+    let from_transcript = app.tab_run.step(pane, app.now.instant);
+    let in_chat = matches!(pane, Pane::Chat | Pane::Transcript);
+    // The pane of the pair where the run comes into the chat goes on to its sister.
+    if in_chat && (pane == Pane::Transcript) == from_transcript {
+        return show_transcript(app, pane == Pane::Chat);
+    }
+    app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
+    app.next_pane();
+    if app.focus != Focus::Claude {
+        return;
+    }
+    if in_chat {
+        // No other pane on screen.
+        app.focus = Focus::Note;
+    } else {
+        show_transcript(app, from_transcript);
     }
 }
 

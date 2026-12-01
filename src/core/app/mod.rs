@@ -65,6 +65,7 @@ pub(crate) use say::start_say;
 mod spec;
 mod selection;
 mod tab;
+pub(crate) use tab::tab;
 mod target;
 mod tasks;
 pub(crate) mod text_edit;
