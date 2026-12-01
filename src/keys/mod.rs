@@ -1,23 +1,23 @@
-//! The keymap: for each pane, the actions and their keys. The default keys are in
-//! resources/keymap-linux.toml or resources/keymap-mac.toml; a keymap file of the user (`keymap = "~/.zendo/keymap.toml"` in the config)
-//! changes them, and `[keys.<pane>]` in `~/.zendo/config.toml` changes single keys after the file:
+//! The keymap: for each pane, the actions (`Act`) and their keys. The default keys are in
+//! resources/keymap-{linux,mac}.toml; a keymap file of the user (`keymap` in the config) changes
+//! them, and `[keys.<pane>]` in `~/.zendo/config.toml` changes single keys after the file:
 //!
 //! ```toml
 //! [keys.read]
 //! add_to_chat = ["+", "m"]
-//! select_down = "J"
 //! ```
 //!
-//! A key is a name with modifiers: `j`, `J`, `+`, `ctrl-b`, `alt-i`, `shift-down`, `ctrl-shift-left`,
-//! `enter`, `esc`, `tab`, `space`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`,
-//! `pageup`, `pagedown`, `f1`…`f12`. The keys of a pane come first, then the global keys. While
-//! text is selected where the user writes, the keys of `[selection]` come before both.
+//! A key is a name with modifiers (`j`, `J`, `+`, `ctrl-b`, `shift-down`, `enter`, `pageup`, `f1`…)
+//! and `Key::parse` lists them. The keys of a pane come first, then the global keys. While text is
+//! selected where the user writes, the keys of `[selection]` come before both.
 
+mod act;
 mod actions;
 mod free;
 mod legacy;
 mod key;
 
+pub use act::*;
 pub use actions::*;
 pub use free::*;
 pub use key::*;

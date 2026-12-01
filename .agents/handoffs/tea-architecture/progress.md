@@ -711,3 +711,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `self.now`. `App::draw` writes nothing into the model. Test
   `tests/view.rs::the_draw_does_not_change_the_time_of_the_model`. `Frame` needs `At: Default`
   for now (S12 removes that `Default`: give `Frame` the time at its making then).
+- 2026-11-30 S3 done: `src/keys/act.rs` (macro `acts!`: `GlobalAct`, `ReadAct`, ... one enum for
+  each `Pane`, with `name()`, `of()`, `ALL`; `Act` with `pane()`, `name()`, `of(pane, name)`,
+  `all()`), `src/keys/resolve.rs` (`Input { Act, Text(char) }`, `Keymap::act`,
+  `Keymap::resolve(pane, key, text)`). The core still uses the strings; S7 and S8 move it to
+  `resolve`. The enums were made from `ACTIONS` by a script; a new action needs a variant too
+  (test `the_types_name_each_action_of_the_keymap`). Tests `a_changed_key_changes_no_component`,
+  `a_printable_global_key_needs_ctrl_or_alt_where_text_goes` (unit tests of the keymap).
