@@ -1,33 +1,10 @@
-//! The names of the agent sessions (docs/zendo/session-names/session-names.md): from the first
-//! agent message of a Claude session, also while the turn runs, the agent names the conversation in
-//! a throwaway session, so the question for the name is not in the thread (NAMES-1, NAMES-9). A name
-//! belongs to a session ID and does not change while that session lasts (NAMES-3, NAMES-17).
+//! The names of the agent sessions, joined with the app: the parent of the names component
+//! (`crate::core::names`) asks the agent or its API, and keeps the names in the state of the
+//! repository (COMP-7, NAMES-3).
 use super::*;
 use crate::agent::api::Question;
-use crate::app::{Item, SESSIONS, session_key};
-
-/// More characters of the conversation before the next question for a name (NAMES-10).
-const STEP_CHARS: usize = 200;
-/// More time of a running turn before the next question for a name (NAMES-10).
-const STEP_TIME: Duration = Duration::from_secs(30);
-/// The longest name: one word of at most this many letters.
-const LONGEST: usize = 12;
-/// The messages of the conversation in the question for a name, and the length of each.
-const MESSAGES: usize = 8;
-const MESSAGE_CHARS: usize = 600;
-
-pub const NAME_PROMPT: &str = "Name this conversation between a user and a coding agent with one short lowercase \
-word that tells its topic, such as a module, a feature or a problem. Do not use these names: {{TAKEN}}.\n\
-If the conversation does not tell its topic yet, answer `-` alone.\n\
-Answer with three such words on one line, the best first, and nothing else.\n\n--- conversation ---\n{{MESSAGES}}";
-
-/// The last question for the name of a Claude session without a name (NAMES-10).
-#[derive(Clone, Copy, Debug)]
-pub struct Asked {
-    /// The size of the conversation then: see `told`.
-    pub size: usize,
-    pub at: Instant,
-}
+use crate::app::{SESSIONS, session_key};
+use crate::core::names::{Msg as NamesMsg, NAME_PROMPT, Out as NamesOut, conversation, told};
 
 impl App {
     /// The name of agent session `n`, if its Claude session has one (NAMES-3).
@@ -35,50 +12,28 @@ impl App {
         claude_session(self, n).and_then(|id| self.state.names.get(&id).cloned())
     }
 
-    /// The time at which a running turn is long enough for the next question for a name
-    /// (NAMES-10); none when no turn of a session without a name runs, or the time is over.
-    pub(crate) fn name_at(&self) -> Option<Instant> {
-        let at = |n: usize| {
-            let (id, t) = (claude_session(self, n)?, self.threads.get(&session_key(n))?);
-            Some(t.busy?.max(self.link.asked(&id)?.at) + STEP_TIME)
-        };
-        (0..SESSIONS).filter(|n| self.session_name(*n).is_none()).filter_map(at).filter(|at| *at > self.now.instant).min()
-    }
-
-    /// Ask for the name of an agent session, if one is due: through the API of the agent, else in a
-    /// throwaway session (NAMES-15, NAMES-16). True when it asked.
-    pub(super) fn name_tick(&mut self) -> bool {
-        if self.link.api_pending() {
-            return false;
+    /// A message of the names: the parent asks for a name, or keeps it (COMP-3). True when it
+    /// asked.
+    pub(crate) fn names_msg(&mut self, msg: NamesMsg) -> bool {
+        let outs = self.names.update(msg);
+        let asked = outs.iter().any(|out| matches!(out, NamesOut::Ask { .. }));
+        for out in outs {
+            match out {
+                NamesOut::Ask { n, id } => ask_name(self, n, id),
+                NamesOut::Named { id, name } => {
+                    self.state.names.insert(id, name);
+                    self.save_state();
+                }
+            }
         }
-        let Some((n, id, size, messages)) = to_name(self) else { return false };
-        self.link.ask_name(&id, size, self.now.instant);
-        let prompt = NAME_PROMPT.replace("{{TAKEN}}", &taken_names(self, n).join(", ")).replace("{{MESSAGES}}", &messages);
-        if self.link.api().is_some() {
-            self.link.ask_api(Question::Name { n, id }, prompt, None);
-            return true;
-        }
-        self.work.start(RecapJob { name: Some((n, id)), ..RecapJob::default() });
-        let key = format!("{RECAP_PREFIX}name {}", n + 1);
-        if let Some(model) = self.link.name_model() {
-            self.link.send(Cmd::Model { key: key.clone(), model });
-        }
-        self.link.send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] });
-        true
-    }
-
-    /// The name turn ended in its throwaway session.
-    pub(super) fn name_done(&mut self, job: RecapJob) {
-        if let Some((n, id)) = job.name {
-            named(self, n, id, &job.buf);
-        }
+        asked
     }
 
     /// Called on every tick: take the answers of the API, and ask it for a title or a name that is
     /// due. A question through the API waits neither for the agent nor for the recaps (ADR 0010).
     pub(crate) fn api_tick(&mut self) {
         if self.link.api().is_some() && !self.title_tick() {
-            self.name_tick();
+            name_tick(self);
         }
     }
 
@@ -126,49 +81,6 @@ impl App {
     }
 }
 
-/// The size of the conversation in characters, when it has a question of the user and a complete
-/// agent message: one that a later item follows, or any one after the turn (NAMES-1).
-fn told(items: &[Item], busy: bool) -> Option<usize> {
-    let asked = items.iter().any(|i| matches!(i, Item::User(_)));
-    let complete = |(k, i): (usize, &Item)| matches!(i, Item::Agent(s) if !s.trim().is_empty()) && (!busy || k + 1 < items.len());
-    (asked && items.iter().enumerate().any(complete)).then(|| items.iter().filter_map(content).map(|(_, s)| s.chars().count()).sum())
-}
-
-/// True when the next question for a name is due: the first one at once, the next ones after more
-/// characters or more time of a running turn with something new (NAMES-10).
-fn due(size: usize, busy: Option<Instant>, last: Option<&Asked>, now: Instant) -> bool {
-    let Some(last) = last else { return true };
-    let ran = busy.is_some_and(|start| now.saturating_duration_since(start.max(last.at)) >= STEP_TIME);
-    size >= last.size + STEP_CHARS || (ran && size > last.size)
-}
-
-/// The kind and the text of an item for the question for a name: a message, or the titles of the
-/// tool calls.
-fn content(i: &Item) -> Option<(&'static str, String)> {
-    match i {
-        Item::User(s) => Some(("user", s.clone())),
-        Item::Agent(s) => Some(("agent", s.clone())),
-        Item::Tools { uses, .. } => Some(("tools", uses.iter().map(|u| u.title.as_str()).collect::<Vec<_>>().join("; "))),
-        _ => None,
-    }
-}
-
-/// The first message of the conversation and the last ones, for the question for a name.
-fn conversation(items: &[Item]) -> String {
-    let all: Vec<String> = items.iter().filter_map(content).map(|(k, s)| format!("{k}: {}", s.chars().take(MESSAGE_CHARS).collect::<String>())).collect();
-    let last = all.len().saturating_sub(MESSAGES - 1).max(1);
-    all.iter().take(1).chain(all.iter().skip(last)).cloned().collect::<Vec<_>>().join("\n\n")
-}
-
-/// The first word of the last line of the answer that can be a name and is free (NAMES-2).
-pub fn pick(answer: &str, taken: &[String]) -> Option<String> {
-    let line = answer.lines().rev().find(|l| !l.trim().is_empty())?;
-    line.split(|c: char| !c.is_alphanumeric() && c != '-')
-        .map(|w| w.trim_matches('-').to_lowercase())
-        .filter(|w| (2..=LONGEST).contains(&w.chars().count()))
-        .find(|w| !taken.contains(w))
-}
-
 /// The session ID of the Claude session of agent session `n`.
 fn claude_session(app: &App, n: usize) -> Option<String> {
     app.state.session(&app.cfg.threads_key(), &session_key(n))
@@ -179,32 +91,49 @@ fn taken_names(app: &App, n: usize) -> Vec<String> {
     (0..SESSIONS).filter(|m| *m != n).filter_map(|m| app.session_name(m)).collect()
 }
 
-/// The first agent session to ask for its name: it has none, its conversation has a question
-/// and an agent message, and it is due (NAMES-1, NAMES-10, NAMES-17). Its number, session ID,
-/// size and messages.
-fn to_name(app: &App) -> Option<(usize, String, usize, String)> {
-    let now = app.now.instant;
-    (0..SESSIONS).filter(|n| app.session_name(*n).is_none()).find_map(|n| {
-        let id = claude_session(app, n)?;
-        let t = app.threads.get(&session_key(n))?;
-        let items = t.items.get(t.name_from..)?;
-        let size = told(items, t.busy.is_some())?;
-        due(size, t.busy, app.link.asked(&id), now).then(|| (n, id, size, conversation(items)))
-    })
+/// The time at which a running turn is long enough for the next question for a name
+/// (NAMES-10); none when no turn of a session without a name runs, or the time is over.
+pub(crate) fn name_at(app: &App) -> Option<Instant> {
+    let at = |n: usize| app.names.next_at(&claude_session(app, n)?, app.threads.get(&session_key(n))?.busy?);
+    (0..SESSIONS).filter(|n| app.session_name(*n).is_none()).filter_map(at).filter(|at| *at > app.now.instant).min()
+}
+
+/// Ask for the name of the first agent session that is due: it has none, and its conversation
+/// has a question and an agent message (NAMES-1, NAMES-10, NAMES-17). True when it asked.
+pub(super) fn name_tick(app: &mut App) -> bool {
+    if app.link.api_pending() {
+        return false;
+    }
+    let check = |n: usize| {
+        let (id, t) = (claude_session(app, n)?, app.threads.get(&session_key(n))?);
+        let size = told(t.items.get(t.name_from..)?, t.busy.is_some())?;
+        Some(NamesMsg::Check { n, id, size, busy: t.busy, now: app.now.instant })
+    };
+    let checks: Vec<NamesMsg> = (0..SESSIONS).filter(|n| app.session_name(*n).is_none()).filter_map(check).collect();
+    checks.into_iter().any(|msg| app.names_msg(msg))
+}
+
+/// Ask for the name of agent session `n` now: through the API of the agent, else in a throwaway
+/// session (NAMES-15, NAMES-16).
+fn ask_name(app: &mut App, n: usize, id: String) {
+    let t = &app.threads[&session_key(n)];
+    let messages = conversation(&t.items[t.name_from..]);
+    let prompt = NAME_PROMPT.replace("{{TAKEN}}", &taken_names(app, n).join(", ")).replace("{{MESSAGES}}", &messages);
+    if app.link.api().is_some() {
+        return app.link.ask_api(Question::Name { n, id }, prompt, None);
+    }
+    app.work.start(RecapJob { name: Some((n, id)), ..RecapJob::default() });
+    let key = format!("{RECAP_PREFIX}name {}", n + 1);
+    if let Some(model) = app.link.name_model() {
+        app.link.send(Cmd::Model { key: key.clone(), model });
+    }
+    app.link.send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] });
 }
 
 /// The answer for the name of agent session `n`: its first free word names the session, while
 /// its Claude session is still `id` and has no name yet (NAMES-2, NAMES-10, NAMES-17).
-fn named(app: &mut App, n: usize, id: String, answer: &str) {
-    if claude_session(app, n).as_ref() != Some(&id) || app.state.names.contains_key(&id) {
-        return;
-    }
-    if let Some(name) = pick(answer, &taken_names(app, n)) {
-        app.state.names.insert(id, name);
-        app.save_state();
-    }
+pub(super) fn named(app: &mut App, n: usize, id: String, answer: &str) {
+    let open = claude_session(app, n).as_ref() == Some(&id) && !app.state.names.contains_key(&id);
+    let msg = NamesMsg::Answer { id, open, taken: taken_names(app, n), answer: answer.to_string() };
+    app.names_msg(msg);
 }
-
-#[cfg(test)]
-#[path = "names_tests.rs"]
-mod tests;

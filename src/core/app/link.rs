@@ -4,7 +4,6 @@
 //! (ADR 0028). The link does not see the app.
 use crate::agent::Cmd;
 use crate::agent::api::{Api, Question};
-use crate::agent::work::Asked;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::time::Instant;
@@ -25,8 +24,6 @@ pub struct AgentLink {
     images: bool,
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     name_model: Option<String>,
-    /// For each session ID: the last question for its name (NAMES-10).
-    asked: HashMap<String, Asked>,
     /// The pasted images that the name model names: by session key, the file and the answer so far.
     image_names: HashMap<String, (PathBuf, String)>,
     /// The light model that names sessions and images, or the check of the `claude` login (NAMES-15,
@@ -134,16 +131,6 @@ impl AgentLink {
 
     pub fn set_name_model(&mut self, model: Option<String>) {
         self.name_model = model;
-    }
-
-    /// The last question for the name of the Claude session `id`.
-    pub fn asked(&self, id: &str) -> Option<&Asked> {
-        self.asked.get(id)
-    }
-
-    /// zendo asks for the name of session `id` now, at a conversation of `size`.
-    pub fn ask_name(&mut self, id: &str, size: usize, now: Instant) {
-        self.asked.insert(id.to_string(), Asked { size, at: now });
     }
 
     /// The light model that `find` gave: it counts after the runtime checked the `claude` login,

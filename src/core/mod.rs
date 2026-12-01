@@ -10,6 +10,7 @@ pub mod board_link;
 pub mod chat_input;
 pub mod chip_window;
 pub mod music;
+pub mod names;
 pub mod picker;
 pub mod reviews;
 pub mod side;

@@ -78,7 +78,7 @@ impl App {
         if idle && (self.review_msg(crate::core::reviews::Msg::Next) || self.meta_tick()) {
             return;
         }
-        if self.title_tick() || self.name_tick() || !idle {
+        if self.title_tick() || names::name_tick(self) || !idle {
             return;
         }
         // The runtime reads the file and git; the recap starts when the input comes.
@@ -129,8 +129,8 @@ impl App {
         if job.title.is_some() {
             return self.title_done(job);
         }
-        if job.name.is_some() {
-            return self.name_done(job);
+        if let Some((n, id)) = job.name {
+            return names::named(self, n, id, &job.buf);
         }
         if job.review {
             self.review_msg(crate::core::reviews::Msg::Done { rel: job.rel, buf: job.buf, failed: job.failed, at: self.now.local });

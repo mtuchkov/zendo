@@ -39,16 +39,6 @@ fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
     assert!(!l.running());
 }
 
-// ADR 0008, NAMES-10: the link keeps the size and the time of the last question for a name.
-#[test]
-fn the_last_question_for_a_name_is_kept() {
-    let mut l = AgentLink::default();
-    assert!(l.asked("id").is_none());
-    l.ask_name("id", 10, Instant::now());
-    l.ask_name("id", 40, Instant::now());
-    assert_eq!(l.asked("id").map(|a| a.size), Some(40));
-}
-
 // ADR 0008, CLAUDE-37: the answer for the name of an image comes in parts, and goes with the turn.
 #[test]
 fn the_name_of_an_image_comes_in_parts() {

@@ -1010,3 +1010,14 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   Hint, Asked, Start, Flash }`), test `the_reviews_run_alone`. `Work` forwards (`review_msg`,
   `reviews()`); `App::review_msg` saves, starts the agent and sends the prompt (`start_review`).
   `review_tick` and `review_done` go. `app_methods` 348.
+- 2026-12-02 S10-3 fixed in 41d2413 (`open_find` sends `terms::Msg::View(None)`). The critic
+  accepted it; the review of stage 5 part 4 is completed (review-2026-12-01-tea-stage5-part4.md):
+  S10-1, 2, 3, 5, 7, 8 fixed, S10-4 skipped (the models move with the agent parent), S10-6 no
+  change needed. Note of the critic for S10-4: `chat_input.rs` calls `app::text_edit::rich_edit`,
+  which moves with the models.
+- 2026-12-02 S10 session names done: `src/core/names.rs` (`Names` with the last question of each
+  Claude session, moved from the link; `NAME_PROMPT`, `told`, `due`, `conversation`, `pick`;
+  `Msg { Check, Answer }`, `Out { Ask, Named }`), tests `the_names_ask_when_a_question_is_due` and
+  `an_answer_names_the_session_while_it_is_open`. `App::names_msg` asks the API or a throwaway
+  session and keeps the name in the state; `name_at`, `name_tick` and `named` are free functions
+  of work/names.rs. `app_methods` 346.

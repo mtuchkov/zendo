@@ -9,7 +9,7 @@ mod title;
 
 pub use image_names::{IMAGE_PREFIX, image_name};
 pub use meta::*;
-pub use names::{Asked, pick};
+pub(crate) use names::name_at;
 pub use review::*;
 pub use title::{TitleJob, Titling, body_of, ripe, with_title};
 
@@ -19,7 +19,7 @@ use crate::docs::delta;
 use crate::docs::disk::RecapInput;
 use crate::setup::state::{self, Recap, Snapshot};
 use chrono::Local;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 pub const RECAP_PREFIX: &str = "(recap) ";
 

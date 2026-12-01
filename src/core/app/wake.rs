@@ -64,7 +64,7 @@ impl App {
         let late = self.agent_late_at();
         // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
         let hint = self.files.view_hint_ends_at(now).map(|at| at + MOMENT);
-        let timed = [trailing, edge, flash, autosave, self.chat.due_at(), hold, self.peek_ends_at(), self.tree_stale_at(), self.worktree_recap_at(), self.recap_at(), self.name_at(), late, self.held.until(), hint];
+        let timed = [trailing, edge, flash, autosave, self.chat.due_at(), hold, self.peek_ends_at(), self.tree_stale_at(), self.worktree_recap_at(), self.recap_at(), crate::agent::work::name_at(self), late, self.held.until(), hint];
         timed.into_iter().flatten().min()
     }
 

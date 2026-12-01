@@ -61,3 +61,26 @@ fn the_conversation_has_the_first_and_the_last_messages() {
     assert!(!text.contains("agent: a13\n") && text.contains("agent: a14\n") && text.ends_with("tools: Read a.rs; Edit b.rs"), "{text}");
     assert_eq!(text.matches("\n\n").count(), MESSAGES - 1);
 }
+
+// COMP-4, NAMES-10: the component alone asks once for a conversation, and again only when it is
+// due; the time of the next question follows the last one.
+#[test]
+fn the_names_ask_when_a_question_is_due() {
+    let (t0, mut names) = (Instant::now(), Names::default());
+    let check = |size, now| Msg::Check { n: 1, id: "s".into(), size, busy: Some(t0), now };
+    assert_eq!(names.next_at("s", t0), None, "no question yet");
+    assert_eq!(names.update(check(50, t0)), [Out::Ask { n: 1, id: "s".into() }]);
+    assert_eq!(names.next_at("s", t0), Some(t0 + STEP_TIME));
+    assert_eq!(names.update(check(60, t0 + Duration::from_secs(10))), [], "not due yet");
+    assert_eq!(names.update(check(60, t0 + STEP_TIME)), [Out::Ask { n: 1, id: "s".into() }], "the turn ran 30 s");
+}
+
+// COMP-4, NAMES-2, NAMES-17: an answer names the session with its first free word, and only while
+// the session is still open for a name.
+#[test]
+fn an_answer_names_the_session_while_it_is_open() {
+    let mut names = Names::default();
+    let answer = |open| Msg::Answer { id: "s".into(), open, taken: taken(&["parser"]), answer: "parser lexer".into() };
+    assert_eq!(names.update(answer(true)), [Out::Named { id: "s".into(), name: "lexer".into() }]);
+    assert_eq!(names.update(answer(false)), [], "the session changed or has a name");
+}

@@ -84,14 +84,14 @@ async fn a_named_session_keeps_its_name() {
     let mut a = app(&root);
     assert_eq!(named(&mut a, 0).await, "mock");
     let id = a.threads[&session_key(0)].session.clone().unwrap();
-    let first = a.link.asked(&id).map(|c| c.size);
+    let first = a.names.asked(&id).map(|c| c.size);
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     ask(&mut a, 0, &"a new topic ".repeat(30)).await;
     for _ in 0..25 {
         a.tick();
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    assert_eq!(a.link.asked(&id).map(|c| c.size), first, "no more questions for a name");
+    assert_eq!(a.names.asked(&id).map(|c| c.size), first, "no more questions for a name");
     assert_eq!(a.session_name(0).as_deref(), Some("mock"));
     assert!(buttons(&mut a, 220).contains("F6 mock"));
     done(&root, &mut a);
