@@ -101,7 +101,7 @@ fn edit(app: &mut App, msg: crate::core::editor::Msg) -> Option<bool> {
             crate::core::docs::Out::Editor(Out::Edited) => edited = true,
             crate::core::docs::Out::Editor(Out::Copy(text)) => app.pointer.copy(text),
             crate::core::docs::Out::Editor(Out::Unused) => return None,
-            crate::core::docs::Out::Files(_) | crate::core::docs::Out::Reader(_) | crate::core::docs::Out::Find(_) | crate::core::docs::Out::Tree(_) | crate::core::docs::Out::Work(_) => {}
+            crate::core::docs::Out::Files(_) | crate::core::docs::Out::Reader(_) | crate::core::docs::Out::Find(_) | crate::core::docs::Out::Tree(_) | crate::core::docs::Out::Work(_) | crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Logs => {}
         }
     }
     Some(edited)

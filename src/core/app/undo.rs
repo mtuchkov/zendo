@@ -92,7 +92,7 @@ impl App {
     pub(crate) fn keep_log(&mut self, path: &Path) {
         let (log, text) = self.docs.writer.editor_mut().history();
         let rel = self.rel(path);
-        self.docs.logs.put(&rel, log, text, self.now.local);
+        self.docs_msg(crate::core::docs::Msg::Logs(crate::app::LogsMsg::Put { rel, log, text, at: self.now.local }));
         self.out.push(Cmd::Write { file: Own::Logs, text: self.docs.logs.text() });
     }
 }
@@ -100,7 +100,7 @@ impl App {
 /// `step` goes on when the save before it is on disk: the save can meet a change of another
 /// writer, and the step must see it (UNDO-12).
 fn when_written(app: &mut App, step: AfterWrite) {
-    let waits = app.docs.writer.path().cloned().is_some_and(|path| app.docs.writes.then(&path, step));
+    let waits = app.docs.writer.path().cloned().is_some_and(|path| super::files::writes(app, crate::app::WritesMsg::Then { path, step }).iter().any(|o| matches!(o, crate::app::WritesOut::Waits)));
     if !waits {
         app.after_write(step);
     }

@@ -16,6 +16,9 @@ impl App {
                 crate::core::docs::Out::Find(out) => super::find::find_said(self, out),
                 crate::core::docs::Out::Tree(out) => super::tree::tree_said(self, &out),
                 crate::core::docs::Out::Work(out) => crate::agent::work::work_said(self, out),
+                crate::core::docs::Out::Logs => self.out.push(Cmd::Write { file: Own::Logs, text: self.docs.logs.text() }),
+                // The callers of the writes read them (`writes`).
+                crate::core::docs::Out::Writes(_) => {}
             }
         }
     }
@@ -40,7 +43,7 @@ impl App {
     /// worktree or of another program. The document, its writes that wait, its undo history and
     /// its keys follow the file (NOTE-35).
     pub(crate) fn note_placed(&mut self, asked: &Path, at: &Path) {
-        self.docs.writes.renamed(asked, at);
+        self.docs_msg(crate::core::docs::Msg::Writes(crate::app::WritesMsg::Renamed { old: asked.to_path_buf(), new: at.to_path_buf() }));
         self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
         keys_moved(self, asked, at);
         self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
@@ -85,9 +88,7 @@ fn file_deleted(app: &mut App, key: String) {
     app.state.forget_note(&key);
     app.state.files.remove(&key);
     app.state.recent.retain(|opened| opened.path != key);
-    if app.docs.logs.remove(&key) {
-        app.out.push(Cmd::Write { file: Own::Logs, text: app.docs.logs.text() });
-    }
+    app.docs_msg(crate::core::docs::Msg::Logs(crate::app::LogsMsg::Remove(key.clone())));
     app.save_state();
     app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key.clone())));
     app.scan_tree();
@@ -112,7 +113,7 @@ fn file_moved(app: &mut App, old: &Path, target: &Path, done: &str) {
     // new name already (FILES-13).
     app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
     app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
-    app.docs.writes.renamed(old, target);
+    app.docs_msg(crate::core::docs::Msg::Writes(crate::app::WritesMsg::Renamed { old: old.to_path_buf(), new: target.to_path_buf() }));
     app.out.push(Cmd::NoteFollowed { asked: old.to_path_buf() });
     app.scan_tree();
     // Show the file under its new name, also when a name filter found it.
@@ -137,9 +138,7 @@ fn keys_moved(app: &mut App, old: &Path, target: &Path) {
         app.state.files.insert(nk.clone(), facts);
         app.save_state();
     }
-    if app.docs.logs.rename(&ok, &nk) {
-        app.out.push(Cmd::Write { file: Own::Logs, text: app.docs.logs.text() });
-    }
+    app.docs_msg(crate::core::docs::Msg::Logs(crate::app::LogsMsg::Rename { old: ok.clone(), new: nk.clone() }));
     app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Rename { old: ok, new: nk }));
 }
 

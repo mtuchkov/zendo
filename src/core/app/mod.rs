@@ -82,6 +82,8 @@ mod writes;
 mod files_msg;
 mod tree_msg;
 mod work_msg;
+mod writes_msg;
+pub use writes_msg::{LogsMsg, Msg as WritesMsg, Out as WritesOut, logs_update};
 pub use work_msg::{Msg as WorkMsg, Out as WorkOut};
 pub use tree_msg::{Msg as TreeMsg, Out as TreeOut};
 pub use files_msg::Msg as FilesMsg;

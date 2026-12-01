@@ -102,7 +102,8 @@ impl App {
     /// text at once; the command holds what the file had before (WRITE-13).
     pub(crate) fn write_doc(&mut self, path: PathBuf, body: String) {
         let known = self.docs.files.text_of(&path);
-        let base = self.docs.writes.ask(&path, body.trim_end_matches('\n'), known.as_deref());
+        let ask = crate::app::WritesMsg::Ask { path: path.clone(), text: body.trim_end_matches('\n').to_string(), known };
+        let base = writes(self, ask).into_iter().find_map(|o| if let crate::app::WritesOut::Base(b) = o { Some(b) } else { None }).flatten();
         self.docs.files.has_text(path.clone(), &body, self.now.local);
         self.out.push(Cmd::WriteNote { path, body, base, new: false });
     }
@@ -119,10 +120,15 @@ impl App {
         match result {
             Ok(disk) => {
                 self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
-                self.docs.writes.written(&path, &disk).into_iter().for_each(|step| self.after_write(step));
+                let steps = writes(self, crate::app::WritesMsg::Written { path, disk });
+                for out in steps {
+                    if let crate::app::WritesOut::Go(steps) = out {
+                        steps.into_iter().for_each(|step| self.after_write(step));
+                    }
+                }
             }
             Err(error) => {
-                self.docs.writes.failed(&path);
+                writes(self, crate::app::WritesMsg::Failed(path.clone()));
                 self.flash(format!("not saved: {error}"));
                 // WRITE-3: the text stays in the editor, marked as not saved.
                 self.docs.writer.not_written(&path);
@@ -135,7 +141,8 @@ impl App {
     /// now. In write mode the editor takes the change as one external operation of its loglet,
     /// with the text that is not saved yet moved over it (UNDO-6, UNDO-13, WRITE-12).
     pub(crate) fn note_outside(&mut self, path: PathBuf, disk: String) {
-        let Some(merged) = self.docs.writes.outside(&path, &disk) else { return };
+        let outs = writes(self, crate::app::WritesMsg::Outside { path: path.clone(), disk: disk.clone() });
+        let Some(merged) = outs.into_iter().find_map(|o| if let crate::app::WritesOut::Merged(m) = o { Some(m) } else { None }) else { return };
         self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::External { path: path.clone(), text: merged.clone() }));
         let body = format!("{merged}\n");
         self.docs.files.has_text(path.clone(), &body, self.now.local);
@@ -273,4 +280,8 @@ impl App {
     }
 }
 
-
+/// A message of the writes; their outs come back to the caller.
+pub(crate) fn writes(app: &mut App, msg: crate::app::WritesMsg) -> Vec<crate::app::WritesOut> {
+    let outs = app.docs.update(crate::core::docs::Msg::Writes(msg));
+    outs.into_iter().filter_map(|o| if let crate::core::docs::Out::Writes(w) = o { Some(w) } else { None }).collect()
+}

@@ -1244,3 +1244,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   Test `the_delta_and_the_visit_change_by_their_messages`. `fit` keeps `fit_delta`. Noted: the
   test `the_row_shows_title_path_and_time` (tests/find.rs) compares `HH:MM` of now with the time
   of the open: it fails when a minute ends between them (it passed again on rerun).
+- 2026-12-02 S11 step 12: the writes and the undo history with messages: `app::WritesMsg` (`Ask`,
+  `Renamed`, `Then`, `Written`, `Failed`, `Outside`; `WritesOut { Base, Waits, Go, Merged }`) and
+  `app::LogsMsg` (`Put`, `Remove`, `Rename`; `docs::Out::Logs` writes the history file), in
+  `src/core/app/writes_msg.rs`; the free `files::writes` gives the outs to the caller. Test
+  `the_writes_change_by_their_messages`. Left: `files.has_text`, `writer.not_written`, the
+  history `resume`/`history` of the editor (undo), the looks at the disk.
