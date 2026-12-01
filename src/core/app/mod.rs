@@ -74,7 +74,7 @@ mod tree;
 mod undo;
 mod upgrade;
 mod work;
-mod worktree;
+pub(crate) mod worktree;
 mod write;
 pub mod write_rows;
 mod writer;

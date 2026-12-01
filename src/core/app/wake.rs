@@ -63,7 +63,7 @@ pub fn next_wake(app: &App) -> Option<Instant> {
     let late = app.agent_late_at();
     // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
     let hint = app.docs.files.view_hint_ends_at(now).map(|at| at + MOMENT);
-    let timed = [trailing, edge, flash, autosave, app.agent.chat.due_at(), hold, app.peek_ends_at(), app.tree_stale_at(), app.worktree_recap_at(), crate::agent::work::recap_at(app), crate::agent::work::name_at(app), late, app.held.until(), hint];
+    let timed = [trailing, edge, flash, autosave, app.agent.chat.due_at(), hold, app.peek_ends_at(), app.tree_stale_at(), crate::app::worktree::worktree_recap_at(app), crate::agent::work::recap_at(app), crate::agent::work::name_at(app), late, app.held.until(), hint];
     timed.into_iter().flatten().min()
 }
 

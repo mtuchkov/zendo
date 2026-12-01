@@ -252,7 +252,7 @@ impl App {
         }
         self.sync_visit();
         crate::app::find::track_recent(self);
-        self.worktree_recap_tick();
+        crate::app::worktree::worktree_recap_tick(self);
         crate::agent::work::names::api_tick(self);
         crate::agent::work::recap_tick(self);
         crate::app::board::board_tick(self);

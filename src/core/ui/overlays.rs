@@ -181,7 +181,7 @@ fn columns<T>(groups: Vec<Vec<T>>, height: usize) -> Vec<Vec<T>> {
 
 /// The lines of the popup before a file action in a worktree, `width` wide.
 fn confirm_lines(app: &App, t: &Theme, width: u16) -> Vec<Line<'static>> {
-    let text = app.confirm_text().unwrap_or_default();
+    let text = crate::app::worktree::confirm_text(app).unwrap_or_default();
     markdown::wrap(vec![Span::styled(text, Style::new().fg(t.fg))], width.saturating_sub(4) as usize, "  ", "  ")
 }
 

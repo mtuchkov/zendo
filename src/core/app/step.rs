@@ -97,7 +97,7 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::WasRead { why: Why::Peek(other, ticket), text } => app.peeked(other, ticket, text),
         Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::HeadRead { ticket, rel, text })),
         Msg::WasRead { why: Why::Step { place, line }, text } => crate::app::steps::step_read(app, place, line, text.is_some()),
-        Msg::WorktreeDiff { wt, diff } => app.worktree_diff(wt, diff),
+        Msg::WorktreeDiff { wt, diff } => crate::app::worktree::worktree_diff(app, wt, diff),
         Msg::FilesListed { session, files } => crate::app::at_keys::files_listed(app, session, files),
         Msg::FoldersListed { parent, names } => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Folders { parent, names })),
         Msg::ChipOpened { session, ticket, label, opened } => app.chip_msg(session, crate::core::chip_window::Msg::Opened { ticket, label, opened }),

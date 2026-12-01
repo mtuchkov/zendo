@@ -108,7 +108,7 @@ fn key_question(app: &mut App, top: Overlay, k: KeyEvent) {
         return open_help(app, help_pane_now(app));
     }
     match top {
-        Overlay::WorktreeConfirm => app.key_confirm(k),
+        Overlay::WorktreeConfirm => crate::app::worktree::key_confirm(app, k),
         Overlay::FilePrompt => crate::app::files_apply::key_file_prompt(app, k),
         _ if global == Some(GlobalAct::Quit) => {
             app.did(Pane::Global, "quit");

@@ -80,11 +80,11 @@ impl App {
             TreeKey::Preview => self.tree_activate(false),
             TreeKey::View => self.toggle_tree_filter(),
             TreeKey::Notes => crate::app::modes::open_notes(self),
-            TreeKey::Delete => self.tree_act(file(self, 'd')),
-            TreeKey::Rename => self.tree_act(file(self, 'r')),
-            TreeKey::Move => self.tree_act(file(self, 'm')),
-            TreeKey::NewFile => self.tree_act(TreeAct::New { folder: false }),
-            TreeKey::NewFolder => self.tree_act(TreeAct::New { folder: true }),
+            TreeKey::Delete => crate::app::worktree::tree_act(self, file(self, 'd')),
+            TreeKey::Rename => crate::app::worktree::tree_act(self, file(self, 'r')),
+            TreeKey::Move => crate::app::worktree::tree_act(self, file(self, 'm')),
+            TreeKey::NewFile => crate::app::worktree::tree_act(self, TreeAct::New { folder: false }),
+            TreeKey::NewFolder => crate::app::worktree::tree_act(self, TreeAct::New { folder: true }),
             TreeKey::AddToChat => attach_tree_file(self),
             // FILES-69: `n` writes a new note in the Notes view.
             TreeKey::NewNote if self.docs.files.tree().view == crate::docs::tree::View::Notes => crate::app::float::open_float(self),
@@ -107,7 +107,7 @@ impl App {
         let done = tree(self, TreeMsg::Filter { key: k, act }).into_iter().find_map(|o| if let TreeOut::Filter(f) = o { Some(f) } else { None });
         match done.unwrap_or(FilterKey::Done) {
             FilterKey::Done => {}
-            FilterKey::Act(act) => self.tree_act(act),
+            FilterKey::Act(act) => crate::app::worktree::tree_act(self, act),
             FilterKey::Open(rel) => {
                 self.open_file(self.cfg.root.join(&rel));
                 tree(self, TreeMsg::Reveal(rel));

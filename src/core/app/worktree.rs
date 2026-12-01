@@ -35,63 +35,61 @@ impl TreeAct {
     }
 }
 
-impl App {
-    /// The agent of session `n` answers: in the chat, or in its Claude Code session.
-    pub fn session_works(&self, n: usize) -> bool {
-        let chat = self.agent.threads.get(&session_key(n)).is_some_and(|t| t.busy.is_some());
-        chat || self.agent.cli.state(n) == Some(crate::session::State::Works)
-    }
+/// The agent of session `n` answers: in the chat, or in its Claude Code session.
+pub fn session_works(app: &App, n: usize) -> bool {
+    let chat = app.agent.threads.get(&session_key(n)).is_some_and(|t| t.busy.is_some());
+    chat || app.agent.cli.state(n) == Some(crate::session::State::Works)
+}
 
-    /// A file action from the tree. In a worktree view, while its agent answers, a popup asks first.
-    pub(crate) fn tree_act(&mut self, act: TreeAct) {
-        let works = self.session_works(self.state.session);
-        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Files(crate::app::FilesMsg::Tree { act, works }));
-    }
+/// A file action from the tree. In a worktree view, while its agent answers, a popup asks first.
+pub(crate) fn tree_act(app: &mut App, act: TreeAct) {
+    let works = session_works(app, app.state.session);
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Tree { act, works }));
+}
 
-    /// The popup is open: `y` goes on with the action; any other key drops it.
-    pub(crate) fn key_confirm(&mut self, k: KeyEvent) {
-        let yes = self.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Yes);
-        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Files(crate::app::FilesMsg::Confirm(yes)));
-    }
+/// The popup is open: `y` goes on with the action; any other key drops it.
+pub(crate) fn key_confirm(app: &mut App, k: KeyEvent) {
+    let yes = app.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Yes);
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Confirm(yes)));
+}
 
-    /// The text of the popup.
-    pub fn confirm_text(&self) -> Option<String> {
-        self.docs.files.confirm_text(self.state.session)
-    }
+/// The text of the popup.
+pub fn confirm_text(app: &App) -> Option<String> {
+    app.docs.files.confirm_text(app.state.session)
+}
 
-    /// The time of the next look at the changes of the worktree for its recap.
-    pub(crate) fn worktree_recap_at(&self) -> Option<Instant> {
-        let ready = self.state.tree && self.docs.files.tree().view.is_worktree() && self.agent.jobs.free() && self.agent.link.ready() && !self.cfg.offline;
-        (ready && self.docs.files.tree().worktree.is_some()).then(|| self.docs.files.worktree.recap_check.map_or(self.now.instant, |at| at + RECAP_EVERY))
-    }
+/// The time of the next look at the changes of the worktree for its recap.
+pub(crate) fn worktree_recap_at(app: &App) -> Option<Instant> {
+    let ready = app.state.tree && app.docs.files.tree().view.is_worktree() && app.agent.jobs.free() && app.agent.link.ready() && !app.cfg.offline;
+    (ready && app.docs.files.tree().worktree.is_some()).then(|| app.docs.files.worktree.recap_check.map_or(app.now.instant, |at| at + RECAP_EVERY))
+}
 
-    /// Called on every tick: while a worktree view shows, write the recap of the worktree again when
-    /// its changes differ from those of the last recap, at most every 10 minutes. The agent does not
-    /// need to be idle (FILES-29); the recap goes in a separate session without tools (FILES-36).
-    pub fn worktree_recap_tick(&mut self) {
-        let ready = self.state.tree && self.docs.files.tree().view.is_worktree() && self.agent.jobs.free() && self.agent.link.ready() && !self.cfg.offline;
-        let Some(wt) = self.docs.files.tree().worktree.clone().filter(|_| ready) else { return };
-        if self.docs.files.worktree.recap_check.is_some_and(|t| self.now.since(t) < RECAP_EVERY) {
-            return;
-        }
-        self.docs.files.worktree.recap_check = Some(self.now.instant);
-        // The runtime reads the changes from git; the recap starts with its answer.
-        self.out.push(Cmd::WorktreeDiff { root: self.cfg.root.clone(), wt });
+/// Called on every tick: while a worktree view shows, write the recap of the worktree again when
+/// its changes differ from those of the last recap, at most every 10 minutes. The agent does not
+/// need to be idle (FILES-29); the recap goes in a separate session without tools (FILES-36).
+pub fn worktree_recap_tick(app: &mut App) {
+    let ready = app.state.tree && app.docs.files.tree().view.is_worktree() && app.agent.jobs.free() && app.agent.link.ready() && !app.cfg.offline;
+    let Some(wt) = app.docs.files.tree().worktree.clone().filter(|_| ready) else { return };
+    if app.docs.files.worktree.recap_check.is_some_and(|t| app.now.since(t) < RECAP_EVERY) {
+        return;
     }
+    app.docs.files.worktree.recap_check = Some(app.now.instant);
+    // The runtime reads the changes from git; the recap starts with its answer.
+    app.out.push(Cmd::WorktreeDiff { root: app.cfg.root.clone(), wt });
+}
 
-    /// The changes of the worktree `wt` came: the recap starts when they differ from those of
-    /// the last recap, and the agent still has time for it.
-    pub(crate) fn worktree_diff(&mut self, wt: PathBuf, diff: String) {
-        let rel = wt.display().to_string();
-        let hash = state::hash(&diff);
-        let fresh = self.state.files.get(&rel).and_then(|f| f.recap.as_ref()).is_some_and(|r| r.of_hash == hash);
-        if fresh || diff.trim().is_empty() || !self.agent.jobs.free() || !self.agent.link.ready() {
-            return;
-        }
-        let text = format!("{PROMPT}Worktree: {rel}\n--- the changes against the merge base with main ---\n{diff}\n");
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Prompt { key: format!("{RECAP_PREFIX}{rel}"), known: None, text, attach: vec![] })));
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash, text: String::new(), buf: String::new(), auto: true, failed: None, meta: None, review: false, name: None, title: None }))));
+/// The changes of the worktree `wt` came: the recap starts when they differ from those of
+/// the last recap, and the agent still has time for it.
+pub(crate) fn worktree_diff(app: &mut App, wt: PathBuf, diff: String) {
+    let rel = wt.display().to_string();
+    let hash = state::hash(&diff);
+    let fresh = app.state.files.get(&rel).and_then(|f| f.recap.as_ref()).is_some_and(|r| r.of_hash == hash);
+    if fresh || diff.trim().is_empty() || !app.agent.jobs.free() || !app.agent.link.ready() {
+        return;
     }
+    let text = format!("{PROMPT}Worktree: {rel}\n--- the changes against the merge base with main ---\n{diff}\n");
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Prompt { key: format!("{RECAP_PREFIX}{rel}"), known: None, text, attach: vec![] })));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash, text: String::new(), buf: String::new(), auto: true, failed: None, meta: None, review: false, name: None, title: None }))));
 }
 
 
