@@ -55,14 +55,15 @@ impl App {
     pub(crate) fn question_key(&mut self, k: &KeyEvent, act: Option<crate::keys::ChatAct>) -> bool {
         let key = self.key();
         let empty = self.composer().input().is_empty();
+        let toggle = self.keys.get::<crate::keys::QuestionAct>(k) == Some(crate::keys::QuestionAct::Toggle);
         let Some(a) = self.thread(&key).asking_mut() else { return false };
         let n = a.current().map_or(0, |q| q.choices.len()).max(1);
         use crate::keys::ChatAct;
         match act {
             Some(ChatAct::Up) if empty => a.cursor = (a.cursor + n - 1) % n,
             Some(ChatAct::Down) if empty => a.cursor = (a.cursor + 1) % n,
-            // A space in the empty input picks a choice of a question with many answers.
-            None if empty && crate::keys::typed(k) == Some(' ') && a.current().is_some_and(|q| q.many) => toggle(a),
+            // The toggle key in the empty input picks a choice of a question with many answers.
+            None if empty && toggle && a.current().is_some_and(|q| q.many) => self::toggle(a),
             Some(ChatAct::Send | ChatAct::SendNow) => return self.answer_question(key),
             _ => return false,
         }

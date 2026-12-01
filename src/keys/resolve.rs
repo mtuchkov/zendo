@@ -21,6 +21,12 @@ pub fn typed(key: &KeyEvent) -> Option<char> {
     }
 }
 
+/// The key without its modifiers: a key with a modifier and no action of its own does what the
+/// plain key does where text is edited (TEXT-1).
+pub fn plain(key: &KeyEvent) -> KeyEvent {
+    KeyEvent::new(key.code, KeyModifiers::NONE)
+}
+
 impl Keymap {
     /// The action of `key` in the pane of `A`, as a type.
     pub fn get<A: PaneAct>(&self, key: &KeyEvent) -> Option<A> {

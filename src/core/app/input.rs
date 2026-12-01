@@ -82,6 +82,12 @@ impl App {
             return self.open_help(self.help_pane_now());
         }
         if self.writer.mode() == Mode::Theme {
+            // KEYMAP-3: a global key with ctrl or alt that the theme picker does not take.
+            let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+            if let Some(act) = self.global_of(&k).filter(|_| modified && self.keys.act(Pane::Theme, &k).is_none()) {
+                self.global_key(act, Pane::Global);
+                return;
+            }
             if self.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Quit) {
                 self.did(Pane::Global, "quit");
                 self.quit = true;
@@ -268,10 +274,9 @@ fn key_question(app: &mut App, top: Overlay, k: KeyEvent) {
     }
 }
 
-/// KEYMAP-3: a global action whose key has `ctrl` or `alt` works over an overlay, when the
-/// overlay has no action of its own for the key (KEYMAP-2); not in the key float, which takes the
-/// next key as its answer (REKEY-2), and not in the float, where the keys that open a pane or
-/// move the focus do nothing (FLOAT-10). The help closes as with any key. True when it ran.
+/// KEYMAP-3: a global action whose key has `ctrl` or `alt` works over an overlay that has no
+/// action of its own for the key (KEYMAP-2); the key float (REKEY-2) and the float (FLOAT-10,
+/// `key_float`) keep their keys. The help closes as with any key. True when it ran.
 fn global_over(app: &mut App, top: Overlay, k: &KeyEvent) -> bool {
     use crate::keys::Pane;
     let own: &[Pane] = match top {
@@ -285,6 +290,10 @@ fn global_over(app: &mut App, top: Overlay, k: &KeyEvent) -> bool {
     let Some(act) = app.global_of(k).filter(|_| modified && !own.iter().any(|pane| app.keys.act(*pane, k).is_some())) else { return false };
     if top == Overlay::Help {
         app.overlays.close(Overlay::Help);
+        // The key of the help closes it, as any key does (PANES-47).
+        if act == GlobalAct::Help {
+            return true;
+        }
     }
     let pane = app.help_pane_now();
     app.global_key(act, pane)

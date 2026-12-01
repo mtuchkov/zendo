@@ -43,7 +43,11 @@ impl App {
                 self.remember_input();
                 self.send_input();
             }
-            None => self.input_key(k),
+            // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
+            None => match self.keys.get::<ChatAct>(&crate::keys::plain(&k)).filter(|_| crate::keys::typed(&k).is_none()) {
+                Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Up | ChatAct::Down | ChatAct::Backspace | ChatAct::Delete)) => self.input_action(a),
+                _ => self.input_key(k),
+            },
             Some(a) => self.input_action(a),
         }
         self.update_at();

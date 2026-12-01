@@ -98,7 +98,9 @@ fn at_suggests_files_and_enter_takes_one() {
     c.files_listed(crate::docs::disk::repo_files(&root), &[]);
     assert_eq!(c.at().map(|p| p.hits.clone()), Some(vec![PathBuf::from("docs/plan.md")]));
     assert_eq!(at_key(&mut c, KeyCode::Char('x')), AtKey::Unused);
-    assert_eq!(at_key(&mut c, KeyCode::Enter), AtKey::Taken("docs/plan.md".into(), false));
+    // Each enter takes the suggestion, also `alt-enter`, which sends at once elsewhere.
+    let (keys, alt_enter) = (crate::keys::Keymap::defaults(), KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT));
+    assert_eq!(c.key_at(&alt_enter, keys.get(&alt_enter), false), AtKey::Taken("docs/plan.md".into(), false));
     assert_eq!(c.input().text(), "see ");
     assert!(c.at().is_none());
     c.pick_template();

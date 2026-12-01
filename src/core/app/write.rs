@@ -4,6 +4,10 @@ use crate::keys::WriteAct;
 
 impl App {
     pub(crate) fn key_write(&mut self, k: KeyEvent, act: Option<WriteAct>) {
+        // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
+        let edits = |a: &WriteAct| matches!(a, WriteAct::Left | WriteAct::Right | WriteAct::Up | WriteAct::Down | WriteAct::PageUp | WriteAct::PageDown | WriteAct::Newline | WriteAct::Backspace | WriteAct::Delete);
+        let plain = || self.keys.get::<WriteAct>(&crate::keys::plain(&k)).filter(edits);
+        let act = act.or_else(|| crate::keys::typed(&k).is_none().then(plain).flatten());
         let edited = match act {
             Some(a) => match self.write_action(a) {
                 Some(edited) => edited,

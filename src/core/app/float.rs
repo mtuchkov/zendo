@@ -82,7 +82,8 @@ impl App {
                 self.close_float();
                 self.global_key(GlobalAct::Quit, Pane::Write);
             }
-            (None, Some(a @ (GlobalAct::Wider | GlobalAct::Narrower))) => {
+            // The global keys that open no pane and move no focus work (KEYMAP-3, FLOAT-10).
+            (None, Some(a @ (GlobalAct::Wider | GlobalAct::Narrower | GlobalAct::Music))) => {
                 self.global_key(a, Pane::Write);
             }
             (None, Some(_)) => {}

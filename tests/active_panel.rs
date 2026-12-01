@@ -107,6 +107,10 @@ fn places() -> Vec<Place> {
         ("the help", |a, _| a.open_help(zendo::keys::Pane::Read)),
         ("the find panel", |a, _| a.open_find()),
         ("a file question", |a, _| a.files.ask(zendo::app::FilePrompt::Rename(A.into(), Default::default()))),
+        ("the theme picker", |a, root| {
+            a.open_file(root.join(A));
+            a.writer.set_mode(zendo::app::Mode::Theme);
+        }),
     ]
 }
 
@@ -128,5 +132,66 @@ async fn a_global_action_works_everywhere() {
         a.on_key(KeyEvent::new(KeyCode::Char('-'), KeyModifiers::ALT));
         a.cli.stop_all();
     }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn press(a: &mut zendo::runtime::Driver, code: KeyCode, mods: KeyModifiers) {
+    a.on_key(KeyEvent::new(code, mods));
+}
+
+// TEXT-1: a key with a modifier and no action of its own does what its plain key does, in write
+// mode and in the chat input, as before the keys were actions: the kitty keyboard protocol sends
+// `shift-backspace` while shift is held for a capital.
+#[tokio::test]
+async fn a_key_with_a_modifier_and_no_action_does_what_the_plain_key_does() {
+    let root = repo("active-panel-modified", &[(A, "# A\n\nfirst line\n")]);
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.start_write(false);
+    typ(&mut a, "Xy");
+    press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
+    assert!(a.writer.editor().text().contains('X') && !a.writer.editor().text().contains("Xy"), "shift-backspace deletes");
+    let rows = a.writer.editor().text().lines().count();
+    press(&mut a, KeyCode::Enter, KeyModifiers::SHIFT);
+    assert_eq!(a.writer.editor().text().lines().count(), rows + 1, "shift-enter breaks the line");
+    let row = a.writer.editor().row;
+    press(&mut a, KeyCode::Up, KeyModifiers::CONTROL);
+    assert_eq!(a.writer.editor().row, row - 1, "ctrl-up moves up");
+    key(&mut a, KeyCode::Esc);
+    a.toggle_chat();
+    a.focus = Focus::Claude;
+    typ(&mut a, "ab");
+    press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
+    assert_eq!(a.composer().input().text(), "a", "shift-backspace in the chat input");
+    a.cli.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// PANES-47, KEYMAP-3: any key closes the help, also the key of the help itself.
+#[tokio::test]
+async fn the_key_of_the_help_closes_the_help() {
+    let root = repo("active-panel-help-key", &[(A, "# A\n\nfirst line\n")]);
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    press(&mut a, KeyCode::Char('?'), KeyModifiers::ALT);
+    assert!(a.overlays.has(zendo::app::overlays::Overlay::Help));
+    press(&mut a, KeyCode::Char('?'), KeyModifiers::ALT);
+    assert!(!a.overlays.has(zendo::app::overlays::Overlay::Help), "the second alt-? closes it");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// KEYMAP-3, FLOAT-10: in the float, a global key that opens no pane and moves no focus works:
+// `alt-m` turns the music on or off.
+#[tokio::test]
+async fn the_music_key_works_in_the_float() {
+    let root = repo("active-panel-float-music", &[(A, "# A\n\nfirst line\n")]);
+    let mut a = app(&root);
+    press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
+    assert!(a.writer.float().is_some());
+    let on = a.music.on;
+    press(&mut a, KeyCode::Char('m'), KeyModifiers::ALT);
+    let said = a.flash.as_ref().is_some_and(|(text, _)| text.contains("music"));
+    assert!(a.music.on != on || said, "alt-m in the float");
+    a.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

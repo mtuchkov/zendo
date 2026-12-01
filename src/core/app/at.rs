@@ -133,7 +133,8 @@ impl Composer {
             _ if k.code == KeyCode::Esc => self.at = None,
             Some(ChatAct::Down) => p.sel = (p.sel + 1).min(p.hits.len().saturating_sub(1)),
             Some(ChatAct::Up) => p.sel = p.sel.saturating_sub(1),
-            _ if take || act == Some(ChatAct::Send) => return self.take_at().map_or(AtKey::Used, |(rel, templates)| AtKey::Taken(rel, templates)),
+            // Each enter takes one, also the one that sends at once elsewhere.
+            _ if take || matches!(act, Some(ChatAct::Send | ChatAct::SendNow)) => return self.take_at().map_or(AtKey::Used, |(rel, templates)| AtKey::Taken(rel, templates)),
             _ => return AtKey::Unused,
         }
         AtKey::Used
