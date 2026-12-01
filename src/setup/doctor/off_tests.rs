@@ -1,0 +1,48 @@
+use super::*;
+use crate::setup::config::trust::Terminal;
+
+fn env_off(keys: &[&str]) -> config::AgentEnv {
+    let off = keys.iter().map(|k| (k.to_string(), format!("/h/.zendo/profiles/work.toml line 2: {k}: bad: no agent starts"))).collect();
+    config::AgentEnv { profile: Some("work".into()), off, ..Default::default() }
+}
+
+/// The decision about the agents for `env`, with `answer` typed in a terminal, or no terminal.
+fn decide(env: &config::AgentEnv, answer: Option<&str>) -> (Option<String>, String) {
+    let (mut input, mut out) = (answer.unwrap_or("").as_bytes(), Vec::new());
+    let terminal = answer.is_some().then_some(Terminal { input: &mut input, out: &mut out });
+    let off = agents_off(env, true, terminal);
+    (off, String::from_utf8(out).unwrap())
+}
+
+// PROFILE-21: with an error in `env`, doctor asks whether to start the agents of its checks without
+// the variables of the profile, and starts them only after `y`; without a terminal, or with another
+// answer, no agent starts. With an error in `agent`, no agent starts, with no question.
+#[test]
+fn doctor_asks_before_an_agent_runs_without_the_env_of_the_profile() {
+    let env = env_off(&["env"]);
+    let (off, asked) = decide(&env, Some("y\n"));
+    assert!(off.is_none() && asked.contains("[y/N]") && asked.contains("without the variables of the profile work"), "{asked}");
+    let (off, _) = decide(&env, Some("n\n"));
+    assert!(off.is_some_and(|o| o.contains("no agent starts")));
+    let (off, asked) = decide(&env, None);
+    assert!(off.is_some() && asked.is_empty());
+    let (off, asked) = decide(&env_off(&["agent", "env"]), Some("y\n"));
+    assert!(off.is_some() && asked.is_empty(), "no question for a broken agent: {asked}");
+    assert_eq!(decide(&env_off(&["notes"]), None).0, None, "other settings do not stop the agents");
+    // A command that is no doctor asks nothing.
+    let (mut input, mut out) = ("y\n".as_bytes(), Vec::new());
+    assert!(agents_off(&env, false, Some(Terminal { input: &mut input, out: &mut out })).is_some() && out.is_empty());
+}
+
+// PROFILE-20: doctor names each strict setting with an error, with its file, line, the feature that
+// is off, and the fix.
+#[test]
+fn doctor_explains_each_strict_setting_with_an_error() {
+    let mut o = Out::new();
+    check_off(&env_off(&["notes", "env"]), &mut o);
+    assert!(o.failed);
+    let text = o.text();
+    for want in ["notes: bad", "env: bad", "profiles/work.toml line 2", "[notes]", "[env]"] {
+        assert!(text.contains(want), "{want}: {text}");
+    }
+}

@@ -26,7 +26,11 @@ pub fn setup_fonts(env: &config::AgentEnv) -> bool {
         refresh_cache(&dir, &o);
     }
     use std::io::IsTerminal;
-    with_session(&env.vars, |s| recipe_step(&o, &mut std::io::stdin().lock(), std::io::stdin().is_terminal(), s, &|name| find_program(&env.vars, name)));
+    // PROFILE-14: no agent writes a font recipe while `env` or `agent` has an error.
+    match super::agents_off(env, false, None) {
+        Some(why) => o.warn("agent", format!("{why}: no agent writes a font recipe")),
+        None => drop(with_session(&env.vars, |s| recipe_step(&o, &mut std::io::stdin().lock(), std::io::stdin().is_terminal(), s, &|name| find_program(&env.vars, name)))),
+    }
     println!();
     println!("  {}", fonts::tip(theme_key().as_deref()));
     !o.failed

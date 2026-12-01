@@ -22,7 +22,9 @@ pub async fn doctor(paths: &Paths, agent_flag: Option<String>, flags: DoctorFlag
     let ok = checks(paths, agent_flag, flags.live, flags.fix, &mut o).await && repaired;
     // The font recipe of this terminal: a broken one names the repair, and is no failure of doctor.
     let env = agent_vars(&UserConfig::load(), paths);
-    fonts::with_session(&env, |s| fonts::recipe_doctor(&o, s, flags.fix && flags.agent, &|name| fonts::find_program(&env, name)));
+    // PROFILE-14: no agent writes a font recipe while `env` or `agent` has an error.
+    let recipe_agent = flags.fix && flags.agent && paths.agents_off.is_none();
+    fonts::with_session(&env, |s| fonts::recipe_doctor(&o, s, recipe_agent, &|name| fonts::find_program(&env, name)));
     let pending: Vec<Change> = user_changes(&user_files(&paths.env.vars)).into_iter().chain(project_changes(&paths.root, &agent)).collect();
     for c in &pending {
         o.warn(c.label, format!("not up to date: {}", c.what));
@@ -61,6 +63,7 @@ pub(super) async fn checks(paths: &Paths, agent_flag: Option<String>, live: bool
     let env = agent_vars(&cfg, paths);
     check_repo(paths, &cfg, quiet_outside_repo, o);
     check_agent_env(&paths.env, o);
+    off::check_off(&paths.env, o);
     check_settings(&cfg, o);
     check_music(&cfg, o);
     check_structure(paths, o);
@@ -69,6 +72,11 @@ pub(super) async fn checks(paths: &Paths, agent_flag: Option<String>, live: bool
     check_node(&cmd, source, &env, o).await;
     let handoff = handoff_key(&cfg);
     let kind = check_adapter(&cmd, source, &env, &handoff, o);
+    // PROFILE-14, PROFILE-21: no agent starts while `env` or `agent` has an error, unless the user
+    // said that the checks may start it without the variables of the profile.
+    if !off::say_agents(paths, o) {
+        return !o.failed;
+    }
     check_claude(kind, &env, &handoff, o).await;
     if let Some((h, mut rx)) = handshake(paths, &cmd, source, &env, o).await {
         if live {
