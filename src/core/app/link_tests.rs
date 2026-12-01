@@ -26,7 +26,8 @@ fn a_link_without_an_agent_sends_nothing() {
     assert_eq!(l.name_model(), None);
 }
 
-// ADR 0008: the agent is ready from the time it tells its name; when it goes down, the reason stays.
+// ADR 0008, COMP-4, CLAUDE-1, CLAUDE-37: the agent is ready from the time it tells its name and
+// whether it takes images; when it goes down, the reason stays.
 #[test]
 fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
     let mut l = AgentLink::default();

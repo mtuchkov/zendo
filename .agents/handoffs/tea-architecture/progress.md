@@ -1137,3 +1137,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   it at the agent and drops its thread; the root opens the session again, flashes, keeps a new
   Claude session and rings for a turn that ended (`cli::io_said`). `born_at` and the env stay in
   the constructor. Test `the_terminals_change_by_their_messages`.
+- 2026-12-02 Review of stage 5 part 7 (864474e..a6a67a7): no change of behaviour. Fixes:
+  S10-21 (`agent_msg` was no settled step of the driver: the quit of the board test did not run)
+  — `agent_msg` is in `settled!`, the test waits for the heartbeat and checks that the quit
+  removes it; S10-22/23 — group tests `an_answer_goes_to_the_board_or_to_the_agent`,
+  `the_group_asks_the_agent_in_order`, and `a_question_that_goes_counts_as_asked` (work);
+  S10-24 — `Queued` of a session key and the slash commands (`agent::Msg::Commands`) stay in the
+  group; S10-25 — `board_posts_context` asks through `Agent::update`, the spec test sends
+  `agent::Msg::Titles`; S10-26 — the link test names its requirements. Waits for the re-check.

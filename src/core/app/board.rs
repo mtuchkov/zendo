@@ -41,8 +41,9 @@ impl App {
     /// them, as context of its next question (BOARD-17).
     pub fn board_posts_context(&mut self, n: usize) -> String {
         let now = self.now.local.timestamp_millis().max(0) as u64;
-        let outs = self.agent.board.update(BoardMsg::Context { n, now });
-        outs.into_iter().find_map(|out| if let BoardOut::Context(text) = out { Some(text) } else { None }).unwrap_or_default()
+        let outs = self.agent.update(crate::core::agent::Msg::Board(BoardMsg::Context { n, now }), self.now.instant);
+        let context = |out| if let crate::core::agent::Out::Board(BoardOut::Context(text)) = out { Some(text) } else { None };
+        outs.into_iter().find_map(context).unwrap_or_default()
     }
 }
 

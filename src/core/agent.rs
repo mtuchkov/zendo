@@ -39,6 +39,8 @@ pub enum Msg {
     Titles(crate::core::titles::Msg),
     View(crate::app::ViewMsg),
     TermIo(crate::core::terms_io::Msg),
+    /// The slash commands of the agent, for the chat inputs.
+    Commands(Vec<crate::agent::Command>),
 }
 
 /// What the agent group tells the root.
@@ -85,6 +87,7 @@ impl Agent {
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => out.extend(self.view.update(msg).into_iter().map(Out::View)),
+            Msg::Commands(list) => self.chat.set_commands(list),
             Msg::TermIo(msg) => crate::core::terms_io::update(&mut self.cli, msg).into_iter().for_each(|o| self.io_said(o, now, out)),
         }
     }
@@ -146,6 +149,11 @@ impl Agent {
                 if !board.iter().any(|o| matches!(o, crate::core::board_link::Out::Replied)) {
                     self.route(Msg::Link(crate::app::LinkMsg::Send(crate::agent::Cmd::Reply { request, picks })), now, out);
                 }
+            }
+            // The questions of the queue go back into the input of the session of the thread,
+            // also while another one is active (CLAUDE-47).
+            T::Queued { key, parts } if session_of(&key) < crate::app::SESSIONS => {
+                self.chat.composer_mut(session_of(&key)).put_back(&parts.join("\n"));
             }
             T::Held(key) => {
                 out.push(Out::Reload);

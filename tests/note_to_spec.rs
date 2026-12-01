@@ -123,7 +123,7 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     a.open_panel();
     typ(&mut a, "draft");
     let float = chrono::Local::now();
-    a.agent.titles.update(zendo::core::titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true });
+    a.agent_msg(zendo::core::agent::Msg::Titles(zendo::core::titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true }));
     s_on_note(&mut a);
     assert!(a.agent.titles.keeps_name(float), "the task in the input names the file: it keeps its name");
     assert_eq!(a.state.session, 0, "the active session");
@@ -172,7 +172,7 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     a.agent.cli.view = None;
     a.open_file(root.join(NOTE));
     let float = chrono::Local::now();
-    a.agent.titles.update(zendo::core::titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true });
+    a.agent_msg(zendo::core::agent::Msg::Titles(zendo::core::titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true }));
     s_on_note(&mut a);
     assert!(!a.agent.titles.keeps_name(float), "no task names the file: a title can still rename it");
     assert_eq!(a.composer().input().text(), "", "no task in the input of Claude Code");

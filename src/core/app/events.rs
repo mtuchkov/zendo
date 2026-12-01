@@ -49,7 +49,7 @@ impl App {
             }
             Event::Error { key, text } => TMsg::Item { key: key.unwrap_or_else(|| self.key()), item: Item::Error(error_text(text)), now },
             Event::Exited { text } => return on_exited(self, text),
-            Event::Commands { list } => return self.agent.chat.set_commands(list),
+            Event::Commands { list } => return self.agent_msg(crate::core::agent::Msg::Commands(list)),
         };
         self.agent_msg(crate::core::agent::Msg::Transcript(msg));
     }

@@ -147,3 +147,7 @@ impl App {
 
     // ----- recaps ------------------------------------------------------------
 }
+
+#[cfg(test)]
+#[path = "said_tests.rs"]
+mod said_tests;

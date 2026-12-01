@@ -293,8 +293,9 @@ async fn a_post_survives_a_restart() {
         let mut a = app_on(&root, &dir);
         tool(&server(&a, 2), "post", json!({ "resource": "docker:foo", "text": "kind" }));
         tool(&server(&a, 2), "post", json!({ "resource": "port:7001", "text": "server", "pid": child.id() }));
-        drive(&mut [&mut a], 5, |x| x[0].agent.board.state.live_posts().count() == 2).await;
+        drive(&mut [&mut a], 5, |x| x[0].agent.board.state.live_posts().count() == 2 && has_beat(&dir)).await;
         a.agent_msg(zendo::core::agent::Msg::Board(zendo::core::board_link::Msg::Quit));
+        assert!(!has_beat(&dir), "the quit removes the heartbeat of this process");
     }
     let mut b = app_on(&root, &dir);
     let t0 = Instant::now();
@@ -306,4 +307,11 @@ async fn a_post_survives_a_restart() {
     drive(&mut [&mut b], 5, |x| x[0].agent.board.state.live_posts().filter(|p| p.expired()).count() == 1).await;
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The heartbeat of this process is somewhere under the board folder `dir`.
+fn has_beat(dir: &std::path::Path) -> bool {
+    let name = format!("zendo-{}.json", std::process::id());
+    let Ok(entries) = std::fs::read_dir(dir) else { return false };
+    entries.flatten().any(|e| if e.path().is_dir() { has_beat(&e.path()) } else { e.file_name().to_string_lossy() == name })
 }
