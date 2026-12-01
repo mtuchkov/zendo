@@ -26,7 +26,7 @@ pub(crate) fn key_panel(app: &mut App, k: KeyEvent, act: Option<ChatAct>) {
         }
         Some(ChatAct::NewThread) => new_thread(app, key),
         Some(ChatAct::Handoff) => app.open_cli(),
-        Some(ChatAct::InsertOutput) => app.insert_output(),
+        Some(ChatAct::InsertOutput) => crate::app::terminal::insert_output(app),
         Some(ChatAct::ScrollUp) => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up: true, n: app.view_height() / 2 })),
         Some(ChatAct::ScrollDown) => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up: false, n: app.view_height() / 2 })),
 

@@ -173,10 +173,10 @@ fn key_screen(app: &mut App, k: KeyEvent) {
         app.global_key(act, Pane::Global);
         return;
     }
-    match (app.agent.cli.view, app.pane_terminal()) {
+    match (app.agent.cli.view, crate::app::terminal::pane_terminal(app)) {
         _ if app.agent.hold.is_some() => return super::hold::key_hold(app, k),
         (Some(n), _) => return app.key_cli(n, k),
-        (None, Some(n)) => return app.key_pane_terminal(n, k),
+        (None, Some(n)) => return crate::app::terminal::key_pane_terminal(app, n, k),
         (None, None) => {}
     }
     // f1 shows the keys of the pane or the mode, from everywhere.
@@ -246,7 +246,7 @@ fn slash_types(app: &App, k: &KeyEvent) -> bool {
     let field = app.docs.files.prompt().is_some() || app.docs.files.worktree.confirm.is_some() || app.docs.writer.float().is_some() || app.agent.hold.is_some();
     let pane = app.key_pane();
     let typing = matches!(pane, Pane::Write | Pane::Chat) || app.docs.files.filtering() && pane == Pane::Tree;
-    slash && (field || typing || app.music.asking || app.agent.cli.view.is_some() || app.pane_terminal().is_some())
+    slash && (field || typing || app.music.asking || app.agent.cli.view.is_some() || crate::app::terminal::pane_terminal(app).is_some())
 }
 
 fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
@@ -262,8 +262,8 @@ fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
         GlobalAct::Music => crate::app::music::music_msg(app, crate::core::music::Msg::Toggle),
         GlobalAct::Find => app.open_find(),
         GlobalAct::NextSession | GlobalAct::PrevSession => crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session })),
-        GlobalAct::Terminal => app.terminal_key(false),
-        GlobalAct::TerminalRun => app.terminal_key(true),
+        GlobalAct::Terminal => crate::app::terminal::terminal_key(app, false),
+        GlobalAct::TerminalRun => crate::app::terminal::terminal_key(app, true),
         GlobalAct::Session0 => app.switch_session(0),
         GlobalAct::Session1 => app.switch_session(1),
         GlobalAct::Session2 => app.switch_session(2),

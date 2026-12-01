@@ -1426,3 +1426,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `move_cursor`, `move_word`, `step_note`); `app_methods` 215.
 - 2026-12-02 S12 step 1: the methods of `rekey.rs` are free functions (`click_key`,
   `click_key_float`, `key_key_float`, `keys_written`, `open_key_float`); `app_methods` 210.
+- 2026-12-02 S12 step 1: the methods of `terminal.rs` are free functions (`insert_output`,
+  `key_pane_terminal`, `open_terminal`, `pane_terminal`, `terminal_key`); `app_methods` 205.

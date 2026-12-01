@@ -4,82 +4,80 @@
 use super::*;
 use crate::session::shell;
 
-impl App {
-    /// `F5` (`run`: `alt-F5`): the shell block under the cursor of the transcript goes to the first
-    /// terminal that does not run a command; without a block, the `F5` terminal shows (TERM-1,
-    /// TERM-4, TERM-11, TERM-21).
-    pub(crate) fn terminal_key(&mut self, run: bool) {
-        let on_block = self.agent.view.shown() && self.focus == Focus::Claude && self.agent.cli.pane.is_none() && self.agent.view.transcript().on();
-        match self.agent.view.transcript().block().filter(|_| on_block).map(str::to_string) {
-            Some(command) => crate::app::events::agent_msg(self, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Put { command, run })),
-            None => crate::app::events::agent_msg(self, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Next)),
-        }
+/// `F5` (`run`: `alt-F5`): the shell block under the cursor of the transcript goes to the first
+/// terminal that does not run a command; without a block, the `F5` terminal shows (TERM-1,
+/// TERM-4, TERM-11, TERM-21).
+pub(crate) fn terminal_key(app: &mut App, run: bool) {
+    let on_block = app.agent.view.shown() && app.focus == Focus::Claude && app.agent.cli.pane.is_none() && app.agent.view.transcript().on();
+    match app.agent.view.transcript().block().filter(|_| on_block).map(str::to_string) {
+        Some(command) => crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Put { command, run })),
+        None => crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Next)),
     }
+}
 
-    /// Show terminal `i` in the chat pane; start its shell first if it does not run (TERM-12,
-    /// TERM-37, TERM-42). Offline there is no chat pane: the terminal takes the full screen.
-    pub(crate) fn open_terminal(&mut self, i: usize) {
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::OpenShell { i, root: self.cfg.root.clone() }));
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
-        if self.cfg.offline {
-            crate::app::events::agent_msg(self, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(shell(i)))));
-            return;
-        }
-        if self.docs.writer.mode() != Mode::Write {
-            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
-        }
-        // The chat takes the screen: the theme picker closes, its theme stays (PANES-15); behind
-        // a float the screen stays as it is.
-        if self.docs.writer.float().is_none() {
-            crate::app::modes::picker_msg(self, crate::core::picker::Msg::Close);
-        }
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
-        self.focus = Focus::Claude;
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(Some(shell(i)))));
-        crate::app::events::agent_msg(self, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Touch(shell(i))));
+/// Show terminal `i` in the chat pane; start its shell first if it does not run (TERM-12,
+/// TERM-37, TERM-42). Offline there is no chat pane: the terminal takes the full screen.
+pub(crate) fn open_terminal(app: &mut App, i: usize) {
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::OpenShell { i, root: app.cfg.root.clone() }));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
+    if app.cfg.offline {
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(shell(i)))));
+        return;
     }
-
-    /// `alt-o` in the input of a chat: the result of the terminal viewed last goes into the input;
-    /// `alt-o` again takes the next terminal instead (TERM-24, TERM-28, TERM-31).
-    pub(crate) fn insert_output(&mut self) {
-        let order = self.agent.cli.results();
-        if order.is_empty() {
-            crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::DropPick });
-            return self.flash("no terminal has the result of a command yet");
-        }
-        let next = super::chat::input(self, crate::app::ComposerMsg::NextPick(order.len())).into_iter().find_map(|o| if let crate::app::ComposerOut::Pick(v) = o { Some(v) } else { None }).unwrap_or(0);
-        let Some(o) = self.agent.cli.result(order[next]) else { return };
-        let name = crate::ui::cli::name(self, order[next]);
-        let text = output_text(&name, &o);
-        super::chat::input(self, crate::app::ComposerMsg::TypeStr(text));
+    if app.docs.writer.mode() != Mode::Write {
+        app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     }
-
-    /// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.
-    pub(crate) fn pane_terminal(&self) -> Option<usize> {
-        let shown = self.agent.view.shown() && self.focus == Focus::Claude && self.docs.writer.float().is_none() && !self.picker.open;
-        self.agent.cli.pane.filter(|_| shown && self.agent.cli.view.is_none())
+    // The chat takes the screen: the theme picker closes, its theme stays (PANES-15); behind
+    // a float the screen stays as it is.
+    if app.docs.writer.float().is_none() {
+        crate::app::modes::picker_msg(app, crate::core::picker::Msg::Close);
     }
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
+    app.focus = Focus::Claude;
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(Some(shell(i)))));
+    crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Touch(shell(i))));
+}
 
-    /// A key for the terminal in the chat pane: leave, the full screen, another session or
-    /// terminal, or a key for the shell (TERM-13, TERM-22, TERM-38).
-    pub(crate) fn key_pane_terminal(&mut self, n: usize, k: KeyEvent) {
-        use crate::keys::Pane;
-        if self.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
-            self.did(Pane::Session, "leave");
-            crate::app::events::agent_msg(self, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(None)));
-            return;
-        }
-        if self.keys.get::<crate::keys::ChatAct>(&k) == Some(crate::keys::ChatAct::Handoff) {
-            self.did(Pane::Chat, "handoff");
-            crate::app::events::agent_msg(self, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(n))));
-            return;
-        }
-        match self.keys.get::<crate::keys::GlobalAct>(&k) {
-            Some(a) if count::session_action(a) => drop(self.global_key(a, Pane::Chat)),
-            _ => {
-                let app_cursor = self.agent.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
-                crate::app::events::agent_msg(self, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: crate::session::keys::encode(&k, app_cursor) }));
-            }
+/// `alt-o` in the input of a chat: the result of the terminal viewed last goes into the input;
+/// `alt-o` again takes the next terminal instead (TERM-24, TERM-28, TERM-31).
+pub(crate) fn insert_output(app: &mut App) {
+    let order = app.agent.cli.results();
+    if order.is_empty() {
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::DropPick });
+        return app.flash("no terminal has the result of a command yet");
+    }
+    let next = super::chat::input(app, crate::app::ComposerMsg::NextPick(order.len())).into_iter().find_map(|o| if let crate::app::ComposerOut::Pick(v) = o { Some(v) } else { None }).unwrap_or(0);
+    let Some(o) = app.agent.cli.result(order[next]) else { return };
+    let name = crate::ui::cli::name(app, order[next]);
+    let text = output_text(&name, &o);
+    super::chat::input(app, crate::app::ComposerMsg::TypeStr(text));
+}
+
+/// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.
+pub(crate) fn pane_terminal(app: &App) -> Option<usize> {
+    let shown = app.agent.view.shown() && app.focus == Focus::Claude && app.docs.writer.float().is_none() && !app.picker.open;
+    app.agent.cli.pane.filter(|_| shown && app.agent.cli.view.is_none())
+}
+
+/// A key for the terminal in the chat pane: leave, the full screen, another session or
+/// terminal, or a key for the shell (TERM-13, TERM-22, TERM-38).
+pub(crate) fn key_pane_terminal(app: &mut App, n: usize, k: KeyEvent) {
+    use crate::keys::Pane;
+    if app.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
+        app.did(Pane::Session, "leave");
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(None)));
+        return;
+    }
+    if app.keys.get::<crate::keys::ChatAct>(&k) == Some(crate::keys::ChatAct::Handoff) {
+        app.did(Pane::Chat, "handoff");
+        crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(n))));
+        return;
+    }
+    match app.keys.get::<crate::keys::GlobalAct>(&k) {
+        Some(a) if count::session_action(a) => drop(app.global_key(a, Pane::Chat)),
+        _ => {
+            let app_cursor = app.agent.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
+            crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: crate::session::keys::encode(&k, app_cursor) }));
         }
     }
 }
@@ -102,7 +100,7 @@ fn output_text(name: &str, o: &crate::session::output::Output) -> String {
 pub(crate) fn terms_said(app: &mut App, out: crate::core::terms::Out) {
     use crate::core::terms::Out;
     match out {
-        Out::Open(i) => app.open_terminal(i),
+        Out::Open(i) => open_terminal(app, i),
         Out::Session(n) => app.switch_session(n),
         Out::Flash(text) => app.flash(text),
         // After the open: the command goes into the terminal that runs now.

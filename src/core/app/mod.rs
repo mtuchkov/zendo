@@ -18,7 +18,7 @@ mod chat_keys;
 mod chat_pane;
 mod count;
 mod cli;
-mod terminal;
+pub(crate) mod terminal;
 mod terms;
 mod terminal_mouse;
 pub mod cursor_map;

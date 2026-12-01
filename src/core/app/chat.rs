@@ -162,7 +162,7 @@ impl App {
             Panel::Overlay(_) => return,
             Panel::Pane(_) => false,
         };
-        if let Some(n) = self.agent.cli.view.or_else(|| self.pane_terminal()).filter(|_| !float) {
+        if let Some(n) = self.agent.cli.view.or_else(|| crate::app::terminal::pane_terminal(self)).filter(|_| !float) {
             self.paste_cli(n, &s);
         } else if !float && self.agent.view.shown() && self.focus == Focus::Claude {
             self.paste_into_chat(s);

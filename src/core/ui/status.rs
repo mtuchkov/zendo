@@ -93,7 +93,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
     if delta {
         return ("DELTA", t.acc2, with_next(hints(Pane::Delta, &[("base", "other base"), ("ask", "ask claude"), ("recap", "recap"), ("close", "close")])));
     }
-    if claude && app.pane_terminal().is_some_and(|n| n >= crate::app::SESSIONS) {
+    if claude && crate::app::terminal::pane_terminal(app).is_some_and(|n| n >= crate::app::SESSIONS) {
         // A shell in the chat pane gets every other key (PANES-33, TERM-38).
         let v = [(Pane::Chat, "handoff", "full screen"), (Pane::Session, "leave", "back"), (Pane::Global, "next_session", "next session")];
         return ("SHELL", t.acc, v.iter().map(|(p, a, text)| one(*p, a, text)).collect());
