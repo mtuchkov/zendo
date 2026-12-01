@@ -84,7 +84,9 @@ fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
     // Two tables of one name, one with an escaped name, or of names that a file system of macOS
     // may take for one file: neither moves.
     // Every name of a profile: of a table, of an inline table, of a dotted key.
-    let read_names: Vec<String> = raw.all.get("profiles").and_then(toml::Value::as_table).map(|t| t.keys().cloned().collect()).unwrap_or_default();
+    let mut read_names: Vec<String> = raw.all.get("profiles").and_then(toml::Value::as_table).map(|t| t.keys().cloned().collect()).unwrap_or_default();
+    // A profile with a line that does not read is not in the reading, only in its error.
+    read_names.extend(raw.torn.keys().filter_map(|k| k.strip_prefix("profiles.")).map(str::to_string));
     let (twice, once): (Vec<Old>, Vec<Old>) = old.into_iter().partition(|o| {
         names.iter().flatten().filter(|n| **n == o.name).count() > 1 || names.iter().flatten().chain(&read_names).any(|n| alike(n, &o.name))
     });
@@ -108,7 +110,9 @@ fn file_alike(config: &Path, name: &str) -> bool {
         // A folder that zendo cannot read may hold one.
         Err(e) => return e.kind() != std::io::ErrorKind::NotFound,
     };
-    dir.flatten().filter_map(|e| e.file_name().to_str().and_then(|f| f.strip_suffix(".toml")).map(str::to_string)).any(|stem| alike(&stem, name))
+    // The whole name of the file, as `Work.TOML`, which macOS may take for `work.toml`.
+    let own = format!("{name}.toml");
+    dir.flatten().filter_map(|e| e.file_name().to_str().map(str::to_string)).filter(|f| f.to_lowercase().ends_with(".toml")).any(|f| alike(&f, &own))
 }
 
 /// The text of the profile file `file`: empty when it is not there; an error when it is not UTF-8,

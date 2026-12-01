@@ -190,13 +190,22 @@ fn names_that_may_be_one_file_stay() {
         assert_eq!((m.moved.len(), m.kept.len()), (0, 2), "{text}: {m:?}");
     }
     // A name alike to a profile of an inline table or a dotted key: the table stays too.
-    for text in ["[profiles]\nWork = { A = \"2\" }\n[profiles.work]\nA = \"1\"\n", "profiles.Work.A = \"2\"\n[profiles.work]\nA = \"1\"\n"] {
+    for text in [
+        "[profiles]\nWork = { A = \"2\" }\n[profiles.work]\nA = \"1\"\n",
+        "profiles.Work.A = \"2\"\n[profiles.work]\nA = \"1\"\n",
+        "profiles.Work.A = \n[profiles.work]\nA = \"1\"\n",
+        "[profiles]\nWork = { A = }\n[profiles.work]\nA = \"1\"\n",
+        "[profiles]\nWork.A = \n[profiles.work]\nA = \"1\"\n",
+    ] {
         let config = files("alike-inline", text, &[]);
         let m = move_profiles(&config);
         assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{text}: {m:?}");
         assert_eq!(read(&config), text);
     }
     let config = files("stem", "[profiles.work]\nA = \"1\"\n", &[("Work", "width = 90\n")]);
+    assert_eq!(move_profiles(&config).kept.len(), 1);
+    let config = files("suffix", "[profiles.work]\nA = \"1\"\n", &[]);
+    std::fs::write(config.with_file_name("profiles").join("Work.TOML"), "width = 90\n").unwrap();
     assert_eq!(move_profiles(&config).kept.len(), 1);
     let config = files("target-bytes", "[profiles.work]\nA = \"1\"\n", &[]);
     std::fs::write(profile_file(&config, "work"), b"# caf\xe9\nwidth = 90\n").unwrap();
