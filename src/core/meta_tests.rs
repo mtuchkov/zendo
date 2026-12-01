@@ -15,3 +15,20 @@ fn title_and_front_matter_go_in_only_when_missing() {
     let plain = Meta { title: true, front: false };
     assert_eq!(with_meta("Rate limits\n\nThe API shall allow 100.\n", plain, Some("Rate limits"), None).unwrap(), "# Rate limits\n\nThe API shall allow 100.\n", "the first line becomes the title");
 }
+
+// COMP-4: a file waits once; the next file goes to the agent; the answer goes into the text, and
+// an answer without what the file lacks says so only when the turn failed.
+#[test]
+fn a_file_waits_once_and_takes_the_answer() {
+    let mut m = Metadata::default();
+    assert_eq!(m.update(Msg::Ask("a.md".into())), [Out::Waits]);
+    assert_eq!(m.update(Msg::Ask("a.md".into())), [], "it waits already");
+    assert!(m.waits("a.md") && !m.waits("b.md"));
+    assert_eq!((m.update(Msg::Next), m.update(Msg::Next)), (vec![Out::Ask("a.md".into())], vec![]));
+    let meta = needs("Rate limits\n\nThe API shall allow 100.\n", true).expect("no title");
+    assert_eq!(meta, Meta { title: true, front: false }, "a note gets no front matter");
+    let done = |answer: &str, failed: Option<&str>| Msg::Done { rel: "a.md".into(), meta, now: "Text\n".into(), answer: answer.into(), failed: failed.map(str::to_string) };
+    assert_eq!(m.update(done("TITLE: Limits", None)), [Out::Write { rel: "a.md".into(), text: "# Limits\n\nText\n".into(), what: "a title" }]);
+    assert_eq!(m.update(done("I cannot.", None)), []);
+    assert_eq!(m.update(done("", Some("down\nmore"))), [Out::Flash("no title from the agent: down".into())]);
+}

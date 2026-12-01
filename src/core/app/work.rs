@@ -1,6 +1,7 @@
 //! The work on a document: the delta and its base, the visit that counts, and the jobs that the
 //! agent does in the background: recaps and reviews (ADR 0008). The work does not see the app.
 use super::{AUTO_PER_HOUR, AUTO_REST, Base, ENGAGED, IDLE, Latest, RecapJob, Ticket, Visit};
+use crate::core::meta::Metadata;
 use crate::core::reviews::Reviews;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -22,6 +23,8 @@ pub struct Work {
     /// The time of the last answer that no file needs an automatic recap.
     rested: Option<Instant>,
     reviews: Reviews,
+    /// The files that wait for a title or front matter.
+    meta: Metadata,
     /// The times of the automatic recaps of the last hour.
     auto: Vec<Instant>,
     /// The file of the delta pane in git HEAD: its path, and its text there; none: a new file.
@@ -241,6 +244,11 @@ impl Work {
     /// A message of the reviews (COMP-5).
     pub fn review_msg(&mut self, msg: crate::core::reviews::Msg) -> Vec<crate::core::reviews::Out> {
         self.reviews.update(msg)
+    }
+
+    /// A message of the metadata (COMP-5).
+    pub fn meta_msg(&mut self, msg: crate::core::meta::Msg) -> Vec<crate::core::meta::Out> {
+        self.meta.update(msg)
     }
 
     /// The reviews: the ones that wait, and the one on the screen.

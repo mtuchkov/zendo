@@ -75,7 +75,7 @@ impl App {
             return;
         }
         let idle = self.agent_idle();
-        if idle && (self.review_msg(crate::core::reviews::Msg::Next) || self.meta_tick()) {
+        if idle && (self.review_msg(crate::core::reviews::Msg::Next) || self.meta_msg(crate::core::meta::Msg::Next)) {
             return;
         }
         if title::title_tick(self) || names::name_tick(self) || !idle {
@@ -124,7 +124,7 @@ impl App {
         let Some(job) = self.work.take_job() else { return };
         self.link.send(Cmd::Forget { key });
         if job.meta.is_some() {
-            return self.meta_done(job);
+            return meta::meta_done(self, job);
         }
         if let Some(tj) = job.title {
             return title::titled(self, tj, &job.buf, job.failed);

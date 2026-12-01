@@ -27,7 +27,7 @@ pub struct RecapJob {
     pub auto: bool,
     pub failed: Option<String>,
     /// Not a recap: a title and front matter for the file.
-    pub meta: Option<crate::agent::work::Meta>,
+    pub meta: Option<crate::core::meta::Meta>,
     /// Not a recap: the confusing lines of the file.
     pub review: bool,
     /// Not a recap: the name of an agent session and its session ID (NAMES-1).

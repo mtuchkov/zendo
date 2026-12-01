@@ -59,7 +59,7 @@ pub(crate) fn title_on_close(app: &mut App, path: PathBuf) {
 /// The answer for a title: the title goes into the float, or into the file of the closed float.
 pub(crate) fn titled(app: &mut App, job: TitleJob, answer: &str, failed: Option<String>) {
     let in_float = app.writer.float().is_some_and(|f| f.opened == job.opened);
-    app.titles_msg(TitlesMsg::Answer { job, title: parse_meta(answer).0, failed, in_float });
+    app.titles_msg(TitlesMsg::Answer { job, title: crate::core::meta::parse_meta(answer).0, failed, in_float });
 }
 
 /// The float with a body of three lines and no title, not asked yet (FLOAT-18, FLOAT-23).
@@ -79,11 +79,7 @@ fn ask_for_file(app: &mut App, job: TitleJob, path: &Path) -> bool {
 /// The question for a title: through the API of the agent, else in a throwaway session of the
 /// name model (FLOAT-18, NAMES-15, NAMES-16).
 fn send_title(app: &mut App, job: TitleJob, rel: String, text: String) -> bool {
-    let prompt = META_PROMPT
-        .replace("{{PARTS}}", "TITLE: <the title>\n")
-        .replace("{{TODAY}}", &app.now.local.format("%Y-%m-%d").to_string())
-        .replace("{{FILE}}", &rel)
-        .replace("{{TEXT}}", &text);
+    let prompt = crate::core::meta::prompt("TITLE: <the title>\n", &app.now.local.format("%Y-%m-%d").to_string(), &rel, &text);
     if app.link.api().is_some() {
         app.link.ask_api(Question::Title { opened: job.opened, old: job.old }, prompt, None);
         return true;

@@ -64,12 +64,3 @@ fn the_mark_stays_until_its_end() {
     w.end_say();
     assert!(w.say().is_none());
 }
-
-// ADR 0008: a file waits once for its title or front matter.
-#[test]
-fn a_file_waits_once_for_its_meta() {
-    let mut w = Writer::default();
-    assert!(w.ask_meta("a.md".into()) && !w.ask_meta("a.md".into()));
-    assert!(w.meta_waits("a.md") && !w.meta_waits("b.md"));
-    assert_eq!((w.next_meta().as_deref(), w.next_meta()), (Some("a.md"), None));
-}

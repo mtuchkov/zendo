@@ -8,7 +8,7 @@ mod review;
 mod title;
 
 pub use image_names::{IMAGE_PREFIX, image_name};
-pub use meta::*;
+pub(crate) use meta::ask_for_meta;
 pub(crate) use names::name_at;
 pub use review::*;
 pub(crate) use title::title_on_close;
@@ -146,9 +146,3 @@ impl App {
 
     // ----- recaps ------------------------------------------------------------
 }
-
-
-
-#[cfg(test)]
-#[path = "meta_tests.rs"]
-mod meta_tests;

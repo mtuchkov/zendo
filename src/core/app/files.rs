@@ -154,7 +154,7 @@ impl App {
 
     pub fn finish_write(&mut self) {
         self.save();
-        self.ask_for_meta();
+        crate::agent::work::ask_for_meta(self);
         self.writer.set_mode(Mode::Read);
         // The read cursor on the char of the write cursor, at the same height on the screen.
         self.cursor_to_read();

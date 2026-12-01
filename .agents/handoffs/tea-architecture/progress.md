@@ -1030,3 +1030,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   work/title.rs. A moved file reaches the closed floats with `Msg::Moved { old, new }` (it was a
   part of `Writer::moved`). `app_methods` 342. app/mod.rs has 298 lines: the next field of App
   needs room (S12 drops fields).
+- 2026-12-02 S10 metadata done: `src/core/meta.rs` (`Metadata` with the files that wait, moved
+  from the writer; `Meta`, `needs`, `prompt`, `META_PROMPT`, `split_front`, `parse_meta`,
+  `with_meta`; `Msg { Ask, Next, Done }`, `Out { Waits, Ask, Write, Flash }`), test
+  `a_file_waits_once_and_takes_the_answer`. `Work` hosts the model (`Work::meta_msg`), as for the
+  reviews; `App::meta_msg` asks the agent and writes the text. `meta_needs`, `ask_for_meta`,
+  `meta_tick` and `meta_done` go from App. `app_methods` 339.

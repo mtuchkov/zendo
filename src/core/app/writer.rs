@@ -3,7 +3,6 @@
 use super::{Float, Mode, Reader, Say};
 use crate::text::editor::Editor;
 use chrono::{DateTime, Local};
-use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -59,13 +58,11 @@ pub struct Writer {
     float: Option<Float>,
     /// `ctrl-shift-s`: the arrow in the note, until the answer ends or `esc`.
     say: Option<Say>,
-    /// Files to get a title or front matter from the agent, after write mode.
-    meta_queue: VecDeque<String>,
 }
 
 impl Default for Writer {
     fn default() -> Self {
-        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None, meta_queue: VecDeque::new() }
+        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None }
     }
 }
 
@@ -178,23 +175,6 @@ impl Writer {
 
     pub fn end_say(&mut self) {
         self.say = None;
-    }
-
-    /// The file waits for a title or front matter from the agent. False when it waits already.
-    pub fn ask_meta(&mut self, rel: String) -> bool {
-        let new = !self.meta_queue.contains(&rel);
-        if new {
-            self.meta_queue.push_back(rel);
-        }
-        new
-    }
-
-    pub fn meta_waits(&self, rel: &str) -> bool {
-        self.meta_queue.iter().any(|r| r == rel)
-    }
-
-    pub fn next_meta(&mut self) -> Option<String> {
-        self.meta_queue.pop_front()
     }
 }
 
