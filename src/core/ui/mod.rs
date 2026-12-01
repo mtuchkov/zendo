@@ -58,13 +58,13 @@ pub use write::{WritePlan, WriteRows, write_plan};
 pub use tree::*;
 use write::*;
 
-use crate::app::{ALL_KEY, App, Focus, Item, Mode};
+use crate::core::app::{ALL_KEY, App, Focus, Item, Mode};
 use crate::docs::delta;
 use crate::text::select::Region;
 use crate::text::code;
 use crate::text::markdown::{self, Mark};
 use crate::docs::notes::Note;
-use crate::ui::theme::{THEMES, Theme};
+use crate::core::ui::theme::{THEMES, Theme};
 use chrono::Local;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -79,8 +79,8 @@ const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
 
 /// Draw the screen of the model (VIEW-1, VIEW-3): the view reads the model, changes nothing,
 /// and builds the whole frame. The result names the elements of the frame for the mouse.
-pub fn draw(f: &mut Frame, app: &App, now: crate::app::At) -> Cache {
-    let mut fr = Cache::sized(f.area().height.saturating_sub(4) as usize, 70, crate::app::DEFAULT_WORDS, now);
+pub fn draw(f: &mut Frame, app: &App, now: crate::core::app::At) -> Cache {
+    let mut fr = Cache::sized(f.area().height.saturating_sub(4) as usize, 70, crate::core::app::DEFAULT_WORDS, now);
     draw_into(f, app, &mut fr);
     fr
 }
@@ -102,7 +102,7 @@ enum Pass {
 }
 
 fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
-    let t = *crate::app::info::theme(app);
+    let t = *crate::core::app::info::theme(app);
     // The geometry is the one that `update` corrected the model with (LAYOUT-2).
     let lay = layout(app);
     let area = lay.area;
@@ -130,13 +130,13 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
     match &rows.body {
         // The find panel covers the main area: the panes keep their places under it, and are not
         // drawn (LAYOUT-6).
-        _ if lay.layer(crate::app::overlays::Overlay::Find).is_some() => {}
+        _ if lay.layer(crate::core::app::overlays::Overlay::Find).is_some() => {}
         Body::Panes(panes) => {
             draw_panes(f, app, fr, &t, panes);
         }
     }
     // The theme picker is a side panel at the right of the note (SIDE-1).
-    if let Some(themes) = rows.themes.filter(|_| lay.layer(crate::app::overlays::Overlay::Find).is_none()) {
+    if let Some(themes) = rows.themes.filter(|_| lay.layer(crate::core::app::overlays::Overlay::Find).is_none()) {
         draw_themes(f, app, fr, &t, themes);
     }
     // After the panes: the top line shows the blinking sessions whose buttons are not on the screen.

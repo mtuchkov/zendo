@@ -4,7 +4,7 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 use zendo::runtime::Driver as App;
 use zendo::keys::{Keymap, Pane};
 
@@ -104,12 +104,12 @@ async fn undo_in_the_chat_input_and_a_field() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "hello world");
     ctrl(&mut a, 'z');
-    assert_eq!(zendo::app::info::composer(&a).input().text(), "hello ");
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "hello ");
     ctrl(&mut a, 'y');
-    assert_eq!(zendo::app::info::composer(&a).input().text(), "hello world");
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "hello world");
     a.focus_on(Focus::Note);
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
-    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find));
+    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find));
     typ(&mut a, "zen");
     ctrl(&mut a, 'z');
     assert_eq!(a.docs.files.find().query.text(), "");

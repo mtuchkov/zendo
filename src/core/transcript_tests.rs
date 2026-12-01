@@ -125,7 +125,7 @@ fn the_question_of_the_agent_takes_the_choices_of_the_user() {
     use crate::agent::Question;
     let q = |many| Question { field: "f".into(), text: "which".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many, other: None };
     let mut th = Threads::default();
-    th.entry("k").push(Item::Question(Box::new(crate::app::Ask::new(7, vec![q(true), q(false)]))), Instant::now());
+    th.entry("k").push(Item::Question(Box::new(crate::core::app::Ask::new(7, vec![q(true), q(false)]))), Instant::now());
     let choose = |th: &mut Threads, choice| update(th, Msg::Choose { key: "k".into(), choice });
     choose(&mut th, Choice::Up);
     choose(&mut th, Choice::Toggle);
@@ -135,7 +135,7 @@ fn the_question_of_the_agent_takes_the_choices_of_the_user() {
     let out = choose(&mut th, Choice::Answer("mine".into()));
     assert!(matches!(&out[..], [Out::Reply { request: 7, picks: Some(p) }] if p[0].values == ["b", "a"] && p[1].own == "mine"), "{out:?}");
     assert!(choose(&mut th, Choice::Cancel).is_empty(), "the question is done");
-    th.entry("k").push(Item::Question(Box::new(crate::app::Ask::new(8, vec![q(false)]))), Instant::now());
+    th.entry("k").push(Item::Question(Box::new(crate::core::app::Ask::new(8, vec![q(false)]))), Instant::now());
     assert!(matches!(&choose(&mut th, Choice::Cancel)[..], [Out::Reply { request: 8, picks: None }]));
 }
 

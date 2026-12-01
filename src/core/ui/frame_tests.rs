@@ -1,6 +1,6 @@
 //! The frame without an app (ADR 0008): what the view drew, as elements for the mouse.
 use super::*;
-use crate::app::Target;
+use crate::core::app::Target;
 use crate::text::select::Region;
 
 // MOUSE-3, MOUSE-4: the frame names each element that the view drew, with its place, the lower
@@ -27,13 +27,13 @@ fn a_frame_names_its_elements_for_the_mouse() {
 // the whole screen, the layer and what it draws after it are elements for the mouse.
 #[test]
 fn a_modal_layer_covers_the_elements_under_it() {
-    use crate::app::overlays::Overlay;
+    use crate::core::app::overlays::Overlay;
     let mut fr = Frame { pane_rects: vec![(Focus::Tree, Rect::new(0, 2, 30, 20))], screen: Rect::new(0, 0, 80, 24), ..Frame::default() };
     fr.tree_rows.push((Rect::new(0, 3, 30, 1), 1));
     fr.session_buttons.push((Rect::new(78, 2, 2, 1), 0));
     fr.cover();
     fr.layers.push((Overlay::Help, Rect::new(10, 2, 60, 20)));
-    let key = crate::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "help", key: crate::keys::Key::parse("f1").unwrap() };
+    let key = crate::core::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "help", key: crate::keys::Key::parse("f1").unwrap() };
     fr.key_targets.push((Rect::new(14, 5, 6, 1), key));
     let hits = fr.hits();
     let targets: Vec<&Target> = hits.iter().map(|(_, target)| target).collect();

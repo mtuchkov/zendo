@@ -1,7 +1,7 @@
 //! The elements of a frame for the mouse (MOUSE-3, MOUSE-4): what the view drew, as targets with
 //! their places. The runtime keeps them; the model holds no place of a frame (MOUSE-2).
 use super::frame::Frame;
-use crate::app::Target;
+use crate::core::app::Target;
 use ratatui::layout::Rect;
 
 impl Frame {
@@ -18,7 +18,7 @@ impl Frame {
         out.extend(self.chips());
         out.extend(self.questions());
         // The edge between two panes, and the column on each side of it (PANES-10).
-        let edge = |pair: &[(crate::app::Focus, Rect)]| (Rect { x: pair[1].1.x.saturating_sub(1), width: 3, ..pair[1].1 }, Target::Edge(pair[1].0));
+        let edge = |pair: &[(crate::core::app::Focus, Rect)]| (Rect { x: pair[1].1.x.saturating_sub(1), width: 3, ..pair[1].1 }, Target::Edge(pair[1].0));
         out.extend(self.pane_rects.windows(2).map(edge));
         // Each layer: its background on the whole screen, then its area (MOUSE-5, LAYOUT-5).
         out.extend(self.layers.iter().flat_map(|(overlay, area)| [(self.screen, Target::Backdrop(*overlay)), (*area, Target::Layer(*overlay))]));

@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
-use zendo::app::{CHAT_KEY, Item, Mode};
+use zendo::core::app::{CHAT_KEY, Item, Mode};
 use zendo::runtime::Driver as App;
 
 /// A font folder with the Regular style of the fonts `with`.
@@ -29,7 +29,7 @@ fn app_with(name: &str, with: &[&str], recipe: Option<&str>) -> (PathBuf, App) {
 /// The app of `app_with`, offline when `offline`.
 fn app_of(name: &str, with: &[&str], recipe: Option<&str>, offline: bool) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-18-a.md", "# A\n\n- one\n")]);
-    let mut a = App::new(zendo::app::Config { offline, ..common::config(&root) }).unwrap();
+    let mut a = App::new(zendo::core::app::Config { offline, ..common::config(&root) }).unwrap();
     a.arrange(|app| app.font_tip.dirs = fonts(&root, with));
     a.arrange(|app| app.font_tip.recipes = root.join("terminal-fonts.toml"));
     a.arrange(|app| app.font_tip.terminal = "test-term".into());

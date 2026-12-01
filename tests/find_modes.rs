@@ -7,7 +7,7 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
-use zendo::app::{FindMode, Focus, Mode};
+use zendo::core::app::{FindMode, Focus, Mode};
 use zendo::runtime::Driver as App;
 
 const FILES: [(&str, &str); 4] = [
@@ -83,7 +83,7 @@ async fn the_modes_stand_above_the_query() {
     let row = &rows[modes];
     assert!(row.find("tab").unwrap() < row.find("Notes").unwrap(), "{row}");
     assert!(row.find("Notes").unwrap() < row.find("Docs").unwrap() && row.find("Code").unwrap() < row.find("All").unwrap());
-    let t = zendo::app::info::theme(&a);
+    let t = zendo::core::app::info::theme(&a);
     let bg = |word: &str| buf[(row[..row.find(word).unwrap()].chars().count() as u16, modes as u16)].bg;
     assert_eq!(bg("Docs"), t.acc, "the active mode");
     assert_eq!((bg("Notes"), bg("Code"), bg("All")), (t.acc2, t.acc2, t.acc2));
@@ -98,7 +98,7 @@ async fn notes_mode_keeps_questions() {
     alt(&mut a, '/');
     typ(&mut a, "?what is find");
     key(&mut a, KeyCode::Enter);
-    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find), "Docs mode does not ask");
+    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find), "Docs mode does not ask");
     a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.docs.writer.mode(), Mode::Read, "Notes mode asks the agent");
@@ -119,7 +119,7 @@ async fn slash_opens_find_where_no_text_is_typed() {
         ("transcript", true, |a| {
             a.open_panel();
             a.focus_on(Focus::Claude);
-            a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Focus(true)));
+            a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Focus(true)));
         }),
         ("write", false, |a| key(a, KeyCode::Char('i'))),
         ("chat input", false, |a| {
@@ -128,7 +128,7 @@ async fn slash_opens_find_where_no_text_is_typed() {
         }),
         ("rename field", false, |a| {
             alt(a, 'b');
-            a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some("docs/find.md".into()), 'r'), works: false });
+            a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some("docs/find.md".into()), 'r'), works: false });
             assert!(a.docs.files.prompt().is_some(), "the rename field");
         }),
     ];
@@ -139,7 +139,7 @@ async fn slash_opens_find_where_no_text_is_typed() {
         setup(&mut a);
         draw(&mut a, 140, 40);
         key(&mut a, KeyCode::Char('/'));
-        assert_eq!(a.overlays.has(zendo::app::overlays::Overlay::Find), opens, "{name}");
+        assert_eq!(a.overlays.has(zendo::core::app::overlays::Overlay::Find), opens, "{name}");
         a.stop_all();
     }
     let _ = std::fs::remove_dir_all(&root);

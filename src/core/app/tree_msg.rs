@@ -67,7 +67,7 @@ pub enum Out {
     /// What a key did in the name filter.
     Filter(FilterKey),
     /// Ask the runtime for a scan: the command goes after those of the root.
-    Ask(crate::app::Cmd),
+    Ask(crate::core::app::Cmd),
 }
 
 impl Files {

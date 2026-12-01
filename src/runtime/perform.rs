@@ -2,7 +2,7 @@
 //! result as messages (COMMAND-2). A call can block; the caller chooses its thread (ASYNC-3).
 use std::path::{Path, PathBuf};
 
-use crate::app::{Cmd, FileOp, KeysNow, Msg, Own};
+use crate::core::app::{Cmd, FileOp, KeysNow, Msg, Own};
 use crate::docs::notes::{self, Note};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::state;
@@ -86,7 +86,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     Ok(match command {
         Cmd::LoadState { root } => {
             let (state, logs) = (crate::setup::state::State::load(&root), crate::setup::logs::Logs::load(&root));
-            vec![Msg::StateLoaded(crate::app::Saved { state: Box::new(state), logs: Box::new(logs) })]
+            vec![Msg::StateLoaded(crate::core::app::Saved { state: Box::new(state), logs: Box::new(logs) })]
         }
         Cmd::LoadNotes { ticket, dir, extra } => {
             let (notes, gone) = load_notes(&dir, &extra);
@@ -136,9 +136,9 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             Vec::new()
         }
         Cmd::ReadClipboard { into } => {
-            let image = (into == crate::app::PasteInto::Chat).then(crate::text::select::paste_image).flatten();
+            let image = (into == crate::core::app::PasteInto::Chat).then(crate::text::select::paste_image).flatten();
             let text = image.is_none().then(crate::text::select::paste).flatten();
-            let files = text.as_deref().filter(|_| into == crate::app::PasteInto::Chat).and_then(crate::text::select::dropped_files);
+            let files = text.as_deref().filter(|_| into == crate::core::app::PasteInto::Chat).and_then(crate::text::select::dropped_files);
             vec![Msg::Clipboard { into, image, text, files }]
         }
         Cmd::DroppedFiles { text } => {
@@ -207,8 +207,8 @@ fn load_notes(dir: &Path, extra: &[PathBuf]) -> (Vec<Note>, Vec<PathBuf>) {
 
 /// Do what the model asks of the journal of the message board, in its order, and read the
 /// journal from the place `at` that the model read to (ADR 0021).
-fn board(dir: &std::path::Path, at: (u64, u64), asks: Vec<crate::app::BoardAsk>) -> crate::app::BoardNews {
-    use crate::app::BoardAsk;
+fn board(dir: &std::path::Path, at: (u64, u64), asks: Vec<crate::core::app::BoardAsk>) -> crate::core::app::BoardNews {
+    use crate::core::app::BoardAsk;
     use crate::board::{How, Journal};
     let journal = Journal::at(dir);
     let mut won = Vec::new();
@@ -228,7 +228,7 @@ fn board(dir: &std::path::Path, at: (u64, u64), asks: Vec<crate::app::BoardAsk>)
     let (file, len) = journal.stamp();
     let reset = file != at.1 || len < at.0;
     let (lines, offset) = journal.read_from(if reset { 0 } else { at.0 });
-    crate::app::BoardNews { file, offset, reset, lines, won }
+    crate::core::app::BoardNews { file, offset, reset, lines, won }
 }
 
 /// The fonts on the machine, and the recipe of the terminal (FONT-34).

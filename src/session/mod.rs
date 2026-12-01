@@ -21,7 +21,7 @@ pub use messages::{Message, plain};
 pub use pty::Cli;
 pub use shells::{TERMINALS, shell};
 
-use crate::app::SESSIONS;
+use crate::core::app::SESSIONS;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};

@@ -4,7 +4,7 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};
-use zendo::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
 
@@ -22,8 +22,8 @@ async fn writing_saves_after_a_pause() {
     let root = repo("flow-autosave", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
-    a.reader(zendo::core::reader::Msg::Place { row: at, col: 0 });
+    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     typ(&mut a, "New ");
@@ -45,8 +45,8 @@ async fn the_save_keeps_the_empty_lines_at_the_end() {
     // The first look at the disk: the next look sees what changed since.
     a.look();
     draw(&mut a, 120, 30);
-    let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
-    a.reader(zendo::core::reader::Msg::Place { row: at, col: 0 });
+    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     a.editor(zendo::core::editor::Msg::Cursor { row: usize::MAX, col: usize::MAX });
@@ -71,22 +71,22 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
     for write in [false, true] {
         let mut a = app(&root);
         draw(&mut a, 120, 30);
-        let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
-        a.reader(zendo::core::reader::Msg::Place { row: at, col: 0 });
+        let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
+        a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
         if write {
             key(&mut a, KeyCode::Char('i'));
             draw(&mut a, 120, 30);
         }
         let mode = a.docs.writer.mode();
         alt(&mut a, 'a');
-        assert!(zendo::app::info::composer(&a).chips().last().is_some_and(|c| c.label.contains("The first")), "alt-a, write {write}");
-        a.composer(zendo::app::ComposerMsg::ClearChips);
-        a.composer(zendo::app::ComposerMsg::TakeText);
+        assert!(zendo::core::app::info::composer(&a).chips().last().is_some_and(|c| c.label.contains("The first")), "alt-a, write {write}");
+        a.composer(zendo::core::app::ComposerMsg::ClearChips);
+        a.composer(zendo::core::app::ComposerMsg::TakeText);
         a.focus_on(Focus::Note);
         alt(&mut a, 's');
-        assert!(a.docs.writer.say().is_some() && zendo::app::info::composer(&a).input().text().starts_with("⟦write here :"), "alt-s, write {write}");
+        assert!(a.docs.writer.say().is_some() && zendo::core::app::info::composer(&a).input().text().starts_with("⟦write here :"), "alt-s, write {write}");
         a.editor(zendo::core::editor::Msg::EndSay);
-        a.composer(zendo::app::ComposerMsg::TakeText);
+        a.composer(zendo::core::app::ComposerMsg::TakeText);
         a.focus_on(Focus::Note);
         let tree = a.state.tree;
         alt(&mut a, 'b');
@@ -105,8 +105,8 @@ async fn the_cursor_row_keeps_its_words() {
     let root = repo("flow-cursor-row", &[(rel, long)]);
     let mut a = app(&root);
     let read = draw(&mut a, 100, 30);
-    let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.contains("architecture")).unwrap();
-    a.reader(zendo::core::reader::Msg::Place { row: at, col: 0 });
+    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.contains("architecture")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     let write = draw(&mut a, 100, 30);
     let body = |s: &Vec<String>| s[..s.len() - 2].iter().map(|l| l.trim_end().to_string()).collect::<Vec<_>>();
@@ -132,8 +132,8 @@ async fn select_up_starts_where_the_cursor_was() {
     let root = repo("flow-select-up", &[(NOTE, "# Idea\n\nThe first long line of it.\n\nThe second long line of it.\n")]);
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The second")).unwrap();
-    a.reader(zendo::core::reader::Msg::Place { row: at, col: 0 });
+    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The second")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     (0..10).for_each(|_| key(&mut a, KeyCode::Right));
@@ -151,8 +151,8 @@ async fn the_cursor_keeps_its_column_through_a_short_row() {
     let root = repo("flow-column", &[(NOTE, "# Idea\n\nThe first long line of it.\n\nx\n\nThe third long line of it.\n")]);
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
-    a.reader(zendo::core::reader::Msg::Place { row: at, col: 0 });
+    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     (0..10).for_each(|_| key(&mut a, KeyCode::Right));

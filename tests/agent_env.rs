@@ -7,7 +7,7 @@ use common::*;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::agent::api::Api;
-use zendo::app::{Config, Focus, session_key};
+use zendo::core::app::{Config, Focus, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::Command;
 use zendo::setup::config::{self, AgentEnv, UserConfig};
@@ -49,11 +49,11 @@ fn wait_for(secs: u64, mut done: impl FnMut() -> bool) {
 /// The app of the worktree `wt`, with the agent environment `env`, as `main` makes it: the test
 /// runtime does each command of the core at once.
 fn app_in(wt: &Path, env: AgentEnv) -> App {
-    app_with(wt, env, zendo::app::Programs::default())
+    app_with(wt, env, zendo::core::app::Programs::default())
 }
 
 /// The app of `app_in`, with the programs of the terminals of the test.
-fn app_with(wt: &Path, env: AgentEnv, programs: zendo::app::Programs) -> App {
+fn app_with(wt: &Path, env: AgentEnv, programs: zendo::core::app::Programs) -> App {
     let cfg = Config { root: wt.to_path_buf(), notes_dir: wt.join("docs/notes"), agent: env!("CARGO_BIN_EXE_zendo-mock-agent").into(), agent_env: env, offline: false, notes_repo: None, notes_off: None, user_config: wt.join("zendo-config.toml"), programs };
     App::new(cfg).unwrap()
 }
@@ -86,7 +86,7 @@ async fn agent_env_reaches_every_agent() {
     // A Claude Code session in a terminal of zendo, in the worktree.
     let script = "printf 'probe=%s:%s:%s\\n' \"$CLAUDE_CONFIG_DIR\" \"$FROM_ENVRC\" \"$HOME\"; sleep 5".to_string();
     let handoff = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false });
-    let mut a = app_with(&wt, env.clone(), zendo::app::Programs { handoff, ..Default::default() });
+    let mut a = app_with(&wt, env.clone(), zendo::core::app::Programs { handoff, ..Default::default() });
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.switch_session(0);
     a.focus_on(Focus::Claude);
@@ -155,7 +155,7 @@ async fn a_terminal_shell_gets_the_agent_env() {
     let root = repo("agent-env-shell", &[("docs/notes/a.md", "# A\n")]);
     let vars = [("FROM_ENVRC", "1"), ("ZDOTDIR", "/zendo-no-such"), ("BASH_ENV", "/zendo-no-such"), ("NODE_OPTIONS", "--trace --use-system-ca")];
     let env = AgentEnv { vars: vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), node_before_ca: Some(Some("--trace".into())), ..Default::default() };
-    let mut a = app_with(&root, env, zendo::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() });
+    let mut a = app_with(&root, env, zendo::core::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() });
     a.open_shell(0, &root);
     let n = zendo::session::shell(0);
     a.term_write(n, b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r");
@@ -177,7 +177,7 @@ fn the_profile_shows_at_the_top() {
     let root = repo("agent-env-top", &[("docs/notes/a.md", "# A\n")]);
     let mut a = app_in(&root, AgentEnv { profile: Some("work".into()), ..Default::default() });
     let buf = rekey::frame(&mut a);
-    let (blue, ink) = (zendo::app::info::theme(&a).ext.doc, zendo::app::info::theme(&a).bg);
+    let (blue, ink) = (zendo::core::app::info::theme(&a).ext.doc, zendo::core::app::info::theme(&a).bg);
     let (x, _) = rekey::find(&buf, " work ", Some(0)).expect("the profile in the top line");
     let path = rekey::find(&buf, "docs/notes", Some(0)).expect("the path in the top line").0;
     assert!(x == 2 && x < path, "the badge is first: {x}, the path at {path}");
@@ -257,9 +257,9 @@ fn the_messages_of_the_start_show_one_after_another() {
     let ends = |a: &mut App| {
         // The tick of the root comes when the time of the flash is over.
         let over = a.status.flash().as_ref().unwrap().1 + Duration::from_secs(5);
-        a.send_at(zendo::app::Msg::Tick, zendo::runtime::clock::at(over));
+        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(over));
     };
-    a.step(|app, _| zendo::app::info::flash_each(app, ["[keys] 1 problem(s)".to_string(), ".envrc: zendo skipped line 5".to_string()]));
+    a.step(|app, _| zendo::core::app::info::flash_each(app, ["[keys] 1 problem(s)".to_string(), ".envrc: zendo skipped line 5".to_string()]));
     assert_eq!(a.status.flash().as_ref().map(|f| f.0.as_str()), Some("[keys] 1 problem(s)"));
     ends(&mut a);
     assert_eq!(a.status.flash().as_ref().map(|f| f.0.as_str()), Some(".envrc: zendo skipped line 5"));

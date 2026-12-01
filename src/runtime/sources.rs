@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::app::{BoardWatch, Msg, Sub};
+use crate::core::app::{BoardWatch, Msg, Sub};
 use crate::docs::disk::{self, Look, Seen};
 use crate::docs::tree::{Scan, Scanned};
 

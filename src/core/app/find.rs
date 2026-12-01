@@ -93,24 +93,24 @@ pub fn open_find(app: &mut App, cmds: &mut Commands) {
     }
     track_recent(app, cmds);
     // The recent files can be gone: the look tells, and the list follows its answer.
-    crate::app::files::look_now(app, cmds);
-    let seed = crate::app::selection::find_seed(app);
+    crate::core::app::files::look_now(app, cmds);
+    let seed = crate::core::app::selection::find_seed(app);
     if app.docs.writer.mode() == Mode::Write {
-        crate::app::files::save(app, cmds);
+        crate::core::app::files::save(app, cmds);
     }
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Leave));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Leave));
     let view = app.agent.cli.view();
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
-    let roots: Vec<PathBuf> = std::iter::once(app.cfg.root.clone()).chain(crate::app::info::repo_notes_outside(app)).collect();
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(None)));
+    let roots: Vec<PathBuf> = std::iter::once(app.cfg.root.clone()).chain(crate::core::app::info::repo_notes_outside(app)).collect();
     let patterns = id_patterns(app);
     app.overlays.open(Overlay::Find);
     app.find_back = Some((app.focus, view));
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Open { seed, patterns, roots }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Open { seed, patterns, roots }));
 }
 
 /// `esc`: the screen as it was under the panel (FIND-12).
 pub(crate) fn close_find(app: &mut App, cmds: &mut Commands) {
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Close));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Close));
 }
 
 /// A key in the find panel: the keys of `[list]`, then the field; `esc` is fixed (PANES-48).
@@ -123,15 +123,15 @@ pub(crate) fn key_find(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         (_, Some(crate::keys::ListAct::NextMode)) => FindMsg::Mode { back: false },
         (_, Some(crate::keys::ListAct::PrevMode)) => FindMsg::Mode { back: true },
         (_, Some(crate::keys::ListAct::Regex)) => FindMsg::Regex,
-        _ if crate::app::field_keys::field_key(app, cmds, &k, crate::core::docs::FieldAt::Find) == Some(true) => FindMsg::Run,
+        _ if crate::core::app::field_keys::field_key(app, cmds, &k, crate::core::docs::FieldAt::Find) == Some(true) => FindMsg::Run,
         _ => return,
     };
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(msg));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(msg));
 }
 
 /// `[.*]` or `alt-r`: the regular expression on or off (FIND-44).
 pub fn toggle_find_regex(app: &mut App, cmds: &mut Commands) {
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Regex));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Regex));
 }
 
 /// After a key or a tick: the file in the note pane is the most recent file, unless the float,
@@ -139,17 +139,17 @@ pub fn toggle_find_regex(app: &mut App, cmds: &mut Commands) {
 pub(crate) fn track_recent(app: &mut App, cmds: &mut Commands) {
     let shows = !app.picker.open() && app.docs.writer.float().is_none() && app.focus != Focus::Tree && app.agent.cli.view().is_none();
     let Some(path) = app.docs.files.current().cloned().filter(|_| shows) else { return };
-    crate::app::version::track_session_doc(app, cmds, &path);
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Seen(path)));
+    crate::core::app::version::track_session_doc(app, cmds, &path);
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Seen(path)));
 }
 
 /// The file is the most recent one, and the state keeps it (FIND-4).
 pub(crate) fn add_recent(app: &mut App, cmds: &mut Commands, path: &Path) {
-    let rel = crate::app::info::rel(app, path);
+    let rel = crate::core::app::info::rel(app, path);
     app.state.recent.retain(|o| o.path != rel);
     app.state.recent.insert(0, crate::setup::state::Opened { path: rel, at: app.now.local });
     app.state.recent.truncate(RECENT);
-    crate::app::cmd::save_state(app, cmds);
+    crate::core::app::cmd::save_state(app, cmds);
 }
 
 /// A rename or a move in zendo keeps the place of the file in the recent files (FIND-8).
@@ -157,7 +157,7 @@ pub(crate) fn rename_recent(app: &mut App, cmds: &mut Commands, old: &str, new: 
     for o in app.state.recent.iter_mut().filter(|o| o.path == old) {
         o.path = new.to_string();
     }
-    crate::app::cmd::save_state(app, cmds);
+    crate::core::app::cmd::save_state(app, cmds);
 }
 
 /// What the find panel tells the root: commands for the worker, the list and the preview, the
@@ -165,13 +165,13 @@ pub(crate) fn rename_recent(app: &mut App, cmds: &mut Commands, old: &str, new: 
 pub(crate) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
     match out {
         FindOut::Cmd(cmd) => cmds.push(Cmd::Find(cmd)),
-        FindOut::List => crate::app::find::find_list::make_find_list(app, cmds),
+        FindOut::List => crate::core::app::find::find_list::make_find_list(app, cmds),
         FindOut::Preview { ticket, path } => cmds.push(Cmd::FindPreview { ticket, path }),
         FindOut::Titles(paths) => cmds.push(Cmd::FindMeta { paths }),
         FindOut::Back => {
             let (focus, view) = app.find_back.take().unwrap_or((app.focus, None));
             app.focus = focus;
-            crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(view)));
+            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(view)));
             app.overlays.close(Overlay::Find);
         }
         FindOut::Recent(path) => add_recent(app, cmds, &path),
@@ -194,20 +194,20 @@ fn find_enter(app: &mut App, cmds: &mut Commands) {
             return;
         }
         close_find(app, cmds);
-        crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
-        crate::app::modes::picker_msg(app, cmds, crate::core::picker::Msg::Close);
-        crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Pin(ALL_KEY.to_string())));
-        crate::app::chat::open_panel(app, cmds);
-        return crate::app::chat::ask(app, cmds, q, ALL_KEY.into());
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
+        crate::core::app::modes::picker_msg(app, cmds, crate::core::picker::Msg::Close);
+        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Pin(ALL_KEY.to_string())));
+        crate::core::app::chat::open_panel(app, cmds);
+        return crate::core::app::chat::ask(app, cmds, q, ALL_KEY.into());
     }
     let Some(item) = app.docs.files.find.items.get(app.docs.files.find.sel).cloned() else { return };
     close_find(app, cmds);
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
-    crate::app::files::open_file(app, cmds, item.path);
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(None)));
+    crate::core::app::files::open_file(app, cmds, item.path);
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     app.focus = Focus::Note;
     if let Some(line) = item.snippets.first().map(|s| s.line) {
-        crate::app::files::when_open(app, cmds, Place::Line(line));
+        crate::core::app::files::when_open(app, cmds, Place::Line(line));
     }
     track_recent(app, cmds);
 }

@@ -6,8 +6,8 @@ use super::*;
 #[test]
 fn a_question_that_goes_counts_as_asked() {
     use crate::core::{names, titles};
-    let mut app = crate::app::new::tests::app();
-    let mut cmds = crate::app::Commands::default();
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
     assert!(names_said(&mut app, &mut cmds, names::Out::Ask { n: 0, id: "s".into() }));
     assert!(!names_said(&mut app, &mut cmds, names::Out::Named { id: "s".into(), name: "parser".into() }));
     assert_eq!(app.state.names.get("s").map(String::as_str), Some("parser"));
@@ -20,8 +20,8 @@ fn a_question_that_goes_counts_as_asked() {
 #[test]
 fn a_job_that_starts_counts_as_asked() {
     use crate::core::{meta, reviews};
-    let mut app = crate::app::new::tests::app();
-    let mut cmds = crate::app::Commands::default();
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
     assert!(!reviews_said(&mut app, &mut cmds, reviews::Out::Flash("x".into())));
     assert!(meta_said(&mut app, &mut cmds, meta::Out::Ask("a.md".into())), "the file took its question");
     assert!(!meta_said(&mut app, &mut cmds, meta::Out::Flash("x".into())));
@@ -33,9 +33,9 @@ fn a_job_that_starts_counts_as_asked() {
 fn a_review_that_waits_starts_on_the_tick() {
     use crate::core::agent::Msg as Group;
     use crate::core::{jobs, reviews};
-    let mut app = crate::app::new::tests::app();
-    let mut cmds = crate::app::Commands::default();
-    crate::app::events::agent_msg(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Ask("a.md".into()))));
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    crate::core::app::events::agent_msg(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Ask("a.md".into()))));
     assert!(crate::core::app::agent_step(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))));
     assert!(!crate::core::app::agent_step(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))), "none waits");
 }
@@ -46,9 +46,9 @@ fn a_review_that_waits_starts_on_the_tick() {
 fn a_file_that_waits_for_its_metadata_takes_the_tick() {
     use crate::core::agent::Msg as Group;
     use crate::core::{jobs, meta};
-    let mut app = crate::app::new::tests::app();
-    let mut cmds = crate::app::Commands::default();
-    crate::app::events::agent_msg(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Meta(meta::Msg::Ask("a.md".into()))));
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    crate::core::app::events::agent_msg(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Meta(meta::Msg::Ask("a.md".into()))));
     assert!(crate::core::app::agent_step(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))));
     assert!(!crate::core::app::agent_step(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))), "none waits");
 }
@@ -58,19 +58,19 @@ fn a_file_that_waits_for_its_metadata_takes_the_tick() {
 // a write that fails leaves the text marked as not saved.
 #[test]
 fn the_root_does_what_the_docs_group_tells() {
-    use crate::app::{Cmd, Focus};
-    let mut app = crate::app::new::tests::app();
-    let mut cmds = crate::app::Commands::default();
-    crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::Toggle));
+    use crate::core::app::{Cmd, Focus};
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Toggle));
     assert_eq!(app.focus, Focus::Delta);
-    crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::AskHead("a.md".into())));
-    assert!(crate::app::step::finish(&mut app, std::mem::take(&mut cmds)).iter().any(|c| matches!(c, Cmd::Read { .. })), "the text in git HEAD is asked");
-    crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::KeepLog { rel: "a.md".into(), at: chrono::Local::now() });
-    assert!(crate::app::step::finish(&mut app, std::mem::take(&mut cmds)).iter().any(|c| matches!(c, Cmd::Write { file: crate::app::Own::Logs, .. })), "the history is written");
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::AskHead("a.md".into())));
+    assert!(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)).iter().any(|c| matches!(c, Cmd::Read { .. })), "the text in git HEAD is asked");
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::KeepLog { rel: "a.md".into(), at: chrono::Local::now() });
+    assert!(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)).iter().any(|c| matches!(c, Cmd::Write { file: crate::core::app::Own::Logs, .. })), "the history is written");
     let path = std::path::PathBuf::from("/r/a.md");
-    crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: "x".into(), path: path.clone() }));
-    crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(crate::app::Mode::Write)));
-    crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: path.clone(), at: chrono::Local::now() }));
-    crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: "x".into(), path: path.clone() }));
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(crate::core::app::Mode::Write)));
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: path.clone(), at: chrono::Local::now() }));
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
     assert!(app.docs.writer.editor().dirty, "the text is not saved");
 }

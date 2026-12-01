@@ -2,7 +2,7 @@
 use super::*;
 
 /// The commands for the runtime among the outs of the link.
-fn asks(outs: Vec<Out>) -> Vec<crate::app::Cmd> {
+fn asks(outs: Vec<Out>) -> Vec<crate::core::app::Cmd> {
     outs.into_iter().filter_map(|o| if let Out::Cmd(c) = o { Some(c) } else { None }).collect()
 }
 
@@ -10,7 +10,7 @@ fn asks(outs: Vec<Out>) -> Vec<crate::app::Cmd> {
 // each later command are commands for the runtime, in their order.
 #[test]
 fn a_link_without_an_agent_sends_nothing() {
-    use crate::app::Cmd as Ask;
+    use crate::core::app::Cmd as Ask;
     let mut l = AgentLink::with_name_model(Some("light".into()), false);
     assert!(!l.running() && !l.ready());
     assert!(asks(l.update(Msg::Send(Cmd::Cancel { key: "k".into() }))).is_empty());
@@ -47,7 +47,7 @@ fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
 // to it is open until its answer comes.
 #[test]
 fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
-    use crate::app::Cmd as Ask;
+    use crate::core::app::Cmd as Ask;
     let api = Api { path: "claude".into(), model: "haiku".into(), effort: None, env: Default::default() };
     let mut l = AgentLink::default();
     let none = asks(l.update(Msg::AskApi { question: Question::Keys(1), prompt: "no api yet".into(), image: None }));

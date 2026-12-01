@@ -14,7 +14,7 @@ pub fn app_with(name: &str) -> (PathBuf, App) {
     let config = root.join("config.toml");
     std::fs::write(&config, format!("music = false\ntips = false\nkeymap = \"{}\"\n", keymap.display())).unwrap();
     // The start reads the config, as zendo does: the keymap, the music answered, no tips.
-    let a = App::new(zendo::app::Config { user_config: config, ..super::config(&root) }).unwrap();
+    let a = App::new(zendo::core::app::Config { user_config: config, ..super::config(&root) }).unwrap();
     (root, a)
 }
 

@@ -23,16 +23,16 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     fr.input_width = in_w;
     let (head, body, bg, doc, input, picks) = (rows.head, rows.body, rows.bg, rows.doc, rows.input, rows.picks);
     (fr.input_rect, fr.doc_line) = (Some(input), draw_doc_line(f, app, t, doc));
-    if let Some(p) = crate::app::info::composer(app).at() {
+    if let Some(p) = crate::core::app::info::composer(app).at() {
         draw_at(f, t, picks, p);
-    } else if crate::app::info::composer(app).slash().open {
-        draw_slash(f, t, picks, crate::app::info::composer(app).slash());
+    } else if crate::core::app::info::composer(app).slash().open {
+        draw_slash(f, t, picks, crate::core::app::info::composer(app).slash());
     }
 
     let dim = Style::new().fg(t.dim);
     // The line of the open document says what the question is about; only all notes show here (CLAUDE-58).
-    let scope = if crate::app::info::scope(app) == ALL_KEY { "ALL NOTES" } else { "" };
-    let agent = crate::app::info::profile(app).map_or("AGENT".to_string(), |p| p.name.to_uppercase());
+    let scope = if crate::core::app::info::scope(app) == ALL_KEY { "ALL NOTES" } else { "" };
+    let agent = crate::core::app::info::profile(app).map_or("AGENT".to_string(), |p| p.name.to_uppercase());
     let left = agent.as_str();
     let pad = w.saturating_sub(left.len() + scope.len());
     f.render_widget(Paragraph::new(Line::from(vec![Span::styled(left, dim.add_modifier(Modifier::BOLD)), Span::raw(" ".repeat(pad)), Span::styled(scope, dim)])), head);
@@ -62,13 +62,13 @@ fn draw_new_rows(f: &mut Frame, t: &Theme, body: Rect, new: usize) {
 
 /// The input box: the text with its chips, or a hint while it is empty.
 fn draw_input(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, input: Rect, (in_h, in_w): (u16, usize)) {
-    let key = crate::app::info::key(app);
+    let key = crate::core::app::info::key(app);
     f.render_widget(Block::new().style(Style::new().bg(t.bg)), input);
     let box_in = Rect { x: input.x + 1, y: input.y + 1, width: input.width.saturating_sub(2), height: in_h };
     let focused = app.focus == Focus::Claude && !app.agent.view.transcript().on();
     let mark = Span::styled("› ", Style::new().fg(if focused { t.acc } else { t.dim }));
     let text_area = Rect { x: box_in.x + 2, width: box_in.width.saturating_sub(2), ..box_in };
-    if crate::app::info::composer(app).input().is_empty() {
+    if crate::core::app::info::composer(app).input().is_empty() {
         let hint = input_hint(app, &key);
         let room = text_area.width as usize;
         let hint = if hint.width() <= room { hint } else { hint.chars().take(room.saturating_sub(1)).collect::<String>() + "…" };
@@ -78,23 +78,23 @@ fn draw_input(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, input: Rect, 
         }
         return;
     }
-    let segs = crate::app::info::composer(app).input().segments(in_w);
-    let (vrow, vx) = crate::app::info::composer(app).input().cursor_visual(&segs, in_w);
+    let segs = crate::core::app::info::composer(app).input().segments(in_w);
+    let (vrow, vx) = crate::core::app::info::composer(app).input().cursor_visual(&segs, in_w);
     let top = vrow.saturating_sub(in_h as usize - 1);
     let chip = chip_styles(t);
-    let hot = crate::app::info::composer(app).chip_in_focus();
-    let gone = crate::app::info::composer(app).gone(app.docs.files.absent());
+    let hot = crate::core::app::info::composer(app).chip_in_focus();
+    let gone = crate::core::app::info::composer(app).gone(app.docs.files.absent());
     let lines: Vec<Line> = segs
         .iter()
         .skip(top)
         .take(in_h as usize)
         .map(|sg| {
-            let text: String = crate::app::info::composer(app).input().lines[sg.line].chars().skip(sg.start).take(sg.end - sg.start).collect();
+            let text: String = crate::core::app::info::composer(app).input().lines[sg.line].chars().skip(sg.start).take(sg.end - sg.start).collect();
             let hot = hot.filter(|(row, ..)| *row == sg.line).map(|(_, a, b)| (a, b, Style::new().fg(t.bg).bg(t.acc).add_modifier(Modifier::BOLD)));
             Line::from(chip_spans_at(&text, sg.start, Style::new().fg(t.fg), chip, hot, &gone))
         })
         .collect();
-    let rows: Vec<(&str, usize, usize)> = segs.iter().skip(top).take(in_h as usize).map(|sg| (crate::app::info::composer(app).input().lines[sg.line].as_str(), sg.start, sg.end)).collect();
+    let rows: Vec<(&str, usize, usize)> = segs.iter().skip(top).take(in_h as usize).map(|sg| (crate::core::app::info::composer(app).input().lines[sg.line].as_str(), sg.start, sg.end)).collect();
     fr.chip_rects = chip_rects(text_area, &rows);
     f.render_widget(Paragraph::new(Line::from(mark)), Rect { height: 1, width: 2, ..box_in });
     f.render_widget(Paragraph::new(lines), text_area);
@@ -105,19 +105,19 @@ fn draw_input(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, input: Rect, 
 
 fn input_hint(app: &App, key: &str) -> String {
     let busy = app.agent.threads.get(key).is_some_and(|th| th.busy.is_some());
-    if app.agent.cli.running(app.state.session.min(crate::app::SESSIONS - 1)) {
+    if app.agent.cli.running(app.state.session.min(crate::core::app::SESSIONS - 1)) {
         "goes to Claude Code, which queues it while it works".to_string()
     } else if busy {
         let send = app.keys.key(crate::keys::Pane::Chat, "send").map(|k| format!("{k} queues the next question"));
         let stop = app.keys.key(crate::keys::Pane::Chat, "back").map(|k| format!("{k} stops"));
         send.into_iter().chain(stop).collect::<Vec<_>>().join(" · ")
-    } else if crate::app::info::composer(app).has_context() {
-        let about = if crate::app::info::composer(app).about().is_empty() { "it" } else { crate::app::info::composer(app).about() };
+    } else if crate::core::app::info::composer(app).has_context() {
+        let about = if crate::core::app::info::composer(app).about().is_empty() { "it" } else { crate::core::app::info::composer(app).about() };
         format!("ask about {about}{}", app.keys.key(crate::keys::Pane::Chat, "send").map(|k| format!(", or press {k}")).unwrap_or_default())
-    } else if crate::app::info::scope(app) == ALL_KEY {
+    } else if crate::core::app::info::scope(app) == ALL_KEY {
         "ask about all notes".to_string()
     } else {
-        format!("ask about this {}", crate::app::info::file_word(app))
+        format!("ask about this {}", crate::core::app::info::file_word(app))
     }
 }
 
@@ -127,13 +127,13 @@ pub(crate) fn short_agent(cmd: &str) -> String {
 }
 
 /// The file suggestions of `@`: 4 at a time, a page that follows the selection.
-fn draw_at(f: &mut Frame, t: &Theme, area: Rect, p: &crate::app::AtPick) {
+fn draw_at(f: &mut Frame, t: &Theme, area: Rect, p: &crate::core::app::AtPick) {
     let dim = Style::new().fg(t.dim);
     if p.hits.is_empty() {
         f.render_widget(Paragraph::new(Line::styled(format!("  no {} matches @{}", if p.templates { "template" } else { "file" }, p.query), dim)), area);
         return;
     }
-    let rows = crate::app::AT_ROWS;
+    let rows = crate::core::app::AT_ROWS;
     let start = p.sel / rows * rows;
     let w = area.width as usize;
     let lines: Vec<Line> = p
@@ -155,13 +155,13 @@ fn draw_at(f: &mut Frame, t: &Theme, area: Rect, p: &crate::app::AtPick) {
 }
 
 /// The slash commands of the agent that match: 4 at a time, a page that follows the selection.
-fn draw_slash(f: &mut Frame, t: &Theme, area: Rect, s: &crate::app::Slash) {
+fn draw_slash(f: &mut Frame, t: &Theme, area: Rect, s: &crate::core::app::Slash) {
     let dim = Style::new().fg(t.dim);
     if s.hits.is_empty() {
         f.render_widget(Paragraph::new(Line::styled("  no command of the agent matches", dim)), area);
         return;
     }
-    let rows = crate::app::AT_ROWS;
+    let rows = crate::core::app::AT_ROWS;
     let start = s.sel / rows * rows;
     let w = area.width as usize;
     let lines: Vec<Line> = s
@@ -190,8 +190,8 @@ const SHORTEST_NAME: usize = 3;
 /// and the mark of the state; the names as long as the row lets them be, not shorter than
 /// `SHORTEST_NAME`. None: the row does not fit (NAMES-6, NAMES-8).
 pub(super) fn agent_row(app: &App, room: usize) -> Option<Vec<String>> {
-    use crate::app::SESSIONS;
-    let names: Vec<String> = (0..SESSIONS).map(|n| crate::agent::work::names::session_name(app, n).unwrap_or_default()).collect();
+    use crate::core::app::SESSIONS;
+    let names: Vec<String> = (0..SESSIONS).map(|n| crate::core::work::names::session_name(app, n).unwrap_or_default()).collect();
     let labels = |k: usize| -> Vec<String> { (0..SESSIONS).map(|n| format!(" {} ", agent_label(app, n, &names[n].chars().take(k).collect::<String>()))).collect() };
     let longest = names.iter().map(|s| s.chars().count()).max().unwrap_or(0);
     let lengths: Vec<usize> = if longest == 0 { vec![0] } else { (SHORTEST_NAME.min(longest)..=longest).rev().collect() };
@@ -206,7 +206,7 @@ fn shown_session(app: &App) -> usize {
 
 /// The style of the button of agent session `n`: session 0 always in the third accent; of the
 /// others, the one that the chat shows in the accent color, the rest in the second accent.
-fn agent_style(app: &App, t: &Theme, n: usize, now: crate::app::At) -> Style {
+fn agent_style(app: &App, t: &Theme, n: usize, now: crate::core::app::At) -> Style {
     let bg = pulse_bg(app, t, n, if n != 0 && n == shown_session(app) { t.acc } else { agent_bg(t, n) }, now);
     Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD)
 }
@@ -229,7 +229,7 @@ fn draw_agent_row(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, labels: V
 /// the chat.
 fn draw_agent_column(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) -> u16 {
     let w = area.width as usize;
-    for (y, n) in (0..crate::app::SESSIONS).map(|n| (area.y + 2 + 2 * n as u16, n)).filter(|(y, _)| *y < area.bottom()) {
+    for (y, n) in (0..crate::core::app::SESSIONS).map(|n| (area.y + 2 + 2 * n as u16, n)).filter(|(y, _)| *y < area.bottom()) {
         let r = Rect { y, height: 1, ..area };
         let label = button_label(app, n);
         f.render_widget(Paragraph::new(Line::styled(format!("{label:^w$}"), agent_style(app, t, n, fr.now()))), r);
@@ -243,7 +243,7 @@ fn draw_agent_column(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: 
 /// edge (TERM-14, TERM-15).
 fn draw_terminals(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect, under_agents: bool) {
     let w = area.width as usize;
-    let rule = area.y + 2 + 2 * crate::app::SESSIONS as u16;
+    let rule = area.y + 2 + 2 * crate::core::app::SESSIONS as u16;
     if under_agents && rule < area.bottom() {
         f.render_widget(Paragraph::new("─".repeat(w)).style(Style::new().fg(t.dim)), Rect { y: rule, height: 1, ..area });
     }

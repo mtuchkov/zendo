@@ -1,7 +1,7 @@
 //! A question of the agent in the chat: its text, its choices with the cursor, and the hint; after
 //! the answer, what the user picked (docs/zendo/activity.md: ACT-4).
 use super::*;
-use crate::app::Ask;
+use crate::core::app::Ask;
 
 /// The answer to question `i` as a line says it.
 fn answer(a: &Ask, i: usize) -> String {

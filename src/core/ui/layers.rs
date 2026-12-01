@@ -2,7 +2,7 @@
 //! of the stack (LAYOUT-5). A layer changes no geometry under it (LAYOUT-6): the panels keep their
 //! areas, and the view draws the layers over them.
 use super::*;
-use crate::app::overlays::Overlay;
+use crate::core::app::overlays::Overlay;
 
 /// One overlay and its area on the screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,7 +17,7 @@ pub(super) fn layers(app: &App, screen: Rect, rows: Option<&Rows>) -> Vec<Layer>
 }
 
 fn area_of(app: &App, overlay: Overlay, screen: Rect, rows: Option<&Rows>) -> Rect {
-    let t = *crate::app::info::theme(app);
+    let t = *crate::core::app::info::theme(app);
     match overlay {
         // The find panel stands in the main area, between the top line and the rule.
         Overlay::Find => super::find::find_rect(rows.map_or(screen, |rows| rows.main)),
@@ -29,7 +29,7 @@ fn area_of(app: &App, overlay: Overlay, screen: Rect, rows: Option<&Rows>) -> Re
         Overlay::Tips => super::tips::tips_rect(app, &t, screen),
         Overlay::KeyFloat => super::rekey::key_float_rect(app, &t, screen),
         Overlay::MusicQuestion => super::overlays::question_rect(&t, screen, super::overlays::MUSIC_QUESTION),
-        Overlay::ExternalQuestion => super::overlays::question_rect(&t, screen, crate::app::EXTERNAL_QUESTION),
+        Overlay::ExternalQuestion => super::overlays::question_rect(&t, screen, crate::core::app::EXTERNAL_QUESTION),
         Overlay::WorktreeConfirm => super::overlays::confirm_rect(app, &t, screen),
         Overlay::FilePrompt => rows.map_or(Rect::default(), |rows| rows.status),
         Overlay::ChipView => chat_area(rows).and_then(|chat| super::chip_view::chip_view_rect(app, chat)).unwrap_or_default(),

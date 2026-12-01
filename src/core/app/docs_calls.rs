@@ -11,19 +11,19 @@ pub(crate) fn docs_update(app: &mut App, cmds: &mut Commands, msg: crate::core::
 }
 
 /// A message of the library; its outs come back to the caller.
-pub(crate) fn files(app: &mut App, cmds: &mut Commands, msg: crate::app::FilesMsg) -> Vec<Effect> {
+pub(crate) fn files(app: &mut App, cmds: &mut Commands, msg: crate::core::app::FilesMsg) -> Vec<Effect> {
     let outs = docs_update(app, cmds, crate::core::docs::Msg::Files(msg));
     outs.into_iter().filter_map(|o| if let crate::core::docs::Out::Files(e) = o { Some(e) } else { None }).collect()
 }
 
 /// The number of the next look at the disk.
 pub(super) fn look_number(app: &mut App, cmds: &mut Commands) -> u64 {
-    let number = files(app, cmds, crate::app::FilesMsg::NextLook).into_iter().find_map(|e| if let Effect::Look(n) = e { Some(n) } else { None });
+    let number = files(app, cmds, crate::core::app::FilesMsg::NextLook).into_iter().find_map(|e| if let Effect::Look(n) = e { Some(n) } else { None });
     number.expect("the library gives the number of each look")
 }
 
 /// A message of the writes; their outs come back to the caller.
-pub(crate) fn writes(app: &mut App, cmds: &mut Commands, msg: crate::app::WritesMsg) -> Vec<crate::app::WritesOut> {
-    let outs = crate::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Writes(msg));
+pub(crate) fn writes(app: &mut App, cmds: &mut Commands, msg: crate::core::app::WritesMsg) -> Vec<crate::core::app::WritesOut> {
+    let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Writes(msg));
     outs.into_iter().filter_map(|o| if let crate::core::docs::Out::Writes(w) = o { Some(w) } else { None }).collect()
 }

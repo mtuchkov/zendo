@@ -1,6 +1,6 @@
 //! The file tree of the files: the app reads the tree, and changes it only through these methods.
 use super::Files;
-use crate::app::Cmd;
+use crate::core::app::Cmd;
 use crate::docs::tree::Scanned;
 use crate::docs::structure::Structure;
 use crate::docs::notes::Note;

@@ -18,14 +18,14 @@ pub(crate) fn date_key(app: &mut App, cmds: &mut Commands, pane: crate::keys::Pa
     };
     let took = match pane {
         Pane::Write => {
-            let outs = crate::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Date(key)));
+            let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Date(key)));
             outs.iter().any(|o| matches!(o, crate::core::docs::Out::Editor(crate::core::editor::Out::Edited)))
         }
-        Pane::Chat => super::chat::input(app, cmds, crate::app::ComposerMsg::Date(key)).iter().any(|o| matches!(o, crate::app::ComposerOut::Took)),
+        Pane::Chat => super::chat::input(app, cmds, crate::core::app::ComposerMsg::Date(key)).iter().any(|o| matches!(o, crate::core::app::ComposerOut::Took)),
         _ => false,
     };
     if took && pane == Pane::Write {
-        crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
     }
     took
 }

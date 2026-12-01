@@ -1,5 +1,5 @@
 use super::*;
-use crate::ui::theme::THEMES;
+use crate::core::ui::theme::THEMES;
 
 fn text(l: &Line) -> String {
     l.spans.iter().map(|s| s.content.as_ref()).collect()
@@ -34,7 +34,7 @@ fn inline_links_and_code() {
 
 #[test]
 fn bold_italic_underline_and_tables_render() {
-    let t = crate::ui::theme::THEMES[0];
+    let t = crate::core::ui::theme::THEMES[0];
     let spans = inline("a *b* _c_ snake_case **d** ***e*** <u>f</u>", Style::new(), &t);
     let style_of = |w: &str| spans.iter().find(|s| s.content == w).map(|s| s.style.add_modifier).unwrap_or_else(|| panic!("{w}: {spans:?}"));
     assert!(style_of("b").contains(Modifier::ITALIC) && style_of("c").contains(Modifier::ITALIC));
@@ -115,7 +115,7 @@ fn table_rows_alternate_backgrounds() {
     let bg = |row: usize| -> Vec<Option<ratatui::style::Color>> {
         r.lines[row].spans.iter().filter(|s| !s.content.is_empty()).map(|s| s.style.bg).collect()
     };
-    let stripe = crate::ui::theme::mix(t.bg, t.fg, TABLE_STRIPE);
+    let stripe = crate::core::ui::theme::mix(t.bg, t.fg, TABLE_STRIPE);
     // Rows: 0 top border, 1 head, 2 rule, 3..=6 body, 7 bottom border.
     for row in [0, 1, 2, 3, 5, 7] {
         assert!(bg(row).iter().all(Option::is_none), "row {row} keeps the page background: {:?}", r.lines[row]);
@@ -135,8 +135,8 @@ fn table_rows_alternate_backgrounds() {
 fn the_cache_tells_apart_themes_with_another_page() {
     let src = plain("| a | b |\n|---|---|\n| one | 1 |\n| two | 2 |");
     let t = THEMES[0];
-    let other = crate::ui::theme::Theme { bg: ratatui::style::Color::Rgb(90, 40, 40), ..t };
-    let stripe = |t: &crate::ui::theme::Theme| render(&src, 30, t, false).lines[4].spans.iter().find_map(|s| s.style.bg);
-    assert_eq!(stripe(&t), Some(crate::ui::theme::mix(t.bg, t.fg, TABLE_STRIPE)));
-    assert_eq!(stripe(&other), Some(crate::ui::theme::mix(other.bg, other.fg, TABLE_STRIPE)), "the stripe of the other page");
+    let other = crate::core::ui::theme::Theme { bg: ratatui::style::Color::Rgb(90, 40, 40), ..t };
+    let stripe = |t: &crate::core::ui::theme::Theme| render(&src, 30, t, false).lines[4].spans.iter().find_map(|s| s.style.bg);
+    assert_eq!(stripe(&t), Some(crate::core::ui::theme::mix(t.bg, t.fg, TABLE_STRIPE)));
+    assert_eq!(stripe(&other), Some(crate::core::ui::theme::mix(other.bg, other.fg, TABLE_STRIPE)), "the stripe of the other page");
 }

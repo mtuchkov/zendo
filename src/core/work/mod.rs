@@ -17,7 +17,7 @@ pub use review::*;
 pub(crate) use title::{title_on_close, titles_said};
 
 use crate::agent::Cmd;
-use crate::app::{App, Base, ENGAGED, Focus, Mode, RecapJob};
+use crate::core::app::{App, Base, ENGAGED, Focus, Mode, RecapJob};
 use crate::docs::delta;
 use crate::docs::disk::RecapInput;
 use crate::setup::state::{self, Recap, Snapshot};
@@ -31,20 +31,20 @@ pub fn note_text(app: &App) -> Option<String> {
     if app.docs.writer.mode() == Mode::Write && app.docs.writer.path() == app.docs.files.current() {
         return Some(format!("{}\n", app.docs.writer.editor().text().trim_end()));
     }
-    crate::app::info::note(app).map(|n| n.body.clone())
+    crate::core::app::info::note(app).map(|n| n.body.clone())
 }
 
 // ----- visits ------------------------------------------------------------
 
 /// Count scrolls and clicks on the note on screen.
-pub fn interact(app: &mut App, cmds: &mut crate::app::Commands, n: u32) {
+pub fn interact(app: &mut App, cmds: &mut crate::core::app::Commands, n: u32) {
     sync_visit(app, cmds);
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::Interact(n)));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Interact(n)));
 }
 
-pub fn mark_edited(app: &mut App, cmds: &mut crate::app::Commands) {
+pub fn mark_edited(app: &mut App, cmds: &mut crate::core::app::Commands) {
     sync_visit(app, cmds);
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::Edited));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Edited));
 }
 
 pub fn visit_counts(app: &App) -> bool {
@@ -52,28 +52,28 @@ pub fn visit_counts(app: &App) -> bool {
 }
 
 /// Start a visit for the note on screen; end the visit of the note we left.
-pub fn sync_visit(app: &mut App, cmds: &mut crate::app::Commands) {
+pub fn sync_visit(app: &mut App, cmds: &mut crate::core::app::Commands) {
     // The find panel stands over the note: no visit counts while it is open, unless a float
     // stands over it.
-    use crate::app::overlays::Overlay;
+    use crate::core::app::overlays::Overlay;
     let hidden = app.overlays.has(Overlay::Find) && !app.overlays.over(Overlay::Float, Overlay::Find);
-    let here = crate::app::info::active_doc(app).cloned().filter(|_| !hidden);
+    let here = crate::core::app::info::active_doc(app).cloned().filter(|_| !hidden);
     if app.docs.work.visit().map(|v| &v.path) == here.as_ref() {
         return;
     }
     end_visit(app, cmds);
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::StartVisit(here)));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::StartVisit(here)));
 }
 
 /// A visit that counted moves the delta base to the text you just worked on.
-pub fn end_visit(app: &mut App, cmds: &mut crate::app::Commands) {
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::EndVisit));
+pub fn end_visit(app: &mut App, cmds: &mut crate::core::app::Commands) {
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::EndVisit));
 }
 
 /// Δ marks for the tree: files whose text differs from the last visit that counted.
-pub fn mark_tree(app: &mut App, cmds: &mut crate::app::Commands) {
+pub fn mark_tree(app: &mut App, cmds: &mut crate::core::app::Commands) {
     let known: Vec<(String, String)> = app.state.files.iter().filter_map(|(rel, f)| f.seen.as_ref().map(|s| (rel.clone(), s.hash.clone()))).collect();
-    cmds.push(crate::app::Cmd::HashFiles { root: app.cfg.root.clone(), known });
+    cmds.push(crate::core::app::Cmd::HashFiles { root: app.cfg.root.clone(), known });
 }
 
 // ----- delta -------------------------------------------------------------
@@ -81,7 +81,7 @@ pub fn mark_tree(app: &mut App, cmds: &mut crate::app::Commands) {
 /// The text the delta starts from, and a label for it.
 pub fn delta_base(app: &App) -> (String, String) {
     let Some(path) = app.docs.files.current() else { return ("no note".into(), String::new()) };
-    let rel = crate::app::info::rel(app, path);
+    let rel = crate::core::app::info::rel(app, path);
     if app.docs.work.base() == Base::LastVisit
         && let Some(s) = app.state.files.get(&rel).and_then(|f| f.seen.as_ref()) {
             return (format!("since your last visit · {}", s.at.format("%a %-d %b %H:%M")), s.text.clone());
@@ -98,31 +98,31 @@ pub fn delta_base(app: &App) -> (String, String) {
 
 /// While the delta pane shows, the model asks for the open document in git HEAD: once for a
 /// document, and again after each look at the disk.
-pub(crate) fn ask_delta_head(app: &mut App, cmds: &mut crate::app::Commands) {
+pub(crate) fn ask_delta_head(app: &mut App, cmds: &mut crate::core::app::Commands) {
     if !app.docs.work.delta_open() {
         return;
     }
-    let Some(rel) = app.docs.files.current().map(|p| crate::app::info::rel(app, p)) else { return };
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::AskHead(rel)));
+    let Some(rel) = app.docs.files.current().map(|p| crate::core::app::info::rel(app, p)) else { return };
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::AskHead(rel)));
 }
 
-pub fn toggle_delta(app: &mut App, cmds: &mut crate::app::Commands) {
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::Toggle));
+pub fn toggle_delta(app: &mut App, cmds: &mut crate::core::app::Commands) {
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Toggle));
 }
 
 /// Open the chat with the delta attached to the next question.
-pub fn ask_about_delta(app: &mut App, cmds: &mut crate::app::Commands) {
+pub fn ask_about_delta(app: &mut App, cmds: &mut crate::core::app::Commands) {
     let Some(new) = note_text(app) else { return };
     let (label, old) = delta_base(app);
-    let rel = app.docs.files.current().map(|p| crate::app::info::rel(app, p)).unwrap_or_default();
+    let rel = app.docs.files.current().map(|p| crate::core::app::info::rel(app, p)).unwrap_or_default();
     let d = delta::unified(&old, &new, &rel);
     if d.trim().is_empty() {
-        crate::app::info::flash(app, "no changes to ask about");
+        crate::core::app::info::flash(app, "no changes to ask about");
         return;
     }
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Context(format!("Changes in this note ({label}):\n{d}")) });
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Default { question: crate::app::DELTA_QUESTION.into(), about: "the changes" } });
-    crate::app::chat::open_panel(app, cmds);
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::Context(format!("Changes in this note ({label}):\n{d}")) });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::Default { question: crate::core::app::DELTA_QUESTION.into(), about: "the changes" } });
+    crate::core::app::chat::open_panel(app, cmds);
 }
 
 // ----- recaps ------------------------------------------------------------
@@ -133,24 +133,24 @@ mod said_tests;
 
 /// What the delta and the visit tell the root: the focus follows the pane, the runtime reads the
 /// text in git HEAD, a visit that ended is kept (COMP-3).
-pub(crate) fn work_said(app: &mut App, cmds: &mut crate::app::Commands, out: crate::app::WorkOut) {
-    use crate::app::WorkOut;
+pub(crate) fn work_said(app: &mut App, cmds: &mut crate::core::app::Commands, out: crate::core::app::WorkOut) {
+    use crate::core::app::WorkOut;
     match out {
         WorkOut::Open(open) => app.focus = if open { Focus::Delta } else { Focus::Note },
         WorkOut::Head { rel, ticket } => {
             let source = crate::docs::disk::Source::Head { root: app.cfg.root.clone(), rel: rel.clone() };
-            cmds.push(crate::app::Cmd::Read { why: crate::app::Why::DeltaHead(rel, ticket), source });
+            cmds.push(crate::core::app::Cmd::Read { why: crate::core::app::Why::DeltaHead(rel, ticket), source });
         }
         WorkOut::Ended(v) => visit_ended(app, cmds, v),
     }
 }
 
 /// A visit that counted moves the delta base to the text you just worked on.
-fn visit_ended(app: &mut App, cmds: &mut crate::app::Commands, v: crate::app::Visit) {
+fn visit_ended(app: &mut App, cmds: &mut crate::core::app::Commands, v: crate::core::app::Visit) {
     if !(v.edited || v.interactions >= ENGAGED) {
         return;
     }
-    let rel = crate::app::info::rel(app, &v.path);
+    let rel = crate::core::app::info::rel(app, &v.path);
     // The text of the document as the model has it: the file has it, or gets it with a
     // write that waits. A document that is gone, as after a delete, keeps no visit.
     let Some(text) = app.docs.files.body_of(&v.path).map(str::to_string) else { return };
@@ -162,7 +162,7 @@ fn visit_ended(app: &mut App, cmds: &mut crate::app::Commands, v: crate::app::Vi
     }
     f.worked_at = Some(app.now.local);
     f.seen = Some(Snapshot { hash: state::hash(&text), text, at: app.now.local });
-    crate::app::cmd::save_state(app, cmds);
+    crate::core::app::cmd::save_state(app, cmds);
     mark_tree(app, cmds);
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
 }

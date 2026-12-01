@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};
-use zendo::app::{Focus, session_key};
+use zendo::core::app::{Focus, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::{Command, State};
 
@@ -24,7 +24,7 @@ fn app_of(name: &str, agent: Option<&str>, handoff: Option<zendo::session::Comma
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n\n- one\n")]);
     let config = common::config(&root);
     let agent = agent.map_or(config.agent.clone(), str::to_string);
-    let mut a = zendo::runtime::Driver::new(zendo::app::Config { agent, programs: zendo::app::Programs { handoff, ..Default::default() }, ..config }).unwrap();
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { agent, programs: zendo::core::app::Programs { handoff, ..Default::default() }, ..config }).unwrap();
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(1), id: "s2".into(), resumed: false });
     a.open_panel();
@@ -216,7 +216,7 @@ fn codex_mock() -> Command {
 #[tokio::test(flavor = "multi_thread")]
 async fn ctrl_o_resumes_the_codex_thread() {
     let (root, mut a) = app_of("sessions-codex-profile", Some("codex"), None);
-    let cmd = zendo::app::info::handoff_cli(&a).expect("Codex has a hand-off");
+    let cmd = zendo::core::app::info::handoff_cli(&a).expect("Codex has a hand-off");
     assert_eq!((cmd.program.as_str(), cmd.args, cmd.claude), ("codex", vec!["resume".to_string()], false));
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);

@@ -3,7 +3,7 @@
 use crate::text::editor::{TAB_WIDTH, wrap_line};
 use crate::text::highlight::{self, Kind};
 use crate::text::markdown::Rendered;
-use crate::ui::theme::Theme;
+use crate::core::ui::theme::Theme;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use std::path::Path;

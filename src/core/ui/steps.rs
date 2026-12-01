@@ -13,7 +13,7 @@ const NO_NEWS: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// The status line of a turn: the step that runs now, or `thinking`, the time of the turn, and the
 /// time since the last news when it is long (ACT-1, ACT-2).
-pub(super) fn status_line(th: &crate::app::Thread, start: std::time::Instant, now: crate::app::At) -> String {
+pub(super) fn status_line(th: &crate::core::app::Thread, start: std::time::Instant, now: crate::core::app::At) -> String {
     let e = now.since(start);
     let step = if th.asking().is_some() { "waits for your answer".to_string() } else { running_step(th).map_or_else(|| "thinking".to_string(), step_label) };
     let mut s = format!("{} {step} · {} s", SPIN[(e.as_millis() / 300) as usize % 4], e.as_secs());
@@ -25,7 +25,7 @@ pub(super) fn status_line(th: &crate::app::Thread, start: std::time::Instant, no
 }
 
 /// The last step of the turn that has not ended.
-fn running_step(th: &crate::app::Thread) -> Option<&crate::app::ToolUse> {
+fn running_step(th: &crate::core::app::Thread) -> Option<&crate::core::app::ToolUse> {
     th.items
         .iter()
         .rev()
@@ -38,7 +38,7 @@ fn running_step(th: &crate::app::Thread) -> Option<&crate::app::ToolUse> {
 }
 
 /// What a step does, as the status line says it: `reading docs/a.md`.
-fn step_label(u: &crate::app::ToolUse) -> String {
+fn step_label(u: &crate::core::app::ToolUse) -> String {
     let verb = match u.kind.as_str() {
         "read" => "reading",
         "edit" => "editing",
@@ -55,7 +55,7 @@ fn step_label(u: &crate::app::ToolUse) -> String {
 }
 
 /// The line of a run of tool calls: how many of each kind, and how long.
-fn summary(uses: &[crate::app::ToolUse], took: std::time::Duration) -> String {
+fn summary(uses: &[crate::core::app::ToolUse], took: std::time::Duration) -> String {
     let mut counts: Vec<(String, usize)> = Vec::new();
     for u in uses {
         let v = kind_verb(&u.kind).to_string();
@@ -70,7 +70,7 @@ fn summary(uses: &[crate::app::ToolUse], took: std::time::Duration) -> String {
 }
 
 /// The line of one step: its mark, its title, its exit code, and the error of a failed step.
-fn step_text(u: &crate::app::ToolUse) -> (&'static str, String) {
+fn step_text(u: &crate::core::app::ToolUse) -> (&'static str, String) {
     let failed = u.state == ToolState::Failed;
     let mark = if u.open { "  ▾ " } else if failed { "  ✗ " } else { "  · " };
     let mut text = if u.title.is_empty() { u.info.place.clone().unwrap_or_default() } else { u.title.clone() };
@@ -85,7 +85,7 @@ fn step_text(u: &crate::app::ToolUse) -> (&'static str, String) {
 
 /// Under an open step: its input, then the last three lines of the output of a command, or the
 /// first lines of another output, or its error (ACT-6, INTER-2).
-fn step_body(u: &crate::app::ToolUse, dim: Style, w: usize) -> Vec<Line<'static>> {
+fn step_body(u: &crate::core::app::ToolUse, dim: Style, w: usize) -> Vec<Line<'static>> {
     const FIRST: usize = 8;
     let shell = u.kind == "execute";
     let out = &u.info.output;
@@ -108,7 +108,7 @@ fn step_body(u: &crate::app::ToolUse, dim: Style, w: usize) -> Vec<Line<'static>
 /// The lines of a run of tool calls, and the rows of its steps. A failed step shows always, with
 /// the first line of its error (ACT-8); each step shows with the details or when it is open, and an
 /// open step shows its body (INTER-2).
-pub(super) fn tool_lines(app: &App, uses: &[crate::app::ToolUse], took: std::time::Duration, dim: Style, w: usize) -> (Vec<Line<'static>>, Vec<(usize, Option<usize>)>) {
+pub(super) fn tool_lines(app: &App, uses: &[crate::core::app::ToolUse], took: std::time::Duration, dim: Style, w: usize) -> (Vec<Line<'static>>, Vec<(usize, Option<usize>)>) {
     let mut out = vec![Line::styled(summary(uses, took), dim)];
     let mut rows = vec![(0, None)];
     for (j, u) in uses.iter().enumerate() {

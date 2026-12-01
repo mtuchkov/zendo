@@ -50,10 +50,10 @@ pub fn chat_places(app: &App, area: Rect) -> ChatPlaces {
 fn chat_rows(app: &App, inner: Rect) -> ChatRows {
     // The input grows with its text, up to a quarter of the panel; then it scrolls.
     let in_w = (inner.width as usize).saturating_sub(4).max(10);
-    let in_rows = crate::app::info::composer(app).input().segments(in_w).len().max(1);
+    let in_rows = crate::core::app::info::composer(app).input().segments(in_w).len().max(1);
     let in_h = in_rows.min((inner.height as usize / 4).max(1)) as u16;
-    let slash_h = if crate::app::info::composer(app).slash().open { crate::app::info::composer(app).slash().hits.len().clamp(1, crate::app::AT_ROWS) } else { 0 };
-    let at_h = crate::app::info::composer(app).at().map_or(slash_h, |p| p.hits.len().clamp(1, crate::app::AT_ROWS)) as u16;
+    let slash_h = if crate::core::app::info::composer(app).slash().open { crate::core::app::info::composer(app).slash().hits.len().clamp(1, crate::core::app::AT_ROWS) } else { 0 };
+    let at_h = crate::core::app::info::composer(app).at().map_or(slash_h, |p| p.hits.len().clamp(1, crate::core::app::AT_ROWS)) as u16;
     let heights = [
         Constraint::Length(1),
         Constraint::Length(1),
@@ -69,14 +69,14 @@ fn chat_rows(app: &App, inner: Rect) -> ChatRows {
 
 /// The rows of the transcript that the screen shows, and the first row of the view.
 pub struct TranscriptPlan {
-    pub rows: crate::app::Rows,
+    pub rows: crate::core::app::Rows,
     /// The rows that wait below the frozen rows (PANES-53).
     pub new: usize,
     pub start: usize,
 }
 
 /// The rows of the thread as they are now, at the width `w`.
-pub fn transcript_live(app: &App, t: &Theme, w: usize, now: crate::app::At) -> crate::app::Rows {
+pub fn transcript_live(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> crate::core::app::Rows {
     let (mut lines, blocks, steps, chips) = panel_lines(app, t, w, now);
     let dim = Style::new().fg(t.dim);
     if let Some(down) = app.agent.link.down() {
@@ -84,7 +84,7 @@ pub fn transcript_live(app: &App, t: &Theme, w: usize, now: crate::app::At) -> c
     } else if !app.agent.link.ready() && app.agent.link.running() {
         lines.push(Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.docs.writer.idle(now.instant).as_millis() / 300) as usize % 4]), dim));
     }
-    crate::app::Rows { lines, blocks, steps, chips }
+    crate::core::app::Rows { lines, blocks, steps, chips }
 }
 
 /// The transcript has the keys: its rows stay, and new output waits below (PANES-51).
@@ -94,9 +94,9 @@ pub fn transcript_holds(app: &App) -> bool {
 
 /// The rows and the first row of the transcript in a view of `h` rows, with no change of the
 /// state: what `update` set at its last correction, and what the agent sent since.
-pub fn transcript_plan(app: &App, t: &Theme, w: usize, h: usize, now: crate::app::At) -> TranscriptPlan {
+pub fn transcript_plan(app: &App, t: &Theme, w: usize, h: usize, now: crate::core::app::At) -> TranscriptPlan {
     let hold = transcript_holds(app);
-    let (rows, new) = app.agent.view.peek_rows(&crate::app::info::key(app), w, hold, transcript_live(app, t, w, now));
+    let (rows, new) = app.agent.view.peek_rows(&crate::core::app::info::key(app), w, hold, transcript_live(app, t, w, now));
     let start = app.agent.view.start(rows.lines.len(), h, hold);
     TranscriptPlan { rows, new, start }
 }

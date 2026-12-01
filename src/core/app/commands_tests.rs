@@ -1,6 +1,6 @@
 //! The commands of a step, and their order for the runtime.
 use super::*;
-use crate::app::{Msg, Own};
+use crate::core::app::{Msg, Own};
 
 fn write(text: &str) -> Cmd {
     Cmd::Write { file: Own::Logs, text: text.into() }
@@ -27,7 +27,7 @@ fn the_commands_keep_the_order_of_their_parts() {
 // before it: they keep their place and their part.
 #[test]
 fn held_input_goes_after_the_commands_before_it() {
-    let mut app = crate::app::new::tests::app();
+    let mut app = crate::core::app::new::tests::app();
     let mut cmds = Commands::default();
     cmds.push(write("root before"));
     cmds.link.push(write("link before"));
@@ -36,7 +36,7 @@ fn held_input_goes_after_the_commands_before_it() {
     let key = ratatui::crossterm::event::KeyEvent::new(ratatui::crossterm::event::KeyCode::Char('='), ratatui::crossterm::event::KeyModifiers::ALT);
     assert!(app.held.back(Msg::Key(key), now).is_none(), "the key waits for the answer");
     assert!(app.held.answered());
-    crate::app::held::play_held(&mut app, &mut cmds);
+    crate::core::app::held::play_held(&mut app, &mut cmds);
     cmds.push(write("later"));
     // The held `alt-=` makes the column wider and saves the state: that is the command of the
     // held input.
@@ -56,11 +56,11 @@ fn held_input_goes_after_the_commands_before_it() {
 // model; the end of the step sends the last one, once.
 #[test]
 fn the_end_of_the_step_copies_the_last_text() {
-    let mut app = crate::app::new::tests::app();
+    let mut app = crate::core::app::new::tests::app();
     let mut cmds = Commands::default();
     cmds.copy("one".into());
     cmds.copy("two".into());
-    let copies: Vec<Cmd> = crate::app::step::finish(&mut app, cmds).into_iter().filter(|c| matches!(c, Cmd::Copy(_))).collect();
+    let copies: Vec<Cmd> = crate::core::app::step::finish(&mut app, cmds).into_iter().filter(|c| matches!(c, Cmd::Copy(_))).collect();
     assert!(matches!(&copies[..], [Cmd::Copy(t)] if t == "two"), "{copies:?}");
     assert_eq!(app.pointer.last_copy().as_deref(), Some("two"));
 }

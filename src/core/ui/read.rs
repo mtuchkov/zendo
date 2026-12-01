@@ -11,7 +11,7 @@ pub(crate) fn title_rows(title: &str, width: usize, t: &Theme) -> Vec<Line<'stat
 pub(crate) fn note_head(app: &App, note: &Note, width: usize, t: &Theme, title: Vec<Line<'static>>) -> Vec<Line<'static>> {
     let mut lines = title;
     // FILES-34: a file of a worktree names its worktree at the right end of the title.
-    if let Some((wt, _)) = crate::docs::tree::worktree::split(&crate::app::info::rel(app, &note.path)) {
+    if let Some((wt, _)) = crate::docs::tree::worktree::split(&crate::core::app::info::rel(app, &note.path)) {
         let name = format!("worktree {}", &wt[".worktrees/".len()..]);
         if let Some(first) = lines.first_mut() {
             let room = width.saturating_sub(first.width());
@@ -57,7 +57,7 @@ fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'sta
     if !app.state.show_recap {
         return vec![];
     }
-    let rel = crate::app::info::rel(app, &note.path);
+    let rel = crate::core::app::info::rel(app, &note.path);
     let dim = Style::new().fg(t.dim);
     let mut out = Vec::new();
     let writing = app.agent.jobs.job().is_some_and(|j| j.rel == rel);
@@ -92,8 +92,8 @@ fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'sta
 
 /// Row of each source line in the read view, for scrolling to a line.
 pub fn source_rows(app: &App, width: usize) -> Vec<usize> {
-    match crate::app::info::note(app) {
-        Some(n) => read_lines(app, n, width, crate::app::info::theme(app)).1,
+    match crate::core::app::info::note(app) {
+        Some(n) => read_lines(app, n, width, crate::core::app::info::theme(app)).1,
         None => vec![],
     }
 }
@@ -102,7 +102,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     let plan = read_plan(app, area);
     let (gut, col, code) = (plan.gut, plan.col, plan.code);
     fr.text_width = col.width as usize;
-    let (Some(shown), Some(note)) = (plan.shown, crate::app::info::note(app).cloned()) else { return draw_no_version(f, app, t, col) };
+    let (Some(shown), Some(note)) = (plan.shown, crate::core::app::info::note(app).cloned()) else { return draw_no_version(f, app, t, col) };
     fr.regions.push((crate::text::select::Region::Note, col));
     (fr.word_limit, fr.word_count, fr.over_limit) = (plan.word_limit, plan.word_count, plan.over_limit);
     fr.read_text = shown.text.clone();
@@ -114,8 +114,8 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
         draw_over_limit(f, app, fr, t, area, col, y0.max(col.y as i64) as u16);
     }
     // The cursor and the selection show only where the keys go.
-    let active = crate::app::info::reads(app) && app.focus == Focus::Note;
-    let marks = confusing_rows(app, &crate::app::info::rel(app, &note.path), &fr.read_rows, shown.lines.len());
+    let active = crate::core::app::info::reads(app) && app.focus == Focus::Note;
+    let marks = confusing_rows(app, &crate::core::app::info::rel(app, &note.path), &fr.read_rows, shown.lines.len());
     let w = col.width as usize;
     // The frame of this draw, not the stored one: the app has none while `ui` draws.
     let table = if active { app.docs.writer.view().table(&fr.read_text) } else { None };
@@ -153,7 +153,7 @@ pub(crate) const HEAD_ROWS: usize = 12;
 /// `[ → spec ]` at the right end of the line of the date of a note, in read mode and write mode,
 /// when it fits there (SPEC-1, SPEC-3). `rows`: the text of the first rows of the note.
 pub(crate) fn draw_spec_button(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect, note: &Note, rows: &[String]) {
-    if crate::app::spec::is_note(app, &note.path) {
+    if crate::core::app::spec::is_note(app, &note.path) {
         spec_button_on(f, app, fr, t, col, &date_label(note), rows);
     }
 }
@@ -163,7 +163,7 @@ pub(crate) fn spec_button_on(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
     let Some(row) = rows.iter().position(|r| r.starts_with(date)) else { return };
     let Some(y) = row.checked_sub(app.docs.writer.view().scroll()).filter(|y| *y < col.height as usize) else { return };
     let used = rows[row].trim_end().width();
-    let w = crate::app::SPEC_BUTTON.width();
+    let w = crate::core::app::SPEC_BUTTON.width();
     if used + 2 + w > col.width as usize {
         return;
     }
@@ -179,7 +179,7 @@ pub(crate) fn spec_button_on(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
 
 /// The first hint without notes: the key of a new note, and where notes go (PANES-28).
 fn no_notes_new(app: &App) -> String {
-    let dir = crate::app::info::rel(app, &app.cfg.notes_dir);
+    let dir = crate::core::app::info::rel(app, &app.cfg.notes_dir);
     app.keys.key(crate::keys::Pane::Read, "new").map_or(format!("A new note goes to {dir}."), |k| format!("Press {k} to write the first one. It goes to {dir}."))
 }
 
@@ -197,7 +197,7 @@ fn no_notes_keys(app: &App) -> String {
 fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
     let msg = match app.docs.files.peek().on {
         Some(o) => format!("This document does not exist in {}.", o.name()),
-        None if crate::app::version::doc_missing(app) => "This document does not exist in this session.".to_string(),
+        None if crate::core::app::version::doc_missing(app) => "This document does not exist in this session.".to_string(),
         None => return draw_no_notes(f, app, t, col),
     };
     let y = col.y + col.height / 3;
@@ -207,7 +207,7 @@ fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
 /// The read pane when there is no note, or while the first documents have not come (CORE-7).
 fn draw_no_notes(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
     let y = col.y + col.height / 3;
-    if app.start_waits & crate::app::WAITS_FOR_NOTES != 0 {
+    if app.start_waits & crate::core::app::WAITS_FOR_NOTES != 0 {
         let msg = Line::styled("Reading the notes…", Style::new().fg(t.dim));
         return f.render_widget(Paragraph::new(msg), Rect { y, height: 1.min(col.height), ..col });
     }
@@ -229,7 +229,7 @@ fn mark_row(app: &App, fr: &Cache, t: &Theme, i: usize, l: Line<'static>, width:
             None => l,
         };
     }
-    match crate::app::selection::read_selection(app) {
+    match crate::core::app::selection::read_selection(app) {
         Some(((r1, c1), (r2, c2))) if i >= r1 && i <= r2 => {
             let n = fr.read_text.get(i).map_or(0, |r| r.trim_end().chars().count());
             let from = if i == r1 { c1 } else { 0 };
@@ -244,7 +244,7 @@ fn mark_row(app: &App, fr: &Cache, t: &Theme, i: usize, l: Line<'static>, width:
 fn say_row_read(app: &App, fr: &Cache, note: &Note) -> Option<usize> {
     let say = app.docs.writer.say().filter(|s| s.path == note.path)?;
     let src: Vec<&str> = note.body.lines().collect();
-    Some(crate::app::cursor_map::source_to_shown(&fr.read_text, &fr.read_rows, &src, (say.line, say.col)).0)
+    Some(crate::core::app::cursor_map::source_to_shown(&fr.read_text, &fr.read_rows, &src, (say.line, say.col)).0)
 }
 
 /// The arrow of "say it here": in the empty space left of the marked row.

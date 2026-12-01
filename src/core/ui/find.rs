@@ -1,7 +1,7 @@
 //! The find panel: the query field, the list, and the preview of the selected file beside the list,
 //! or under it in a narrow panel (FIND-3, FIND-5, FIND-10, FIND-13).
 use super::*;
-use crate::app::{FindItem, FindMode};
+use crate::core::app::{FindItem, FindMode};
 
 /// A panel narrower than this shows the preview under the list (FIND-13).
 const SIDE_BY_SIDE: u16 = 100;
@@ -74,7 +74,7 @@ fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
 
 /// The rows of the list: each file, and under a match in the text its lines; the row of the
 /// selection.
-fn list_lines(app: &App, t: &Theme, w: u16, now: crate::app::At) -> Vec<(Line<'static>, bool)> {
+fn list_lines(app: &App, t: &Theme, w: u16, now: crate::core::app::At) -> Vec<(Line<'static>, bool)> {
     let mut lines = Vec::new();
     for (i, item) in app.docs.files.find().items.iter().enumerate() {
         let sel = i == app.docs.files.find().sel;
@@ -104,8 +104,8 @@ fn snippet_line(s: &crate::docs::grep::Snippet, t: &Theme) -> Line<'static> {
 }
 
 /// A row: the title, the path, and when the user opened the file (FIND-5).
-fn item_row(app: &App, t: &Theme, item: &FindItem, sel: bool, w: usize, now: crate::app::At) -> Line<'static> {
-    let path = crate::app::info::rel(app, &item.path);
+fn item_row(app: &App, t: &Theme, item: &FindItem, sel: bool, w: usize, now: crate::core::app::At) -> Line<'static> {
+    let path = crate::core::app::info::rel(app, &item.path);
     let when = item.at.map(|at| when_label(at, now.today())).unwrap_or_default();
     let pad = w.saturating_sub(item.title.width() + path.width() + when.width() + 8);
     let line = Line::from(vec![
@@ -129,7 +129,7 @@ fn when_label(at: chrono::DateTime<Local>, today: chrono::NaiveDate) -> String {
     at.format(fmt).to_string()
 }
 
-fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::app::At) {
+fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::core::app::At) {
     let lines = list_lines(app, t, area.width, now);
     if lines.is_empty() {
         let empty = if app.docs.files.find().query.is_empty() { "No recent files yet." } else { "Nothing found." };
@@ -145,7 +145,7 @@ fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::app::A
 /// FIND-10).
 fn draw_preview(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     let Some(note) = app.docs.files.find().preview() else { return };
-    let inner = Rect { x: area.x + 2, width: area.width.saturating_sub(4).min(crate::app::info::column_width(app)), ..area };
+    let inner = Rect { x: area.x + 2, width: area.width.saturating_sub(4).min(crate::core::app::info::column_width(app)), ..area };
     let (mut lines, rows, _) = read_lines(app, note, inner.width as usize, t);
     let line = app.docs.files.find().items.get(app.docs.files.find().sel).and_then(|i| i.snippets.first()).map(|s| s.line);
     let row = line.and_then(|l| rows.get(l).copied());

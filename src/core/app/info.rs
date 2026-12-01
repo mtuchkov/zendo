@@ -10,10 +10,10 @@ pub fn scan_tree(app: &mut App, cmds: &mut Commands) {
         let worktree = app.docs.files.worktree_of(app.state.session);
         // SESSIONS-23: agent session 0 works in the main checkout.
         let (root, main) = (app.cfg.root.clone(), app.state.session == 0);
-        super::tree::tree(app, cmds, crate::app::TreeMsg::Scan { root, notes, worktree, main });
+        super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scan { root, notes, worktree, main });
     } else {
         let (root, under) = (app.cfg.root.clone(), app.cfg.notes_dir.clone());
-        super::tree::tree(app, cmds, crate::app::TreeMsg::ScanIn { root, under });
+        super::tree::tree(app, cmds, crate::core::app::TreeMsg::ScanIn { root, under });
     }
 }
 
@@ -80,7 +80,7 @@ pub fn word_limit_for(app: &App, path: &Path) -> usize {
 
 /// `S`: ask Claude to split the open document, and keep the altitude.
 pub fn split_document(app: &mut App, cmds: &mut Commands) {
-    let (words, limit, over) = crate::app::fit::words(app);
+    let (words, limit, over) = crate::core::app::fit::words(app);
     if over.is_none() {
         flash(app, format!("{words} words: within the limit of {limit}"));
         return;
@@ -88,13 +88,13 @@ pub fn split_document(app: &mut App, cmds: &mut Commands) {
     let Some(path) = app.docs.files.current().cloned() else { return };
     let rel = rel(app, &path);
     let ctx = SPLIT_PROMPT.replace("{{FILE}}", &rel).replace("{{WORDS}}", &words.to_string()).replace("{{LIMIT}}", &limit.to_string());
-    crate::app::chat::open_panel(app, cmds);
+    crate::core::app::chat::open_panel(app, cmds);
     if !app.agent.view.shown() {
         return;
     }
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Context(ctx) });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::Context(ctx) });
     let scope = scope(app);
-    crate::app::chat::ask(app, cmds, format!("Split {rel}: {words} words, the limit is {limit}. Keep the altitude."), scope);
+    crate::core::app::chat::ask(app, cmds, format!("Split {rel}: {words} words, the limit is {limit}. Keep the altitude."), scope);
 }
 
 /// What the notes sync wants the user to know, if anything.
@@ -204,7 +204,7 @@ pub fn change_width(app: &mut App, cmds: &mut Commands, by: i16) {
     let code = active_doc(app).is_some_and(|path| crate::text::code::is_code(path));
     let w = ((if code { code_width(app) } else { column_width(app) }) as i16 + by).clamp(30, 300) as u16;
     *(if code { &mut app.state.code_column } else { &mut app.state.column }) = Some(w);
-    crate::app::cmd::save_state(app, cmds);
+    crate::core::app::cmd::save_state(app, cmds);
     flash(app, format!("{} width {w}", if code { "code" } else { "text" }));
 }
 

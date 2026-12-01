@@ -1,7 +1,7 @@
 //! What a draw leaves behind for the mouse: the panes, the buttons, and the texts that it drew,
 //! with their places. `ui` builds a new frame in each draw and names its elements (`hits`); the
 //! runtime keeps them, and the model holds no place of a frame (MOUSE-2).
-use crate::app::Focus;
+use crate::core::app::Focus;
 use crate::text::select::Region;
 use ratatui::layout::Rect;
 
@@ -10,7 +10,7 @@ use ratatui::layout::Rect;
 pub struct Frame {
     /// The time of the frame: the view takes it as a parameter, and the model keeps the time of
     /// its last message (VIEW-1, VIEW-8). None in a frame that no draw made.
-    now: Option<crate::app::At>,
+    now: Option<crate::core::app::At>,
     pub(super) visible: Vec<Focus>,
     pub(super) pane_rects: Vec<(Focus, Rect)>,
     pub(super) regions: Vec<(Region, Rect)>,
@@ -59,25 +59,25 @@ pub struct Frame {
     pub(super) screen: Rect,
     /// The layers that the view drew, from the bottom up, with their areas (LAYOUT-5); a click
     /// off the top one is a click off its overlay (PANES-47).
-    pub(super) layers: Vec<(crate::app::overlays::Overlay, Rect)>,
+    pub(super) layers: Vec<(crate::core::app::overlays::Overlay, Rect)>,
     /// The float with a new note.
     pub(super) float: Option<Rect>,
     /// The option and `[OK]` of the tip menu (TIPS-3, TIPS-5).
     pub(super) tip_buttons: Option<(Rect, Rect)>,
     /// The keys of the status bar and of the help, for a click that changes one (REKEY-1).
-    pub(super) key_targets: Vec<(Rect, crate::app::rekey::KeyTarget)>,
+    pub(super) key_targets: Vec<(Rect, crate::core::app::rekey::KeyTarget)>,
     /// The choices, `[remove]` and the suggested keys of the key float (REKEY-12, REKEY-25).
-    pub(super) float_buttons: Vec<(Rect, crate::app::rekey::FloatButton)>,
+    pub(super) float_buttons: Vec<(Rect, crate::core::app::rekey::FloatButton)>,
 }
 
 impl Frame {
     /// The frame before the first draw: the height of the view and the width of the text.
-    pub(crate) fn sized(view_height: usize, text_width: usize, word_limit: usize, now: crate::app::At) -> Self {
+    pub(crate) fn sized(view_height: usize, text_width: usize, word_limit: usize, now: crate::core::app::At) -> Self {
         Self { now: Some(now), view_height, text_width, word_limit, input_width: 40, ..Self::default() }
     }
 
     /// The time of the draw that made the frame.
-    pub(crate) fn now(&self) -> crate::app::At {
+    pub(crate) fn now(&self) -> crate::core::app::At {
         self.now.expect("a draw makes the frame with its time")
     }
 

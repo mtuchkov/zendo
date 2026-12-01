@@ -1,6 +1,6 @@
 //! The docs group without the root (COMP-4, COMP-7).
 use super::*;
-use crate::app::{Cmd, Effect, FilesMsg};
+use crate::core::app::{Cmd, Effect, FilesMsg};
 use crate::docs::notes::Note;
 use std::path::{Path, PathBuf};
 
@@ -9,7 +9,7 @@ fn note(path: &str, body: &str) -> Note {
 }
 
 /// The ticket of the load that the library asked for.
-fn load(d: &mut Docs) -> crate::app::Ticket {
+fn load(d: &mut Docs) -> crate::core::app::Ticket {
     let outs = d.update(Msg::Files(FilesMsg::Reload));
     outs.into_iter().find_map(|o| if let Out::Cmd(Cmd::LoadNotes { ticket, .. }) = o { Some(ticket) } else { None }).expect("a load")
 }
@@ -48,7 +48,7 @@ fn a_change_outside_reaches_the_editor() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
     crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::StartOn { text: "one\nmine".into(), path: path.clone() });
-    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::Mode(crate::app::Mode::Write));
+    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::Mode(crate::core::app::Mode::Write));
     d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now() });
     let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\none".into(), at: chrono::Local::now() });
     assert!(matches!(&out[..], [Out::Write { .. }]), "{out:?}");

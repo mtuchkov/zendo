@@ -27,10 +27,10 @@ pub enum Sub {
 
 /// What the core listens to now.
 pub fn subscriptions(app: &App) -> Vec<Sub> {
-    let disk = Sub::Disk(crate::app::files::look(app, crate::app::branch::branch_paths(app)));
+    let disk = Sub::Disk(crate::core::app::files::look(app, crate::core::app::branch::branch_paths(app)));
     let screens = app.agent.cli.shown().map(Sub::Pty);
     let tree = app.docs.files.tree_watched().filter(|_| app.state.tree).cloned().map(Sub::Tree);
-    std::iter::once(disk).chain(crate::app::background::background_sub(app)).chain(crate::app::board::board_sub(app)).chain(tree).chain(screens).collect()
+    std::iter::once(disk).chain(crate::core::app::background::background_sub(app)).chain(crate::core::app::board::board_sub(app)).chain(tree).chain(screens).collect()
 }
 
 

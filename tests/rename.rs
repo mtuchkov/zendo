@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use ratatui::crossterm::event::KeyCode;
-use zendo::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
@@ -12,7 +12,7 @@ const Z: &str = "docs/notes/2026-11-20-z.md";
 
 /// The rename of the file tree: the question, the new name, `enter`.
 fn rename(a: &mut App, rel: &str, name: &str) {
-    a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(rel.into()), 'r'), works: false });
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(rel.into()), 'r'), works: false });
     for _ in 0..60 {
         key(a, KeyCode::Backspace);
     }
@@ -34,7 +34,7 @@ async fn a_rename_while_the_editor_holds_the_document() {
     let root = repo("rename-open", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     typ(&mut a, "one ");
     a.save();
     assert_eq!(a.docs.writer.mode(), Mode::Write);
@@ -55,9 +55,9 @@ async fn the_visit_of_a_renamed_document_goes_with_it() {
     let root = repo("rename-visit", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     typ(&mut a, "edit ");
-    a.step(zendo::app::files::finish_write);
+    a.step(zendo::core::app::files::finish_write);
     a.tick();
     rename(&mut a, A, "2026-11-20-z.md");
     a.look();
@@ -78,19 +78,19 @@ async fn the_visit_of_a_renamed_document_goes_with_it() {
 async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
     use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
     use std::time::Duration;
-    use zendo::app::{Cmd, Msg};
+    use zendo::core::app::{Cmd, Msg};
     use zendo::runtime::{clock, perform::{Context, perform}};
     let root = repo("rename-race", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     typ(&mut a, "one ");
     a.save();
     a.tick();
     typ(&mut a, "two ");
     let start = std::time::Instant::now();
     let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
-    a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(A.into()), 'r'), works: false });
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(A.into()), 'r'), works: false });
     a.commands_of(Msg::Tick, at(0));
     let press = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
     let mut commands: Vec<Cmd> = (0..60).flat_map(|_| a.commands_of(press(KeyCode::Backspace), at(1))).collect();
@@ -121,7 +121,7 @@ async fn a_refused_rename_leaves_the_editor_on_the_old_name() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     typ(&mut a, "one ");
     a.save();
     rename(&mut a, A, "2026-11-20-z.md");
@@ -136,8 +136,8 @@ async fn a_refused_rename_leaves_the_editor_on_the_old_name() {
 }
 
 /// Each command at once, and the messages of their results, until none is left.
-fn settle_core(a: &mut zendo::runtime::Driver, first: Vec<zendo::app::Msg>, context: &zendo::runtime::perform::Context, at: zendo::app::At) {
-    let mut inbox: std::collections::VecDeque<zendo::app::Msg> = first.into();
+fn settle_core(a: &mut zendo::runtime::Driver, first: Vec<zendo::core::app::Msg>, context: &zendo::runtime::perform::Context, at: zendo::core::app::At) {
+    let mut inbox: std::collections::VecDeque<zendo::core::app::Msg> = first.into();
     while let Some(msg) = inbox.pop_front() {
         let more = a.commands_of(msg, at);
         inbox.extend(more.into_iter().flat_map(|c| zendo::runtime::perform::perform(c, context)));
@@ -151,13 +151,13 @@ fn settle_core(a: &mut zendo::runtime::Driver, first: Vec<zendo::app::Msg>, cont
 async fn an_autosave_before_a_refused_rename_keeps_the_text() {
     use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
     use std::time::Duration;
-    use zendo::app::{Cmd, Msg};
+    use zendo::core::app::{Cmd, Msg};
     use zendo::runtime::{clock, perform::{Context, perform}};
     let root = repo("rename-refused-race", &[(A, "# A\n\nfirst\n"), (Z, "# Z\n\nother\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     typ(&mut a, "one ");
     a.save();
     a.tick();
@@ -165,7 +165,7 @@ async fn an_autosave_before_a_refused_rename_keeps_the_text() {
     let start = std::time::Instant::now();
     let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
     let context = Context::new(root.clone());
-    a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(A.into()), 'r'), works: false });
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(A.into()), 'r'), works: false });
     a.commands_of(Msg::Tick, at(0));
     let press = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
     let mut commands: Vec<Cmd> = (0..60).flat_map(|_| a.commands_of(press(KeyCode::Backspace), at(1))).collect();

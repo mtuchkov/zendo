@@ -4,12 +4,12 @@ use crate::session::Message;
 
 /// An app with the Claude session `id` kept for agent session 0, and its thread with a question.
 fn kept(id: &str) -> App {
-    let mut app = crate::app::new::tests::app();
-    let mut cmds = crate::app::Commands::default();
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
     let key = session_key(0);
     app.state.set_session(&app.cfg.threads_key(), &key, id.into());
     let now = app.now.instant;
-    crate::app::events::agent_msg(&mut app, &mut cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key, item: Item::User("q".into()), now }));
+    crate::core::app::events::agent_msg(&mut app, &mut cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key, item: Item::User("q".into()), now }));
     app
 }
 
@@ -17,7 +17,7 @@ fn kept(id: &str) -> App {
 fn told(app: &mut App, messages: Vec<(usize, Message)>, ended: Vec<usize>) {
     let news = crate::session::News { facts: Vec::new(), ended, finished: Vec::new(), messages };
     let msg = crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::News(Box::new(news)));
-    crate::app::events::agent_msg(app, &mut crate::app::Commands::default(), msg);
+    crate::core::app::events::agent_msg(app, &mut crate::core::app::Commands::default(), msg);
 }
 
 // NAMES-1, NAMES-4: a `/clear` and the text of the new conversation in one tick: the text counts
@@ -25,7 +25,7 @@ fn told(app: &mut App, messages: Vec<(usize, Message)>, ended: Vec<usize>) {
 #[test]
 fn a_clear_and_its_text_in_one_tick_name_the_new_conversation() {
     let mut app = kept("s1");
-    let mut cmds = crate::app::Commands::default();
+    let mut cmds = crate::core::app::Commands::default();
     told(&mut app, vec![(0, Message::Session { id: "s2".into(), clear: true }), (0, Message::Text("the parser".into()))], vec![]);
     super::cli_tick(&mut app, &mut cmds);
     let t = app.agent.threads.get(&session_key(0)).expect("the thread");
@@ -37,8 +37,8 @@ fn a_clear_and_its_text_in_one_tick_name_the_new_conversation() {
 #[test]
 fn a_start_and_an_end_in_one_tick_open_the_session_again() {
     let mut app = kept("s1");
-    let mut cmds = crate::app::Commands::default();
-    crate::app::events::agent_msg(&mut app, &mut cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
+    let mut cmds = crate::core::app::Commands::default();
+    crate::core::app::events::agent_msg(&mut app, &mut cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Show));
     told(&mut app, vec![(0, Message::Session { id: "s3".into(), clear: false })], vec![0]);
     super::cli_tick(&mut app, &mut cmds);
     let t = app.agent.threads.get(&session_key(0)).expect("a new thread");
@@ -49,9 +49,9 @@ fn a_start_and_an_end_in_one_tick_open_the_session_again() {
 #[test]
 fn an_ended_session_goes_at_the_agent() {
     let mut app = kept("s1");
-    let mut cmds = crate::app::Commands::default();
-    let start = crate::app::LinkMsg::Start { command: "agent".into(), env: Default::default(), root: "/r".into(), log: "/r/log".into(), now: app.now.instant };
-    crate::app::events::agent_msg(&mut app, &mut cmds, crate::core::agent::Msg::Link(start));
+    let mut cmds = crate::core::app::Commands::default();
+    let start = crate::core::app::LinkMsg::Start { command: "agent".into(), env: Default::default(), root: "/r".into(), log: "/r/log".into(), now: app.now.instant };
+    crate::core::app::events::agent_msg(&mut app, &mut cmds, crate::core::agent::Msg::Link(start));
     cmds.link.clear();
     told(&mut app, vec![], vec![0]);
     super::cli_tick(&mut app, &mut cmds);

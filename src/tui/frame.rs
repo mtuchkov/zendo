@@ -1,7 +1,7 @@
 //! One frame of the loop, and the cells and elements of the last frame.
 use super::modes::cursor_shape;
 use super::send;
-use crate::app::{App, Msg};
+use crate::core::app::{App, Msg};
 use crate::runtime::{Executor, clock};
 use anyhow::Result;
 
@@ -29,7 +29,7 @@ pub(super) fn draw(term: &mut ratatui::DefaultTerminal, app: &mut App, executor:
         send(app, executor, Msg::Resize { width: size.width, height: size.height });
     }
     let mut hits = Vec::new();
-    let frame = term.draw(|f| hits = crate::app::fit::draw(app, f, clock::now()))?.buffer.clone();
+    let frame = term.draw(|f| hits = crate::core::app::fit::draw(app, f, clock::now()))?.buffer.clone();
     let mut shown = shown();
     shown.frame = Some(frame);
     shown.mouse.show(hits);

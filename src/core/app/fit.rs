@@ -13,12 +13,12 @@ pub fn draw(app: &mut App, f: &mut ratatui::Frame, at: At) -> Vec<(Rect, Target)
     }
     // The screen behind a float shows with its own editor, without the float and the mouse
     // selection of the float. The view itself changes nothing.
-    let Some(float) = app.docs.writer.take_float() else { return crate::ui::draw(f, app, at).hits() };
+    let Some(float) = app.docs.writer.take_float() else { return crate::core::ui::draw(f, app, at).hits() };
     let aside = app.pointer.set_aside();
-    let behind = crate::ui::draw(f, app, at);
+    let behind = crate::core::ui::draw(f, app, at);
     app.pointer.bring_back(aside);
     app.docs.writer.set_float(float);
-    crate::ui::draw_over(f, app, behind).hits()
+    crate::core::ui::draw_over(f, app, behind).hits()
 }
 
 /// Correct the model for the screen as it is now. With a float open, the screen behind it
@@ -32,9 +32,9 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
         Some(mut float) => {
             fit_screen(app, cmds);
             // The float stands over the note pane of the screen behind it (FLOAT-8).
-            float.rect = crate::ui::float_rect(app, &crate::ui::layout(app));
+            float.rect = crate::core::ui::float_rect(app, &crate::core::ui::layout(app));
             app.docs.writer.set_float(float);
-            fit_editor(app, &crate::ui::layout(app));
+            fit_editor(app, &crate::core::ui::layout(app));
         }
         None => fit_screen(app, cmds),
     }
@@ -45,32 +45,32 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
 
 /// The rows of the main area: the keys that move by a page take them.
 pub(crate) fn view_height(app: &App) -> usize {
-    usize::from(crate::ui::layout(app).main().height)
+    usize::from(crate::core::ui::layout(app).main().height)
 }
 
 /// The panes on the screen, left to right.
 pub(crate) fn visible(app: &App) -> Vec<Focus> {
-    crate::ui::layout(app).panes().iter().map(|(pane, _)| *pane).collect()
+    crate::core::ui::layout(app).panes().iter().map(|(pane, _)| *pane).collect()
 }
 
 /// The width of the text of the chat input, for the moves up and down in it.
 pub(crate) fn input_width(app: &App) -> usize {
-    let chat = crate::ui::layout(app).pane(Focus::Claude).map(|area| crate::ui::chat_places(app, area));
+    let chat = crate::core::ui::layout(app).pane(Focus::Claude).map(|area| crate::core::ui::chat_places(app, area));
     chat.and_then(|places| places.rows).map_or(40, |rows| rows.in_w)
 }
 
 /// Write mode of the editor as the screen has it now: its rows for the keys and the mouse.
-pub(crate) fn written(app: &App) -> crate::ui::WritePlan {
-    let lay = crate::ui::layout(app);
-    crate::ui::write_plan(app, lay.editor_area().unwrap_or_else(|| lay.main()))
+pub(crate) fn written(app: &App) -> crate::core::ui::WritePlan {
+    let lay = crate::core::ui::layout(app);
+    crate::core::ui::write_plan(app, lay.editor_area().unwrap_or_else(|| lay.main()))
 }
 
 /// The width of the text column of the document on the screen.
 pub fn text_width(app: &App) -> usize {
-    let lay = crate::ui::layout(app);
+    let lay = crate::core::ui::layout(app);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
     let read = app.docs.writer.mode() != Mode::Write && app.docs.writer.float().is_none();
-    usize::from(if read { crate::ui::read_plan(app, area).col.width } else { written(app).col.width })
+    usize::from(if read { crate::core::ui::read_plan(app, area).col.width } else { written(app).col.width })
 }
 
 /// The words of the document on the screen, its word limit, and the row of the word after
@@ -80,17 +80,17 @@ pub(crate) fn words(app: &App) -> (usize, usize, Option<usize>) {
         let plan = written(app);
         return (plan.word_count, plan.word_limit, plan.over_limit);
     }
-    let lay = crate::ui::layout(app);
-    let plan = crate::ui::read_plan(app, lay.note_area().unwrap_or_else(|| lay.main()));
+    let lay = crate::core::ui::layout(app);
+    let plan = crate::core::ui::read_plan(app, lay.note_area().unwrap_or_else(|| lay.main()));
     (plan.word_count, plan.word_limit, plan.over_limit)
 }
 
 /// The read view of the open document as the screen has it now: its rows for the keys and
 /// the mouse. While the note pane does not show, the rows are the ones of the main area.
-pub fn shown(app: &App) -> std::rc::Rc<crate::ui::ReadRows> {
-    let lay = crate::ui::layout(app);
+pub fn shown(app: &App) -> std::rc::Rc<crate::core::ui::ReadRows> {
+    let lay = crate::core::ui::layout(app);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
-    crate::ui::read_plan(app, area).shown.unwrap_or_default()
+    crate::core::ui::read_plan(app, area).shown.unwrap_or_default()
 }
 
 fn fit_screen(app: &mut App, cmds: &mut Commands) {
@@ -98,24 +98,24 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
     if app.state.tree {
         app.docs.files.follow_current();
     }
-    crate::agent::work::review::drop_old_review(app, cmds);
+    crate::core::work::review::drop_old_review(app, cmds);
     // The focus stays on a pane that is on the screen; the panes can depend on the focus.
-    let visible: Vec<Focus> = crate::ui::layout(app).panes().iter().map(|(pane, _)| *pane).collect();
+    let visible: Vec<Focus> = crate::core::ui::layout(app).panes().iter().map(|(pane, _)| *pane).collect();
     if !visible.is_empty() {
-        crate::app::input::keep_focus_in(app, &visible);
+        crate::core::app::input::keep_focus_in(app, &visible);
     }
-    let lay = crate::ui::layout(app);
+    let lay = crate::core::ui::layout(app);
     // The terminals have the size of their areas (TERM-40), once the size of the screen is
     // known: a terminal does not start in a size that the screen does not have.
     let (rows, cols) = lay.terminal_size();
-    let pane = lay.pane(Focus::Claude).map(|area| crate::ui::chat_places(app, area).terminal);
+    let pane = lay.pane(Focus::Claude).map(|area| crate::core::ui::chat_places(app, area).terminal);
     if app.sized {
-        crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Resize { rows, cols }));
-        pane.into_iter().for_each(|terminal| crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::ResizePane { rows: terminal.height, cols: terminal.width })));
+        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Resize { rows, cols }));
+        pane.into_iter().for_each(|terminal| crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::ResizePane { rows: terminal.height, cols: terminal.width })));
     }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
     if let Some(area) = lay.note_area().filter(|_| app.sized && app.docs.writer.mode() != Mode::Write) {
-        let plan = crate::ui::read_plan(app, area);
+        let plan = crate::core::ui::read_plan(app, area);
         if let Some(shown) = &plan.shown {
             app.docs.writer.view_mut().fit(&shown.text, usize::from(plan.col.height));
         }
@@ -129,25 +129,25 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
 /// The tree keeps its selection in its rows and in its view, the delta keeps its scroll in
 /// its rows, and the transcript freezes its rows while it has the keys and follows its
 /// cursor.
-fn fit_panes(app: &mut App, lay: &crate::ui::ScreenLayout) {
-    if let Some(plan) = lay.pane(Focus::Tree).map(|area| crate::ui::tree_plan(app, area)).filter(|plan| !plan.rows.is_empty()) {
+fn fit_panes(app: &mut App, lay: &crate::core::ui::ScreenLayout) {
+    if let Some(plan) = lay.pane(Focus::Tree).map(|area| crate::core::ui::tree_plan(app, area)).filter(|plan| !plan.rows.is_empty()) {
         app.docs.files.fit_tree(plan.rows.len(), usize::from(plan.body.height));
     }
-    if let Some(plan) = lay.pane(Focus::Delta).map(|area| crate::ui::delta_plan(app, area)).filter(|plan| plan.shown.lines.is_some()) {
+    if let Some(plan) = lay.pane(Focus::Delta).map(|area| crate::core::ui::delta_plan(app, area)).filter(|plan| plan.shown.lines.is_some()) {
         app.docs.work.fit_delta(plan.max());
     }
-    let chat = lay.pane(Focus::Claude).map(|area| crate::ui::chat_places(app, area));
+    let chat = lay.pane(Focus::Claude).map(|area| crate::core::ui::chat_places(app, area));
     if let Some(body) = chat.and_then(|places| places.rows.map(|rows| rows.body)) {
-        let (w, hold) = (usize::from(body.width), crate::ui::transcript_holds(app));
-        let live = crate::ui::transcript_live(app, crate::app::info::theme(app), w, app.now);
-        let (rows, _) = app.agent.view.view_rows(&crate::app::info::key(app), w, hold, live);
+        let (w, hold) = (usize::from(body.width), crate::core::ui::transcript_holds(app));
+        let live = crate::core::ui::transcript_live(app, crate::core::app::info::theme(app), w, app.now);
+        let (rows, _) = app.agent.view.view_rows(&crate::core::app::info::key(app), w, hold, live);
         app.agent.view.fit(rows.lines.len(), usize::from(body.height), hold);
     }
 }
 
 /// The view of write mode follows the cursor of the editor.
-fn fit_editor(app: &mut App, lay: &crate::ui::ScreenLayout) {
+fn fit_editor(app: &mut App, lay: &crate::core::ui::ScreenLayout) {
     let Some(area) = lay.editor_area().filter(|_| app.sized) else { return };
-    let plan = crate::ui::write_plan(app, area);
+    let plan = crate::core::ui::write_plan(app, area);
     app.docs.writer.view_mut().follow(plan.vrow, usize::from(plan.col.height), plan.shown.r.lines.len());
 }

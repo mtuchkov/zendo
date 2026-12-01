@@ -7,7 +7,7 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use serial_test::serial;
-use zendo::app::{Focus, session_key};
+use zendo::core::app::{Focus, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::Command;
 
@@ -74,7 +74,7 @@ async fn a_background_process_shows_after_the_turn() {
 async fn a_claude_code_session_shows_its_background_process() {
     clean(&["6201"]);
     let root = repo("bg-cli", &[]);
-    let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs: zendo::app::Programs { handoff: Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true }), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true }), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.open_panel();
     a.focus_on(Focus::Claude);
@@ -83,7 +83,7 @@ async fn a_claude_code_session_shows_its_background_process() {
     for c in "background 6201\r".chars() {
         a.term_write(0, c.to_string().as_bytes());
     }
-    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::View(None)));
+    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(None)));
     scan_until(&mut a, |a| a.bg.of(&session_key(0)).count() == 1);
     assert!(screen(&mut a).contains("sleep 6201"), "the chat of the session shows it");
     a.stop_all();
@@ -102,7 +102,7 @@ async fn one_process_stops_and_the_turn_goes_on() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "background 6301 6302 slow");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, zendo::app::Item::Agent(s) if s.contains("parser"))))).await;
+    until(&mut a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, zendo::core::app::Item::Agent(s) if s.contains("parser"))))).await;
     scan_until(&mut a, |a| a.bg.list().len() == 2);
     screen(&mut a);
     let first = a.bg.list()[0].pgid;
@@ -198,8 +198,8 @@ async fn a_process_without_room_shows_as_more() {
     let mut a = app(&root);
     a.open_panel();
     let long = "/home/u/.nvm/versions/node/v24.15.0/bin/node /home/u/.local/lib/node_modules/@x/codegraph/dist/very/long/path/server.js --stdio --watch --verbose".to_string();
-    let (key, at) = (zendo::app::info::key(&a), std::time::Instant::now());
-    let found = [(1, long), (2, "npm run dev".to_string())].map(|(pgid, label)| zendo::app::Bg { pgid, label, started: at, key: key.clone(), stopping: None });
+    let (key, at) = (zendo::core::app::info::key(&a), std::time::Instant::now());
+    let found = [(1, long), (2, "npm run dev".to_string())].map(|(pgid, label)| zendo::core::app::Bg { pgid, label, started: at, key: key.clone(), stopping: None });
     a.bg_msg(zendo::core::background::Msg::Scanned { found: found.into(), procs: Vec::new(), exist: vec![1, 2], at });
     let s = draw(&mut a, 200, 30).join("\n");
     let line = s.lines().find(|l| l.contains("2 running")).expect("the background line").to_string();

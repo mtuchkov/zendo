@@ -56,8 +56,8 @@ async fn an_action_counts_under_its_pane_name_and_trigger() {
     draw(&mut a, 140, 30);
     alt(&mut a, 'a');
     key(&mut a, KeyCode::Esc);
-    let screen = if zendo::app::input::key_pane(&a) == Pane::Read { draw(&mut a, 140, 30) } else { screen };
-    assert_eq!(count(&mut a, Pane::Read, "add_to_chat", Trigger::Key), 2, "pane {:?}", zendo::app::input::key_pane(&a));
+    let screen = if zendo::core::app::input::key_pane(&a) == Pane::Read { draw(&mut a, 140, 30) } else { screen };
+    assert_eq!(count(&mut a, Pane::Read, "add_to_chat", Trigger::Key), 2, "pane {:?}", zendo::core::app::input::key_pane(&a));
     // The mouse: alt and a drag put the selection into the chat (PANES-44).
     let y = screen.iter().position(|r| r.contains("Before the table")).expect("the text");
     let x = screen[y].chars().take_while(|c| *c != 'B').count();
@@ -80,7 +80,7 @@ async fn typed_text_is_not_counted() {
     let (root, data, mut a) = counting("text");
     draw(&mut a, 140, 30);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer.mode(), zendo::app::Mode::Write);
+    assert_eq!(a.docs.writer.mode(), zendo::core::app::Mode::Write);
     typ(&mut a, "some words");
     a.end_telemetry();
     let events = zendo::telemetry::read(&data);

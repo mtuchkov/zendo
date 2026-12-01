@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};
-use zendo::app::{Focus, Item, session_key};
+use zendo::core::app::{Focus, Item, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::Command;
 
@@ -17,7 +17,7 @@ fn mock() -> Command {
 /// not go to the app until a test calls `until`: the turn runs until then.
 async fn asking(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
-    let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs: zendo::app::Programs { handoff: Some(mock()), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(mock()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
@@ -133,7 +133,7 @@ async fn keys_in_the_waiting_view() {
     ctrl(&mut a, 'o');
     typ(&mut a, "xyz");
     a.on_paste("pasted".into());
-    assert_eq!(zendo::app::info::composer(&a).input().text(), "", "no key and no paste goes to the chat input");
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "", "no key and no paste goes to the chat input");
     assert!(a.agent.hold.is_some());
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     assert!(a.agent.hold.is_none(), "alt-q leaves the waiting view");
@@ -155,6 +155,6 @@ async fn queued_questions_go_to_the_input() {
     until(&mut a, |a| a.agent.cli.running(0)).await;
     assert!(a.agent.threads[&session_key(0)].queue.is_empty());
     assert!(!answering(&a), "the queued question did not go to the agent");
-    assert_eq!(zendo::app::info::composer(&a).input().text(), "second", "the queued question is in the chat input");
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "second", "the queued question is in the chat input");
     done(&root, &mut a);
 }

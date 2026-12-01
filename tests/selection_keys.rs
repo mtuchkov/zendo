@@ -4,7 +4,7 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 use zendo::keys::{KeyConfig, Keymap, Pane};
 
 const NOTE: &str = "docs/notes/2026-11-13-sel.md";
@@ -23,9 +23,9 @@ fn writing(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
     let root = repo(name, &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let row = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
     let col = 0;
-    a.reader(zendo::core::reader::Msg::Place { row, col });
+    a.reader(zendo::core::editor::read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     assert_eq!(a.docs.writer.mode(), Mode::Write);
@@ -72,7 +72,7 @@ async fn x_cuts_the_selection_in_the_chat_input() {
         a.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::SHIFT));
     }
     key(&mut a, KeyCode::Char('x'));
-    assert_eq!((zendo::app::info::composer(&a).input().text().as_str(), a.clip()), ("hello ", Some("world")));
+    assert_eq!((zendo::core::app::info::composer(&a).input().text().as_str(), a.clip()), ("hello ", Some("world")));
     let _ = std::fs::remove_dir_all(&root);
 }
 

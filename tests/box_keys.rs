@@ -5,7 +5,7 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::app::Mode;
+use zendo::core::app::Mode;
 use zendo::runtime::Driver as App;
 
 const KEYS: &str = r#"
@@ -35,7 +35,7 @@ fn press(a: &mut App, code: KeyCode, m: KeyModifiers) {
 #[test]
 fn the_theme_list_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-theme");
-    a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
+    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
     let first = a.picker.index();
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
     assert_eq!(a.picker.index(), first, "j is not the key any more");
@@ -43,7 +43,7 @@ fn the_theme_list_takes_its_keys_from_the_keymap() {
     assert_ne!(a.picker.index(), first);
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     assert_eq!((a.picker.open(), a.picker.index()), (false, first), "esc is fixed");
-    a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
+    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
     assert!(!a.picker.open());
@@ -67,7 +67,7 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
     assert_eq!(a.docs.files.find().sel, 1);
     press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
-    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find), "enter is not the key any more");
+    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find), "enter is not the key any more");
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
     assert_eq!(a.docs.writer.mode(), Mode::Read);
 }
@@ -76,7 +76,7 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
 #[test]
 fn the_question_of_a_file_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-question");
-    a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some("docs/notes/2026-11-18-a.md".into()), 'm'), works: false });
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some("docs/notes/2026-11-18-a.md".into()), 'm'), works: false });
     let text = |a: &App| a.docs.files.prompt().and_then(|p| p.field().map(|f| f.text().to_string())).unwrap_or_default();
     assert_eq!(text(&a), "docs/notes");
     for _ in 0..5 {

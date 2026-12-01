@@ -1,6 +1,6 @@
 //! Visits, delta and recaps through the app, with the mock agent and no terminal.
 
-use zendo::app::{Config, ENGAGED, Mode};
+use zendo::core::app::{Config, ENGAGED, Mode};
 use zendo::runtime::Driver as App;
 use zendo::docs::delta;
 use std::time::{Duration, Instant};
@@ -45,13 +45,13 @@ async fn brief_open_does_not_count_but_work_does() {
     let root = repo("visit");
     let mut a = app(&root);
     a.sync_visit();
-    a.step(|app, cmds| zendo::agent::work::interact(app, cmds, 3));
+    a.step(|app, cmds| zendo::core::work::interact(app, cmds, 3));
     a.open_find();
     a.sync_visit();
     assert!(!a.state.files.contains_key(REL), "a brief open must not count");
 
     a.on_key(ratatui::crossterm::event::KeyEvent::new(ratatui::crossterm::event::KeyCode::Esc, ratatui::crossterm::event::KeyModifiers::NONE));
-    a.step(|app, cmds| zendo::agent::work::interact(app, cmds, ENGAGED));
+    a.step(|app, cmds| zendo::core::work::interact(app, cmds, ENGAGED));
     a.open_find();
     a.sync_visit();
     let f = &a.state.files[REL];
@@ -64,9 +64,9 @@ async fn brief_open_does_not_count_but_work_does() {
     std::fs::write(root.join(REL), "# Event log\n\n- a\n- b\n").unwrap();
     a.reload();
     a.editor(zendo::core::editor::Msg::Mode(Mode::Read));
-    let (label, old) = zendo::agent::work::delta_base(&a);
+    let (label, old) = zendo::core::work::delta_base(&a);
     assert!(label.starts_with("since your last visit"), "{label}");
-    let d = delta::compute(&old, &zendo::agent::work::note_text(&a).unwrap(), 2);
+    let d = delta::compute(&old, &zendo::core::work::note_text(&a).unwrap(), 2);
     assert_eq!((d.added, d.removed), (1, 0));
 }
 
@@ -85,11 +85,11 @@ async fn recaps_on_request_and_when_idle() {
     git(&root, &["add", "."]);
     git(&root, &["commit", "-q", "-m", "add the event log"]);
     let mut a = app(&root);
-    a.step(zendo::app::chat::ensure_agent);
+    a.step(zendo::core::app::chat::ensure_agent);
     until(&mut a, |a| a.agent.link.ready()).await;
 
     // On request.
-    a.step(zendo::agent::work::recap::recap_now);
+    a.step(zendo::core::work::recap::recap_now);
     until(&mut a, |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
     let r = a.state.files[REL].recap.clone().unwrap();
     assert!(!r.auto);
@@ -100,7 +100,7 @@ async fn recaps_on_request_and_when_idle() {
     assert!(a.agent.threads.values().all(|t| t.items.is_empty()));
 
     // Work on the note, change it, then go idle: Claude writes a new recap by itself.
-    a.step(|app, cmds| zendo::agent::work::interact(app, cmds, ENGAGED));
+    a.step(|app, cmds| zendo::core::work::interact(app, cmds, ENGAGED));
     std::fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
     a.reload();
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
@@ -122,9 +122,9 @@ async fn recaps_on_request_and_when_idle() {
 async fn no_auto_recap_while_the_user_is_active() {
     let root = repo("active");
     let mut a = app(&root);
-    a.step(zendo::app::chat::ensure_agent);
+    a.step(zendo::core::app::chat::ensure_agent);
     until(&mut a, |a| a.agent.link.ready()).await;
-    a.step(|app, cmds| zendo::agent::work::interact(app, cmds, ENGAGED));
+    a.step(|app, cmds| zendo::core::work::interact(app, cmds, ENGAGED));
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now()))));
     for _ in 0..10 {
         a.tick();
@@ -143,7 +143,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     let mut a = app(&root);
     a.reload();
     a.open_file(root.join(REL));
-    a.step(zendo::app::chat::ensure_agent);
+    a.step(zendo::core::app::chat::ensure_agent);
     until(&mut a, |a| a.agent.link.ready()).await;
     let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
     a.on_key(ctrl_r);

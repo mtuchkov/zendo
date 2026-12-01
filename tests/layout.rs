@@ -4,14 +4,14 @@
 mod common;
 
 use common::*;
-use zendo::app::{Focus, Msg};
+use zendo::core::app::{Focus, Msg};
 use ratatui::crossterm::event::KeyCode;
-use zendo::ui::{Base, Body, layout, read_plan};
+use zendo::core::ui::{Base, Body, layout, read_plan};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 
 /// The panes of the layout of `app`, left to right.
-fn panes(app: &zendo::app::App) -> Vec<(Focus, ratatui::layout::Rect)> {
+fn panes(app: &zendo::core::app::App) -> Vec<(Focus, ratatui::layout::Rect)> {
     match layout(app).base {
         Base::Rows(rows) => {
             let Body::Panes(panes) = rows.body;
@@ -46,7 +46,7 @@ async fn update_and_view_have_the_same_sizes() {
         // The panes stand side by side on the screen, with no gap and no overlap.
         assert!(shown.windows(2).all(|pair| pair[0].1.right() == pair[1].1.x), "{shown:?}");
         assert!(shown.last().is_some_and(|(_, rect)| rect.right() <= width), "{shown:?}");
-        a.step(|app, _| zendo::app::input::open_help(app, zendo::keys::Pane::Read));
+        a.step(|app, _| zendo::core::app::input::open_help(app, zendo::keys::Pane::Read));
         a.send(Msg::Tick);
         assert_eq!(shown, panes(&a), "the help does not move the panes under it");
         key(&mut a, KeyCode::Esc);
@@ -65,7 +65,7 @@ async fn the_cursor_is_visible_after_update() {
     let mut a = app(&root);
     a.send(Msg::Resize { width: 100, height: 20 });
     a.focus_on(Focus::Note);
-    let height = |a: &zendo::app::App| {
+    let height = |a: &zendo::core::app::App| {
         let area = layout(a).note_area().expect("the note pane shows");
         usize::from(read_plan(a, area).col.height)
     };
@@ -118,13 +118,13 @@ async fn no_scroll_is_corrected_before_the_size_is_known() {
 #[tokio::test]
 async fn the_core_handles_a_click_without_a_frame() {
     use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEventKind};
-    use zendo::app::{Pointed, Target, Under};
+    use zendo::core::app::{Pointed, Target, Under};
     use zendo::text::select::Region;
     let body: String = (0..30).map(|n| format!("line {n} of the note\n\n")).collect();
     let root = repo("layout-click", &[(A, &format!("# A\n\n{body}"))]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 100, height: 30 });
-    let rows = zendo::app::fit::shown(&a).text.clone();
+    let rows = zendo::core::app::fit::shown(&a).text.clone();
     let row = rows.iter().position(|text| text.starts_with("line 3 ")).expect("the row of line 3");
     let under = |target: Target, x: u16, y: u16| Under { target, x, y, width: 76, height: 26 };
     let click = Pointed {
@@ -145,14 +145,14 @@ async fn the_core_handles_a_click_without_a_frame() {
 #[tokio::test]
 async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
-    use zendo::ui::write_plan;
+    use zendo::core::ui::write_plan;
     let body: String = (0..120).map(|n| format!("line {n}\n\n")).collect();
     let root = repo("layout-overlay-resize", &[(A, &format!("# A\n\n{body}"))]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 100, height: 40 });
     a.focus_on(Focus::Note);
     (0..70).for_each(|_| key(&mut a, KeyCode::Down));
-    let reader_shows = |a: &zendo::app::App, when: &str| {
+    let reader_shows = |a: &zendo::core::app::App, when: &str| {
         let area = layout(a).note_area().expect("the note pane shows");
         let (row, scroll, h) = (a.docs.writer.view().row(), a.docs.writer.view().scroll(), usize::from(read_plan(a, area).col.height));
         assert!(row >= scroll && row < scroll + h, "{when}: row {row}, scroll {scroll}, height {h}");
@@ -161,7 +161,7 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     let at = a.docs.writer.view().row();
     // The help over the panes.
     key(&mut a, KeyCode::F(1));
-    assert!(a.overlays.has(zendo::app::overlays::Overlay::Help));
+    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Help));
     a.send(Msg::Resize { width: 100, height: 12 });
     assert_eq!(a.docs.writer.view().row(), at, "the resize moves no cursor");
     reader_shows(&a, "under the help, after the resize");
@@ -174,7 +174,7 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
         typ(&mut a, &format!("row {n}"));
         key(&mut a, KeyCode::Enter);
     }
-    let editor_shows = |a: &zendo::app::App, when: &str| {
+    let editor_shows = |a: &zendo::core::app::App, when: &str| {
         let area = layout(a).editor_area().expect("the float has its text area");
         let plan = write_plan(a, area);
         let (row, scroll, h) = (plan.vrow, a.docs.writer.view().scroll(), usize::from(plan.col.height));

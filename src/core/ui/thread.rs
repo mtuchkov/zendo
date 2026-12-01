@@ -21,11 +21,11 @@ pub(crate) type Blocks = Vec<(usize, usize, String)>;
 /// the marks of the chip (CLAUDE-63).
 pub(crate) type MessageChips = Vec<(usize, u16, u16, String)>;
 
-pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize, now: crate::app::At) -> (Vec<Line<'static>>, Blocks, super::steps::Steps, MessageChips) {
-    let key = crate::app::info::key(app);
+pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> (Vec<Line<'static>>, Blocks, super::steps::Steps, MessageChips) {
+    let key = crate::core::app::info::key(app);
     let dim = Style::new().fg(t.dim);
     let Some(th) = app.agent.threads.get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()) else {
-        let mut out = empty_thread(app, &crate::app::info::scope(app), dim, w);
+        let mut out = empty_thread(app, &crate::core::app::info::scope(app), dim, w);
         out.extend(cli_line(app, t, now));
         return (out, Vec::new(), Vec::new(), Vec::new());
     };
@@ -109,9 +109,9 @@ fn agent_blocks(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, Blocks) {
 }
 
 /// The state of the Claude Code session of the agent session in the chat (SESSIONS-20).
-fn cli_line(app: &App, t: &Theme, now: crate::app::At) -> Option<Line<'static>> {
+fn cli_line(app: &App, t: &Theme, now: crate::core::app::At) -> Option<Line<'static>> {
     use crate::session::State;
-    let state = app.agent.cli.state(app.state.session.min(crate::app::SESSIONS - 1))?;
+    let state = app.agent.cli.state(app.state.session.min(crate::core::app::SESSIONS - 1))?;
     let shows = app.keys.key(crate::keys::Pane::Chat, "handoff").map(|k| format!(" · {k} shows it")).unwrap_or_default();
     let spin = SPIN[(app.agent.cli.since(now.instant).as_millis() / 300) as usize % 4];
     let (text, color) = match state {
@@ -150,13 +150,13 @@ fn user_lines_chips(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, Messag
 fn message_spans(text: &str, base: Style, chip: [Style; 3]) -> (Vec<Span<'static>>, Vec<String>) {
     let chars: Vec<char> = text.chars().collect();
     let (mut out, mut contents, mut at) = (Vec::new(), Vec::new(), 0);
-    for (a, b) in crate::app::chips::chip_ranges(text) {
+    for (a, b) in crate::core::app::chips::chip_ranges(text) {
         if a > at {
             out.push(Span::styled(chars[at..a].iter().collect::<String>(), base));
         }
         let content: String = chars[a + 1..b - 1].iter().collect();
-        let label = crate::app::chips::label_of(&content);
-        let style = if label.starts_with(crate::app::CHAT_MARK) { chip[1] } else { chip[0] };
+        let label = crate::core::app::chips::label_of(&content);
+        let style = if label.starts_with(crate::core::app::CHAT_MARK) { chip[1] } else { chip[0] };
         out.push(Span::styled(format!(" {} ", label.replace(' ', "\u{a0}")), style));
         contents.push(content);
         at = b;
@@ -192,9 +192,9 @@ fn chip_places(lines: &[Line<'static>], t: &Theme, contents: &[String]) -> Messa
 /// A question with each chip as its label in marks, for one line of text.
 fn with_labels(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
-    let (mut out, at) = crate::app::chips::chip_ranges(text).into_iter().fold((String::new(), 0), |(mut out, at), (a, b)| {
+    let (mut out, at) = crate::core::app::chips::chip_ranges(text).into_iter().fold((String::new(), 0), |(mut out, at), (a, b)| {
         out.extend(&chars[at..a]);
-        out.push_str(&format!("[{}]", crate::app::chips::label_of(&chars[a + 1..b - 1].iter().collect::<String>())));
+        out.push_str(&format!("[{}]", crate::core::app::chips::label_of(&chars[a + 1..b - 1].iter().collect::<String>())));
         (out, b)
     });
     out.extend(&chars[at..]);
@@ -210,9 +210,9 @@ pub fn agent_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
 
 /// What the chat says before the first question.
 fn empty_thread(app: &App, key: &str, dim: Style, w: usize) -> Vec<Line<'static>> {
-    let word = crate::app::info::file_word(app);
+    let word = crate::core::app::info::file_word(app);
     let what = if key == ALL_KEY { "all notes".to_string() } else { format!("this {word}") };
-    let who = crate::app::info::profile(app).map_or("The agent", |p| p.name);
+    let who = crate::core::app::info::profile(app).map_or("The agent", |p| p.name);
     let reads = if key == ALL_KEY { "the notes".to_string() } else { format!("the {word} and the notes it links to") };
     let mut out = Vec::new();
     for s in [
@@ -239,22 +239,22 @@ pub fn chip_spans_at(text: &str, offset: usize, base: Style, chip: [Style; 3], h
     let chars: Vec<char> = text.chars().collect();
     let mut out = Vec::new();
     let mut at = 0;
-    for (a, b) in crate::app::chips::chip_ranges(text) {
+    for (a, b) in crate::core::app::chips::chip_ranges(text) {
         if a > at {
             out.push(Span::styled(chars[at..a].iter().collect::<String>(), base));
         }
         let label: String = chars[a + 1..b - 1].iter().collect();
         let style = match hot {
             Some((ha, hb, s)) if ha == a + offset && hb == b + offset => s,
-            _ if gone.iter().any(|g| *g == format!("{}{label}{}", crate::app::chips::OPEN, crate::app::chips::CLOSE)) => chip[2],
-            _ if label.starts_with(crate::app::CHAT_MARK) => chip[1],
+            _ if gone.iter().any(|g| *g == format!("{}{label}{}", crate::core::app::chips::OPEN, crate::core::app::chips::CLOSE)) => chip[2],
+            _ if label.starts_with(crate::core::app::CHAT_MARK) => chip[1],
             _ => chip[0],
         };
         out.push(Span::styled(format!(" {label} "), style));
         at = b;
     }
     // A chip cut by the wrap: its marks show as spaces.
-    let rest: String = chars[at..].iter().map(|c| if *c == crate::app::chips::OPEN || *c == crate::app::chips::CLOSE { ' ' } else { *c }).collect();
+    let rest: String = chars[at..].iter().map(|c| if *c == crate::core::app::chips::OPEN || *c == crate::core::app::chips::CLOSE { ' ' } else { *c }).collect();
     if !rest.is_empty() {
         out.push(Span::styled(rest, base));
     }

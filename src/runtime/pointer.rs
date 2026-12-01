@@ -5,7 +5,7 @@
 use ratatui::crossterm::event::{MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 
-use crate::app::{Msg, Pointed, Target, Under};
+use crate::core::app::{Msg, Pointed, Target, Under};
 
 /// The elements of the last frame, in the order in which the view named them, and where the
 /// button went down.

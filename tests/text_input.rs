@@ -4,7 +4,7 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 use zendo::runtime::Driver as App;
 use zendo::keys::{Keymap, Pane};
 
@@ -46,7 +46,7 @@ fn chatting(name: &str) -> (std::path::PathBuf, App) {
 }
 
 fn input(a: &App) -> String {
-    zendo::app::info::composer(a).input().text()
+    zendo::core::app::info::composer(a).input().text()
 }
 
 // TEXT-4: ctrl-x cuts the selection in the chat input.
@@ -103,7 +103,7 @@ async fn the_chat_goes_on_with_lists() {
 async fn the_chat_closes_a_fence_and_enter_stays_in_the_block() {
     let (root, mut a) = chatting("text-chat-fence");
     typ(&mut a, "see ```rust");
-    assert!(!zendo::app::info::composer(&a).in_code(), "a fence is at the start of a line");
+    assert!(!zendo::core::app::info::composer(&a).in_code(), "a fence is at the start of a line");
     ctrl(&mut a, 'u');
     typ(&mut a, "```rust");
     key(&mut a, KeyCode::Enter);
@@ -160,7 +160,7 @@ async fn the_find_field_is_a_text_box() {
     let mut a = app(&root);
     draw(&mut a, 120, 30);
     alt(&mut a, '/');
-    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find));
+    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find));
     typ(&mut a, "docs zendo");
     press(&mut a, KeyCode::Left, KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Backspace, KeyModifiers::NONE);
@@ -179,7 +179,7 @@ async fn the_find_field_is_a_text_box() {
 fn a_file_name_takes_a_paste_in_one_line() {
     let root = repo("text-prompt", &files());
     let mut a = app(&root);
-    a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::New { folder: false }, works: false });
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::New { folder: false }, works: false });
     typ(&mut a, "docs/");
     a.on_paste("idea\nnotes".into());
     press(&mut a, KeyCode::Left, KeyModifiers::ALT);
@@ -248,8 +248,8 @@ fn a_click_on_a_task_box_in_write_mode() {
     let mut a = app(&root);
     a.open_file(root.join(TASKS));
     draw(&mut a, 120, 30);
-    let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("intro")).unwrap();
-    a.reader(zendo::core::reader::Msg::Place { row: at, col: 0 });
+    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("intro")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     let screen = draw(&mut a, 120, 30);
     let (x, y) = find_on(&screen, '☐');
@@ -286,6 +286,6 @@ async fn enter_in_the_chat_date_selector_does_not_send() {
     key(&mut a, KeyCode::Up);
     key(&mut a, KeyCode::Enter);
     assert_ne!(input(&a), "", "not sent");
-    assert!(zendo::app::info::composer(&a).input().date.is_none());
+    assert!(zendo::core::app::info::composer(&a).input().date.is_none());
     let _ = std::fs::remove_dir_all(&root);
 }

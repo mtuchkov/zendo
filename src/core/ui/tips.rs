@@ -11,7 +11,7 @@ pub(super) fn tips_rect(app: &App, t: &Theme, area: Rect) -> Rect {
 
 /// The lines of the tip menu, `width` wide, and the text of its option.
 fn tips_lines(app: &App, t: &Theme, width: u16) -> (Vec<Line<'static>>, String) {
-    let mut lines: Vec<Line> = crate::app::tips::TIPS.iter().flat_map(|tip| markdown::wrap(vec![Span::styled(format!("• {tip}"), Style::new().fg(t.fg))], width.saturating_sub(4) as usize, "  ", "    ")).collect();
+    let mut lines: Vec<Line> = crate::core::app::tips::TIPS.iter().flat_map(|tip| markdown::wrap(vec![Span::styled(format!("• {tip}"), Style::new().fg(t.fg))], width.saturating_sub(4) as usize, "  ", "    ")).collect();
     let option = format!("{} Do not show tips at start", if app.tips.off() { "[x]" } else { "[ ]" });
     lines.extend([Line::raw(""), Line::from(vec![Span::raw("  "), Span::styled(option.clone(), Style::new().fg(t.dim))]), Line::raw("")]);
     lines.push(Line::from(vec![Span::raw("  "), Span::styled(OK, Style::new().fg(t.bg).bg(t.ext.doc))]));

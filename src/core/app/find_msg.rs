@@ -3,7 +3,7 @@
 //! parent makes the lists from the documents, loads the preview, and gives back the screen that
 //! the panel stood over (COMP-7).
 use super::{Find, FindItem, FindMode};
-use crate::app::{FindCmd, Note, Ticket};
+use crate::core::app::{FindCmd, Note, Ticket};
 use crate::docs::grep::{self, Ask};
 use std::path::PathBuf;
 

@@ -130,13 +130,13 @@ enum Row {
 
 impl Row {
     /// The line at column `x`, row `y`; each key of an action is a target of a click (REKEY-1).
-    fn line(self, app: &App, t: &Theme, x: u16, y: u16, targets: &mut Vec<(Rect, crate::app::rekey::KeyTarget)>) -> Line<'static> {
+    fn line(self, app: &App, t: &Theme, x: u16, y: u16, targets: &mut Vec<(Rect, crate::core::app::rekey::KeyTarget)>) -> Line<'static> {
         let (pane, name) = match self {
             Row::Text(l) => return l,
             Row::Action(p, n) => (p, n),
         };
         let help = crate::keys::ACTIONS.iter().find(|a| a.pane == pane && a.name == name).map_or("", |a| a.help);
-        let help = if crate::app::info::agent_can(app, name) { help.to_string() } else { format!("{help} (not with {})", crate::app::info::agent_label(app)) };
+        let help = if crate::core::app::info::agent_can(app, name) { help.to_string() } else { format!("{help} (not with {})", crate::core::app::info::agent_label(app)) };
         let mut spans = vec![Span::raw("  ")];
         spans.extend(super::rekey::help_keys(app, t, pane, name, x + 2, y, targets));
         let width: usize = spans.iter().map(|s| s.content.width()).sum();
@@ -181,7 +181,7 @@ fn columns<T>(groups: Vec<Vec<T>>, height: usize) -> Vec<Vec<T>> {
 
 /// The lines of the popup before a file action in a worktree, `width` wide.
 fn confirm_lines(app: &App, t: &Theme, width: u16) -> Vec<Line<'static>> {
-    let text = crate::app::worktree::confirm_text(app).unwrap_or_default();
+    let text = crate::core::app::worktree::confirm_text(app).unwrap_or_default();
     markdown::wrap(vec![Span::styled(text, Style::new().fg(t.fg))], width.saturating_sub(4) as usize, "  ", "  ")
 }
 
@@ -205,8 +205,8 @@ fn draw_confirm(f: &mut Frame, app: &App, t: &Theme, r: Rect) {
 /// drawn with the screen behind the float; the help over the float, with the float. The help and
 /// the find panel cover what is under them for the mouse (MOUSE-4).
 pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &ScreenLayout, pass: super::Pass) {
-    use crate::app::overlays::Overlay;
-    let theme = *crate::app::info::theme(app);
+    use crate::core::app::overlays::Overlay;
+    let theme = *crate::core::app::info::theme(app);
     let on_float = |yes: bool| if yes { theme.on_float() } else { theme };
     for &super::Layer { overlay, area: r } in &lay.layers {
         let over_float = app.overlays.over(Overlay::Help, Overlay::Float);
@@ -237,7 +237,7 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             // The question about the text of the float has the colors of the float.
             Overlay::ExternalQuestion => {
                 let t = on_float(app.docs.writer.float().is_some());
-                fr.external_answers = question(f, &t, r, " external change ", crate::app::EXTERNAL_QUESTION, ("[ undo it · y ]", "[ keep it · n ]"));
+                fr.external_answers = question(f, &t, r, " external change ", crate::core::app::EXTERNAL_QUESTION, ("[ undo it · y ]", "[ keep it · n ]"));
             }
         }
         fr.layers.push((overlay, r));

@@ -30,7 +30,7 @@ fn far_changes_get_a_gap() {
 #[test]
 fn rows_fill_the_width() {
     let d = compute("a\n", "b\n", 0);
-    let lines = render(&d, 30, &crate::ui::theme::THEMES[0]);
+    let lines = render(&d, 30, &crate::core::ui::theme::THEMES[0]);
     for l in lines {
         let w: usize = l.spans.iter().map(|s| s.content.width()).sum();
         assert_eq!(w, 30);

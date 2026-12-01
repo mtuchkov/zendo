@@ -1,7 +1,7 @@
 //! The chips of the chat input on the screen, the line of the open document above the input, and
 //! the chip window (CLAUDE-48 to CLAUDE-54).
 use super::*;
-use crate::app::chips::{CLOSE, OPEN, chip_ranges};
+use crate::core::app::chips::{CLOSE, OPEN, chip_ranges};
 use ratatui::widgets::{Padding, Wrap};
 
 /// How much of the color of the chip the background of the chip window takes (CLAUDE-49).
@@ -31,7 +31,7 @@ pub(crate) fn transcript_chip_rects(chips: &[(usize, u16, u16, String)], body: R
 
 /// `[x] open document` or `[ ] open document` above the chat input; its place for the mouse.
 pub(crate) fn draw_doc_line(f: &mut Frame, app: &App, t: &Theme, area: Rect) -> Option<Rect> {
-    let on = crate::app::chip_keys::doc_line(app)?;
+    let on = crate::core::app::chip_keys::doc_line(app)?;
     let (mark, color) = if on { ("[x]", t.acc) } else { ("[ ]", t.dim) };
     let text = vec![Span::styled(mark, Style::new().fg(color)), Span::styled(" open document", Style::new().fg(if on { t.fg } else { t.dim }))];
     let r = Rect { x: area.x + 1, width: 17.min(area.width.saturating_sub(1)), height: 1, ..area };
@@ -45,11 +45,11 @@ const CLOSE_BUTTON: &str = " [ esc close ] ";
 /// corner of the chat input, as wide as its longest line up to the text column, as high as its
 /// text up to the top of the transcript. None when the chat has no input or too few rows.
 pub(super) fn chip_view_rect(app: &App, chat: Rect) -> Option<Rect> {
-    let v = crate::app::info::composer(app).view()?;
+    let v = crate::core::app::info::composer(app).view()?;
     let rows = super::chat_places(app, chat).rows?;
     let (input, top) = (rows.input, rows.body.y);
     let longest = v.lines.iter().map(|(l, _)| l.width()).max().unwrap_or(0).max(v.label.width() + CLOSE_BUTTON.width() + 3);
-    let inner = (longest as u16).min(crate::app::info::column_width(app)).min(input.right().saturating_sub(4)).max(1);
+    let inner = (longest as u16).min(crate::core::app::info::column_width(app)).min(input.right().saturating_sub(4)).max(1);
     let lines: usize = v.lines.iter().map(|(l, _)| l.width().div_ceil(inner as usize).max(1)).sum();
     let h = (lines as u16 + 2).min(input.y.saturating_sub(top));
     let w = inner + 4;
@@ -58,7 +58,7 @@ pub(super) fn chip_view_rect(app: &App, chat: Rect) -> Option<Rect> {
 
 /// The chip window in the area `r` of its layer.
 pub(crate) fn draw_chip_view(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
-    let Some(v) = crate::app::info::composer(app).view().filter(|_| !r.is_empty()) else { return };
+    let Some(v) = crate::core::app::info::composer(app).view().filter(|_| !r.is_empty()) else { return };
     let close = CLOSE_BUTTON;
     let color = chip_styles(t)[v.style].bg.unwrap_or(t.acc2);
     let bg = delta::mix(t.panel, color, CHIP_DIM);

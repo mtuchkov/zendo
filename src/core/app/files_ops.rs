@@ -1,7 +1,7 @@
 //! Delete, rename and move a file, from the file tree or the notes list. The files do the work on
 //! disk; the thread and the session of the file follow through an `Effect`.
 use super::{Effect, FilePrompt, Files};
-use crate::app::FileOp;
+use crate::core::app::FileOp;
 use crate::docs::notes::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::{Path, PathBuf};
@@ -160,7 +160,7 @@ pub fn complete_folder(folders: &Folders, text: &str) -> Option<String> {
         return None;
     }
     let names = folders.get(parent)?.as_ref()?;
-    let best = crate::app::at::rank(names, part).into_iter().next()?;
+    let best = crate::core::app::at::rank(names, part).into_iter().next()?;
     let best = best.display();
     Some(if parent.is_empty() { format!("{best}/") } else { format!("{parent}/{best}/") })
 }

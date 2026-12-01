@@ -10,7 +10,6 @@ mod sessions;
 mod questions;
 mod tool_events;
 pub use questions::{Pick, Question};
-pub use crate::core::work;
 
 use acp::*;
 use sessions::*;

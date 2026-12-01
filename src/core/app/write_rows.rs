@@ -81,7 +81,7 @@ pub fn cursor_span(spans: &[RowSpan], pos: (usize, usize)) -> Option<usize> {
 /// screen has none yet.
 pub(crate) fn write_vertical(app: &mut App, cmds: &mut Commands, delta: isize) {
     use crate::core::editor::Msg as Edit;
-    let plan = crate::app::fit::written(app);
+    let plan = crate::core::app::fit::written(app);
     let (spans, width) = (&plan.shown.spans, usize::from(plan.col.width));
     let e = app.docs.writer.editor();
     let msg = match cursor_span(spans, (e.row, e.col)) {
@@ -93,7 +93,7 @@ pub(crate) fn write_vertical(app: &mut App, cmds: &mut Commands, delta: isize) {
             Edit::Place { row, col, want_x }
         }
     };
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(msg));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(msg));
 }
 
 

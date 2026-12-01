@@ -85,7 +85,7 @@ pub enum Out {
     /// What the names of pasted images tell.
     Images(crate::core::images::Out),
     /// A command for the runtime: to the agent process or the light model, in their order.
-    Cmd(crate::app::Cmd),
+    Cmd(crate::core::app::Cmd),
 }
 
 impl AgentLink {
@@ -101,18 +101,18 @@ impl AgentLink {
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Send(cmd) if self.running => return vec![Out::Cmd(crate::app::Cmd::Agent(cmd))],
+            Msg::Send(cmd) if self.running => return vec![Out::Cmd(crate::core::app::Cmd::Agent(cmd))],
             Msg::Send(_) => {}
             Msg::Start { command, env, root, log, now } => {
                 (self.running, self.down, self.asked_at) = (true, None, Some(now));
-                return vec![Out::Cmd(crate::app::Cmd::StartAgent { command, env, root, log })];
+                return vec![Out::Cmd(crate::core::app::Cmd::StartAgent { command, env, root, log })];
             }
             Msg::Down(why) => (self.running, self.down) = (false, Some(why)),
             Msg::Ready { name, images } => (self.name, self.images) = (Some(name), images),
             Msg::NameModel(model) => self.name_model = model,
             Msg::StartApi(Some(api)) => {
                 self.api = ApiState::Pending;
-                return vec![Out::Cmd(crate::app::Cmd::CheckApi(api))];
+                return vec![Out::Cmd(crate::core::app::Cmd::CheckApi(api))];
             }
             Msg::StartApi(None) => self.api = ApiState::Ready(None),
             Msg::Api(api) => self.api = ApiState::Ready(api),
@@ -131,7 +131,7 @@ impl AgentLink {
     fn ask_api(&mut self, question: Question, prompt: String, image: Option<PathBuf>) -> Option<Out> {
         let ApiState::Ready(Some(api)) = &self.api else { return None };
         self.open.push(question.clone());
-        Some(Out::Cmd(crate::app::Cmd::AskApi { api: api.clone(), question, prompt, image }))
+        Some(Out::Cmd(crate::core::app::Cmd::AskApi { api: api.clone(), question, prompt, image }))
     }
 
     /// The agent process runs, as far as the model knows.

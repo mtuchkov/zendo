@@ -8,7 +8,7 @@ use ratatui::buffer::Buffer;
 use ratatui::style::Color;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::time::{Duration, SystemTime};
-use zendo::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 use zendo::runtime::Driver as App;
 use zendo::docs::tree::View;
 
@@ -77,7 +77,7 @@ async fn the_active_letter_has_the_accent_color() {
     let (root, mut a) = tree_app("tree-strip-color");
     let s = strip(&mut a);
     let b = screen(&mut a);
-    let t = *zendo::app::info::theme(&a);
+    let t = *zendo::core::app::info::theme(&a);
     let at = |c: char| s.iter().find(|(l, _, _)| *l == c).map(|(_, x, y)| &b[(*x, *y)]).unwrap();
     assert_eq!(at('S').bg, t.acc, "the active view: structure");
     assert_eq!((at('D').fg, at('T').fg, at('N').fg), (t.acc2, t.acc2, t.acc2));
@@ -106,7 +106,7 @@ async fn a_click_on_a_letter_keeps_the_view() {
     click(&mut a, x, y);
     assert_eq!(a.docs.files.tree().view, View::Docs);
     a.scan_tree();
-    a.step(zendo::app::tree::apply_tree_view);
+    a.step(zendo::core::app::tree::apply_tree_view);
     assert_eq!(a.docs.files.tree().view, View::Docs, "the view stays while zendo runs");
     let mut b = app(&root);
     b.toggle_tree();
@@ -140,7 +140,7 @@ async fn v_shows_the_hint_for_2_5_seconds() {
 // that the hint goes after 2.5 s also when no other message comes.
 #[tokio::test]
 async fn the_end_of_the_view_hint_is_a_wake() {
-    use zendo::app::Msg;
+    use zendo::core::app::Msg;
     use zendo::runtime::clock;
     let (root, mut a) = tree_app("tree-hint-wake");
     screen(&mut a);
@@ -151,12 +151,12 @@ async fn the_end_of_the_view_hint_is_a_wake() {
     a.send_at(Msg::Tick, rest);
     assert!(a.docs.files.view_hint(rest.instant), "the hint shows 300 ms after `v`");
     let end = pressed.instant + Duration::from_millis(2500);
-    let wake = zendo::app::wake::next_wake(&a);
+    let wake = zendo::core::app::wake::next_wake(&a);
     assert!(wake.is_some_and(|at| at >= end && at <= end + Duration::from_millis(50)), "the next wake is the end of the hint: {:?}", wake.map(|at| at.saturating_duration_since(rest.instant)));
     let mut after = pressed;
     after.instant = wake.unwrap();
     a.send_at(Msg::Tick, after);
-    assert!(!a.docs.files.view_hint(after.instant) && zendo::app::wake::next_wake(&a).is_none_or(|at| at > after.instant), "no wake of the hint is left");
+    assert!(!a.docs.files.view_hint(after.instant) && zendo::core::app::wake::next_wake(&a).is_none_or(|at| at > after.instant), "no wake of the hint is left");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -223,7 +223,7 @@ fn pane_text(a: &mut App, pane: Focus) -> Vec<String> {
 async fn the_tree_draws_only_chars_of_every_font() {
     let (root, mut a) = tree_app("tree-glyphs");
     a.open_file(root.join("docs/design/a.md"));
-    a.tree(zendo::app::TreeMsg::RevealCurrent);
+    a.tree(zendo::core::app::TreeMsg::RevealCurrent);
     for keys in ["", "v"] {
         for c in keys.chars() {
             key(&mut a, KeyCode::Char(c));
@@ -268,7 +268,7 @@ async fn the_hint_dims_the_tree() {
     let (root, mut a) = tree_app("tree-hint-dim");
     key(&mut a, KeyCode::Char('v'));
     let b = screen(&mut a);
-    let t = *zendo::app::info::theme(&a);
+    let t = *zendo::core::app::info::theme(&a);
     let names = a.screen().view_buttons().to_vec();
     let right = names.iter().map(|(r, _)| r.right()).max().unwrap() + 1;
     let bottom = names.iter().map(|(r, _)| r.bottom()).max().unwrap();
@@ -293,9 +293,9 @@ async fn the_hint_dims_the_tree() {
 #[tokio::test]
 async fn a_picked_view_is_kept_in_the_state() {
     let (root, mut a) = tree_app("tree-view-kept");
-    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Notes));
+    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Notes));
     assert_eq!(a.state.tree_view, View::Notes.name());
-    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Docs));
+    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Docs));
     assert_eq!(a.state.tree_view, View::Docs.name());
     a.settle();
     let saved = std::fs::read_to_string(root.join(".zendo/db.json")).unwrap_or_default();

@@ -18,7 +18,7 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
             cfg.agent_env.off.insert(off.into(), format!("{off}: broken: the setting is off"));
         }
         let (mut app, _) = init(cfg, &UserConfig::default(), crate::runtime::clock::now(), false);
-        let cmds = crate::app::step::update(&mut app, Msg::ApiFound { names: Some(api.clone()), hints: Some(api.clone()) }, crate::runtime::clock::now());
+        let cmds = crate::core::app::step::update(&mut app, Msg::ApiFound { names: Some(api.clone()), hints: Some(api.clone()) }, crate::runtime::clock::now());
         let checks = cmds.iter().any(|c| matches!(c, Cmd::CheckApi(_)));
         assert_eq!((checks, app.rekey.api.is_some()), (names, hints), "{off}");
     }

@@ -3,7 +3,7 @@
 use ratatui::layout::Rect;
 
 use super::Driver;
-use crate::app::{Focus, Target};
+use crate::core::app::{Focus, Target};
 use crate::runtime::pointer::Mouse;
 use crate::text::select::Region;
 
@@ -57,12 +57,12 @@ impl Screen<'_> {
         self.0.place_of(&Target::FindRegex)
     }
 
-    pub fn key_targets(&self) -> Vec<(Rect, crate::app::rekey::KeyTarget)> {
+    pub fn key_targets(&self) -> Vec<(Rect, crate::core::app::rekey::KeyTarget)> {
         self.0.places(|t| if let Target::Key(key) = t { Some(*key) } else { None })
     }
 
     /// The buttons of the key float.
-    pub fn key_float_buttons(&self) -> Vec<(Rect, crate::app::rekey::FloatButton)> {
+    pub fn key_float_buttons(&self) -> Vec<(Rect, crate::core::app::rekey::FloatButton)> {
         self.0.places(|t| if let Target::KeyFloat(button) = t { Some(*button) } else { None })
     }
 

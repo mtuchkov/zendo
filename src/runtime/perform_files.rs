@@ -2,7 +2,7 @@
 use std::path::{Path, PathBuf};
 
 use super::perform::Context;
-use crate::app::{FileOp, Msg, Refusal};
+use crate::core::app::{FileOp, Msg, Refusal};
 use crate::docs::notes;
 
 /// WRITE-15: the file is read directly before the write. If it holds what the core knows, or
@@ -56,7 +56,7 @@ pub(super) fn file_op(op: &FileOp) -> Result<Option<String>, Refusal> {
         FileOp::Move { old, target, .. } => folder_of(target).and_then(|()| std::fs::rename(old, target)).map(|()| None).map_err(failed),
         FileOp::Make { path, title, template } => {
             let template = template.as_ref().and_then(|file| std::fs::read_to_string(file).ok());
-            let body = title.as_ref().map(|title| crate::app::new_text(title, template.as_deref())).unwrap_or_default();
+            let body = title.as_ref().map(|title| crate::core::app::new_text(title, template.as_deref())).unwrap_or_default();
             folder_of(path).and_then(|()| crate::atomic::write(path, &body)).map(|()| Some(body)).map_err(failed)
         }
         FileOp::MakeFolder { path } => std::fs::create_dir_all(path).map(|()| None).map_err(failed),

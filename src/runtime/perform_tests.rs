@@ -2,7 +2,7 @@
 use std::path::PathBuf;
 
 use super::{Context, perform};
-use crate::app::{Cmd, FileOp, Msg, Refusal};
+use crate::core::app::{Cmd, FileOp, Msg, Refusal};
 
 /// A clean folder for the test `name`. Its name holds no process id, so this setup step removes
 /// what an interrupted earlier run left behind; it holds a number of the checkout, so the same

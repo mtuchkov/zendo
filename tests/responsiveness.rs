@@ -70,7 +70,7 @@ async fn an_action_waits_for_the_work_that_it_started() {
     a.input_at(t0);
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
     // The action started a turn: the thread of the chat answers.
-    let key = zendo::app::info::key(&a);
+    let key = zendo::core::app::info::key(&a);
     a.arrange(|app| app.agent.threads.entry(&key).busy = Some(t0));
     a.arrange(|app| app.agent.threads.entry(&key).turn = Some(1));
     draw(&mut a, 140, 30);
@@ -78,7 +78,7 @@ async fn an_action_waits_for_the_work_that_it_started() {
     assert!(waits(&a, Pane::Global, "toggle_tree").is_empty(), "the screen shows the turn, the answer is not there");
     // The note moves while the agent answers: the thread moves to the new key, the answer is the same.
     let key = format!("{key}-moved");
-    let old = zendo::app::info::key(&a);
+    let old = zendo::core::app::info::key(&a);
     a.transcript(zendo::core::transcript::Msg::Rename { old: old.clone(), new: key.clone() });
     a.drawn_at(t0 + Duration::from_millis(20));
     assert!(waits(&a, Pane::Global, "toggle_tree").is_empty(), "the move does not end the wait");

@@ -8,7 +8,7 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use zendo::agent::Event;
-use zendo::app::session_key;
+use zendo::core::app::session_key;
 use zendo::runtime::Driver as App;
 use zendo::music::{Output, State};
 use zendo::setup::config::UserConfig;
@@ -19,7 +19,7 @@ fn app_with(name: &str, music: Option<bool>, output: Output) -> (std::path::Path
     let root = repo(name, &[("docs/notes/2026-11-14-a.md", "# A\n\n- one\n")]);
     let config = root.join("config.toml");
     UserConfig { music, ..Default::default() }.save_to(&config).unwrap();
-    let mut a = App::new(zendo::app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
+    let mut a = App::new(zendo::core::app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
     a.music_msg(zendo::core::music::Msg::Start(output));
     a.arrange(|app| app.docs.files.set_branch(Some("main".into())));
     (root, a)
@@ -57,7 +57,7 @@ fn saved(root: &std::path::Path) -> String {
 #[test]
 fn lofi_toggles() {
     let (root, mut a) = app_with("lofi-toggles", Some(true), Output::Test);
-    let (blue, gray) = (zendo::app::info::theme(&a).ext.doc, zendo::app::info::theme(&a).dim);
+    let (blue, gray) = (zendo::core::app::info::theme(&a).ext.doc, zendo::core::app::info::theme(&a).dim);
     let buf = frame(&mut a);
     let at = find(&buf, "[music]").expect("the music button");
     let sound = find(&buf, "[sound]").expect("the sound button");
@@ -93,7 +93,7 @@ fn lofi_without_audio() {
     let (root, mut a) = app_with("lofi-no-audio", Some(true), Output::Missing);
     let buf = frame(&mut a);
     let at = find(&buf, "[music]").expect("the music button");
-    assert_eq!(buf[at].fg, zendo::app::info::theme(&a).dim);
+    assert_eq!(buf[at].fg, zendo::core::app::info::theme(&a).dim);
     click(&mut a, at);
     assert_eq!(a.music.state(), State::Unavailable);
     let text = screen(&frame(&mut a));
@@ -113,7 +113,7 @@ fn lofi_asks_at_the_first_start() {
     assert!(!a.music.sounds() && !a.music.asking);
     assert!(saved(&root).contains("music = false"), "{}", saved(&root));
     // The next start reads the config again.
-    let mut a = App::new(zendo::app::Config { user_config: root.join("config.toml"), ..common::config(&root) }).unwrap();
+    let mut a = App::new(zendo::core::app::Config { user_config: root.join("config.toml"), ..common::config(&root) }).unwrap();
     a.music_msg(zendo::core::music::Msg::Start(Output::Test));
     assert!(!a.music.asking && !screen(&frame(&mut a)).contains("lofi music"), "the next start does not ask");
     let _ = std::fs::remove_dir_all(&root);
@@ -176,7 +176,7 @@ fn a_line_with_an_error_stays_when_the_music_is_saved() {
     let config = root.join("config.toml");
     std::fs::write(&config, "width = \"wide\"\nsound = true\n").unwrap();
     drop(a);
-    let mut a = App::new(zendo::app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
+    let mut a = App::new(zendo::core::app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
     a.music_msg(zendo::core::music::Msg::Start(Output::Test));
     assert!(a.music.asking, "no setting `music`: the first start");
     a.music_msg(zendo::core::music::Msg::Answer(false));

@@ -1,6 +1,6 @@
 //! The terminals and their programs as a component, without a process (COMP-4).
 use super::*;
-use crate::app::TermCmd;
+use crate::core::app::TermCmd;
 
 fn command() -> Command {
     Command { program: "claude".into(), args: vec![], claude: true }

@@ -9,7 +9,7 @@ use zendo::runtime::Driver as App;
 fn with_newer(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
     let mut a = app(&root);
-    a.send(zendo::app::Msg::UpdateFound(Some("abc1234".to_string())));
+    a.send(zendo::core::app::Msg::UpdateFound(Some("abc1234".to_string())));
     (root, a)
 }
 

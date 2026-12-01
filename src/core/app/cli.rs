@@ -8,19 +8,19 @@ use crate::session::{QUIT_AGAIN, keys};
 /// does not run. While the chat answers, the session view waits for the end of the turn
 /// (SESSIONS-7, HANDOFF-1).
 pub(crate) fn open_cli(app: &mut App, cmds: &mut Commands) {
-    if crate::app::info::cli_off(app) {
+    if crate::core::app::info::cli_off(app) {
         return;
     }
-    if crate::app::info::handoff_cli(app).is_none() {
-        return crate::app::info::flash(app, format!("{} has no command line with a resume", crate::app::info::agent_label(app)));
+    if crate::core::app::info::handoff_cli(app).is_none() {
+        return crate::core::app::info::flash(app, format!("{} has no command line with a resume", crate::core::app::info::agent_label(app)));
     }
-    let (n, key) = (active(app), crate::app::info::key(app));
+    let (n, key) = (active(app), crate::core::app::info::key(app));
     if app.agent.cli.running(n) {
-        crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(n))));
+        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(Some(n))));
         return;
     }
     if app.agent.threads.get(&key).is_some_and(|t| t.busy.is_some()) {
-        return crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Start { n, at: app.now.instant }));
+        return crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Start { n, at: app.now.instant }));
     }
     start_cli(app, cmds, n, None);
 }
@@ -28,43 +28,43 @@ pub(crate) fn open_cli(app: &mut App, cmds: &mut Commands) {
 /// Start the Claude Code session of agent session `n` and show it; `prompt`: its first prompt
 /// (HANDOFF-5).
 pub(crate) fn start_cli(app: &mut App, cmds: &mut Commands, n: usize, prompt: Option<&str>) {
-    if crate::app::info::cli_off(app) {
+    if crate::core::app::info::cli_off(app) {
         return;
     }
-    let Some(cmd) = crate::app::info::handoff_cli(app) else { return };
+    let Some(cmd) = crate::core::app::info::handoff_cli(app) else { return };
     let key = session_key(n);
     let id = app.agent.threads.get(&key).and_then(|t| t.session.clone()).or_else(|| app.state.session(&app.cfg.threads_key(), &key));
     let Some(id) = id else {
-        return crate::app::info::flash(app, "no thread yet: ask something first");
+        return crate::core::app::info::flash(app, "no thread yet: ask something first");
     };
     // The model counts the session as running at once; a start that fails comes back as a
     // message (`term_failed`).
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Open { n, command: cmd, id, prompt: prompt.map(str::to_string), root: app.cfg.root.clone() }));
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(n))));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Open { n, command: cmd, id, prompt: prompt.map(str::to_string), root: app.cfg.root.clone() }));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(Some(n))));
 }
 
 /// The program of slot `n` did not start: the model shows no terminal for it.
 pub(crate) fn term_failed(app: &mut App, cmds: &mut Commands, n: usize, error: &str) {
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Failed(n)));
-    let what = if n < SESSIONS { crate::app::info::handoff_cli(app).map_or_else(|| "Claude Code".to_string(), |cmd| cmd.program) } else { "the shell".to_string() };
-    crate::app::info::flash(app, format!("could not start {what}: {error}"));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Failed(n)));
+    let what = if n < SESSIONS { crate::core::app::info::handoff_cli(app).map_or_else(|| "Claude Code".to_string(), |cmd| cmd.program) } else { "the shell".to_string() };
+    crate::core::app::info::flash(app, format!("could not start {what}: {error}"));
 }
 
 /// A key in the session view: leave, another session, or a key for Claude Code (SESSIONS-9 to
 /// SESSIONS-11).
 pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent) {
     if app.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
-        crate::app::count::did(app, cmds, Pane::Session, "leave");
-        return crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Leave(n)));
+        crate::core::app::count::did(app, cmds, Pane::Session, "leave");
+        return crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::Leave(n)));
     }
     use crate::keys::GlobalAct;
     let global = app.keys.get::<crate::keys::GlobalAct>(&k).filter(|a| *a != GlobalAct::TerminalRun && count::session_action(*a));
-    crate::app::count::did_some(app, cmds, Pane::Global, global.map(GlobalAct::name));
+    crate::core::app::count::did_some(app, cmds, Pane::Global, global.map(GlobalAct::name));
     if let Some(a @ (GlobalAct::NextSession | GlobalAct::PrevSession)) = global {
-        return crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::StepFull { forward: a == GlobalAct::NextSession }));
+        return crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::StepFull { forward: a == GlobalAct::NextSession }));
     }
     if global == Some(GlobalAct::Terminal) {
-        return crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Next));
+        return crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::Next));
     }
     let session = match global {
         Some(GlobalAct::Session0) => Some(0),
@@ -75,22 +75,22 @@ pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent)
         _ => None,
     };
     if let Some(m) = session {
-        crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Full(m)));
-        return crate::app::chat::switch_session(app, cmds, m);
+        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::Full(m)));
+        return crate::core::app::chat::switch_session(app, cmds, m);
     }
     let app_cursor = app.agent.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: keys::encode(&k, app_cursor) }));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: keys::encode(&k, app_cursor) }));
 }
 
 /// Paste in the session view.
 pub(crate) fn paste_cli(app: &mut App, cmds: &mut Commands, n: usize, s: &str) {
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Paste { n, text: s.to_string(), soft: false, submit: false }));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Paste { n, text: s.to_string(), soft: false, submit: false }));
 }
 
 /// The states, and the sessions that ended: zendo goes back, and opens the agent session again,
 /// so the chat shows what happened in Claude Code (SESSIONS-12, SESSIONS-13).
 pub(crate) fn cli_tick(app: &mut App, cmds: &mut Commands) {
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Tick));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Tick));
 }
 
 /// `enter` in the chat of an agent session whose Claude Code session runs: the question goes to
@@ -99,7 +99,7 @@ pub(crate) fn cli_tick(app: &mut App, cmds: &mut Commands) {
 /// label (CLAUDE-57, CLAUDE-59, CLAUDE-60).
 pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
     let n = active(app);
-    let message = super::chat::input(app, cmds, crate::app::ComposerMsg::TakeMessage).into_iter().find_map(|o| if let crate::app::ComposerOut::Message(q, chips) = o { Some((q, chips)) } else { None });
+    let message = super::chat::input(app, cmds, crate::core::app::ComposerMsg::TakeMessage).into_iter().find_map(|o| if let crate::core::app::ComposerOut::Message(q, chips) = o { Some((q, chips)) } else { None });
     let Some((q, chips)) = message else { return };
     let (root, absent) = (app.cfg.root.clone(), app.docs.files.absent().clone());
     let cli_chip = |c: &Chip| match (&c.context, &c.attach) {
@@ -108,18 +108,18 @@ pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
         _ => c.label.clone(),
     };
     let text = chips::inline(&q, &chips, cli_chip).trim().to_string();
-    let shown = chips::inline(&q, &chips, crate::app::composer::shown_chip);
+    let shown = chips::inline(&q, &chips, crate::core::app::composer::shown_chip);
     if text.is_empty() {
         return;
     }
     // Without bracketed paste a new line would send the question: alt-enter is a new line.
     let sent = crate::session::plain(&text);
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Paste { n, text: text.clone(), soft: true, submit: true }));
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::UserAsked));
-    let (key, now) = (crate::app::info::key(app), app.now.instant);
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key, sent, shown, info: true, now }));
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::ToEnd));
-    crate::app::chat::save_drafts(app, cmds);
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Paste { n, text: text.clone(), soft: true, submit: true }));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::UserAsked));
+    let (key, now) = (crate::core::app::info::key(app), app.now.instant);
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key, sent, shown, info: true, now }));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::ToEnd));
+    crate::core::app::chat::save_drafts(app, cmds);
 }
 
 /// Other questions of the chat of an agent session whose Claude Code session runs, such as a
@@ -129,8 +129,8 @@ pub(crate) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
         return false;
     }
     let shows = app.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();
-    let key = crate::app::info::key(app);
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: key.to_string(), item: Item::Info(format!("this agent session is open in Claude Code{shows}")), now: app.now.instant }));
+    let key = crate::core::app::info::key(app);
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: key.to_string(), item: Item::Info(format!("this agent session is open in Claude Code{shows}")), now: app.now.instant }));
     true
 }
 
@@ -145,26 +145,26 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     // The quit stays asked for until the service told the terminals as they are now. The
     // background processes get their signal after it, one time.
     let ready = |o: &crate::core::agent::Out| matches!(o, crate::core::agent::Out::TermIo(crate::core::terms_io::Out::QuitReady(true)));
-    let fresh = app.quit && crate::app::events::agent_update(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::CheckQuit)).iter().any(ready);
+    let fresh = app.quit && crate::core::app::events::agent_update(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::CheckQuit)).iter().any(ready);
     if !fresh {
         return false;
     }
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::QuitDecided));
-    if !crate::app::background::background_msg(app, cmds, crate::core::background::Msg::Quit { at: app.now.instant }) {
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::QuitDecided));
+    if !crate::core::app::background::background_msg(app, cmds, crate::core::background::Msg::Quit { at: app.now.instant }) {
         return false;
     }
     if !app.agent.cli.any_running() {
         return quit_now(app, cmds);
     }
     if app.agent.cli.quit_asked().is_some_and(|t| app.now.since(t) < QUIT_AGAIN) {
-        crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::StopAll));
+        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::StopAll));
         return quit_now(app, cmds);
     }
     app.quit = false;
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::QuitAsked(app.now.instant)));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::QuitAsked(app.now.instant)));
     let n = app.agent.cli.count();
     let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
-    crate::app::info::flash(app, format!("{n} Claude Code session{s} or terminal command{s} {run}: quit again to stop {them}"));
+    crate::core::app::info::flash(app, format!("{n} Claude Code session{s} or terminal command{s} {run}: quit again to stop {them}"));
     false
 }
 
@@ -179,22 +179,22 @@ fn active(app: &App) -> usize {
 pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: crate::core::terms_io::Out) {
     use crate::core::terms_io::Out;
     match out {
-        Out::Message(n, crate::session::Message::Session { id, clear }) => crate::agent::work::names::claude_session_started(app, cmds, n, id, clear),
+        Out::Message(n, crate::session::Message::Session { id, clear }) => crate::core::work::names::claude_session_started(app, cmds, n, id, clear),
         Out::Message(n, message) => {
             let msg = crate::core::transcript::Msg::Cli { key: session_key(n), message, now: app.now.instant };
-            crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(msg));
+            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(msg));
         }
         Out::Ended(n) if n >= SESSIONS => {}
         Out::Ended(n) => {
             let key = session_key(n);
-            crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() })));
-            crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key)));
+            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() })));
+            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key)));
             if app.agent.view.shown() && active(app) == n {
-                crate::app::chat::open_session(app, cmds);
+                crate::core::app::chat::open_session(app, cmds);
             }
-            crate::app::info::flash(app, format!("Claude Code session {} ended", n + 1));
+            crate::core::app::info::flash(app, format!("Claude Code session {} ended", n + 1));
         }
-        Out::Finished(n) => crate::app::attention::turn_ended(app, cmds, n),
+        Out::Finished(n) => crate::core::app::attention::turn_ended(app, cmds, n),
         Out::Cmd(cmd) => cmds.terms.push(Cmd::Term(cmd)),
         // The quit reads it where it asks (`settle_quit`).
         Out::QuitReady(_) => {}
@@ -206,13 +206,13 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: crate::core::term
 /// does these writes before the program ends (WRITE-7).
 fn quit_now(app: &mut App, cmds: &mut Commands) -> bool {
     if app.docs.writer.mode() == Mode::Write {
-        crate::app::files::save(app, cmds);
+        crate::core::app::files::save(app, cmds);
     }
-    crate::agent::work::end_visit(app, cmds);
-    crate::app::find::track_recent(app, cmds);
-    crate::app::chat::save_drafts(app, cmds);
-    crate::app::count::end_actions(app, cmds);
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Quit));
+    crate::core::work::end_visit(app, cmds);
+    crate::core::app::find::track_recent(app, cmds);
+    crate::core::app::chat::save_drafts(app, cmds);
+    crate::core::app::count::end_actions(app, cmds);
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Quit));
     true
 }
 

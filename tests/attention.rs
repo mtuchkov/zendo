@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, Mo
 use ratatui::style::{Color, Modifier};
 use std::time::{Duration, Instant};
 use zendo::agent::Event;
-use zendo::app::{Focus, session_key};
+use zendo::core::app::{Focus, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::{Command, State, shell};
 
@@ -22,8 +22,8 @@ fn mock() -> Command {
 /// in the repository, not in the home folder.
 fn app_here(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n\n- one\n")]);
-    let programs = zendo::app::Programs { handoff: Some(mock()), shell: Some("/bin/sh".into()), ..Default::default() };
-    let mut a = App::new(zendo::app::Config { user_config: root.join("config.toml"), programs, ..config(&root) }).unwrap();
+    let programs = zendo::core::app::Programs { handoff: Some(mock()), shell: Some("/bin/sh".into()), ..Default::default() };
+    let mut a = App::new(zendo::core::app::Config { user_config: root.join("config.toml"), programs, ..config(&root) }).unwrap();
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.open_panel();
     (root, a)
@@ -126,13 +126,13 @@ async fn a_claude_code_turn_rings_and_blinks_while_the_user_is_away() {
     leave(&mut a);
     chat_on(&mut a, 1);
     idle(&mut a, 1500);
-    assert_eq!((a.attention.bells(), zendo::app::attention::blink(&a, 0)), (0, None), "no hook reported a turn: no bell");
+    assert_eq!((a.attention.bells(), zendo::core::app::attention::blink(&a, 0)), (0, None), "no hook reported a turn: no bell");
     turn(&mut a);
     assert_eq!(a.attention.bells(), 1, "one bell for one turn");
-    assert!(zendo::app::attention::blink(&a, 0).is_some(), "the F6 button blinks");
+    assert!(zendo::core::app::attention::blink(&a, 0).is_some(), "the F6 button blinks");
     chat_on(&mut a, 0);
     idle(&mut a, 300);
-    assert_eq!(zendo::app::attention::blink(&a, 0), None, "the chat of the session stops the blink");
+    assert_eq!(zendo::core::app::attention::blink(&a, 0), None, "the chat of the session stops the blink");
     done(&root, &mut a);
 }
 
@@ -143,14 +143,14 @@ async fn a_turn_on_the_screen_rings_only_without_the_focus() {
     let (root, mut a) = app_here("attn-seen");
     start_cli(&mut a);
     turn(&mut a);
-    assert_eq!((a.attention.bells(), zendo::app::attention::blink(&a, 0)), (0, None), "the user sees the session");
+    assert_eq!((a.attention.bells(), zendo::core::app::attention::blink(&a, 0)), (0, None), "the user sees the session");
     a.on_focus(false);
     turn(&mut a);
     assert_eq!(a.attention.bells(), 1);
-    assert!(zendo::app::attention::blink(&a, 0).is_some());
+    assert!(zendo::core::app::attention::blink(&a, 0).is_some());
     a.on_focus(true);
     idle(&mut a, 300);
-    assert_eq!(zendo::app::attention::blink(&a, 0), None, "the user is back");
+    assert_eq!(zendo::core::app::attention::blink(&a, 0), None, "the user is back");
     done(&root, &mut a);
 }
 
@@ -167,7 +167,7 @@ async fn the_end_of_a_terminal_command_rings_and_blinks() {
     wait(&mut a, 5, |a| !a.agent.cli.busy(0));
     idle(&mut a, 100);
     assert_eq!(a.attention.bells(), 1);
-    assert!(zendo::app::attention::blink(&a, shell(0)).is_some(), "the F5 button blinks");
+    assert!(zendo::core::app::attention::blink(&a, shell(0)).is_some(), "the F5 button blinks");
     done(&root, &mut a);
 }
 
@@ -178,12 +178,12 @@ async fn the_end_of_a_chat_answer_rings_and_blinks() {
     let (root, mut a) = app_here("attn-chat");
     chat_on(&mut a, 0);
     a.on_agent(Event::TurnEnd { key: session_key(2), stop: "cancelled".into() });
-    assert_eq!((a.attention.bells(), zendo::app::attention::blink(&a, 2)), (0, None), "the user stopped it");
+    assert_eq!((a.attention.bells(), zendo::core::app::attention::blink(&a, 2)), (0, None), "the user stopped it");
     a.on_agent(Event::TurnEnd { key: session_key(2), stop: "end_turn".into() });
     assert_eq!(a.attention.bells(), 1);
-    assert!(zendo::app::attention::blink(&a, 2).is_some(), "the F8 button blinks");
+    assert!(zendo::core::app::attention::blink(&a, 2).is_some(), "the F8 button blinks");
     a.on_agent(Event::TurnEnd { key: session_key(0), stop: "end_turn".into() });
-    assert_eq!((a.attention.bells(), zendo::app::attention::blink(&a, 0)), (1, None), "the user sees the chat of session 1");
+    assert_eq!((a.attention.bells(), zendo::core::app::attention::blink(&a, 0)), (1, None), "the user sees the chat of session 1");
     done(&root, &mut a);
 }
 
@@ -201,7 +201,7 @@ async fn the_end_of_an_answer_rings_when_only_new_waits() {
     chat_on(&mut a, 0);
     a.on_agent(Event::TurnEnd { key: session_key(2), stop: "end_turn".into() });
     assert_eq!(a.attention.bells(), 1, "the answer ended and no question follows");
-    assert!(zendo::app::attention::blink(&a, 2).is_some(), "the F8 button blinks");
+    assert!(zendo::core::app::attention::blink(&a, 2).is_some(), "the F8 button blinks");
     done(&root, &mut a);
 }
 
@@ -210,7 +210,7 @@ async fn the_end_of_an_answer_rings_when_only_new_waits() {
 async fn a_blinking_button_fades_to_the_accent_and_back() {
     let (root, mut a) = app_here("attn-fade");
     chat_on(&mut a, 0);
-    let t = *zendo::app::info::theme(&a);
+    let t = *zendo::core::app::info::theme(&a);
     let normal = button_bg(&mut a, " F7");
     assert_eq!(normal, t.acc2);
     // The blink reads a fixed time, not the clock: a slow frame does not shift the shade.
@@ -243,7 +243,7 @@ async fn the_sound_button_turns_the_bell_off_and_saves_it() {
     let branch = find(&buf, "main").expect("the branch");
     assert_eq!(at.1, branch.1, "on the line of the branch");
     assert!(at.0 > branch.0, "right of the branch");
-    let (blue, gray) = (zendo::app::info::theme(&a).ext.doc, zendo::app::info::theme(&a).dim);
+    let (blue, gray) = (zendo::core::app::info::theme(&a).ext.doc, zendo::core::app::info::theme(&a).dim);
     assert_eq!(buf[at].fg, blue, "blue while the sound is on");
     assert!(!buf[at].modifier.contains(Modifier::CROSSED_OUT));
     click(&mut a, at);
@@ -255,7 +255,7 @@ async fn the_sound_button_turns_the_bell_off_and_saves_it() {
     assert!(!buf[at].modifier.contains(Modifier::CROSSED_OUT));
     a.on_agent(Event::TurnEnd { key: session_key(3), stop: "end_turn".into() });
     assert_eq!(a.attention.bells(), 0, "no bell while silent");
-    assert!(zendo::app::attention::blink(&a, 3).is_some(), "but the button blinks");
+    assert!(zendo::core::app::attention::blink(&a, 3).is_some(), "but the button blinks");
     click(&mut a, at);
     assert!(a.attention.sound());
     assert!(std::fs::read_to_string(root.join("config.toml")).unwrap().contains("sound = true"));
@@ -279,9 +279,9 @@ async fn the_sound_button_changes_only_its_line() {
 async fn a_blinking_session_shows_in_the_top_line_while_the_chat_is_closed() {
     let (root, mut a) = app_here("attn-top");
     chat_on(&mut a, 0);
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Hide));
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Hide));
     a.on_agent(Event::TurnEnd { key: session_key(1), stop: "end_turn".into() });
-    assert!(zendo::app::attention::blink(&a, 1).is_some());
+    assert!(zendo::core::app::attention::blink(&a, 1).is_some());
     let buf = frame(&mut a, 160, 40);
     let sound = find(&buf, "[sound]").unwrap();
     let chip = find(&buf, " F7 ").expect("the F7 chip in the top line");
@@ -289,6 +289,6 @@ async fn a_blinking_session_shows_in_the_top_line_while_the_chat_is_closed() {
     click(&mut a, (chip.0 + 1, chip.1));
     assert!(a.agent.view.shown() && a.state.session == 1, "the click opens the chat of session 2");
     idle(&mut a, 300);
-    assert_eq!(zendo::app::attention::blink(&a, 1), None);
+    assert_eq!(zendo::core::app::attention::blink(&a, 1), None);
     done(&root, &mut a);
 }

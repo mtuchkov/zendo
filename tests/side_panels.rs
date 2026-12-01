@@ -4,9 +4,9 @@
 mod common;
 use common::*;
 use ratatui::layout::Rect;
-use zendo::app::{Focus, Msg};
+use zendo::core::app::{Focus, Msg};
 use zendo::runtime::Driver as App;
-use zendo::ui::{Base, Body, layout};
+use zendo::core::ui::{Base, Body, layout};
 
 const A: &str = "docs/notes/2026-11-30-a.md";
 
@@ -27,7 +27,7 @@ fn opened(name: &str, width: u16) -> (std::path::PathBuf, App) {
 }
 
 fn delta(a: &mut App) {
-    a.step(zendo::agent::work::toggle_delta);
+    a.step(zendo::core::work::toggle_delta);
     a.settle();
 }
 
@@ -66,7 +66,7 @@ async fn a_narrow_screen_shows_the_side_panel_that_opened_last() {
 async fn the_theme_picker_is_a_side_panel() {
     let (root, mut a) = opened("side-theme", 150);
     a.open_panel();
-    a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
+    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
     a.settle();
     let (panes, themes) = screen(&mut a);
     assert_eq!(panes, [Focus::Note], "the chat gives its place");

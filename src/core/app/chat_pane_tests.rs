@@ -1,6 +1,6 @@
 use super::*;
 use crate::agent::Attachment;
-use crate::app::{Outgoing, session_key};
+use crate::core::app::{Outgoing, session_key};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -9,10 +9,10 @@ use std::time::{Duration, Instant};
 #[test]
 fn drafts_go_to_the_state_and_come_back() {
     let mut p = ChatPane::default();
-    p.composer_mut(2).update(crate::app::ComposerMsg::TypeStr("why ".into()));
-    p.composer_mut(2).update(crate::app::ComposerMsg::AddChip { base: "sel".into(), context: Some("> text".into()), attach: None, at_end: false });
-    p.composer_mut(2).update(crate::app::ComposerMsg::AddChip { base: "otes/b.md".into(), context: None, attach: Some(Attachment::File("/r/notes/b.md".into())), at_end: false });
-    p.composer_mut(2).update(crate::app::ComposerMsg::Context("Changes".into()));
+    p.composer_mut(2).update(crate::core::app::ComposerMsg::TypeStr("why ".into()));
+    p.composer_mut(2).update(crate::core::app::ComposerMsg::AddChip { base: "sel".into(), context: Some("> text".into()), attach: None, at_end: false });
+    p.composer_mut(2).update(crate::core::app::ComposerMsg::AddChip { base: "otes/b.md".into(), context: None, attach: Some(Attachment::File("/r/notes/b.md".into())), at_end: false });
+    p.composer_mut(2).update(crate::core::app::ComposerMsg::Context("Changes".into()));
     let drafts = p.drafts();
     assert_eq!(drafts.keys().copied().collect::<Vec<_>>(), [2], "only a session with something in it");
     let mut q = ChatPane::default();
@@ -31,9 +31,9 @@ fn the_drafts_are_due_two_seconds_after_the_last_change() {
     let mut p = ChatPane::default();
     let t0 = Instant::now();
     assert!(!p.due(t0), "nothing changed");
-    p.composer_mut(0).update(crate::app::ComposerMsg::TypeStr("a".into()));
+    p.composer_mut(0).update(crate::core::app::ComposerMsg::TypeStr("a".into()));
     assert!(!p.due(t0));
-    p.composer_mut(0).update(crate::app::ComposerMsg::TypeStr("b".into()));
+    p.composer_mut(0).update(crate::core::app::ComposerMsg::TypeStr("b".into()));
     assert!(!p.due(t0 + Duration::from_secs(1)), "a change starts the 2 s again");
     assert!(p.due(t0 + Duration::from_secs(3)));
     p.mark_saved();
@@ -45,15 +45,15 @@ fn the_drafts_are_due_two_seconds_after_the_last_change() {
 // active.
 #[test]
 fn background_changes_go_to_the_input_of_their_session() {
-    let mut a = crate::app::new::tests::app();
-    let mut cmds = crate::app::Commands::default();
+    let mut a = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
     let img = PathBuf::from("/tmp/zendo-test-paste.png");
-    a.agent.chat.composer_mut(0).update(crate::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(img.clone())), at_end: false });
+    a.agent.chat.composer_mut(0).update(crate::core::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(img.clone())), at_end: false });
     a.agent.threads.entry(&session_key(0)).queue.push(Outgoing { question: "queued".into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false });
     a.state.session = 1;
-    crate::app::chat_keys::queue_to_input(&mut a, &mut cmds, &session_key(0));
-    crate::app::events::agent_msg(&mut a, &mut cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::Images(crate::core::images::Msg::Answer { path: img.clone(), answer: "red car".into() })));
-    assert_eq!(crate::app::info::composer(&a).input().text(), "", "the active session does not change");
+    crate::core::app::chat_keys::queue_to_input(&mut a, &mut cmds, &session_key(0));
+    crate::core::app::events::agent_msg(&mut a, &mut cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Images(crate::core::images::Msg::Answer { path: img.clone(), answer: "red car".into() })));
+    assert_eq!(crate::core::app::info::composer(&a).input().text(), "", "the active session does not change");
     let first = a.agent.chat.composer(0).input().text();
     assert!(first.contains("queued") && first.contains("⟦Image: red car⟧"), "{first}");
 }

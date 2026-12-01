@@ -60,7 +60,7 @@ fn only_chips_send_the_default_question() {
     assert_eq!(c.about(), "the changes");
     assert_eq!(c.take_question(&Default::default()).text, "What changed?");
     c.add_chip("sel".into(), Some("text".into()), None, false);
-    assert_eq!(c.take_question(&Default::default()).text, format!("⟦text⟧ {}", crate::app::DELTA_QUESTION), "no default left: the question of the delta");
+    assert_eq!(c.take_question(&Default::default()).text, format!("⟦text⟧ {}", crate::core::app::DELTA_QUESTION), "no default left: the question of the delta");
     assert_eq!(c.take_context().as_deref(), Some("the delta"));
     c.input_mut().type_str("plain");
     assert_eq!(c.take_question(&Default::default()).text, "plain", "no context: the text as it is");

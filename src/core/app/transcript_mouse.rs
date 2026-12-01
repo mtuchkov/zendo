@@ -5,7 +5,7 @@ use super::*;
 /// A click in the transcript: the keys go there, with the cursor under the pointer; a drag
 /// from here selects its rows (PANES-46, PANES-50).
 pub(crate) fn click_rows(app: &mut App, cmds: &mut Commands, y: usize, h: usize, x: usize) {
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Click { y, h, x }));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Click { y, h, x }));
     app.pointer.in_rows();
 }
 
@@ -15,8 +15,8 @@ pub(crate) fn drag_rows(app: &mut App, cmds: &mut Commands) {
     let Some(s) = app.pointer.sel().filter(|_| app.pointer.rows()) else { return };
     let (x, y) = app.pointer.at();
     let dy = y.clamp(0, i32::from(s.rect.height.saturating_sub(1)));
-    let drag = crate::app::ViewMsg::Drag { y: dy as usize, h: s.rect.height as usize, x: x.max(0) as usize, free: s.free };
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(drag));
+    let drag = crate::core::app::ViewMsg::Drag { y: dy as usize, h: s.rect.height as usize, x: x.max(0) as usize, free: s.free };
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(drag));
 }
 
 /// The direction of the edge scroll: up while a drag in the transcript holds the pointer on
@@ -34,7 +34,7 @@ pub fn edge_drag(app: &App) -> Option<isize> {
 /// A tick of the edge scroll: the selection grows by a row, and the view follows it (PANES-52).
 pub(crate) fn edge_scroll(app: &mut App, cmds: &mut Commands) {
     if let Some(by) = edge_drag(app) {
-        crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::EdgeScroll(by)));
+        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::EdgeScroll(by)));
     }
 }
 

@@ -54,7 +54,7 @@ fn escapes_go_and_come_back() {
 // file for `@path`, the first chars of other text.
 #[test]
 fn a_chip_of_a_question_gets_a_label_from_its_text() {
-    assert_eq!(label_of("Text from this chat:\n> what is it"), format!("{} what is it · 1 line", crate::app::CHAT_MARK));
+    assert_eq!(label_of("Text from this chat:\n> what is it"), format!("{} what is it · 1 line", crate::core::app::CHAT_MARK));
     assert_eq!(label_of("Selected text from docs/a.md (about lines 1–2):\n> one\n> two"), "one two · 2 lines");
     assert_eq!(label_of("@/r/docs/notes/b.md"), "otes/b.md");
     assert_eq!(label_of("Template: docs/t.md. Write it"), "Template: docs/…");

@@ -34,9 +34,9 @@ const MOMENT: Duration = Duration::from_millis(1);
 /// `next_wake` runs them after the last one.
 pub(crate) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
     let now = app.now.instant;
-    if timer && crate::app::transcript_mouse::edge_drag(app).is_some() && app.wakes.edged.is_none_or(|at| now.saturating_duration_since(at) >= EDGE) {
+    if timer && crate::core::app::transcript_mouse::edge_drag(app).is_some() && app.wakes.edged.is_none_or(|at| now.saturating_duration_since(at) >= EDGE) {
         app.wakes.edged = Some(now);
-        crate::app::transcript_mouse::edge_scroll(app, cmds);
+        crate::core::app::transcript_mouse::edge_scroll(app, cmds);
     }
     if !timer && app.wakes.settled.is_some_and(|at| now.saturating_duration_since(at) < SETTLE_EVERY) {
         app.wakes.unsettled = true;
@@ -44,9 +44,9 @@ pub(crate) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
     }
     (app.wakes.settled, app.wakes.unsettled) = (Some(now), false);
     if app.held.late(app.now) {
-        crate::app::held::play_held(app, cmds);
+        crate::core::app::held::play_held(app, cmds);
     }
-    crate::app::files::settle(app, cmds);
+    crate::core::app::files::settle(app, cmds);
 }
 
 /// The time of the next change of the model that no other message brings; none: the model
@@ -55,26 +55,26 @@ pub fn next_wake(app: &App) -> Option<Instant> {
     let now = app.now.instant;
     let w = &app.wakes;
     let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
-    let edge = crate::app::transcript_mouse::edge_drag(app).map(|_| w.edged.map_or(now, |at| at + EDGE));
+    let edge = crate::core::app::transcript_mouse::edge_drag(app).map(|_| w.edged.map_or(now, |at| at + EDGE));
     let flash = app.status.ends_at().map(|at| at + MOMENT);
     let unsaved = app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty && w.autosaved != Some(app.docs.writer.last_edit());
     let autosave = unsaved.then(|| app.docs.writer.last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
-    let hold = app.agent.hold.and_then(|h| h.stopped()).map(|at| at + crate::app::HOLD_AGAIN + MOMENT);
-    let late = crate::app::info::agent_late_at(app);
+    let hold = app.agent.hold.and_then(|h| h.stopped()).map(|at| at + crate::core::app::HOLD_AGAIN + MOMENT);
+    let late = crate::core::app::info::agent_late_at(app);
     // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
     let hint = app.docs.files.view_hint_ends_at(now).map(|at| at + MOMENT);
-    let timed = [trailing, edge, flash, autosave, app.agent.chat.due_at(), hold, crate::app::version::peek_ends_at(app), crate::app::tree::tree_stale_at(app), crate::app::worktree::worktree_recap_at(app), crate::agent::work::recap_at(app), crate::agent::work::name_at(app), late, app.held.until(), hint];
+    let timed = [trailing, edge, flash, autosave, app.agent.chat.due_at(), hold, crate::core::app::version::peek_ends_at(app), crate::core::app::tree::tree_stale_at(app), crate::core::app::worktree::worktree_recap_at(app), crate::core::work::recap_at(app), crate::core::work::name_at(app), late, app.held.until(), hint];
     timed.into_iter().flatten().min()
 }
 
 /// The editor saves after a pause; the message of the status bar goes after its time.
 pub(crate) fn settle_times(app: &mut App, cmds: &mut Commands) {
     if app.agent.chat.due(app.now.instant) {
-        crate::app::chat::save_drafts(app, cmds);
+        crate::core::app::chat::save_drafts(app, cmds);
     }
     if app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty && app.docs.writer.idle(app.now.instant) > AUTOSAVE {
         app.wakes.autosaved = Some(app.docs.writer.last_edit());
-        crate::app::files::save(app, cmds);
+        crate::core::app::files::save(app, cmds);
     }
     // A message whose time is over goes; the next that waits shows (ENV-7).
     app.status.update(crate::core::status::Msg::Tick(app.now.instant));

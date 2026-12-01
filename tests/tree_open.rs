@@ -5,7 +5,7 @@ use common::*;
 use ratatui::crossterm::event::KeyCode;
 use std::path::Path;
 use std::time::{Duration, Instant};
-use zendo::app::{CHAT_KEY, Focus, Item, Mode};
+use zendo::core::app::{CHAT_KEY, Focus, Item, Mode};
 
 const DESIGN: &str = "docs/design.md";
 
@@ -17,14 +17,14 @@ async fn file_from_the_tree_works_like_a_note() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    a.tree(zendo::app::TreeMsg::Reveal(std::path::PathBuf::from(Path::new(DESIGN))));
+    a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(Path::new(DESIGN))));
     assert_eq!(a.docs.files.tree_file().as_deref(), Some(Path::new(DESIGN)), "the row of the file");
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.docs.files.current(), Some(&root.join(DESIGN)), "the file opens");
 
     draw(&mut a, 120, 30);
-    let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).expect("read mode shows the file");
-    a.reader(zendo::core::reader::Msg::Place { row, col: 0 });
+    let row = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).expect("read mode shows the file");
+    a.reader(zendo::core::editor::read::Msg::Place { row, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer.mode(), Mode::Write, "write mode works on the file");
     typ(&mut a, "Added ");

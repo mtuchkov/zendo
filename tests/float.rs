@@ -5,7 +5,7 @@ mod common;
 use common::claude::{MockClaude, mock_claude};
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 use zendo::runtime::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
@@ -77,7 +77,7 @@ async fn the_float_hides_the_panes_and_the_hints() {
     let top = screen.iter().find(|l| l.contains("new note")).unwrap_or_else(|| panic!("no top line:\n{}", screen.join("\n")));
     assert!(top.contains("docs/notes/new note") && top.contains("master") && top.contains("[ esc close ]"), "{top}");
     assert!(!screen[39].contains(&hint), "no key hints:\n{}", screen.join("\n"));
-    let (dim, fg, ink) = (float_colors(&mut a, 120, 40), zendo::app::info::theme(&a).fg, zendo::app::info::theme(&a).on_float().fg);
+    let (dim, fg, ink) = (float_colors(&mut a, 120, 40), zendo::core::app::info::theme(&a).fg, zendo::core::app::info::theme(&a).on_float().fg);
     assert_ne!(dim.0, fg, "the screen behind is dim");
     assert_eq!(dim.1, ink, "the note in the float is not: it has the ink of the float");
     a.stop_all();
@@ -104,9 +104,9 @@ async fn esc_saves_the_float_and_restores_the_screen() {
     let mut a = app(&root);
     a.open_file(root.join(DESIGN));
     draw(&mut a, 120, 40);
-    a.reader(zendo::core::reader::Msg::Place { row: 10, col: 0 });
-    a.reader(zendo::core::reader::Msg::Select);
-    a.reader(zendo::core::reader::Msg::Place { row: 12, col: 0 });
+    a.reader(zendo::core::editor::read::Msg::Place { row: 10, col: 0 });
+    a.reader(zendo::core::editor::read::Msg::Select);
+    a.reader(zendo::core::editor::read::Msg::Place { row: 12, col: 0 });
     let scroll = a.docs.writer.view().scroll();
     alt(&mut a, 'n');
     typ(&mut a, "A line of text.");
@@ -155,11 +155,11 @@ async fn n_opens_the_float() {
     assert!(in_float(&a), "n in read mode");
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Char('o'));
-    assert_eq!((a.docs.files.tree().view, a.focus), (zendo::docs::tree::View::Notes, zendo::app::Focus::Tree));
+    assert_eq!((a.docs.files.tree().view, a.focus), (zendo::docs::tree::View::Notes, zendo::core::app::Focus::Tree));
     key(&mut a, KeyCode::Char('n'));
     assert!(in_float(&a), "n in the Notes view");
     key(&mut a, KeyCode::Esc);
-    assert_eq!(a.focus, zendo::app::Focus::Tree, "back in the Notes view");
+    assert_eq!(a.focus, zendo::core::app::Focus::Tree, "back in the Notes view");
     key(&mut a, KeyCode::Enter);
     assert!(a.docs.writer.float().is_none() && a.docs.writer.mode() == Mode::Read && a.docs.files.current().is_some(), "a note that is there opens in the note pane");
     let _ = std::fs::remove_dir_all(&root);
@@ -188,12 +188,12 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
     let mut a = app(&root);
     a.open_file(root.join(DESIGN));
     alt(&mut a, 'n');
-    assert_eq!(zendo::app::info::scope(&a), zendo::app::NEW_KEY, "a new note before its first save");
+    assert_eq!(zendo::core::app::info::scope(&a), zendo::core::app::NEW_KEY, "a new note before its first save");
     typ(&mut a, "Green builds");
     a.save();
     let saved = a.docs.writer.path().cloned().expect("the float has a file");
     assert_eq!(a.docs.files.current_path(), Some(root.join(DESIGN).as_path()), "the document behind stays open");
-    assert_eq!(zendo::app::info::scope(&a), saved.strip_prefix(&root).unwrap().to_string_lossy(), "the question is about the float note");
+    assert_eq!(zendo::core::app::info::scope(&a), saved.strip_prefix(&root).unwrap().to_string_lossy(), "the question is about the float note");
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.docs.files.current_path(), Some(root.join(DESIGN).as_path()));
     let _ = std::fs::remove_dir_all(&root);
@@ -205,14 +205,14 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
 async fn the_float_leaves_the_focus_of_the_screen_behind() {
     let root = repo("float-behind-focus", &files());
     let mut a = app(&root);
-    a.step(zendo::app::chat::toggle_chat);
+    a.step(zendo::core::app::chat::toggle_chat);
     a.focus_on(Focus::Claude);
     alt(&mut a, 'n');
     typ(&mut a, "Typed");
     a.on_paste("pasted".to_string());
     assert_eq!(a.focus, Focus::Claude, "the focus of the screen behind stays");
     assert!(a.docs.writer.editor().text().contains("Typedpasted"), "{:?}", a.docs.writer.editor().text());
-    assert_eq!(zendo::app::input::key_pane(&a), zendo::keys::Pane::Write, "the keys of write mode in the float");
+    assert_eq!(zendo::core::app::input::key_pane(&a), zendo::keys::Pane::Write, "the keys of write mode in the float");
     key(&mut a, KeyCode::Esc);
     assert_eq!((a.docs.writer.float().is_none(), a.focus), (true, Focus::Claude));
     let _ = std::fs::remove_dir_all(&root);
@@ -254,7 +254,7 @@ async fn the_float_fits_the_text_column() {
     alt(&mut a, 'n');
     let screen = draw(&mut a, 160, 40);
     let (l, r) = float_box(&screen);
-    assert_eq!(r - l - 1, zendo::app::info::column_width(&a) as usize + 8, "the column and two margins");
+    assert_eq!(r - l - 1, zendo::core::app::info::column_width(&a) as usize + 8, "the column and two margins");
     let centre = (l + r) / 2;
     assert!(centre.abs_diff(80) <= 1, "over the note pane, alone on the screen: {l}..{r}");
     let top = screen.iter().position(|row| row.contains("[ esc close ]")).unwrap();
@@ -329,7 +329,7 @@ async fn the_float_has_the_float_color_of_the_theme() {
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 40)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
-    let t = *zendo::app::info::theme(&a);
+    let t = *zendo::core::app::info::theme(&a);
     let r = a.docs.writer.float().unwrap().rect;
     let border = (r.left()..r.right()).flat_map(|x| [(x, r.top()), (x, r.bottom() - 1)]).chain((r.top()..r.bottom()).flat_map(|y| [(r.left(), y), (r.right() - 1, y)]));
     let empty = (r.left()..r.right()).map(|x| (x, r.bottom() - 2));
@@ -358,7 +358,7 @@ async fn the_rows_of_the_float_have_its_ink() {
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 40)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
-    let ink = zendo::app::info::theme(&a).on_float();
+    let ink = zendo::core::app::info::theme(&a).on_float();
     let r = a.docs.writer.float().unwrap().rect;
     let cells = |y: u16| (r.left()..r.right()).map(move |x| (x, y));
     let leaf = (r.top() + 2..r.bottom()).flat_map(cells).find(|&p| buf[p].symbol() == "L").unwrap();
@@ -470,7 +470,7 @@ async fn closing_the_float_starts_the_agent_for_its_title() {
     let mut a = app(&root);
     alt(&mut a, 'n');
     typ(&mut a, "Only one line.");
-    a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Down("gone".into())));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::core::app::LinkMsg::Down("gone".into())));
     key(&mut a, KeyCode::Esc);
     assert!(a.agent.link.running(), "the agent starts for the title");
     a.stop_all();
@@ -490,7 +490,7 @@ async fn the_api_titles_the_note_after_three_lines() {
     let root = repo("float-title-api", &files());
     let mut a = app(&root);
     let cli = title_api(&root, "Kinds of tea");
-    a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Api(Some(cli.api("haiku")))));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::core::app::LinkMsg::Api(Some(cli.api("haiku")))));
     alt(&mut a, 'n');
     lines(&mut a, &["Green tea.", "Black tea.", "White"]);
     a.save();
@@ -512,7 +512,7 @@ async fn closing_the_float_titles_the_note_through_the_api() {
     let root = repo("float-title-close-api", &files());
     let mut a = app(&root);
     let cli = title_api(&root, "Single sentence");
-    a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Api(Some(cli.api("haiku")))));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::core::app::LinkMsg::Api(Some(cli.api("haiku")))));
     alt(&mut a, 'n');
     typ(&mut a, "Only one line.");
     key(&mut a, KeyCode::Esc);
@@ -528,14 +528,14 @@ async fn closing_the_float_titles_the_note_through_the_api() {
 #[tokio::test]
 async fn a_click_on_a_key_of_the_help_in_the_float_makes_a_button() {
     use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
-    use zendo::app::Target;
+    use zendo::core::app::Target;
     let root = repo("float-help-key", &files());
     let mut a = app(&root);
-    a.send(zendo::app::Msg::Resize { width: 120, height: 40 });
+    a.send(zendo::core::app::Msg::Resize { width: 120, height: 40 });
     a.open_file(root.join(NOTE));
     alt(&mut a, 'n');
     key(&mut a, KeyCode::F(1));
-    assert!(a.docs.writer.float().is_some() && a.overlays.has(zendo::app::overlays::Overlay::Help), "the help over the float: {:?}", a.docs.writer.mode());
+    assert!(a.docs.writer.float().is_some() && a.overlays.has(zendo::core::app::overlays::Overlay::Help), "the help over the float: {:?}", a.docs.writer.mode());
     draw(&mut a, 120, 40);
     let key_at = a.screen().key_targets().into_iter().rev().map(|(area, _)| area).find(|area| area.y > 2 && area.y < 37).expect("a key of the help");
     assert!(a.place_of(&Target::Float).is_some_and(|float| float.contains(key_at.as_position())), "the key is in the float");
@@ -553,7 +553,7 @@ async fn the_key_float_shows_over_the_float() {
     use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
     let root = repo("float-key-float", &files());
     let mut a = app(&root);
-    a.send(zendo::app::Msg::Resize { width: 120, height: 40 });
+    a.send(zendo::core::app::Msg::Resize { width: 120, height: 40 });
     a.open_file(root.join(NOTE));
     alt(&mut a, 'n');
     key(&mut a, KeyCode::F(1));
@@ -578,17 +578,17 @@ async fn the_key_float_shows_over_the_float() {
 fn float_right_of_a_wide_tree(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &files());
     let mut a = app(&root);
-    a.send(zendo::app::Msg::Resize { width: 200, height: 40 });
+    a.send(zendo::core::app::Msg::Resize { width: 200, height: 40 });
     a.open_file(root.join(NOTE));
     a.toggle_tree();
     a.arrange(|app| app.state.widths.insert("tree".into(), 50));
-    a.send(zendo::app::Msg::Tick);
+    a.send(zendo::core::app::Msg::Tick);
     alt(&mut a, 'n');
     (root, a)
 }
 
 /// Click the element `want` of the last frame; its place.
-fn click_on(a: &mut App, want: &zendo::app::Target) -> ratatui::layout::Rect {
+fn click_on(a: &mut App, want: &zendo::core::app::Target) -> ratatui::layout::Rect {
     use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
     draw(a, 200, 40);
     let at = a.place_of(want).unwrap_or_else(|| panic!("{want:?} is on the screen"));
@@ -602,7 +602,7 @@ fn click_on(a: &mut App, want: &zendo::app::Target) -> ratatui::layout::Rect {
 // also on one outside the float, and the float stays.
 #[tokio::test]
 async fn a_question_over_the_float_takes_an_answer_outside_it() {
-    use zendo::app::Target;
+    use zendo::core::app::Target;
     let (root, mut a) = float_right_of_a_wide_tree("float-music-wide");
     a.arrange(|app| app.music.asking = true);
     let at = click_on(&mut a, &Target::MusicAnswer(true));
@@ -629,7 +629,7 @@ async fn a_paste_goes_into_the_float_on_top() {
     assert!(a.docs.writer.editor().text().contains("PASTED") && a.docs.files.find().query.text().is_empty(), "over the find panel");
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Esc);
-    a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(NOTE.into()), 'r'), works: false });
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(NOTE.into()), 'r'), works: false });
     alt(&mut a, 'n');
     a.on_paste("AGAIN".to_string());
     assert!(a.docs.writer.editor().text().contains("AGAIN"), "over a file question: {:?}", a.docs.writer.editor().text());
@@ -649,7 +649,7 @@ async fn say_in_the_float_leaves_the_focus_behind() {
     typ(&mut a, "Hello world");
     a.save();
     a.on_key(KeyEvent::new(KeyCode::Char('S'), KeyModifiers::CONTROL | KeyModifiers::SHIFT));
-    assert!(zendo::app::info::composer(&a).input().text().contains("write here"), "say ran: {:?}", zendo::app::info::composer(&a).input().text());
+    assert!(zendo::core::app::info::composer(&a).input().text().contains("write here"), "say ran: {:?}", zendo::core::app::info::composer(&a).input().text());
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.focus, Focus::Note);
     a.stop_all();
@@ -663,7 +663,7 @@ async fn a_change_from_outside_reaches_the_note_pane_behind_the_float() {
     let root = repo("float-outside-behind", &files());
     let mut a = app(&root);
     a.open_file(root.join(NOTE));
-    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     alt(&mut a, 'n');
     let disk = std::fs::read_to_string(root.join(NOTE)).unwrap();
     std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
@@ -690,7 +690,7 @@ async fn a_place_that_came_under_the_float_applies_at_its_close() {
 
 async fn place_applies_at_close(off: Option<String>) {
     let root = repo(&format!("float-place-at-close-{}", off.is_some()), &files());
-    let mut a = App::new(zendo::app::Config { notes_off: off, ..config(&root) }).unwrap();
+    let mut a = App::new(zendo::core::app::Config { notes_off: off, ..config(&root) }).unwrap();
     a.open_file(root.join(DESIGN));
     draw(&mut a, 140, 40);
     for _ in 0..3 {
@@ -699,7 +699,7 @@ async fn place_applies_at_close(off: Option<String>) {
     draw(&mut a, 140, 40);
     assert!(a.docs.writer.view().scroll() > 0, "the note pane scrolled first");
     alt(&mut a, 'n');
-    a.send(zendo::app::Msg::WasRead { why: zendo::app::Why::Step { place: NOTE.into(), line: Some(1) }, text: Some("x".into()) });
+    a.send(zendo::core::app::Msg::WasRead { why: zendo::core::app::Why::Step { place: NOTE.into(), line: Some(1) }, text: Some("x".into()) });
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 140, 40);
     assert_eq!(a.docs.files.current_path(), Some(root.join(NOTE).as_path()));
@@ -713,7 +713,7 @@ async fn place_applies_at_close(off: Option<String>) {
 #[tokio::test]
 async fn the_float_shows_the_error_of_the_notes() {
     let root = repo("float-notes-off", &files());
-    let mut a = App::new(zendo::app::Config { notes_off: Some("/h/.zendo/profiles/work.toml line 3: notes: missing field `machine`: notes are off".into()), ..config(&root) }).unwrap();
+    let mut a = App::new(zendo::core::app::Config { notes_off: Some("/h/.zendo/profiles/work.toml line 3: notes: missing field `machine`: notes are off".into()), ..config(&root) }).unwrap();
     draw(&mut a, 160, 40);
     alt(&mut a, 'n');
     assert!(a.docs.writer.float().is_some(), "the float opens");
@@ -733,7 +733,7 @@ async fn the_float_shows_the_error_of_the_notes() {
 #[tokio::test]
 async fn the_float_with_the_notes_off_saves_no_paste() {
     let root = repo("float-notes-off-paste", &files());
-    let mut a = App::new(zendo::app::Config { notes_off: Some("notes: missing field `machine`: notes are off".into()), ..config(&root) }).unwrap();
+    let mut a = App::new(zendo::core::app::Config { notes_off: Some("notes: missing field `machine`: notes are off".into()), ..config(&root) }).unwrap();
     draw(&mut a, 160, 40);
     alt(&mut a, 'n');
     a.on_paste("Pasted text.".into());
@@ -752,7 +752,7 @@ fn app_with_off(root: &std::path::Path, off: &str) -> App {
     let off_map = [(off.to_string(), format!("/h/.zendo/profiles/work.toml line 2: {off}: broken: the setting is off"))].into();
     let agent_env = zendo::setup::config::AgentEnv { off: off_map, ..Default::default() };
     let offline = off == "env" || off == "agent";
-    App::new(zendo::app::Config { agent_env, offline, ..config(root) }).unwrap()
+    App::new(zendo::core::app::Config { agent_env, offline, ..config(root) }).unwrap()
 }
 
 /// A few ticks of `a`, for a test that waits for nothing to happen.
@@ -773,7 +773,7 @@ async fn a_broken_strict_setting_names_no_note() {
         let root = repo(&format!("float-title-off-{off}"), &files());
         let mut a = app_with_off(&root, off);
         let cli = title_api(&root, "Leaked");
-        a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Api(Some(cli.api("haiku")))));
+        a.agent_msg(zendo::core::agent::Msg::Link(zendo::core::app::LinkMsg::Api(Some(cli.api("haiku")))));
         alt(&mut a, 'n');
         lines(&mut a, &["Green tea.", "Black tea.", "White"]);
         a.save();

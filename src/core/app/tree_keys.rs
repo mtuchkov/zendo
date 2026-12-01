@@ -2,7 +2,7 @@
 //! and the popup before a file action in a worktree view (FILES-37).
 use super::{Effect, Files};
 use crate::keys::TreeAct as TreeKey;
-use crate::app::TreeAct;
+use crate::core::app::TreeAct;
 use crate::docs::tree::Kind;
 use crate::text::field::{Field, Typed};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};

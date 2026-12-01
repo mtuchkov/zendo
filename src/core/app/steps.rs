@@ -6,13 +6,13 @@ use super::*;
 /// True when the cursor is on a step.
 pub(crate) fn toggle_step(app: &mut App, cmds: &mut Commands) -> bool {
     let Some((item, step)) = step_at_cursor(app) else { return false };
-    let key = crate::app::info::key(app);
+    let key = crate::core::app::info::key(app);
     if !matches!(app.agent.threads.get(&key).and_then(|t| t.items.get(item)), Some(Item::Tools { .. })) {
         return false;
     }
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Step { key, item, step }));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Step { key, item, step }));
     // The rows below the step move: the transcript freezes the new ones (PANES-56).
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::Step)));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Refreeze(Refreeze::Step)));
     true
 }
 
@@ -32,11 +32,11 @@ pub(crate) fn click_step(app: &mut App, cmds: &mut Commands) {
 /// The file of a step was read: it opens at its line, or the place is no file here.
 pub(crate) fn step_read(app: &mut App, cmds: &mut Commands, place: String, line: Option<u32>, there: bool) {
     if !there {
-        return crate::app::info::flash(app, format!("{place} is not a file here"));
+        return crate::core::app::info::flash(app, format!("{place} is not a file here"));
     }
-    crate::app::files::open_file(app, cmds, app.cfg.root.join(&place));
+    crate::core::app::files::open_file(app, cmds, app.cfg.root.join(&place));
     if let Some(l) = line {
-        crate::app::files::when_open(app, cmds, Place::Row(l.saturating_sub(1) as usize));
+        crate::core::app::files::when_open(app, cmds, Place::Row(l.saturating_sub(1) as usize));
     }
 }
 
@@ -53,8 +53,8 @@ pub(crate) fn step_to_chat(app: &mut App, cmds: &mut Commands) -> bool {
     ctx.extend(u.info.exit.iter().map(|c| format!("Exit code: {c}\n")));
     ctx.extend(u.info.output.iter().map(|l| format!("> {l}\n")));
     let base = format!("{CHAT_MARK} {}", chips::text_label(&u.title));
-    let label = super::chat::label_of(super::chat::input(app, cmds, crate::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
-    crate::app::info::flash(app, format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
+    let label = super::chat::label_of(super::chat::input(app, cmds, crate::core::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
+    crate::core::app::info::flash(app, format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
     true
 }
 
@@ -66,7 +66,7 @@ fn step_at_cursor(app: &App) -> Option<(usize, Option<usize>)> {
 
 /// The step `j` of the item `item` of the thread on screen.
 fn step(app: &App, item: usize, j: usize) -> Option<&ToolUse> {
-    match app.agent.threads.get(&crate::app::info::key(app))?.items.get(item)? {
+    match app.agent.threads.get(&crate::core::app::info::key(app))?.items.get(item)? {
         Item::Tools { uses, .. } => uses.get(j),
         _ => None,
     }

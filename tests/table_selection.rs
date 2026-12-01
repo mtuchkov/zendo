@@ -24,9 +24,9 @@ fn the_keys_of_read_mode_select_in_a_column() {
     let root = repo("table-keys", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.contains("keep it")).expect("the table row");
-    let col = zendo::app::fit::shown(&a).text[row].chars().position(|c| c == 'k').unwrap();
-    a.reader(zendo::core::reader::Msg::Place { row, col });
+    let row = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.contains("keep it")).expect("the table row");
+    let col = zendo::core::app::fit::shown(&a).text[row].chars().position(|c| c == 'k').unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('v'));
     key(&mut a, KeyCode::Char('j'));
     key(&mut a, KeyCode::Char('j'));
@@ -78,19 +78,19 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     let root = repo("table-soft", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.contains("keep it")).expect("the table row");
-    let col = zendo::app::fit::shown(&a).text[row].chars().position(|c| c == 'N').unwrap();
-    a.reader(zendo::core::reader::Msg::Place { row, col });
+    let row = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.contains("keep it")).expect("the table row");
+    let col = zendo::core::app::fit::shown(&a).text[row].chars().position(|c| c == 'N').unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('v'));
     for _ in 0..12 {
         key(&mut a, KeyCode::Char('l'));
     }
-    let one = a.docs.writer.view().table(&zendo::app::fit::shown(&a).text).expect("a selection in the table").cols;
-    let row = zendo::app::fit::shown(&a).text[a.docs.writer.view().row()].clone();
+    let one = a.docs.writer.view().table(&zendo::core::app::fit::shown(&a).text).expect("a selection in the table").cols;
+    let row = zendo::core::app::fit::shown(&a).text[a.docs.writer.view().row()].clone();
     assert_eq!(row.chars().nth(a.docs.writer.view().col() + 1), Some('│'), "the cursor stops before the line: {row}");
     std::thread::sleep(std::time::Duration::from_millis(150));
     key(&mut a, KeyCode::Char('l'));
-    let two = a.docs.writer.view().table(&zendo::app::fit::shown(&a).text).expect("a selection in the table").cols;
+    let two = a.docs.writer.view().table(&zendo::core::app::fit::shown(&a).text).expect("a selection in the table").cols;
     assert!(two.unwrap().1 > one.unwrap().1, "the next column: {one:?} {two:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -116,10 +116,10 @@ async fn alt_and_a_drag_put_the_selection_into_the_chat() {
     mouse_with(&mut a, MouseEventKind::Up(MouseButton::Left), x + 9, y, KeyModifiers::ALT);
     draw(&mut a, 140, 30);
     assert_eq!(a.clip(), None, "not on the clipboard");
-    let chip = zendo::app::info::composer(&a).chips().last().expect("a chip");
+    let chip = zendo::core::app::info::composer(&a).chips().last().expect("a chip");
     assert!(chip.label.contains("Before the"), "{}", chip.label);
     let ctx = chip.context.clone().unwrap_or_default();
     assert!(ctx.contains(NOTE) && ctx.contains("> Before the"), "{ctx}");
-    assert!(a.agent.view.shown() && a.focus == zendo::app::Focus::Claude, "the focus goes to the input");
+    assert!(a.agent.view.shown() && a.focus == zendo::core::app::Focus::Claude, "the focus goes to the input");
     let _ = std::fs::remove_dir_all(&root);
 }

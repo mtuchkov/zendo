@@ -1,6 +1,6 @@
 //! Write mode: the note looks as in read mode; the line with the cursor shows its source.
 use super::*;
-use crate::app::write_rows::{self, RowSpan};
+use crate::core::app::write_rows::{self, RowSpan};
 
 pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let plan = write_plan(app, area);
@@ -28,7 +28,7 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let head_rows: Vec<String> = (0..head.min(HEAD_ROWS).min(r.lines.len())).map(|i| line_at(i).spans.iter().map(|s| s.content.as_ref()).collect()).collect();
     let lit = selected_rows(app, spans, cur);
     let rows: Vec<usize> = r.rows.iter().map(|x| x + head).collect();
-    let rel = app.docs.writer.file().map(|p| crate::app::info::rel(app, p)).unwrap_or_default();
+    let rel = app.docs.writer.file().map(|p| crate::core::app::info::rel(app, p)).unwrap_or_default();
     let marks = confusing_rows(app, &rel, &rows, r.lines.len());
     let sel_bg = delta::mix(t.bg, t.acc2, 0.42);
     let view: Vec<Line> = (app.docs.writer.view().scroll()..r.lines.len())
@@ -45,11 +45,11 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let wide = Rect { width: (area.x + area.width).saturating_sub(col.x).min(col.width + 12), ..col };
     f.render_widget(Paragraph::new(view), wide);
     // The button of the note on the line of its date, as in read mode (SPEC-1).
-    if let Some(n) = crate::app::info::note(app).filter(|n| app.docs.writer.float().is_none() && app.docs.writer.path() == Some(&n.path)).cloned() {
+    if let Some(n) = crate::core::app::info::note(app).filter(|n| app.docs.writer.float().is_none() && app.docs.writer.path() == Some(&n.path)).cloned() {
         draw_spec_button(f, app, fr, t, col, &n, &head_rows);
     }
     // The button in the float, after the first save of a note (SPEC-6, SPEC-8).
-    if let Some(date) = app.docs.writer.float().filter(|_| app.docs.writer.path().is_some_and(|p| crate::app::spec::is_note(app, p))).map(|fl| float_date_label(fl.opened)) {
+    if let Some(date) = app.docs.writer.float().filter(|_| app.docs.writer.path().is_some_and(|p| crate::core::app::spec::is_note(app, p))).map(|fl| float_date_label(fl.opened)) {
         spec_button_on(f, app, fr, t, col, &date, &head_rows);
     }
     if code {
@@ -95,15 +95,15 @@ pub struct WritePlan {
 
 pub fn write_plan(app: &App, area: Rect) -> WritePlan {
     // The float has a background of its own, and its ink (FLOAT-16).
-    let t = if app.docs.writer.float().is_some() { crate::app::info::theme(app).on_float() } else { *crate::app::info::theme(app) };
+    let t = if app.docs.writer.float().is_some() { crate::core::app::info::theme(app).on_float() } else { *crate::core::app::info::theme(app) };
     let editor = app.docs.writer.editor();
     let code = app.docs.writer.file().is_some_and(code::is_code);
-    let (gut, col) = if code { code_column(area, crate::app::info::code_width(app), editor.lines.len()) } else { (Rect::default(), column(area, crate::app::info::column_width(app))) };
+    let (gut, col) = if code { code_column(area, crate::core::app::info::code_width(app), editor.lines.len()) } else { (Rect::default(), column(area, crate::core::app::info::column_width(app))) };
     let shown = write_shown(app, &t, col.width as usize);
     let at = (editor.row, editor.col);
     let cur = write_rows::cursor_span(&shown.spans, at).unwrap_or(0);
     let (vrow, vx) = shown.spans.get(cur).map_or((0, 0), |s| (s.row, s.x_of(at)));
-    let word_limit = app.docs.writer.path().map_or(crate::app::DEFAULT_WORDS, |p| crate::app::info::word_limit_for(app, p));
+    let word_limit = app.docs.writer.path().map_or(crate::core::app::DEFAULT_WORDS, |p| crate::core::app::info::word_limit_for(app, p));
     let words: Vec<usize> = std::iter::repeat_n(0, shown.head).chain(shown.r.words.iter().copied()).collect();
     WritePlan { gut, col, code, cur, vrow, vx, word_limit, word_count: words.iter().sum(), over_limit: over_limit(&words, word_limit), shown }
 }
@@ -140,7 +140,7 @@ fn write_head(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>, Option<usi
     let lines = &app.docs.writer.editor().lines;
     if let Some(p) = app.docs.writer.file().filter(|p| code::is_code(p)) {
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let head = match crate::app::info::note(app).filter(|n| n.path == p) {
+        let head = match crate::core::app::info::note(app).filter(|n| n.path == p) {
             Some(n) => note_head(app, n, w, t, title_rows(&n.title, w, t)),
             None => title_rows(&name, w, t),
         };
@@ -157,7 +157,7 @@ fn write_head(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>, Option<usi
         None => Vec::new(),
     };
     // The float has its own head: the title, and the time when it opened (FLOAT-7).
-    let note = crate::app::info::note(app).filter(|n| app.docs.writer.float().is_none() && app.docs.writer.path() == Some(&n.path));
+    let note = crate::core::app::info::note(app).filter(|n| app.docs.writer.float().is_none() && app.docs.writer.path() == Some(&n.path));
     let mut out = match note {
         Some(n) => note_head(app, n, w, t, title_rows),
         None => title_rows,

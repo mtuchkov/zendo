@@ -3,7 +3,7 @@ use super::*;
 
 /// The chat pane has the keys.
 fn claude(app: &App) -> bool {
-    app.agent.view.shown() && app.focus == Focus::Claude && !app.picker.open() && !app.overlays.has(crate::app::overlays::Overlay::Find)
+    app.agent.view.shown() && app.focus == Focus::Claude && !app.picker.open() && !app.overlays.has(crate::core::app::overlays::Overlay::Find)
 }
 
 /// The badge, its color, and the key hints with the key of the help first: it is always on the
@@ -86,7 +86,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
     if app.pointer.sel().is_some_and(|s| !s.done) {
         return mouse_selection(t);
     }
-    if app.overlays.has(crate::app::overlays::Overlay::Find) {
+    if app.overlays.has(crate::core::app::overlays::Overlay::Find) {
         return ("FIND", t.acc, list_keys(app, "open"));
     }
     if tree {
@@ -95,7 +95,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
     if delta {
         return ("DELTA", t.acc2, with_next(hints(Pane::Delta, &[("base", "other base"), ("ask", "ask claude"), ("recap", "recap"), ("close", "close")])));
     }
-    if claude && crate::app::terminal::pane_terminal(app).is_some_and(|n| n >= crate::app::SESSIONS) {
+    if claude && crate::core::app::terminal::pane_terminal(app).is_some_and(|n| n >= crate::core::app::SESSIONS) {
         // A shell in the chat pane gets every other key (PANES-33, TERM-38).
         let v = [(Pane::Chat, "handoff", "full screen"), (Pane::Session, "leave", "back"), (Pane::Global, "next_session", "next session")];
         return ("SHELL", t.acc, v.iter().map(|(p, a, text)| one(*p, a, text)).collect());
@@ -112,7 +112,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
     // Text is selected where the user writes: the keys of `[selection]` first (PANES-37).
     let selected = |e: &crate::text::editor::Editor| if e.selection().is_some() { hints(Pane::Selected, &[("copy", "copy"), ("cut", "cut")]) } else { Vec::new() };
     if claude {
-        let mut v = selected(crate::app::info::composer(app).input());
+        let mut v = selected(crate::core::app::info::composer(app).input());
         v.extend(hints(Pane::Chat, &[("send", "send"), ("newline", "new line"), ("new_thread", "new thread"), ("handoff", "Claude Code"), ("back", "back")]));
         v.push(one(Pane::Global, "next_session", "next session"));
         return ("CHAT", t.acc, with_next(v));
@@ -136,7 +136,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
 
 /// The hints of the actions of `list` of pane `p` that the agent can do.
 fn hints(app: &App, p: crate::keys::Pane, list: &[(&'static str, &str)]) -> Hints {
-    list.iter().filter(|(a, _)| crate::app::info::agent_can(app, a)).map(|(a, text)| one(app, p, a, text)).collect()
+    list.iter().filter(|(a, _)| crate::core::app::info::agent_can(app, a)).map(|(a, text)| one(app, p, a, text)).collect()
 }
 
 /// The hint of one action: its first key and `text`.
@@ -172,19 +172,19 @@ fn mouse_selection(t: &Theme) -> (&'static str, Color, Hints) {
 /// The right side without a message: the sync, the agent, or the words of the note.
 fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
     // ZENDO-2: the screen is open with no wait for the agent; its failure shows here.
-    if crate::app::info::agent_late(app) {
-        return format!("{} does not answer · zendo doctor", crate::app::info::agent_label(app));
+    if crate::core::app::info::agent_late(app) {
+        return format!("{} does not answer · zendo doctor", crate::core::app::info::agent_label(app));
     }
-    if let Some(s) = crate::app::info::sync_label(app) {
+    if let Some(s) = crate::core::app::info::sync_label(app) {
         return s;
     }
-    if crate::app::info::structure_missing(app) && !claude {
+    if crate::core::app::info::structure_missing(app) && !claude {
         return format!("no {} · run zendo init", crate::docs::structure::FILE);
     }
     if claude {
-        return if app.agent.link.ready() { crate::app::info::agent_short(app) } else { String::new() };
+        return if app.agent.link.ready() { crate::core::app::info::agent_short(app) } else { String::new() };
     }
-    if app.overlays.has(crate::app::overlays::Overlay::Find) {
+    if app.overlays.has(crate::core::app::overlays::Overlay::Find) {
         return format!("{} files", app.docs.files.find().items.len());
     }
     match app.docs.writer.mode() {
@@ -201,15 +201,15 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
         }
 
         _ if app.picker.open() => THEMES[app.picker.index()].name.to_string(),
-        _ if crate::app::info::note(app).is_some() && fr.word_limit > 0 => format!("{} / {} words", fr.word_count, fr.word_limit),
-        _ => crate::app::info::note(app).map(|_| format!("{} words", fr.word_count)).unwrap_or_default(),
+        _ if crate::core::app::info::note(app).is_some() && fr.word_limit > 0 => format!("{} / {} words", fr.word_count, fr.word_limit),
+        _ => crate::core::app::info::note(app).map(|_| format!("{} words", fr.word_count)).unwrap_or_default(),
     }
 }
 
 /// The line of the status bar while a question about a file is open: `delete a.md? y / n`, or a
 /// field for a name or a folder, with the folder that `tab` completes to.
 fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
-    use crate::app::FilePrompt;
+    use crate::core::app::FilePrompt;
     let Some(p) = &app.docs.files.prompt() else { return };
     let name = |rel: &std::path::Path| rel.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let (badge, ask) = match p {
@@ -226,7 +226,7 @@ fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
         spans.push(Span::styled(format!("{yes} / n"), Style::new().fg(t.dim)));
         return f.render_widget(Paragraph::new(Line::from(spans)), area);
     };
-    let ghost = crate::app::files_apply::complete_folder(app, text.text()).and_then(|c| c.strip_prefix(text.text()).map(str::to_string)).unwrap_or_default();
+    let ghost = crate::core::app::files_apply::complete_folder(app, text.text()).and_then(|c| c.strip_prefix(text.text()).map(str::to_string)).unwrap_or_default();
     spans.extend(super::field::spans(text, Style::new().fg(t.fg).bg(t.panel), Style::new().fg(t.fg).bg(t.sel)));
     spans.push(Span::styled(format!("{ghost} "), Style::new().fg(t.dim).bg(t.panel)));
     let key = |a| app.keys.first(crate::keys::Pane::Question, a);

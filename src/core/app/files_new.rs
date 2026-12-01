@@ -1,7 +1,7 @@
 //! `f3` a new file and `f4` a new folder, from the file tree. The field starts with the folder of the
 //! selection; `tab` completes a folder name.
 use super::{Effect, FilePrompt, Files};
-use crate::app::FileOp;
+use crate::core::app::FileOp;
 use crate::docs::tree::{Kind, View};
 use std::path::{Path, PathBuf};
 

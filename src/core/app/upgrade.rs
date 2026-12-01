@@ -7,10 +7,10 @@ pub fn version_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::version
     use crate::core::version::Out;
     for out in app.update.update(msg) {
         match out {
-            Out::Flash(text) => crate::app::info::flash(app, text),
+            Out::Flash(text) => crate::core::app::info::flash(app, text),
             Out::Quit => {
                 if app.docs.writer.mode() == Mode::Write {
-                    crate::app::files::save(app, cmds);
+                    crate::core::app::files::save(app, cmds);
                 }
                 app.quit = true;
             }

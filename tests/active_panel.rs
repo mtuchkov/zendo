@@ -3,7 +3,7 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 
 const A: &str = "docs/notes/2026-11-30-a.md";
 
@@ -15,7 +15,7 @@ async fn the_mode_belongs_to_its_panel() {
     let root = repo("active-panel-mode", &[(A, "# A\n\nfirst line\n"), ("docs/notes/2026-11-30-b.md", "# B\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     typ(&mut a, "new ");
     let text = a.docs.writer.editor().text();
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
@@ -49,16 +49,16 @@ async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
     let b = "docs/notes/2026-11-30-b.md";
     let root = repo("active-panel-keys", &[(A, "# A\n\nfirst line\n"), (b, "# B\n")]);
     let mut a = app(&root);
-    a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(b.into()), 'd'), works: false });
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(b.into()), 'd'), works: false });
     key(&mut a, KeyCode::Char('y'));
     assert!(!root.join(b).exists(), "the tree confirmed the delete");
     a.open_file(root.join(A));
-    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     key(&mut a, KeyCode::Char('y'));
     assert!(a.docs.writer.editor().text().contains('y'), "the editor added the letter");
     key(&mut a, KeyCode::Esc);
     let before = state(&a);
-    let cmds = a.commands_of(zendo::app::Msg::Key(KeyEvent::new(KeyCode::F(12), KeyModifiers::NONE)), zendo::runtime::clock::now());
+    let cmds = a.commands_of(zendo::core::app::Msg::Key(KeyEvent::new(KeyCode::F(12), KeyModifiers::NONE)), zendo::runtime::clock::now());
     assert!(cmds.is_empty(), "no command: {cmds:?}");
     assert_eq!(state(&a), before, "no change of the model");
     let _ = std::fs::remove_dir_all(&root);
@@ -71,9 +71,9 @@ async fn a_paste_goes_only_to_the_active_panel() {
     let root = repo("active-panel-paste", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     a.open_find();
-    a.step(|app, _| zendo::app::input::open_help(app, zendo::keys::Pane::Global));
+    a.step(|app, _| zendo::core::app::input::open_help(app, zendo::keys::Pane::Global));
     a.on_paste("PASTED".to_string());
     assert!(!a.docs.writer.editor().text().contains("PASTED") && a.docs.files.find().query.text().is_empty(), "nothing took the paste");
     key(&mut a, KeyCode::Esc);
@@ -92,10 +92,10 @@ fn places() -> Vec<Place> {
         ("read mode", |a, root| a.open_file(root.join(A))),
         ("write mode", |a, root| {
             a.open_file(root.join(A));
-            a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
+            a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
         }),
         ("the chat input", |a, _| {
-            a.step(zendo::app::chat::toggle_chat);
+            a.step(zendo::core::app::chat::toggle_chat);
             a.focus_on(Focus::Claude);
         }),
         ("the file tree", |a, _| {
@@ -109,12 +109,12 @@ fn places() -> Vec<Place> {
             a.tips_msg(zendo::core::tips::Msg::MusicWaits(false));
         }),
         ("the music question", |a, _| a.music_msg(zendo::core::music::Msg::Start(zendo::music::Output::Test))),
-        ("the help", |a, _| a.step(|app, _| zendo::app::input::open_help(app, zendo::keys::Pane::Read))),
+        ("the help", |a, _| a.step(|app, _| zendo::core::app::input::open_help(app, zendo::keys::Pane::Read))),
         ("the find panel", |a, _| a.open_find()),
-        ("a file question", |a, _| a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(A.into()), 'r'), works: false })),
+        ("a file question", |a, _| a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(A.into()), 'r'), works: false })),
         ("the theme picker", |a, root| {
             a.open_file(root.join(A));
-            a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
+            a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
         }),
     ]
 }
@@ -131,9 +131,9 @@ async fn a_global_action_works_everywhere() {
         if a.state.tree {
             a.toggle_tree();
         }
-        let width = zendo::app::info::column_width(&a);
+        let width = zendo::core::app::info::column_width(&a);
         a.on_key(KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT));
-        assert_eq!(zendo::app::info::column_width(&a), width + 4, "alt-= in {name}");
+        assert_eq!(zendo::core::app::info::column_width(&a), width + 4, "alt-= in {name}");
         a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
         assert!(a.state.tree, "alt-b in {name}");
         a.on_key(KeyEvent::new(KeyCode::Char('-'), KeyModifiers::ALT));
@@ -154,7 +154,7 @@ async fn a_key_with_a_modifier_and_no_action_does_what_the_plain_key_does() {
     let root = repo("active-panel-modified", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     typ(&mut a, "Xy");
     press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
     assert!(a.docs.writer.editor().text().contains('X') && !a.docs.writer.editor().text().contains("Xy"), "shift-backspace deletes");
@@ -165,11 +165,11 @@ async fn a_key_with_a_modifier_and_no_action_does_what_the_plain_key_does() {
     press(&mut a, KeyCode::Up, KeyModifiers::CONTROL);
     assert_eq!(a.docs.writer.editor().row, row - 1, "ctrl-up moves up");
     key(&mut a, KeyCode::Esc);
-    a.step(zendo::app::chat::toggle_chat);
+    a.step(zendo::core::app::chat::toggle_chat);
     a.focus_on(Focus::Claude);
     typ(&mut a, "ab");
     press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
-    assert_eq!(zendo::app::info::composer(&a).input().text(), "a", "shift-backspace in the chat input");
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "a", "shift-backspace in the chat input");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -181,9 +181,9 @@ async fn the_key_of_the_help_closes_the_help() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     press(&mut a, KeyCode::Char('?'), KeyModifiers::ALT);
-    assert!(a.overlays.has(zendo::app::overlays::Overlay::Help));
+    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Help));
     press(&mut a, KeyCode::Char('?'), KeyModifiers::ALT);
-    assert!(!a.overlays.has(zendo::app::overlays::Overlay::Help), "the second alt-? closes it");
+    assert!(!a.overlays.has(zendo::core::app::overlays::Overlay::Help), "the second alt-? closes it");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -210,13 +210,13 @@ async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
     let root = repo("active-panel-chat-history", &[(A, "# A\n\nfirst line\n")]);
     common::saved(&root, |s| s.history.push(s.session, "old message", Vec::new(), chrono::Local::now()));
     let mut a = app(&root);
-    a.step(zendo::app::chat::toggle_chat);
+    a.step(zendo::core::app::chat::toggle_chat);
     a.focus_on(Focus::Claude);
     typ(&mut a, "draft");
     press(&mut a, KeyCode::Up, KeyModifiers::CONTROL);
-    assert_eq!(zendo::app::info::composer(&a).input().text(), "draft", "ctrl-up keeps the draft");
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "draft", "ctrl-up keeps the draft");
     press(&mut a, KeyCode::Up, KeyModifiers::NONE);
-    assert_eq!(zendo::app::info::composer(&a).input().text(), "old message", "up takes the message before");
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "old message", "up takes the message before");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -227,14 +227,14 @@ async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
 async fn a_modified_arrow_moves_the_choice_of_the_suggestions() {
     let root = repo("active-panel-slash-arrow", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
-    a.step(zendo::app::chat::toggle_chat);
+    a.step(zendo::core::app::chat::toggle_chat);
     a.focus_on(Focus::Claude);
     let command = |name: &str| zendo::agent::Command { name: name.into(), description: String::new(), hint: None };
     a.agent_msg(zendo::core::agent::Msg::Commands(vec![command("review"), command("recap")]));
     typ(&mut a, "/");
-    assert!(zendo::app::info::composer(&a).slash().open && zendo::app::info::composer(&a).slash().hits.len() > 1, "the suggestions of /");
+    assert!(zendo::core::app::info::composer(&a).slash().open && zendo::core::app::info::composer(&a).slash().hits.len() > 1, "the suggestions of /");
     press(&mut a, KeyCode::Down, KeyModifiers::CONTROL);
-    assert_eq!(zendo::app::info::composer(&a).slash().sel, 1, "ctrl-down chooses the next one");
+    assert_eq!(zendo::core::app::info::composer(&a).slash().sel, 1, "ctrl-down chooses the next one");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -246,14 +246,14 @@ async fn the_chat_closes_the_theme_picker() {
     let root = repo("active-panel-picker-chat", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
-    a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Next));
-    let shown = zendo::app::info::theme(&a).name;
+    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
+    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Next));
+    let shown = zendo::core::app::info::theme(&a).name;
     press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
     assert!(!a.picker.open(), "the chat closed the picker");
-    assert_eq!(zendo::app::info::theme(&a).name, shown, "the preview stays on the screen");
+    assert_eq!(zendo::core::app::info::theme(&a).name, shown, "the preview stays on the screen");
     // From the float the chat opens behind it, and the picker behind the float stays.
-    a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
+    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
     a.open_panel();
     assert!(a.picker.open(), "the picker behind the float stays");
@@ -268,11 +268,11 @@ async fn a_file_closes_the_theme_picker_and_keeps_the_preview() {
     let root = repo("active-panel-picker-file", &[(A, "# A\n\nfirst line\n"), (b, "# B\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
-    a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Next));
-    let shown = zendo::app::info::theme(&a).name;
+    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
+    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Next));
+    let shown = zendo::core::app::info::theme(&a).name;
     a.open_file(root.join(b));
-    assert_eq!((a.picker.open(), zendo::app::info::theme(&a).name), (false, shown));
+    assert_eq!((a.picker.open(), zendo::core::app::info::theme(&a).name), (false, shown));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -283,7 +283,7 @@ async fn the_note_behind_the_theme_picker_takes_no_click() {
     let root = repo("active-panel-picker-click", &[(A, "# A\n\nfirst line\n\nsecond line\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
+    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
     draw(&mut a, 140, 30);
     let before = a.docs.writer.view().cursor();
     for kind in [ratatui::crossterm::event::MouseEventKind::Down(ratatui::crossterm::event::MouseButton::Left), ratatui::crossterm::event::MouseEventKind::Up(ratatui::crossterm::event::MouseButton::Left)] {

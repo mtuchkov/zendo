@@ -17,7 +17,7 @@ pub use inline::*;
 use table::*;
 pub use wrap::*;
 
-use crate::ui::theme::Theme;
+use crate::core::ui::theme::Theme;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use crate::text::highlight::Kind;

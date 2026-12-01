@@ -4,7 +4,7 @@
 //! one message on each line of stdin and stdout, and has one tool, `session`, that returns the id
 //! of the zendo session. Its instructions name the id and the rules of the worktree of the session.
 
-use crate::app::{SESSIONS, session_key};
+use crate::core::app::{SESSIONS, session_key};
 use crate::board::tools::Ctx;
 use agent_client_protocol::v1::schema::{McpServer, McpServerStdio};
 use serde_json::{Value, json};

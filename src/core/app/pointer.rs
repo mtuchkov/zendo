@@ -1,6 +1,6 @@
 //! The mouse: the selection that it makes, the pane edge that it drags, and the text that goes to
 //! the clipboard or to the chat (ADR 0008). The pointer does not see the app.
-use crate::app::Focus;
+use crate::core::app::Focus;
 use crate::text::select::{Region, Selection};
 use ratatui::crossterm::event::KeyModifiers;
 use std::time::{Duration, Instant};

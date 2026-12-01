@@ -3,7 +3,7 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 use zendo::keys::Pane;
 
 // PANES-16, PANES-26: f1 shows the keys of the pane in focus or of the mode, and the status bar always names it.
@@ -14,7 +14,7 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
     let bar = |a: &mut zendo::runtime::Driver| status_bar(&draw(a, 160, 30));
     for (setup, pane) in [(0, Pane::Read), (1, Pane::Write), (2, Pane::Chat), (3, Pane::Tree), (4, Pane::Global)] {
         a.editor(zendo::core::editor::Msg::Mode(Mode::Read));
-        a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Hide));
+        a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Hide));
         a.focus_on(Focus::Note);
         match setup {
             1 => key(&mut a, KeyCode::Char('i')),
@@ -22,22 +22,22 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
                 a.open_panel();
                 a.focus_on(Focus::Claude);
             }
-            3 => a.step(zendo::app::modes::open_notes),
+            3 => a.step(zendo::core::app::modes::open_notes),
             4 => a.open_find(),
             _ => {}
         }
         let b = bar(&mut a);
         assert!(b.contains("alt-? keys"), "{pane:?}: {b}");
         key(&mut a, KeyCode::F(1));
-        assert_eq!((a.overlays.top(), a.key_help.pane()), (Some(zendo::app::overlays::Overlay::Help), pane), "{pane:?}");
+        assert_eq!((a.overlays.top(), a.key_help.pane()), (Some(zendo::core::app::overlays::Overlay::Help), pane), "{pane:?}");
         key(&mut a, KeyCode::Esc);
-        assert!(!a.overlays.has(zendo::app::overlays::Overlay::Help), "any key closes the help");
+        assert!(!a.overlays.has(zendo::core::app::overlays::Overlay::Help), "any key closes the help");
         if a.docs.writer.mode() == Mode::Write {
             key(&mut a, KeyCode::Esc);
         }
     }
     a.on_key(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::ALT));
-    assert!(a.overlays.has(zendo::app::overlays::Overlay::Help), "alt-? works where f1 does not reach zendo");
+    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Help), "alt-? works where f1 does not reach zendo");
     let _ = std::fs::remove_dir_all(&root);
 }
 

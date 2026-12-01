@@ -10,8 +10,8 @@ use std::time::Instant;
 #[test]
 fn the_name_of_an_image_reaches_its_chip_in_the_group() {
     let (mut g, path) = (Agent::default(), std::path::PathBuf::from("/tmp/a.png"));
-    g.chat.composer_mut(0).update(crate::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(path.clone())), at_end: false });
-    let out = g.update(Msg::Link(crate::app::LinkMsg::Images(images::Msg::Answer { path, answer: "red car".into() })), Instant::now());
+    g.chat.composer_mut(0).update(crate::core::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(path.clone())), at_end: false });
+    let out = g.update(Msg::Link(crate::core::app::LinkMsg::Images(images::Msg::Answer { path, answer: "red car".into() })), Instant::now());
     assert!(out.is_empty(), "{out:?}");
     assert_eq!(g.chat.composer_mut(0).chips()[0].label, "⟦Image: red car⟧");
 }
@@ -22,9 +22,9 @@ fn the_name_of_an_image_reaches_its_chip_in_the_group() {
 #[test]
 fn the_waiting_view_and_the_transcript_talk_in_the_group() {
     let (mut g, t0) = (Agent::default(), Instant::now());
-    let key = crate::app::session_key(0);
+    let key = crate::core::app::session_key(0);
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
-    let out = g.update(Msg::Transcript(transcript::Msg::TurnEnd { key: key.clone(), stop: "end_turn".into(), held: true, now: crate::app::At { instant: t0, local: chrono::Local::now() } }), t0);
+    let out = g.update(Msg::Transcript(transcript::Msg::TurnEnd { key: key.clone(), stop: "end_turn".into(), held: true, now: crate::core::app::At { instant: t0, local: chrono::Local::now() } }), t0);
     assert!(matches!(&out[..], [Out::Reload, Out::StartCli { n: 0, stopped: false }]), "{out:?}");
     assert!(g.hold.is_none());
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
@@ -38,21 +38,21 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
 /// A group whose agent runs.
 fn running() -> Agent {
     let mut g = Agent::default();
-    let start = crate::app::LinkMsg::Start { command: "agent".into(), env: Default::default(), root: "/r".into(), log: "/r/log".into(), now: Instant::now() };
+    let start = crate::core::app::LinkMsg::Start { command: "agent".into(), env: Default::default(), root: "/r".into(), log: "/r/log".into(), now: Instant::now() };
     g.update(Msg::Link(start), Instant::now());
     g
 }
 
 /// The commands for the agent among the outs of the group.
 fn agent_commands(outs: Vec<Out>) -> Vec<crate::agent::Cmd> {
-    outs.into_iter().filter_map(|o| if let Out::LinkAsk(crate::app::Cmd::Agent(c)) = o { Some(c) } else { None }).collect()
+    outs.into_iter().filter_map(|o| if let Out::LinkAsk(crate::core::app::Cmd::Agent(c)) = o { Some(c) } else { None }).collect()
 }
 
 /// A question of the agent, or of the board, with `request`, in the thread of session 0.
 fn asked(g: &mut Agent, request: u64) {
     let q = crate::agent::Question { field: "f".into(), text: "which".into(), choices: vec![("1".into(), "one".into())], many: false, other: None };
-    let item = crate::app::Item::Question(Box::new(crate::app::Ask::new(request, vec![q])));
-    g.update(Msg::Transcript(transcript::Msg::Item { key: crate::app::session_key(0), item, now: Instant::now() }), Instant::now());
+    let item = crate::core::app::Item::Question(Box::new(crate::core::app::Ask::new(request, vec![q])));
+    g.update(Msg::Transcript(transcript::Msg::Item { key: crate::core::app::session_key(0), item, now: Instant::now() }), Instant::now());
 }
 
 // COMP-7, ACT-4, BOARD-10: the answer to a question of the board goes to the board alone; the
@@ -60,7 +60,7 @@ fn asked(g: &mut Agent, request: u64) {
 #[test]
 fn an_answer_goes_to_the_board_or_to_the_agent() {
     let mut g = running();
-    let answer = |g: &mut Agent| g.update(Msg::Transcript(transcript::Msg::Choose { key: crate::app::session_key(0), choice: transcript::Choice::Answer(String::new()) }), Instant::now());
+    let answer = |g: &mut Agent| g.update(Msg::Transcript(transcript::Msg::Choose { key: crate::core::app::session_key(0), choice: transcript::Choice::Answer(String::new()) }), Instant::now());
     asked(&mut g, crate::core::board_link::BOARD_REQUEST + 1);
     assert!(agent_commands(answer(&mut g)).is_empty(), "the board took it");
     asked(&mut g, 7);
@@ -74,11 +74,11 @@ fn the_group_asks_the_agent_in_order() {
     let (mut g, t0) = (running(), Instant::now());
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
     let sent = agent_commands(g.update(Msg::Hold(hold::Msg::Again(t0)), t0));
-    assert!(matches!(&sent[..], [crate::agent::Cmd::Cancel { key }] if *key == crate::app::session_key(0)));
-    let images = crate::app::LinkMsg::Ready { name: "claude".into(), images: true };
+    assert!(matches!(&sent[..], [crate::agent::Cmd::Cancel { key }] if *key == crate::core::app::session_key(0)));
+    let images = crate::core::app::LinkMsg::Ready { name: "claude".into(), images: true };
     let mut sent = agent_commands(g.update(Msg::Link(images), t0));
-    sent.extend(agent_commands(g.update(Msg::Link(crate::app::LinkMsg::NameModel(Some("light".into()))), t0)));
-    sent.extend(agent_commands(g.update(Msg::Link(crate::app::LinkMsg::Images(images::Msg::Pasted { path: "/tmp/a.png".into(), api: false, sessions: true })), t0)));
+    sent.extend(agent_commands(g.update(Msg::Link(crate::core::app::LinkMsg::NameModel(Some("light".into()))), t0)));
+    sent.extend(agent_commands(g.update(Msg::Link(crate::core::app::LinkMsg::Images(images::Msg::Pasted { path: "/tmp/a.png".into(), api: false, sessions: true })), t0)));
     assert!(matches!(&sent[..], [crate::agent::Cmd::Model { model, .. }, crate::agent::Cmd::Prompt { .. }] if model == "light"));
 }
 
@@ -87,7 +87,7 @@ fn the_group_asks_the_agent_in_order() {
 #[test]
 fn a_job_that_ended_forgets_its_session() {
     let mut g = running();
-    let job = crate::app::RecapJob { rel: "a.md".into(), ..Default::default() };
+    let job = crate::core::app::RecapJob { rel: "a.md".into(), ..Default::default() };
     g.update(Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(job))), Instant::now());
     let out = g.update(Msg::Jobs(crate::core::jobs::Msg::Ended("(recap) a.md".into())), Instant::now());
     let ended = |o: &Out| matches!(o, Out::Jobs(crate::core::jobs::Out::Ended { .. }));

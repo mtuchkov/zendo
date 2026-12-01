@@ -55,8 +55,8 @@ fn the_editor_copies_and_gives_back_other_actions() {
 fn the_float_takes_the_edits_while_it_is_open() {
     let mut w = writer("behind");
     update(&mut w, Msg::OpenFloat { at: chrono::Local::now(), error: None });
-    update(&mut w, Msg::Mode(crate::app::Mode::Write));
-    assert!(w.float().is_some() && w.mode() == crate::app::Mode::Write);
+    update(&mut w, Msg::Mode(crate::core::app::Mode::Write));
+    assert!(w.float().is_some() && w.mode() == crate::core::app::Mode::Write);
     update(&mut w, Msg::TypeStr("new".into()));
     assert!(w.editor().text().contains("new"));
     update(&mut w, Msg::CloseFloat);

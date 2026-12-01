@@ -6,19 +6,19 @@ use crate::core::meta::{Meta, Msg as MetaMsg, Out as MetaOut, needs, prompt};
 
 /// What the metadata tell the root: ask the agent, or write the text (COMP-3). True when it took
 /// a file that waited.
-pub(crate) fn meta_said(app: &mut App, cmds: &mut crate::app::Commands, out: MetaOut) -> bool {
+pub(crate) fn meta_said(app: &mut App, cmds: &mut crate::core::app::Commands, out: MetaOut) -> bool {
     match out {
-        MetaOut::Waits => crate::app::chat::ensure_agent(app, cmds),
+        MetaOut::Waits => crate::core::app::chat::ensure_agent(app, cmds),
         MetaOut::Ask(rel) => {
             ask_meta(app, cmds, rel);
             return true;
         }
         MetaOut::Write { rel, text, what } => {
             // The model has the text at once; a write that fails says so by itself (WRITE-3).
-            crate::app::files::change_doc(app, cmds, app.cfg.root.join(&rel), text);
-            crate::app::info::flash(app, format!("added {what} to {rel}"));
+            crate::core::app::files::change_doc(app, cmds, app.cfg.root.join(&rel), text);
+            crate::core::app::info::flash(app, format!("added {what} to {rel}"));
         }
-        MetaOut::Flash(text) => crate::app::info::flash(app, text),
+        MetaOut::Flash(text) => crate::core::app::info::flash(app, text),
     }
     false
 }
@@ -31,17 +31,17 @@ fn meta_needs(app: &App, path: &std::path::Path) -> Option<Meta> {
 }
 
 /// After write mode: ask the agent in the background for what the file lacks.
-pub(crate) fn ask_for_meta(app: &mut App, cmds: &mut crate::app::Commands) {
+pub(crate) fn ask_for_meta(app: &mut App, cmds: &mut crate::core::app::Commands) {
     let Some(path) = app.docs.files.current().cloned().or_else(|| app.docs.writer.path().cloned()) else { return };
     if app.cfg.offline || meta_needs(app, &path).is_none() {
         return;
     }
-    let rel = crate::app::info::rel(app, &path);
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Meta(MetaMsg::Ask(rel))));
+    let rel = crate::core::app::info::rel(app, &path);
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Meta(MetaMsg::Ask(rel))));
 }
 
 /// Ask the agent for what the file `rel` lacks, when it still lacks something.
-fn ask_meta(app: &mut App, cmds: &mut crate::app::Commands, rel: String) {
+fn ask_meta(app: &mut App, cmds: &mut crate::core::app::Commands, rel: String) {
     let path = app.cfg.root.join(&rel);
     let Some(meta) = meta_needs(app, &path) else { return };
     let Some(text) = app.docs.files.body_of(&path).map(str::to_string) else { return };
@@ -49,13 +49,13 @@ fn ask_meta(app: &mut App, cmds: &mut crate::app::Commands, rel: String) {
     let parts: String = parts.iter().filter(|(on, _)| *on).map(|(_, part)| *part).collect();
     let text_of_prompt = prompt(&parts, &app.now.local.format("%Y-%m-%d").to_string(), &rel, &text);
     let key = format!("{RECAP_PREFIX}meta {rel}");
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash: state::hash(&text), text, buf: String::new(), auto: true, failed: None, meta: Some(meta), review: false, name: None, title: None }))));
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: text_of_prompt, attach: vec![] })));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash: state::hash(&text), text, buf: String::new(), auto: true, failed: None, meta: Some(meta), review: false, name: None, title: None }))));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: text_of_prompt, attach: vec![] })));
 }
 
 /// The metadata turn ended: the answer goes into the file.
-pub(super) fn meta_done(app: &mut App, cmds: &mut crate::app::Commands, job: RecapJob) {
+pub(super) fn meta_done(app: &mut App, cmds: &mut crate::core::app::Commands, job: RecapJob) {
     let Some(meta) = job.meta else { return };
     let Some(now) = app.docs.files.body_of(&app.cfg.root.join(&job.rel)).map(str::to_string) else { return };
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Meta(MetaMsg::Done { rel: job.rel, meta, now, answer: job.buf, failed: job.failed })));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Meta(MetaMsg::Done { rel: job.rel, meta, now, answer: job.buf, failed: job.failed })));
 }

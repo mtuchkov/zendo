@@ -1,5 +1,5 @@
 use super::*;
-use crate::ui::theme::THEMES;
+use crate::core::ui::theme::THEMES;
 
 // FLOAT-16: in the float the cursor is a blinking block in the caret color of the float.
 #[test]

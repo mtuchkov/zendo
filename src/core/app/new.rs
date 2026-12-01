@@ -40,7 +40,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
         docs: crate::core::docs::Docs { files, ..Default::default() },
         keys,
         key_help: KeyHelp::new(key_problems, user.keymap.clone()),
-        width_default: user.width.unwrap_or(crate::ui::COLUMN).clamp(30, 300),
+        width_default: user.width.unwrap_or(crate::core::ui::COLUMN).clamp(30, 300),
         attention: Attention::from_config(user).with_config(config_file.clone()),
         bg: Background::default(),
         music: crate::music::Music::from_config(user),
@@ -78,18 +78,18 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
     for config in [&mut app.music.config, &mut app.rekey.config] {
         config.clone_from(&app.cfg.user_config);
     }
-    crate::app::events::agent_msg(&mut app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
+    crate::core::app::events::agent_msg(&mut app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
     // TRUST-10: the records of the trust that zendo found, in the log of the repository.
     if !app.cfg.agent_env.trusted.is_empty() {
         cmds.push(Cmd::Log(app.cfg.agent_env.trusted.iter().map(|line| format!("zendo: {line}")).collect()));
     }
     cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
     cmds.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind), env: app.cfg.agent_env.vars.clone() });
-    crate::app::files::reload(&mut app, cmds);
+    crate::core::app::files::reload(&mut app, cmds);
     if connect {
-        crate::app::chat::ensure_agent(&mut app, cmds);
+        crate::core::app::chat::ensure_agent(&mut app, cmds);
     }
-    let first = crate::app::step::finish(&mut app, std::mem::take(cmds));
+    let first = crate::core::app::step::finish(&mut app, std::mem::take(cmds));
     (app, first)
 }
 
@@ -105,11 +105,11 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     (app.state, app.docs.logs) = (*state, *logs);
     let drafts = app.state.drafts.clone();
     app.agent.chat.load(&drafts);
-    super::tree::tree(app, cmds, crate::app::TreeMsg::FollowAtLook);
+    super::tree::tree(app, cmds, crate::core::app::TreeMsg::FollowAtLook);
     let moves = app.state.moves.iter().map(|(old, new)| (PathBuf::from(old), PathBuf::from(new))).collect();
-    super::tree::tree(app, cmds, crate::app::TreeMsg::OwnMoves(moves));
-    crate::app::files::look_now(app, cmds);
-    crate::app::tree::load_structure(app, cmds);
+    super::tree::tree(app, cmds, crate::core::app::TreeMsg::OwnMoves(moves));
+    crate::core::app::files::look_now(app, cmds);
+    crate::core::app::tree::load_structure(app, cmds);
 }
 
 /// The first documents came.
@@ -128,7 +128,7 @@ pub(crate) fn start_has_disk(app: &mut App, cmds: &mut Commands) {
 pub(crate) fn api_found(app: &mut App, cmds: &mut Commands, names: Option<Api>, hints: Option<Api>) {
     let names = names.filter(|_| !app.agent.link.naming_off());
     let hints = hints.filter(|_| !light_off(&app.cfg, "hint_models"));
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::StartApi(names)));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::StartApi(names)));
     app.rekey.api = hints.map(|a| Api { effort: Some("low".into()), ..a });
 }
 
@@ -150,9 +150,9 @@ fn start_step(app: &mut App, cmds: &mut Commands, came: u8) {
         return;
     }
     let seen = app.docs.files.current().cloned();
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(crate::app::FindMsg::Started(seen)));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(crate::core::app::FindMsg::Started(seen)));
     if app.state.tree {
-        crate::app::info::scan_tree(app, cmds);
+        crate::core::app::info::scan_tree(app, cmds);
         if app.docs.files.current().is_none() {
             app.focus = Focus::Tree;
         }

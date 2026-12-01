@@ -4,7 +4,7 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::KeyCode;
-use zendo::app::{Focus, Item, session_key};
+use zendo::core::app::{Focus, Item, session_key};
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/2026-11-18-a.md";
@@ -18,7 +18,7 @@ async fn send(a: &mut App, q: &str) {
 }
 
 fn input(a: &App) -> String {
-    zendo::app::info::composer(a).input().text()
+    zendo::core::app::info::composer(a).input().text()
 }
 
 // HISTORY-1, HISTORY-5, HISTORY-6: `up` brings back the messages of the session, newest first;
@@ -100,12 +100,12 @@ async fn up_brings_a_text_chip_back_as_a_chip() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "why ");
     a.on_paste("fn main() {\n    panic!(\"no\");\n}\n".into());
-    let label = zendo::app::info::composer(&a).chips()[0].label.clone();
+    let label = zendo::core::app::info::composer(&a).chips()[0].label.clone();
     send(&mut a, "now").await;
-    assert!(zendo::app::info::composer(&a).chips().is_empty());
+    assert!(zendo::core::app::info::composer(&a).chips().is_empty());
     key(&mut a, KeyCode::Up);
     assert_eq!(input(&a), format!("why {label} now"));
-    let chips = zendo::app::info::composer(&a).chips();
+    let chips = zendo::core::app::info::composer(&a).chips();
     assert_eq!(chips.len(), 1, "the chip is a chip again");
     assert!(chips[0].context.as_deref().is_some_and(|c| c.contains("    panic!(\"no\");")), "{chips:?}");
     let _ = std::fs::remove_dir_all(&root);
@@ -145,7 +145,7 @@ fn prompts(root: &std::path::Path) -> Vec<(String, String)> {
 
 /// The session ID of the thread of the active agent session.
 fn session_id(a: &App) -> Option<String> {
-    a.agent.threads.get(&zendo::app::info::key(a)).and_then(|t| t.session.clone())
+    a.agent.threads.get(&zendo::core::app::info::key(a)).and_then(|t| t.session.clone())
 }
 
 // HISTORY-8, HISTORY-9: `/new <text>` starts a new thread and sends the text to it with the context
@@ -157,7 +157,7 @@ async fn new_starts_a_thread_and_sends_its_text() {
     a.open_panel();
     send(&mut a, "first question").await;
     let old = session_id(&a).expect("a session after the first question");
-    a.composer(zendo::app::ComposerMsg::Context("CONTEXT OF THE TASK".into()));
+    a.composer(zendo::core::app::ComposerMsg::Context("CONTEXT OF THE TASK".into()));
     send(&mut a, "/new second question").await;
     let new = session_id(&a).expect("a session for the new thread");
     assert_ne!(old, new, "a new thread");
@@ -183,7 +183,7 @@ async fn new_waits_for_the_turn_end() {
     answering(&mut a);
     typ(&mut a, "/new after the turn");
     key(&mut a, KeyCode::Enter);
-    let kept = a.agent.threads.get(&zendo::app::info::key(&a)).is_some_and(|t| t.busy.is_some() && t.queue.len() == 1 && t.items.iter().any(|i| matches!(i, Item::User(q) if q == "first question")));
+    let kept = a.agent.threads.get(&zendo::core::app::info::key(&a)).is_some_and(|t| t.busy.is_some() && t.queue.len() == 1 && t.items.iter().any(|i| matches!(i, Item::User(q) if q == "first question")));
     assert!(kept, "the turn keeps its thread, and `/new` waits");
     until(&mut a, |a| a.agent.threads.values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
     let p = prompts(&root);
@@ -201,7 +201,7 @@ fn answering(a: &mut App) {
     a.focus_on(Focus::Claude);
     typ(a, "first question");
     key(a, KeyCode::Enter);
-    assert!(a.agent.threads.get(&zendo::app::info::key(a)).is_some_and(|t| t.busy.is_some()), "the turn runs");
+    assert!(a.agent.threads.get(&zendo::core::app::info::key(a)).is_some_and(|t| t.busy.is_some()), "the turn runs");
 }
 
 // HISTORY-10: a question in the queue behind `/new` is the first question of the new thread: it
@@ -236,7 +236,7 @@ async fn a_queued_new_goes_back_into_the_input_as_new() {
     answering(&mut a);
     typ(&mut a, "/new after the turn");
     key(&mut a, KeyCode::Enter);
-    let queued: Vec<String> = a.agent.threads.get(&zendo::app::info::key(&a)).map_or(Vec::new(), |t| t.queue.iter().map(|o| o.question.clone()).collect());
+    let queued: Vec<String> = a.agent.threads.get(&zendo::core::app::info::key(&a)).map_or(Vec::new(), |t| t.queue.iter().map(|o| o.question.clone()).collect());
     assert_eq!(queued, ["/new after the turn"], "the queue shows the command");
     key(&mut a, KeyCode::Esc);
     assert_eq!(input(&a), "/new after the turn");
@@ -249,13 +249,13 @@ async fn a_queued_new_goes_back_into_the_input_as_new() {
 #[tokio::test]
 async fn new_does_not_go_to_claude_code() {
     let root = repo("history-new-cli", &[(A, "# A\n")]);
-    let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs: zendo::app::Programs { handoff: Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true }), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true }), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     until(&mut a, |a| a.agent.cli.running(0)).await;
-    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::View(None)));
+    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(None)));
     a.focus_on(Focus::Claude);
     typ(&mut a, "/new a task");
     key(&mut a, KeyCode::Enter);

@@ -17,18 +17,18 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
         return on_dropped(app, cmds, e);
     }
     if event_key(&e).as_deref().is_some_and(|k| k.starts_with(crate::core::images::IMAGE_PREFIX)) {
-        return crate::agent::work::on_image_event(app, cmds, e);
+        return crate::core::work::on_image_event(app, cmds, e);
     }
     let msg = match e {
         Event::Ready { agent, can_image, .. } => {
-            return agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::Ready { name: agent, images: can_image }));
+            return agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Ready { name: agent, images: can_image }));
         }
         Event::Session { key, id, resumed } => TMsg::Session { key, id, resumed },
         Event::Replay { key, user, text } => TMsg::Replay { key, user, text },
         Event::UserText { key, text } => TMsg::User { key, text, now },
         Event::Text { key, text } => TMsg::Text { key, text, now },
         Event::Thought { key } => TMsg::Thought { key },
-        Event::Question { key, request, questions } => return crate::app::questions::on_question(app, cmds, key, request, questions),
+        Event::Question { key, request, questions } => return crate::core::app::questions::on_question(app, cmds, key, request, questions),
         Event::Tool { key, id, title, kind, state, mut info } => {
             info.place = info.place.map(|p| in_root(app, &p));
             info.error = info.error.and_then(|e| e.lines().map(str::trim).find(|l| !l.is_empty()).map(str::to_string));
@@ -37,16 +37,16 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
         // The agent edits without a question to the user (CLAUDE-33); the tool line shows it.
         Event::Permission { request, choices, .. } => {
             let allow = choices.iter().find(|c| c.allow && !c.always).or_else(|| choices.iter().find(|c| c.allow));
-            return agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Answer { request, option: allow.map(|c| c.id.clone()) })));
+            return agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Answer { request, option: allow.map(|c| c.id.clone()) })));
         }
         Event::Blocked { key, title } => TMsg::Item { key, item: Item::Blocked(title), now },
         Event::TurnEnd { key, stop } => {
             if app.docs.writer.say().is_some_and(|s| s.key == key) {
-                crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
+                crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
             }
-            TMsg::TurnEnd { held: crate::app::hold::holds(app, &key), key, stop, now: app.now }
+            TMsg::TurnEnd { held: crate::core::app::hold::holds(app, &key), key, stop, now: app.now }
         }
-        Event::Error { key, text } => TMsg::Item { key: key.unwrap_or_else(|| crate::app::info::key(app)), item: Item::Error(error_text(text)), now },
+        Event::Error { key, text } => TMsg::Item { key: key.unwrap_or_else(|| crate::core::app::info::key(app)), item: Item::Error(error_text(text)), now },
         Event::Exited { text } => return on_exited(app, cmds, text),
         Event::Commands { list } => return agent_msg(app, cmds, crate::core::agent::Msg::Commands(list)),
     };
@@ -86,20 +86,20 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
     let mut asked = false;
     for out in outs {
         match out {
-            AgentOut::Flash(text) => crate::app::info::flash(app, text),
-            AgentOut::Reload => crate::app::files::reload(app, cmds),
-            AgentOut::StartCli { n, stopped } => crate::app::cli::start_cli(app, cmds, n, stopped.then_some(CONTINUE)),
+            AgentOut::Flash(text) => crate::core::app::info::flash(app, text),
+            AgentOut::Reload => crate::core::app::files::reload(app, cmds),
+            AgentOut::StartCli { n, stopped } => crate::core::app::cli::start_cli(app, cmds, n, stopped.then_some(CONTINUE)),
             AgentOut::Transcript(out) => from_transcript(app, cmds, out),
             AgentOut::Board(out) => super::board::board_said(app, cmds, out),
             AgentOut::Terms(out) => super::terminal::terms_said(app, cmds, out),
-            AgentOut::Names(out) => asked |= crate::agent::work::names_said(app, cmds, out),
-            AgentOut::Titles(out) => asked |= crate::agent::work::titles_said(app, cmds, out),
+            AgentOut::Names(out) => asked |= crate::core::work::names_said(app, cmds, out),
+            AgentOut::Titles(out) => asked |= crate::core::work::titles_said(app, cmds, out),
             // The only out of the view is a key that the transcript did not use: the caller of
             // the key reads it (`key_transcript`).
             AgentOut::View(_) => {}
             AgentOut::TermIo(out) => super::cli::io_said(app, cmds, out),
             AgentOut::Jobs(out) => asked |= jobs_said(app, cmds, out),
-            AgentOut::Input { session, out: crate::app::ComposerOut::ListFiles } => cmds.push(Cmd::ListFiles { root: app.cfg.root.clone(), session }),
+            AgentOut::Input { session, out: crate::core::app::ComposerOut::ListFiles } => cmds.push(Cmd::ListFiles { root: app.cfg.root.clone(), session }),
             // The callers of the chat input read the other outs (`chat::input`, `chat_input_msg`,
             // `chip_msg`).
             AgentOut::Input { .. } | AgentOut::Edit { .. } | AgentOut::Window { .. } => {}
@@ -115,10 +115,10 @@ fn jobs_said(app: &mut App, cmds: &mut Commands, out: crate::core::jobs::Out) ->
     use crate::core::jobs::Out;
     match out {
         // The group told the agent to forget the throwaway session already.
-        Out::Ended { job, .. } => crate::agent::work::job_ended(app, cmds, *job),
-        Out::Recaps(out) => crate::agent::work::recaps_said(app, cmds, out),
-        Out::Reviews(out) => return crate::agent::work::reviews_said(app, cmds, out),
-        Out::Meta(out) => return crate::agent::work::meta_said(app, cmds, out),
+        Out::Ended { job, .. } => crate::core::work::job_ended(app, cmds, *job),
+        Out::Recaps(out) => crate::core::work::recaps_said(app, cmds, out),
+        Out::Reviews(out) => return crate::core::work::reviews_said(app, cmds, out),
+        Out::Meta(out) => return crate::core::work::meta_said(app, cmds, out),
     }
     false
 }
@@ -128,26 +128,26 @@ fn jobs_said(app: &mut App, cmds: &mut Commands, out: crate::core::jobs::Out) ->
 fn from_transcript(app: &mut App, cmds: &mut Commands, out: TOut) {
     match out {
         TOut::KeepSession(key) => keep_session(app, cmds, &key),
-        TOut::Dispatch { key, out } => crate::app::chat::dispatch(app, cmds, key, out),
+        TOut::Dispatch { key, out } => crate::core::app::chat::dispatch(app, cmds, key, out),
         TOut::Queued { key, parts } => {
             // The input of the session of the thread, also while another one is active (CLAUDE-47).
             let n = (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(app.state.session);
-            agent_msg(app, cmds, crate::core::agent::Msg::Input { session: n, msg: crate::app::ComposerMsg::PutBack(parts.join("\n")) });
+            agent_msg(app, cmds, crate::core::agent::Msg::Input { session: n, msg: crate::core::app::ComposerMsg::PutBack(parts.join("\n")) });
         }
         TOut::Open(key) => {
             let known = app.state.session(&app.cfg.threads_key(), &key);
-            agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Open { key, known })));
+            agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Open { key, known })));
         }
         TOut::CliAnswered(key) => agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::TurnEnded(session_of(&key)))),
-        TOut::Reload => crate::app::files::reload(app, cmds),
+        TOut::Reload => crate::core::app::files::reload(app, cmds),
         TOut::Ended { key, stop, follows, next } => {
-            crate::app::attention::chat_turn_ended(app, cmds, &key, &stop, follows);
+            crate::core::app::attention::chat_turn_ended(app, cmds, &key, &stop, follows);
             if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
                 agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::TurnEnded(n)));
             }
-            crate::app::files::reload(app, cmds);
+            crate::core::app::files::reload(app, cmds);
             if let Some(out) = next {
-                crate::app::chat::dispatch(app, cmds, key, out);
+                crate::core::app::chat::dispatch(app, cmds, key, out);
             }
         }
         // The agent group does these itself.
@@ -160,7 +160,7 @@ fn keep_session(app: &mut App, cmds: &mut Commands, key: &str) {
     let Some(id) = app.agent.threads.get(key).and_then(|t| t.session.clone()) else { return };
     if app.state.session(&app.cfg.threads_key(), key).as_ref() != Some(&id) {
         app.state.set_session(&app.cfg.threads_key(), key, id);
-        crate::app::cmd::save_state(app, cmds);
+        crate::core::app::cmd::save_state(app, cmds);
     }
 }
 
@@ -198,12 +198,12 @@ fn on_recap_event(app: &mut App, cmds: &mut Commands, e: Event) {
             agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Text(text)));
         }
         Event::Permission { request, .. } => {
-            agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Answer { request, option: None })));
+            agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Answer { request, option: None })));
         }
         Event::Error { text, .. } => {
             agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Failed(text)));
         }
-        Event::TurnEnd { key, .. } => crate::agent::work::recap_done(app, cmds, key),
+        Event::TurnEnd { key, .. } => crate::core::work::recap_done(app, cmds, key),
         _ => {}
     }
 }
@@ -218,7 +218,7 @@ fn in_root(app: &App, p: &str) -> String {
 fn on_dropped(app: &mut App, cmds: &mut Commands, e: Event) {
     match e {
         Event::Permission { request, .. } => {
-            agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Answer { request, option: None })));
+            agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Answer { request, option: None })));
         }
         Event::TurnEnd { key, .. } => agent_msg(app, cmds, crate::core::agent::Msg::Transcript(TMsg::Undrop(key))),
         _ => {}
@@ -228,10 +228,10 @@ fn on_dropped(app: &mut App, cmds: &mut Commands, e: Event) {
 fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
     agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Drop));
     agent_msg(app, cmds, crate::core::agent::Msg::Transcript(TMsg::Exited));
-    agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::Down(text)));
-    let key = crate::app::info::key(app);
-    if crate::app::hold::holds(app, &key) {
+    agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Down(text)));
+    let key = crate::core::app::info::key(app);
+    if crate::core::app::hold::holds(app, &key) {
         return agent_msg(app, cmds, crate::core::agent::Msg::Hold(crate::core::hold::Msg::TurnEnded(session_of(&key))));
     }
-    crate::app::chat_keys::queue_to_input(app, cmds, &key);
+    crate::core::app::chat_keys::queue_to_input(app, cmds, &key);
 }

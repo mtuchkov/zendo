@@ -1,7 +1,7 @@
 //! The tools of the board in the MCP server `zendo` (BOARD-1, BOARD-4 to BOARD-12, BOARD-26).
 
 use super::{Event, Journal, Kind, Msg, State, Status, inbox, inbox_of, new_id, owner_of};
-use crate::app::SESSIONS;
+use crate::core::app::SESSIONS;
 use serde_json::{Value, json};
 use std::time::Duration;
 

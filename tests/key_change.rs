@@ -89,7 +89,7 @@ fn esc_does_not_change() {
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     assert!(a.rekey.float().is_none());
     assert_eq!(std::fs::read_to_string(root.join("keymap.toml")).unwrap(), before);
-    a.step(|app, cmds| zendo::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
+    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
     frame(&mut a);
     assert!(a.screen().key_targets().iter().all(|(_, t)| t.key != key("esc")), "no target for esc");
 }

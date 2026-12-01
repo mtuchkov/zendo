@@ -2,7 +2,7 @@
 //! a time in a throwaway session (a recap, a review, a title and front matter, a name, a title of
 //! a float), and the components that decide which job comes: the recaps, the reviews and the
 //! metadata. The parent asks the agent and does what an answer brings (COMP-7).
-use crate::app::RecapJob;
+use crate::core::app::RecapJob;
 use crate::core::meta::{self, Metadata};
 use crate::core::recaps::{self, Recaps};
 use crate::core::reviews::{self, Reviews};

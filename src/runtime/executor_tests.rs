@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc::unbounded_channel;
 
 use super::{Context, Executor};
-use crate::app::{Cmd, Msg, Own};
+use crate::core::app::{Cmd, Msg, Own};
 
 /// A write that takes the milliseconds that its text names, and answers with its text.
 fn slow(command: Cmd, _: &Context) -> Vec<Msg> {
@@ -83,7 +83,7 @@ async fn a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence() {
     let look = crate::docs::disk::Look { root: root.clone(), notes: root.join("docs"), number: 1, ..Default::default() };
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start(Context::new(root.clone()), results);
-    executor.subscribe(&[crate::app::Sub::Disk(look.clone())]);
+    executor.subscribe(&[crate::core::app::Sub::Disk(look.clone())]);
     let first = next_look(&mut answers, Duration::from_secs(3)).await.expect("the first look of the source");
     assert_eq!(first.notes.0, 1);
     std::fs::write(root.join("docs/b.md"), "# B\n").unwrap();

@@ -9,7 +9,7 @@ const MARGIN: u16 = 4;
 /// The float over the screen behind it, which is drawn already with the state of that screen.
 pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
     let Some(r) = app.docs.writer.float().map(|float| float.rect) else { return };
-    let t = *crate::app::info::theme(app);
+    let t = *crate::core::app::info::theme(app);
     let area = f.area();
     dim(f, &t, area);
     fr.cover();
@@ -50,7 +50,7 @@ fn dim(f: &mut Frame, t: &Theme, area: Rect) {
 /// `behind` is the layout of the screen behind the float.
 pub fn float_rect(app: &App, behind: &ScreenLayout) -> Rect {
     let area = behind.area;
-    let w = (crate::app::info::column_width(app) + 2 * MARGIN + 2).min(area.width.saturating_sub(2));
+    let w = (crate::core::app::info::column_width(app) + 2 * MARGIN + 2).min(area.width.saturating_sub(2));
     let over = behind.panes().iter().find(|(p, r)| *p == Focus::Note && r.width >= w).map_or(area, |(_, r)| *r);
     Rect { x: over.x + (over.width - w) / 2, y: area.y + 1, width: w, height: area.height.saturating_sub(2) }
 }
@@ -66,12 +66,12 @@ pub(crate) fn float_text_area(float: Rect) -> Option<Rect> {
 /// first save; the branch of the note (FILES-62) and the key that closes the float (FLOAT-6).
 fn draw_float_top(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     let path = match app.docs.writer.path() {
-        Some(p) => crate::app::info::rel(app, p),
-        None => format!("{}/new note", crate::app::info::rel(app, &app.cfg.notes_dir)),
+        Some(p) => crate::core::app::info::rel(app, p),
+        None => format!("{}/new note", crate::core::app::info::rel(app, &app.cfg.notes_dir)),
     };
     let esc = app.keys.first(crate::keys::Pane::Write, "done");
     let mut right = vec![Span::styled("[ ", Style::new().fg(t.dim)), Span::styled(esc, Style::new().fg(t.bg).bg(t.fg)), Span::styled(" close ]", Style::new().fg(t.dim))];
-    if let Some(b) = crate::app::branch::doc_branch(app) {
+    if let Some(b) = crate::core::app::branch::doc_branch(app) {
         right.insert(0, Span::styled(format!("{b}  "), Style::new().fg(t.dim)));
     }
     let rw: u16 = right.iter().map(|s| s.content.width() as u16).sum();

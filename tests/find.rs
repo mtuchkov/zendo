@@ -6,7 +6,7 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
-use zendo::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/a.md";
@@ -48,7 +48,7 @@ fn find_app(name: &str) -> (PathBuf, App) {
 // for a row that the selection left is dropped, and the last preview shows until the next comes.
 #[tokio::test]
 async fn the_preview_takes_the_answer_for_the_selected_row() {
-    use zendo::app::{Cmd, Msg};
+    use zendo::core::app::{Cmd, Msg};
     let (root, mut a) = find_app("find-preview-late");
     open(&mut a, &root, A);
     open(&mut a, &root, B);
@@ -95,7 +95,7 @@ async fn alt_slash_opens_find_from_every_pane() {
         } else {
             alt(&mut a, '/');
         }
-        assert_eq!((a.overlays.has(zendo::app::overlays::Overlay::Find), a.docs.files.find().query.text()), (true, ""), "{name}");
+        assert_eq!((a.overlays.has(zendo::core::app::overlays::Overlay::Find), a.docs.files.find().query.text()), (true, ""), "{name}");
         assert!(!std::fs::read_to_string(root.join(A)).unwrap().contains('/'), "{name}: no `/` typed");
         a.stop_all();
     }
@@ -200,7 +200,7 @@ async fn a_rename_keeps_the_recent_place() {
     open(&mut a, &root, A);
     open(&mut a, &root, B);
     open(&mut a, &root, C);
-    a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(PathBuf::from(A)), 'r'), works: false });
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(PathBuf::from(A)), 'r'), works: false });
     for _ in 0.."a.md".len() {
         key(&mut a, KeyCode::Backspace);
     }
@@ -252,7 +252,7 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     key(&mut a, KeyCode::Enter);
     assert_eq!((a.docs.writer.mode(), a.docs.files.current().cloned()), (Mode::Read, Some(root.join("docs/design.md"))));
     draw(&mut a, 140, 40);
-    assert!(zendo::app::fit::shown(&a).text[a.docs.writer.view().row()].contains("coffee"), "the cursor on the match: {}", zendo::app::fit::shown(&a).text[a.docs.writer.view().row()]);
+    assert!(zendo::core::app::fit::shown(&a).text[a.docs.writer.view().row()].contains("coffee"), "the cursor on the match: {}", zendo::core::app::fit::shown(&a).text[a.docs.writer.view().row()]);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -309,7 +309,7 @@ async fn slash_in_the_notes_list_opens_find() {
     key(&mut a, KeyCode::Char('o'));
     assert_eq!(a.focus, Focus::Tree);
     key(&mut a, KeyCode::Char('/'));
-    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find));
+    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -342,7 +342,7 @@ async fn a_query_finds_the_notes_of_the_notes_repo() {
     std::fs::create_dir_all(&notes).unwrap();
     std::fs::write(notes.join("2026-11-13-spotify.md"), "# Spotify\n\nChoose the playlist.\n").unwrap();
     std::fs::write(notes.join("2026-11-13-other.md"), "# Other\n\nA PLAYLIST too.\n").unwrap();
-    let mut a = App::new(zendo::app::Config {
+    let mut a = App::new(zendo::core::app::Config {
         root: root.clone(),
         notes_dir: notes.clone(),
         agent: env!("CARGO_BIN_EXE_zendo-mock-agent").to_string(),
@@ -376,13 +376,13 @@ async fn a_query_finds_the_notes_of_the_notes_repo() {
 // stop.
 #[tokio::test]
 async fn the_find_panel_draws_on_a_low_terminal() {
-    use zendo::app::Msg;
+    use zendo::core::app::Msg;
     let root = repo("find-low", &[("docs/notes/2026-11-20-a.md", "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 80, height: 30 });
     a.open_file(root.join("docs/notes/2026-11-20-a.md"));
     key(&mut a, KeyCode::Char('/'));
-    assert!(a.overlays.has(zendo::app::overlays::Overlay::Find));
+    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find));
     for height in (1..10).rev() {
         a.send(Msg::Resize { width: 80, height });
         draw(&mut a, 80, height);
@@ -395,10 +395,10 @@ async fn the_find_panel_draws_on_a_low_terminal() {
 async fn esc_gives_the_focus_back() {
     let (root, mut a) = find_app("find-focus-back");
     a.toggle_tree();
-    assert_eq!(a.focus, zendo::app::Focus::Tree);
+    assert_eq!(a.focus, zendo::core::app::Focus::Tree);
     alt(&mut a, '/');
-    a.focus_on(zendo::app::Focus::Note);
+    a.focus_on(zendo::core::app::Focus::Note);
     key(&mut a, KeyCode::Esc);
-    assert_eq!(a.focus, zendo::app::Focus::Tree, "the focus of the pane under the panel comes back");
+    assert_eq!(a.focus, zendo::core::app::Focus::Tree, "the focus of the pane under the panel comes back");
     let _ = std::fs::remove_dir_all(&root);
 }

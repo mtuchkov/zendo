@@ -13,28 +13,28 @@ pub fn strip_new(q: &str) -> Option<&str> {
 /// the old one goes (HISTORY-2, NAMES-4).
 pub(crate) fn fresh_thread(app: &mut App, cmds: &mut Commands, key: &str) {
     forget_thread(app, cmds, key);
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Fresh { key: key.to_string(), keep_queue: false }));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Fresh { key: key.to_string(), keep_queue: false }));
 }
 
 /// `/new`: a new thread, then its text, if it has some. The questions that wait for the end of
 /// the turn wait in the new thread (HISTORY-8, HISTORY-9, HISTORY-10).
 pub(crate) fn dispatch_fresh(app: &mut App, cmds: &mut Commands, key: String, out: Outgoing) {
     forget_thread(app, cmds, &key);
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Fresh { key: key.clone(), keep_queue: true }));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Fresh { key: key.clone(), keep_queue: true }));
     if !out.text.is_empty() {
         let question = strip_new(&out.question).unwrap_or(&out.question).to_string();
-        return crate::app::chat::dispatch(app, cmds, key, Outgoing { fresh: false, question, ..out });
+        return crate::core::app::chat::dispatch(app, cmds, key, Outgoing { fresh: false, question, ..out });
     }
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Next(key)));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Next(key)));
 }
 
 /// The agent and the state forget the Claude session of the thread `key`, and its name.
 fn forget_thread(app: &mut App, cmds: &mut Commands, key: &str) {
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Forget { key: key.to_string() })));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Forget { key: key.to_string() })));
     if let Some(id) = app.state.take_session(&app.cfg.threads_key(), key) {
         app.state.names.remove(&id);
     }
-    crate::app::cmd::save_state(app, cmds);
+    crate::core::app::cmd::save_state(app, cmds);
 }
 
 #[cfg(test)]

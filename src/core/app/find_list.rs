@@ -55,7 +55,7 @@ struct Row {
 /// What the find service sent: the list of files, the matches of the query (FIND-36).
 pub(crate) fn found(app: &mut App, cmds: &mut Commands, out: Out) {
     let open = app.overlays.has(Overlay::Find);
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(super::FindMsg::Found { out, open }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(super::FindMsg::Found { out, open }));
 }
 
 /// The walk or the search of an open panel has not ended: a test waits for it.
@@ -66,7 +66,7 @@ pub fn finding(app: &App) -> bool {
 /// The titles of files came: the rows that waited for them show.
 pub(crate) fn find_meta_read(app: &mut App, cmds: &mut Commands, metas: Vec<(PathBuf, String, bool)>) {
     let open = app.overlays.has(Overlay::Find);
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(super::FindMsg::Titles { metas, open }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(super::FindMsg::Titles { metas, open }));
 }
 
 /// The lists of every mode for the query: the counts, and the rows of the active mode.
@@ -79,7 +79,7 @@ pub(crate) fn make_find_list(app: &mut App, cmds: &mut Commands) {
     mine.sort_by(|a, b| (a.key, &a.path).cmp(&(b.key, &b.path)));
     let items = mine.into_iter().filter_map(|r| find_item(app, r, &wanted)).collect::<Vec<_>>();
     let wanted = wanted.into_inner().into_iter().collect();
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, items, wanted }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, items, wanted }));
 }
 
 /// The files whose title the list lacks while it is made: the model asks for them.
@@ -87,7 +87,7 @@ type Wanted = std::cell::RefCell<std::collections::BTreeSet<PathBuf>>;
 
 /// Notes, Docs or Code: the kind of a file (FIND-28 to FIND-30).
 fn find_kind(app: &App, p: &Path) -> FindMode {
-    let notes = std::iter::once(app.cfg.notes_dir.clone()).chain(crate::app::info::repo_notes_outside(app));
+    let notes = std::iter::once(app.cfg.notes_dir.clone()).chain(crate::core::app::info::repo_notes_outside(app));
     if notes.into_iter().any(|d| p.starts_with(&d)) {
         FindMode::Notes
     } else if p.extension().is_some_and(|e| e == "md") {
@@ -160,9 +160,9 @@ fn path_rows(app: &App, q: &str, w: &Wanted) -> Vec<(FindMode, Row)> {
 
 /// The path that a query matches: a note of the notes repo as `notes/…` (FIND-18).
 fn shown_path(app: &App, p: &Path) -> String {
-    match crate::app::info::repo_notes_outside(app).and_then(|d| p.strip_prefix(d).ok().map(Path::to_path_buf)) {
+    match crate::core::app::info::repo_notes_outside(app).and_then(|d| p.strip_prefix(d).ok().map(Path::to_path_buf)) {
         Some(rel) => Path::new("notes").join(rel).display().to_string(),
-        None => crate::app::info::rel(app, p),
+        None => crate::core::app::info::rel(app, p),
     }
 }
 

@@ -9,7 +9,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use zendo::agent::Attachment;
-use zendo::app::{CHAT_KEY, Focus, Item};
+use zendo::core::app::{CHAT_KEY, Focus, Item};
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/a.md";
@@ -112,28 +112,28 @@ async fn a_double_click_on_a_chip_shows_its_text_over_the_input() {
     draw_buf(&mut a, 160, 30);
     let (r, _) = a.screen().chip_rects()[0].clone();
     click(&mut a, r.x + 1, r.y);
-    assert!(zendo::app::info::composer(&a).view().is_none(), "one click changes nothing");
+    assert!(zendo::core::app::info::composer(&a).view().is_none(), "one click changes nothing");
     click(&mut a, r.x + 1, r.y);
-    assert!(zendo::app::info::composer(&a).view().is_some(), "a double-click opens the window");
+    assert!(zendo::core::app::info::composer(&a).view().is_some(), "a double-click opens the window");
     let (rows, buf) = draw_buf(&mut a, 160, 30);
     let v = a.screen().chip_view_rect().expect("the chip window");
     let input = a.screen().input_rect().expect("the chat input");
     assert_eq!((v.right(), v.bottom()), (input.right(), input.y), "{v:?} {input:?}");
-    assert!(v.width <= zendo::app::info::column_width(&a) + 4, "at most the text column wide");
+    assert!(v.width <= zendo::core::app::info::column_width(&a) + 4, "at most the text column wide");
     let top = &rows[v.y as usize];
     assert!(top.contains("first line") && top.contains("[ esc close ]"), "{top}");
     assert!(rows.iter().any(|r| r.contains("second line") && !r.contains("> second")), "the text without the quote marks");
-    let t = *zendo::app::info::theme(&a);
-    let bg = zendo::docs::delta::mix(t.panel, t.acc2, zendo::ui::CHIP_DIM);
+    let t = *zendo::core::app::info::theme(&a);
+    let bg = zendo::docs::delta::mix(t.panel, t.acc2, zendo::core::ui::CHIP_DIM);
     assert_eq!(buf[(v.x + 2, v.y + 2)].bg, bg, "the dimmed color of the chip");
-    let before = zendo::app::info::composer(&a).input().text();
+    let before = zendo::core::app::info::composer(&a).input().text();
     typ(&mut a, "x");
     key(&mut a, KeyCode::Down);
-    assert_eq!(zendo::app::info::composer(&a).input().text(), before, "other keys do nothing");
-    assert!(zendo::app::info::composer(&a).view().is_some());
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), before, "other keys do nothing");
+    assert!(zendo::core::app::info::composer(&a).view().is_some());
     key(&mut a, KeyCode::Esc);
-    assert!(zendo::app::info::composer(&a).view().is_none(), "esc closes the window");
-    assert_eq!(zendo::app::info::composer(&a).input().text(), before, "and changes nothing else");
+    assert!(zendo::core::app::info::composer(&a).view().is_none(), "esc closes the window");
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), before, "and changes nothing else");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -170,12 +170,12 @@ async fn a_double_click_on_an_image_chip_opens_it_outside() {
     std::fs::write(&bin, [0u8, 159, 146, 150]).unwrap();
     let mut a = chat(&root);
     a.set_opener(record);
-    a.composer(zendo::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(png.clone())), at_end: false });
+    a.composer(zendo::core::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(png.clone())), at_end: false });
     a.on_paste(bin.display().to_string());
     double_click_chip(&mut a, 0);
-    assert!(zendo::app::info::composer(&a).view().is_none());
+    assert!(zendo::core::app::info::composer(&a).view().is_none());
     double_click_chip(&mut a, 1);
-    assert!(zendo::app::info::composer(&a).view().is_none());
+    assert!(zendo::core::app::info::composer(&a).view().is_none());
     let opened = OPENED.lock().unwrap().clone();
     assert!(opened.contains(&png) && opened.contains(&bin), "{opened:?}");
     let _ = std::fs::remove_dir_all(&root);
@@ -190,7 +190,7 @@ async fn a_gone_file_shows_its_error_in_the_chip_window() {
     let mut a = chat(&root);
     a.set_opener(fail);
     a.on_paste(root.join(B).display().to_string());
-    a.composer(zendo::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(png)), at_end: false });
+    a.composer(zendo::core::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(png)), at_end: false });
     std::fs::remove_file(root.join(B)).unwrap();
     double_click_chip(&mut a, 0);
     let (rows, _) = draw_buf(&mut a, 160, 30);

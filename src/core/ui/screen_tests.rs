@@ -1,14 +1,14 @@
 //! The layers of the layout: one for each overlay, in the order of the stack, over panels that do
 //! not move (LAYOUT-5, LAYOUT-6).
 use super::*;
-use crate::app::overlays::Overlay;
-use crate::app::Msg;
+use crate::core::app::overlays::Overlay;
+use crate::core::app::Msg;
 
 /// A model of 160 × 40 with the file tree open.
 fn app() -> App {
-    let mut app = crate::app::new::tests::app();
+    let mut app = crate::core::app::new::tests::app();
     app.state.tree = true;
-    crate::app::step::update(&mut app, Msg::Resize { width: 160, height: 40 }, crate::runtime::clock::now());
+    crate::core::app::step::update(&mut app, Msg::Resize { width: 160, height: 40 }, crate::runtime::clock::now());
     app
 }
 
@@ -24,8 +24,8 @@ fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
     assert!(layout(&app).layers.is_empty(), "no overlay, no layer");
     app.tips.update(crate::core::tips::Msg::Loaded(true));
     app.tips.update(crate::core::tips::Msg::MusicWaits(false));
-    crate::app::step::update(&mut app, Msg::Tick, crate::runtime::clock::now());
-    crate::app::input::open_help(&mut app, crate::keys::Pane::Read);
+    crate::core::app::step::update(&mut app, Msg::Tick, crate::runtime::clock::now());
+    crate::core::app::input::open_help(&mut app, crate::keys::Pane::Read);
     let lay = layout(&app);
     assert_eq!(overlays(&lay), [Overlay::Tips, Overlay::Help]);
     for layer in &lay.layers {
@@ -39,13 +39,13 @@ fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
 #[test]
 fn an_overlay_does_not_change_the_geometry_under_it() {
     let mut app = app();
-    let mut cmds = crate::app::Commands::default();
+    let mut cmds = crate::core::app::Commands::default();
     let panes = layout(&app).panes().to_vec();
     assert!(panes.len() >= 2, "the tree and the note: {panes:?}");
-    crate::app::find::open_find(&mut app, &mut cmds);
+    crate::core::app::find::open_find(&mut app, &mut cmds);
     let lay = layout(&app);
     assert_eq!(overlays(&lay), [Overlay::Find]);
     assert_eq!(lay.panes(), &panes[..], "the find panel does not move the panes");
-    crate::app::input::open_help(&mut app, crate::keys::Pane::Global);
+    crate::core::app::input::open_help(&mut app, crate::keys::Pane::Global);
     assert_eq!(layout(&app).panes(), &panes[..], "nor does the help over it");
 }

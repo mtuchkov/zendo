@@ -20,7 +20,7 @@ pub enum Msg {
     /// `project-structure.toml` as the runtime read it; the tree view `saved` and `all` of the state.
     Structure { now: Box<StructureNow>, saved: String, all: bool },
     /// The runtime did the file operation `op` at `at`, or refused it.
-    Done { op: crate::app::FileOp, result: Result<Option<String>, crate::app::Refusal>, at: chrono::DateTime<chrono::Local> },
+    Done { op: crate::core::app::FileOp, result: Result<Option<String>, crate::core::app::Refusal>, at: chrono::DateTime<chrono::Local> },
     /// Read the documents again.
     Reload,
     /// The next look at the disk; the paths that the screen names, to watch.
@@ -31,11 +31,11 @@ pub enum Msg {
     /// The model has the text `body` of `path` since `at`, before the disk has it.
     HasText { path: PathBuf, body: String, at: chrono::DateTime<chrono::Local> },
     /// The reader goes to `place` when the text of the open document comes; take the place.
-    WhenOpen(crate::app::Place),
+    WhenOpen(crate::core::app::Place),
     TakePlace,
     /// The documents of load `ticket` came, and the paths that are gone; `waiting`: the documents
     /// whose writes wait, which keep the text of the model (the docs group gives them).
-    Loaded { ticket: crate::app::Ticket, notes: Vec<crate::app::Note>, gone: Vec<PathBuf>, waiting: Vec<PathBuf> },
+    Loaded { ticket: crate::core::app::Ticket, notes: Vec<crate::core::app::Note>, gone: Vec<PathBuf>, waiting: Vec<PathBuf> },
     /// The date of today.
     Today(chrono::NaiveDate),
     /// The document `path` is on disk with `body` since `at`.
@@ -78,8 +78,8 @@ impl Files {
     }
 
     /// The answer of a file operation: the library follows it, and tells the parent.
-    fn done(&mut self, op: crate::app::FileOp, result: Result<Option<String>, crate::app::Refusal>, at: chrono::DateTime<chrono::Local>) -> Option<Effect> {
-        use crate::app::FileOp;
+    fn done(&mut self, op: crate::core::app::FileOp, result: Result<Option<String>, crate::core::app::Refusal>, at: chrono::DateTime<chrono::Local>) -> Option<Effect> {
+        use crate::core::app::FileOp;
         Some(match (op, result) {
             (FileOp::Delete { path }, Ok(_)) => Effect::Deleted(self.deleted(&path)),
             (FileOp::Move { old, target, done: Some(done) }, Ok(_)) => {

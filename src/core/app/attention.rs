@@ -20,7 +20,7 @@ pub fn attention_msg(app: &mut App, cmds: &mut Commands, msg: AttentionMsg) {
     for out in app.attention.update(msg) {
         match out {
             // The music chimes, or tells that the bell rings (LOFI-13).
-            AttentionOut::Call => crate::app::music::music_msg(app, cmds, crate::core::music::Msg::Call),
+            AttentionOut::Call => crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Call),
             AttentionOut::Save { config, on } => cmds.push(Cmd::SetConfig { config, profile: app.cfg.agent_env.profile.clone(), setting: Setting::Sound(on) }),
         }
     }
@@ -28,7 +28,7 @@ pub fn attention_msg(app: &mut App, cmds: &mut Commands, msg: AttentionMsg) {
 
 /// The pulse of the button of slot `n`, 0 to 1, while it blinks (ATTN-3).
 pub fn blink(app: &App, n: usize) -> Option<f32> {
-    crate::ui::blink(app, n, app.now)
+    crate::core::ui::blink(app, n, app.now)
 }
 
 /// The turn or the command of slot `n` ended: the bell and the blink, if the user does not see
@@ -49,7 +49,7 @@ pub(crate) fn chat_turn_ended(app: &mut App, cmds: &mut Commands, key: &str, sto
 /// Each tick: the turns that ended, and the end of the blink of each session that the user
 /// sees (ATTN-4).
 pub(crate) fn attention_tick(app: &mut App, cmds: &mut Commands) {
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Finished));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Finished));
     let seen: Vec<usize> = app.attention.blinks().filter(|n| sees(app, *n)).collect();
     if !seen.is_empty() {
         attention_msg(app, cmds, AttentionMsg::Seen(seen));
@@ -61,9 +61,9 @@ pub(crate) fn attention_tick(app: &mut App, cmds: &mut Commands) {
 /// loglet (UNDO-15).
 pub(crate) fn on_focus(app: &mut App, cmds: &mut Commands, focused: bool) {
     attention_msg(app, cmds, AttentionMsg::Focus(focused));
-    crate::app::music::music_msg(app, cmds, crate::core::music::Msg::Focus(focused));
+    crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Focus(focused));
     if focused && app.docs.writer.mode() == Mode::Write {
-        crate::app::files::reload(app, cmds);
+        crate::core::app::files::reload(app, cmds);
     }
 }
 

@@ -2,7 +2,7 @@
 //! COMP-10): the link to the agent process, the chat threads, the terminals of Claude Code, the
 //! chat inputs, the message board, the waiting view, and the names and titles that the name model
 //! writes. They send each other out-messages, so they have one parent below the root.
-use crate::app::{AgentLink, BoardLink, ChatPane, ChatView, Hold, Terminals, Threads};
+use crate::core::app::{AgentLink, BoardLink, ChatPane, ChatView, Hold, Terminals, Threads};
 
 /// The models of the agent group.
 #[derive(Default)]
@@ -32,23 +32,23 @@ pub struct Agent {
 /// A message of the agent group: the message of one child (COMP-5).
 #[derive(Debug)]
 pub enum Msg {
-    Link(crate::app::LinkMsg),
+    Link(crate::core::app::LinkMsg),
     Transcript(crate::core::transcript::Msg),
     Hold(crate::core::hold::Msg),
     Board(crate::core::board_link::Msg),
-    Terms(crate::core::terms::Msg),
+    Terms(crate::core::terms_io::choice::Msg),
     Names(crate::core::names::Msg),
     Titles(crate::core::titles::Msg),
-    View(crate::app::ViewMsg),
+    View(crate::core::app::ViewMsg),
     TermIo(crate::core::terms_io::Msg),
     /// The slash commands of the agent, for the chat inputs.
     Commands(Vec<crate::agent::Command>),
     Jobs(crate::core::jobs::Msg),
     /// A message of the chat input of agent session `session`: its changes, its edits, its chip
     /// window.
-    Input { session: usize, msg: crate::app::ComposerMsg },
+    Input { session: usize, msg: crate::core::app::ComposerMsg },
     Edit { session: usize, msg: crate::core::chat_input::Msg },
-    Window { session: usize, msg: crate::core::chip_window::Msg },
+    Window { session: usize, msg: crate::core::chat_input::window::Msg },
 }
 
 /// What the agent group tells the root.
@@ -65,25 +65,25 @@ pub enum Out {
     StartCli { n: usize, stopped: bool },
     /// What the board, the terminals, the names and the titles tell the root.
     Board(crate::core::board_link::Out),
-    Terms(crate::core::terms::Out),
+    Terms(crate::core::terms_io::choice::Out),
     Names(crate::core::names::Out),
     Titles(crate::core::titles::Out),
-    View(crate::app::ViewOut),
+    View(crate::core::app::ViewOut),
     TermIo(crate::core::terms_io::Out),
     Jobs(crate::core::jobs::Out),
-    Input { session: usize, out: crate::app::ComposerOut },
+    Input { session: usize, out: crate::core::app::ComposerOut },
     Edit { session: usize, out: crate::core::chat_input::Out },
-    Window { session: usize, out: crate::core::chip_window::Out },
+    Window { session: usize, out: crate::core::chat_input::window::Out },
     /// A command of the link for the runtime: it goes after the asks of the library.
-    LinkAsk(crate::app::Cmd),
+    LinkAsk(crate::core::app::Cmd),
     /// A command of the terminals for the runtime: it goes after those of the link.
-    TermsAsk(crate::app::Cmd),
+    TermsAsk(crate::core::app::Cmd),
 }
 
 /// What the choice of a terminal tells: a command goes on to the root.
-fn terms_said(o: crate::core::terms::Out) -> Out {
+fn terms_said(o: crate::core::terms_io::choice::Out) -> Out {
     match o {
-        crate::core::terms::Out::Cmd(cmd) => Out::TermsAsk(crate::app::Cmd::Term(cmd)),
+        crate::core::terms_io::choice::Out::Cmd(cmd) => Out::TermsAsk(crate::core::app::Cmd::Term(cmd)),
         o => Out::Terms(o),
     }
 }
@@ -91,7 +91,7 @@ fn terms_said(o: crate::core::terms::Out) -> Out {
 /// What the terminals tell: a command goes on to the root.
 fn term_io_said(o: crate::core::terms_io::Out) -> Out {
     match o {
-        crate::core::terms_io::Out::Cmd(cmd) => Out::TermsAsk(crate::app::Cmd::Term(cmd)),
+        crate::core::terms_io::Out::Cmd(cmd) => Out::TermsAsk(crate::core::app::Cmd::Term(cmd)),
         o => Out::TermIo(o),
     }
 }
@@ -133,14 +133,14 @@ impl Agent {
     /// The throwaway session of a job that ended goes at the agent; the root routes its answer.
     fn job_said(&mut self, o: crate::core::jobs::Out, now: std::time::Instant, out: &mut Vec<Out>) {
         if let crate::core::jobs::Out::Ended { key, .. } = &o {
-            self.route(Msg::Link(crate::app::LinkMsg::Send(crate::agent::Cmd::Forget { key: key.clone() })), now, out);
+            self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Forget { key: key.clone() })), now, out);
         }
         out.push(Out::Jobs(o));
     }
 
-    fn link_said(&mut self, o: crate::app::LinkOut, now: std::time::Instant, out: &mut Vec<Out>) {
+    fn link_said(&mut self, o: crate::core::app::LinkOut, now: std::time::Instant, out: &mut Vec<Out>) {
         use crate::agent::{Attachment, Cmd};
-        use crate::app::{LinkMsg, LinkOut};
+        use crate::core::app::{LinkMsg, LinkOut};
         use crate::core::images::{IMAGE_PROMPT, Out as Images};
         let send = |cmd| Msg::Link(LinkMsg::Send(cmd));
         match o {
@@ -166,19 +166,19 @@ impl Agent {
         use crate::core::transcript::Out as T;
         match o {
             T::Prompt { key, known, text, attach } => {
-                self.route(Msg::Link(crate::app::LinkMsg::Send(crate::agent::Cmd::Prompt { key, known, text, attach })), now, out);
+                self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Prompt { key, known, text, attach })), now, out);
             }
             T::Reply { request, picks } => {
                 let to = picks.as_deref().and_then(|p| p.first()).and_then(|p| p.values.first()).and_then(|v| v.parse().ok());
                 let board = self.board.update(crate::core::board_link::Msg::Reply { request, to });
                 if !board.iter().any(|o| matches!(o, crate::core::board_link::Out::Replied)) {
-                    self.route(Msg::Link(crate::app::LinkMsg::Send(crate::agent::Cmd::Reply { request, picks })), now, out);
+                    self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Reply { request, picks })), now, out);
                 }
             }
             // The questions of the queue go back into the input of the session of the thread,
             // also while another one is active (CLAUDE-47).
-            T::Queued { key, parts } if session_of(&key) < crate::app::SESSIONS => {
-                self.chat.composer_mut(session_of(&key)).update(crate::app::ComposerMsg::PutBack(parts.join("\n")));
+            T::Queued { key, parts } if session_of(&key) < crate::core::app::SESSIONS => {
+                self.chat.composer_mut(session_of(&key)).update(crate::core::app::ComposerMsg::PutBack(parts.join("\n")));
             }
             T::Held(key) => {
                 out.push(Out::Reload);
@@ -194,14 +194,14 @@ impl Agent {
         let mut late = false;
         for o in outs {
             match o {
-                H::Cancel(n) => self.route(Msg::Link(crate::app::LinkMsg::Send(crate::agent::Cmd::Cancel { key: crate::app::session_key(n) })), now, out),
+                H::Cancel(n) => self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Cancel { key: crate::core::app::session_key(n) })), now, out),
                 H::Late(n) => {
-                    self.route(Msg::Transcript(T::Late { key: crate::app::session_key(n), now }), now, out);
+                    self.route(Msg::Transcript(T::Late { key: crate::core::app::session_key(n), now }), now, out);
                     late = true;
                 }
                 // The queued questions go to the chat input first (HANDOFF-11).
                 H::Start { n, stopped } => {
-                    self.route(Msg::Transcript(T::TakeQueue(crate::app::session_key(n))), now, out);
+                    self.route(Msg::Transcript(T::TakeQueue(crate::core::app::session_key(n))), now, out);
                     out.push(Out::StartCli { n, stopped });
                 }
             }
@@ -215,7 +215,7 @@ impl Agent {
 
 /// The number of the agent session of the thread `key`; `SESSIONS` for another thread.
 pub fn session_of(key: &str) -> usize {
-    use crate::app::{SESSIONS, session_key};
+    use crate::core::app::{SESSIONS, session_key};
     (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(SESSIONS)
 }
 

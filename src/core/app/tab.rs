@@ -48,8 +48,8 @@ pub(crate) fn tab(app: &mut App, cmds: &mut Commands, pane: Pane) {
     if in_chat && (pane == Pane::Transcript) == from_transcript {
         return show_transcript(app, cmds, pane == Pane::Chat);
     }
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
-    crate::app::input::next_pane(app);
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Focus(false)));
+    crate::core::app::input::next_pane(app);
     if app.focus != Focus::Claude {
         return;
     }
@@ -62,5 +62,5 @@ pub(crate) fn tab(app: &mut App, cmds: &mut Commands, pane: Pane) {
 }
 
 fn show_transcript(app: &mut App, cmds: &mut Commands, on: bool) {
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(on)));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Focus(on)));
 }

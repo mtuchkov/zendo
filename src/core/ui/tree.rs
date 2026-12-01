@@ -17,7 +17,7 @@ pub struct TreePlan {
 }
 
 pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
-    let t = crate::app::info::theme(app);
+    let t = crate::core::app::info::theme(app);
     // FILES-68: the strip of view letters on the left edge; the hint stands over the tree.
     let inner = Rect { x: area.x + super::tree_strip::STRIP_W, y: area.y, width: area.width.saturating_sub(super::tree_strip::STRIP_W + 1), height: area.height };
     let w = inner.width as usize;
@@ -76,7 +76,7 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
             View::WorktreeChanged if app.docs.files.tree().scanning() => "Reading the changes against main…".to_string(),
             View::WorktreeChanged => "No changes against main.".to_string(),
             // NOTE-36: the notes are not read yet.
-            View::Notes if app.start_waits & crate::app::WAITS_FOR_NOTES != 0 => "Reading the notes…".to_string(),
+            View::Notes if app.start_waits & crate::core::app::WAITS_FOR_NOTES != 0 => "Reading the notes…".to_string(),
             View::Notes => format!("No notes yet.{}", app.keys.key(crate::keys::Pane::Tree, "new_note").map(|k| format!(" Press {k}.")).unwrap_or_default()),
         };
         f.render_widget(Paragraph::new(markdown::wrap(vec![Span::styled(msg, dim)], w.saturating_sub(1), " ", " ")), body);

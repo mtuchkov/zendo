@@ -32,9 +32,9 @@ pub fn delta_plan(app: &App, area: Rect) -> DeltaPlan {
     let width = area.width.saturating_sub(4).min(110);
     let inner = Rect { x: area.x + (area.width - width) / 2, y: area.y, width, height: area.height };
     let [head, sub, _, body] = Layout::vertical([Constraint::Length(1), Constraint::Length(1), Constraint::Length(1), Constraint::Min(1)]).areas(inner);
-    let (label, old) = crate::agent::work::delta_base(app);
-    let new = crate::agent::work::note_text(app).unwrap_or_default();
-    let (w, t) = (inner.width as usize, crate::app::info::theme(app));
+    let (label, old) = crate::core::work::delta_base(app);
+    let new = crate::core::work::note_text(app).unwrap_or_default();
+    let (w, t) = (inner.width as usize, crate::core::app::info::theme(app));
     // The diff and its rows are in the cache of the view under the hash of the two texts (VIEW-6).
     let shown = memo::memo("delta-rows", memo::stamp((&old, &new, w, t)), old.len() + new.len(), || {
         let d = delta::compute(&old, &new, 2);
@@ -61,7 +61,7 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     f.render_widget(Paragraph::new(Line::styled(ask.clone(), Style::new().fg(if focused { t.acc } else { t.dim }))), Rect { x: head.right().saturating_sub(ask.width() as u16), width: ask.width() as u16, ..head });
 
     let stats = format!(" · +{} −{}", plan.shown.added, plan.shown.removed);
-    let base_btn = format!("{} {}", app.keys.first(crate::keys::Pane::Delta, "base"), if app.docs.work.base() == crate::app::Base::LastVisit { "vs HEAD" } else { "vs last visit" });
+    let base_btn = format!("{} {}", app.keys.first(crate::keys::Pane::Delta, "base"), if app.docs.work.base() == crate::core::app::Base::LastVisit { "vs HEAD" } else { "vs last visit" });
     let room = w.saturating_sub(base_btn.width() + 1);
     let mut sub_text = format!("{label}{stats}");
     if sub_text.width() > room {

@@ -7,7 +7,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::app::{BoardLink, Focus, Item, session_key};
+use zendo::core::app::{BoardLink, Focus, Item, session_key};
 use zendo::runtime::Driver as App;
 use zendo::board::tools::{Ctx, call};
 
@@ -20,12 +20,12 @@ fn board_dir(name: &str) -> PathBuf {
 
 /// An app on the repository `name` with the board in `dir`.
 fn app_on(root: &Path, dir: &Path) -> App {
-    app_on_with(root, dir, zendo::app::Programs::default())
+    app_on_with(root, dir, zendo::core::app::Programs::default())
 }
 
 /// The app of `app_on`, with the programs of the terminals of the test.
-fn app_on_with(root: &Path, dir: &Path, programs: zendo::app::Programs) -> App {
-    let mut a = App::new(zendo::app::Config { programs, ..common::config(root) }).unwrap();
+fn app_on_with(root: &Path, dir: &Path, programs: zendo::core::app::Programs) -> App {
+    let mut a = App::new(zendo::core::app::Config { programs, ..common::config(root) }).unwrap();
     a.arrange(|app| app.agent.board = BoardLink::open(dir, zendo::board::repo_of(root)));
     a
 }
@@ -152,7 +152,7 @@ async fn a_message_reaches_claude_code() {
     let root = repo("board-cli", &[("README.txt", "x\n")]);
     let dir = board_dir("cli");
     let handoff = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true });
-    let mut a = app_on_with(&root, &dir, zendo::app::Programs { handoff, ..Default::default() });
+    let mut a = app_on_with(&root, &dir, zendo::core::app::Programs { handoff, ..Default::default() });
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.open_panel();
     a.switch_session(0);
@@ -181,9 +181,9 @@ async fn a_post_reaches_another_repository() {
     tool(&other, "post", json!({ "resource": "port:5220", "text": "dev server" }));
     drive(&mut [&mut a], 5, |x| x[0].agent.board.state().live_posts().count() == 1).await;
     assert!(a.agent.threads.values().all(|t| t.busy.is_none()), "no turn starts for a post");
-    let first = a.step(|app, _| zendo::app::board::board_posts_context(app, 1));
+    let first = a.step(|app, _| zendo::core::app::board::board_posts_context(app, 1));
     assert!(first.contains("port:5220") && first.contains("/another/repo"), "{first}");
-    assert_eq!(a.step(|app, _| zendo::app::board::board_posts_context(app, 1)), "", "one time");
+    assert_eq!(a.step(|app, _| zendo::core::app::board::board_posts_context(app, 1)), "", "one time");
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -206,8 +206,8 @@ async fn an_expired_lease_shows_its_age() {
     let v = tool(&server(&a, 4), "posts", json!({}));
     assert_eq!(v["posts"][0]["lease_live"], false);
     assert!(v["posts"][0]["expired_for_seconds"].is_u64());
-    assert!(a.step(|app, _| zendo::app::board::board_posts_context(app, 4)).contains("lease expired"));
-    assert_eq!(a.step(|app, _| zendo::app::board::board_posts_context(app, 4)), "", "one time");
+    assert!(a.step(|app, _| zendo::core::app::board::board_posts_context(app, 4)).contains("lease expired"));
+    assert_eq!(a.step(|app, _| zendo::core::app::board::board_posts_context(app, 4)), "", "one time");
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -261,9 +261,9 @@ async fn the_author_hears_of_a_tombstone_once() {
     let j = zendo::board::Journal::at(a.agent.board.dir().clone().unwrap());
     j.append(&[zendo::board::Event::Expired { post: p.clone() }, zendo::board::Event::Tombstone { post: p, repo: "/other".into(), session: 1 }]).unwrap();
     drive(&mut [&mut a], 5, |x| x[0].agent.board.state().history().count() == 1).await;
-    let text = a.step(|app, _| zendo::app::board::board_posts_context(app, 2));
+    let text = a.step(|app, _| zendo::core::app::board::board_posts_context(app, 2));
     assert!(text.contains("tombstoned by session 1 of /other"), "{text}");
-    assert_eq!(a.step(|app, _| zendo::app::board::board_posts_context(app, 2)), "");
+    assert_eq!(a.step(|app, _| zendo::core::app::board::board_posts_context(app, 2)), "");
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }

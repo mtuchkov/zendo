@@ -120,7 +120,7 @@ impl ScreenLayout {
     }
 
     /// The layer of `overlay`, while it is open.
-    pub fn layer(&self, overlay: crate::app::overlays::Overlay) -> Option<Rect> {
+    pub fn layer(&self, overlay: crate::core::app::overlays::Overlay) -> Option<Rect> {
         self.layers.iter().find(|layer| layer.overlay == overlay).map(|layer| layer.area)
     }
 

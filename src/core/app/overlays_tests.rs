@@ -1,6 +1,6 @@
 //! The stack of the overlays alone, and the model with two overlays open.
 use super::*;
-use crate::app::{At, Msg};
+use crate::core::app::{At, Msg};
 use crossterm_event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::crossterm::event as crossterm_event;
 
@@ -22,25 +22,25 @@ fn the_stack_keeps_the_order_of_opening() {
 /// read view.
 fn tips_then_key_float() -> (App, At) {
     let at = crate::runtime::clock::now();
-    let mut app = App { keys: crate::keys::Keymap::defaults(), ..crate::app::new::tests::app() };
-    crate::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);
+    let mut app = App { keys: crate::keys::Keymap::defaults(), ..crate::core::app::new::tests::app() };
+    crate::core::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);
     app.tips.update(crate::core::tips::Msg::Loaded(true));
     app.tips.update(crate::core::tips::Msg::MusicWaits(false));
-    crate::app::step::update(&mut app, Msg::Tick, at);
+    crate::core::app::step::update(&mut app, Msg::Tick, at);
     let key = crate::keys::Key::parse("j").expect("a key");
-    crate::app::rekey::open_key_float(&mut app, crate::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "down", key });
-    crate::app::step::update(&mut app, Msg::Tick, at);
+    crate::core::app::rekey::open_key_float(&mut app, crate::core::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "down", key });
+    crate::core::app::step::update(&mut app, Msg::Tick, at);
     (app, at)
 }
 
 fn press(app: &mut App, code: KeyCode, at: At) {
-    crate::app::step::update(app, Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), at);
+    crate::core::app::step::update(app, Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), at);
 }
 
 /// The screen of `app` as text.
 fn screen(app: &App, at: At) -> String {
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).expect("a terminal");
-    terminal.draw(|f| drop(crate::ui::draw(f, app, at))).expect("a draw");
+    terminal.draw(|f| drop(crate::core::ui::draw(f, app, at))).expect("a draw");
     terminal.backend().buffer().content().iter().map(|cell| cell.symbol()).collect()
 }
 
@@ -72,21 +72,21 @@ fn the_float_is_an_overlay_of_the_stack() {
     // OVERLAY-1, OVERLAY-2, OVERLAY-5, FLOAT-14: the float opens over the find panel and takes the
     // keys; the help opens over the float; the order comes from the stack.
     let at = crate::runtime::clock::now();
-    let mut app = crate::app::new::tests::app();
-    let mut cmds = crate::app::Commands::default();
-    crate::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);
-    crate::app::find::open_find(&mut app, &mut cmds);
-    crate::app::float::open_float(&mut app, &mut cmds);
-    crate::app::step::update(&mut app, Msg::Tick, at);
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    crate::core::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);
+    crate::core::app::find::open_find(&mut app, &mut cmds);
+    crate::core::app::float::open_float(&mut app, &mut cmds);
+    crate::core::app::step::update(&mut app, Msg::Tick, at);
     assert_eq!(app.overlays.bottom_up().collect::<Vec<_>>(), [Overlay::Find, Overlay::Float]);
-    crate::app::step::update(&mut app, Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
+    crate::core::app::step::update(&mut app, Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
     assert!(app.docs.writer.editor().text().contains('x'), "the float on top took the key");
-    crate::app::input::open_help(&mut app, crate::keys::Pane::Write);
+    crate::core::app::input::open_help(&mut app, crate::keys::Pane::Write);
     assert!(app.overlays.over(Overlay::Help, Overlay::Float) && !app.overlays.over(Overlay::Find, Overlay::Float));
     press(&mut app, KeyCode::Esc, at);
     assert_eq!(app.overlays.top(), Some(Overlay::Float), "a key closed the help over the float");
     // The model of the test has no keymap: the float closes as `done` closes it.
-    crate::app::float::close_float(&mut app, &mut cmds);
-    crate::app::step::update(&mut app, Msg::Tick, at);
+    crate::core::app::float::close_float(&mut app, &mut cmds);
+    crate::core::app::step::update(&mut app, Msg::Tick, at);
     assert_eq!(app.overlays.bottom_up().collect::<Vec<_>>(), [Overlay::Find], "the float closed, the find panel is under it");
 }

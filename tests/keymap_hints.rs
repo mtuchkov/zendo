@@ -4,7 +4,7 @@
 mod common;
 use common::*;
 use std::time::Instant;
-use zendo::app::{Focus, session_key};
+use zendo::core::app::{Focus, session_key};
 use zendo::runtime::Driver as App;
 use zendo::docs::tree::View;
 use zendo::keys::{KeyConfig, Keymap, Pane};
@@ -59,7 +59,7 @@ fn screen(a: &mut App) -> String {
 #[test]
 fn the_review_names_its_key() {
     let (root, mut a) = with_notes("hints-review");
-    a.step(zendo::agent::work::review::review_key);
+    a.step(zendo::core::work::review::review_key);
     let f = flash(&a);
     assert!(f.starts_with("^y again"), "{f}");
     let _ = std::fs::remove_dir_all(&root);
@@ -84,7 +84,7 @@ async fn the_question_about_a_selection_names_the_send_key() {
     let (root, mut a) = with_notes("hints-ask");
     a.open_panel();
     a.focus_on(Focus::Claude);
-    a.composer(zendo::app::ComposerMsg::Context("Text.".into()));
+    a.composer(zendo::core::app::ComposerMsg::Context("Text.".into()));
     let s = screen(&mut a);
     assert!(s.contains("or press ^s"), "{s}");
     assert!(!s.contains("press enter"), "{s}");
@@ -99,7 +99,7 @@ fn the_screen_without_notes_names_its_keys() {
     assert!(s.contains("Press N to write the first one"), "{s}");
     assert!(s.contains("Press C to talk to Claude, f12 for keys."), "{s}");
     assert!(!s.contains("alt-?"), "{s}");
-    a.step(zendo::app::modes::open_notes);
+    a.step(zendo::core::app::modes::open_notes);
     let s = screen(&mut a);
     assert!(s.contains("No notes yet. Press N."), "the Notes view of the tree: {s}");
     let _ = std::fs::remove_dir_all(&root);
@@ -112,7 +112,7 @@ fn the_empty_docs_view_names_the_view_key() {
     if !a.state.tree {
         a.toggle_tree();
     }
-    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Docs));
+    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Docs));
     a.focus_on(Focus::Tree);
     let s = screen(&mut a);
     assert!(s.contains("Press V to show all."), "{s}");
@@ -129,7 +129,7 @@ fn an_action_without_a_key_has_no_hint() {
     assert!(!s.contains(" for keys"), "no help hint without a help key:\n{s}");
     let status = draw(&mut a, 160, 30).into_iter().nth(28).unwrap_or_default();
     assert!(!status.contains(" keys "), "the status bar shows no hint without a key: {status}");
-    a.step(zendo::agent::work::review::review_key);
+    a.step(zendo::core::work::review::review_key);
     assert!(!flash(&a).contains(" again"), "{}", flash(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -142,7 +142,7 @@ fn the_handoff_hints_name_its_key() {
     drop(a);
     let mut a = common::app_with_keys(&root, "[chat]\nhandoff = [\"ctrl-k\"]\n");
     a.agent_msg(zendo::core::agent::Msg::Hold(zendo::core::hold::Msg::Start { n: 0, at: std::time::Instant::now() }));
-    assert!(zendo::app::hold::hold_line(&a).contains("^k again"), "{}", zendo::app::hold::hold_line(&a));
+    assert!(zendo::core::app::hold::hold_line(&a).contains("^k again"), "{}", zendo::core::app::hold::hold_line(&a));
     assert_eq!(a.keys.first(Pane::Chat, "handoff"), "^k");
     let _ = std::fs::remove_dir_all(&root);
 }

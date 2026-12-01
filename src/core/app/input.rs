@@ -3,7 +3,7 @@ use super::*;
 use crate::keys::GlobalAct;
 
 pub fn switch_base(app: &mut App, cmds: &mut Commands) {
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::SwitchBase));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::SwitchBase));
 }
 
 /// The draw: the focus stays on a pane that is on the screen, left to right in `panes`.
@@ -16,20 +16,20 @@ pub(crate) fn keep_focus_in(app: &mut App, panes: &[Focus]) {
 /// The focus goes to `pane`, as a click moves it: in the chat the keys go to the input (PANES-46).
 pub(crate) fn focus_on(app: &mut App, cmds: &mut Commands, pane: Focus) {
     app.focus = pane;
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Focus(false)));
 }
 
 /// The quit key: the text of write mode is saved, and the loop ends.
 pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
     if app.docs.writer.mode() == Mode::Write {
-        crate::app::files::save(app, cmds);
+        crate::core::app::files::save(app, cmds);
     }
     app.quit = true;
 }
 
 /// Tab: the next pane on screen.
 pub(crate) fn next_pane(app: &mut App) {
-    let visible = crate::app::fit::visible(app);
+    let visible = crate::core::app::fit::visible(app);
     if visible.len() < 2 {
         return;
     }
@@ -54,7 +54,7 @@ pub(super) fn key_in(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
 pub(super) fn global_key(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: crate::keys::Pane) -> bool {
     let ran = run_global(app, cmds, act, pane);
     if ran {
-        crate::app::count::did(app, cmds, crate::keys::Pane::Global, act.name());
+        crate::core::app::count::did(app, cmds, crate::keys::Pane::Global, act.name());
     }
     ran
 }
@@ -97,11 +97,11 @@ fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
     match top {
         Overlay::MusicQuestion => super::music::key_music(app, cmds, &k),
         Overlay::Tips => super::tips::key_tips(app, cmds, &k),
-        Overlay::KeyFloat => crate::app::rekey::key_key_float(app, cmds, k),
-        Overlay::ExternalQuestion => crate::app::undo::key_external_question(app, cmds, k),
+        Overlay::KeyFloat => crate::core::app::rekey::key_key_float(app, cmds, k),
+        Overlay::ExternalQuestion => crate::core::app::undo::key_external_question(app, cmds, k),
         Overlay::Help => app.overlays.close(Overlay::Help),
-        Overlay::Float => crate::app::float::key_float(app, cmds, k),
-        Overlay::ChipView => crate::app::chip_keys::key_chip_view(app, cmds, k),
+        Overlay::Float => crate::core::app::float::key_float(app, cmds, k),
+        Overlay::ChipView => crate::core::app::chip_keys::key_chip_view(app, cmds, k),
         Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => key_question(app, cmds, top, k),
     }
 }
@@ -118,17 +118,17 @@ fn key_question(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
     }
     let global = app.keys.get::<GlobalAct>(&k);
     if global == Some(GlobalAct::Help) {
-        crate::app::count::did(app, cmds, Pane::Global, "help");
+        crate::core::app::count::did(app, cmds, Pane::Global, "help");
         return open_help(app, help_pane_now(app));
     }
     match top {
-        Overlay::WorktreeConfirm => crate::app::worktree::key_confirm(app, cmds, k),
-        Overlay::FilePrompt => crate::app::files_apply::key_file_prompt(app, cmds, k),
+        Overlay::WorktreeConfirm => crate::core::app::worktree::key_confirm(app, cmds, k),
+        Overlay::FilePrompt => crate::core::app::files_apply::key_file_prompt(app, cmds, k),
         _ if global == Some(GlobalAct::Quit) => {
-            crate::app::count::did(app, cmds, Pane::Global, "quit");
+            crate::core::app::count::did(app, cmds, Pane::Global, "quit");
             app.quit = true;
         }
-        _ => crate::app::find::key_find(app, cmds, k),
+        _ => crate::core::app::find::key_find(app, cmds, k),
     }
 }
 
@@ -160,15 +160,15 @@ fn global_over(app: &mut App, cmds: &mut Commands, top: Overlay, k: &KeyEvent) -
 /// What any key ends: `m` or `u` held in read mode, a run of `alt-o` or `tab`, a mouse
 /// selection. True when the key went up: then it is done (FILES-45, FILES-47).
 fn key_comes(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
-    if crate::app::version::peek_key(app, k) {
+    if crate::core::app::version::peek_key(app, k) {
         return true;
     }
-    crate::app::find::track_recent(app, cmds);
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(app.now.instant))));
+    crate::core::app::find::track_recent(app, cmds);
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(app.now.instant))));
     app.tab_run.key();
     // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
     if app.keys.get::<crate::keys::ChatAct>(k) != Some(crate::keys::ChatAct::InsertOutput) {
-        crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::DropPick });
+        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::DropPick });
     }
     // Any key ends a mouse selection; the text is already copied.
     app.pointer.clear();
@@ -185,15 +185,15 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         global_key(app, cmds, act, Pane::Global);
         return;
     }
-    match (app.agent.cli.view(), crate::app::terminal::pane_terminal(app)) {
+    match (app.agent.cli.view(), crate::core::app::terminal::pane_terminal(app)) {
         _ if app.agent.hold.is_some() => return super::hold::key_hold(app, cmds, k),
-        (Some(n), _) => return crate::app::cli::key_cli(app, cmds, n, k),
-        (None, Some(n)) => return crate::app::terminal::key_pane_terminal(app, cmds, n, k),
+        (Some(n), _) => return crate::core::app::cli::key_cli(app, cmds, n, k),
+        (None, Some(n)) => return crate::core::app::terminal::key_pane_terminal(app, cmds, n, k),
         (None, None) => {}
     }
     // f1 shows the keys of the pane or the mode, from everywhere.
     if app.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Help) {
-        crate::app::count::did(app, cmds, Pane::Global, "help");
+        crate::core::app::count::did(app, cmds, Pane::Global, "help");
         return open_help(app, help_pane_now(app));
     }
     if app.picker.open() {
@@ -204,25 +204,25 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
             return;
         }
         if app.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Quit) {
-            crate::app::count::did(app, cmds, Pane::Global, "quit");
+            crate::core::app::count::did(app, cmds, Pane::Global, "quit");
             app.quit = true;
             return;
         }
         return super::modes::key_theme(app, cmds, k);
     }
-    if crate::app::info::composer(app).at().is_some() && key_pane(app) == Pane::Chat && crate::app::at_keys::key_at(app, cmds, k) {
+    if crate::core::app::info::composer(app).at().is_some() && key_pane(app) == Pane::Chat && crate::core::app::at_keys::key_at(app, cmds, k) {
         return;
     }
     let (chat, take) = (app.keys.get_or_plain(&k, |a: &crate::keys::ChatAct| matches!(a, crate::keys::ChatAct::Up | crate::keys::ChatAct::Down)), app.keys.get(&k) == Some(GlobalAct::NextPane));
-    let slash = crate::app::info::composer(app).slash().open && key_pane(app) == Pane::Chat;
-    if slash && super::chat::input(app, cmds, crate::app::ComposerMsg::KeySlash { key: k, act: chat, take }).iter().any(|o| matches!(o, crate::app::ComposerOut::Slash)) {
+    let slash = crate::core::app::info::composer(app).slash().open && key_pane(app) == Pane::Chat;
+    if slash && super::chat::input(app, cmds, crate::core::app::ComposerMsg::KeySlash { key: k, act: chat, take }).iter().any(|o| matches!(o, crate::core::app::ComposerOut::Slash)) {
         return;
     }
     if app.docs.files.filtering() && key_pane(app) == Pane::Tree {
-        return crate::app::tree::key_tree_find(app, cmds, k);
+        return crate::core::app::tree::key_tree_find(app, cmds, k);
     }
     let pane = key_pane(app);
-    if crate::app::date_keys::date_key(app, cmds, pane, &k) || crate::app::selection::selection_key(app, cmds, pane, &k) {
+    if crate::core::app::date_keys::date_key(app, cmds, pane, &k) || crate::core::app::selection::selection_key(app, cmds, pane, &k) {
         return;
     }
     // The action of the panel comes first, then the global one (KEYMAP-2).
@@ -233,15 +233,15 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     {
         return;
     }
-    crate::app::count::did_some(app, cmds, pane, local.map(crate::keys::Act::name));
+    crate::core::app::count::did_some(app, cmds, pane, local.map(crate::keys::Act::name));
     let keys = &app.keys;
     match pane {
-        Pane::Chat => crate::app::chat_keys::key_panel(app, cmds, k, keys.get(&k)),
-        Pane::Transcript => crate::app::transcript_keys::key_transcript(app, cmds, keys.get(&k)),
-        Pane::Delta => crate::app::modes::key_delta(app, cmds, keys.get(&k)),
-        Pane::Tree => crate::app::tree::key_tree(app, cmds, keys.get(&k)),
-        Pane::Write => crate::app::write::key_write(app, cmds, k, keys.get(&k)),
-        _ => crate::app::read::key_read(app, cmds, keys.get(&k)),
+        Pane::Chat => crate::core::app::chat_keys::key_panel(app, cmds, k, keys.get(&k)),
+        Pane::Transcript => crate::core::app::transcript_keys::key_transcript(app, cmds, keys.get(&k)),
+        Pane::Delta => crate::core::app::modes::key_delta(app, cmds, keys.get(&k)),
+        Pane::Tree => crate::core::app::tree::key_tree(app, cmds, keys.get(&k)),
+        Pane::Write => crate::core::app::write::key_write(app, cmds, k, keys.get(&k)),
+        _ => crate::core::app::read::key_read(app, cmds, keys.get(&k)),
     }
 }
 
@@ -258,33 +258,33 @@ fn slash_types(app: &App, k: &KeyEvent) -> bool {
     let field = app.docs.files.prompt().is_some() || app.docs.files.worktree.confirm.is_some() || app.docs.writer.float().is_some() || app.agent.hold.is_some();
     let pane = key_pane(app);
     let typing = matches!(pane, Pane::Write | Pane::Chat) || app.docs.files.filtering() && pane == Pane::Tree;
-    slash && (field || typing || app.music.asking || app.agent.cli.view().is_some() || crate::app::terminal::pane_terminal(app).is_some())
+    slash && (field || typing || app.music.asking || app.agent.cli.view().is_some() || crate::core::app::terminal::pane_terminal(app).is_some())
 }
 
 fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: crate::keys::Pane) -> bool {
     match act {
         GlobalAct::Quit => quit(app, cmds),
-        GlobalAct::ToggleTree => crate::app::tree::toggle_tree(app, cmds),
-        GlobalAct::NewNote => crate::app::float::open_float(app, cmds),
-        GlobalAct::Music => crate::app::music::music_msg(app, cmds, crate::core::music::Msg::Toggle),
-        GlobalAct::Find => crate::app::find::open_find(app, cmds),
-        GlobalAct::NextSession | GlobalAct::PrevSession => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session })),
-        GlobalAct::Terminal => crate::app::terminal::terminal_key(app, cmds, false),
-        GlobalAct::TerminalRun => crate::app::terminal::terminal_key(app, cmds, true),
-        GlobalAct::Session0 => crate::app::chat::switch_session(app, cmds, 0),
-        GlobalAct::Session1 => crate::app::chat::switch_session(app, cmds, 1),
-        GlobalAct::Session2 => crate::app::chat::switch_session(app, cmds, 2),
-        GlobalAct::Session3 => crate::app::chat::switch_session(app, cmds, 3),
-        GlobalAct::Session4 => crate::app::chat::switch_session(app, cmds, 4),
-        GlobalAct::Wider => crate::app::info::change_width(app, cmds, 4),
-        GlobalAct::Narrower => crate::app::info::change_width(app, cmds, -4),
+        GlobalAct::ToggleTree => crate::core::app::tree::toggle_tree(app, cmds),
+        GlobalAct::NewNote => crate::core::app::float::open_float(app, cmds),
+        GlobalAct::Music => crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Toggle),
+        GlobalAct::Find => crate::core::app::find::open_find(app, cmds),
+        GlobalAct::NextSession | GlobalAct::PrevSession => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session })),
+        GlobalAct::Terminal => crate::core::app::terminal::terminal_key(app, cmds, false),
+        GlobalAct::TerminalRun => crate::core::app::terminal::terminal_key(app, cmds, true),
+        GlobalAct::Session0 => crate::core::app::chat::switch_session(app, cmds, 0),
+        GlobalAct::Session1 => crate::core::app::chat::switch_session(app, cmds, 1),
+        GlobalAct::Session2 => crate::core::app::chat::switch_session(app, cmds, 2),
+        GlobalAct::Session3 => crate::core::app::chat::switch_session(app, cmds, 3),
+        GlobalAct::Session4 => crate::core::app::chat::switch_session(app, cmds, 4),
+        GlobalAct::Wider => crate::core::app::info::change_width(app, cmds, 4),
+        GlobalAct::Narrower => crate::core::app::info::change_width(app, cmds, -4),
         GlobalAct::Help => open_help(app, pane),
-        GlobalAct::NextPane => crate::app::tab::tab(app, cmds, pane),
+        GlobalAct::NextPane => crate::core::app::tab::tab(app, cmds, pane),
         e @ (GlobalAct::EdgeLeft | GlobalAct::EdgeRight) if matches!(app.focus, Focus::Tree | Focus::Claude | Focus::Delta) => {
             let left = e == GlobalAct::EdgeLeft;
             // The edge between this pane and the note moves; the tree's edge is on its right.
             let wider = if app.focus == Focus::Tree { !left } else { left };
-            crate::app::mouse::resize(app, cmds, app.focus, if wider { 4 } else { -4 });
+            crate::core::app::mouse::resize(app, cmds, app.focus, if wider { 4 } else { -4 });
         }
         _ => return false,
     }

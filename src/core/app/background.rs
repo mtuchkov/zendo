@@ -66,8 +66,8 @@ pub(crate) fn background_msg(app: &mut App, cmds: &mut Commands, msg: BgMsg) -> 
         match out {
             // The runtime writes the signal into `.zendo/agent.log` (BG-3, BG-9).
             BgOut::Signal { pgid, force, label } => cmds.push(Cmd::StopGroup { pgid, force, label }),
-            BgOut::Info { key, text } => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key, item: Item::Info(text), now: app.now.instant })),
-            BgOut::Flash(text) => crate::app::info::flash(app, text),
+            BgOut::Info { key, text } => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key, item: Item::Info(text), now: app.now.instant })),
+            BgOut::Flash(text) => crate::core::app::info::flash(app, text),
             BgOut::MayQuit(may) => {
                 app.quit &= may;
                 goes = may;
@@ -88,7 +88,7 @@ fn owner(app: &App, under: u32, started: Instant) -> String {
         .map(session_key)
         .filter_map(|k| app.agent.threads.get(&k).and_then(|t| exec_step(t, started, false)).map(|s| (k, s)))
         .max_by_key(|(_, s)| *s)
-        .map_or_else(|| crate::app::info::key(app), |(k, _)| k)
+        .map_or_else(|| crate::core::app::info::key(app), |(k, _)| k)
 }
 
 #[cfg(test)]

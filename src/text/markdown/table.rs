@@ -1,6 +1,6 @@
 //! Tables with solid borders that fit the width, the body rows striped.
 use super::*;
-use crate::ui::theme::mix;
+use crate::core::ui::theme::mix;
 
 /// How far the stripe of a table row goes from the page color to the text color (NOTE-34).
 pub(super) const TABLE_STRIPE: f32 = 0.05;

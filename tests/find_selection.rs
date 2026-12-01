@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
-use zendo::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/a.md";
@@ -26,7 +26,7 @@ fn open(name: &str) -> (PathBuf, App) {
 
 /// The row of read mode that starts with `text`.
 fn row(a: &App, text: &str) -> usize {
-    zendo::app::fit::shown(a)
+    zendo::core::app::fit::shown(a)
         .text
         .iter()
         .position(|l| l.trim_start().starts_with(text))
@@ -35,10 +35,10 @@ fn row(a: &App, text: &str) -> usize {
 
 /// Select in read mode from the start of row `from` to the end of row `to`, and press `/`.
 fn select_and_find(a: &mut App, from: usize, to: usize) {
-    a.reader(zendo::core::reader::Msg::Place { row: from, col: 0 });
-    a.reader(zendo::core::reader::Msg::Select);
-    let end = zendo::app::fit::shown(a).text[to].trim_end().chars().count() - 1;
-    a.reader(zendo::core::reader::Msg::Place { row: to, col: end });
+    a.reader(zendo::core::editor::read::Msg::Place { row: from, col: 0 });
+    a.reader(zendo::core::editor::read::Msg::Select);
+    let end = zendo::core::app::fit::shown(a).text[to].trim_end().chars().count() - 1;
+    a.reader(zendo::core::editor::read::Msg::Place { row: to, col: end });
     key(a, KeyCode::Char('/'));
     // The search in the text runs on the worker (ADR 0017).
     a.settle_find();
@@ -56,7 +56,7 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     let (one, two) = (row(&a, "• item one"), row(&a, "• item two"));
     select_and_find(&mut a, one, two);
     assert_eq!(
-        (a.overlays.has(zendo::app::overlays::Overlay::Find), a.docs.files.find().query.text()),
+        (a.overlays.has(zendo::core::app::overlays::Overlay::Find), a.docs.files.find().query.text()),
         (true, "• item one⏎• item two")
     );
     let item = a.docs.files.find().items.first().expect("a match");
@@ -106,7 +106,7 @@ async fn alt_slash_in_write_mode_takes_the_selection() {
     a.editor(zendo::core::editor::Msg::Cursor { row: 6, col: end });
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     assert_eq!(
-        (a.overlays.has(zendo::app::overlays::Overlay::Find), a.docs.files.find().query.text()),
+        (a.overlays.has(zendo::core::app::overlays::Overlay::Find), a.docs.files.find().query.text()),
         (true, "- item one⏎- item two")
     );
     cleanup(&root);
@@ -117,7 +117,7 @@ async fn alt_slash_in_write_mode_takes_the_selection() {
 async fn slash_without_a_selection_opens_an_empty_query() {
     let (root, mut a) = open("find-sel-none");
     key(&mut a, KeyCode::Char('/'));
-    assert_eq!((a.overlays.has(zendo::app::overlays::Overlay::Find), a.docs.files.find().query.text()), (true, ""));
+    assert_eq!((a.overlays.has(zendo::core::app::overlays::Overlay::Find), a.docs.files.find().query.text()), (true, ""));
     cleanup(&root);
 }
 

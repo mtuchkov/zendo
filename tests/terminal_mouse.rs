@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::time::{Duration, Instant};
-use zendo::app::Focus;
+use zendo::core::app::Focus;
 use zendo::runtime::Driver as App;
 use zendo::session::shell;
 
@@ -28,7 +28,7 @@ fn wait(a: &mut App, done: impl Fn(&App) -> bool) {
 /// The F5 terminal, in the chat pane or on the full screen (`full`).
 fn open(name: &str, full: bool) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")]);
-    let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs: zendo::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.open_panel();
     a.on_key(KeyEvent::new(KeyCode::F(5), KeyModifiers::NONE));
     draw(&mut a, W, H);

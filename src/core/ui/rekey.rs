@@ -1,7 +1,7 @@
 //! The key float over the screen, and the keys that a click can change: in the status bar and in
 //! the help (docs/zendo/panes/key-change.md, REKEY-1, REKEY-26).
 use super::*;
-use crate::app::rekey::{Choice, FloatButton, KeyTarget};
+use crate::core::app::rekey::{Choice, FloatButton, KeyTarget};
 use crate::keys::{Key, Pane};
 use ratatui::crossterm::event::KeyCode;
 use std::time::Duration;
@@ -63,7 +63,7 @@ type ButtonRow = (usize, Vec<(u16, u16, FloatButton)>);
 
 /// The lines of the key float, and the buttons of each row that has some. The row of a message
 /// is there from the start, so that the float does not grow when the hint comes (`late`).
-fn key_float_lines(app: &App, t: &Theme, kf: &crate::app::rekey::KeyFloat, late: bool) -> (Vec<Line<'static>>, Vec<ButtonRow>) {
+fn key_float_lines(app: &App, t: &Theme, kf: &crate::core::app::rekey::KeyFloat, late: bool) -> (Vec<Line<'static>>, Vec<ButtonRow>) {
     let tg = kf.target;
     let dim = Style::new().fg(t.dim);
     let help = crate::keys::ACTIONS.iter().find(|a| a.pane == tg.pane && a.name == tg.action).map_or("", |a| a.help);

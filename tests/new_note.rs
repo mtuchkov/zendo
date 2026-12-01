@@ -5,7 +5,7 @@ mod common;
 
 use common::*;
 use ratatui::crossterm::event::KeyCode;
-use zendo::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 
@@ -20,7 +20,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     let root = repo("new-note-name", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     let theirs = root.join(format!("docs/notes/{}-plan.md", today()));
-    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, true));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
     assert_eq!(a.docs.writer.mode(), Mode::Write);
     a.focus_on(Focus::Note);
     typ(&mut a, "# Plan");
@@ -51,7 +51,7 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
     a.switch_session(1);
     a.look();
     assert!(a.docs.files.worktree_of(1).is_some(), "session 1 has its worktree");
-    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, true));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
     a.focus_on(Focus::Note);
     typ(&mut a, "Plan");
     key(&mut a, KeyCode::Enter);
@@ -63,7 +63,7 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
 }
 
 fn new_note(a: &mut zendo::runtime::Driver, title: &str, text: &str) {
-    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, true));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
     a.focus_on(Focus::Note);
     typ(a, title);
     key(a, KeyCode::Enter);
@@ -85,7 +85,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         new_note(&mut a, "Plan", "of this morning");
         a.save();
         typ(&mut a, " and more");
-        a.step(zendo::app::files::finish_write);
+        a.step(zendo::core::app::files::finish_write);
         a.tick();
         draw(&mut a, 120, 30);
         assert!(a.docs.logs.get(&plan).is_some(), "the note of this morning has its undo history");
@@ -124,13 +124,13 @@ async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
     let mut names = Vec::new();
     for round in 0..3 {
         new_note(&mut a, "# Plan", "mine");
-        a.step(zendo::app::files::finish_write);
+        a.step(zendo::core::app::files::finish_write);
         a.tick();
         let path = a.docs.files.current().cloned().unwrap();
         names.push(path.file_name().unwrap().to_string_lossy().into_owned());
         assert!(path.exists(), "round {round}: {path:?}");
         let rel = path.strip_prefix(&root).unwrap().to_path_buf();
-        a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(rel), 'd'), works: false });
+        a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(rel), 'd'), works: false });
         key(&mut a, KeyCode::Char('y'));
         a.tick();
         assert!(!path.exists(), "the note is deleted");

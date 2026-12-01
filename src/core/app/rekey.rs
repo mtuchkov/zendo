@@ -127,7 +127,7 @@ pub(super) fn click_key(app: &mut App, p: &Pointed) -> bool {
 pub(super) fn open_key_float(app: &mut App, target: KeyTarget) {
     app.rekey.generation += 1;
     app.rekey.float = Some(KeyFloat { target, choice: Choice::Replace, message: None, suggestions: Vec::new(), from_model: false, opened: app.now.instant });
-    crate::app::key_hints::hints_open(app);
+    crate::core::app::key_hints::hints_open(app);
 }
 
 /// A click while the float is open: on a choice, on `[remove]` or on a suggested key.
@@ -159,7 +159,7 @@ pub(crate) fn keys_written(app: &mut App, word: String, result: Result<Box<KeysN
             app.keys = keys;
             app.key_help.update(crate::core::help::Msg::Keymap { problems, file });
             app.rekey.close();
-            crate::app::info::flash(app, format!("{word}, saved in {}", path.display()));
+            crate::core::app::info::flash(app, format!("{word}, saved in {}", path.display()));
         }
         Err(e) => app.rekey.float.iter_mut().for_each(|f| f.message = Some(e.clone())),
     }
@@ -195,7 +195,7 @@ fn clash(app: &mut App, cmds: &mut Commands, key: Key, c: Clash) {
     if c != Clash::Esc {
         f.suggestions = crate::keys::suggest(&app.keys, f.target.pane, f.target.action, &[f.target.key, key], 3);
         f.from_model = false;
-        crate::app::key_hints::hints_ask(app, cmds, key);
+        crate::core::app::key_hints::hints_ask(app, cmds, key);
     }
 }
 

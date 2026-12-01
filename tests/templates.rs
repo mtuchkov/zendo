@@ -4,7 +4,7 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::KeyCode;
-use zendo::app::Focus;
+use zendo::core::app::Focus;
 
 const STRUCTURE: &str = "[project]\nname = \"t\"\n[[entry]]\npath = \"docs/specs\"\nmain = true\ntemplate = \"docs/templates/spec.md\"\n";
 const TEMPLATE: &str = "---\nstatus: draft\n---\n\n# Title of the specification\n\n## Requirements\n";
@@ -28,7 +28,7 @@ fn a_new_file_starts_from_the_template_of_its_folder() {
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
     let row = a.docs.files.tree().rows().iter().position(|r| r.rel.ends_with("docs/specs")).expect("the specs row");
-    a.tree(zendo::app::TreeMsg::SelectRow(row));
+    a.tree(zendo::core::app::TreeMsg::SelectRow(row));
     key(&mut a, KeyCode::F(3));
     typ(&mut a, "audit-log");
     key(&mut a, KeyCode::Enter);
@@ -46,13 +46,13 @@ async fn ctrl_t_suggests_only_templates() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 't');
-    let hits: Vec<String> = zendo::app::info::composer(&a).at().as_ref().expect("the suggestions").hits.iter().map(|p| p.display().to_string()).collect();
+    let hits: Vec<String> = zendo::core::app::info::composer(&a).at().as_ref().expect("the suggestions").hits.iter().map(|p| p.display().to_string()).collect();
     assert_eq!(hits.len(), 2, "{hits:?}");
     assert!(hits.iter().all(|h| h.starts_with("docs/templates/")), "{hits:?}");
     typ(&mut a, "spec");
     key(&mut a, KeyCode::Tab);
-    assert!(zendo::app::info::composer(&a).at().is_none());
-    let chip = zendo::app::info::composer(&a).chips().last().expect("a chip");
+    assert!(zendo::core::app::info::composer(&a).at().is_none());
+    let chip = zendo::core::app::info::composer(&a).chips().last().expect("a chip");
     let ctx = chip.context.as_deref().unwrap_or_default();
     assert!(ctx.contains("docs/templates/spec.md") && ctx.contains("docs/specs"), "{ctx}");
     assert!(chip.attach.is_some());

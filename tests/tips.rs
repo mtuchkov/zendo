@@ -6,7 +6,7 @@ use common::rekey::{find, frame, screen};
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
-use zendo::app::Focus;
+use zendo::core::app::Focus;
 use zendo::runtime::Driver as App;
 use zendo::music::Output;
 use zendo::setup::config::UserConfig;
@@ -16,7 +16,7 @@ const TIP: &str = "If a key does not work for you, double-click it to change it.
 /// An app of a repository with the config `config`, started as zendo starts: the music, then the
 /// tips.
 fn start(root: &Path, config: &Path) -> App {
-    let mut a = App::new(zendo::app::Config { user_config: config.to_path_buf(), ..common::config(root) }).unwrap();
+    let mut a = App::new(zendo::core::app::Config { user_config: config.to_path_buf(), ..common::config(root) }).unwrap();
     a.music_msg(zendo::core::music::Msg::Start(Output::Test));
     a.tips_msg(zendo::core::tips::Msg::Start);
     a.tick();
@@ -88,7 +88,7 @@ fn the_status_bar_shows_a_tip_only_with_room_and_no_message() {
     assert!(row.contains(TIP), "{row}");
     let small = draw(&mut a, 80, 30);
     assert!(!small.iter().any(|r| r.contains(TIP)), "no room: the tip gives way (TIPS-9)");
-    a.step(|app, _| zendo::app::info::flash(app, "saved"));
+    a.step(|app, _| zendo::core::app::info::flash(app, "saved"));
     assert!(!last(&mut a, 260).contains(TIP), "a message comes first");
 }
 
@@ -107,7 +107,7 @@ fn the_status_bar_is_one_line_in_every_pane() {
             a.arrange(|app| app.status.update(zendo::core::status::Msg::Tick(std::time::Instant::now() + std::time::Duration::from_secs(3600))));
             assert!(a.status.flash().is_none(), "the flash is over, and no other waits");
             if flash {
-                a.step(|app, _| zendo::app::info::flash(app, msg));
+                a.step(|app, _| zendo::core::app::info::flash(app, msg));
             }
             let rows = draw(&mut a, 100, 30);
             assert_eq!(rule(&rows), 28, "{focus:?}, message {flash}: the rule over a one-line bar");
@@ -117,9 +117,9 @@ fn the_status_bar_is_one_line_in_every_pane() {
         }
     }
     a.focus_on(Focus::Tree);
-    a.tree(zendo::app::TreeMsg::ExpandAll);
+    a.tree(zendo::core::app::TreeMsg::ExpandAll);
     let row = a.docs.files.tree().rows().iter().position(|r| r.rel.ends_with("2026-11-18-a.md")).expect("the note in the tree");
-    a.tree(zendo::app::TreeMsg::SelectRow(row));
+    a.tree(zendo::core::app::TreeMsg::SelectRow(row));
     key(&mut a, KeyCode::Char('m'));
     let rows = draw(&mut a, 100, 30);
     assert_eq!(rule(&rows), 28, "a question of a file takes the line of the status bar");

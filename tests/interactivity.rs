@@ -6,7 +6,7 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::time::Instant;
 use zendo::agent::{Event, ToolInfo, ToolState};
-use zendo::app::{Focus, session_key};
+use zendo::core::app::{Focus, session_key};
 use zendo::runtime::Driver as App;
 
 fn chat(name: &str) -> (std::path::PathBuf, App) {
@@ -30,8 +30,8 @@ fn screen(a: &mut App) -> String {
 fn cursor_on(a: &mut App, text: &str) -> usize {
     screen(a);
     let row = a.agent.view.transcript().rows().iter().position(|r| r.contains(text)).expect("the row is on screen");
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Focus(true)));
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Place { row, col: 0 }));
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Focus(true)));
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Place { row, col: 0 }));
     row
 }
 
@@ -105,7 +105,7 @@ async fn a_step_goes_to_the_question() {
     key(&mut a, KeyCode::Char('o'));
     cursor_on(&mut a, "▾ cargo test");
     key(&mut a, KeyCode::Char('a'));
-    let ctx = zendo::app::info::composer(&a).chips().iter().filter_map(|c| c.context.clone()).collect::<Vec<_>>().join("\n");
+    let ctx = zendo::core::app::info::composer(&a).chips().iter().filter_map(|c| c.context.clone()).collect::<Vec<_>>().join("\n");
     assert!(ctx.contains("cargo test") && ctx.contains("Exit code: 0") && ctx.contains("> test result: ok"), "{ctx}");
     let _ = std::fs::remove_dir_all(&root);
 }

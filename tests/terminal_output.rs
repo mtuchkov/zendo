@@ -6,7 +6,7 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::app::{Focus, Item, session_key};
+use zendo::core::app::{Focus, Item, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::shell;
 
@@ -16,8 +16,8 @@ fn app_with(name: &str, program: &str, bashrc: &str) -> (PathBuf, App) {
     let home = root.join(".home");
     std::fs::create_dir_all(&home).unwrap();
     std::fs::write(home.join(".bashrc"), bashrc).unwrap();
-    let programs = zendo::app::Programs { shell: Some(program.into()), home: Some(home), ..Default::default() };
-    let mut a = zendo::runtime::Driver::new(zendo::app::Config { programs, ..common::config(&root) }).unwrap();
+    let programs = zendo::core::app::Programs { shell: Some(program.into()), home: Some(home), ..Default::default() };
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs, ..common::config(&root) }).unwrap();
     a.open_panel();
     (root, a)
 }
@@ -46,11 +46,11 @@ fn run(a: &mut App, i: usize, command: &str) {
 fn to_input(a: &mut App) {
     alt(a, 'q');
     a.focus_on(Focus::Claude);
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Focus(false)));
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Focus(false)));
 }
 
 fn input(a: &App) -> String {
-    zendo::app::info::composer(a).input().lines.join("\n")
+    zendo::core::app::info::composer(a).input().lines.join("\n")
 }
 
 fn done(root: &Path, a: &mut App) {
@@ -103,7 +103,7 @@ fn two_results(name: &str) -> (PathBuf, App) {
     key(&mut a, KeyCode::F(5));
     a.term_put(0, "sleep 1; echo first", true);
     wait(&mut a, 10, |a| a.agent.cli.busy(0));
-    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::Put { command: "echo second".into(), run: true }));
+    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::Put { command: "echo second".into(), run: true }));
     assert_eq!(a.agent.cli.pane(), Some(shell(1)), "the [>] terminal");
     wait(&mut a, 10, |a| a.agent.cli.result(shell(1)).is_some_and(|o| o.done && o.text.contains("second")));
     a.focus_on(Focus::Note);

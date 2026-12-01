@@ -9,7 +9,7 @@ mod sound;
 pub use modes::{kitty, terminal_off, terminal_on};
 use frame::{Redraw, draw, shown};
 
-use crate::app::{App, Msg};
+use crate::core::app::{App, Msg};
 use crate::runtime::perform::Context;
 use crate::runtime::{Executor, clock};
 use anyhow::Result;
@@ -53,7 +53,7 @@ pub fn ring() {
 #[derive(Default)]
 pub struct Start {
     /// The first commands of the core, from `app::new::init`.
-    pub first: Vec<crate::app::Cmd>,
+    pub first: Vec<crate::core::app::Cmd>,
     /// The check for a newer zendo runs: its answer comes here.
     pub update: Option<tokio::sync::oneshot::Receiver<Option<String>>>,
     /// The log of the actions of the user, when the config has it on (TELEM-12).
@@ -94,7 +94,7 @@ pub async fn run(
         if std::mem::take(&mut dirty) {
             let why = if std::mem::take(&mut animates) { Redraw::Frame } else { Redraw::Messages };
             draw(term, app, &executor, why)?;
-            frame_at = crate::app::wake::frame_wait(app).map(|wait| tokio::time::Instant::now() + wait);
+            frame_at = crate::core::app::wake::frame_wait(app).map(|wait| tokio::time::Instant::now() + wait);
         }
         if leaves(app, &mut executor, &mut results).await {
             return Ok(());
@@ -103,10 +103,10 @@ pub async fn run(
             continue;
         }
         // The sources follow the subscriptions of the model as it is now (SUB-2).
-        executor.subscribe(&crate::app::sub::subscriptions(app));
+        executor.subscribe(&crate::core::app::sub::subscriptions(app));
         // The time of the next timed change of the model; two timer messages are never closer
         // than `TIMER_GAP`.
-        let wake = crate::app::wake::next_wake(app).map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));
+        let wake = crate::core::app::wake::next_wake(app).map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));
         tokio::select! {
             Some(msg) = results.recv() => dirty = on_results(app, &executor, msg, &mut results),
             Some(e) = keys.recv() => dirty = on_inputs(app, &executor, e, keys),
@@ -181,10 +181,10 @@ fn on_inputs(app: &mut App, executor: &Executor, first: Input, keys: &mut mpsc::
 
 /// The lofi music opens its output here, not in `init`, so tests play nothing (LOFI-11), and the
 /// tip menu starts: their commands go after the first commands of the core.
-fn started(app: &mut App) -> Vec<crate::app::Cmd> {
-    let ((), commands) = crate::app::step::run(app, |app, cmds| {
-        crate::app::music::music_msg(app, cmds, crate::core::music::Msg::Start(crate::music::Output::System));
-        crate::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::Start);
+fn started(app: &mut App) -> Vec<crate::core::app::Cmd> {
+    let ((), commands) = crate::core::app::step::run(app, |app, cmds| {
+        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Start(crate::music::Output::System));
+        crate::core::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::Start);
     });
     commands
 }
@@ -211,7 +211,7 @@ fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> E
 /// of its actions starts there (RESP-1, MSG-3).
 fn on_input(app: &mut App, executor: &Executor, input: Input) {
     let msg = message(input.event, &mut shown().mouse);
-    executor_run(executor, crate::app::step::update(app, msg, clock::at(input.read)));
+    executor_run(executor, crate::core::app::step::update(app, msg, clock::at(input.read)));
 }
 
 /// The message of an event of the terminal (MSG-1). A mouse event names the elements that the
@@ -230,7 +230,7 @@ pub fn message(event: Event, mouse: &mut crate::runtime::pointer::Mouse) -> Msg 
 
 /// A message of the runtime itself, with the time of now.
 fn send(app: &mut App, executor: &Executor, msg: Msg) {
-    executor_run(executor, crate::app::step::update(app, msg, clock::now()));
+    executor_run(executor, crate::core::app::step::update(app, msg, clock::now()));
 }
 
 /// The most results that the loop takes before it draws again.
@@ -243,17 +243,17 @@ const EXIT_LIMIT: Duration = Duration::from_secs(2);
 /// exit, the loop takes the answers of the writes of documents until none waits, within the
 /// limit, and the commands in order are done before the loop ends (WRITE-7).
 async fn leaves(app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>) -> bool {
-    executor_run(executor, crate::app::step::finish(app, crate::app::Commands::default()));
+    executor_run(executor, crate::core::app::step::finish(app, crate::core::app::Commands::default()));
     if !app.quit {
         return false;
     }
-    let (quits, commands) = crate::app::step::run(app, crate::app::cli::settle_quit);
+    let (quits, commands) = crate::core::app::step::run(app, crate::core::app::cli::settle_quit);
     executor_run(executor, commands);
     if !quits {
         return false;
     }
     let limit = tokio::time::Instant::now() + EXIT_LIMIT;
-    while !crate::app::cli::writes_done(app) {
+    while !crate::core::app::cli::writes_done(app) {
         match tokio::time::timeout_at(limit, results.recv()).await {
             Ok(Some(msg)) => send(app, executor, msg),
             _ => break,
@@ -264,17 +264,17 @@ async fn leaves(app: &mut App, executor: &mut Executor, results: &mut mpsc::Unbo
 }
 
 /// The commands of one message go to the executor, and the loop goes on (COMMAND-6, ASYNC-1).
-fn executor_run(executor: &Executor, commands: Vec<crate::app::Cmd>) {
+fn executor_run(executor: &Executor, commands: Vec<crate::core::app::Cmd>) {
     use std::io::Write;
     for command in commands {
         match command {
             // An escape sequence goes to the terminal here, between two frames.
-            crate::app::Cmd::Escape(text) => {
+            crate::core::app::Cmd::Escape(text) => {
                 let mut out = std::io::stdout();
                 let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
             }
             // The text of a mouse selection is in the cells of the last frame (MOUSE-2).
-            crate::app::Cmd::ReadScreen(selection) => {
+            crate::core::app::Cmd::ReadScreen(selection) => {
                 let shown = shown();
                 executor.tell(crate::runtime::pointer::screen_text(shown.frame.as_ref(), &shown.mouse, &selection));
             }

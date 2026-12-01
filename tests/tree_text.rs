@@ -5,7 +5,7 @@ use common::*;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::KeyCode;
-use zendo::app::Focus;
+use zendo::core::app::Focus;
 use zendo::docs::tree::View;
 
 // FILES-20, FILES-21: `v` comes to the text view: it lists code files; a code file opens in the note pane in the colors
@@ -16,10 +16,10 @@ fn the_text_view_opens_a_code_file_with_its_colors() {
     let mut a = app(&root);
     a.toggle_tree();
     a.focus_on(Focus::Tree);
-    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Text));
+    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Text));
     a.settle_tree();
     draw(&mut a, 140, 30);
-    a.tree(zendo::app::TreeMsg::Reveal(std::path::PathBuf::from(std::path::Path::new("src/main.rs"))));
+    a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(std::path::Path::new("src/main.rs"))));
     key(&mut a, KeyCode::Enter);
     assert!(a.docs.files.current().is_some_and(|p| p.ends_with("src/main.rs")), "{:?}", a.docs.files.current());
     let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
@@ -27,7 +27,7 @@ fn the_text_view_opens_a_code_file_with_its_colors() {
     let buf = term.backend().buffer().clone();
     let cells: Vec<_> = (0..30u16).flat_map(|y| (0..140u16).map(move |x| (x, y))).collect();
     let at = cells.windows(2).find(|w| buf[w[0]].symbol() == "f" && buf[w[1]].symbol() == "n").map(|w| w[0]).expect("fn on the screen");
-    assert_eq!(buf[at].fg, zendo::app::info::theme(&a).acc, "`fn` has the keyword color");
+    assert_eq!(buf[at].fg, zendo::core::app::info::theme(&a).acc, "`fn` has the keyword color");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -64,9 +64,9 @@ fn the_extensions_have_the_colors_of_the_theme() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     // As a click on its letter: `v` would dim the tree under its hint (FILES-74).
-    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Text));
+    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Text));
     a.settle_tree();
-    a.tree(zendo::app::TreeMsg::Reveal(std::path::PathBuf::from(std::path::Path::new("src/main.rs"))));
+    a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(std::path::Path::new("src/main.rs"))));
     let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
@@ -75,7 +75,7 @@ fn the_extensions_have_the_colors_of_the_theme() {
         let at = cells.windows(text.len()).find(|w| w.iter().zip(text.chars()).all(|(c, ch)| buf[*c].symbol() == ch.to_string())).map(|w| w[0]).unwrap_or_else(|| panic!("{text} in the tree"));
         buf[at].fg
     };
-    let ext = zendo::app::info::theme(&a).ext;
+    let ext = zendo::core::app::info::theme(&a).ext;
     assert_eq!(color_of(".rs"), ext.code);
     assert_eq!(color_of(".toml"), ext.config);
     assert_eq!(color_of(".md"), ext.doc);
@@ -89,9 +89,9 @@ fn the_width_keys_change_the_code_column_on_a_code_file() {
     let root = repo("code-width", &[("docs/notes/2026-11-12-a.md", "# A\n"), ("src/main.rs", "fn main() {}\n")]);
     let mut a = app(&root);
     a.open_file(root.join("src/main.rs"));
-    let text = zendo::app::info::column_width(&a);
+    let text = zendo::core::app::info::column_width(&a);
     a.on_key(KeyEvent::new(KeyCode::Char('-'), KeyModifiers::ALT));
-    assert_eq!((zendo::app::info::code_width(&a), zendo::app::info::column_width(&a)), (116, text));
-    assert_eq!(zendo::app::info::code_width(&app(&root)), 116, "kept for the repository");
+    assert_eq!((zendo::core::app::info::code_width(&a), zendo::core::app::info::column_width(&a)), (116, text));
+    assert_eq!(zendo::core::app::info::code_width(&app(&root)), 116, "kept for the repository");
     let _ = std::fs::remove_dir_all(&root);
 }

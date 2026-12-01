@@ -22,17 +22,17 @@ pub fn hold_line(app: &App) -> String {
 /// no other key goes anywhere (HANDOFF-4, HANDOFF-9, HANDOFF-10).
 pub(crate) fn key_hold(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     if app.keys.get::<crate::keys::ChatAct>(&k) == Some(crate::keys::ChatAct::Handoff) {
-        crate::app::count::did(app, cmds, Pane::Chat, "handoff");
-        return crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(HoldMsg::Again(app.now.instant)));
+        crate::core::app::count::did(app, cmds, Pane::Chat, "handoff");
+        return crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(HoldMsg::Again(app.now.instant)));
     }
     if app.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
-        crate::app::count::did(app, cmds, Pane::Session, "leave");
-        return crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(HoldMsg::Leave));
+        crate::core::app::count::did(app, cmds, Pane::Session, "leave");
+        return crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(HoldMsg::Leave));
     }
     let global = app.keys.get::<crate::keys::GlobalAct>(&k);
     if global.is_some_and(|a| a != crate::keys::GlobalAct::TerminalRun && count::session_action(a)) {
-        crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(HoldMsg::Leave));
-        crate::app::undo::on_key(app, cmds, k);
+        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(HoldMsg::Leave));
+        crate::core::app::undo::on_key(app, cmds, k);
     }
 }
 

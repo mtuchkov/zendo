@@ -1,5 +1,5 @@
 //! The look of the terminal cursor: its shape, and its color in the float (FLOAT-16).
-use crate::ui::theme::CARET;
+use crate::core::ui::theme::CARET;
 use ratatui::style::Color;
 
 /// The shape and the color of the cursor. No color: the color of the terminal.

@@ -91,7 +91,7 @@ impl Overlays {
 /// order.
 pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 8] {
     [
-        (Overlay::ChipView, crate::app::info::composer(app).view().is_some()),
+        (Overlay::ChipView, crate::core::app::info::composer(app).view().is_some()),
         (Overlay::WorktreeConfirm, app.docs.files.worktree.confirm.is_some()),
         (Overlay::FilePrompt, app.docs.files.prompt().is_some()),
         (Overlay::Float, app.docs.writer.float().is_some()),

@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use std::time::{Duration, Instant};
 use zendo::agent::{Event, ToolInfo, ToolState};
-use zendo::app::{Focus, session_key};
+use zendo::core::app::{Focus, session_key};
 use zendo::runtime::Driver as App;
 
 fn busy_chat(name: &str) -> (std::path::PathBuf, App) {
@@ -138,11 +138,11 @@ async fn an_own_answer_goes_to_the_agent() {
 #[tokio::test]
 async fn a_question_away_rings_and_blinks() {
     let root = repo("act-question-away", &[]);
-    let mut a = App::new(zendo::app::Config { user_config: root.join("config.toml"), ..config(&root) }).unwrap();
+    let mut a = App::new(zendo::core::app::Config { user_config: root.join("config.toml"), ..config(&root) }).unwrap();
     a.switch_session(1);
     let q = zendo::agent::Question { field: "question_0".into(), text: "Go on?".into(), choices: vec![("yes".into(), "Yes".into())], ..Default::default() };
     a.on_agent(Event::Question { key: session_key(0), request: 1, questions: vec![q] });
     assert_eq!(a.attention.bells(), 1, "the bell");
-    assert!(zendo::app::attention::blink(&a, 0).is_some(), "the blink of its button");
+    assert!(zendo::core::app::attention::blink(&a, 0).is_some(), "the blink of its button");
     let _ = std::fs::remove_dir_all(&root);
 }

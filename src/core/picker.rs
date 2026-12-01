@@ -1,7 +1,7 @@
 //! The theme picker as a component (COMP-1, COMP-4; PANES-15): the list of the themes beside the
 //! note. It owns whether it is open, the theme that shows and the theme before it opened; the
 //! parent saves the kept theme and looks at the fonts (COMP-3).
-use crate::ui::theme::THEMES;
+use crate::core::ui::theme::THEMES;
 
 /// The theme picker.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

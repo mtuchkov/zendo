@@ -54,18 +54,18 @@ pub fn source_to_shown(shown: &[String], rows: &[usize], src: &[&str], (line, co
 pub(crate) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {
     let src: Vec<String> = app.docs.writer.editor().lines.clone();
     let src: Vec<&str> = src.iter().map(String::as_str).collect();
-    let shown = crate::app::fit::shown(app);
+    let shown = crate::core::app::fit::shown(app);
     let (line, col) = shown_to_source(&shown.text, &shown.rows, &src, app.docs.writer.view().cursor());
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Cursor { row: line, col }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Cursor { row: line, col }));
 }
 
 /// Write → read: the read cursor on the char of the editor cursor, in the text as it is now.
 pub(crate) fn cursor_to_read(app: &mut App, cmds: &mut Commands) {
-    let Some(note) = crate::app::info::note(app).cloned() else { return };
-    let shown = crate::app::fit::shown(app);
+    let Some(note) = crate::core::app::info::note(app).cloned() else { return };
+    let shown = crate::core::app::fit::shown(app);
     let src: Vec<&str> = note.body.lines().collect();
     let (row, col) = source_to_shown(&shown.text, &shown.rows, &src, (app.docs.writer.editor().row, app.docs.writer.editor().col));
-    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Place { row, col }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Place { row, col }));
 }
 
 

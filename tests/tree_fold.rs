@@ -4,7 +4,7 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::app::Focus;
+use zendo::core::app::Focus;
 use zendo::runtime::Driver as App;
 
 fn files() -> Vec<(&'static str, &'static str)> {

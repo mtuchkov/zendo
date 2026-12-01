@@ -5,8 +5,8 @@ use super::*;
 impl Driver {
     /// A step that a test takes with no message: `change` changes the state with the commands
     /// of a step, and each command that it asks for is done, as after a message.
-    pub fn step<R>(&mut self, change: impl FnOnce(&mut App, &mut crate::app::Commands) -> R) -> R {
-        let mut cmds = crate::app::Commands::default();
+    pub fn step<R>(&mut self, change: impl FnOnce(&mut App, &mut crate::core::app::Commands) -> R) -> R {
+        let mut cmds = crate::core::app::Commands::default();
         let out = change(&mut self.app, &mut cmds);
         self.finish_at(cmds, clock::now());
         out
@@ -14,18 +14,18 @@ impl Driver {
 
     /// A step of the core alone: its commands wait until the next step of the driver, as while
     /// the executor of the program still works on them.
-    pub fn alone<R>(&mut self, change: impl FnOnce(&mut App, &mut crate::app::Commands) -> R) -> R {
-        let (out, commands) = crate::app::step::run(&mut self.app, change);
+    pub fn alone<R>(&mut self, change: impl FnOnce(&mut App, &mut crate::core::app::Commands) -> R) -> R {
+        let (out, commands) = crate::core::app::step::run(&mut self.app, change);
         self.waiting.extend(commands);
         out
     }
 
     /// The end of a step: the parts that it changed, the overlays and the side panels follow
     /// them, as after a message (OVERLAY-1, SIDE-6), and each command of the step is done.
-    pub(super) fn finish_at(&mut self, mut cmds: crate::app::Commands, at: At) {
-        crate::app::fit::fit(&mut self.app, &mut cmds);
+    pub(super) fn finish_at(&mut self, mut cmds: crate::core::app::Commands, at: At) {
+        crate::core::app::fit::fit(&mut self.app, &mut cmds);
         let mut commands = std::mem::take(&mut self.waiting);
-        commands.extend(crate::app::step::finish(&mut self.app, cmds));
+        commands.extend(crate::core::app::step::finish(&mut self.app, cmds));
         self.perform(commands, at);
     }
 
@@ -48,9 +48,9 @@ impl Driver {
     /// The quit, as the loop runs it: with a terminal that runs, the first step asks the
     /// service for the facts of this moment, and the step after their answer decides.
     pub fn settle_quit(&mut self) -> bool {
-        let mut quits = self.step(crate::app::cli::settle_quit);
+        let mut quits = self.step(crate::core::app::cli::settle_quit);
         if !quits && self.app.quit {
-            quits = self.step(crate::app::cli::settle_quit);
+            quits = self.step(crate::core::app::cli::settle_quit);
         }
         quits
     }
@@ -73,7 +73,7 @@ impl Driver {
     /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
     /// `enter` (TERM-1, TERM-21).
     pub fn term_put(&mut self, i: usize, command: &str, run: bool) {
-        self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::PutInto { i, command: command.to_string(), run }));
+        self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::PutInto { i, command: command.to_string(), run }));
     }
 
     /// The log of the actions of a test.
@@ -91,7 +91,7 @@ impl Driver {
 
     /// The exit: the actions that wait get their events, and the log is written.
     pub fn end_telemetry(&mut self) {
-        self.step(crate::app::count::end_actions);
+        self.step(crate::core::app::count::end_actions);
         self.services.finish();
     }
 }
@@ -109,24 +109,24 @@ macro_rules! settled {
 }
 
 settled! {
-    fn save(&mut self) = crate::app::files::save;
-    fn focus_on(&mut self, pane: crate::app::Focus) = crate::app::input::focus_on;
-    fn quit(&mut self) = crate::app::input::quit;
-    fn bg_msg(&mut self, msg: crate::core::background::Msg) -> bool = crate::app::background::background_msg;
-    fn open_file(&mut self, path: PathBuf) = crate::app::files::open_file;
-    fn toggle_tree(&mut self) = crate::app::tree::toggle_tree;
-    fn open_find(&mut self) = crate::app::find::open_find;
-    fn open_panel(&mut self) = crate::app::chat::open_panel;
-    fn switch_session(&mut self, n: usize) = crate::app::chat::switch_session;
-    fn sync_visit(&mut self) = crate::agent::work::sync_visit;
-    fn end_visit(&mut self) = crate::agent::work::end_visit;
-    fn attention_msg(&mut self, msg: crate::core::attention::Msg) = crate::app::attention::attention_msg;
-    fn music_msg(&mut self, msg: crate::core::music::Msg) = crate::app::music::music_msg;
-    fn reload(&mut self) = crate::app::files::reload;
-    fn scan_tree(&mut self) = crate::app::info::scan_tree;
-    fn load_structure(&mut self) = crate::app::tree::load_structure;
-    fn tips_msg(&mut self, msg: crate::core::tips::Msg) = crate::app::tips::tips_msg;
-    fn agent_msg(&mut self, msg: crate::core::agent::Msg) = crate::app::events::agent_msg;
+    fn save(&mut self) = crate::core::app::files::save;
+    fn focus_on(&mut self, pane: crate::core::app::Focus) = crate::core::app::input::focus_on;
+    fn quit(&mut self) = crate::core::app::input::quit;
+    fn bg_msg(&mut self, msg: crate::core::background::Msg) -> bool = crate::core::app::background::background_msg;
+    fn open_file(&mut self, path: PathBuf) = crate::core::app::files::open_file;
+    fn toggle_tree(&mut self) = crate::core::app::tree::toggle_tree;
+    fn open_find(&mut self) = crate::core::app::find::open_find;
+    fn open_panel(&mut self) = crate::core::app::chat::open_panel;
+    fn switch_session(&mut self, n: usize) = crate::core::app::chat::switch_session;
+    fn sync_visit(&mut self) = crate::core::work::sync_visit;
+    fn end_visit(&mut self) = crate::core::work::end_visit;
+    fn attention_msg(&mut self, msg: crate::core::attention::Msg) = crate::core::app::attention::attention_msg;
+    fn music_msg(&mut self, msg: crate::core::music::Msg) = crate::core::app::music::music_msg;
+    fn reload(&mut self) = crate::core::app::files::reload;
+    fn scan_tree(&mut self) = crate::core::app::info::scan_tree;
+    fn load_structure(&mut self) = crate::core::app::tree::load_structure;
+    fn tips_msg(&mut self, msg: crate::core::tips::Msg) = crate::core::app::tips::tips_msg;
+    fn agent_msg(&mut self, msg: crate::core::agent::Msg) = crate::core::app::events::agent_msg;
 }
 
 /// The terminal of a test: the cells of its last frame, and the text that zendo copied.

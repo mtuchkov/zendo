@@ -1,5 +1,5 @@
 use anyhow::{Result, bail};
-use zendo::app::{App, Config};
+use zendo::core::app::{App, Config};
 use zendo::setup::config::{self, UserConfig};
 use zendo::setup::doctor;
 use std::path::{Path, PathBuf};
@@ -172,7 +172,7 @@ async fn main() -> Result<()> {
     let (mut app, mut start) = open_app(cfg).await?;
     // The message board between the sessions, in the folder of the user (ADR 0021).
     if let Some(dir) = zendo::board::default_dir() {
-        app.agent.board = zendo::app::BoardLink::open(dir, zendo::board::repo_of(&app.cfg.root));
+        app.agent.board = zendo::core::app::BoardLink::open(dir, zendo::board::repo_of(&app.cfg.root));
     }
 
     let mut term = ratatui::init();
@@ -231,7 +231,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
     let user = zendo::setup::config::layers::load(&cfg.user_config, cfg.agent_env.profile.as_deref()).cfg;
     zendo::text::highlight::init(user.highlight.as_ref());
     let connect = !cfg.offline;
-    let (mut app, first) = zendo::app::new::init(cfg, &user, zendo::runtime::clock::now(), connect);
+    let (mut app, first) = zendo::core::app::new::init(cfg, &user, zendo::runtime::clock::now(), connect);
     app.machine = zendo::runtime::machine();
     let fonts = (zendo::setup::fonts::search_dirs(), zendo::setup::fonts::recipe::path(), zendo::setup::fonts::recipe::current_terminal());
     app.font_tip.place(fonts.0, fonts.1, fonts.2);
@@ -241,8 +241,8 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
     let said = start_notices(app.key_help.problems().len(), &app.cfg.agent_env.problems, old_notes);
     // PROFILE-19: the strict settings with an error, in red, first.
     let off: Vec<String> = app.cfg.agent_env.off.values().cloned().collect();
-    zendo::app::info::flash_red(&mut app, off);
-    zendo::app::info::flash_each(&mut app, said);
+    zendo::core::app::info::flash_red(&mut app, off);
+    zendo::core::app::info::flash_each(&mut app, said);
     Ok((app, zendo::tui::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer }))
 }
 

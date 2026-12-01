@@ -4,7 +4,7 @@ use crate::core::side::Side;
 
 /// The width of a pane: the one you dragged, else a default.
 fn pane_width(app: &App, p: Focus, total: u16) -> u16 {
-    let key = crate::app::mouse::pane_key(p).unwrap_or("note");
+    let key = crate::core::app::mouse::pane_key(p).unwrap_or("note");
     if let Some(w) = app.state.widths.get(key) {
         return *w;
     }
@@ -120,26 +120,26 @@ pub(crate) fn column(area: Rect, width: u16) -> Rect {
 pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let left = match app.docs.writer.mode() {
         Mode::Write => match app.docs.writer.path() {
-            Some(p) => crate::app::info::rel(app, p),
+            Some(p) => crate::core::app::info::rel(app, p),
             None => {
                 let title = crate::docs::notes::title_of(&app.docs.writer.editor().text()).unwrap_or_default();
-                let p = crate::app::version::new_note_path(app, if title.is_empty() { "note" } else { &title });
-                format!("new note → {}", crate::app::info::rel(app, &p))
+                let p = crate::core::app::version::new_note_path(app, if title.is_empty() { "note" } else { &title });
+                format!("new note → {}", crate::core::app::info::rel(app, &p))
             }
         },
         _ => match app.agent.view.pinned() {
-            Some(ALL_KEY) => format!("{} · all notes", crate::app::info::rel(app, &app.cfg.notes_dir)),
+            Some(ALL_KEY) => format!("{} · all notes", crate::core::app::info::rel(app, &app.cfg.notes_dir)),
             // FILES-45, FILES-47: a held key names the version that it shows.
             _ if app.docs.files.peek().on.is_some() => {
-                let doc = app.docs.files.current().and_then(|p| crate::app::version::doc_rel(app, p)).unwrap_or_default();
+                let doc = app.docs.files.current().and_then(|p| crate::core::app::version::doc_rel(app, p)).unwrap_or_default();
                 format!("{} · {doc}", app.docs.files.peek().on.map_or("", |o| o.name()))
             }
             // FILES-34: the path in the worktree; the head of the note names the worktree.
-            _ => crate::app::info::note(app).map(|n| crate::docs::tree::worktree::in_worktree(&crate::app::info::rel(app, &n.path))).unwrap_or_else(|| crate::app::info::rel(app, &app.cfg.notes_dir)),
+            _ => crate::core::app::info::note(app).map(|n| crate::docs::tree::worktree::in_worktree(&crate::core::app::info::rel(app, &n.path))).unwrap_or_else(|| crate::core::app::info::rel(app, &app.cfg.notes_dir)),
         },
     };
     // FILES-80: the branch of the context stands first, before the path.
-    let left = match crate::app::branch::top_branch(app) {
+    let left = match crate::core::app::branch::top_branch(app) {
         Some(b) => format!("{b} · {left}"),
         None => left,
     };
@@ -184,7 +184,7 @@ fn switch(t: &Theme, on: bool) -> Style {
 /// (ATTN-10), the music button (LOFI-10), and the sound button (ATTN-7). Returns its width.
 fn draw_top_right(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) -> u16 {
     let chips: Vec<usize> = if fr.session_buttons.is_empty() { app.attention.blinks().collect() } else { Vec::new() };
-    let chip = |n: usize| Style::new().fg(t.bg).bg(pulse_bg(app, t, n, if n >= crate::app::SESSIONS { t.fg } else { super::cli::agent_bg(t, n) }, fr.now()));
+    let chip = |n: usize| Style::new().fg(t.bg).bg(pulse_bg(app, t, n, if n >= crate::core::app::SESSIONS { t.fg } else { super::cli::agent_bg(t, n) }, fr.now()));
     let mut pieces: Vec<(String, Style)> = chips.iter().map(|n| (format!(" {} ", titled(app, *n)), chip(*n))).collect();
     pieces.push((MUSIC.into(), switch(t, app.music.state() == crate::music::State::Plays)));
     pieces.push((SOUND.into(), switch(t, app.attention.sound())));

@@ -5,7 +5,7 @@ use crate::docs::disk::{Seen, StructureNow};
 use crate::docs::structure;
 use super::disk::Changed;
 use crate::docs::tree::View;
-use crate::app::{FileOp, FilterKey, TreeAct};
+use crate::core::app::{FileOp, FilterKey, TreeAct};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// The action of a key in `pane` of the default keymap.
@@ -368,11 +368,11 @@ fn the_tree_follows_the_open_document() {
 fn a_component_runs_alone() {
     let (root, mut f) = repo("alone");
     let path = root.join("docs/a.md");
-    let act = crate::app::TreeAct::File(Some("docs/a.md".into()), 'd');
-    assert!(f.update(crate::app::FilesMsg::Tree { act, works: false }).is_empty(), "the question opens");
+    let act = crate::core::app::TreeAct::File(Some("docs/a.md".into()), 'd');
+    assert!(f.update(crate::core::app::FilesMsg::Tree { act, works: false }).is_empty(), "the question opens");
     assert_eq!(f.prompt(), Some(&FilePrompt::Delete("docs/a.md".into())));
     let yes = key(KeyCode::Char('y'));
-    let out = f.update(crate::app::FilesMsg::Prompt { key: yes, act: action_of::<crate::keys::QuestionAct>(yes), root: root.clone() });
+    let out = f.update(crate::core::app::FilesMsg::Prompt { key: yes, act: action_of::<crate::keys::QuestionAct>(yes), root: root.clone() });
     assert_eq!(out, [Effect::Do(FileOp::Delete { path: path.clone() })]);
     assert!(f.prompt().is_none() && f.notes().iter().any(|n| n.path == path), "the delete runs: the runtime does it");
     let _ = std::fs::remove_dir_all(&root);

@@ -3,7 +3,7 @@
 
 mod common;
 use common::*;
-use zendo::app::Config;
+use zendo::core::app::Config;
 use zendo::runtime::Driver as App;
 
 fn app_with_config(root: &std::path::Path, user_config: std::path::PathBuf) -> App {
@@ -62,7 +62,7 @@ fn the_settings_go_to_the_config_file_that_config_names() {
 #[test]
 fn a_default_app_names_no_config_file() {
     let user = zendo::setup::config::UserConfig::default();
-    let (a, _) = zendo::app::new::init(Config::default(), &user, zendo::runtime::clock::now(), false);
+    let (a, _) = zendo::core::app::new::init(Config::default(), &user, zendo::runtime::clock::now(), false);
     let none = std::path::PathBuf::new();
     assert_eq!([a.attention.config(), &a.music.config, a.tips.config(), &a.rekey.config], [&none; 4]);
     let saved = zendo::setup::config::UserConfig::update(&none, |u| u.sound = Some(false));

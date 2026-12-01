@@ -7,7 +7,7 @@ use common::*;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::KeyCode;
-use zendo::app::{Focus, Msg};
+use zendo::core::app::{Focus, Msg};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 
@@ -26,15 +26,15 @@ fn long_document(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
 }
 
 /// One frame of the view of `app` on `terminal`.
-fn frame(terminal: &mut Terminal<TestBackend>, app: &zendo::app::App) -> Vec<String> {
-    terminal.draw(|f| drop(zendo::ui::draw(f, app, app.now))).unwrap();
+fn frame(terminal: &mut Terminal<TestBackend>, app: &zendo::core::app::App) -> Vec<String> {
+    terminal.draw(|f| drop(zendo::core::ui::draw(f, app, app.now))).unwrap();
     let buffer = terminal.backend().buffer();
     let width = usize::from(buffer.area.width);
     buffer.content().chunks(width).map(|row| row.iter().map(|cell| cell.symbol()).collect()).collect()
 }
 
 /// What the keys and the mouse changed in the model, and a draw must not change.
-fn places(app: &zendo::app::App) -> (usize, usize, usize, usize, usize, Focus) {
+fn places(app: &zendo::core::app::App) -> (usize, usize, usize, usize, usize, Focus) {
     (app.docs.writer.view().scroll(), app.docs.writer.view().row(), app.docs.writer.view().col(), app.docs.files.tree().sel, app.docs.files.tree().scroll, app.focus)
 }
 
@@ -78,7 +78,7 @@ async fn the_same_model_gives_the_same_screen() {
 }
 
 /// One frame of `app` at the time `at`: its cells, and the elements that it names for the mouse.
-fn frame_at(app: &mut zendo::runtime::Driver, at: std::time::Instant) -> (ratatui::buffer::Buffer, Vec<(ratatui::layout::Rect, zendo::app::Target)>) {
+fn frame_at(app: &mut zendo::runtime::Driver, at: std::time::Instant) -> (ratatui::buffer::Buffer, Vec<(ratatui::layout::Rect, zendo::core::app::Target)>) {
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
     let mut hits = Vec::new();
     terminal.draw(|f| hits = app.draw_alone(f, zendo::runtime::clock::at(at))).unwrap();

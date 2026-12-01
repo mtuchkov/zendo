@@ -8,7 +8,7 @@ use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use crate::agent::{AgentHandle, Event};
-use crate::app::{Cmd, FindCmd, Msg, TermCmd};
+use crate::core::app::{Cmd, FindCmd, Msg, TermCmd};
 use crate::docs::grep::Worker;
 use crate::session::{Resume, Sessions};
 

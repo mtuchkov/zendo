@@ -15,6 +15,6 @@ pub use driver::Driver;
 pub use executor::Executor;
 
 /// The facts of the machine that the core shows: the runtime reads them once, at the start.
-pub fn machine() -> crate::app::Machine {
-    crate::app::Machine { version: crate::setup::doctor::help_version(), dates: crate::text::editor::DateFormat::system() }
+pub fn machine() -> crate::core::app::Machine {
+    crate::core::app::Machine { version: crate::setup::doctor::help_version(), dates: crate::text::editor::DateFormat::system() }
 }

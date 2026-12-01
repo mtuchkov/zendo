@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
-use zendo::app::{Focus, Item};
+use zendo::core::app::{Focus, Item};
 use zendo::runtime::Driver as App;
 use zendo::text::select::Region;
 
@@ -33,9 +33,9 @@ fn at(screen: &[String], text: &str) -> (u16, u16) {
 fn chat_with_rows(name: &str, n: usize) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/n.md", "# N\n")]);
     let mut a = app(&root);
-    a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Show));
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Show));
     a.focus_on(Focus::Claude);
-    let k = zendo::app::info::key(&a);
+    let k = zendo::core::app::info::key(&a);
     (0..n).for_each(|i| a.transcript(zendo::core::transcript::Msg::Item { key: k.clone(), item: Item::Info(format!("row {i}")), now: std::time::Instant::now() }));
     (root, a)
 }
@@ -92,7 +92,7 @@ async fn new_output_waits_below_a_selection() {
     let selected = a.agent.view.transcript().text();
     assert!(selected.starts_with("row 35") && selected.ends_with("row"), "{selected}");
     let frozen = a.agent.view.transcript().rows().len();
-    let k = zendo::app::info::key(&a);
+    let k = zendo::core::app::info::key(&a);
     until(&mut a, |a| a.agent.threads.get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
     let after = shown(&draw(&mut a, 140, 30), b);
     let last = after.len() - 1;

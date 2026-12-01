@@ -2,7 +2,7 @@
 //! red and green rows, and the changed words in a stronger color.
 
 use crate::text::markdown;
-use crate::ui::theme::Theme;
+use crate::core::ui::theme::Theme;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use similar::{Algorithm, ChangeTag, TextDiff};

@@ -8,7 +8,7 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use super::perform::{Context, perform};
 use super::services::Services;
-use crate::app::{Cmd, Msg};
+use crate::core::app::{Cmd, Msg};
 
 /// Does one command; the executor of the program uses `perform`, a test a function of its own.
 type Perform = fn(Cmd, &Context) -> Vec<Msg>;
@@ -66,7 +66,7 @@ impl Executor {
     }
 
     /// After a step of the core: its subscriptions; the sources follow them (SUB-2).
-    pub fn subscribe(&self, wanted: &[crate::app::Sub]) {
+    pub fn subscribe(&self, wanted: &[crate::core::app::Sub]) {
         self.sources.borrow_mut().sync(wanted, &mut *self.services.borrow_mut());
     }
 

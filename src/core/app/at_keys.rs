@@ -4,13 +4,13 @@ use super::*;
 /// After a key in the chat input: open, update or close the file suggestions.
 pub(crate) fn update_at(app: &mut App, cmds: &mut Commands) {
     let named = named_templates(app);
-    super::chat::input(app, cmds, crate::app::ComposerMsg::UpdateAt(named));
+    super::chat::input(app, cmds, crate::core::app::ComposerMsg::UpdateAt(named));
 }
 
 /// The files of the repository came for the suggestions of agent session `session`.
 pub(crate) fn files_listed(app: &mut App, cmds: &mut Commands, session: usize, files: Vec<PathBuf>) {
     let named = named_templates(app);
-    super::chat::input_of(app, cmds, session, crate::app::ComposerMsg::FilesListed { files, named });
+    super::chat::input_of(app, cmds, session, crate::core::app::ComposerMsg::FilesListed { files, named });
 }
 
 /// While a question about a file is open, the model asks for the folders that the typed
@@ -28,26 +28,26 @@ pub(crate) fn key_at(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
     // An arrow with a modifier moves the choice as the plain arrow (TEXT-1).
     let act = app.keys.get_or_plain(&k, |a: &ChatAct| matches!(a, ChatAct::Up | ChatAct::Down));
     let take = app.keys.get(&k) == Some(crate::keys::GlobalAct::NextPane);
-    let at = super::chat::input(app, cmds, crate::app::ComposerMsg::KeyAt { key: k, act, take }).into_iter().find_map(|o| if let crate::app::ComposerOut::At(v) = o { Some(v) } else { None });
+    let at = super::chat::input(app, cmds, crate::core::app::ComposerMsg::KeyAt { key: k, act, take }).into_iter().find_map(|o| if let crate::core::app::ComposerOut::At(v) = o { Some(v) } else { None });
     let (rel, templates) = match at.unwrap_or(AtKey::Unused) {
         AtKey::Unused => return false,
         AtKey::Used => return true,
         AtKey::Taken(rel, templates) => (rel, templates),
     };
     if !templates {
-        crate::app::chat::attach(app, cmds, Attachment::of(app.cfg.root.join(rel)));
+        crate::core::app::chat::attach(app, cmds, Attachment::of(app.cfg.root.join(rel)));
         return true;
     }
     let ctx = template_context(app, &rel);
     let file = Attachment::of(app.cfg.root.join(&rel));
-    let label = super::chat::label_of(super::chat::input(app, cmds, crate::app::ComposerMsg::AddChip { base: chips::file_label(&rel), context: Some(ctx), attach: Some(file), at_end: false }));
-    crate::app::info::flash(app, format!("template {}", label.trim_matches([chips::OPEN, chips::CLOSE])));
+    let label = super::chat::label_of(super::chat::input(app, cmds, crate::core::app::ComposerMsg::AddChip { base: chips::file_label(&rel), context: Some(ctx), attach: Some(file), at_end: false }));
+    crate::core::app::info::flash(app, format!("template {}", label.trim_matches([chips::OPEN, chips::CLOSE])));
     true
 }
 
 /// `ctrl-t` in the chat: the suggestions show only templates.
 pub(crate) fn pick_template(app: &mut App, cmds: &mut Commands) {
-    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::PickTemplate });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::PickTemplate });
     update_at(app, cmds);
 }
 

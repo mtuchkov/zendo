@@ -6,7 +6,7 @@ use common::{app, draw};
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::app::Target;
+use zendo::core::app::Target;
 use zendo::docs::tree::{ChangeKind, View};
 use zendo::runtime::Driver as App;
 
@@ -52,7 +52,7 @@ fn changed_view_with(root: &Path, before: impl FnOnce(&mut App)) -> App {
     if !a.state.tree {
         a.toggle_tree();
     }
-    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::WorktreeChanged));
+    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::WorktreeChanged));
     let end = Instant::now() + Duration::from_secs(20);
     while a.docs.files.tree().scanning() {
         assert!(Instant::now() < end, "timeout");
@@ -107,7 +107,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
     click(&mut a, &Target::TreeMove(old.clone()), "[←]");
     assert_eq!(selected(&a), old, "the way back selects the old place");
     // The other views show no letters.
-    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Worktree));
+    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Worktree));
     a.settle_tree();
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(!screen.contains(" M  a.md") && !screen.contains("[→]"), "{screen}");
@@ -124,8 +124,8 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
     let wt = root.join(".worktrees/1");
     std::fs::rename(wt.join("b.md"), wt.join("e.md")).unwrap();
     std::fs::rename(wt.join("a.md"), wt.join("a2.md")).unwrap();
-    let moved = zendo::app::FileOp::Move { old: wt.join("b.md"), target: wt.join("e.md"), done: None };
-    let a = changed_view_with(&root, |a| a.send(zendo::app::Msg::FileDone { op: moved, result: Ok(None) }));
+    let moved = zendo::core::app::FileOp::Move { old: wt.join("b.md"), target: wt.join("e.md"), done: None };
+    let a = changed_view_with(&root, |a| a.send(zendo::core::app::Msg::FileDone { op: moved, result: Ok(None) }));
     drop(a);
     // FILES-87: the state keeps the move, so it pairs after a restart too.
     let mut a = changed_view(&root);
@@ -134,8 +134,8 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
     assert_eq!(tree.change(&old), Some(&ChangeKind::MovedTo(new.clone())), "the move of zendo");
     assert_eq!(tree.change(Path::new(".worktrees/1/a.md")), Some(&ChangeKind::Deleted), "a move of the system stays two rows");
     assert_eq!(tree.change(Path::new(".worktrees/1/a2.md")), Some(&ChangeKind::Added));
-    a.focus_on(zendo::app::Focus::Tree);
-    a.tree(zendo::app::TreeMsg::Reveal(old.clone()));
+    a.focus_on(zendo::core::app::Focus::Tree);
+    a.tree(zendo::core::app::TreeMsg::Reveal(old.clone()));
     common::key(&mut a, ratatui::crossterm::event::KeyCode::Enter);
     assert_eq!(a.docs.files.current_path(), Some(root.join(&new).as_path()), "enter follows the move");
     a.stop_all();
@@ -168,9 +168,9 @@ async fn a_placed_note_and_a_refused_move_are_no_moves() {
     let root = repo("no-moves");
     let wt = root.join(".worktrees/1");
     let mut a = changed_view(&root);
-    a.send(zendo::app::Msg::NotePlaced { asked: wt.join("b.md"), at: wt.join("b-2.md") });
-    let refused = zendo::app::FileOp::Move { old: wt.join("a.md"), target: wt.join("z.md"), done: None };
-    a.send(zendo::app::Msg::FileDone { op: refused, result: Err(zendo::app::Refusal::Exists) });
+    a.send(zendo::core::app::Msg::NotePlaced { asked: wt.join("b.md"), at: wt.join("b-2.md") });
+    let refused = zendo::core::app::FileOp::Move { old: wt.join("a.md"), target: wt.join("z.md"), done: None };
+    a.send(zendo::core::app::Msg::FileDone { op: refused, result: Err(zendo::core::app::Refusal::Exists) });
     assert!(a.docs.files.tree().own_moves().is_empty(), "{:?}", a.docs.files.tree().own_moves());
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);

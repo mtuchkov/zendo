@@ -1,6 +1,6 @@
 //! The frozen rows of the transcript (PANES-51, PANES-54 to PANES-57, ADR 0026).
 use super::*;
-use crate::app::ChatView;
+use crate::core::app::ChatView;
 use ratatui::text::Line;
 
 fn rows(texts: &[&str]) -> Rows {
@@ -60,7 +60,7 @@ fn bottom_takes_the_new_rows_and_keeps_the_selection() {
     t.transcript_mut().key("select", 1, std::time::Instant::now());
     let (shown, new) = t.view_rows("a", 80, true, rows(&["one", "two", "three", "four", "five", ""]));
     assert_eq!((shown.lines.len(), new), (3, 3));
-    t.update(crate::app::ViewMsg::Refreeze(Refreeze::End));
+    t.update(crate::core::app::ViewMsg::Refreeze(Refreeze::End));
     let (shown, new) = t.view_rows("a", 80, true, rows(&["one", "two", "three", "four", "five", ""]));
     assert_eq!((shown.lines.len(), new), (6, 0), "the new rows are in the transcript");
     assert_eq!(t.transcript().cursor(), (4, 0), "the last row with text");
@@ -100,7 +100,7 @@ fn a_new_width_or_a_step_freezes_the_new_rows() {
     assert!(!t.transcript().selecting());
     t.transcript_mut().place(1, 1);
     t.transcript_mut().key("select", 1, std::time::Instant::now());
-    t.update(crate::app::ViewMsg::Refreeze(Refreeze::Step));
+    t.update(crate::core::app::ViewMsg::Refreeze(Refreeze::Step));
     let (shown, _) = t.view_rows("a", 60, true, rows(&["one", "two", "  step", "thr", "ee", ""]));
     assert_eq!(shown.lines.len(), 6, "the step is open");
     assert_eq!(t.transcript().cursor(), (1, 1), "the cursor stays on the step");
