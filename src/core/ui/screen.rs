@@ -10,6 +10,8 @@ pub struct ScreenLayout {
     pub base: Base,
     /// The float with a new note, over the screen.
     pub float: Option<Rect>,
+    /// The overlays over the panels and the float, from the bottom of the stack up (LAYOUT-5).
+    pub layers: Vec<super::layers::Layer>,
 }
 
 /// What fills the screen under the overlays.
@@ -35,7 +37,6 @@ pub struct Rows {
 /// What fills the main area.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Body {
-    Find,
     /// The note, and the list of the themes at its right.
     Theme { read: Rect, themes: Rect },
     /// The panes side by side, left to right.
@@ -50,16 +51,20 @@ pub fn layout(app: &App) -> ScreenLayout {
         (false, Some(n)) => Base::Terminal(n),
         (false, None) => Base::Rows(rows(app, area)),
     };
-    ScreenLayout { area, base, float: app.writer.float().map(|float| float.rect) }
+    let layers = super::layers::layers(app, area, match &base {
+        Base::Rows(rows) => Some(rows),
+        Base::Hold | Base::Terminal(_) => None,
+    });
+    ScreenLayout { area, base, float: app.writer.float().map(|float| float.rect), layers }
 }
 
 /// The root rows: the top line, the panes, the rule and the one line of the status bar. No
-/// pane, mode or message changes the height of the status bar (PANES-49).
+/// pane, mode or message changes the height of the status bar (PANES-49). An overlay does not
+/// change it (LAYOUT-6).
 fn rows(app: &App, area: Rect) -> Rows {
     let heights = [Constraint::Length(1), Constraint::Length(1), Constraint::Min(1), Constraint::Length(1), Constraint::Length(1)];
     let [top, _, main, rule, status] = Layout::vertical(heights).areas(area);
     let body = match app.mode {
-        _ if app.overlays.has(crate::app::overlays::Overlay::Find) => Body::Find,
         Mode::Theme => {
             let w = 40.min(main.width / 2);
             let [read, themes] = Layout::horizontal([Constraint::Min(1), Constraint::Length(w)]).areas(main);
@@ -108,6 +113,11 @@ impl ScreenLayout {
         }
     }
 
+    /// The layer of `overlay`, while it is open.
+    pub fn layer(&self, overlay: crate::app::overlays::Overlay) -> Option<Rect> {
+        self.layers.iter().find(|layer| layer.overlay == overlay).map(|layer| layer.area)
+    }
+
     /// The area of the pane `pane`, while it is on the screen.
     pub fn pane(&self, pane: Focus) -> Option<Rect> {
         self.panes().iter().find(|(shown, _)| *shown == pane).map(|(_, area)| *area)
@@ -131,3 +141,7 @@ impl ScreenLayout {
         (self.area.height.saturating_sub(1), self.area.width)
     }
 }
+
+#[cfg(test)]
+#[path = "screen_tests.rs"]
+mod tests;

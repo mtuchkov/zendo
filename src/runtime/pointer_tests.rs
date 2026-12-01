@@ -25,14 +25,14 @@ fn a_click_becomes_the_message_of_the_element() {
     mouse.show(vec![
         (Rect::new(0, 0, 80, 24), Target::Pane(Focus::Note)),
         (Rect::new(60, 0, 9, 1), Target::Music),
-        (Rect::new(64, 0, 16, 10), Target::Overlay),
+        (Rect::new(64, 0, 16, 10), Target::Layer(crate::app::overlays::Overlay::Tips)),
     ]);
     let down = MouseEventKind::Down(MouseButton::Left);
     let free = pointed(&mut mouse, down, 61, 0);
     assert_eq!(free.under.first().map(|under| &under.target), Some(&Target::Music));
-    assert!(free.on(&Target::Pane(Focus::Note)) && !free.on(&Target::Overlay));
+    assert!(free.on(&Target::Pane(Focus::Note)) && !free.on(&Target::Layer(crate::app::overlays::Overlay::Tips)));
     let covered = pointed(&mut mouse, down, 66, 0);
-    assert_eq!(covered.under.first().map(|under| &under.target), Some(&Target::Overlay));
+    assert_eq!(covered.under.first().map(|under| &under.target), Some(&Target::Layer(crate::app::overlays::Overlay::Tips)));
     // The runtime lists each element that the frame names; the view names no element under a
     // modal layer (`Frame::cover`, MOUSE-4), so this one is not a modal layer.
     assert!(covered.on(&Target::Music), "the button is under the overlay");

@@ -53,8 +53,11 @@ pub struct Frame {
     pub(super) font_items: Vec<Rect>,
     /// The two answers of the question before the undo of an external change (UNDO-12).
     pub(super) external_answers: Option<(Rect, Rect)>,
-    /// The help or the find panel over the screen, for a click off it (PANES-47).
-    pub(super) overlay: Option<Rect>,
+    /// The whole screen: the background of a modal layer (MOUSE-5).
+    pub(super) screen: Rect,
+    /// The layers that the view drew, from the bottom up, with their areas (LAYOUT-5); a click
+    /// off the top one is a click off its overlay (PANES-47).
+    pub(super) layers: Vec<(crate::app::overlays::Overlay, Rect)>,
     /// The float with a new note.
     pub(super) float: Option<Rect>,
     /// The option and `[OK]` of the tip menu (TIPS-3, TIPS-5).
@@ -102,11 +105,13 @@ impl Frame {
         self.view_buttons.clear();
         (self.font_button, self.external_answers, self.music_answers, self.float) = (None, None, None, None);
         self.font_items.clear();
+        self.layers.clear();
     }
 
     /// Before a draw: no button is on the screen yet.
     pub(super) fn clear_buttons(&mut self) {
-        (self.sound_button, self.music_button, self.overlay, self.spec_button, self.upgrade_button) = (None, None, None, None, None);
+        (self.sound_button, self.music_button, self.spec_button, self.upgrade_button) = (None, None, None, None);
+        self.layers.clear();
         self.key_targets.clear();
         self.float_buttons.clear();
         self.tip_buttons = None;

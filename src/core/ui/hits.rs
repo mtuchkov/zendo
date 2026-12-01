@@ -19,7 +19,8 @@ impl Frame {
         // The edge between two panes, and the column on each side of it (PANES-10).
         let edge = |pair: &[(crate::app::Focus, Rect)]| (Rect { x: pair[1].1.x.saturating_sub(1), width: 3, ..pair[1].1 }, Target::Edge(pair[1].0));
         out.extend(self.pane_rects.windows(2).map(edge));
-        out.extend(self.overlay.map(|area| (area, Target::Overlay)));
+        // Each layer: its background on the whole screen, then its area (MOUSE-5, LAYOUT-5).
+        out.extend(self.layers.iter().flat_map(|(overlay, area)| [(self.screen, Target::Backdrop(*overlay)), (*area, Target::Layer(*overlay))]));
         out.extend(self.float.map(|area| (area, Target::Float)));
         out.extend(self.key_targets.iter().map(|(area, key)| (*area, Target::Key(*key))));
         out.extend(self.float_buttons.iter().map(|(area, button)| (*area, Target::KeyFloat(*button))));

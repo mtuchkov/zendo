@@ -51,8 +51,11 @@ pub enum Target {
     /// A key of the status bar or of the help (REKEY-1).
     Key(KeyTarget),
     KeyFloat(FloatButton),
-    /// The help or the find panel over the screen (PANES-47).
-    Overlay,
+    /// The area of the layer of an overlay (LAYOUT-5).
+    Layer(super::overlays::Overlay),
+    /// The background of a modal overlay on the whole screen: a click on it, off the layer, is a
+    /// click off the overlay (MOUSE-5, PANES-47).
+    Backdrop(super::overlays::Overlay),
     /// The float with a new note.
     Float,
 }

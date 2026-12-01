@@ -23,17 +23,20 @@ fn a_frame_names_its_elements_for_the_mouse() {
     assert!(!hits.iter().any(|(_, shown)| *shown == Target::Edge(Focus::Tree)), "the first pane has no edge at its left side");
 }
 
-// MOUSE-4, MOUSE-5: a modal layer covers what the frame drew before it: only the layer and what
-// it draws after it are elements for the mouse.
+// MOUSE-4, MOUSE-5: a modal layer covers what the frame drew before it: only its background on
+// the whole screen, the layer and what it draws after it are elements for the mouse.
 #[test]
 fn a_modal_layer_covers_the_elements_under_it() {
-    let mut fr = Frame { pane_rects: vec![(Focus::Tree, Rect::new(0, 2, 30, 20))], ..Frame::default() };
+    use crate::app::overlays::Overlay;
+    let mut fr = Frame { pane_rects: vec![(Focus::Tree, Rect::new(0, 2, 30, 20))], screen: Rect::new(0, 0, 80, 24), ..Frame::default() };
     fr.tree_rows.push((Rect::new(0, 3, 30, 1), 1));
     fr.session_buttons.push((Rect::new(78, 2, 2, 1), 0));
     fr.cover();
-    fr.overlay = Some(Rect::new(0, 0, 80, 23));
+    fr.layers.push((Overlay::Help, Rect::new(10, 2, 60, 20)));
     let key = crate::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "help", key: crate::keys::Key::parse("f1").unwrap() };
-    fr.key_targets.push((Rect::new(4, 5, 6, 1), key));
-    let hits: Vec<Target> = fr.hits().into_iter().map(|(_, target)| target).collect();
-    assert!(matches!(&hits[..], [Target::Overlay, Target::Key(_)]), "{hits:?}");
+    fr.key_targets.push((Rect::new(14, 5, 6, 1), key));
+    let hits = fr.hits();
+    let targets: Vec<&Target> = hits.iter().map(|(_, target)| target).collect();
+    assert!(matches!(&targets[..], [Target::Backdrop(Overlay::Help), Target::Layer(Overlay::Help), Target::Key(_)]), "{targets:?}");
+    assert_eq!(hits[0].0, fr.screen, "the background of the layer is the whole screen");
 }

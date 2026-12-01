@@ -6,10 +6,15 @@ use crate::app::{FindItem, FindMode};
 /// A panel narrower than this shows the preview under the list (FIND-13).
 const SIDE_BY_SIDE: u16 = 100;
 
-/// Returns the area of the panel.
-pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) -> Rect {
-    let w = area.width.saturating_sub(4).min(160);
-    let col = Rect { x: area.x + (area.width - w) / 2, y: area.y, width: w, height: area.height };
+/// The area of the panel in the main area: at most 160 chars wide, at the center.
+pub(super) fn find_rect(main: Rect) -> Rect {
+    let w = main.width.saturating_sub(4).min(160);
+    Rect { x: main.x + (main.width - w) / 2, width: w, ..main }
+}
+
+/// The panel in the area `col` of its layer.
+pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) {
+    let w = col.width;
     draw_modes(f, app, t, Rect { height: 1, ..col });
     let boxr = Rect { y: col.y + 1, height: 3, ..col };
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), boxr);
@@ -35,7 +40,6 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     };
     draw_list(f, app, t, list, fr.now);
     draw_preview(f, app, t, preview);
-    col
 }
 
 /// `[.*]` at the right end of a query line: the accent color while on, the error color for an

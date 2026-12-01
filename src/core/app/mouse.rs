@@ -19,22 +19,30 @@ impl App {
             self.tab_run.end();
         }
         // The top overlay takes the mouse: only its buttons count, also where they lie outside the
-        // float (OVERLAY-2; TIPS-3, REKEY-12, REKEY-25, REKEY-29, LOFI-12, UNDO-12).
-        if let Some(top) = self.overlays.top().filter(|top| !matches!(top, Overlay::Help | Overlay::Find)) {
-            if p.kind == MouseEventKind::Down(MouseButton::Left) {
-                self.pointer.clear();
-                match top {
-                    Overlay::Tips => self.click_tips(&p),
-                    Overlay::KeyFloat => self.click_key_float(&p),
-                    Overlay::MusicQuestion => self.click_music_question(&p),
-                    Overlay::ExternalQuestion => self.click_external_question(&p),
-                    Overlay::Help | Overlay::Find => {}
+        // float (OVERLAY-2; TIPS-3, REKEY-12, REKEY-25, REKEY-29, LOFI-12, UNDO-12). A click on
+        // its background, off its layer, is a click off it (MOUSE-5, PANES-47).
+        let down = p.kind == MouseEventKind::Down(MouseButton::Left);
+        if let Some(top) = self.overlays.top() {
+            let off = down && p.on(&Target::Backdrop(top)) && !p.on(&Target::Layer(top));
+            match top {
+                Overlay::Help if off => return self.overlays.close(Overlay::Help),
+                Overlay::Find if off => return self.close_find(),
+                Overlay::Help | Overlay::Find => {}
+                _ if !down => return,
+                question => {
+                    self.pointer.clear();
+                    return match question {
+                        Overlay::Tips => self.click_tips(&p),
+                        Overlay::KeyFloat => self.click_key_float(&p),
+                        Overlay::MusicQuestion => self.click_music_question(&p),
+                        _ => self.click_external_question(&p),
+                    };
                 }
             }
-            return;
         }
-        if p.kind == MouseEventKind::Down(MouseButton::Left) && self.click_off_panel(&p) {
-            return;
+        if down && self.writer.float().is_some() && !p.on(&Target::Float) {
+            // A click off the float closes it, as `esc` does (PANES-47).
+            return self.close_float();
         }
         // The float takes the mouse: only what happens over it counts.
         if self.writer.float().is_some() {
@@ -149,8 +157,6 @@ impl App {
         true
     }
 
-    /// A click off a panel that stands over the screen closes it, as `esc` does: the help, the
-    /// find panel, or the float under them (PANES-47). True when the click closed a panel.
     /// A button of the chat panel: a session, a new terminal, the background line (BG-3, BG-8, BG-11), or
     /// the play button of a shell block. True when the click hit one.
     fn click_panel_button(&mut self, p: &Pointed) -> bool {
@@ -168,18 +174,6 @@ impl App {
             self.put_into_terminal(&cmd, false);
         } else {
             return false;
-        }
-        true
-    }
-
-    fn click_off_panel(&mut self, p: &Pointed) -> bool {
-        let (top, over) = (self.overlays.top(), p.on(&Target::Overlay));
-        match top {
-            Some(Overlay::Help) if !over => self.overlays.close(Overlay::Help),
-            Some(Overlay::Find) if !over => self.close_find(),
-            Some(Overlay::Help | Overlay::Find) => return false,
-            _ if self.writer.float().is_some() && !p.on(&Target::Float) => self.close_float(),
-            _ => return false,
         }
         true
     }

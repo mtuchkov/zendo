@@ -749,3 +749,16 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   each side, ultrawide all, the file tree and the chat next to the note; the widths of the user
   can only lower the number; the chat and a terminal share one side panel. `panes.md` revision 7
   retires PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21. The plan gets slice S14, after S9.
+- 2026-11-30 S4c done: `ScreenLayout.layers` (`ui::Layer { overlay, area }`, `src/core/ui/layers.rs`)
+  gives the area of each open overlay in the order of the stack (LAYOUT-5); the draws of the
+  help, the find panel, the tips, the key float and the two questions take their area from it.
+  `Body::Find` is gone: the panes keep their areas under the find panel and are not drawn there
+  (LAYOUT-6). The frame names for each drawn layer `Target::Backdrop(o)` on the whole screen and
+  `Target::Layer(o)` on its area (MOUSE-5); `Target::Overlay` and `App::click_off_panel` are gone,
+  and `mouse_in` closes the help or the find panel for a click on the backdrop off the layer
+  (PANES-47). `draw_overlays` draws each layer in its pass: the help over the float with the float.
+  Seen by the user: the help over the find panel shows now (before, the find panel hid it), and
+  the key float keeps the row of its message from the start (one empty row until the hint
+  comes), because the layout has no clock. Tests `the_layout_gives_a_layer_for_each_overlay_in_
+  the_order_of_the_stack`, `an_overlay_does_not_change_the_geometry_under_it` (`screen_tests.rs`),
+  `a_modal_layer_covers_the_elements_under_it` (backdrop). `app_methods` 510.

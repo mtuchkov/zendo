@@ -62,9 +62,35 @@ fn font_tip(app: &App, fr: &mut Cache, t: &Theme, inner: Rect, lines: &mut Vec<L
     }
 }
 
+/// The area of the help in `area`: as high as its longest column, one column wide for each 72
+/// chars, at the center.
+pub(super) fn help_rect(app: &App, t: &Theme, area: Rect) -> Rect {
+    let (cols, footer) = help_parts(app, t, area.height);
+    let h = (cols.iter().map(Vec::len).max().unwrap_or(0) + footer.len() + 1) as u16;
+    super::layers::centered(area, 72 * cols.len() as u16, h)
+}
+
 /// All keys of the pane where the help key was pressed, and the global keys, from the keymap, in
-/// groups (PANES-30); under them the keymap file and the version (PANES-31). Returns its area.
-pub(crate) fn draw_help(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) -> Rect {
+/// groups (PANES-30); under them the keymap file and the version (PANES-31). `r` is the area of
+/// its layer.
+pub(crate) fn draw_help(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
+    let (cols, footer) = help_parts(app, t, r.height);
+    f.render_widget(Clear, r);
+    f.render_widget(Block::new().style(Style::new().bg(t.panel).fg(t.fg)), r);
+    let fh = (footer.len() as u16).min(r.height);
+    let keys = Rect { y: r.y + 1, height: r.height.saturating_sub(fh + 1), ..r };
+    let bottom = Rect { y: r.y + r.height - fh, height: fh, ..r };
+    let n = cols.len() as u32;
+    let areas = Layout::horizontal((0..n).map(|_| Constraint::Ratio(1, n))).split(keys);
+    for (col, a) in cols.into_iter().zip(areas.iter()) {
+        let lines: Vec<Line> = col.into_iter().enumerate().map(|(i, row)| row.line(app, t, a.x, a.y + i as u16, &mut fr.key_targets)).collect();
+        f.render_widget(Paragraph::new(lines), *a);
+    }
+    f.render_widget(Paragraph::new(footer), bottom);
+}
+
+/// The rows of the help in columns for an area of `height` rows, and its footer.
+fn help_parts(app: &App, t: &Theme, height: u16) -> (Vec<Vec<Row>>, Vec<Line<'static>>) {
     use crate::keys::Pane;
     let mut groups = help_section(t, app.key_help.pane());
     // Where the user writes, the keys while text is selected (PANES-39).
@@ -92,23 +118,8 @@ pub(crate) fn draw_help(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
         None => "  keymap: none · start one: zendo keymap > ~/.zendo/keymap.toml".to_string(),
     };
     let footer = vec![Line::raw(""), Line::styled(keymap, dim), Line::styled(format!("  {} · any key closes this", version), dim)];
-    let cols = columns(groups, area.height.saturating_sub(footer.len() as u16 + 1) as usize);
-    let h = (cols.iter().map(Vec::len).max().unwrap_or(0) + footer.len() + 1) as u16;
-    let (w, h) = ((72 * cols.len() as u16).min(area.width), h.min(area.height));
-    let r = Rect { x: area.x + (area.width - w) / 2, y: area.y + (area.height - h) / 2, width: w, height: h };
-    f.render_widget(Clear, r);
-    f.render_widget(Block::new().style(Style::new().bg(t.panel).fg(t.fg)), r);
-    let fh = (footer.len() as u16).min(r.height);
-    let keys = Rect { y: r.y + 1, height: r.height.saturating_sub(fh + 1), ..r };
-    let bottom = Rect { y: r.y + r.height - fh, height: fh, ..r };
-    let n = cols.len() as u32;
-    let areas = Layout::horizontal((0..n).map(|_| Constraint::Ratio(1, n))).split(keys);
-    for (col, a) in cols.into_iter().zip(areas.iter()) {
-        let lines: Vec<Line> = col.into_iter().enumerate().map(|(i, row)| row.line(app, t, a.x, a.y + i as u16, &mut fr.key_targets)).collect();
-        f.render_widget(Paragraph::new(lines), *a);
-    }
-    f.render_widget(Paragraph::new(footer), bottom);
-    r
+    let cols = columns(groups, height.saturating_sub(footer.len() as u16 + 1) as usize);
+    (cols, footer)
 }
 
 /// A row of the help: a heading, or the keys and the help of an action.
@@ -180,50 +191,65 @@ pub(crate) fn draw_confirm(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     f.render_widget(Paragraph::new(lines).block(block), r);
 }
 
-/// The overlays from the bottom of the stack to the top, so the one opened last is on top
-/// (OVERLAY-2, LAYOUT-5). The question about the text of the float has the colors of the float.
-pub(crate) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+/// The layers of the stack from the bottom up, so the one opened last is on top (OVERLAY-2,
+/// LAYOUT-5), each in its area of the layout. The find panel and the help under the float are
+/// drawn with the screen behind the float; the help over the float, with the float. The help and
+/// the find panel cover what is under them for the mouse (MOUSE-4).
+pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &ScreenLayout, pass: super::Pass) {
     use crate::app::overlays::Overlay;
-    for overlay in app.overlays.bottom_up() {
+    let theme = *app.theme();
+    let on_float = |yes: bool| if yes { theme.on_float() } else { theme };
+    for &super::Layer { overlay, area: r } in &lay.layers {
+        let over_float = app.key_help.over_float();
         match overlay {
-            Overlay::MusicQuestion => draw_music_question(f, app, fr, t, area),
-            Overlay::Tips => super::tips::draw_tips(f, app, fr, t, area),
-            Overlay::KeyFloat => super::rekey::draw_key_float(f, app, fr, t, area),
-            Overlay::ExternalQuestion => {
-                let t = if app.writer.float().is_some() { t.on_float() } else { *t };
-                draw_external_question(f, app, fr, &t, area);
+            Overlay::Find if pass == super::Pass::Screen => {
+                fr.cover();
+                draw_find(f, app, fr, &theme, r);
             }
-            // The help is drawn over the panes or over the float, under the top line, and the find
-            // panel in the main area (`Body::Find`).
-            Overlay::Help | Overlay::Find => {}
+            Overlay::Help if over_float == (pass == super::Pass::Float) => {
+                fr.cover();
+                // The help over the float is in the float too, for the mouse.
+                fr.float = lay.float.filter(|_| over_float);
+                draw_help(f, app, fr, &on_float(over_float), r);
+            }
+            Overlay::Find | Overlay::Help => continue,
+            Overlay::MusicQuestion => fr.music_answers = question(f, &theme, r, " lofi music ", MUSIC_QUESTION, ("[ keep on · y ]", "[ turn off · n ]")),
+            Overlay::Tips => super::tips::draw_tips(f, app, fr, &theme, r),
+            Overlay::KeyFloat => super::rekey::draw_key_float(f, app, fr, &theme, r),
+            // The question about the text of the float has the colors of the float.
+            Overlay::ExternalQuestion => {
+                let t = on_float(app.writer.float().is_some());
+                fr.external_answers = question(f, &t, r, " external change ", crate::app::EXTERNAL_QUESTION, ("[ undo it · y ]", "[ keep it · n ]"));
+            }
         }
+        fr.layers.push((overlay, r));
     }
-}
-
-/// The question before the undo of a change of another writer (UNDO-12). Its answers take a click.
-pub(crate) fn draw_external_question(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    let text = crate::app::EXTERNAL_QUESTION;
-    let ask = app.writer.asks_external();
-    fr.external_answers = ask.then(|| question(f, t, area, " external change ", text, ("[ undo it · y ]", "[ keep it · n ]"))).flatten();
 }
 
 /// The question of the first start, over the screen while the music plays: keep the lofi music on
 /// at each start, or turn it off (LOFI-12). Its two answers take a click.
-pub(crate) fn draw_music_question(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    let text = "zendo plays calm lofi music that it makes itself. Keep it on at each start? The [music] button and alt-m stop and start it any time.";
-    fr.music_answers = app.music.asking.then(|| question(f, t, area, " lofi music ", text, ("[ keep on · y ]", "[ turn off · n ]"))).flatten();
-}
+pub(super) const MUSIC_QUESTION: &str = "zendo plays calm lofi music that it makes itself. Keep it on at each start? The [music] button and alt-m stop and start it any time.";
 
-/// A float in the middle of the screen with a question and two answers; the rects of the answers,
-/// when the whole float fits.
-fn question(f: &mut Frame, t: &Theme, area: Rect, title: &str, text: &str, (yes, no): (&str, &str)) -> Option<(Rect, Rect)> {
-    let w = 58.min(area.width);
-    let mut lines = markdown::wrap(vec![Span::styled(text.to_string(), Style::new().fg(t.fg))], w.saturating_sub(4) as usize, "  ", "  ");
+/// The lines of a question with two answers, `width` wide.
+fn question_lines(t: &Theme, width: u16, text: &str, (yes, no): (&str, &str)) -> Vec<Line<'static>> {
+    let mut lines = markdown::wrap(vec![Span::styled(text.to_string(), Style::new().fg(t.fg))], width.saturating_sub(4) as usize, "  ", "  ");
     lines.push(Line::raw(""));
     lines.push(Line::from(vec![Span::raw("  "), Span::styled(yes.to_string(), Style::new().fg(t.ext.doc)), Span::raw("   "), Span::styled(no.to_string(), Style::new().fg(t.dim))]));
-    let rows = lines.len() as u16;
-    let h = (rows + 2).min(area.height);
-    let r = Rect { x: area.x + (area.width - w) / 2, y: area.y + (area.height - h) / 2, width: w, height: h };
+    lines
+}
+
+/// The area of a question in the middle of `area`: 58 chars wide, as high as its text.
+pub(super) fn question_rect(t: &Theme, area: Rect, text: &str) -> Rect {
+    let w = 58.min(area.width);
+    let rows = question_lines(t, w, text, ("", "")).len() as u16;
+    super::layers::centered(area, w, rows + 2)
+}
+
+/// A question with two answers in the area `r` of its layer; the rects of the answers, when the
+/// whole float fits.
+fn question(f: &mut Frame, t: &Theme, r: Rect, title: &str, text: &str, (yes, no): (&str, &str)) -> Option<(Rect, Rect)> {
+    let lines = question_lines(t, r.width, text, (yes, no));
+    let (w, h, rows) = (r.width, r.height, lines.len() as u16);
     f.render_widget(Clear, r);
     let block = Block::bordered().title(title.to_string()).border_style(Style::new().fg(t.ext.doc)).style(Style::new().bg(t.panel));
     f.render_widget(Paragraph::new(lines).block(block), r);

@@ -1,0 +1,49 @@
+//! The layers of the layout: one for each overlay, in the order of the stack, over panels that do
+//! not move (LAYOUT-5, LAYOUT-6).
+use super::*;
+use crate::app::overlays::Overlay;
+use crate::app::{At, Msg};
+
+/// A model of 160 × 40 with the file tree open.
+fn app() -> App {
+    let mut app = App::default();
+    app.state.tree = true;
+    app.update(Msg::Resize { width: 160, height: 40 }, At::default());
+    app
+}
+
+fn overlays(lay: &ScreenLayout) -> Vec<Overlay> {
+    lay.layers.iter().map(|layer| layer.overlay).collect()
+}
+
+// LAYOUT-5: the layout gives a layer for each open overlay, in the order of the stack, and each
+// layer lies inside the screen.
+#[test]
+fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
+    let mut app = app();
+    assert!(layout(&app).layers.is_empty(), "no overlay, no layer");
+    app.tips.open = true;
+    app.update(Msg::Tick, At::default());
+    app.open_help(crate::keys::Pane::Read);
+    let lay = layout(&app);
+    assert_eq!(overlays(&lay), [Overlay::Tips, Overlay::Help]);
+    for layer in &lay.layers {
+        assert!(layer.area.width > 0 && layer.area.height > 0, "{layer:?} has an area");
+        assert_eq!(lay.area.union(layer.area), lay.area, "{layer:?} is inside the screen");
+    }
+}
+
+// LAYOUT-6: an overlay changes no geometry under it: the panes keep their areas while the find
+// panel and the help are open.
+#[test]
+fn an_overlay_does_not_change_the_geometry_under_it() {
+    let mut app = app();
+    let panes = layout(&app).panes().to_vec();
+    assert!(panes.len() >= 2, "the tree and the note: {panes:?}");
+    app.open_find();
+    let lay = layout(&app);
+    assert_eq!(overlays(&lay), [Overlay::Find]);
+    assert_eq!(lay.panes(), &panes[..], "the find panel does not move the panes");
+    app.open_help(crate::keys::Pane::Global);
+    assert_eq!(layout(&app).panes(), &panes[..], "nor does the help over it");
+}

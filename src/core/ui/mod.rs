@@ -15,6 +15,7 @@ mod find;
 mod float;
 pub mod frame;
 mod hits;
+mod layers;
 mod layout;
 mod memo;
 mod overlays;
@@ -43,6 +44,7 @@ use find::*;
 pub use float::float_rect;
 use float::*;
 use frame::Frame as Cache;
+pub use layers::Layer;
 pub use layout::*;
 use overlays::*;
 pub use paint::*;
@@ -89,9 +91,15 @@ pub fn draw(f: &mut Frame, app: &App, now: crate::app::At) -> Cache {
 pub fn draw_over(f: &mut Frame, app: &App, behind: Cache) -> Cache {
     let mut fr = behind;
     draw_float(f, app, &mut fr);
-    let (t, area) = (*app.theme(), f.area());
-    overlays::draw_overlays(f, app, &mut fr, &t, area);
+    overlays::draw_overlays(f, app, &mut fr, &layout(app), Pass::Float);
     fr
+}
+
+/// The two passes of a draw while a float is open: the screen behind it, then the float.
+#[derive(Clone, Copy, PartialEq)]
+enum Pass {
+    Screen,
+    Float,
 }
 
 fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
@@ -99,6 +107,7 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
     // The geometry is the one that `update` corrected the model with (LAYOUT-2).
     let lay = layout(app);
     let area = lay.area;
+    fr.screen = area;
     fr.clear_buttons();
     let rows = match &lay.base {
         Base::Hold => {
@@ -120,10 +129,9 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
     fr.view_height = main.height as usize;
 
     match &rows.body {
-        Body::Find => {
-            let area = draw_find(f, app, fr, &t, main);
-            fr.overlay = Some(area);
-        }
+        // The find panel covers the main area: the panes keep their places under it, and are not
+        // drawn (LAYOUT-6).
+        _ if lay.layer(crate::app::overlays::Overlay::Find).is_some() => {}
         Body::Theme { read, themes } => {
             draw_read(f, app, fr, &t, *read);
             draw_themes(f, app, fr, &t, *themes);
@@ -131,18 +139,13 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
         Body::Panes(panes) => {
             draw_panes(f, app, fr, &t, panes);
             draw_chip_view(f, app, fr, &t);
-            if app.overlays.has(crate::app::overlays::Overlay::Help) && !app.key_help.over_float() {
-                // Over the panes and the top line, not over the status bar.
-                fr.cover();
-                fr.overlay = Some(draw_help(f, app, fr, &t, Rect { height: rule.y - area.y, ..area }));
-            }
         }
     }
     // After the panes: the top line shows the blinking sessions whose buttons are not on the screen.
     draw_top(f, app, fr, &t, rows.top);
     draw_bottom(f, app, fr, &t, rows.status);
     draw_confirm(f, app, &t, area);
-    overlays::draw_overlays(f, app, fr, &t, area);
+    overlays::draw_overlays(f, app, fr, &lay, Pass::Screen);
 
     draw_selection(f, app, fr, &t);
 }
