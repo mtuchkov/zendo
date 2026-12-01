@@ -111,6 +111,55 @@ fn the_model_holds_no_handle() {
     none("holds a handle", &HANDLES);
 }
 
+/// The fields that hold commands and the functions that take them out, in one file: a command
+/// that waits in the model for the end of the step.
+#[derive(Default)]
+struct Waiting(Vec<String>);
+
+impl<'ast> Visit<'ast> for Waiting {
+    // `Commands` is the context of one step, which `update` makes and returns: not the model.
+    fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
+        if item.ident != "Commands" {
+            syn::visit::visit_item_struct(self, item);
+        }
+    }
+
+    fn visit_field(&mut self, field: &'ast syn::Field) {
+        let commands = |segment: &syn::PathSegment| ["Cmd", "TermCmd", "FindCmd"].contains(&segment.ident.to_string().as_str());
+        let held = |arg: &syn::GenericArgument| matches!(arg, syn::GenericArgument::Type(syn::Type::Path(inner)) if inner.path.segments.last().is_some_and(commands));
+        if let syn::Type::Path(path) = &field.ty
+            && let Some(last) = path.path.segments.last()
+            && let syn::PathArguments::AngleBracketed(args) = &last.arguments
+            && last.ident == "Vec"
+            && args.args.iter().any(held)
+        {
+            self.0.push(format!("field {}", field.ident.as_ref().map_or("_".into(), ToString::to_string)));
+        }
+        syn::visit::visit_field(self, field);
+    }
+
+    fn visit_signature(&mut self, sig: &'ast syn::Signature) {
+        if ["take_out", "take_asks"].contains(&sig.ident.to_string().as_str()) {
+            self.0.push(format!("fn {}", sig.ident));
+        }
+    }
+}
+
+// MODEL-2, COMMAND-6: the commands of a step live in the context of `update`, not in the model:
+// no field holds a list of commands, and no function takes them out of the model.
+#[test]
+fn the_model_holds_no_command() {
+    let found: Vec<String> = code(&["src/core", "src/music"])
+        .iter()
+        .flat_map(|(path, text)| {
+            let mut waiting = Waiting::default();
+            waiting.visit_file(&syn::parse_file(text).expect("a source file of the core parses"));
+            waiting.0.into_iter().map(move |what| format!("{}: {what}", path.display()))
+        })
+        .collect();
+    assert!(found.is_empty(), "the model keeps commands:\n{}", found.join("\n"));
+}
+
 #[test]
 fn the_core_does_not_name_the_runtime() {
     // CORE-8, MSG-3: the clock of the runtime is one way back to a read of the time.

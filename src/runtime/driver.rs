@@ -59,13 +59,12 @@ impl Driver {
         self.settle();
     }
 
-    /// The core alone: a step on it leaves its commands waiting until `settle`, as while the
-    /// executor of the program still works on them.
     /// A test opens files with `opener`, not in the program of the system.
     pub fn set_opener(&mut self, opener: fn(&std::path::Path) -> std::io::Result<()>) {
         self.context.opener = opener;
     }
 
+    /// The core alone: the commands of `update` on it go to the caller, not to the driver.
     pub fn core(&mut self) -> &mut App {
         &mut self.app
     }

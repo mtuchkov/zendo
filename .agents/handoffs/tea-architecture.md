@@ -157,16 +157,20 @@ notes before S1 name the old paths `src/app`, `src/ui`, `src/agent/work`; the mo
 - `App::init(cfg, &UserConfig, at, connect) -> (App, Vec<Cmd>)` (`src/app/new.rs`): no IO.
 - `App::update(msg, at) -> Vec<Cmd>` (`src/app/step.rs`): the one input. It sets `self.now`,
   dispatches through `on_input`, `on_disk`, `on_service`, runs `after(timer)`, runs `fit()`, and
-  returns `take_out()`.
+  returns `step::finish(app, cmds)`.
 - `App::subscriptions() -> Vec<Sub>` (`src/app/sub.rs`): `Disk(Look)`, `Procs(groups)`, `Pty(n)`,
   `Board(BoardWatch)`, `Tree(Scan)`.
 - `App::next_wake()` and `App::frame_wait()` (`src/app/wake.rs`): the time of the next timed
   change, and the wait before the next frame of an animation. The core reads no clock.
 - `App::draw(f, at) -> Vec<(Rect, Target)>` (`src/app/fit.rs`): the wrapper around the view.
 - `Msg` (`src/app/msg.rs`), `Cmd` (`src/app/cmd.rs`): data only.
-- The outbox is temporary: `App.out: Vec<Cmd>` and the outboxes of the parts (`files.asks`,
-  `link`, `cli`, `music`, `board`, the clipboard text of the pointer) are drained by
-  `App::take_out()`. Stage 5 removes it.
+- The commands of a step live in `Commands` (`src/core/app/commands.rs`), not in the model (S12
+  step 2): `update` makes it and passes `cmds: &mut Commands` to each function that asks the
+  runtime; the children give their commands as outs (`docs::Out::Cmd`, `agent::Out::LinkAsk`
+  and `TermsAsk`, `music::Out::Ask`). `step::finish` joins the parts in the order root, library,
+  link, terminals, music, then the send of the board. `step::run` is a step outside a message;
+  the driver has `step` (a function with the commands of a step, then settle) and `alone`.
+  `the_model_holds_no_command` (tests/core_source.rs) checks it.
 
 ### Geometry and the view (stage 4)
 
