@@ -47,7 +47,7 @@ impl App {
 
     pub(crate) fn after_write(&mut self, step: AfterWrite) {
         match step {
-            AfterWrite::Undo if self.docs.writer.editor().external_next() => self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(true))),
+            AfterWrite::Undo if self.docs.writer.editor().external_next() => crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(true))),
             AfterWrite::Undo => undone(self, "undo"),
             AfterWrite::Redo => undone(self, "redo"),
         }
@@ -85,13 +85,13 @@ impl App {
         let Some(path) = self.docs.writer.path().cloned() else { return };
         let Some(d) = self.docs.logs.get(&self.rel(&path)) else { return };
         let (log, text) = (d.log.clone(), d.text.clone());
-        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Resume { log, text }));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Resume { log, text }));
     }
 
     /// The document is on disk in `path`: its loglet goes to `.zendo/db.log.json` (UNDO-4).
     pub(crate) fn keep_log(&mut self, path: &Path) {
         let rel = self.rel(path);
-        self.docs_msg(crate::core::docs::Msg::KeepLog { rel, at: self.now.local });
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::KeepLog { rel, at: self.now.local });
     }
 }
 
@@ -114,11 +114,11 @@ fn undone(app: &mut App, step: &'static str) {
 }
 
 fn answer_external(app: &mut App, undo_it: Option<bool>) {
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(false)));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(false)));
     match undo_it {
         Some(true) => undone(app, "undo"),
         Some(false) => {
-            app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::KeepExternal));
+            crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::KeepExternal));
             app.write_undo();
         }
         None => {}

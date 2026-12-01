@@ -16,7 +16,7 @@ impl App {
             return;
         }
         self.ensure_agent();
-        if self.docs.writer.mode() != Mode::Write { self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read))) }
+        if self.docs.writer.mode() != Mode::Write { crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read))) }
         if self.docs.writer.float().is_none() { crate::app::modes::picker_msg(self, crate::core::picker::Msg::Close) } // the chat takes the screen (PANES-15)
         crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
         // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
@@ -167,8 +167,8 @@ impl App {
         } else if !float && self.agent.view.shown() && self.focus == Focus::Claude {
             self.paste_into_chat(s);
         } else if self.docs.writer.mode() == Mode::Write {
-            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::TypeStr(s.to_string())));
-            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
+            crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::TypeStr(s.to_string())));
+            crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
         }
     }
 

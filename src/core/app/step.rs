@@ -8,7 +8,7 @@ use super::*;
 /// back to the runtime (MSG-2, COMMAND-6).
 pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
     app.now = at;
-    app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Today(at.today())));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Today(at.today())));
     // A key that comes while the model waits for the clipboard plays after the paste.
     let Some(msg) = app.held.back(msg, at) else { return take_out(app) };
     // The stack follows the overlays that a step without a message opened or closed.
@@ -92,23 +92,23 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::Wrote { file, failure } => wrote(app, file, failure),
         Msg::NoteWritten { path, result } => app.note_written(path, result),
         Msg::NoteOutside { path, disk } => app.note_outside(path, disk),
-        Msg::NotePlaced { asked, at } => app.note_placed(&asked, &at),
+        Msg::NotePlaced { asked, at } => crate::app::files_apply::note_placed(app, &asked, &at),
         Msg::NotesLoaded { ticket, notes, gone } => app.notes_loaded(ticket, notes, &gone),
         Msg::WasRead { why: Why::Peek(other, ticket), text } => app.peeked(other, ticket, text),
-        Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::HeadRead { ticket, rel, text })),
+        Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::HeadRead { ticket, rel, text })),
         Msg::WasRead { why: Why::Step { place, line }, text } => crate::app::steps::step_read(app, place, line, text.is_some()),
         Msg::WorktreeDiff { wt, diff } => app.worktree_diff(wt, diff),
         Msg::FilesListed { session, files } => crate::app::at_keys::files_listed(app, session, files),
-        Msg::FoldersListed { parent, names } => app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Folders { parent, names })),
+        Msg::FoldersListed { parent, names } => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Folders { parent, names })),
         Msg::ChipOpened { session, ticket, label, opened } => app.chip_msg(session, crate::core::chip_window::Msg::Opened { ticket, label, opened }),
         Msg::RecapInput { auto, input } => crate::agent::work::recap_input(app, auto, input.map(|input| *input)),
         Msg::DiskSeen(seen) => app.disk_seen(*seen),
         Msg::StructureLoaded(now) => app.structure_loaded(*now),
-        Msg::FilesMarked(changed) => app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Marked(changed))),
+        Msg::FilesMarked(changed) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Marked(changed))),
         Msg::TreeScanned(answer) => {
             super::tree::tree(app, crate::app::TreeMsg::Scanned { answer, now: app.now.instant });
         }
-        Msg::FileDone { op, result } => app.file_done(op, result),
+        Msg::FileDone { op, result } => crate::app::files_apply::file_done(app, op, result),
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
         Msg::KeysWritten { word, result } => crate::app::rekey::keys_written(app, word, result),
         Msg::StateLoaded(saved) => crate::app::new::state_loaded(app, saved),
@@ -128,10 +128,10 @@ fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
     match msg {
         Msg::Found(out) => app.found(out),
         Msg::FindMeta(metas) => app.find_meta_read(metas),
-        Msg::FindPreview { ticket, note } => app.docs_msg(crate::core::docs::Msg::Find(crate::app::FindMsg::PreviewRead { ticket, note: note.map(|note| *note) })),
+        Msg::FindPreview { ticket, note } => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Find(crate::app::FindMsg::PreviewRead { ticket, note: note.map(|note| *note) })),
         // CMD-11: the message names no commit and no key; the top line has the button.
         Msg::UpdateFound(found) => crate::app::upgrade::version_msg(app, crate::core::version::Msg::Found(found)),
-        Msg::SyncLabel(label) => app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Sync(label))),
+        Msg::SyncLabel(label) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Sync(label))),
         Msg::MusicOutput(open) => crate::app::music::music_msg(app, crate::core::music::Msg::Output(open)),
         Msg::Procs { me, procs, exist } => crate::app::background::on_procs(app, me, &procs, &exist),
         Msg::StopRefused { pgid, label } => {

@@ -45,13 +45,13 @@ impl App {
     /// A file action from the tree. In a worktree view, while its agent answers, a popup asks first.
     pub(crate) fn tree_act(&mut self, act: TreeAct) {
         let works = self.session_works(self.state.session);
-        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Tree { act, works }));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Files(crate::app::FilesMsg::Tree { act, works }));
     }
 
     /// The popup is open: `y` goes on with the action; any other key drops it.
     pub(crate) fn key_confirm(&mut self, k: KeyEvent) {
         let yes = self.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Yes);
-        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Confirm(yes)));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Files(crate::app::FilesMsg::Confirm(yes)));
     }
 
     /// The text of the popup.

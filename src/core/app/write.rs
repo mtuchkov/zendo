@@ -15,7 +15,7 @@ pub(crate) fn key_write(app: &mut App, k: KeyEvent, act: Option<WriteAct>) {
         None => write_key(app, k),
     };
     if edited {
-        app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
+        crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
     }
 }
 

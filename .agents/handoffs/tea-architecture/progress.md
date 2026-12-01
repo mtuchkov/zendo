@@ -1430,3 +1430,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `key_pane_terminal`, `open_terminal`, `pane_terminal`, `terminal_key`); `app_methods` 205.
 - 2026-12-02 S12 step 1: the methods of `attention.rs` are free functions (`attention_msg`,
   `attention_tick`, `blink`, `chat_turn_ended`, `on_focus`, `turn_ended`); `app_methods` 199.
+- 2026-12-02 S12 step 1: the methods of `files_apply.rs` are free functions (`complete_folder`,
+  `docs_msg`, `file_done`, `key_file_prompt`, `move_file`, `note_placed`); `app_methods` 193.

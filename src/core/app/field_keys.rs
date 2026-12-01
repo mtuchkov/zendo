@@ -49,9 +49,9 @@ pub(crate) fn field_action(app: &mut App, k: &KeyEvent, field: FieldOf) -> Optio
 /// them (TEXT-3).
 pub(crate) fn paste_into_field(app: &mut App, text: &str) -> bool {
     let Some(at) = field_now(app) else { return false };
-    app.docs_msg(crate::core::docs::Msg::Field { at, msg: crate::core::docs::FieldMsg::Paste(text.to_string()) });
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Field { at, msg: crate::core::docs::FieldMsg::Paste(text.to_string()) });
     match super::overlays::active(app) {
-        super::overlays::Panel::Overlay(Overlay::Find) => app.docs_msg(crate::core::docs::Msg::Find(crate::app::FindMsg::Run)),
+        super::overlays::Panel::Overlay(Overlay::Find) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Find(crate::app::FindMsg::Run)),
         super::overlays::Panel::Overlay(_) => {}
         super::overlays::Panel::Pane(_) => drop(super::tree::tree(app, crate::app::TreeMsg::FilterChanged)),
     }
@@ -71,8 +71,8 @@ pub(crate) fn clipboard(app: &mut App, into: PasteInto, image: Option<PathBuf>, 
         (PasteInto::Chat, None, Some(text)) => app.pasted_into_chat(&text, files),
         (PasteInto::Chat, None, None) => {}
         (PasteInto::Editor, _, Some(text)) => {
-            app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::TypeStr(text.to_string())));
-            app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
+            crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::TypeStr(text.to_string())));
+            crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
         }
         (PasteInto::Field, _, Some(text)) => drop(paste_into_field(app, &text)),
         (_, _, None) => app.flash("the clipboard is empty, or zendo cannot read it here"),

@@ -112,7 +112,7 @@ fn start_step(app: &mut App, came: u8) {
         return;
     }
     let seen = app.docs.files.current().cloned();
-    app.docs_msg(crate::core::docs::Msg::Find(crate::app::FindMsg::Started(seen)));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Find(crate::app::FindMsg::Started(seen)));
     if app.state.tree {
         app.scan_tree();
         if app.docs.files.current().is_none() {

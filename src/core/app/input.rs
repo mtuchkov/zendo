@@ -4,7 +4,7 @@ use crate::keys::GlobalAct;
 
 impl App {
     pub fn switch_base(&mut self) {
-        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::SwitchBase));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Work(crate::app::WorkMsg::SwitchBase));
     }
 
     /// The draw: the focus stays on a pane that is on the screen, left to right in `panes`.
@@ -111,7 +111,7 @@ fn key_question(app: &mut App, top: Overlay, k: KeyEvent) {
     }
     match top {
         Overlay::WorktreeConfirm => app.key_confirm(k),
-        Overlay::FilePrompt => app.key_file_prompt(k),
+        Overlay::FilePrompt => crate::app::files_apply::key_file_prompt(app, k),
         _ if global == Some(GlobalAct::Quit) => {
             app.did(Pane::Global, "quit");
             app.quit = true;

@@ -6,7 +6,7 @@ impl App {
     /// Read the documents again: also after the agent may have written a note. The file of the
     /// last save is no change: the editor keeps the empty lines at the end and the cursor (NOTE-3).
     pub fn reload(&mut self) {
-        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Reload));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Files(crate::app::FilesMsg::Reload));
     }
 
     /// The documents came from the disk. In write mode the editor takes a change of its file
@@ -14,13 +14,13 @@ impl App {
     /// saved yet (UNDO-6, UNDO-13); a file whose write waits has no news here. What waited for
     /// the text of the open document goes on.
     pub(crate) fn notes_loaded(&mut self, ticket: Ticket, notes: Vec<Note>, gone: &[PathBuf]) {
-        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Loaded { ticket, notes, gone: gone.to_vec(), waiting: vec![] }));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Files(crate::app::FilesMsg::Loaded { ticket, notes, gone: gone.to_vec(), waiting: vec![] }));
     }
 
     /// Put the reader where `place` says, now or when the text of the open document comes: a
     /// file from outside the notes is read first (DOC-9).
     pub(crate) fn when_open(&mut self, place: Place) {
-        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::WhenOpen(place)));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Files(crate::app::FilesMsg::WhenOpen(place)));
         self.place_when_open();
     }
 
@@ -32,31 +32,31 @@ impl App {
         let place = files(self, crate::app::FilesMsg::TakePlace).into_iter().find_map(|e| if let Effect::Place(p) = e { Some(p) } else { None });
         match place {
             None => {}
-            Some(Place::Row(row)) => self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Jump(row))),
+            Some(Place::Row(row)) => crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Jump(row))),
             Some(Place::Line(line)) => {
                 let rows = crate::ui::source_rows(self, self.column_width() as usize);
-                self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Jump(rows.get(line).copied().unwrap_or(0))));
+                crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Jump(rows.get(line).copied().unwrap_or(0))));
             }
-            Some(Place::At { scroll, row, col }) => self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::SetPlace { scroll, row, col })),
+            Some(Place::At { scroll, row, col }) => crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::SetPlace { scroll, row, col })),
         }
     }
 
     pub fn start_write(&mut self, new: bool) {
         crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
         if new {
-            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartNew));
+            crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartNew));
         } else if let Some(n) = self.note() {
             let body = n.body.clone();
             let path = n.path.clone();
-            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: body.trim_end_matches('\n').to_string(), path }));
+            crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: body.trim_end_matches('\n').to_string(), path }));
             self.resume_log();
             crate::app::cursor_map::cursor_to_editor(self);
-            self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::KeepScreenRow));
+            crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::KeepScreenRow));
         } else {
             return self.start_write(true);
         }
-        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotSaved));
-        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Write)));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotSaved));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Write)));
         self.focus = Focus::Note;
     }
 
@@ -84,9 +84,9 @@ impl App {
         };
         // The model takes the text as saved now: the loglet of the document has it as the text
         // on disk (UNDO-16), and a write that fails comes back as a message.
-        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Flush(text.trim_end().to_string())));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Flush(text.trim_end().to_string())));
         self.keep_log(&path);
-        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: path.clone(), at: self.now.local }));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: path.clone(), at: self.now.local }));
         self.write_doc(path.clone(), body.clone());
         // A new note does not take a file that is there (NOTE-35).
         if let Some(Cmd::WriteNote { new: fresh, .. }) = self.out.last_mut() {
@@ -95,7 +95,7 @@ impl App {
         // The document of the editor is the open one; the note of a float is not, and the open
         // document of the screen behind stays.
         if self.docs.writer.float().is_none() {
-            self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Saved { path, body, at: self.now.local }));
+            crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Files(crate::app::FilesMsg::Saved { path, body, at: self.now.local }));
         }
         self.mark_edited();
     }
@@ -103,13 +103,13 @@ impl App {
     /// Ask for the write of `body` to the document `path`. The list of the documents has the
     /// text at once; the command holds what the file had before (WRITE-13).
     pub(crate) fn write_doc(&mut self, path: PathBuf, body: String) {
-        self.docs_msg(crate::core::docs::Msg::Write { path, body, at: self.now.local });
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Write { path, body, at: self.now.local });
     }
 
     /// A job of zendo gave the document `path` the text `body`: the model has it at once, and
     /// an editor that holds the document takes it as a change from outside (SPEC-7, UNDO-13).
     pub(crate) fn change_doc(&mut self, path: PathBuf, body: String) {
-        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::External { path: path.clone(), text: body.trim_end_matches('\n').to_string() }));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::External { path: path.clone(), text: body.trim_end_matches('\n').to_string() }));
         self.write_doc(path, body);
     }
 
@@ -129,7 +129,7 @@ impl App {
                 writes(self, crate::app::WritesMsg::Failed(path.clone()));
                 self.flash(format!("not saved: {error}"));
                 // WRITE-3: the text stays in the editor, marked as not saved.
-                self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
+                crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
             }
         }
     }
@@ -139,16 +139,16 @@ impl App {
     /// now. In write mode the editor takes the change as one external operation of its loglet,
     /// with the text that is not saved yet moved over it (UNDO-6, UNDO-13, WRITE-12).
     pub(crate) fn note_outside(&mut self, path: PathBuf, disk: String) {
-        self.docs_msg(crate::core::docs::Msg::Outside { path, disk, at: self.now.local });
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Outside { path, disk, at: self.now.local });
     }
 
     pub fn finish_write(&mut self) {
         self.save();
         crate::agent::work::ask_for_meta(self);
-        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
         // The read cursor on the char of the write cursor, at the same height on the screen.
         crate::app::cursor_map::cursor_to_read(self);
-        self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::KeepScreenRow));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::KeepScreenRow));
     }
 
     /// Ask for a look at the disk now: an event of the user needs the facts of this moment. The
@@ -205,7 +205,7 @@ impl App {
         }
         // The file of the delta pane in git HEAD can be different now.
         if changed.git || changed.notes {
-            self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::HeadAgain));
+            crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Work(crate::app::WorkMsg::HeadAgain));
             crate::app::events::agent_msg(self, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
         }
         if changed.worktree || changed.follow {
@@ -223,7 +223,7 @@ impl App {
         }
         if changed.absent && self.overlays.has(Overlay::Find) {
             // A recent file that is gone does not show (FIND-7).
-            self.docs_msg(crate::core::docs::Msg::Find(crate::app::FindMsg::Run));
+            crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Find(crate::app::FindMsg::Run));
         }
         if changed.structure {
             self.load_structure();
@@ -238,7 +238,7 @@ impl App {
     /// tick fills the tree again.
     pub(crate) fn structure_loaded(&mut self, now: crate::docs::disk::StructureNow) {
         let (saved, all) = (self.state.tree_view.clone(), self.state.tree_all);
-        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Structure { now: Box::new(now), saved, all }));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Files(crate::app::FilesMsg::Structure { now: Box::new(now), saved, all }));
         super::tree::tree(self, crate::app::TreeMsg::ScanAgain);
     }
 
@@ -267,14 +267,14 @@ impl App {
     pub fn open_file(&mut self, path: PathBuf) {
         if self.docs.writer.mode() == Mode::Write {
             self.save();
-            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
+            crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
         }
         let path = self.session_path(&path);
-        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Open(path)));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Files(crate::app::FilesMsg::Open(path)));
         // FILES-58: the tree shows the file, also when it was open before.
         self.follow_open_file();
-        self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToTop));
-        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Top));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToTop));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Work(crate::app::WorkMsg::Top));
         crate::app::events::agent_msg(self, crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
         // A file that opens closes the theme picker; the theme that shows stays, not saved.
         crate::app::modes::picker_msg(self, crate::core::picker::Msg::Close);

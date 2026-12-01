@@ -11,7 +11,7 @@ pub(crate) fn key_panel(app: &mut App, k: KeyEvent, act: Option<ChatAct>) {
     match act {
         Some(ChatAct::Back) if busy => stop_answer(app, key),
         Some(ChatAct::Back) if app.docs.writer.say().is_some() => {
-            app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
+            crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
             super::chat::input(app, crate::app::ComposerMsg::TakeText);
             crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::DropContext });
             app.focus = Focus::Note;

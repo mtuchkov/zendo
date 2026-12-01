@@ -248,8 +248,8 @@ fn place_reader(app: &mut App, dy: usize, dx: usize) {
     app.interact(1);
     let at = app.docs.writer.view().scroll() + dy;
     let row = app.shown().text.get(at).cloned().unwrap_or_default();
-    app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Place { row: at, col: crate::text::select::col_at(&row, dx) }));
-    app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Place { row: at, col: crate::text::select::col_at(&row, dx) }));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
 }
 
 /// The wheel scrolls the pane under the pointer.
@@ -269,15 +269,15 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
         }
         Some(Region::Panel) => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up, n })),
         Some(Region::Delta) => {
-            app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up, n }));
+            crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up, n }));
             app.interact(1);
         }
         Some(Region::Note) if app.docs.writer.mode() == Mode::Write => {
             let width = app.text_width();
-            app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Vertical { delta: if up { -ni } else { ni }, width }));
+            crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Vertical { delta: if up { -ni } else { ni }, width }));
         }
         Some(Region::Note) => {
-            app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Wheel { up, n }));
+            crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Wheel { up, n }));
             app.interact(1);
         }
         None => {}

@@ -106,12 +106,12 @@ impl App {
         let patterns = id_patterns(self);
         self.overlays.open(Overlay::Find);
         self.find_back = Some((self.focus, view));
-        self.docs_msg(crate::core::docs::Msg::Find(FindMsg::Open { seed, patterns, roots }));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Find(FindMsg::Open { seed, patterns, roots }));
     }
 
     /// `esc`: the screen as it was under the panel (FIND-12).
     pub(crate) fn close_find(&mut self) {
-        self.docs_msg(crate::core::docs::Msg::Find(FindMsg::Close));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Find(FindMsg::Close));
     }
 
     /// A key in the find panel: the keys of `[list]`, then the field; `esc` is fixed (PANES-48).
@@ -127,12 +127,12 @@ impl App {
             _ if crate::app::field_keys::field_key(self, &k, crate::core::docs::FieldAt::Find) == Some(true) => FindMsg::Run,
             _ => return,
         };
-        self.docs_msg(crate::core::docs::Msg::Find(msg));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Find(msg));
     }
 
     /// `[.*]` or `alt-r`: the regular expression on or off (FIND-44).
     pub fn toggle_find_regex(&mut self) {
-        self.docs_msg(crate::core::docs::Msg::Find(FindMsg::Regex));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Find(FindMsg::Regex));
     }
 
     /// After a key or a tick: the file in the note pane is the most recent file, unless the float,
@@ -141,7 +141,7 @@ impl App {
         let shows = !self.picker.open && self.docs.writer.float().is_none() && self.focus != Focus::Tree && self.agent.cli.view.is_none();
         let Some(path) = self.docs.files.current().cloned().filter(|_| shows) else { return };
         self.track_session_doc(&path);
-        self.docs_msg(crate::core::docs::Msg::Find(FindMsg::Seen(path)));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Find(FindMsg::Seen(path)));
     }
 
     /// The file is the most recent one, and the state keeps it (FIND-4).
@@ -196,7 +196,7 @@ fn find_enter(app: &mut App) {
             return;
         }
         app.close_find();
-        app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
+        crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
         crate::app::modes::picker_msg(app, crate::core::picker::Msg::Close);
         crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Pin(ALL_KEY.to_string())));
         app.open_panel();
@@ -206,7 +206,7 @@ fn find_enter(app: &mut App) {
     app.close_find();
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
     app.open_file(item.path);
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     app.focus = Focus::Note;
     if let Some(line) = item.snippets.first().map(|s| s.line) {
         app.when_open(Place::Line(line));

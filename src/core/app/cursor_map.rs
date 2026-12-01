@@ -56,7 +56,7 @@ pub(crate) fn cursor_to_editor(app: &mut App) {
     let src: Vec<&str> = src.iter().map(String::as_str).collect();
     let shown = app.shown();
     let (line, col) = shown_to_source(&shown.text, &shown.rows, &src, app.docs.writer.view().cursor());
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Cursor { row: line, col }));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Cursor { row: line, col }));
 }
 
 /// Write → read: the read cursor on the char of the editor cursor, in the text as it is now.
@@ -65,7 +65,7 @@ pub(crate) fn cursor_to_read(app: &mut App) {
     let shown = app.shown();
     let src: Vec<&str> = note.body.lines().collect();
     let (row, col) = source_to_shown(&shown.text, &shown.rows, &src, (app.docs.writer.editor().row, app.docs.writer.editor().col));
-    app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Place { row, col }));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Place { row, col }));
 }
 
 

@@ -25,7 +25,7 @@ pub(crate) fn open_terminal(app: &mut App, i: usize) {
         return;
     }
     if app.docs.writer.mode() != Mode::Write {
-        app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
+        crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     }
     // The chat takes the screen: the theme picker closes, its theme stays (PANES-15); behind
     // a float the screen stays as it is.

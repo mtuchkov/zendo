@@ -56,16 +56,16 @@ fn a_file_that_waits_for_its_metadata_takes_the_tick() {
 fn the_root_does_what_the_docs_group_tells() {
     use crate::app::{Cmd, Focus};
     let mut app = App::default();
-    app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Toggle));
+    crate::app::files_apply::docs_msg(&mut app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Toggle));
     assert_eq!(app.focus, Focus::Delta);
-    app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::AskHead("a.md".into())));
+    crate::app::files_apply::docs_msg(&mut app, crate::core::docs::Msg::Work(crate::app::WorkMsg::AskHead("a.md".into())));
     assert!(crate::app::step::take_out(&mut app).iter().any(|c| matches!(c, Cmd::Read { .. })), "the text in git HEAD is asked");
-    app.docs_msg(crate::core::docs::Msg::KeepLog { rel: "a.md".into(), at: chrono::Local::now() });
+    crate::app::files_apply::docs_msg(&mut app, crate::core::docs::Msg::KeepLog { rel: "a.md".into(), at: chrono::Local::now() });
     assert!(crate::app::step::take_out(&mut app).iter().any(|c| matches!(c, Cmd::Write { file: crate::app::Own::Logs, .. })), "the history is written");
     let path = std::path::PathBuf::from("/r/a.md");
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: "x".into(), path: path.clone() }));
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(crate::app::Mode::Write)));
+    crate::app::files_apply::docs_msg(&mut app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: "x".into(), path: path.clone() }));
+    crate::app::files_apply::docs_msg(&mut app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(crate::app::Mode::Write)));
     app.docs.writer.editor_mut().dirty = false;
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
+    crate::app::files_apply::docs_msg(&mut app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
     assert!(app.docs.writer.editor().dirty, "the text is not saved");
 }

@@ -121,7 +121,7 @@ impl App {
         };
         crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Context(ctx) });
         crate::app::events::agent_msg(self, crate::core::agent::Msg::Input { session: self.state.session, msg: crate::app::ComposerMsg::Default { question: "Look at the selected text: what is unclear, missing or wrong?".into(), about: "the selection" } });
-        self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
         self.open_panel();
     }
 
@@ -133,7 +133,7 @@ impl App {
         };
         let base = chips::text_label(&self.selection_text());
         let label = super::chat::label_of(super::chat::input(self, crate::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
-        self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
         let back = self.focus;
         self.open_panel();
         if self.agent.view.shown() {
@@ -146,7 +146,7 @@ impl App {
         let text = self.selection_text();
         if !text.is_empty() {
             self.pointer.copy(text);
-            self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
+            crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
         }
     }
 
@@ -188,7 +188,7 @@ impl App {
         let Some(text) = text else { return false };
         self.pointer.copy(text);
         if pane == Pane::Write && cut {
-            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
+            crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
         }
         self.did(Pane::Selected, act.name());
         true

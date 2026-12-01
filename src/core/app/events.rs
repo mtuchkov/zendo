@@ -42,7 +42,7 @@ pub(crate) fn on_agent(app: &mut App, e: Event) {
         Event::Blocked { key, title } => TMsg::Item { key, item: Item::Blocked(title), now },
         Event::TurnEnd { key, stop } => {
             if app.docs.writer.say().is_some_and(|s| s.key == key) {
-                app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
+                crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
             }
             TMsg::TurnEnd { held: crate::app::hold::holds(app, &key), key, stop, now: app.now }
         }

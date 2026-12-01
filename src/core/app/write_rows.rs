@@ -93,7 +93,7 @@ pub(crate) fn write_vertical(app: &mut App, delta: isize) {
             Edit::Place { row, col, want_x }
         }
     };
-    app.docs_msg(crate::core::docs::Msg::Editor(msg));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(msg));
 }
 
 

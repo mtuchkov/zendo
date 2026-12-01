@@ -103,10 +103,10 @@ pub(crate) fn start_say(app: &mut App) {
     let rel = app.rel(&path);
     let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref()));
     let rewrite = picked.is_some();
-    app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
     app.open_panel();
     let key = app.key();
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Default { question: (if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Clear });
     // The chip brings the place and the task; the user writes the idea after it.

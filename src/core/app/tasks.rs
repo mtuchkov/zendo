@@ -41,7 +41,7 @@ fn click_task_in_write(app: &mut App, at: usize, dx: usize) -> bool {
         return false;
     }
     let text = toggle_task(&app.docs.writer.editor().lines[line]).unwrap_or_default();
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Line { row: line, text }));
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Line { row: line, text }));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
     true
 }

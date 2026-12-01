@@ -56,7 +56,7 @@ impl App {
     /// What the find service sent: the list of files, the matches of the query (FIND-36).
     pub(crate) fn found(&mut self, out: Out) {
         let open = self.overlays.has(Overlay::Find);
-        self.docs_msg(crate::core::docs::Msg::Find(super::FindMsg::Found { out, open }));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Find(super::FindMsg::Found { out, open }));
     }
 
     /// The walk or the search of an open panel has not ended: a test waits for it.
@@ -67,7 +67,7 @@ impl App {
     /// The titles of files came: the rows that waited for them show.
     pub(crate) fn find_meta_read(&mut self, metas: Vec<(PathBuf, String, bool)>) {
         let open = self.overlays.has(Overlay::Find);
-        self.docs_msg(crate::core::docs::Msg::Find(super::FindMsg::Titles { metas, open }));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Find(super::FindMsg::Titles { metas, open }));
     }
 
     /// The lists of every mode for the query: the counts, and the rows of the active mode.
@@ -80,7 +80,7 @@ impl App {
         mine.sort_by(|a, b| (a.key, &a.path).cmp(&(b.key, &b.path)));
         let items = mine.into_iter().filter_map(|r| find_item(self, r, &wanted)).collect::<Vec<_>>();
         let wanted = wanted.into_inner().into_iter().collect();
-        self.docs_msg(crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, items, wanted }));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, items, wanted }));
     }
 }
 

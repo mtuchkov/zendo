@@ -25,7 +25,7 @@ pub(crate) fn date_key(app: &mut App, pane: crate::keys::Pane, k: &KeyEvent) -> 
         _ => false,
     };
     if took && pane == Pane::Write {
-        app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
+        crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
     }
     took
 }

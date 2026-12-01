@@ -40,12 +40,12 @@ impl App {
     /// Count scrolls and clicks on the note on screen.
     pub fn interact(&mut self, n: u32) {
         self.sync_visit();
-        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Interact(n)));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Work(crate::app::WorkMsg::Interact(n)));
     }
 
     pub fn mark_edited(&mut self) {
         self.sync_visit();
-        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Edited));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Work(crate::app::WorkMsg::Edited));
     }
 
     pub fn visit_counts(&self) -> bool {
@@ -63,12 +63,12 @@ impl App {
             return;
         }
         self.end_visit();
-        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::StartVisit(here)));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Work(crate::app::WorkMsg::StartVisit(here)));
     }
 
     /// A visit that counted moves the delta base to the text you just worked on.
     pub fn end_visit(&mut self) {
-        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::EndVisit));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Work(crate::app::WorkMsg::EndVisit));
     }
 
     /// Δ marks for the tree: files whose text differs from the last visit that counted.
@@ -104,11 +104,11 @@ impl App {
             return;
         }
         let Some(rel) = self.docs.files.current().map(|p| self.rel(p)) else { return };
-        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::AskHead(rel)));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Work(crate::app::WorkMsg::AskHead(rel)));
     }
 
     pub fn toggle_delta(&mut self) {
-        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Toggle));
+        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Work(crate::app::WorkMsg::Toggle));
     }
 
     /// Open the chat with the delta attached to the next question.

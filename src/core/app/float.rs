@@ -33,7 +33,7 @@ pub fn open_float(app: &mut App) {
     if app.docs.writer.mode() == Mode::Write {
         app.save();
     }
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::OpenFloat(app.now.local)));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::OpenFloat(app.now.local)));
 }
 
 /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
@@ -47,7 +47,7 @@ pub fn close_float(app: &mut App) {
     if app.docs.writer.float().is_none() {
         return;
     }
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
     // A place to open that came while the float had the view (FLOAT-3).
     app.place_when_open();
     // The new note is a recent file (FIND-6).

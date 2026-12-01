@@ -5,14 +5,14 @@ use crate::keys::ReadAct;
 /// Move the read cursor by rows; the view follows it, the column stays where it can.
 pub fn move_cursor(app: &mut App, by: isize) {
     let rows = app.shown();
-    app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::MoveRows { rows, by }));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::MoveRows { rows, by }));
     app.interact(1);
 }
 
 /// Move the read cursor by chars, across rows.
 pub(crate) fn move_col(app: &mut App, by: isize) {
     let rows = app.shown();
-    app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::MoveCol { rows, right: by > 0 }));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::MoveCol { rows, right: by > 0 }));
     app.interact(1);
 }
 
@@ -20,12 +20,12 @@ pub(crate) fn key_read(app: &mut App, act: Option<ReadAct>) {
     let page = app.view_height().saturating_sub(3).max(1) as isize;
     let Some(act) = act else { return };
     if act.name().starts_with("select_") {
-        app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Select));
+        crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Select));
     }
     let before = app.docs.writer.view().cursor();
     read_action(app, act, page);
     let rows = app.shown();
-    app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::SoftStop { rows, act: act.name(), before, now: app.now.instant }));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::SoftStop { rows, act: act.name(), before, now: app.now.instant }));
 }
 
 pub(crate) fn step_note(app: &mut App, d: isize) {
@@ -34,8 +34,8 @@ pub(crate) fn step_note(app: &mut App, d: isize) {
     }
     let i = app.note_index().unwrap_or(0) as isize + d;
     let i = i.clamp(0, app.docs.files.notes().len() as isize - 1) as usize;
-    app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::ShowNote(i)));
-    app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToStart));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::ShowNote(i)));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToStart));
     crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
 }
 
@@ -49,10 +49,10 @@ pub(crate) fn move_word(app: &mut App, right: bool) {
 
 fn read_action(app: &mut App, act: ReadAct, page: isize) {
     match act {
-        ReadAct::Back if app.docs.writer.say().is_some() => app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay)),
-        ReadAct::Back if app.docs.writer.view().anchor().is_some() => app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect)),
+        ReadAct::Back if app.docs.writer.say().is_some() => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay)),
+        ReadAct::Back if app.docs.writer.view().anchor().is_some() => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect)),
         ReadAct::Back if app.agent.view.shown() => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Hide)),
-        ReadAct::Back if app.docs.work.delta_open() => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Close)),
+        ReadAct::Back if app.docs.work.delta_open() => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Close)),
         ReadAct::Quit => app.quit = true,
         ReadAct::Write => app.start_write(false),
         ReadAct::New => crate::app::float::open_float(app),
@@ -81,7 +81,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::PageUp => move_cursor(app, -page),
         ReadAct::Top => move_cursor(app, -(isize::MAX / 4)),
         ReadAct::Bottom => move_cursor(app, isize::MAX / 4),
-        ReadAct::Select => app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToggleSelect)),
+        ReadAct::Select => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToggleSelect)),
         ReadAct::Ask => app.ask_about_selection(),
         ReadAct::AddToChat => app.add_to_chat(),
         ReadAct::Say => crate::app::say::start_say(app),

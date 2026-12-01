@@ -22,7 +22,7 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
     app.notes_loaded(first, vec![note(&old)], &[]);
     app.docs.files.reload();
     let flying = load_in(&crate::app::step::take_out(&mut app)).expect("a load that runs");
-    app.move_file(&old, &new);
+    super::move_file(&mut app, &old, &new);
     let commands = crate::app::step::take_out(&mut app);
     let moved = commands.iter().position(|command| matches!(command, Cmd::File(FileOp::Move { .. }))).expect("the move");
     let load = commands.iter().position(|command| matches!(command, Cmd::LoadNotes { .. })).expect("a load after the move");
@@ -60,7 +60,7 @@ fn the_runtime_forgets_a_move_when_the_model_follows_it() {
     for done in [None, Some("renamed")] {
         let mut app = App::default();
         let op = FileOp::Move { old: old.clone(), target: new.clone(), done };
-        app.file_done(op, Ok(None));
+        super::file_done(&mut app, op, Ok(None));
         let commands = crate::app::step::take_out(&mut app);
         assert!(commands.iter().any(|c| matches!(c, Cmd::NoteFollowed { asked } if *asked == old)), "{done:?}: {commands:?}");
     }
@@ -75,7 +75,7 @@ fn the_parent_routes_an_out_message() {
     let path = PathBuf::from("/r/notes/a.md");
     let key = app.rel(&path);
     app.agent.threads.entry(&key);
-    app.file_done(FileOp::Delete { path }, Ok(None));
+    super::file_done(&mut app, FileOp::Delete { path }, Ok(None));
     assert!(app.agent.threads.get(&key).is_none(), "the thread of the deleted file goes");
 }
 
@@ -90,11 +90,11 @@ fn a_refused_move_goes_back() {
     app.docs.files.reload();
     let ticket = load_in(&crate::app::step::take_out(&mut app)).expect("a load");
     app.notes_loaded(ticket, vec![Note::of(&old, "# A\n".to_string(), app_time())], &[]);
-    app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::StartVisit(Some(old.clone()))));
+    super::docs_msg(&mut app, crate::core::docs::Msg::Work(crate::app::WorkMsg::StartVisit(Some(old.clone()))));
     app.write_doc(old.clone(), "# A\n\nmine\n".into());
-    app.move_file(&old, &new);
+    super::move_file(&mut app, &old, &new);
     assert!(app.docs.files.notes().iter().any(|n| n.path == new), "the model has the new name at once");
-    app.file_done(FileOp::Move { old: old.clone(), target: new.clone(), done: None }, Err(Refusal::Failed("disk full".into())));
+    super::file_done(&mut app, FileOp::Move { old: old.clone(), target: new.clone(), done: None }, Err(Refusal::Failed("disk full".into())));
     assert!(app.docs.files.notes().iter().any(|n| n.path == old) && !app.docs.files.notes().iter().any(|n| n.path == new));
     assert_eq!(app.docs.work.visit().map(|v| &v.path), Some(&old), "the visit has the old name");
     assert!(app.docs.writes.waits(&old) && !app.docs.writes.waits(&new), "the write that waits keeps the old name");
@@ -109,13 +109,13 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
     let mut app = App::default();
     app.cfg.root = PathBuf::from("/r");
     let (old, new) = (PathBuf::from("/r/docs/notes/2026-11-20-a.md"), PathBuf::from("/r/docs/notes/2026-11-20-b.md"));
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: "a".into(), path: old.clone() }));
+    super::docs_msg(&mut app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: "a".into(), path: old.clone() }));
     app.write_doc(new.clone(), "# B\n".into());
     app.write_doc(old.clone(), "# A\n".into());
-    app.move_file(&old, &new);
+    super::move_file(&mut app, &old, &new);
     assert_eq!(app.docs.writer.path(), Some(&old), "the editor waits for the answer of the move");
     assert!(app.docs.writes.waits(&old), "the write of the old name waits under it");
-    app.file_done(FileOp::Move { old: old.clone(), target: new.clone(), done: None }, Err(Refusal::Exists));
+    super::file_done(&mut app, FileOp::Move { old: old.clone(), target: new.clone(), done: None }, Err(Refusal::Exists));
     assert!(app.docs.writes.waits(&new) && app.docs.writes.waits(&old), "each write keeps its file");
     assert_eq!(app.docs.writer.path(), Some(&old));
 }

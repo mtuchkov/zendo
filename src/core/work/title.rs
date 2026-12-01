@@ -93,10 +93,10 @@ fn title_runs(app: &App, opened: DateTime<Local>) -> bool {
 /// (FLOAT-18, FLOAT-20).
 fn title_into_float(app: &mut App, title: &str, new: &str) {
     // The loglet stays: the title goes into the file with the next save (UNDO-16).
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Retitle(new.to_string())));
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Retitle(new.to_string())));
     app.save();
     if let Some(target) = app.docs.writer.path().cloned().and_then(|p| name_by_title(app, &p, title)) {
-        app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: target, at: app.now.local }));
+        crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: target, at: app.now.local }));
     }
 }
 
@@ -126,6 +126,6 @@ fn name_by_title(app: &mut App, path: &Path, title: &str) -> Option<PathBuf> {
         return None;
     }
     let target = app.docs.files.free_path(&dir, title, date, |path| app.name_known(path));
-    app.move_file(path, &target);
+    crate::app::files_apply::move_file(app, path, &target);
     Some(target)
 }

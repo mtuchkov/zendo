@@ -14,19 +14,19 @@ pub(crate) fn key_delta(app: &mut App, act: Option<DeltaAct>) {
     let page = app.view_height().saturating_sub(3).max(1);
     match act {
         Some(DeltaAct::Close) => {
-            app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Close));
+            crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Close));
             app.focus = Focus::Note;
         }
         Some(DeltaAct::Base) => app.switch_base(),
         Some(DeltaAct::Ask) => app.ask_about_delta(),
         Some(DeltaAct::Recap) => crate::agent::work::recap::recap_now(app),
         Some(DeltaAct::Write) if app.docs.writer.mode() == Mode::Read => app.start_write(false),
-        Some(DeltaAct::Down) => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: false, n: 1 })),
-        Some(DeltaAct::Up) => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: true, n: 1 })),
-        Some(DeltaAct::PageDown) => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: false, n: page })),
-        Some(DeltaAct::PageUp) => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: true, n: page })),
-        Some(DeltaAct::Top) => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Top)),
-        Some(DeltaAct::Bottom) => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Bottom)),
+        Some(DeltaAct::Down) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: false, n: 1 })),
+        Some(DeltaAct::Up) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: true, n: 1 })),
+        Some(DeltaAct::PageDown) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: false, n: page })),
+        Some(DeltaAct::PageUp) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: true, n: page })),
+        Some(DeltaAct::Top) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Top)),
+        Some(DeltaAct::Bottom) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Bottom)),
         _ => return,
     }
     if matches!(act, Some(DeltaAct::Down | DeltaAct::Up | DeltaAct::PageDown | DeltaAct::PageUp)) {
