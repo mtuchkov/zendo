@@ -139,10 +139,10 @@ fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
         }
         Msg::Terms(news) => {
             crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::News(news)));
-            app.cli_tick();
+            crate::app::cli::cli_tick(app);
         }
         Msg::Screens(snaps) => crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Screens(snaps))),
-        Msg::TermFailed { n, error } => app.term_failed(n, &error),
+        Msg::TermFailed { n, error } => crate::app::cli::term_failed(app, n, &error),
         Msg::ApiFound { names, hints } => crate::app::new::api_found(app, names, hints),
         Msg::ApiChecked(api) => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Api(api))),
         Msg::ApiAnswer { question, result } => crate::agent::work::names::api_answer(app, question, result),

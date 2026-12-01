@@ -22,10 +22,10 @@ impl Driver {
     /// The quit, as the loop runs it: with a terminal that runs, the first step asks the
     /// service for the facts of this moment, and the step after their answer decides.
     pub fn settle_quit(&mut self) -> bool {
-        let mut quits = self.app.settle_quit();
+        let mut quits = crate::app::cli::settle_quit(&mut self.app);
         self.settle();
         if !quits && self.app.quit {
-            quits = self.app.settle_quit();
+            quits = crate::app::cli::settle_quit(&mut self.app);
             self.settle();
         }
         quits

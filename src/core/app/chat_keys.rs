@@ -25,7 +25,7 @@ pub(crate) fn key_panel(app: &mut App, k: KeyEvent, act: Option<ChatAct>) {
             app.focus = Focus::Note;
         }
         Some(ChatAct::NewThread) => new_thread(app, key),
-        Some(ChatAct::Handoff) => app.open_cli(),
+        Some(ChatAct::Handoff) => crate::app::cli::open_cli(app),
         Some(ChatAct::InsertOutput) => crate::app::terminal::insert_output(app),
         Some(ChatAct::ScrollUp) => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up: true, n: crate::app::fit::view_height(app) / 2 })),
         Some(ChatAct::ScrollDown) => crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up: false, n: crate::app::fit::view_height(app) / 2 })),
@@ -57,11 +57,11 @@ pub(crate) fn queue_to_input(app: &mut App, key: &str) {
 /// in the input and says why (CLAUDE-28, HISTORY-11).
 fn send_to_claude_code(app: &mut App) {
     if fresh::strip_new(app.composer().input().text().trim_start()).is_some() {
-        app.cli_blocks();
+        crate::app::cli::cli_blocks(app);
         return;
     }
     remember_input(app);
-    app.send_to_cli();
+    crate::app::cli::send_to_cli(app);
 }
 
 /// `esc` while the agent answers: stop it, and put the queued questions back into the input

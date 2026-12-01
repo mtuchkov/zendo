@@ -236,12 +236,12 @@ const EXIT_LIMIT: Duration = Duration::from_secs(2);
 /// limit, and the commands in order are done before the loop ends (WRITE-7).
 async fn leaves(app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>) -> bool {
     executor_run(executor, crate::app::step::take_out(app));
-    if !(app.quit && app.settle_quit()) {
+    if !(app.quit && crate::app::cli::settle_quit(app)) {
         return false;
     }
     executor_run(executor, crate::app::step::take_out(app));
     let limit = tokio::time::Instant::now() + EXIT_LIMIT;
-    while !app.writes_done() {
+    while !crate::app::cli::writes_done(app) {
         match tokio::time::timeout_at(limit, results.recv()).await {
             Ok(Some(msg)) => send(app, executor, msg),
             _ => break,

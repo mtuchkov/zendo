@@ -17,7 +17,7 @@ pub mod wake;
 mod chat_keys;
 mod chat_pane;
 pub(crate) mod count;
-mod cli;
+pub(crate) mod cli;
 pub(crate) mod terminal;
 mod terms;
 mod terminal_mouse;

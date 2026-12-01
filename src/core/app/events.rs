@@ -73,7 +73,7 @@ pub(crate) fn agent_said(app: &mut App, outs: Vec<AgentOut>) -> bool {
         match out {
             AgentOut::Flash(text) => app.flash(text),
             AgentOut::Reload => app.reload(),
-            AgentOut::StartCli { n, stopped } => app.start_cli(n, stopped.then_some(CONTINUE)),
+            AgentOut::StartCli { n, stopped } => crate::app::cli::start_cli(app, n, stopped.then_some(CONTINUE)),
             AgentOut::Transcript(out) => from_transcript(app, out),
             AgentOut::Board(out) => super::board::board_said(app, out),
             AgentOut::Terms(out) => super::terminal::terms_said(app, out),

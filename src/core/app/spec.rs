@@ -86,7 +86,7 @@ fn free_session(app: &App) -> Option<usize> {
 /// it (SPEC-10, SPEC-12, SESSIONS-4).
 fn spec_into_input(app: &mut App, path: &Path, rel: &str) {
     app.open_panel();
-    if !app.agent.view.shown() || app.cli_blocks() {
+    if !app.agent.view.shown() || crate::app::cli::cli_blocks(app) {
         return;
     }
     // The task in the input names this file: a title does not rename it (SPEC-7).

@@ -77,7 +77,7 @@ impl App {
         let text_of_new = fresh::strip_new(&question).map(str::to_string);
         let is_new = text_of_new.is_some();
         let question = text_of_new.unwrap_or(question);
-        if (question.is_empty() && !is_new) || self.cli_blocks() {
+        if (question.is_empty() && !is_new) || crate::app::cli::cli_blocks(self) {
             return;
         }
         if self.cfg.offline {
@@ -163,7 +163,7 @@ impl App {
             Panel::Pane(_) => false,
         };
         if let Some(n) = self.agent.cli.view.or_else(|| crate::app::terminal::pane_terminal(self)).filter(|_| !float) {
-            self.paste_cli(n, &s);
+            crate::app::cli::paste_cli(self, n, &s);
         } else if !float && self.agent.view.shown() && self.focus == Focus::Claude {
             self.paste_into_chat(s);
         } else if self.docs.writer.mode() == Mode::Write {

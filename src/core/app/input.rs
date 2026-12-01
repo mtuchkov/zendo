@@ -173,7 +173,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
     }
     match (app.agent.cli.view, crate::app::terminal::pane_terminal(app)) {
         _ if app.agent.hold.is_some() => return super::hold::key_hold(app, k),
-        (Some(n), _) => return app.key_cli(n, k),
+        (Some(n), _) => return crate::app::cli::key_cli(app, n, k),
         (None, Some(n)) => return crate::app::terminal::key_pane_terminal(app, n, k),
         (None, None) => {}
     }

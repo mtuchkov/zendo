@@ -1450,3 +1450,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `app_methods` 151.
 - 2026-12-02 S12 step 1: the methods of `fit.rs` are free functions (`draw`, `fit`, `input_width`,
   `shown`, `text_width`, `view_height`, `visible`, `words`, `written`); `app_methods` 142.
+- 2026-12-02 S12 step 1: the methods of `cli.rs` are free functions (`cli_blocks`, `cli_tick`,
+  `key_cli`, `open_cli`, `paste_cli`, `send_to_cli`, `settle_quit`, `start_cli`, `term_failed`,
+  `writes_done`); `app_methods` 132.
