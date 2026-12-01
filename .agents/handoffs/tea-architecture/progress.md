@@ -1509,3 +1509,13 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   requirement states the order of the parts: COMMAND-6 at most; the user may add one); S12-12 the
   check finds a command in any type of a struct field (a queue, an option, a tuple); S12-13 the
   last outboxes (`Pointer.clip`, `BoardLink.asks`) are noted for step 3; S12-14 the handoff.
+- 2026-12-01 Merge of origin/main (c08491a: profile files #61, trust save #58) at the request of
+  the user ("do merge"; no version bump in each commit: the branch is squashed at the end).
+  Ported into the branch code: `info::flash_red`, `agents_off`, `say_offline`, `cli_off`
+  (in info.rs, chat.rs has no room); `AgentLink::with_name_model(model, naming_off)` and
+  `naming_off()`, checked in `name_tick`, `name_image`, `title_tick`; `new::light_off` filters
+  the light models in `api_found`; `Float.error` comes with `editor::Msg::OpenFloat { at, error }`;
+  `Cmd::SetConfig`/`WriteKeys`/`LoadTips` carry `profile`, and the runtime writes through
+  `layers::file_for`/`profile_file` and reads through `layers::load`; `Setting::key`. Main's new
+  tests use `std::mem::take(&mut app(..).core().cfg)` and the driver steps. Backup branch
+  `tea-architecture-before-rebase` (bbdeb3a).
