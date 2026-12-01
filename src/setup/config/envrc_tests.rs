@@ -134,7 +134,7 @@ fn only_a_space_and_a_tab_are_blanks() {
 // caller marks them, and a line that uses such a variable needs the shell.
 #[test]
 fn a_value_that_is_no_text_needs_the_shell() {
-    let env = |k: &str| matches!(k, "X" | "HOME").then(|| "a\u{fffd}b".to_string());
+    let env = |k: &str| matches!(k, "X" | "HOME").then(|| "\0".to_string());
     for line in ["B=$X", "B=\"$X\"", "B=${X}y", "B=$HOME", "B=~/x"] {
         let (vars, stopped) = read_envrc(&format!("A=1\n{line}\n"), &env);
         assert_eq!((vars.len(), stopped), (1, Some(2)), "{line}");

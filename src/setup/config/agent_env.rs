@@ -64,11 +64,16 @@ pub(super) fn build(cfg: &UserConfig, at: &Path, envrc_of: Option<&Path>, flag: 
 
 /// The agent environment: `.envrc`, then `set`, the variables of `profile`, then the system CA.
 pub(super) fn with_profile(cfg: &UserConfig, profile: Option<String>, set: Option<&BTreeMap<String, String>>, envrc_of: Option<&Path>, home: &Path, env: &dyn Fn(&str) -> Option<String>) -> AgentEnv {
-    let (mut vars, problems) = envrc_of.map(|m| envrc(&m.join(".envrc"), env)).unwrap_or_default();
+    let (mut vars, mut problems) = envrc_of.map(|m| envrc(&m.join(".envrc"), env)).unwrap_or_default();
     let set = set.into_iter().flatten();
     vars.extend(set.map(|(k, v)| (k.clone(), expand(v, home).display().to_string())));
     let before = vars.get(NODE).cloned();
-    let added = cfg.system_ca == Some(true) && add_system_ca(&mut vars, env(NODE));
+    // The options of zendo itself that are no text: zendo cannot write them with the option
+    // after them, so the agents get them as they are, without the option (ENV-5).
+    let inherited = env(NODE).filter(|_| !vars.contains_key(NODE));
+    let lost = cfg.system_ca == Some(true) && inherited.as_ref().is_some_and(|v| v.contains(super::envrc::LOST));
+    problems.extend(lost.then(|| format!("{NODE} of the environment is no text, so zendo does not add the option of the system CA ({SYSTEM_CA}) to it")));
+    let added = cfg.system_ca == Some(true) && !lost && add_system_ca(&mut vars, inherited);
     AgentEnv { vars, profile, problems, node_before_ca: added.then_some(before), ..Default::default() }
 }
 

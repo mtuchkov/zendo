@@ -182,7 +182,10 @@ pub(super) fn has_api_key(env: &BTreeMap<String, String>) -> bool {
 /// `env` with the option of the system CA of Node.js (ENV-5).
 fn with_system_ca(env: &BTreeMap<String, String>) -> BTreeMap<String, String> {
     let mut e = env.clone();
-    config::add_system_ca(&mut e, std::env::var("NODE_OPTIONS").ok());
+    // Options of zendo itself that are no text stay as they are (ENV-5).
+    if !matches!(std::env::var("NODE_OPTIONS"), Err(std::env::VarError::NotUnicode(_))) || e.contains_key("NODE_OPTIONS") {
+        config::add_system_ca(&mut e, std::env::var("NODE_OPTIONS").ok());
+    }
     e
 }
 

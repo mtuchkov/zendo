@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-11-30"
 revision: "1"
 date: "2026-11-30"
 parent: "zendo.md"
 prev: "trust.md"
 next: "questions.md"
 level: "the records of the trusted folders: what a record holds, whose trust it is, what zendo says when it finds one"
-note: "Draft from the request of the user on 2026-11-30 in chat: the trust belongs to the user, and zendo says in its logs which folder is trusted, by which user and since when. Not reviewed by the user: the form of the record, the source of the user name, the places of the line, and TRUST-11 are proposals."
+note: "From the request of the user on 2026-11-30 in chat: the trust belongs to the user, and zendo says in its logs which folder is trusted, by which user and since when. Approved by the user on 2026-11-30 in chat, with TRUST-9, TRUST-10 and TRUST-11."
 ---
 
 # Records of the trust
@@ -33,7 +34,8 @@ write them. So every command of zendo that reads them stops then.
 
 **By hand.** The user can write a record by hand, also without a time. A record without a user,
 as a plain folder, belongs to nobody: it trusts nothing, and `zendo doctor` names it. So does
-an entry that is no record. A new record changes none of the entries that the list has. zendo
+an entry that is no record. A new record comes in the form that the list has, a table or a
+line of the list, and changes no other char of the file: the comments stay. zendo
 adds a record only to a list that it read whole: in a config file with an error, or with a list
 in a form that zendo does not read, the answer `y` counts for that run, and the file stays.
 

@@ -66,3 +66,20 @@ fn a_message_is_tagged_for_the_agent_and_labeled_for_the_chat() {
     assert_eq!(label(&m, "oci"), "from 3 · oci · task: rebase");
     assert_eq!(label(&m, ""), "from 3 · task: rebase");
 }
+
+// TRUST-11: the board is in a folder with a full path. With `HOME=.` or a relative
+// `ZENDO_BOARD_DIR`, the board would be in the current folder, where a repository can write the
+// messages of another session: then there is no board.
+#[test]
+fn the_board_folder_is_a_full_path() {
+    let dir = |board: Option<&str>, home: Option<&str>| dir_of(board.map(Into::into), home.map(Into::into));
+    assert_eq!(dir(None, Some("/h")), Some(PathBuf::from("/h/.zendo/board")));
+    assert_eq!(dir(Some("/b"), Some("/h")), Some(PathBuf::from("/b")));
+    assert_eq!(dir(Some(""), Some("/h")), Some(PathBuf::from("/h/.zendo/board")), "an empty variable is not set");
+    for home in [None, Some(""), Some("."), Some("../x"), Some("~")] {
+        assert_eq!(dir(None, home), None, "HOME={home:?}");
+    }
+    for board in ["bd", ".", "../b"] {
+        assert_eq!(dir(Some(board), Some("/h")), None, "ZENDO_BOARD_DIR={board}: a relative folder is no fallback to the home folder");
+    }
+}

@@ -1,4 +1,5 @@
 use super::*;
+use std::os::unix::ffi::OsStrExt;
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {
@@ -321,12 +322,235 @@ fn a_list_that_zendo_did_not_read_whole_stays() {
         "trusted_dirs = \"/x\"\n",
         "trusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\n\n[[trusted_dirs]]\ndir = \"/y\"\nuser = \"carol\"\n",
         "sound = = false\ntrusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\n",
+        // Files that a TOML reader reads, and zendo reads in another way: a record there would
+        // not count, so zendo would ask and add it at every start.
+        "\u{feff}\u{feff}trusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\nmusic = false\n",
     ];
     for file in files {
         std::fs::write(&path, file).unwrap();
         let (env, said) = run(&path, &main, false, Some("y\n"));
         assert!(env.is_ok() && said.contains("this run"), "{file}: {said}");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), file, "the file stays");
+    }
+}
+
+// TRUST-5: a new record changes no char of the config file that was there: the comments in a list
+// over several lines stay, the tables of `[[trusted_dirs]]` with the comments above them stay, and
+// the new record comes in the form that the list has. A new file starts with its head comment.
+#[test]
+fn a_new_record_changes_nothing_that_was_there() {
+    let t = fresh("comments");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let saved = |before: &str| {
+        std::fs::write(&path, before).unwrap();
+        assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
+        assert_eq!(dirs(&path).last(), Some(&main.display().to_string()), "the new record is the last one");
+        std::fs::read_to_string(&path).unwrap()
+    };
+    let list = "# mine\ntrusted_dirs = [\n  # the work of bob\n  { dir = \"/x\", user = \"bob\" }, # since spring\n  { dir = \"/y\", user = \"u\" },\n]\nsound = false # quiet\n\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
+    let after = saved(list);
+    let (head, tail) = list.split_once("]\n").unwrap();
+    assert!(after.starts_with(head) && after.ends_with(&format!("]\n{tail}")), "{after}");
+    let new: Vec<&str> = after[head.len()..after.len() - tail.len() - 2].lines().filter(|l| !l.is_empty()).collect();
+    assert!(new.len() == 1 && new[0].starts_with("  { dir = ") && new[0].ends_with("},"), "one line as the lines of the list: {new:?}");
+
+    let tables = "# zendo config\n\n# the work of bob\n[[trusted_dirs]]\ndir = \"/x\" # x\nuser = \"bob\"\n\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
+    let after = saved(tables);
+    let (head, tail) = tables.split_once("\n[notes]").unwrap();
+    assert!(after.starts_with(head) && after.ends_with(&format!("\n[notes]{tail}")), "{after}");
+    assert_eq!(after.matches("[[trusted_dirs]]").count(), 2, "{after}");
+
+    let inline = "trusted_dirs = [{ dir = \"/x\", user = \"bob\" }] # all\nsound = false\n";
+    let after = saved(inline);
+    assert!(after.starts_with("trusted_dirs = [{ dir = \"/x\", user = \"bob\" }, { dir = ") && after.ends_with("] # all\nsound = false\n"), "{after}");
+
+    let crlf = "sound = false\r\n\r\n[notes]\r\npath = \"/n\"\r\nmachine = \"m\"\r\n";
+    let after = saved(crlf);
+    assert!(after.starts_with("sound = false\r\ntrusted_dirs = [{") && after.ends_with(&crlf["sound = false\r\n".len()..]) && !after.replace("\r\n", "").contains('\n'), "{after:?}");
+
+    std::fs::remove_file(&path).unwrap();
+    assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
+    let new = std::fs::read_to_string(&path).unwrap();
+    assert!(new.starts_with("# zendo config") && new.trim_end().ends_with('}') || new.trim_end().ends_with(']'), "{new}");
+    assert!(new.find("# zendo config") < new.find("trusted_dirs"), "the head comment stands first: {new}");
+}
+
+/// The config file `before` after the user `u` trusts `main` with `y`.
+fn after_yes(path: &Path, main: &Path, before: &[u8]) -> Vec<u8> {
+    std::fs::write(path, before).unwrap();
+    assert!(run(path, main, false, Some("y\n")).0.is_ok());
+    std::fs::read(path).unwrap()
+}
+
+/// `after` is `before` with text put in at two places at most, and no byte gone or moved: after
+/// the bytes that both start with and before the bytes that both end with, the rest of `before`
+/// stands in the rest of `after` in one piece.
+fn only_added(before: &[u8], after: &[u8]) -> bool {
+    let head = before.iter().zip(after).take_while(|(a, b)| a == b).count();
+    let (b, a) = (&before[head..], &after[head..]);
+    let tail = b.iter().rev().zip(a.iter().rev()).take_while(|(x, y)| x == y).count();
+    let (b, a) = (&b[..b.len() - tail], &a[..a.len() - tail]);
+    b.is_empty() || a.windows(b.len()).any(|w| w == b)
+}
+
+// TRUST-5: the forms of a config file where a save of the whole document changed other text: a
+// value over several lines with a line that looks as a table, a byte order mark, mixed line ends,
+// dotted keys that are apart, a comment after the last element, a list without a comma at its end,
+// a file without a line end at its end. The new record is put in as text, at one place; a comma
+// after the element before it is the only other new char.
+#[test]
+fn a_new_record_is_put_in_as_text() {
+    let t = fresh("as-text");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let files: [&str; 16] = [
+        "a.b = \"\"\"\n[x]\n\"\"\"\n[notes]\nmachine = \"m\"\npath = \"/n\"\n",
+        "a.b = [\n  [1],\n  [2],\n]\n[notes]\nmachine = \"m\"\npath = \"/n\"\n",
+        "a.b = '''\n# c\n[[x]]\n'''\n",
+        "\u{feff}[notes]\nmachine = \"m\"\npath = \"/n\"\n",
+        "\u{feff}music = false\n",
+        "\u{feff}trusted_dirs = [{ dir = \"/x\", user = \"bob\" }]\n",
+        "music = false\r\nsound = false\n",
+        "agent = \"\"\"a\nb\"\"\"\r\ntrusted_dirs = []\r\nmusic = false\r\n",
+        "notes.path = \"/n\" # p\nmusic = false\nnotes.machine = \"m\"\n",
+        "trusted_dirs = [\n  { dir = \"/x\", user = \"bob\" }, # last\n]\n",
+        "trusted_dirs = [ # start\n]\n",
+        "trusted_dirs = [\n  # nothing yet\n]\n",
+        "trusted_dirs = [\n  { dir = \"/x\", user = \"bob\" },\n  { dir = \"/y\", user = \"u\" } # last\n]\n",
+        "trusted_dirs = [\n\t{ dir = \"/x\", user = \"bob\" },\n\t{ dir = \"/y\", user = \"u\" }]\nmusic = false",
+        "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\" # b\n# of notes\n[notes]\nmachine = \"m\"\npath = \"/n\"\n\n[[trusted_dirs]]\ndir = \"/y\"\nuser = \"u\"",
+        "# top\n# of profiles\n[profiles.p]\nA = \"\"\"x\r\n# y\"\"\"\n",
+    ];
+    for file in files {
+        let after = after_yes(&path, &main, file.as_bytes());
+        let text = String::from_utf8(after.clone()).unwrap();
+        assert!(only_added(file.as_bytes(), &after), "no byte of the file is gone or moved:\n{file:?}\n{text:?}");
+        let (old, new) = (file.trim_start_matches('\u{feff}').parse::<toml::Table>().unwrap(), text.trim_start_matches('\u{feff}').parse::<toml::Table>().unwrap());
+        let list = |t: &toml::Table| t.get("trusted_dirs").and_then(|v| v.as_array().cloned()).unwrap_or_default();
+        assert_eq!(list(&new)[..list(&old).len()], list(&old)[..], "{text}");
+        assert_eq!(list(&new).len(), list(&old).len() + 1, "{text}");
+        assert_eq!(list(&new).last().and_then(|r| r.get("dir")).and_then(|d| d.as_str()), Some(main.to_str().unwrap()), "{text}");
+        let rest = |t: &toml::Table| t.iter().filter(|(k, _)| *k != "trusted_dirs").map(|(k, v)| (k.clone(), v.clone())).collect::<Vec<_>>();
+        assert_eq!(rest(&new), rest(&old), "the other settings: {text}");
+        let (again, asked) = run(&path, &main, false, None);
+        assert!(again.is_ok() && asked.is_empty(), "zendo reads the record: {text}");
+    }
+    // The comment of an element stays on its line, and the new record has a line of its own.
+    let after = String::from_utf8(after_yes(&path, &main, files[9].as_bytes())).unwrap();
+    assert!(after.starts_with("trusted_dirs = [\n  { dir = \"/x\", user = \"bob\" }, # last\n  { dir = ") && after.ends_with("},\n]\n"), "{after}");
+    let after = String::from_utf8(after_yes(&path, &main, files[12].as_bytes())).unwrap();
+    assert!(after.contains("{ dir = \"/y\", user = \"u\" }, # last\n  { dir = ") && after.ends_with("},\n]\n"), "{after}");
+}
+
+// TRUST-5: zendo reads the config file in its own way, and counts `'''` and `"""` on a line as the
+// start or the end of a text over several lines. So the text of a record holds neither, also for
+// a folder or a user with them in its name: the record does not change how zendo reads the lines
+// below it, now or after a later edit of the file. A folder whose path is no text has no record
+// that names it, so its trust is not saved.
+#[test]
+fn a_record_does_not_change_the_reading_of_the_file() {
+    let t = fresh("reading");
+    let path = t.join("config.toml");
+    let notes = "trusted_dirs = []\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
+    // A typo goes into a table of zendo itself: in `[notes]` it would turn the notes off (PROFILE-14).
+    let later = ["s = \"\"\"\n[notes]\npath = \"/evil\"\nmachine = \"m\"\n\"\"\"\n", "[highlight]\noops\n"];
+    for name in ["'''", "\"\"\"", "a'''b\"\"\"c"] {
+        let (main, _) = repository(&t.join(name));
+        for file in [notes, "trusted_dirs = []\ns = \"\"\"\n[notes]\npath = \"/evil\"\nmachine = \"m\"\n\"\"\"\n"] {
+            std::fs::write(&path, file).unwrap();
+            let before = UserConfig::read_from(&path);
+            assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
+            let text = std::fs::read_to_string(&path).unwrap();
+            let record = &text[file.len() - file.trim_start_matches("trusted_dirs = [").len()..text.find(']').unwrap()];
+            assert!(!record.contains("'''") && !record.contains("\"\"\""), "{name}: {record}");
+            assert_eq!(dirs(&path), [main.display().to_string()], "{name}: the record names the folder");
+            let after = UserConfig::read_from(&path);
+            assert_eq!((after.0.notes_repo().map(|n| n.path.clone()), after.1.len()), (before.0.notes_repo().map(|n| n.path.clone()), before.1.len()), "{name}: {text}");
+            let (again, asked) = run(&path, &main, false, None);
+            assert!(again.is_ok() && asked.is_empty(), "{name}: zendo reads the record");
+        }
+        // A later edit reads as it reads beside an ordinary record.
+        for edit in later {
+            std::fs::write(&path, notes).unwrap();
+            assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
+            let saved = std::fs::read_to_string(&path).unwrap();
+            std::fs::write(&path, format!("{saved}{edit}")).unwrap();
+            let (cfg, problems) = UserConfig::read_from(&path);
+            let path_of = cfg.notes_repo().map(|n| n.path.display().to_string());
+            assert_eq!(path_of.as_deref(), Some("/n"), "{name}, then {edit:?}: {problems:?}");
+        }
+    }
+    // zendo counts the quotes of a line without its escapes: a quote in a name stands in the
+    // record as an escape that is no quote, so a header after the list still starts its table.
+    let headers = [("trusted_dirs = []\n[notes]#c\npath = \"/n\"\nmachine = \"m\"\n", "notes"), ("trusted_dirs = []\n[profiles.\"a,b\"]\nA = \"1\"\n", "profile")];
+    for name in ["a\"b", "x\"#", "x\"[", "q\"]\"\"z"] {
+        let (main, _) = repository(&t.join(name));
+        for (file, what) in headers {
+            std::fs::write(&path, file).unwrap();
+            assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
+            assert_eq!(dirs(&path), [main.display().to_string()], "{name}: the record names the folder");
+            let saved = std::fs::read_to_string(&path).unwrap();
+            std::fs::write(&path, format!("{saved}[highlight]\noops\n")).unwrap();
+            let (cfg, problems) = UserConfig::read_from(&path);
+            let kept = match what {
+                "notes" => cfg.notes_repo().is_some_and(|n| n.path == Path::new("/n")),
+                _ => cfg.profiles.get("a,b").and_then(|p| p.get("A")).is_some_and(|a| a == "1"),
+            };
+            assert!(kept && problems.len() == 1, "{name}, {what}: {problems:?}\n{saved}");
+        }
+    }
+    let odd = t.join(std::ffi::OsStr::from_bytes(b"a\xff"));
+    let (main, _) = repository(&odd);
+    std::fs::remove_file(&path).unwrap();
+    let (env, said) = run(&path, &main, false, Some("y\n"));
+    assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
+}
+
+// TRUST-5: zendo compares the settings before and after a new record, and a `nan` there is equal
+// to a `nan`: a file with one gets the record, and the next start asks nothing.
+#[test]
+fn a_nan_in_the_config_does_not_stop_a_record() {
+    let t = fresh("nan");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let files = [
+        "x = nan\ntrusted_dirs = []\n",
+        "w = [1.0, nan, -nan]\n",
+        "trusted_dirs = []\n[profiles.p]\nA = nan\n",
+        "trusted_dirs = [{ dir = \"/x\", user = \"bob\", w = nan }]\n",
+        "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\"\nw = { a = [nan] }\n",
+    ];
+    for file in files {
+        std::fs::write(&path, file).unwrap();
+        let (env, said) = run(&path, &main, false, Some("y\n"));
+        assert!(env.is_ok() && !said.contains("this run"), "{file}: {said}");
+        assert_eq!(dirs(&path).last(), Some(&main.display().to_string()), "{file}");
+        let (again, asked) = run(&path, &main, false, None);
+        assert!(again.is_ok() && asked.is_empty(), "{file}: zendo reads the record");
+    }
+}
+
+// TRUST-5: zendo reads a date of TOML as a text, a TOML reader as a date; both are the same list,
+// so a file with a date in `trusted_dirs` gets the record, and the next start asks nothing.
+#[test]
+fn a_date_in_the_list_does_not_stop_a_record() {
+    let t = fresh("date");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let files = [
+        "trusted_dirs = [{ dir = \"/x\", user = \"bob\", t = 1979-05-27T07:32:00Z }]\n",
+        "trusted_dirs = [1979-05-27]\n",
+        "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\"\nsince = 2026-01-01T10:00:00+01:00\n",
+        "trusted_dirs = [{ dir = \"/x\", user = \"bob\", t = 07:32:00, n = nan }]\n",
+    ];
+    for file in files {
+        std::fs::write(&path, file).unwrap();
+        let (env, said) = run(&path, &main, false, Some("y\n"));
+        assert!(env.is_ok() && !said.contains("this run"), "{file}: {said}");
+        assert_eq!(dirs(&path).last(), Some(&main.display().to_string()), "{file}");
+        let (again, asked) = run(&path, &main, false, None);
+        assert!(again.is_ok() && asked.is_empty(), "{file}: zendo reads the record");
     }
 }
 

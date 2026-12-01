@@ -23,6 +23,28 @@ pub fn copy(cfg: &UserConfig) -> UserConfig {
     toml::Value::Table(table(cfg)).try_into().unwrap_or_default()
 }
 
+/// `a` and `b` are the same value. A `nan` is equal to a `nan`, also in a list and in a table, so
+/// a setting with one is no change (CMD-19). zendo reads a date as its text, so a date and its
+/// text are the same value.
+pub(super) fn same(a: &toml::Value, b: &toml::Value) -> bool {
+    use toml::Value::{Array, Datetime, Float, String, Table};
+    match (a, b) {
+        (Float(x), Float(y)) => x == y || (x.is_nan() && y.is_nan()),
+        (Datetime(d), String(s)) | (String(s), Datetime(d)) => d.to_string() == *s,
+        (Array(x), Array(y)) => same_list(x, y),
+        (Table(x), Table(y)) => same_table(x, y),
+        _ => a == b,
+    }
+}
+
+pub(super) fn same_list(a: &[toml::Value], b: &[toml::Value]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same(x, y))
+}
+
+pub(super) fn same_table(a: &toml::Table, b: &toml::Table) -> bool {
+    a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| same(v, w)))
+}
+
 /// The settings that differ from `old` to `new`, down to the values in the tables.
 fn changes(old: &toml::Table, new: &toml::Table, path: &[String], out: &mut Vec<Change>) {
     let empty = toml::Table::new();
@@ -30,7 +52,8 @@ fn changes(old: &toml::Table, new: &toml::Table, path: &[String], out: &mut Vec<
     for k in keys {
         let path = [path, std::slice::from_ref(k)].concat();
         match (old.get(k), new.get(k)) {
-            (a, b) if a == b => {}
+            (Some(a), Some(b)) if same(a, b) => {}
+            (None, None) => {}
             (Some(toml::Value::Table(a)), Some(toml::Value::Table(b))) => changes(a, b, &path, out),
             (None, Some(toml::Value::Table(b))) => changes(&empty, b, &path, out),
             (_, b) => out.push(Change { path, value: b.cloned() }),
