@@ -31,7 +31,7 @@ fn click(a: &mut App, x: u16, y: u16) {
 
 /// `s` on the open note in read mode.
 fn s_on_note(a: &mut App) {
-    a.writer.set_mode(Mode::Read);
+    a.docs.writer.set_mode(Mode::Read);
     a.focus = Focus::Note;
     key(a, KeyCode::Char('s'));
 }
@@ -98,7 +98,7 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     assert!(q.len() == 1 && q[0].contains(NOTE), "{q:?}");
     assert_eq!(asked_in(&a, 0), ["first question"]);
     assert_eq!(a.agent.chat.composer(1).input().text(), "draft", "the draft of session 1 stays");
-    assert_eq!(a.files.current(), Some(&root.join(NOTE)), "the note stays open");
+    assert_eq!(a.docs.files.current(), Some(&root.join(NOTE)), "the note stays open");
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -209,13 +209,13 @@ async fn the_note_of_the_user_stays_after_a_float_and_a_rename() {
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     typ(&mut a, "Another note.");
     key(&mut a, KeyCode::Esc);
-    assert!(a.writer.float().is_none(), "the float is closed");
-    assert_eq!(a.files.current(), Some(&note), "the screen behind the float shows the note again");
+    assert!(a.docs.writer.float().is_none(), "the float is closed");
+    assert_eq!(a.docs.files.current(), Some(&note), "the screen behind the float shows the note again");
     assert_eq!(a.session_path(&note), note, "a question still names the note of the user");
     let moved = root.join("docs/notes/2026-11-17-green-tea.md");
     std::fs::rename(&note, &moved).unwrap();
-    a.files.moved(&note, &moved);
-    assert_eq!(a.files.current(), Some(&moved));
+    a.docs.files.moved(&note, &moved);
+    assert_eq!(a.docs.files.current(), Some(&moved));
     assert_eq!(a.session_path(&moved), moved, "the note of the user under its new name");
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -233,7 +233,7 @@ async fn the_task_names_the_note_where_it_is() {
     assert!(prompt.contains(&format!("Note file: {real}")), "the prompt names the note of the user:\n{prompt}");
     assert!(prompt.contains(&format!("file://{real}")), "the prompt has the note of the user as a file:\n{prompt}");
     assert!(!prompt.contains(&root.join(&old).display().to_string()), "no version of the other checkout:\n{prompt}");
-    assert_eq!(a.files.current(), Some(&root.join(NOTE)), "the note pane shows the note of the user");
+    assert_eq!(a.docs.files.current(), Some(&root.join(NOTE)), "the note pane shows the note of the user");
     a.focus = Focus::Claude;
     typ(&mut a, "and now?");
     key(&mut a, KeyCode::Enter);
@@ -242,7 +242,7 @@ async fn the_task_names_the_note_where_it_is() {
     // Another document ends it: the note opens in the version of the session again (FILES-38).
     a.open_file(root.join(DESIGN));
     a.open_file(root.join(NOTE));
-    assert_eq!(a.files.current(), Some(&root.join(&old)), "the version of the session");
+    assert_eq!(a.docs.files.current(), Some(&root.join(&old)), "the version of the session");
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -257,7 +257,7 @@ fn float_with_a_line(a: &mut App, root: &Path) {
 /// Save the note of the float and click `[ → spec ]`. The file of the note.
 fn click_spec_in_the_float(a: &mut App) -> PathBuf {
     a.save();
-    let note = a.writer.path().cloned().expect("the file of the note");
+    let note = a.docs.writer.path().cloned().expect("the file of the note");
     let screen = draw(a, 120, 40);
     let (x, y) = find(&screen, BUTTON).unwrap_or_else(|| panic!("the button in the float:\n{}", screen.join("\n")));
     click(a, x + 3, y);
@@ -280,15 +280,15 @@ async fn the_float_sends_the_note_to_spec_at_the_click() {
     let screen = draw(&mut a, 120, 40);
     assert!(find(&screen, BUTTON).is_none(), "no button before the first save:\n{}", screen.join("\n"));
     let note = click_spec_in_the_float(&mut a);
-    assert!(a.writer.float().is_none(), "the float is closed");
-    assert_eq!(a.files.current(), Some(&note), "the note pane shows the note");
+    assert!(a.docs.writer.float().is_none(), "the float is closed");
+    assert_eq!(a.docs.files.current(), Some(&note), "the note pane shows the note");
     let rel = note.strip_prefix(&root).unwrap().to_string_lossy().into_owned();
     let q = asked(&a);
     assert!(q.len() == 1 && q[0].contains(&rel), "the task goes at the click, with the name of the file: {q:?}");
     until(&mut a, |_| titled(&note)).await;
     let notes: Vec<_> = std::fs::read_dir(root.join("docs/notes")).unwrap().flatten().map(|e| e.path()).collect();
     assert_eq!(notes, std::slice::from_ref(&note), "the file keeps its name");
-    assert_eq!(a.files.current(), Some(&note), "the note pane shows the note");
+    assert_eq!(a.docs.files.current(), Some(&note), "the note pane shows the note");
     assert_eq!(asked(&a).len(), 1, "one task: {:?}", asked(&a));
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -308,7 +308,7 @@ async fn the_float_over_a_full_screen_session_shows_the_note() {
     // A terminal in the chat pane, on the full screen (TERM-37, FLOAT-14).
     (a.agent.cli.view, a.agent.cli.pane) = (Some(0), Some(0));
     click(&mut a, x + 3, y);
-    assert!(a.writer.float().is_none(), "the float is closed");
+    assert!(a.docs.writer.float().is_none(), "the float is closed");
     assert_eq!(a.agent.cli.view, None, "the full screen is closed");
     assert_eq!(a.agent.cli.pane, None, "the chat shows, not the terminal in its place");
     assert_eq!(asked(&a).len(), 1, "the task went");
@@ -326,10 +326,10 @@ async fn a_late_title_changes_only_the_note() {
     let note = click_spec_in_the_float(&mut a);
     a.open_file(root.join(DESIGN));
     a.focus = Focus::Note;
-    let before = (a.state.session, a.writer.mode(), asked(&a).len());
+    let before = (a.state.session, a.docs.writer.mode(), asked(&a).len());
     until(&mut a, |_| titled(&note)).await;
-    assert_eq!(a.files.current(), Some(&root.join(DESIGN)), "the open document stays");
-    assert_eq!((a.state.session, a.writer.mode(), asked(&a).len()), before, "the session, the mode and the chat stay");
+    assert_eq!(a.docs.files.current(), Some(&root.join(DESIGN)), "the open document stays");
+    assert_eq!((a.state.session, a.docs.writer.mode(), asked(&a).len()), before, "the session, the mode and the chat stay");
     assert_eq!(a.focus, Focus::Note, "the focus stays");
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -351,7 +351,7 @@ async fn a_late_title_goes_into_the_open_editor() {
     key(&mut a, KeyCode::End);
     typ(&mut a, " More.");
     until(&mut a, |_| titled(&note)).await;
-    let text = a.writer.editor().text();
+    let text = a.docs.writer.editor().text();
     assert!(text.starts_with("# Mock title of 1 lines") && text.trim_end().ends_with("Only one line. More."), "the title and the text of the user: {text:?}");
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -365,9 +365,9 @@ async fn a_note_that_goes_to_spec_after_esc_keeps_its_name() {
     let mut a = app(&root);
     float_with_a_line(&mut a, &root);
     a.save();
-    let note = a.writer.path().cloned().expect("the file of the note");
+    let note = a.docs.writer.path().cloned().expect("the file of the note");
     key(&mut a, KeyCode::Esc);
-    assert!(a.writer.float().is_none(), "the float is closed");
+    assert!(a.docs.writer.float().is_none(), "the float is closed");
     a.open_file(note.clone());
     s_on_note(&mut a);
     assert_eq!(asked(&a).len(), 1, "the task went");
@@ -390,7 +390,7 @@ async fn a_late_title_does_not_replace_the_title_of_a_note_that_went_to_spec() {
         typ(&mut a, line);
         key(&mut a, KeyCode::Enter);
     }
-    until(&mut a, |a| a.writer.editor().lines[0] == "# Mock title of 3 lines").await;
+    until(&mut a, |a| a.docs.writer.editor().lines[0] == "# Mock title of 3 lines").await;
     typ(&mut a, "Four.");
     let note = click_spec_in_the_float(&mut a);
     assert_eq!(asked(&a).len(), 1, "the task went");

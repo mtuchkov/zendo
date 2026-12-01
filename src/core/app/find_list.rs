@@ -55,7 +55,7 @@ impl App {
 
     /// What the find service sent: the list of files, the matches of the query (FIND-36).
     pub(crate) fn found(&mut self, out: Out) {
-        let f = &mut self.files.find;
+        let f = &mut self.docs.files.find;
         match out {
             Out::Files(files) if self.overlays.has(Overlay::Find) => f.files = Some(files),
             Out::Hits { seq, hits } if seq == f.seq => (f.hits, f.running) = (hits, false),
@@ -66,12 +66,12 @@ impl App {
 
     /// The walk or the search of an open panel has not ended: a test waits for it.
     pub fn finding(&self) -> bool {
-        (self.files.find.running || self.files.find.files.is_none()) && self.overlays.has(Overlay::Find)
+        (self.docs.files.find.running || self.docs.files.find.files.is_none()) && self.overlays.has(Overlay::Find)
     }
 
     /// The titles of files came: the rows that waited for them show.
     pub(crate) fn find_meta_read(&mut self, metas: Vec<(PathBuf, String, bool)>) {
-        self.files.find.meta.extend(metas.into_iter().map(|(path, title, text)| (path, (title, text))));
+        self.docs.files.find.meta.extend(metas.into_iter().map(|(path, title, text)| (path, (title, text))));
         if self.overlays.has(Overlay::Find) {
             self.make_find_list();
         }
@@ -80,7 +80,7 @@ impl App {
     /// The preview follows the selected row: the runtime reads its file, and the last preview
     /// shows until the answer comes. No row: no preview.
     pub(crate) fn load_preview(&mut self) {
-        let f = &mut self.files.find;
+        let f = &mut self.docs.files.find;
         let path = f.items.get(f.sel).map(|item| item.path.clone());
         if path == f.previewed {
             return;
@@ -97,11 +97,11 @@ impl App {
     pub(crate) fn make_find_list(&mut self) {
         let rows = find_rows(self);
         let counts = FindMode::ALL.map(|m| rows.iter().filter(|(ms, _)| ms.contains(&m)).count());
-        let mode = self.files.find.mode;
+        let mode = self.docs.files.find.mode;
         let mut mine: Vec<Row> = rows.into_iter().filter(|(ms, _)| ms.contains(&mode)).map(|(_, r)| r).collect();
         mine.sort_by(|a, b| (a.key, &a.path).cmp(&(b.key, &b.path)));
         let items = mine.into_iter().filter_map(|r| find_item(self, r)).collect::<Vec<_>>();
-        let f = &mut self.files.find;
+        let f = &mut self.docs.files.find;
         (f.counts, f.items) = (counts, items);
         f.sel = f.sel.min(f.items.len().saturating_sub(1));
         // The titles that the rows lack: the runtime reads them, and the list is made again.
@@ -127,7 +127,7 @@ fn find_kind(app: &App, p: &Path) -> FindMode {
 
 /// Every row, with the modes that show it.
 fn find_rows(app: &App) -> Vec<(Vec<FindMode>, Row)> {
-    let q = app.files.find.query.trim();
+    let q = app.docs.files.find.query.trim();
     let rows = match q.chars().next() {
         None => return recent_rows(app),
         Some('?') => Vec::new(),
@@ -144,23 +144,23 @@ fn find_rows(app: &App) -> Vec<(Vec<FindMode>, Row)> {
 /// For an empty query: the notes by age in Notes; the recent files of their kind in the other
 /// modes; never the open file, nor a file that is gone (FIND-2, FIND-7, FIND-30, FIND-31).
 fn recent_rows(app: &App) -> Vec<(Vec<FindMode>, Row)> {
-    let open = app.files.current();
+    let open = app.docs.files.current();
     let row = |path: PathBuf, i: usize, at| Row { path, key: (0, i, Reverse(0)), at, snippets: Vec::new() };
     let recent = app.state.recent.iter().enumerate().map(|(i, o)| (app.cfg.root.join(&o.path), i, o.at));
-    let recent = recent.filter(|(p, _, _)| Some(p) != open && app.files.is_there(p)).map(|(p, i, at)| {
+    let recent = recent.filter(|(p, _, _)| Some(p) != open && app.docs.files.is_there(p)).map(|(p, i, at)| {
         let kind = find_kind(app, &p);
         let modes = if kind == FindMode::Notes { vec![FindMode::All] } else { vec![kind, FindMode::All] };
         (modes, row(p, i, Some(at)))
     });
-    let notes = app.files.notes().iter().enumerate().filter(|(_, n)| Some(&n.path) != open).map(|(i, n)| (vec![FindMode::Notes], row(n.path.clone(), i, None)));
+    let notes = app.docs.files.notes().iter().enumerate().filter(|(_, n)| Some(&n.path) != open).map(|(i, n)| (vec![FindMode::Notes], row(n.path.clone(), i, None)));
     recent.chain(notes).collect()
 }
 
 /// The files whose path has every word, or matches the expression; recent files first (FIND-9,
 /// FIND-45).
 fn path_rows(app: &App, q: &str) -> Vec<(FindMode, Row)> {
-    let Some(files) = &app.files.find.files else { return Vec::new() };
-    let re = app.files.find.regex.then(|| regex::RegexBuilder::new(q).case_insensitive(true).build().ok()).flatten();
+    let Some(files) = &app.docs.files.find.files else { return Vec::new() };
+    let re = app.docs.files.find.regex.then(|| regex::RegexBuilder::new(q).case_insensitive(true).build().ok()).flatten();
     let words: Vec<String> = q.to_lowercase().split_whitespace().map(str::to_string).collect();
     let hit = |p: &str| re.as_ref().map_or_else(|| words.iter().all(|w| p.to_lowercase().contains(w.as_str())), |r| r.is_match(p));
     let rank = |rel: &str| app.state.recent.iter().position(|o| o.path == rel).unwrap_or(RECENT);
@@ -196,7 +196,7 @@ fn shown_path(app: &App, p: &Path) -> String {
 
 /// The files with matches in the text, the whole ID and the most hits first (FIND-32, FIND-37).
 fn text_rows(app: &App, seen: &[PathBuf]) -> Vec<(FindMode, Row)> {
-    let mut hits: Vec<&grep::Hit> = app.files.find.hits.iter().filter(|h| !seen.contains(&h.path)).collect();
+    let mut hits: Vec<&grep::Hit> = app.docs.files.find.hits.iter().filter(|h| !seen.contains(&h.path)).collect();
     hits.sort_by(|a, b| (!a.exact, Reverse(a.count), &a.path).cmp(&(!b.exact, Reverse(b.count), &b.path)));
     let mut per_kind = [0usize; 3];
     let mut out = Vec::new();
@@ -214,12 +214,12 @@ fn text_rows(app: &App, seen: &[PathBuf]) -> Vec<(FindMode, Row)> {
 /// The title of a file and whether it is text: from the documents of the model, or as the
 /// runtime read it once while the panel is open. None: the model asks for it.
 fn find_meta(app: &App, p: &Path) -> Option<(String, bool)> {
-    if let Some(note) = app.files.notes().iter().find(|n| n.path == p) {
+    if let Some(note) = app.docs.files.notes().iter().find(|n| n.path == p) {
         return Some((note.title.clone(), true));
     }
-    let known = app.files.find.meta.get(p).cloned();
+    let known = app.docs.files.find.meta.get(p).cloned();
     if known.is_none() {
-        app.files.find.wanted.borrow_mut().insert(p.to_path_buf());
+        app.docs.files.find.wanted.borrow_mut().insert(p.to_path_buf());
     }
     known
 }

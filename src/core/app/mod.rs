@@ -79,6 +79,7 @@ mod write;
 pub mod write_rows;
 mod writer;
 mod writes;
+pub(crate) use writes::Writes;
 pub mod version;
 
 pub use at::{AT_ROWS, AtKey, AtPick};
@@ -209,8 +210,6 @@ pub struct App {
     pub sized: bool,
     /// Events of the agent came since the last correction of the model for its screen (`fit`).
     unfit: bool,
-    /// The documents and the open one, the file tree, the find panel, the questions about a file.
-    pub files: Files,
     /// The open side panels in the order of their opening (SIDE-6).
     pub side: crate::core::side::SidePanels,
     /// The theme picker and the theme that shows (PANES-15).
@@ -221,21 +220,16 @@ pub struct App {
     pub update: Update,
     /// The help of the keys: its pane, the keymap file, the problems of the keymap.
     pub key_help: KeyHelp,
-    /// The note pane and the float: the draft in the editor and its view (the read cursor, the
-    /// selection, the scroll), the float, the mark of "say it here".
-    pub writer: Writer,
-    /// The loglets of the documents, in `.zendo/db.log.json` (UNDO-4).
-    pub logs: crate::setup::logs::Logs,
 
 
     pub focus: Focus,
+    /// The docs group: the documents, the editors, the writes, the undo history, the delta (COMP-8).
+    pub docs: crate::core::docs::Docs,
     /// The agent group: the link, the threads, the terminals, the chat inputs, the board (COMP-8).
     pub agent: crate::core::agent::Agent,
     /// The keymap of every pane, and what is wrong in `[keys]` of the config.
     pub keys: crate::keys::Keymap,
 
-    /// The delta, the visit that counts, and the recaps and reviews of the agent.
-    pub work: Work,
     /// The run of `tab`s (CLAUDE-36).
     pub tab_run: TabRun,
     /// The width of the text column from the config, when the repository sets none.
@@ -272,8 +266,6 @@ pub struct App {
     held: held::Held,
     /// The commands of the message that `update` handles; `update` returns them (COMMAND-6).
     pub(crate) out: Vec<Cmd>,
-    /// The writes of documents that the runtime has not confirmed (WRITE-13).
-    pub(crate) writes: writes::Writes,
     /// The files of zendo whose last write failed, and the user saw it (FAIL-1).
     write_failed: Vec<Own>,
 }

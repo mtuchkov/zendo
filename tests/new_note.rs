@@ -21,7 +21,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     let mut a = app(&root);
     let theirs = root.join(format!("docs/notes/{}-plan.md", today()));
     a.start_write(true);
-    assert_eq!(a.writer.mode(), Mode::Write);
+    assert_eq!(a.docs.writer.mode(), Mode::Write);
     a.focus = Focus::Note;
     typ(&mut a, "# Plan");
     key(&mut a, KeyCode::Enter);
@@ -32,7 +32,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "# Plan\n\nthe plan of the other program\n", "the file of the other program is as it was");
     let mine = root.join(format!("docs/notes/{}-plan-2.md", today()));
     assert!(std::fs::read_to_string(&mine).is_ok_and(|text| text.contains("mine")), "the new note has the next free name");
-    assert_eq!((a.writer.path(), a.files.current()), (Some(&mine), Some(&mine)), "the editor and the open document follow the file");
+    assert_eq!((a.docs.writer.path(), a.docs.files.current()), (Some(&mine), Some(&mine)), "the editor and the open document follow the file");
     // The next save goes to the same file, with no merge.
     typ(&mut a, " and more");
     a.save();
@@ -50,7 +50,7 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
     let mut a = app(&root);
     a.switch_session(1);
     a.look();
-    assert!(a.files.worktree_of(1).is_some(), "session 1 has its worktree");
+    assert!(a.docs.files.worktree_of(1).is_some(), "session 1 has its worktree");
     a.start_write(true);
     a.focus = Focus::Note;
     typ(&mut a, "Plan");
@@ -88,7 +88,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         a.finish_write();
         a.tick();
         draw(&mut a, 120, 30);
-        assert!(a.logs.get(&plan).is_some(), "the note of this morning has its undo history");
+        assert!(a.docs.logs.get(&plan).is_some(), "the note of this morning has its undo history");
         // The user goes on with another document, and quits.
         a.open_file(root.join(A));
         a.tick();
@@ -103,14 +103,14 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         a.look();
         a.tick();
     }
-    assert!(a.logs.get(&plan).is_some() && a.state.recent.iter().any(|r| r.path == plan), "the second run knows the note of this morning");
+    assert!(a.docs.logs.get(&plan).is_some() && a.state.recent.iter().any(|r| r.path == plan), "the second run knows the note of this morning");
     new_note(&mut a, "Plan", "of the afternoon");
     a.save();
     a.tick();
     let second = format!(".worktrees/1/docs/notes/{}-plan-2.md", today());
     assert_eq!(std::fs::read_to_string(root.join(&plan)).unwrap(), before, "the note of this morning is as it was");
-    assert_eq!(a.writer.path(), Some(&root.join(&second)));
-    assert!(a.logs.get(&plan).is_some(), "the note of this morning keeps its undo history");
+    assert_eq!(a.docs.writer.path(), Some(&root.join(&second)));
+    assert!(a.docs.logs.get(&plan).is_some(), "the note of this morning keeps its undo history");
     assert!(a.state.recent.iter().any(|r| r.path == plan), "the note of this morning keeps its place in the recent files");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -126,11 +126,11 @@ async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
         new_note(&mut a, "# Plan", "mine");
         a.finish_write();
         a.tick();
-        let path = a.files.current().cloned().unwrap();
+        let path = a.docs.files.current().cloned().unwrap();
         names.push(path.file_name().unwrap().to_string_lossy().into_owned());
         assert!(path.exists(), "round {round}: {path:?}");
         let rel = path.strip_prefix(&root).unwrap().to_path_buf();
-        a.files.ask_file(Some(rel), 'd');
+        a.docs.files.ask_file(Some(rel), 'd');
         key(&mut a, KeyCode::Char('y'));
         a.tick();
         assert!(!path.exists(), "the note is deleted");

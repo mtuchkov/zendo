@@ -30,7 +30,7 @@ impl App {
     pub fn subscriptions(&self) -> Vec<Sub> {
         let disk = Sub::Disk(self.look(self.branch_paths()));
         let screens = self.agent.cli.shown().map(Sub::Pty);
-        let tree = self.files.tree_watched().filter(|_| self.state.tree).cloned().map(Sub::Tree);
+        let tree = self.docs.files.tree_watched().filter(|_| self.state.tree).cloned().map(Sub::Tree);
         std::iter::once(disk).chain(self.background_sub()).chain(self.board_sub()).chain(tree).chain(screens).collect()
     }
 }

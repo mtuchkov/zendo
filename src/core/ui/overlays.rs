@@ -236,7 +236,7 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             Overlay::KeyFloat => super::rekey::draw_key_float(f, app, fr, &theme, r),
             // The question about the text of the float has the colors of the float.
             Overlay::ExternalQuestion => {
-                let t = on_float(app.writer.float().is_some());
+                let t = on_float(app.docs.writer.float().is_some());
                 fr.external_answers = question(f, &t, r, " external change ", crate::app::EXTERNAL_QUESTION, ("[ undo it · y ]", "[ keep it · n ]"));
             }
         }

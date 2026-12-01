@@ -11,8 +11,8 @@ impl App {
         let busy = self.agent.threads.get(&key).is_some_and(|t| t.busy.is_some());
         match act {
             Some(ChatAct::Back) if busy => stop_answer(self, key),
-            Some(ChatAct::Back) if self.writer.say().is_some() => {
-                self.writer.end_say();
+            Some(ChatAct::Back) if self.docs.writer.say().is_some() => {
+                self.docs.writer.end_say();
                 self.composer_mut().input_mut().take();
                 self.composer_mut().drop_context();
                 self.focus = Focus::Note;

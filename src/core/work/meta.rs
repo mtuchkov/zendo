@@ -27,12 +27,12 @@ pub(crate) fn meta_said(app: &mut App, out: MetaOut) -> bool {
 /// text is the one of the model: the document was open in this run.
 fn meta_needs(app: &App, path: &std::path::Path) -> Option<Meta> {
     let md = path.extension().is_some_and(|e| e == "md");
-    needs(app.files.body_of(path).filter(|_| md)?, path.starts_with(&app.files.store().dir))
+    needs(app.docs.files.body_of(path).filter(|_| md)?, path.starts_with(&app.docs.files.store().dir))
 }
 
 /// After write mode: ask the agent in the background for what the file lacks.
 pub(crate) fn ask_for_meta(app: &mut App) {
-    let Some(path) = app.files.current().cloned().or_else(|| app.writer.path().cloned()) else { return };
+    let Some(path) = app.docs.files.current().cloned().or_else(|| app.docs.writer.path().cloned()) else { return };
     if app.cfg.offline || meta_needs(app, &path).is_none() {
         return;
     }
@@ -44,7 +44,7 @@ pub(crate) fn ask_for_meta(app: &mut App) {
 fn ask_meta(app: &mut App, rel: String) {
     let path = app.cfg.root.join(&rel);
     let Some(meta) = meta_needs(app, &path) else { return };
-    let Some(text) = app.files.body_of(&path).map(str::to_string) else { return };
+    let Some(text) = app.docs.files.body_of(&path).map(str::to_string) else { return };
     let parts = [(meta.title, "TITLE: <the title>\n"), (meta.front, "FRONT MATTER:\n<the YAML lines>\n")];
     let parts: String = parts.iter().filter(|(on, _)| *on).map(|(_, part)| *part).collect();
     let text_of_prompt = prompt(&parts, &app.now.local.format("%Y-%m-%d").to_string(), &rel, &text);
@@ -56,6 +56,6 @@ fn ask_meta(app: &mut App, rel: String) {
 /// The metadata turn ended: the answer goes into the file.
 pub(super) fn meta_done(app: &mut App, job: RecapJob) {
     let Some(meta) = job.meta else { return };
-    let Some(now) = app.files.body_of(&app.cfg.root.join(&job.rel)).map(str::to_string) else { return };
+    let Some(now) = app.docs.files.body_of(&app.cfg.root.join(&job.rel)).map(str::to_string) else { return };
     app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Meta(MetaMsg::Done { rel: job.rel, meta, now, answer: job.buf, failed: job.failed })));
 }

@@ -42,8 +42,8 @@ impl App {
             }
             Event::Blocked { key, title } => TMsg::Item { key, item: Item::Blocked(title), now },
             Event::TurnEnd { key, stop } => {
-                if self.writer.say().is_some_and(|s| s.key == key) {
-                    self.writer.end_say();
+                if self.docs.writer.say().is_some_and(|s| s.key == key) {
+                    self.docs.writer.end_say();
                 }
                 TMsg::TurnEnd { held: self.holds(&key), key, stop, now: self.now }
             }

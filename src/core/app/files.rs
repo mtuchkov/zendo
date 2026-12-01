@@ -5,7 +5,7 @@ impl App {
     /// Read the documents again: also after the agent may have written a note. The file of the
     /// last save is no change: the editor keeps the empty lines at the end and the cursor (NOTE-3).
     pub fn reload(&mut self) {
-        self.files.reload();
+        self.docs.files.reload();
     }
 
     /// The documents came from the disk. In write mode the editor takes a change of its file
@@ -13,15 +13,15 @@ impl App {
     /// saved yet (UNDO-6, UNDO-13); a file whose write waits has no news here. What waited for
     /// the text of the open document goes on.
     pub(crate) fn notes_loaded(&mut self, ticket: Ticket, notes: Vec<Note>, gone: &[PathBuf]) {
-        let writes = &self.writes;
-        if !self.files.loaded(ticket, notes, gone, |path| writes.waits(path)) {
+        let writes = &self.docs.writes;
+        if !self.docs.files.loaded(ticket, notes, gone, |path| writes.waits(path)) {
             return;
         }
         // Each editor that writes a document takes its change: the float, and the note pane
         // behind it (WRITE-12).
-        for path in self.writer.written_docs().into_iter().filter(|path| !self.writes.waits(path)) {
-            if let Some(disk) = self.files.text_of(&path) {
-                self.writer.external(&path, &disk);
+        for path in self.docs.writer.written_docs().into_iter().filter(|path| !self.docs.writes.waits(path)) {
+            if let Some(disk) = self.docs.files.text_of(&path) {
+                self.docs.writer.external(&path, &disk);
             }
         }
         self.place_when_open();
@@ -31,42 +31,42 @@ impl App {
     /// Put the reader where `place` says, now or when the text of the open document comes: a
     /// file from outside the notes is read first (DOC-9).
     pub(crate) fn when_open(&mut self, place: Place) {
-        self.files.place = Some(place);
+        self.docs.files.place = Some(place);
         self.place_when_open();
     }
 
     pub(super) fn place_when_open(&mut self) {
         // The place is in the open document: it waits while the float has the view.
-        if self.note().is_none() || self.writer.float().is_some() {
+        if self.note().is_none() || self.docs.writer.float().is_some() {
             return;
         }
-        match self.files.place.take() {
+        match self.docs.files.place.take() {
             None => {}
-            Some(Place::Row(row)) => self.writer.view_mut().jump(row),
+            Some(Place::Row(row)) => self.docs.writer.view_mut().jump(row),
             Some(Place::Line(line)) => {
                 let rows = crate::ui::source_rows(self, self.column_width() as usize);
-                self.writer.view_mut().jump(rows.get(line).copied().unwrap_or(0));
+                self.docs.writer.view_mut().jump(rows.get(line).copied().unwrap_or(0));
             }
-            Some(Place::At { scroll, row, col }) => self.writer.view_mut().set_place(scroll, row, col),
+            Some(Place::At { scroll, row, col }) => self.docs.writer.view_mut().set_place(scroll, row, col),
         }
     }
 
     pub fn start_write(&mut self, new: bool) {
         self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
         if new {
-            self.writer.start_new();
+            self.docs.writer.start_new();
         } else if let Some(n) = self.note() {
             let body = n.body.clone();
             let path = n.path.clone();
-            self.writer.start_on(body.trim_end_matches('\n'), path);
+            self.docs.writer.start_on(body.trim_end_matches('\n'), path);
             self.resume_log();
             self.cursor_to_editor();
-            self.writer.view_mut().keep_screen_row();
+            self.docs.writer.view_mut().keep_screen_row();
         } else {
             return self.start_write(true);
         }
-        self.writer.not_saved();
-        self.writer.set_mode(Mode::Write);
+        self.docs.writer.not_saved();
+        self.docs.writer.set_mode(Mode::Write);
         self.focus = Focus::Note;
     }
 
@@ -78,11 +78,11 @@ impl App {
 
     /// Write the text of the editor to its file. A new note gets its file name from the title.
     pub(crate) fn write_note(&mut self) {
-        let text = self.writer.editor_mut().text();
+        let text = self.docs.writer.editor_mut().text();
         let body = format!("{}\n", text.trim_end());
         let empty = text.trim().is_empty() || text.trim() == "#";
-        let new = self.writer.path().is_none();
-        let path = match self.writer.path() {
+        let new = self.docs.writer.path().is_none();
+        let path = match self.docs.writer.path() {
             Some(p) => p.clone(),
             None if empty => return,
             None => {
@@ -94,9 +94,9 @@ impl App {
         };
         // The model takes the text as saved now: the loglet of the document has it as the text
         // on disk (UNDO-16), and a write that fails comes back as a message.
-        self.writer.editor_mut().flush(text.trim_end());
+        self.docs.writer.editor_mut().flush(text.trim_end());
         self.keep_log(&path);
-        self.writer.saved(path.clone(), self.now.local);
+        self.docs.writer.saved(path.clone(), self.now.local);
         self.write_doc(path.clone(), body.clone());
         // A new note does not take a file that is there (NOTE-35).
         if let Some(Cmd::WriteNote { new: fresh, .. }) = self.out.last_mut() {
@@ -104,8 +104,8 @@ impl App {
         }
         // The document of the editor is the open one; the note of a float is not, and the open
         // document of the screen behind stays.
-        if self.writer.float().is_none() {
-            self.files.saved(path, &body, self.now.local);
+        if self.docs.writer.float().is_none() {
+            self.docs.files.saved(path, &body, self.now.local);
         }
         self.mark_edited();
     }
@@ -113,16 +113,16 @@ impl App {
     /// Ask for the write of `body` to the document `path`. The list of the documents has the
     /// text at once; the command holds what the file had before (WRITE-13).
     pub(crate) fn write_doc(&mut self, path: PathBuf, body: String) {
-        let known = self.files.text_of(&path);
-        let base = self.writes.ask(&path, body.trim_end_matches('\n'), known.as_deref());
-        self.files.has_text(path.clone(), &body, self.now.local);
+        let known = self.docs.files.text_of(&path);
+        let base = self.docs.writes.ask(&path, body.trim_end_matches('\n'), known.as_deref());
+        self.docs.files.has_text(path.clone(), &body, self.now.local);
         self.out.push(Cmd::WriteNote { path, body, base, new: false });
     }
 
     /// A job of zendo gave the document `path` the text `body`: the model has it at once, and
     /// an editor that holds the document takes it as a change from outside (SPEC-7, UNDO-13).
     pub(crate) fn change_doc(&mut self, path: PathBuf, body: String) {
-        self.writer.external(&path, body.trim_end_matches('\n'));
+        self.docs.writer.external(&path, body.trim_end_matches('\n'));
         self.write_doc(path, body);
     }
 
@@ -131,13 +131,13 @@ impl App {
         match result {
             Ok(disk) => {
                 self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
-                self.writes.written(&path, &disk).into_iter().for_each(|step| self.after_write(step));
+                self.docs.writes.written(&path, &disk).into_iter().for_each(|step| self.after_write(step));
             }
             Err(error) => {
-                self.writes.failed(&path);
+                self.docs.writes.failed(&path);
                 self.flash(format!("not saved: {error}"));
                 // WRITE-3: the text stays in the editor, marked as not saved.
-                self.writer.not_written(&path);
+                self.docs.writer.not_written(&path);
             }
         }
     }
@@ -147,46 +147,46 @@ impl App {
     /// now. In write mode the editor takes the change as one external operation of its loglet,
     /// with the text that is not saved yet moved over it (UNDO-6, UNDO-13, WRITE-12).
     pub(crate) fn note_outside(&mut self, path: PathBuf, disk: String) {
-        let Some(merged) = self.writes.outside(&path, &disk) else { return };
-        self.writer.external(&path, &merged);
+        let Some(merged) = self.docs.writes.outside(&path, &disk) else { return };
+        self.docs.writer.external(&path, &merged);
         let body = format!("{merged}\n");
-        self.files.has_text(path.clone(), &body, self.now.local);
+        self.docs.files.has_text(path.clone(), &body, self.now.local);
         self.out.push(Cmd::WriteNote { path, body, base: Some(disk), new: false });
     }
 
     pub fn finish_write(&mut self) {
         self.save();
         crate::agent::work::ask_for_meta(self);
-        self.writer.set_mode(Mode::Read);
+        self.docs.writer.set_mode(Mode::Read);
         // The read cursor on the char of the write cursor, at the same height on the screen.
         self.cursor_to_read();
-        self.writer.view_mut().keep_screen_row();
+        self.docs.writer.view_mut().keep_screen_row();
     }
 
     /// Ask for a look at the disk now: an event of the user needs the facts of this moment. The
     /// changes made outside zendo (Claude Code, git pull, another editor) come by themselves: the
     /// disk is a subscription (`App::subscriptions`).
     pub(crate) fn look_now(&mut self) {
-        let number = self.files.next_look();
+        let number = self.docs.files.next_look();
         // The look asks about each path that the screen names now.
-        self.files.watch(&self.named_paths());
+        self.docs.files.watch(&self.named_paths());
         let look = crate::docs::disk::Look { number, ..self.look(self.branch_paths()) };
         self.out.push(Cmd::LookAtDisk(look));
     }
 
     pub(crate) fn look(&self, branches: Vec<PathBuf>) -> crate::docs::disk::Look {
-        let (notes, open) = self.files.look_at();
-        crate::docs::disk::Look { root: self.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: self.named_paths(), number: self.files.last_look() }
+        let (notes, open) = self.docs.files.look_at();
+        crate::docs::disk::Look { root: self.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: self.named_paths(), number: self.docs.files.last_look() }
     }
 
     /// A path came on the screen that no look has told about, or whose branch none has told:
     /// ask for it. The look has a number of its own, which the source of the disk takes too: the
     /// next look of the source is new to it, so a change after this look still comes (SUB-3).
     pub(crate) fn look_for_new_paths(&mut self) {
-        let unknown = self.files.unknown_branches(self.branch_paths());
-        let new = self.files.watch(&self.named_paths());
+        let unknown = self.docs.files.unknown_branches(self.branch_paths());
+        let new = self.docs.files.watch(&self.named_paths());
         if new || !unknown.is_empty() {
-            let number = self.files.next_look();
+            let number = self.docs.files.next_look();
             let look = crate::docs::disk::Look { number, ..self.look(unknown) };
             self.out.push(Cmd::LookAtDisk(look));
         }
@@ -194,14 +194,14 @@ impl App {
 
     /// What a look at the disk found, and what follows from a change.
     pub(crate) fn disk_seen(&mut self, seen: crate::docs::disk::Seen) {
-        let mut changed = self.files.seen(seen, self.state.session);
+        let mut changed = self.docs.files.seen(seen, self.state.session);
         // The facts of this look can name paths that no look was asked about, such as the last
         // document of the session in a worktree that the model did not know: the screen follows
         // the session at the answer of one more look, which asks about them (FILES-51).
         // The same holds when the worktree of the session came with this look (FILES-38).
-        if (changed.follow || changed.worktree) && self.files.watch(&self.named_paths()) {
+        if (changed.follow || changed.worktree) && self.docs.files.watch(&self.named_paths()) {
             changed.follow = false;
-            self.files.follow_at_look();
+            self.docs.files.follow_at_look();
             self.look_now();
             if std::mem::take(&mut changed.worktree) && self.state.tree {
                 self.scan_tree();
@@ -209,7 +209,7 @@ impl App {
         }
         // The file of the delta pane in git HEAD can be different now.
         if changed.git || changed.notes {
-            self.work.head_again();
+            self.docs.work.head_again();
             self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
         }
         if changed.worktree || changed.follow {
@@ -241,16 +241,16 @@ impl App {
     /// `project-structure.toml` as the runtime read it: the tree view follows it, and the next
     /// tick fills the tree again.
     pub(crate) fn structure_loaded(&mut self, now: crate::docs::disk::StructureNow) {
-        let said = self.files.structure_loaded(now, &self.state.tree_view, self.state.tree_all);
+        let said = self.docs.files.structure_loaded(now, &self.state.tree_view, self.state.tree_all);
         self.apply(said);
-        self.files.scan_again();
+        self.docs.files.scan_again();
     }
 
     /// The steps that follow the state and the time, after a message (`App::after`).
     pub(crate) fn settle(&mut self) {
         self.tips_msg(crate::core::tips::Msg::MusicWaits(super::tips::music_waits(self)));
         self.peek_tick();
-        if self.state.tree && self.files.tree_stale() {
+        if self.state.tree && self.docs.files.tree_stale() {
             self.scan_tree();
             self.mark_tree();
         }
@@ -269,16 +269,16 @@ impl App {
     /// Leave, build the newest zendo, and start again (see main.rs).
     /// Open any file of the repo, in the version of the active agent session (FILES-42).
     pub fn open_file(&mut self, path: PathBuf) {
-        if self.writer.mode() == Mode::Write {
+        if self.docs.writer.mode() == Mode::Write {
             self.save();
-            self.writer.set_mode(Mode::Read);
+            self.docs.writer.set_mode(Mode::Read);
         }
         let path = self.session_path(&path);
-        self.files.open(path);
+        self.docs.files.open(path);
         // FILES-58: the tree shows the file, also when it was open before.
         self.follow_open_file();
-        self.writer.view_mut().to_top();
-        self.work.delta_top();
+        self.docs.writer.view_mut().to_top();
+        self.docs.work.delta_top();
         self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
         // A file that opens closes the theme picker; the theme that shows stays, not saved.
         self.picker_msg(crate::core::picker::Msg::Close);

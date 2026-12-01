@@ -22,7 +22,7 @@ fn area_of(app: &App, overlay: Overlay, screen: Rect, rows: Option<&Rows>) -> Re
         // The find panel stands in the main area, between the top line and the rule.
         Overlay::Find => super::find::find_rect(rows.map_or(screen, |rows| rows.main)),
         // The float stands over the note pane of the screen behind it (FLOAT-8).
-        Overlay::Float => app.writer.float().map_or(screen, |float| float.rect),
+        Overlay::Float => app.docs.writer.float().map_or(screen, |float| float.rect),
         // The help over the float takes the screen; the other one leaves the status bar free.
         Overlay::Help if app.overlays.over(Overlay::Help, Overlay::Float) => super::overlays::help_rect(app, &t, screen),
         Overlay::Help => super::overlays::help_rect(app, &t, rows.map_or(screen, |rows| Rect { height: rows.rule.y - screen.y, ..screen })),

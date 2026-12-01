@@ -73,13 +73,13 @@ async fn the_cursor_is_visible_after_update() {
     assert!(first > 3 && first < 20, "{first}");
     for step in 0..60 {
         key(&mut a, KeyCode::Down);
-        let (row, scroll, h) = (a.writer.view().row(), a.writer.view().scroll(), height(a.core()));
+        let (row, scroll, h) = (a.docs.writer.view().row(), a.docs.writer.view().scroll(), height(a.core()));
         assert!(row >= scroll && row < scroll + h, "step {step}: row {row}, scroll {scroll}, height {h}");
     }
-    assert!(a.writer.view().scroll() > 0 && a.writer.view().row() > first, "the view followed the cursor: row {}, scroll {}", a.writer.view().row(), a.writer.view().scroll());
+    assert!(a.docs.writer.view().scroll() > 0 && a.docs.writer.view().row() > first, "the view followed the cursor: row {}, scroll {}", a.docs.writer.view().row(), a.docs.writer.view().scroll());
     // A smaller terminal: the same holds after the message of the new size.
     a.send(Msg::Resize { width: 100, height: 10 });
-    let (row, scroll, h) = (a.writer.view().row(), a.writer.view().scroll(), height(a.core()));
+    let (row, scroll, h) = (a.docs.writer.view().row(), a.docs.writer.view().scroll(), height(a.core()));
     assert!(row >= scroll && row < scroll + h, "after the resize: row {row}, scroll {scroll}, height {h}");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -100,15 +100,15 @@ async fn no_scroll_is_corrected_before_the_size_is_known() {
         a.tick();
         a.quit = true;
         assert!(a.settle_quit());
-        (a.writer.view().scroll(), a.writer.view().row())
+        (a.docs.writer.view().scroll(), a.docs.writer.view().row())
     };
     assert!(left.1 >= 50, "{left:?}");
     // The second start: the answers of the first commands come before a size.
     let mut a = app(&root);
     a.tick();
-    assert_eq!((a.writer.view().scroll(), a.writer.view().row()), left, "the place of the last run, with no size yet");
+    assert_eq!((a.docs.writer.view().scroll(), a.docs.writer.view().row()), left, "the place of the last run, with no size yet");
     a.send(Msg::Resize { width: 100, height: 60 });
-    assert_eq!((a.writer.view().scroll(), a.writer.view().row()), left, "the same terminal: the same place");
+    assert_eq!((a.docs.writer.view().scroll(), a.docs.writer.view().row()), left, "the same terminal: the same place");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -134,7 +134,7 @@ async fn the_core_handles_a_click_without_a_frame() {
         moved: (0, 0),
     };
     a.send(Msg::Pointer(click));
-    assert_eq!((a.writer.view().row(), a.writer.view().col()), (row, 5), "the cursor is on the cell of the click");
+    assert_eq!((a.docs.writer.view().row(), a.docs.writer.view().col()), (row, 5), "the cursor is on the cell of the click");
     assert_eq!(a.focus, Focus::Note);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -154,22 +154,22 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     (0..70).for_each(|_| key(&mut a, KeyCode::Down));
     let reader_shows = |a: &zendo::app::App, when: &str| {
         let area = layout(a).note_area().expect("the note pane shows");
-        let (row, scroll, h) = (a.writer.view().row(), a.writer.view().scroll(), usize::from(read_plan(a, area).col.height));
+        let (row, scroll, h) = (a.docs.writer.view().row(), a.docs.writer.view().scroll(), usize::from(read_plan(a, area).col.height));
         assert!(row >= scroll && row < scroll + h, "{when}: row {row}, scroll {scroll}, height {h}");
     };
     reader_shows(a.core(), "before the help");
-    let at = a.writer.view().row();
+    let at = a.docs.writer.view().row();
     // The help over the panes.
     key(&mut a, KeyCode::F(1));
     assert!(a.overlays.has(zendo::app::overlays::Overlay::Help));
     a.send(Msg::Resize { width: 100, height: 12 });
-    assert_eq!(a.writer.view().row(), at, "the resize moves no cursor");
+    assert_eq!(a.docs.writer.view().row(), at, "the resize moves no cursor");
     reader_shows(a.core(), "under the help, after the resize");
     key(&mut a, KeyCode::Esc);
     // The float with a new note: an editor of its own over the reader.
     a.send(Msg::Resize { width: 100, height: 40 });
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
-    assert!(a.writer.float().is_some(), "the float is open");
+    assert!(a.docs.writer.float().is_some(), "the float is open");
     for n in 0..40 {
         typ(&mut a, &format!("row {n}"));
         key(&mut a, KeyCode::Enter);
@@ -177,14 +177,14 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     let editor_shows = |a: &zendo::app::App, when: &str| {
         let area = layout(a).editor_area().expect("the float has its text area");
         let plan = write_plan(a, area);
-        let (row, scroll, h) = (plan.vrow, a.writer.view().scroll(), usize::from(plan.col.height));
+        let (row, scroll, h) = (plan.vrow, a.docs.writer.view().scroll(), usize::from(plan.col.height));
         assert!(row >= scroll && row < scroll + h, "{when}: row {row}, scroll {scroll}, height {h}");
     };
     editor_shows(a.core(), "in the float");
     a.send(Msg::Resize { width: 100, height: 14 });
     editor_shows(a.core(), "in the float, after the resize");
     key(&mut a, KeyCode::Esc);
-    assert!(a.writer.float().is_none() && a.writer.view().row() == at, "the reader behind the float kept its cursor");
+    assert!(a.docs.writer.float().is_none() && a.docs.writer.view().row() == at, "the reader behind the float kept its cursor");
     reader_shows(a.core(), "behind the float, after the resize");
     let _ = std::fs::remove_dir_all(&root);
 }

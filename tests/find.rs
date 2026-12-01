@@ -35,7 +35,7 @@ fn open(a: &mut App, root: &Path, rel: &str) {
 
 /// The paths of the list, relative to the repository.
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    a.files.find().items.iter().map(|i| i.path.strip_prefix(root).unwrap().display().to_string()).collect()
+    a.docs.files.find().items.iter().map(|i| i.path.strip_prefix(root).unwrap().display().to_string()).collect()
 }
 
 fn find_app(name: &str) -> (PathBuf, App) {
@@ -55,20 +55,20 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     open(&mut a, &root, C);
     alt(&mut a, '/');
     a.settle_find();
-    let first = a.files.find().preview().map(|n| n.title.clone()).expect("the preview of the first row");
+    let first = a.docs.files.find().preview().map(|n| n.title.clone()).expect("the preview of the first row");
     // One step alone, without the runtime: the selection moves, and the model asks for a file.
     let at = zendo::runtime::clock::now();
     let down = Msg::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
     let asked = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::FindPreview { ticket, path } = c { Some((ticket, path)) } else { None });
     let (old, _) = asked(a.core().update(down, at)).expect("a move asks for the preview");
-    assert_eq!(a.files.find().preview().map(|n| n.title.clone()), Some(first), "the last preview shows");
+    assert_eq!(a.docs.files.find().preview().map(|n| n.title.clone()), Some(first), "the last preview shows");
     let up = Msg::Key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
     let (new, path) = asked(a.core().update(up, at)).expect("the move back asks again");
     let note = |title: &str| Some(Box::new(zendo::docs::notes::Note::of(&path, format!("# {title}\n"), chrono::Local::now())));
     a.core().update(Msg::FindPreview { ticket: old, note: note("Late") }, at);
-    assert_ne!(a.files.find().preview().map(|n| n.title.as_str()), Some("Late"), "the answer for the row that the selection left");
+    assert_ne!(a.docs.files.find().preview().map(|n| n.title.as_str()), Some("Late"), "the answer for the row that the selection left");
     a.core().update(Msg::FindPreview { ticket: new, note: note("Now") }, at);
-    assert_eq!(a.files.find().preview().map(|n| n.title.as_str()), Some("Now"));
+    assert_eq!(a.docs.files.find().preview().map(|n| n.title.as_str()), Some("Now"));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -95,7 +95,7 @@ async fn alt_slash_opens_find_from_every_pane() {
         } else {
             alt(&mut a, '/');
         }
-        assert_eq!((a.overlays.has(zendo::app::overlays::Overlay::Find), a.files.find().query.text()), (true, ""), "{name}");
+        assert_eq!((a.overlays.has(zendo::app::overlays::Overlay::Find), a.docs.files.find().query.text()), (true, ""), "{name}");
         assert!(!std::fs::read_to_string(root.join(A)).unwrap().contains('/'), "{name}: no `/` typed");
         a.agent.cli.stop_all();
     }
@@ -112,9 +112,9 @@ async fn an_empty_query_lists_the_recent_files() {
     }
     alt(&mut a, '/');
     assert_eq!(listed(&a, &root), vec![B, A]);
-    assert_eq!(a.files.find().sel, 0);
+    assert_eq!(a.docs.files.find().sel, 0);
     key(&mut a, KeyCode::Enter);
-    assert_eq!((a.writer.mode(), a.files.current().cloned()), (Mode::Read, Some(root.join(B))), "alt-/ enter goes back to the file before");
+    assert_eq!((a.docs.writer.mode(), a.docs.files.current().cloned()), (Mode::Read, Some(root.join(B))), "alt-/ enter goes back to the file before");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -200,7 +200,7 @@ async fn a_rename_keeps_the_recent_place() {
     open(&mut a, &root, A);
     open(&mut a, &root, B);
     open(&mut a, &root, C);
-    a.files.ask(FilePrompt::Rename(PathBuf::from(A), "a.md".into()));
+    a.docs.files.ask(FilePrompt::Rename(PathBuf::from(A), "a.md".into()));
     for _ in 0.."a.md".len() {
         key(&mut a, KeyCode::Backspace);
     }
@@ -250,9 +250,9 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     let screen = draw(&mut a, 140, 40).join("\n");
     assert!(screen.contains("The coffee machine is eventually consistent."), "the line of the match:\n{screen}");
     key(&mut a, KeyCode::Enter);
-    assert_eq!((a.writer.mode(), a.files.current().cloned()), (Mode::Read, Some(root.join("docs/design.md"))));
+    assert_eq!((a.docs.writer.mode(), a.docs.files.current().cloned()), (Mode::Read, Some(root.join("docs/design.md"))));
     draw(&mut a, 140, 40);
-    assert!(a.shown().text[a.writer.view().row()].contains("coffee"), "the cursor on the match: {}", a.shown().text[a.writer.view().row()]);
+    assert!(a.shown().text[a.docs.writer.view().row()].contains("coffee"), "the cursor on the match: {}", a.shown().text[a.docs.writer.view().row()]);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -265,11 +265,11 @@ async fn esc_changes_nothing() {
     draw(&mut a, 140, 40);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 140, 40);
-    let cursor = (a.writer.editor().row, a.writer.editor().col);
+    let cursor = (a.docs.writer.editor().row, a.docs.writer.editor().col);
     alt(&mut a, '/');
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Esc);
-    assert_eq!((a.writer.mode(), a.focus, a.files.current().cloned(), (a.writer.editor().row, a.writer.editor().col)), (Mode::Write, Focus::Note, Some(root.join(B)), cursor));
+    assert_eq!((a.docs.writer.mode(), a.focus, a.docs.files.current().cloned(), (a.docs.writer.editor().row, a.docs.writer.editor().col)), (Mode::Write, Focus::Note, Some(root.join(B)), cursor));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -352,7 +352,7 @@ async fn a_query_finds_the_notes_of_the_notes_repo() {
         user_config: root.join("zendo-config.toml"),
     })
     .unwrap();
-    let got = |a: &App| a.files.find().items.iter().map(|i| i.path.clone()).collect::<Vec<_>>();
+    let got = |a: &App| a.docs.files.find().items.iter().map(|i| i.path.clone()).collect::<Vec<_>>();
     alt(&mut a, '/');
     a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
     typ(&mut a, "spotify");

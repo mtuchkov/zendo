@@ -16,7 +16,7 @@ impl App {
             None => self.write_key(k),
         };
         if edited {
-            self.writer.touch(self.now.instant);
+            self.docs.writer.touch(self.now.instant);
         }
     }
 
@@ -46,12 +46,12 @@ impl App {
         let page = self.view_height() as isize - 2;
         let rows = [(WriteAct::Up, -1), (WriteAct::Down, 1), (WriteAct::PageUp, -page), (WriteAct::PageDown, page)];
         if let Some((_, delta)) = rows.iter().find(|(act, _)| *act == a) {
-            self.writer.editor_mut().clear_selection();
+            self.docs.writer.editor_mut().clear_selection();
             self.write_vertical(*delta);
             return Some(false);
         }
-        let prose = !self.writer.file().is_some_and(crate::text::code::is_code);
-        let e = self.writer.editor_mut();
+        let prose = !self.docs.writer.file().is_some_and(crate::text::code::is_code);
+        let e = self.docs.writer.editor_mut();
         match a {
             // Prose goes on with the list and closes a fence; code keeps the indent of the line.
             WriteAct::Newline => e.enter(prose),
@@ -68,17 +68,17 @@ impl App {
                 self.out.push(Cmd::ReadClipboard { into: PasteInto::Editor });
                 return None;
             }
-            WriteAct::Indent => self.writer.editor_mut().type_str("  "),
+            WriteAct::Indent => self.docs.writer.editor_mut().type_str("  "),
             WriteAct::Undo => return self.write_undo(),
             WriteAct::Redo => return self.write_redo(),
             WriteAct::SelectUp | WriteAct::SelectDown => {
-                let e = self.writer.editor();
+                let e = self.docs.writer.editor();
                 let anchor = e.anchor.unwrap_or((e.row, e.col));
                 self.write_vertical(if a == WriteAct::SelectUp { -1 } else { 1 });
-                self.writer.editor_mut().anchor = Some(anchor);
+                self.docs.writer.editor_mut().anchor = Some(anchor);
                 return Some(false);
             }
-            _ => return text_edit::rich_action(self.writer.editor_mut(), a.name(), &mut self.pointer),
+            _ => return text_edit::rich_action(self.docs.writer.editor_mut(), a.name(), &mut self.pointer),
         }
         Some(true)
     }
@@ -87,9 +87,9 @@ impl App {
     fn write_key(&mut self, k: KeyEvent) -> bool {
         let Some(c) = crate::keys::typed(&k) else { return false };
         let w = self.text_width();
-        let prose = !self.writer.file().is_some_and(crate::text::code::is_code);
+        let prose = !self.docs.writer.file().is_some_and(crate::text::code::is_code);
         let (today, dates) = (self.now.today(), self.machine.dates);
-        let e = self.writer.editor_mut();
+        let e = self.docs.writer.editor_mut();
         e.type_over(c);
         if prose && c == '/' {
             Self::slashes_to_date(e, today, dates);

@@ -261,13 +261,13 @@ async fn alt_n_opens_the_float_over_a_full_screen_session() {
     ctrl(&mut a, 'o');
     assert_eq!(a.agent.cli.view, Some(shell(0)));
     alt(&mut a, 'n');
-    assert!(a.writer.float().is_some(), "the float is open");
+    assert!(a.docs.writer.float().is_some(), "the float is open");
     let screen = draw(&mut a, 120, 40).join("\n");
     assert!(screen.contains("new note"), "the float is on the screen:\n{screen}");
     typ(&mut a, "x");
-    assert_eq!(a.writer.editor().text(), "# \n\nx", "the keys go to the float");
+    assert_eq!(a.docs.writer.editor().text(), "# \n\nx", "the keys go to the float");
     key(&mut a, KeyCode::Esc);
-    assert_eq!((a.writer.float().is_none(), a.agent.cli.view), (true, Some(shell(0))), "back on the full screen");
+    assert_eq!((a.docs.writer.float().is_none(), a.agent.cli.view), (true, Some(shell(0))), "back on the full screen");
     done(&root, &mut a);
 }
 
@@ -284,7 +284,7 @@ async fn alt_slash_opens_find_over_a_full_screen_session() {
     let screen = draw(&mut a, 120, 40).join("\n");
     assert!(screen.contains(" FIND "), "the panel is on the screen:\n{screen}");
     key(&mut a, KeyCode::Esc);
-    assert_eq!((a.writer.mode(), a.agent.cli.view), (zendo::app::Mode::Read, Some(shell(0))), "back on the full screen");
+    assert_eq!((a.docs.writer.mode(), a.agent.cli.view), (zendo::app::Mode::Read, Some(shell(0))), "back on the full screen");
     done(&root, &mut a);
 }
 
@@ -395,7 +395,7 @@ async fn a_paste_in_the_float_over_a_full_screen_terminal_goes_into_the_float() 
     assert_eq!(a.agent.cli.view, Some(shell(0)));
     alt(&mut a, 'n');
     a.on_paste("PASTED".to_string());
-    let text = a.writer.editor().text();
+    let text = a.docs.writer.editor().text();
     done(&root, &mut a);
     assert!(text.contains("PASTED"), "the paste went to the terminal, not the float: {text:?}");
 }

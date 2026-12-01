@@ -55,7 +55,7 @@ pub fn layout(app: &App) -> ScreenLayout {
         Base::Rows(rows) => Some(rows),
         Base::Hold | Base::Terminal(_) => None,
     });
-    ScreenLayout { area, base, float: app.writer.float().map(|float| float.rect), layers }
+    ScreenLayout { area, base, float: app.docs.writer.float().map(|float| float.rect), layers }
 }
 
 /// The root rows: the top line, the panes, the rule and the one line of the status bar. No

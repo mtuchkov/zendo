@@ -19,7 +19,7 @@ fn bar_keys(app: &App, fr: &Cache, t: &Theme) -> (&'static str, Color, Hints) {
 
 /// The status bar, one line: the question of a file takes its place while it is open (PANES-49).
 pub(crate) fn draw_bottom(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    if app.files.prompt().is_some() {
+    if app.docs.files.prompt().is_some() {
         draw_file_prompt(f, app, t, area);
     } else {
         draw_status(f, app, fr, t, area);
@@ -72,7 +72,7 @@ type Hints = Vec<(String, String, Vec<(crate::keys::Pane, &'static str)>)>;
 /// The badge of the pane in focus and its key hints, from the keymap: the first key of each action.
 fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str, Color, Hints) {
     use crate::keys::Pane;
-    let delta = app.work.delta_open() && app.focus == Focus::Delta && !app.picker.open;
+    let delta = app.docs.work.delta_open() && app.focus == Focus::Delta && !app.picker.open;
     let tree = app.state.tree && app.focus == Focus::Tree && !app.picker.open;
     let hints = |p: Pane, list: &[(&'static str, &str)]| hints(app, p, list);
     let one = |p: Pane, a: &'static str, text: &str| one(app, p, a, text);
@@ -120,11 +120,11 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
         v.push(("esc".into(), "cancel".into(), Vec::new()));
         return ("THEME", t.acc, v);
     }
-    match app.writer.mode() {
-        Mode::Read if app.writer.view().anchor().is_some() => ("SELECT", t.acc2, hints(Pane::Read, &[("select_down", "extend"), ("ask", "ask claude"), ("add_to_chat", "add to chat"), ("copy", "copy"), ("back", "cancel")])),
+    match app.docs.writer.mode() {
+        Mode::Read if app.docs.writer.view().anchor().is_some() => ("SELECT", t.acc2, hints(Pane::Read, &[("select_down", "extend"), ("ask", "ask claude"), ("add_to_chat", "add to chat"), ("copy", "copy"), ("back", "cancel")])),
         Mode::Read => ("READ", t.acc, read_hints(app, fr)),
         Mode::Write => {
-            let mut v = selected(app.writer.editor());
+            let mut v = selected(app.docs.writer.editor());
             v.extend(hints(Pane::Write, &[("done", "read"), ("chat", "chat"), ("add_to_chat", "to chat"), ("say", "say here"), ("bold", "bold"), ("italic", "italic"), ("underline", "underline"), ("toggle_tree", "files"), ("delta", "delta")]));
             ("WRITE", t.acc2, v)
         }
@@ -183,13 +183,13 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
         return if app.agent.link.ready() { app.agent_short() } else { String::new() };
     }
     if app.overlays.has(crate::app::overlays::Overlay::Find) {
-        return format!("{} files", app.files.find().items.len());
+        return format!("{} files", app.docs.files.find().items.len());
     }
-    match app.writer.mode() {
+    match app.docs.writer.mode() {
         Mode::Write => {
             // The words of prose, as the word limit counts them.
             let words = fr.word_count;
-            let saved = match (app.writer.editor().dirty, app.writer.saved_at(), app.writer.path()) {
+            let saved = match (app.docs.writer.editor().dirty, app.docs.writer.saved_at(), app.docs.writer.path()) {
                 (true, _, _) => "editing".to_string(),
                 (false, Some(at), _) => format!("saved {}", at.format("%H:%M")),
                 (false, None, Some(_)) => "saved".into(),
@@ -208,7 +208,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
 /// field for a name or a folder, with the folder that `tab` completes to.
 pub(crate) fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     use crate::app::FilePrompt;
-    let Some(p) = &app.files.prompt() else { return };
+    let Some(p) = &app.docs.files.prompt() else { return };
     let name = |rel: &std::path::Path| rel.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let (badge, ask) = match p {
         FilePrompt::Delete(rel) => ("DELETE", format!("delete {}? ", name(rel))),

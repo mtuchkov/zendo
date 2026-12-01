@@ -45,38 +45,38 @@ impl App {
     /// A file action from the tree. In a worktree view, while its agent answers, a popup asks first.
     pub(crate) fn tree_act(&mut self, act: TreeAct) {
         let works = self.session_works(self.state.session);
-        let asked = self.files.tree_act(act, works);
+        let asked = self.docs.files.tree_act(act, works);
         self.apply(asked);
     }
 
     /// The popup is open: `y` goes on with the action; any other key drops it.
     pub(crate) fn key_confirm(&mut self, k: KeyEvent) {
         let yes = self.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Yes);
-        let asked = self.files.key_confirm(yes);
+        let asked = self.docs.files.key_confirm(yes);
         self.apply(asked);
     }
 
     /// The text of the popup.
     pub fn confirm_text(&self) -> Option<String> {
-        self.files.confirm_text(self.state.session)
+        self.docs.files.confirm_text(self.state.session)
     }
 
     /// The time of the next look at the changes of the worktree for its recap.
     pub(crate) fn worktree_recap_at(&self) -> Option<Instant> {
-        let ready = self.state.tree && self.files.tree().view.is_worktree() && self.agent.jobs.free() && self.agent.link.ready() && !self.cfg.offline;
-        (ready && self.files.tree().worktree.is_some()).then(|| self.files.worktree.recap_check.map_or(self.now.instant, |at| at + RECAP_EVERY))
+        let ready = self.state.tree && self.docs.files.tree().view.is_worktree() && self.agent.jobs.free() && self.agent.link.ready() && !self.cfg.offline;
+        (ready && self.docs.files.tree().worktree.is_some()).then(|| self.docs.files.worktree.recap_check.map_or(self.now.instant, |at| at + RECAP_EVERY))
     }
 
     /// Called on every tick: while a worktree view shows, write the recap of the worktree again when
     /// its changes differ from those of the last recap, at most every 10 minutes. The agent does not
     /// need to be idle (FILES-29); the recap goes in a separate session without tools (FILES-36).
     pub fn worktree_recap_tick(&mut self) {
-        let ready = self.state.tree && self.files.tree().view.is_worktree() && self.agent.jobs.free() && self.agent.link.ready() && !self.cfg.offline;
-        let Some(wt) = self.files.tree().worktree.clone().filter(|_| ready) else { return };
-        if self.files.worktree.recap_check.is_some_and(|t| self.now.since(t) < RECAP_EVERY) {
+        let ready = self.state.tree && self.docs.files.tree().view.is_worktree() && self.agent.jobs.free() && self.agent.link.ready() && !self.cfg.offline;
+        let Some(wt) = self.docs.files.tree().worktree.clone().filter(|_| ready) else { return };
+        if self.docs.files.worktree.recap_check.is_some_and(|t| self.now.since(t) < RECAP_EVERY) {
             return;
         }
-        self.files.worktree.recap_check = Some(self.now.instant);
+        self.docs.files.worktree.recap_check = Some(self.now.instant);
         // The runtime reads the changes from git; the recap starts with its answer.
         self.out.push(Cmd::WorktreeDiff { root: self.cfg.root.clone(), wt });
     }

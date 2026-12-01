@@ -4,7 +4,7 @@ use crate::keys::GlobalAct;
 
 impl App {
     pub fn switch_base(&mut self) {
-        self.work.switch_base();
+        self.docs.work.switch_base();
     }
 
     /// The draw: the focus stays on a pane that is on the screen, left to right in `panes`.
@@ -55,17 +55,17 @@ impl App {
     pub fn key_pane(&self) -> crate::keys::Pane {
         use crate::keys::Pane;
         // The float is an editor in write mode over the panes (ACTIVE-2).
-        if self.writer.float().is_some() {
+        if self.docs.writer.float().is_some() {
             Pane::Write
         } else if self.agent.view.shown() && self.focus == Focus::Claude && self.agent.view.transcript().on() {
             Pane::Transcript
         } else if self.agent.view.shown() && self.focus == Focus::Claude {
             Pane::Chat
-        } else if self.work.delta_open() && self.focus == Focus::Delta {
+        } else if self.docs.work.delta_open() && self.focus == Focus::Delta {
             Pane::Delta
         } else if self.state.tree && self.focus == Focus::Tree {
             Pane::Tree
-        } else if self.writer.mode() == Mode::Write {
+        } else if self.docs.writer.mode() == Mode::Write {
             Pane::Write
         } else {
             Pane::Read
@@ -205,7 +205,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
     if app.composer().slash().open && app.key_pane() == Pane::Chat && app.composer_mut().key_slash(&k, chat, take) {
         return;
     }
-    if app.files.filtering() && app.key_pane() == Pane::Tree {
+    if app.docs.files.filtering() && app.key_pane() == Pane::Tree {
         return app.key_tree_find(k);
     }
     let pane = app.key_pane();
@@ -242,16 +242,16 @@ fn global_of(app: &App, k: &KeyEvent) -> Option<GlobalAct> {
 fn slash_types(app: &App, k: &KeyEvent) -> bool {
     use crate::keys::Pane;
     let slash = crate::keys::typed(k) == Some('/') && !k.modifiers.contains(KeyModifiers::ALT);
-    let field = app.files.prompt().is_some() || app.files.worktree.confirm.is_some() || app.writer.float().is_some() || app.agent.hold.is_some();
+    let field = app.docs.files.prompt().is_some() || app.docs.files.worktree.confirm.is_some() || app.docs.writer.float().is_some() || app.agent.hold.is_some();
     let pane = app.key_pane();
-    let typing = matches!(pane, Pane::Write | Pane::Chat) || app.files.filtering() && pane == Pane::Tree;
+    let typing = matches!(pane, Pane::Write | Pane::Chat) || app.docs.files.filtering() && pane == Pane::Tree;
     slash && (field || typing || app.music.asking || app.agent.cli.view.is_some() || app.pane_terminal().is_some())
 }
 
 fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
     match act {
         GlobalAct::Quit => {
-            if app.writer.mode() == Mode::Write {
+            if app.docs.writer.mode() == Mode::Write {
                 app.save();
             }
             app.quit = true;

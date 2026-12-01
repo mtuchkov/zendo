@@ -25,12 +25,12 @@ impl App {
             self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(shell(i)))));
             return;
         }
-        if self.writer.mode() != Mode::Write {
-            self.writer.set_mode(Mode::Read);
+        if self.docs.writer.mode() != Mode::Write {
+            self.docs.writer.set_mode(Mode::Read);
         }
         // The chat takes the screen: the theme picker closes, its theme stays (PANES-15); behind
         // a float the screen stays as it is.
-        if self.writer.float().is_none() {
+        if self.docs.writer.float().is_none() {
             self.picker_msg(crate::core::picker::Msg::Close);
         }
         self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
@@ -55,7 +55,7 @@ impl App {
 
     /// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.
     pub(crate) fn pane_terminal(&self) -> Option<usize> {
-        let shown = self.agent.view.shown() && self.focus == Focus::Claude && self.writer.float().is_none() && !self.picker.open;
+        let shown = self.agent.view.shown() && self.focus == Focus::Claude && self.docs.writer.float().is_none() && !self.picker.open;
         self.agent.cli.pane.filter(|_| shown && self.agent.cli.view.is_none())
     }
 

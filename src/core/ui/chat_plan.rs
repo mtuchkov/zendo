@@ -82,7 +82,7 @@ pub fn transcript_live(app: &App, t: &Theme, w: usize, now: crate::app::At) -> c
     if let Some(down) = app.agent.link.down() {
         lines.extend(markdown::wrap(vec![Span::styled(format!("{down}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"), Style::new().fg(t.del))], w, "", ""));
     } else if !app.agent.link.ready() && app.agent.link.running() {
-        lines.push(Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.writer.idle(now.instant).as_millis() / 300) as usize % 4]), dim));
+        lines.push(Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.docs.writer.idle(now.instant).as_millis() / 300) as usize % 4]), dim));
     }
     crate::app::Rows { lines, blocks, steps, chips }
 }

@@ -100,7 +100,7 @@ fn tree_in(a: &mut App, view: View) {
     if !a.state.tree {
         a.toggle_tree();
     }
-    while a.files.tree().view != view {
+    while a.docs.files.tree().view != view {
         key(a, KeyCode::Char('v'));
     }
     a.focus = Focus::Tree;
@@ -130,7 +130,7 @@ async fn a_worktree_view_without_a_worktree_names_no_branch() {
     tree_in(&mut a, View::Worktree);
     a.switch_session(2);
     a.focus = Focus::Tree;
-    assert!(a.files.tree().view.is_worktree(), "the view stays");
+    assert!(a.docs.files.tree().view.is_worktree(), "the view stays");
     assert!(!names(&mut a, "main") && !names(&mut a, "agent"), "no branch\n{}", top(&mut a));
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -148,7 +148,7 @@ async fn holding_m_and_u_names_their_branch() {
     assert!(names(&mut a, "agent"), "{}", top(&mut a));
     key(&mut a, KeyCode::Char('m'));
     assert!(names(&mut a, "main") && !names(&mut a, "agent"), "m: main\n{}", top(&mut a));
-    a.files.peek_mut().on = None;
+    a.docs.files.peek_mut().on = None;
     key(&mut a, KeyCode::Char('u'));
     assert!(names(&mut a, "trunk") && !names(&mut a, "agent"), "u: the main checkout\n{}", top(&mut a));
     a.agent.cli.stop_all();

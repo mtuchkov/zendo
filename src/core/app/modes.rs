@@ -15,19 +15,19 @@ impl App {
         let page = self.view_height().saturating_sub(3).max(1);
         match act {
             Some(DeltaAct::Close) => {
-                self.work.close_delta();
+                self.docs.work.close_delta();
                 self.focus = Focus::Note;
             }
             Some(DeltaAct::Base) => self.switch_base(),
             Some(DeltaAct::Ask) => self.ask_about_delta(),
             Some(DeltaAct::Recap) => self.recap_now(),
-            Some(DeltaAct::Write) if self.writer.mode() == Mode::Read => self.start_write(false),
-            Some(DeltaAct::Down) => self.work.scroll_delta(false, 1),
-            Some(DeltaAct::Up) => self.work.scroll_delta(true, 1),
-            Some(DeltaAct::PageDown) => self.work.scroll_delta(false, page),
-            Some(DeltaAct::PageUp) => self.work.scroll_delta(true, page),
-            Some(DeltaAct::Top) => self.work.delta_top(),
-            Some(DeltaAct::Bottom) => self.work.delta_bottom(),
+            Some(DeltaAct::Write) if self.docs.writer.mode() == Mode::Read => self.start_write(false),
+            Some(DeltaAct::Down) => self.docs.work.scroll_delta(false, 1),
+            Some(DeltaAct::Up) => self.docs.work.scroll_delta(true, 1),
+            Some(DeltaAct::PageDown) => self.docs.work.scroll_delta(false, page),
+            Some(DeltaAct::PageUp) => self.docs.work.scroll_delta(true, page),
+            Some(DeltaAct::Top) => self.docs.work.delta_top(),
+            Some(DeltaAct::Bottom) => self.docs.work.delta_bottom(),
             _ => return,
         }
         if matches!(act, Some(DeltaAct::Down | DeltaAct::Up | DeltaAct::PageDown | DeltaAct::PageUp)) {

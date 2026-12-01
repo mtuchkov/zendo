@@ -9,7 +9,7 @@ impl App {
     /// back to the runtime (MSG-2, COMMAND-6).
     pub fn update(&mut self, msg: Msg, at: At) -> Vec<Cmd> {
         self.now = at;
-        self.files.today = at.today();
+        self.docs.files.today = at.today();
         // A key that comes while the model waits for the clipboard plays after the paste.
         let Some(msg) = self.held.back(msg, at) else { return self.take_out() };
         // The stack follows the overlays that a step without a message opened or closed.
@@ -49,7 +49,7 @@ impl App {
         self.look_for_new_paths();
         self.ask_folders();
         self.ask_delta_head();
-        self.out.append(&mut self.files.asks);
+        self.out.append(&mut self.docs.files.asks);
         self.out.append(&mut self.agent.link.take_out());
         self.out.append(&mut self.agent.cli.take_out());
         self.out.extend(self.music.take_asks().into_iter().map(Cmd::Music));
@@ -97,18 +97,18 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::NotePlaced { asked, at } => app.note_placed(&asked, &at),
         Msg::NotesLoaded { ticket, notes, gone } => app.notes_loaded(ticket, notes, &gone),
         Msg::WasRead { why: Why::Peek(other, ticket), text } => app.peeked(other, ticket, text),
-        Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => app.work.head_read(ticket, rel, text),
+        Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => app.docs.work.head_read(ticket, rel, text),
         Msg::WasRead { why: Why::Step { place, line }, text } => app.step_read(place, line, text.is_some()),
         Msg::WorktreeDiff { wt, diff } => app.worktree_diff(wt, diff),
         Msg::FilesListed { session, files } => app.files_listed(session, files),
-        Msg::FoldersListed { parent, names } => app.files.folders_listed(parent, names),
+        Msg::FoldersListed { parent, names } => app.docs.files.folders_listed(parent, names),
         Msg::ChipOpened { session, ticket, label, opened } => app.chip_msg(session, crate::core::chip_window::Msg::Opened { ticket, label, opened }),
         Msg::RecapInput { auto, input } => crate::agent::work::recap_input(app, auto, input.map(|input| *input)),
         Msg::DiskSeen(seen) => app.disk_seen(*seen),
         Msg::StructureLoaded(now) => app.structure_loaded(*now),
-        Msg::FilesMarked(changed) => app.files.mark_changed(changed),
+        Msg::FilesMarked(changed) => app.docs.files.mark_changed(changed),
         Msg::TreeScanned(answer) => {
-            if app.files.tree_scanned(*answer, app.now.instant) {
+            if app.docs.files.tree_scanned(*answer, app.now.instant) {
                 app.mark_tree();
             }
         }
@@ -132,10 +132,10 @@ fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
     match msg {
         Msg::Found(out) => app.found(out),
         Msg::FindMeta(metas) => app.find_meta_read(metas),
-        Msg::FindPreview { ticket, note } => drop(app.files.find.preview.resolve(ticket, note.map(|note| *note))),
+        Msg::FindPreview { ticket, note } => drop(app.docs.files.find.preview.resolve(ticket, note.map(|note| *note))),
         // CMD-11: the message names no commit and no key; the top line has the button.
         Msg::UpdateFound(found) => app.version_msg(crate::core::version::Msg::Found(found)),
-        Msg::SyncLabel(label) => app.files.set_sync(label),
+        Msg::SyncLabel(label) => app.docs.files.set_sync(label),
         Msg::MusicOutput(open) => app.music_msg(crate::core::music::Msg::Output(open)),
         Msg::Procs { me, procs, exist } => app.on_procs(me, &procs, &exist),
         Msg::StopRefused { pgid, label } => {

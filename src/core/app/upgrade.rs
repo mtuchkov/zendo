@@ -10,7 +10,7 @@ impl App {
             match out {
                 Out::Flash(text) => self.flash(text),
                 Out::Quit => {
-                    if self.writer.mode() == Mode::Write {
+                    if self.docs.writer.mode() == Mode::Write {
                         self.save();
                     }
                     self.quit = true;

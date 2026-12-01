@@ -22,16 +22,16 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let h = col.height as usize;
     // `update` moved the view to the cursor (LAYOUT-3).
     if let Some(row) = fr.over_limit {
-        let y0 = col.y as i64 + row as i64 - app.writer.view().scroll() as i64;
+        let y0 = col.y as i64 + row as i64 - app.docs.writer.view().scroll() as i64;
         draw_over_limit(f, app, fr, t, area, col, y0.max(col.y as i64) as u16);
     }
     let head_rows: Vec<String> = (0..head.min(HEAD_ROWS).min(r.lines.len())).map(|i| line_at(i).spans.iter().map(|s| s.content.as_ref()).collect()).collect();
     let lit = selected_rows(app, spans, cur);
     let rows: Vec<usize> = r.rows.iter().map(|x| x + head).collect();
-    let rel = app.writer.file().map(|p| app.rel(p)).unwrap_or_default();
+    let rel = app.docs.writer.file().map(|p| app.rel(p)).unwrap_or_default();
     let marks = confusing_rows(app, &rel, &rows, r.lines.len());
     let sel_bg = delta::mix(t.bg, t.acc2, 0.42);
-    let view: Vec<Line> = (app.writer.view().scroll()..r.lines.len())
+    let view: Vec<Line> = (app.docs.writer.view().scroll()..r.lines.len())
         .take(h)
         .map(|i| (i, line_at(i)))
         .map(|(i, l)| match lit.iter().find(|(row, ..)| *row == i) {
@@ -45,23 +45,23 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let wide = Rect { width: (area.x + area.width).saturating_sub(col.x).min(col.width + 12), ..col };
     f.render_widget(Paragraph::new(view), wide);
     // The button of the note on the line of its date, as in read mode (SPEC-1).
-    if let Some(n) = app.note().filter(|n| app.writer.float().is_none() && app.writer.path() == Some(&n.path)).cloned() {
+    if let Some(n) = app.note().filter(|n| app.docs.writer.float().is_none() && app.docs.writer.path() == Some(&n.path)).cloned() {
         draw_spec_button(f, app, fr, t, col, &n, &head_rows);
     }
     // The button in the float, after the first save of a note (SPEC-6, SPEC-8).
-    if let Some(date) = app.writer.float().filter(|_| app.writer.path().is_some_and(|p| app.is_note(p))).map(|fl| float_date_label(fl.opened)) {
+    if let Some(date) = app.docs.writer.float().filter(|_| app.docs.writer.path().is_some_and(|p| app.is_note(p))).map(|fl| float_date_label(fl.opened)) {
         spec_button_on(f, app, fr, t, col, &date, &head_rows);
     }
     if code {
-        draw_gutter(f, t, gut, &rows, app.writer.view().scroll(), Some(vrow));
+        draw_gutter(f, t, gut, &rows, app.docs.writer.view().scroll(), Some(vrow));
     }
-    if let Some(say) = app.writer.say().filter(|s| app.writer.path() == Some(&s.path)) {
-        let row = if say.line == app.writer.editor().row { vrow } else if title == Some(say.line) { 0 } else { head + r.rows.get(say.line).copied().unwrap_or(0) };
+    if let Some(say) = app.docs.writer.say().filter(|s| app.docs.writer.path() == Some(&s.path)) {
+        let row = if say.line == app.docs.writer.editor().row { vrow } else if title == Some(say.line) { 0 } else { head + r.rows.get(say.line).copied().unwrap_or(0) };
         say_arrow(f, app, t, area, col, row);
     }
     // The float has the keys, also while the focus of the screen behind is on the chat.
-    if app.writer.float().is_some() || !(app.agent.view.shown() && app.focus == Focus::Claude) {
-        f.set_cursor_position((col.x + vx.min(wide.width as usize) as u16, col.y + vrow.saturating_sub(app.writer.view().scroll()) as u16));
+    if app.docs.writer.float().is_some() || !(app.agent.view.shown() && app.focus == Focus::Claude) {
+        f.set_cursor_position((col.x + vx.min(wide.width as usize) as u16, col.y + vrow.saturating_sub(app.docs.writer.view().scroll()) as u16));
     }
 }
 
@@ -95,15 +95,15 @@ pub struct WritePlan {
 
 pub fn write_plan(app: &App, area: Rect) -> WritePlan {
     // The float has a background of its own, and its ink (FLOAT-16).
-    let t = if app.writer.float().is_some() { app.theme().on_float() } else { *app.theme() };
-    let editor = app.writer.editor();
-    let code = app.writer.file().is_some_and(code::is_code);
+    let t = if app.docs.writer.float().is_some() { app.theme().on_float() } else { *app.theme() };
+    let editor = app.docs.writer.editor();
+    let code = app.docs.writer.file().is_some_and(code::is_code);
     let (gut, col) = if code { code_column(area, app.code_width(), editor.lines.len()) } else { (Rect::default(), column(area, app.column_width())) };
     let shown = write_shown(app, &t, col.width as usize);
     let at = (editor.row, editor.col);
     let cur = write_rows::cursor_span(&shown.spans, at).unwrap_or(0);
     let (vrow, vx) = shown.spans.get(cur).map_or((0, 0), |s| (s.row, s.x_of(at)));
-    let word_limit = app.writer.path().map_or(crate::app::DEFAULT_WORDS, |p| app.word_limit_for(p));
+    let word_limit = app.docs.writer.path().map_or(crate::app::DEFAULT_WORDS, |p| app.word_limit_for(p));
     let words: Vec<usize> = std::iter::repeat_n(0, shown.head).chain(shown.r.words.iter().copied()).collect();
     WritePlan { gut, col, code, cur, vrow, vx, word_limit, word_count: words.iter().sum(), over_limit: over_limit(&words, word_limit), shown }
 }
@@ -112,8 +112,8 @@ pub fn write_plan(app: &App, area: Rect) -> WritePlan {
 /// The result is in the cache of the view under the hash of the head, the text of the editor and
 /// the row of its cursor, whose source shows (VIEW-6).
 fn write_shown(app: &App, t: &Theme, w: usize) -> std::rc::Rc<WriteRows> {
-    let editor = app.writer.editor();
-    let lang = app.writer.file().filter(|p| code::is_code(p)).map(code::lang_of);
+    let editor = app.docs.writer.editor();
+    let lang = app.docs.writer.file().filter(|p| code::is_code(p)).map(code::lang_of);
     let (head, title) = write_head(app, t, w);
     let key = memo::stamp((&head, title, &editor.lines, editor.row, &lang, w, t));
     let weight = editor.lines.iter().map(|line| line.len() + 1).sum();
@@ -137,8 +137,8 @@ fn write_shown(app: &App, t: &Theme, w: usize) -> std::rc::Rc<WriteRows> {
 /// The head of write mode, and the source line of the title, which is in the head: as source
 /// while the cursor is on it. A code file has the head with its name.
 fn write_head(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>, Option<usize>) {
-    let lines = &app.writer.editor().lines;
-    if let Some(p) = app.writer.file().filter(|p| code::is_code(p)) {
+    let lines = &app.docs.writer.editor().lines;
+    if let Some(p) = app.docs.writer.file().filter(|p| code::is_code(p)) {
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let head = match app.note().filter(|n| n.path == p) {
             Some(n) => note_head(app, n, w, t, title_rows(&n.title, w, t)),
@@ -147,17 +147,17 @@ fn write_head(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>, Option<usi
         return (head, None);
     }
     let title = title_line(lines);
-    let on_title = title.is_some_and(|i| i == app.writer.editor().row);
+    let on_title = title.is_some_and(|i| i == app.docs.writer.editor().row);
     let title_rows = match title {
         Some(i) if on_title => markdown::raw_rows(&lines[i], w, t),
         // The float with an empty title: `new note` in its place (FLOAT-22).
-        Some(i) if app.writer.float().is_some() && lines[i].trim_start_matches('#').trim().is_empty() => vec![Line::styled("new note", Style::new().fg(t.dim))],
+        Some(i) if app.docs.writer.float().is_some() && lines[i].trim_start_matches('#').trim().is_empty() => vec![Line::styled("new note", Style::new().fg(t.dim))],
         Some(i) => title_rows(lines[i].trim_start_matches('#').trim(), w, t),
-        None if app.writer.float().is_some() => vec![Line::styled("new note", Style::new().fg(t.dim))],
+        None if app.docs.writer.float().is_some() => vec![Line::styled("new note", Style::new().fg(t.dim))],
         None => Vec::new(),
     };
     // The float has its own head: the title, and the time when it opened (FLOAT-7).
-    let note = app.note().filter(|n| app.writer.float().is_none() && app.writer.path() == Some(&n.path));
+    let note = app.note().filter(|n| app.docs.writer.float().is_none() && app.docs.writer.path() == Some(&n.path));
     let mut out = match note {
         Some(n) => note_head(app, n, w, t, title_rows),
         None => title_rows,
@@ -194,7 +194,7 @@ fn row_spans(lines: &[String], cursor: usize, r: &markdown::Rendered, (head, tit
 
 /// The selected rows: `(row, from, to)` in columns. The cursor row is exact; the others are whole.
 fn selected_rows(app: &App, spans: &[RowSpan], cur: usize) -> Vec<(usize, usize, usize)> {
-    let Some((a, b)) = app.writer.editor().selection() else { return Vec::new() };
+    let Some((a, b)) = app.docs.writer.editor().selection() else { return Vec::new() };
     spans
         .iter()
         .enumerate()

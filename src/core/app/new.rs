@@ -33,7 +33,7 @@ impl App {
         let mut app = Self {
             now: at,
             cfg,
-            files,
+            docs: crate::core::docs::Docs { files, ..Default::default() },
             keys,
             key_help: KeyHelp::new(key_problems, user.keymap.clone()),
             width_default: user.width.unwrap_or(crate::ui::COLUMN).clamp(30, 300),
@@ -76,10 +76,10 @@ impl App {
         state.tree_view.clear();
         state.tree_all = false;
         self.picker.update(crate::core::picker::Msg::Show(theme::index_of(&state.theme)));
-        (self.state, self.logs) = (*state, *logs);
+        (self.state, self.docs.logs) = (*state, *logs);
         let drafts = self.state.drafts.clone();
         self.agent.chat.load(&drafts);
-        self.files.follow_at_look();
+        self.docs.files.follow_at_look();
         self.look_now();
         self.load_structure();
     }
@@ -113,10 +113,10 @@ fn start_step(app: &mut App, came: u8) {
     if app.start_waits != 0 {
         return;
     }
-    app.files.find.seen = app.files.current().cloned();
+    app.docs.files.find.seen = app.docs.files.current().cloned();
     if app.state.tree {
         app.scan_tree();
-        if app.files.current().is_none() {
+        if app.docs.files.current().is_none() {
             app.focus = Focus::Tree;
         }
     }

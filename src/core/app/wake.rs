@@ -58,12 +58,12 @@ impl App {
         let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
         let edge = self.edge_drag().map(|_| w.edged.map_or(now, |at| at + EDGE));
         let flash = self.status.ends_at().map(|at| at + MOMENT);
-        let unsaved = self.writer.mode() == Mode::Write && self.writer.editor().dirty && w.autosaved != Some(self.writer.last_edit());
-        let autosave = unsaved.then(|| self.writer.last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
+        let unsaved = self.docs.writer.mode() == Mode::Write && self.docs.writer.editor().dirty && w.autosaved != Some(self.docs.writer.last_edit());
+        let autosave = unsaved.then(|| self.docs.writer.last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
         let hold = self.agent.hold.and_then(|h| h.stopped).map(|at| at + crate::app::HOLD_AGAIN + MOMENT);
         let late = self.agent_late_at();
         // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
-        let hint = self.files.view_hint_ends_at(now).map(|at| at + MOMENT);
+        let hint = self.docs.files.view_hint_ends_at(now).map(|at| at + MOMENT);
         let timed = [trailing, edge, flash, autosave, self.agent.chat.due_at(), hold, self.peek_ends_at(), self.tree_stale_at(), self.worktree_recap_at(), crate::agent::work::recap_at(self), crate::agent::work::name_at(self), late, self.held.until(), hint];
         timed.into_iter().flatten().min()
     }
@@ -73,8 +73,8 @@ impl App {
         if self.agent.chat.due(self.now.instant) {
             self.save_drafts();
         }
-        if self.writer.mode() == Mode::Write && self.writer.editor().dirty && self.writer.idle(self.now.instant) > AUTOSAVE {
-            self.wakes.autosaved = Some(self.writer.last_edit());
+        if self.docs.writer.mode() == Mode::Write && self.docs.writer.editor().dirty && self.docs.writer.idle(self.now.instant) > AUTOSAVE {
+            self.wakes.autosaved = Some(self.docs.writer.last_edit());
             self.save();
         }
         // A message whose time is over goes; the next that waits shows (ENV-7).

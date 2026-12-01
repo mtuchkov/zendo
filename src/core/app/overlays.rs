@@ -92,20 +92,20 @@ impl Overlays {
 pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 8] {
     [
         (Overlay::ChipView, app.composer().view().is_some()),
-        (Overlay::WorktreeConfirm, app.files.worktree.confirm.is_some()),
-        (Overlay::FilePrompt, app.files.prompt().is_some()),
-        (Overlay::Float, app.writer.float().is_some()),
+        (Overlay::WorktreeConfirm, app.docs.files.worktree.confirm.is_some()),
+        (Overlay::FilePrompt, app.docs.files.prompt().is_some()),
+        (Overlay::Float, app.docs.writer.float().is_some()),
         (Overlay::MusicQuestion, app.music.asking),
         (Overlay::Tips, app.tips.open),
         (Overlay::KeyFloat, app.rekey.float().is_some()),
-        (Overlay::ExternalQuestion, app.writer.asks_external()),
+        (Overlay::ExternalQuestion, app.docs.writer.asks_external()),
     ]
 }
 
 /// Which side panels are open in `app` now; the side panels keep their order (SIDE-6).
 pub(crate) fn sides_now(app: &App) -> [(crate::core::side::Side, bool); 4] {
     use crate::core::side::Side;
-    [(Side::Tree, app.state.tree), (Side::Chat, app.agent.view.shown()), (Side::Delta, app.work.delta_open()), (Side::Theme, app.picker.open)]
+    [(Side::Tree, app.state.tree), (Side::Chat, app.agent.view.shown()), (Side::Delta, app.docs.work.delta_open()), (Side::Theme, app.picker.open)]
 }
 
 #[cfg(test)]

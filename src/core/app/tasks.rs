@@ -6,8 +6,8 @@ use crate::text::markdown::{task_box, toggle_task};
 impl App {
     /// A click at `dx`, `dy` of the note: true when it hit the box of a task and changed it.
     pub(crate) fn click_task(&mut self, dy: usize, dx: usize) -> bool {
-        let at = self.writer.view().scroll() + dy;
-        if self.writer.mode() == Mode::Write {
+        let at = self.docs.writer.view().scroll() + dy;
+        if self.docs.writer.mode() == Mode::Write {
             return click_task_in_write(self, at, dx);
         }
         let row = self.shown().text.get(at).cloned().unwrap_or_default();
@@ -15,7 +15,7 @@ impl App {
         if !under.is_some_and(|c| c == crate::text::markdown::TASK_OPEN || c == crate::text::markdown::TASK_DONE) {
             return false;
         }
-        let (Some(path), Some(text)) = (self.files.current().cloned(), self.note_text()) else { return false };
+        let (Some(path), Some(text)) = (self.docs.files.current().cloned(), self.note_text()) else { return false };
         let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
         let shown = self.shown();
         let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
@@ -34,7 +34,7 @@ fn click_task_in_write(app: &mut App, at: usize, dx: usize) -> bool {
     let Some(k) = spans.iter().position(|s| s.row == at) else { return false };
     let line = spans[k].chars.first().map_or(spans[k].end.0, |c| c.0.0);
     let first = !spans[..k].iter().any(|s| s.chars.first().map_or(s.end.0, |c| c.0.0) == line);
-    let e = app.writer.editor();
+    let e = app.docs.writer.editor();
     let Some(text) = e.lines.get(line).filter(|l| first && task_box(l).is_some()) else { return false };
     let indent = text.len() - text.trim_start().len();
     let shown = indent.min(8);
@@ -42,9 +42,9 @@ fn click_task_in_write(app: &mut App, at: usize, dx: usize) -> bool {
     if !on_box {
         return false;
     }
-    let e = app.writer.editor_mut();
+    let e = app.docs.writer.editor_mut();
     e.lines[line] = toggle_task(&e.lines[line]).unwrap_or_default();
     e.dirty = true;
-    app.writer.touch(app.now.instant);
+    app.docs.writer.touch(app.now.instant);
     true
 }

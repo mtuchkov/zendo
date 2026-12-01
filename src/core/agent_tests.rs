@@ -54,7 +54,7 @@ fn asked(g: &mut Agent, request: u64) {
     g.update(Msg::Transcript(transcript::Msg::Item { key: crate::app::session_key(0), item, now: Instant::now() }), Instant::now());
 }
 
-// COMP-7, ACT-5, BOARD-10: the answer to a question of the board goes to the board alone; the
+// COMP-7, ACT-4, BOARD-10: the answer to a question of the board goes to the board alone; the
 // answer to a question of the agent goes to the agent.
 #[test]
 fn an_answer_goes_to_the_board_or_to_the_agent() {

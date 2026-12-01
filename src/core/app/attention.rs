@@ -63,7 +63,7 @@ impl App {
     pub(crate) fn on_focus(&mut self, focused: bool) {
         self.attention_msg(AttentionMsg::Focus(focused));
         self.music_msg(crate::core::music::Msg::Focus(focused));
-        if focused && self.writer.mode() == Mode::Write {
+        if focused && self.docs.writer.mode() == Mode::Write {
             self.reload();
         }
     }

@@ -28,24 +28,24 @@ impl App {
     /// `alt-n`, `n`: a new note in a float over the screen; the open file in write mode is saved
     /// first (FLOAT-1, FLOAT-4, FLOAT-5). Nothing while a float is open (FLOAT-11).
     pub fn open_float(&mut self) {
-        if self.writer.float().is_some() {
+        if self.docs.writer.float().is_some() {
             return;
         }
-        if self.writer.mode() == Mode::Write {
+        if self.docs.writer.mode() == Mode::Write {
             self.save();
         }
-        self.writer.set_float(Float::new(self.now.local));
+        self.docs.writer.set_float(Float::new(self.now.local));
     }
 
     /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
     /// A note without text makes no file (FLOAT-3, FLOAT-12, FLOAT-13, FLOAT-19).
     pub fn close_float(&mut self) {
         self.save();
-        let made = self.writer.path().cloned();
+        let made = self.docs.writer.path().cloned();
         if let Some(p) = &made {
             crate::agent::work::title_on_close(self, p.clone());
         }
-        if self.writer.take_float().is_none() {
+        if self.docs.writer.take_float().is_none() {
             return;
         }
         // A place to open that came while the float had the view (FLOAT-3).

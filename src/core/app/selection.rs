@@ -5,25 +5,25 @@ use crate::docs::search::NEW_LINE;
 impl App {
     /// The selection in read mode, start before end, both ends in it: ((row, col), (row, col)).
     pub fn read_selection(&self) -> Option<((usize, usize), (usize, usize))> {
-        self.writer.view().selection()
+        self.docs.writer.view().selection()
     }
 
     /// The selected rows; without a selection, the paragraph under the cursor.
     pub fn selection_rows(&self) -> (usize, usize) {
-        self.writer.view().selection_rows(&self.shown().text)
+        self.docs.writer.view().selection_rows(&self.shown().text)
     }
 
     pub(crate) fn selection_text(&self) -> String {
-        self.writer.view().selection_text(&self.shown().text)
+        self.docs.writer.view().selection_text(&self.shown().text)
     }
 
     /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
     /// mode, a row that wraps the line before joins with a space (FIND-19).
     pub(crate) fn find_seed(&self) -> String {
-        let text = match self.writer.mode() {
+        let text = match self.docs.writer.mode() {
             _ if self.picker.open => String::new(),
-            Mode::Write => self.writer.editor().selected_text().unwrap_or_default(),
-            Mode::Read if self.writer.view().table(&self.shown().text).is_some() => self.selection_text(),
+            Mode::Write => self.docs.writer.editor().selected_text().unwrap_or_default(),
+            Mode::Read if self.docs.writer.view().table(&self.shown().text).is_some() => self.selection_text(),
             Mode::Read => read_seed(self),
         };
         text.trim().replace('\n', &NEW_LINE.to_string())
@@ -96,17 +96,17 @@ impl App {
         let rel = |a: &Self, p: Option<&std::path::PathBuf>| p.map(|p| a.rel(p)).unwrap_or_default();
         let ctx = match s.region {
             Region::Note if super::info::reads(self) => {
-                let row = |y: u16| self.writer.view().scroll() + y.saturating_sub(s.rect.y) as usize;
+                let row = |y: u16| self.docs.writer.view().scroll() + y.saturating_sub(s.rect.y) as usize;
                 read_context(self, &text, row(s.anchor.1.min(s.head.1)), row(s.anchor.1.max(s.head.1)))
             }
-            Region::Note => format!("Selected text from {}:\n{quoted}", rel(self, self.writer.path())),
+            Region::Note => format!("Selected text from {}:\n{quoted}", rel(self, self.docs.writer.path())),
             Region::Delta => format!("Selected text from the delta:\n{quoted}"),
             Region::Panel if self.agent.cli.pane.is_some() => format!("Text from the terminal:\n{quoted}"),
             Region::Panel => format!("Text from this chat:\n{quoted}"),
         };
         let label = self.composer_mut().add_chip(chips::text_label(&text), Some(ctx), None, true);
         self.open_panel();
-        if self.agent.view.shown() && self.writer.float().is_none() {
+        if self.agent.view.shown() && self.docs.writer.float().is_none() {
             self.focus = Focus::Claude;
             self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
         }
@@ -121,7 +121,7 @@ impl App {
         };
         self.composer_mut().set_context(ctx);
         self.composer_mut().set_default("Look at the selected text: what is unclear, missing or wrong?".into(), "the selection");
-        self.writer.view_mut().unselect();
+        self.docs.writer.view_mut().unselect();
         self.open_panel();
     }
 
@@ -133,7 +133,7 @@ impl App {
         };
         let base = chips::text_label(&self.selection_text());
         let label = self.composer_mut().add_chip(base, Some(ctx), None, true);
-        self.writer.view_mut().unselect();
+        self.docs.writer.view_mut().unselect();
         let back = self.focus;
         self.open_panel();
         if self.agent.view.shown() {
@@ -146,19 +146,19 @@ impl App {
         let text = self.selection_text();
         if !text.is_empty() {
             self.pointer.copy(text);
-            self.writer.view_mut().unselect();
+            self.docs.writer.view_mut().unselect();
         }
     }
 
     /// Write mode: the selection, or the line of the cursor, goes to the chat as a chip.
     pub(crate) fn add_line_to_chat(&mut self) {
-        let e = self.writer.editor();
+        let e = self.docs.writer.editor();
         let ((lo, _), (hi, _)) = e.selection().unwrap_or(((e.row, 0), (e.row, 0)));
         let text = e.selected_text().unwrap_or_else(|| e.lines[e.row].clone());
         if text.trim().is_empty() {
             return self.flash("nothing to add here");
         }
-        let rel = self.writer.path().map(|p| self.rel(p)).unwrap_or_default();
+        let rel = self.docs.writer.path().map(|p| self.rel(p)).unwrap_or_default();
         let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
         let ctx = format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1);
         let label = self.composer_mut().add_chip(chips::text_label(&text), Some(ctx), None, true);
@@ -177,7 +177,7 @@ impl App {
         use crate::keys::SelectedAct;
         let Some(act) = self.keys.get::<SelectedAct>(k) else { return false };
         let e = match pane {
-            Pane::Write => self.writer.editor_mut(),
+            Pane::Write => self.docs.writer.editor_mut(),
             Pane::Chat => self.composer_mut().input_mut(),
             _ => return false,
         };
@@ -190,7 +190,7 @@ impl App {
         }
         self.pointer.copy(text);
         if pane == Pane::Write && act == SelectedAct::Cut {
-            self.writer.touch(self.now.instant);
+            self.docs.writer.touch(self.now.instant);
         }
         self.did(Pane::Selected, act.name());
         true
@@ -199,7 +199,7 @@ impl App {
 
 /// The selected rows of read mode: a new line before a row that starts a source line.
 fn read_seed(app: &App) -> String {
-    let Some((r1, parts)) = app.writer.view().selected_rows(&app.shown().text) else { return String::new() };
+    let Some((r1, parts)) = app.docs.writer.view().selected_rows(&app.shown().text) else { return String::new() };
     let starts: std::collections::HashSet<usize> = app.shown().rows.iter().copied().collect();
     let sep = |r: usize| if starts.contains(&r) { "\n" } else { " " };
     parts.iter().enumerate().fold(String::new(), |s, (i, p)| if i == 0 { p.clone() } else { s + sep(r1 + i) + p })
@@ -217,7 +217,7 @@ fn read_context(app: &App, text: &str, a: usize, b: usize) -> String {
     let row = shown.rows.get(lo).copied().unwrap_or(0);
     let lo = (0..shown.rows.len()).find(|i| shown.rows[*i] == row && text_at(*i)).unwrap_or(lo);
     let hi = shown.rows.iter().rposition(|r| *r <= b).unwrap_or(lo);
-    let rel = app.files.current().map(|p| app.rel(p)).unwrap_or_default();
+    let rel = app.docs.files.current().map(|p| app.rel(p)).unwrap_or_default();
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
     format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1)
 }

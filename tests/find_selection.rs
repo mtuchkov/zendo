@@ -35,10 +35,10 @@ fn row(a: &App, text: &str) -> usize {
 
 /// Select in read mode from the start of row `from` to the end of row `to`, and press `/`.
 fn select_and_find(a: &mut App, from: usize, to: usize) {
-    a.writer.view_mut().place(from, 0);
-    a.writer.view_mut().select();
+    a.docs.writer.view_mut().place(from, 0);
+    a.docs.writer.view_mut().select();
     let end = a.shown().text[to].trim_end().chars().count() - 1;
-    a.writer.view_mut().place(to, end);
+    a.docs.writer.view_mut().place(to, end);
     key(a, KeyCode::Char('/'));
     // The search in the text runs on the worker (ADR 0017).
     a.settle_find();
@@ -56,10 +56,10 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     let (one, two) = (row(&a, "• item one"), row(&a, "• item two"));
     select_and_find(&mut a, one, two);
     assert_eq!(
-        (a.overlays.has(zendo::app::overlays::Overlay::Find), a.files.find().query.text()),
+        (a.overlays.has(zendo::app::overlays::Overlay::Find), a.docs.files.find().query.text()),
         (true, "• item one⏎• item two")
     );
-    let item = a.files.find().items.first().expect("a match");
+    let item = a.docs.files.find().items.first().expect("a match");
     assert_eq!(
         (item.path.clone(), item.snippets.first().map(|s| s.line)),
         (root.join(A), Some(5)),
@@ -67,7 +67,7 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     );
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        (a.writer.mode(), a.writer.view().row()),
+        (a.docs.writer.mode(), a.docs.writer.view().row()),
         (Mode::Read, one),
         "enter opens the file at the match"
     );
@@ -80,10 +80,10 @@ async fn a_wrapped_line_joins_with_a_space() {
     let (root, mut a) = open("find-sel-wrap");
     let first = row(&a, "This is a very long line");
     select_and_find(&mut a, first, first + 1);
-    let q = a.files.find().query.text().to_string();
+    let q = a.docs.files.find().query.text().to_string();
     assert!(!q.contains('⏎') && q.ends_with("long enough."), "{q}");
     assert_eq!(
-        a.files
+        a.docs.files
             .find()
             .items
             .iter()
@@ -100,12 +100,12 @@ async fn alt_slash_in_write_mode_takes_the_selection() {
     let (root, mut a) = open("find-sel-write");
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 80, 40);
-    let e = a.writer.editor_mut();
+    let e = a.docs.writer.editor_mut();
     assert_eq!(e.lines[5], "- item one");
     (e.anchor, e.row, e.col) = (Some((5, 0)), 6, e.lines[6].chars().count());
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     assert_eq!(
-        (a.overlays.has(zendo::app::overlays::Overlay::Find), a.files.find().query.text()),
+        (a.overlays.has(zendo::app::overlays::Overlay::Find), a.docs.files.find().query.text()),
         (true, "- item one⏎- item two")
     );
     cleanup(&root);
@@ -116,7 +116,7 @@ async fn alt_slash_in_write_mode_takes_the_selection() {
 async fn slash_without_a_selection_opens_an_empty_query() {
     let (root, mut a) = open("find-sel-none");
     key(&mut a, KeyCode::Char('/'));
-    assert_eq!((a.overlays.has(zendo::app::overlays::Overlay::Find), a.files.find().query.text()), (true, ""));
+    assert_eq!((a.overlays.has(zendo::app::overlays::Overlay::Find), a.docs.files.find().query.text()), (true, ""));
     cleanup(&root);
 }
 
@@ -126,13 +126,13 @@ async fn a_heading_in_the_selection_is_no_tag() {
     let (root, mut a) = open("find-sel-heading");
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 80, 40);
-    let e = a.writer.editor_mut();
+    let e = a.docs.writer.editor_mut();
     (e.anchor, e.row, e.col) = (Some((0, 0)), 2, 10);
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     a.settle_find();
-    assert_eq!(a.files.find().query.text(), "# Alpha⏎⏎First line");
+    assert_eq!(a.docs.files.find().query.text(), "# Alpha⏎⏎First line");
     assert_eq!(
-        a.files
+        a.docs.files
             .find()
             .items
             .iter()

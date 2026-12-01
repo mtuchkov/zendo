@@ -16,11 +16,11 @@ impl App {
             return;
         }
         self.ensure_agent();
-        if self.writer.mode() != Mode::Write { self.writer.set_mode(Mode::Read) }
-        if self.writer.float().is_none() { self.picker_msg(crate::core::picker::Msg::Close) } // the chat takes the screen (PANES-15)
+        if self.docs.writer.mode() != Mode::Write { self.docs.writer.set_mode(Mode::Read) }
+        if self.docs.writer.float().is_none() { self.picker_msg(crate::core::picker::Msg::Close) } // the chat takes the screen (PANES-15)
         self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
         // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
-        if self.writer.float().is_none() {
+        if self.docs.writer.float().is_none() {
             self.focus = Focus::Claude;
             self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
         }
@@ -37,7 +37,7 @@ impl App {
         self.state.session = n % SESSIONS;
         // The checkout of the session and its last document can be new or gone: the look tells,
         // and the screen follows the session with its answer (`disk_seen`).
-        self.files.follow_at_look();
+        self.docs.files.follow_at_look();
         self.look_now();
         self.save_drafts();
         // The tree lists the checkout of the session at once, as the model knows it (FILES-32).
@@ -84,7 +84,7 @@ impl App {
             self.flash("offline: start zendo without --offline to use Claude");
             return;
         }
-        if self.writer.mode() == Mode::Write && self.writer.editor_mut().dirty {
+        if self.docs.writer.mode() == Mode::Write && self.docs.writer.editor_mut().dirty {
             self.save();
         }
         self.ensure_agent();
@@ -166,9 +166,9 @@ impl App {
             self.paste_cli(n, &s);
         } else if !float && self.agent.view.shown() && self.focus == Focus::Claude {
             self.paste_into_chat(s);
-        } else if self.writer.mode() == Mode::Write {
-            self.writer.editor_mut().type_str(&s);
-            self.writer.touch(self.now.instant);
+        } else if self.docs.writer.mode() == Mode::Write {
+            self.docs.writer.editor_mut().type_str(&s);
+            self.docs.writer.touch(self.now.instant);
         }
     }
 
@@ -187,7 +187,7 @@ impl App {
 
     /// Send the chat input: the chips in it bring their text as context.
     pub(crate) fn send_input(&mut self) {
-        let absent = self.files.absent().clone();
+        let absent = self.docs.files.absent().clone();
         let q = self.composer_mut().take_question(&absent);
         if !self.agent.link.images() && self.composer().sends_image() {
             self.flash(format!("{} takes no images here: they go as file links", self.agent_label()));
@@ -212,7 +212,7 @@ impl App {
 fn prompt_text(app: &mut App, question: &str, scope: &str, key: &str, fresh: bool, doc: Option<PathBuf>) -> (String, Option<PathBuf>) {
     let mut text = String::new();
     if fresh || !app.agent.threads.get(key).is_some_and(Thread::primed_for_next) {
-        text.push_str(app.files.prompt_text());
+        text.push_str(app.docs.files.prompt_text());
         text.push_str("\n\n");
     }
     let mut file = None;
@@ -222,16 +222,16 @@ fn prompt_text(app: &mut App, question: &str, scope: &str, key: &str, fresh: boo
         text.push_str(&format!("Notes folder: {}\nSearch across all notes in that folder.\n", app.cfg.notes_dir.display()));
     } else if app.doc_line() == Some(false) {
         // The user unselected the open document: nothing of it goes (CLAUDE-55).
-    } else if app.files.open_missing() {
+    } else if app.docs.files.open_missing() {
         // No version of the document in this session: no note file (FILES-40).
-    } else if let Some(p) = app.files.current().map(|p| app.session_path(p)).filter(|_| scope != NEW_KEY) {
+    } else if let Some(p) = app.docs.files.current().map(|p| app.session_path(p)).filter(|_| scope != NEW_KEY) {
         file = file_lines(app, &p, key, fresh, &mut text);
-        if app.writer.mode() == Mode::Write
-            && let Some(line) = app.writer.editor().lines.get(app.writer.editor().row).filter(|l| !l.trim().is_empty()) {
+        if app.docs.writer.mode() == Mode::Write
+            && let Some(line) = app.docs.writer.editor().lines.get(app.docs.writer.editor().row).filter(|l| !l.trim().is_empty()) {
                 text.push_str(&format!("Current line: {line}\n"));
             }
     } else {
-        text.push_str(&format!("The note is not saved yet. Its text:\n{}\n", app.writer.editor_mut().text()));
+        text.push_str(&format!("The note is not saved yet. Its text:\n{}\n", app.docs.writer.editor_mut().text()));
     }
     if let Some(c) = app.composer_mut().take_context() {
         text.push_str(&c);
@@ -258,8 +258,8 @@ fn file_lines(app: &App, p: &Path, key: &str, fresh: bool, text: &mut String) ->
 
 /// The rules of project-structure.toml for a file: project rules first, then each folder.
 fn rules_for(app: &App, p: &Path) -> String {
-    let Some(st) = app.files.structure() else { return String::new() };
-    let rules = st.rules_for(app.files.store().rel(p));
+    let Some(st) = app.docs.files.structure() else { return String::new() };
+    let rules = st.rules_for(app.docs.files.store().rel(p));
     if rules.is_empty() { rules } else { rules + "\n" }
 }
 

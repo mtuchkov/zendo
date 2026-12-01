@@ -4,16 +4,16 @@ use super::*;
 impl App {
     /// Fill the file tree. In a repo: the repo. Outside a repo (the home folder): only the notes.
     pub fn scan_tree(&mut self) {
-        if self.files.in_repo() {
+        if self.docs.files.in_repo() {
             // FILES-25: the notes of the notes repo live outside the repository.
             let notes = self.repo_notes_outside();
             // FILES-32: the worktree views show the worktree of the active agent session.
-            let worktree = self.files.worktree_of(self.state.session);
+            let worktree = self.docs.files.worktree_of(self.state.session);
             // SESSIONS-23: agent session 0 works in the main checkout.
-            self.files.set_main_checkout(self.state.session == 0);
-            self.files.scan(&self.cfg.root, notes, worktree);
+            self.docs.files.set_main_checkout(self.state.session == 0);
+            self.docs.files.scan(&self.cfg.root, notes, worktree);
         } else {
-            self.files.scan_in(&self.cfg.root, &self.cfg.notes_dir);
+            self.docs.files.scan_in(&self.cfg.root, &self.cfg.notes_dir);
         }
     }
 
@@ -30,8 +30,8 @@ impl App {
 
     /// "note" for a file of the notes folder, "document" for any other file.
     pub fn file_word(&self) -> &'static str {
-        match self.files.current() {
-            Some(p) if !p.starts_with(&self.files.store().dir) => "document",
+        match self.docs.files.current() {
+            Some(p) if !p.starts_with(&self.docs.files.store().dir) => "document",
             _ => "note",
         }
     }
@@ -75,7 +75,7 @@ impl App {
     /// The word limit of a file: from project-structure.toml, else 1,000.
     pub fn word_limit_for(&self, path: &Path) -> usize {
         let rel = path.strip_prefix(&self.cfg.root).unwrap_or(path);
-        self.files.structure().and_then(|s| s.words_for(rel)).unwrap_or(DEFAULT_WORDS)
+        self.docs.files.structure().and_then(|s| s.words_for(rel)).unwrap_or(DEFAULT_WORDS)
     }
 
     /// `S`: ask Claude to split the open document, and keep the altitude.
@@ -85,7 +85,7 @@ impl App {
             self.flash(format!("{words} words: within the limit of {limit}"));
             return;
         }
-        let Some(path) = self.files.current().cloned() else { return };
+        let Some(path) = self.docs.files.current().cloned() else { return };
         let rel = self.rel(&path);
         let ctx = SPLIT_PROMPT.replace("{{FILE}}", &rel).replace("{{WORDS}}", &words.to_string()).replace("{{LIMIT}}", &limit.to_string());
         self.open_panel();
@@ -99,7 +99,7 @@ impl App {
 
     /// What the notes sync wants the user to know, if anything.
     pub fn sync_label(&self) -> Option<String> {
-        self.files.sync_label()
+        self.docs.files.sync_label()
     }
 
     pub fn theme(&self) -> &Theme {
@@ -107,15 +107,15 @@ impl App {
     }
 
     pub fn note(&self) -> Option<&Note> {
-        self.files.note()
+        self.docs.files.note()
     }
 
     pub fn note_index(&self) -> Option<usize> {
-        self.files.note_index()
+        self.docs.files.note_index()
     }
 
     pub fn rel(&self, p: &Path) -> String {
-        self.files.rel(p)
+        self.docs.files.rel(p)
     }
 
     /// The key of the chat thread: the thread of the active agent session, for every file.
@@ -135,10 +135,10 @@ impl App {
     /// What a question is about: the file on screen, a new note, or all notes. The float is
     /// about its own note.
     pub fn scope(&self) -> String {
-        if let Some(p) = self.agent.view.pinned().filter(|_| self.writer.float().is_none()) {
+        if let Some(p) = self.agent.view.pinned().filter(|_| self.docs.writer.float().is_none()) {
             return p.to_string();
         }
-        if self.writer.mode() == Mode::Write && self.writer.path().is_none() {
+        if self.docs.writer.mode() == Mode::Write && self.docs.writer.path().is_none() {
             return NEW_KEY.into();
         }
         match active_doc(self) {
@@ -164,7 +164,7 @@ impl App {
 
     /// The repository has no project structure file, and zendo init can make one.
     pub fn structure_missing(&self) -> bool {
-        self.files.structure().is_none() && self.files.structure_error().is_none() && self.files.in_repo() && !self.files.has_structure_file()
+        self.docs.files.structure().is_none() && self.docs.files.structure_error().is_none() && self.docs.files.in_repo() && !self.docs.files.has_structure_file()
     }
 
     /// The width of the code column: the one of this repository, else 120.
@@ -186,16 +186,16 @@ impl App {
 /// The file of the editor that has the keys: the note of the float while one is open (none before
 /// its first save), else the open document.
 pub(crate) fn active_doc(app: &App) -> Option<&PathBuf> {
-    match app.writer.float() {
-        Some(_) => app.writer.path(),
-        None => app.files.current(),
+    match app.docs.writer.float() {
+        Some(_) => app.docs.writer.path(),
+        None => app.docs.files.current(),
     }
 }
 
 /// The note pane reads and has the keys of read mode: in read mode, and no theme picker beside it
 /// takes them (ACTIVE-2, PANES-15).
 pub(crate) fn reads(app: &App) -> bool {
-    app.writer.mode() == Mode::Read && !app.picker.open
+    app.docs.writer.mode() == Mode::Read && !app.picker.open
 }
 
 

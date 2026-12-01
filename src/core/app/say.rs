@@ -99,21 +99,21 @@ impl App {
     /// start of the sentence.
     pub(crate) fn start_say(&mut self) {
         let Some(path) = super::info::active_doc(self).cloned() else { return self.flash("open a note first") };
-        let (mark, range, picked, lines) = if self.writer.mode() == Mode::Write { say_in_editor(self) } else { say_in_read(self) };
+        let (mark, range, picked, lines) = if self.docs.writer.mode() == Mode::Write { say_in_editor(self) } else { say_in_read(self) };
         let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
         let rel = self.rel(&path);
         let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref()));
         let rewrite = picked.is_some();
-        self.writer.view_mut().unselect();
+        self.docs.writer.view_mut().unselect();
         self.open_panel();
         let key = self.key();
-        self.writer.start_say(Say { path, line: mark.0, col: mark.1, key, rewrite });
+        self.docs.writer.start_say(Say { path, line: mark.0, col: mark.1, key, rewrite });
         self.composer_mut().set_default((if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), if rewrite { "the selection" } else { "the mark" });
         self.composer_mut().clear();
         // The chip brings the place and the task; the user writes the idea after it.
         self.composer_mut().add_chip(say_label(rewrite, mark.0), Some(format!("{ctx}\nThe idea of the user is the question.")), None, false);
         // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
-        if self.writer.float().is_none() {
+        if self.docs.writer.float().is_none() {
             self.focus = Focus::Claude;
         }
     }
@@ -128,7 +128,7 @@ fn say_in_read(app: &App) -> Place {
     let (start, end) = match app.read_selection() {
         Some((a, b)) => (to_src(a), to_src(b)),
         None => {
-            let p = to_src(app.writer.view().cursor());
+            let p = to_src(app.docs.writer.view().cursor());
             (p, p)
         }
     };
@@ -138,7 +138,7 @@ fn say_in_read(app: &App) -> Place {
 
 /// The same from the editor in write mode.
 fn say_in_editor(app: &App) -> Place {
-    let e = app.writer.editor();
+    let e = app.docs.writer.editor();
     match e.selection() {
         Some((a, b)) => (a, (a.0, b.0), e.selected_text(), e.lines.clone()),
         None => ((e.row, e.col), (e.row, e.row), None, e.lines.clone()),

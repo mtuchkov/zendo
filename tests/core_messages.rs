@@ -84,10 +84,10 @@ async fn the_clipboard_comes_as_a_message() {
     let commands = app.core().update(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Editor })), "{commands:?}");
     app.send_at(pasted(PasteInto::Editor, "from the clipboard"), at);
-    assert!(app.writer.editor().text().contains("from the clipboard"));
+    assert!(app.docs.writer.editor().text().contains("from the clipboard"));
     app.open_find();
     app.send_at(pasted(PasteInto::Field, "two\nlines"), at);
-    assert_eq!(app.files.find().query.text(), "two lines", "each new line is a space in a field");
+    assert_eq!(app.docs.files.find().query.text(), "two lines", "each new line is a space in a field");
     app.send_at(Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)), at);
     app.open_panel();
     app.send_at(pasted(PasteInto::Chat, "a question"), at);
@@ -130,9 +130,9 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     app.start_write(false);
     let _ = app.core().update(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     key(&mut app, KeyCode::Esc);
-    assert_eq!(app.writer.mode(), Mode::Write, "esc waits for the paste");
+    assert_eq!(app.docs.writer.mode(), Mode::Write, "esc waits for the paste");
     app.send_at(Msg::Clipboard { into: PasteInto::Editor, image: None, text: Some("PASTED".into()), files: None }, at);
-    assert_eq!(app.writer.mode(), Mode::Read);
+    assert_eq!(app.docs.writer.mode(), Mode::Read);
     app.tick();
     assert!(std::fs::read_to_string(root.join(A)).unwrap().contains("PASTED"), "the pasted text is in the file");
     let _ = std::fs::remove_dir_all(root);
@@ -228,7 +228,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
     let new = ticket(core.take_out()).expect("the second load");
     core.update(Msg::NotesLoaded { ticket: new, notes: vec![note(&root, "2026-11-20-new.md", "# New\n", at)], gone: Vec::new() }, at);
     core.update(Msg::NotesLoaded { ticket: old, notes: vec![note(&root, "2026-11-19-old.md", "# Old\n", at)], gone: Vec::new() }, at);
-    let titles: Vec<&str> = core.files.notes().iter().map(|n| n.title.as_str()).collect();
+    let titles: Vec<&str> = core.docs.files.notes().iter().map(|n| n.title.as_str()).collect();
     assert_eq!(titles, ["New"], "the answer of the older load is dropped");
 }
 
@@ -348,7 +348,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     assert!(scans(&commands).is_empty() && core.next_wake().is_none(), "no timed scan: {commands:?}");
     // The source found one more file.
     core.update(Msg::TreeScanned(Box::new(found(&["docs/notes/a.md", "docs/notes/b.md"]))), later(at, 61_000));
-    assert_eq!(core.files.tree().files.len(), 2, "the answer of the source shows");
+    assert_eq!(core.docs.files.tree().files.len(), 2, "the answer of the source shows");
     core.toggle_tree();
     assert!(!core.subscriptions().iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree closed: the source stops");
 }

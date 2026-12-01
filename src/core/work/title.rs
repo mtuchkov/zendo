@@ -29,39 +29,39 @@ pub(crate) fn titles_said(app: &mut App, out: TitlesOut) -> bool {
 
 /// The float waits for a title, or a closed float does: the agent has to run.
 pub(super) fn wants_title(app: &App) -> bool {
-    app.agent.titles.waits() || app.writer.float().is_some_and(|fl| app.agent.titles.live(fl.opened, &app.writer.editor().text()))
+    app.agent.titles.waits() || app.docs.writer.float().is_some_and(|fl| app.agent.titles.live(fl.opened, &app.docs.writer.editor().text()))
 }
 
 /// Ask the name model for the title of the float, or of a closed float. True when it asked.
 pub(super) fn title_tick(app: &mut App) -> bool {
-    let typed = app.writer.float().map(|fl| TitlesMsg::Typed { opened: fl.opened, text: app.writer.editor().text() });
+    let typed = app.docs.writer.float().map(|fl| TitlesMsg::Typed { opened: fl.opened, text: app.docs.writer.editor().text() });
     typed.is_some_and(|msg| crate::core::app::agent_step(app, crate::core::agent::Msg::Titles(msg))) || crate::core::app::agent_step(app, crate::core::agent::Msg::Titles(TitlesMsg::Next))
 }
 
 /// The float closes with its note in `path`: the titles decide whether a title is asked
 /// (FLOAT-19, FLOAT-21). A question that runs for this float puts its title into the file.
 pub(crate) fn title_on_close(app: &mut App, path: PathBuf) {
-    let Some(opened) = app.writer.float().map(|fl| fl.opened) else { return };
+    let Some(opened) = app.docs.writer.float().map(|fl| fl.opened) else { return };
     let quiet = app.cfg.offline || title_runs(app, opened);
-    app.agent_msg(crate::core::agent::Msg::Titles(TitlesMsg::Closed { opened, path, text: app.writer.editor().text(), quiet }));
+    app.agent_msg(crate::core::agent::Msg::Titles(TitlesMsg::Closed { opened, path, text: app.docs.writer.editor().text(), quiet }));
 }
 
 /// The answer for a title: the title goes into the float, or into the file of the closed float.
 pub(crate) fn titled(app: &mut App, job: TitleJob, answer: &str, failed: Option<String>) {
-    let float = app.writer.float().filter(|f| f.opened == job.opened).map(|_| app.writer.editor().text());
+    let float = app.docs.writer.float().filter(|f| f.opened == job.opened).map(|_| app.docs.writer.editor().text());
     app.agent_msg(crate::core::agent::Msg::Titles(TitlesMsg::Answer { job, title: crate::core::meta::parse_meta(answer).0, failed, float }));
 }
 
 /// The question for the title of the note of the open float (FLOAT-18).
 fn ask_for_float(app: &mut App, job: TitleJob) -> bool {
-    let rel = app.writer.path().map_or_else(|| "new note".to_string(), |p| app.rel(p));
-    let text = app.writer.editor().text();
+    let rel = app.docs.writer.path().map_or_else(|| "new note".to_string(), |p| app.rel(p));
+    let text = app.docs.writer.editor().text();
     send_title(app, job, rel, text)
 }
 
 /// The question for the title of the note of a closed float in `path`.
 fn ask_for_file(app: &mut App, job: TitleJob, path: &Path) -> bool {
-    let Some(text) = app.files.body_of(path).map(str::to_string) else { return true };
+    let Some(text) = app.docs.files.body_of(path).map(str::to_string) else { return true };
     let rel = app.rel(path);
     send_title(app, job, rel, text)
 }
@@ -92,9 +92,9 @@ fn title_runs(app: &App, opened: DateTime<Local>) -> bool {
 /// The title as the first line of the note in the float; the cursor stays on its char
 /// (FLOAT-18, FLOAT-20).
 fn title_into_float(app: &mut App, title: &str, new: &str) {
-    let text = app.writer.editor().text();
+    let text = app.docs.writer.editor().text();
     let shift = new.split('\n').count().saturating_sub(text.split('\n').count());
-    let e = app.writer.editor_mut();
+    let e = app.docs.writer.editor_mut();
     let (row, col, anchor) = (e.row + shift, e.col, e.anchor.map(|(r, c)| (r + shift, c)));
     // The loglet stays: the title goes into the file with the next save (UNDO-16).
     e.set_text(new);
@@ -103,8 +103,8 @@ fn title_into_float(app: &mut App, title: &str, new: &str) {
     e.anchor = anchor;
     e.dirty = true;
     app.save();
-    if let Some(target) = app.writer.path().cloned().and_then(|p| name_by_title(app, &p, title)) {
-        app.writer.saved(target, app.now.local);
+    if let Some(target) = app.docs.writer.path().cloned().and_then(|p| name_by_title(app, &p, title)) {
+        app.docs.writer.saved(target, app.now.local);
     }
 }
 
@@ -112,7 +112,7 @@ fn title_into_float(app: &mut App, title: &str, new: &str) {
 /// keeps the name of its file, and nothing but the note changes: an editor that holds the note
 /// takes the title as a change from outside (SPEC-7).
 fn title_into_file(app: &mut App, path: &Path, title: &str, old: Option<&str>, rename: bool) {
-    let Some(now) = app.files.body_of(path).map(str::to_string) else { return };
+    let Some(now) = app.docs.files.body_of(path).map(str::to_string) else { return };
     let Some(new) = with_title(&now, title, old) else { return };
     // The model has the text at once; a write that fails says so by itself (WRITE-3).
     app.change_doc(path.to_path_buf(), new);
@@ -133,7 +133,7 @@ fn name_by_title(app: &mut App, path: &Path, title: &str) -> Option<PathBuf> {
     if dir.join(format!("{}-{slug}.md", date.format("%Y-%m-%d"))) == path {
         return None;
     }
-    let target = app.files.free_path(&dir, title, date, |path| app.name_known(path));
+    let target = app.docs.files.free_path(&dir, title, date, |path| app.name_known(path));
     app.move_file(path, &target);
     Some(target)
 }

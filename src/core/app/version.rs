@@ -56,8 +56,8 @@ impl App {
     /// checkout while it has none (FILES-38, FILES-42). A file outside the repo stays as it is, and
     /// so does the note of a spec task while it is the open document (SPEC-11).
     pub fn session_path(&self, p: &Path) -> PathBuf {
-        let Some(doc) = self.doc_rel(p).filter(|_| !self.files.as_is(p)) else { return p.to_path_buf() };
-        match self.files.worktree_of(self.state.session) {
+        let Some(doc) = self.doc_rel(p).filter(|_| !self.docs.files.as_is(p)) else { return p.to_path_buf() };
+        match self.docs.files.worktree_of(self.state.session) {
             Some(wt) => self.cfg.root.join(wt).join(doc),
             None => self.cfg.root.join(doc),
         }
@@ -66,7 +66,7 @@ impl App {
     /// The file of a new note: in the notes folder of the checkout of the session; the notes of a
     /// notes repo outside the repo stay there (FILES-49).
     pub fn new_note_path(&self, title: &str) -> PathBuf {
-        self.files.free_path(&self.session_path(&self.files.store().dir), title, self.now.today(), |path| self.name_known(path))
+        self.docs.files.free_path(&self.session_path(&self.docs.files.store().dir), title, self.now.today(), |path| self.name_known(path))
     }
 
     /// zendo has a history for the file `path`: it is the name of a note, also when the lists
@@ -74,12 +74,12 @@ impl App {
     /// thread stay with that note: a new note gets a different name (NOTE-35).
     pub(crate) fn name_known(&self, path: &Path) -> bool {
         let (rel, state) = (self.rel(path), &self.state);
-        self.logs.get(&rel).is_some() || state.files.contains_key(&rel) || state.recent.iter().any(|r| r.path == rel) || state.session(&self.cfg.threads_key(), &rel).is_some()
+        self.docs.logs.get(&rel).is_some() || state.files.contains_key(&rel) || state.recent.iter().any(|r| r.path == rel) || state.session(&self.cfg.threads_key(), &rel).is_some()
     }
 
     /// The open document has no version in the checkout of the session (FILES-40).
     pub fn doc_missing(&self) -> bool {
-        self.files.peek.on.is_none() && self.files.open_missing()
+        self.docs.files.peek.on.is_none() && self.docs.files.open_missing()
     }
 
     /// After a change of the agent session: the last document of that session, else the open
@@ -88,7 +88,7 @@ impl App {
         if self.open_session_doc() {
             return;
         }
-        if let Some(p) = self.files.current().map(|p| self.session_path(p)).filter(|p| self.files.current() != Some(p)) {
+        if let Some(p) = self.docs.files.current().map(|p| self.session_path(p)).filter(|p| self.docs.files.current() != Some(p)) {
             self.open_file(p);
         }
     }
@@ -97,10 +97,10 @@ impl App {
     /// FILES-55). False when the session has none in its checkout.
     pub(crate) fn open_session_doc(&mut self) -> bool {
         let Some((p, last)) = session_doc(self) else { return false };
-        if self.files.current() != Some(&p) {
+        if self.docs.files.current() != Some(&p) {
             self.open_file(p);
         }
-        if self.writer.mode() == Mode::Read {
+        if self.docs.writer.mode() == Mode::Read {
             self.when_open(Place::At { scroll: last.scroll, row: last.row, col: last.col });
         }
         true
@@ -111,11 +111,11 @@ impl App {
     /// save (FILES-50, FILES-52, FILES-54).
     pub(crate) fn track_session_doc(&mut self, p: &Path) {
         // A document without a file is the last document of no session.
-        if self.files.body_of(p).is_none() {
+        if self.docs.files.body_of(p).is_none() {
             return;
         }
-        let (doc, read) = (doc_key(self, p), self.writer.mode() == Mode::Read);
-        let (scroll, row, col) = (self.writer.view().scroll(), self.writer.view().row(), self.writer.view().col());
+        let (doc, read) = (doc_key(self, p), self.docs.writer.mode() == Mode::Read);
+        let (scroll, row, col) = (self.docs.writer.view().scroll(), self.docs.writer.view().row(), self.docs.writer.view().col());
         let last = self.state.session_docs.entry(self.state.session).or_default();
         let new = last.path != doc;
         if new {
@@ -137,18 +137,18 @@ impl App {
 
     /// `m` or `u` in read mode: show the other version, or note one more auto-repeat of the key.
     pub(crate) fn peek_at(&mut self, other: Other) {
-        self.files.peek.last = Some(self.now.instant);
-        if self.files.peek.on == Some(other) {
-            self.files.peek.repeated = true;
+        self.docs.files.peek.last = Some(self.now.instant);
+        if self.docs.files.peek.on == Some(other) {
+            self.docs.files.peek.repeated = true;
             return;
         }
-        *self.files.peek.note.edit() = None;
-        self.files.peek.on = Some(other);
-        self.files.peek.repeated = false;
+        *self.docs.files.peek.note.edit() = None;
+        self.docs.files.peek.on = Some(other);
+        self.docs.files.peek.repeated = false;
         // The note of the document in the last commit of `main`, or in the main checkout on disk
         // (FILES-48): the runtime reads it.
-        let Some(doc) = self.files.current().and_then(|p| self.doc_rel(p)) else { return };
-        let (ticket, _) = self.files.peek.note.start();
+        let Some(doc) = self.docs.files.current().and_then(|p| self.doc_rel(p)) else { return };
+        let (ticket, _) = self.docs.files.peek.note.start();
         let source = match other {
             Other::Disk => crate::docs::disk::Source::File(self.cfg.root.join(&doc)),
             Other::Main => crate::docs::disk::Source::Main { root: self.cfg.root.clone(), doc },
@@ -158,18 +158,18 @@ impl App {
 
     /// The other version came, for the key that is still held.
     pub(crate) fn peeked(&mut self, other: Other, ticket: Ticket, text: Option<String>) {
-        let doc = self.files.current().and_then(|p| self.doc_rel(p)).filter(|_| self.files.peek.on == Some(other));
+        let doc = self.docs.files.current().and_then(|p| self.doc_rel(p)).filter(|_| self.docs.files.peek.on == Some(other));
         let note = doc.zip(text).map(|(doc, body)| {
             let title = notes::title_of(&body).unwrap_or_else(|| doc.clone());
             Note { path: self.cfg.root.join(&doc), title, created: None, modified: self.now.local, body }
         });
-        self.files.peek.note.resolve(ticket, note);
+        self.docs.files.peek.note.resolve(ticket, note);
     }
 
     /// The held key went up, or another key came: the version of the session again.
     pub(crate) fn peek_end(&mut self) {
-        self.files.peek.on = None;
-        *self.files.peek.note.edit() = None;
+        self.docs.files.peek.on = None;
+        *self.docs.files.peek.note.edit() = None;
     }
 
     /// A key event while `m` or `u` is held: its release or another key ends the hold. True when
@@ -177,7 +177,7 @@ impl App {
     pub(crate) fn peek_key(&mut self, k: &KeyEvent) -> bool {
         let up = k.kind == ratatui::crossterm::event::KeyEventKind::Release;
         let held = matches!(self.keys.get::<crate::keys::ReadAct>(k), Some(crate::keys::ReadAct::PeekMain | crate::keys::ReadAct::PeekDisk));
-        if self.files.peek.on.is_some() && (up || !held) {
+        if self.docs.files.peek.on.is_some() && (up || !held) {
             self.peek_end();
         }
         up
@@ -185,14 +185,14 @@ impl App {
 
     /// The time at which the held key counts as up, when no auto-repeat comes before.
     pub(crate) fn peek_ends_at(&self) -> Option<Instant> {
-        let wait = if self.files.peek.repeated { NEXT_REPEAT } else { FIRST_REPEAT };
-        self.files.peek.on.map(|_| self.files.peek.last.map_or(self.now.instant, |last| last + wait + Duration::from_millis(1)))
+        let wait = if self.docs.files.peek.repeated { NEXT_REPEAT } else { FIRST_REPEAT };
+        self.docs.files.peek.on.map(|_| self.docs.files.peek.last.map_or(self.now.instant, |last| last + wait + Duration::from_millis(1)))
     }
 
     /// No auto-repeat of the held key came for a while: it is up (FILES-46).
     pub(crate) fn peek_tick(&mut self) {
-        let wait = if self.files.peek.repeated { NEXT_REPEAT } else { FIRST_REPEAT };
-        if self.files.peek.on.is_some() && self.files.peek.last.is_none_or(|last| self.now.since(last) > wait) {
+        let wait = if self.docs.files.peek.repeated { NEXT_REPEAT } else { FIRST_REPEAT };
+        if self.docs.files.peek.on.is_some() && self.docs.files.peek.last.is_none_or(|last| self.now.since(last) > wait) {
             self.peek_end();
         }
     }
@@ -202,7 +202,7 @@ impl App {
 fn session_doc(app: &App) -> Option<(PathBuf, LastDoc)> {
     let last = app.state.session_docs.get(&app.state.session)?;
     let p = app.session_path(&app.cfg.root.join(&last.path));
-    app.files.is_there(&p).then(|| (p, last.clone()))
+    app.docs.files.is_there(&p).then(|| (p, last.clone()))
 }
 
 /// The key of a document in the state: its path in the repo without the worktree, else its

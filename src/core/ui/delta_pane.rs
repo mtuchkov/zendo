@@ -55,13 +55,13 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let dim = Style::new().fg(t.dim);
     let focused = app.focus == Focus::Delta;
 
-    let name = app.files.current().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = app.docs.files.current().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     f.render_widget(Paragraph::new(Line::styled(name, Style::new().fg(t.fg).add_modifier(Modifier::BOLD))), head);
     let ask = format!("{} ask", app.keys.first(crate::keys::Pane::Delta, "ask"));
     f.render_widget(Paragraph::new(Line::styled(ask.clone(), Style::new().fg(if focused { t.acc } else { t.dim }))), Rect { x: head.right().saturating_sub(ask.width() as u16), width: ask.width() as u16, ..head });
 
     let stats = format!(" · +{} −{}", plan.shown.added, plan.shown.removed);
-    let base_btn = format!("{} {}", app.keys.first(crate::keys::Pane::Delta, "base"), if app.work.base() == crate::app::Base::LastVisit { "vs HEAD" } else { "vs last visit" });
+    let base_btn = format!("{} {}", app.keys.first(crate::keys::Pane::Delta, "base"), if app.docs.work.base() == crate::app::Base::LastVisit { "vs HEAD" } else { "vs last visit" });
     let room = w.saturating_sub(base_btn.width() + 1);
     let mut sub_text = format!("{label}{stats}");
     if sub_text.width() > room {
@@ -80,7 +80,7 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
         return f.render_widget(Paragraph::new(msg), body);
     };
     // `update` kept the scroll in the rows (LAYOUT-3).
-    let start = app.work.delta_scroll().min(plan.max());
+    let start = app.docs.work.delta_scroll().min(plan.max());
     let view: Vec<Line> = lines.iter().skip(start).take(body.height as usize).cloned().collect();
     f.render_widget(Paragraph::new(view), body);
 }

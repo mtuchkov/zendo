@@ -97,12 +97,12 @@ async fn a_click_off_the_float_closes_it() {
     let (root, mut a) = three_panes("pane-click-float");
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     draw(&mut a, 160, 30);
-    let r = a.writer.float().expect("the float is open").rect;
+    let r = a.docs.writer.float().expect("the float is open").rect;
     click(&mut a, r.x + 5, r.y + 3);
-    assert!(a.writer.float().is_some(), "a click in the float keeps it");
+    assert!(a.docs.writer.float().is_some(), "a click in the float keeps it");
     click(&mut a, r.x - 1, r.y + 3);
-    assert!(a.writer.float().is_none(), "a click off the float closes it");
-    assert_eq!((a.writer.mode(), a.focus), (Mode::Read, Focus::Note), "the screen as it was before the float");
+    assert!(a.docs.writer.float().is_none(), "a click off the float closes it");
+    assert_eq!((a.docs.writer.mode(), a.focus), (Mode::Read, Focus::Note), "the screen as it was before the float");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -114,7 +114,7 @@ fn a_click_off_the_help_closes_it() {
     draw(&mut a, 160, 30);
     // The status bar is under the help.
     click(&mut a, 0, 29);
-    assert_eq!(a.writer.mode(), Mode::Read);
+    assert_eq!(a.docs.writer.mode(), Mode::Read);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -127,13 +127,13 @@ fn a_click_off_the_find_panel_closes_it() {
     click(&mut a, 40, 10);
     assert!(a.overlays.has(zendo::app::overlays::Overlay::Find), "a click in the panel keeps it");
     click(&mut a, 0, 10);
-    assert_eq!((a.writer.mode(), a.focus), (Mode::Read, Focus::Note));
+    assert_eq!((a.docs.writer.mode(), a.focus), (Mode::Read, Focus::Note));
     let _ = std::fs::remove_dir_all(&root);
 }
 
 /// What a click must not change while an overlay covers the screen.
 fn behind(a: &App) -> String {
-    format!("focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}", a.focus, a.writer.mode(), a.files.tree().sel, a.files.current().cloned(), a.writer.float().is_some(), a.agent.view.shown(), a.state.widths, a.agent.cli.pane)
+    format!("focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}", a.focus, a.docs.writer.mode(), a.docs.files.tree().sel, a.docs.files.current().cloned(), a.docs.writer.float().is_some(), a.agent.view.shown(), a.state.widths, a.agent.cli.pane)
 }
 
 /// The cells of `area`, a few apart, that a click tries.
@@ -164,7 +164,7 @@ async fn a_click_in_the_float_does_not_reach_the_screen_behind() {
     let (root, mut a) = covered_screen("click-float", 100);
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     draw(&mut a, 100, 30);
-    let area = a.writer.float().expect("the float is open").rect;
+    let area = a.docs.writer.float().expect("the float is open").rect;
     let before = behind(&a);
     for (x, y) in cells(Rect { y: area.y + 4, height: area.height.saturating_sub(5), x: area.x + 1, width: area.width - 2 }) {
         click(&mut a, x, y);

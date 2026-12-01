@@ -18,7 +18,7 @@ impl App {
             None => DateKey::Other,
         };
         let e = match pane {
-            Pane::Write => self.writer.editor_mut(),
+            Pane::Write => self.docs.writer.editor_mut(),
             Pane::Chat => self.composer_mut().input_mut(),
             _ => return false,
         };
@@ -27,7 +27,7 @@ impl App {
         }
         let took = e.date_key(key);
         if took && pane == Pane::Write {
-            self.writer.touch(self.now.instant);
+            self.docs.writer.touch(self.now.instant);
         }
         took
     }

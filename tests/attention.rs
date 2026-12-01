@@ -228,7 +228,7 @@ async fn a_blinking_button_fades_to_the_accent_and_back() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_sound_button_turns_the_bell_off_and_saves_it() {
     let (root, mut a) = app_here("attn-sound");
-    a.files.set_branch(Some("main".into()));
+    a.docs.files.set_branch(Some("main".into()));
     chat_on(&mut a, 0);
     let buf = frame(&mut a, 160, 40);
     let at = find(&buf, "[sound]").expect("the sound button");

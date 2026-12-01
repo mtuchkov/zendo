@@ -1154,3 +1154,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `app_methods` 319. Decision: the direct edits of the chat inputs (`composer_mut().…`: chips,
   context, the text of the input) go with the editor component in S11: the chat input is an
   editor, and the edits of selection, dates and undo are shared with the note editor.
+- 2026-12-02 The critic accepted S10-21 to S10-26 (da073ce); the review of stage 5 part 7 is
+  completed (review-2026-12-02-tea-stage5-part7.md). Its notes: the reply test names ACT-4 now;
+  the root still puts the queue of a thread that has no session key into the input
+  (`events.rs`), with the chat inputs for S11.
+- 2026-12-02 S11 step 1: `src/core/docs.rs` `Docs { files, writer, writes, logs, work }` is
+  `App.docs`; every access is `app.docs.<child>` (mechanical, also in the tests). Next: `Effect`
+  and `apply` become the outs of the docs group, then the editor (note pane, float, chat inputs)
+  as a component, the library, the tree, find, the writes and the logs with messages.

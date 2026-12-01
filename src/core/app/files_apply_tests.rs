@@ -17,10 +17,10 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
     let mut app = App::default();
     let (old, new) = (PathBuf::from("/r/docs/notes/2026-11-20-a.md"), PathBuf::from("/r/docs/notes/2026-11-20-b.md"));
     let note = |path: &Path| Note::of(path, "# A\n".to_string(), app_time());
-    app.files.reload();
+    app.docs.files.reload();
     let first = load_in(&app.take_out()).expect("a load");
     app.notes_loaded(first, vec![note(&old)], &[]);
-    app.files.reload();
+    app.docs.files.reload();
     let flying = load_in(&app.take_out()).expect("a load that runs");
     app.move_file(&old, &new);
     let commands = app.take_out();
@@ -28,7 +28,7 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
     let load = commands.iter().position(|command| matches!(command, Cmd::LoadNotes { .. })).expect("a load after the move");
     assert!(moved < load, "the load runs after the move");
     app.notes_loaded(flying, vec![note(&old)], &[]);
-    let paths: Vec<&PathBuf> = app.files.notes().iter().map(|n| &n.path).collect();
+    let paths: Vec<&PathBuf> = app.docs.files.notes().iter().map(|n| &n.path).collect();
     assert_eq!(paths, vec![&new], "the answer from before the move changes nothing");
 }
 

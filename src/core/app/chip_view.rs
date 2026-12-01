@@ -142,12 +142,12 @@ fn doc_id(app: &App) -> Option<(String, u64)> {
     if scope == NEW_KEY {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        app.writer.editor().lines.hash(&mut h);
+        app.docs.writer.editor().lines.hash(&mut h);
         return Some((NEW_KEY.to_string(), h.finish()));
     }
     // The stamp is of the text of the model: it changes when the file changes.
-    let p = app.files.current().map(|p| app.session_path(p))?;
-    let stamp = text_stamp(app.files.body_of(&p)?);
+    let p = app.docs.files.current().map(|p| app.session_path(p))?;
+    let stamp = text_stamp(app.docs.files.body_of(&p)?);
     Some((p.display().to_string(), stamp))
 }
 

@@ -18,17 +18,17 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
     draw_modes(f, app, t, Rect { height: 1, ..col });
     let boxr = Rect { y: col.y + 1, height: 3, ..col };
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), boxr);
-    let q = app.files.find().query.clone();
+    let q = app.docs.files.find().query.clone();
     let hint = match q.chars().next() {
         None => "recent files",
-        Some('?') if app.files.find().mode == FindMode::Notes => "enter asks Claude",
+        Some('?') if app.docs.files.find().mode == FindMode::Notes => "enter asks Claude",
         Some('?') => "? asks Claude in Notes",
         Some(_) => "",
     };
     // The hint ends before `[.*]` at the end of the line.
     super::field::draw_query(f, t, Rect { width: boxr.width.saturating_sub(6), ..boxr }, &q, Span::styled(hint, Style::new().fg(t.dim)));
     let row = Rect { y: boxr.y + 1, height: 1, ..boxr };
-    fr.find_regex = Some(draw_regex_button(f, app.files.find().regex, app.files.find().bad_regex, t, row));
+    fr.find_regex = Some(draw_regex_button(f, app.docs.files.find().regex, app.docs.files.find().bad_regex, t, row));
     let body = Rect { y: col.y + 5, height: col.height.saturating_sub(5), ..col };
     let (list, preview) = if w >= SIDE_BY_SIDE {
         let lw = (w * 9 / 20).max(40);
@@ -55,7 +55,7 @@ pub(crate) fn draw_regex_button(f: &mut Frame, on: bool, bad: bool, t: &Theme, r
 /// The modes after the key hint `tab`, in the colors of the session buttons; the number of results
 /// of each mode, or `…` while the search runs (FIND-25, FIND-26, FIND-43).
 fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
-    let find = app.files.find();
+    let find = app.docs.files.find();
     let mut spans = vec![Span::styled(format!("  {}  ", app.keys.first(crate::keys::Pane::List, "next_mode")), Style::new().fg(t.dim))];
     for (i, m) in FindMode::ALL.iter().enumerate() {
         let tail = if find.query.trim().is_empty() || find.query.starts_with('?') {
@@ -76,8 +76,8 @@ fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
 /// selection.
 fn list_lines(app: &App, t: &Theme, w: u16, now: crate::app::At) -> Vec<(Line<'static>, bool)> {
     let mut lines = Vec::new();
-    for (i, item) in app.files.find().items.iter().enumerate() {
-        let sel = i == app.files.find().sel;
+    for (i, item) in app.docs.files.find().items.iter().enumerate() {
+        let sel = i == app.docs.files.find().sel;
         lines.push((item_row(app, t, item, sel, w as usize, now), sel));
         for s in &item.snippets {
             lines.push((snippet_line(s, t), false));
@@ -132,7 +132,7 @@ fn when_label(at: chrono::DateTime<Local>, today: chrono::NaiveDate) -> String {
 fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::app::At) {
     let lines = list_lines(app, t, area.width, now);
     if lines.is_empty() {
-        let empty = if app.files.find().query.is_empty() { "No recent files yet." } else { "Nothing found." };
+        let empty = if app.docs.files.find().query.is_empty() { "No recent files yet." } else { "Nothing found." };
         f.render_widget(Paragraph::new(Line::styled(format!("    {empty}"), Style::new().fg(t.dim))), area);
         return;
     }
@@ -144,14 +144,14 @@ fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::app::A
 /// The selected file as read mode shows it; a match in the text near the top, marked (FIND-3,
 /// FIND-10).
 fn draw_preview(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
-    let Some(note) = app.files.find().preview() else { return };
+    let Some(note) = app.docs.files.find().preview() else { return };
     let inner = Rect { x: area.x + 2, width: area.width.saturating_sub(4).min(app.column_width()), ..area };
     let (mut lines, rows, _) = read_lines(app, note, inner.width as usize, t);
-    let line = app.files.find().items.get(app.files.find().sel).and_then(|i| i.snippets.first()).map(|s| s.line);
+    let line = app.docs.files.find().items.get(app.docs.files.find().sel).and_then(|i| i.snippets.first()).map(|s| s.line);
     let row = line.and_then(|l| rows.get(l).copied());
     if let Some(r) = row.filter(|r| *r < lines.len()) {
         let mark = delta::mix(t.bg, t.acc2, 0.42);
-        lines[r] = match match_cols(&lines[r], app.files.find().mark.as_ref()) {
+        lines[r] = match match_cols(&lines[r], app.docs.files.find().mark.as_ref()) {
             Some((a, b)) => paint(lines[r].clone(), a, b, mark),
             None => tint(lines[r].clone(), cursor_line(t), inner.width as usize),
         };

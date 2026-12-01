@@ -47,7 +47,7 @@ impl App {
             }
         }
         // The float takes the mouse: only what happens over it counts.
-        if self.writer.float().is_some() {
+        if self.docs.writer.float().is_some() {
             if !p.on(&Target::Float) {
                 return;
             }
@@ -131,7 +131,7 @@ fn click_tree(app: &mut App, p: &Pointed) -> bool {
     } else if let Some(open) = p.find(|t| if let Target::TreeFold(open) = t { Some(*open) } else { None }) {
         app.fold_all(open);
     } else if let Some(i) = p.find(|t| if let Target::TreeRow(i) = t { Some(*i) } else { None }) {
-        app.files.select_row(i);
+        app.docs.files.select_row(i);
         app.did_by_mouse(crate::keys::Pane::Tree, "preview");
         app.tree_activate(false);
     } else {
@@ -193,7 +193,7 @@ fn click_button(app: &mut App, p: &Pointed) -> bool {
     if p.on(&Target::Music) {
         app.music_msg(crate::core::music::Msg::Toggle);
     } else if p.on(&Target::FindRegex) {
-        if app.overlays.has(Overlay::Find) { app.toggle_find_regex() } else { app.files.toggle_filter_regex() }
+        if app.overlays.has(Overlay::Find) { app.toggle_find_regex() } else { app.docs.files.toggle_filter_regex() }
     } else if p.on(&Target::Sound) {
         app.attention_msg(crate::core::attention::Msg::ToggleSound);
     } else if p.on(&Target::Spec) {
@@ -246,10 +246,10 @@ fn focus_pane_at(app: &mut App, p: &Pointed) {
 /// A click in the note in read mode: the cursor goes to the char under the pointer.
 fn place_reader(app: &mut App, dy: usize, dx: usize) {
     app.interact(1);
-    let at = app.writer.view().scroll() + dy;
+    let at = app.docs.writer.view().scroll() + dy;
     let row = app.shown().text.get(at).cloned().unwrap_or_default();
-    app.writer.view_mut().place(at, crate::text::select::col_at(&row, dx));
-    app.writer.view_mut().unselect();
+    app.docs.writer.view_mut().place(at, crate::text::select::col_at(&row, dx));
+    app.docs.writer.view_mut().unselect();
 }
 
 /// The wheel scrolls the pane under the pointer.
@@ -258,7 +258,7 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
     let n = app.pointer.scroll_step(app.now.instant);
     let ni = n as isize;
     if p.find(|t| matches!(t, Target::TreeRow(_)).then_some(())).is_some() {
-        app.files.scroll_tree(up, n);
+        app.docs.files.scroll_tree(up, n);
         return;
     }
     match p.region().map(|(r, _)| r) {
@@ -266,15 +266,15 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
         Some(Region::Panel) if app.agent.cli.pane.is_some() => app.agent.cli.scroll(app.agent.cli.pane.unwrap_or_default(), up),
         Some(Region::Panel) => app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up, n })),
         Some(Region::Delta) => {
-            app.work.scroll_delta(up, n);
+            app.docs.work.scroll_delta(up, n);
             app.interact(1);
         }
-        Some(Region::Note) if app.writer.mode() == Mode::Write => {
+        Some(Region::Note) if app.docs.writer.mode() == Mode::Write => {
             let width = app.text_width();
-            app.writer.editor_mut().vertical(if up { -ni } else { ni }, width)
+            app.docs.writer.editor_mut().vertical(if up { -ni } else { ni }, width)
         }
         Some(Region::Note) => {
-            app.writer.view_mut().wheel(up, n);
+            app.docs.writer.view_mut().wheel(up, n);
             app.interact(1);
         }
         None => {}

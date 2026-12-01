@@ -54,7 +54,7 @@ impl App {
         match super::overlays::active(self) {
             super::overlays::Panel::Overlay(Overlay::Find) => self.run_find(),
             super::overlays::Panel::Overlay(_) => {}
-            super::overlays::Panel::Pane(_) => self.files.filter_changed(),
+            super::overlays::Panel::Pane(_) => self.docs.files.filter_changed(),
         }
         true
     }
@@ -72,8 +72,8 @@ impl App {
             (PasteInto::Chat, None, Some(text)) => self.pasted_into_chat(&text, files),
             (PasteInto::Chat, None, None) => {}
             (PasteInto::Editor, _, Some(text)) => {
-                self.writer.editor_mut().type_str(&text);
-                self.writer.touch(self.now.instant);
+                self.docs.writer.editor_mut().type_str(&text);
+                self.docs.writer.touch(self.now.instant);
             }
             (PasteInto::Field, _, Some(text)) => drop(self.paste_into_field(&text)),
             (_, _, None) => self.flash("the clipboard is empty, or zendo cannot read it here"),
@@ -90,9 +90,9 @@ impl App {
 fn field_now(app: &mut App) -> Option<&mut Field> {
     use super::overlays::Panel;
     match super::overlays::active(app) {
-        Panel::Overlay(Overlay::FilePrompt) => app.files.prompt_field(),
-        Panel::Overlay(Overlay::Find) => Some(&mut app.files.find.query),
-        Panel::Pane(_) if app.files.filtering() && app.key_pane() == crate::keys::Pane::Tree => app.files.filter_field(),
+        Panel::Overlay(Overlay::FilePrompt) => app.docs.files.prompt_field(),
+        Panel::Overlay(Overlay::Find) => Some(&mut app.docs.files.find.query),
+        Panel::Pane(_) if app.docs.files.filtering() && app.key_pane() == crate::keys::Pane::Tree => app.docs.files.filter_field(),
         _ => None,
     }
 }

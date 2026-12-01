@@ -12,7 +12,7 @@ const Z: &str = "docs/notes/2026-11-20-z.md";
 
 /// The rename of the file tree: the question, the new name, `enter`.
 fn rename(a: &mut App, rel: &str, name: &str) {
-    a.files.ask_file(Some(rel.into()), 'r');
+    a.docs.files.ask_file(Some(rel.into()), 'r');
     for _ in 0..60 {
         key(a, KeyCode::Backspace);
     }
@@ -37,7 +37,7 @@ async fn a_rename_while_the_editor_holds_the_document() {
     a.start_write(false);
     typ(&mut a, "one ");
     a.save();
-    assert_eq!(a.writer.mode(), Mode::Write);
+    assert_eq!(a.docs.writer.mode(), Mode::Write);
     rename(&mut a, A, "2026-11-20-z.md");
     a.focus = Focus::Note;
     typ(&mut a, "two ");
@@ -92,7 +92,7 @@ async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
     let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
     let core = a.core();
     core.update(Msg::Tick, at(0));
-    core.files.ask_file(Some(A.into()), 'r');
+    core.docs.files.ask_file(Some(A.into()), 'r');
     let press = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
     let mut commands: Vec<Cmd> = (0..60).flat_map(|_| core.update(press(KeyCode::Backspace), at(1))).collect();
     commands.extend("2026-11-20-z.md".chars().flat_map(|c| core.update(press(KeyCode::Char(c)), at(1))));
@@ -126,7 +126,7 @@ async fn a_refused_rename_leaves_the_editor_on_the_old_name() {
     typ(&mut a, "one ");
     a.save();
     rename(&mut a, A, "2026-11-20-z.md");
-    assert_eq!((a.writer.path(), a.files.current()), (Some(&root.join(A)), Some(&root.join(A))), "the editor and the document stay");
+    assert_eq!((a.docs.writer.path(), a.docs.files.current()), (Some(&root.join(A)), Some(&root.join(A))), "the editor and the document stay");
     a.focus = Focus::Note;
     typ(&mut a, "two ");
     a.save();
@@ -168,7 +168,7 @@ async fn an_autosave_before_a_refused_rename_keeps_the_text() {
     let context = Context::new(root.clone());
     let core = a.core();
     core.update(Msg::Tick, at(0));
-    core.files.ask_file(Some(A.into()), 'r');
+    core.docs.files.ask_file(Some(A.into()), 'r');
     let press = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
     let mut commands: Vec<Cmd> = (0..60).flat_map(|_| core.update(press(KeyCode::Backspace), at(1))).collect();
     commands.extend("2026-11-20-z.md".chars().flat_map(|c| core.update(press(KeyCode::Char(c)), at(1))));

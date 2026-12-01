@@ -17,18 +17,18 @@ async fn file_from_the_tree_works_like_a_note() {
     a.toggle_tree();
     a.focus = Focus::Tree;
     draw(&mut a, 120, 30);
-    a.files.reveal(Path::new(DESIGN));
-    assert_eq!(a.files.tree_file().as_deref(), Some(Path::new(DESIGN)), "the row of the file");
+    a.docs.files.reveal(Path::new(DESIGN));
+    assert_eq!(a.docs.files.tree_file().as_deref(), Some(Path::new(DESIGN)), "the row of the file");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.files.current(), Some(&root.join(DESIGN)), "the file opens");
+    assert_eq!(a.docs.files.current(), Some(&root.join(DESIGN)), "the file opens");
 
     draw(&mut a, 120, 30);
     let row = a.shown().text.iter().position(|r| r.starts_with("The first")).expect("read mode shows the file");
-    a.writer.view_mut().to_row(row);
+    a.docs.writer.view_mut().to_row(row);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.writer.mode(), Mode::Write, "write mode works on the file");
+    assert_eq!(a.docs.writer.mode(), Mode::Write, "write mode works on the file");
     typ(&mut a, "Added ");
-    a.writer.edited_at(Instant::now() - Duration::from_secs(2));
+    a.docs.writer.edited_at(Instant::now() - Duration::from_secs(2));
     a.tick();
     assert!(std::fs::read_to_string(root.join(DESIGN)).unwrap().contains("Added The first"), "the file on disk has the line");
     key(&mut a, KeyCode::Esc);

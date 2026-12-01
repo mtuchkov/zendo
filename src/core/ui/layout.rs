@@ -72,7 +72,7 @@ pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
     let shows = |side: Side| match side {
         Side::Tree => app.state.tree,
         Side::Chat => app.agent.view.shown(),
-        Side::Delta => app.work.delta_open() && app.files.current().is_some() && app.agent.view.pinned().is_none(),
+        Side::Delta => app.docs.work.delta_open() && app.docs.files.current().is_some() && app.agent.view.pinned().is_none(),
         Side::Theme => app.picker.open,
     };
     // Before the first size of the screen comes, the open side panels are all there.
@@ -105,7 +105,7 @@ pub fn panes(app: &App, width: u16) -> Vec<Focus> {
 }
 
 pub(crate) fn draw_left(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    if app.writer.mode() == Mode::Write {
+    if app.docs.writer.mode() == Mode::Write {
         draw_write(f, app, fr, t, area);
     } else {
         draw_read(f, app, fr, t, area);
@@ -118,11 +118,11 @@ pub(crate) fn column(area: Rect, width: u16) -> Rect {
 }
 
 pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    let left = match app.writer.mode() {
-        Mode::Write => match app.writer.path() {
+    let left = match app.docs.writer.mode() {
+        Mode::Write => match app.docs.writer.path() {
             Some(p) => app.rel(p),
             None => {
-                let title = crate::docs::notes::title_of(&app.writer.editor().text()).unwrap_or_default();
+                let title = crate::docs::notes::title_of(&app.docs.writer.editor().text()).unwrap_or_default();
                 let p = app.new_note_path(if title.is_empty() { "note" } else { &title });
                 format!("new note → {}", app.rel(&p))
             }
@@ -130,9 +130,9 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
         _ => match app.agent.view.pinned() {
             Some(ALL_KEY) => format!("{} · all notes", app.rel(&app.cfg.notes_dir)),
             // FILES-45, FILES-47: a held key names the version that it shows.
-            _ if app.files.peek().on.is_some() => {
-                let doc = app.files.current().and_then(|p| app.doc_rel(p)).unwrap_or_default();
-                format!("{} · {doc}", app.files.peek().on.map_or("", |o| o.name()))
+            _ if app.docs.files.peek().on.is_some() => {
+                let doc = app.docs.files.current().and_then(|p| app.doc_rel(p)).unwrap_or_default();
+                format!("{} · {doc}", app.docs.files.peek().on.map_or("", |o| o.name()))
             }
             // FILES-34: the path in the worktree; the head of the note names the worktree.
             _ => app.note().map(|n| crate::docs::tree::worktree::in_worktree(&app.rel(&n.path))).unwrap_or_else(|| app.rel(&app.cfg.notes_dir)),

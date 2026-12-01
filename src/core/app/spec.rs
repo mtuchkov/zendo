@@ -25,15 +25,15 @@ const SPEC_CHIP: &str = "note to spec";
 impl App {
     /// The file is a note of the notes folder: only a note turns into a spec (SPEC-3).
     pub fn is_note(&self, path: &Path) -> bool {
-        path.starts_with(&self.files.store().dir) && path.extension().is_some_and(|e| e == "md")
+        path.starts_with(&self.docs.files.store().dir) && path.extension().is_some_and(|e| e == "md")
     }
 
     /// `s` or a click on `[ → spec ]`: the open note, or the note of the float, goes to spec.
     pub(crate) fn note_to_spec(&mut self) {
-        if self.writer.float().is_some() {
+        if self.docs.writer.float().is_some() {
             return float_to_spec(self);
         }
-        let Some(path) = self.files.current().cloned() else { return self.flash("open a note first") };
+        let Some(path) = self.docs.files.current().cloned() else { return self.flash("open a note first") };
         send_to_spec(self, &path);
     }
 }
@@ -57,9 +57,9 @@ fn send_to_spec(app: &mut App, path: &Path) {
     // The note pane shows the note where the user wrote it, also in a session with a checkout
     // of its own, and the task names that file (SPEC-11).
     if app.session_path(path) != path {
-        app.files.keep_as_is(path.to_path_buf());
+        app.docs.files.keep_as_is(path.to_path_buf());
     }
-    if app.files.current().map(PathBuf::as_path) != Some(path) {
+    if app.docs.files.current().map(PathBuf::as_path) != Some(path) {
         app.open_file(path.to_path_buf());
     }
     if !app.agent.view.shown() || app.cfg.offline {
@@ -109,7 +109,7 @@ fn spec_into_input(app: &mut App, path: &Path, rel: &str) {
 /// into the note and does not rename the file (SPEC-6, SPEC-7, SPEC-8).
 fn float_to_spec(app: &mut App) {
     app.save();
-    let Some(path) = app.writer.path().cloned() else { return app.flash("the note has no text yet") };
+    let Some(path) = app.docs.writer.path().cloned() else { return app.flash("the note has no text yet") };
     app.close_float();
     // A float over a session on the full screen: the note and the chat show (FLOAT-14).
     app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));

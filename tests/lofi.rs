@@ -25,7 +25,7 @@ fn app_with(name: &str, music: Option<bool>, output: Output) -> (std::path::Path
     a.music = Music::from_config(&UserConfig::load_from(&config));
     a.music.config = config.clone();
     a.music_msg(zendo::core::music::Msg::Start(output));
-    a.files.set_branch(Some("main".into()));
+    a.docs.files.set_branch(Some("main".into()));
     (root, a)
 }
 

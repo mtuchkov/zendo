@@ -95,7 +95,7 @@ impl App {
     pub(crate) fn send_to_cli(&mut self) {
         let n = active(self);
         let (q, chips) = self.composer_mut().take_message();
-        let (root, absent) = (self.cfg.root.clone(), self.files.absent().clone());
+        let (root, absent) = (self.cfg.root.clone(), self.docs.files.absent().clone());
         let cli_chip = |c: &Chip| match (&c.context, &c.attach) {
             (Some(ctx), _) => format!("{}{ctx}{}", chips::OPEN, chips::CLOSE),
             (None, Some(a)) if !absent.contains(a.path()) => format!("@{}", a.path().strip_prefix(&root).unwrap_or(a.path()).display()),
@@ -130,7 +130,7 @@ impl App {
 
     /// No write of a document waits for its answer: the program can end.
     pub fn writes_done(&self) -> bool {
-        self.writes.is_empty()
+        self.docs.writes.is_empty()
     }
 
     /// True when zendo can quit now. While Claude Code sessions run, the first quit asks, and a
@@ -188,7 +188,7 @@ pub(crate) fn io_said(app: &mut App, out: crate::core::terms_io::Out) {
 /// the state keeps the place in the last document of the session (FILES-54). The runtime
 /// does these writes before the program ends (WRITE-7).
 fn quit_now(app: &mut App) -> bool {
-    if app.writer.mode() == Mode::Write {
+    if app.docs.writer.mode() == Mode::Write {
         app.save();
     }
     app.end_visit();

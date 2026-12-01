@@ -8,7 +8,7 @@ const MARGIN: u16 = 4;
 
 /// The float over the screen behind it, which is drawn already with the state of that screen.
 pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
-    let Some(r) = app.writer.float().map(|float| float.rect) else { return };
+    let Some(r) = app.docs.writer.float().map(|float| float.rect) else { return };
     let t = *app.theme();
     let area = f.area();
     dim(f, &t, area);
@@ -59,7 +59,7 @@ pub(crate) fn float_text_area(float: Rect) -> Option<Rect> {
 /// The top line of the float: the path of the note, or the notes folder and `new note` before the
 /// first save; the branch of the note (FILES-62) and the key that closes the float (FLOAT-6).
 fn draw_float_top(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
-    let path = match app.writer.path() {
+    let path = match app.docs.writer.path() {
         Some(p) => app.rel(p),
         None => format!("{}/new note", app.rel(&app.cfg.notes_dir)),
     };
@@ -89,7 +89,7 @@ pub(crate) fn fit_head(text: &str, width: usize) -> String {
 
 /// The date and the time when the user opened the float, under the title (FLOAT-7).
 pub(crate) fn float_date(app: &App, t: &Theme) -> Vec<Line<'static>> {
-    let Some(fl) = app.writer.float() else { return Vec::new() };
+    let Some(fl) = app.docs.writer.float() else { return Vec::new() };
     vec![Line::styled(float_date_label(fl.opened), Style::new().fg(t.dim)), Line::raw("")]
 }
 

@@ -13,7 +13,7 @@ pub const LAST_COMMIT: &str = "--- no changes against git HEAD; the last commit 
 impl App {
     /// Recap the note on screen now.
     pub fn recap_now(&mut self) {
-        let Some(path) = self.files.current().cloned() else { return };
+        let Some(path) = self.docs.files.current().cloned() else { return };
         let rel = self.rel(&path);
         let in_work = self.agent.jobs.job().is_some_and(|j| j.rel == rel);
         self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Ask { rel, in_work, offline: self.cfg.offline })));
@@ -50,7 +50,7 @@ fn agent_idle(app: &App) -> bool {
 /// files opened from the tree (WORK-10).
 fn auto_candidates(app: &App) -> Vec<(String, Option<String>)> {
     let week = chrono::Duration::days(7);
-    let here = app.work.visit().filter(|_| app.visit_counts()).map(|v| app.rel(&v.path));
+    let here = app.docs.work.visit().filter(|_| app.visit_counts()).map(|v| app.rel(&v.path));
     let known = app.state.files.keys().cloned();
     let rels = known.chain(here.clone().filter(|h| !app.state.files.contains_key(h)));
     let mut candidates: Vec<(chrono::DateTime<Local>, String, Option<String>)> = rels
@@ -116,7 +116,7 @@ fn start_recap(app: &mut App, input: RecapInput, auto: bool) {
 fn keep_recap(app: &mut App, rel: String, recap: Recap) {
     app.state.file(&rel).recap = Some(recap);
     app.save_state();
-    let title = app.files.notes().iter().find(|n| app.rel(&n.path) == rel).map(|n| n.title.clone()).unwrap_or(rel);
+    let title = app.docs.files.notes().iter().find(|n| app.rel(&n.path) == rel).map(|n| n.title.clone()).unwrap_or(rel);
     app.flash(format!("recap ready: {title}"));
 }
 

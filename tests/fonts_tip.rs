@@ -132,6 +132,6 @@ fn zendo_works_without_the_fonts() {
     let s = picker(&mut a);
     assert!(["Ink", "Daylight", "Moss", "Mono"].iter().all(|t| s.contains(t)) && s.contains("zendo setup fonts"), "{s}");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.writer.mode(), Mode::Read);
+    assert_eq!(a.docs.writer.mode(), Mode::Read);
     let _ = std::fs::remove_dir_all(&root);
 }

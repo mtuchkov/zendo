@@ -47,7 +47,7 @@ impl App {
 
     pub(crate) fn after_write(&mut self, step: AfterWrite) {
         match step {
-            AfterWrite::Undo if self.writer.editor().external_next() => self.writer.set_asks_external(true),
+            AfterWrite::Undo if self.docs.writer.editor().external_next() => self.docs.writer.set_asks_external(true),
             AfterWrite::Undo => undone(self, Editor::undo),
             AfterWrite::Redo => undone(self, Editor::redo),
         }
@@ -82,25 +82,25 @@ impl App {
     /// Write mode on a document: its stored loglet goes on. A change of the file since the last
     /// save is one external operation (UNDO-4, UNDO-6, UNDO-15).
     pub(crate) fn resume_log(&mut self) {
-        let Some(path) = self.writer.path().cloned() else { return };
-        let Some(d) = self.logs.get(&self.rel(&path)) else { return };
+        let Some(path) = self.docs.writer.path().cloned() else { return };
+        let Some(d) = self.docs.logs.get(&self.rel(&path)) else { return };
         let (log, text) = (d.log.clone(), d.text.clone());
-        self.writer.editor_mut().resume(log, &text);
+        self.docs.writer.editor_mut().resume(log, &text);
     }
 
     /// The document is on disk in `path`: its loglet goes to `.zendo/db.log.json` (UNDO-4).
     pub(crate) fn keep_log(&mut self, path: &Path) {
-        let (log, text) = self.writer.editor_mut().history();
+        let (log, text) = self.docs.writer.editor_mut().history();
         let rel = self.rel(path);
-        self.logs.put(&rel, log, text, self.now.local);
-        self.out.push(Cmd::Write { file: Own::Logs, text: self.logs.text() });
+        self.docs.logs.put(&rel, log, text, self.now.local);
+        self.out.push(Cmd::Write { file: Own::Logs, text: self.docs.logs.text() });
     }
 }
 
 /// `step` goes on when the save before it is on disk: the save can meet a change of another
 /// writer, and the step must see it (UNDO-12).
 fn when_written(app: &mut App, step: AfterWrite) {
-    let waits = app.writer.path().cloned().is_some_and(|path| app.writes.then(&path, step));
+    let waits = app.docs.writer.path().cloned().is_some_and(|path| app.docs.writes.then(&path, step));
     if !waits {
         app.after_write(step);
     }
@@ -109,17 +109,17 @@ fn when_written(app: &mut App, step: AfterWrite) {
 /// Undo or redo the document, and write the text after it to the file at once: the file is
 /// the head of the loglet again.
 fn undone(app: &mut App, step: fn(&mut Editor) -> bool) {
-    if step(app.writer.editor_mut()) {
+    if step(app.docs.writer.editor_mut()) {
         app.write_note();
     }
 }
 
 fn answer_external(app: &mut App, undo_it: Option<bool>) {
-    app.writer.set_asks_external(false);
+    app.docs.writer.set_asks_external(false);
     match undo_it {
         Some(true) => undone(app, Editor::undo),
         Some(false) => {
-            app.writer.editor_mut().keep_external();
+            app.docs.writer.editor_mut().keep_external();
             app.write_undo();
         }
         None => {}

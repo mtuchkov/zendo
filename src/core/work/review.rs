@@ -17,7 +17,7 @@ impl App {
         if self.cfg.offline {
             return self.flash("offline: start zendo without --offline to use Claude");
         }
-        if self.writer.mode() == Mode::Write && self.writer.editor_mut().dirty {
+        if self.docs.writer.mode() == Mode::Write && self.docs.writer.editor_mut().dirty {
             self.save();
         }
         let rel = self.rel(&path);
@@ -32,7 +32,7 @@ impl App {
 
     /// The user opened another file: the review goes.
     pub fn drop_old_review(&mut self) {
-        let here = self.files.current_path().map(|p| self.rel(p));
+        let here = self.docs.files.current_path().map(|p| self.rel(p));
         self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Here(here))));
     }
 }
@@ -44,7 +44,7 @@ pub(crate) fn reviews_said(app: &mut App, out: ReviewOut) -> bool {
     match out {
         ReviewOut::Now => app.review_now(),
         ReviewOut::Hint => {
-            let pane = if app.writer.mode() == crate::app::Mode::Write { crate::keys::Pane::Write } else { crate::keys::Pane::Read };
+            let pane = if app.docs.writer.mode() == crate::app::Mode::Write { crate::keys::Pane::Write } else { crate::keys::Pane::Read };
             if let Some(k) = app.keys.key(pane, "review") {
                 app.flash(format!("{k} again: Claude marks the confusing lines"));
             }
@@ -59,7 +59,7 @@ pub(crate) fn reviews_said(app: &mut App, out: ReviewOut) -> bool {
 /// is gone: the review does not wait.
 fn start_review(app: &mut App, rel: String) -> bool {
     // The text of the model: the review is of a document that was open in this run.
-    let Some(text) = app.files.body_of(&app.cfg.root.join(&rel)).map(str::to_string) else { return true };
+    let Some(text) = app.docs.files.body_of(&app.cfg.root.join(&rel)).map(str::to_string) else { return true };
     let numbered: String = text.lines().enumerate().map(|(i, l)| format!("{:>4}| {l}\n", i + 1)).collect();
     let prompt = format!("{REVIEW_PROMPT}File: {rel}\n--- the file, with line numbers ---\n{numbered}");
     let key = format!("{RECAP_PREFIX}review {rel}");

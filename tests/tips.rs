@@ -119,9 +119,9 @@ fn the_status_bar_is_one_line_in_every_pane() {
         }
     }
     a.focus = Focus::Tree;
-    a.files.expand_all();
-    let row = a.files.tree().rows().iter().position(|r| r.rel.ends_with("2026-11-18-a.md")).expect("the note in the tree");
-    a.files.select_row(row);
+    a.docs.files.expand_all();
+    let row = a.docs.files.tree().rows().iter().position(|r| r.rel.ends_with("2026-11-18-a.md")).expect("the note in the tree");
+    a.docs.files.select_row(row);
     key(&mut a, KeyCode::Char('m'));
     let rows = draw(&mut a, 100, 30);
     assert_eq!(rule(&rows), 28, "a question of a file takes the line of the status bar");

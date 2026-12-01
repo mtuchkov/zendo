@@ -35,7 +35,7 @@ fn frame(terminal: &mut Terminal<TestBackend>, app: &zendo::app::App) -> Vec<Str
 
 /// What the keys and the mouse changed in the model, and a draw must not change.
 fn places(app: &zendo::app::App) -> (usize, usize, usize, usize, usize, Focus) {
-    (app.writer.view().scroll(), app.writer.view().row(), app.writer.view().col(), app.files.tree().sel, app.files.tree().scroll, app.focus)
+    (app.docs.writer.view().scroll(), app.docs.writer.view().row(), app.docs.writer.view().col(), app.docs.files.tree().sel, app.docs.files.tree().scroll, app.focus)
 }
 
 // VIEW-1: the view takes the model by shared reference, so the compiler checks that it changes

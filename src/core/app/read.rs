@@ -6,14 +6,14 @@ impl App {
     /// Move the read cursor by rows; the view follows it, the column stays where it can.
     pub fn move_cursor(&mut self, by: isize) {
         let shown = self.shown();
-        self.writer.view_mut().move_rows(&shown.text, by);
+        self.docs.writer.view_mut().move_rows(&shown.text, by);
         self.interact(1);
     }
 
     /// Move the read cursor by chars, across rows.
     pub(crate) fn move_col(&mut self, by: isize) {
         let shown = self.shown();
-        self.writer.view_mut().move_col(&shown.text, by > 0);
+        self.docs.writer.view_mut().move_col(&shown.text, by > 0);
         self.interact(1);
     }
 
@@ -21,39 +21,39 @@ impl App {
         let page = self.view_height().saturating_sub(3).max(1) as isize;
         let Some(act) = act else { return };
         if act.name().starts_with("select_") {
-            self.writer.view_mut().select();
+            self.docs.writer.view_mut().select();
         }
-        let before = self.writer.view().cursor();
+        let before = self.docs.writer.view().cursor();
         read_action(self, act, page);
         let shown = self.shown();
-        self.writer.view_mut().soft_stop(&shown.text, act.name(), before, self.now.instant);
+        self.docs.writer.view_mut().soft_stop(&shown.text, act.name(), before, self.now.instant);
     }
 
     pub(crate) fn step_note(&mut self, d: isize) {
-        if self.files.notes().is_empty() {
+        if self.docs.files.notes().is_empty() {
             return;
         }
         let i = self.note_index().unwrap_or(0) as isize + d;
-        let i = i.clamp(0, self.files.notes().len() as isize - 1) as usize;
-        self.files.show_note(i);
-        self.writer.view_mut().to_start();
+        let i = i.clamp(0, self.docs.files.notes().len() as isize - 1) as usize;
+        self.docs.files.show_note(i);
+        self.docs.writer.view_mut().to_start();
         self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
     }
 
     /// The cursor to the start of the next word, or of this or the previous word.
     pub(crate) fn move_word(&mut self, right: bool) {
         let shown = self.shown();
-        let steps = self.writer.view_mut().move_word(&shown.text, right);
+        let steps = self.docs.writer.view_mut().move_word(&shown.text, right);
         self.interact(steps);
     }
 }
 
 fn read_action(app: &mut App, act: ReadAct, page: isize) {
     match act {
-        ReadAct::Back if app.writer.say().is_some() => app.writer.end_say(),
-        ReadAct::Back if app.writer.view().anchor().is_some() => app.writer.view_mut().unselect(),
+        ReadAct::Back if app.docs.writer.say().is_some() => app.docs.writer.end_say(),
+        ReadAct::Back if app.docs.writer.view().anchor().is_some() => app.docs.writer.view_mut().unselect(),
         ReadAct::Back if app.agent.view.shown() => app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Hide)),
-        ReadAct::Back if app.work.delta_open() => app.work.close_delta(),
+        ReadAct::Back if app.docs.work.delta_open() => app.docs.work.close_delta(),
         ReadAct::Quit => app.quit = true,
         ReadAct::Write => app.start_write(false),
         ReadAct::New => app.open_float(),
@@ -82,7 +82,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::PageUp => app.move_cursor(-page),
         ReadAct::Top => app.move_cursor(-(isize::MAX / 4)),
         ReadAct::Bottom => app.move_cursor(isize::MAX / 4),
-        ReadAct::Select => app.writer.view_mut().toggle_select(),
+        ReadAct::Select => app.docs.writer.view_mut().toggle_select(),
         ReadAct::Ask => app.ask_about_selection(),
         ReadAct::AddToChat => app.add_to_chat(),
         ReadAct::Say => app.start_say(),

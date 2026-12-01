@@ -20,15 +20,15 @@ fn writing(root: &std::path::Path) -> App {
     draw(&mut a, 120, 30);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    assert_eq!(a.writer.mode(), Mode::Write);
-    a.writer.editor_mut().move_to_end();
+    assert_eq!(a.docs.writer.mode(), Mode::Write);
+    a.docs.writer.editor_mut().move_to_end();
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
     a
 }
 
 fn text(a: &App) -> String {
-    a.writer.editor().text()
+    a.docs.writer.editor().text()
 }
 
 fn log_file(root: &std::path::Path) -> std::path::PathBuf {
@@ -112,9 +112,9 @@ async fn undo_in_the_chat_input_and_a_field() {
     assert!(a.overlays.has(zendo::app::overlays::Overlay::Find));
     typ(&mut a, "zen");
     ctrl(&mut a, 'z');
-    assert_eq!(a.files.find().query.text(), "");
+    assert_eq!(a.docs.files.find().query.text(), "");
     ctrl(&mut a, 'y');
-    assert_eq!(a.files.find().query.text(), "zen");
+    assert_eq!(a.docs.files.find().query.text(), "zen");
     assert!(!log_file(&root).exists(), "no document changed");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -138,12 +138,12 @@ fn agent_wrote(name: &str) -> (std::path::PathBuf, App) {
 async fn the_undo_of_an_external_change_asks_first() {
     let (root, mut a) = agent_wrote("undo-agent-yes");
     ctrl(&mut a, 'z');
-    assert!(a.writer.asks_external());
+    assert!(a.docs.writer.asks_external());
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains("undo it · y") && screen.contains("keep it · n"), "{screen}");
     assert!(text(&a).starts_with("theirs"), "nothing changes before the answer");
     key(&mut a, KeyCode::Char('y'));
-    assert!(!a.writer.asks_external());
+    assert!(!a.docs.writer.asks_external());
     assert!(!text(&a).contains("theirs") && text(&a).ends_with("mine"), "{}", text(&a));
     assert!(!disk(&root).contains("theirs"), "the file follows the undo");
     let _ = std::fs::remove_dir_all(&root);
@@ -156,12 +156,12 @@ async fn undo_keeps_the_change_of_the_agent() {
     let (root, mut a) = agent_wrote("undo-agent-no");
     ctrl(&mut a, 'z');
     key(&mut a, KeyCode::Esc);
-    assert!(!a.writer.asks_external() && text(&a).ends_with("mine"), "esc does nothing");
+    assert!(!a.docs.writer.asks_external() && text(&a).ends_with("mine"), "esc does nothing");
     ctrl(&mut a, 'z');
     key(&mut a, KeyCode::Char('n'));
     assert!(text(&a).starts_with("theirs") && !text(&a).contains("mine"), "{}", text(&a));
     ctrl(&mut a, 'z');
-    assert!(!a.writer.asks_external(), "the change of the agent is no question any more");
+    assert!(!a.docs.writer.asks_external(), "the change of the agent is no question any more");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -191,9 +191,9 @@ async fn a_change_while_the_note_was_closed() {
     std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
     a.reload();
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.writer.mode(), Mode::Write);
+    assert_eq!(a.docs.writer.mode(), Mode::Write);
     ctrl(&mut a, 'z');
-    assert!(a.writer.asks_external());
+    assert!(a.docs.writer.asks_external());
     key(&mut a, KeyCode::Char('y'));
     assert!(!text(&a).contains("theirs") && text(&a).contains("mine"), "{}", text(&a));
     let _ = std::fs::remove_dir_all(&root);
@@ -209,7 +209,7 @@ async fn undo_moves_the_cursor_to_the_change() {
     typ(&mut a, " beta");
     key(&mut a, KeyCode::Home);
     ctrl(&mut a, 'z');
-    let e = a.writer.editor();
+    let e = a.docs.writer.editor();
     assert_eq!((e.col, e.lines[e.row].as_str()), (5, "alpha"));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -244,6 +244,6 @@ async fn the_focus_brings_the_external_change() {
     std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
     a.on_focus(false);
     a.on_focus(true);
-    assert!(text(&a).starts_with("theirs") && a.writer.editor().external_next(), "{}", text(&a));
+    assert!(text(&a).starts_with("theirs") && a.docs.writer.editor().external_next(), "{}", text(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
