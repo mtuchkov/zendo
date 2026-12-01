@@ -68,6 +68,7 @@ mod tab;
 pub(crate) use tab::tab;
 mod target;
 mod tasks;
+pub(crate) use tasks::click_task;
 pub(crate) mod text_edit;
 mod thread;
 mod frozen;

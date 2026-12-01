@@ -3,27 +3,25 @@
 use super::*;
 use crate::text::markdown::{task_box, toggle_task};
 
-impl App {
-    /// A click at `dx`, `dy` of the note: true when it hit the box of a task and changed it.
-    pub(crate) fn click_task(&mut self, dy: usize, dx: usize) -> bool {
-        let at = self.docs.writer.view().scroll() + dy;
-        if self.docs.writer.mode() == Mode::Write {
-            return click_task_in_write(self, at, dx);
-        }
-        let row = self.shown().text.get(at).cloned().unwrap_or_default();
-        let under = row.chars().nth(crate::text::select::col_at(&row, dx));
-        if !under.is_some_and(|c| c == crate::text::markdown::TASK_OPEN || c == crate::text::markdown::TASK_DONE) {
-            return false;
-        }
-        let (Some(path), Some(text)) = (self.docs.files.current().cloned(), self.note_text()) else { return false };
-        let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
-        let shown = self.shown();
-        let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
-        let Some(i) = hit else { return false };
-        lines[i] = toggle_task(&lines[i]).unwrap_or_default();
-        self.write_doc(path, format!("{}\n", lines.join("\n").trim_end()));
-        true
+/// A click at `dx`, `dy` of the note: true when it hit the box of a task and changed it.
+pub(crate) fn click_task(app: &mut App, dy: usize, dx: usize) -> bool {
+    let at = app.docs.writer.view().scroll() + dy;
+    if app.docs.writer.mode() == Mode::Write {
+        return click_task_in_write(app, at, dx);
     }
+    let row = app.shown().text.get(at).cloned().unwrap_or_default();
+    let under = row.chars().nth(crate::text::select::col_at(&row, dx));
+    if !under.is_some_and(|c| c == crate::text::markdown::TASK_OPEN || c == crate::text::markdown::TASK_DONE) {
+        return false;
+    }
+    let (Some(path), Some(text)) = (app.docs.files.current().cloned(), app.note_text()) else { return false };
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let shown = app.shown();
+    let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
+    let Some(i) = hit else { return false };
+    lines[i] = toggle_task(&lines[i]).unwrap_or_default();
+    app.write_doc(path, format!("{}\n", lines.join("\n").trim_end()));
+    true
 }
 
 /// Write mode: the box is where the row of the task starts; on the cursor row the source shows,

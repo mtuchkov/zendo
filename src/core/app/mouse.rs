@@ -173,7 +173,7 @@ fn click(app: &mut App, p: &Pointed) {
     // The selection is in the cells of its region, whose first cell is (0, 0) (MOUSE-2).
     app.pointer.press(Some(Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y)));
     let (dx, dy) = (usize::from(at.x), usize::from(at.y));
-    if region == Region::Note && app.click_task(dy, dx) {
+    if region == Region::Note && crate::app::click_task(app, dy, dx) {
         app.pointer.clear();
         return app.interact(1);
     }
