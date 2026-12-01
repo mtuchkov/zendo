@@ -13,32 +13,31 @@ impl App {
     /// The thread of `key` ends: the next question starts a new Claude session, and the name of
     /// the old one goes (HISTORY-2, NAMES-4).
     pub(crate) fn fresh_thread(&mut self, key: &str) {
-        self.link.send(agent::Cmd::Forget { key: key.to_string() });
-        if let Some(id) = self.state.take_session(&self.cfg.threads_key(), key) {
-            self.state.names.remove(&id);
-        }
-        self.save_state();
-        self.threads.remove(key);
+        forget_thread(self, key);
+        self.transcript_msg(crate::core::transcript::Msg::Fresh { key: key.to_string(), keep_queue: false });
     }
 
     /// `/new`: a new thread, then its text, if it has some. The questions that wait for the end of
     /// the turn wait in the new thread (HISTORY-8, HISTORY-9, HISTORY-10).
     pub(crate) fn dispatch_fresh(&mut self, key: String, out: Outgoing) {
-        let queue = self.threads.get_mut(&key).map(|t| std::mem::take(&mut t.queue)).unwrap_or_default();
-        self.fresh_thread(&key);
-        self.threads.entry(&key).queue = queue;
+        forget_thread(self, &key);
+        self.transcript_msg(crate::core::transcript::Msg::Fresh { key: key.clone(), keep_queue: true });
         if !out.text.is_empty() {
             let question = strip_new(&out.question).unwrap_or(&out.question).to_string();
             return self.dispatch(key, Outgoing { fresh: false, question, ..out });
         }
-        let t = self.threads.entry(&key);
-        if let Some(next) = (!t.queue.is_empty()).then(|| t.queue.remove(0)) {
-            self.dispatch(key, next);
-        }
+        self.transcript_msg(crate::core::transcript::Msg::Next(key));
     }
 }
 
-
+/// The agent and the state forget the Claude session of the thread `key`, and its name.
+fn forget_thread(app: &mut App, key: &str) {
+    app.link.send(agent::Cmd::Forget { key: key.to_string() });
+    if let Some(id) = app.state.take_session(&app.cfg.threads_key(), key) {
+        app.state.names.remove(&id);
+    }
+    app.save_state();
+}
 
 #[cfg(test)]
 #[path = "fresh_tests.rs"]

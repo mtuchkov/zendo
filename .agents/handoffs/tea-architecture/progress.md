@@ -1075,3 +1075,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   texts, tool calls and answers of a Claude Code session; `Out::CliAnswered`) and `Msg::ToCli`,
   test `the_messages_of_claude_code_go_into_the_thread`. cli.rs keeps the terminals and the quit.
   The app no longer writes thread items outside the transcript component, but the tests.
+- 2026-12-02 S10 the life of a thread in the transcript: `Msg { Remove, Fresh { keep_queue },
+  Next, TakeQueue, Open, Started, Late, Undrop }`, `Out { Queued, Open }`; the Claude Code part in
+  `src/core/transcript_cli.rs`; `ToCli { info }` serves the board too. Test
+  `a_new_thread_keeps_its_queue_and_a_late_turn_ends`. The app writes no thread content now; the
+  view state of the chat pane in `Threads` (shown, pinned, the cursor, the scroll) still has
+  direct calls: it goes with the chat pane in the agent parent.

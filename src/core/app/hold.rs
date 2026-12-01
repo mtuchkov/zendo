@@ -12,10 +12,7 @@ impl App {
             match out {
                 HoldOut::Cancel(n) => self.link.send(agent::Cmd::Cancel { key: session_key(n) }),
                 HoldOut::Late(n) => {
-                    let now = self.now.instant;
-                    let t = self.threads.entry(&session_key(n));
-                    (t.busy, t.thinking, t.dropped) = (None, false, true);
-                    t.push(Item::Info("stopped".into()), now);
+                    self.transcript_msg(crate::core::transcript::Msg::Late { key: session_key(n), now: self.now.instant });
                     late = true;
                 }
                 // The queued questions go to the chat input first (HANDOFF-11).

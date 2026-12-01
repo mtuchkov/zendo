@@ -62,10 +62,8 @@ impl App {
 /// The messages go to Claude Code, which queues them while it works (BOARD-8).
 fn board_send_cli(app: &mut App, r: usize, shown: &str, text: &str) {
     app.cli.paste(r, text, true, true);
-    let now = app.now.instant;
-    let t = app.threads.entry(&session_key(r));
-    t.sent_to_cli.push(crate::session::plain(text));
-    t.push(Item::User(shown.to_string()), now);
+    let (sent, shown) = (crate::session::plain(text), shown.to_string());
+    app.transcript_msg(crate::core::transcript::Msg::ToCli { key: session_key(r), sent, shown, info: false, now: app.now.instant });
 }
 
 fn board_choice_title(app: &App, n: usize) -> String {

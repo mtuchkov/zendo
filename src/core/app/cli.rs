@@ -89,7 +89,7 @@ impl App {
         for n in self.cli.tick().into_iter().filter(|n| *n < SESSIONS) {
             let key = session_key(n);
             self.link.send(agent::Cmd::Forget { key: key.clone() });
-            self.threads.remove(&key);
+            self.transcript_msg(crate::core::transcript::Msg::Remove(key));
             if self.threads.shown() && active(self) == n {
                 self.open_session();
             }
@@ -120,7 +120,7 @@ impl App {
         self.cli.paste(n, &text, true, true);
         self.board_msg(crate::core::board_link::Msg::UserAsked);
         let (key, now) = (self.key(), self.now.instant);
-        self.transcript_msg(crate::core::transcript::Msg::ToCli { key, sent, shown, now });
+        self.transcript_msg(crate::core::transcript::Msg::ToCli { key, sent, shown, info: true, now });
         self.threads.to_end();
         self.save_drafts();
     }

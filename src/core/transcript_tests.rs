@@ -74,7 +74,7 @@ fn the_messages_of_claude_code_go_into_the_thread() {
     use crate::session::Message;
     let (mut th, t0) = (Threads::default(), Instant::now());
     let cli = |m: Message| Msg::Cli { key: "k".into(), message: m, now: t0 };
-    update(&mut th, Msg::ToCli { key: "k".into(), sent: "fix it".into(), shown: "fix it".into(), now: t0 });
+    update(&mut th, Msg::ToCli { key: "k".into(), sent: "fix it".into(), shown: "fix it".into(), info: true, now: t0 });
     update(&mut th, cli(Message::Prompt("fix it".into())));
     update(&mut th, cli(Message::Prompt("typed there".into())));
     for id in ["1", "2"] {
@@ -83,4 +83,27 @@ fn the_messages_of_claude_code_go_into_the_thread() {
     assert!(matches!(&update(&mut th, cli(Message::Answer("done".into())))[..], [Out::CliAnswered(k)] if k == "k"));
     let items = &th.get("k").unwrap().items;
     assert!(matches!(&items[..], [Item::User(_), Item::Info(_), Item::User(t), Item::Tools { uses, .. }, Item::Agent(a)] if t == "typed there" && uses.len() == 2 && a == "done"), "{items:?}");
+}
+
+// COMP-4, HISTORY-2, HISTORY-10, HANDOFF-6, CLAUDE-47: a new thread keeps the queue when it is
+// asked to; the queue goes back to the input; a thread opens once; a late turn ends the thread.
+#[test]
+fn a_new_thread_keeps_its_queue_and_a_late_turn_ends() {
+    let (mut th, t0) = (Threads::default(), Instant::now());
+    th.entry("k").queue.extend([outgoing("one"), outgoing("two")]);
+    th.entry("k").session = Some("s1".into());
+    update(&mut th, Msg::Fresh { key: "k".into(), keep_queue: true });
+    assert!(th.get("k").unwrap().session.is_none() && th.get("k").unwrap().queue.len() == 2);
+    assert!(matches!(&update(&mut th, Msg::Next("k".into()))[..], [Out::Dispatch { out, .. }] if out.text == "one"));
+    assert!(matches!(&update(&mut th, Msg::TakeQueue("k".into()))[..], [Out::Queued { parts, .. }] if parts == &["two"]));
+    assert!(update(&mut th, Msg::TakeQueue("k".into())).is_empty());
+    assert!(matches!(&update(&mut th, Msg::Open("k".into()))[..], [Out::Open(_)]));
+    assert!(update(&mut th, Msg::Open("k".into())).is_empty(), "once");
+    th.entry("k").busy = Some(t0);
+    update(&mut th, Msg::Late { key: "k".into(), now: t0 });
+    let t = th.get("k").unwrap();
+    assert!(t.busy.is_none() && t.dropped && matches!(t.items.last(), Some(Item::Info(s)) if s == "stopped"));
+    update(&mut th, Msg::Undrop("k".into()));
+    update(&mut th, Msg::Fresh { key: "k".into(), keep_queue: false });
+    assert!(th.get("k").is_none(), "the thread goes");
 }

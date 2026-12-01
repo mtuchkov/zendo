@@ -54,13 +54,7 @@ impl App {
     /// messages, and the agent sends its slash commands.
     pub(crate) fn open_session(&mut self) {
         let key = self.key();
-        let known = self.state.session(&self.cfg.threads_key(), &key);
-        let t = self.threads.entry(&key);
-        if t.opened || t.session.is_some() {
-            return;
-        }
-        t.opened = true;
-        self.link.send(agent::Cmd::Open { key, known });
+        self.transcript_msg(crate::core::transcript::Msg::Open(key));
     }
 
     /// Ask in the one chat thread. `scope` is what the question is about: a file key, the new

@@ -97,7 +97,7 @@ fn file_deleted(app: &mut App, key: String) {
         app.out.push(Cmd::Write { file: Own::Logs, text: app.logs.text() });
     }
     app.save_state();
-    app.threads.remove(&key);
+    app.transcript_msg(crate::core::transcript::Msg::Remove(key.clone()));
     app.scan_tree();
     app.flash(format!("deleted {key}"));
 }

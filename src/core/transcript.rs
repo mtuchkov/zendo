@@ -35,8 +35,28 @@ pub enum Msg {
     Send { key: String, out: Outgoing, now: Instant },
     /// A message of the Claude Code session of the thread (CLIMSG-1, CLIMSG-8, CLIMSG-9).
     Cli { key: String, message: crate::session::Message, now: Instant },
-    /// The chat sent `shown` to the Claude Code session of the thread, as `sent` (SESSIONS-4).
-    ToCli { key: String, sent: String, shown: String, now: Instant },
+    /// The chat sent `shown` to the Claude Code session of the thread, as `sent`; `info`: the
+    /// thread says that Claude Code queues it (SESSIONS-4, BOARD-8).
+    ToCli { key: String, sent: String, shown: String, info: bool, now: Instant },
+    /// The thread goes: its session ended, or its file.
+    Remove(String),
+    /// A new thread in the place of `key`; `keep_queue`: the questions that wait go with it
+    /// (HISTORY-2, HISTORY-10).
+    Fresh { key: String, keep_queue: bool },
+    /// The next question of the queue goes now.
+    Next(String),
+    /// The questions of the queue go back into the chat input.
+    TakeQueue(String),
+    /// Open the session of the thread before its first question.
+    Open(String),
+    /// Claude Code started the Claude session `id` in the thread; `clear`: a new conversation
+    /// (NAMES-4, NAMES-7).
+    Started { key: String, id: String, clear: bool },
+    /// The turn did not stop in time: the thread ends it, and its late messages do not show
+    /// (HANDOFF-6).
+    Late { key: String, now: Instant },
+    /// The late turn of the thread ended: it takes messages again (HANDOFF-6).
+    Undrop(String),
 }
 
 /// What the transcript tells its parent.
@@ -57,6 +77,10 @@ pub enum Out {
     Prompt { key: String, text: String, attach: Vec<crate::agent::Attachment> },
     /// The Claude Code session of the thread answered: its turn ended.
     CliAnswered(String),
+    /// The questions of the queue of `key`, to put back into the chat input.
+    Queued { key: String, parts: Vec<String> },
+    /// Ask the agent to open the session of the thread.
+    Open(String),
 }
 
 /// The transcript after the event.
@@ -92,18 +116,56 @@ pub fn update(threads: &mut Threads, msg: Msg) -> Vec<Out> {
             None => return vec![Out::Dispatch { key, out }],
         },
         Msg::Send { key, out, now } => return send(threads, key, out, now),
-        Msg::Cli { key, message, now } => return cli_message(threads, key, message, now).into_iter().collect(),
-        Msg::ToCli { key, sent, shown, now } => {
-            let t = threads.entry(&key);
-            t.sent_to_cli.push(sent);
-            t.push(Item::User(shown), now);
-            t.push(Item::Info("sent to Claude Code; it queues the message while it works".into()), now);
-        }
+        Msg::Cli { key, message, now } => return cli::cli_message(threads, key, message, now).into_iter().collect(),
+        Msg::ToCli { key, sent, shown, info, now } => cli::to_cli(threads, &key, sent, shown, info, now),
         Msg::Exited => {
             for t in threads.values_mut() {
                 (t.busy, t.dropped, t.primed, t.opened) = (None, false, false, false);
             }
         }
+        other => return life(threads, other),
+    }
+    vec![]
+}
+
+/// The life of a thread: it goes, starts again, opens, ends a late turn; its queue.
+fn life(threads: &mut Threads, msg: Msg) -> Vec<Out> {
+    match msg {
+        Msg::Remove(key) => drop(threads.remove(&key)),
+        Msg::Fresh { key, keep_queue } => {
+            let queue = threads.remove(&key).map(|t| t.queue).unwrap_or_default();
+            if keep_queue {
+                threads.entry(&key).queue = queue;
+            }
+        }
+        Msg::Next(key) => {
+            let t = threads.entry(&key);
+            return (!t.queue.is_empty()).then(|| Out::Dispatch { out: t.queue.remove(0), key }).into_iter().collect();
+        }
+        Msg::TakeQueue(key) => {
+            let parts: Vec<String> = threads.get_mut(&key).map(|t| t.queue.drain(..).map(|o| o.question).collect()).unwrap_or_default();
+            return (!parts.is_empty()).then_some(Out::Queued { key, parts }).into_iter().collect();
+        }
+        Msg::Open(key) => {
+            let t = threads.entry(&key);
+            let open = !t.opened && t.session.is_none();
+            t.opened |= open;
+            return open.then_some(Out::Open(key)).into_iter().collect();
+        }
+        Msg::Started { key, id, clear } => {
+            let t = threads.entry(&key);
+            t.session = Some(id);
+            if clear {
+                t.name_from = t.items.len();
+            }
+        }
+        Msg::Late { key, now } => {
+            let t = threads.entry(&key);
+            (t.busy, t.thinking, t.dropped) = (None, false, true);
+            t.push(Item::Info("stopped".into()), now);
+        }
+        Msg::Undrop(key) => threads.entry(&key).dropped = false,
+        _ => {}
     }
     vec![]
 }
@@ -118,32 +180,6 @@ fn send(threads: &mut Threads, key: String, out: Outgoing, now: Instant) -> Vec<
     t.files.push(out.sent);
     let keep = t.session.is_some().then(|| Out::KeepSession(key.clone()));
     keep.into_iter().chain([Out::Prompt { key, text: out.text, attach: out.attach }]).collect()
-}
-
-/// A message of Claude Code in the thread: a question that the chat sent shows once; the tool
-/// calls between two texts are one item, as the tools of the agent (CLIMSG-4, CLIMSG-9).
-fn cli_message(threads: &mut Threads, key: String, message: crate::session::Message, now: Instant) -> Option<Out> {
-    use crate::session::{Message, plain};
-    let t = threads.entry(&key);
-    let tool = |id, title, kind| ToolUse { id, title, kind, state: ToolState::Done, ..Default::default() };
-    match message {
-        Message::Prompt(p) => match t.sent_to_cli.iter().position(|s| *s == plain(&p)) {
-            Some(i) => drop(t.sent_to_cli.remove(i)),
-            None => t.push(Item::User(plain(&p)), now),
-        },
-        Message::Answer(a) => {
-            t.push(Item::Agent(a), now);
-            return Some(Out::CliAnswered(key));
-        }
-        Message::Text(a) => t.push(Item::Agent(a), now),
-        // Its transcript tells no state of a tool call: it counts as done.
-        Message::Tool { id, title, kind } => match t.items.last_mut() {
-            Some(Item::Tools { uses, .. }) => uses.push(tool(id, title, kind)),
-            _ => t.push(Item::Tools { uses: vec![tool(id, title, kind)], started: now, took: None }, now),
-        },
-        Message::Session { .. } => {}
-    }
-    None
 }
 
 /// A session without a question has no messages to resume: it is kept with its first one
@@ -225,6 +261,9 @@ fn turn_end(threads: &mut Threads, key: String, stop: String, held: bool, now: A
     let next = (!t.queue.is_empty()).then(|| t.queue.remove(0));
     vec![Out::Ended { key, stop, follows, next }]
 }
+
+#[path = "transcript_cli.rs"]
+mod cli;
 
 #[cfg(test)]
 #[path = "transcript_tests.rs"]

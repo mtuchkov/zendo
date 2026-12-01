@@ -61,6 +61,15 @@ impl App {
             match out {
                 TOut::KeepSession(key) => keep_session(self, &key),
                 TOut::Dispatch { key, out } => self.dispatch(key, out),
+                TOut::Queued { key, parts } => {
+                    // The input of the session of the thread, also while another one is active (CLAUDE-47).
+                    let n = (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(self.state.session);
+                    self.chat.composer_mut(n).put_back(&parts.join("\n"));
+                }
+                TOut::Open(key) => {
+                    let known = self.state.session(&self.cfg.threads_key(), &key);
+                    self.link.send(agent::Cmd::Open { key, known });
+                }
                 TOut::CliAnswered(key) => self.board_msg(crate::core::board_link::Msg::TurnEnded(session_of(&key))),
                 TOut::Prompt { key, text, attach } => {
                     let known = self.state.session(&self.cfg.threads_key(), &key);
@@ -158,7 +167,7 @@ fn on_dropped(app: &mut App, e: Event) {
         Event::Permission { request, .. } => {
             app.link.send(agent::Cmd::Answer { request, option: None });
         }
-        Event::TurnEnd { key, .. } => app.threads.entry(&key).dropped = false,
+        Event::TurnEnd { key, .. } => app.transcript_msg(TMsg::Undrop(key)),
         _ => {}
     }
 }
