@@ -1487,3 +1487,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `doc_msg`); `app_methods` 4.
 - 2026-12-02 S12 step 1: the methods of `find_list.rs` are free functions (`find_meta_read`,
   `finding`, `found`, `make_find_list`); `app_methods` 0.
+- 2026-12-02 S12 step 1 done: `app_methods` 0. The comments name the free functions, and the MSG-2
+  check of tests/core_source.rs looks for `::on_key(` and the other handlers as functions.

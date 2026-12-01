@@ -52,7 +52,7 @@ pub fn ring() {
 /// What the start of the program hands to the loop.
 #[derive(Default)]
 pub struct Start {
-    /// The first commands of the core, from `App::init`.
+    /// The first commands of the core, from `app::new::init`.
     pub first: Vec<crate::app::Cmd>,
     /// The check for a newer zendo runs: its answer comes here.
     pub update: Option<tokio::sync::oneshot::Receiver<Option<String>>>,

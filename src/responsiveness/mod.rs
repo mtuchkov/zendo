@@ -2,7 +2,7 @@
 //! result of each action of the keymap, from the read of its input event to the end of the draw of
 //! the screen that shows the result. An action that starts work in the background, a search or a
 //! question to the agent, waits for the end of that work (RESP-1). The app times an action
-//! where it counts it (`App::did`, USAGE-1), so the code of an action holds no measurement code
+//! where it counts it (`count::did`, USAGE-1), so the code of an action holds no measurement code
 //! (RESP-2, ADR 0024). Each action becomes an event of the telemetry log with its time (TELEM-1).
 
 use crate::keys::{ACTIONS, Pane};

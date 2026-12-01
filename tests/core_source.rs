@@ -146,7 +146,7 @@ fn the_methods_of_the_one_large_state_are_the_baseline() {
 #[test]
 fn each_event_goes_through_update() {
     // MSG-2: the loop gives each event to `update` as a message, and calls no handler itself.
-    let handlers = ["app.on_key(", "app.on_paste(", "app.on_mouse(", "app.on_focus(", "app.on_agent(", "app.tick()", "app.poll_find(", "app.edge_scroll("];
+    let handlers = ["::on_key(", "::on_paste(", "::on_mouse(", "::on_focus(", "::on_agent(", "app.tick()", "app.poll_find(", "::edge_scroll("];
     let direct = lines_with(&code(&["src/tui"]), &handlers);
     assert!(direct.is_empty(), "the loop calls a handler of the state directly: {direct:?}");
 }

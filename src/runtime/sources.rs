@@ -1,5 +1,5 @@
 //! The sources of the subscriptions (chapter 10 of the zendo book). After each step of the core,
-//! the loop gives the list of `App::subscriptions`: a new subscription starts its source, a
+//! the loop gives the list of `app::sub::subscriptions`: a new subscription starts its source, a
 //! subscription that is gone stops it, and one that stays keeps its source, with what it
 //! watches as the model says it now (SUB-2, SUB-4). A source runs on a thread of its own and
 //! pushes its events into the queue of the loop; nothing asks it for news (SUB-3, SUB-7,

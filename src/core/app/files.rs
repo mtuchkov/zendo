@@ -152,7 +152,7 @@ pub fn finish_write(app: &mut App) {
 
 /// Ask for a look at the disk now: an event of the user needs the facts of this moment. The
 /// changes made outside zendo (Claude Code, git pull, another editor) come by themselves: the
-/// disk is a subscription (`App::subscriptions`).
+/// disk is a subscription (`sub::subscriptions`).
 pub(crate) fn look_now(app: &mut App) {
     let number = look_number(app);
     // The look asks about each path that the screen names now.
@@ -241,7 +241,7 @@ pub(crate) fn structure_loaded(app: &mut App, now: crate::docs::disk::StructureN
     super::tree::tree(app, crate::app::TreeMsg::ScanAgain);
 }
 
-/// The steps that follow the state and the time, after a message (`App::after`).
+/// The steps that follow the state and the time, after a message (`wake::after`).
 pub(crate) fn settle(app: &mut App) {
     crate::app::tips::tips_msg(app, crate::core::tips::Msg::MusicWaits(super::tips::music_waits(app)));
     crate::app::version::peek_tick(app);
