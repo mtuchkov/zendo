@@ -87,7 +87,7 @@ async fn recaps_on_request_and_when_idle() {
     until(&mut a, |a| a.agent.link.ready()).await;
 
     // On request.
-    a.recap_now();
+    zendo::agent::work::recap::recap_now(&mut a);
     until(&mut a, |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
     let r = a.state.files[REL].recap.clone().unwrap();
     assert!(!r.auto);

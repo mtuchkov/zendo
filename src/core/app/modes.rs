@@ -20,7 +20,7 @@ impl App {
             }
             Some(DeltaAct::Base) => self.switch_base(),
             Some(DeltaAct::Ask) => self.ask_about_delta(),
-            Some(DeltaAct::Recap) => self.recap_now(),
+            Some(DeltaAct::Recap) => crate::agent::work::recap::recap_now(self),
             Some(DeltaAct::Write) if self.docs.writer.mode() == Mode::Read => self.start_write(false),
             Some(DeltaAct::Down) => self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: false, n: 1 })),
             Some(DeltaAct::Up) => self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Scroll { up: true, n: 1 })),

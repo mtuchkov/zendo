@@ -1370,3 +1370,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `app_methods` 305.
 - 2026-12-02 S12 step 1: the methods of `date_keys.rs` are free functions (`date_key`);
   `app_methods` 304.
+- 2026-12-02 S12 step 1: the methods of `recap.rs` are free functions (`recap_now`); `app_methods`
+  303.

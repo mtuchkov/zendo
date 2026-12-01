@@ -10,14 +10,12 @@ const RECAP_PROMPT: &str = "Write a recap of this file, for me to read tomorrow 
 pub const GIT_CHANGES: &str = "--- changes against git HEAD, not committed ---";
 pub const LAST_COMMIT: &str = "--- no changes against git HEAD; the last commit of the file ---";
 /// The last commit goes to the agent up to this many chars.
-impl App {
-    /// Recap the note on screen now.
-    pub fn recap_now(&mut self) {
-        let Some(path) = self.docs.files.current().cloned() else { return };
-        let rel = self.rel(&path);
-        let in_work = self.agent.jobs.job().is_some_and(|j| j.rel == rel);
-        self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Ask { rel, in_work, offline: self.cfg.offline })));
-    }
+/// Recap the note on screen now.
+pub fn recap_now(app: &mut App) {
+    let Some(path) = app.docs.files.current().cloned() else { return };
+    let rel = app.rel(&path);
+    let in_work = app.agent.jobs.job().is_some_and(|j| j.rel == rel);
+    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Ask { rel, in_work, offline: app.cfg.offline })));
 }
 
 /// What the recaps tell the root: start the agent, find the files, read the input, ask the agent,
