@@ -6,7 +6,7 @@ parent: "terminal.md"
 prev: "terminal-view.md"
 next: "terminal-watch.md"
 level: "the result of the last command of a terminal: how zendo finds it, and how the user puts it into the chat of an agent session"
-note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. A child of terminal.md. Revision 2 changed TERM-25: a watched command also gives its output to the agent (terminal-watch.md, user, 2026-11-17). Revision 4 (user, 2026-11-18, in chat; not reviewed): TERM-26 and TERM-27 changed, TERM-74 to TERM-76 added."
+note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. A child of terminal.md. Revision 2 changed TERM-25: a watched command also gives its output to the agent (terminal-watch.md, user, 2026-11-17). Revision 4 (user, 2026-11-18, in chat; not reviewed): TERM-26 and TERM-27 changed, TERM-74 to TERM-76 added. On 2026-12-01 the user approved the new text of TERM-36: a requirement names the action of the keymap, not its key."
 ---
 
 # Terminal output
@@ -83,7 +83,7 @@ as the shell with marks, and `/bin/sh` as the shell without marks.
 | TERM-33 | Ubiquitous | The system shall put the result into the input as the command, the exit code, and the output without ANSI codes. | Design |
 | TERM-34 | —          | Retired in revision 3: zendo loads no script into the shell. Replaced by TERM-55. | User, 2026-11-18 |
 | TERM-35 | Ubiquitous | The system shall not show the OSC 133 marks on the screen of the terminal. | Design |
-| TERM-36 | Ubiquitous | The system shall take the insert-output key from the keymap, with `alt-o` as the default. | Design; TERM-19 |
+| TERM-36 | Ubiquitous | The system shall run the insert-output feature with the action `chat.insert_output` of the keymap. | Design; TERM-19 |
 | TERM-55 | Ubiquitous | The system shall start the shell of a terminal as it is: without a startup file of zendo, and without a change to the variables that select the startup files of the shell (`ZDOTDIR`, `ENV`, `BASH_ENV`). | User, 2026-11-18; ADR 0018 |
 | TERM-74 | Unwanted   | If the OSC 133 prompt-start or command-line mark comes while a command runs, then the system shall end the command with the output up to the mark, and shall show the exit code as unknown. | User, 2026-11-18 |
 | TERM-75 | Event      | When the command-end mark comes after the command ended by TERM-27 and before the next command, the system shall give the result the exit code of the mark. | Design, 2026-11-18 |

@@ -7,7 +7,7 @@ parent: "terminal.md"
 prev: "shell-blocks.md"
 next: "terminal-output.md"
 level: "the view of a terminal: the chat pane, the full screen, the keys to leave and to go to another session, the buttons"
-note: "From the requests of the user on 2026-11-12, split from terminal.md; the user approved the requirements in the chat on 2026-11-14, with TERM-14 for the terminal buttons at the top of the right edge. Revision 5 (the user, 2026-11-17): TERM-15 marks the terminal in the chat pane as the active button, in the accent color. Revision 6 (the user, 2026-11-17): TERM-52 (`F5` goes through the terminals), TERM-53 and TERM-54 (the `[+]` button); the user approved them and marked the document implemented on 2026-11-18."
+note: "From the requests of the user on 2026-11-12, split from terminal.md; the user approved the requirements in the chat on 2026-11-14, with TERM-14 for the terminal buttons at the top of the right edge. Revision 5 (the user, 2026-11-17): TERM-15 marks the terminal in the chat pane as the active button, in the accent color. Revision 6 (the user, 2026-11-17): TERM-52 (`F5` goes through the terminals), TERM-53 and TERM-54 (the `[+]` button); the user approved them and marked the document implemented on 2026-11-18. On 2026-12-01 the user approved the new text of TERM-13, 19, 22, 38, 39, 41, 49 and 51: a requirement names the action of the keymap, not its key."
 ---
 
 # Terminal view
@@ -52,11 +52,11 @@ shows it in the chat pane.
 | ID      | Pattern | Requirement | Source |
 | ------- | ------- | ----------- | ------ |
 | TERM-37 | Event   | When the system shows a terminal, the system shall show it in the chat pane, and keep the other panes on the screen. | User, 2026-11-12 |
-| TERM-38 | Event   | When the user presses `ctrl-o` while the chat pane shows a terminal, the system shall show that terminal on the full screen. | User, 2026-11-12 |
-| TERM-41 | Event   | When the user presses `alt-]`, the system shall show the next item of this sequence: the agent sessions, the `F5` terminal, the `[>]` terminals from the top, and then the first agent session again. | User, 2026-11-12; User, 2026-11-13 |
-| TERM-49 | Event   | Where the system runs on Linux, when the user presses `alt-[`, and where it runs on macOS, when the user presses `alt-}`, the system shall show the previous item of the sequence of TERM-41, and after the first agent session the last item. | User, 2026-11-13 |
+| TERM-38 | Event   | When the user runs the action `chat.handoff` while the chat pane shows a terminal, the system shall show that terminal on the full screen. | User, 2026-11-12 |
+| TERM-41 | Event   | When the user runs the action `global.next_session`, the system shall show the next item of this sequence: the agent sessions, the `F5` terminal, the `[>]` terminals from the top, and then the first agent session again. | User, 2026-11-12; User, 2026-11-13 |
+| TERM-49 | Event   | When the user runs the action `global.prev_session`, the system shall show the previous item of the sequence of TERM-41, and after the first agent session the last item. | User, 2026-11-13 |
 | TERM-52 | Event   | When the user presses `F5` while a terminal is in the chat pane or on the full screen, the system shall show in the chat pane the next item of this sequence: the `F5` terminal, the open `[>]` terminals from the top, and then the `F5` terminal again. | User, 2026-11-17 |
-| TERM-51 | State   | While a session or a terminal is on the full screen, when the user presses `alt-]` or the key of TERM-49, the system shall go to the next or the previous agent session or terminal that runs: it shall show one that runs on the full screen, and for an agent session without a Claude Code session it shall show the chat on that agent session. | User, 2026-11-13; User, 2026-11-14 |
+| TERM-51 | State   | While a session or a terminal is on the full screen, when the user runs the action `global.next_session` or `global.prev_session`, the system shall go to the next or the previous agent session or terminal that runs: it shall show one that runs on the full screen, and for an agent session without a Claude Code session it shall show the chat on that agent session. | User, 2026-11-13; User, 2026-11-14 |
 
 ### Acceptance tests
 
@@ -102,9 +102,9 @@ The tests are in `tests/terminal.rs`, with `/bin/sh` as the shell.
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| TERM-13 | State      | While a terminal has the keys, the system shall send all keys and paste to the shell, except `alt-q`, `alt-]`, `alt-[` (`alt-}` on macOS), `alt-n`, `alt-/`, the keys that choose a session, and `ctrl-o` in the chat pane. | User, 2026-11-12; SESSIONS-9 |
-| TERM-22 | Event      | When the user presses `alt-q` in a terminal, in the chat pane or on the full screen, the system shall show the screen from where the user opened the terminal, as SESSIONS-10 does for a Claude Code session. | User, 2026-11-12 |
-| TERM-39 | State      | While a terminal is on the full screen, the system shall send `ctrl-o` to the shell. | User, 2026-11-12 |
+| TERM-13 | State      | While a terminal has the keys, the system shall send all keys and paste to the shell, except the keys of the actions `session.leave`, `global.next_session`, `global.prev_session`, `global.new_note`, `global.find` and `global.session_0` to `global.session_4`, and of `chat.handoff` in the chat pane. | User, 2026-11-12; SESSIONS-9 |
+| TERM-22 | Event      | When the user runs the action `session.leave` in a terminal, in the chat pane or on the full screen, the system shall show the screen from where the user opened the terminal, as SESSIONS-10 does for a Claude Code session. | User, 2026-11-12 |
+| TERM-39 | State      | While a terminal is on the full screen, the system shall send the keys of the action `chat.handoff` to the shell. | User, 2026-11-12 |
 | TERM-40 | Event      | When the area of a terminal changes, the system shall set the size of the terminal to the size of the new area. | Design |
 | TERM-42 | Event      | When the user leaves a terminal that is on the full screen, or goes to a different terminal or session, the system shall stop the full screen mode of that terminal. | User, 2026-11-12 |
 | TERM-14 | Ubiquitous | The system shall show the terminal buttons on the right edge of the chat, first `F5`, then a `[>]` button for each open `[>]` terminal: while the agent buttons are on the right edge (NAMES-8), under them after a gap with a horizontal line; while the agent buttons are in the row above the chat header, from the top of the right edge with no line. | User, 2026-11-12; User, 2026-11-14 |
@@ -112,7 +112,7 @@ The tests are in `tests/terminal.rs`, with `/bin/sh` as the shell.
 | TERM-15 | Ubiquitous | The system shall show the terminal buttons in the color of the text of the theme, the button of the terminal in the chat pane in the accent color, and mark the session on the screen in the bottom line of the full screen. | User, 2026-11-12; User, 2026-11-17 |
 | TERM-53 | State      | While fewer than four `[>]` terminals are open, the system shall show a `[+]` button under the last terminal button. | User, 2026-11-17 |
 | TERM-54 | Event      | When the user clicks the `[+]` button, the system shall start a new `[>]` terminal and show it in the chat pane. | User, 2026-11-17 |
-| TERM-19 | Ubiquitous | The system shall take the keys of the terminals from the keymap, with `f5`, `alt-f5`, `alt-q`, `alt-]`, `alt-[` on Linux or `alt-}` on macOS, and `ctrl-o` as the defaults. | PANES-17 |
+| TERM-19 | Ubiquitous | The system shall take the keys of the terminals from the keymap: the actions `global.terminal`, `global.terminal_run`, `session.leave`, `global.next_session`, `global.prev_session` and `chat.handoff`. | PANES-17 |
 
 `play_button_and_terminal_buttons` in [Shell blocks](shell-blocks.md) verifies TERM-14.
 `the_terminal_in_the_chat_pane_is_the_active_button` in `tests/session_names.rs` verifies TERM-15.

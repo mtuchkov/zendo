@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "codex-cli.md"
 next: "zendo-session.md"
 level: "when zendo ends a quiet Claude Code session by itself, so that the thread goes back to the agent of the chat through ACP"
-note: "Draft from the request of the user on 2026-11-18 in chat: when the user is back in the chat for long enough, catch a good pause of the Claude Code session and switch the thread back to ACP. It changes SESSIONS-1. Approved by the user on 2026-11-18."
+note: "Draft from the request of the user on 2026-11-18 in chat: when the user is back in the chat for long enough, catch a good pause of the Claude Code session and switch the thread back to ACP. It changes SESSIONS-1. Approved by the user on 2026-11-18. On 2026-12-01 the user approved the new text of RETURN-6: a requirement names the action of the keymap, not its key."
 ---
 
 # Back to the agent
@@ -77,7 +77,7 @@ Tests: `tests/back_to_the_agent.rs`, with the mock agent, the mock command line,
 | -------- | ---------- | ----------- | ------ |
 | RETURN-4 | Unwanted   | If the user types in the chat input, or typed there in the last 10 s, then the system shall not end the Claude Code session. | Design |
 | RETURN-5 | Event      | When the system ends a Claude Code session for RETURN-1, the system shall show `back to the chat agent · ctrl-o opens Claude Code again` in its chat. | Design |
-| RETURN-6 | Event      | When the user opens the session view again before the switch, the system shall start the 5 min again from the next `alt-q`. | Design |
+| RETURN-6 | Event      | When the user opens the session view again before the switch, the system shall start the 5 min again from the next run of the action `session.leave`. | Design |
 | RETURN-7 | Optional   | Where `~/.zendo/config.toml` has `back_to_agent = false`, the system shall not end a Claude Code session for RETURN-1. | User, 2026-11-18 |
 
 ## Open points

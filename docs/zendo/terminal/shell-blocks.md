@@ -6,7 +6,7 @@ date: "2026-11-18"
 parent: "terminal.md"
 next: "terminal-view.md"
 level: "shell blocks in the transcript: what a shell block is, the play buttons, F5 and alt-F5, which terminal takes a block"
-note: "From the requests of the user on 2026-11-12, split from terminal.md. Revision 2 (the user, 2026-11-17): TERM-11 refers to TERM-52 for `F5` in a terminal; the user approved it and marked it implemented on 2026-11-18. Revision 3 (draft from the requests of the user on 2026-11-17, not reviewed): `alt-F5` and `▶▶` run and watch (terminal-watch.md); a terminal belongs to a session while its watch runs and 10 min after it."
+note: "From the requests of the user on 2026-11-12, split from terminal.md. Revision 2 (the user, 2026-11-17): TERM-11 refers to TERM-52 for `F5` in a terminal; the user approved it and marked it implemented on 2026-11-18. Revision 3 (draft from the requests of the user on 2026-11-17, not reviewed): `alt-F5` and `▶▶` run and watch (terminal-watch.md); a terminal belongs to a session while its watch runs and 10 min after it. On 2026-12-01 the user approved the new text of TERM-21: a requirement names the action of the keymap, not its key."
 ---
 
 # Shell blocks
@@ -39,7 +39,7 @@ type into any terminal.
 | ID      | Pattern | Requirement | Source |
 | ------- | ------- | ----------- | ------ |
 | TERM-1  | Event   | When the user presses `F5` while the cursor of the transcript is in a shell block, the system shall put the command of the block into the shell of a terminal that does not run a command, without running it, and show that terminal. | User, 2026-11-12 |
-| TERM-21 | Event   | When the user presses `alt-F5` while the cursor of the transcript is in a shell block, the system shall put the command into a terminal as `F5` does, run it, and watch it (TERM-55). | User, 2026-11-12; User, 2026-11-17 |
+| TERM-21 | Event   | When the user runs the action `global.terminal_run` while the cursor of the transcript is in a shell block, the system shall put the command into a terminal as the action `global.terminal` does, run it, and watch it (TERM-55). | User, 2026-11-12; User, 2026-11-17 |
 | TERM-72 | State   | While a watch of a session runs, and for 10 min after it ends, the system shall keep its terminal for that session, and shall not put a block of another session into it. | User, 2026-11-17 |
 | TERM-73 | Event   | When a block of a session goes to a terminal, the system shall choose the free terminal of that session first, then the first free terminal that belongs to no session, then a new `[>]` terminal. | User, 2026-11-17 |
 
