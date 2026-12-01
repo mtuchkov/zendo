@@ -1483,3 +1483,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `composer`, `composer_mut`, `file_word`, `flash`, `flash_each`, `handoff_cli`, `key`, `note`,
   `note_index`, `profile`, `rel`, `repo_notes_outside`, `scan_tree`, `scope`, `split_document`,
   `structure_missing`, `sync_label`, `theme`, `word_limit_for`); `app_methods` 7.
+- 2026-12-02 S12 step 1: the methods of `chip_view.rs` are free functions (`chip_msg`, `doc_line`,
+  `doc_msg`); `app_methods` 4.

@@ -22,7 +22,7 @@ pub(crate) mod terminal;
 mod terms;
 mod terminal_mouse;
 pub mod cursor_map;
-mod composer;
+pub(crate) mod composer;
 mod date_keys;
 pub(crate) mod events;
 pub(crate) use events::{agent_said, agent_step};

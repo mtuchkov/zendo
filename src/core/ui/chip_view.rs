@@ -31,7 +31,7 @@ pub(crate) fn transcript_chip_rects(chips: &[(usize, u16, u16, String)], body: R
 
 /// `[x] open document` or `[ ] open document` above the chat input; its place for the mouse.
 pub(crate) fn draw_doc_line(f: &mut Frame, app: &App, t: &Theme, area: Rect) -> Option<Rect> {
-    let on = app.doc_line()?;
+    let on = crate::app::composer::chip_view::doc_line(app)?;
     let (mark, color) = if on { ("[x]", t.acc) } else { ("[ ]", t.dim) };
     let text = vec![Span::styled(mark, Style::new().fg(color)), Span::styled(" open document", Style::new().fg(if on { t.fg } else { t.dim }))];
     let r = Rect { x: area.x + 1, width: 17.min(area.width.saturating_sub(1)), height: 1, ..area };

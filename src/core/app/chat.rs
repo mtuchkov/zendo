@@ -218,7 +218,7 @@ fn prompt_text(app: &mut App, question: &str, scope: &str, key: &str, fresh: boo
         file = file_lines(app, &p, key, fresh, &mut text);
     } else if scope == ALL_KEY {
         text.push_str(&format!("Notes folder: {}\nSearch across all notes in that folder.\n", app.cfg.notes_dir.display()));
-    } else if app.doc_line() == Some(false) {
+    } else if crate::app::composer::chip_view::doc_line(app) == Some(false) {
         // The user unselected the open document: nothing of it goes (CLAUDE-55).
     } else if app.docs.files.open_missing() {
         // No version of the document in this session: no note file (FILES-40).

@@ -84,34 +84,32 @@ impl Composer {
     }
 }
 
-impl App {
-    /// A message of the chip window of the chat input of session `session`: the runtime opens
-    /// the file of a chip, and a line goes to the status bar (COMP-3).
-    pub(crate) fn chip_msg(&mut self, session: usize, msg: crate::core::chip_window::Msg) {
-        use crate::core::chip_window::Out;
-        let outs = self.agent.update(crate::core::agent::Msg::Window { session, msg }, self.now.instant);
-        let outs: Vec<Out> = outs.into_iter().filter_map(|o| if let crate::core::agent::Out::Window { out, .. } = o { Some(out) } else { None }).collect();
-        for out in outs {
-            match out {
-                Out::Fetch { ticket, label, path, image } => self.out.push(Cmd::OpenChip { session, ticket, label, path, image }),
-                Out::Flash(text) => crate::app::info::flash(self, text),
-            }
+/// A message of the chip window of the chat input of session `session`: the runtime opens
+/// the file of a chip, and a line goes to the status bar (COMP-3).
+pub(crate) fn chip_msg(app: &mut App, session: usize, msg: crate::core::chip_window::Msg) {
+    use crate::core::chip_window::Out;
+    let outs = app.agent.update(crate::core::agent::Msg::Window { session, msg }, app.now.instant);
+    let outs: Vec<Out> = outs.into_iter().filter_map(|o| if let crate::core::agent::Out::Window { out, .. } = o { Some(out) } else { None }).collect();
+    for out in outs {
+        match out {
+            Out::Fetch { ticket, label, path, image } => app.out.push(Cmd::OpenChip { session, ticket, label, path, image }),
+            Out::Flash(text) => crate::app::info::flash(app, text),
         }
     }
+}
 
-    /// The line of the open document: Some(true) for `[x]`, Some(false) for `[ ]`, None for no line.
-    pub fn doc_line(&self) -> Option<bool> {
-        let (id, stamp) = doc_id(self)?;
-        Some(crate::app::info::composer(self).doc_selected(&id, stamp))
-    }
+/// The line of the open document: Some(true) for `[x]`, Some(false) for `[ ]`, None for no line.
+pub fn doc_line(app: &App) -> Option<bool> {
+    let (id, stamp) = doc_id(app)?;
+    Some(crate::app::info::composer(app).doc_selected(&id, stamp))
+}
 
-    /// The open document of the question, for the chip window: a click on its line, or a check
-    /// after a message (CLAUDE-55, CLAUDE-56).
-    pub(crate) fn doc_msg(&mut self, toggle: bool) {
-        use crate::core::chip_window::Msg;
-        if let Some((id, stamp)) = doc_id(self) {
-            self.chip_msg(self.state.session, if toggle { Msg::ToggleDoc { id, stamp } } else { Msg::SyncDoc { id, stamp } });
-        }
+/// The open document of the question, for the chip window: a click on its line, or a check
+/// after a message (CLAUDE-55, CLAUDE-56).
+pub(crate) fn doc_msg(app: &mut App, toggle: bool) {
+    use crate::core::chip_window::Msg;
+    if let Some((id, stamp)) = doc_id(app) {
+        chip_msg(app, app.state.session, if toggle { Msg::ToggleDoc { id, stamp } } else { Msg::SyncDoc { id, stamp } });
     }
 }
 
@@ -131,7 +129,7 @@ pub(crate) fn key_chip_view(app: &mut App, k: KeyEvent) {
         Some(ChipAct::Bottom) => Msg::Scroll(isize::MAX / 2),
         _ => return,
     };
-    app.chip_msg(app.state.session, msg);
+    chip_msg(app, app.state.session, msg);
 }
 
 /// The open document of the question and the stamp of its text; None when the line of the
