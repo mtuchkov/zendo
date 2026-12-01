@@ -38,7 +38,7 @@ A variable of a higher source replaces the same variable of a lower one.
 
 **Terminals.** The shell of each terminal of zendo ([Terminals](terminal/terminal.md)) gets the
 agent environment too, so an agent that the user starts there by hand uses the same account. The
-variables that select the startup files of the shell stay as they are (TERM-55).
+variables that select the startup files of the shell stay as they are (TERM-77).
 
 **Worktrees.** zendo reads `.envrc` only from the main checkout: a worktree often has none,
 because git usually ignores the file. The commands of an agent in a worktree get the variables
@@ -72,7 +72,7 @@ the option: an older Node.js of a project does not start with it.
 - Then each file has `CLAUDE_CONFIG_DIR=B`, `FROM_ENVRC=1`, and the `HOME` of zendo. Without a
   profile, the agent environment has `CLAUDE_CONFIG_DIR=A`.
 
-**`a_terminal_shell_gets_the_agent_env`** (unit test; verifies ENV-1, ENV-5, TERM-55)
+**`a_terminal_shell_gets_the_agent_env`** (unit test; verifies ENV-1, ENV-5, TERM-77)
 
 - Given an agent environment with `FROM_ENVRC=1`, `ZDOTDIR`, `BASH_ENV`, and the system CA that
   zendo added to `NODE_OPTIONS`.

@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "threads.md"
 next: "session-names/session-names.md"
 level: "Claude Code sessions that zendo runs: open, leave, states, up to five at a time"
-note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Revision 12: SESSIONS-1 lets zendo take a quiet session back to the agent (back-to-the-agent.md, User, 2026-11-18)."
+note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Revision 12: SESSIONS-1 lets zendo take a quiet session back to the agent (back-to-the-agent.md, User, 2026-11-18). On 2026-12-01 the user approved the new text of SESSIONS-7 and 10: a requirement names the action of the keymap, not its key."
 ---
 
 # Sessions
@@ -83,10 +83,10 @@ The **mock command line** replaces `claude`. The tests are in `tests/sessions.rs
 
 | ID          | Pattern    | Requirement                                                                                                                                         | Source           |
 | ----------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| SESSIONS-7  | Event      | When the user presses `ctrl-o` in the chat, the system shall show the Claude Code session of the active agent session, and start it first if it does not run. | CLAUDE-10 |
+| SESSIONS-7  | Event      | When the user runs the action `chat.handoff`, the system shall show the Claude Code session of the active agent session, and start it first if it does not run. | CLAUDE-10 |
 | SESSIONS-8  | Event      | When the user opens a Claude Code session again, the system shall show the screen of Claude Code as it is now.                                     | User, 2026-11-12 |
 | SESSIONS-9  | State      | While the session view is open, the system shall send all keys and paste to Claude Code, except the leave key, the keys of the agent sessions, and the keys of the float and of find.  | Design; FLOAT-14, FIND-15 |
-| SESSIONS-10 | Event      | When the user presses `alt-q` in the session view, the system shall show the screen from where the user opened the session.                         | User, 2026-11-12 |
+| SESSIONS-10 | Event      | When the user runs the action `session.leave` in the session view, the system shall show the screen from where the user opened the session.                         | User, 2026-11-12 |
 | SESSIONS-11 | Event      | When the user presses the key of an agent session in the session view, the system shall show its Claude Code session if it runs, else the chat on that agent session. | Design |
 | SESSIONS-12 | Event      | When Claude Code exits while its session view is open, the system shall show the screen from where the user opened the session.                    | Design           |
 | SESSIONS-13 | Event      | When a Claude Code session ends, the system shall open its agent session again, so that the chat shows the messages from Claude Code.               | Design           |

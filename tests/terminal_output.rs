@@ -178,7 +178,7 @@ async fn a_long_output_keeps_the_last_500_lines() {
     done(&root, &mut a);
 }
 
-/// TERM-55: zendo starts `program` as it is: the shell reads `rc` at `file` in the home of the user,
+/// TERM-77: zendo starts `program` as it is: the shell reads `rc` at `file` in the home of the user,
 /// shows the prompt of the user, and gets no startup file, no `ZDOTDIR` and no `ENV` from zendo.
 /// zendo writes no file of a shell, and the file of the user stays the same.
 fn the_shell_starts_as_it_is(name: &str, program: &str, file: &str, rc: &str) {
@@ -205,14 +205,14 @@ async fn bash_starts_as_it_is() {
     the_shell_starts_as_it_is("out-rc", "bash", ".bashrc", "export ZENDO_RC=from-rc\nPS1='PROMPT> '\n");
 }
 
-// TERM-55: the same for zsh, with a prompt as oh-my-zsh sets it.
+// TERM-77: the same for zsh, with a prompt as oh-my-zsh sets it.
 #[tokio::test(flavor = "multi_thread")]
 async fn zsh_starts_as_it_is() {
     let rc = "export ZENDO_RC=from-rc\nsetopt prompt_subst\nPROMPT='%F{cyan}PROMPT>%f '\n";
     the_shell_starts_as_it_is("out-zsh", "zsh", ".zshrc", rc);
 }
 
-// TERM-55: the same for fish.
+// TERM-77: the same for fish.
 #[tokio::test(flavor = "multi_thread")]
 async fn fish_starts_as_it_is() {
     let rc = "set -gx ZENDO_RC from-rc\nfunction fish_prompt; echo -n 'PROMPT> '; end\n";

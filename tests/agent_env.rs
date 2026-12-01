@@ -132,7 +132,7 @@ fn threads_are_kept_per_profile() {
     assert_eq!(work.state.session(&work.cfg.threads_key(), &key).as_deref(), Some("of-work"));
 }
 
-// ENV-1, ENV-5, TERM-55: the shell of a terminal of zendo gets the agent environment, so a
+// ENV-1, ENV-5, TERM-77: the shell of a terminal of zendo gets the agent environment, so a
 // `claude` that the user starts there uses the same account. The variables that select the startup
 // files of the shell stay as they are, and the shell does not get the system CA that zendo adds
 // for the agents.

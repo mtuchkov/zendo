@@ -6,7 +6,7 @@ parent: "panes.md"
 prev: "transcript-selection.md"
 next: "text-input/text-input.md"
 level: "where the keys of zendo come from, and how the status bar and the help show them"
-note: "Draft, split from panes.md on 2026-11-14; no requirement changed. On 2026-11-17 the user changed PANES-18: a key for each frequently used action, not for every action; on 2026-11-18, frequent by the usage counts from real use, and every key in the keymap except `esc` (PANES-48); the user approved PANES-18 and PANES-48 on 2026-11-18; PANES-49 from the request of the user on 2026-11-18, changed by the user on the same day: the status bar is one line in the root layout, not reviewed. The other requirements are not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "Draft, split from panes.md on 2026-11-14; no requirement changed. On 2026-11-17 the user changed PANES-18: a key for each frequently used action, not for every action; on 2026-11-18, frequent by the usage counts from real use, and every key in the keymap except `esc` (PANES-48); the user approved PANES-18 and PANES-48 on 2026-11-18; PANES-49 from the request of the user on 2026-11-18, changed by the user on the same day: the status bar is one line in the root layout, not reviewed. The other requirements are not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the text of PANES-16 and 32 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Keys, hints and help
@@ -49,10 +49,10 @@ tree are in the keymap too. Only `esc` is fixed: it leaves a mode, a float or a 
 | PANES-27 | Ubiquitous | The system shall show the right side of the status bar whole: the last key hints give way to it, and the key of the help stays.     | User, 2026-11-12 |
 | PANES-49 | Ubiquitous | The system shall show the status bar in one line of the root layout, the last row of the screen, with the same height in every pane and mode; a message, the tip and the question of a file shall not add a line. | User, 2026-11-18 |
 | PANES-33 | State      | While the chat pane has the focus, the system shall name it `CHAT` in the badge of the status bar, and `SHELL` while a shell terminal shows in the chat pane. | User, 2026-11-13 |
-| PANES-16 | Event      | When the user presses `alt-?` or `f1` in any pane or mode, the system shall show the keys of the pane in focus, or of the mode, and the global keys. | User, 2026-11-12 |
+| PANES-16 | Event      | When the user runs the action `global.help` in any pane or mode, the system shall show the keys of the pane in focus, or of the mode, and the global keys. | User, 2026-11-12 |
 | PANES-30 | Ubiquitous | The system shall show the actions of each pane in groups, in the help and in the default keymap file: navigation, text selection, editing, features, sessions and terminals, panes and view, zendo. | User, 2026-11-13 |
 | PANES-31 | Event      | When the system shows the help, the system shall show the keymap file that the config names, and the version of zendo; the commit and the local copy only for a build with uncommitted changes. | User, 2026-11-13 |
-| PANES-32 | Unwanted   | If the user presses `ctrl-c`, then the system shall not quit: `ctrl-c` copies. | User, 2026-11-13 |
+| PANES-32 | Unwanted   | If the user presses a key that is not a key of the action `quit` in the keymap in effect, then the system shall not quit. | User, 2026-11-13 |
 
 Tests that verify detailed requirements: `the_default_keymap_file_names_every_action` (PANES-17),
 `a_user_keymap_file_then_the_config_change_keys`, `zendo_keymap_prints_the_default_keymap` (PANES-17,

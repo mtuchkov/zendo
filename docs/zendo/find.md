@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "float-title.md"
 next: "find-modes.md"
 level: "the find panel: recent files, search by path and by text, the preview"
-note: "Revision 2 was approved by the user on 2026-11-13 and implemented. Revision 3 adds FIND-18 (the notes of the notes repo), approved by the user on 2026-11-13. Revision 4 adds FIND-19 and FIND-20 (find the selection), approved by the user on 2026-11-18 and implemented. Revision 5 (approved by the user on 2026-11-17) moves the modes, `tab` and the global `/` to find-modes.md, changes FIND-1, FIND-14 and FIND-18, and retires FIND-17."
+note: "Revision 2 was approved by the user on 2026-11-13 and implemented. Revision 3 adds FIND-18 (the notes of the notes repo), approved by the user on 2026-11-13. Revision 4 adds FIND-19 and FIND-20 (find the selection), approved by the user on 2026-11-18 and implemented. Revision 5 (approved by the user on 2026-11-17) moves the modes, `tab` and the global `/` to find-modes.md, changes FIND-1, FIND-14 and FIND-18, and retires FIND-17. On 2026-12-01 the text of FIND-1, 11, 15 and 19 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Find: recent files and search
@@ -66,7 +66,7 @@ the query. `enter` opens the selected file in the note pane in read mode, at the
 
 | ID     | Pattern    | Requirement                                                                                                                                      | Source           |
 | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
-| FIND-1 | Event      | When the user presses `alt-/` in any pane or mode, or `/` where the focus does not take text (FIND-22), the system shall open the find panel. | User, 2026-11-13; User, 2026-11-17 |
+| FIND-1 | Event      | When the user runs the action `global.find` in any pane or mode, the system shall open the find panel; a key of the action that types a character opens it only as FIND-22 and FIND-23 say. | User, 2026-11-13; User, 2026-11-17 |
 | FIND-2 | State      | While the query is empty, the system shall list the files that the user opened in the note pane in this repository, the most recent first, without the open file. | User, 2026-11-13 |
 | FIND-3 | Event      | When the selection moves in the list, the system shall show the selected file in the preview of the panel, as read mode shows it.                | User, 2026-11-13 |
 | FIND-4 | Ubiquitous | The system shall keep the recent files for the repository in its state, so that a restart keeps them.                                           | Design           |
@@ -107,15 +107,15 @@ the query. `enter` opens the selected file in the note pane in read mode, at the
 | FIND-8  | Event      | When the user renames or moves a file in zendo, the system shall keep it in its place in the recent files with the new path.                          | Design           |
 | FIND-9  | Event      | When the user types a query, the system shall list the files whose path has every typed word, recent files first, and then the markdown files of the repository whose text has the query, without regard to letter case. | User, 2026-11-13 |
 | FIND-10 | Event      | When the selected item is a match in the text, the system shall show the line of the match near the top of the preview, with the match marked.        | Design           |
-| FIND-11 | Event      | When the user presses `enter`, the system shall open the selected file in the note pane in read mode, at the line of the match.                       | Design           |
+| FIND-11 | Event      | When the user runs the action `list.open`, the system shall open the selected file in the note pane in read mode, at the line of the match.                       | Design           |
 | FIND-12 | Event      | When the user presses `esc`, the system shall close the panel and keep the file, the pane, the mode and the cursor as they were.                      | Design           |
 | FIND-13 | State      | While the panel is narrower than 100 chars, the system shall show the preview under the list.                                                         | Design           |
 | FIND-14 | Ubiquitous | The system shall keep NOTE-13 and NOTE-14 in the find panel: `#` finds a tag or a requirement ID in every mode (FIND-32, FIND-33), and `?` asks the agent about all notes in Notes mode (FIND-30). | NOTE-13, NOTE-14 |
-| FIND-15 | State      | While a Claude Code session or a terminal is on the full screen, the system shall open the find panel over it when the user presses `alt-/`, and not send the key to the program. | User, 2026-11-13 |
+| FIND-15 | State      | While a Claude Code session or a terminal is on the full screen, the system shall open the find panel over it when the user runs the action `global.find` with a key that types no character, and not send the key to the program. | User, 2026-11-13 |
 | FIND-17 | —          | Retired in revision 5: `/` in the notes list opens the find panel (FIND-22). | User, 2026-11-17 |
 | FIND-16 | Unwanted   | If a markdown file is in a hidden folder or git ignores it, then the system shall not search its text (FILES-1).                                       | FILES-1          |
 | FIND-18 | State      | While the notes repo is on and the panel is in Notes mode, the system shall search the notes of the repository in the notes repo by path and by text (FIND-30, FILES-25). | User, 2026-11-13 |
-| FIND-19 | Event      | When the user presses `/` in read mode or `alt-/` while text is selected, the system shall open the find panel with the selected text as the query, each line break of the text as `⏎`. | User, 2026-11-18 |
+| FIND-19 | Event      | When the user runs the action `global.find` while text is selected, the system shall open the find panel with the selected text as the query, each line break of the text as `⏎`. | User, 2026-11-18 |
 | FIND-20 | Event      | When the query has `⏎`, the system shall list the markdown files whose text has the lines of the query one after another, with a line break for each `⏎`, without regard to letter case, indentation, the marks of headings, quotes and lists, and blank lines. | User, 2026-11-18 |
 
 Tests that verify detailed requirements: `the_row_shows_title_path_and_time` (FIND-5),

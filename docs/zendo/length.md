@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "notes-repo.md"
 next: "files/files.md"
 level: "the word limit of a document and the help to split it"
-note: "Draft of the design that the user decided on 2026-11-11. Not reviewed by the user."
+note: "Draft of the design that the user decided on 2026-11-11. Not reviewed by the user. On 2026-12-01 the text of LENGTH-2 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Length
@@ -30,7 +30,7 @@ zendo counts the words of prose: not the title, the front matter, code or table 
 | ID       | Pattern  | Requirement                                                                                                                                     | Source           |
 | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | LENGTH-1 | State    | While a document has more words than its limit, the system shall give the whole note area a slightly red background from the row of the first word after the limit down. | User, 2026-11-11 |
-| LENGTH-2 | Event    | When the user presses `S` on a document over its limit, the system shall ask Claude to split it with the rules of Keep the Altitude.          | User, 2026-11-11 |
+| LENGTH-2 | Event    | When the user runs the action `read.split` on a document over its limit, the system shall ask Claude to split it with the rules of Keep the Altitude.          | User, 2026-11-11 |
 | LENGTH-3 | Optional | Where an entry of `project-structure.toml` sets `words`, the system shall use that limit for the documents that the entry covers.             | User, 2026-11-11 |
 
 ### Acceptance tests

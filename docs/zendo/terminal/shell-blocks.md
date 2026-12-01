@@ -6,7 +6,7 @@ date: "2026-11-18"
 parent: "terminal.md"
 next: "terminal-view.md"
 level: "shell blocks in the transcript: what a shell block is, the play buttons, F5 and alt-F5, which terminal takes a block"
-note: "From the requests of the user on 2026-11-12, split from terminal.md. Revision 2 (the user, 2026-11-17): TERM-11 refers to TERM-52 for `F5` in a terminal; the user approved it and marked it implemented on 2026-11-18. Revision 3 (draft from the requests of the user on 2026-11-17, not reviewed): `alt-F5` and `▶▶` run and watch (terminal-watch.md); a terminal belongs to a session while its watch runs and 10 min after it."
+note: "From the requests of the user on 2026-11-12, split from terminal.md. Revision 2 (the user, 2026-11-17): TERM-11 refers to TERM-52 for `F5` in a terminal; the user approved it and marked it implemented on 2026-11-18. Revision 3 (draft from the requests of the user on 2026-11-17, not reviewed): `alt-F5` and `▶▶` run and watch (terminal-watch.md); a terminal belongs to a session while its watch runs and 10 min after it. On 2026-12-01 the user approved the new text of TERM-21: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of TERM-1, 10 and 11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Shell blocks
@@ -38,8 +38,8 @@ type into any terminal.
 
 | ID      | Pattern | Requirement | Source |
 | ------- | ------- | ----------- | ------ |
-| TERM-1  | Event   | When the user presses `F5` while the cursor of the transcript is in a shell block, the system shall put the command of the block into the shell of a terminal that does not run a command, without running it, and show that terminal. | User, 2026-11-12 |
-| TERM-21 | Event   | When the user presses `alt-F5` while the cursor of the transcript is in a shell block, the system shall put the command into a terminal as `F5` does, run it, and watch it (TERM-55). | User, 2026-11-12; User, 2026-11-17 |
+| TERM-1  | Event   | When the user runs the action `global.terminal` while the cursor of the transcript is in a shell block, the system shall put the command of the block into the shell of a terminal that does not run a command, without running it, and show that terminal. | User, 2026-11-12 |
+| TERM-21 | Event   | When the user runs the action `global.terminal_run` while the cursor of the transcript is in a shell block, the system shall put the command into a terminal as the action `global.terminal` does, run it, and watch it (TERM-55). | User, 2026-11-12; User, 2026-11-17 |
 | TERM-72 | State   | While a watch of a session runs, and for 10 min after it ends, the system shall keep its terminal for that session, and shall not put a block of another session into it. | User, 2026-11-17 |
 | TERM-73 | Event   | When a block of a session goes to a terminal, the system shall choose the free terminal of that session first, then the first free terminal that belongs to no session, then a new `[>]` terminal. | User, 2026-11-17 |
 
@@ -81,8 +81,8 @@ The tests are in `tests/terminal.rs`. They put answers with ` ```sh ` blocks int
 | TERM-7  | Ubiquitous | The system shall take as a shell block each fenced code block with the language `sh`, `bash`, `zsh`, `fish`, `shell` or `console`, and each code block where each line with text starts with `$ `. | Design |
 | TERM-8  | Ubiquitous | The system shall show a green play button `▶` on the first line of each shell block in the transcript. | User, 2026-11-12 |
 | TERM-9  | Event      | When the user takes a block with `$ ` prompts, the system shall put into the shell only the text after each prompt, one command on each line. | Design |
-| TERM-10 | Event      | When the user clicks the play button of a shell block, the system shall do what `F5` does. | Design |
-| TERM-11 | Event      | When the user presses `F5` outside a shell block, or in another pane, while no terminal is on the screen, the system shall show the `F5` terminal; in a terminal, `F5` goes to the next terminal (TERM-52). | User, 2026-11-12; User, 2026-11-17 |
+| TERM-10 | Event      | When the user clicks the play button of a shell block, the system shall do what the action `global.terminal` does. | Design |
+| TERM-11 | Event      | When the user runs the action `global.terminal` outside a shell block, or in another pane, while no terminal is on the screen, the system shall show the `F5` terminal; in a terminal, the action goes to the next terminal (TERM-52). | User, 2026-11-12; User, 2026-11-17 |
 
 Tests that verify detailed requirements: `play_button_and_terminal_buttons` in `tests/terminal.rs`
 (TERM-8, TERM-11, TERM-14), `shell_blocks_are_shell_fences_and_prompt_blocks` and

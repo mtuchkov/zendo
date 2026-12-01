@@ -12,7 +12,7 @@ children:
   - "terminal-watch.md"
   - "terminal-mouse.md"
 level: "the terminals of zendo as a whole: what a terminal is, how many, who runs a command"
-note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Revision 3: split into children by topic (user, 2026-11-12). Depends on Sessions (sessions.md, draft) and ADR 0005. Revision 5: the child terminal-watch.md, ADR 0018; TERM-2 takes `Run in zendo shell` of ADR 0019 (user, 2026-11-17)."
+note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Revision 3: split into children by topic (user, 2026-11-12). Depends on Sessions (sessions.md, draft) and ADR 0005. Revision 5: the child terminal-watch.md, ADR 0018; TERM-2 takes `Run in zendo shell` of ADR 0019 (user, 2026-11-17). On 2026-12-01 the user approved the new text of TERM-2: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of TERM-17 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Terminal
@@ -50,7 +50,7 @@ zendo asks first. With `--offline` and with each agent, the `F5` terminal is ava
 
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
-| TERM-2 | Ubiquitous | The system shall run the text of an agent message only when the user presses `alt-F5` on it, `enter` in the terminal, or answers `Run in zendo shell` to a question of the agent (ASK-4). | User, 2026-11-12; User, 2026-11-17 |
+| TERM-2 | Ubiquitous | The system shall run the text of an agent message only when the user runs the action `global.terminal_run` on it, runs it in the shell of a terminal, or answers `Run in zendo shell` to a question of the agent (ASK-4). | User, 2026-11-12; User, 2026-11-17 |
 | TERM-3 | Ubiquitous | The system shall have at most five terminals: one `F5` terminal and at most four `[>]` terminals. | User, 2026-11-12 |
 | TERM-4 | Unwanted   | If five terminals are open and each one runs a command or belongs to another session (TERM-72), then the system shall not put the block into a terminal, and shall tell the user. | User, 2026-11-12; User, 2026-11-17 |
 | TERM-5 | Ubiquitous | The system shall run each terminal in a terminal that zendo owns, without tmux, a multiplexer, or a server process. | SESSIONS-3 |
@@ -81,6 +81,6 @@ TERM-6.
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
 | TERM-12 | Event      | When a terminal is used the first time, the system shall start the shell of the user in the root of the repository. | Design |
-| TERM-17 | Event      | When the shell of a terminal exits, the system shall remove a `[>]` terminal and its button, and start the `F5` shell again with the next use of `F5`. | Design |
+| TERM-17 | Event      | When the shell of a terminal exits, the system shall remove a `[>]` terminal and its button, and start the `F5` shell again with the next run of the action `global.terminal`. | Design |
 | TERM-18 | Unwanted   | If the user quits zendo while a terminal runs a command, then the system shall ask the user before it stops the command. | SESSIONS-6 |
 | TERM-20 | Optional   | Where zendo runs with `--offline` or with any agent, the system shall give the user the `F5` terminal. | Design |

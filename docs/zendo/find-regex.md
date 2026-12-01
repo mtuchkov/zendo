@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "find-background.md"
 next: "notes-repo.md"
 level: "the regex button of the find panel and of the filter of the file tree"
-note: "Design that the user decided and approved on 2026-11-17."
+note: "Design that the user decided and approved on 2026-11-17. On 2026-12-01 the text of FIND-44 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Find: regex
@@ -31,7 +31,7 @@ The filter of the file tree has the same button (FILES-67).
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| FIND-44 | Event      | When the user clicks `[.*]` at the end of the query line or presses `alt-r` in the find panel, the system shall turn the regular expression on or off, and run the search again. | User, 2026-11-17 |
+| FIND-44 | Event      | When the user clicks `[.*]` at the end of the query line or runs the action `list.regex` in the find panel, the system shall turn the regular expression on or off, and run the search again. | User, 2026-11-17 |
 | FIND-45 | State      | While the regular expression is on, the system shall match the query as a regular expression in the path and in the text, without regard to letter case, except a query that starts with `#` or `?`. | User, 2026-11-17 |
 
 ### Acceptance tests

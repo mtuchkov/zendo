@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "cli-activity.md"
 next: "back-to-the-agent.md"
 level: "the hand-off of a Codex thread to `codex resume` in a terminal of zendo, and what differs from a Claude Code session"
-note: "Draft from the requirements of the user on 2026-11-18 in chat. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "Draft from the requirements of the user on 2026-11-18 in chat. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the user approved the new text of CODEXCLI-1: a requirement names the action of the keymap, not its key."
 ---
 
 # Codex in its terminal
@@ -34,7 +34,7 @@ opens the agent session again, and the chat shows the thread as the adapter load
 
 | ID         | Pattern    | Requirement                                                                                                                                          | Source           |
 | ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| CODEXCLI-1 | Event      | When the user presses `ctrl-o` in a Codex session, the system shall start `codex resume <thread id>` in the terminal of that session.               | User, 2026-11-18 |
+| CODEXCLI-1 | Event      | When the user runs the action `chat.handoff` in a Codex session, the system shall start `codex resume <thread id>` in the terminal of that session.               | User, 2026-11-18 |
 | CODEXCLI-2 | Ubiquitous | The system shall build the arguments of the command line from the profile of the agent, and shall give the Claude Code options only to Claude Code. | User, 2026-11-18 |
 
 ### Acceptance tests

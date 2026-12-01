@@ -7,7 +7,7 @@ parent: "panes.md"
 prev: "selection.md"
 next: "keymap.md"
 level: "the selection and the cursor in the chat transcript: what they hold, and what new output does to them"
-note: "Draft from the design of the user in the chat on 2026-11-19, after a panic: the cursor of the transcript pointed past its rows. The user approved PANES-50 to PANES-58 on 2026-11-19. The decision is in ADR 0026. Implemented in zendo 0.126.0."
+note: "Draft from the design of the user in the chat on 2026-11-19, after a panic: the cursor of the transcript pointed past its rows. The user approved PANES-50 to PANES-58 on 2026-11-19. The decision is in ADR 0026. Implemented in zendo 0.126.0. On 2026-12-01 the text of PANES-54 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Selection in the transcript
@@ -79,7 +79,7 @@ PANES-52)
 | -------- | -------- | ----------- | ------ |
 | PANES-52 | State    | While the user drags the mouse in the chat transcript with the pointer on the top or the bottom row of the pane or beyond it, the system shall scroll the transcript in that direction on each tick and grow the selection to the row under the pointer. | User, 2026-11-19 |
 | PANES-53 | State    | While new output waits below the frozen rows, the system shall show `↓ <n> new rows · End` on the last row of the chat pane. | User, 2026-11-19 |
-| PANES-54 | Event    | When the user presses the key `bottom` while new output waits, the system shall add the new rows to the transcript and move the cursor to the last row with text. | User, 2026-11-19 |
+| PANES-54 | Event    | When the user runs the action `transcript.bottom` while new output waits, the system shall add the new rows to the transcript and move the cursor to the last row with text. | User, 2026-11-19 |
 | PANES-55 | Event    | When the chat pane shows another thread, the system shall drop the frozen rows and the selection, and put the cursor on the last row with text. | Design |
 | PANES-56 | Event    | When the width of the chat pane changes, or the user opens or closes a step, the system shall freeze the new rows and drop the selection; the cursor shall go to the last row with text after a new width, and stay on the step after `o`. | User, 2026-11-19 (width); Design (step) |
 | PANES-58 | State    | While the view of the transcript is not at its end, the system shall keep the same rows in view when rows come or go below them. | User, 2026-11-19 |

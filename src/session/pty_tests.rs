@@ -11,7 +11,7 @@ fn a_shell_gets_no_vte_version() {
     assert_eq!(b.get_env("TERM").and_then(|t| t.to_str()), Some("xterm-256color"));
 }
 
-// ENV-1, TERM-55: the shell of a terminal gets the variables of the agents, but not the ones that
+// ENV-1, TERM-77: the shell of a terminal gets the variables of the agents, but not the ones that
 // select its startup files: those stay as zendo has them.
 #[test]
 fn a_shell_gets_the_agent_env_without_the_startup_variables() {
