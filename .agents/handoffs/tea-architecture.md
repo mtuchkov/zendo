@@ -292,28 +292,24 @@ Things that I am least sure of, to name in the request:
 
 The plan has the tasks. Notes from the work so far:
 
-- **Stage 5, as it stands (2026-12-02, f4335a0).** S10 is done: `src/core/agent.rs` `Agent {
-  link, threads, view, cli, chat, board, hold, names, titles, jobs }`; `Agent::update(Msg, now)`
-  wraps `Link`, `Transcript`, `Hold`, `Board`, `Terms`, `TermIo`, `Names`, `Titles`, `View`,
-  `Commands`, `Jobs` and keeps the links inside the group; `App::agent_msg` (`agent_step` and
-  `agent_said` free) does the outs that need the root. S11 runs: `src/core/docs.rs` `Docs { files,
-  writer, writes, logs, work }` is `App.docs`; `Docs::update` wraps `Files` (`app::FilesMsg`:
-  `Tree`, `Confirm`, `Prompt`, `Structure`; out `Effect`), `Editor` (`src/core/editor.rs`: the
-  edits of write mode), `Reader` (`src/core/reader.rs`: the read view), `Find`
-  (`src/core/app/find_msg.rs`: the panel, the worker answers, the list, the preview);
-  `App::docs_msg` does the outs (`files_said`, `find_said`). The acceptance test
-  `the_parent_routes_an_out_message` exists. `app_methods` 316. Left for S11 (direct calls that
-  change a child): the tree (`docs.files.key_tree`, `key_filter`, `scan*`, `reveal*`, `follow*`,
-  `next_view`, `pick_view`, `select_row`, `scroll_tree`, …: give `FilesMsg` tree variants and
-  `Effect` the outs for a view name, a used key, a mark of the tree), the loading of notes
-  (`reload`, `loaded`, `mark_changed`, `seen`, `look_at`), the writer setters (`set_mode`,
-  `touch`, `set_float`, `take_float`, `saved`, `moved`, `say`), the writes and the logs, the
-  chat inputs (`agent.chat.composer_mut()`, on the editor messages), the delta (`docs.work`).
-  The reviews of stage 5 parts 4–7 are completed; part 8 waits for the re-check of S10-33..35.
-  `fit` keeps direct calls of `view_rows`/`fit`/`follow`/`fit_tree` (the correction before the
-  draw, LAYOUT-3). S12: the root as free functions, `App.out`, `take_out`, `App::default()`, the
-  driver without `DerefMut` (then the `pub` mutators of the children go). The keymap lacks
-  `options.*` (ASK-8), `chat.agent_mode`, `chat.take_suggestion`, `chat.steer_now`.
+- **Stage 5, as it stands (2026-12-02, b8cb34e).** S10 and S11 are done. The agent group
+  (`src/core/agent.rs`) and the docs group (`src/core/docs.rs`) hold their children and wrap
+  their messages; `App::agent_msg`/`agent_step`/`agent_said` and `App::docs_msg` with the helpers
+  of `src/core/app/docs_calls.rs` (`files`, `writes`) and `chat::input`/`input_of`, `tree::tree`
+  do the outs that need the root. The children with messages: link, transcript (+cli, +ask),
+  hold, board, terms (+terms_io), names, titles, view (chat pane), chat inputs (`ComposerMsg`),
+  jobs (recaps, reviews, meta), library (`FilesMsg`, out `Effect`), tree (`TreeMsg`), find
+  (`FindMsg`), editor (write mode, the float, the history), reader (read view), work (delta,
+  visit), writes, logs. `fit` keeps the direct correction calls before the draw (LAYOUT-3).
+  `app_methods` 316. Reviews: parts 4–8 completed; part 9 (the S11 steps up to 82be2da) is with
+  a critic; the steps after it (the library answers, the writer, the delta, the writes, the
+  chat inputs, the looks, `a_component_runs_alone`) need the next review. Next: S12 — the root
+  as free functions; `App.out`, `take_out`, `App::default()`, `impl Default for At`; the driver
+  without `DerefMut` (then the `pub` mutators of the children go); the fields
+  (`field_key`); `app_methods` 0; tests `a_component_names_no_neighbor`,
+  `only_update_changes_the_model`. Then S13 (the aliases, the critic review of the stage).
+  The keymap lacks `options.*` (ASK-8), `chat.agent_mode`, `chat.take_suggestion`,
+  `chat.steer_now`.
 - **Disk.** The `target` folder of the main checkout grows to about 550 GB in a day of this work
   (many test binaries, incremental builds); `cargo clean` when `/data0` is near full. The user
   allowed it.

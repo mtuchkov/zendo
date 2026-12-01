@@ -256,7 +256,12 @@ Slices, each one or a few commits with the suite green:
   `chat`, `board`, `hold`, `names`, `titles`, `jobs`; `Agent::update` wraps their messages and keeps
   their links (COMP-5, COMP-7, COMP-8); `App::agent_msg` does the rest. Moved to S11: the direct
   edits of the chat inputs (`composer_mut()`), which share the editor with the note pane.
-- [ ] S11 The docs group: library, tree, find, delta, the editor (also the chat inputs), writes and logs, then the `docs`
+- [x] S11 The docs group: library, tree, find, delta, the editor (also the chat inputs), writes and logs, then the `docs`
+  Done (2026-12-02, up to b8cb34e): `src/core/docs.rs` holds `files`, `writer`, `writes`, `logs`,
+  `work`; `Docs::update` wraps `Files`, `Tree`, `Find`, `Editor`, `Reader`, `Work`, `Writes`,
+  `Logs` and links the loads to the writes; `apply` is gone (`docs_msg`, `files_said`); the chat
+  inputs take `ComposerMsg`. Both acceptance tests exist. Moved to S12: the one-line fields
+  (`field_key`/`field_action` write the `Field` of find, the tree filter and the file question).
   parent; `Effect` and `apply` become `Out` and links. Tests `a_component_runs_alone`,
   `the_parent_routes_an_out_message`.
 - [ ] S12 The root as free functions; `App.out`, `take_out`, `App::default()` and
