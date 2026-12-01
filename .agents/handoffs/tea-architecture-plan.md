@@ -230,11 +230,15 @@ Slices, each one or a few commits with the suite green:
   `tea-architecture/float-swap-audit.md`). 6c done: `Overlay::Float` in the stack. The mode and the
   focus leave the swap in S7, where the float is a panel; then `Behind`, `Float::swap`, the swap
   in `fit` and `draw` and `float.rect` go, and `draw` takes `&self`.
-- [ ] S7 The other overlays and one active panel (`focus` becomes `Panel`, and the float is a
-  panel with its own mode, so `Behind`, `Float::swap`, the swap in `fit` and `draw` and
-  `float.rect` go, and `draw` takes `&self`); `key_to_view` and the
-  gates of `key_in` and `mouse_in` go. Tests `the_mode_belongs_to_its_panel`,
-  `a_key_goes_to_the_active_panel_or_to_the_global_keymap`.
+- [ ] S7 The other overlays and one active panel. 7a done: the chip window, the popup of a
+  worktree and the question of a file action are in the stack. 7b done: the mode is a part of the
+  editor (`Writer::mode`, ACTIVE-2), test `the_mode_belongs_to_its_panel`. 7c done: the float
+  swaps nothing (`Behind`, `Float::swap` gone). 7e: `focus` becomes `Panel` (a pane or the top
+  overlay); `key_to_view` and the gates of `key_in` and `mouse_in` go: the active panel takes the
+  key, else the global keymap. Test `a_key_goes_to_the_active_panel_or_to_the_global_keymap`.
+  7d moves to 6.1: the view of the note pane takes its editor as a parameter (the pane or the
+  float), so `App::draw` stops taking the float out of the writer and takes `&self`, and
+  `float.rect` leaves the model (the layout gives it).
 - [ ] S8 Each key handler takes `Act`; the string shim goes; `key_literals` 0. Test
   `a_global_action_works_everywhere` (after the revision of KEYMAP-3).
 - [ ] S9 The leaf components: status, version, help, theme, music, attention, background, board.
@@ -264,7 +268,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
 ## Stage 6: the document (DOC-1 to DOC-24)
 
 - [ ] 6.1 Text, version, blocks and wrapped lines in the model of the document; the cursor is a
-  position in the text; the parse is incremental (DOC-1 to DOC-8, DOC-15, DOC-16).
+  position in the text; the parse is incremental (DOC-1 to DOC-8, DOC-15, DOC-16). With it, 7d:
+  the view of an editor takes the editor (the note pane or the float) as a parameter; `App::draw`
+  takes `&self`; `float.rect` leaves the model.
 - [ ] 6.2 The open is one command; the previous document stays; the shimmer (DOC-9, DOC-12 to
   DOC-14).
 - [ ] 6.3 The tail after a change of the structure (DOC-10, DOC-11, DOC-17, DOC-18).
