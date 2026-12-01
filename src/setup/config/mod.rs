@@ -6,6 +6,7 @@ mod keys_write;
 mod paths;
 mod profile;
 mod read;
+mod scan;
 pub mod trust;
 mod write;
 
