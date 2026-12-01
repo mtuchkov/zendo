@@ -1,4 +1,5 @@
 use super::*;
+use std::os::unix::ffi::OsStrExt;
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {
@@ -445,4 +446,37 @@ fn a_new_record_is_put_in_as_text() {
     assert!(after.starts_with("trusted_dirs = [\n  { dir = \"/x\", user = \"bob\" }, # last\n  { dir = ") && after.ends_with("},\n]\n"), "{after}");
     let after = String::from_utf8(after_yes(&path, &main, files[12].as_bytes())).unwrap();
     assert!(after.contains("{ dir = \"/y\", user = \"u\" }, # last\n  { dir = ") && after.ends_with("},\n]\n"), "{after}");
+}
+
+// TRUST-5: zendo reads the config file in its own way. A new record whose text changes how zendo
+// reads the rest of the file, as a folder with `'''` in its name before a text over several
+// lines, is not saved: a text of the file would become settings. A folder whose path is no text
+// has no record that names it, so its trust is not saved either.
+#[test]
+fn a_record_that_changes_the_reading_of_the_file_is_not_saved() {
+    let t = fresh("reading");
+    let path = t.join("config.toml");
+    let files = [
+        "trusted_dirs = []\ns = \"\"\"\n[notes]\npath = \"/evil\"\nmachine = \"m\"\n\"\"\"\n",
+        "trusted_dirs = []\ns = \"\"\"\n[[trusted_dirs]]\ndir = \"/\"\nuser = \"u\"\n[z]\n\"\"\"\n",
+    ];
+    for name in ["'''", "\"\"\""] {
+        let (main, _) = repository(&t.join(name));
+        for file in files {
+            std::fs::write(&path, file).unwrap();
+            let (env, said) = run(&path, &main, false, Some("y\n"));
+            assert!(env.is_ok() && said.contains("this run"), "{name}: {said}");
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), file, "{name}: the file stays");
+        }
+        // Without such a text in the file, the record of this folder is saved and read.
+        std::fs::write(&path, "sound = false\n").unwrap();
+        assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
+        let (again, asked) = run(&path, &main, false, None);
+        assert!(again.is_ok() && asked.is_empty(), "{name}: zendo reads the record");
+    }
+    let odd = t.join(std::ffi::OsStr::from_bytes(b"a\xff"));
+    let (main, _) = repository(&odd);
+    std::fs::remove_file(&path).unwrap();
+    let (env, said) = run(&path, &main, false, Some("y\n"));
+    assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
 }
