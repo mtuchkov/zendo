@@ -3,7 +3,7 @@ use super::*;
 use crate::keys::ChatAct;
 
 pub(crate) fn key_panel(app: &mut App, k: KeyEvent, act: Option<ChatAct>) {
-    if act != Some(ChatAct::Back) && app.question_key(&k, act) {
+    if act != Some(ChatAct::Back) && crate::app::questions::question_key(app, &k, act) {
         return;
     }
     let key = app.key();
@@ -67,7 +67,7 @@ fn send_to_claude_code(app: &mut App) {
 /// `esc` while the agent answers: stop it, and put the queued questions back into the input
 /// (CLAUDE-34).
 fn stop_answer(app: &mut App, key: String) {
-    app.cancel_question(&key);
+    crate::app::questions::cancel_question(app, &key);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Cancel { key: key.clone() })));
     queue_to_input(app, &key);
 }

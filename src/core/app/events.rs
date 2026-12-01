@@ -28,7 +28,7 @@ pub(crate) fn on_agent(app: &mut App, e: Event) {
         Event::UserText { key, text } => TMsg::User { key, text, now },
         Event::Text { key, text } => TMsg::Text { key, text, now },
         Event::Thought { key } => TMsg::Thought { key },
-        Event::Question { key, request, questions } => return app.on_question(key, request, questions),
+        Event::Question { key, request, questions } => return crate::app::questions::on_question(app, key, request, questions),
         Event::Tool { key, id, title, kind, state, mut info } => {
             info.place = info.place.map(|p| in_root(app, &p));
             info.error = info.error.and_then(|e| e.lines().map(str::trim).find(|l| !l.is_empty()).map(str::to_string));
