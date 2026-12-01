@@ -2,14 +2,6 @@
 use super::*;
 use crate::keys::DeltaAct;
 
-/// What the screen shows.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Mode {
-    #[default]
-    Read,
-    Write,
-}
-
 pub(crate) fn key_delta(app: &mut App, cmds: &mut Commands, act: Option<DeltaAct>) {
     let page = crate::app::fit::view_height(app).saturating_sub(3).max(1);
     match act {

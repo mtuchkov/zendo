@@ -3,17 +3,6 @@
 //! With a selection, the agent writes the selection again.
 use super::*;
 
-/// The mark of `ctrl-shift-s`: where the arrow is, and the thread that answers.
-#[derive(Clone, Debug)]
-pub struct Say {
-    pub path: PathBuf,
-    /// The source line and char of the mark: the arrow shows left of its row.
-    pub line: usize,
-    pub col: usize,
-    pub key: String,
-    pub rewrite: bool,
-}
-
 /// The question when the user sends the chip of say here alone.
 pub const SAY_HERE: &str = "Write here what fits between the paragraph above and the paragraph below.";
 pub const SAY_DIFFERENTLY: &str = "Write the selected text again, clearer and shorter.";

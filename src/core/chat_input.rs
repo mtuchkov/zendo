@@ -78,7 +78,7 @@ impl Composer {
             ChatAct::Up => self.input_mut().vertical(-1, w),
             ChatAct::Down => self.input_mut().vertical(1, w),
             // The edits that the rich editors share (TEXT-4, TEXT-5, UNDO-1).
-            _ => return crate::app::text_edit::rich_edit(self.input_mut(), act.name()).and_then(|(_, copied)| copied).map(Out::Copy).into_iter().collect(),
+            _ => return crate::text::edit::rich_edit(self.input_mut(), act.name()).and_then(|(_, copied)| copied).map(Out::Copy).into_iter().collect(),
         }
         Vec::new()
     }

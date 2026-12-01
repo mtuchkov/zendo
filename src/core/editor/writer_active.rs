@@ -1,7 +1,7 @@
 //! The two editors of the writer: the note pane and the float. The active one takes the keys;
 //! a change of a document from outside reaches each editor that holds it.
 use super::{Draft, Writer};
-use crate::app::{Mode, Reader};
+use crate::core::editor::{Mode, Reader};
 use std::path::{Path, PathBuf};
 
 impl Writer {

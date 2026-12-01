@@ -2,7 +2,7 @@
 //! docs/zendo/read.md): the read cursor, the selection and the scroll. The model is the writer;
 //! the active view takes the message (ACTIVE-2). The parent gives the rows of the view as the
 //! draw has them, maps the keys, and counts the moves as work (COMP-7).
-use crate::app::{Pos, Writer};
+use super::{Pos, Writer};
 use crate::ui::ReadRows;
 use std::rc::Rc;
 use std::time::Instant;
@@ -69,5 +69,5 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
 }
 
 #[cfg(test)]
-#[path = "reader_tests.rs"]
+#[path = "read_tests.rs"]
 mod tests;

@@ -4,29 +4,6 @@
 use super::*;
 use crate::keys::Pane;
 
-/// The new note in a float.
-pub struct Float {
-    /// When the user opened the float: the date under the title (FLOAT-7).
-    pub opened: chrono::DateTime<Local>,
-    /// The area of the float in the last frame, for the mouse.
-    pub rect: Rect,
-    /// The error that turned the notes off: the float shows it in place of the note and saves
-    /// nothing (PROFILE-16).
-    pub error: Option<String>,
-    /// The text of the new note, and its view.
-    pub(super) draft: Draft,
-    pub(super) view: Reader,
-}
-
-impl Float {
-    /// A float with a new note, opened at `opened`: an empty title line, the cursor on the first
-    /// line of the body (FLOAT-17).
-    pub(crate) fn new(opened: chrono::DateTime<Local>, error: Option<String>) -> Self {
-        let (draft, view) = (Draft::new_note(), Reader::default());
-        Self { opened, rect: Rect::default(), error, draft, view }
-    }
-}
-
 /// `alt-n`, `n`: a new note in a float over the screen; the open file in write mode is saved
 /// first (FLOAT-1, FLOAT-4, FLOAT-5). Nothing while a float is open (FLOAT-11).
 pub fn open_float(app: &mut App, cmds: &mut Commands) {

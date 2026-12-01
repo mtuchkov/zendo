@@ -19,7 +19,7 @@ pub mod meta;
 pub mod music;
 pub mod names;
 pub mod picker;
-pub mod reader;
+pub use editor::read as reader;
 pub mod recaps;
 pub mod reviews;
 pub mod side;

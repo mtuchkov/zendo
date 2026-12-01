@@ -3,7 +3,15 @@
 //! the shared rich edits. The model is the writer; the active editor takes the edit (ACTIVE-2).
 //! The parent maps the keys, moves by the rows of the view, pastes, undoes with the history of
 //! the document, and copies to the clipboard (COMP-7).
-use crate::app::Writer;
+mod float;
+mod kinds;
+pub mod read;
+mod reader;
+mod writer;
+pub use float::Float;
+pub use kinds::{Mode, Say};
+pub use reader::{Pos, Reader};
+pub use writer::{Draft, Writer};
 use crate::text::editor::{DateFormat, Editor};
 
 /// A message of the editor.
@@ -35,7 +43,7 @@ pub enum Msg {
     /// Text that goes in at the cursor: a paste, an output, a field.
     TypeStr(String),
     /// The mode of the active editor (ACTIVE-2).
-    Mode(crate::app::Mode),
+    Mode(Mode),
     /// The text changed at this time: the autosave waits for a pause.
     Touch(std::time::Instant),
     /// A new note, or the document `path` with `text`, in the editor of the note pane.
@@ -57,7 +65,7 @@ pub enum Msg {
     OpenFloat { at: chrono::DateTime<chrono::Local>, error: Option<String> },
     CloseFloat,
     /// The arrow of "say it here" starts, or ends.
-    StartSay(crate::app::Say),
+    StartSay(Say),
     EndSay,
     /// The cursor to line `row`, char `col`, kept in the text (the read cursor goes over).
     Cursor { row: usize, col: usize },
@@ -165,11 +173,11 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
 fn shared(e: &mut Editor, msg: Msg) -> Result<Vec<Out>, Msg> {
     Ok(match msg {
         Msg::Rich(act) => rich(e, act),
-        Msg::Selected { cut } => match crate::app::text_edit::selected(e, cut) {
+        Msg::Selected { cut } => match crate::text::edit::selected(e, cut) {
             Some(text) => std::iter::once(Out::Copy(text)).chain(cut.then_some(Out::Edited)).collect(),
             None => vec![Out::Unused],
         },
-        Msg::Date(key) => vec![if crate::app::text_edit::date(e, key) { Out::Edited } else { Out::Unused }],
+        Msg::Date(key) => vec![if crate::text::edit::date(e, key) { Out::Edited } else { Out::Unused }],
         Msg::History => {
             let (log, text) = e.history();
             vec![Out::History { log, text }]
@@ -191,7 +199,7 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::External { path, text } => writer.external(&path, &text),
         Msg::AsksExternal(on) => writer.set_asks_external(on),
         Msg::KeepExternal => writer.editor_mut().keep_external(),
-        Msg::OpenFloat { at, error } => writer.set_float(crate::app::Float::new(at, error)),
+        Msg::OpenFloat { at, error } => writer.set_float(Float::new(at, error)),
         Msg::CloseFloat => drop(writer.take_float()),
         Msg::StartSay(say) => writer.start_say(say),
         Msg::EndSay => writer.end_say(),
@@ -227,7 +235,7 @@ fn retitle(e: &mut Editor, new: &str) {
 }
 
 fn rich(e: &mut Editor, act: &str) -> Vec<Out> {
-    let Some((changed, copied)) = crate::app::text_edit::rich_edit(e, act) else { return vec![Out::Unused] };
+    let Some((changed, copied)) = crate::text::edit::rich_edit(e, act) else { return vec![Out::Unused] };
     copied.map(Out::Copy).into_iter().chain(changed.then_some(Out::Edited)).collect()
 }
 
