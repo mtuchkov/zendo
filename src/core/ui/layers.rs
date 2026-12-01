@@ -40,7 +40,6 @@ fn area_of(app: &App, overlay: Overlay, screen: Rect, rows: Option<&Rows>) -> Re
 fn chat_area(rows: Option<&Rows>) -> Option<Rect> {
     match &rows?.body {
         Body::Panes(panes) => panes.iter().find(|(pane, _)| *pane == Focus::Claude).map(|(_, area)| *area),
-        Body::Theme { .. } => None,
     }
 }
 

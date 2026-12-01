@@ -1,12 +1,12 @@
 ---
-status: "approved"
+status: "implemented"
 revision: "4"
 approved: "2026-11-30"
 date: "2026-11-30"
 parent: "panes.md"
 prev: "key-hints.md"
 level: "the side panels beside the note, and the width of the terminal window that decides how many of them show"
-note: "From the decisions of the user of 2026-11-30, approved by the user on 2026-11-30. Revision 4: the widths that the user gave the panels can only lower the number of side panels that show. On approval, PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21 of panes.md retire."
+note: "From the decisions of the user of 2026-11-30, approved by the user on 2026-11-30. Revision 4: the widths that the user gave the panels can only lower the number of side panels that show. On approval, PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21 of panes.md retire. Implemented in zendo 0.138.0: src/core/side.rs and the layout; the acceptance tests are in tests/side_panels.rs."
 ---
 
 # Side panels and the width of the screen

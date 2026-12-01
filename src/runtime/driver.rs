@@ -88,6 +88,9 @@ impl Driver {
     }
 
     fn settle_at(&mut self, at: At) {
+        // The parts that a direct call changed: the overlays and the side panels follow them, as
+        // after a message (OVERLAY-1, SIDE-6).
+        self.app.fit();
         let commands = self.app.take_out();
         self.perform(commands, at);
     }

@@ -32,13 +32,13 @@ pub struct Rows {
     pub rule: Rect,
     pub status: Rect,
     pub body: Body,
+    /// The theme picker, a side panel on the right while it is open (SIDE-1).
+    pub themes: Option<Rect>,
 }
 
 /// What fills the main area.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Body {
-    /// The note, and the list of the themes at its right.
-    Theme { read: Rect, themes: Rect },
     /// The panes side by side, left to right.
     Panes(Vec<(Focus, Rect)>),
 }
@@ -64,25 +64,33 @@ pub fn layout(app: &App) -> ScreenLayout {
 fn rows(app: &App, area: Rect) -> Rows {
     let heights = [Constraint::Length(1), Constraint::Length(1), Constraint::Min(1), Constraint::Length(1), Constraint::Length(1)];
     let [top, _, main, rule, status] = Layout::vertical(heights).areas(area);
-    let body = if app.picker.open {
-        let w = 40.min(main.width / 2);
-        let [read, themes] = Layout::horizontal([Constraint::Min(1), Constraint::Length(w)]).areas(main);
-        Body::Theme { read, themes }
-    } else {
-        Body::Panes(pane_rects(app, main))
-    };
-    Rows { top, main, rule, status, body }
+    let (panes, themes) = pane_rects(app, main);
+    Rows { top, main, rule, status, body: Body::Panes(panes), themes }
 }
 
-/// The panes side by side: the note fills what the others leave.
-fn pane_rects(app: &App, main: Rect) -> Vec<(Focus, Rect)> {
-    let panes = panes(app, main.width);
-    let width = |pane: &Focus| match pane {
-        Focus::Note => Constraint::Fill(1),
-        other => Constraint::Length(pane_width(app, *other, main.width)),
-    };
-    let areas = Layout::horizontal(panes.iter().map(width)).split(main);
-    panes.iter().copied().zip(areas.iter().copied()).collect()
+/// The panes side by side, and the theme picker at their right: the note fills what the side
+/// panels leave (SIDE-8).
+fn pane_rects(app: &App, main: Rect) -> (Vec<(Focus, Rect)>, Option<Rect>) {
+    use crate::core::side::Side;
+    let sides = shown_sides(app, main.width);
+    let note = sides.iter().position(|side| !side.left()).unwrap_or(sides.len());
+    let widths = side_widths(app, &sides, main.width);
+    let width = |i: Option<usize>| i.map_or(Constraint::Fill(1), |i| Constraint::Length(widths[i]));
+    let order: Vec<Option<usize>> = (0..note).map(Some).chain([None]).chain((note..sides.len()).map(Some)).collect();
+    let items: Vec<Option<&Side>> = order.iter().map(|i| i.map(|i| &sides[i])).collect();
+    let areas = Layout::horizontal(order.iter().map(|i| width(*i))).split(main);
+    let mut panes = Vec::new();
+    let mut themes = None;
+    for (item, area) in items.into_iter().zip(areas.iter().copied()) {
+        match item {
+            None => panes.push((Focus::Note, area)),
+            Some(Side::Tree) => panes.push((Focus::Tree, area)),
+            Some(Side::Chat) => panes.push((Focus::Claude, area)),
+            Some(Side::Delta) => panes.push((Focus::Delta, area)),
+            Some(Side::Theme) => themes = Some(area),
+        }
+    }
+    (panes, themes)
 }
 
 impl ScreenLayout {
@@ -106,7 +114,6 @@ impl ScreenLayout {
     /// The area of the note pane, while it is on the screen.
     pub fn note_area(&self) -> Option<Rect> {
         match self.rows().map(|rows| &rows.body) {
-            Some(Body::Theme { read, .. }) => Some(*read),
             Some(Body::Panes(panes)) => panes.iter().find(|(pane, _)| *pane == Focus::Note).map(|(_, area)| *area),
             _ => None,
         }

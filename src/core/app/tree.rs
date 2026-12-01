@@ -88,7 +88,6 @@ impl App {
             TreeKey::AddToChat => self.attach_tree_file(),
             // FILES-69: `n` writes a new note in the Notes view.
             TreeKey::NewNote if self.files.tree().view == crate::docs::tree::View::Notes => self.open_float(),
-            TreeKey::Layout => self.toggle_layout(),
             TreeKey::Delta => self.toggle_delta(),
             TreeKey::Chat => self.toggle_chat(),
             _ => {}

@@ -15,6 +15,7 @@ impl App {
         // The stack follows the overlays that a step without a message opened or closed.
         let open = overlays::open_now(self);
         self.overlays.follow(&open);
+        self.side.update(crate::core::side::Msg::Follow(overlays::sides_now(self)));
         let (timer, drawn) = (matches!(msg, Msg::Tick), matches!(msg, Msg::Drawn));
         // The events of the agent come in bursts. One that changes no geometry needs no
         // correction: the transcript keeps its view by itself (PANES-58). The input of the user
@@ -29,6 +30,7 @@ impl App {
         // An overlay that the message opened goes on top; one that it closed leaves (OVERLAY-3).
         let open = overlays::open_now(self);
         self.overlays.follow(&open);
+        self.side.update(crate::core::side::Msg::Follow(overlays::sides_now(self)));
         // The end of a draw changes no state that the steps after a message follow.
         if !drawn {
             self.after(timer);

@@ -11,6 +11,7 @@ pub mod chat_input;
 pub mod chip_window;
 pub mod music;
 pub mod picker;
+pub mod side;
 pub mod status;
 pub mod terms;
 pub mod tips;

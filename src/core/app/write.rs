@@ -27,7 +27,6 @@ impl App {
             WriteAct::Delta => {
                 self.toggle_delta();
                 self.focus = Focus::Note;
-                self.make_room_for_delta();
             }
             WriteAct::ToggleTree => self.toggle_tree(),
             WriteAct::Say => self.start_say(),

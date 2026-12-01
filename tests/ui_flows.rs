@@ -88,21 +88,6 @@ async fn a_in_the_tree_adds_the_file_to_the_chat() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// PANES-21: the delta closes the file tree when both do not fit.
-#[test]
-fn the_delta_closes_the_tree_when_it_does_not_fit() {
-    let root = repo("flow-delta", &files());
-    let mut a = in_tree(&root, "notes/2026-11-12-idea.md");
-    key(&mut a, KeyCode::Enter);
-    draw(&mut a, 90, 30);
-    a.focus = Focus::Note;
-    key(&mut a, KeyCode::Char('d'));
-    draw(&mut a, 90, 30);
-    assert!(a.work.delta_open() && !a.state.tree, "tree {}", a.state.tree);
-    assert!(a.screen().visible().contains(&Focus::Delta));
-    let _ = std::fs::remove_dir_all(&root);
-}
-
 // PANES-22: the width keys change the text column and keep it for the repository.
 #[test]
 fn the_width_keys_change_the_text_column() {

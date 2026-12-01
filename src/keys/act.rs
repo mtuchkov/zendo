@@ -61,7 +61,7 @@ acts!(
         Write = "write", New = "new", Ask = "ask", AddToChat = "add_to_chat", Say = "say",
         Split = "split", ToSpec = "to_spec", Recap = "recap", RecapToggle = "recap_toggle",
         Review = "review", PeekMain = "peek_main", PeekDisk = "peek_disk", Chat = "chat",
-        Delta = "delta", Tree = "tree", Notes = "notes", Layout = "layout", Theme = "theme",
+        Delta = "delta", Tree = "tree", Notes = "notes", Theme = "theme",
         Back = "back", Help = "help", Upgrade = "upgrade", Quit = "quit",
     }
 );
@@ -136,7 +136,7 @@ acts!(
         Search = "search", Rename = "rename", Move = "move", NewFile = "new_file",
         NewFolder = "new_folder", NewNote = "new_note", Delete = "delete",
         AddToChat = "add_to_chat", Open = "open", Preview = "preview", View = "view",
-        Notes = "notes", Layout = "layout", Delta = "delta", Chat = "chat", Close = "close",
+        Notes = "notes", Delta = "delta", Chat = "chat", Close = "close",
     }
 );
 
@@ -144,7 +144,7 @@ acts!(
     /// The actions of the pane `delta`.
     DeltaAct {
         Down = "down", Up = "up", PageDown = "page_down", PageUp = "page_up", Top = "top",
-        Bottom = "bottom", Base = "base", Ask = "ask", Recap = "recap", Layout = "layout",
+        Bottom = "bottom", Base = "base", Ask = "ask", Recap = "recap",
         Write = "write", Close = "close",
     }
 );

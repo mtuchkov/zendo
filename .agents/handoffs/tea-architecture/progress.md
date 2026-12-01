@@ -944,3 +944,19 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   the runtime; `App::doc_msg(toggle)` gives the window the open document (`doc_id`);
   `key_chip_view` is a free function. Eight methods go. `Composer.view` is `pub(crate)`.
   `app_methods` 468.
+- 2026-12-01 S14 done before the rest of S10 and S11 (decision: S14 needs only S9, and it is a
+  feature that the user approved; the rest of S10 and S11 are long): `src/core/side.rs`
+  (`SidePanels` keeps the open side panels in the order of their opening, `Msg::Follow`;
+  `class(width)`: narrow under 120, ultrawide from 180), test `the_side_panels_run_alone`.
+  `ui::shown_sides` chooses the panels by the class and the order, hides the one opened first
+  while the widths of the user leave the note less than 50 (SIDE-10), and orders them: tree,
+  note, chat, then delta and theme in the order of opening. The default widths give way down to
+  their least widths (`side_widths`: tree 28, chat 40, delta 56, theme 40). The theme picker is a
+  side panel (`Rows.themes`; `Body::Theme` gone). Gone: `w` and the `layout` actions of read,
+  tree and delta, `State::wide`, `toggle_layout`, `hide_to_fit` and its tests, the close of the
+  tree for the delta (PANES-21, `make_room_for_delta`). `State.layout` stays in the file, unused.
+  Before the first size of the screen every open panel shows. The test driver follows the
+  overlays and the side panels in `settle` (`fit`), as `update` does after a message. Tests
+  tests/side_panels.rs (the four acceptance tests of side-panels.md and SIDE-10, SIDE-11);
+  side-panels.md is `implemented`. Seen by the user: the class of the window decides the panels,
+  the theme picker stands beside the note and the chat, `w` does nothing. `app_methods` 466.

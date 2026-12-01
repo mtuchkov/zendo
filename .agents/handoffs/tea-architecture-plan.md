@@ -258,7 +258,7 @@ Slices, each one or a few commits with the suite green:
 - [ ] S12 The root as free functions; `App.out`, `take_out`, `App::default()` and
   `impl Default for At` go; `Driver` drops `DerefMut`; `app_methods` 0. Tests
   `a_component_names_no_neighbor`, `only_update_changes_the_model`.
-- [ ] S14 The side panels (SIDE-1 to SIDE-11), after S9 (the theme becomes a leaf component) and
+- [x] S14 The side panels (SIDE-1 to SIDE-11), after S9 (the theme becomes a leaf component) and
   before S13: the model keeps the open side panels in the order of their opening; `layout` takes
   the class of the screen from the width and picks the shown panels (SIDE-2 to SIDE-5, SIDE-10,
   SIDE-11); the theme picker leaves `Mode` and becomes a side panel on the right (`Body::Theme`

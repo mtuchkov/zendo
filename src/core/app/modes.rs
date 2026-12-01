@@ -21,7 +21,6 @@ impl App {
             Some(DeltaAct::Base) => self.switch_base(),
             Some(DeltaAct::Ask) => self.ask_about_delta(),
             Some(DeltaAct::Recap) => self.recap_now(),
-            Some(DeltaAct::Layout) => self.toggle_layout(),
             Some(DeltaAct::Write) if self.writer.mode() == Mode::Read => self.start_write(false),
             Some(DeltaAct::Down) => self.work.scroll_delta(false, 1),
             Some(DeltaAct::Up) => self.work.scroll_delta(true, 1),

@@ -73,7 +73,7 @@ other way out: it closes the float and opens the note in the note pane ([Note to
 
 **`the_float_hides_the_panes_and_the_hints`** (integration test on a test terminal of 120×40; verifies FLOAT-2)
 
-- Given the wide screen layout with the file tree, the note and the chat open.
+- Given the file tree, the note and the chat open, on a standard screen (SIDE-3).
 - When the user presses `alt-n`.
 - Then the float shows the notes folder, `new note`, the branch and `[ esc close ]` on its top line,
   the panes behind show in dim colors, and the status bar shows no key hints.

@@ -127,25 +127,6 @@ impl App {
 
     pub fn toggle_delta(&mut self) {
         self.focus = if self.work.toggle_delta() { Focus::Delta } else { Focus::Note };
-        self.make_room_for_delta();
-    }
-
-    /// The delta is open but the panes do not all fit beside the file tree: the tree closes.
-    pub fn make_room_for_delta(&mut self) {
-        let width: u16 = crate::ui::layout(self).panes().iter().map(|(_, r)| r.width).sum();
-        if !self.work.delta_open() || !self.state.tree || width == 0 {
-            return;
-        }
-        let wanted = crate::ui::panes(self, u16::MAX);
-        let need: u16 = wanted.iter().map(|p| if *p == Focus::Note { 50 } else { crate::ui::pane_width(self, *p, width) }).sum();
-        if need <= width {
-            return;
-        }
-        self.state.tree = false;
-        self.save_state();
-        if self.focus == Focus::Tree {
-            self.focus = Focus::Note;
-        }
     }
 
     /// Open the chat with the delta attached to the next question.

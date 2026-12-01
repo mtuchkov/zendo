@@ -28,6 +28,7 @@ impl App {
         // A test changes the model with no message: the stack follows it before the draw.
         let open = overlays::open_now(self);
         self.overlays.follow(&open);
+        self.side.update(crate::core::side::Msg::Follow(overlays::sides_now(self)));
         match self.writer.take_float() {
             Some(mut float) => {
                 self.fit_screen();

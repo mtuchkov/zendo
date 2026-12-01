@@ -102,6 +102,12 @@ pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 8] {
     ]
 }
 
+/// Which side panels are open in `app` now; the side panels keep their order (SIDE-6).
+pub(crate) fn sides_now(app: &App) -> [(crate::core::side::Side, bool); 4] {
+    use crate::core::side::Side;
+    [(Side::Tree, app.state.tree), (Side::Chat, app.threads.shown()), (Side::Delta, app.work.delta_open()), (Side::Theme, app.picker.open)]
+}
+
 #[cfg(test)]
 #[path = "overlays_tests.rs"]
 mod tests;

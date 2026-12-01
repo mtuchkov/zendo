@@ -66,7 +66,6 @@ pub const ACTIONS: &[Action] = &[
     a(Read, View, "delta", "delta"),
     a(Read, View, "tree", "file tree"),
     a(Read, View, "notes", "notes"),
-    a(Read, View, "layout", "standard / wide screen"),
     a(Read, View, "theme", "theme"),
     a(Read, View, "back", "clear the selection, close a pane"),
     a(Read, App, "help", "all keys"),
@@ -213,7 +212,6 @@ pub const ACTIONS: &[Action] = &[
     a(Tree, View, "preview", "open, stay in the tree"),
     a(Tree, View, "view", "structure, docs, text files, worktree, worktree Δ, notes"),
     a(Tree, View, "notes", "the notes view"),
-    a(Tree, View, "layout", "standard / wide screen"),
     a(Tree, View, "delta", "delta"),
     a(Tree, View, "chat", "chat"),
     a(Tree, View, "close", "close the tree"),
@@ -227,7 +225,6 @@ pub const ACTIONS: &[Action] = &[
     a(Delta, Features, "base", "since the last visit / vs git HEAD"),
     a(Delta, Features, "ask", "ask Claude about the changes"),
     a(Delta, Features, "recap", "recap now"),
-    a(Delta, View, "layout", "standard / wide screen"),
     a(Delta, View, "write", "write"),
     a(Delta, View, "close", "close the delta"),
     // session

@@ -92,7 +92,6 @@ chat = ["c", "ctrl-shift-c"]  # chat on / off
 delta = ["d"]  # delta
 tree = ["e"]  # file tree
 notes = ["o"]  # notes
-layout = ["w"]  # standard / wide screen
 theme = ["t"]  # theme
 back = ["esc"]  # clear the selection, close a pane
 
@@ -291,7 +290,6 @@ open = ["enter"]  # open in the note
 preview = ["l", "right", "space"]  # open, stay in the tree
 view = ["v"]  # structure, docs, text files, worktree, worktree Δ, notes
 notes = ["o"]  # the notes view
-layout = ["w"]  # standard / wide screen
 delta = ["d"]  # delta
 chat = ["c"]  # chat
 close = ["esc", "e", "q"]  # close the tree
@@ -311,7 +309,6 @@ ask = ["a", "c"]  # ask Claude about the changes
 recap = ["r"]  # recap now
 
 # panes and view
-layout = ["w"]  # standard / wide screen
 write = ["i"]  # write
 close = ["esc", "d", "q"]  # close the delta
 

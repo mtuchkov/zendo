@@ -13,10 +13,10 @@ const A: &str = "docs/notes/2026-11-20-a.md";
 /// The panes of the layout of `app`, left to right.
 fn panes(app: &zendo::app::App) -> Vec<(Focus, ratatui::layout::Rect)> {
     match layout(app).base {
-        Base::Rows(rows) => match rows.body {
-            Body::Panes(panes) => panes,
-            other => panic!("not the panes: {other:?}"),
-        },
+        Base::Rows(rows) => {
+            let Body::Panes(panes) = rows.body;
+            panes
+        }
         other => panic!("not the rows: {other:?}"),
     }
 }
@@ -30,7 +30,6 @@ async fn update_and_view_have_the_same_sizes() {
     let mut a = app(&root);
     a.toggle_tree();
     a.open_panel();
-    a.state.layout = "wide".into();
     for (width, height) in [(80, 24), (200, 50)] {
         a.send(Msg::Resize { width, height });
         let first = layout(a.core());

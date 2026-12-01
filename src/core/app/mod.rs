@@ -208,6 +208,8 @@ pub struct App {
     unfit: bool,
     /// The documents and the open one, the file tree, the find panel, the questions about a file.
     pub files: Files,
+    /// The open side panels in the order of their opening (SIDE-6).
+    pub side: crate::core::side::SidePanels,
     /// The theme picker and the theme that shows (PANES-15).
     pub picker: crate::core::picker::ThemePicker,
     pub state: State,

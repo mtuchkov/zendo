@@ -1,7 +1,8 @@
-//! The layout: which panes fit, their widths, the top bar.
+//! The layout: which side panels show, their widths, the top bar.
 use super::*;
+use crate::core::side::Side;
 
-/// The width of a pane: the one you dragged, else a default for the layout.
+/// The width of a pane: the one you dragged, else a default.
 pub fn pane_width(app: &App, p: Focus, total: u16) -> u16 {
     let key = App::pane_key(p).unwrap_or("note");
     if let Some(w) = app.state.widths.get(key) {
@@ -9,73 +10,98 @@ pub fn pane_width(app: &App, p: Focus, total: u16) -> u16 {
     }
     match p {
         Focus::Tree => (total / 4).clamp(28, 44),
-        Focus::Claude if !app.state.wide() => (total * 2 / 5).clamp(40, 60),
         Focus::Claude => (total / 4).clamp(40, 60),
         Focus::Delta => (total / 3).clamp(56, 100),
-        Focus::Note => 50,
+        Focus::Note => NOTE_MIN,
     }
 }
 
-/// Which panes to show, left to right.
-/// Standard: one main pane (delta replaces the note while reading) and the chat.
-/// Wide screen: every open pane side by side.
+/// The least width of the note (PANES-11).
+pub const NOTE_MIN: u16 = 50;
+
+/// The least width of a side panel; the limits of the classes of the screen come from them
+/// (SIDE-5).
+pub fn side_min(side: Side) -> u16 {
+    match side {
+        Side::Tree => 28,
+        Side::Chat | Side::Theme => 40,
+        Side::Delta => 56,
+    }
+}
+
+/// The width that the user gave a side panel, by a drag or by the keys (PANES-12).
+fn user_width(app: &App, side: Side) -> Option<u16> {
+    let key = match side {
+        Side::Tree => "tree",
+        Side::Chat => "chat",
+        Side::Delta => "delta",
+        Side::Theme => return None,
+    };
+    app.state.widths.get(key).copied()
+}
+
+/// The widths of the side panels `sides` in a screen `total` wide: the default ones give way
+/// down to their least widths, so that the note keeps its least width; the ones that the user gave
+/// stay (SIDE-8, SIDE-10).
+pub fn side_widths(app: &App, sides: &[Side], total: u16) -> Vec<u16> {
+    let mut widths: Vec<u16> = sides.iter().map(|side| side_width(app, *side, total)).collect();
+    let mut excess = (widths.iter().sum::<u16>() + NOTE_MIN).saturating_sub(total);
+    for (side, w) in sides.iter().zip(widths.iter_mut()).filter(|(side, _)| user_width(app, **side).is_none()) {
+        let give = excess.min(w.saturating_sub(side_min(*side)));
+        (*w, excess) = (*w - give, excess - give);
+    }
+    widths
+}
+
+/// The width of a side panel in a screen `total` wide.
+pub fn side_width(app: &App, side: Side, total: u16) -> u16 {
+    match side {
+        Side::Tree => pane_width(app, Focus::Tree, total),
+        Side::Chat => pane_width(app, Focus::Claude, total),
+        Side::Delta => pane_width(app, Focus::Delta, total),
+        Side::Theme => 40.min(total / 2),
+    }
+}
+
+/// The side panels that show, left to right: the class of the screen chooses them by the order
+/// of their opening (SIDE-2 to SIDE-5); with the widths that the user gave them, the panel opened
+/// first hides while the note has less than its least width, so the widths only lower their
+/// number (SIDE-10, SIDE-11). The file tree and the chat stand next to the note; the delta and
+/// the theme picker beyond the chat, in the order of their opening (SIDE-1, SIDE-4).
+pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
+    let shows = |side: Side| match side {
+        Side::Tree => app.state.tree,
+        Side::Chat => app.threads.shown(),
+        Side::Delta => app.work.delta_open() && app.files.current().is_some() && app.threads.pinned().is_none(),
+        Side::Theme => app.picker.open,
+    };
+    // Before the first size of the screen comes, the open side panels are all there.
+    let class = if app.sized { crate::core::side::class(width) } else { crate::core::side::Class::Ultrawide };
+    let mut shown = app.side.shown(class, shows);
+    let need = |side: &Side| user_width(app, *side).unwrap_or_else(|| side_min(*side));
+    while app.sized && !shown.is_empty() && shown.iter().map(need).sum::<u16>() + NOTE_MIN > width {
+        shown.remove(0);
+    }
+    shown.sort_by_key(|side| match side {
+        Side::Tree => 0,
+        Side::Chat => 1,
+        Side::Delta | Side::Theme => 2,
+    });
+    shown
+}
+
+/// The panes that show, left to right: the note and the side panels that are panes.
 pub fn panes(app: &App, width: u16) -> Vec<Focus> {
-    let chat = app.threads.shown();
-    let delta = app.work.delta_open() && app.files.current().is_some() && app.threads.pinned().is_none();
-    let mut p = Vec::new();
-    if app.state.wide() {
-        // Wide: note | chat | delta.
-        p.push(Focus::Note);
-        if chat {
-            p.push(Focus::Claude);
-        }
-        if delta {
-            p.push(Focus::Delta);
-        }
-    } else if app.writer.mode() == Mode::Write {
-        p.push(Focus::Note);
-        if chat {
-            p.push(Focus::Claude);
-        } else if delta {
-            p.push(Focus::Delta);
-        }
-    } else {
-        p.push(if delta { Focus::Delta } else { Focus::Note });
-        if chat {
-            p.push(Focus::Claude);
-        }
-    }
-    // The file tree sits on the left in both layouts.
-    if app.state.tree {
-        p.insert(0, Focus::Tree);
-    }
-    let need = |f: &Focus| if *f == Focus::Note { 50 } else { pane_width(app, *f, width) };
-    hide_to_fit(p, app.focus, |ps| ps.iter().map(need).sum::<u16>() <= width)
-}
-
-/// Too narrow for all panes: hide from the edges, by turns, starting on the right:
-/// the rightmost pane right of the main pane, then the leftmost pane left of it, then the
-/// rightmost again. The pane in focus stays. The main pane goes last.
-pub fn hide_to_fit(mut p: Vec<Focus>, focus: Focus, fits: impl Fn(&[Focus]) -> bool) -> Vec<Focus> {
-    let mut right = true;
-    while p.len() > 1 && !fits(&p) {
-        // The main pane: the note, or the pane in its place (delta in standard).
-        let main = p.iter().position(|f| *f == Focus::Note).or_else(|| p.iter().position(|f| *f != Focus::Tree)).unwrap_or(0);
-        let on_right = (main + 1..p.len()).rev().find(|i| p[*i] != focus);
-        let on_left = (0..main).find(|i| p[*i] != focus);
-        let pick = if right { on_right.or(on_left) } else { on_left.or(on_right) };
-        let i = match pick {
-            Some(i) => i,
-            // Only the main pane and the pane in focus are left.
-            None => match p.iter().position(|f| *f != focus) {
-                Some(i) => i,
-                None => break,
-            },
-        };
-        p.remove(i);
-        right = !right;
-    }
-    p
+    let sides = shown_sides(app, width);
+    let pane = |side: &Side| match side {
+        Side::Tree => Some(Focus::Tree),
+        Side::Chat => Some(Focus::Claude),
+        Side::Delta => Some(Focus::Delta),
+        Side::Theme => None,
+    };
+    let left = sides.iter().filter(|side| side.left()).filter_map(pane);
+    let right = sides.iter().filter(|side| !side.left()).filter_map(pane);
+    left.chain([Focus::Note]).chain(right).collect()
 }
 
 pub(crate) fn draw_left(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {

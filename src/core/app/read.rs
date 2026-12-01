@@ -53,7 +53,6 @@ impl App {
                 self.state.show_recap = !self.state.show_recap;
                 self.save_state();
             }
-            ReadAct::Layout => self.toggle_layout(),
             ReadAct::Down | ReadAct::SelectDown => self.move_cursor(1),
             ReadAct::Up | ReadAct::SelectUp => self.move_cursor(-1),
             ReadAct::Left | ReadAct::SelectLeft => self.move_col(-1),

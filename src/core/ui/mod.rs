@@ -132,13 +132,13 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
         // The find panel covers the main area: the panes keep their places under it, and are not
         // drawn (LAYOUT-6).
         _ if lay.layer(crate::app::overlays::Overlay::Find).is_some() => {}
-        Body::Theme { read, themes } => {
-            draw_read(f, app, fr, &t, *read);
-            draw_themes(f, app, fr, &t, *themes);
-        }
         Body::Panes(panes) => {
             draw_panes(f, app, fr, &t, panes);
         }
+    }
+    // The theme picker is a side panel at the right of the note (SIDE-1).
+    if let Some(themes) = rows.themes.filter(|_| lay.layer(crate::app::overlays::Overlay::Find).is_none()) {
+        draw_themes(f, app, fr, &t, themes);
     }
     // After the panes: the top line shows the blinking sessions whose buttons are not on the screen.
     draw_top(f, app, fr, &t, rows.top);

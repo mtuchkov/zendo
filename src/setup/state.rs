@@ -19,8 +19,9 @@ pub struct State {
     pub focus_dim: bool,
     #[serde(default = "yes")]
     pub show_recap: bool,
-    /// Layout preset: "standard" or "wide". Empty means wide, the default.
-    #[serde(default)]
+    /// The layout preset of earlier versions ("standard" or "wide"): kept for the file, not used;
+    /// the side panels follow the width of the window (SIDE-5).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub layout: String,
     /// Pane widths in columns, set by dragging: "tree", "chat", "delta".
     #[serde(default)]
@@ -179,10 +180,6 @@ pub(crate) fn ignore(d: &Path) {
 }
 
 impl State {
-    pub fn wide(&self) -> bool {
-        self.layout != "standard"
-    }
-
     pub fn session(&self, agent: &str, note: &str) -> Option<String> {
         self.threads.get(agent).and_then(|m| m.get(note)).cloned()
     }

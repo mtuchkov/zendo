@@ -14,12 +14,6 @@ impl App {
         }
     }
 
-    pub fn toggle_layout(&mut self) {
-        self.state.layout = if self.state.wide() { "standard".into() } else { "wide".into() };
-        self.save_state();
-        self.flash(if self.state.wide() { "wide screen: panes side by side" } else { "standard layout" });
-    }
-
     /// Tab: the next pane on screen.
     pub(crate) fn next_pane(&mut self) {
         let visible = self.visible();
