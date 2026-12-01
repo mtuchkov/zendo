@@ -10,6 +10,8 @@ fn the_choice_of_a_terminal_runs_alone() {
     assert_eq!(terms.choose(Msg::New), [Out::Open(1)]);
     let out = terms.choose(Msg::Put { command: "ls".into(), run: true });
     assert_eq!(out, [Out::Open(0), Out::Then { i: 0, command: "ls".into(), run: true }]);
+    assert_eq!(terms.choose(Msg::StepInChat { forward: true, session: 2 }), [Out::Session(3)]);
+    assert_eq!(terms.choose(Msg::StepFull { forward: true }), [], "no full screen");
     assert_eq!(ring_step(&[1, 5, 6], 6, true), 1, "a ring");
     assert_eq!(ring_step(&[1, 5, 6], 1, false), 6);
 }

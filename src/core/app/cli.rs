@@ -55,18 +55,13 @@ impl App {
     pub(crate) fn key_cli(&mut self, n: usize, k: KeyEvent) {
         if self.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
             self.did(Pane::Session, "leave");
-            // A terminal on the full screen leaves the chat pane too (TERM-22, TERM-42).
-            if self.cli.pane == Some(n) {
-                self.cli.pane = None;
-            }
-            self.cli.view = None;
-            return;
+            return self.terms_msg(crate::core::terms::Msg::Leave(n));
         }
         use crate::keys::GlobalAct;
         let global = self.keys.get::<crate::keys::GlobalAct>(&k).filter(|a| *a != GlobalAct::TerminalRun && count::session_action(*a));
         self.did_some(Pane::Global, global.map(GlobalAct::name));
         if let Some(a @ (GlobalAct::NextSession | GlobalAct::PrevSession)) = global {
-            return self.step_full_screen(a == GlobalAct::NextSession);
+            return self.terms_msg(crate::core::terms::Msg::StepFull { forward: a == GlobalAct::NextSession });
         }
         if global == Some(GlobalAct::Terminal) {
             return self.terms_msg(crate::core::terms::Msg::Next);

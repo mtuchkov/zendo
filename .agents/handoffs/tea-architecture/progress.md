@@ -923,3 +923,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `App::terms_msg` shows the terminal that it chose (`open_terminal`) and then puts the command;
   `next_terminal`, `new_terminal`, `put_into_terminal` go. `app_methods` 482. Left: the full
   screen, the keys of a terminal, the quit, the messages of Claude Code (cli.rs).
+- 2026-12-01 S10 terminals (part 2) done: the steps in the chat pane and on the full screen and
+  the leave of the full screen are messages of the terminals (`StepInChat`, `StepFull`, `Full`,
+  `Leave`; `Out::Session`, `ThenFull`); `step_in_chat` and `step_full_screen` go.
+  `app_methods` 480.

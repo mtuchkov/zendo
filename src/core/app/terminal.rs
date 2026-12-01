@@ -2,8 +2,7 @@
 //! the transcript into a terminal, `alt-F5` also runs it, and `F5` elsewhere shows the `F5`
 //! terminal.
 use super::*;
-use crate::core::terms::ring_step;
-use crate::session::{TERMINALS, shell};
+use crate::session::shell;
 
 impl App {
     /// `F5` (`run`: `alt-F5`): the shell block under the cursor of the transcript goes to the first
@@ -25,6 +24,8 @@ impl App {
             match out {
                 Out::Open(i) => self.open_terminal(i),
                 Out::Then { i, command, run } => drop(self.cli.choose(TermsMsg::PutInto { i, command, run })),
+                Out::Session(n) => self.switch_session(n),
+                Out::ThenFull(n) => drop(self.cli.choose(TermsMsg::Full(n))),
                 Out::Flash(text) => self.flash(text),
             }
         }
@@ -95,35 +96,8 @@ impl App {
             }
         }
     }
-
-    /// `alt-]` and `alt-[`: the next or the previous item for the chat pane, in a ring: the agent
-    /// sessions, the `F5` terminal, the `[>]` terminals that run (TERM-41, TERM-49).
-    pub(crate) fn step_in_chat(&mut self, forward: bool) {
-        let all: Vec<usize> = (0..SESSIONS + TERMINALS).filter(|n| *n <= SESSIONS || self.cli.running(*n)).collect();
-        let next = ring_step(&all, self.cli.pane.unwrap_or(self.state.session), forward);
-        match next.checked_sub(SESSIONS) {
-            Some(i) => self.open_terminal(i),
-            None => self.switch_session(next),
-        }
-    }
-
-    /// `alt-]` and `alt-[` on the full screen: the next or the previous agent session or terminal
-    /// that runs. One that runs shows on the full screen; an agent session without Claude Code
-    /// shows its chat, so the step leaves no agent session out (TERM-51).
-    pub(crate) fn step_full_screen(&mut self, forward: bool) {
-        let all: Vec<usize> = (0..SESSIONS + TERMINALS).filter(|n| *n < SESSIONS || self.cli.running(*n)).collect();
-        let Some(now) = self.cli.view else { return };
-        let next = ring_step(&all, now, forward);
-        if self.cli.pane == Some(now) {
-            self.cli.pane = None;
-        }
-        match next.checked_sub(SESSIONS) {
-            Some(i) => self.open_terminal(i),
-            None => self.switch_session(next),
-        }
-        self.cli.view = self.cli.running(next).then_some(next);
-    }
 }
+
 
 
 /// A result as text for the input: the terminal, the command, the exit code, the output
