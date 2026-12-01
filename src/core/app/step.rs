@@ -32,7 +32,7 @@ pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
     app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
     // The end of a draw changes no state that the steps after a message follow.
     if !drawn {
-        app.after(timer);
+        crate::app::wake::after(app, timer);
         // The model is correct for its screen before the draw (LAYOUT-3).
         app.unfit = before.is_some_and(|before| before == crate::ui::layout(app));
         if !app.unfit {

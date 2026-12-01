@@ -259,7 +259,7 @@ impl App {
         crate::app::events::agent_msg(self, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Tick(self.now.instant)));
         self.attention_tick();
         self.doc_msg(false);
-        self.settle_times();
+        crate::app::wake::settle_times(self);
     }
 
     /// Leave, build the newest zendo, and start again (see main.rs).

@@ -150,7 +150,7 @@ async fn the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer() {
     let _ = zendo::app::step::update(app.core(), Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     app.send_at(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), later(at, 10));
     assert_eq!(app.composer().input().text(), "");
-    assert!(app.core().next_wake().is_some_and(|wake| wake <= later(at, 2000).instant), "the core asks for a wake at the limit");
+    assert!(zendo::app::wake::next_wake(app.core()).is_some_and(|wake| wake <= later(at, 2000).instant), "the core asks for a wake at the limit");
     app.send_at(Msg::Tick, later(at, 2100));
     assert_eq!(app.composer().input().text(), "x");
     let _ = std::fs::remove_dir_all(root);
@@ -303,21 +303,21 @@ fn nothing_runs_while_nothing_changes() {
     zendo::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n\nfirst line\n", at)], gone: Vec::new() }, at);
     let rest = later(at, 1000);
     zendo::app::step::update(&mut core, Msg::Tick, rest);
-    assert_eq!((core.next_wake(), core.frame_wait()), (None, None), "at rest: no timer and no frame");
+    assert_eq!((zendo::app::wake::next_wake(&core), zendo::app::wake::frame_wait(&core)), (None, None), "at rest: no timer and no frame");
     assert!(matches!(&zendo::app::sub::subscriptions(&core)[..], [Sub::Disk(_)]), "the disk is the only source");
     // A message of the status bar goes after its time.
     core.flash("a message");
-    let end = core.next_wake().expect("the message has an end");
+    let end = zendo::app::wake::next_wake(&core).expect("the message has an end");
     let shows = end.duration_since(rest.instant);
     assert!(shows > Duration::from_secs(3) && shows < Duration::from_secs(5), "{shows:?}");
     zendo::app::step::update(&mut core, Msg::Tick, later(rest, shows.as_millis() as u64 + 1));
-    assert!(core.status.flash.is_none() && core.next_wake().is_none(), "the timer message ended it");
+    assert!(core.status.flash.is_none() && zendo::app::wake::next_wake(&core).is_none(), "the timer message ended it");
     // A change of the text in write mode is saved after a pause, with no key.
     let typed = later(rest, 10_000);
     zendo::app::step::update(&mut core, Msg::Key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE)), typed);
     zendo::app::step::update(&mut core, Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), typed);
     zendo::app::step::update(&mut core, Msg::Tick, later(typed, 300));
-    let save = core.next_wake().expect("the pause before the save has an end").duration_since(typed.instant);
+    let save = zendo::app::wake::next_wake(&core).expect("the pause before the save has an end").duration_since(typed.instant);
     assert!(save > Duration::from_millis(1400) && save < Duration::from_millis(1700), "{save:?}");
     let commands = zendo::app::step::update(&mut core, Msg::Tick, later(typed, save.as_millis() as u64 + 1));
     assert!(commands.iter().any(|c| matches!(c, Cmd::WriteNote { .. })), "the timer message saves: {commands:?}");
@@ -343,9 +343,9 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     // A minute with no event: no timer of the tree, and no scan.
     let rest = later(at, 1000);
     let commands = zendo::app::step::update(&mut core, Msg::Tick, rest);
-    assert!(scans(&commands).is_empty() && core.next_wake().is_none(), "{commands:?} {:?}", core.next_wake());
+    assert!(scans(&commands).is_empty() && zendo::app::wake::next_wake(&core).is_none(), "{commands:?} {:?}", zendo::app::wake::next_wake(&core));
     let commands = zendo::app::step::update(&mut core, Msg::Tick, later(at, 60_000));
-    assert!(scans(&commands).is_empty() && core.next_wake().is_none(), "no timed scan: {commands:?}");
+    assert!(scans(&commands).is_empty() && zendo::app::wake::next_wake(&core).is_none(), "no timed scan: {commands:?}");
     // The source found one more file.
     zendo::app::step::update(&mut core, Msg::TreeScanned(Box::new(found(&["docs/notes/a.md", "docs/notes/b.md"]))), later(at, 61_000));
     assert_eq!(core.docs.files.tree().files.len(), 2, "the answer of the source shows");

@@ -96,7 +96,7 @@ pub async fn run(
         if std::mem::take(&mut dirty) {
             let why = if std::mem::take(&mut animates) { Redraw::Frame } else { Redraw::Messages };
             draw(term, app, &executor, why)?;
-            frame_at = app.frame_wait().map(|wait| tokio::time::Instant::now() + wait);
+            frame_at = crate::app::wake::frame_wait(app).map(|wait| tokio::time::Instant::now() + wait);
         }
         if leaves(app, &mut executor, &mut results).await {
             return Ok(());
@@ -108,7 +108,7 @@ pub async fn run(
         executor.subscribe(&crate::app::sub::subscriptions(app));
         // The time of the next timed change of the model; two timer messages are never closer
         // than `TIMER_GAP`.
-        let wake = app.next_wake().map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));
+        let wake = crate::app::wake::next_wake(app).map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));
         tokio::select! {
             Some(msg) = results.recv() => dirty = on_results(app, &executor, msg, &mut results),
             Some(e) = keys.recv() => dirty = on_inputs(app, &executor, e, keys),

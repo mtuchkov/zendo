@@ -13,7 +13,7 @@ pub(crate) mod cmd;
 mod msg;
 pub mod step;
 pub mod sub;
-mod wake;
+pub mod wake;
 mod chat_keys;
 mod chat_pane;
 mod count;

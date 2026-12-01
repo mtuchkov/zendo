@@ -151,12 +151,12 @@ async fn the_end_of_the_view_hint_is_a_wake() {
     a.send_at(Msg::Tick, rest);
     assert!(a.docs.files.view_hint(rest.instant), "the hint shows 300 ms after `v`");
     let end = pressed.instant + Duration::from_millis(2500);
-    let wake = a.next_wake();
+    let wake = zendo::app::wake::next_wake(&a);
     assert!(wake.is_some_and(|at| at >= end && at <= end + Duration::from_millis(50)), "the next wake is the end of the hint: {:?}", wake.map(|at| at.saturating_duration_since(rest.instant)));
     let mut after = pressed;
     after.instant = wake.unwrap();
     a.send_at(Msg::Tick, after);
-    assert!(!a.docs.files.view_hint(after.instant) && a.next_wake().is_none_or(|at| at > after.instant), "no wake of the hint is left");
+    assert!(!a.docs.files.view_hint(after.instant) && zendo::app::wake::next_wake(&a).is_none_or(|at| at > after.instant), "no wake of the hint is left");
     let _ = std::fs::remove_dir_all(&root);
 }
 
