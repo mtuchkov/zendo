@@ -30,7 +30,7 @@ pub enum Cmd {
     Log(Vec<String>),
     /// What the model asks of the journal of the message board in `dir`, for the repository
     /// `repo`; `at` is the place that the model read to: the journal file and the offset in it.
-    Board { dir: PathBuf, repo: String, at: (u64, u64), asks: Vec<board::BoardAsk> },
+    Board { dir: PathBuf, repo: String, at: (u64, u64), asks: Vec<crate::core::board_link::BoardAsk> },
     /// Look at the fonts in `dirs` and at the recipe of `terminal` in the file `recipes`
     /// (FONT-34).
     LookAtFonts { dirs: Vec<PathBuf>, recipes: PathBuf, terminal: String },

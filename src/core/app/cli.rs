@@ -125,7 +125,7 @@ impl App {
                 },
                 Message::Answer(a) => {
                     t.push(Item::Agent(a), now);
-                    self.board_turn_ended(n);
+                    self.board_msg(crate::core::board_link::Msg::TurnEnded(n));
                 }
                 Message::Text(a) => t.push(Item::Agent(a), now),
                 // The tool calls between two texts are one item, as the tools of the agent (CLIMSG-9).
@@ -159,7 +159,7 @@ impl App {
         // Without bracketed paste a new line would send the question: alt-enter is a new line.
         let sent = crate::session::plain(&text);
         self.cli.paste(n, &text, true, true);
-        self.board_user_asked();
+        self.board_msg(crate::core::board_link::Msg::UserAsked);
         let (key, now) = (self.key(), self.now.instant);
         let t = self.thread(&key);
         t.sent_to_cli.push(sent);
@@ -192,7 +192,7 @@ impl App {
         self.track_recent();
         self.save_drafts();
         self.end_actions();
-        self.board_quit();
+        self.board_msg(crate::core::board_link::Msg::Quit);
         true
     }
 

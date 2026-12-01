@@ -294,7 +294,7 @@ async fn a_post_survives_a_restart() {
         tool(&server(&a, 2), "post", json!({ "resource": "docker:foo", "text": "kind" }));
         tool(&server(&a, 2), "post", json!({ "resource": "port:7001", "text": "server", "pid": child.id() }));
         drive(&mut [&mut a], 5, |x| x[0].board.state.live_posts().count() == 2).await;
-        a.board_quit();
+        a.board_msg(zendo::core::board_link::Msg::Quit);
     }
     let mut b = app_on(&root, &dir);
     let t0 = Instant::now();

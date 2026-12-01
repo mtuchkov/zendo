@@ -98,7 +98,7 @@ impl App {
             self.save();
         }
         self.ensure_agent();
-        self.board_user_asked();
+        self.board_msg(crate::core::board_link::Msg::UserAsked);
         let key = self.key();
         // A slash command goes to the agent as the user typed it.
         let command = question.starts_with('/');

@@ -903,3 +903,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   picker has `Close` (keeps the theme that shows, saves nothing), sent by the chat and a terminal
   (not behind a float), the `?` query and `open_file`; `app::info::reads` is the read mode with no
   picker; the music has `Call`/`Focus`/`Ring`, the attention `Blink`. Next: S10.
+- 2026-12-01 S10 board (part 1) done: `src/core/board_link.rs` (`BoardLink`, `BoardAsk`,
+  `BoardNews`, `BoardWatch` moved from app/board.rs; `Msg { Stirred, News, Tick, TurnEnded,
+  UserAsked, Quit, Context }`, `Out { Won, Decide, Command, Context }`), test
+  `the_board_runs_alone`. The board keeps the threads, the leases, the posts that each session
+  saw and the tombstones; `App::board_msg` delivers what it won and, on `Decide`, the parent
+  decides the deliveries with the sessions (board_deliver.rs). Left for the agent group: the
+  deliveries still write `board.turns`, `held_shown`, `shown`, `asked`, `choices` directly
+  (COMP-11). `app_methods` 485.

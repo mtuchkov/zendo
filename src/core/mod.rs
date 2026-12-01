@@ -5,6 +5,7 @@ pub mod app;
 pub mod attention;
 pub mod help;
 pub mod background;
+pub mod board_link;
 pub mod music;
 pub mod picker;
 pub mod status;

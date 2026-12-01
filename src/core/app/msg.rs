@@ -48,7 +48,7 @@ pub enum Msg {
     /// posts whose process runs.
     BoardStirred { alive: Vec<String> },
     /// The answer of the journal of the message board.
-    Board(Box<board::BoardNews>),
+    Board(Box<crate::core::board_link::BoardNews>),
     /// The recommended fonts that are not on the machine, whether the font recipe of the
     /// terminal works, and the font that it set last.
     FontsSeen { missing: Vec<String>, works: bool, current: Option<String> },
