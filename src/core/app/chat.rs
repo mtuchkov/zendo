@@ -155,7 +155,7 @@ impl App {
         let free = |n: &usize| !self.composer().chips().iter().any(|c| c.label == format!("{}Image #{n}{}", chips::OPEN, chips::CLOSE));
         let n = (1..).find(free).expect("a free number");
         attach_as(self, format!("Image #{n}"), Attachment::Image(path.clone()));
-        self.name_image(path);
+        crate::agent::work::name_image(self, path);
     }
 
     /// Text pasted into the chat: the runtime tells whether it is dropped files, and the input

@@ -1036,3 +1036,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `a_file_waits_once_and_takes_the_answer`. `Work` hosts the model (`Work::meta_msg`), as for the
   reviews; `App::meta_msg` asks the agent and writes the text. `meta_needs`, `ask_for_meta`,
   `meta_tick` and `meta_done` go from App. `app_methods` 339.
+- 2026-12-02 S10 image names done: `src/core/images.rs` (`ImageNames` with the throwaway sessions
+  that name images, moved from the link, which hosts the model: `AgentLink::images_msg`;
+  `IMAGE_PREFIX`, `IMAGE_PROMPT`, `image_name`; `Msg { Pasted, Text, Ended, Answer }`, `Out {
+  AskApi, Ask, Forget, Named }`), test `the_name_of_an_image_comes_in_parts` (moved from the link).
+  `App::images_msg` sends the questions and labels the chip; `name_image` and `on_image_event` are
+  free functions. `app_methods` 337.

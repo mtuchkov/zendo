@@ -39,20 +39,6 @@ fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
     assert!(!l.running());
 }
 
-// ADR 0008, CLAUDE-37: the answer for the name of an image comes in parts, and goes with the turn.
-#[test]
-fn the_name_of_an_image_comes_in_parts() {
-    let mut l = AgentLink::default();
-    assert!(l.no_image_waits());
-    l.name_image("k".into(), "/tmp/a.png".into());
-    l.image_text("k", "sun");
-    l.image_text("k", "set");
-    l.image_text("other", "lost");
-    assert!(!l.no_image_waits());
-    assert_eq!(l.take_image("k"), Some(("/tmp/a.png".into(), "sunset".to_string())));
-    assert!(l.take_image("k").is_none() && l.no_image_waits());
-}
-
 // NAMES-15, NAMES-21: the light model counts after the runtime checked its login; a question
 // to it is open until its answer comes.
 #[test]

@@ -14,8 +14,8 @@ impl App {
         if event_key(&e).is_some_and(|k| self.threads.get(&k).is_some_and(|t| t.dropped)) {
             return on_dropped(self, e);
         }
-        if event_key(&e).as_deref().is_some_and(|k| k.starts_with(crate::agent::work::IMAGE_PREFIX)) {
-            return self.on_image_event(e);
+        if event_key(&e).as_deref().is_some_and(|k| k.starts_with(crate::core::images::IMAGE_PREFIX)) {
+            return crate::agent::work::on_image_event(self, e);
         }
         match e {
             Event::Ready { agent, can_image, .. } => {

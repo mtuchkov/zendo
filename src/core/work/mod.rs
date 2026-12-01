@@ -7,7 +7,7 @@ mod recap;
 mod review;
 mod title;
 
-pub use image_names::{IMAGE_PREFIX, image_name};
+pub(crate) use image_names::{name_image, on_image_event};
 pub(crate) use meta::ask_for_meta;
 pub(crate) use names::name_at;
 pub use review::*;

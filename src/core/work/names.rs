@@ -52,7 +52,7 @@ impl App {
         });
         match question {
             Question::Name { n, id } => named(self, n, id, &text),
-            Question::Image(path) => self.label_image(&path, &text),
+            Question::Image(path) => self.images_msg(crate::core::images::Msg::Answer { path, answer: text }),
             Question::Title { opened, old } => title::titled(self, crate::core::titles::TitleJob { opened, old }, &text, None),
             Question::Keys(_) => {}
         }

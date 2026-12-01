@@ -4,7 +4,7 @@
 //! (ADR 0028). The link does not see the app.
 use crate::agent::Cmd;
 use crate::agent::api::{Api, Question};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -24,8 +24,8 @@ pub struct AgentLink {
     images: bool,
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     name_model: Option<String>,
-    /// The pasted images that the name model names: by session key, the file and the answer so far.
-    image_names: HashMap<String, (PathBuf, String)>,
+    /// The pasted images that the name model names (CLAUDE-37).
+    image_names: crate::core::images::ImageNames,
     /// The light model that names sessions and images, or the check of the `claude` login (NAMES-15,
     /// NAMES-21).
     api: ApiState,
@@ -186,26 +186,14 @@ impl AgentLink {
         !std::mem::replace(&mut self.api_failed, true)
     }
 
-    /// The name model names the image at `path` in the throwaway session `key`.
-    pub fn name_image(&mut self, key: String, path: PathBuf) {
-        self.image_names.insert(key, (path, String::new()));
+    /// A message of the names of pasted images (COMP-5).
+    pub fn images_msg(&mut self, msg: crate::core::images::Msg) -> Vec<crate::core::images::Out> {
+        self.image_names.update(msg)
     }
 
-    /// A part of the answer for the image of session `key`.
-    pub fn image_text(&mut self, key: &str, text: &str) {
-        if let Some((_, buf)) = self.image_names.get_mut(key) {
-            buf.push_str(text);
-        }
-    }
-
-    /// The naming turn of `key` ended: the image and the answer.
-    pub fn take_image(&mut self, key: &str) -> Option<(PathBuf, String)> {
-        self.image_names.remove(key)
-    }
-
-    /// No image waits for a name.
-    pub fn no_image_waits(&self) -> bool {
-        self.image_names.is_empty()
+    /// The names of pasted images that throwaway sessions write.
+    pub fn image_names(&self) -> &crate::core::images::ImageNames {
+        &self.image_names
     }
 }
 

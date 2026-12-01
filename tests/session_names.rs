@@ -336,7 +336,7 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     let asked = cli.asked();
     let source = &asked[0].message["message"]["content"][0]["source"];
     assert_eq!((source["media_type"].as_str(), source["data"].as_str()), (Some("image/png"), Some("iVBORw==")));
-    assert!(a.link.no_image_waits(), "no throwaway session");
+    assert!(a.link.image_names().idle(), "no throwaway session");
     done(&root, &mut a);
 }
 

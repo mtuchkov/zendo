@@ -51,7 +51,7 @@ fn background_changes_go_to_the_input_of_their_session() {
     a.thread(&session_key(0)).queue.push(Outgoing { question: "queued".into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false });
     a.state.session = 1;
     a.queue_to_input(&session_key(0));
-    a.label_image(&img, "red car");
+    a.images_msg(crate::core::images::Msg::Answer { path: img.clone(), answer: "red car".into() });
     assert_eq!(a.composer().input().text(), "", "the active session does not change");
     let first = a.chat.composer(0).input().text();
     assert!(first.contains("queued") && first.contains("⟦Image: red car⟧"), "{first}");
