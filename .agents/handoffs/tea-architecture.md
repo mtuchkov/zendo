@@ -42,7 +42,7 @@ ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the sta
 | ---- | ----- |
 | Checkout | the main checkout of the repository, on the branch `tea-architecture` (decision of the user, 2026-11-30) |
 | Branch | `tea-architecture`, on top of `main` at `3fc64d7`, 0 behind |
-| Version | `0.132.50` in `Cargo.toml` |
+| Version | `0.132.51` in `Cargo.toml` |
 | Working tree | clean |
 | Remote | `origin` = `github.com/mtuchkov/zendo` (public). The branch tracks `origin/tea-architecture`. No pull request. |
 | Before the rebase | the local tag `tea-architecture-before-rebase` (`e385989`), on the machine of the rebase only |
@@ -275,8 +275,6 @@ Things that I am least sure of, to name in the request:
 - **Layers (LAYOUT-5, LAYOUT-6, MOUSE-5).** `ScreenLayout` has the float but no stack of
   overlays. The help, the find panel, the questions, the tips and the key float calculate their
   areas in the draw. Stage 5 makes the overlays one stack; give the layout its layers then.
-- **Tests that the plan names and that are not written:**
-  `a_resize_under_an_overlay_keeps_each_cursor_visible`, `an_animation_changes_only_the_style`.
 - **Remarks of the stage 2 critic that are left:** the first frame says "No notes yet" before
   the notes come (a "loading" state is honest); a late `Beat` can follow `Unbeat` at the exit of
   the board.
@@ -302,7 +300,7 @@ The plan has the tasks. Notes from the work so far:
 
 ### 7.4 Acceptance tests of the specifications
 
-The specifications of `docs/zendo/internals` name 64 acceptance tests. 15 exist. The 49 that do
+The specifications of `docs/zendo/internals` name 64 acceptance tests. 16 exist. The 48 that do
 not exist, by specification:
 
 - `active-panel-and-overlays.md`: `the_mode_belongs_to_its_panel`,
@@ -337,7 +335,7 @@ not exist, by specification:
 - `model.md`: `a_copy_of_the_model_gives_the_same_screen`, `only_update_changes_the_model`
 - `tickets-and-cancellations.md`: `a_field_takes_only_the_latest_answer`,
   `an_answer_after_a_cancellation_is_discarded`
-- `view.md`: `the_view_calls_no_renderer`, `an_animation_changes_only_the_style`
+- `view.md`: `the_view_calls_no_renderer`
 
 Some have a test with a different name that covers them: `core_messages.rs` has
 `the_time_of_the_core_is_the_time_of_its_messages`, `the_same_messages_give_the_same_screen`,

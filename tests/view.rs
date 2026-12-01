@@ -76,3 +76,31 @@ async fn the_same_model_gives_the_same_screen() {
     assert_eq!(new.backend().buffer(), used.backend().buffer(), "the styles are the same too");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// One frame of `app` at the time `at`: its cells, and the elements that it names for the mouse.
+fn frame_at(app: &mut zendo::app::App, at: std::time::Instant) -> (ratatui::buffer::Buffer, Vec<(ratatui::layout::Rect, zendo::app::Target)>) {
+    let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
+    let mut hits = Vec::new();
+    terminal.draw(|f| hits = app.draw(f, zendo::runtime::clock::at(at))).unwrap();
+    (terminal.backend().buffer().clone(), hits)
+}
+
+// VIEW-5, VIEW-8: the button of a session that started to blink at T0 changes only its style
+// with the time. The frames at T0, at T0 + 100 ms and at T0 + 500 ms have the same symbols in
+// the same cells and the same elements for the mouse; only the style differs.
+#[tokio::test]
+async fn an_animation_changes_only_the_style() {
+    use std::time::{Duration, Instant};
+    let (root, mut a) = long_document("view-blink");
+    let start = Instant::now();
+    a.attention.blink_since(1, start);
+    let frames: Vec<_> = [0, 100, 500].map(|ms| frame_at(a.core(), start + Duration::from_millis(ms))).into();
+    let symbols = |buffer: &ratatui::buffer::Buffer| buffer.content().iter().map(|cell| cell.symbol().to_string()).collect::<Vec<_>>();
+    assert!(symbols(&frames[0].0).concat().contains("F7"), "the button of the blinking session shows");
+    for (buffer, hits) in &frames[1..] {
+        assert_eq!(symbols(buffer), symbols(&frames[0].0), "each symbol stays in its cell");
+        assert_eq!(hits, &frames[0].1, "the elements for the mouse are the same");
+    }
+    assert!(frames[0].0 != frames[1].0 && frames[1].0 != frames[2].0 && frames[0].0 != frames[2].0, "the style follows the time");
+    let _ = std::fs::remove_dir_all(&root);
+}

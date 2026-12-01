@@ -139,3 +139,53 @@ async fn the_core_handles_a_click_without_a_frame() {
     assert_eq!(a.focus, Focus::Note);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// LAYOUT-3, LAYOUT-6: a resize while an overlay is open, with no draw. Under the help, the
+// reader keeps the row of its cursor inside the height that `layout` gives; in the float with a
+// new note, the editor does. After the float closes, the reader behind it is as correct.
+#[tokio::test]
+async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
+    use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
+    use zendo::ui::write_plan;
+    let body: String = (0..120).map(|n| format!("line {n}\n\n")).collect();
+    let root = repo("layout-overlay-resize", &[(A, &format!("# A\n\n{body}"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 100, height: 40 });
+    a.focus = Focus::Note;
+    (0..70).for_each(|_| key(&mut a, KeyCode::Down));
+    let reader_shows = |a: &zendo::app::App, when: &str| {
+        let area = layout(a).note_area().expect("the note pane shows");
+        let (row, scroll, h) = (a.reader.row(), a.reader.scroll(), usize::from(read_plan(a, area).col.height));
+        assert!(row >= scroll && row < scroll + h, "{when}: row {row}, scroll {scroll}, height {h}");
+    };
+    reader_shows(a.core(), "before the help");
+    let at = a.reader.row();
+    // The help over the panes.
+    key(&mut a, KeyCode::F(1));
+    assert_eq!(a.mode, Mode::Help);
+    a.send(Msg::Resize { width: 100, height: 12 });
+    assert_eq!(a.reader.row(), at, "the resize moves no cursor");
+    reader_shows(a.core(), "under the help, after the resize");
+    key(&mut a, KeyCode::Esc);
+    // The float with a new note: an editor of its own over the reader.
+    a.send(Msg::Resize { width: 100, height: 40 });
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
+    assert!(a.writer.float().is_some(), "the float is open");
+    for n in 0..40 {
+        typ(&mut a, &format!("row {n}"));
+        key(&mut a, KeyCode::Enter);
+    }
+    let editor_shows = |a: &zendo::app::App, when: &str| {
+        let area = layout(a).editor_area().expect("the float has its text area");
+        let plan = write_plan(a, area);
+        let (row, scroll, h) = (plan.vrow, a.reader.scroll(), usize::from(plan.col.height));
+        assert!(row >= scroll && row < scroll + h, "{when}: row {row}, scroll {scroll}, height {h}");
+    };
+    editor_shows(a.core(), "in the float");
+    a.send(Msg::Resize { width: 100, height: 14 });
+    editor_shows(a.core(), "in the float, after the resize");
+    key(&mut a, KeyCode::Esc);
+    assert!(a.writer.float().is_none() && a.reader.row() == at, "the reader behind the float kept its cursor");
+    reader_shows(a.core(), "behind the float, after the resize");
+    let _ = std::fs::remove_dir_all(&root);
+}

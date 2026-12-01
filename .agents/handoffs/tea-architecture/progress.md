@@ -660,3 +660,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `the_look_sees_a_repository_as_git_does`); `notes::git_moved` finds the git folder with
   `repo::root` and `repo::git_dir`; the worktrees of `tests/new_note.rs` and `tests/start.rs`
   and the repository of `tests/program_terminal.rs` are ones that git takes.
+- 2026-11-30 Stage 4 tests: `tests/view.rs::an_animation_changes_only_the_style` (VIEW-5, VIEW-8:
+  a blinking session button at T0, +100 ms, +500 ms: the same symbols and hits, other styles) and
+  `tests/layout.rs::a_resize_under_an_overlay_keeps_each_cursor_visible` (LAYOUT-3, LAYOUT-6:
+  under the help and in the float). Both passed with no change of the code.

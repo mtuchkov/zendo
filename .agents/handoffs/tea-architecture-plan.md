@@ -169,8 +169,10 @@ One task for each class of IO in `map-io.md`. In each: the handler pushes a `Cmd
   each button and row gives its message. `Frame` and count (d) are gone; count (c) is 0.
 - [ ] 4.4 The cache of the view for markdown, the highlight and the diff, filled by commands
   (VIEW-4 to VIEW-7, ASYNC-4).
-- [ ] 4.5 Tests: `the_view_changes_no_state` (VIEW-1), `a_click_gives_the_message_of_the_
-  element_on_top` (MOUSE-1), `a_resize_under_an_overlay_keeps_each_cursor_visible`.
+- [x] 4.5 Tests: `the_view_changes_no_state` (VIEW-1), `a_click_gives_the_message_of_the_
+  element_on_top` (MOUSE-1), `a_resize_under_an_overlay_keeps_each_cursor_visible`. The first two
+  have the names of the specifications: `the_view_does_not_change_the_model` (`tests/view.rs`)
+  and the MOUSE-1 test of `src/runtime/pointer_tests.rs`.
 
 ## Stage 5: components, panels, overlays, the keymap (COMP, ACTIVE, OVERLAY, KEYMAP)
 
