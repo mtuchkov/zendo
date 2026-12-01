@@ -23,11 +23,13 @@ pub fn copy(cfg: &UserConfig) -> UserConfig {
 }
 
 /// `a` and `b` are the same value. A `nan` is equal to a `nan`, also in a list and in a table, so
-/// a setting with one is no change (CMD-19).
+/// a setting with one is no change (CMD-19). zendo reads a date as its text, so a date and its
+/// text are the same value.
 pub(super) fn same(a: &toml::Value, b: &toml::Value) -> bool {
-    use toml::Value::{Array, Float, Table};
+    use toml::Value::{Array, Datetime, Float, String, Table};
     match (a, b) {
         (Float(x), Float(y)) => x == y || (x.is_nan() && y.is_nan()),
+        (Datetime(d), String(s)) | (String(s), Datetime(d)) => d.to_string() == *s,
         (Array(x), Array(y)) => same_list(x, y),
         (Table(x), Table(y)) => same_table(x, y),
         _ => a == b,

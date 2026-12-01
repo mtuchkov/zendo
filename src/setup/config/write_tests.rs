@@ -183,3 +183,14 @@ fn a_nan_is_equal_to_a_nan() {
     changes(&table("a = nan\n[b]\nc = [nan]\n"), &table("a = nan\n[b]\nc = [nan]\n"), &[], &mut out);
     assert!(out.is_empty(), "no change");
 }
+
+// CMD-19: zendo reads a date as its text: a date and its text are the same value, another text is
+// not.
+#[test]
+fn a_date_is_equal_to_its_text() {
+    let v = |text: &str| text.parse::<toml::Table>().unwrap().remove("v").unwrap();
+    assert!(same(&v("v = 1979-05-27T07:32:00Z"), &v("v = \"1979-05-27T07:32:00Z\"")));
+    assert!(same(&v("v = [07:32:00]"), &v("v = [\"07:32:00\"]")));
+    assert!(!same(&v("v = 1979-05-27"), &v("v = \"1979-05-28\"")));
+    assert!(!same(&v("v = 1979-05-27"), &v("v = 1979-05-28")));
+}

@@ -534,3 +534,26 @@ fn a_nan_in_the_config_does_not_stop_a_record() {
         assert!(again.is_ok() && asked.is_empty(), "{file}: zendo reads the record");
     }
 }
+
+// TRUST-5: zendo reads a date of TOML as a text, a TOML reader as a date; both are the same list,
+// so a file with a date in `trusted_dirs` gets the record, and the next start asks nothing.
+#[test]
+fn a_date_in_the_list_does_not_stop_a_record() {
+    let t = fresh("date");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let files = [
+        "trusted_dirs = [{ dir = \"/x\", user = \"bob\", t = 1979-05-27T07:32:00Z }]\n",
+        "trusted_dirs = [1979-05-27]\n",
+        "[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\"\nsince = 2026-01-01T10:00:00+01:00\n",
+        "trusted_dirs = [{ dir = \"/x\", user = \"bob\", t = 07:32:00, n = nan }]\n",
+    ];
+    for file in files {
+        std::fs::write(&path, file).unwrap();
+        let (env, said) = run(&path, &main, false, Some("y\n"));
+        assert!(env.is_ok() && !said.contains("this run"), "{file}: {said}");
+        assert_eq!(dirs(&path).last(), Some(&main.display().to_string()), "{file}");
+        let (again, asked) = run(&path, &main, false, None);
+        assert!(again.is_ok() && asked.is_empty(), "{file}: zendo reads the record");
+    }
+}
