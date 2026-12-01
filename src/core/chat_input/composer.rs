@@ -37,7 +37,7 @@ pub struct Composer {
     recall: Option<(usize, Editor, Vec<Chip>)>,
     /// The chip window, the last click on a chip, and the open document that the user unselected
     /// with the stamp of its text (CLAUDE-48, CLAUDE-55).
-    pub(crate) view: Option<ChipView>,
+    pub(in crate::core::chat_input) view: Option<ChipView>,
     /// The file of a chip that the runtime opens: the answer for the last one counts.
     opening: crate::core::shared::Latest<()>,
     last_click: Option<(String, std::time::Instant)>,

@@ -70,6 +70,9 @@ pub enum Msg {
     /// stop each session.
     QuitDecided,
     QuitAsked(Instant),
+    /// The quit asks whether the terminals are known as they are now: with no session, or once
+    /// the runtime told them; else the runtime is asked to tell them.
+    CheckQuit,
     StopAll,
 }
 
@@ -84,6 +87,8 @@ pub enum Out {
     Message(usize, Message),
     /// A command for the service of the terminals.
     Cmd(TermCmd),
+    /// The answer to `CheckQuit`: the quit can decide with the terminals as they are.
+    QuitReady(bool),
 }
 
 /// The terminals after the message: what they tell, and the commands for their service.
@@ -115,6 +120,7 @@ fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Out> {
         Msg::Finished => return t.finished().into_iter().map(Out::Finished).collect(),
         Msg::QuitDecided => t.quit_decided(),
         Msg::QuitAsked(at) => t.quit_asked = Some(at),
+        Msg::CheckQuit => return vec![Out::QuitReady(t.fresh_for_quit(asks))],
         Msg::StopAll => t.stop_all(asks),
     }
     Vec::new()

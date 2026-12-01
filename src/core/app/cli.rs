@@ -144,9 +144,8 @@ pub fn writes_done(app: &App) -> bool {
 pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     // The quit stays asked for until the service told the terminals as they are now. The
     // background processes get their signal after it, one time.
-    let mut asks = Vec::new();
-    let fresh = app.quit && app.agent.cli.fresh_for_quit(&mut asks);
-    cmds.terms.extend(asks.into_iter().map(Cmd::Term));
+    let ready = |o: &crate::core::agent::Out| matches!(o, crate::core::agent::Out::TermIo(crate::core::terms_io::Out::QuitReady(true)));
+    let fresh = app.quit && crate::app::events::agent_update(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::CheckQuit)).iter().any(ready);
     if !fresh {
         return false;
     }
@@ -197,6 +196,8 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: crate::core::term
         }
         Out::Finished(n) => crate::app::attention::turn_ended(app, cmds, n),
         Out::Cmd(cmd) => cmds.terms.push(Cmd::Term(cmd)),
+        // The quit reads it where it asks (`settle_quit`).
+        Out::QuitReady(_) => {}
     }
 }
 

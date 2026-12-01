@@ -51,7 +51,7 @@ impl Terminals {
     /// quarter of a second old, and a command that started a moment ago counts: with a terminal
     /// that runs, the quit asks the service once and goes on with its answer. True when the
     /// facts are of now.
-    pub(crate) fn fresh_for_quit(&mut self, asks: &mut Vec<TermCmd>) -> bool {
+    pub(in crate::core::terms_io) fn fresh_for_quit(&mut self, asks: &mut Vec<TermCmd>) -> bool {
         if self.slots.iter().all(Option::is_none) {
             return true;
         }
@@ -65,12 +65,5 @@ impl Terminals {
     /// The quit decided: the next one asks for the facts again.
     pub(in crate::core::terms_io) fn quit_decided(&mut self) {
         self.told = None;
-    }
-
-    /// What the runtime told in one tick: messages of Claude Code, and slots that ended.
-    #[cfg(test)]
-    pub(crate) fn tick_told(&mut self, messages: Vec<(usize, crate::session::Message)>, ended: Vec<usize>) {
-        self.messages.extend(messages);
-        self.ended.extend(ended);
     }
 }

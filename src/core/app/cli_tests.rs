@@ -13,13 +13,20 @@ fn kept(id: &str) -> App {
     app
 }
 
+/// What the runtime told in one tick: messages of Claude Code, and the slots that ended.
+fn told(app: &mut App, messages: Vec<(usize, Message)>, ended: Vec<usize>) {
+    let news = crate::session::News { facts: Vec::new(), ended, finished: Vec::new(), messages };
+    let msg = crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::News(Box::new(news)));
+    crate::app::events::agent_msg(app, &mut crate::app::Commands::default(), msg);
+}
+
 // NAMES-1, NAMES-4: a `/clear` and the text of the new conversation in one tick: the text counts
 // for the name of the new conversation.
 #[test]
 fn a_clear_and_its_text_in_one_tick_name_the_new_conversation() {
     let mut app = kept("s1");
     let mut cmds = crate::app::Commands::default();
-    app.agent.cli.tick_told(vec![(0, Message::Session { id: "s2".into(), clear: true }), (0, Message::Text("the parser".into()))], vec![]);
+    told(&mut app, vec![(0, Message::Session { id: "s2".into(), clear: true }), (0, Message::Text("the parser".into()))], vec![]);
     super::cli_tick(&mut app, &mut cmds);
     let t = app.agent.threads.get(&session_key(0)).expect("the thread");
     assert_eq!((t.name_from, t.items.len()), (1, 2), "the text comes after the start of the conversation");
@@ -32,7 +39,7 @@ fn a_start_and_an_end_in_one_tick_open_the_session_again() {
     let mut app = kept("s1");
     let mut cmds = crate::app::Commands::default();
     crate::app::events::agent_msg(&mut app, &mut cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
-    app.agent.cli.tick_told(vec![(0, Message::Session { id: "s3".into(), clear: false })], vec![0]);
+    told(&mut app, vec![(0, Message::Session { id: "s3".into(), clear: false })], vec![0]);
     super::cli_tick(&mut app, &mut cmds);
     let t = app.agent.threads.get(&session_key(0)).expect("a new thread");
     assert!(t.opened && t.session.is_none(), "opened: {}, session: {:?}", t.opened, t.session);
@@ -46,7 +53,7 @@ fn an_ended_session_goes_at_the_agent() {
     let start = crate::app::LinkMsg::Start { command: "agent".into(), env: Default::default(), root: "/r".into(), log: "/r/log".into(), now: app.now.instant };
     crate::app::events::agent_msg(&mut app, &mut cmds, crate::core::agent::Msg::Link(start));
     cmds.link.clear();
-    app.agent.cli.tick_told(vec![], vec![0]);
+    told(&mut app, vec![], vec![0]);
     super::cli_tick(&mut app, &mut cmds);
     let forgot = cmds.link.into_iter().any(|c| matches!(c, Cmd::Agent(agent::Cmd::Forget { key }) if key == session_key(0)));
     assert!(forgot, "the agent forgets the session");
