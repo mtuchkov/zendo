@@ -18,9 +18,6 @@ struct Scan {
     depth: usize,
     /// The string over several lines that is open.
     long: Option<Long>,
-    /// The last char of code on the lines before, without blanks and comments: `,` or `[` lets a
-    /// list go on in the next line.
-    last: Option<char>,
 }
 
 /// The number of `q` at the start of `s`.
@@ -40,16 +37,15 @@ impl Scan {
         // A header line is no list: its brackets are the brackets of its name.
         if header {
             self.depth = 0;
-            self.last = None;
         }
         header
     }
 
-    /// `[` first on a line of code: a header outside a list. In a list, a line that is a whole
-    /// header is one when the list cannot go on there: the line before ends without `,` or `[`,
-    /// as after a typo that left the list open.
+    /// `[` first on a line of code: a header outside a list. In a list, a whole header ends the
+    /// list that a typo left open, when it holds a name, as `[notes]`: a value in brackets, as
+    /// `[2]` or `[ "x" ]`, is an element of the list.
     fn is_header(&self, t: &str) -> bool {
-        self.depth == 0 || (whole_header(t) && !matches!(self.last, Some(',' | '[')))
+        self.depth == 0 || (whole_header(t) && !value_in_brackets(t))
     }
 
     /// Go over the char at `i` of `s`, and what it starts; the index after it.
@@ -68,7 +64,6 @@ impl Scan {
         let n = run(&s[i..], q);
         if n >= 3 {
             self.long = None;
-            self.last = Some(q);
         }
         i + n.max(1)
     }
@@ -83,9 +78,6 @@ impl Scan {
             ']' => self.depth = self.depth.saturating_sub(1),
             _ => {}
         }
-        if !c.is_whitespace() {
-            self.last = Some(c);
-        }
         i + 1
     }
 
@@ -97,30 +89,60 @@ impl Scan {
             self.long = Some(if q == '"' { Long::Basic } else { Long::Literal });
             return i + 3;
         }
-        self.last = Some(q);
         if n == 2 {
             return i + 2;
         }
-        let mut j = i + 1;
-        while j < s.len() && s[j] != q {
-            j += if q == '"' && s[j] == '\\' { 2 } else { 1 };
-        }
         // A string without its end quote ends with its line: a typo costs only its line.
-        j + 1
+        let mut escaped = false;
+        let ends = |c: &char| {
+            let end = *c == q && !escaped;
+            escaped = q == '"' && *c == '\\' && !escaped;
+            end
+        };
+        s[i + 1..].iter().position(ends).map_or(s.len(), |at| i + at + 2)
     }
 }
 
-/// A whole header on its own line, as `[notes]`: no `=` and no `,` before its end.
+/// A whole header on its own line, as `[notes]` or `[notes] # c`: no `=` and no `,` in it.
 fn whole_header(t: &str) -> bool {
-    let t = t.split(" #").next().unwrap_or(t).trim_end();
-    t.starts_with('[') && t.ends_with(']') && !t.contains(['=', ','])
+    let Some(end) = t.rfind(']') else { return false };
+    let after = t[end + 1..].trim_start();
+    t.starts_with('[') && (after.is_empty() || after.starts_with('#')) && !t[..end].contains(['=', ','])
+}
+
+/// The whole header `t` holds a value of TOML in place of a name: a number, a text, `true`,
+/// `false`, `inf`, `nan`, a list or a table in braces.
+fn value_in_brackets(t: &str) -> bool {
+    let inside = t.rfind(']').map_or("", |end| &t[1..end]).trim();
+    let word = matches!(inside.trim_start_matches(['+', '-']), "true" | "false" | "inf" | "nan");
+    let list = inside.starts_with('[') && inside.ends_with(']') && value_in_brackets(inside);
+    inside.is_empty() || word || list || inside.starts_with(|c: char| c.is_ascii_digit() || "\"'{+-".contains(c))
 }
 
 /// Which lines are table headers: a `[` first on its line, outside a list over several lines and a
-/// string over several lines. A whole header ends a list that a typo left open.
+/// string over several lines. A whole header ends a list that a typo left open. A string over
+/// several lines that the file does not close is a typo of its line: the scan goes on after it.
 pub(super) fn headers(lines: &[&str]) -> Vec<bool> {
+    let mut out = Vec::with_capacity(lines.len());
     let mut scan = Scan::default();
-    lines.iter().map(|l| scan.line(l)).collect()
+    // The line where the open string over several lines started, and the lists open before it.
+    let mut opened = None;
+    while out.len() < lines.len() {
+        let line = lines[out.len()];
+        let line = if out.is_empty() { line.trim_start_matches('\u{feff}') } else { line };
+        let was_open = scan.long.is_some();
+        out.push(scan.line(line));
+        if !was_open && scan.long.is_some() {
+            opened = Some((out.len() - 1, scan.depth));
+        }
+        let open_at_end = out.len() == lines.len() && scan.long.is_some();
+        if let Some((at, depth)) = opened.filter(|_| open_at_end) {
+            out.truncate(at + 1);
+            scan = Scan { depth, long: None };
+            opened = None;
+        }
+    }
+    out
 }
 
 #[cfg(test)]

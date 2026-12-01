@@ -39,7 +39,7 @@ pub(super) use super::scan::headers;
 
 /// The name of a header line: `keys.read` for `[keys.read]`, `name_models` for `[name_models`.
 fn header_name(line: &str) -> String {
-    let name = line.trim().trim_start_matches('[');
+    let name = line.trim().trim_start_matches('\u{feff}').trim_start_matches('[');
     let name = name.split(']').next().unwrap_or(name);
     name.split('.').map(|s| s.trim().trim_matches(['"', '\''])).collect::<Vec<_>>().join(".")
 }
