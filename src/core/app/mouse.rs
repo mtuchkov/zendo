@@ -109,13 +109,14 @@ impl App {
             return;
         }
         if let Some(label) = p.find(|t| if let Target::Chip(label) = t { Some(label.clone()) } else { None }) {
-            return self.click_chip(label);
+            self.focus = Focus::Claude;
+            return self.chip_msg(self.state.session, crate::core::chip_window::Msg::ClickChip { label, at: self.now.instant });
         }
         if let Some(content) = p.find(|t| if let Target::MessageChip(content) = t { Some(content.clone()) } else { None }) {
-            return self.click_message_chip(content);
+            return self.chip_msg(self.state.session, crate::core::chip_window::Msg::ClickMessage { content, at: self.now.instant });
         }
         if p.on(&Target::DocLine) {
-            return self.toggle_doc();
+            return self.doc_msg(true);
         }
         if self.click_tree(p) {
             return;

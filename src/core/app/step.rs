@@ -85,7 +85,7 @@ impl App {
             Msg::WorktreeDiff { wt, diff } => self.worktree_diff(wt, diff),
             Msg::FilesListed { session, files } => self.files_listed(session, files),
             Msg::FoldersListed { parent, names } => self.files.folders_listed(parent, names),
-            Msg::ChipOpened { session, ticket, label, opened } => self.chip_opened(session, ticket, label, opened),
+            Msg::ChipOpened { session, ticket, label, opened } => self.chip_msg(session, crate::core::chip_window::Msg::Opened { ticket, label, opened }),
             Msg::RecapInput { auto, input } => self.recap_input(auto, input.map(|input| *input)),
             Msg::DiskSeen(seen) => self.disk_seen(*seen),
             Msg::StructureLoaded(now) => self.structure_loaded(*now),

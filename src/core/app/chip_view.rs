@@ -2,8 +2,6 @@
 //! CLAUDE-53); and the choice of the open document above the input (CLAUDE-54 to CLAUDE-56).
 use super::Composer;
 use super::super::*;
-use super::chips;
-use crate::docs::disk::Opened;
 
 /// Two clicks on one chip within this time are a double-click.
 pub const DOUBLE_CLICK: Duration = Duration::from_millis(500);
@@ -87,95 +85,16 @@ impl Composer {
 }
 
 impl App {
-    /// A click on a chip of the chat input; the second one of a double-click opens it.
-    pub(crate) fn click_chip(&mut self, label: String) {
-        self.focus = Focus::Claude;
-        let now = self.now.instant;
-        if self.composer_mut().double_click(&label, now) {
-            self.open_chip(&label);
-        }
-    }
-
-    /// A click on a chip of a message in the transcript; the second one of a double-click opens it
-    /// (CLAUDE-63).
-    pub(crate) fn click_message_chip(&mut self, content: String) {
-        let now = self.now.instant;
-        if self.composer_mut().double_click(&content, now) {
-            self.open_message_chip(&content);
-        }
-    }
-
-    /// What a chip of a message brings, from the text in its marks: `@` and a file, or its text;
-    /// a chip with only a label says that zendo does not know (CLAUDE-65).
-    pub(crate) fn open_message_chip(&mut self, content: &str) {
-        let name = chips::label_of(content);
-        if chips::unknown(content) {
-            let lines = vec![("zendo does not know what this chip brought".to_string(), true)];
-            return self.composer_mut().view = Some(ChipView { label: name, lines, scroll: 0, style: 0 });
-        }
-        let body = chips::body_of(content);
-        match chips::unescape(body).strip_prefix('@').filter(|p| !p.contains('\n')) {
-            Some(p) => self.open_source(name, Some(Attachment::of(PathBuf::from(p))), None),
-            None => self.open_source(name, None, Some(body.to_string())),
-        }
-    }
-
-    /// What the chip brings: its text in the window, or its file in the program of the system.
-    pub(crate) fn open_chip(&mut self, label: &str) {
-        let Some(chip) = self.composer().chips().iter().find(|c| c.label == label).cloned() else { return };
-        let name = label.trim_matches([chips::OPEN, chips::CLOSE]).to_string();
-        self.open_source(name, chip.attach, chip.context);
-    }
-
-    /// The window of a chip with its text; the runtime opens its file, and the window or the
-    /// program of the system shows it with the answer. The text shows without its escapes
-    /// (CLAUDE-61).
-    fn open_source(&mut self, name: String, attach: Option<Attachment>, context: Option<String>) {
-        if let Some(a) = attach {
-            let (session, image) = (self.state.session, matches!(a, Attachment::Image(_)));
-            let ticket = self.composer_mut().open_view();
-            return self.out.push(Cmd::OpenChip { session, ticket, label: name, path: a.path().to_path_buf(), image });
-        }
-        let style = usize::from(name.starts_with(CHAT_MARK));
-        let lines = context.map(|ctx| context_lines(&chips::unescape(&ctx))).unwrap_or_default();
-        self.composer_mut().view = Some(ChipView { label: name, lines, scroll: 0, style });
-    }
-
-    /// The file of a chip gave its text, opened in the program of the system, or did neither
-    /// (CLAUDE-49, CLAUDE-52, CLAUDE-53).
-    pub(crate) fn chip_opened(&mut self, session: usize, ticket: Ticket, label: String, opened: Opened) {
-        if !self.chat.composer_mut(session).view_opened(ticket) {
-            return;
-        }
-        let view = |lines, style| Some(ChipView { label: label.clone(), lines, scroll: 0, style });
-        match opened {
-            Opened::Text(text) => {
-                let lines = text.lines().map(|l| (l.to_string(), false)).collect();
-                self.chat.composer_mut(session).view = view(lines, usize::from(label.starts_with(CHAT_MARK)));
+    /// A message of the chip window of the chat input of session `session`: the runtime opens
+    /// the file of a chip, and a line goes to the status bar (COMP-3).
+    pub(crate) fn chip_msg(&mut self, session: usize, msg: crate::core::chip_window::Msg) {
+        use crate::core::chip_window::Out;
+        for out in self.chat.composer_mut(session).window(msg) {
+            match out {
+                Out::Fetch { ticket, label, path, image } => self.out.push(Cmd::OpenChip { session, ticket, label, path, image }),
+                Out::Flash(text) => self.flash(text),
             }
-            Opened::Outside => self.flash(format!("{label} opens in the program of the system")),
-            Opened::Failed(text) => self.chat.composer_mut(session).view = view(vec![(text, false)], 2),
         }
-    }
-
-    /// The keys while the chip window is open: the scroll keys and `esc`; the others do nothing
-    /// (CLAUDE-50, CLAUDE-51).
-    pub(crate) fn key_chip_view(&mut self, k: KeyEvent) {
-        let page = 10;
-        use crate::keys::ListAct;
-        if k.code == KeyCode::Esc {
-            return self.composer_mut().close_view();
-        }
-        let by = match self.keys.get::<ListAct>(&k) {
-            Some(ListAct::Up) => -1,
-            Some(ListAct::Down) => 1,
-            Some(ListAct::PageUp) => -page,
-            Some(ListAct::PageDown) => page,
-            Some(ListAct::Top) => isize::MIN / 2,
-            Some(ListAct::Bottom) => isize::MAX / 2,
-            _ => return,
-        };
-        self.composer_mut().scroll_view(by);
     }
 
     /// The open document of the question and the stamp of its text; None when the line of the
@@ -203,19 +122,33 @@ impl App {
         Some(self.composer().doc_selected(&id, stamp))
     }
 
-    /// A click on the line of the open document (CLAUDE-55).
-    pub(crate) fn toggle_doc(&mut self) {
+    /// The open document of the question, for the chip window: a click on its line, or a check
+    /// after a message (CLAUDE-55, CLAUDE-56).
+    pub(crate) fn doc_msg(&mut self, toggle: bool) {
+        use crate::core::chip_window::Msg;
         if let Some((id, stamp)) = self.doc_id() {
-            self.composer_mut().toggle_doc(&id, stamp);
+            self.chip_msg(self.state.session, if toggle { Msg::ToggleDoc { id, stamp } } else { Msg::SyncDoc { id, stamp } });
         }
     }
+}
 
-    /// Each tick: another document or another text selects the open document again (CLAUDE-56).
-    pub(crate) fn doc_tick(&mut self) {
-        if let Some((id, stamp)) = self.doc_id() {
-            self.composer_mut().sync_doc(&id, stamp);
-        }
-    }
+/// The keys while the chip window is open: the scroll keys and `esc`; the others do nothing
+/// (CLAUDE-50, CLAUDE-51).
+pub(crate) fn key_chip_view(app: &mut App, k: KeyEvent) {
+    use crate::core::chip_window::Msg;
+    use crate::keys::ListAct;
+    let page = 10;
+    let msg = match app.keys.get::<ListAct>(&k) {
+        _ if k.code == KeyCode::Esc => Msg::Close,
+        Some(ListAct::Up) => Msg::Scroll(-1),
+        Some(ListAct::Down) => Msg::Scroll(1),
+        Some(ListAct::PageUp) => Msg::Scroll(-page),
+        Some(ListAct::PageDown) => Msg::Scroll(page),
+        Some(ListAct::Top) => Msg::Scroll(isize::MIN / 2),
+        Some(ListAct::Bottom) => Msg::Scroll(isize::MAX / 2),
+        _ => return,
+    };
+    app.chip_msg(app.state.session, msg);
 }
 
 #[cfg(test)]

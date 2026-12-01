@@ -260,7 +260,7 @@ impl App {
         self.board_tick();
         self.hold_msg(crate::core::hold::Msg::Tick(self.now.instant));
         self.attention_tick();
-        self.doc_tick();
+        self.doc_msg(false);
         self.settle_times();
     }
 

@@ -82,6 +82,7 @@ pub mod version;
 pub use at::{AT_ROWS, AtKey, AtPick};
 pub use composer::{Composer, Question};
 pub use composer::chips;
+pub use composer::chip_view::{ChipView, context_lines};
 pub(crate) use composer::{at, slash};
 pub use crate::core::attention::Attention;
 pub use crate::core::board_link::{BoardAsk, BoardLink, BoardNews, BoardWatch};

@@ -8,6 +8,7 @@ pub mod hold;
 pub mod background;
 pub mod board_link;
 pub mod chat_input;
+pub mod chip_window;
 pub mod music;
 pub mod picker;
 pub mod status;

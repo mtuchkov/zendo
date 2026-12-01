@@ -938,3 +938,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   that did not stop, and starts Claude Code (the message of HANDOFF-6 after it, as before);
   `key_hold` is a free function. `hold_cli`, `hold_again`, `hold_turn_ended`, `hold_tick` go.
   `app_methods` 475.
+- 2026-12-01 S10 chip window done: `src/core/chip_window.rs` (`Composer::window`, `Msg {
+  ClickChip, ClickMessage, Opened, Scroll, Close, ToggleDoc, SyncDoc }`, `Out { Fetch, Flash }`),
+  test `the_chip_window_runs_alone`. `App::chip_msg(session, msg)` opens the file of a chip with
+  the runtime; `App::doc_msg(toggle)` gives the window the open document (`doc_id`);
+  `key_chip_view` is a free function. Eight methods go. `Composer.view` is `pub(crate)`.
+  `app_methods` 468.

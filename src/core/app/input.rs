@@ -241,7 +241,7 @@ fn key_overlay(app: &mut App, top: Overlay, k: KeyEvent) {
         Overlay::ExternalQuestion => app.key_external_question(k),
         Overlay::Help => app.overlays.close(Overlay::Help),
         Overlay::Float => app.key_float(k),
-        Overlay::ChipView => app.key_chip_view(k),
+        Overlay::ChipView => super::composer::chip_view::key_chip_view(app, k),
         Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => key_question(app, top, k),
     }
 }
