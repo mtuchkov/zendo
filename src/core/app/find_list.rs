@@ -72,15 +72,20 @@ impl App {
 
     /// The lists of every mode for the query: the counts, and the rows of the active mode.
     pub(crate) fn make_find_list(&mut self) {
-        let rows = find_rows(self);
+        let wanted = Wanted::default();
+        let rows = find_rows(self, &wanted);
         let counts = FindMode::ALL.map(|m| rows.iter().filter(|(ms, _)| ms.contains(&m)).count());
         let mode = self.docs.files.find.mode;
         let mut mine: Vec<Row> = rows.into_iter().filter(|(ms, _)| ms.contains(&mode)).map(|(_, r)| r).collect();
         mine.sort_by(|a, b| (a.key, &a.path).cmp(&(b.key, &b.path)));
-        let items = mine.into_iter().filter_map(|r| find_item(self, r)).collect::<Vec<_>>();
-        self.docs_msg(crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, items }));
+        let items = mine.into_iter().filter_map(|r| find_item(self, r, &wanted)).collect::<Vec<_>>();
+        let wanted = wanted.into_inner().into_iter().collect();
+        self.docs_msg(crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, items, wanted }));
     }
 }
+
+/// The files whose title the list lacks while it is made: the model asks for them.
+type Wanted = std::cell::RefCell<std::collections::BTreeSet<PathBuf>>;
 
 /// Notes, Docs or Code: the kind of a file (FIND-28 to FIND-30).
 fn find_kind(app: &App, p: &Path) -> FindMode {
@@ -95,14 +100,14 @@ fn find_kind(app: &App, p: &Path) -> FindMode {
 }
 
 /// Every row, with the modes that show it.
-fn find_rows(app: &App) -> Vec<(Vec<FindMode>, Row)> {
+fn find_rows(app: &App, w: &Wanted) -> Vec<(Vec<FindMode>, Row)> {
     let q = app.docs.files.find.query.trim();
     let rows = match q.chars().next() {
         None => return recent_rows(app),
         Some('?') => Vec::new(),
         Some('#') => text_rows(app, &[]),
         Some(_) => {
-            let by_path = path_rows(app, q);
+            let by_path = path_rows(app, q, w);
             let seen: Vec<PathBuf> = by_path.iter().map(|(_, r)| r.path.clone()).collect();
             by_path.into_iter().chain(text_rows(app, &seen)).collect()
         }
@@ -127,7 +132,7 @@ fn recent_rows(app: &App) -> Vec<(Vec<FindMode>, Row)> {
 
 /// The files whose path has every word, or matches the expression; recent files first (FIND-9,
 /// FIND-45).
-fn path_rows(app: &App, q: &str) -> Vec<(FindMode, Row)> {
+fn path_rows(app: &App, q: &str, w: &Wanted) -> Vec<(FindMode, Row)> {
     let Some(files) = &app.docs.files.find.files else { return Vec::new() };
     let re = app.docs.files.find.regex.then(|| regex::RegexBuilder::new(q).case_insensitive(true).build().ok()).flatten();
     let words: Vec<String> = q.to_lowercase().split_whitespace().map(str::to_string).collect();
@@ -144,7 +149,7 @@ fn path_rows(app: &App, q: &str) -> Vec<(FindMode, Row)> {
         let n = &mut per_kind[kind as usize];
         // A code file shows when it is text. One that the model does not know yet has a
         // place in the count, and its row comes with the answer of the runtime.
-        let text = if kind == FindMode::Code { find_meta(app, p).map(|(_, text)| text) } else { Some(true) };
+        let text = if kind == FindMode::Code { find_meta(app, p, w).map(|(_, text)| text) } else { Some(true) };
         if *n < BY_PATH && text != Some(false) {
             *n += 1;
             if text == Some(true) {
@@ -182,23 +187,23 @@ fn text_rows(app: &App, seen: &[PathBuf]) -> Vec<(FindMode, Row)> {
 
 /// The title of a file and whether it is text: from the documents of the model, or as the
 /// runtime read it once while the panel is open. None: the model asks for it.
-fn find_meta(app: &App, p: &Path) -> Option<(String, bool)> {
+fn find_meta(app: &App, p: &Path, w: &Wanted) -> Option<(String, bool)> {
     if let Some(note) = app.docs.files.notes().iter().find(|n| n.path == p) {
         return Some((note.title.clone(), true));
     }
     let known = app.docs.files.find.meta.get(p).cloned();
     if known.is_none() {
-        app.docs.files.find.wanted.borrow_mut().insert(p.to_path_buf());
+        w.borrow_mut().insert(p.to_path_buf());
     }
     known
 }
 
 /// The row with its title. A file that is not markdown has its name as the title; with a
 /// match in its text it is text. None: the file is not text, or its title has not come.
-fn find_item(app: &App, r: Row) -> Option<FindItem> {
+fn find_item(app: &App, r: Row, w: &Wanted) -> Option<FindItem> {
     let md = r.path.extension().is_some_and(|e| e == "md");
     let (title, text) = match md || r.snippets.is_empty() {
-        true => find_meta(app, &r.path)?,
+        true => find_meta(app, &r.path, w)?,
         false => (r.path.file_name().unwrap_or_default().to_string_lossy().into_owned(), true),
     };
     (text || !r.snippets.is_empty()).then_some(FindItem { path: r.path, title, at: r.at, snippets: r.snippets })

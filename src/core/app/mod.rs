@@ -264,6 +264,8 @@ pub struct App {
     pub tips: tips::Tips,
     /// The open overlays in the order of opening; the top one is the active panel (OVERLAY-1).
     pub overlays: overlays::Overlays,
+    /// What the find panel stands over: the focus and a session on the full screen (FIND-12).
+    pub(crate) find_back: Option<(Focus, Option<usize>)>,
     /// The mouse: its selection, the pane edge in a drag, and the text that it copies.
     pub pointer: Pointer,
     /// The time of the message that `update` handles; the core reads no clock (MSG-3).

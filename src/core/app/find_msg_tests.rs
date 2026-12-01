@@ -3,7 +3,7 @@ use super::*;
 
 fn opened(seed: &str) -> (Find, Vec<Out>) {
     let mut f = Find::default();
-    let out = f.update(Msg::Open { seed: seed.into(), back: (Focus::Note, Some(7)), patterns: default_ids(), roots: vec!["/r".into()] });
+    let out = f.update(Msg::Open { seed: seed.into(), patterns: default_ids(), roots: vec!["/r".into()] });
     (f, out)
 }
 
@@ -19,10 +19,10 @@ fn the_find_panel_runs_by_its_messages() {
     f.update(Msg::Regex);
     assert!(!f.bad_regex);
     let out = f.update(Msg::Close);
-    assert!(matches!(&out[..], [Out::Back { focus: Some(Focus::Note), view: Some(7) }, Out::Cmd(FindCmd::Stop { .. })]), "{out:?}");
+    assert!(matches!(&out[..], [Out::Back, Out::Cmd(FindCmd::Stop { .. })]), "{out:?}");
 }
 
-// COMP-4, FIND-4, FIND-6, FIND-21, FIND-41: a mode step makes the list again; a file seen once is
+// COMP-4, FIND-6, FIND-21, FIND-41: a mode step makes the list again; a file seen once is
 // the most recent file once; `?` asks the worker nothing.
 #[test]
 fn the_find_panel_steps_and_tracks_the_recent_file() {
@@ -33,7 +33,7 @@ fn the_find_panel_steps_and_tracks_the_recent_file() {
     assert!(f.update(Msg::Seen("/r/a.md".into())).is_empty(), "once");
 }
 
-// COMP-4, FIND-36, FIND-11: the matches of an older query go; the list keeps the row in range,
+// COMP-4, FIND-36, FIND-3: the matches of an older query go; the list keeps the row in range,
 // asks once for the titles that it lacks, and the preview follows the row.
 #[test]
 fn the_find_panel_takes_the_answers_and_the_list() {
@@ -41,10 +41,26 @@ fn the_find_panel_takes_the_answers_and_the_list() {
     let old = Msg::Found { out: grep::Out::Hits { seq: 0, hits: vec![] }, open: true };
     assert!(f.update(old).is_empty(), "an older query");
     let item = |p: &str| FindItem { path: p.into(), title: String::new(), at: None, snippets: vec![] };
-    f.wanted.borrow_mut().insert("/r/a.md".into());
-    let out = f.update(Msg::Listed { counts: [2, 0, 0, 0], items: vec![item("/r/a.md"), item("/r/b.md")] });
+    let out = f.update(Msg::Listed { counts: [2, 0, 0, 0], items: vec![item("/r/a.md"), item("/r/b.md")], wanted: vec!["/r/a.md".into()] });
     assert!(matches!(&out[..], [Out::Titles(paths), Out::Preview { path, .. }] if paths.len() == 1 && path.ends_with("a.md")), "{out:?}");
     assert!(matches!(&f.update(Msg::Move { down: true })[..], [Out::Preview { path, .. }] if path.ends_with("b.md")));
-    f.wanted.borrow_mut().insert("/r/a.md".into());
-    assert!(f.update(Msg::Listed { counts: [1, 0, 0, 0], items: vec![item("/r/b.md")] }).is_empty(), "asked once; the same row");
+    assert!(f.update(Msg::Listed { counts: [1, 0, 0, 0], items: vec![item("/r/b.md")], wanted: vec!["/r/a.md".into()] }).is_empty(), "asked once; the same row");
+}
+
+// COMP-4, FIND-36, FIND-39: the files of a walk count only while the panel is open, and titles
+// that come while it is closed make no list; the close forgets the titles, so the next open asks
+// again.
+#[test]
+fn the_find_panel_takes_answers_only_while_open() {
+    let (mut f, _) = opened("parser");
+    assert!(f.update(Msg::Found { out: grep::Out::Files(vec!["/r/a.md".into()]), open: false }).is_empty());
+    assert!(f.walking(true), "the walk of a closed panel does not count");
+    assert!(f.update(Msg::Titles { metas: vec![("/r/a.md".into(), "A".into(), true)], open: false }).is_empty());
+    let item = FindItem { path: "/r/a.md".into(), title: String::new(), at: None, snippets: vec![] };
+    f.update(Msg::Listed { counts: [1, 0, 0, 0], items: vec![item.clone()], wanted: vec!["/r/a.md".into()] });
+    f.update(Msg::Close);
+    let (mut f2, _) = (f, ());
+    f2.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: vec![] });
+    let again = f2.update(Msg::Listed { counts: [1, 0, 0, 0], items: vec![item], wanted: vec!["/r/a.md".into()] });
+    assert!(again.iter().any(|o| matches!(o, Out::Titles(_))), "asked again after the close: {again:?}");
 }

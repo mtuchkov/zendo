@@ -37,8 +37,9 @@ pub enum Msg {
     Activate,
     /// A key of `[tree]`.
     Key(crate::keys::TreeAct),
-    /// The name filter changed; a key in it.
+    /// The name filter changed; it closes; a key in it.
     FilterChanged,
+    CloseFilter,
     Filter { key: KeyEvent, act: Option<crate::keys::ListAct> },
     /// The regular expression of the name filter on or off.
     FilterRegex,
@@ -127,6 +128,10 @@ impl Files {
                 None
             }
             Msg::Filter { key, act } => Some(Out::Filter(self.key_filter(key, act))),
+            Msg::CloseFilter => {
+                self.close_filter();
+                None
+            }
             Msg::FilterRegex => {
                 self.toggle_filter_regex();
                 None
@@ -147,7 +152,9 @@ impl Files {
                 self.scroll_tree(up, n);
                 None
             }
-            _ => None,
+            // `tree_update` takes these.
+            Msg::Scan { .. } | Msg::ScanIn { .. } | Msg::ScanAgain | Msg::Scanned { .. } | Msg::ApplyView { .. } | Msg::FirstViewRow => None,
+            Msg::FollowAgain | Msg::FollowCurrent | Msg::FollowAtLook | Msg::RevealCurrent | Msg::Reveal(_) => None,
         };
         out.into_iter().collect()
     }

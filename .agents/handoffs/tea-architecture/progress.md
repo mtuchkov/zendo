@@ -1283,3 +1283,17 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   at: FieldAt { Find, Filter, Prompt }, msg: FieldMsg { Key, Paste } }`, `docs::Out::Typed`;
   `field_key`/`field_action` take the `FieldAt` and read the `Typed` (`field_typed`); the paste
   of the terminal goes the same way.
+- 2026-12-02 Review of stage 5 part 9 (S11 up to 82be2da): no change of behaviour; fixes:
+  S11-1 fixed already by 41212b0 (`file_done` goes through `FilesMsg::Done`) with
+  `a_component_runs_alone`; S11-2: the docs parent follows a moved file in the editors, the
+  writes and the visit (`Docs::moved`), the tree closes its filter by `TreeMsg::CloseFilter`;
+  S11-3: the last direct writes go (`find.wanted` is collected while the list is made and comes
+  with `Listed`; `find.seen` at the start is `FindMsg::Started`; the editor writes went in
+  0e8d0e6/8931bfb); S11-4: the screen under find is `App.find_back` (find names no root type);
+  S11-6: the tree keys match every message; the other callers get only the outs of the child
+  they address (`Docs::update` routes per child); S11-7: tests for the delete, the selection,
+  the wrap, the word steps, the answers of a closed find, the titles after a close, select-up,
+  the kept view, the focus after find; S11-8: the IDs. Proposed: S11-5 (editor and reader on the
+  writer) no change needed as S10-30; S11-9 (old commit body) skipped; the `Scanned` mutation of
+  S11-7 has no cheap test (the scan answer needs a full `Scan`): covered by the tree tests of the
+  app. `cargo clean` again (disk full).

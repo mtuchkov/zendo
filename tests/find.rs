@@ -387,3 +387,15 @@ async fn the_find_panel_draws_on_a_low_terminal() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FIND-12: `esc` gives the focus back to the pane under the panel.
+#[tokio::test]
+async fn esc_gives_the_focus_back() {
+    let (root, mut a) = find_app("find-focus-back");
+    a.toggle_tree();
+    assert_eq!(a.focus, zendo::app::Focus::Tree);
+    alt(&mut a, '/');
+    key(&mut a, KeyCode::Esc);
+    assert_eq!(a.focus, zendo::app::Focus::Tree);
+    let _ = std::fs::remove_dir_all(&root);
+}

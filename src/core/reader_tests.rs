@@ -5,7 +5,7 @@ fn rows(lines: &[&str]) -> Rc<ReadRows> {
     Rc::new(ReadRows { text: lines.iter().map(|l| l.to_string()).collect(), ..ReadRows::default() })
 }
 
-// COMP-4, NOTE-16: the read cursor moves by rows, chars and words in the rows of the view; a move by
+// COMP-4, NOTE-17: the read cursor moves by rows, chars and words in the rows of the view; a move by
 // words tells how far it went; a selection starts at the cursor and goes.
 #[test]
 fn the_read_view_moves_by_its_messages() {
@@ -17,7 +17,7 @@ fn the_read_view_moves_by_its_messages() {
     update(&mut w, Msg::MoveCol { rows: r.clone(), right: true });
     assert_eq!((w.view().cursor(), w.view().anchor()), ((0, 1), Some((0, 0))));
     let out = update(&mut w, Msg::MoveWord { rows: r, right: true });
-    assert!(matches!(out[..], [Out::Steps(n)] if n > 0), "{out:?}");
+    assert!(matches!(out[..], [Out::Steps(n)] if n == 3), "the chars to the next word count: {out:?}");
     update(&mut w, Msg::Unselect);
     assert_eq!(w.view().anchor(), None);
 }

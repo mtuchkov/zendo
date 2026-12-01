@@ -125,3 +125,22 @@ async fn the_cursor_row_keeps_its_words() {
     assert_eq!(a.docs.writer.view().cursor_y(), y);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// NOTE-17: in write mode, `select_up` selects from where the cursor was.
+#[tokio::test]
+async fn select_up_starts_where_the_cursor_was() {
+    let root = repo("flow-select-up", &[(NOTE, "# Idea\n\nThe first long line of it.\n\nThe second long line of it.\n")]);
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    let at = a.shown().text.iter().position(|r| r.starts_with("The second")).unwrap();
+    a.docs.writer.view_mut().to_row(at);
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 120, 30);
+    (0..10).for_each(|_| key(&mut a, KeyCode::Right));
+    let start = (a.docs.writer.editor().row, a.docs.writer.editor().col);
+    draw(&mut a, 120, 30);
+    a.on_key(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+    assert_eq!(a.docs.writer.editor().anchor, Some(start), "the selection starts where the cursor was");
+    assert_ne!((a.docs.writer.editor().row, a.docs.writer.editor().col), start, "the cursor moved up");
+    let _ = std::fs::remove_dir_all(&root);
+}

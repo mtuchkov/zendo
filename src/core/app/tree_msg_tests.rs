@@ -1,7 +1,7 @@
 //! The file tree of the library without an app (COMP-4).
 use super::*;
 
-// COMP-4, FILES-73, FILES-74: a view that the user picks, or the next one, is the name that the
+// COMP-4, FILES-73: a view that the user picks, or the next one, is the name that the
 // state keeps; a key that only moves in the tree is used, another one goes back to the parent.
 #[test]
 fn the_tree_changes_by_its_messages() {

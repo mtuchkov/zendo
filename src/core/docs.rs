@@ -74,6 +74,19 @@ pub enum Out {
 }
 
 impl Docs {
+    /// A file that moved: an editor that holds the document follows it, so its next save goes
+    /// there; a write that waits and the visit follow it too. A save that the model asked for
+    /// before this answer the runtime gave to the file under its new name already (FILES-13).
+    fn moved(&mut self, effect: crate::app::Effect) -> crate::app::Effect {
+        if let crate::app::Effect::Moved { old, target, .. } = &effect {
+            let (old, new) = (old.clone(), target.clone());
+            crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Moved { old: old.clone(), new: new.clone() });
+            self.writes.update(crate::app::WritesMsg::Renamed { old: old.clone(), new: new.clone() });
+            self.work.update(crate::app::WorkMsg::VisitMoved { old, new });
+        }
+        effect
+    }
+
     /// The message goes to its child; what the child tells goes to the root.
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
@@ -83,7 +96,10 @@ impl Docs {
                 let newest = self.files.loaded(ticket, notes, &gone, |path| writes.waits(path));
                 newest.then_some(Out::Files(crate::app::Effect::Loaded)).into_iter().collect()
             }
-            Msg::Files(msg) => self.files.update(msg).into_iter().map(Out::Files).collect(),
+            Msg::Files(msg) => {
+                let effects = self.files.update(msg);
+                effects.into_iter().map(|e| self.moved(e)).map(Out::Files).collect()
+            }
             Msg::Writes(msg) => self.writes.update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => crate::app::logs_update(&mut self.logs, msg).then_some(Out::Logs).into_iter().collect(),
             Msg::Field { at, msg } => {

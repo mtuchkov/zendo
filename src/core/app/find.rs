@@ -37,8 +37,6 @@ pub struct Find {
     previewed: Option<PathBuf>,
     /// The file that zendo saw last in the note pane.
     pub(crate) seen: Option<PathBuf>,
-    /// What the panel stands over: the focus and a session on the full screen (FIND-12).
-    back: Option<(Focus, Option<usize>)>,
     pub mode: FindMode,
     /// `[.*]`: the query is a regular expression (FIND-44); it stays from one open to the next.
     pub regex: bool,
@@ -60,8 +58,7 @@ pub struct Find {
     id_patterns: Vec<regex::Regex>,
     /// Titles and the text test of files, read once while the panel is open.
     meta: std::collections::HashMap<PathBuf, (String, bool)>,
-    /// The files of the list whose title the model does not know, and the ones it asked for.
-    wanted: std::cell::RefCell<std::collections::BTreeSet<PathBuf>>,
+    /// The files of the list whose title the model asked for.
     asked: std::collections::BTreeSet<PathBuf>,
 }
 
@@ -70,7 +67,6 @@ impl Find {
     fn forget_meta(&mut self) {
         self.meta.clear();
         self.asked.clear();
-        self.wanted.borrow_mut().clear();
     }
 
     /// The number of the query whose search runs.
@@ -109,7 +105,8 @@ impl App {
         let roots: Vec<PathBuf> = std::iter::once(self.cfg.root.clone()).chain(self.repo_notes_outside()).collect();
         let patterns = id_patterns(self);
         self.overlays.open(Overlay::Find);
-        self.docs_msg(crate::core::docs::Msg::Find(FindMsg::Open { seed, back: (self.focus, view), patterns, roots }));
+        self.find_back = Some((self.focus, view));
+        self.docs_msg(crate::core::docs::Msg::Find(FindMsg::Open { seed, patterns, roots }));
     }
 
     /// `esc`: the screen as it was under the panel (FIND-12).
@@ -173,8 +170,9 @@ pub(crate) fn find_said(app: &mut App, out: FindOut) {
         FindOut::List => app.make_find_list(),
         FindOut::Preview { ticket, path } => app.out.push(Cmd::FindPreview { ticket, path }),
         FindOut::Titles(paths) => app.out.push(Cmd::FindMeta { paths }),
-        FindOut::Back { focus, view } => {
-            app.focus = focus.unwrap_or(app.focus);
+        FindOut::Back => {
+            let (focus, view) = app.find_back.take().unwrap_or((app.focus, None));
+            app.focus = focus;
             app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(view)));
             app.overlays.close(Overlay::Find);
         }

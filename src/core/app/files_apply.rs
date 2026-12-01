@@ -46,6 +46,7 @@ impl App {
         self.docs_msg(crate::core::docs::Msg::Writes(crate::app::WritesMsg::Renamed { old: asked.to_path_buf(), new: at.to_path_buf() }));
         self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
         keys_moved(self, asked, at);
+        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::VisitMoved { old: asked.to_path_buf(), new: at.to_path_buf() }));
         self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
         self.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
         self.out.push(Cmd::NoteFollowed { asked: asked.to_path_buf() });
@@ -57,6 +58,7 @@ impl App {
     pub(crate) fn move_file(&mut self, old: &Path, target: &Path) {
         self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
         keys_moved(self, old, target);
+        self.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::VisitMoved { old: old.to_path_buf(), new: target.to_path_buf() }));
         self.out.push(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }));
         // A load of the notes that runs now has the file under its old name: one more load,
         // after the move, makes its answer old (TICKET-1).
@@ -108,16 +110,12 @@ fn file_made(app: &mut App, path: PathBuf) {
 /// A renamed or moved file shows in the tree and the notes list under its new name.
 fn file_moved(app: &mut App, old: &Path, target: &Path, done: &str) {
     keys_moved(app, old, target);
-    // An editor that holds the document follows the file: its next save goes there. A save
-    // that the model asked for before this answer the runtime gave to the file under its
-    // new name already (FILES-13).
-    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
+    // The editors, the writes and the visit followed the file in the docs group (`Docs::update`).
     app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
-    app.docs_msg(crate::core::docs::Msg::Writes(crate::app::WritesMsg::Renamed { old: old.to_path_buf(), new: target.to_path_buf() }));
     app.out.push(Cmd::NoteFollowed { asked: old.to_path_buf() });
     app.scan_tree();
     // Show the file under its new name, also when a name filter found it.
-    app.docs.files.close_filter();
+    super::tree::tree(app, crate::app::TreeMsg::CloseFilter);
     let new_rel = target.strip_prefix(&app.cfg.root).unwrap_or(target).to_path_buf();
     super::tree::tree(app, crate::app::TreeMsg::Reveal(new_rel.clone()));
     app.flash(format!("{done} to {}", app.rel(target)));
@@ -132,7 +130,6 @@ fn keys_moved(app: &mut App, old: &Path, target: &Path) {
     }
     app.rename_session_docs(old, target);
     app.rename_recent(&ok, &nk);
-    app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::VisitMoved { old: old.to_path_buf(), new: target.to_path_buf() }));
     // The undo history and the facts of the file follow it: the old name is free.
     if let Some(facts) = app.state.files.remove(&ok) {
         app.state.files.insert(nk.clone(), facts);
@@ -162,6 +159,7 @@ fn undo_move(app: &mut App, op: &FileOp, text: String) {
     if let FileOp::Move { old, target, done: None } = op {
         app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Moved { old: target.to_path_buf(), new: old.to_path_buf() }));
         keys_moved(app, target, old);
+        app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::VisitMoved { old: target.to_path_buf(), new: old.to_path_buf() }));
         app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf() }));
         app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() }));
     }
