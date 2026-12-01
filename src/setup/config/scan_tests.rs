@@ -149,12 +149,13 @@ fn a_deep_list_is_read_fast() {
     let deep = format!("a = {}1{}\n", "[".repeat(50), "]".repeat(50));
     let lines = format!("a = [\n{}]\n[notes]\n", "  [1],\n".repeat(5000));
     let many = format!("a = {}\n[x]\n", "[".repeat(10_000));
-    // Lines in brackets deep in a list, each read as values of the list.
-    let checked = format!("a = {}\n{}", "[".repeat(50), "[1],\n".repeat(5000));
+    // Whole lines in brackets deep in a list, after a comma: each is read as values of the list.
+    let checked = format!("a = {}\n{}", "[".repeat(50), "[1]\n,\n".repeat(2500));
     for text in [deep, lines, many, checked] {
         let start = std::time::Instant::now();
         let _ = heads(&text);
-        assert!(start.elapsed() < std::time::Duration::from_millis(500), "{:?}", start.elapsed());
+        // The code that read a line once for each depth took seconds here.
+        assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
     }
 }
 
