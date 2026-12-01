@@ -139,7 +139,7 @@ pub fn toggle_find_regex(app: &mut App) {
 pub(crate) fn track_recent(app: &mut App) {
     let shows = !app.picker.open && app.docs.writer.float().is_none() && app.focus != Focus::Tree && app.agent.cli.view.is_none();
     let Some(path) = app.docs.files.current().cloned().filter(|_| shows) else { return };
-    app.track_session_doc(&path);
+    crate::app::version::track_session_doc(app, &path);
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Find(FindMsg::Seen(path)));
 }
 

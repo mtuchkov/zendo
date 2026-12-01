@@ -224,7 +224,7 @@ fn prompt_text(app: &mut App, question: &str, scope: &str, key: &str, fresh: boo
         // The user unselected the open document: nothing of it goes (CLAUDE-55).
     } else if app.docs.files.open_missing() {
         // No version of the document in this session: no note file (FILES-40).
-    } else if let Some(p) = app.docs.files.current().map(|p| app.session_path(p)).filter(|_| scope != NEW_KEY) {
+    } else if let Some(p) = app.docs.files.current().map(|p| crate::app::version::session_path(app, p)).filter(|_| scope != NEW_KEY) {
         file = file_lines(app, &p, key, fresh, &mut text);
         if app.docs.writer.mode() == Mode::Write
             && let Some(line) = app.docs.writer.editor().lines.get(app.docs.writer.editor().row).filter(|l| !l.trim().is_empty()) {

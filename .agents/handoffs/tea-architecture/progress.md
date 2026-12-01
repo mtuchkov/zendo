@@ -1466,3 +1466,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `add_to_chat`, `ask_about_selection`, `clip_out`, `copy_selection`, `drag_selection`,
   `end_selection`, `find_seed`, `mouse_to_chat`, `read_selection`, `selected`, `selection_context`,
   `selection_key`, `selection_rows`, `selection_text`); `app_methods` 84.
+- 2026-12-02 S12 step 1: the methods of `version.rs` are free functions (`doc_missing`, `doc_rel`,
+  `follow_session`, `name_known`, `new_note_path`, `open_session_doc`, `peek_at`, `peek_end`,
+  `peek_ends_at`, `peek_key`, `peek_tick`, `peeked`, `rename_session_docs`, `session_path`,
+  `track_session_doc`); `app_methods` 69.

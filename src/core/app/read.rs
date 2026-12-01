@@ -64,8 +64,8 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Tree => crate::app::tree::toggle_tree(app),
         ReadAct::Upgrade => crate::app::upgrade::version_msg(app, crate::core::version::Msg::Upgrade),
         ReadAct::Recap => crate::agent::work::recap::recap_now(app),
-        ReadAct::PeekMain => app.peek_at(version::Other::Main),
-        ReadAct::PeekDisk => app.peek_at(version::Other::Disk),
+        ReadAct::PeekMain => crate::app::version::peek_at(app, version::Other::Main),
+        ReadAct::PeekDisk => crate::app::version::peek_at(app, version::Other::Disk),
         ReadAct::Review => crate::agent::work::review::review_key(app),
         ReadAct::RecapToggle => {
             app.state.show_recap = !app.state.show_recap;

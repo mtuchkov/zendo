@@ -79,7 +79,7 @@ impl App {
                 // Without a title: the first line of the body (FLOAT-17).
                 let first = crate::core::titles::body_of(&text).lines().next().unwrap_or("note").to_string();
                 let title = notes::title_of(&body).unwrap_or(first);
-                self.new_note_path(&title)
+                crate::app::version::new_note_path(self, &title)
             }
         };
         // The model takes the text as saved now: the loglet of the document has it as the text
@@ -212,7 +212,7 @@ impl App {
             // The checkout of the active agent session came or went, or the session is a
             // different one: its version of the open document shows, and the tree lists the
             // checkout and shows the open document (FILES-38, FILES-32, FILES-58).
-            self.follow_session();
+            crate::app::version::follow_session(self);
             if changed.worktree && self.state.tree {
                 self.scan_tree();
             }
@@ -245,7 +245,7 @@ impl App {
     /// The steps that follow the state and the time, after a message (`App::after`).
     pub(crate) fn settle(&mut self) {
         crate::app::tips::tips_msg(self, crate::core::tips::Msg::MusicWaits(super::tips::music_waits(self)));
-        self.peek_tick();
+        crate::app::version::peek_tick(self);
         if self.state.tree && self.docs.files.tree_stale() {
             self.scan_tree();
             crate::agent::work::mark_tree(self);
@@ -269,7 +269,7 @@ impl App {
             self.save();
             crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
         }
-        let path = self.session_path(&path);
+        let path = crate::app::version::session_path(self, &path);
         crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Files(crate::app::FilesMsg::Open(path)));
         // FILES-58: the tree shows the file, also when it was open before.
         crate::app::tree::follow_open_file(self);

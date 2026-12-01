@@ -197,7 +197,7 @@ fn no_notes_keys(app: &App) -> String {
 fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
     let msg = match app.docs.files.peek().on {
         Some(o) => format!("This document does not exist in {}.", o.name()),
-        None if app.doc_missing() => "This document does not exist in this session.".to_string(),
+        None if crate::app::version::doc_missing(app) => "This document does not exist in this session.".to_string(),
         None => return draw_no_notes(f, app, t, col),
     };
     let y = col.y + col.height / 3;

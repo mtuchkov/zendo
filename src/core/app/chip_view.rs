@@ -148,7 +148,7 @@ fn doc_id(app: &App) -> Option<(String, u64)> {
         return Some((NEW_KEY.to_string(), h.finish()));
     }
     // The stamp is of the text of the model: it changes when the file changes.
-    let p = app.docs.files.current().map(|p| app.session_path(p))?;
+    let p = app.docs.files.current().map(|p| crate::app::version::session_path(app, p))?;
     let stamp = text_stamp(app.docs.files.body_of(&p)?);
     Some((p.display().to_string(), stamp))
 }

@@ -125,7 +125,7 @@ fn name_by_title(app: &mut App, path: &Path, title: &str) -> Option<PathBuf> {
     if dir.join(format!("{}-{slug}.md", date.format("%Y-%m-%d"))) == path {
         return None;
     }
-    let target = app.docs.files.free_path(&dir, title, date, |path| app.name_known(path));
+    let target = app.docs.files.free_path(&dir, title, date, |path| crate::app::version::name_known(app, path));
     crate::app::files_apply::move_file(app, path, &target);
     Some(target)
 }

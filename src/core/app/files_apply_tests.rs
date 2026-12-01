@@ -44,11 +44,11 @@ fn a_name_with_a_thread_of_the_profile_is_known() {
     app.cfg.agent = "agent".into();
     app.cfg.agent_env.profile = Some("work".into());
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
-    assert!(!app.name_known(&path));
+    assert!(!crate::app::version::name_known(&app, &path));
     let threads = app.cfg.threads_key();
     let rel = app.rel(&path);
     app.state.set_session(&threads, &rel, "id-1".into());
-    assert!(app.name_known(&path), "the thread of the profile `work`");
+    assert!(crate::app::version::name_known(&app, &path), "the thread of the profile `work`");
 }
 
 #[test]

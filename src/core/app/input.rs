@@ -146,7 +146,7 @@ fn global_over(app: &mut App, top: Overlay, k: &KeyEvent) -> bool {
 /// What any key ends: `m` or `u` held in read mode, a run of `alt-o` or `tab`, a mouse
 /// selection. True when the key went up: then it is done (FILES-45, FILES-47).
 fn key_comes(app: &mut App, k: &KeyEvent) -> bool {
-    if app.peek_key(k) {
+    if crate::app::version::peek_key(app, k) {
         return true;
     }
     crate::app::find::track_recent(app);

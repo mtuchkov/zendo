@@ -121,7 +121,7 @@ fn keys_moved(app: &mut App, old: &Path, target: &Path) {
     if app.state.move_note(&ok, &nk) {
         crate::app::cmd::save_state(app);
     }
-    app.rename_session_docs(old, target);
+    crate::app::version::rename_session_docs(app, old, target);
     crate::app::find::rename_recent(app, &ok, &nk);
     // The undo history and the facts of the file follow it: the old name is free.
     if let Some(facts) = app.state.files.remove(&ok) {
