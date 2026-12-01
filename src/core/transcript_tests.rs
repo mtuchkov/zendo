@@ -66,3 +66,21 @@ fn a_question_waits_or_goes_to_the_agent() {
     let sent = update(&mut th, Msg::Send { key: "k".into(), out: outgoing("two"), now: t0 });
     assert!(matches!(&sent[..], [Out::KeepSession(_), Out::Prompt { .. }]));
 }
+
+// COMP-4, CLIMSG-1, CLIMSG-4, CLIMSG-9, SESSIONS-4: a question that the chat sent to Claude Code
+// shows once; its tool calls between two texts are one item; its answer ends the turn.
+#[test]
+fn the_messages_of_claude_code_go_into_the_thread() {
+    use crate::session::Message;
+    let (mut th, t0) = (Threads::default(), Instant::now());
+    let cli = |m: Message| Msg::Cli { key: "k".into(), message: m, now: t0 };
+    update(&mut th, Msg::ToCli { key: "k".into(), sent: "fix it".into(), shown: "fix it".into(), now: t0 });
+    update(&mut th, cli(Message::Prompt("fix it".into())));
+    update(&mut th, cli(Message::Prompt("typed there".into())));
+    for id in ["1", "2"] {
+        update(&mut th, cli(Message::Tool { id: id.into(), title: "Read".into(), kind: "read".into() }));
+    }
+    assert!(matches!(&update(&mut th, cli(Message::Answer("done".into())))[..], [Out::CliAnswered(k)] if k == "k"));
+    let items = &th.get("k").unwrap().items;
+    assert!(matches!(&items[..], [Item::User(_), Item::Info(_), Item::User(t), Item::Tools { uses, .. }, Item::Agent(a)] if t == "typed there" && uses.len() == 2 && a == "done"), "{items:?}");
+}

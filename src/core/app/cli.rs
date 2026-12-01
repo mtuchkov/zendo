@@ -120,10 +120,7 @@ impl App {
         self.cli.paste(n, &text, true, true);
         self.board_msg(crate::core::board_link::Msg::UserAsked);
         let (key, now) = (self.key(), self.now.instant);
-        let t = self.threads.entry(&key);
-        t.sent_to_cli.push(sent);
-        t.push(Item::User(shown), now);
-        t.push(Item::Info("sent to Claude Code; it queues the message while it works".into()), now);
+        self.transcript_msg(crate::core::transcript::Msg::ToCli { key, sent, shown, now });
         self.threads.to_end();
         self.save_drafts();
     }
@@ -173,11 +170,6 @@ impl App {
     }
 }
 
-/// A tool call of a Claude Code session: its transcript tells no state, so it counts as done.
-fn cli_tool(id: String, title: String, kind: String) -> ToolUse {
-    ToolUse { id, title, kind, state: crate::agent::ToolState::Done, ..Default::default() }
-}
-
 /// The agent session of the chat.
 fn active(app: &App) -> usize {
     app.state.session.min(SESSIONS - 1)
@@ -186,30 +178,10 @@ fn active(app: &App) -> usize {
 /// The prompts, the steps and the answers of the Claude Code sessions go to the chats of their
 /// agent sessions; a question that the chat sent shows once (CLIMSG-1, CLIMSG-4, CLIMSG-8).
 fn cli_messages(app: &mut App) {
-    use crate::session::{Message, plain};
-    for (n, m) in app.cli.messages() {
-        if let Message::Session { id, clear } = m {
-            app.claude_session_started(n, id, clear);
-            continue;
-        }
-        let now = app.now.instant;
-        let t = app.threads.entry(&session_key(n));
-        match m {
-            Message::Prompt(p) => match t.sent_to_cli.iter().position(|s| *s == plain(&p)) {
-                Some(i) => drop(t.sent_to_cli.remove(i)),
-                None => t.push(Item::User(plain(&p)), now),
-            },
-            Message::Answer(a) => {
-                t.push(Item::Agent(a), now);
-                app.board_msg(crate::core::board_link::Msg::TurnEnded(n));
-            }
-            Message::Text(a) => t.push(Item::Agent(a), now),
-            // The tool calls between two texts are one item, as the tools of the agent (CLIMSG-9).
-            Message::Tool { id, title, kind } => match t.items.last_mut() {
-                Some(Item::Tools { uses, .. }) => uses.push(cli_tool(id, title, kind)),
-                _ => t.push(Item::Tools { uses: vec![cli_tool(id, title, kind)], started: now, took: None }, now),
-            },
-            Message::Session { .. } => {}
+    for (n, message) in app.cli.messages() {
+        match message {
+            crate::session::Message::Session { id, clear } => app.claude_session_started(n, id, clear),
+            message => app.transcript_msg(crate::core::transcript::Msg::Cli { key: session_key(n), message, now: app.now.instant }),
         }
     }
 }

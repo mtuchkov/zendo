@@ -1071,3 +1071,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `Out::Dispatch`) and `Msg::Send` (the thread shows the question, its turn runs; `Out::KeepSession`
   then `Out::Prompt`), test `a_question_waits_or_goes_to_the_agent`. `App::thread` and
   `reload_after_agent` go (callers use `threads.entry` and `reload`). `app_methods` 329.
+- 2026-12-02 S10 the Claude Code messages in the threads: `transcript::Msg::Cli` (the prompts,
+  texts, tool calls and answers of a Claude Code session; `Out::CliAnswered`) and `Msg::ToCli`,
+  test `the_messages_of_claude_code_go_into_the_thread`. cli.rs keeps the terminals and the quit.
+  The app no longer writes thread items outside the transcript component, but the tests.

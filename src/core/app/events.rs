@@ -61,6 +61,7 @@ impl App {
             match out {
                 TOut::KeepSession(key) => keep_session(self, &key),
                 TOut::Dispatch { key, out } => self.dispatch(key, out),
+                TOut::CliAnswered(key) => self.board_msg(crate::core::board_link::Msg::TurnEnded(session_of(&key))),
                 TOut::Prompt { key, text, attach } => {
                     let known = self.state.session(&self.cfg.threads_key(), &key);
                     self.link.send(agent::Cmd::Prompt { key, known, text, attach });

@@ -33,6 +33,10 @@ pub enum Msg {
     Ask { key: String, out: Outgoing },
     /// `out` goes to the agent now: the thread shows it and its turn runs.
     Send { key: String, out: Outgoing, now: Instant },
+    /// A message of the Claude Code session of the thread (CLIMSG-1, CLIMSG-8, CLIMSG-9).
+    Cli { key: String, message: crate::session::Message, now: Instant },
+    /// The chat sent `shown` to the Claude Code session of the thread, as `sent` (SESSIONS-4).
+    ToCli { key: String, sent: String, shown: String, now: Instant },
 }
 
 /// What the transcript tells its parent.
@@ -51,6 +55,8 @@ pub enum Out {
     Dispatch { key: String, out: Outgoing },
     /// Send the prompt `text` with `attach` to the agent in the thread `key`.
     Prompt { key: String, text: String, attach: Vec<crate::agent::Attachment> },
+    /// The Claude Code session of the thread answered: its turn ended.
+    CliAnswered(String),
 }
 
 /// The transcript after the event.
@@ -86,6 +92,13 @@ pub fn update(threads: &mut Threads, msg: Msg) -> Vec<Out> {
             None => return vec![Out::Dispatch { key, out }],
         },
         Msg::Send { key, out, now } => return send(threads, key, out, now),
+        Msg::Cli { key, message, now } => return cli_message(threads, key, message, now).into_iter().collect(),
+        Msg::ToCli { key, sent, shown, now } => {
+            let t = threads.entry(&key);
+            t.sent_to_cli.push(sent);
+            t.push(Item::User(shown), now);
+            t.push(Item::Info("sent to Claude Code; it queues the message while it works".into()), now);
+        }
         Msg::Exited => {
             for t in threads.values_mut() {
                 (t.busy, t.dropped, t.primed, t.opened) = (None, false, false, false);
@@ -105,6 +118,32 @@ fn send(threads: &mut Threads, key: String, out: Outgoing, now: Instant) -> Vec<
     t.files.push(out.sent);
     let keep = t.session.is_some().then(|| Out::KeepSession(key.clone()));
     keep.into_iter().chain([Out::Prompt { key, text: out.text, attach: out.attach }]).collect()
+}
+
+/// A message of Claude Code in the thread: a question that the chat sent shows once; the tool
+/// calls between two texts are one item, as the tools of the agent (CLIMSG-4, CLIMSG-9).
+fn cli_message(threads: &mut Threads, key: String, message: crate::session::Message, now: Instant) -> Option<Out> {
+    use crate::session::{Message, plain};
+    let t = threads.entry(&key);
+    let tool = |id, title, kind| ToolUse { id, title, kind, state: ToolState::Done, ..Default::default() };
+    match message {
+        Message::Prompt(p) => match t.sent_to_cli.iter().position(|s| *s == plain(&p)) {
+            Some(i) => drop(t.sent_to_cli.remove(i)),
+            None => t.push(Item::User(plain(&p)), now),
+        },
+        Message::Answer(a) => {
+            t.push(Item::Agent(a), now);
+            return Some(Out::CliAnswered(key));
+        }
+        Message::Text(a) => t.push(Item::Agent(a), now),
+        // Its transcript tells no state of a tool call: it counts as done.
+        Message::Tool { id, title, kind } => match t.items.last_mut() {
+            Some(Item::Tools { uses, .. }) => uses.push(tool(id, title, kind)),
+            _ => t.push(Item::Tools { uses: vec![tool(id, title, kind)], started: now, took: None }, now),
+        },
+        Message::Session { .. } => {}
+    }
+    None
 }
 
 /// A session without a question has no messages to resume: it is kept with its first one
