@@ -19,6 +19,8 @@ pub enum Overlay {
     Help,
     /// The find panel over the panes (FIND-1, FIND-12).
     Find,
+    /// The float with a new note: a second editor over the screen (FLOAT-1).
+    Float,
 }
 
 /// The open overlays, the one opened last at the end.
@@ -55,6 +57,12 @@ impl Overlays {
         self.0.last().copied()
     }
 
+    /// `upper` is open, and over `lower` when that is open too.
+    pub fn over(&self, upper: Overlay, lower: Overlay) -> bool {
+        let at = |overlay: Overlay| self.0.iter().position(|each| *each == overlay);
+        at(upper).is_some_and(|upper| at(lower).is_some_and(|lower| lower < upper))
+    }
+
     /// The overlays from the bottom to the top: the order of the draw.
     pub fn bottom_up(&self) -> impl Iterator<Item = Overlay> + '_ {
         self.0.iter().copied()
@@ -63,8 +71,9 @@ impl Overlays {
 
 /// Which overlays are open in `app` now. The state of each is in its part: the stack keeps their
 /// order.
-pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 4] {
+pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 5] {
     [
+        (Overlay::Float, app.writer.float().is_some()),
         (Overlay::MusicQuestion, app.music.asking),
         (Overlay::Tips, app.tips.open),
         (Overlay::KeyFloat, app.rekey.float().is_some()),

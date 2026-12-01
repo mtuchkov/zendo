@@ -27,7 +27,9 @@ impl App {
             match top {
                 Overlay::Help if off => return self.overlays.close(Overlay::Help),
                 Overlay::Find if off => return self.close_find(),
-                Overlay::Help | Overlay::Find => {}
+                // A click off the float closes it, as `esc` does (PANES-47).
+                Overlay::Float if off => return self.close_float(),
+                Overlay::Help | Overlay::Find | Overlay::Float => {}
                 _ if !down => return,
                 question => {
                     self.pointer.clear();
@@ -39,10 +41,6 @@ impl App {
                     };
                 }
             }
-        }
-        if down && self.writer.float().is_some() && !p.on(&Target::Float) {
-            // A click off the float closes it, as `esc` does (PANES-47).
-            return self.close_float();
         }
         // The float takes the mouse: only what happens over it counts.
         if self.writer.float().is_some() {

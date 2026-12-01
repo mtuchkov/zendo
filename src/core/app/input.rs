@@ -65,6 +65,9 @@ impl App {
                 Overlay::KeyFloat => self.key_key_float(k),
                 Overlay::ExternalQuestion => self.key_external_question(k),
                 Overlay::Help => self.overlays.close(Overlay::Help),
+                // The chip window of the chat takes every key, also over the float (CLAUDE-50).
+                Overlay::Float if self.composer().view().is_some() => self.key_chip_view(k),
+                Overlay::Float => self.key_float(k),
                 Overlay::Find => {}
             }
             return true;
@@ -73,7 +76,6 @@ impl App {
         match (self.cli.view, self.pane_terminal()) {
             // The chip window takes every key (CLAUDE-50).
             _ if self.composer().view().is_some() => self.key_chip_view(k),
-            _ if self.writer.float().is_some() => self.key_float(k),
             _ if global == Some("new_note") => drop(self.global_key("new_note", crate::keys::Pane::Global)),
             _ if global == Some("music") => drop(self.global_key("music", crate::keys::Pane::Global)),
             _ if global == Some("find") && !find => drop(self.global_key("find", crate::keys::Pane::Global)),
@@ -211,7 +213,7 @@ impl App {
     }
 
     pub fn open_help(&mut self, pane: crate::keys::Pane) {
-        self.key_help.show(pane, self.writer.float().is_some());
+        self.key_help.show(pane);
         self.overlays.open(Overlay::Help);
     }
 

@@ -777,3 +777,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   note the open document (`write_note`), and a place to open waits while the float has the view
   (`place_when_open`). The pinned thread does not count for the scope of a float. Test
   `a_save_of_the_float_leaves_the_open_document_behind` (`tests/float.rs`).
+- 2026-11-30 S6c done: `Overlay::Float` is in the stack (`open_now` follows `writer.float()`); the
+  top overlay `Float` takes the keys in `key_to_view` (the chip window first, CLAUDE-50) and its
+  backdrop closes it on a click off it (PANES-47); its layer is `float.rect`. `KeyHelp.over_float`
+  is gone: the help is over the float when the stack has it above the float
+  (`Overlays::over`). Test `the_float_is_an_overlay_of_the_stack` (`overlays_tests.rs`). Left
+  for S7: the mode and the focus in `Behind`, `Float::swap`, the swap in `fit` and `draw`,
+  `float.rect` in the model.

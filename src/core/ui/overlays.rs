@@ -200,7 +200,7 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
     let theme = *app.theme();
     let on_float = |yes: bool| if yes { theme.on_float() } else { theme };
     for &super::Layer { overlay, area: r } in &lay.layers {
-        let over_float = app.key_help.over_float();
+        let over_float = app.overlays.over(Overlay::Help, Overlay::Float);
         match overlay {
             Overlay::Find if pass == super::Pass::Screen => {
                 fr.cover();
@@ -213,6 +213,9 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
                 draw_help(f, app, fr, &on_float(over_float), r);
             }
             Overlay::Find | Overlay::Help => continue,
+            // `draw_float` draws the float, with the screen behind it dim, before the layers over it.
+            Overlay::Float if pass == super::Pass::Float => {}
+            Overlay::Float => continue,
             Overlay::MusicQuestion => fr.music_answers = question(f, &theme, r, " lofi music ", MUSIC_QUESTION, ("[ keep on · y ]", "[ turn off · n ]")),
             Overlay::Tips => super::tips::draw_tips(f, app, fr, &theme, r),
             Overlay::KeyFloat => super::rekey::draw_key_float(f, app, fr, &theme, r),

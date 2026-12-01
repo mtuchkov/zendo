@@ -227,7 +227,7 @@ Slices, each one or a few commits with the suite green:
   the writer. 6b done: the document of the active editor (`writer.path()` in a float), a save of the
   float leaves the open document of the screen behind as it is, and the open document, its as-is
   mark and the pinned thread leave the swap (the sites are in
-  `tea-architecture/float-swap-audit.md`). 6c: `Overlay::Float` in the stack. The mode and the
+  `tea-architecture/float-swap-audit.md`). 6c done: `Overlay::Float` in the stack. The mode and the
   focus leave the swap in S7, where the float is a panel; then `Behind`, `Float::swap`, the swap
   in `fit` and `draw` and `float.rect` go, and `draw` takes `&self`.
 - [ ] S7 The other overlays and one active panel (`focus` becomes `Panel`); `key_to_view` and the
