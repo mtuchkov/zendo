@@ -314,6 +314,10 @@ Slices, each one or a few commits with the suite green:
   world and screens in between (git branch, worktree, the terminal shown, the music question;
   about 20 lines) come from real repositories of the test and keys, in stage 8. `test_arrange`
   is 0 at 8.4, or each line left names its reason for the user.
+- [ ] S13b The root opens doors into the parents: the fields of `App` that are not private
+  (`app.agent`, `app.docs` and the others) let a root function change a child past its message.
+  `parent_doors` (tests/core_update.rs) counts the doors of the parents, not those of `App`; add
+  `App` to it, and lower both with messages (the review of part 14, P14-4).
 - [ ] S13 The aliases go (`zendo::app::` becomes `zendo::core::app::` in the tests); the critic
   review of the stage.
 

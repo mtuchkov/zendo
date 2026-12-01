@@ -75,6 +75,9 @@ impl Tree {
                 (at(&rel), kind)
             })
             .collect();
+        // A move of zendo in this worktree whose places git no longer lists is over (FILES-87).
+        let over = |(old, new): &(PathBuf, PathBuf)| old.starts_with(&wt) && new.starts_with(&wt) && !kinds.contains_key(old) && !kinds.contains_key(new);
+        self.git.own.retain(|m| !over(m));
         self.git.kinds = pair_own(kinds, &self.git.own);
         for (rel, kind) in &self.git.kinds {
             if matches!(kind, ChangeKind::Deleted | ChangeKind::MovedTo(_)) {

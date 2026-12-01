@@ -160,3 +160,41 @@ async fn a_long_new_place_keeps_its_button() {
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FILES-87: only a move that zendo made counts: a note saved under a free name, and a move that the
+// runtime refused, pair nothing (the review of W1, W1-3).
+#[tokio::test]
+async fn a_placed_note_and_a_refused_move_are_no_moves() {
+    let root = repo("no-moves");
+    let wt = root.join(".worktrees/1");
+    let mut a = changed_view(&root);
+    a.send(zendo::app::Msg::NotePlaced { asked: wt.join("b.md"), at: wt.join("b-2.md") });
+    let refused = zendo::app::FileOp::Move { old: wt.join("a.md"), target: wt.join("z.md"), done: None };
+    a.send(zendo::app::Msg::FileDone { op: refused, result: Err(zendo::app::Refusal::Exists) });
+    assert!(a.docs.files.tree().own_moves().is_empty(), "{:?}", a.docs.files.tree().own_moves());
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-35, FILES-84: the old place of a move is struck, the new place is not (the review of W1,
+// W1-9).
+#[tokio::test]
+async fn the_old_place_of_a_move_is_struck() {
+    let root = repo("struck");
+    let wt = root.join(".worktrees/1");
+    git(&wt, &["mv", "b.md", "e.md"]);
+    let mut a = changed_view(&root);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+    term.draw(|f| a.draw(f)).unwrap();
+    let buf = term.backend().buffer().clone();
+    let struck = |name: &str| {
+        let (w, h) = (buf.area.width, buf.area.height);
+        let at = (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).find(|&(x, y)| (0..name.len() as u16).all(|i| x + i < w && buf[(x + i, y)].symbol() == &name[usize::from(i)..usize::from(i) + 1]));
+        let (x, y) = at.unwrap_or_else(|| panic!("no {name}"));
+        buf[(x, y)].modifier.contains(ratatui::style::Modifier::CROSSED_OUT)
+    };
+    assert!(struck("b.md"), "the old place is struck");
+    assert!(!struck("e.md"), "the new place is not");
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}

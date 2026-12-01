@@ -295,7 +295,9 @@ fn neighbors() -> Vec<(String, usize)> {
         .iter()
         .map(|path| {
             let text = std::fs::read_to_string(path).unwrap();
-            let me = owner(path);
+            // The component of a file is the one of its module: a file that a component includes
+            // with `#[path]` is a part of it.
+            let me = paths::module_of(path).get(2).cloned().unwrap_or_default();
             (path.display().to_string(), paths::named(&text, &paths::module_of(path)).iter().filter(|p| named(&me, p)).count())
         })
         .filter(|(_, n)| *n > 0)

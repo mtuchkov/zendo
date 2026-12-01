@@ -104,6 +104,8 @@ fn parse(out: &str) -> Vec<Change> {
     while let (Some(status), Some(path)) = (parts.next(), parts.next()) {
         found.extend(match status.chars().next() {
             Some('R') => parts.next().map_or_else(Vec::new, |to| vec![change(path, ChangeKind::MovedTo(to.into())), change(to, ChangeKind::MovedFrom(path.into()))]),
+            // A copy has two paths too: the copy is a new file, its source stays.
+            Some('C') => parts.next().map_or_else(Vec::new, |to| vec![change(to, ChangeKind::Added)]),
             Some('D') => vec![change(path, ChangeKind::Deleted)],
             Some('A') => vec![change(path, ChangeKind::Added)],
             _ => vec![change(path, ChangeKind::Modified)],
