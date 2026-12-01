@@ -45,7 +45,10 @@ book, `docs/milestones/tea-architecture.md`. Maps of the code before the move:
   writes in place with a backup and the conflict dialog (ADR 0029), the open of a document as a
   command with the shimmer (DOC-12, DOC-13), a "loading" first frame (CORE-7).
 - A stage ends with a review by a critic with a new context, and its findings get outcomes before
-  the next stage starts.
+  the next stage starts. A large stage gets reviews of its parts too (decision of the user,
+  2026-11-30: "milestone is the этап. but you should apply judgements about the size of the
+  milestone"): stage 5 after S7 (`0b56fd4..870be41` and `aa04d1e`), after S8, after S11 and
+  after S14; each part waits for its outcomes before the next slice.
 - The journal `tea-architecture/progress.md` gets one entry for each finished task; the handoff
   beside this plan has the state for the next agent.
 

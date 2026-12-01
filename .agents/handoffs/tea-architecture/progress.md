@@ -813,3 +813,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   the waiting view, a session on the full screen or a terminal of the chat while a question of a
   file action is open. `mouse_in` had its gates replaced in S4c. Test
   `a_key_goes_to_the_active_panel_or_to_the_global_keymap` (`tests/active_panel.rs`, KEYMAP-2).
+- 2026-11-30 The critic review of stage 5 part 1 (S1 to S7, `0b56fd4..870be41`, and the fix of
+  R-13, `aa04d1e`) runs: report `.agents/code-reviews/2026-11-30-tea-stage5-part1.md`. S8 waits
+  for its outcomes and for the answer of the user about REKEY-2 and KEYMAP-3: the user asked that
+  requirements name no key combinations, and that REKEY-2 is reworked.
