@@ -129,6 +129,11 @@ impl Files {
         self.tree.hint_until.is_some_and(|t| now < t)
     }
 
+    /// The end of the hint of the strip, while it shows: the screen draws again then (VIEW-9).
+    pub fn view_hint_ends_at(&self, now: Instant) -> Option<Instant> {
+        self.tree.hint_until.filter(|t| now < *t)
+    }
+
     /// After a change of the view: the selection is on a row that can have it.
     pub fn first_view_row(&mut self) {
         self.first_selectable();

@@ -35,6 +35,7 @@ impl vt100::Callbacks for Replies {
 }
 
 use super::screen::Shared;
+use super::shells::{agent_env_for_shell, for_terminal};
 
 type Screen = Arc<Shared>;
 type Writer = Arc<Mutex<Box<dyn Write + Send>>>;
@@ -54,6 +55,8 @@ pub struct Cli {
     worked: bool,
     /// The messages from the hooks of Claude Code (CLIMSG-2); none for a shell.
     inbox: Option<Inbox>,
+    /// The model watches the screen: only then does output wake the loop (SUB-2).
+    watched: Arc<std::sync::atomic::AtomicBool>,
 }
 
 fn pty_size((rows, cols): (u16, u16)) -> PtySize {
@@ -114,9 +117,14 @@ impl Cli {
         let parser = vt100::Parser::new_with_callbacks(nz(size.0), nz(size.1), SCROLLBACK, Replies::default());
         let screen: Screen = Arc::new(Shared { parser: Mutex::new(parser), waiting: Default::default() });
         let started = Instant::now();
-        let last_output = Arc::new(Mutex::new(started));
-        read_loop(reader, screen.clone(), writer.clone(), last_output.clone(), notify);
-        Ok(Cli { child, master: pair.master, writer, screen, last_output, state_file, reported: None, shell, started, worked: false, inbox: None })
+        let (last_output, watched) = (Arc::new(Mutex::new(started)), Arc::default());
+        read_loop(reader, screen.clone(), writer.clone(), last_output.clone(), (notify, Arc::clone(&watched)));
+        Ok(Cli { child, master: pair.master, writer, screen, last_output, state_file, reported: None, shell, started, worked: false, inbox: None, watched })
+    }
+
+    /// The model watches the screen of this program, or no more.
+    pub fn watch(&self, on: bool) {
+        self.watched.store(on, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// A shell runs a command: the foreground process group of the terminal is not the shell.
@@ -240,8 +248,10 @@ fn claude_options(b: &mut CommandBuilder, dir: &Path, n: usize, state_file: &Pat
     Ok(())
 }
 
-/// Feed the output of the program to its screen, answer its queries, and wake the terminal loop.
-fn read_loop(mut reader: Box<dyn Read + Send>, screen: Screen, writer: Writer, last: Arc<Mutex<Instant>>, notify: Arc<tokio::sync::Notify>) {
+/// Feed the output of the program to its screen, and answer its queries. The output wakes the
+/// terminal loop while the model watches the screen; the end of the program always does.
+type Wake = (Arc<tokio::sync::Notify>, Arc<std::sync::atomic::AtomicBool>);
+fn read_loop(mut reader: Box<dyn Read + Send>, screen: Screen, writer: Writer, last: Arc<Mutex<Instant>>, (notify, watched): Wake) {
     std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
         while let Ok(n) = reader.read(&mut buf) {
@@ -261,31 +271,12 @@ fn read_loop(mut reader: Box<dyn Read + Send>, screen: Screen, writer: Writer, l
             if let Ok(mut t) = last.lock() {
                 *t = Instant::now();
             }
-            notify.notify_one();
+            if watched.load(std::sync::atomic::Ordering::Relaxed) {
+                notify.notify_one();
+            }
         }
         notify.notify_one();
     });
-}
-
-/// The variables that select the startup files of a shell: zendo does not change them (TERM-55).
-const STARTUP_FILES: [&str; 3] = ["ZDOTDIR", "ENV", "BASH_ENV"];
-
-/// The variables of the agents for the shell of a terminal, so that an agent that the user starts
-/// there gets them (ENV-1); without the ones of the startup files of the shell (TERM-55).
-fn agent_env_for_shell(b: &mut CommandBuilder, env: &std::collections::BTreeMap<String, String>) {
-    env.iter().filter(|(k, _)| !STARTUP_FILES.contains(&k.as_str())).for_each(|(k, v)| b.env(k, v));
-}
-
-/// The shell of a terminal in `cwd`, with `home` if it is given. The terminal of zendo is an xterm,
-/// not a VTE terminal: without `VTE_VERSION`, `/etc/profile.d/vte.sh` adds no marks that a prompt of
-/// the user can break (TERM-76).
-fn for_terminal(b: &mut CommandBuilder, cwd: &Path, home: Option<&Path>) {
-    if let Some(home) = home {
-        b.env("HOME", home);
-    }
-    b.cwd(cwd);
-    b.env("TERM", "xterm-256color");
-    b.env_remove("VTE_VERSION");
 }
 
 #[cfg(test)]

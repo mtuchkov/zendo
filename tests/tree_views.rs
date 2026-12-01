@@ -135,6 +135,31 @@ async fn v_shows_the_hint_for_2_5_seconds() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// FILES-74, VIEW-9: the program draws only at `next_wake` or after `frame_wait`. While the hint
+// of `v` shows and nothing else moves, the model names the end of the hint as its next wake, so
+// that the hint goes after 2.5 s also when no other message comes.
+#[tokio::test]
+async fn the_end_of_the_view_hint_is_a_wake() {
+    use zendo::app::Msg;
+    use zendo::runtime::clock;
+    let (root, mut a) = tree_app("tree-hint-wake");
+    screen(&mut a);
+    let pressed = clock::now();
+    a.send_at(Msg::Key(ratatui::crossterm::event::KeyEvent::from(KeyCode::Char('v'))), pressed);
+    let mut rest = pressed;
+    rest.instant += Duration::from_millis(300);
+    a.send_at(Msg::Tick, rest);
+    assert!(a.files.view_hint(rest.instant), "the hint shows 300 ms after `v`");
+    let end = pressed.instant + Duration::from_millis(2500);
+    let wake = a.next_wake();
+    assert!(wake.is_some_and(|at| at >= end && at <= end + Duration::from_millis(50)), "the next wake is the end of the hint: {:?}", wake.map(|at| at.saturating_duration_since(rest.instant)));
+    let mut after = pressed;
+    after.instant = wake.unwrap();
+    a.send_at(Msg::Tick, after);
+    assert!(!a.files.view_hint(after.instant) && a.next_wake().is_none_or(|at| at > after.instant), "no wake of the hint is left");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // FILES-75: the head names the view and its key.
 #[tokio::test]
 async fn the_head_names_the_view() {

@@ -117,6 +117,7 @@ impl Sessions {
         }
         let dir = root.join(".zendo").join("sessions");
         let cli = Cli::spawn(cmd, resume, root, &dir, n, size, self.notify.clone())?;
+        cli.watch(self.watched[n]);
         self.slots[n] = Some(cli);
         self.snapped[n] = None;
         Ok(())
@@ -158,6 +159,9 @@ impl Sessions {
     /// The model listens to the screen of slot `n`, or no more. A new listener gets a snapshot
     /// at once.
     pub fn watch(&mut self, n: usize, on: bool) {
+        if let Some(c) = self.cli(n) {
+            c.watch(on);
+        }
         if n < SLOTS && std::mem::replace(&mut self.watched[n], on) != on && on {
             self.redraw(n);
         }
@@ -250,3 +254,7 @@ impl Drop for Sessions {
 #[cfg(test)]
 #[path = "keys_tests.rs"]
 mod keys_tests;
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod tests;

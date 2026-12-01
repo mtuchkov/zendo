@@ -1,6 +1,7 @@
 //! The terminals of zendo (docs/zendo/terminal/terminal.md): the `F5` terminal and up to four `[>]`
 //! terminals, each a shell in a terminal that zendo owns.
 use super::*;
+use portable_pty::CommandBuilder;
 
 /// The terminals: `F5` and four `[>]` (TERM-3).
 pub const TERMINALS: usize = 5;
@@ -20,7 +21,9 @@ impl Sessions {
         }
         let (program, env) = program;
         let program = program.or_else(|| std::env::var("SHELL").ok().filter(|s| !s.is_empty())).unwrap_or_else(|| "/bin/sh".into());
-        self.slots[shell(i)] = Some(Cli::spawn_shell((&program, env), root, home, size, self.notify.clone())?);
+        let cli = Cli::spawn_shell((&program, env), root, home, size, self.notify.clone())?;
+        cli.watch(self.watched[shell(i)]);
+        self.slots[shell(i)] = Some(cli);
         self.snapped[shell(i)] = None;
         Ok(())
     }
@@ -55,4 +58,25 @@ impl Sessions {
             c.with_recorder(|r| r.poll_free(busy, last, std::time::Instant::now()));
         }
     }
+}
+
+/// The variables that select the startup files of a shell: zendo does not change them (TERM-55).
+const STARTUP_FILES: [&str; 3] = ["ZDOTDIR", "ENV", "BASH_ENV"];
+
+/// The variables of the agents for the shell of a terminal, so that an agent that the user starts
+/// there gets them (ENV-1); without the ones of the startup files of the shell (TERM-55).
+pub(super) fn agent_env_for_shell(b: &mut CommandBuilder, env: &std::collections::BTreeMap<String, String>) {
+    env.iter().filter(|(k, _)| !STARTUP_FILES.contains(&k.as_str())).for_each(|(k, v)| b.env(k, v));
+}
+
+/// The shell of a terminal in `cwd`, with `home` if it is given. The terminal of zendo is an xterm,
+/// not a VTE terminal: without `VTE_VERSION`, `/etc/profile.d/vte.sh` adds no marks that a prompt of
+/// the user can break (TERM-76).
+pub(super) fn for_terminal(b: &mut CommandBuilder, cwd: &Path, home: Option<&Path>) {
+    if let Some(home) = home {
+        b.env("HOME", home);
+    }
+    b.cwd(cwd);
+    b.env("TERM", "xterm-256color");
+    b.env_remove("VTE_VERSION");
 }

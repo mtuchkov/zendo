@@ -2,11 +2,12 @@
 //! Claude Code sessions, and the terminal modes.
 
 mod caret;
+mod frame;
 mod modes;
 mod sound;
 
 pub use modes::{kitty, terminal_off, terminal_on};
-use modes::cursor_shape;
+use frame::{Redraw, draw, shown};
 
 use crate::app::{App, Msg};
 use crate::runtime::perform::Context;
@@ -87,11 +88,14 @@ pub async fn run(
     let printed = executor.printed();
     // The screen draws after a message, and when the view asked for one more frame (ASYNC-2).
     let (mut dirty, mut frame_at, mut ticked) = (true, None, tokio::time::Instant::now());
+    // The next draw is only one more frame of an animation: no message came (VIEW-10).
+    let mut animates = false;
     // A terminal printed: its screen comes to the model at this time, at most each `SCREEN_GAP`.
     let (mut screens_at, mut screened) = (None, ticked);
     loop {
         if std::mem::take(&mut dirty) {
-            draw(term, app, &executor)?;
+            let why = if std::mem::take(&mut animates) { Redraw::Frame } else { Redraw::Messages };
+            draw(term, app, &executor, why)?;
             frame_at = app.frame_wait().map(|wait| tokio::time::Instant::now() + wait);
         }
         if leaves(app, &mut executor, &mut results).await {
@@ -124,7 +128,7 @@ pub async fn run(
             },
             // Something on the screen moves with the time: one more frame, with no message
             // (VIEW-9, SUB-9).
-            _ = tokio::time::sleep_until(frame_at.unwrap_or(ticked)), if frame_at.is_some() => dirty = true,
+            _ = tokio::time::sleep_until(frame_at.unwrap_or(ticked)), if frame_at.is_some() => (dirty, animates) = (true, true),
         }
     }
 }
@@ -136,38 +140,6 @@ const POLL: Duration = Duration::from_millis(250);
 /// The least time between two timer messages: a deadline that the core does not move cannot
 /// make the loop spin.
 const TIMER_GAP: Duration = Duration::from_millis(20);
-
-/// One frame. The loop keeps its cells: the text of a mouse selection is read from them.
-fn draw(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &Executor) -> Result<()> {
-    // The frame has the size of the terminal as it is now: the model hears of a new size
-    // before the draw, so that the layout of the model is the layout of the frame (LAYOUT-4).
-    if let Some(size) = term.size().ok().filter(|size| *size != app.screen) {
-        send(app, executor, Msg::Resize { width: size.width, height: size.height });
-    }
-    let mut hits = Vec::new();
-    let frame = term.draw(|f| hits = app.draw(f, clock::now()))?.buffer.clone();
-    let mut shown = shown();
-    shown.frame = Some(frame);
-    shown.mouse.show(hits);
-    drop(shown);
-    // The draw ended: the measurements of the actions take its time (RESP-1).
-    send(app, executor, Msg::Drawn);
-    cursor_shape(app);
-    Ok(())
-}
-
-/// What the terminal shows: the cells of the last frame, and its elements for the mouse.
-#[derive(Default)]
-struct Shown {
-    frame: Option<ratatui::buffer::Buffer>,
-    mouse: crate::runtime::pointer::Mouse,
-}
-
-/// The last frame that the loop drew.
-fn shown() -> std::sync::MutexGuard<'static, Shown> {
-    static SHOWN: std::sync::LazyLock<std::sync::Mutex<Shown>> = std::sync::LazyLock::new(Default::default);
-    SHOWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-}
 
 /// The news of the services that the loop asks: the states of the terminals, and what the notes
 /// sync wants the user to know when it changed.

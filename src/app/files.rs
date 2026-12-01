@@ -177,12 +177,14 @@ impl App {
     }
 
     /// A path came on the screen that no look has told about, or whose branch none has told:
-    /// ask for it.
+    /// ask for it. The look has a number of its own, which the source of the disk takes too: the
+    /// next look of the source is new to it, so a change after this look still comes (SUB-3).
     pub(crate) fn look_for_new_paths(&mut self) {
         let unknown = self.files.unknown_branches(self.branch_paths());
         let new = self.files.watch(&self.named_paths());
         if new || !unknown.is_empty() {
-            let look = self.look(unknown);
+            let number = self.files.next_look();
+            let look = crate::docs::disk::Look { number, ..self.look(unknown) };
             self.out.push(Cmd::LookAtDisk(look));
         }
     }

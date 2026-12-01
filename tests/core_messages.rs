@@ -427,3 +427,70 @@ fn a_source_pushes_its_events() {
     core.update(Msg::Screens(vec![(1, zendo::session::Snap::of(printed.screen()))]), later(at, 1000));
     assert_eq!(core.cli.text(1), "one output");
 }
+
+/// A fake service of the screens: the test has no terminal.
+struct NoScreens;
+
+impl zendo::runtime::sources::Ptys for NoScreens {
+    fn start(&mut self, _: usize) {}
+    fn stop(&mut self, _: usize) {}
+}
+
+/// The next message of `inbox` within `wait`.
+fn next_in(inbox: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, wait: Duration) -> Option<Msg> {
+    let end = std::time::Instant::now() + wait;
+    loop {
+        if let Ok(msg) = inbox.try_recv() {
+            return Some(msg);
+        }
+        if std::time::Instant::now() > end {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+// SUB-3, TICKET-1: the core asks for a look of its own when a new path comes on the screen, and
+// its answer tells the core of a note. The note goes before the next look of the disk source:
+// the source tells it, so that the core does not keep a note that is gone.
+#[test]
+fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
+    use zendo::app::{Cmd, Config};
+    let root = std::env::temp_dir().join(format!("zendo-core-look-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    std::fs::write(root.join("docs/notes/2026-11-20-a.md"), "# A\n").unwrap();
+    let config = Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Config::default() };
+    let (mut core, _) = zendo::app::App::init(config, &zendo::setup::config::UserConfig::default(), clock::now(), false);
+    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut sources = zendo::runtime::sources::Sources::new(sink);
+    sources.sync(&core.subscriptions(), &mut NoScreens);
+    let first = next_in(&mut inbox, Duration::from_secs(5)).expect("the first look of the source");
+    core.update(first, clock::now());
+    sources.sync(&core.subscriptions(), &mut NoScreens);
+    // A note comes, and a path that no look has told about comes on the screen.
+    std::fs::write(root.join("docs/notes/2026-11-20-b.md"), "# B\n").unwrap();
+    let watched = |core: &zendo::app::App| core.subscriptions().into_iter().find_map(|s| if let zendo::app::Sub::Disk(look) = s { Some(look.number) } else { None });
+    let before = watched(&core).expect("the disk is a subscription");
+    core.state.recent.push(zendo::setup::state::Opened { path: "docs/other.md".into(), at: chrono::Local::now() });
+    let commands = core.update(Msg::Tick, clock::now());
+    let look = commands.iter().find_map(|c| if let Cmd::LookAtDisk(look) = c { Some(look.clone()) } else { None }).expect("a look of the core");
+    // Each look of the core has a number of its own, and the source looks with it from now on:
+    // the next look of the source is new to it, whatever the source told before.
+    assert!(look.number > before && watched(&core) == Some(look.number), "the look of the core {}, the source {before} and then {:?}", look.number, watched(&core));
+    sources.sync(&core.subscriptions(), &mut NoScreens);
+    let seen = zendo::docs::disk::look(&look);
+    assert_eq!(seen.notes.0, 2);
+    let commands = core.update(Msg::DiskSeen(Box::new(seen)), clock::now());
+    assert!(commands.iter().any(|c| matches!(c, Cmd::LoadNotes { .. })), "the core saw the new note: {commands:?}");
+    // The note goes before the next look of the source.
+    std::fs::remove_file(root.join("docs/notes/2026-11-20-b.md")).unwrap();
+    let told = std::iter::from_fn(|| next_in(&mut inbox, Duration::from_millis(2500))).find_map(|msg| match msg {
+        Msg::DiskSeen(seen) if seen.notes.0 == 1 => Some(seen),
+        _ => None,
+    });
+    let _ = std::fs::remove_dir_all(&root);
+    let told = told.expect("the source tells the disk with one note");
+    let commands = core.update(Msg::DiskSeen(told), clock::now());
+    assert!(commands.iter().any(|c| matches!(c, Cmd::LoadNotes { .. })), "the core loads the notes again: {commands:?}");
+}

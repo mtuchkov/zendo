@@ -42,7 +42,7 @@ ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the sta
 | ---- | ----- |
 | Checkout | the main checkout of the repository, on the branch `tea-architecture` (decision of the user, 2026-11-30) |
 | Branch | `tea-architecture`, on top of `main` at `3fc64d7`, 0 behind |
-| Version | `0.133.0` in `Cargo.toml` |
+| Version | `0.133.1` in `Cargo.toml` |
 | Working tree | clean |
 | Remote | `origin` = `github.com/mtuchkov/zendo` (public). The branch tracks `origin/tea-architecture`. No pull request. |
 | Before the rebase | the local tag `tea-architecture-before-rebase` (`e385989`), on the machine of the rebase only |
@@ -293,7 +293,10 @@ The plan has the tasks. Notes from the work so far:
 - **Stage 7**: copy `src/tea_demo/runtime/safe_file.rs` and `saver.rs`. Today a document is
   written by `Cmd::WriteNote { path, body, base, new }` with a base text, not a hash; a change
   from outside comes back as `Msg::NoteOutside` and is merged.
-- **Stage 8**: copy `src/tea_demo/runtime/frames.rs`. The loop then builds the frame in memory,
+- **Stage 8**: the loop still asks its services for news each 250 ms (S3-2 of the stage 3
+  review): the end of a program, the hook state and messages of Claude Code, the busy state of a
+  shell, the music output, the telemetry flush and the sync label have to come as pushed events,
+  and `POLL` goes. Copy `src/tea_demo/runtime/frames.rs`. The loop then builds the frame in memory,
   and the size check before each draw in `src/tui/mod.rs` can go. Set the specifications to
   `implemented` only when their acceptance tests exist; `docs/milestones/tea-architecture.md`
   has the status `draft` and needs the user.

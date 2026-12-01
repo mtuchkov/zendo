@@ -668,3 +668,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (`ui::read::draw_no_notes`) and the notes view of the tree say "Reading the notes…"
   (CORE-7); `app::WAITS_FOR_NOTES`. Test: `the_first_frame_does_not_wait`. Version 0.133.0: the
   user sees it. The fix waits for a critic.
+- 2026-11-30 Stage 3 review (`review-2026-11-30-tea-stage3.md`): rejected, five findings. Fixed:
+  S3-1 (`Files::view_hint_ends_at` in `next_wake`), S3-3 (`src/tui/frame.rs`, `Redraw`: only a
+  draw after messages gives `Msg::Drawn`), S3-4 (`look_for_new_paths` takes `next_look()`), S3-5
+  (`Cli.watched`, set by `Sessions::watch`; the reader wakes the loop only while watched). S3-2
+  (the 250 ms poll of the services) is skipped to stage 8. The fixes wait for the critic.
+  `src/session/shells.rs` took `agent_env_for_shell` and `for_terminal` from `pty.rs` (size).

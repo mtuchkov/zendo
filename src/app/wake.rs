@@ -63,7 +63,9 @@ impl App {
         let autosave = unsaved.then(|| self.writer.last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
         let hold = self.hold.and_then(|h| h.stopped).map(|at| at + crate::app::HOLD_AGAIN + MOMENT);
         let late = self.agent_late_at();
-        let timed = [trailing, edge, flash, autosave, self.chat.due_at(), hold, self.peek_ends_at(), self.tree_stale_at(), self.worktree_recap_at(), self.recap_at(), self.name_at(), late, self.held.until()];
+        // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
+        let hint = self.files.view_hint_ends_at(now).map(|at| at + MOMENT);
+        let timed = [trailing, edge, flash, autosave, self.chat.due_at(), hold, self.peek_ends_at(), self.tree_stale_at(), self.worktree_recap_at(), self.recap_at(), self.name_at(), late, self.held.until(), hint];
         timed.into_iter().flatten().min()
     }
 
