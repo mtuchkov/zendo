@@ -25,6 +25,8 @@ pub struct Agent {
     pub names: crate::core::names::Names,
     /// The closed floats and the questions for their titles (FLOAT-19).
     pub titles: crate::core::titles::Titles,
+    /// The job of the agent in the background, and the recaps, reviews and metadata that wait.
+    pub jobs: crate::core::jobs::Jobs,
 }
 
 /// A message of the agent group: the message of one child (COMP-5).
@@ -41,6 +43,7 @@ pub enum Msg {
     TermIo(crate::core::terms_io::Msg),
     /// The slash commands of the agent, for the chat inputs.
     Commands(Vec<crate::agent::Command>),
+    Jobs(crate::core::jobs::Msg),
 }
 
 /// What the agent group tells the root.
@@ -62,6 +65,7 @@ pub enum Out {
     Titles(crate::core::titles::Out),
     View(crate::app::ViewOut),
     TermIo(crate::core::terms_io::Out),
+    Jobs(crate::core::jobs::Out),
 }
 
 impl Agent {
@@ -88,6 +92,7 @@ impl Agent {
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => out.extend(self.view.update(msg).into_iter().map(Out::View)),
             Msg::Commands(list) => self.chat.set_commands(list),
+            Msg::Jobs(msg) => out.extend(self.jobs.update(msg).into_iter().map(Out::Jobs)),
             Msg::TermIo(msg) => crate::core::terms_io::update(&mut self.cli, msg).into_iter().for_each(|o| self.io_said(o, now, out)),
         }
     }

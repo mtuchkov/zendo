@@ -1145,3 +1145,12 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   S10-24 — `Queued` of a session key and the slash commands (`agent::Msg::Commands`) stay in the
   group; S10-25 — `board_posts_context` asks through `Agent::update`, the spec test sends
   `agent::Msg::Titles`; S10-26 — the link test names its requirements. Waits for the re-check.
+- 2026-12-02 S10 the jobs join the agent group: `src/core/jobs.rs` `Jobs { job, recaps, reviews,
+  meta }` (`Msg { Start, Text, Failed, Ended, Drop, Recaps, Reviews, Meta }`, `Out { Ended,
+  Recaps, Reviews, Meta }`) is `Agent.jobs`; `Work` keeps the delta and the visit (the docs group,
+  S11). The root glue is free: `reviews_said`, `meta_said`, `recaps_said`, `job_ended` (the end
+  of a turn routes the job); `review_msg`, `meta_msg`, `recaps_msg` go. Tests
+  `the_agent_has_one_job_in_the_background`, `the_input_of_a_recap_holds_the_work` (jobs).
+  `app_methods` 319. Decision: the direct edits of the chat inputs (`composer_mut().…`: chips,
+  context, the text of the input) go with the editor component in S11: the chat input is an
+  editor, and the edits of selection, dates and undo are shared with the note editor.

@@ -4,28 +4,23 @@
 use super::*;
 use crate::core::meta::{Meta, Msg as MetaMsg, Out as MetaOut, needs, prompt};
 
-impl App {
-    /// A message of the metadata: the parent asks the agent, or writes the text (COMP-3). True
-    /// when it took a file that waited.
-    pub(crate) fn meta_msg(&mut self, msg: MetaMsg) -> bool {
-        let mut took = false;
-        for out in self.work.meta_msg(msg) {
-            match out {
-                MetaOut::Waits => self.ensure_agent(),
-                MetaOut::Ask(rel) => {
-                    took = true;
-                    ask_meta(self, rel);
-                }
-                MetaOut::Write { rel, text, what } => {
-                    // The model has the text at once; a write that fails says so by itself (WRITE-3).
-                    self.change_doc(self.cfg.root.join(&rel), text);
-                    self.flash(format!("added {what} to {rel}"));
-                }
-                MetaOut::Flash(text) => self.flash(text),
-            }
+/// What the metadata tell the root: ask the agent, or write the text (COMP-3). True when it took
+/// a file that waited.
+pub(crate) fn meta_said(app: &mut App, out: MetaOut) -> bool {
+    match out {
+        MetaOut::Waits => app.ensure_agent(),
+        MetaOut::Ask(rel) => {
+            ask_meta(app, rel);
+            return true;
         }
-        took
+        MetaOut::Write { rel, text, what } => {
+            // The model has the text at once; a write that fails says so by itself (WRITE-3).
+            app.change_doc(app.cfg.root.join(&rel), text);
+            app.flash(format!("added {what} to {rel}"));
+        }
+        MetaOut::Flash(text) => app.flash(text),
     }
+    false
 }
 
 /// What a document needs from the agent: a title, front matter. Notes get no front matter. The
@@ -42,7 +37,7 @@ pub(crate) fn ask_for_meta(app: &mut App) {
         return;
     }
     let rel = app.rel(&path);
-    app.meta_msg(MetaMsg::Ask(rel));
+    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Meta(MetaMsg::Ask(rel))));
 }
 
 /// Ask the agent for what the file `rel` lacks, when it still lacks something.
@@ -54,7 +49,7 @@ fn ask_meta(app: &mut App, rel: String) {
     let parts: String = parts.iter().filter(|(on, _)| *on).map(|(_, part)| *part).collect();
     let text_of_prompt = prompt(&parts, &app.now.local.format("%Y-%m-%d").to_string(), &rel, &text);
     let key = format!("{RECAP_PREFIX}meta {rel}");
-    app.work.start(RecapJob { rel, hash: state::hash(&text), text, buf: String::new(), auto: true, failed: None, meta: Some(meta), review: false, name: None, title: None });
+    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash: state::hash(&text), text, buf: String::new(), auto: true, failed: None, meta: Some(meta), review: false, name: None, title: None }))));
     app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: text_of_prompt, attach: vec![] })));
 }
 
@@ -62,5 +57,5 @@ fn ask_meta(app: &mut App, rel: String) {
 pub(super) fn meta_done(app: &mut App, job: RecapJob) {
     let Some(meta) = job.meta else { return };
     let Some(now) = app.files.body_of(&app.cfg.root.join(&job.rel)).map(str::to_string) else { return };
-    app.meta_msg(MetaMsg::Done { rel: job.rel, meta, now, answer: job.buf, failed: job.failed });
+    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Meta(MetaMsg::Done { rel: job.rel, meta, now, answer: job.buf, failed: job.failed })));
 }

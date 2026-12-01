@@ -75,7 +75,7 @@ fn send_title(app: &mut App, job: TitleJob, rel: String, text: String) -> bool {
         return true;
     }
     let key = format!("{RECAP_PREFIX}{TITLE_KEY}");
-    app.work.start(RecapJob { rel, hash: state::hash(&text), text, title: Some(job), ..RecapJob::default() });
+    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash: state::hash(&text), text, title: Some(job), ..RecapJob::default() }))));
     if let Some(model) = app.agent.link.name_model() {
         app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Model { key: key.clone(), model })));
     }
@@ -86,7 +86,7 @@ fn send_title(app: &mut App, job: TitleJob, rel: String, text: String) -> bool {
 /// A question for the title of the float that opened at `opened` runs.
 fn title_runs(app: &App, opened: DateTime<Local>) -> bool {
     let in_api = app.agent.link.api_asks().iter().any(|q| matches!(q, Question::Title { opened: o, .. } if *o == opened));
-    in_api || app.work.job().and_then(|j| j.title.as_ref()).is_some_and(|j| j.opened == opened)
+    in_api || app.agent.jobs.job().and_then(|j| j.title.as_ref()).is_some_and(|j| j.opened == opened)
 }
 
 /// The title as the first line of the note in the float; the cursor stays on its char

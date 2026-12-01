@@ -78,9 +78,22 @@ pub(crate) fn agent_step(app: &mut App, msg: crate::core::agent::Msg) -> bool {
             // A key that the transcript did not use: the caller asks the group itself.
             AgentOut::View(_) => {}
             AgentOut::TermIo(out) => super::cli::io_said(app, out),
+            AgentOut::Jobs(out) => asked |= jobs_said(app, out),
         }
     }
     asked
+}
+
+/// What the jobs tell the root. True when a review started or a file took its question.
+fn jobs_said(app: &mut App, out: crate::core::jobs::Out) -> bool {
+    use crate::core::jobs::Out;
+    match out {
+        Out::Ended { key, job } => crate::agent::work::job_ended(app, key, *job),
+        Out::Recaps(out) => crate::agent::work::recaps_said(app, out),
+        Out::Reviews(out) => return crate::agent::work::reviews_said(app, out),
+        Out::Meta(out) => return crate::agent::work::meta_said(app, out),
+    }
+    false
 }
 
 /// What the transcript tells the root: keep the session, reload, end the turn, send the next
@@ -155,17 +168,13 @@ fn event_key(e: &Event) -> Option<String> {
 fn on_recap_event(app: &mut App, e: Event) {
     match e {
         Event::Text { text, .. } => {
-            if let Some(j) = app.work.job_mut() {
-                j.buf.push_str(&text);
-            }
+            app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Text(text)));
         }
         Event::Permission { request, .. } => {
             app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Answer { request, option: None })));
         }
         Event::Error { text, .. } => {
-            if let Some(j) = app.work.job_mut() {
-                j.failed = Some(text);
-            }
+            app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Failed(text)));
         }
         Event::TurnEnd { key, .. } => crate::agent::work::recap_done(app, key),
         _ => {}
@@ -190,7 +199,7 @@ fn on_dropped(app: &mut App, e: Event) {
 }
 
 fn on_exited(app: &mut App, text: String) {
-    app.work.take_job();
+    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Drop));
     app.agent_msg(crate::core::agent::Msg::Transcript(TMsg::Exited));
     app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Down(text)));
     let key = app.key();

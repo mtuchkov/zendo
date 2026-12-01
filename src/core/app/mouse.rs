@@ -10,7 +10,7 @@ impl App {
             return;
         }
         if !matches!(p.kind, MouseEventKind::Moved) {
-            self.recaps_msg(crate::core::recaps::Msg::Input(self.now.instant));
+            self.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(self.now.instant))));
             self.tab_run.end();
         }
         // The top overlay takes the mouse: only its buttons count, also where they lie outside the

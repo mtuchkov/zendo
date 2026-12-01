@@ -395,7 +395,7 @@ async fn a_late_title_does_not_replace_the_title_of_a_note_that_went_to_spec() {
     let note = click_spec_in_the_float(&mut a);
     assert_eq!(asked(&a).len(), 1, "the task went");
     // The question for a title at the close runs, and then its answer is in.
-    let titling = |a: &App| a.work.job().is_some_and(|j| j.title.is_some());
+    let titling = |a: &App| a.agent.jobs.job().is_some_and(|j| j.title.is_some());
     until(&mut a, titling).await;
     until(&mut a, |a| !titling(a)).await;
     let text = std::fs::read_to_string(&note).unwrap();

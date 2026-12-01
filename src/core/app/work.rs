@@ -1,9 +1,6 @@
-//! The work on a document: the delta and its base, the visit that counts, and the jobs that the
-//! agent does in the background: recaps and reviews (ADR 0008). The work does not see the app.
-use super::{Base, ENGAGED, Latest, RecapJob, Ticket, Visit};
-use crate::core::meta::Metadata;
-use crate::core::recaps::Recaps;
-use crate::core::reviews::Reviews;
+//! The work on a document: the delta and its base, and the visit that counts (ADR 0008). The
+//! jobs of the agent are `crate::core::jobs`. The work does not see the app.
+use super::{Base, ENGAGED, Latest, Ticket, Visit};
 use std::path::PathBuf;
 
 #[derive(smart_default::SmartDefault)]
@@ -12,13 +9,6 @@ pub struct Work {
     delta_base: Base,
     delta_scroll: usize,
     visit: Option<Visit>,
-    /// The job of the agent in the background: one at a time.
-    job: Option<RecapJob>,
-    /// The recaps that wait, and when an automatic one can start.
-    recaps: Recaps,
-    reviews: Reviews,
-    /// The files that wait for a title or front matter.
-    meta: Metadata,
     /// The file of the delta pane in git HEAD: its path, and its text there; none: a new file.
     head: Latest<Option<(String, Option<String>)>>,
     /// The path whose text in git HEAD the model asked for last.
@@ -135,52 +125,6 @@ impl Work {
     /// A new visit of the document on the screen, or none.
     pub fn start_visit(&mut self, path: Option<PathBuf>) {
         self.visit = path.map(|path| Visit { path, interactions: 0, edited: false });
-    }
-
-    pub fn job(&self) -> Option<&RecapJob> {
-        self.job.as_ref()
-    }
-
-    pub fn job_mut(&mut self) -> Option<&mut RecapJob> {
-        self.job.as_mut()
-    }
-
-    /// The agent has no job in the background.
-    pub fn free(&self) -> bool {
-        self.job.is_none() && !self.recaps.reads()
-    }
-
-    pub fn start(&mut self, job: RecapJob) {
-        self.job = Some(job);
-    }
-
-    pub fn take_job(&mut self) -> Option<RecapJob> {
-        self.job.take()
-    }
-
-    /// A message of the recaps (COMP-5).
-    pub fn recaps_msg(&mut self, msg: crate::core::recaps::Msg) -> Vec<crate::core::recaps::Out> {
-        self.recaps.update(msg)
-    }
-
-    /// The recaps: the ones that wait, and when an automatic one can start.
-    pub fn recaps(&self) -> &Recaps {
-        &self.recaps
-    }
-
-    /// A message of the reviews (COMP-5).
-    pub fn review_msg(&mut self, msg: crate::core::reviews::Msg) -> Vec<crate::core::reviews::Out> {
-        self.reviews.update(msg)
-    }
-
-    /// A message of the metadata (COMP-5).
-    pub fn meta_msg(&mut self, msg: crate::core::meta::Msg) -> Vec<crate::core::meta::Out> {
-        self.meta.update(msg)
-    }
-
-    /// The reviews: the ones that wait, and the one on the screen.
-    pub fn reviews(&self) -> &Reviews {
-        &self.reviews
     }
 }
 

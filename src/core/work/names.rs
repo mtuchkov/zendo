@@ -114,7 +114,7 @@ fn ask_name(app: &mut App, n: usize, id: String) {
     if app.agent.link.api().is_some() {
         return app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::AskApi { question: Question::Name { n, id }, prompt, image: None }));
     }
-    app.work.start(RecapJob { name: Some((n, id)), ..RecapJob::default() });
+    app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { name: Some((n, id)), ..RecapJob::default() }))));
     let key = format!("{RECAP_PREFIX}name {}", n + 1);
     if let Some(model) = app.agent.link.name_model() {
         app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Model { key: key.clone(), model })));

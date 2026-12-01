@@ -18,7 +18,7 @@ pub const AUTO_PER_HOUR: usize = 6;
 /// that none does. A change of a document that zendo sees ends the wait at once.
 pub const AUTO_REST: std::time::Duration = std::time::Duration::from_secs(300);
 
-#[derive(Default)]
+#[derive(Clone, Debug, Default)]
 pub struct RecapJob {
     pub rel: String,
     pub hash: String,
