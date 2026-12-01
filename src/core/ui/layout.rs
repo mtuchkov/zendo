@@ -139,7 +139,7 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
         },
     };
     // FILES-80: the branch of the context stands first, before the path.
-    let left = match app.top_branch() {
+    let left = match crate::app::branch::top_branch(app) {
         Some(b) => format!("{b} · {left}"),
         None => left,
     };

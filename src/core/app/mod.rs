@@ -7,7 +7,7 @@ pub mod board;
 mod board_deliver;
 mod questions;
 mod steps;
-mod branch;
+pub(crate) mod branch;
 mod chat;
 pub(crate) mod cmd;
 mod msg;

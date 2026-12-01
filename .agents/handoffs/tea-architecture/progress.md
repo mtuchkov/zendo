@@ -1418,3 +1418,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `files_listed`, `key_at`, `pick_template`, `update_at`); `app_methods` 235.
 - 2026-12-02 S12 step 1: the methods of `board.rs` are free functions (`board_posts_context`,
   `board_running`, `board_state_name`, `board_sub`, `board_tick`); `app_methods` 230.
+- 2026-12-02 S12 step 1: the methods of `branch.rs` are free functions (`branch_paths`,
+  `doc_branch`, `named_paths`, `session_branch`, `top_branch`); `app_methods` 225.

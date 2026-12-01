@@ -157,23 +157,23 @@ impl App {
     pub(crate) fn look_now(&mut self) {
         let number = look_number(self);
         // The look asks about each path that the screen names now.
-        let named = self.named_paths();
+        let named = crate::app::branch::named_paths(self);
         files(self, crate::app::FilesMsg::Watch(named));
-        let look = crate::docs::disk::Look { number, ..self.look(self.branch_paths()) };
+        let look = crate::docs::disk::Look { number, ..self.look(crate::app::branch::branch_paths(self)) };
         self.out.push(Cmd::LookAtDisk(look));
     }
 
     pub(crate) fn look(&self, branches: Vec<PathBuf>) -> crate::docs::disk::Look {
         let (notes, open) = self.docs.files.look_at();
-        crate::docs::disk::Look { root: self.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: self.named_paths(), number: self.docs.files.last_look() }
+        crate::docs::disk::Look { root: self.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: crate::app::branch::named_paths(self), number: self.docs.files.last_look() }
     }
 
     /// A path came on the screen that no look has told about, or whose branch none has told:
     /// ask for it. The look has a number of its own, which the source of the disk takes too: the
     /// next look of the source is new to it, so a change after this look still comes (SUB-3).
     pub(crate) fn look_for_new_paths(&mut self) {
-        let unknown = self.docs.files.unknown_branches(self.branch_paths());
-        let named = self.named_paths();
+        let unknown = self.docs.files.unknown_branches(crate::app::branch::branch_paths(self));
+        let named = crate::app::branch::named_paths(self);
         let new = files(self, crate::app::FilesMsg::Watch(named)).iter().any(|e| matches!(e, Effect::Watched));
         if new || !unknown.is_empty() {
             let number = look_number(self);
@@ -192,7 +192,7 @@ impl App {
         // the session at the answer of one more look, which asks about them (FILES-51).
         // The same holds when the worktree of the session came with this look (FILES-38).
         let watched = |app: &mut App| {
-            let named = app.named_paths();
+            let named = crate::app::branch::named_paths(app);
             files(app, crate::app::FilesMsg::Watch(named)).iter().any(|e| matches!(e, Effect::Watched))
         };
         if (changed.follow || changed.worktree) && watched(self) {
