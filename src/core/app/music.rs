@@ -3,22 +3,20 @@
 use super::*;
 use crate::core::music::{Msg as MusicMsg, Out as MusicOut};
 
-impl App {
-    /// A message of the music: its out-messages go to the status bar and to the config.
-    pub fn music_msg(&mut self, msg: MusicMsg) {
-        for out in self.music.update(msg) {
-            match out {
-                MusicOut::Flash(text) => self.flash(text),
-                // Only the line of the setting changes in the config (CMD-19).
-                // A call that the music does not chime rings the bell (LOFI-13).
-                MusicOut::Ring => {
-                    self.attention.update(crate::core::attention::Msg::Rang);
-                    self.out.push(Cmd::Ring);
-                }
-                MusicOut::Save { on, word } => {
-                    let setting = Setting::Music { on, word };
-                    self.out.push(Cmd::SetConfig { config: self.music.config.clone(), setting });
-                }
+/// A message of the music: its out-messages go to the status bar and to the config.
+pub fn music_msg(app: &mut App, msg: MusicMsg) {
+    for out in app.music.update(msg) {
+        match out {
+            MusicOut::Flash(text) => app.flash(text),
+            // Only the line of the setting changes in the config (CMD-19).
+            // A call that the music does not chime rings the bell (LOFI-13).
+            MusicOut::Ring => {
+                app.attention.update(crate::core::attention::Msg::Rang);
+                app.out.push(Cmd::Ring);
+            }
+            MusicOut::Save { on, word } => {
+                let setting = Setting::Music { on, word };
+                app.out.push(Cmd::SetConfig { config: app.music.config.clone(), setting });
             }
         }
     }
@@ -34,7 +32,7 @@ pub(super) fn key_music(app: &mut App, k: &KeyEvent) {
         _ => (k.code == KeyCode::Esc).then_some(false),
     };
     if let Some(keep) = keep {
-        app.music_msg(crate::core::music::Msg::Answer(keep));
+        music_msg(app, crate::core::music::Msg::Answer(keep));
     }
 }
 

@@ -259,7 +259,7 @@ fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
         }
         GlobalAct::ToggleTree => app.toggle_tree(),
         GlobalAct::NewNote => app.open_float(),
-        GlobalAct::Music => app.music_msg(crate::core::music::Msg::Toggle),
+        GlobalAct::Music => crate::app::music_msg(app, crate::core::music::Msg::Toggle),
         GlobalAct::Find => app.open_find(),
         GlobalAct::NextSession | GlobalAct::PrevSession => app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session })),
         GlobalAct::Terminal => app.terminal_key(false),

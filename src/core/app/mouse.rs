@@ -38,7 +38,7 @@ impl App {
                         Overlay::KeyFloat => self.click_key_float(&p),
                         Overlay::MusicQuestion => {
                             if let Some(keep) = p.find(|t| if let Target::MusicAnswer(keep) = t { Some(*keep) } else { None }) {
-                                self.music_msg(crate::core::music::Msg::Answer(keep));
+                                crate::app::music_msg(self, crate::core::music::Msg::Answer(keep));
                             }
                         }
                         _ => self.click_external_question(&p),
@@ -191,7 +191,7 @@ fn click(app: &mut App, p: &Pointed) {
 /// A button of the top line, of the find panel or of the note. True when the click hit one.
 fn click_button(app: &mut App, p: &Pointed) -> bool {
     if p.on(&Target::Music) {
-        app.music_msg(crate::core::music::Msg::Toggle);
+        crate::app::music_msg(app, crate::core::music::Msg::Toggle);
     } else if p.on(&Target::FindRegex) {
         if app.overlays.has(Overlay::Find) { app.toggle_find_regex() } else { drop(super::tree::tree(app, crate::app::TreeMsg::FilterRegex)) }
     } else if p.on(&Target::Sound) {

@@ -1349,3 +1349,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   315.
 - 2026-12-02 S12 step 1: the methods of `held.rs` are free functions (`play_held`); `app_methods`
   314.
+- 2026-12-02 S12 step 1: the methods of `music.rs` are free functions (`music_msg`); `app_methods`
+  313.

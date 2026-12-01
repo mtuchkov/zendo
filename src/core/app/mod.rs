@@ -47,6 +47,7 @@ mod input;
 mod modes;
 mod mouse;
 mod music;
+pub use music::music_msg;
 mod fresh;
 mod new;
 mod pointer;

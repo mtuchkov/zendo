@@ -76,7 +76,7 @@ settled! {
     fn sync_visit(&mut self) = App::sync_visit;
     fn end_visit(&mut self) = App::end_visit;
     fn attention_msg(&mut self, msg: crate::core::attention::Msg) = App::attention_msg;
-    fn music_msg(&mut self, msg: crate::core::music::Msg) = App::music_msg;
+    fn music_msg(&mut self, msg: crate::core::music::Msg) = crate::app::music_msg;
     fn reload(&mut self) = App::reload;
     fn scan_tree(&mut self) = App::scan_tree;
     fn load_structure(&mut self) = App::load_structure;
