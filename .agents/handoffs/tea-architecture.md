@@ -7,9 +7,9 @@ level: "the state of unfinished work for the next agent: what is done, what is n
 
 # Handoff: the move of zendo to the core and the runtime (TEA)
 
-The branch `tea-architecture` was rebased on `main` (`2190318`, version `0.131.4`) on 2026-11-30:
+The branch `tea-architecture` was rebased on `main` (`3fc64d7`, version `0.132.0`) on 2026-11-30:
 the commit hashes in the notes are the ones after the rebase. The last commit of stage 4 is
-`802b79a`; the commits after it add this handoff, its check, and the fit of the tests of `main`
+`4c23e17`; the commits after it add this handoff, its check, and the fit of the tests of `main`
 to the core and the runtime. This file is a working note of the branch, not project
 documentation: the last commit of the work deletes it (AGENTS.md, "Handoffs").
 
@@ -29,7 +29,7 @@ The decisions of the user, in the user's words:
   entire work is one long session. until done."
 - Approach: rework in place, one mechanism at a time. "how - plan it first. it will be one giant
   commit". The end result is one squashed commit on `main`. The plan named version `0.128.0`;
-  `main` is at `0.131.4` now, so the commit takes a version above `main` (VERSION.md).
+  `main` is at `0.132.0` now, so the commit takes a version above `main` (VERSION.md).
 - "work autonomously"
 - 2026-11-30, about the remote: "push to public one. to a branch. no prs yet."
 - 2026-11-30: "work in the repo checkout", and "start from rebase to main".
@@ -41,8 +41,8 @@ ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the sta
 | Item | Value |
 | ---- | ----- |
 | Checkout | the main checkout of the repository, on the branch `tea-architecture` (decision of the user, 2026-11-30) |
-| Branch | `tea-architecture`, on top of `main` at `2190318`, 0 behind |
-| Version | `0.131.52` in `Cargo.toml` |
+| Branch | `tea-architecture`, on top of `main` at `3fc64d7`, 0 behind |
+| Version | `0.132.50` in `Cargo.toml` |
 | Working tree | clean |
 | Remote | `origin` = `github.com/mtuchkov/zendo` (public). The branch tracks `origin/tea-architecture`. No pull request. |
 | Before the rebase | the local tag `tea-architecture-before-rebase` (`e385989`), on the machine of the rebase only |
@@ -118,11 +118,10 @@ cargo test --doc
   runs: a build replaces the test binaries.
 - Before a run of the `background` tests, remove processes that an old run left:
   `pkill -f '^sleep 6[0-9][0-9][0-9]$'`.
-- The full suite passed with no failure after the rebase: 1,341 tests with nextest, on Linux,
-  with `TMPDIR` set to a folder outside a repository.
-- Seven tests of `main` need a temporary folder outside a repository and say so when they fail.
-  On the machine of the rebase `/tmp/.git` exists (an empty folder, not made by this work):
-  run with `TMPDIR=<a folder outside a repository>`.
+- The full suite passed with no failure after the rebase: 1,349 tests with nextest, on Linux.
+- A folder is a repository only as git takes it (ZENDO-8, `src/repo.rs`): a test makes one with
+  `make_repo` of `tests/common`, and a worktree of a test has a `.git` file that names a valid
+  git folder, such as `gitdir: ../../.git`.
 - Known tests that fail by chance, not from this work: the `setup::sync` tests under
   `cargo test` (the tests are threads of one process, and a child of another test inherits the
   lock file), and `session::output::tests::a_c_mark_without_d_ends_when_the_terminal_is_quiet`
@@ -245,9 +244,9 @@ Spawn a critic with a new context. Give it the commit range and the places to lo
 conclusions. Ask it to work in a copy outside the repository and to prove each defect with an
 experiment.
 
-- Stage 3: `e41871b..f52b9d4` and `b994247`.
-- Stage 4: `ef3230b..802b79a`, without the fix commits of the stage 2 review.
-- Also give it commit `31c9a22`. It holds two fixes that have no critic review: the editor and
+- Stage 3: `38f9855..bc90ac6` and `2dfe622`.
+- Stage 4: `07bdf0f..4c23e17`, without the fix commits of the stage 2 review.
+- Also give it commit `cc38b27`. It holds two fixes that have no critic review: the editor and
   the visit follow a renamed document (R-15 and R-16 of the stage 2 report).
 
 Things that I am least sure of, to name in the request:
@@ -350,7 +349,7 @@ specification with the status `implemented`, so write the named test or rename b
 - Stage 1 (`tea-architecture/review-2026-11-29-tea-stage1.md`): completed.
 - Stage 2 (`tea-architecture/review-2026-11-29-tea-stage2.md`): status `draft`. Sixteen findings. R-1 to R-11 are
   `fixed` with critic re-checks. R-12 is `no change needed`. R-13 and R-14 are `skipped` (see
-  7.2). R-15 and R-16 have no outcome: commit `31c9a22` fixes them, and a critic has to check
+  7.2). R-15 and R-16 have no outcome: commit `cc38b27` fixes them, and a critic has to check
   it. Set the status to `completed` after that.
 - The critic agents of the last session were named `critic-stage1` and `critic-stage2`. They
   belonged to that session and are gone. Spawn a new one.

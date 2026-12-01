@@ -1,7 +1,7 @@
 ---
 status: "completed"
 date: "2026-11-29"
-scope: "branch tea-architecture, stage 1 (messages and time): acf36ae, re-check at 07a9fbd"
+scope: "branch tea-architecture, stage 1 (messages and time): 324c658, re-check at 28d2ed5"
 reviewer: "a critic with a new context that did not write the code"
 level: "the findings of one code review, the suggested fixes, and the critic review of each fix"
 ---
@@ -16,7 +16,7 @@ did not guard MSG-3; both are fixed.
 
 Reviewed: the diff of stage 1, `tests/core_messages.rs`, `tests/core_source.rs`.
 
-Not reviewed: the stage 2 work that 07a9fbd also holds.
+Not reviewed: the stage 2 work that 28d2ed5 also holds.
 
 ## Findings
 
