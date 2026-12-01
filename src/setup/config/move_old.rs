@@ -83,7 +83,11 @@ fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
     }
     // Two tables of one name, one with an escaped name, or of names that a file system of macOS
     // may take for one file: neither moves.
-    let (twice, once): (Vec<Old>, Vec<Old>) = old.into_iter().partition(|o| names.iter().flatten().filter(|n| *n == &o.name || alike(n, &o.name)).count() > 1);
+    // Every name of a profile: of a table, of an inline table, of a dotted key.
+    let read_names: Vec<String> = raw.all.get("profiles").and_then(toml::Value::as_table).map(|t| t.keys().cloned().collect()).unwrap_or_default();
+    let (twice, once): (Vec<Old>, Vec<Old>) = old.into_iter().partition(|o| {
+        names.iter().flatten().filter(|n| **n == o.name).count() > 1 || names.iter().flatten().chain(&read_names).any(|n| alike(n, &o.name))
+    });
     kept.extend(twice.into_iter().map(|o| (o.name, "the config writes it in more than one place".into())));
     let mut seen = std::collections::HashSet::new();
     kept.retain(|(n, _)| seen.insert(n.clone()));
@@ -91,15 +95,19 @@ fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
 }
 
 /// Two names that a file system that ignores case and Unicode forms, as on macOS, may take for one
-/// file: the same in lower case, or both not ASCII, which zendo cannot compare without the tables
-/// of Unicode.
+/// file: the same in lower case, or one of them not ASCII, which zendo cannot compare without the
+/// tables of Unicode, as `ſ` that folds to `s`.
 fn alike(a: &str, b: &str) -> bool {
-    a != b && (a.to_lowercase() == b.to_lowercase() || (!a.is_ascii() && !b.is_ascii()))
+    a != b && (a.to_lowercase() == b.to_lowercase() || !a.is_ascii() || !b.is_ascii())
 }
 
 /// A profile file of another name that may be the file of the profile `name`.
 fn file_alike(config: &Path, name: &str) -> bool {
-    let Ok(dir) = std::fs::read_dir(profile_file(config, name).parent().unwrap_or(Path::new("."))) else { return false };
+    let dir = match std::fs::read_dir(profile_file(config, name).parent().unwrap_or(Path::new("."))) {
+        Ok(dir) => dir,
+        // A folder that zendo cannot read may hold one.
+        Err(e) => return e.kind() != std::io::ErrorKind::NotFound,
+    };
     dir.flatten().filter_map(|e| e.file_name().to_str().and_then(|f| f.strip_suffix(".toml")).map(str::to_string)).any(|stem| alike(&stem, name))
 }
 

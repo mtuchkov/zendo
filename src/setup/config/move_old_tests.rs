@@ -180,10 +180,21 @@ fn a_table_that_cannot_move_as_it_is_on_every_system_stays() {
 // case. A profile file that is not UTF-8 takes no variable: its bytes would change.
 #[test]
 fn names_that_may_be_one_file_stay() {
-    for text in ["[profiles.\"ΑΣ\"]\nA = \"1\"\n[profiles.\"ασ\"]\nA = \"2\"\n", "[profiles.\"\u{e9}\"]\nB = \"1\"\n[profiles.\"e\u{301}\"]\nB = \"2\"\n"] {
+    for text in [
+        "[profiles.\"ΑΣ\"]\nA = \"1\"\n[profiles.\"ασ\"]\nA = \"2\"\n",
+        "[profiles.\"\u{e9}\"]\nB = \"1\"\n[profiles.\"e\u{301}\"]\nB = \"2\"\n",
+        "[profiles.s]\nA = \"1\"\n[profiles.\"ſ\"]\nA = \"2\"\n",
+    ] {
         let config = files("unicode", text, &[]);
         let m = move_profiles(&config);
         assert_eq!((m.moved.len(), m.kept.len()), (0, 2), "{text}: {m:?}");
+    }
+    // A name alike to a profile of an inline table or a dotted key: the table stays too.
+    for text in ["[profiles]\nWork = { A = \"2\" }\n[profiles.work]\nA = \"1\"\n", "profiles.Work.A = \"2\"\n[profiles.work]\nA = \"1\"\n"] {
+        let config = files("alike-inline", text, &[]);
+        let m = move_profiles(&config);
+        assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{text}: {m:?}");
+        assert_eq!(read(&config), text);
     }
     let config = files("stem", "[profiles.work]\nA = \"1\"\n", &[("Work", "width = 90\n")]);
     assert_eq!(move_profiles(&config).kept.len(), 1);
