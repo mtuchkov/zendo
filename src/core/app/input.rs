@@ -47,72 +47,46 @@ impl App {
         false
     }
 
-    /// The views that take a key before the panes: the music question, the chip window, the float, the waiting view, a
-    /// session on the full screen, a terminal in the chat pane. True when one of them took it.
-    fn key_to_view(&mut self, k: KeyEvent) -> bool {
-        // The float and find open over every pane and view, also a session on the full screen
-        // (FLOAT-14, FIND-15).
-        // The top overlay is the active panel and takes every key (OVERLAY-2): the music question
-        // until it has an answer (LOFI-12), the tips (TIPS-3), the key float with the next key as
-        // the new key (REKEY-2, REKEY-14), the question before the undo of an external change
-        // (UNDO-12).
-        // The find panel takes its keys below: the float and some global keys open over it
-        // (FLOAT-14, FIND-15).
-        // The questions of a file action take their keys in `key_in`, after the global keys.
-        let later = |top: &Overlay| matches!(top, Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt);
-        if let Some(top) = self.overlays.top().filter(|top| !later(top)) {
-            match top {
-                Overlay::MusicQuestion => self.key_music_question(k),
-                Overlay::Tips => self.key_tips(k),
-                Overlay::KeyFloat => self.key_key_float(k),
-                Overlay::ExternalQuestion => self.key_external_question(k),
-                Overlay::Help => self.overlays.close(Overlay::Help),
-                Overlay::Float => self.key_float(k),
-                // The chip window takes every key (CLAUDE-50).
-                Overlay::ChipView => self.key_chip_view(k),
-                Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => {}
-            }
-            return true;
+    /// A key, before the commit of the changes of the editors (`undo.rs`). The active panel takes
+    /// it: the top overlay, else the screen of the panes (ACTIVE-1, OVERLAY-2, KEYMAP-2).
+    pub(super) fn key_in(&mut self, k: KeyEvent) {
+        if self.key_comes(&k) {
+            return;
         }
-        let (global, find) = (self.global_of(&k), self.overlays.has(Overlay::Find));
-        match (self.cli.view, self.pane_terminal()) {
-            _ if global == Some("new_note") => drop(self.global_key("new_note", crate::keys::Pane::Global)),
-            _ if global == Some("music") => drop(self.global_key("music", crate::keys::Pane::Global)),
-            _ if global == Some("find") && !find => drop(self.global_key("find", crate::keys::Pane::Global)),
-            _ if find => return false,
-            _ if self.hold.is_some() => self.key_hold(k),
-            (Some(n), _) => self.key_cli(n, k),
-            (None, Some(n)) => self.key_pane_terminal(n, k),
-            (None, None) => return false,
+        match overlays::active(self) {
+            overlays::Panel::Overlay(top) => key_overlay(self, top, k),
+            overlays::Panel::Pane(_) => self.key_screen(k),
         }
-        true
     }
 
-    /// A key, before the commit of the changes of the editors (`undo.rs`).
-    pub(super) fn key_in(&mut self, k: KeyEvent) {
+    /// A key with no overlay open: a global key that opens a view, the waiting view, a session on
+    /// the full screen or a terminal in the chat pane, the help, the theme picker, and the panes.
+    fn key_screen(&mut self, k: KeyEvent) {
         use crate::keys::Pane;
-        if self.key_comes(&k) || self.key_to_view(k) {
+        // The float and find open over every pane and view, also a session on the full screen
+        // (FLOAT-14, FIND-15).
+        if let Some(act @ ("new_note" | "music" | "find")) = self.global_of(&k) {
+            self.global_key(act, Pane::Global);
             return;
+        }
+        match (self.cli.view, self.pane_terminal()) {
+            _ if self.hold.is_some() => return self.key_hold(k),
+            (Some(n), _) => return self.key_cli(n, k),
+            (None, Some(n)) => return self.key_pane_terminal(n, k),
+            (None, None) => {}
         }
         // f1 shows the keys of the pane or the mode, from everywhere.
         if self.keys.local(Pane::Global, &k) == Some("help") {
             self.did(Pane::Global, "help");
             return self.open_help(self.help_pane_now());
         }
-        if self.files.worktree.confirm.is_some() {
-            return self.key_confirm(k);
-        }
-        if self.files.prompt().is_some() {
-            return self.key_file_prompt(k);
-        }
-        let find = self.overlays.has(Overlay::Find);
-        if find || self.writer.mode() == Mode::Theme {
+        if self.writer.mode() == Mode::Theme {
             if self.keys.local(Pane::Global, &k) == Some("quit") {
                 self.did(Pane::Global, "quit");
                 self.quit = true;
                 return;
             }
-            return if find { self.key_find(k) } else { self.key_theme(k) };
+            return self.key_theme(k);
         }
         if self.composer().at().is_some() && self.key_pane() == Pane::Chat && self.key_at(k) {
             return;
@@ -236,5 +210,49 @@ impl App {
         } else {
             Pane::Read
         }
+    }
+}
+
+/// A key for the top overlay, which takes every key (OVERLAY-2): the music question until it has
+/// an answer (LOFI-12), the tips (TIPS-3), the key float with the next key as the new key (REKEY-2,
+/// REKEY-14), the question before the undo of an external change (UNDO-12), the help (any key
+/// closes it), the float (FLOAT-10), the chip window (CLAUDE-50), and the find panel and the
+/// questions of a file action after a few global keys.
+fn key_overlay(app: &mut App, top: Overlay, k: KeyEvent) {
+    match top {
+        Overlay::MusicQuestion => app.key_music_question(k),
+        Overlay::Tips => app.key_tips(k),
+        Overlay::KeyFloat => app.key_key_float(k),
+        Overlay::ExternalQuestion => app.key_external_question(k),
+        Overlay::Help => app.overlays.close(Overlay::Help),
+        Overlay::Float => app.key_float(k),
+        Overlay::ChipView => app.key_chip_view(k),
+        Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => key_question(app, top, k),
+    }
+}
+
+/// A key for the find panel or a question of a file action: the float, the music and the find
+/// panel open over them, and the help shows the keys (FLOAT-14, FIND-15); `quit` quits from the
+/// find panel; the other keys are theirs.
+fn key_question(app: &mut App, top: Overlay, k: KeyEvent) {
+    use crate::keys::Pane;
+    let opens = |act: &str| matches!(act, "new_note" | "music") || act == "find" && !app.overlays.has(Overlay::Find);
+    if let Some(act) = app.global_of(&k).filter(|act| opens(act)) {
+        app.global_key(act, Pane::Global);
+        return;
+    }
+    let global = app.keys.local(Pane::Global, &k);
+    if global == Some("help") {
+        app.did(Pane::Global, "help");
+        return app.open_help(app.help_pane_now());
+    }
+    match top {
+        Overlay::WorktreeConfirm => app.key_confirm(k),
+        Overlay::FilePrompt => app.key_file_prompt(k),
+        _ if global == Some("quit") => {
+            app.did(Pane::Global, "quit");
+            app.quit = true;
+        }
+        _ => app.key_find(k),
     }
 }

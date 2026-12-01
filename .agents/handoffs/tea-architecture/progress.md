@@ -804,3 +804,12 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   float out of the writer while they draw or fit the screen behind (S7d: `draw` with `&self`). A
   `say` or an alt-drag from the float moves the focus of the screen behind to the chat now (before,
   the float lost it at its close). Test `the_float_leaves_the_focus_of_the_screen_behind`.
+- 2026-11-30 S7e done: `overlays::Panel { Pane(Focus), Overlay(Overlay) }` and
+  `overlays::active(app)` (ACTIVE-1). `key_in` gives the key to the active panel: the top overlay
+  (`key_overlay`, a free function), else the screen of the panes (`key_screen`, which replaces
+  `key_to_view` and the gates of `key_in`). The find panel and the two questions of a file action
+  let `new_note`, `music`, `find` (not over the find panel) and the help through first, and `quit`
+  over the find panel (`key_question`); the other overlays take every key. A key no longer reaches
+  the waiting view, a session on the full screen or a terminal of the chat while a question of a
+  file action is open. `mouse_in` had its gates replaced in S4c. Test
+  `a_key_goes_to_the_active_panel_or_to_the_global_keymap` (`tests/active_panel.rs`, KEYMAP-2).

@@ -35,3 +35,31 @@ async fn the_mode_belongs_to_its_panel() {
     assert_eq!((a.writer.float().is_none(), a.writer.mode()), (true, Mode::Read), "the note pane still reads");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// What a key with no action must not change.
+fn state(a: &zendo::runtime::Driver) -> String {
+    format!("{:?} {:?} {:?} {:?} {:?} {:?}", a.focus, a.writer.mode(), a.writer.editor().text(), a.writer.view().cursor(), a.files.tree().sel, a.files.current())
+}
+
+// KEYMAP-2: a key goes to the active panel, for its mode, else to the global keymap: `y` confirms
+// the delete question of the tree, and types a letter in the editor in write mode; a key with no
+// action changes no model and gives no command.
+#[tokio::test]
+async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
+    let b = "docs/notes/2026-11-30-b.md";
+    let root = repo("active-panel-keys", &[(A, "# A\n\nfirst line\n"), (b, "# B\n")]);
+    let mut a = app(&root);
+    a.files.ask(zendo::app::FilePrompt::Delete(b.into()));
+    key(&mut a, KeyCode::Char('y'));
+    assert!(!root.join(b).exists(), "the tree confirmed the delete");
+    a.open_file(root.join(A));
+    a.start_write(false);
+    key(&mut a, KeyCode::Char('y'));
+    assert!(a.writer.editor().text().contains('y'), "the editor added the letter");
+    key(&mut a, KeyCode::Esc);
+    let before = state(&a);
+    let cmds = a.update(zendo::app::Msg::Key(KeyEvent::new(KeyCode::F(12), KeyModifiers::NONE)), zendo::app::At::default());
+    assert!(cmds.is_empty(), "no command: {cmds:?}");
+    assert_eq!(state(&a), before, "no change of the model");
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -29,6 +29,18 @@ pub enum Overlay {
     FilePrompt,
 }
 
+/// The panel that has the keys (ACTIVE-1): the top overlay, else the pane in focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Panel {
+    Pane(super::Focus),
+    Overlay(Overlay),
+}
+
+/// The active panel of `app` (ACTIVE-1, OVERLAY-2).
+pub fn active(app: &App) -> Panel {
+    app.overlays.top().map_or(Panel::Pane(app.focus), Panel::Overlay)
+}
+
 /// The open overlays, the one opened last at the end.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Overlays(Vec<Overlay>);
