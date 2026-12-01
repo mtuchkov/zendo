@@ -24,69 +24,67 @@ impl Float {
     }
 }
 
-impl App {
-    /// `alt-n`, `n`: a new note in a float over the screen; the open file in write mode is saved
-    /// first (FLOAT-1, FLOAT-4, FLOAT-5). Nothing while a float is open (FLOAT-11).
-    pub fn open_float(&mut self) {
-        if self.docs.writer.float().is_some() {
-            return;
-        }
-        if self.docs.writer.mode() == Mode::Write {
-            self.save();
-        }
-        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::OpenFloat(self.now.local)));
+/// `alt-n`, `n`: a new note in a float over the screen; the open file in write mode is saved
+/// first (FLOAT-1, FLOAT-4, FLOAT-5). Nothing while a float is open (FLOAT-11).
+pub fn open_float(app: &mut App) {
+    if app.docs.writer.float().is_some() {
+        return;
     }
-
-    /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
-    /// A note without text makes no file (FLOAT-3, FLOAT-12, FLOAT-13, FLOAT-19).
-    pub fn close_float(&mut self) {
-        self.save();
-        let made = self.docs.writer.path().cloned();
-        if let Some(p) = &made {
-            crate::agent::work::title_on_close(self, p.clone());
-        }
-        if self.docs.writer.float().is_none() {
-            return;
-        }
-        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
-        // A place to open that came while the float had the view (FLOAT-3).
-        self.place_when_open();
-        // The new note is a recent file (FIND-6).
-        if let Some(p) = made {
-            self.add_recent(&p);
-        }
+    if app.docs.writer.mode() == Mode::Write {
+        app.save();
     }
+    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::OpenFloat(app.now.local)));
+}
 
-    /// A key in the float: the keys of write mode; the keys that open a pane or move the focus do
-    /// nothing (FLOAT-10).
-    pub(crate) fn key_float(&mut self, k: KeyEvent) {
-        use crate::keys::{GlobalAct, WriteAct};
-        let global = self.keys.get::<crate::keys::GlobalAct>(&k);
-        if global == Some(GlobalAct::Help) {
-            self.did(Pane::Global, "help");
-            return self.open_help(Pane::Write);
+/// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
+/// A note without text makes no file (FLOAT-3, FLOAT-12, FLOAT-13, FLOAT-19).
+pub fn close_float(app: &mut App) {
+    app.save();
+    let made = app.docs.writer.path().cloned();
+    if let Some(p) = &made {
+        crate::agent::work::title_on_close(app, p.clone());
+    }
+    if app.docs.writer.float().is_none() {
+        return;
+    }
+    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
+    // A place to open that came while the float had the view (FLOAT-3).
+    app.place_when_open();
+    // The new note is a recent file (FIND-6).
+    if let Some(p) = made {
+        app.add_recent(&p);
+    }
+}
+
+/// A key in the float: the keys of write mode; the keys that open a pane or move the focus do
+/// nothing (FLOAT-10).
+pub(crate) fn key_float(app: &mut App, k: KeyEvent) {
+    use crate::keys::{GlobalAct, WriteAct};
+    let global = app.keys.get::<crate::keys::GlobalAct>(&k);
+    if global == Some(GlobalAct::Help) {
+        app.did(Pane::Global, "help");
+        return app.open_help(Pane::Write);
+    }
+    if crate::app::date_keys::date_key(app, Pane::Write, &k) || app.selection_key(Pane::Write, &k) {
+        return;
+    }
+    let local = app.keys.get::<crate::keys::WriteAct>(&k);
+    // The keys that open a pane or move the focus do nothing in the float (FLOAT-10).
+    let inert = |a: &WriteAct| matches!(a, WriteAct::Chat | WriteAct::Delta | WriteAct::ToggleTree | WriteAct::AddToChat);
+    app.did_some(Pane::Write, local.filter(|a| !inert(a)).map(WriteAct::name));
+    match (local, global) {
+        (Some(WriteAct::Done), _) => close_float(app),
+        (Some(a), _) if inert(&a) => {}
+        (Some(_), _) | (None, None) => app.key_write(k, local),
+        (None, Some(GlobalAct::Quit)) => {
+            close_float(app);
+            app.global_key(GlobalAct::Quit, Pane::Write);
         }
-        if crate::app::date_keys::date_key(self, Pane::Write, &k) || self.selection_key(Pane::Write, &k) {
-            return;
+        // The global keys that open no pane and move no focus work (KEYMAP-3, FLOAT-10).
+        (None, Some(a @ (GlobalAct::Wider | GlobalAct::Narrower | GlobalAct::Music))) => {
+            app.global_key(a, Pane::Write);
         }
-        let local = self.keys.get::<crate::keys::WriteAct>(&k);
-        // The keys that open a pane or move the focus do nothing in the float (FLOAT-10).
-        let inert = |a: &WriteAct| matches!(a, WriteAct::Chat | WriteAct::Delta | WriteAct::ToggleTree | WriteAct::AddToChat);
-        self.did_some(Pane::Write, local.filter(|a| !inert(a)).map(WriteAct::name));
-        match (local, global) {
-            (Some(WriteAct::Done), _) => self.close_float(),
-            (Some(a), _) if inert(&a) => {}
-            (Some(_), _) | (None, None) => self.key_write(k, local),
-            (None, Some(GlobalAct::Quit)) => {
-                self.close_float();
-                self.global_key(GlobalAct::Quit, Pane::Write);
-            }
-            // The global keys that open no pane and move no focus work (KEYMAP-3, FLOAT-10).
-            (None, Some(a @ (GlobalAct::Wider | GlobalAct::Narrower | GlobalAct::Music))) => {
-                self.global_key(a, Pane::Write);
-            }
-            (None, Some(_)) => {}
-        }
+        (None, Some(_)) => {}
     }
 }
 

@@ -32,7 +32,7 @@ mod files_apply;
 mod files_state;
 mod field_keys;
 mod find;
-mod float;
+pub mod float;
 mod fonts;
 mod jobs;
 mod link;

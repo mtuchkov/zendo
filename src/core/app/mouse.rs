@@ -23,7 +23,7 @@ impl App {
                 Overlay::Help if off => return self.overlays.close(Overlay::Help),
                 Overlay::Find if off => return self.close_find(),
                 // A click off the float closes it, as `esc` does (PANES-47).
-                Overlay::Float if off => return self.close_float(),
+                Overlay::Float if off => return crate::app::float::close_float(self),
                 // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
                 Overlay::ChipView => {
                     let by = match p.kind { MouseEventKind::ScrollUp => -1, MouseEventKind::ScrollDown => 1, _ => 0 };

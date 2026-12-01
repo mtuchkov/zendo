@@ -87,7 +87,7 @@ impl App {
             TreeKey::NewFolder => self.tree_act(TreeAct::New { folder: true }),
             TreeKey::AddToChat => attach_tree_file(self),
             // FILES-69: `n` writes a new note in the Notes view.
-            TreeKey::NewNote if self.docs.files.tree().view == crate::docs::tree::View::Notes => self.open_float(),
+            TreeKey::NewNote if self.docs.files.tree().view == crate::docs::tree::View::Notes => crate::app::float::open_float(self),
             TreeKey::Delta => self.toggle_delta(),
             TreeKey::Chat => self.toggle_chat(),
             _ => {}

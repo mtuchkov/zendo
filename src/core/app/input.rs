@@ -88,7 +88,7 @@ fn key_overlay(app: &mut App, top: Overlay, k: KeyEvent) {
         Overlay::KeyFloat => app.key_key_float(k),
         Overlay::ExternalQuestion => app.key_external_question(k),
         Overlay::Help => app.overlays.close(Overlay::Help),
-        Overlay::Float => app.key_float(k),
+        Overlay::Float => crate::app::float::key_float(app, k),
         Overlay::ChipView => super::composer::chip_view::key_chip_view(app, k),
         Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => key_question(app, top, k),
     }
@@ -258,7 +258,7 @@ fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
             app.quit = true;
         }
         GlobalAct::ToggleTree => app.toggle_tree(),
-        GlobalAct::NewNote => app.open_float(),
+        GlobalAct::NewNote => crate::app::float::open_float(app),
         GlobalAct::Music => crate::app::music::music_msg(app, crate::core::music::Msg::Toggle),
         GlobalAct::Find => app.open_find(),
         GlobalAct::NextSession | GlobalAct::PrevSession => crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session })),

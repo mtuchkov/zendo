@@ -57,7 +57,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::Back if app.docs.work.delta_open() => app.docs_msg(crate::core::docs::Msg::Work(crate::app::WorkMsg::Close)),
         ReadAct::Quit => app.quit = true,
         ReadAct::Write => app.start_write(false),
-        ReadAct::New => app.open_float(),
+        ReadAct::New => crate::app::float::open_float(app),
         ReadAct::Notes => app.open_notes(),
         ReadAct::Chat => app.toggle_chat(),
         ReadAct::Theme => app.picker_msg(crate::core::picker::Msg::Open),

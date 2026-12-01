@@ -164,7 +164,7 @@ async fn the_float_names_the_branch_of_the_document() {
     a.switch_session(1);
     a.open_file(notes.join("a.md"));
     a.focus = Focus::Claude;
-    a.open_float();
+    zendo::app::float::open_float(&mut a);
     let screen = draw(&mut a, 120, 40);
     let line = screen.iter().find(|l| l.contains("close ]")).unwrap_or_else(|| panic!("no float:\n{}", screen.join("\n")));
     assert!(line.contains("agent"), "a new note goes to the checkout of the session (FILES-49)\n{line}");

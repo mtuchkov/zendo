@@ -108,7 +108,7 @@ fn spec_into_input(app: &mut App, path: &Path, rel: &str) {
 fn float_to_spec(app: &mut App) {
     app.save();
     let Some(path) = app.docs.writer.path().cloned() else { return app.flash("the note has no text yet") };
-    app.close_float();
+    crate::app::float::close_float(app);
     // A float over a session on the full screen: the note and the chat show (FLOAT-14).
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
     app.open_file(path.clone());
