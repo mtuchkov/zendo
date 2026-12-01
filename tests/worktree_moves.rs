@@ -187,14 +187,16 @@ async fn the_old_place_of_a_move_is_struck() {
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
-    let struck = |name: &str| {
+    // The cell of `name` on the first row that has `on` too.
+    let struck = |name: &str, on: &str| {
         let (w, h) = (buf.area.width, buf.area.height);
-        let at = (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).find(|&(x, y)| (0..name.len() as u16).all(|i| x + i < w && buf[(x + i, y)].symbol() == &name[usize::from(i)..usize::from(i) + 1]));
-        let (x, y) = at.unwrap_or_else(|| panic!("no {name}"));
+        let row = |y: u16| (0..w).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>();
+        let y = (0..h).find(|&y| row(y).contains(on) && row(y).contains(name)).unwrap_or_else(|| panic!("no row with {name} and {on}"));
+        let x = row(y).chars().collect::<Vec<_>>().windows(name.len()).position(|w| w.iter().collect::<String>() == name).expect("the name") as u16;
         buf[(x, y)].modifier.contains(ratatui::style::Modifier::CROSSED_OUT)
     };
-    assert!(struck("b.md"), "the old place is struck");
-    assert!(!struck("e.md"), "the new place is not");
+    assert!(struck("b.md", "[→]"), "the old place is struck");
+    assert!(!struck("e.md", "[←]"), "the new place is not");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

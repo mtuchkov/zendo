@@ -9,7 +9,7 @@ fn kinds(changes: &[Change]) -> Vec<(String, ChangeKind)> {
 // its two places (the review of W1, W1-7).
 #[test]
 fn the_output_of_git_gives_each_path_as_it_is() {
-    let found = parse("R100\0q\"q.md\0r\tr.md\0M\0a b.md\0D\0gone.md\0A\0new.md\0");
+    let found = parse("R100\0q\"q.md\0r\tr.md\0M\0a b.md\0D\0gone.md\0C90\0src.md\0copy.md\0A\0new.md\0");
     assert_eq!(
         kinds(&found),
         [
@@ -17,6 +17,7 @@ fn the_output_of_git_gives_each_path_as_it_is() {
             ("r\tr.md".into(), ChangeKind::MovedFrom("q\"q.md".into())),
             ("a b.md".into(), ChangeKind::Modified),
             ("gone.md".into(), ChangeKind::Deleted),
+            ("copy.md".into(), ChangeKind::Added),
             ("new.md".into(), ChangeKind::Added),
         ]
     );

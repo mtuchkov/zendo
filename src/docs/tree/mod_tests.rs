@@ -329,3 +329,22 @@ fn the_moves_of_zendo_follow_a_file() {
     t.moved_here(p("d.md"), p("b.md"));
     assert!(t.own_moves().is_empty(), "back at its first place");
 }
+
+// FILES-87: a move of zendo goes from the state when git no longer lists its places; not on an error
+// of git, not in the view of the main checkout for a worktree, and not on the first answer after the
+// move (the review of W1, W1-10).
+#[test]
+fn a_move_of_zendo_goes_only_when_git_no_longer_lists_it() {
+    let p = |s: &str| PathBuf::from(s);
+    let (wt, mv) = (p(".worktrees/1"), (p(".worktrees/1/b.md"), p(".worktrees/1/c.md")));
+    let mut t = Tree::default();
+    t.moved_here(mv.0.clone(), mv.1.clone());
+    t.take_changes(wt.clone(), Ok(Vec::new()));
+    assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "a scan that started before the move");
+    t.take_changes(wt.clone(), Err("git failed".into()));
+    assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "an error of git");
+    t.take_changes(p(""), Ok(Vec::new()));
+    assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "the main checkout does not list the worktrees");
+    t.take_changes(wt, Ok(Vec::new()));
+    assert!(t.own_moves().is_empty(), "git lists neither place");
+}

@@ -79,7 +79,8 @@ impl<'ast> Visit<'ast> for Paths {
     // syn does not read the tokens of a macro (`matches!`, `format!`): the paths in them come from
     // their tokens, `a :: b :: c`.
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
-        let text = mac.tokens.to_string();
+        // A group prints with no space after its bracket: `(crate :: core`.
+        let text = mac.tokens.to_string().replace(['(', ')', '[', ']', '{', '}', ','], " ");
         let tokens: Vec<&str> = text.split_whitespace().collect();
         let ident = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_alphanumeric() || c == '_');
         let mut i = 0;

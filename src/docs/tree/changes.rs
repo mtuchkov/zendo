@@ -19,6 +19,9 @@ pub(super) struct Changes {
     /// The moves that zendo made, from the repo root: they pair a deleted and a new file that git
     /// does not pair (FILES-87).
     own: Vec<(PathBuf, PathBuf)>,
+    /// The new places of the moves of zendo since the last answer of git: a scan that started
+    /// before a move does not list it yet.
+    fresh: Vec<PathBuf>,
 }
 
 impl Tree {
@@ -36,6 +39,7 @@ impl Tree {
             None => old,
         };
         if first != new {
+            self.git.fresh.push(new.clone());
             self.git.own.push((first, new));
         }
         let extra = self.git.own.len().saturating_sub(OWN_MOVES);
@@ -62,6 +66,7 @@ impl Tree {
         self.files.clear();
         self.deleted.clear();
         self.git.error = answer.as_ref().err().cloned();
+        let answered = answer.is_ok();
         let at = |p: &Path| wt.join(p);
         let kinds: BTreeMap<PathBuf, ChangeKind> = answer
             .unwrap_or_default()
@@ -75,9 +80,9 @@ impl Tree {
                 (at(&rel), kind)
             })
             .collect();
-        // A move of zendo in this worktree whose places git no longer lists is over (FILES-87).
-        let over = |(old, new): &(PathBuf, PathBuf)| old.starts_with(&wt) && new.starts_with(&wt) && !kinds.contains_key(old) && !kinds.contains_key(new);
-        self.git.own.retain(|m| !over(m));
+        if answered {
+            prune(&mut self.git.own, &std::mem::take(&mut self.git.fresh), &wt, &kinds);
+        }
         self.git.kinds = pair_own(kinds, &self.git.own);
         for (rel, kind) in &self.git.kinds {
             if matches!(kind, ChangeKind::Deleted | ChangeKind::MovedTo(_)) {
@@ -104,6 +109,15 @@ impl Tree {
     pub fn error(&self) -> Option<&str> {
         self.git.error.as_deref()
     }
+}
+
+/// A move of zendo in the worktree `wt` whose places git no longer lists is over (FILES-87). A move
+/// since the last answer stays for one more, and the main checkout (`wt` empty) leaves the moves of
+/// the worktrees, which its git does not list.
+fn prune(own: &mut Vec<(PathBuf, PathBuf)>, fresh: &[PathBuf], wt: &Path, kinds: &BTreeMap<PathBuf, ChangeKind>) {
+    let elsewhere = |p: &PathBuf| !p.starts_with(wt) || (wt.as_os_str().is_empty() && p.starts_with(".worktrees"));
+    let listed = |old: &PathBuf, new: &PathBuf| kinds.contains_key(old) || kinds.contains_key(new);
+    own.retain(|(old, new)| elsewhere(old) || elsewhere(new) || fresh.contains(new) || listed(old, new));
 }
 
 /// A deleted file and a new file that zendo moved one into the other are a move (FILES-87).
