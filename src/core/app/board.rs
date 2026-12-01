@@ -12,9 +12,9 @@ fn board_running(app: &App, n: usize) -> bool {
 /// The board is a subscription while zendo has one: the source watches the journal and the
 /// processes of the posts, and beats.
 pub(crate) fn board_sub(app: &App) -> Option<Sub> {
-    let dir = app.agent.board.dir.clone()?;
-    let repo = app.agent.board.repo.clone();
-    let posts = app.agent.board.state.live_posts().filter(|p| p.post.repo == repo).filter_map(|p| Some((p.post.id.clone(), p.post.pid?, p.post.start))).collect();
+    let dir = app.agent.board.dir().clone()?;
+    let repo = app.agent.board.repo().clone();
+    let posts = app.agent.board.state().live_posts().filter(|p| p.post.repo == repo).filter_map(|p| Some((p.post.id.clone(), p.post.pid?, p.post.start))).collect();
     let sessions = (0..SESSIONS).map(|n| SessionInfo { id: n, name: crate::agent::work::names::session_name(app, n).unwrap_or_default(), state: board_state(app, n).into() }).collect();
     Some(Sub::Board(BoardWatch { dir, repo, posts, sessions }))
 }

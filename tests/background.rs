@@ -58,7 +58,7 @@ async fn a_background_process_shows_after_the_turn() {
     let root = repo("bg-after-turn", &[]);
     let mut a = app(&root);
     ask(&mut a, "background 6101").await;
-    scan_until(&mut a, |a| a.bg.list.len() == 1);
+    scan_until(&mut a, |a| a.bg.list().len() == 1);
     let s = screen(&mut a);
     // The time is the age of the process: a few seconds at most on a busy machine.
     assert!(shows_with_seconds(&s, "⏵ 1 running · sleep 6101 ", " s ×"), "{s}");
@@ -104,14 +104,14 @@ async fn one_process_stops_and_the_turn_goes_on() {
     typ(&mut a, "background 6301 6302 slow");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, zendo::app::Item::Agent(s) if s.contains("parser"))))).await;
-    scan_until(&mut a, |a| a.bg.list.len() == 2);
+    scan_until(&mut a, |a| a.bg.list().len() == 2);
     screen(&mut a);
-    let first = a.bg.list[0].pgid;
+    let first = a.bg.list()[0].pgid;
     let stop = a.screen().bg_buttons().iter().find(|(_, g, x)| *g == first && *x).map(|(r, ..)| *r).expect("a × for the first process");
     click(&mut a, stop.x, stop.y);
-    scan_until(&mut a, |a| a.bg.list.len() == 1);
-    assert_eq!(a.bg.list.len(), 1, "only the first one ended");
-    assert_ne!(a.bg.list[0].pgid, first);
+    scan_until(&mut a, |a| a.bg.list().len() == 1);
+    assert_eq!(a.bg.list().len(), 1, "only the first one ended");
+    assert_ne!(a.bg.list()[0].pgid, first);
     assert!(a.agent.threads.get(&session_key(0)).unwrap().busy.is_some(), "the turn still runs");
     let s = screen(&mut a);
     assert!(shows_with_seconds(&s, "sleep 6301 ended · ", " s"), "{s}");
@@ -127,13 +127,13 @@ async fn quit_asks_about_background_processes() {
     let root = repo("bg-quit", &[]);
     let mut a = app(&root);
     ask(&mut a, "background 6401").await;
-    scan_until(&mut a, |a| a.bg.list.len() == 1);
+    scan_until(&mut a, |a| a.bg.list().len() == 1);
     a.quit();
     assert!(!a.settle_quit(), "the first quit asks");
     assert!(a.status.flash().as_ref().is_some_and(|(m, _)| m.contains("1 background process runs: quit again or enter stops it, esc leaves it running")), "{:?}", a.status.flash());
     key(&mut a, KeyCode::Enter);
     assert!(a.settle_quit(), "enter quits");
-    let pgid = a.bg.list[0].pgid;
+    let pgid = a.bg.list()[0].pgid;
     let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
     while zendo::procs::alive(&zendo::procs::list(), pgid) && std::time::Instant::now() < end {
         std::thread::sleep(std::time::Duration::from_millis(100));
@@ -150,13 +150,13 @@ async fn quit_again_stops_background_processes() {
     let root = repo("bg-quit-again", &[]);
     let mut a = app(&root);
     ask(&mut a, "background 6402").await;
-    scan_until(&mut a, |a| a.bg.list.len() == 1);
+    scan_until(&mut a, |a| a.bg.list().len() == 1);
     a.focus_on(Focus::Tree);
     ctrl(&mut a, 'q');
     assert!(!a.settle_quit(), "the first quit asks");
     ctrl(&mut a, 'q');
     assert!(a.quit && a.settle_quit(), "the second quit quits");
-    let pgid = a.bg.list[0].pgid;
+    let pgid = a.bg.list()[0].pgid;
     let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
     while zendo::procs::alive(&zendo::procs::list(), pgid) && std::time::Instant::now() < end {
         std::thread::sleep(std::time::Duration::from_millis(100));
@@ -174,18 +174,18 @@ async fn the_mark_opens_the_list_of_all_processes() {
     let root = repo("bg-list", &[]);
     let mut a = app(&root);
     ask(&mut a, "background 6501 6502").await;
-    scan_until(&mut a, |a| a.bg.list.len() == 2);
+    scan_until(&mut a, |a| a.bg.list().len() == 2);
     assert!(screen(&mut a).contains("⏵ 2 running"));
     let mark = a.screen().bg_toggle().expect("the mark of the line");
     click(&mut a, mark.x, mark.y);
-    assert!(a.bg.open);
+    assert!(a.bg.open());
     let s = screen(&mut a);
     assert!(s.contains("⏷ 2 running"), "{s}");
     assert!(s.contains("sleep 6501") && s.contains("sleep 6502"), "a row for each: {s}");
     assert_eq!(a.screen().bg_buttons().iter().filter(|(_, _, x)| *x).count(), 2, "a × in each row");
     let mark = a.screen().bg_toggle().expect("the mark of the list");
     click(&mut a, mark.x, mark.y);
-    assert!(!a.bg.open && screen(&mut a).contains("⏵ 2 running"));
+    assert!(!a.bg.open() && screen(&mut a).contains("⏵ 2 running"));
     clean(&["6501", "6502"]);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -199,10 +199,9 @@ async fn a_process_without_room_shows_as_more() {
     let mut a = app(&root);
     a.open_panel();
     let long = "/home/u/.nvm/versions/node/v24.15.0/bin/node /home/u/.local/lib/node_modules/@x/codegraph/dist/very/long/path/server.js --stdio --watch --verbose".to_string();
-    for (pgid, label) in [(1, long), (2, "npm run dev".to_string())] {
-        let key = zendo::app::info::key(&a);
-        a.arrange(|app| app.bg.list.push(zendo::app::Bg { pgid, label, started: std::time::Instant::now(), key, stopping: None }));
-    }
+    let (key, at) = (zendo::app::info::key(&a), std::time::Instant::now());
+    let found = [(1, long), (2, "npm run dev".to_string())].map(|(pgid, label)| zendo::app::Bg { pgid, label, started: at, key: key.clone(), stopping: None });
+    a.bg_msg(zendo::core::background::Msg::Scanned { found: found.into(), procs: Vec::new(), exist: vec![1, 2], at });
     let s = draw(&mut a, 200, 30).join("\n");
     let line = s.lines().find(|l| l.contains("2 running")).expect("the background line").to_string();
     assert!(!line.contains("/home/u"), "no folders: {line}");

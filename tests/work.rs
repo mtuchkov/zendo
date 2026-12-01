@@ -148,8 +148,8 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     a.on_key(ctrl_r);
     assert!(!a.agent.jobs.reviews().waits(REL), "one ctrl-r waits for the second");
     a.on_key(ctrl_r);
-    until(&mut a, |a| a.agent.jobs.reviews().shown.as_ref().is_some()).await;
-    let r = a.agent.jobs.reviews().shown.as_ref().cloned().unwrap();
+    until(&mut a, |a| a.agent.jobs.reviews().shown().as_ref().is_some()).await;
+    let r = a.agent.jobs.reviews().shown().as_ref().cloned().unwrap();
     assert_eq!(r.lines, vec![(3, "\"soon\" says no time.".to_string())]);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
@@ -164,7 +164,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     std::fs::write(&other, "# Other\n").unwrap();
     a.open_file(other);
     term.draw(|f| a.draw(f)).unwrap();
-    assert!(a.agent.jobs.reviews().shown.as_ref().is_none(), "the review goes when another file opens");
+    assert!(a.agent.jobs.reviews().shown().as_ref().is_none(), "the review goes when another file opens");
     a.open_file(root.join(REL));
     term.draw(|f| a.draw(f)).unwrap();
     let rows: Vec<String> = (0..30).map(|y| (0..120).map(|x| term.backend().buffer()[(x, y)].symbol().to_string()).collect()).collect();

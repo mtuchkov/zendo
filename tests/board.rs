@@ -28,7 +28,7 @@ fn app_on(root: &Path, dir: &Path) -> App {
 /// The MCP server of session `s` of the repository of `a`. It waits for the choice of the user
 /// longer than a test drives the app, so that a slow machine does not end the wait first.
 fn server(a: &App, s: usize) -> Ctx {
-    Ctx { journal: zendo::board::Journal::at(a.agent.board.dir.clone().unwrap()), repo: a.agent.board.repo.clone(), session: s, exe: "zendo".into(), choose_for: Duration::from_secs(60) }
+    Ctx { journal: zendo::board::Journal::at(a.agent.board.dir().clone().unwrap()), repo: a.agent.board.repo().clone(), session: s, exe: "zendo".into(), choose_for: Duration::from_secs(60) }
 }
 
 fn tool(c: &Ctx, name: &str, args: Value) -> Value {
@@ -66,7 +66,7 @@ async fn a_task_reaches_the_inbox_once() {
     let got: Vec<String> = [&a, &b].iter().flat_map(|a| from_board(a, 2)).collect();
     assert_eq!(got, ["from 3 · task: rebase feat/oci onto main"]);
     tokio::time::sleep(Duration::from_millis(400)).await;
-    drive(&mut [&mut a, &mut b], 5, |x| x[0].agent.board.state.taken(&x[0].agent.board.repo, 2).is_empty()).await;
+    drive(&mut [&mut a, &mut b], 5, |x| x[0].agent.board.state().taken(x[0].agent.board.repo(), 2).is_empty()).await;
     assert_eq!([&a, &b].iter().map(|a| from_board(a, 2).len()).sum::<usize>(), 1, "never twice");
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
@@ -174,7 +174,7 @@ async fn a_post_reaches_another_repository() {
     let mut other = server(&a, 2);
     other.repo = "/another/repo".into();
     tool(&other, "post", json!({ "resource": "port:5220", "text": "dev server" }));
-    drive(&mut [&mut a], 5, |x| x[0].agent.board.state.live_posts().count() == 1).await;
+    drive(&mut [&mut a], 5, |x| x[0].agent.board.state().live_posts().count() == 1).await;
     assert!(a.agent.threads.values().all(|t| t.busy.is_none()), "no turn starts for a post");
     let first = a.step(|app, _| zendo::app::board::board_posts_context(app, 1));
     assert!(first.contains("port:5220") && first.contains("/another/repo"), "{first}");
@@ -192,12 +192,12 @@ async fn an_expired_lease_shows_its_age() {
     let mut a = app_on(&root, &dir);
     let mut child = std::process::Command::new("sleep").arg("30").spawn().unwrap();
     tool(&server(&a, 2), "post", json!({ "resource": "port:7000", "text": "server", "pid": child.id() }));
-    drive(&mut [&mut a], 5, |x| x[0].agent.board.state.live_posts().count() == 1).await;
+    drive(&mut [&mut a], 5, |x| x[0].agent.board.state().live_posts().count() == 1).await;
     tokio::time::sleep(Duration::from_millis(1200)).await;
-    drive(&mut [&mut a], 3, |x| x[0].agent.board.state.live_posts().all(|p| !p.expired())).await;
+    drive(&mut [&mut a], 3, |x| x[0].agent.board.state().live_posts().all(|p| !p.expired())).await;
     child.kill().unwrap();
     child.wait().unwrap();
-    drive(&mut [&mut a], 5, |x| x[0].agent.board.state.live_posts().all(|p| p.expired())).await;
+    drive(&mut [&mut a], 5, |x| x[0].agent.board.state().live_posts().all(|p| p.expired())).await;
     let v = tool(&server(&a, 4), "posts", json!({}));
     assert_eq!(v["posts"][0]["lease_live"], false);
     assert!(v["posts"][0]["expired_for_seconds"].is_u64());
@@ -238,7 +238,7 @@ async fn a_watched_message_shows_as_watched() {
     let dir = board_dir("watched");
     let mut a = app_on(&root, &dir);
     let id = tool(&server(&a, 3), "ask", json!({ "to": "session:2", "text": "port?" }))["id"].as_str().unwrap().to_string();
-    assert!(zendo::board::Journal::at(a.agent.board.dir.clone().unwrap()).claim(&id, 2, zendo::board::How::Watched));
+    assert!(zendo::board::Journal::at(a.agent.board.dir().clone().unwrap()).claim(&id, 2, zendo::board::How::Watched));
     drive(&mut [&mut a], 5, |x| from_board(x[0], 2).len() == 1).await;
     assert_eq!(from_board(&a, 2), ["from 3 · question: port? · watched"]);
     assert!(a.agent.threads[&session_key(2)].busy.is_none(), "no turn for it");
@@ -253,9 +253,9 @@ async fn the_author_hears_of_a_tombstone_once() {
     let dir = board_dir("tomb");
     let mut a = app_on(&root, &dir);
     let p = tool(&server(&a, 2), "post", json!({ "resource": "docker:foo", "text": "kind" }))["id"].as_str().unwrap().to_string();
-    let j = zendo::board::Journal::at(a.agent.board.dir.clone().unwrap());
+    let j = zendo::board::Journal::at(a.agent.board.dir().clone().unwrap());
     j.append(&[zendo::board::Event::Expired { post: p.clone() }, zendo::board::Event::Tombstone { post: p, repo: "/other".into(), session: 1 }]).unwrap();
-    drive(&mut [&mut a], 5, |x| x[0].agent.board.state.history().count() == 1).await;
+    drive(&mut [&mut a], 5, |x| x[0].agent.board.state().history().count() == 1).await;
     let text = a.step(|app, _| zendo::app::board::board_posts_context(app, 2));
     assert!(text.contains("tombstoned by session 1 of /other"), "{text}");
     assert_eq!(a.step(|app, _| zendo::app::board::board_posts_context(app, 2)), "");
@@ -293,18 +293,18 @@ async fn a_post_survives_a_restart() {
         let mut a = app_on(&root, &dir);
         tool(&server(&a, 2), "post", json!({ "resource": "docker:foo", "text": "kind" }));
         tool(&server(&a, 2), "post", json!({ "resource": "port:7001", "text": "server", "pid": child.id() }));
-        drive(&mut [&mut a], 5, |x| x[0].agent.board.state.live_posts().count() == 2 && has_beat(&dir)).await;
+        drive(&mut [&mut a], 5, |x| x[0].agent.board.state().live_posts().count() == 2 && has_beat(&dir)).await;
         a.agent_msg(zendo::core::agent::Msg::Board(zendo::core::board_link::Msg::Quit));
         assert!(!has_beat(&dir), "the quit removes the heartbeat of this process");
     }
     let mut b = app_on(&root, &dir);
     let t0 = Instant::now();
     drive(&mut [&mut b], 5, |_| t0.elapsed() > Duration::from_millis(1500)).await;
-    assert_eq!(b.agent.board.state.live_posts().count(), 2);
-    assert!(b.agent.board.state.live_posts().all(|p| !p.expired()), "both leases go on");
+    assert_eq!(b.agent.board.state().live_posts().count(), 2);
+    assert!(b.agent.board.state().live_posts().all(|p| !p.expired()), "both leases go on");
     child.kill().unwrap();
     child.wait().unwrap();
-    drive(&mut [&mut b], 5, |x| x[0].agent.board.state.live_posts().filter(|p| p.expired()).count() == 1).await;
+    drive(&mut [&mut b], 5, |x| x[0].agent.board.state().live_posts().filter(|p| p.expired()).count() == 1).await;
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&dir);
 }

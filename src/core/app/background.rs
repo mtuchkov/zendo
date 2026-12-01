@@ -37,8 +37,8 @@ fn exec_step(t: &Thread, at: Instant, running: bool) -> Option<Instant> {
 /// The runtime scans the process tree once a second, only while a command can have gone to
 /// the background (ADR 0023): the subscription exists then, with the groups of the list.
 pub(crate) fn background_sub(app: &App) -> Option<Sub> {
-    let wanted = scan_wanted(app.agent.threads.values(), app.bg.list.is_empty(), app.now.instant);
-    wanted.then(|| Sub::Procs(app.bg.list.iter().map(|b| b.pgid).collect()))
+    let wanted = scan_wanted(app.agent.threads.values(), app.bg.list().is_empty(), app.now.instant);
+    wanted.then(|| Sub::Procs(app.bg.list().iter().map(|b| b.pgid).collect()))
 }
 
 /// A scan of the process tree came: `me` is the process of zendo, `exist` are the groups of

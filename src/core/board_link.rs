@@ -41,12 +41,12 @@ pub struct BoardWatch {
 #[derive(Default)]
 pub struct BoardLink {
     /// The folder of the journal; none: zendo has no board.
-    pub dir: Option<PathBuf>,
-    pub repo: String,
+    dir: Option<PathBuf>,
+    repo: String,
     offset: u64,
     /// The id of the journal file that `offset` is in: a compaction makes a new one.
     file: u64,
-    pub state: State,
+    state: State,
     /// The source told that the journal changed, and the model has not read it since.
     stirred: bool,
     /// The posts whose process runs, as the source told last.
@@ -70,6 +70,18 @@ pub struct BoardLink {
 }
 
 impl BoardLink {
+    pub fn dir(&self) -> &Option<PathBuf> {
+        &self.dir
+    }
+
+    pub fn repo(&self) -> &String {
+        &self.repo
+    }
+
+    pub fn state(&self) -> &State {
+        &self.state
+    }
+
     /// The board in the folder `dir`, for the repository with the name `repo` on the board
     /// (`board::repo_of`).
     pub fn open(dir: impl Into<PathBuf>, repo: String) -> BoardLink {

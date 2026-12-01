@@ -112,6 +112,7 @@ settled! {
     fn save(&mut self) = crate::app::files::save;
     fn focus_on(&mut self, pane: crate::app::Focus) = crate::app::input::focus_on;
     fn quit(&mut self) = crate::app::input::quit;
+    fn bg_msg(&mut self, msg: crate::core::background::Msg) -> bool = crate::app::background::background_msg;
     fn open_file(&mut self, path: PathBuf) = crate::app::files::open_file;
     fn toggle_tree(&mut self) = crate::app::tree::toggle_tree;
     fn open_find(&mut self) = crate::app::find::open_find;

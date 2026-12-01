@@ -191,7 +191,7 @@ impl Driver {
     pub fn scan_background_now(&mut self) {
         self.settle();
         self.poll_terminals();
-        let groups: Vec<u32> = self.app.bg.list.iter().map(|b| b.pgid).collect();
+        let groups: Vec<u32> = self.app.bg.list().iter().map(|b| b.pgid).collect();
         self.send(super::sources::scan(&groups));
     }
 

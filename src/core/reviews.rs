@@ -23,10 +23,10 @@ pub const REVIEW_LINES: usize = 12;
 /// Reviews on their way, and the time of the first `ctrl-r`.
 #[derive(Clone, Debug, Default)]
 pub struct Reviews {
-    pub queue: VecDeque<String>,
-    pub armed: Option<Instant>,
+    queue: VecDeque<String>,
+    armed: Option<Instant>,
     /// The review of the open file.
-    pub shown: Option<Review>,
+    shown: Option<Review>,
 }
 
 /// The review of a file, as the agent writes it: `SUMMARY: …`, then `LINE <n>: <why>`.
@@ -80,6 +80,18 @@ pub enum Out {
 }
 
 impl Reviews {
+    pub fn queue(&self) -> &VecDeque<String> {
+        &self.queue
+    }
+
+    pub fn armed(&self) -> Option<Instant> {
+        self.armed
+    }
+
+    pub fn shown(&self) -> &Option<Review> {
+        &self.shown
+    }
+
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             Msg::Key(now) if self.armed.take().is_some_and(|t| now.saturating_duration_since(t) < REVIEW_CHORD) => return vec![Out::Now],

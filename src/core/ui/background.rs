@@ -16,7 +16,7 @@ const MIN_NAME: usize = 8;
 pub(crate) fn height(app: &App) -> u16 {
     match app.bg.of(&crate::app::info::key(app)).count() {
         0 => 0,
-        n if app.bg.open => 1 + n.min(LIST_ROWS) as u16,
+        n if app.bg.open() => 1 + n.min(LIST_ROWS) as u16,
         _ => 1,
     }
 }
@@ -36,7 +36,7 @@ fn push_item(s: &mut String, spots: &mut Spots, name: &str, time: &str, pgid: u3
 
 /// The head of the line: the mark, which opens or closes the list, and the number.
 fn head(app: &App, n: usize) -> String {
-    format!("{} {n} running", if app.bg.open { '⏷' } else { '⏵' })
+    format!("{} {n} running", if app.bg.open() { '⏷' } else { '⏵' })
 }
 
 /// The text of the line and the places of its processes; the processes without room show as `+N`
@@ -50,7 +50,7 @@ pub(crate) fn line(app: &App, w: usize, now: crate::app::At) -> Option<(String, 
     let n = list.len();
     let mut s = head(app, n);
     let mut spots = Vec::new();
-    if app.bg.open {
+    if app.bg.open() {
         return Some((s, spots));
     }
     // Each name gets an equal share while all fit; else the first names take the room.
@@ -101,7 +101,7 @@ pub(super) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Re
     let Some(first) = line(app, w, fr.now()) else { return };
     let n = app.bg.of(&crate::app::info::key(app)).count();
     fr.bg_toggle = Some(Rect { width: head(app, n).chars().count() as u16, height: 1, ..area });
-    let all = std::iter::once(first).chain(if app.bg.open { rows(app, w, fr.now()) } else { Vec::new() });
+    let all = std::iter::once(first).chain(if app.bg.open() { rows(app, w, fr.now()) } else { Vec::new() });
     for (y, (text, spots)) in all.enumerate().take(area.height as usize) {
         let row = Rect { y: area.y + y as u16, height: 1, ..area };
         f.render_widget(Paragraph::new(Line::styled(text, Style::new().fg(t.dim))), row);

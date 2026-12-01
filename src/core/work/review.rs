@@ -26,7 +26,7 @@ fn review_now(app: &mut App, cmds: &mut crate::app::Commands) {
 
 /// The review of a file, while it is the open file.
 pub fn review_of<'a>(app: &'a App, rel: &str) -> Option<&'a Review> {
-    app.agent.jobs.reviews().shown.as_ref().filter(|r| r.rel == rel)
+    app.agent.jobs.reviews().shown().as_ref().filter(|r| r.rel == rel)
 }
 
 /// The user opened another file: the review goes.

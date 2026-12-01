@@ -20,13 +20,13 @@ pub struct Bg {
 
 #[derive(Default)]
 pub struct Background {
-    pub list: Vec<Bg>,
+    list: Vec<Bg>,
     /// The quit asked about the background processes at this time (BG-4).
-    pub quit_asked: Option<Instant>,
+    quit_asked: Option<Instant>,
     /// The next key answers the question of the quit: `enter` or `esc` (BG-4).
     quit_open: bool,
     /// The list of the background processes is open under `⏷` (BG-11).
-    pub open: bool,
+    open: bool,
 }
 
 /// A message of the background processes.
@@ -79,6 +79,18 @@ pub fn ran(d: Duration) -> String {
 }
 
 impl Background {
+    pub fn list(&self) -> &Vec<Bg> {
+        &self.list
+    }
+
+    pub fn quit_asked(&self) -> Option<Instant> {
+        self.quit_asked
+    }
+
+    pub fn open(&self) -> bool {
+        self.open
+    }
+
     /// The background processes of the thread `key`.
     pub fn of<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a Bg> + 'a {
         self.list.iter().filter(move |b| b.key == key)
