@@ -146,6 +146,10 @@ pub struct Config {
     pub offline: bool,
     /// The private notes repo, when it is on and `--notes` did not override it.
     pub notes_repo: Option<crate::setup::config::NotesRepo>,
+    /// The error of the `notes` of the run: no note opens, saves or syncs (PROFILE-14, PROFILE-16).
+    pub notes_off: Option<String>,
+    /// `name_models` of the run has an error: no model names a session or a note (PROFILE-14).
+    pub name_models_off: bool,
     /// The config file of the user that the app reads and writes: `~/.zendo/config.toml`, a file
     /// of its own in a test.
     pub user_config: PathBuf,
@@ -208,6 +212,8 @@ pub struct App {
     pub flash: Option<(String, Instant)>,
     /// The messages that wait for the flash on the screen to end (ENV-7).
     pub said_later: std::collections::VecDeque<String>,
+    /// The messages that show in red: the strict settings with an error (PROFILE-19).
+    pub red: std::collections::HashSet<String>,
     /// The counts of the actions of the user; off until the start turns them on (USAGE-1).
     pub telemetry: crate::telemetry::Telemetry,
     /// The time of each action of the user; off until the start turns it on (RESP-1).

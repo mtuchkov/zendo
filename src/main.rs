@@ -38,16 +38,9 @@ fn parse() -> Result<Run> {
     if !home.as_deref().is_some_and(Path::is_absolute) {
         bail!("zendo needs the variable HOME with the full path of your home folder");
     }
-    if let Some((old, new)) = config::old_config_to_toml() {
-        eprintln!("zendo: moved {} to {}", old.display(), new.display());
-    }
+    move_old_settings();
     let repo_notes = if Path::new(&a.notes).is_absolute() { PathBuf::from(&a.notes) } else { root.join(&a.notes) };
     let user = UserConfig::load();
-    let notes_cfg = user.notes.clone().filter(|_| !a.notes_set);
-    let notes_dir = match &notes_cfg {
-        Some(n) => n.location(&root),
-        None => repo_notes.clone(),
-    };
     // One agent environment for the whole run, after the question about the trust (TRUST-2); a
     // profile that is not there stops zendo (PROFILE-3).
     match a.sub {
@@ -63,6 +56,15 @@ fn parse() -> Result<Run> {
             run_env(&user, &cwd, home.as_deref(), a.profile.as_deref(), cmd)?
         }
     };
+    // The settings of the run: the profile file over the config (PROFILE-11).
+    if let Some(p) = &env.profile {
+        config::layers::use_profile(p);
+    }
+    let run = UserConfig::load();
+    let (notes_cfg, notes_off, notes_dir) = notes_of_run(&run, &env, a.notes_set, &root, &repo_notes);
+    if let (Some(e), "notes") = (&notes_off, a.sub) {
+        bail!("{e}");
+    }
     // TRUST-6: without the trust, no program of the checks starts in the folder: an agent, npm and
     // npx take settings and programs from the folder where they start.
     if env.untrusted.is_some() {
@@ -82,10 +84,40 @@ fn parse() -> Result<Run> {
             std::process::exit(0);
         }
         _ => {
-            let (agent, _) = config::resolve_agent(a.agent, &user);
-            Run::Tui(Config { root, notes_dir, agent, agent_env: env, offline: a.offline, notes_repo: notes_cfg, user_config: config::config_path() })
+            let (agent, _) = config::resolve_agent(a.agent, &run);
+            // PROFILE-14: `env` or `agent` with an error starts no agent: the run is offline.
+            let off = |k: &str| env.off.contains_key(k);
+            let offline = a.offline || off("env") || off("agent");
+            let name_models_off = off("name_models");
+            Run::Tui(Config { root, notes_dir, agent, agent_env: env, offline, notes_repo: notes_cfg, notes_off, name_models_off, user_config: config::config_path() })
         }
     })
+}
+
+/// The config of before 0.11.1 becomes `config.toml`, and the profiles of an older config move into
+/// their files (PROFILE-18); zendo says so.
+fn move_old_settings() {
+    if let Some((old, new)) = config::old_config_to_toml() {
+        eprintln!("zendo: moved {} to {}", old.display(), new.display());
+    }
+    let moved = config::layers::move_profiles(&config::config_path());
+    if !moved.is_empty() {
+        eprintln!("zendo: moved the profile(s) {} into {}", moved.join(", "), config::config_dir().join("profiles").display());
+    }
+}
+
+/// The notes of the run: its notes repo, the error that turned the notes off, and the notes folder.
+/// `notes` with an error turns the notes off, with no other notes repo (PROFILE-14); `--notes DIR`
+/// goes over both.
+fn notes_of_run(run: &UserConfig, env: &config::AgentEnv, notes_set: bool, root: &Path, repo_notes: &Path) -> (Option<config::NotesRepo>, Option<String>, PathBuf) {
+    let off = env.off.get("notes").cloned().filter(|_| !notes_set);
+    let repo = run.notes.clone().filter(|_| !notes_set && off.is_none());
+    let dir = match (&repo, &off) {
+        (Some(n), _) => n.location(root),
+        (None, Some(_)) => config::data_dir().join("notes-off"),
+        (None, None) => repo_notes.to_path_buf(),
+    };
+    (repo, off, dir)
 }
 
 /// The agent environment of this run of the command `cmd`. zendo asks about the trust only in a
@@ -221,6 +253,9 @@ async fn open_app(cfg: Config) -> Result<App> {
     (app.telemetry, app.responsiveness) = (zendo::telemetry::Telemetry::for_process(stats), zendo::responsiveness::Responsiveness::for_process(stats));
     app.keys.legacy = !zendo::tui::kitty();
     let said = start_notices(app.key_help.problems().len(), &app.cfg.agent_env.problems, old_notes);
+    // PROFILE-19: the strict settings with an error, in red, first.
+    let off: Vec<String> = app.cfg.agent_env.off.values().cloned().collect();
+    app.flash_red(off);
     app.flash_each(said);
     app.update.watch(update_rx);
     if let Some(l) = live {

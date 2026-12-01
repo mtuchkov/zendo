@@ -145,6 +145,13 @@ impl App {
         }
     }
 
+    /// Show `messages` in red, one after another: errors that turned a feature off (PROFILE-19).
+    pub fn flash_red(&mut self, messages: impl IntoIterator<Item = String>) {
+        let messages: Vec<String> = messages.into_iter().collect();
+        self.red.extend(messages.iter().cloned());
+        self.flash_each(messages);
+    }
+
     /// The width of the text column: the one of this repository, else the one of the config.
     pub fn column_width(&self) -> u16 {
         self.state.column.unwrap_or(self.width_default)

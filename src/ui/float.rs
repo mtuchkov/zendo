@@ -36,7 +36,14 @@ pub(crate) fn draw_float(f: &mut Frame, app: &mut App, fr: &mut Cache) {
     }
     draw_float_top(f, app, &t, Rect { height: 1, ..inner });
     f.render_widget(Paragraph::new("─".repeat(inner.width as usize)).style(Style::new().fg(t.line)), Rect { y: inner.y + 1, height: 1, ..inner });
-    draw_write(f, app, fr, &t, Rect { y: inner.y + 2, height: inner.height - 2, ..inner });
+    let body = Rect { y: inner.y + 2, height: inner.height - 2, ..inner };
+    // PROFILE-16: with the notes off, the error in red in place of the note.
+    if let Some(error) = app.writer.float().and_then(|fl| fl.error.clone()) {
+        let text = Paragraph::new(error).wrap(ratatui::widgets::Wrap { trim: false }).style(Style::new().fg(t.del));
+        f.render_widget(text, body.inner(Margin::new(MARGIN, 1)));
+        return;
+    }
+    draw_write(f, app, fr, &t, body);
     if app.mode == Mode::Help {
         fr.overlay = Some(draw_help(f, app, fr, &t, area));
     }

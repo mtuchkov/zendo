@@ -467,3 +467,24 @@ async fn closing_the_float_titles_the_note_through_the_api() {
     assert!(!a.link.running(), "the agent does not start for a title");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// PROFILE-16: `a broken notes table turns the notes off`: with the notes off, the float shows the
+// error in place of the note; the keys write nothing, and `esc` saves no note.
+#[tokio::test]
+async fn the_float_shows_the_error_of_the_notes() {
+    let root = repo("float-notes-off", &files());
+    let mut a = app(&root);
+    a.cfg.notes_off = Some("/h/.zendo/profiles/work.toml line 3: notes: missing field `machine`: notes are off".into());
+    draw(&mut a, 160, 40);
+    alt(&mut a, 'n');
+    assert!(a.writer.float().is_some(), "the float opens");
+    let screen = draw(&mut a, 160, 40).join("\n");
+    assert!(screen.contains("missing field `machine`") && screen.contains("are off"), "{screen}");
+    key(&mut a, KeyCode::Char('x'));
+    key(&mut a, KeyCode::Enter);
+    key(&mut a, KeyCode::Esc);
+    assert!(a.writer.float().is_none(), "esc closes the float");
+    assert_eq!(notes(&root), ["2026-11-12-idea.md"], "no note");
+    a.cli.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}

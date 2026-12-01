@@ -13,6 +13,8 @@ fn app_with_config(root: &std::path::Path, user_config: std::path::PathBuf) -> A
         agent_env: Default::default(),
         offline: false,
         notes_repo: None,
+        notes_off: None,
+        name_models_off: false,
         user_config,
     })
     .unwrap()

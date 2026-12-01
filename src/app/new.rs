@@ -11,13 +11,15 @@ impl App {
         state.tree_view.clear();
         state.tree_all = false;
         let theme = theme::index_of(&state.theme);
-        let user = crate::setup::config::UserConfig::load_from(&cfg.user_config);
+        // The settings of the run: the profile file over the config (PROFILE-11).
+        let user = crate::setup::config::layers::load(&cfg.user_config, cfg.agent_env.profile.as_deref()).cfg;
         let (keys, key_problems) = user.keymap();
         let kind = crate::setup::config::kind_of(&cfg.agent);
-        let name_model = user.name_model(kind);
+        // PROFILE-14: `name_models` with an error names nothing, with no other model.
+        let name_model = user.name_model(kind).filter(|_| !cfg.name_models_off);
         // The light model gets the variables of the agents (ENV-1).
         let with_env = |a: crate::agent::api::Api| crate::agent::api::Api { env: cfg.agent_env.vars.clone(), ..a };
-        let api = crate::agent::api::Api::find(kind, name_model.clone(), &crate::agent::api::on_path).map(with_env);
+        let api = crate::agent::api::Api::find(kind, name_model.clone(), &crate::agent::api::on_path).map(with_env).filter(|_| !cfg.name_models_off);
         let hints = crate::agent::api::Api::find(kind, user.hint_model(kind), &crate::agent::api::on_path).map(with_env);
         crate::text::highlight::init(user.highlight.as_ref());
         let logs = crate::setup::logs::Logs::load(&cfg.root);

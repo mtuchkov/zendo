@@ -70,6 +70,19 @@ pub fn layer(config: &str, profile: Option<&str>) -> Layered {
     Layered { cfg, env, off, problems, profile: None }
 }
 
+/// The profile of this run of zendo: `UserConfig::load` reads its file over the config.
+static RUN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Use the profile `name` for the rest of this run (PROFILE-11).
+pub fn use_profile(name: &str) {
+    let _ = RUN.set(name.to_string());
+}
+
+/// The profile of this run, when one applies.
+pub fn run_profile() -> Option<&'static str> {
+    RUN.get().map(String::as_str)
+}
+
 /// What zendo says about each strict setting of `run` with an error: the file and the line, the
 /// error, and the feature that is off (PROFILE-19).
 pub fn off_messages(run: &Layered, config: &Path) -> BTreeMap<String, String> {

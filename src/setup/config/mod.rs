@@ -169,7 +169,11 @@ impl UserConfig {
     }
 
     pub fn load() -> Self {
-        Self::load_from(&config_path())
+        // PROFILE-11: the profile file of the run over the config.
+        match layers::run_profile() {
+            Some(p) => layers::load(&config_path(), Some(p)).cfg,
+            None => Self::load_from(&config_path()),
+        }
     }
 
     /// The config in `path`: every setting without an error; the defaults when there is no file
