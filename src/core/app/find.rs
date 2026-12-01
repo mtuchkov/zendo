@@ -5,7 +5,7 @@ use crate::docs::grep::{self, Hit, Out};
 pub use find_list::FindMode;
 
 #[path = "find_list.rs"]
-mod find_list;
+pub(crate) mod find_list;
 
 #[path = "find_msg.rs"]
 mod find_msg;
@@ -165,7 +165,7 @@ pub(crate) fn rename_recent(app: &mut App, old: &str, new: &str) {
 pub(crate) fn find_said(app: &mut App, out: FindOut) {
     match out {
         FindOut::Cmd(cmd) => app.out.push(Cmd::Find(cmd)),
-        FindOut::List => app.make_find_list(),
+        FindOut::List => crate::app::find::find_list::make_find_list(app),
         FindOut::Preview { ticket, path } => app.out.push(Cmd::FindPreview { ticket, path }),
         FindOut::Titles(paths) => app.out.push(Cmd::FindMeta { paths }),
         FindOut::Back => {

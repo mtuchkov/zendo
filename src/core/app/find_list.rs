@@ -51,37 +51,35 @@ struct Row {
     snippets: Vec<grep::Snippet>,
 }
 
-impl App {
 
-    /// What the find service sent: the list of files, the matches of the query (FIND-36).
-    pub(crate) fn found(&mut self, out: Out) {
-        let open = self.overlays.has(Overlay::Find);
-        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Find(super::FindMsg::Found { out, open }));
-    }
+/// What the find service sent: the list of files, the matches of the query (FIND-36).
+pub(crate) fn found(app: &mut App, out: Out) {
+    let open = app.overlays.has(Overlay::Find);
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Find(super::FindMsg::Found { out, open }));
+}
 
-    /// The walk or the search of an open panel has not ended: a test waits for it.
-    pub fn finding(&self) -> bool {
-        (self.docs.files.find.running || self.docs.files.find.files.is_none()) && self.overlays.has(Overlay::Find)
-    }
+/// The walk or the search of an open panel has not ended: a test waits for it.
+pub fn finding(app: &App) -> bool {
+    (app.docs.files.find.running || app.docs.files.find.files.is_none()) && app.overlays.has(Overlay::Find)
+}
 
-    /// The titles of files came: the rows that waited for them show.
-    pub(crate) fn find_meta_read(&mut self, metas: Vec<(PathBuf, String, bool)>) {
-        let open = self.overlays.has(Overlay::Find);
-        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Find(super::FindMsg::Titles { metas, open }));
-    }
+/// The titles of files came: the rows that waited for them show.
+pub(crate) fn find_meta_read(app: &mut App, metas: Vec<(PathBuf, String, bool)>) {
+    let open = app.overlays.has(Overlay::Find);
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Find(super::FindMsg::Titles { metas, open }));
+}
 
-    /// The lists of every mode for the query: the counts, and the rows of the active mode.
-    pub(crate) fn make_find_list(&mut self) {
-        let wanted = Wanted::default();
-        let rows = find_rows(self, &wanted);
-        let counts = FindMode::ALL.map(|m| rows.iter().filter(|(ms, _)| ms.contains(&m)).count());
-        let mode = self.docs.files.find.mode;
-        let mut mine: Vec<Row> = rows.into_iter().filter(|(ms, _)| ms.contains(&mode)).map(|(_, r)| r).collect();
-        mine.sort_by(|a, b| (a.key, &a.path).cmp(&(b.key, &b.path)));
-        let items = mine.into_iter().filter_map(|r| find_item(self, r, &wanted)).collect::<Vec<_>>();
-        let wanted = wanted.into_inner().into_iter().collect();
-        crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, items, wanted }));
-    }
+/// The lists of every mode for the query: the counts, and the rows of the active mode.
+pub(crate) fn make_find_list(app: &mut App) {
+    let wanted = Wanted::default();
+    let rows = find_rows(app, &wanted);
+    let counts = FindMode::ALL.map(|m| rows.iter().filter(|(ms, _)| ms.contains(&m)).count());
+    let mode = app.docs.files.find.mode;
+    let mut mine: Vec<Row> = rows.into_iter().filter(|(ms, _)| ms.contains(&mode)).map(|(_, r)| r).collect();
+    mine.sort_by(|a, b| (a.key, &a.path).cmp(&(b.key, &b.path)));
+    let items = mine.into_iter().filter_map(|r| find_item(app, r, &wanted)).collect::<Vec<_>>();
+    let wanted = wanted.into_inner().into_iter().collect();
+    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, items, wanted }));
 }
 
 /// The files whose title the list lacks while it is made: the model asks for them.

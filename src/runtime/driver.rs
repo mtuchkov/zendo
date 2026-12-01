@@ -267,7 +267,7 @@ impl Driver {
     pub fn settle_find(&mut self) {
         self.settle();
         for _ in 0..200 {
-            if !self.app.finding() {
+            if !crate::app::find::find_list::finding(&self.app) {
                 break;
             }
             if let Some(msg) = self.services.wait(std::time::Duration::from_millis(50)) {

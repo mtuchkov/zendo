@@ -1485,3 +1485,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `structure_missing`, `sync_label`, `theme`, `word_limit_for`); `app_methods` 7.
 - 2026-12-02 S12 step 1: the methods of `chip_view.rs` are free functions (`chip_msg`, `doc_line`,
   `doc_msg`); `app_methods` 4.
+- 2026-12-02 S12 step 1: the methods of `find_list.rs` are free functions (`find_meta_read`,
+  `finding`, `found`, `make_find_list`); `app_methods` 0.
