@@ -11,7 +11,7 @@ const A: &str = "docs/notes/2026-11-18-a.md";
 
 /// Send a message from the chat input and wait until the agent is idle again.
 async fn send(a: &mut App, q: &str) {
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
     until(a, |a| a.agent.threads.values().all(|t| t.busy.is_none())).await;
@@ -84,7 +84,7 @@ async fn the_history_comes_back_after_a_restart() {
     assert!(std::fs::read_to_string(root.join(".zendo/db.json")).unwrap().contains("kept for later"));
     let mut b = app(&root);
     b.open_panel();
-    b.focus = Focus::Claude;
+    b.focus_on(Focus::Claude);
     key(&mut b, KeyCode::Up);
     assert_eq!(input(&b), "kept for later");
     let _ = std::fs::remove_dir_all(&root);
@@ -97,7 +97,7 @@ async fn up_brings_a_text_chip_back_as_a_chip() {
     let root = repo("history-chips", &[(A, "# A\n")]);
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "why ");
     a.on_paste("fn main() {\n    panic!(\"no\");\n}\n".into());
     let label = zendo::app::info::composer(&a).chips()[0].label.clone();
@@ -198,7 +198,7 @@ async fn new_waits_for_the_turn_end() {
 /// turn runs for the app until the test calls it: no slow turn of the mock agent is needed.
 fn answering(a: &mut App) {
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(a, "first question");
     key(a, KeyCode::Enter);
     assert!(a.agent.threads.get(&zendo::app::info::key(a)).is_some_and(|t| t.busy.is_some()), "the turn runs");
@@ -253,11 +253,11 @@ async fn new_does_not_go_to_claude_code() {
     a.agent.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
     a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     until(&mut a, |a| a.agent.cli.running(0)).await;
     a.agent.cli.view = None;
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "/new a task");
     key(&mut a, KeyCode::Enter);
     assert_eq!(input(&a), "/new a task", "the command stays in the chat input");

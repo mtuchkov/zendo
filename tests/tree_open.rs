@@ -15,7 +15,7 @@ async fn file_from_the_tree_works_like_a_note() {
     let root = repo("tree-open-like-a-note", &[(DESIGN, "# Design\n\nThe first line of the design.\n"), ("docs/notes/.keep", "")]);
     let mut a = app(&root);
     a.toggle_tree();
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
     a.docs.files.reveal(Path::new(DESIGN));
     assert_eq!(a.docs.files.tree_file().as_deref(), Some(Path::new(DESIGN)), "the row of the file");
@@ -34,7 +34,7 @@ async fn file_from_the_tree_works_like_a_note() {
     key(&mut a, KeyCode::Esc);
 
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "what is in it");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.agent.threads.get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;

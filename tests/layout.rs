@@ -64,7 +64,7 @@ async fn the_cursor_is_visible_after_update() {
     let root = repo("layout-cursor", &[(A, &format!("# A\n\n{body}"))]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 100, height: 20 });
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     let height = |a: &zendo::app::App| {
         let area = layout(a).note_area().expect("the note pane shows");
         usize::from(read_plan(a, area).col.height)
@@ -94,7 +94,7 @@ async fn no_scroll_is_corrected_before_the_size_is_known() {
     let left = {
         let mut a = app(&root);
         a.send(Msg::Resize { width: 100, height: 60 });
-        a.focus = Focus::Note;
+        a.focus_on(Focus::Note);
         (0..50).for_each(|_| key(&mut a, KeyCode::Down));
         draw(&mut a, 100, 60);
         a.tick();
@@ -150,7 +150,7 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     let root = repo("layout-overlay-resize", &[(A, &format!("# A\n\n{body}"))]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 100, height: 40 });
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     (0..70).for_each(|_| key(&mut a, KeyCode::Down));
     let reader_shows = |a: &zendo::app::App, when: &str| {
         let area = layout(a).note_area().expect("the note pane shows");

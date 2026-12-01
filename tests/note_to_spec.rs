@@ -32,7 +32,7 @@ fn click(a: &mut App, x: u16, y: u16) {
 /// `s` on the open note in read mode.
 fn s_on_note(a: &mut App) {
     a.docs.writer.set_mode(Mode::Read);
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     key(a, KeyCode::Char('s'));
 }
 
@@ -83,12 +83,12 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     let root = repo("note-to-spec-free", &[(NOTE, "# Tea\n\nGreen tea is calm.\n")]);
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "first question");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.agent.threads.values().all(|t| t.busy.is_none()) && a.state.session(&a.cfg.threads_key(), &session_key(0)).is_some()).await;
     a.switch_session(1);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "draft");
     a.switch_session(0);
     a.open_file(root.join(NOTE));
@@ -148,7 +148,7 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     // The user takes the task away: the session is free of it, and nothing of it goes later.
     zendo::app::info::composer_mut(&mut a).input_mut().clear_text();
     assert!(zendo::app::info::composer(&a).is_blank(), "an input without the task is empty");
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "another question");
     let q = zendo::app::info::composer_mut(&mut a).take_question(&Default::default());
     assert!(q.text == "another question" && !zendo::app::info::composer(&a).has_context(), "the next question goes alone: {q:?}");
@@ -166,7 +166,7 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     no_session_is_free(&mut a);
     a.agent.threads.entry(&session_key(0)).session = Some("mock-old-0".into());
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     until(&mut a, |a| a.agent.cli.running(0)).await;
     a.agent.cli.view = None;
@@ -205,7 +205,7 @@ async fn task_in_a_session_with_a_worktree(name: &str) -> (PathBuf, App) {
 async fn the_note_of_the_user_stays_after_a_float_and_a_rename() {
     let (root, mut a) = task_in_a_session_with_a_worktree("note-to-spec-worktree-float").await;
     let note = root.join(NOTE);
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     typ(&mut a, "Another note.");
     key(&mut a, KeyCode::Esc);
@@ -234,7 +234,7 @@ async fn the_task_names_the_note_where_it_is() {
     assert!(prompt.contains(&format!("file://{real}")), "the prompt has the note of the user as a file:\n{prompt}");
     assert!(!prompt.contains(&root.join(&old).display().to_string()), "no version of the other checkout:\n{prompt}");
     assert_eq!(a.docs.files.current(), Some(&root.join(NOTE)), "the note pane shows the note of the user");
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "and now?");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| asked(a).len() == 2 && a.agent.threads.values().all(|t| t.busy.is_none())).await;
@@ -325,7 +325,7 @@ async fn a_late_title_changes_only_the_note() {
     float_with_a_line(&mut a, &root);
     let note = click_spec_in_the_float(&mut a);
     a.open_file(root.join(DESIGN));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     let before = (a.state.session, a.docs.writer.mode(), asked(&a).len());
     until(&mut a, |_| titled(&note)).await;
     assert_eq!(a.docs.files.current(), Some(&root.join(DESIGN)), "the open document stays");
@@ -343,7 +343,7 @@ async fn a_late_title_goes_into_the_open_editor() {
     let mut a = app(&root);
     float_with_a_line(&mut a, &root);
     let note = click_spec_in_the_float(&mut a);
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
     for _ in 0..5 {
         key(&mut a, KeyCode::Down);

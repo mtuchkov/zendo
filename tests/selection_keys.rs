@@ -66,7 +66,7 @@ async fn x_cuts_the_selection_in_the_chat_input() {
     let root = repo("sel-chat", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "hello world");
     for _ in 0..5 {
         a.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::SHIFT));

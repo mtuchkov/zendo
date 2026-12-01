@@ -97,7 +97,7 @@ fn the_changed_view_lists_what_differs_from_main() {
     assert!(a.docs.files.tree().deleted.contains(Path::new(".worktrees/1/b.md")), "b.md is deleted");
 
     // A deleted file does not open.
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     a.docs.files.reveal(Path::new(".worktrees/1/b.md"));
     key(&mut a, KeyCode::Enter);
     assert!(a.docs.files.current().is_none_or(|p| !p.ends_with("b.md")), "{:?}", a.docs.files.current());
@@ -207,7 +207,7 @@ async fn the_worktree_views_follow_the_agent_session() {
 fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
     let root = repo("open");
     let mut a = tree_in(&root, View::Worktree);
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     a.docs.files.reveal(Path::new(".worktrees/1/a.md"));
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.docs.files.current_path(), Some(root.join(".worktrees/1/a.md").as_path()));
@@ -225,7 +225,7 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
 fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     let root = repo("confirm");
     let mut a = tree_in(&root, View::Worktree);
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     a.docs.files.reveal(Path::new(".worktrees/1/a.md"));
 
     // The agent is idle: the usual question.
@@ -320,7 +320,7 @@ fn attached(a: &App, n: usize) -> Option<String> {
 
 /// Ask in the chat of the active session and wait until the agent answers.
 async fn ask(a: &mut App) {
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     for c in "what is it".chars() {
         key(a, KeyCode::Char(c));
     }
@@ -353,7 +353,7 @@ async fn choosing_a_session_shows_its_version_of_the_document() {
     a.settle_tree();
     a.open_file(root.join("a.md"));
     assert_eq!(a.docs.files.current_path(), Some(root.join(".worktrees/1/a.md").as_path()), "a file opens in the version of the session");
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     assert!(screen(&mut a).contains("body one"));
     a.switch_session(2);
     a.settle_tree();
@@ -375,7 +375,7 @@ async fn a_missing_document_says_so_and_comes_back() {
     a.open_file(root.join(".worktrees/1/new.md"));
     a.switch_session(2);
     a.settle_tree();
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     let s = screen(&mut a);
     assert!(s.contains("This document does not exist in this session.") && !s.contains("only in one"), "{s}");
     ask(&mut a).await;
@@ -400,7 +400,7 @@ async fn choosing_a_terminal_keeps_the_document() {
     a.switch_session(2);
     a.settle_tree();
     a.open_file(root.join("a.md"));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
     assert!(a.agent.cli.pane.is_some(), "the terminal is in the chat pane");
     assert_eq!(a.docs.files.current_path(), Some(root.join(".worktrees/2/a.md").as_path()));
@@ -419,7 +419,7 @@ async fn holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up() {
     a.switch_session(1);
     a.settle_tree();
     a.open_file(root.join("a.md"));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('m'));
     let s = screen(&mut a);
     assert!(s.contains("body main") && s.contains("main · a.md"), "m: the last commit of main\n{s}");
@@ -448,7 +448,7 @@ async fn a_late_answer_for_a_held_key_is_dropped() {
     a.switch_session(1);
     a.settle_tree();
     a.open_file(root.join("a.md"));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     let at = zendo::runtime::clock::now();
     let down = |c: char| Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
     let asked = |commands: Vec<Cmd>| {
@@ -533,7 +533,7 @@ async fn a_new_note_of_a_notes_repo_stays_in_the_notes_repo() {
 
 /// Open a file as the user does in the active session, and let zendo see it.
 fn open_in(a: &mut App, root: &Path, rel: &str) {
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     a.open_file(root.join(rel));
     a.tick();
 }
@@ -556,7 +556,7 @@ async fn a_session_opens_its_last_document_again() {
     a.switch_session(1);
     a.settle_tree();
     assert_eq!(current(&a, &root), ".worktrees/1/a.md", "back in session 2: its last document");
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     assert!(screen(&mut a).contains("body one"));
     a.switch_session(2);
     a.settle_tree();
@@ -629,7 +629,7 @@ fn place(a: &App) -> (usize, usize) {
 
 /// Down in read mode `n` times, with a frame before and after, as the user does.
 fn scroll_down(a: &mut App, n: usize) {
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     screen(a);
     for _ in 0..n {
         key(a, KeyCode::Down);
@@ -680,7 +680,7 @@ async fn zendo_starts_on_the_last_document_of_the_active_session() {
     drop(a);
     let mut a = app(&root);
     assert_eq!(current(&a, &root), ".worktrees/1/long.md");
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     screen(&mut a);
     assert_eq!(place(&a), left);
     let _ = std::fs::remove_dir_all(&root);
@@ -718,7 +718,7 @@ fn session_0_cannot_choose_the_worktree_view() {
     assert!(screen.iter().any(|l| l.starts_with('W')), "W shows: {}", screen.join("\n"));
     assert!(!a.screen().view_buttons().iter().any(|(_, v)| *v == View::Worktree), "W takes no click");
     a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Text));
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     key(&mut a, KeyCode::Char('v'));
     assert_eq!(a.docs.files.tree().view, View::WorktreeChanged, "v passes W");
     let _ = std::fs::remove_dir_all(&root);

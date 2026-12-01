@@ -25,7 +25,7 @@ fn a_new_file_starts_from_the_template_of_its_folder() {
     let root = repo("tmpl-new", &files());
     let mut a = app(&root);
     a.toggle_tree();
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
     let row = a.docs.files.tree().rows().iter().position(|r| r.rel.ends_with("docs/specs")).expect("the specs row");
     a.docs.files.select_row(row);
@@ -44,7 +44,7 @@ async fn ctrl_t_suggests_only_templates() {
     let root = repo("tmpl-pick", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 't');
     let hits: Vec<String> = zendo::app::info::composer(&a).at().as_ref().expect("the suggestions").hits.iter().map(|p| p.display().to_string()).collect();
     assert_eq!(hits.len(), 2, "{hits:?}");

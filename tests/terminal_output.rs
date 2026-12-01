@@ -46,7 +46,7 @@ fn run(a: &mut App, i: usize, command: &str) {
 /// Back in the input of the chat of agent session 1.
 fn to_input(a: &mut App) {
     alt(a, 'q');
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Focus(false)));
 }
 
@@ -107,7 +107,7 @@ fn two_results(name: &str) -> (PathBuf, App) {
     a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms::Msg::Put { command: "echo second".into(), run: true }));
     assert_eq!(a.agent.cli.pane, Some(shell(1)), "the [>] terminal");
     wait(&mut a, 10, |a| a.agent.cli.result(shell(1)).is_some_and(|o| o.done && o.text.contains("second")));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
     assert_eq!(a.agent.cli.pane, Some(shell(0)), "the F5 terminal");
     wait(&mut a, 10, |a| a.agent.cli.result(shell(0)).is_some_and(|o| o.done && o.text.contains("first")));
@@ -157,7 +157,7 @@ async fn a_command_that_runs_gives_output_that_is_not_complete() {
 #[tokio::test(flavor = "multi_thread")]
 async fn no_result_puts_nothing() {
     let (root, mut a) = app_with("out-none", "/bin/sh", "");
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     alt(&mut a, 'o');
     assert_eq!(input(&a), "");
     assert!(a.status.flash.as_ref().is_some_and(|(s, _)| s.contains("no terminal")), "{:?}", a.status.flash);

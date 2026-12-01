@@ -34,7 +34,7 @@ fn chat_with_rows(name: &str, n: usize) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/n.md", "# N\n")]);
     let mut a = app(&root);
     a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Show));
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     let k = zendo::app::info::key(&a);
     a.agent.threads.entry(&k).items.extend((0..n).map(|i| Item::Info(format!("row {i}"))));
     (root, a)
@@ -79,7 +79,7 @@ fn a_selection_in_the_transcript_reaches_rows_out_of_view() {
 async fn new_output_waits_below_a_selection() {
     let (root, mut a) = chat_with_rows("transcript-new-output", 40);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     let screen = draw(&mut a, 140, 30);

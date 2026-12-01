@@ -13,6 +13,13 @@ pub(crate) fn keep_focus_in(app: &mut App, panes: &[Focus]) {
     }
 }
 
+/// The focus goes to `pane`, as a click in it moves it: in the chat pane the keys go to the
+/// input (PANES-46).
+pub fn focus_on(app: &mut App, cmds: &mut Commands, pane: Focus) {
+    app.focus = pane;
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
+}
+
 /// Tab: the next pane on screen.
 pub(crate) fn next_pane(app: &mut App) {
     let visible = crate::app::fit::visible(app);

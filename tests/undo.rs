@@ -101,13 +101,13 @@ async fn undo_in_the_chat_input_and_a_field() {
     let root = repo("undo-chat-field", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "hello world");
     ctrl(&mut a, 'z');
     assert_eq!(zendo::app::info::composer(&a).input().text(), "hello ");
     ctrl(&mut a, 'y');
     assert_eq!(zendo::app::info::composer(&a).input().text(), "hello world");
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     assert!(a.overlays.has(zendo::app::overlays::Overlay::Find));
     typ(&mut a, "zen");

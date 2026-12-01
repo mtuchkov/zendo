@@ -20,7 +20,7 @@ fn clean(secs: &[&str]) {
 
 async fn ask(a: &mut App, q: &str) {
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
     until(a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.busy.is_none() && t.items.len() > 1)).await;
@@ -78,7 +78,7 @@ async fn a_claude_code_session_shows_its_background_process() {
     a.agent.cli.command = Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
     a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     until(&mut a, |a| a.agent.cli.running(0)).await;
     for c in "background 6201\r".chars() {
@@ -100,7 +100,7 @@ async fn one_process_stops_and_the_turn_goes_on() {
     let root = repo("bg-stop-one", &[]);
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "background 6301 6302 slow");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, zendo::app::Item::Agent(s) if s.contains("parser"))))).await;
@@ -151,7 +151,7 @@ async fn quit_again_stops_background_processes() {
     let mut a = app(&root);
     ask(&mut a, "background 6402").await;
     scan_until(&mut a, |a| a.bg.list.len() == 1);
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     ctrl(&mut a, 'q');
     assert!(!a.settle_quit(), "the first quit asks");
     ctrl(&mut a, 'q');

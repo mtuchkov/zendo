@@ -28,7 +28,7 @@ fn alt(a: &mut App, c: char) {
 
 /// Open a file as the user does, and let zendo see it.
 fn open(a: &mut App, root: &Path, rel: &str) {
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     a.open_file(root.join(rel));
     a.tick();
 }
@@ -171,7 +171,7 @@ async fn a_tree_preview_is_not_recent() {
     // The tree is on the screen and has the keys: the focus is on a pane that shows (LAYOUT-3).
     a.toggle_tree();
     a.tick();
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     a.open_file(root.join(B));
     a.tick();
     open(&mut a, &root, C);
@@ -396,7 +396,7 @@ async fn esc_gives_the_focus_back() {
     a.toggle_tree();
     assert_eq!(a.focus, zendo::app::Focus::Tree);
     alt(&mut a, '/');
-    a.focus = zendo::app::Focus::Note;
+    a.focus_on(zendo::app::Focus::Note);
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.focus, zendo::app::Focus::Tree, "the focus of the pane under the panel comes back");
     let _ = std::fs::remove_dir_all(&root);

@@ -52,7 +52,7 @@ async fn a_claude_code_session_gets_the_server_of_its_session() {
     a.agent.threads.entry(&session_key(1)).session = Some("s2".into());
     a.open_panel();
     a.switch_session(1);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     let args = wait_args(&mut a, 1);
     let mut after = args.split_whitespace().skip_while(|w| *w != "--mcp-config").skip(1);
@@ -101,7 +101,7 @@ async fn the_chat_opens_its_session_with_the_server() {
     let root = repo("mcp-chat", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     a.switch_session(1);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.agent.threads.get(&session_key(1)).is_some_and(|t| t.session.is_some())).await;

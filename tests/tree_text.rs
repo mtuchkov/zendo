@@ -15,7 +15,7 @@ fn the_text_view_opens_a_code_file_with_its_colors() {
     let root = repo("tree-text", &[("docs/notes/2026-11-12-a.md", "# A\n"), ("src/main.rs", "fn main() {\n    let x = 42;\n}\n")]);
     let mut a = app(&root);
     a.toggle_tree();
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Text));
     a.settle_tree();
     draw(&mut a, 140, 30);
@@ -62,7 +62,7 @@ fn the_extensions_have_the_colors_of_the_theme() {
     let root = repo("tree-ext", &[("docs/notes/2026-11-12-a.md", "# A\n"), ("src/main.rs", "fn main() {}\n"), ("Cargo.toml", "[package]\n")]);
     let mut a = app(&root);
     a.toggle_tree();
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     // As a click on its letter: `v` would dim the tree under its hint (FILES-74).
     a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Text));
     a.settle_tree();

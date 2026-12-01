@@ -82,12 +82,12 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
         assert!(zendo::app::info::composer(&a).chips().last().is_some_and(|c| c.label.contains("The first")), "alt-a, write {write}");
         zendo::app::info::composer_mut(&mut a).clear_chips();
         zendo::app::info::composer_mut(&mut a).input_mut().take();
-        a.focus = Focus::Note;
+        a.focus_on(Focus::Note);
         alt(&mut a, 's');
         assert!(a.docs.writer.say().is_some() && zendo::app::info::composer(&a).input().text().starts_with("⟦write here :"), "alt-s, write {write}");
         a.docs.writer.end_say();
         zendo::app::info::composer_mut(&mut a).input_mut().take();
-        a.focus = Focus::Note;
+        a.focus_on(Focus::Note);
         let tree = a.state.tree;
         alt(&mut a, 'b');
         assert_ne!(a.state.tree, tree, "alt-b, write {write}");

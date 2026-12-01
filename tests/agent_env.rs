@@ -84,7 +84,7 @@ async fn agent_env_reaches_every_agent() {
     a.agent.cli.command = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false });
     a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
     a.switch_session(0);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     let end = Instant::now() + Duration::from_secs(10);
     while !a.terminal_text(0).contains(&want("B")) {

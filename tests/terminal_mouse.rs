@@ -120,7 +120,7 @@ const REPORTS: &str = "\\033[?1000h\\033[?1002h\\033[?1006h";
 
 fn the_program_gets_the_mouse(name: &str, full: bool) {
     let (root, mut a, (x, y)) = program(name, full, REPORTS);
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
     assert!(full || a.focus == Focus::Claude, "TERM-47: the press gives the keys to the terminal in the chat pane");
     mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 2, y + 1);

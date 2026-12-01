@@ -32,12 +32,12 @@ async fn each_session_keeps_its_own_chat_input() {
     let root = repo("input-sessions", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "one ");
     a.on_paste("line a\nline b\n".into());
     assert_eq!(zendo::app::info::composer(&a).chips().len(), 1);
     a.switch_session(1);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     assert_eq!(zendo::app::info::composer(&a).input().text(), "", "session 1 starts empty");
     assert!(zendo::app::info::composer(&a).chips().is_empty());
     typ(&mut a, "two");
@@ -57,12 +57,12 @@ async fn the_input_of_a_session_comes_back_after_a_restart() {
     {
         let mut a = app(&root);
         a.open_panel();
-        a.focus = Focus::Claude;
+        a.focus_on(Focus::Claude);
         typ(&mut a, "why ");
         a.on_paste(root.join(B).display().to_string());
         a.on_paste("x\ny\n".into());
         a.switch_session(1);
-        a.focus = Focus::Claude;
+        a.focus_on(Focus::Claude);
         typ(&mut a, "later");
         a.quit = true;
         assert!(a.settle_quit());
@@ -74,7 +74,7 @@ async fn the_input_of_a_session_comes_back_after_a_restart() {
     let text = zendo::app::info::composer(&a).input().text();
     assert!(text.starts_with("why ⟦otes/b.md⟧ ⟦x y · 2 lines⟧"), "{text}");
     assert!(zendo::app::info::composer(&a).chips()[1].context.as_deref().is_some_and(|c| c.contains("> y")), "the chip keeps its text");
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     let (rows, buf) = draw_buf(&mut a, 160, 30);
     let y = rows.iter().position(|r| r.contains(" otes/b.md ")).expect("the chip of the gone file");
     let col = rows[y][..rows[y].find(" otes/b.md ").unwrap()].chars().count() + 1;

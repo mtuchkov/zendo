@@ -31,7 +31,7 @@ fn three_panes(name: &str) -> (std::path::PathBuf, App) {
     a.open_file(root.join("docs/notes/n.md"));
     a.toggle_tree();
     a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Show));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     draw(&mut a, 160, 30);
     (root, a)
 }
@@ -151,7 +151,7 @@ fn covered_screen(name: &str, width: u16) -> (std::path::PathBuf, App) {
     a.open_file(root.join(files[0].0));
     a.toggle_tree();
     a.open_panel();
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     a.send(Msg::Tick);
     draw(&mut a, width, 30);
     (root, a)

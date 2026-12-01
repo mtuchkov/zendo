@@ -21,7 +21,7 @@ fn running(name: &str) -> (std::path::PathBuf, App) {
     a.agent.cli.command = Some(mock());
     a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
     a.switch_session(0);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| a.terminal_text(0).contains("tick 1"));
     // The mock writes the input of the "session start" hook before `tick 1`: one more tick reads it
@@ -81,7 +81,7 @@ async fn claude_code_messages_show_in_the_chat() {
 async fn a_question_from_the_chat_shows_once() {
     let (root, mut a) = running("climsg-once");
     leave(&mut a);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "abc");
     key(&mut a, KeyCode::Enter);
     wait(&mut a, 5, |a| answered(a, "answer: abc"));

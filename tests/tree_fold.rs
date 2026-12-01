@@ -55,7 +55,7 @@ fn the_head_buttons_open_and_close_every_folder() {
     assert_eq!(rows(&mut a), all);
     click(&mut a, false);
     assert_eq!(rows(&mut a), vec!["docs"], "every folder closes, also the one of the open document");
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     key(&mut a, KeyCode::Char('*'));
     assert_eq!(rows(&mut a), all);
     key(&mut a, KeyCode::Char('_'));

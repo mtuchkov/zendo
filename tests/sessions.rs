@@ -46,7 +46,7 @@ fn leave(a: &mut App) {
 /// The chat, focused, on agent session `n`.
 fn chat_on(a: &mut App, n: usize) {
     a.switch_session(n);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
 }
 
 // SESSIONS-1, SESSIONS-2, SESSIONS-3, SESSIONS-7, SESSIONS-8, SESSIONS-10: two Claude Code sessions
@@ -96,7 +96,7 @@ async fn chat_of_an_open_session_goes_to_claude_code() {
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| counter(a, 0) >= 1);
     leave(&mut a);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     let t = &a.agent.threads[&session_key(0)];
@@ -115,7 +115,7 @@ async fn claude_code_gets_the_chips_at_their_places() {
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| counter(a, 0) >= 1);
     leave(&mut a);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "see ");
     a.on_paste("one\ntwo\n".into());
     a.on_paste(root.join("docs/notes/2026-11-12-a.md").display().to_string());

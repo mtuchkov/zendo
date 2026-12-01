@@ -106,7 +106,7 @@ fn the_status_bar_is_one_line_in_every_pane() {
     let msg = "toggle_tree: alt-b → alt-t, saved in /home/user/.zendo/keymap.toml";
     for focus in [Focus::Note, Focus::Tree, Focus::Claude] {
         for flash in [false, true] {
-            a.focus = focus;
+            a.focus_on(focus);
             a.status.flash = None;
             if flash {
                 zendo::app::info::flash(&mut a, msg);
@@ -118,7 +118,7 @@ fn the_status_bar_is_one_line_in_every_pane() {
             assert!(!flash || bar.contains(msg), "{focus:?}: the message shows whole: {bar}");
         }
     }
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     a.docs.files.expand_all();
     let row = a.docs.files.tree().rows().iter().position(|r| r.rel.ends_with("2026-11-18-a.md")).expect("the note in the tree");
     a.docs.files.select_row(row);

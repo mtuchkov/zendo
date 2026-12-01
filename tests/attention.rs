@@ -58,7 +58,7 @@ fn idle(a: &mut App, ms: u64) {
 
 fn chat_on(a: &mut App, n: usize) {
     a.switch_session(n);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
 }
 
 fn leave(a: &mut App) {
@@ -187,7 +187,7 @@ async fn the_end_of_an_answer_rings_when_only_new_waits() {
     let (root, mut a) = app_here("attn-new");
     a.switch_session(2);
     a.agent.threads.entry(&session_key(2)).busy = Some(std::time::Instant::now());
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "/new");
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.agent.threads.get(&session_key(2)).map(|t| t.queue.len()), Some(1), "`/new` waits in the queue");

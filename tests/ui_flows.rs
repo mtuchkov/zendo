@@ -22,7 +22,7 @@ fn in_tree(root: &std::path::Path, rel: &str) -> zendo::runtime::Driver {
     let mut a = app(root);
     a.toggle_tree();
     draw(&mut a, 140, 30);
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     a.docs.files.expand_all();
     let at = a.docs.files.tree().rows().iter().position(|r| r.rel.ends_with(rel)).unwrap_or_else(|| panic!("{rel} in the tree"));
     a.docs.files.select_row(at);
@@ -109,7 +109,7 @@ async fn at_adds_a_file_chip_that_moves_and_goes_as_one() {
     let root = repo("flow-at", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "see @zend");
     assert!(zendo::app::info::composer(&a).at().as_ref().is_some_and(|p| p.hits[0].ends_with("zendo/zendo.md")), "{:?}", zendo::app::info::composer(&a).at());
     key(&mut a, KeyCode::Tab);
@@ -132,7 +132,7 @@ async fn a_pasted_text_is_a_chip_that_starts_with_its_text() {
     let root = repo("flow-paste", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "why");
     a.on_paste("fn main() {\n    panic!(\"no\");\n}\n".into());
     assert_eq!(zendo::app::info::composer(&a).input().text(), "why ⟦fn main() { pan… · 3 lines⟧ ");
@@ -158,7 +158,7 @@ async fn say_marks_the_place_until_the_answer_ends() {
     ctrl_shift(&mut a, 's');
     assert_eq!(zendo::app::info::composer(&a).input().text(), "⟦write here :3⟧ ", "a chip with the line of the mark");
     assert!(zendo::app::info::composer(&a).chips()[0].context.as_deref().is_some_and(|c| c.contains("line 3")));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     let screen = draw(&mut a, 120, 30);
     let row = screen.iter().find(|r| r.contains("The first paragraph")).unwrap();
     assert!(row.find('→').unwrap() < row.find("The first").unwrap(), "the arrow is left of the line: {row}");
@@ -166,7 +166,7 @@ async fn say_marks_the_place_until_the_answer_ends() {
     a.on_agent(Event::TurnEnd { key: key_of, stop: "end_turn".into() });
     assert!(a.docs.writer.say().is_none());
     ctrl(&mut a, 'h');
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Esc);
     assert!(a.docs.writer.say().is_none(), "esc in the note");
     let _ = std::fs::remove_dir_all(&root);
@@ -263,7 +263,7 @@ async fn say_and_add_to_chat_work_in_write_mode() {
     draw(&mut a, 120, 30);
     ctrl_shift(&mut a, 's');
     assert!(zendo::app::info::composer(&a).input().text().starts_with("⟦write here :3⟧"), "{}", zendo::app::info::composer(&a).input().text());
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     let screen = draw(&mut a, 120, 30);
     let row = screen.iter().find(|r| r.contains("The first paragraph")).unwrap();
     assert!(row.find('→').unwrap() < row.find("The first").unwrap(), "the arrow in write mode: {row}");
@@ -316,7 +316,7 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
     assert_eq!(a.clip(), Some("The first p"), "the selection ends on the cursor char");
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "one two");
     a.on_key(KeyEvent::new(KeyCode::Char('H'), alt_shift));
     assert_eq!(zendo::app::info::composer(&a).input().selected_text().as_deref(), Some("two"));

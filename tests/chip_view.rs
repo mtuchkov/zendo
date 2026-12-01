@@ -58,13 +58,13 @@ fn double_click_chip(a: &mut App, n: usize) {
 fn chat(root: &Path) -> App {
     let mut a = app(root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     a
 }
 
 /// Ask in the chat and wait until the turn ends.
 async fn ask(a: &mut App, q: &str) -> String {
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
     until(a, |a| a.agent.threads.get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
@@ -84,7 +84,7 @@ async fn a_red_chip_goes_without_its_file() {
     let root = repo("chip-red", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     a.on_paste(root.join(B).display().to_string());
     std::fs::remove_file(root.join(B)).unwrap();
     // The next look at the disk tells that the file is gone; zendo looks once a second.
@@ -211,7 +211,7 @@ async fn the_open_document_can_stay_out_of_the_question() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     let line = |a: &mut App| draw_buf(a, 160, 30).0.into_iter().find(|r| r.contains("open document")).unwrap_or_default();
     assert!(line(&mut a).contains("[x] open document"));
     let r = a.screen().doc_line().expect("the line of the open document");

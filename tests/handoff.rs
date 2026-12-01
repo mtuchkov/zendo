@@ -20,7 +20,7 @@ async fn asking(name: &str) -> (std::path::PathBuf, App) {
     let mut a = app(&root);
     a.agent.cli.command = Some(mock());
     a.switch_session(0);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.session.is_some())).await;

@@ -12,7 +12,7 @@ fn busy_chat(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/a.md", "# A\n")]);
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     let now = Instant::now();
     let t = a.agent.threads.entry(&session_key(0));
     t.busy = Some(now);
@@ -102,7 +102,7 @@ async fn a_question_waits_and_the_answer_goes_to_the_agent() {
     let root = repo("act-question", &[]);
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
@@ -126,7 +126,7 @@ async fn an_own_answer_goes_to_the_agent() {
     let root = repo("act-own-answer", &[]);
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;

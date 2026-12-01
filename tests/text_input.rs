@@ -41,7 +41,7 @@ fn chatting(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     (root, a)
 }
 

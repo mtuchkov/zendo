@@ -19,7 +19,7 @@ async fn ask(a: &mut App, n: usize, q: &str) {
     if a.state.session != n || !a.agent.view.shown() {
         a.switch_session(n);
     }
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
     let key = session_key(n);
@@ -57,7 +57,7 @@ async fn the_first_agent_message_names_the_session() {
     let root = repo("names-first", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     a.switch_session(0);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     assert!(!buttons(&mut a, 220).contains("F6 mock"));
     typ(&mut a, "a slow question");
     key(&mut a, KeyCode::Enter);
@@ -129,7 +129,7 @@ async fn a_new_thread_clears_the_name() {
     let root = repo("names-thread", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     named(&mut a, 0).await;
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'n');
     assert_eq!(zendo::agent::work::names::session_name(&a, 0), None);
     assert!(!buttons(&mut a, 220).contains("F6 mock"));
@@ -156,7 +156,7 @@ async fn named_in_claude_code(name: &str) -> (std::path::PathBuf, App) {
     let mut a = app(&root);
     named(&mut a, 0).await;
     a.agent.cli.command = Some(mock_cli());
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| a.terminal_text(0).contains("tick 1"));
     (root, a)
@@ -230,7 +230,7 @@ async fn a_terminal_in_the_chat_pane_keeps_the_buttons_in_the_row() {
     let mut a = app(&root);
     a.agent.cli.shell = Some("/bin/sh".into());
     a.open_panel();
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
     assert!(a.agent.cli.pane.is_some(), "the terminal is in the chat pane");
     let screen = draw(&mut a, 160, 30);
@@ -266,7 +266,7 @@ async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     let mut a = app(&root);
     a.agent.cli.shell = Some("/bin/sh".into());
     a.open_panel();
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     let t = *zendo::app::info::theme(&a);
     assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 is active: still the third accent");
     assert_eq!(button_bg(&mut a, "F5"), t.fg, "the terminal is not");
@@ -327,7 +327,7 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     let mut a = app(&root);
     a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Api(Some(cli.api("haiku")))));
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     let png = root.join("paste.png");
     std::fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
     a.step(|app, cmds| zendo::app::chat::attach_pasted_image(app, cmds, png));

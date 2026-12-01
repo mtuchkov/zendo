@@ -94,7 +94,7 @@ async fn messages_wait_for_the_turn_and_go_as_one() {
     let dir = board_dir("wait");
     let mut a = app_on(&root, &dir);
     a.switch_session(2);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "slow work");
     key(&mut a, KeyCode::Enter);
     let s3 = server(&a, 3);
@@ -120,7 +120,7 @@ async fn assign_without_a_target_asks_the_user() {
     let h = std::thread::spawn(move || call(&s3, "assign", &json!({ "text": "take the OCI fix" })).unwrap());
     drive(&mut [&mut a], 10, |x| x[0].agent.threads.get(&session_key(3)).is_some_and(|t| t.asking().is_some())).await;
     a.switch_session(3);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Enter);
     let v = h.join().unwrap().unwrap();
@@ -151,7 +151,7 @@ async fn a_message_reaches_claude_code() {
     a.agent.threads.entry(&session_key(0)).session = Some("s1".into());
     a.open_panel();
     a.switch_session(0);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     screen(&mut a, "tick 1").await;
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
@@ -222,7 +222,7 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
     let infos = a.agent.threads[&session_key(2)].items.iter().filter(|i| matches!(i, Item::Info(t) if t.contains("in a row"))).count();
     assert_eq!(infos, 1);
     a.switch_session(1);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     drive(&mut [&mut a], 20, |x| from_board(x[0], 2).len() == 1).await;

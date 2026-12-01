@@ -13,7 +13,7 @@ fn chat(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/a.md", "# A\n\none\n\ntwo\n\nthree\n")]);
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     a.agent.threads.entry(&session_key(0)).busy = Some(Instant::now());
     (root, a)
 }

@@ -22,7 +22,7 @@ fn app_with_shell(name: &str) -> (std::path::PathBuf, App) {
 /// `End` takes the answer into a transcript that already has the keys (PANES-51, PANES-54).
 fn answer(a: &mut App, command: &str) {
     a.agent.threads.entry(&session_key(0)).items.push(Item::Agent(format!("Run this:\n\n```sh\n{command}\n```\n")));
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Focus(true)));
     draw(a, 120, 40);
     key(a, KeyCode::End);
@@ -170,7 +170,7 @@ async fn play_button_and_terminal_buttons() {
     assert!(screen[f10].contains("F6"), "the agent buttons in a row:\n{}", screen.join("\n"));
     assert!(f5_row == f10 + 2 && screen[f5_row].trim_end().ends_with("F5"), "F5 at the top of the right edge:\n{}", screen.join("\n"));
     assert!(!screen[..f5_row].iter().any(|l| l.trim_end().ends_with("────")), "no line above it:\n{}", screen.join("\n"));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Focus(false)));
     f5(&mut a, false);
     assert_eq!(a.agent.cli.pane, Some(SESSIONS), "F5 elsewhere shows the F5 terminal");
@@ -369,7 +369,7 @@ async fn f5_goes_through_the_terminals() {
     let (root, mut a) = app_with_shell("term-f5-ring");
     assert!(click_plus(&mut a) && click_plus(&mut a), "two [>] terminals");
     alt_q(&mut a);
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     f5(&mut a, false);
     assert_eq!(a.agent.cli.pane, Some(shell(0)), "F5 outside a terminal: the F5 terminal");
     f5(&mut a, false);

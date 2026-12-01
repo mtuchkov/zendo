@@ -172,7 +172,7 @@ async fn the_head_names_the_view() {
 #[tokio::test]
 async fn the_notes_view_lists_the_notes_by_age() {
     let (root, mut a) = tree_app("tree-notes");
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('o'));
     assert_eq!((a.docs.files.tree().view, a.focus, a.docs.writer.mode()), (View::Notes, Focus::Tree, Mode::Read));
     let b = screen(&mut a);

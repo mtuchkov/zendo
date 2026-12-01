@@ -205,7 +205,7 @@ async fn the_float_leaves_the_focus_of_the_screen_behind() {
     let root = repo("float-behind-focus", &files());
     let mut a = app(&root);
     a.step(zendo::app::chat::toggle_chat);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     alt(&mut a, 'n');
     typ(&mut a, "Typed");
     a.on_paste("pasted".to_string());
@@ -767,7 +767,7 @@ async fn a_broken_env_starts_no_session_of_claude_code() {
     let root = repo("cli-env-off", &files());
     let mut a = app_with_off(&root, "env");
     a.switch_session(0);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     assert!(!a.agent.cli.running(0), "no Claude Code session");
     assert!(a.red.iter().any(|m| m.contains("env: broken")), "{:?}", a.red);

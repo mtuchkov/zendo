@@ -62,7 +62,7 @@ async fn the_top_line_names_the_branch_of_the_session() {
     let root = repo("session");
     let mut a = app(&root);
     a.switch_session(1);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     assert!(names(&mut a, "agent") && !names(&mut a, "main"), "session 1: its worktree\n{}", top(&mut a));
     a.switch_session(2);
     assert!(names(&mut a, "main") && !names(&mut a, "agent"), "session 2 has no worktree: the main checkout\n{}", top(&mut a));
@@ -82,13 +82,13 @@ async fn the_top_line_names_the_branch_of_the_document() {
     let mut a = app(&root);
     a.switch_session(2);
     a.open_file(notes.join("a.md"));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     assert!(names(&mut a, "notes"), "the note pane: the branch of the document\n{}", top(&mut a));
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     assert!(names(&mut a, "main") && !names(&mut a, "notes"), "the chat: the branch of the session\n{}", top(&mut a));
     a.switch_session(1);
     a.open_file(root.join("a.md"));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     assert!(names(&mut a, "agent"), "the version of session 1 is in its worktree\n{}", top(&mut a));
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -103,7 +103,7 @@ fn tree_in(a: &mut App, view: View) {
     while a.docs.files.tree().view != view {
         key(a, KeyCode::Char('v'));
     }
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
 }
 
 // FILES-61
@@ -112,7 +112,7 @@ async fn the_top_line_names_the_branch_of_the_view() {
     let root = repo("view");
     let mut a = app(&root);
     a.switch_session(1);
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     tree_in(&mut a, View::Text);
     assert!(names(&mut a, "main") && !names(&mut a, "agent"), "the text view: the main checkout\n{}", top(&mut a));
     tree_in(&mut a, View::Worktree);
@@ -129,7 +129,7 @@ async fn a_worktree_view_without_a_worktree_names_no_branch() {
     a.switch_session(1);
     tree_in(&mut a, View::Worktree);
     a.switch_session(2);
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     assert!(a.docs.files.tree().view.is_worktree(), "the view stays");
     assert!(!names(&mut a, "main") && !names(&mut a, "agent"), "no branch\n{}", top(&mut a));
     a.stop_all();
@@ -144,7 +144,7 @@ async fn holding_m_and_u_names_their_branch() {
     let mut a = app(&root);
     a.switch_session(1);
     a.open_file(root.join("a.md"));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     assert!(names(&mut a, "agent"), "{}", top(&mut a));
     key(&mut a, KeyCode::Char('m'));
     assert!(names(&mut a, "main") && !names(&mut a, "agent"), "m: main\n{}", top(&mut a));
@@ -163,7 +163,7 @@ async fn the_float_names_the_branch_of_the_document() {
     let mut a = app(&root);
     a.switch_session(1);
     a.open_file(notes.join("a.md"));
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     a.step(zendo::app::float::open_float);
     let screen = draw(&mut a, 120, 40);
     let line = screen.iter().find(|l| l.contains("close ]")).unwrap_or_else(|| panic!("no float:\n{}", screen.join("\n")));
@@ -181,7 +181,7 @@ async fn the_branch_stands_left_of_the_path() {
     let mut a = app(&root);
     a.switch_session(1);
     a.open_file(root.join(".worktrees/1/a.md"));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     let line = top(&mut a);
     assert!(line.trim_start().starts_with("agent · a.md"), "{line}");
     assert!(line.trim_end().ends_with("[sound]"), "{line}");

@@ -19,13 +19,13 @@ async fn the_mode_belongs_to_its_panel() {
     typ(&mut a, "new ");
     let text = a.docs.writer.editor().text();
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     draw(&mut a, 160, 30);
     let row = a.docs.files.tree().sel;
     key(&mut a, KeyCode::Down);
     assert_ne!(a.docs.files.tree().sel, row, "the tree handled the key");
     assert_eq!((a.docs.writer.mode(), a.docs.writer.editor().text()), (Mode::Write, text.clone()), "the editor did not");
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     assert_eq!((a.focus, a.docs.writer.mode(), a.docs.writer.editor().text()), (Focus::Note, Mode::Write, text));
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.docs.writer.mode(), Mode::Read, "done: the editor reads");
@@ -96,11 +96,11 @@ fn places() -> Vec<Place> {
         }),
         ("the chat input", |a, _| {
             a.step(zendo::app::chat::toggle_chat);
-            a.focus = Focus::Claude;
+            a.focus_on(Focus::Claude);
         }),
         ("the file tree", |a, _| {
             a.state.tree = true;
-            a.focus = Focus::Tree;
+            a.focus_on(Focus::Tree);
         }),
         ("the tips", |a, _| a.tips.open = true),
         ("the music question", |a, _| a.music.asking = true),
@@ -159,7 +159,7 @@ async fn a_key_with_a_modifier_and_no_action_does_what_the_plain_key_does() {
     assert_eq!(a.docs.writer.editor().row, row - 1, "ctrl-up moves up");
     key(&mut a, KeyCode::Esc);
     a.step(zendo::app::chat::toggle_chat);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "ab");
     press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
     assert_eq!(zendo::app::info::composer(&a).input().text(), "a", "shift-backspace in the chat input");
@@ -205,7 +205,7 @@ async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
     let session = a.state.session;
     a.state.history.push(session, "old message", Vec::new(), chrono::Local::now());
     a.step(zendo::app::chat::toggle_chat);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "draft");
     press(&mut a, KeyCode::Up, KeyModifiers::CONTROL);
     assert_eq!(zendo::app::info::composer(&a).input().text(), "draft", "ctrl-up keeps the draft");
@@ -222,7 +222,7 @@ async fn a_modified_arrow_moves_the_choice_of_the_suggestions() {
     let root = repo("active-panel-slash-arrow", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     a.step(zendo::app::chat::toggle_chat);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     let command = |name: &str| zendo::agent::Command { name: name.into(), description: String::new(), hint: None };
     zendo::app::info::composer_mut(&mut a).set_commands(vec![command("review"), command("recap")]);
     typ(&mut a, "/");

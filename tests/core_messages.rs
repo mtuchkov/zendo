@@ -106,7 +106,7 @@ async fn the_keys_after_the_paste_key_come_after_the_paste() {
     let paste_key = || Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL));
     let pasted = |into| Msg::Clipboard { into, image: None, text: Some("PASTED".to_string()), files: None };
     app.open_panel();
-    app.focus = Focus::Claude;
+    app.focus_on(Focus::Claude);
     typ(&mut app, "look at ");
     let commands = zendo::app::step::update(app.core(), paste_key(), at);
     assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Chat })), "{commands:?}");
@@ -126,7 +126,7 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     let root = repo("messages-paste-esc", &[(A, "# A\n\nfirst\n")]);
     let mut app = app(&root);
     let at = clock::now();
-    app.focus = Focus::Note;
+    app.focus_on(Focus::Note);
     app.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
     let _ = zendo::app::step::update(app.core(), Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     key(&mut app, KeyCode::Esc);
@@ -146,7 +146,7 @@ async fn the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer() {
     let mut app = app(&root);
     let at = clock::now();
     app.open_panel();
-    app.focus = Focus::Claude;
+    app.focus_on(Focus::Claude);
     let _ = zendo::app::step::update(app.core(), Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     app.send_at(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), later(at, 10));
     assert_eq!(zendo::app::info::composer(&app).input().text(), "");

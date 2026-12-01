@@ -118,13 +118,13 @@ async fn slash_opens_find_where_no_text_is_typed() {
         ("notes list", true, |a| key(a, KeyCode::Char('o'))),
         ("transcript", true, |a| {
             a.open_panel();
-            a.focus = Focus::Claude;
+            a.focus_on(Focus::Claude);
             a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Focus(true)));
         }),
         ("write", false, |a| key(a, KeyCode::Char('i'))),
         ("chat input", false, |a| {
             a.open_panel();
-            a.focus = Focus::Claude;
+            a.focus_on(Focus::Claude);
         }),
         ("rename field", false, |a| {
             alt(a, 'b');

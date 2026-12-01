@@ -17,7 +17,7 @@ fn open(name: &str) -> (PathBuf, App) {
         &[(A, BODY), ("docs/b.md", "# Beta\n\nitem one item two\n")],
     );
     let mut a = app(&root);
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     a.open_file(root.join(A));
     a.tick();
     draw(&mut a, 80, 40);

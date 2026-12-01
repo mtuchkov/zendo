@@ -23,7 +23,7 @@ fn last_answer(a: &App) -> String {
 
 /// Ask in the chat and wait until the turn ends; the edit of the mock agent goes in at once.
 async fn ask(a: &mut App, q: &str) -> String {
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
     until(a, |a| a.agent.threads.get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
@@ -73,7 +73,7 @@ async fn ctrl_j_is_a_new_line_and_the_status_bar_says_so() {
     let root = repo("chat-alt-enter", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     let screen = draw(&mut a, 160, 30);
     let bar = screen.iter().rev().find(|r| r.contains(" CHAT ")).unwrap();
     assert!(bar.contains("^j new line"), "{bar}");
@@ -98,7 +98,7 @@ async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
     a.open_file(root.join(A));
     a.open_panel();
     until(&mut a, |a| zendo::app::info::composer(a).slash().commands.iter().any(|c| c.name == "review")).await;
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "/ne");
     let screen = draw(&mut a, 160, 30);
     assert!(screen.iter().any(|r| r.contains("/new") && r.contains("a new thread")), "{screen:#?}");
@@ -247,7 +247,7 @@ async fn edit_is_applied_without_a_question() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "what is missing");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.agent.threads.get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
@@ -317,7 +317,7 @@ async fn a_session_id_is_kept_only_after_the_first_question() {
     until(&mut a, |a| a.agent.threads.get(&zendo::app::info::key(a)).is_some_and(|t| t.session.is_some())).await;
     assert_eq!(kept(&a), None, "an opened session without a question is not kept");
     let k = zendo::app::info::key(&a);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.agent.threads.get(&zendo::app::info::key(a)).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
@@ -332,7 +332,7 @@ async fn pasted_images_are_numbered_chips() {
     let root = repo("chat-image-chips", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     let png = |n: &str| root.join(format!("docs/{n}.png"));
     a.step(|app, cmds| zendo::app::chat::attach_pasted_image(app, cmds, png("paste-1")));
     a.step(|app, cmds| zendo::app::chat::attach_pasted_image(app, cmds, png("paste-2")));
@@ -354,7 +354,7 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
     let root = repo("chat-image-name", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     until(&mut a, |a| a.agent.link.images()).await;
     let png = root.join("docs/paste.png");
     std::fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
@@ -380,7 +380,7 @@ async fn a_text_chip_goes_at_its_place_in_brackets() {
     let root = repo("chat-chip-inline", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "before ");
     a.on_paste("one ⟦x⟧\ntwo\n".into());
     let answer = ask(&mut a, "after").await;
@@ -394,7 +394,7 @@ async fn a_file_chip_goes_as_its_label_with_the_file() {
     let root = repo("chat-chip-file", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     a.on_paste(root.join(B).display().to_string());
     let answer = ask(&mut a, "what is in it").await;
     assert!(answer.contains("⟦otes/2026-11-12⟧ what is in it") && answer.contains("file link") && answer.contains("2026-11-12-b.md"), "{answer}");
@@ -409,11 +409,11 @@ async fn marks_in_a_pasted_or_added_text_are_escaped() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     a.on_paste("a ⟦b⟧".into());
     assert_eq!(zendo::app::info::composer(&a).input().text(), "a \\⟦b\\⟧");
     assert!(zendo::app::info::composer(&a).chips().is_empty() && zendo::app::chips::chip_ranges(&zendo::app::info::composer(&a).input().text()).is_empty(), "an escaped mark is no chip");
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     draw(&mut a, 120, 30);
     let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The ")).unwrap();
     a.docs.writer.view_mut().to_row(at);

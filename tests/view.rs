@@ -20,7 +20,7 @@ fn long_document(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
     a.send(Msg::Resize { width: 140, height: 30 });
     a.toggle_tree();
     a.open_panel();
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     (0..40).for_each(|_| key(&mut a, KeyCode::Down));
     (root, a)
 }

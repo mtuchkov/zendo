@@ -72,7 +72,7 @@ fn the_review_names_its_key() {
 async fn the_busy_chat_names_its_keys() {
     let (root, mut a) = with_notes("hints-busy");
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     a.agent.threads.entry(&session_key(0)).busy = Some(Instant::now());
     let s = draw(&mut a, 400, 30).join("\n");
     assert!(s.contains("^s queues the next question · ^g stops"), "{s}");
@@ -85,7 +85,7 @@ async fn the_busy_chat_names_its_keys() {
 async fn the_question_about_a_selection_names_the_send_key() {
     let (root, mut a) = with_notes("hints-ask");
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     zendo::app::info::composer_mut(&mut a).set_context("Text.".into());
     let s = screen(&mut a);
     assert!(s.contains("or press ^s"), "{s}");
@@ -113,7 +113,7 @@ fn the_empty_docs_view_names_the_view_key() {
     let (root, mut a) = without_notes("hints-tree");
     a.state.tree = true;
     a.docs.files.set_view(View::Docs);
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     let s = screen(&mut a);
     assert!(s.contains("Press V to show all."), "{s}");
     let _ = std::fs::remove_dir_all(&root);

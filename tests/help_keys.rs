@@ -15,12 +15,12 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
     for (setup, pane) in [(0, Pane::Read), (1, Pane::Write), (2, Pane::Chat), (3, Pane::Tree), (4, Pane::Global)] {
         a.docs.writer.set_mode(Mode::Read);
         a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Hide));
-        a.focus = Focus::Note;
+        a.focus_on(Focus::Note);
         match setup {
             1 => key(&mut a, KeyCode::Char('i')),
             2 => {
                 a.open_panel();
-                a.focus = Focus::Claude;
+                a.focus_on(Focus::Claude);
             }
             3 => a.step(zendo::app::modes::open_notes),
             4 => a.open_find(),
