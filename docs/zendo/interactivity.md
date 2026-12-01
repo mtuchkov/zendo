@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "live-status.md"
 next: "background.md"
 level: "what the user can do during a turn without Claude Code: steer the turn, open a step, take the next question, change the mode"
-note: "Draft from the request of the user on 2026-11-18 in chat: a more interactive chat. The status line is in live-status.md. Revision 2: no queue during a turn; a key makes the agent read the steering now (User, 2026-11-18). Revision 3: `ctrl-s` stays, a click opens a step, the keys do not clash (User, 2026-11-18). Background processes and their stop are in background.md (User, 2026-11-18). Approved by the user on 2026-11-18."
+note: "Draft from the request of the user on 2026-11-18 in chat: a more interactive chat. The status line is in live-status.md. Revision 2: no queue during a turn; a key makes the agent read the steering now (User, 2026-11-18). Revision 3: `ctrl-s` stays, a click opens a step, the keys do not clash (User, 2026-11-18). Background processes and their stop are in background.md (User, 2026-11-18). Approved by the user on 2026-11-18. On 2026-12-01 the text of INTER-3, 5 and 10 (the actions `chat.take_suggestion` and `chat.agent_mode` are new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Interactivity of the chat
@@ -47,8 +47,8 @@ the status line shows it. `shift-tab` in the chat input changes to the next mode
 | -------- | ---------- | ----------- | ------ |
 | INTER-1  | Event   | When the user sends a question while a turn runs, where the agent can steer, the system shall give the question to the agent in the running turn when the step that runs now ends. | User, 2026-11-18 |
 | INTER-2  | Event   | When the user opens a step, the system shall show the input, the output, the diff, or the error of the step under its line. | User, 2026-11-18 |
-| INTER-3  | Event   | When a turn ends with a suggested next question, the system shall show it in the empty chat input in the dim color, and put it into the input on `→` without sending it. | User, 2026-11-18 |
-| INTER-5  | Event   | When the user presses `shift-tab` in the chat input, the system shall change the agent to its next mode and show the mode in the status line. | User, 2026-11-18 |
+| INTER-3  | Event   | When a turn ends with a suggested next question, the system shall show it in the empty chat input in the dim color, and put it into the input on the action `chat.take_suggestion` without sending it. | User, 2026-11-18 |
+| INTER-5  | Event   | When the user runs the action `chat.agent_mode`, the system shall change the agent to its next mode and show the mode in the status line. | User, 2026-11-18 |
 
 ### Acceptance tests
 
@@ -88,7 +88,7 @@ Tests: `tests/interactivity.rs`, with the mock agent.
 | INTER-7  | Event      | When the user presses `steer_now` while a turn runs, the system shall give the waiting questions and the text of the input to the agent at once, so that the agent reads them before it goes on. | User, 2026-11-18 |
 | INTER-8  | Unwanted   | If the agent cannot steer, then the system shall keep a question that the user sends during a turn until the turn ends, and then send it. | Design |
 | INTER-9  | Event      | When the user clicks the file of a step, the system shall open the file at its line in the note pane. | Design |
-| INTER-10 | Event      | When the user presses `a` on a step, the system shall add the result of the step to the question as a chip. | Design |
+| INTER-10 | Event      | When the user runs the action `transcript.add_to_chat` on a step, the system shall add the result of the step to the question as a chip. | Design |
 | INTER-11 | Event      | When the user types text into the input that shows a suggestion, the system shall remove the suggestion. | Design |
 | INTER-13 | Event      | When the turn ends while a question that steers it waits, the system shall send the question as the next question. | Design |
 | INTER-14 | Event      | When the user brings a waiting question that steers the turn back into the input with `up` (HISTORY-5), the system shall take it out of the waiting questions. | Design |

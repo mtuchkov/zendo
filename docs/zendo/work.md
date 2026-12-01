@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "files/files.md"
 next: "claude.md"
 level: "visits that count as work, the delta pane, recaps"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user."
+note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Work, delta and recaps
@@ -67,14 +67,14 @@ base and `a` asks Claude about the changes. `r` asks for a recap now; `R` shows 
 | ------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | WORK-4  | Event      | When a visit that counts ends, the system shall keep the text of the file as the base for the delta.                              | User, 2026-11-11 |
 | WORK-5  | Ubiquitous | The system shall show the delta with line numbers, and mark the changed words in the changed lines.                               | User, 2026-11-11 |
-| WORK-6  | Event      | When the user presses `b` in the delta, the system shall switch the base between the last visit that counted and the git `HEAD`. | Design           |
+| WORK-6  | Event      | When the user runs the action `delta.base`, the system shall switch the base between the last visit that counted and the git `HEAD`. | Design           |
 | WORK-7  | Event      | When a file changes outside zendo, the system shall show the change in the note and the delta without a restart.                   | Design           |
-| WORK-8  | Event      | When the user presses `a` in the delta and sends an empty question, the system shall ask Claude a default question about the changes. | Design      |
-| WORK-9  | Event      | When the user presses `r`, the system shall ask Claude for a recap of the open file.                          | User, 2026-11-11 |
+| WORK-8  | Event      | When the user runs the action `delta.ask` and sends an empty question, the system shall ask Claude a default question about the changes. | Design      |
+| WORK-9  | Event      | When the user runs the action `read.recap` or `delta.recap`, the system shall ask Claude for a recap of the open file.                          | User, 2026-11-11 |
 | WORK-10 | Ubiquitous | The system shall write the recaps of the most recently worked files first, and only a set number of recaps in each hour.          | Design           |
 | WORK-11 | Event      | When the user presses `R`, the system shall show or hide the recap above the note.                                                | Design           |
 | WORK-12 | Ubiquitous | The system shall have each recap say what the file is about, and what its changes against git `HEAD` do, or else what the last commit of the file did, without open questions. | User, 2026-11-12 |
-| WORK-13 | Event      | When the user presses `ctrl-r` twice in read mode or write mode, the system shall ask Claude for the confusing lines of the file, show the summary at the top, and mark the lines until the user opens another file, without keeping the review. | User, 2026-11-12 |
+| WORK-13 | Event      | When the user runs the action `read.review` or `write.review` twice, the system shall ask Claude for the confusing lines of the file, show the summary at the top, and mark the lines until the user opens another file, without keeping the review. | User, 2026-11-12 |
 
 Tests that verify detailed requirements: `recaps_on_request_and_when_idle` (WORK-12),
 `ctrl_r_twice_marks_the_confusing_lines` and `a_review_has_a_summary_and_lines` (WORK-13),

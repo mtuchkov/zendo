@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "cli-messages.md"
 next: "codex-cli.md"
 level: "what the chat of a running Claude Code session shows about its turn, from the hooks of that run, and what the user can do there"
-note: "Draft from the answer of the user on 2026-11-18 in chat: the chat of a Claude Code session shall show the same detail as the chat of the agent. Revision 2: the user answers questions and permissions of Claude Code in the chat; zendo needs the latest Claude Code (User, 2026-11-18). Approved by the user on 2026-11-18."
+note: "Draft from the answer of the user on 2026-11-18 in chat: the chat of a Claude Code session shall show the same detail as the chat of the agent. Revision 2: the user answers questions and permissions of Claude Code in the chat; zendo needs the latest Claude Code (User, 2026-11-18). Approved by the user on 2026-11-18. On 2026-12-01 the text of CLIACT-8 (the action `chat.agent_mode` is new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Activity of a Claude Code session
@@ -94,7 +94,7 @@ Tests: `tests/cli_activity.rs`, with the mock command line of [Sessions](session
 | CLIACT-5  | State      | While Claude Code compacts the context, the system shall show `compacting context…` in the status line of its chat. | Design |
 | CLIACT-6  | State      | While Claude Code thinks and the transcript has the text of the thought, the system shall show the last line of the thought in the status line of its chat. | Design |
 | CLIACT-7  | Event      | When a turn of Claude Code ends with an error, the system shall show the reason in its chat. | Design |
-| CLIACT-8  | Event      | When the user presses `shift-tab` in the chat input of a Claude Code session, the system shall send it to Claude Code. | Design |
+| CLIACT-8  | Event      | When the user runs the action `chat.agent_mode` in the chat input of a Claude Code session, the system shall send the key to Claude Code. | Design |
 | CLIACT-9  | Ubiquitous | The system shall turn off `steer_now` and the next question in the chat of a Claude Code session. | Design |
 | CLIACT-11 | Event     | When the user answers a question of Claude Code in the session view first, the system shall remove the question from its chat. | Design |
 | CLIACT-12 | Ubiquitous | The system shall work with the latest version of Claude Code at the date of the release of zendo. | User, 2026-11-18 |

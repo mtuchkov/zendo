@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "notes-list.md"
 next: "float.md"
 level: "turn a note into specifications: the buttons, the key, the session that gets the task, and the task"
-note: "Draft of the request of the user on 2026-11-17. Approved by the user on 2026-11-17. Revision 2, asked and approved by the user on 2026-11-19: the button in the float (SPEC-6 to SPEC-8), the task goes to the free agent session with the lowest id (SPEC-1, SPEC-9), else into the chat input of the active session with `/new` (SPEC-10). SPEC-6 to SPEC-10 are new identifiers that the user approved. Revision 3, from the decisions of the user of 2026-11-19 after the code review: the task goes at the click with the name that the file has, and a title that comes later goes into the note, does not rename the file, and changes nothing else (SPEC-7). SPEC-11 and SPEC-12 are new identifiers for behavior that no requirement covered. The user approved revision 3 and the new identifiers on 2026-11-19, and answered the open point: the note pane shows the note of the user, also in a session with a checkout of its own (SPEC-11)."
+note: "Draft of the request of the user on 2026-11-17. Approved by the user on 2026-11-17. Revision 2, asked and approved by the user on 2026-11-19: the button in the float (SPEC-6 to SPEC-8), the task goes to the free agent session with the lowest id (SPEC-1, SPEC-9), else into the chat input of the active session with `/new` (SPEC-10). SPEC-6 to SPEC-10 are new identifiers that the user approved. Revision 3, from the decisions of the user of 2026-11-19 after the code review: the task goes at the click with the name that the file has, and a title that comes later goes into the note, does not rename the file, and changes nothing else (SPEC-7). SPEC-11 and SPEC-12 are new identifiers for behavior that no requirement covered. The user approved revision 3 and the new identifiers on 2026-11-19, and answered the open point: the note pane shows the note of the user, also in a session with a checkout of its own (SPEC-11). On 2026-12-01 the text of SPEC-1 and 3 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Note to spec
@@ -42,7 +42,7 @@ program. The notes list is in [Notes list and search](notes-list.md).
 
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
-| SPEC-1 | Event      | When the user clicks `[ → spec ]` in the head of a note, or presses `s` in read mode on a note, the system shall send the task to turn the note into specifications to the free agent session with the lowest id (SPEC-9), and show the chat of that session. | User, 2026-11-17; User, 2026-11-19 |
+| SPEC-1 | Event      | When the user clicks `[ → spec ]` in the head of a note, or runs the action `read.to_spec` on a note, the system shall send the task to turn the note into specifications to the free agent session with the lowest id (SPEC-9), and show the chat of that session. | User, 2026-11-17; User, 2026-11-19 |
 | SPEC-2 | Ubiquitous | The system shall have the agent choose, for each topic of the note, to update the specification that covers the topic or to write a new one, and state that plan before the edits. | User, 2026-11-17 |
 | SPEC-6 | Event      | When the user clicks `[ → spec ]` in the float, the system shall save the note, close the float, open the note in the note pane, and send the task as in SPEC-1. | User, 2026-11-19 |
 | SPEC-10 | Unwanted  | If no agent session is free, then the system shall put `/new` and the task at the start of the chat input of the active agent session, with the text that is already there under them, keep the instructions of the task with it as a chip, focus the chat input, and send nothing. | User, 2026-11-19 |
@@ -91,7 +91,7 @@ program. The notes list is in [Notes list and search](notes-list.md).
 
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
-| SPEC-3 | Unwanted   | If the open file is not a note of the notes folder, then the system shall show no `[ → spec ]` button and send no task for `s`. | Design |
+| SPEC-3 | Unwanted   | If the open file is not a note of the notes folder, then the system shall show no `[ → spec ]` button and send no task for the action `read.to_spec`. | Design |
 | SPEC-4 | Ubiquitous | The system shall have the agent keep the note unchanged, follow the rules of the repository, and write new documents as drafts. | Design |
 | SPEC-5 | Unwanted   | If the chat answers already when the user asks for a spec, then the system shall queue the task as every question. | Design |
 | SPEC-7 | Event      | When the name model titles a note (FLOAT-19) after the note went to spec, the system shall put the title into the note only when the note has no title, keep the name of the file, and change no other state: not the open document, the agent session or the mode. | User, 2026-11-19 |

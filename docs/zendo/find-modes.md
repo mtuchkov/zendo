@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "find.md"
 next: "find-ids.md"
 level: "the modes of the find panel and the `/` key"
-note: "Design that the user decided and approved on 2026-11-17. A design for the search in the text of code and for an index comes later, in its own document. Revision 2, from the user on 2026-11-21: `/` is not a global key (KEYMAP-3); it is a key of each pane and mode that takes no text. Only the wording changed; no requirement changed."
+note: "Design that the user decided and approved on 2026-11-17. A design for the search in the text of code and for an index comes later, in its own document. Revision 2, from the user on 2026-11-21: `/` is not a global key (KEYMAP-3); it is a key of each pane and mode that takes no text. Only the wording changed; no requirement changed. On 2026-12-01 the text of FIND-21 to 25 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Find: modes and the `/` key
@@ -61,9 +61,9 @@ moves to `` ` `` ([File tree: actions](files/files-actions.md)).
 
 | ID      | Pattern | Requirement | Source |
 | ------- | ------- | ----------- | ------ |
-| FIND-21 | Event   | When the user presses `tab` in the find panel, the system shall switch to the next mode in the order Notes, Docs, Code, All, keep the query, and show the search of the new mode. | User, 2026-11-17 |
-| FIND-22 | Event   | When the user presses `/` in a pane or mode where the focus does not take text, the system shall open the find panel. | User, 2026-11-17 |
-| FIND-23 | State   | While the focus takes text, or a Claude Code session or a terminal is on the full screen, the system shall send `/` to the field or to the program and not open the find panel. | User, 2026-11-17 |
+| FIND-21 | Event   | When the user runs the action `list.next_mode` in the find panel, the system shall switch to the next mode in the order Notes, Docs, Code, All, keep the query, and show the search of the new mode. | User, 2026-11-17 |
+| FIND-22 | Event   | When the user presses a key of the action `global.find` that types a character, in a pane or mode where the focus does not take text, the system shall open the find panel. | User, 2026-11-17 |
+| FIND-23 | State   | While the focus takes text, or a Claude Code session or a terminal is on the full screen, the system shall send a key of the action `global.find` that types a character to the field or to the program, and not open the find panel. | User, 2026-11-17 |
 
 ### Acceptance tests
 
@@ -93,8 +93,8 @@ moves to `` ` `` ([File tree: actions](files/files-actions.md)).
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| FIND-24 | Event      | When the user presses `shift-tab` in the find panel, the system shall switch to the previous mode. | User, 2026-11-17 |
-| FIND-25 | Ubiquitous | The system shall show the modes Notes, Docs, Code and All in one row above the query field, after the dim key hint `tab`. | User, 2026-11-17 |
+| FIND-24 | Event      | When the user runs the action `list.prev_mode` in the find panel, the system shall switch to the previous mode. | User, 2026-11-17 |
+| FIND-25 | Ubiquitous | The system shall show the modes Notes, Docs, Code and All in one row above the query field, after the dim key hint of the action `list.next_mode`. | User, 2026-11-17 |
 | FIND-26 | Ubiquitous | The system shall show the active mode in the colors of the active agent session button, and the other modes in the colors of the other session buttons. | User, 2026-11-17 |
 | FIND-27 | Event      | When the find panel opens, the system shall show it in Docs mode. | User, 2026-11-17 |
 | FIND-28 | State      | While the panel is in Docs mode, the system shall search the markdown files of the repository that are not notes, by path and by text (FIND-9). | User, 2026-11-17 |

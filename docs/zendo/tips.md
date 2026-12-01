@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "usage.md"
 next: "fonts.md"
 level: "the tip menu at start and the tip in the status bar"
-note: "Draft from the requests of the user on 2026-11-17, moved out of panes/key-change.md (REKEY-19 to REKEY-24). Revision 2: the option stops only the tip menu, the setting is in the config, the status bar shows a tip at random. Revision 3: every message comes before the tip. Approved by the user on 2026-11-18. Implemented in zendo 0.94.0. TIPS-9 from the request of the user on 2026-11-18, changed by the user on the same day: the status bar is one line (PANES-49), not reviewed."
+note: "Draft from the requests of the user on 2026-11-17, moved out of panes/key-change.md (REKEY-19 to REKEY-24). Revision 2: the option stops only the tip menu, the setting is in the config, the status bar shows a tip at random. Revision 3: every message comes before the tip. Approved by the user on 2026-11-18. Implemented in zendo 0.94.0. TIPS-9 from the request of the user on 2026-11-18, changed by the user on the same day: the status bar is one line (PANES-49), not reviewed. On 2026-12-01 the text of TIPS-3 and 5 (the actions of `tip` are new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Tips
@@ -64,7 +64,7 @@ TIPS-9)
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
 | TIPS-2 | Ubiquitous | The system shall show in the tip menu the tip "If a key does not work for you, double-click it to change it." | User, 2026-11-17 |
-| TIPS-3 | Event      | When the user clicks the button `[OK]` of the tip menu or presses `enter`, the system shall close the tip menu; other keys and clicks shall not close it. | User, 2026-11-17 |
+| TIPS-3 | Event      | When the user clicks the button `[OK]` of the tip menu or runs the action `tip.ok`, the system shall close the tip menu; other keys and clicks shall not close it. | User, 2026-11-17 |
 | TIPS-4 | Event      | When the user closes the tip menu with the option `Do not show tips at start` on, the system shall save `tips = false` in the config. | User, 2026-11-17 |
-| TIPS-5 | Event      | When the user clicks the option or presses `space` in the tip menu, the system shall turn the option on or off. | Design |
+| TIPS-5 | Event      | When the user clicks the option or runs the action `tip.toggle` in the tip menu, the system shall turn the option on or off. | Design |
 | TIPS-8 | Event      | When zendo starts, the system shall choose at random the tip that the status bar shows. | User, 2026-11-17 |
