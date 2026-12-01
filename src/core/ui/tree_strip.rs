@@ -43,7 +43,7 @@ pub(crate) fn draw_strip(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     // The first letter stands two rows under the head of the tree, at the first row of files.
     let area = Rect { y: area.y + 2, height: area.height.saturating_sub(2), ..area };
     let (rows, rule) = places(&tree.views(), area);
-    let hint = app.files.view_hint(app.now.instant);
+    let hint = app.files.view_hint(fr.now.instant);
     let names = rows.iter().map(|(v, _)| hint_name(*v).width() as u16 + 2).max().unwrap_or(1);
     let w = if hint { names.min(area.width) } else { 1 };
     if hint {

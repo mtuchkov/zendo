@@ -83,8 +83,7 @@ impl App {
 
     /// The pulse of the button of slot `n`, 0 to 1, while it blinks (ATTN-3).
     pub fn blink(&self, n: usize) -> Option<f32> {
-        let now = self.attention.clock.unwrap_or(self.now.instant);
-        self.attention.since(n).map(|t| crate::ui::theme::pulse(now.saturating_duration_since(t)))
+        crate::ui::blink(self, n, self.now)
     }
 
     /// The turn or the command of slot `n` ended: the bell and the blink, if the user does not see

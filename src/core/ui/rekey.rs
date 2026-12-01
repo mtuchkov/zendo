@@ -80,7 +80,7 @@ pub(crate) fn draw_key_float(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
     let mut rows = vec![(4, choice_buttons)];
     if let Some(m) = kf.message() {
         lines.push(Line::styled(format!("  {m}"), Style::new().fg(t.del)));
-    } else if app.now.since(kf.opened) > NO_KEY {
+    } else if fr.now.since(kf.opened) > NO_KEY {
         lines.push(Line::styled("  no key came? the OS or the terminal can take a key first", dim));
     }
     if !kf.suggestions().is_empty() {

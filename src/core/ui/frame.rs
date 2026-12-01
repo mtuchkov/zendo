@@ -8,6 +8,9 @@ use ratatui::layout::Rect;
 /// The places of one draw. Only `ui` writes and reads the fields.
 #[derive(Default)]
 pub struct Frame {
+    /// The time of the frame: the view takes it as a parameter, and the model keeps the time of
+    /// its last message (VIEW-1, VIEW-8).
+    pub(crate) now: crate::app::At,
     pub(super) visible: Vec<Focus>,
     pub(super) pane_rects: Vec<(Focus, Rect)>,
     pub(super) regions: Vec<(Region, Rect)>,

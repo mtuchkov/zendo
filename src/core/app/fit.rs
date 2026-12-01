@@ -9,17 +9,15 @@ impl App {
     /// the model holds no place of a frame (MOUSE-2). A frame of another size than the model
     /// has stays empty: the message with the new size is on its way (LAYOUT-4).
     pub fn draw(&mut self, f: &mut ratatui::Frame, at: At) -> Vec<(Rect, Target)> {
-        self.now = at;
-        self.files.today = at.today();
         if f.area().as_size() != self.screen {
             return Vec::new();
         }
         // The screen behind a float shows with its own state, which the float holds while it is
         // open, and without the mouse selection of the float. The view itself changes nothing.
-        let Some(mut float) = self.writer.take_float() else { return crate::ui::draw(f, self).hits() };
+        let Some(mut float) = self.writer.take_float() else { return crate::ui::draw(f, self, at).hits() };
         let aside = self.pointer.set_aside();
         float.swap(self);
-        let behind = crate::ui::draw(f, self);
+        let behind = crate::ui::draw(f, self, at);
         float.swap(self);
         self.pointer.bring_back(aside);
         self.writer.set_float(float);
@@ -92,7 +90,7 @@ impl App {
         let chat = lay.pane(Focus::Claude).map(|area| crate::ui::chat_places(self, area));
         if let Some(body) = chat.and_then(|places| places.rows.map(|rows| rows.body)) {
             let (w, hold) = (usize::from(body.width), crate::ui::transcript_holds(self));
-            let live = crate::ui::transcript_live(self, self.theme(), w);
+            let live = crate::ui::transcript_live(self, self.theme(), w, self.now);
             let (rows, _) = self.threads.view_rows(&self.key(), w, hold, live);
             self.threads.fit(rows.lines.len(), usize::from(body.height), hold);
         }

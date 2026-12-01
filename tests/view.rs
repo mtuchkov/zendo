@@ -27,7 +27,7 @@ fn long_document(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
 
 /// One frame of the view of `app` on `terminal`.
 fn frame(terminal: &mut Terminal<TestBackend>, app: &zendo::app::App) -> Vec<String> {
-    terminal.draw(|f| drop(zendo::ui::draw(f, app))).unwrap();
+    terminal.draw(|f| drop(zendo::ui::draw(f, app, app.now))).unwrap();
     let buffer = terminal.backend().buffer();
     let width = usize::from(buffer.area.width);
     buffer.content().chunks(width).map(|row| row.iter().map(|cell| cell.symbol()).collect()).collect()
@@ -102,5 +102,19 @@ async fn an_animation_changes_only_the_style() {
         assert_eq!(hits, &frames[0].1, "the elements for the mouse are the same");
     }
     assert!(frames[0].0 != frames[1].0 && frames[1].0 != frames[2].0 && frames[0].0 != frames[2].0, "the style follows the time");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// VIEW-1, MSG-3: the draw of the runtime takes the time of the frame and writes nothing into the
+// model: the time of the model is the time of its last message.
+#[tokio::test]
+async fn the_draw_does_not_change_the_time_of_the_model() {
+    use std::time::Duration;
+    let (root, mut a) = long_document("view-time");
+    let before = a.now;
+    let later = zendo::runtime::clock::at(before.instant + Duration::from_secs(90_000));
+    let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
+    terminal.draw(|f| drop(a.core().draw(f, later))).unwrap();
+    assert_eq!(a.now, before, "the draw left the time of the model as it was");
     let _ = std::fs::remove_dir_all(&root);
 }

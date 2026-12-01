@@ -40,7 +40,7 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     fr.regions.push((crate::text::select::Region::Panel, body));
     // `update` froze the rows while the transcript has the keys, and fitted its scroll; the
     // draw takes the same rows and the same first row, and changes nothing (LAYOUT-3, VIEW-1).
-    let plan = transcript_plan(app, t, w, body.height as usize);
+    let plan = transcript_plan(app, t, w, body.height as usize, fr.now);
     let total = plan.rows.lines.len();
     super::thread::draw_transcript(f, app, fr, t, body, plan.rows.lines, (w, plan.start));
     draw_new_rows(f, t, body, plan.new);
@@ -206,8 +206,8 @@ fn shown_session(app: &App) -> usize {
 
 /// The style of the button of agent session `n`: session 0 always in the third accent; of the
 /// others, the one that the chat shows in the accent color, the rest in the second accent.
-fn agent_style(app: &App, t: &Theme, n: usize) -> Style {
-    let bg = pulse_bg(app, t, n, if n != 0 && n == shown_session(app) { t.acc } else { agent_bg(t, n) });
+fn agent_style(app: &App, t: &Theme, n: usize, now: crate::app::At) -> Style {
+    let bg = pulse_bg(app, t, n, if n != 0 && n == shown_session(app) { t.acc } else { agent_bg(t, n) }, now);
     Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD)
 }
 
@@ -217,7 +217,7 @@ fn draw_agent_row(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, labels: V
     let mut x = row.x;
     for (n, text) in labels.into_iter().enumerate() {
         let r = Rect { x, width: text.width() as u16, ..row };
-        f.render_widget(Paragraph::new(Line::styled(text, agent_style(app, t, n))), r);
+        f.render_widget(Paragraph::new(Line::styled(text, agent_style(app, t, n, fr.now))), r);
         fr.session_buttons.push((r, n));
         x = r.right() + 1;
     }
@@ -232,7 +232,7 @@ fn draw_agent_column(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: 
     for (y, n) in (0..crate::app::SESSIONS).map(|n| (area.y + 2 + 2 * n as u16, n)).filter(|(y, _)| *y < area.bottom()) {
         let r = Rect { y, height: 1, ..area };
         let label = button_label(app, n);
-        f.render_widget(Paragraph::new(Line::styled(format!("{label:^w$}"), agent_style(app, t, n))), r);
+        f.render_widget(Paragraph::new(Line::styled(format!("{label:^w$}"), agent_style(app, t, n, fr.now))), r);
         fr.session_buttons.push((r, n));
     }
     0
@@ -257,7 +257,7 @@ fn draw_terminals(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rec
     }
     for (y, n) in terms.into_iter().enumerate().map(|(k, i)| (top + 2 * k as u16, crate::session::shell(i))).filter(|(y, _)| *y < area.bottom()) {
         let r = Rect { y, height: 1, ..area };
-        let bg = pulse_bg(app, t, n, if n == shown_session(app) { t.acc } else { t.fg });
+        let bg = pulse_bg(app, t, n, if n == shown_session(app) { t.acc } else { t.fg }, fr.now);
         let label = button_label(app, n);
         f.render_widget(Paragraph::new(Line::styled(format!("{label:^w$}"), Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD))), r);
         fr.session_buttons.push((r, n));

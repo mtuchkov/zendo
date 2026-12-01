@@ -30,10 +30,10 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
         (Rect { width: lw, ..body }, Rect { x: body.x + lw + 2, width: w.saturating_sub(lw + 2), ..body })
     } else {
         // A low screen gives the list at least its first row (LAYOUT-1).
-        let lh = (list_lines(app, t, w).len() as u16).min(body.height / 2).max(1);
+        let lh = (list_lines(app, t, w, fr.now).len() as u16).min(body.height / 2).max(1);
         (Rect { height: lh, ..body }, Rect { y: body.y + lh + 1, height: body.height.saturating_sub(lh + 1), ..body })
     };
-    draw_list(f, app, t, list);
+    draw_list(f, app, t, list, fr.now);
     draw_preview(f, app, t, preview);
     col
 }
@@ -70,11 +70,11 @@ fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
 
 /// The rows of the list: each file, and under a match in the text its lines; the row of the
 /// selection.
-fn list_lines(app: &App, t: &Theme, w: u16) -> Vec<(Line<'static>, bool)> {
+fn list_lines(app: &App, t: &Theme, w: u16, now: crate::app::At) -> Vec<(Line<'static>, bool)> {
     let mut lines = Vec::new();
     for (i, item) in app.files.find().items.iter().enumerate() {
         let sel = i == app.files.find().sel;
-        lines.push((item_row(app, t, item, sel, w as usize), sel));
+        lines.push((item_row(app, t, item, sel, w as usize, now), sel));
         for s in &item.snippets {
             lines.push((snippet_line(s, t), false));
         }
@@ -100,9 +100,9 @@ fn snippet_line(s: &crate::docs::grep::Snippet, t: &Theme) -> Line<'static> {
 }
 
 /// A row: the title, the path, and when the user opened the file (FIND-5).
-fn item_row(app: &App, t: &Theme, item: &FindItem, sel: bool, w: usize) -> Line<'static> {
+fn item_row(app: &App, t: &Theme, item: &FindItem, sel: bool, w: usize, now: crate::app::At) -> Line<'static> {
     let path = app.rel(&item.path);
-    let when = item.at.map(|at| when_label(at, app.now.today())).unwrap_or_default();
+    let when = item.at.map(|at| when_label(at, now.today())).unwrap_or_default();
     let pad = w.saturating_sub(item.title.width() + path.width() + when.width() + 8);
     let line = Line::from(vec![
         Span::styled(if sel { "  › " } else { "    " }, Style::new().fg(t.acc)),
@@ -125,8 +125,8 @@ fn when_label(at: chrono::DateTime<Local>, today: chrono::NaiveDate) -> String {
     at.format(fmt).to_string()
 }
 
-fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
-    let lines = list_lines(app, t, area.width);
+fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::app::At) {
+    let lines = list_lines(app, t, area.width, now);
     if lines.is_empty() {
         let empty = if app.files.find().query.is_empty() { "No recent files yet." } else { "Nothing found." };
         f.render_widget(Paragraph::new(Line::styled(format!("    {empty}"), Style::new().fg(t.dim))), area);

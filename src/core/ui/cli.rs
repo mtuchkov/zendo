@@ -42,17 +42,17 @@ pub(crate) fn draw_cli(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, n: u
     if let Some(Some(pos)) = app.cli.with_screen(n, |s| paint(s, f.buffer_mut(), screen)) {
         f.set_cursor_position(pos);
     }
-    draw_cli_bar(f, app, t, n, bar);
+    draw_cli_bar(f, app, t, (n, fr.now), bar);
 }
 
 /// The session view that waits for the end of a turn: the answer of the chat as it streams, and
 /// a bottom line that says when Claude Code starts and how to stop the turn (HANDOFF-1, HANDOFF-7,
 /// HANDOFF-8).
-pub(crate) fn draw_hold(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
+pub(crate) fn draw_hold(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::app::At) {
     let [screen, bar] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
     f.render_widget(Block::new().style(Style::new().bg(t.bg).fg(t.fg)), area);
     let inner = Rect { x: screen.x + 2, width: screen.width.saturating_sub(4), ..screen };
-    let (lines, ..) = crate::ui::thread::panel_lines(app, t, inner.width as usize);
+    let (lines, ..) = crate::ui::thread::panel_lines(app, t, inner.width as usize, now);
     let tail = lines.len().saturating_sub(inner.height as usize);
     f.render_widget(Paragraph::new(lines[tail..].to_vec()), inner);
     let mut spans = vec![
@@ -125,7 +125,7 @@ fn shown(app: &App) -> impl Iterator<Item = usize> + '_ {
 }
 
 /// The bottom line: the badge, the sessions with their states, and the keys of zendo.
-fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, n: usize, area: Rect) {
+fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, crate::app::At), area: Rect) {
     let badge = if n < crate::app::SESSIONS { " CLAUDE CODE " } else { " TERMINAL " };
     let mut spans = vec![Span::raw(" "), Span::styled(badge, Style::new().bg(t.acc).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  ")];
     for m in shown(app) {
@@ -136,9 +136,9 @@ fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, n: usize, area: Rect) {
             None => (format!(" {key} "), Style::new().fg(t.dim)),
         };
         // A blinking session fades to the accent and back; its text to the background (ATTN-3).
-        let style = match app.blink(m) {
-            Some(_) if m == n => style.bg(pulse_bg(app, t, m, t.acc2)),
-            Some(k) => style.fg(theme::mix(t.fg, t.bg, k)).bg(pulse_bg(app, t, m, t.bg)),
+        let style = match blink(app, m, now) {
+            Some(_) if m == n => style.bg(pulse_bg(app, t, m, t.acc2, now)),
+            Some(k) => style.fg(theme::mix(t.fg, t.bg, k)).bg(pulse_bg(app, t, m, t.bg, now)),
             None => style,
         };
         spans.push(Span::styled(text, style));
@@ -177,7 +177,13 @@ pub(crate) fn agent_bg(t: &Theme, n: usize) -> Color {
 
 /// The background of the button of session `n`: `bg`, and while it blinks a mix of `bg` and the
 /// accent (the second accent for a button in the accent color) by its pulse (ATTN-3).
-pub(crate) fn pulse_bg(app: &App, t: &Theme, n: usize, bg: Color) -> Color {
+pub(crate) fn pulse_bg(app: &App, t: &Theme, n: usize, bg: Color, now: crate::app::At) -> Color {
     let to = if bg == t.acc { t.acc2 } else { t.acc };
-    app.blink(n).map_or(bg, |k| theme::mix(bg, to, k))
+    blink(app, n, now).map_or(bg, |k| theme::mix(bg, to, k))
+}
+
+/// The pulse of the button of slot `n` at the time `now`, 0 to 1, while it blinks (ATTN-3).
+pub(crate) fn blink(app: &App, n: usize, now: crate::app::At) -> Option<f32> {
+    let at = app.attention.clock.unwrap_or(now.instant);
+    app.attention.since(n).map(|t| theme::pulse(at.saturating_duration_since(t)))
 }

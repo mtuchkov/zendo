@@ -21,12 +21,12 @@ pub(crate) type Blocks = Vec<(usize, usize, String)>;
 /// the marks of the chip (CLAUDE-63).
 pub(crate) type MessageChips = Vec<(usize, u16, u16, String)>;
 
-pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>, Blocks, super::steps::Steps, MessageChips) {
+pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize, now: crate::app::At) -> (Vec<Line<'static>>, Blocks, super::steps::Steps, MessageChips) {
     let key = app.key();
     let dim = Style::new().fg(t.dim);
     let Some(th) = app.threads.get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()) else {
         let mut out = empty_thread(app, &app.scope(), dim, w);
-        out.extend(cli_line(app, t));
+        out.extend(cli_line(app, t, now));
         return (out, Vec::new(), Vec::new(), Vec::new());
     };
     let mut out: Vec<Line<'static>> = Vec::new();
@@ -51,7 +51,7 @@ pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>
                 out.extend(made.0.iter().cloned());
             }
             Item::Tools { uses, started, took } => {
-                let (lines, rows) = super::steps::tool_lines(app, uses, took.unwrap_or_else(|| app.now.since(*started)), dim, w);
+                let (lines, rows) = super::steps::tool_lines(app, uses, took.unwrap_or_else(|| now.since(*started)), dim, w);
                 steps.extend(rows.into_iter().map(|(r, u)| (r + out.len(), i, u)));
                 out.extend(lines);
             }
@@ -63,12 +63,12 @@ pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>
         out.push(Line::raw(""));
     }
     if let Some(start) = th.busy {
-        out.push(Line::styled(super::steps::status_line(th, start, app.now), dim));
+        out.push(Line::styled(super::steps::status_line(th, start, now), dim));
     }
     for q in &th.queue {
         out.extend(markdown::wrap(vec![Span::styled(format!("queued › {}", with_labels(question_of(&q.question))), dim)], w, "", "         "));
     }
-    out.extend(cli_line(app, t));
+    out.extend(cli_line(app, t, now));
     (out, blocks, steps, chips)
 }
 
@@ -109,11 +109,11 @@ fn agent_blocks(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, Blocks) {
 }
 
 /// The state of the Claude Code session of the agent session in the chat (SESSIONS-20).
-fn cli_line(app: &App, t: &Theme) -> Option<Line<'static>> {
+fn cli_line(app: &App, t: &Theme, now: crate::app::At) -> Option<Line<'static>> {
     use crate::session::State;
     let state = app.cli.state(app.state.session.min(crate::app::SESSIONS - 1))?;
     let shows = app.keys.key(crate::keys::Pane::Chat, "handoff").map(|k| format!(" · {k} shows it")).unwrap_or_default();
-    let spin = SPIN[(app.cli.since(app.now.instant).as_millis() / 300) as usize % 4];
+    let spin = SPIN[(app.cli.since(now.instant).as_millis() / 300) as usize % 4];
     let (text, color) = match state {
         State::Works => (format!("Claude Code works {spin}"), t.dim),
         State::Waits => ("Claude Code waits for you".to_string(), t.acc),

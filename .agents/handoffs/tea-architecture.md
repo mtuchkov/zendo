@@ -42,7 +42,7 @@ ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the sta
 | ---- | ----- |
 | Checkout | the main checkout of the repository, on the branch `tea-architecture` (decision of the user, 2026-11-30) |
 | Branch | `tea-architecture`, on top of `main` at `3fc64d7`, 0 behind |
-| Version | `0.133.9` in `Cargo.toml` |
+| Version | `0.133.10` in `Cargo.toml` |
 | Working tree | clean |
 | Remote | `origin` = `github.com/mtuchkov/zendo` (public). The branch tracks `origin/tea-architecture`. No pull request. |
 | Before the rebase | the local tag `tea-architecture-before-rebase` (`e385989`), on the machine of the rebase only |
@@ -233,7 +233,7 @@ notes before S1 name the old paths `src/app`, `src/ui`, `src/agent/work`; the mo
 | 2 | Commands, all IO out of the core, `init`, services | done; critic rejected it, the fixes passed three re-checks |
 | 3 | Subscriptions, deadlines, no tick | done; critic rejected it, each fix passed the re-check; the poll of the services goes in stage 8 (task 8.5) |
 | 4 | Layout, pure view, hit map | mostly done (see 7.2); critic rejected it, each fix passed the re-checks; S4-4 waits for stage 5 |
-| 5 | Components, overlays, keymap, `src/core` | planned (S1 to S13 in the plan); S1 done |
+| 5 | Components, overlays, keymap, `src/core` | planned (S1 to S13 in the plan); S1, S2 done |
 | 6 | The document (DOC-1 to DOC-24) | not started |
 | 7 | File writes in place with a backup (ADR 0029) | not started |
 | 8 | Frame writer, budget, the end | not started |
@@ -288,9 +288,8 @@ Things that I am least sure of, to name in the request:
 
 The plan has the tasks. Notes from the work so far:
 
-- **Stage 5** is the largest. S4-4 of the stage 4 review waits here: `App::draw` writes the time
-  into the model and swaps the state of the float; the time becomes a parameter of the view of
-  each component. The float is the first component to make: an editor component that
+- **Stage 5** is the largest. S4-4 of the stage 4 review: the time is a parameter of the view
+  since S2 (`ui::draw(f, &App, at)`, `Cache.now`); the swap of the float goes in S6. The float is the first component to make: an editor component that
   exists two times (the note pane and the float) removes the state swap and `float.rect`. The
   outbox (`App.out`) goes when each component returns its commands. The gates of `mouse_in` and
   the fixed order of `key_to_view` become the overlay stack. `key_literals` (52) and

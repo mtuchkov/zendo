@@ -204,7 +204,7 @@ Slices, each one or a few commits with the suite green:
 
 - [x] S1 `git mv` of `src/app`, `src/ui`, `src/agent/work` into `src/core`, behind the aliases
   `crate::app`, `crate::ui`, `crate::agent::work`; the source checks scan `src/core`.
-- [ ] S2 The time is a parameter of the view; `App::draw` writes nothing into the model (S4-4).
+- [x] S2 The time is a parameter of the view; `App::draw` writes nothing into the model (S4-4).
 - [ ] S3 Typed actions: `keys::Act` (one enum for each pane), `Keymap::resolve(panel, mode, key)
   -> Input { Act, Text(char) }`; the TOML names stay. Tests `a_changed_key_changes_no_component`,
   `a_printable_global_key_needs_ctrl_or_alt_where_text_goes`.

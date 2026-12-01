@@ -705,3 +705,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   keys, KEYMAP-3 and the theme picker). S1 done: `src/core/{app,ui,work}`, `src/core/mod.rs`;
   `lib.rs` re-exports `core::{app, ui}`, `agent/mod.rs` re-exports `core::work`; the source checks
   of `tests/core_source.rs` and `tests/responsiveness.rs` read `src/core`.
+- 2026-11-30 S2 done: `ui::draw(f, &App, at)`; `Cache.now` (in `ui::frame::Frame`) is the time of
+  the frame; the shared functions take it as an argument (`panel_lines`, `transcript_live`,
+  `transcript_plan`, `background::{line, rows}`, `pulse_bg`, `ui::blink`); `update` gives them
+  `self.now`. `App::draw` writes nothing into the model. Test
+  `tests/view.rs::the_draw_does_not_change_the_time_of_the_model`. `Frame` needs `At: Default`
+  for now (S12 removes that `Default`: give `Frame` the time at its making then).

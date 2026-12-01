@@ -41,7 +41,7 @@ fn head(app: &App, n: usize) -> String {
 
 /// The text of the line and the places of its processes; the processes without room show as `+N`
 /// at the end (BG-1, BG-12). While the list is open, the line shows only its head.
-pub(crate) fn line(app: &App, w: usize) -> Option<(String, Spots)> {
+pub(crate) fn line(app: &App, w: usize, now: crate::app::At) -> Option<(String, Spots)> {
     let key = app.key();
     let list: Vec<&Bg> = app.bg.of(&key).collect();
     if list.is_empty() {
@@ -56,7 +56,7 @@ pub(crate) fn line(app: &App, w: usize) -> Option<(String, Spots)> {
     // Each name gets an equal share while all fit; else the first names take the room.
     let share = w.saturating_sub(s.chars().count()) / n;
     for (i, b) in list.iter().enumerate() {
-        let time = ran(app.now.since(b.started));
+        let time = ran(now.since(b.started));
         let more = if i + 1 < n { format!(" · +{}", n - i - 1).chars().count() } else { 0 };
         // ` · `, the spaces around the time, and `×`.
         let fixed = 3 + 1 + time.len() + 1 + 1;
@@ -76,13 +76,13 @@ pub(crate) fn line(app: &App, w: usize) -> Option<(String, Spots)> {
 }
 
 /// The rows of the open list: for each process its whole command, its time and `×` (BG-11).
-pub(crate) fn rows(app: &App, w: usize) -> Vec<(String, Spots)> {
+pub(crate) fn rows(app: &App, w: usize, now: crate::app::At) -> Vec<(String, Spots)> {
     let key = app.key();
     app.bg
         .of(&key)
         .take(LIST_ROWS)
         .map(|b| {
-            let time = ran(app.now.since(b.started));
+            let time = ran(now.since(b.started));
             let name = cut(&b.label, w.saturating_sub(2 + 1 + time.len() + 2).max(1));
             let (mut s, mut spots) = ("  ".to_string(), Vec::new());
             push_item(&mut s, &mut spots, &name, &time, b.pgid);
@@ -98,10 +98,10 @@ pub(super) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Re
         return;
     }
     let w = area.width as usize;
-    let Some(first) = line(app, w) else { return };
+    let Some(first) = line(app, w, fr.now) else { return };
     let n = app.bg.of(&app.key()).count();
     fr.bg_toggle = Some(Rect { width: head(app, n).chars().count() as u16, height: 1, ..area });
-    let all = std::iter::once(first).chain(if app.bg.open { rows(app, w) } else { Vec::new() });
+    let all = std::iter::once(first).chain(if app.bg.open { rows(app, w, fr.now) } else { Vec::new() });
     for (y, (text, spots)) in all.enumerate().take(area.height as usize) {
         let row = Rect { y: area.y + y as u16, height: 1, ..area };
         f.render_widget(Paragraph::new(Line::styled(text, Style::new().fg(t.dim))), row);
