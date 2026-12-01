@@ -264,6 +264,17 @@ Slices, each one or a few commits with the suite green:
   (`field_key`/`field_action` write the `Field` of find, the tree filter and the file question).
   parent; `Effect` and `apply` become `Out` and links. Tests `a_component_runs_alone`,
   `the_parent_routes_an_out_message`.
+- [ ] S12 (order of the work, 2026-12-02): (1) each file of `src/core/app` and `src/core/work` turns
+  its `impl App` methods into free functions `fn name(app: &mut App, ..)` (or `&App`), one file a
+  commit, the callers and the tests with it (the tests call them through the driver, which derefs
+  to the app until step 3); `app_methods` goes down with each file. (2) The root step returns its
+  commands: `App.out` and `take_out` go, each free function that asks the runtime returns or
+  pushes into the `Vec<Cmd>` of the step; the link and the terminals return their commands too.
+  (3) The driver drops `DerefMut`: the tests change the model only through messages and the
+  steps of `settled!`; then the `pub` mutators of the children go. (4) `App::default()` and
+  `impl Default for At` go: the unit tests build the app with `App::new` and a test config.
+  (5) `component_neighbors` to 0 (the models move to their components) and
+  `only_update_changes_the_model`.
 - [ ] S12 The root as free functions; `App.out`, `take_out`, `App::default()` and
   `impl Default for At` go; `Driver` drops `DerefMut`; `app_methods` 0. Tests
   `a_component_names_no_neighbor`, `only_update_changes_the_model`.
