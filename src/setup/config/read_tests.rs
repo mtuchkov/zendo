@@ -149,3 +149,34 @@ fn many_open_lists_read_fast() {
     assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
     assert_eq!(cfg.notes.map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
 }
+
+// CMD-17: the size of a setting comes from its brackets and strings only: a line in brackets
+// inside its list is no header, also after a line with quotes.
+#[test]
+fn a_list_in_a_list_keeps_its_size_after_a_typo() {
+    for text in ["trusted_dirs = [\n  [\"b\"]\n]\noops\n", "trusted_dirs = [\n  \"/a\",\n  [\"b\"]\n]\noops\n", "oops = [1,\ntrusted_dirs = [\n  [\"b\"]\n]\n"] {
+        let (cfg, problems) = read_text(text);
+        assert_eq!(cfg.trusted_dirs.last().map(|r| matches!(r, crate::setup::config::trust::Trust::Other(_))), Some(true), "{text}: {problems:?}");
+    }
+}
+
+// CMD-17: a setting of any length is read after a typo in its block.
+#[test]
+fn a_long_setting_after_a_typo_is_read() {
+    let entries: String = (0..1500).map(|n| format!("  \"/d{n}\",\n")).collect();
+    let (cfg, problems) = read_text(&format!("oops\ntrusted_dirs = [\n{entries}]\nsound = false\n"));
+    assert_eq!((cfg.trusted_dirs.len(), cfg.sound, problems.len()), (1500, Some(false), 1), "{:?}", problems.first());
+}
+
+// CMD-17, CMD-19: many typos with quotes read and write fast.
+#[test]
+fn many_open_lists_with_quotes_read_and_write_fast() {
+    let text = format!("{}[notes]\npath = \"/n\"\nmachine = \"m\"\n", "oops = [\"x\",\n".repeat(5000));
+    let start = std::time::Instant::now();
+    let (cfg, _) = read_text(&text);
+    let mut new = cfg.copy();
+    new.sound = Some(true);
+    let _ = super::super::write::edit_bytes(text.as_bytes(), &cfg, &new);
+    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
+    assert_eq!(cfg.notes.map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
+}
