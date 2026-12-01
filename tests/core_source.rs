@@ -207,11 +207,19 @@ fn the_writes_of_the_tests_into_the_model_are_the_baseline() {
     // writes the world of a test that no message makes yet, one write a line, and a step writes
     // nothing itself (the marks are split, so that these lines do not count).
     let tests = code(&["tests"]);
-    // A block or a tuple in `arrange` holds more than one write; a step or a step alone that
-    // starts with a block or a path of the model writes into it itself.
-    let write = regex::Regex::new(r"\.(arr[a]nge\(\|\w+\| [{(]|(step|alone)\(\|\w+, \w+\| (\{|\w+\.))").unwrap();
-    let blocks: Vec<String> = tests.iter().flat_map(|(path, text)| text.lines().filter(|line| write.is_match(line)).map(move |line| format!("{}: {}", path.display(), line.trim()))).collect();
-    assert!(blocks.is_empty(), "a write in a block of `arrange` or in a step: {blocks:#?}");
+    // The allowed forms: a step calls a function of zendo, and `arrange` writes one path of the
+    // model, once in a line. Any other form can hide a write.
+    let step = regex::Regex::new(r"\.(?:step|alone)\(|step::run\(&mut \w+, ").unwrap();
+    let calls = regex::Regex::new(r"^(\|\w+, \w+\| )?zendo::").unwrap();
+    let world = regex::Regex::new(r"^\|app\| app\.").unwrap();
+    let mark = concat!(".arr", "ange(");
+    let bad = |line: &str| {
+        let steps = step.find_iter(line).any(|m| !calls.is_match(&line[m.end()..]));
+        let worlds = line.matches(mark).count() > 1 || line.match_indices(mark).any(|(at, _)| !world.is_match(&line[at + mark.len()..]));
+        steps || worlds
+    };
+    let blocks: Vec<String> = tests.iter().flat_map(|(path, text)| text.lines().filter(|line| bad(line)).map(move |line| format!("{}: {}", path.display(), line.trim()))).collect();
+    assert!(blocks.is_empty(), "a step that is no call of zendo, or an `arrange` that is no write of one path: {blocks:#?}");
     check("test_arrange", &lines_with(&tests, &[concat!(".arr", "ange(")]));
 }
 
