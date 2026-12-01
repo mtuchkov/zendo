@@ -97,10 +97,24 @@ fn a_profile_written_in_two_places_stays() {
         "[profiles.work]\nA = \"1\"\n[profiles]\nwork.B = \"2\n",
         "[profiles]\nwork.A = \"2\"\n[profiles.work]\nA = \"1\"\n",
         "[profiles]\n\"work\".A = \"1\"\n[profiles.work]\nA = \"1\"\n",
+        "profiles = { work = { B = \"2\" } }\n[profiles.work]\nA = \"1\"\n",
+        "[profiles]\n\"wor\\u006b\".B = \"2\"\n[profiles.work]\nA = \"1\"\n",
+        // A torn line that costs all the older profiles: none moves.
+        "[profiles]\nwork.B \"2\"\n[profiles.work]\nA = \"1\"\n",
+        "profiles = { work = { B = \"2\" }\n[profiles.work]\nA = \"1\"\n",
     ] {
         let config = files("places", text, &[]);
         let m = move_profiles(&config);
         assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{text}: {m:?}");
         assert_eq!(read(&config), text);
     }
+}
+
+// PROFILE-18: a table of another profile whose name starts with the name of the profile, as
+// `[profiles."a.b"]` beside `[profiles.a]`, is no table under it: both move.
+#[test]
+fn a_quoted_name_with_a_dot_is_another_profile() {
+    let config = files("dotted", "[profiles.a]\nA = \"1\"\n[profiles.\"a.b\"]\nB = \"2\"\n", &[]);
+    let m = move_profiles(&config);
+    assert_eq!((m.moved, m.kept), (vec!["a".to_string(), "a.b".into()], vec![]));
 }

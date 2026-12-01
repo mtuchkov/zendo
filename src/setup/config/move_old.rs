@@ -53,10 +53,15 @@ fn last_setting(lines: &[&str], start: usize, end: usize) -> usize {
 fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
     let is = headers(lines);
     let blocks = blocks_of(lines, &is);
-    let deeper = |name: &str| blocks.iter().any(|b| b.name.as_deref().is_some_and(|n| n.starts_with(&format!("profiles.{name}."))));
+    let deeper = |name: &str| blocks.iter().any(|b| b.name.is_some() && matches!(header_path(lines[b.start]).as_slice(), [p, n, _, ..] if p == "profiles" && n == name));
     let names: Vec<Option<String>> = blocks.iter().map(|b| b.name.as_ref().and_then(|_| profile_of(lines[b.start]))).collect();
+    let raw = super::read::read_raw(&lines.join("\n"));
+    // The variables of the profile as the reader reads the whole config: other keys than the table
+    // has mean a place that the lines do not show, as an inline table or an escaped key.
+    let read = |name: &str| raw.all.get("profiles").and_then(|p| p.get(name)).and_then(toml::Value::as_table).map(|t| t.keys().cloned().collect::<std::collections::BTreeSet<_>>()).unwrap_or_default();
     let twice = |name: &str| places(lines, &blocks, name) > 1;
-    let torn = super::read::read_raw(&lines.join("\n")).torn;
+    // A torn line of one profile, or of all of them.
+    let torn = |name: &str| raw.torn.contains_key(&format!("profiles.{name}")) || raw.torn.contains_key("profiles");
     let (mut old, mut kept) = (Vec::new(), Vec::new());
     for (b, name) in blocks.iter().zip(&names) {
         let Some(name) = name.clone() else { continue };
@@ -66,7 +71,8 @@ fn old_tables(lines: &[&str]) -> (Vec<Old>, Vec<(String, String)>) {
         let end = last_setting(lines, b.start, b.end);
         match movable(lines, b.start, end, &name) {
             _ if twice(&name) => kept.push((name, "the config writes it in more than one place".into())),
-            _ if torn.contains_key(&format!("profiles.{name}")) => kept.push((name, "a line of it does not read".into())),
+            _ if torn(&name) => kept.push((name, "a line of it does not read".into())),
+            Ok(vars) if vars.iter().map(|(k, _)| k.to_string()).collect::<std::collections::BTreeSet<_>>() != read(&name) => kept.push((name, "the config writes it in more than one place".into())),
             _ if deeper(&name) => kept.push((name, "it has a table under it".into())),
             Ok(vars) => old.push(Old { name, start: b.start, end, vars }),
             Err(e) => kept.push((name, e)),
