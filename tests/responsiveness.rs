@@ -18,7 +18,6 @@ const NOTE: &str = "docs/notes/2026-11-19-a.md";
 fn timing(root: &Path, data: &Path) -> App {
     let _ = std::fs::remove_dir_all(data);
     let mut a = app(root);
-    a.arrange(|app| app.keys = zendo::keys::Keymap::defaults());
     a.set_telemetry(Telemetry::start(data, std::process::id()));
     a.arrange(|app| app.responsiveness = Responsiveness::on());
     a

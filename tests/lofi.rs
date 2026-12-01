@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, Mo
 use zendo::agent::Event;
 use zendo::app::session_key;
 use zendo::runtime::Driver as App;
-use zendo::music::{Music, Output, State};
+use zendo::music::{Output, State};
 use zendo::setup::config::UserConfig;
 
 /// An app with its config file in the repository, not in the home folder, and the music of that
@@ -112,8 +112,8 @@ fn lofi_asks_at_the_first_start() {
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE));
     assert!(!a.music.sounds() && !a.music.asking);
     assert!(saved(&root).contains("music = false"), "{}", saved(&root));
-    a.arrange(|app| app.music = Music::from_config(&UserConfig::load_from(&root.join("config.toml"))));
-    a.arrange(|app| app.music.config = root.join("config.toml"));
+    // The next start reads the config again.
+    let mut a = App::new(zendo::app::Config { user_config: root.join("config.toml"), ..common::config(&root) }).unwrap();
     a.music_msg(zendo::core::music::Msg::Start(Output::Test));
     assert!(!a.music.asking && !screen(&frame(&mut a)).contains("lofi music"), "the next start does not ask");
     let _ = std::fs::remove_dir_all(&root);
@@ -172,11 +172,11 @@ fn a_dead_output_rings_the_bell_again() {
 // and the answer adds one line; the line with the error stays.
 #[test]
 fn a_line_with_an_error_stays_when_the_music_is_saved() {
-    let (root, mut a) = app_with("lofi-broken", Some(true), Output::Test);
+    let (root, a) = app_with("lofi-broken", Some(true), Output::Test);
     let config = root.join("config.toml");
     std::fs::write(&config, "width = \"wide\"\nsound = true\n").unwrap();
-    a.arrange(|app| app.music = Music::from_config(&UserConfig::load_from(&config)));
-    a.arrange(|app| app.music.config = config.clone());
+    drop(a);
+    let mut a = App::new(zendo::app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
     a.music_msg(zendo::core::music::Msg::Start(Output::Test));
     assert!(a.music.asking, "no setting `music`: the first start");
     a.music_msg(zendo::core::music::Msg::Answer(false));

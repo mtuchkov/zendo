@@ -23,8 +23,13 @@ const ALL: [&str; 8] = ["JetBrainsMono", "AtkinsonHyperlegibleMono", "IBMPlexMon
 /// The app on a repository with a note, the font folder of the test, and the recipe file of the
 /// test for the terminal `test-term`.
 fn app_with(name: &str, with: &[&str], recipe: Option<&str>) -> (PathBuf, App) {
+    app_of(name, with, recipe, false)
+}
+
+/// The app of `app_with`, offline when `offline`.
+fn app_of(name: &str, with: &[&str], recipe: Option<&str>, offline: bool) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-18-a.md", "# A\n\n- one\n")]);
-    let mut a = app(&root);
+    let mut a = App::new(zendo::app::Config { offline, ..common::config(&root) }).unwrap();
     a.arrange(|app| app.font_tip.dirs = fonts(&root, with));
     a.arrange(|app| app.font_tip.recipes = root.join("terminal-fonts.toml"));
     a.arrange(|app| app.font_tip.terminal = "test-term".into());
@@ -98,8 +103,7 @@ fn a_click_opens_the_font_list_and_sets_a_font() {
 // FONT-2, FONT-37: without a recipe, the picker shows the tip in place of the font list, offline.
 #[test]
 fn the_picker_shows_the_tip_without_a_recipe() {
-    let (root, mut a) = app_with("fonts-tip", &ALL, None);
-    a.arrange(|app| app.cfg.offline = true);
+    let (root, mut a) = app_of("fonts-tip", &ALL, None, true);
     let s = picker(&mut a);
     assert!(s.contains("zendo setup fonts") && !s.contains("Font  ["), "{s}");
     key(&mut a, KeyCode::Char('f'));
@@ -125,8 +129,7 @@ fn a_failed_recipe_names_doctor_in_the_flash_line() {
 // themes as before.
 #[test]
 fn zendo_works_without_the_fonts() {
-    let (root, mut a) = app_with("fonts-none", &[], None);
-    a.arrange(|app| app.cfg.offline = true);
+    let (root, mut a) = app_of("fonts-none", &[], None, true);
     let note = draw(&mut a, 160, 40).join("\n");
     assert!(note.contains("one"), "{note}");
     let s = picker(&mut a);

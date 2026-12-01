@@ -20,7 +20,6 @@ fn counting(name: &str) -> (PathBuf, PathBuf, App) {
     let data = std::env::temp_dir().join(format!("zendo-usage-data-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&data);
     let mut a = app(&root);
-    a.arrange(|app| app.keys = zendo::keys::Keymap::defaults());
     a.set_telemetry(Telemetry::start(&data, std::process::id()));
     a.arrange(|app| app.responsiveness = Responsiveness::on());
     (root, data, a)

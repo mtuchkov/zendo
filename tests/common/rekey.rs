@@ -13,9 +13,8 @@ pub fn app_with(name: &str) -> (PathBuf, App) {
     std::fs::write(&keymap, "# my keys\n[global]\ntoggle_tree = [\"alt-b\", \"ctrl-shift-b\"]  # file tree\n").unwrap();
     let config = root.join("config.toml");
     std::fs::write(&config, format!("music = false\ntips = false\nkeymap = \"{}\"\n", keymap.display())).unwrap();
-    let mut a = app(&root);
-    a.arrange(|app| app.rekey.config = config);
-    a.arrange(|app| app.music.asked = true);
+    // The start reads the config, as zendo does: the keymap, the music answered, no tips.
+    let a = App::new(zendo::app::Config { user_config: config, ..super::config(&root) }).unwrap();
     (root, a)
 }
 

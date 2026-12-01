@@ -690,8 +690,7 @@ async fn a_place_that_came_under_the_float_applies_at_its_close() {
 
 async fn place_applies_at_close(off: Option<String>) {
     let root = repo(&format!("float-place-at-close-{}", off.is_some()), &files());
-    let mut a = app(&root);
-    a.arrange(|app| app.cfg.notes_off = off);
+    let mut a = App::new(zendo::app::Config { notes_off: off, ..config(&root) }).unwrap();
     a.open_file(root.join(DESIGN));
     draw(&mut a, 140, 40);
     for _ in 0..3 {
@@ -714,8 +713,7 @@ async fn place_applies_at_close(off: Option<String>) {
 #[tokio::test]
 async fn the_float_shows_the_error_of_the_notes() {
     let root = repo("float-notes-off", &files());
-    let mut a = app(&root);
-    a.arrange(|app| app.cfg.notes_off = Some("/h/.zendo/profiles/work.toml line 3: notes: missing field `machine`: notes are off".into()));
+    let mut a = App::new(zendo::app::Config { notes_off: Some("/h/.zendo/profiles/work.toml line 3: notes: missing field `machine`: notes are off".into()), ..config(&root) }).unwrap();
     draw(&mut a, 160, 40);
     alt(&mut a, 'n');
     assert!(a.docs.writer.float().is_some(), "the float opens");
@@ -735,8 +733,7 @@ async fn the_float_shows_the_error_of_the_notes() {
 #[tokio::test]
 async fn the_float_with_the_notes_off_saves_no_paste() {
     let root = repo("float-notes-off-paste", &files());
-    let mut a = app(&root);
-    a.arrange(|app| app.cfg.notes_off = Some("notes: missing field `machine`: notes are off".into()));
+    let mut a = App::new(zendo::app::Config { notes_off: Some("notes: missing field `machine`: notes are off".into()), ..config(&root) }).unwrap();
     draw(&mut a, 160, 40);
     alt(&mut a, 'n');
     a.on_paste("Pasted text.".into());

@@ -108,7 +108,7 @@ fn places() -> Vec<Place> {
             a.tips_msg(zendo::core::tips::Msg::Loaded(true));
             a.tips_msg(zendo::core::tips::Msg::MusicWaits(false));
         }),
-        ("the music question", |a, _| a.arrange(|app| app.music.asking = true)),
+        ("the music question", |a, _| a.music_msg(zendo::core::music::Msg::Start(zendo::music::Output::Test))),
         ("the help", |a, _| a.step(|app, _| zendo::app::input::open_help(app, zendo::keys::Pane::Read))),
         ("the find panel", |a, _| a.open_find()),
         ("a file question", |a, _| a.files(zendo::app::FilesMsg::Tree { act: zendo::app::TreeAct::File(Some(A.into()), 'r'), works: false })),
