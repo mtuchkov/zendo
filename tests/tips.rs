@@ -21,7 +21,7 @@ fn start(root: &Path, config: &Path) -> App {
     a.music.config = config.to_path_buf();
     a.tips.config = config.to_path_buf();
     a.music_msg(zendo::core::music::Msg::Start(Output::Test));
-    a.start_tips();
+    a.tips_msg(zendo::core::tips::Msg::Start);
     a.tick();
     a
 }

@@ -81,7 +81,7 @@ settled! {
     fn reload_after_agent(&mut self);
     fn scan_tree(&mut self);
     fn load_structure(&mut self);
-    fn start_tips(&mut self);
+    fn tips_msg(&mut self, msg: crate::core::tips::Msg);
     fn board_quit(&mut self);
 }
 

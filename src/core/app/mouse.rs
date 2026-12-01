@@ -34,7 +34,7 @@ impl App {
                 question => {
                     self.pointer.clear();
                     return match question {
-                        Overlay::Tips => self.click_tips(&p),
+                        Overlay::Tips => super::tips::click_tips(self, &p),
                         Overlay::KeyFloat => self.click_key_float(&p),
                         Overlay::MusicQuestion => {
                             if let Some(keep) = p.find(|t| if let Target::MusicAnswer(keep) = t { Some(*keep) } else { None }) {

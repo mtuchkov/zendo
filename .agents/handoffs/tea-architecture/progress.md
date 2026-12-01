@@ -864,3 +864,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `click_music_question`, `save_music`); the keys of the question are `music::key_music` in the
   parent. The question opens when the output plays (in `update`), not in `settle`.
   `app_methods` 504.
+- 2026-12-01 S9 tips done: `src/core/tips.rs` (the `Tips` model moved there, `Msg { Start,
+  Loaded, MusicWaits, Ok, Toggle }`, `Out { Load, SaveOff }`), test `the_tips_run_alone`.
+  `App::tips_msg` replaces `start_tips`, `tips_loaded`, `tips_tick`, `key_tips`, `click_tips`,
+  `close_tips`; the parent tells the tips whether the music question waits
+  (`tips::music_waits`, COMP-7). `app_methods` 499.

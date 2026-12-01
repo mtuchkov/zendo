@@ -74,7 +74,7 @@ pub async fn run(
     poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     // The lofi music opens its output here, not in `init`, so tests play nothing (LOFI-11).
     app.music_msg(crate::core::music::Msg::Start(crate::music::Output::System));
-    app.start_tips();
+    app.tips_msg(crate::core::tips::Msg::Start);
     let (results_tx, mut results) = mpsc::unbounded_channel();
     let mut executor = begin(app, start, results_tx);
     // The first size of the terminal; each later one comes as an event (LAYOUT-4).

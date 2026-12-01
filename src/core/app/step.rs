@@ -101,7 +101,7 @@ impl App {
             Msg::StateLoaded(saved) => self.state_loaded(saved),
             Msg::BoardStirred { alive } => self.board_stirred(alive),
             Msg::Board(news) => self.board_news(*news),
-            Msg::TipsLoaded(wanted) => self.tips_loaded(wanted),
+            Msg::TipsLoaded(wanted) => self.tips_msg(crate::core::tips::Msg::Loaded(wanted)),
             Msg::FontsSeen { missing, works, current } => self.fonts_seen(&missing, works, current),
             Msg::FontSet { family, name, result } => self.font_set(family, &name, result),
             other => return Some(other),

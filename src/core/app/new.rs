@@ -50,7 +50,7 @@ impl App {
         }
         app.work.input_now(at.instant);
         app.cli.born_at(at.instant);
-        app.tips.pick(at);
+        app.tips.pick(at.local.timestamp_subsec_nanos());
         app.cli.env = app.cfg.agent_env.vars.clone();
         app.cli.shell_env = app.cfg.agent_env.shell_vars();
         // TRUST-10: the records of the trust that zendo found, in the log of the repository.
