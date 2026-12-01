@@ -44,8 +44,8 @@ fn header_name(line: &str) -> String {
     name.split('.').map(|s| s.trim().trim_matches(['"', '\''])).collect::<Vec<_>>().join(".")
 }
 
-pub(super) fn blocks(lines: &[&str]) -> Vec<Block> {
-    let is = headers(lines);
+/// The blocks of `lines`, whose table headers are `is`.
+pub(super) fn blocks_of(lines: &[&str], is: &[bool]) -> Vec<Block> {
     let starts: Vec<usize> = std::iter::once(0).chain((1..lines.len()).filter(|&i| is[i])).collect();
     let ends = starts.iter().skip(1).copied().chain(std::iter::once(lines.len()));
     let name = |s: usize| is.get(s).copied().unwrap_or(false).then(|| header_name(lines[s]));
@@ -213,8 +213,9 @@ pub fn read_text(text: &str) -> (UserConfig, Vec<Problem>) {
     // CRLF line endings read as LF: a bare `\r` at the end of a line is no error.
     let text = text.replace("\r\n", "\n");
     let lines: Vec<&str> = text.split('\n').collect();
-    let blocks = blocks(&lines);
-    let mut r = Reader { sizes: super::scan::sizes(&lines), ..Reader::default() };
+    let is = headers(&lines);
+    let blocks = blocks_of(&lines, &is);
+    let mut r = Reader { sizes: super::sizes::sizes(&lines, &is), ..Reader::default() };
     for b in &blocks {
         r.block(&lines, b);
     }

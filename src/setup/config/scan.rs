@@ -4,7 +4,7 @@
 
 /// A string over several lines.
 #[derive(Clone, Copy, PartialEq)]
-enum Long {
+pub(super) enum Long {
     /// `"""`: a `\` takes the meaning from the next char.
     Basic,
     /// `'''`: no escapes.
@@ -13,18 +13,18 @@ enum Long {
 
 /// The state of the scan between two lines.
 #[derive(Default)]
-struct Scan {
+pub(super) struct Scan {
     /// The lists in brackets that are open.
-    depth: usize,
+    pub(super) depth: usize,
     /// The string over several lines that is open.
-    long: Option<Long>,
+    pub(super) long: Option<Long>,
     /// Where the last line opened a string over several lines: the lists that were open, and the
     /// last char of code before it.
     opened: Option<(usize, Option<char>)>,
     /// The last char of code, without blanks and comments: after `,` or `[` a list goes on.
-    last: Option<char>,
+    pub(super) last: Option<char>,
     /// The tables in braces that are open: TOML 1.1 lets one go over several lines.
-    braces: usize,
+    pub(super) braces: usize,
 }
 
 /// The deepest list where zendo checks that a line goes on with the list: the TOML reader reads no
@@ -39,7 +39,7 @@ fn run(s: &[char], q: char) -> usize {
 impl Scan {
     /// Scan one line from its char `from`. True for a table header: a `[` first on the line, in
     /// the code.
-    fn line(&mut self, line: &str, from: usize) -> bool {
+    pub(super) fn line(&mut self, line: &str, from: usize) -> bool {
         let s: Vec<char> = line.chars().collect();
         let (in_code, depth, last) = (self.long.is_none() && from == 0, self.depth, self.last);
         self.opened = None;
@@ -176,13 +176,13 @@ fn end_in(line: &str, q: char) -> Option<usize> {
 
 /// TOML lets only a blank, a comment, `,`, `]` or `}` stand after the end of a string over several
 /// lines: true when the end at the char `at` of `line` is such an end.
-fn ends_well(line: &str, at: usize) -> bool {
+pub(super) fn ends_well(line: &str, at: usize) -> bool {
     line.chars().skip(at).find(|c| !c.is_whitespace()).is_none_or(|c| ",]}#".contains(c))
 }
 
 /// For each kind of quote, the next line from each line where a string over several lines ends,
 /// and the char after its end.
-fn ends(lines: &[&str]) -> [Vec<Option<(usize, usize)>>; 2] {
+pub(super) fn ends(lines: &[&str]) -> [Vec<Option<(usize, usize)>>; 2] {
     ['"', '\''].map(|q| {
         let mut next = vec![None; lines.len() + 1];
         for i in (0..lines.len()).rev() {
@@ -220,30 +220,6 @@ pub(super) fn headers(lines: &[&str]) -> Vec<bool> {
                 scan = Scan { depth, last, ..Scan::default() };
                 i += 1;
             }
-        }
-    }
-    out
-}
-
-/// The number of lines of the setting that starts at each line: more than one for a list or a text
-/// over several lines that closes before the next header. A setting that a typo leaves open has
-/// one line, as a line that is no setting.
-pub(super) fn sizes(lines: &[&str]) -> Vec<usize> {
-    let is = headers(lines);
-    let mut out = vec![1; lines.len()];
-    let (mut scan, mut start) = (Scan::default(), None);
-    for (i, line) in lines.iter().enumerate() {
-        if is[i] {
-            (scan, start) = (Scan::default(), None);
-            continue;
-        }
-        let closed = |s: &Scan| s.depth == 0 && s.braces == 0 && s.long.is_none();
-        if closed(&scan) {
-            start = Some(i);
-        }
-        scan.line(line, 0);
-        if closed(&scan) {
-            start.take().into_iter().for_each(|s| out[s] = i - s + 1);
         }
     }
     out

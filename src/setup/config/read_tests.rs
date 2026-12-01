@@ -117,3 +117,35 @@ fn a_long_file_with_many_typos_is_read_fast() {
     assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
     assert_eq!(cfg.notes.map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
 }
+
+// CMD-17, CMD-18: a typo that leaves a list, a table in braces or a text open costs only its line:
+// a setting over several lines after it is read.
+#[test]
+fn a_setting_over_lines_after_an_open_typo_is_read() {
+    for typo in ["oops = [", "oops = \"\"\"x", "oops = '''x", "oops = {", "  \"\"\"oops,", "x = [\n  1,\n}"] {
+        let text = format!("{typo}\ntrusted_dirs = [\n  \"/a\",\n]\n");
+        let (cfg, problems) = read_text(&text);
+        let dirs: Vec<&str> = cfg.trusted_dirs.iter().map(|r| r.dir()).collect();
+        assert_eq!(dirs, ["/a"], "{typo}: {problems:?}");
+    }
+}
+
+// CMD-17, CMD-18: two texts that typos leave open do not take the lines between them.
+#[test]
+fn the_lines_between_two_open_texts_are_read() {
+    let (cfg, _) = read_text("oops1 = \"\"\"x\nsound = false\noops2 = \"\"\"y\n");
+    assert_eq!(cfg.sound, Some(false));
+    let (cfg, _) = read_text("oops = \"\"\"x\nsound = false\nagent = \"\"\"hi\n\"\"\"\n");
+    assert_eq!((cfg.sound, cfg.agent.as_deref()), (Some(false), Some("hi\n")));
+}
+
+// CMD-17: thousands of typos that leave a list open read fast: each looks at most a few hundred
+// lines ahead.
+#[test]
+fn many_open_lists_read_fast() {
+    let text = format!("{}[notes]\npath = \"/n\"\nmachine = \"m\"\n", "oops = [\n".repeat(5000));
+    let start = std::time::Instant::now();
+    let (cfg, _) = read_text(&text);
+    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
+    assert_eq!(cfg.notes.map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
+}

@@ -218,3 +218,16 @@ fn a_value_with_a_line_end_reads_back() {
         assert_eq!(cfg.notes.map(|n| n.machine).as_deref(), Some("a\nb"), "{out}");
     }
 }
+
+// CMD-19: after a typo that leaves a text or a list open, the writer changes the settings below it
+// as they are read: a setting over several lines as a whole, a line between two open texts as a
+// setting.
+#[test]
+fn the_writer_reads_the_settings_after_an_open_typo() {
+    let text = "oops = \"\"\"x\ntrusted_dirs = [\n  \"/a\",\n  \"/b\",\n]\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
+    let out = save(text, |c| c.trusted_dirs.truncate(1));
+    assert_eq!(out, "oops = \"\"\"x\ntrusted_dirs = [\"/a\"]\n[notes]\npath = \"/n\"\nmachine = \"m\"\n");
+    let text = "oops1 = \"\"\"x\nsound = false\noops2 = \"\"\"y\n";
+    assert_eq!(save(text, |c| c.sound = Some(true)), "oops1 = \"\"\"x\nsound = true\noops2 = \"\"\"y\n");
+    assert_eq!(save(text, |c| c.sound = None), "oops1 = \"\"\"x\noops2 = \"\"\"y\n");
+}
