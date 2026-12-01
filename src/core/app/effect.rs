@@ -17,6 +17,10 @@ pub enum Effect {
     MadeFolder(PathBuf),
     /// Ask the runtime for an operation on a file; its answer comes as a message.
     Do(super::FileOp),
+    /// The model follows the file `asked` since it asked for the move: the runtime can forget it.
+    Followed(PathBuf),
+    /// The runtime did not do the operation.
+    Refused { op: super::FileOp, refusal: super::Refusal },
 }
 
 impl Effect {

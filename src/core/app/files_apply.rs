@@ -40,7 +40,7 @@ impl App {
     /// its keys follow the file (NOTE-35).
     pub(crate) fn note_placed(&mut self, asked: &Path, at: &Path) {
         self.docs.writes.renamed(asked, at);
-        self.docs.files.moved(asked, at);
+        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
         keys_moved(self, asked, at);
         self.docs.writer.moved(asked, at);
         self.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
@@ -51,37 +51,18 @@ impl App {
     /// Move a file, and its thread and session with it. The model has the new path at once; the
     /// runtime moves the file after the writes of the old path that wait.
     pub(crate) fn move_file(&mut self, old: &Path, target: &Path) {
-        self.docs.files.moved(old, target);
+        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
         keys_moved(self, old, target);
         self.out.push(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }));
         // A load of the notes that runs now has the file under its old name: one more load,
         // after the move, makes its answer old (TICKET-1).
-        self.docs.files.reload();
+        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Reload));
     }
 
     /// The runtime did a file operation, or refused it.
     pub(crate) fn file_done(&mut self, op: FileOp, result: Result<Option<String>, Refusal>) {
-        match (op, result) {
-            (FileOp::Delete { path }, Ok(_)) => {
-                let key = self.docs.files.deleted(&path);
-                file_deleted(self, key);
-            }
-            (FileOp::Move { old, target, done: Some(done) }, Ok(_)) => {
-                self.docs.files.moved(&old, &target);
-                file_moved(self, &old, &target, done);
-            }
-            // The model follows the file since it asked for the move (`move_file`).
-            (FileOp::Move { old, done: None, .. }, Ok(_)) => self.out.push(Cmd::NoteFollowed { asked: old }),
-            (FileOp::Make { path, .. }, Ok(body)) => {
-                self.docs.files.made(&path, &body.unwrap_or_default(), self.now.local);
-                file_made(self, path);
-            }
-            (FileOp::MakeFolder { path }, Ok(_)) => {
-                self.docs.files.folder_made();
-                files_said(self, Effect::MadeFolder(path));
-            }
-            (op, Err(refusal)) => file_refused(self, op, refusal),
-        }
+        let at = self.now.local;
+        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Done { op, result, at }));
     }
 }
 
@@ -167,7 +148,7 @@ fn file_refused(app: &mut App, op: FileOp, refusal: Refusal) {
 
 fn undo_move(app: &mut App, op: &FileOp, text: String) {
     if let FileOp::Move { old, target, done: None } = op {
-        app.docs.files.moved(target, old);
+        app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Moved { old: target.to_path_buf(), new: old.to_path_buf() }));
         keys_moved(app, target, old);
         app.docs.writer.moved(target, old);
         app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() }));
@@ -184,6 +165,9 @@ fn files_said(app: &mut App, effect: Effect) {
         Effect::Moved { old, target, done } => file_moved(app, &old, &target, done),
         Effect::MadeFile(path) => file_made(app, path),
         Effect::Do(op) => app.out.push(Cmd::File(op)),
+        // The model follows the file since it asked for the move (`move_file`).
+        Effect::Followed(asked) => app.out.push(Cmd::NoteFollowed { asked }),
+        Effect::Refused { op, refusal } => file_refused(app, op, refusal),
         Effect::MadeFolder(path) => {
             app.scan_tree();
             let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();

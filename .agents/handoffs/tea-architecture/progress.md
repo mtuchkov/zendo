@@ -1217,3 +1217,12 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   draws a changed tree. Test `the_tree_changes_by_its_messages`. `fit` keeps `follow_current` and
   `fit_tree`. Part 8: S10-33, S10-34 accepted; S10-35 needs the metadata path too:
   `a_file_that_waits_for_its_metadata_takes_the_tick`.
+- 2026-12-02 The review of stage 5 part 8 is completed (review-2026-12-02-tea-stage5-part8.md):
+  S10-27..29, 31..36 fixed, S10-30 no change needed.
+- 2026-12-02 S11 step 8: the library takes the answers of file operations and its changes as
+  messages: `FilesMsg { Done, Reload, Saved, Moved, ShowNote, Open, KeepAsIs, Sync, Marked,
+  Folders }`; `Effect` gets `Followed` and `Refused`; `file_done` only sends `Done`, so the
+  acceptance test `the_parent_routes_an_out_message` goes through the library as its text says.
+  Left of the library: the looks at the disk (`next_look`, `look_at`, `watch`, `seen`), `loaded`
+  (it asks the writes, a sibling: the docs parent has to give that link), the `place` of the open
+  document, `structure`/`tree` reads.

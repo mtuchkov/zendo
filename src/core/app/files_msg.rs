@@ -19,6 +19,25 @@ pub enum Msg {
     Prompt { key: KeyEvent, act: Option<crate::keys::QuestionAct>, root: PathBuf },
     /// `project-structure.toml` as the runtime read it; the tree view `saved` and `all` of the state.
     Structure { now: Box<StructureNow>, saved: String, all: bool },
+    /// The runtime did the file operation `op` at `at`, or refused it.
+    Done { op: crate::app::FileOp, result: Result<Option<String>, crate::app::Refusal>, at: chrono::DateTime<chrono::Local> },
+    /// Read the documents again.
+    Reload,
+    /// The document `path` is on disk with `body` since `at`.
+    Saved { path: PathBuf, body: String, at: chrono::DateTime<chrono::Local> },
+    /// The file `old` is `new` now.
+    Moved { old: PathBuf, new: PathBuf },
+    /// Note `i` of the notes folder shows; the file `path` opens.
+    ShowNote(usize),
+    Open(PathBuf),
+    /// The document `path` stays as it is: it went to spec (SPEC-7).
+    KeepAsIs(PathBuf),
+    /// The label of the sync of the notes repository.
+    Sync(Option<String>),
+    /// The files that changed, for the marks of the tree.
+    Marked(std::collections::BTreeSet<PathBuf>),
+    /// The folders under `parent`, for a question about a file.
+    Folders { parent: String, names: Vec<PathBuf> },
 }
 
 impl Files {
@@ -28,7 +47,51 @@ impl Files {
             Msg::Confirm(yes) => self.key_confirm(yes),
             Msg::Prompt { key, act, root } => self.key_prompt(key, act, &root),
             Msg::Structure { now, saved, all } => self.structure_loaded(*now, &saved, all),
+            Msg::Done { op, result, at } => self.done(op, result, at),
+            other => {
+                self.change(other);
+                None
+            }
         };
         said.into_iter().collect()
+    }
+
+    /// The answer of a file operation: the library follows it, and tells the parent.
+    fn done(&mut self, op: crate::app::FileOp, result: Result<Option<String>, crate::app::Refusal>, at: chrono::DateTime<chrono::Local>) -> Option<Effect> {
+        use crate::app::FileOp;
+        Some(match (op, result) {
+            (FileOp::Delete { path }, Ok(_)) => Effect::Deleted(self.deleted(&path)),
+            (FileOp::Move { old, target, done: Some(done) }, Ok(_)) => {
+                self.moved(&old, &target);
+                Effect::Moved { old, target, done }
+            }
+            // The model follows the file since it asked for the move (`move_file`).
+            (FileOp::Move { old, done: None, .. }, Ok(_)) => Effect::Followed(old),
+            (FileOp::Make { path, .. }, Ok(body)) => {
+                self.made(&path, &body.unwrap_or_default(), at);
+                Effect::MadeFile(path)
+            }
+            (FileOp::MakeFolder { path }, Ok(_)) => {
+                self.folder_made();
+                Effect::MadeFolder(path)
+            }
+            (op, Err(refusal)) => Effect::Refused { op, refusal },
+        })
+    }
+
+    /// The changes that tell the parent nothing.
+    fn change(&mut self, msg: Msg) {
+        match msg {
+            Msg::Reload => self.reload(),
+            Msg::Saved { path, body, at } => self.saved(path, &body, at),
+            Msg::Moved { old, new } => self.moved(&old, &new),
+            Msg::ShowNote(i) => self.show_note(i),
+            Msg::Open(path) => self.open(path),
+            Msg::KeepAsIs(path) => self.keep_as_is(path),
+            Msg::Sync(label) => self.set_sync(label),
+            Msg::Marked(changed) => self.mark_changed(changed),
+            Msg::Folders { parent, names } => self.folders_listed(parent, names),
+            _ => {}
+        }
     }
 }

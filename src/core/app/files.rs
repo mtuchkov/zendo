@@ -5,7 +5,7 @@ impl App {
     /// Read the documents again: also after the agent may have written a note. The file of the
     /// last save is no change: the editor keeps the empty lines at the end and the cursor (NOTE-3).
     pub fn reload(&mut self) {
-        self.docs.files.reload();
+        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Reload));
     }
 
     /// The documents came from the disk. In write mode the editor takes a change of its file
@@ -105,7 +105,7 @@ impl App {
         // The document of the editor is the open one; the note of a float is not, and the open
         // document of the screen behind stays.
         if self.docs.writer.float().is_none() {
-            self.docs.files.saved(path, &body, self.now.local);
+            self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Saved { path, body: body.clone(), at: self.now.local }));
         }
         self.mark_edited();
     }
@@ -274,7 +274,7 @@ impl App {
             self.docs.writer.set_mode(Mode::Read);
         }
         let path = self.session_path(&path);
-        self.docs.files.open(path);
+        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Open(path)));
         // FILES-58: the tree shows the file, also when it was open before.
         self.follow_open_file();
         self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToTop));

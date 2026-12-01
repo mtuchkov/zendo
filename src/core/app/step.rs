@@ -101,12 +101,12 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::WasRead { why: Why::Step { place, line }, text } => app.step_read(place, line, text.is_some()),
         Msg::WorktreeDiff { wt, diff } => app.worktree_diff(wt, diff),
         Msg::FilesListed { session, files } => app.files_listed(session, files),
-        Msg::FoldersListed { parent, names } => app.docs.files.folders_listed(parent, names),
+        Msg::FoldersListed { parent, names } => app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Folders { parent, names })),
         Msg::ChipOpened { session, ticket, label, opened } => app.chip_msg(session, crate::core::chip_window::Msg::Opened { ticket, label, opened }),
         Msg::RecapInput { auto, input } => crate::agent::work::recap_input(app, auto, input.map(|input| *input)),
         Msg::DiskSeen(seen) => app.disk_seen(*seen),
         Msg::StructureLoaded(now) => app.structure_loaded(*now),
-        Msg::FilesMarked(changed) => app.docs.files.mark_changed(changed),
+        Msg::FilesMarked(changed) => app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Marked(changed))),
         Msg::TreeScanned(answer) => {
             super::tree::tree(app, crate::app::TreeMsg::Scanned { answer, now: app.now.instant });
         }
@@ -133,7 +133,7 @@ fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::FindPreview { ticket, note } => app.docs_msg(crate::core::docs::Msg::Find(crate::app::FindMsg::PreviewRead { ticket, note: note.map(|note| *note) })),
         // CMD-11: the message names no commit and no key; the top line has the button.
         Msg::UpdateFound(found) => app.version_msg(crate::core::version::Msg::Found(found)),
-        Msg::SyncLabel(label) => app.docs.files.set_sync(label),
+        Msg::SyncLabel(label) => app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Sync(label))),
         Msg::MusicOutput(open) => app.music_msg(crate::core::music::Msg::Output(open)),
         Msg::Procs { me, procs, exist } => app.on_procs(me, &procs, &exist),
         Msg::StopRefused { pgid, label } => {

@@ -35,7 +35,7 @@ impl App {
         }
         let i = self.note_index().unwrap_or(0) as isize + d;
         let i = i.clamp(0, self.docs.files.notes().len() as isize - 1) as usize;
-        self.docs.files.show_note(i);
+        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::ShowNote(i)));
         self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToStart));
         self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
     }
