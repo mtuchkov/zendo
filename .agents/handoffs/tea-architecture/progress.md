@@ -1404,3 +1404,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `field_action`, `field_key`, `paste_into_field`); `app_methods` 264.
 - 2026-12-02 S12 step 1: the methods of `steps.rs` are free functions (`click_step`, `step_read`,
   `step_to_chat`, `toggle_step`); `app_methods` 260.
+- 2026-12-02 S12 step 1: the methods of `transcript_mouse.rs` are free functions (`click_rows`,
+  `drag_rows`, `edge_drag`, `edge_scroll`); `app_methods` 256.

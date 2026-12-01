@@ -71,7 +71,7 @@ fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
         Msg::Agent(event) => crate::app::events::on_agent(app, event),
         // A timer message: `after` runs what the time changes.
         Msg::Tick => {}
-        Msg::Pulse => app.edge_scroll(),
+        Msg::Pulse => crate::app::transcript_mouse::edge_scroll(app),
         Msg::Clipboard { into, image, text, files } => crate::app::field_keys::clipboard(app, into, image, text, files),
         Msg::ScreenText { text, chat } => app.selected(text, chat, false),
         Msg::Dropped { text, files } => {

@@ -35,9 +35,9 @@ impl App {
     /// `next_wake` runs them after the last one.
     pub(crate) fn after(&mut self, timer: bool) {
         let now = self.now.instant;
-        if timer && self.edge_drag().is_some() && self.wakes.edged.is_none_or(|at| now.saturating_duration_since(at) >= EDGE) {
+        if timer && crate::app::transcript_mouse::edge_drag(self).is_some() && self.wakes.edged.is_none_or(|at| now.saturating_duration_since(at) >= EDGE) {
             self.wakes.edged = Some(now);
-            self.edge_scroll();
+            crate::app::transcript_mouse::edge_scroll(self);
         }
         if !timer && self.wakes.settled.is_some_and(|at| now.saturating_duration_since(at) < SETTLE_EVERY) {
             self.wakes.unsettled = true;
@@ -56,7 +56,7 @@ impl App {
         let now = self.now.instant;
         let w = &self.wakes;
         let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
-        let edge = self.edge_drag().map(|_| w.edged.map_or(now, |at| at + EDGE));
+        let edge = crate::app::transcript_mouse::edge_drag(self).map(|_| w.edged.map_or(now, |at| at + EDGE));
         let flash = self.status.ends_at().map(|at| at + MOMENT);
         let unsaved = self.docs.writer.mode() == Mode::Write && self.docs.writer.editor().dirty && w.autosaved != Some(self.docs.writer.last_edit());
         let autosave = unsaved.then(|| self.docs.writer.last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));

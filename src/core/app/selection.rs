@@ -42,7 +42,7 @@ impl App {
     /// A drag moves the end of the selection, until the button is up.
     pub(crate) fn drag_selection(&mut self, p: &Pointed) {
         self.pointer.drag_by(p.moved, p.mods);
-        self.drag_rows();
+        crate::app::transcript_mouse::drag_rows(self);
     }
 
     /// The button is up: the selection is final and goes to the clipboard, or with alt to the chat;

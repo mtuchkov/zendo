@@ -179,7 +179,7 @@ fn click(app: &mut App, p: &Pointed) {
     }
     match region {
         Region::Panel if app.focus == Focus::Claude && app.agent.cli.pane.is_none() => {
-            app.click_rows(dy, usize::from(at.height), dx);
+            crate::app::transcript_mouse::click_rows(app, dy, usize::from(at.height), dx);
             crate::app::steps::click_step(app);
         }
         Region::Panel => {}
