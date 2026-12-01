@@ -76,7 +76,7 @@ impl App {
             a.done = true;
             let request = a.request;
             if !self.board_reply(request, None) {
-                self.link.send(agent::Cmd::Reply { request, picks: None });
+                self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Reply { request, picks: None }));
             }
         }
     }
@@ -112,7 +112,7 @@ fn answer_question(app: &mut App, key: String) -> bool {
     a.done = true;
     let (request, picks) = (a.request, a.picks.clone());
     if !app.board_reply(request, Some(&picks)) {
-        app.link.send(agent::Cmd::Reply { request, picks: Some(picks) });
+        app.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Reply { request, picks: Some(picks) }));
     }
     true
 }

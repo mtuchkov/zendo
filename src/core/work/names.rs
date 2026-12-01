@@ -43,16 +43,14 @@ impl App {
         if let Question::Keys(generation) = question {
             return self.hints_answer(generation, answer.ok());
         }
-        self.link.api_answered(&question);
-        let text = answer.unwrap_or_else(|e| {
-            if self.link.api_failed_once() {
-                self.flash(format!("names through the API: {e}"));
-            }
-            String::new()
-        });
+        let (text, error) = match answer {
+            Ok(text) => (text, None),
+            Err(e) => (String::new(), Some(e)),
+        };
+        self.link_msg(crate::app::LinkMsg::Answered { question: question.clone(), error });
         match question {
             Question::Name { n, id } => named(self, n, id, &text),
-            Question::Image(path) => self.images_msg(crate::core::images::Msg::Answer { path, answer: text }),
+            Question::Image(path) => self.link_msg(crate::app::LinkMsg::Images(crate::core::images::Msg::Answer { path, answer: text })),
             Question::Title { opened, old } => title::titled(self, crate::core::titles::TitleJob { opened, old }, &text, None),
             Question::Keys(_) => {}
         }
@@ -116,14 +114,14 @@ fn ask_name(app: &mut App, n: usize, id: String) {
     let messages = conversation(t.items.get(t.name_from..).unwrap_or_default());
     let prompt = NAME_PROMPT.replace("{{TAKEN}}", &taken_names(app, n).join(", ")).replace("{{MESSAGES}}", &messages);
     if app.link.api().is_some() {
-        return app.link.ask_api(Question::Name { n, id }, prompt, None);
+        return app.link_msg(crate::app::LinkMsg::AskApi { question: Question::Name { n, id }, prompt, image: None });
     }
     app.work.start(RecapJob { name: Some((n, id)), ..RecapJob::default() });
     let key = format!("{RECAP_PREFIX}name {}", n + 1);
     if let Some(model) = app.link.name_model() {
-        app.link.send(Cmd::Model { key: key.clone(), model });
+        app.link_msg(crate::app::LinkMsg::Send(Cmd::Model { key: key.clone(), model }));
     }
-    app.link.send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] });
+    app.link_msg(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] }));
 }
 
 /// The answer for the name of agent session `n`: its first free word names the session, while

@@ -1,27 +1,31 @@
-//! The names of pasted images, joined with the app: the parent of the image names component
-//! (`crate::core::images`) sends the questions and labels the chip of the image (COMP-7,
-//! CLAUDE-37 to CLAUDE-39).
+//! The link to the agent and the names of pasted images, joined with the app: the parent of the
+//! link (`crate::app::AgentLink`) and of the image names (`crate::core::images`) sends the
+//! questions and labels the chip of the image (COMP-7, CLAUDE-37 to CLAUDE-39).
 use super::*;
 use crate::agent::api::Question;
 use crate::agent::{Attachment, Event};
+use crate::app::{LinkMsg, LinkOut};
 use crate::core::images::{IMAGE_PROMPT, Msg as ImagesMsg, Out as ImagesOut};
 use std::path::Path;
 
 impl App {
-    /// A message of the image names: the parent asks the API or a throwaway session, and labels
-    /// the chip (COMP-3).
-    pub(crate) fn images_msg(&mut self, msg: ImagesMsg) {
-        for out in self.link.images_msg(msg) {
+    /// A message of the link: the parent shows its flash, and asks for the names of pasted images
+    /// and labels their chips (COMP-3).
+    pub fn link_msg(&mut self, msg: LinkMsg) {
+        for out in self.link.update(msg) {
             match out {
-                ImagesOut::AskApi(path) => self.link.ask_api(Question::Image(path.clone()), IMAGE_PROMPT.into(), Some(path)),
-                ImagesOut::Ask { key, path } => {
-                    if let Some(model) = self.link.name_model() {
-                        self.link.send(Cmd::Model { key: key.clone(), model });
-                    }
-                    self.link.send(Cmd::Prompt { key, known: None, text: IMAGE_PROMPT.into(), attach: vec![Attachment::Image(path)] });
+                LinkOut::Flash(text) => self.flash(text),
+                LinkOut::Images(ImagesOut::AskApi(path)) => {
+                    self.link_msg(LinkMsg::AskApi { question: Question::Image(path.clone()), prompt: IMAGE_PROMPT.into(), image: Some(path) });
                 }
-                ImagesOut::Forget(key) => self.link.send(Cmd::Forget { key }),
-                ImagesOut::Named { path, name } => label_image(self, &path, &name),
+                LinkOut::Images(ImagesOut::Ask { key, path }) => {
+                    if let Some(model) = self.link.name_model() {
+                        self.link_msg(LinkMsg::Send(Cmd::Model { key: key.clone(), model }));
+                    }
+                    self.link_msg(LinkMsg::Send(Cmd::Prompt { key, known: None, text: IMAGE_PROMPT.into(), attach: vec![Attachment::Image(path)] }));
+                }
+                LinkOut::Images(ImagesOut::Forget(key)) => self.link_msg(LinkMsg::Send(Cmd::Forget { key })),
+                LinkOut::Images(ImagesOut::Named { path, name }) => label_image(self, &path, &name),
             }
         }
     }
@@ -31,16 +35,16 @@ impl App {
 /// else in a throwaway session where the agent takes images (CLAUDE-37, CLAUDE-39, NAMES-15).
 pub(crate) fn name_image(app: &mut App, path: std::path::PathBuf) {
     let (api, sessions) = (app.link.api().is_some(), app.link.running() && app.link.images());
-    app.images_msg(ImagesMsg::Pasted { path, api, sessions });
+    app.link_msg(LinkMsg::Images(ImagesMsg::Pasted { path, api, sessions }));
 }
 
 /// An event of a throwaway session that names an image.
 pub(crate) fn on_image_event(app: &mut App, e: Event) {
     match e {
-        Event::Text { key, text } => app.images_msg(ImagesMsg::Text { key, text }),
-        Event::Permission { request, .. } => app.link.send(Cmd::Answer { request, option: None }),
-        Event::TurnEnd { key, .. } => app.images_msg(ImagesMsg::Ended { key, ok: true }),
-        Event::Error { key: Some(key), .. } => app.images_msg(ImagesMsg::Ended { key, ok: false }),
+        Event::Text { key, text } => app.link_msg(LinkMsg::Images(ImagesMsg::Text { key, text })),
+        Event::Permission { request, .. } => app.link_msg(crate::app::LinkMsg::Send(Cmd::Answer { request, option: None })),
+        Event::TurnEnd { key, .. } => app.link_msg(LinkMsg::Images(ImagesMsg::Ended { key, ok: true })),
+        Event::Error { key: Some(key), .. } => app.link_msg(LinkMsg::Images(ImagesMsg::Ended { key, ok: false })),
         _ => {}
     }
 }

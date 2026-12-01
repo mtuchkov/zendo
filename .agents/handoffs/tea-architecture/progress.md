@@ -1081,3 +1081,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `a_new_thread_keeps_its_queue_and_a_late_turn_ends`. The app writes no thread content now; the
   view state of the chat pane in `Threads` (shown, pinned, the cursor, the scroll) still has
   direct calls: it goes with the chat pane in the agent parent.
+- 2026-12-02 S10 link: `AgentLink::update(Msg) -> Vec<Out>` (`Msg { Send, Start, Down, Ready,
+  NameModel, StartApi, Api, AskApi, Answered, Images }`, `Out { Flash, Images }`); its setters
+  go. `App::link_msg` (in work/image_names.rs, in the place of `images_msg`) shows the flash and
+  does the image names. The commands of the link still wait in `link.out` until the step ends,
+  after `files.asks`: a prompt must not go before the write of a note that the step saves (the
+  order of the runtime); S12 replaces this queue. Test of the link: the API error shows once
+  (NAMES-19).

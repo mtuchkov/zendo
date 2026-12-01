@@ -76,15 +76,15 @@ fn ask_for_file(app: &mut App, job: TitleJob, path: &Path) -> bool {
 fn send_title(app: &mut App, job: TitleJob, rel: String, text: String) -> bool {
     let prompt = crate::core::meta::prompt("TITLE: <the title>\n", &app.now.local.format("%Y-%m-%d").to_string(), &rel, &text);
     if app.link.api().is_some() {
-        app.link.ask_api(Question::Title { opened: job.opened, old: job.old }, prompt, None);
+        app.link_msg(crate::app::LinkMsg::AskApi { question: Question::Title { opened: job.opened, old: job.old }, prompt, image: None });
         return true;
     }
     let key = format!("{RECAP_PREFIX}{TITLE_KEY}");
     app.work.start(RecapJob { rel, hash: state::hash(&text), text, title: Some(job), ..RecapJob::default() });
     if let Some(model) = app.link.name_model() {
-        app.link.send(Cmd::Model { key: key.clone(), model });
+        app.link_msg(crate::app::LinkMsg::Send(Cmd::Model { key: key.clone(), model }));
     }
-    app.link.send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] });
+    app.link_msg(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] }));
     true
 }
 

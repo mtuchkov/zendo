@@ -66,6 +66,6 @@ fn start_review(app: &mut App, rel: String) -> bool {
     let prompt = format!("{REVIEW_PROMPT}File: {rel}\n--- the file, with line numbers ---\n{numbered}");
     let key = format!("{RECAP_PREFIX}review {rel}");
     app.work.start(RecapJob { rel, hash: state::hash(&text), text, buf: String::new(), auto: false, failed: None, meta: None, review: true, name: None, title: None });
-    app.link.send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] });
+    app.link_msg(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] }));
     true
 }

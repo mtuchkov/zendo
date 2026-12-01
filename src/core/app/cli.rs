@@ -88,7 +88,7 @@ impl App {
         cli_messages(self);
         for n in self.cli.tick().into_iter().filter(|n| *n < SESSIONS) {
             let key = session_key(n);
-            self.link.send(agent::Cmd::Forget { key: key.clone() });
+            self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() }));
             self.transcript_msg(crate::core::transcript::Msg::Remove(key));
             if self.threads.shown() && active(self) == n {
                 self.open_session();

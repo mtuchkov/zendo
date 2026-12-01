@@ -55,7 +55,7 @@ fn ask_meta(app: &mut App, rel: String) {
     let text_of_prompt = prompt(&parts, &app.now.local.format("%Y-%m-%d").to_string(), &rel, &text);
     let key = format!("{RECAP_PREFIX}meta {rel}");
     app.work.start(RecapJob { rel, hash: state::hash(&text), text, buf: String::new(), auto: true, failed: None, meta: Some(meta), review: false, name: None, title: None });
-    app.link.send(Cmd::Prompt { key, known: None, text: text_of_prompt, attach: vec![] });
+    app.link_msg(crate::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: text_of_prompt, attach: vec![] }));
 }
 
 /// The metadata turn ended: the answer goes into the file.

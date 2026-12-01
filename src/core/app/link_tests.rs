@@ -8,21 +8,21 @@ fn a_link_without_an_agent_sends_nothing() {
     use crate::app::Cmd as Ask;
     let mut l = AgentLink::with_name_model(Some("light".into()));
     assert!(!l.running() && !l.ready());
-    l.send(Cmd::Cancel { key: "k".into() });
+    l.update(Msg::Send(Cmd::Cancel { key: "k".into() }));
     assert!(l.take_out().is_empty());
     let asked = Instant::now();
-    l.start("agent".into(), Default::default(), "/repo".into(), "/repo/.zendo/agent.log".into(), asked);
+    l.update(Msg::Start { command: "agent".into(), env: Default::default(), root: "/repo".into(), log: "/repo/.zendo/agent.log".into(), now: asked });
     // ZENDO-2: an agent that has not told its name after the limit does not answer.
     let limit = std::time::Duration::from_secs(60);
     assert!(!l.late(asked + limit, limit) && l.late(asked + limit * 2, limit));
-    l.send(Cmd::Cancel { key: "k".into() });
+    l.update(Msg::Send(Cmd::Cancel { key: "k".into() }));
     assert!(l.running());
     assert!(matches!(l.take_out()[..], [Ask::StartAgent { .. }, Ask::Agent(Cmd::Cancel { .. })]));
-    l.disconnect("the agent ended".into());
-    l.send(Cmd::Cancel { key: "k".into() });
+    l.update(Msg::Down("the agent ended".into()));
+    l.update(Msg::Send(Cmd::Cancel { key: "k".into() }));
     assert!(!l.running() && l.take_out().is_empty());
     assert_eq!(l.name_model().as_deref(), Some("light"));
-    l.set_name_model(None);
+    l.update(Msg::NameModel(None));
     assert_eq!(l.name_model(), None);
 }
 
@@ -30,31 +30,34 @@ fn a_link_without_an_agent_sends_nothing() {
 #[test]
 fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
     let mut l = AgentLink::default();
-    l.set_name("claude".into());
-    l.set_images(true);
+    l.update(Msg::Ready { name: "claude".into(), images: true });
     assert!(l.ready() && l.images() && l.down().is_none());
     assert_eq!(l.name(), Some("claude"));
-    l.disconnect("the agent ended".into());
+    l.update(Msg::Down("the agent ended".into()));
     assert_eq!(l.down(), Some("the agent ended"));
     assert!(!l.running());
 }
 
-// NAMES-15, NAMES-21: the light model counts after the runtime checked its login; a question
+// COMP-4, NAMES-15, NAMES-19, NAMES-21: the light model counts after the runtime checked its login; a question
 // to it is open until its answer comes.
 #[test]
 fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
     use crate::app::Cmd as Ask;
     let api = Api { path: "claude".into(), model: "haiku".into(), effort: None, env: Default::default() };
     let mut l = AgentLink::default();
-    l.ask_api(Question::Keys(1), "no api yet".into(), None);
+    l.update(Msg::AskApi { question: Question::Keys(1), prompt: "no api yet".into(), image: None });
     assert!(l.take_out().is_empty() && l.api_asks().is_empty());
-    l.start_api(Some(api.clone()));
+    l.update(Msg::StartApi(Some(api.clone())));
     assert!(l.api_pending() && l.api().is_none());
     assert!(matches!(l.take_out()[..], [Ask::CheckApi(_)]));
-    l.set_api(Some(api));
-    l.ask_api(Question::Keys(1), "which key".into(), None);
+    l.update(Msg::Api(Some(api)));
+    l.update(Msg::AskApi { question: Question::Keys(1), prompt: "which key".into(), image: None });
     assert_eq!(l.api_asks(), [Question::Keys(1)]);
     assert!(matches!(l.take_out()[..], [Ask::AskApi { .. }]));
-    l.api_answered(&Question::Keys(1));
+    assert!(l.update(Msg::Answered { question: Question::Keys(1), error: None }).is_empty());
     assert!(l.api_asks().is_empty());
+    // NAMES-19: an error of the API shows once.
+    let failed = |l: &mut AgentLink| l.update(Msg::Answered { question: Question::Keys(2), error: Some("down".into()) });
+    assert_eq!(failed(&mut l), [Out::Flash("names through the API: down".into())]);
+    assert!(failed(&mut l).is_empty(), "once");
 }

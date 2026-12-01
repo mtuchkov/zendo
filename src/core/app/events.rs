@@ -21,8 +21,7 @@ impl App {
         }
         let msg = match e {
             Event::Ready { agent, can_image, .. } => {
-                self.link.set_name(agent);
-                return self.link.set_images(can_image);
+                return self.link_msg(crate::app::LinkMsg::Ready { name: agent, images: can_image });
             }
             Event::Session { key, id, resumed } => TMsg::Session { key, id, resumed },
             Event::Replay { key, user, text } => TMsg::Replay { key, user, text },
@@ -38,7 +37,7 @@ impl App {
             // The agent edits without a question to the user (CLAUDE-33); the tool line shows it.
             Event::Permission { request, choices, .. } => {
                 let allow = choices.iter().find(|c| c.allow && !c.always).or_else(|| choices.iter().find(|c| c.allow));
-                return self.link.send(agent::Cmd::Answer { request, option: allow.map(|c| c.id.clone()) });
+                return self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Answer { request, option: allow.map(|c| c.id.clone()) }));
             }
             Event::Blocked { key, title } => TMsg::Item { key, item: Item::Blocked(title), now },
             Event::TurnEnd { key, stop } => {
@@ -68,12 +67,12 @@ impl App {
                 }
                 TOut::Open(key) => {
                     let known = self.state.session(&self.cfg.threads_key(), &key);
-                    self.link.send(agent::Cmd::Open { key, known });
+                    self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Open { key, known }));
                 }
                 TOut::CliAnswered(key) => self.board_msg(crate::core::board_link::Msg::TurnEnded(session_of(&key))),
                 TOut::Prompt { key, text, attach } => {
                     let known = self.state.session(&self.cfg.threads_key(), &key);
-                    self.link.send(agent::Cmd::Prompt { key, known, text, attach });
+                    self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Prompt { key, known, text, attach }));
                 }
                 TOut::Reload => self.reload(),
                 TOut::Held(key) => {
@@ -143,7 +142,7 @@ fn on_recap_event(app: &mut App, e: Event) {
             }
         }
         Event::Permission { request, .. } => {
-            app.link.send(agent::Cmd::Answer { request, option: None });
+            app.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Answer { request, option: None }));
         }
         Event::Error { text, .. } => {
             if let Some(j) = app.work.job_mut() {
@@ -165,7 +164,7 @@ fn in_root(app: &App, p: &str) -> String {
 fn on_dropped(app: &mut App, e: Event) {
     match e {
         Event::Permission { request, .. } => {
-            app.link.send(agent::Cmd::Answer { request, option: None });
+            app.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Answer { request, option: None }));
         }
         Event::TurnEnd { key, .. } => app.transcript_msg(TMsg::Undrop(key)),
         _ => {}
@@ -175,7 +174,7 @@ fn on_dropped(app: &mut App, e: Event) {
 fn on_exited(app: &mut App, text: String) {
     app.work.take_job();
     app.transcript_msg(TMsg::Exited);
-    app.link.disconnect(text);
+    app.link_msg(crate::app::LinkMsg::Down(text));
     let key = app.key();
     if app.holds(&key) {
         return app.hold_msg(crate::core::hold::Msg::TurnEnded(session_of(&key)));

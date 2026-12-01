@@ -32,7 +32,7 @@ impl App {
 
 /// The agent and the state forget the Claude session of the thread `key`, and its name.
 fn forget_thread(app: &mut App, key: &str) {
-    app.link.send(agent::Cmd::Forget { key: key.to_string() });
+    app.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Forget { key: key.to_string() }));
     if let Some(id) = app.state.take_session(&app.cfg.threads_key(), key) {
         app.state.names.remove(&id);
     }

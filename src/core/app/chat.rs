@@ -7,7 +7,7 @@ impl App {
             return;
         }
         let log = state::dir(&self.cfg.root).join("agent.log");
-        self.link.start(self.cfg.agent.clone(), self.cfg.agent_env.vars.clone(), self.cfg.root.clone(), log, self.now.instant);
+        self.link_msg(crate::app::LinkMsg::Start { command: self.cfg.agent.clone(), env: self.cfg.agent_env.vars.clone(), root: self.cfg.root.clone(), log, now: self.now.instant });
     }
 
     pub fn open_panel(&mut self) {

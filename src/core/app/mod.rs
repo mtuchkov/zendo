@@ -107,7 +107,7 @@ pub use chat_pane::ChatPane;
 pub use jobs::*;
 pub use crate::core::help::KeyHelp;
 pub use latest::{Latest, Ticket};
-pub use link::AgentLink;
+pub use link::{AgentLink, Msg as LinkMsg, Out as LinkOut};
 pub use crate::core::version::Update;
 pub use crate::core::hold::{CONTINUE, HOLD_AGAIN, Hold};
 pub use say::{SAY_HERE, Say};

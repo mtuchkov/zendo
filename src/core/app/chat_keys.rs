@@ -70,7 +70,7 @@ fn send_to_claude_code(app: &mut App) {
 /// (CLAUDE-34).
 fn stop_answer(app: &mut App, key: String) {
     app.cancel_question(&key);
-    app.link.send(agent::Cmd::Cancel { key: key.clone() });
+    app.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Cancel { key: key.clone() }));
     app.queue_to_input(&key);
 }
 

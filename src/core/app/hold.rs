@@ -10,7 +10,7 @@ impl App {
         let mut late = false;
         for out in crate::core::hold::update(&mut self.hold, msg) {
             match out {
-                HoldOut::Cancel(n) => self.link.send(agent::Cmd::Cancel { key: session_key(n) }),
+                HoldOut::Cancel(n) => self.link_msg(crate::app::LinkMsg::Send(agent::Cmd::Cancel { key: session_key(n) })),
                 HoldOut::Late(n) => {
                     self.transcript_msg(crate::core::transcript::Msg::Late { key: session_key(n), now: self.now.instant });
                     late = true;
