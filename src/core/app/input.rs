@@ -196,11 +196,11 @@ fn key_screen(app: &mut App, k: KeyEvent) {
         }
         return super::modes::key_theme(app, k);
     }
-    if app.composer().at().is_some() && key_pane(app) == Pane::Chat && crate::app::at_keys::key_at(app, k) {
+    if crate::app::info::composer(app).at().is_some() && key_pane(app) == Pane::Chat && crate::app::at_keys::key_at(app, k) {
         return;
     }
     let (chat, take) = (app.keys.get_or_plain(&k, |a: &crate::keys::ChatAct| matches!(a, crate::keys::ChatAct::Up | crate::keys::ChatAct::Down)), app.keys.get(&k) == Some(GlobalAct::NextPane));
-    let slash = app.composer().slash().open && key_pane(app) == Pane::Chat;
+    let slash = crate::app::info::composer(app).slash().open && key_pane(app) == Pane::Chat;
     if slash && super::chat::input(app, crate::app::ComposerMsg::KeySlash { key: k, act: chat, take }).iter().any(|o| matches!(o, crate::app::ComposerOut::Slash)) {
         return;
     }
@@ -267,8 +267,8 @@ fn run_global(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
         GlobalAct::Session2 => crate::app::chat::switch_session(app, 2),
         GlobalAct::Session3 => crate::app::chat::switch_session(app, 3),
         GlobalAct::Session4 => crate::app::chat::switch_session(app, 4),
-        GlobalAct::Wider => app.change_width(4),
-        GlobalAct::Narrower => app.change_width(-4),
+        GlobalAct::Wider => crate::app::info::change_width(app, 4),
+        GlobalAct::Narrower => crate::app::info::change_width(app, -4),
         GlobalAct::Help => open_help(app, pane),
         GlobalAct::NextPane => crate::app::tab::tab(app, pane),
         e @ (GlobalAct::EdgeLeft | GlobalAct::EdgeRight) if matches!(app.focus, Focus::Tree | Focus::Claude | Focus::Delta) => {

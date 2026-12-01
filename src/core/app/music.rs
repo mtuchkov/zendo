@@ -7,7 +7,7 @@ use crate::core::music::{Msg as MusicMsg, Out as MusicOut};
 pub fn music_msg(app: &mut App, msg: MusicMsg) {
     for out in app.music.update(msg) {
         match out {
-            MusicOut::Flash(text) => app.flash(text),
+            MusicOut::Flash(text) => crate::app::info::flash(app, text),
             // Only the line of the setting changes in the config (CMD-19).
             // A call that the music does not chime rings the bell (LOFI-13).
             MusicOut::Ring => {

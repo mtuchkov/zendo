@@ -6,7 +6,7 @@ use super::*;
 /// True when the cursor is on a step.
 pub(crate) fn toggle_step(app: &mut App) -> bool {
     let Some((item, step)) = step_at_cursor(app) else { return false };
-    let key = app.key();
+    let key = crate::app::info::key(app);
     if !matches!(app.agent.threads.get(&key).and_then(|t| t.items.get(item)), Some(Item::Tools { .. })) {
         return false;
     }
@@ -32,7 +32,7 @@ pub(crate) fn click_step(app: &mut App) {
 /// The file of a step was read: it opens at its line, or the place is no file here.
 pub(crate) fn step_read(app: &mut App, place: String, line: Option<u32>, there: bool) {
     if !there {
-        return app.flash(format!("{place} is not a file here"));
+        return crate::app::info::flash(app, format!("{place} is not a file here"));
     }
     crate::app::files::open_file(app, app.cfg.root.join(&place));
     if let Some(l) = line {
@@ -54,7 +54,7 @@ pub(crate) fn step_to_chat(app: &mut App) -> bool {
     ctx.extend(u.info.output.iter().map(|l| format!("> {l}\n")));
     let base = format!("{CHAT_MARK} {}", chips::text_label(&u.title));
     let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
-    app.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
+    crate::app::info::flash(app, format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
     true
 }
 
@@ -66,7 +66,7 @@ fn step_at_cursor(app: &App) -> Option<(usize, Option<usize>)> {
 
 /// The step `j` of the item `item` of the thread on screen.
 fn step(app: &App, item: usize, j: usize) -> Option<&ToolUse> {
-    match app.agent.threads.get(&app.key())?.items.get(item)? {
+    match app.agent.threads.get(&crate::app::info::key(app))?.items.get(item)? {
         Item::Tools { uses, .. } => uses.get(j),
         _ => None,
     }

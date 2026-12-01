@@ -40,7 +40,7 @@ pub mod fit;
 pub mod hold;
 mod held;
 mod file_prompt;
-pub(crate) mod info;
+pub mod info;
 pub mod input;
 pub mod modes;
 pub(crate) mod mouse;

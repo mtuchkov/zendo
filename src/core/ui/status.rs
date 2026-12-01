@@ -110,7 +110,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
     // Text is selected where the user writes: the keys of `[selection]` first (PANES-37).
     let selected = |e: &crate::text::editor::Editor| if e.selection().is_some() { hints(Pane::Selected, &[("copy", "copy"), ("cut", "cut")]) } else { Vec::new() };
     if claude {
-        let mut v = selected(app.composer().input());
+        let mut v = selected(crate::app::info::composer(app).input());
         v.extend(hints(Pane::Chat, &[("send", "send"), ("newline", "new line"), ("new_thread", "new thread"), ("handoff", "Claude Code"), ("back", "back")]));
         v.push(one(Pane::Global, "next_session", "next session"));
         return ("CHAT", t.acc, with_next(v));
@@ -134,7 +134,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
 
 /// The hints of the actions of `list` of pane `p` that the agent can do.
 fn hints(app: &App, p: crate::keys::Pane, list: &[(&'static str, &str)]) -> Hints {
-    list.iter().filter(|(a, _)| app.agent_can(a)).map(|(a, text)| one(app, p, a, text)).collect()
+    list.iter().filter(|(a, _)| crate::app::info::agent_can(app, a)).map(|(a, text)| one(app, p, a, text)).collect()
 }
 
 /// The hint of one action: its first key and `text`.
@@ -170,17 +170,17 @@ fn mouse_selection(t: &Theme) -> (&'static str, Color, Hints) {
 /// The right side without a message: the sync, the agent, or the words of the note.
 fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
     // ZENDO-2: the screen is open with no wait for the agent; its failure shows here.
-    if app.agent_late() {
-        return format!("{} does not answer · zendo doctor", app.agent_label());
+    if crate::app::info::agent_late(app) {
+        return format!("{} does not answer · zendo doctor", crate::app::info::agent_label(app));
     }
-    if let Some(s) = app.sync_label() {
+    if let Some(s) = crate::app::info::sync_label(app) {
         return s;
     }
-    if app.structure_missing() && !claude {
+    if crate::app::info::structure_missing(app) && !claude {
         return format!("no {} · run zendo init", crate::docs::structure::FILE);
     }
     if claude {
-        return if app.agent.link.ready() { app.agent_short() } else { String::new() };
+        return if app.agent.link.ready() { crate::app::info::agent_short(app) } else { String::new() };
     }
     if app.overlays.has(crate::app::overlays::Overlay::Find) {
         return format!("{} files", app.docs.files.find().items.len());
@@ -199,8 +199,8 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
         }
 
         _ if app.picker.open => THEMES[app.picker.index].name.to_string(),
-        _ if app.note().is_some() && fr.word_limit > 0 => format!("{} / {} words", fr.word_count, fr.word_limit),
-        _ => app.note().map(|_| format!("{} words", fr.word_count)).unwrap_or_default(),
+        _ if crate::app::info::note(app).is_some() && fr.word_limit > 0 => format!("{} / {} words", fr.word_count, fr.word_limit),
+        _ => crate::app::info::note(app).map(|_| format!("{} words", fr.word_count)).unwrap_or_default(),
     }
 }
 

@@ -13,7 +13,7 @@ pub const LAST_COMMIT: &str = "--- no changes against git HEAD; the last commit 
 /// Recap the note on screen now.
 pub fn recap_now(app: &mut App) {
     let Some(path) = app.docs.files.current().cloned() else { return };
-    let rel = app.rel(&path);
+    let rel = crate::app::info::rel(app, &path);
     let in_work = app.agent.jobs.job().is_some_and(|j| j.rel == rel);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Ask { rel, in_work, offline: app.cfg.offline })));
 }
@@ -25,7 +25,7 @@ pub(crate) fn recaps_said(app: &mut App, out: RecapsOut) {
         RecapsOut::Asked => {
             crate::app::chat::ensure_agent(app);
             app.state.show_recap = true;
-            app.flash("writing a recap");
+            crate::app::info::flash(app, "writing a recap");
         }
         RecapsOut::Auto => {
             let candidates = auto_candidates(app);
@@ -35,7 +35,7 @@ pub(crate) fn recaps_said(app: &mut App, out: RecapsOut) {
         RecapsOut::Read { candidates, auto } => app.out.push(crate::app::Cmd::RecapInput { root: app.cfg.root.clone(), candidates, auto }),
         RecapsOut::Start { input, auto } => start_recap(app, input, auto),
         RecapsOut::Keep { rel, text, of_hash, of_text, auto } => keep_recap(app, rel, Recap { text, of_hash, of_text, at: app.now.local, auto }),
-        RecapsOut::Flash(text) => app.flash(text),
+        RecapsOut::Flash(text) => crate::app::info::flash(app, text),
     }
 }
 
@@ -48,7 +48,7 @@ fn agent_idle(app: &App) -> bool {
 /// files opened from the tree (WORK-10).
 fn auto_candidates(app: &App) -> Vec<(String, Option<String>)> {
     let week = chrono::Duration::days(7);
-    let here = app.docs.work.visit().filter(|_| crate::agent::work::visit_counts(app)).map(|v| app.rel(&v.path));
+    let here = app.docs.work.visit().filter(|_| crate::agent::work::visit_counts(app)).map(|v| crate::app::info::rel(app, &v.path));
     let known = app.state.files.keys().cloned();
     let rels = known.chain(here.clone().filter(|h| !app.state.files.contains_key(h)));
     let mut candidates: Vec<(chrono::DateTime<Local>, String, Option<String>)> = rels
@@ -114,8 +114,8 @@ fn start_recap(app: &mut App, input: RecapInput, auto: bool) {
 fn keep_recap(app: &mut App, rel: String, recap: Recap) {
     app.state.file(&rel).recap = Some(recap);
     crate::app::cmd::save_state(app);
-    let title = app.docs.files.notes().iter().find(|n| app.rel(&n.path) == rel).map(|n| n.title.clone()).unwrap_or(rel);
-    app.flash(format!("recap ready: {title}"));
+    let title = app.docs.files.notes().iter().find(|n| crate::app::info::rel(app, &n.path) == rel).map(|n| n.title.clone()).unwrap_or(rel);
+    crate::app::info::flash(app, format!("recap ready: {title}"));
 }
 
 /// The turn of a job ended in the throwaway session `key`: the jobs give it back.

@@ -97,15 +97,15 @@ type Place = ((usize, usize), (usize, usize), Option<String>, Vec<String>);
 /// `ctrl-shift-s` in read mode or write mode: the arrow, the context, and the chat with the
 /// start of the sentence.
 pub(crate) fn start_say(app: &mut App) {
-    let Some(path) = super::info::active_doc(app).cloned() else { return app.flash("open a note first") };
+    let Some(path) = super::info::active_doc(app).cloned() else { return crate::app::info::flash(app, "open a note first") };
     let (mark, range, picked, lines) = if app.docs.writer.mode() == Mode::Write { say_in_editor(app) } else { say_in_read(app) };
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let rel = app.rel(&path);
+    let rel = crate::app::info::rel(app, &path);
     let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref()));
     let rewrite = picked.is_some();
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
     crate::app::chat::open_panel(app);
-    let key = app.key();
+    let key = crate::app::info::key(app);
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Default { question: (if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Clear });

@@ -218,7 +218,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
     let telemetry = zendo::telemetry::Telemetry::for_process(stats);
     app.responsiveness = zendo::responsiveness::Responsiveness::for_process(stats);
     let said = start_notices(app.key_help.problems().len(), &app.cfg.agent_env.problems, old_notes);
-    app.flash_each(said);
+    zendo::app::info::flash_each(&mut app, said);
     Ok((app, zendo::tui::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer }))
 }
 

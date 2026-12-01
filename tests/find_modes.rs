@@ -83,7 +83,7 @@ async fn the_modes_stand_above_the_query() {
     let row = &rows[modes];
     assert!(row.find("tab").unwrap() < row.find("Notes").unwrap(), "{row}");
     assert!(row.find("Notes").unwrap() < row.find("Docs").unwrap() && row.find("Code").unwrap() < row.find("All").unwrap());
-    let t = a.theme();
+    let t = zendo::app::info::theme(&a);
     let bg = |word: &str| buf[(row[..row.find(word).unwrap()].chars().count() as u16, modes as u16)].bg;
     assert_eq!(bg("Docs"), t.acc, "the active mode");
     assert_eq!((bg("Notes"), bg("Code"), bg("All")), (t.acc2, t.acc2, t.acc2));

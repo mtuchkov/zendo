@@ -116,7 +116,7 @@ async fn alt_and_a_drag_put_the_selection_into_the_chat() {
     mouse_with(&mut a, MouseEventKind::Up(MouseButton::Left), x + 9, y, KeyModifiers::ALT);
     draw(&mut a, 140, 30);
     assert_eq!(a.clip(), None, "not on the clipboard");
-    let chip = a.composer().chips().last().expect("a chip");
+    let chip = zendo::app::info::composer(&a).chips().last().expect("a chip");
     assert!(chip.label.contains("Before the"), "{}", chip.label);
     let ctx = chip.context.clone().unwrap_or_default();
     assert!(ctx.contains(NOTE) && ctx.contains("> Before the"), "{ctx}");

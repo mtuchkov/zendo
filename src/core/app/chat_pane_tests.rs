@@ -52,7 +52,7 @@ fn background_changes_go_to_the_input_of_their_session() {
     a.state.session = 1;
     crate::app::chat_keys::queue_to_input(&mut a, &session_key(0));
     crate::app::events::agent_msg(&mut a, crate::core::agent::Msg::Link(crate::app::LinkMsg::Images(crate::core::images::Msg::Answer { path: img.clone(), answer: "red car".into() })));
-    assert_eq!(a.composer().input().text(), "", "the active session does not change");
+    assert_eq!(crate::app::info::composer(&a).input().text(), "", "the active session does not change");
     let first = a.agent.chat.composer(0).input().text();
     assert!(first.contains("queued") && first.contains("⟦Image: red car⟧"), "{first}");
 }

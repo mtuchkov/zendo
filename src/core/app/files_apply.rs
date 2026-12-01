@@ -47,7 +47,7 @@ pub(crate) fn note_placed(app: &mut App, asked: &Path, at: &Path) {
     keys_moved(app, asked, at);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
     app.out.push(Cmd::NoteFollowed { asked: asked.to_path_buf() });
-    app.flash(format!("saved as {}: a file with the first name is there", app.rel(at)));
+    crate::app::info::flash(app, format!("saved as {}: a file with the first name is there", crate::app::info::rel(app, at)));
 }
 
 /// Move a file, and its thread and session with it. The model has the new path at once; the
@@ -86,13 +86,13 @@ fn file_deleted(app: &mut App, key: String) {
     docs_msg(app, crate::core::docs::Msg::Logs(crate::app::LogsMsg::Remove(key.clone())));
     crate::app::cmd::save_state(app);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key.clone())));
-    app.scan_tree();
-    app.flash(format!("deleted {key}"));
+    crate::app::info::scan_tree(app);
+    crate::app::info::flash(app, format!("deleted {key}"));
 }
 
 /// A new file opens to write.
 fn file_made(app: &mut App, path: PathBuf) {
-    app.scan_tree();
+    crate::app::info::scan_tree(app);
     let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
     super::tree::tree(app, crate::app::TreeMsg::Reveal(rel.clone()));
     crate::app::files::open_file(app, path);
@@ -106,18 +106,18 @@ fn file_moved(app: &mut App, old: &Path, target: &Path, done: &str) {
     // The editors, the writes and the visit followed the file in the docs group (`Docs::update`).
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
     app.out.push(Cmd::NoteFollowed { asked: old.to_path_buf() });
-    app.scan_tree();
+    crate::app::info::scan_tree(app);
     // Show the file under its new name, also when a name filter found it.
     super::tree::tree(app, crate::app::TreeMsg::CloseFilter);
     let new_rel = target.strip_prefix(&app.cfg.root).unwrap_or(target).to_path_buf();
     super::tree::tree(app, crate::app::TreeMsg::Reveal(new_rel.clone()));
-    app.flash(format!("{done} to {}", app.rel(target)));
+    crate::app::info::flash(app, format!("{done} to {}", crate::app::info::rel(app, target)));
 }
 
 /// The session, the place in the recent files, the last document of the agent sessions and the
 /// thread of a file follow its new path.
 fn keys_moved(app: &mut App, old: &Path, target: &Path) {
-    let (ok, nk) = (app.rel(old), app.rel(target));
+    let (ok, nk) = (crate::app::info::rel(app, old), crate::app::info::rel(app, target));
     if app.state.move_note(&ok, &nk) {
         crate::app::cmd::save_state(app);
     }
@@ -155,14 +155,14 @@ fn undo_move(app: &mut App, op: &FileOp, text: String) {
         keys_moved(app, target, old);
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() }));
     }
-    app.flash(text);
+    crate::app::info::flash(app, text);
 }
 
 /// What the library asks the root for (ADR 0008): a flash, a file op, and what a file that went,
 /// moved or came changes in the chat, the sessions, the tree and the focus.
 fn files_said(app: &mut App, effect: Effect) {
     match effect {
-        Effect::Flash(text) => app.flash(text),
+        Effect::Flash(text) => crate::app::info::flash(app, text),
         Effect::Deleted(key) => file_deleted(app, key),
         Effect::Moved { old, target, done } => file_moved(app, &old, &target, done),
         Effect::MadeFile(path) => file_made(app, path),
@@ -174,10 +174,10 @@ fn files_said(app: &mut App, effect: Effect) {
         // The callers of the looks and of the place read them (`files::files`).
         Effect::Look(_) | Effect::Watched | Effect::Seen(_) | Effect::Place(_) => {}
         Effect::MadeFolder(path) => {
-            app.scan_tree();
+            crate::app::info::scan_tree(app);
             let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
             super::tree::tree(app, crate::app::TreeMsg::Reveal(rel.clone()));
-            app.flash(format!("made {}/ · the text view shows it", rel.display()));
+            crate::app::info::flash(app, format!("made {}/ · the text view shows it", rel.display()));
         }
     }
 }

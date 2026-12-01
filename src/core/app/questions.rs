@@ -51,8 +51,8 @@ pub(crate) fn on_question(app: &mut App, key: String, request: u64, questions: V
 pub(crate) fn question_key(app: &mut App, k: &KeyEvent, act: Option<crate::keys::ChatAct>) -> bool {
     use crate::core::transcript::Choice;
     use crate::keys::ChatAct;
-    let key = app.key();
-    let empty = app.composer().input().is_empty();
+    let key = crate::app::info::key(app);
+    let empty = crate::app::info::composer(app).input().is_empty();
     let toggle = app.keys.get::<crate::keys::QuestionAct>(k) == Some(crate::keys::QuestionAct::Toggle);
     let Some(a) = app.agent.threads.get(&key).and_then(Thread::asking) else { return false };
     let choice = match act {

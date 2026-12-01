@@ -14,14 +14,14 @@ pub fn review_key(app: &mut App) {
 pub fn review_now(app: &mut App) {
     let Some(path) = crate::app::info::active_doc(app).cloned() else { return };
     if app.cfg.offline {
-        return app.flash("offline: start zendo without --offline to use Claude");
+        return crate::app::info::flash(app, "offline: start zendo without --offline to use Claude");
     }
     if app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty {
         crate::app::files::save(app);
     }
-    let rel = app.rel(&path);
+    let rel = crate::app::info::rel(app, &path);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Ask(rel))));
-    app.flash("Claude reads the file for confusing lines");
+    crate::app::info::flash(app, "Claude reads the file for confusing lines");
 }
 
 /// The review of a file, while it is the open file.
@@ -31,7 +31,7 @@ pub fn review_of<'a>(app: &'a App, rel: &str) -> Option<&'a Review> {
 
 /// The user opened another file: the review goes.
 pub fn drop_old_review(app: &mut App) {
-    let here = app.docs.files.current_path().map(|p| app.rel(p));
+    let here = app.docs.files.current_path().map(|p| crate::app::info::rel(app, p));
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Here(here))));
 }
 
@@ -44,12 +44,12 @@ pub(crate) fn reviews_said(app: &mut App, out: ReviewOut) -> bool {
         ReviewOut::Hint => {
             let pane = if app.docs.writer.mode() == crate::app::Mode::Write { crate::keys::Pane::Write } else { crate::keys::Pane::Read };
             if let Some(k) = app.keys.key(pane, "review") {
-                app.flash(format!("{k} again: Claude marks the confusing lines"));
+                crate::app::info::flash(app, format!("{k} again: Claude marks the confusing lines"));
             }
         }
         ReviewOut::Asked => crate::app::chat::ensure_agent(app),
         ReviewOut::Start(rel) => return start_review(app, rel),
-        ReviewOut::Flash(text) => app.flash(text),
+        ReviewOut::Flash(text) => crate::app::info::flash(app, text),
     }
     false
 }

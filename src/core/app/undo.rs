@@ -82,14 +82,14 @@ pub(super) fn click_external_question(app: &mut App, p: &Pointed) {
 /// save is one external operation (UNDO-4, UNDO-6, UNDO-15).
 pub(crate) fn resume_log(app: &mut App) {
     let Some(path) = app.docs.writer.path().cloned() else { return };
-    let Some(d) = app.docs.logs.get(&app.rel(&path)) else { return };
+    let Some(d) = app.docs.logs.get(&crate::app::info::rel(app, &path)) else { return };
     let (log, text) = (d.log.clone(), d.text.clone());
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Resume { log, text }));
 }
 
 /// The document is on disk in `path`: its loglet goes to `.zendo/db.log.json` (UNDO-4).
 pub(crate) fn keep_log(app: &mut App, path: &Path) {
-    let rel = app.rel(path);
+    let rel = crate::app::info::rel(app, path);
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::KeepLog { rel, at: app.now.local });
 }
 

@@ -120,22 +120,22 @@ pub(crate) fn column(area: Rect, width: u16) -> Rect {
 pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let left = match app.docs.writer.mode() {
         Mode::Write => match app.docs.writer.path() {
-            Some(p) => app.rel(p),
+            Some(p) => crate::app::info::rel(app, p),
             None => {
                 let title = crate::docs::notes::title_of(&app.docs.writer.editor().text()).unwrap_or_default();
                 let p = crate::app::version::new_note_path(app, if title.is_empty() { "note" } else { &title });
-                format!("new note → {}", app.rel(&p))
+                format!("new note → {}", crate::app::info::rel(app, &p))
             }
         },
         _ => match app.agent.view.pinned() {
-            Some(ALL_KEY) => format!("{} · all notes", app.rel(&app.cfg.notes_dir)),
+            Some(ALL_KEY) => format!("{} · all notes", crate::app::info::rel(app, &app.cfg.notes_dir)),
             // FILES-45, FILES-47: a held key names the version that it shows.
             _ if app.docs.files.peek().on.is_some() => {
                 let doc = app.docs.files.current().and_then(|p| crate::app::version::doc_rel(app, p)).unwrap_or_default();
                 format!("{} · {doc}", app.docs.files.peek().on.map_or("", |o| o.name()))
             }
             // FILES-34: the path in the worktree; the head of the note names the worktree.
-            _ => app.note().map(|n| crate::docs::tree::worktree::in_worktree(&app.rel(&n.path))).unwrap_or_else(|| app.rel(&app.cfg.notes_dir)),
+            _ => crate::app::info::note(app).map(|n| crate::docs::tree::worktree::in_worktree(&crate::app::info::rel(app, &n.path))).unwrap_or_else(|| crate::app::info::rel(app, &app.cfg.notes_dir)),
         },
     };
     // FILES-80: the branch of the context stands first, before the path.

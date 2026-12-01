@@ -81,7 +81,7 @@ pub(crate) fn clip_out(app: &mut App) {
     app.out.push(Cmd::Copy(text.clone()));
     let n = text.chars().count();
     app.pointer.copied(text);
-    app.flash(format!("copied {n} character{}", if n == 1 { "" } else { "s" }));
+    crate::app::info::flash(app, format!("copied {n} character{}", if n == 1 { "" } else { "s" }));
 }
 
 /// Alt and a drag of the mouse: the text goes to the chat input as a chip, with where it comes
@@ -89,10 +89,10 @@ pub(crate) fn clip_out(app: &mut App) {
 pub fn mouse_to_chat(app: &mut App, text: String) {
     let Some(s) = app.pointer.take() else { return };
     if text.trim().is_empty() {
-        return app.flash("nothing to add here");
+        return crate::app::info::flash(app, "nothing to add here");
     }
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
-    let rel = |a: &App, p: Option<&std::path::PathBuf>| p.map(|p| a.rel(p)).unwrap_or_default();
+    let rel = |a: &App, p: Option<&std::path::PathBuf>| p.map(|p| crate::app::info::rel(a, p)).unwrap_or_default();
     let ctx = match s.region {
         Region::Note if super::info::reads(app) => {
             let row = |y: u16| app.docs.writer.view().scroll() + y.saturating_sub(s.rect.y) as usize;
@@ -109,13 +109,13 @@ pub fn mouse_to_chat(app: &mut App, text: String) {
         app.focus = Focus::Claude;
         crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
     }
-    app.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
+    crate::app::info::flash(app, format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
 }
 
 /// `a`: ask Claude about the selection, or the paragraph under the cursor.
 pub fn ask_about_selection(app: &mut App) {
     let Some(ctx) = selection_context(app) else {
-        app.flash("nothing to ask about here");
+        crate::app::info::flash(app, "nothing to ask about here");
         return;
     };
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Context(ctx) });
@@ -127,7 +127,7 @@ pub fn ask_about_selection(app: &mut App) {
 /// `+`: add the selection to the chat input as a `[selection]` chip; the focus stays here.
 pub fn add_to_chat(app: &mut App) {
     let Some(ctx) = selection_context(app) else {
-        app.flash("nothing to add here");
+        crate::app::info::flash(app, "nothing to add here");
         return;
     };
     let base = chips::text_label(&selection_text(app));
@@ -137,7 +137,7 @@ pub fn add_to_chat(app: &mut App) {
     crate::app::chat::open_panel(app);
     if app.agent.view.shown() {
         app.focus = back;
-        app.flash(format!("{label} is in the chat"));
+        crate::app::info::flash(app, format!("{label} is in the chat"));
     }
 }
 
@@ -155,9 +155,9 @@ pub(crate) fn add_line_to_chat(app: &mut App) {
     let ((lo, _), (hi, _)) = e.selection().unwrap_or(((e.row, 0), (e.row, 0)));
     let text = e.selected_text().unwrap_or_else(|| e.lines[e.row].clone());
     if text.trim().is_empty() {
-        return app.flash("nothing to add here");
+        return crate::app::info::flash(app, "nothing to add here");
     }
-    let rel = app.docs.writer.path().map(|p| app.rel(p)).unwrap_or_default();
+    let rel = app.docs.writer.path().map(|p| crate::app::info::rel(app, p)).unwrap_or_default();
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
     let ctx = format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1);
     let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base: chips::text_label(&text), context: Some(ctx), attach: None, at_end: true }));
@@ -165,7 +165,7 @@ pub(crate) fn add_line_to_chat(app: &mut App) {
     crate::app::chat::open_panel(app);
     if app.agent.view.shown() {
         app.focus = back;
-        app.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
+        crate::app::info::flash(app, format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
     }
 }
 
@@ -213,7 +213,7 @@ fn read_context(app: &App, text: &str, a: usize, b: usize) -> String {
     let row = shown.rows.get(lo).copied().unwrap_or(0);
     let lo = (0..shown.rows.len()).find(|i| shown.rows[*i] == row && text_at(*i)).unwrap_or(lo);
     let hi = shown.rows.iter().rposition(|r| *r <= b).unwrap_or(lo);
-    let rel = app.docs.files.current().map(|p| app.rel(p)).unwrap_or_default();
+    let rel = app.docs.files.current().map(|p| crate::app::info::rel(app, p)).unwrap_or_default();
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
     format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1)
 }

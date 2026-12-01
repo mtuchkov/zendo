@@ -59,7 +59,7 @@ fn the_time_of_the_core_is_the_time_of_its_messages() {
     at.instant += Duration::from_secs(10 * 24 * 3600);
     at.local += chrono::Duration::days(10);
     app.send_at(Msg::Tick, at);
-    app.flash("the time is data");
+    zendo::app::info::flash(&mut app, "the time is data");
     let shows = |app: &mut App, at| screen(app, at).content().iter().map(|cell| cell.symbol()).collect::<String>().contains("the time is data");
     at.instant += Duration::from_secs(3);
     app.send_at(Msg::Tick, at);
@@ -91,7 +91,7 @@ async fn the_clipboard_comes_as_a_message() {
     app.send_at(Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)), at);
     app.open_panel();
     app.send_at(pasted(PasteInto::Chat, "a question"), at);
-    assert!(app.composer().input().text().contains("a question"));
+    assert!(zendo::app::info::composer(&app).input().text().contains("a question"));
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -111,9 +111,9 @@ async fn the_keys_after_the_paste_key_come_after_the_paste() {
     let commands = zendo::app::step::update(app.core(), paste_key(), at);
     assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Chat })), "{commands:?}");
     typ(&mut app, "x");
-    assert_eq!(app.composer().input().text(), "look at ", "the key waits for the paste");
+    assert_eq!(zendo::app::info::composer(&app).input().text(), "look at ", "the key waits for the paste");
     app.send_at(pasted(PasteInto::Chat), at);
-    assert_eq!(app.composer().input().text(), "look at PASTEDx");
+    assert_eq!(zendo::app::info::composer(&app).input().text(), "look at PASTEDx");
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -149,10 +149,10 @@ async fn the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer() {
     app.focus = Focus::Claude;
     let _ = zendo::app::step::update(app.core(), Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     app.send_at(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), later(at, 10));
-    assert_eq!(app.composer().input().text(), "");
+    assert_eq!(zendo::app::info::composer(&app).input().text(), "");
     assert!(zendo::app::wake::next_wake(app.core()).is_some_and(|wake| wake <= later(at, 2000).instant), "the core asks for a wake at the limit");
     app.send_at(Msg::Tick, later(at, 2100));
-    assert_eq!(app.composer().input().text(), "x");
+    assert_eq!(zendo::app::info::composer(&app).input().text(), "x");
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -306,7 +306,7 @@ fn nothing_runs_while_nothing_changes() {
     assert_eq!((zendo::app::wake::next_wake(&core), zendo::app::wake::frame_wait(&core)), (None, None), "at rest: no timer and no frame");
     assert!(matches!(&zendo::app::sub::subscriptions(&core)[..], [Sub::Disk(_)]), "the disk is the only source");
     // A message of the status bar goes after its time.
-    core.flash("a message");
+    zendo::app::info::flash(&mut core, "a message");
     let end = zendo::app::wake::next_wake(&core).expect("the message has an end");
     let shows = end.duration_since(rest.instant);
     assert!(shows > Duration::from_secs(3) && shows < Duration::from_secs(5), "{shows:?}");

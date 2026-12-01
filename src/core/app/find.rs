@@ -101,7 +101,7 @@ pub fn open_find(app: &mut App) {
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Leave));
     let view = app.agent.cli.view;
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
-    let roots: Vec<PathBuf> = std::iter::once(app.cfg.root.clone()).chain(app.repo_notes_outside()).collect();
+    let roots: Vec<PathBuf> = std::iter::once(app.cfg.root.clone()).chain(crate::app::info::repo_notes_outside(app)).collect();
     let patterns = id_patterns(app);
     app.overlays.open(Overlay::Find);
     app.find_back = Some((app.focus, view));
@@ -145,7 +145,7 @@ pub(crate) fn track_recent(app: &mut App) {
 
 /// The file is the most recent one, and the state keeps it (FIND-4).
 pub(crate) fn add_recent(app: &mut App, path: &Path) {
-    let rel = app.rel(path);
+    let rel = crate::app::info::rel(app, path);
     app.state.recent.retain(|o| o.path != rel);
     app.state.recent.insert(0, crate::setup::state::Opened { path: rel, at: app.now.local });
     app.state.recent.truncate(RECENT);

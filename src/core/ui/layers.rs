@@ -17,7 +17,7 @@ pub(super) fn layers(app: &App, screen: Rect, rows: Option<&Rows>) -> Vec<Layer>
 }
 
 fn area_of(app: &App, overlay: Overlay, screen: Rect, rows: Option<&Rows>) -> Rect {
-    let t = *app.theme();
+    let t = *crate::app::info::theme(app);
     match overlay {
         // The find panel stands in the main area, between the top line and the rule.
         Overlay::Find => super::find::find_rect(rows.map_or(screen, |rows| rows.main)),

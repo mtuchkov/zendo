@@ -203,7 +203,7 @@ async fn the_end_of_an_answer_rings_when_only_new_waits() {
 async fn a_blinking_button_fades_to_the_accent_and_back() {
     let (root, mut a) = app_here("attn-fade");
     chat_on(&mut a, 0);
-    let t = *a.theme();
+    let t = *zendo::app::info::theme(&a);
     let normal = button_bg(&mut a, " F7");
     assert_eq!(normal, t.acc2);
     // The blink reads a fixed time, not the clock: a slow frame does not shift the shade.
@@ -235,7 +235,7 @@ async fn the_sound_button_turns_the_bell_off_and_saves_it() {
     let branch = find(&buf, "main").expect("the branch");
     assert_eq!(at.1, branch.1, "on the line of the branch");
     assert!(at.0 > branch.0, "right of the branch");
-    let (blue, gray) = (a.theme().ext.doc, a.theme().dim);
+    let (blue, gray) = (zendo::app::info::theme(&a).ext.doc, zendo::app::info::theme(&a).dim);
     assert_eq!(buf[at].fg, blue, "blue while the sound is on");
     assert!(!buf[at].modifier.contains(Modifier::CROSSED_OUT));
     click(&mut a, at);

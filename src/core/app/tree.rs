@@ -7,7 +7,7 @@ pub fn toggle_tree(app: &mut App) {
     crate::app::cmd::save_state(app);
     if app.state.tree {
         apply_tree_view(app);
-        app.scan_tree();
+        crate::app::info::scan_tree(app);
         crate::agent::work::mark_tree(app);
         follow_open_file(app);
         app.focus = Focus::Tree;
@@ -43,14 +43,14 @@ pub fn load_structure(app: &mut App) {
 
 pub fn toggle_tree_filter(app: &mut App) {
     tree(app, TreeMsg::NextView(app.now.instant));
-    app.scan_tree();
+    crate::app::info::scan_tree(app);
     tree(app, TreeMsg::RevealCurrent);
 }
 
 /// A click on a letter of the view strip or a name of its hint; `o` (FILES-73, FILES-76).
 pub fn show_tree_view(app: &mut App, view: crate::docs::tree::View) {
     tree(app, TreeMsg::PickView(view));
-    app.scan_tree();
+    crate::app::info::scan_tree(app);
     tree(app, TreeMsg::RevealCurrent);
     tree(app, TreeMsg::FirstViewRow);
 }
@@ -60,7 +60,7 @@ pub fn tree_activate(app: &mut App, focus_note: bool) {
     let picked = tree(app, TreeMsg::Activate).into_iter().find_map(|o| if let TreeOut::Picked(p) = o { Some(p) } else { None });
     match picked.unwrap_or(Picked::Nothing) {
         Picked::Nothing => {}
-        Picked::Deleted => app.flash("deleted in the worktree: it does not open"),
+        Picked::Deleted => crate::app::info::flash(app, "deleted in the worktree: it does not open"),
         Picked::File(rel) => {
             crate::app::files::open_file(app, app.cfg.root.join(rel));
             if focus_note {
@@ -146,7 +146,7 @@ pub(crate) fn tree_said(app: &mut App, out: &TreeOut) {
 
 /// `a` in the tree: the file goes to the chat as an attachment; the focus stays in the tree.
 fn attach_tree_file(app: &mut App) {
-    let Some(rel) = app.docs.files.tree_file() else { return app.flash("select a file first") };
+    let Some(rel) = app.docs.files.tree_file() else { return crate::app::info::flash(app, "select a file first") };
     crate::app::chat::attach(app, Attachment::of(app.cfg.root.join(rel)));
     let back = app.focus;
     crate::app::chat::open_panel(app);

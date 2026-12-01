@@ -91,7 +91,7 @@ fn the_status_bar_shows_a_tip_only_with_room_and_no_message() {
     assert!(row.contains(TIP), "{row}");
     let small = draw(&mut a, 80, 30);
     assert!(!small.iter().any(|r| r.contains(TIP)), "no room: the tip gives way (TIPS-9)");
-    a.flash("saved");
+    zendo::app::info::flash(&mut a, "saved");
     assert!(!last(&mut a, 260).contains(TIP), "a message comes first");
 }
 
@@ -109,7 +109,7 @@ fn the_status_bar_is_one_line_in_every_pane() {
             a.focus = focus;
             a.status.flash = None;
             if flash {
-                a.flash(msg);
+                zendo::app::info::flash(&mut a, msg);
             }
             let rows = draw(&mut a, 100, 30);
             assert_eq!(rule(&rows), 28, "{focus:?}, message {flash}: the rule over a one-line bar");

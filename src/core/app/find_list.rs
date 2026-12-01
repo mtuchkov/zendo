@@ -89,7 +89,7 @@ type Wanted = std::cell::RefCell<std::collections::BTreeSet<PathBuf>>;
 
 /// Notes, Docs or Code: the kind of a file (FIND-28 to FIND-30).
 fn find_kind(app: &App, p: &Path) -> FindMode {
-    let notes = std::iter::once(app.cfg.notes_dir.clone()).chain(app.repo_notes_outside());
+    let notes = std::iter::once(app.cfg.notes_dir.clone()).chain(crate::app::info::repo_notes_outside(app));
     if notes.into_iter().any(|d| p.starts_with(&d)) {
         FindMode::Notes
     } else if p.extension().is_some_and(|e| e == "md") {
@@ -162,9 +162,9 @@ fn path_rows(app: &App, q: &str, w: &Wanted) -> Vec<(FindMode, Row)> {
 
 /// The path that a query matches: a note of the notes repo as `notes/…` (FIND-18).
 fn shown_path(app: &App, p: &Path) -> String {
-    match app.repo_notes_outside().and_then(|d| p.strip_prefix(d).ok().map(Path::to_path_buf)) {
+    match crate::app::info::repo_notes_outside(app).and_then(|d| p.strip_prefix(d).ok().map(Path::to_path_buf)) {
         Some(rel) => Path::new("notes").join(rel).display().to_string(),
-        None => app.rel(p),
+        None => crate::app::info::rel(app, p),
     }
 }
 

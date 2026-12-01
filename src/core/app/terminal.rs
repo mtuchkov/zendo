@@ -44,7 +44,7 @@ pub(crate) fn insert_output(app: &mut App) {
     let order = app.agent.cli.results();
     if order.is_empty() {
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::DropPick });
-        return app.flash("no terminal has the result of a command yet");
+        return crate::app::info::flash(app, "no terminal has the result of a command yet");
     }
     let next = super::chat::input(app, crate::app::ComposerMsg::NextPick(order.len())).into_iter().find_map(|o| if let crate::app::ComposerOut::Pick(v) = o { Some(v) } else { None }).unwrap_or(0);
     let Some(o) = app.agent.cli.result(order[next]) else { return };
@@ -102,7 +102,7 @@ pub(crate) fn terms_said(app: &mut App, out: crate::core::terms::Out) {
     match out {
         Out::Open(i) => open_terminal(app, i),
         Out::Session(n) => crate::app::chat::switch_session(app, n),
-        Out::Flash(text) => app.flash(text),
+        Out::Flash(text) => crate::app::info::flash(app, text),
         // After the open: the command goes into the terminal that runs now.
         Out::Then { i, command, run } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::PutInto { i, command, run })),
         Out::ThenFull(n) => crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Full(n))),

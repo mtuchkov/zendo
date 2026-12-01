@@ -11,7 +11,7 @@ pub fn ensure_agent(app: &mut App) {
 
 pub fn open_panel(app: &mut App) {
     if app.cfg.offline {
-        app.flash("offline: start zendo without --offline to use Claude");
+        crate::app::info::flash(app, "offline: start zendo without --offline to use Claude");
         return;
     }
     ensure_agent(app);
@@ -41,18 +41,18 @@ pub fn switch_session(app: &mut App, n: usize) {
     save_drafts(app);
     // The tree lists the checkout of the session at once, as the model knows it (FILES-32).
     if app.state.tree {
-        app.scan_tree();
+        crate::app::info::scan_tree(app);
     }
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::ClosePicks });
     open_panel(app);
     let f = app.keys.hint(crate::keys::Pane::Global, &format!("session_{}", app.state.session), "");
-    app.flash(format!("agent session {}{}", app.state.session + 1, if f.is_empty() { f } else { format!(" · {f}") }));
+    crate::app::info::flash(app, format!("agent session {}{}", app.state.session + 1, if f.is_empty() { f } else { format!(" · {f}") }));
 }
 
 /// Open the session of the chat before the first question: the last session shows its
 /// messages, and the agent sends its slash commands.
 pub(crate) fn open_session(app: &mut App) {
-    let key = app.key();
+    let key = crate::app::info::key(app);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Open(key)));
 }
 
@@ -80,7 +80,7 @@ pub(crate) fn ask_question(app: &mut App, q: Question, scope: String) {
         return;
     }
     if app.cfg.offline {
-        app.flash("offline: start zendo without --offline to use Claude");
+        crate::app::info::flash(app, "offline: start zendo without --offline to use Claude");
         return;
     }
     if app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty {
@@ -88,7 +88,7 @@ pub(crate) fn ask_question(app: &mut App, q: Question, scope: String) {
     }
     ensure_agent(app);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::UserAsked));
-    let key = app.key();
+    let key = crate::app::info::key(app);
     // A slash command goes to the agent as the user typed it.
     let command = question.starts_with('/');
     let (text, file) = if command || question.is_empty() { (question.clone(), None) } else { prompt_text(app, &question, &scope, &key, is_new, q.doc) };
@@ -96,7 +96,7 @@ pub(crate) fn ask_question(app: &mut App, q: Question, scope: String) {
     if let Some(p) = &file {
         attach.push(Attachment::File(p.clone()));
     }
-    let sent = file.as_ref().map(|p| app.rel(p));
+    let sent = file.as_ref().map(|p| crate::app::info::rel(app, p));
     let out = Outgoing { question: shown, text, attach, sent, command, n: app.agent.threads.number(), fresh: is_new };
     crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::ToEnd));
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Ask { key, out }));
@@ -121,7 +121,7 @@ pub fn attach(app: &mut App, a: Attachment) {
 /// Put an image from the clipboard into the chat input as the chip `Image #n`, with the lowest
 /// number that no chip in the input has (CLAUDE-17).
 pub fn attach_pasted_image(app: &mut App, path: PathBuf) {
-    let free = |n: &usize| !app.composer().chips().iter().any(|c| c.label == format!("{}Image #{n}{}", chips::OPEN, chips::CLOSE));
+    let free = |n: &usize| !crate::app::info::composer(app).chips().iter().any(|c| c.label == format!("{}Image #{n}{}", chips::OPEN, chips::CLOSE));
     let n = (1..).find(free).expect("a free number");
     attach_as(app, format!("Image #{n}"), Attachment::Image(path.clone()));
     crate::agent::work::name_image(app, path);
@@ -188,10 +188,10 @@ pub fn toggle_chat(app: &mut App) {
 pub(crate) fn send_input(app: &mut App) {
     let absent = app.docs.files.absent().clone();
     let Some(q) = input(app, crate::app::ComposerMsg::TakeQuestion(absent)).into_iter().find_map(|o| if let crate::app::ComposerOut::Question(v) = o { Some(v) } else { None }) else { return };
-    if !app.agent.link.images() && app.composer().sends_image() {
-        app.flash(format!("{} takes no images here: they go as file links", app.agent_label()));
+    if !app.agent.link.images() && crate::app::info::composer(app).sends_image() {
+        crate::app::info::flash(app, format!("{} takes no images here: they go as file links", crate::app::info::agent_label(app)));
     }
-    let scope = app.scope();
+    let scope = crate::app::info::scope(app);
     ask_question(app, q, scope);
     save_drafts(app);
 }
@@ -245,7 +245,7 @@ fn prompt_text(app: &mut App, question: &str, scope: &str, key: &str, fresh: boo
 /// The lines of a question for the file `p`: its rules, when the file did not go with one of
 /// the last questions, and its path. The file to attach, when it has to go.
 fn file_lines(app: &App, p: &Path, key: &str, fresh: bool, text: &mut String) -> Option<PathBuf> {
-    let rel = app.rel(p);
+    let rel = crate::app::info::rel(app, p);
     let goes = fresh || !app.agent.threads.get(key).is_some_and(|t| t.sent_lately_for_next(&rel));
     if goes {
         text.push_str(&rules_for(app, p));
@@ -263,7 +263,7 @@ fn rules_for(app: &App, p: &Path) -> String {
 
 fn attach_as(app: &mut App, label: String, a: Attachment) {
     let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base: label, context: None, attach: Some(a), at_end: false }));
-    app.flash(format!("attached {}", label.trim_matches([chips::OPEN, chips::CLOSE])));
+    crate::app::info::flash(app, format!("attached {}", label.trim_matches([chips::OPEN, chips::CLOSE])));
 }
 
 /// A message of the chat input of the active agent session; its outs come back to the caller.

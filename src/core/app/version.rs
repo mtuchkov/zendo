@@ -72,7 +72,7 @@ pub fn new_note_path(app: &App, title: &str) -> PathBuf {
 /// of the model do not have it. Its undo history, its place in the recent files and its
 /// thread stay with that note: a new note gets a different name (NOTE-35).
 pub(crate) fn name_known(app: &App, path: &Path) -> bool {
-    let (rel, state) = (app.rel(path), &app.state);
+    let (rel, state) = (crate::app::info::rel(app, path), &app.state);
     app.docs.logs.get(&rel).is_some() || state.files.contains_key(&rel) || state.recent.iter().any(|r| r.path == rel) || state.session(&app.cfg.threads_key(), &rel).is_some()
 }
 

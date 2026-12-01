@@ -50,10 +50,10 @@ pub fn chat_places(app: &App, area: Rect) -> ChatPlaces {
 fn chat_rows(app: &App, inner: Rect) -> ChatRows {
     // The input grows with its text, up to a quarter of the panel; then it scrolls.
     let in_w = (inner.width as usize).saturating_sub(4).max(10);
-    let in_rows = app.composer().input().segments(in_w).len().max(1);
+    let in_rows = crate::app::info::composer(app).input().segments(in_w).len().max(1);
     let in_h = in_rows.min((inner.height as usize / 4).max(1)) as u16;
-    let slash_h = if app.composer().slash().open { app.composer().slash().hits.len().clamp(1, crate::app::AT_ROWS) } else { 0 };
-    let at_h = app.composer().at().map_or(slash_h, |p| p.hits.len().clamp(1, crate::app::AT_ROWS)) as u16;
+    let slash_h = if crate::app::info::composer(app).slash().open { crate::app::info::composer(app).slash().hits.len().clamp(1, crate::app::AT_ROWS) } else { 0 };
+    let at_h = crate::app::info::composer(app).at().map_or(slash_h, |p| p.hits.len().clamp(1, crate::app::AT_ROWS)) as u16;
     let heights = [
         Constraint::Length(1),
         Constraint::Length(1),
@@ -96,7 +96,7 @@ pub fn transcript_holds(app: &App) -> bool {
 /// state: what `update` set at its last correction, and what the agent sent since.
 pub fn transcript_plan(app: &App, t: &Theme, w: usize, h: usize, now: crate::app::At) -> TranscriptPlan {
     let hold = transcript_holds(app);
-    let (rows, new) = app.agent.view.peek_rows(&app.key(), w, hold, transcript_live(app, t, w, now));
+    let (rows, new) = app.agent.view.peek_rows(&crate::app::info::key(app), w, hold, transcript_live(app, t, w, now));
     let start = app.agent.view.start(rows.lines.len(), h, hold);
     TranscriptPlan { rows, new, start }
 }

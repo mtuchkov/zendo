@@ -32,7 +32,7 @@ pub(crate) fn note_to_spec(app: &mut App) {
     if app.docs.writer.float().is_some() {
         return float_to_spec(app);
     }
-    let Some(path) = app.docs.files.current().cloned() else { return app.flash("open a note first") };
+    let Some(path) = app.docs.files.current().cloned() else { return crate::app::info::flash(app, "open a note first") };
     send_to_spec(app, &path);
 }
 
@@ -41,9 +41,9 @@ pub(crate) fn note_to_spec(app: &mut App) {
 /// session, into the chat input of the active one (SPEC-10).
 fn send_to_spec(app: &mut App, path: &Path) {
     if !is_note(app, path) {
-        return app.flash(format!("only a note of {} turns into a spec", app.rel(&app.cfg.notes_dir)));
+        return crate::app::info::flash(app, format!("only a note of {} turns into a spec", crate::app::info::rel(app, &app.cfg.notes_dir)));
     }
-    let rel = app.rel(path);
+    let rel = crate::app::info::rel(app, path);
     // The chat with the task shows, not a terminal in its place (TERM-37).
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(None)));
     let Some(n) = free_session(app) else { return spec_into_input(app, path, &rel) };
@@ -66,7 +66,7 @@ fn send_to_spec(app: &mut App, path: &Path) {
     // The task names this file: a title that comes later does not rename it (SPEC-7).
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(crate::core::titles::Msg::KeepName(path.to_path_buf())));
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Context(spec_task(&rel)) });
-    let scope = app.scope();
+    let scope = crate::app::info::scope(app);
     crate::app::chat::ask_about(app, spec_question(&rel), scope, path.to_path_buf());
     // A task that did not go leaves no context for the next question.
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::DropContext });
@@ -91,15 +91,15 @@ fn spec_into_input(app: &mut App, path: &Path, rel: &str) {
     }
     // The task in the input names this file: a title does not rename it (SPEC-7).
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(crate::core::titles::Msg::KeepName(path.to_path_buf())));
-    let (question, c) = (spec_question(rel), app.composer());
+    let (question, c) = (spec_question(rel), crate::app::info::composer(app));
     let text = c.input().text();
     // The task is in the input already, with `/new` or without it, and with its instructions.
     let rules = c.chips().iter().any(|chip| chip.label.contains(SPEC_CHIP) && text.contains(chip.label.as_str()));
     if rules && text.contains(&question) {
-        return app.flash("the task is in the chat input");
+        return crate::app::info::flash(app, "the task is in the chat input");
     }
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::PutFirst { text: format!("/new {question}"), label: SPEC_CHIP.to_string(), context: spec_task(rel) } });
-    app.flash("no free agent session: enter starts a new thread with the task; delete /new to ask in this one");
+    crate::app::info::flash(app, "no free agent session: enter starts a new thread with the task; delete /new to ask in this one");
 }
 
 /// `[ → spec ]` in the float: save the note, close the float, open the note in the note pane,
@@ -107,7 +107,7 @@ fn spec_into_input(app: &mut App, path: &Path, rel: &str) {
 /// into the note and does not rename the file (SPEC-6, SPEC-7, SPEC-8).
 fn float_to_spec(app: &mut App) {
     crate::app::files::save(app);
-    let Some(path) = app.docs.writer.path().cloned() else { return app.flash("the note has no text yet") };
+    let Some(path) = app.docs.writer.path().cloned() else { return crate::app::info::flash(app, "the note has no text yet") };
     crate::app::float::close_float(app);
     // A float over a session on the full screen: the note and the chat show (FLOAT-14).
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));

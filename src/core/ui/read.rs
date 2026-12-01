@@ -11,7 +11,7 @@ pub(crate) fn title_rows(title: &str, width: usize, t: &Theme) -> Vec<Line<'stat
 pub(crate) fn note_head(app: &App, note: &Note, width: usize, t: &Theme, title: Vec<Line<'static>>) -> Vec<Line<'static>> {
     let mut lines = title;
     // FILES-34: a file of a worktree names its worktree at the right end of the title.
-    if let Some((wt, _)) = crate::docs::tree::worktree::split(&app.rel(&note.path)) {
+    if let Some((wt, _)) = crate::docs::tree::worktree::split(&crate::app::info::rel(app, &note.path)) {
         let name = format!("worktree {}", &wt[".worktrees/".len()..]);
         if let Some(first) = lines.first_mut() {
             let room = width.saturating_sub(first.width());
@@ -57,7 +57,7 @@ pub(crate) fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Ve
     if !app.state.show_recap {
         return vec![];
     }
-    let rel = app.rel(&note.path);
+    let rel = crate::app::info::rel(app, &note.path);
     let dim = Style::new().fg(t.dim);
     let mut out = Vec::new();
     let writing = app.agent.jobs.job().is_some_and(|j| j.rel == rel);
@@ -92,8 +92,8 @@ pub(crate) fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Ve
 
 /// Row of each source line in the read view, for scrolling to a line.
 pub fn source_rows(app: &App, width: usize) -> Vec<usize> {
-    match app.note() {
-        Some(n) => read_lines(app, n, width, app.theme()).1,
+    match crate::app::info::note(app) {
+        Some(n) => read_lines(app, n, width, crate::app::info::theme(app)).1,
         None => vec![],
     }
 }
@@ -102,7 +102,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     let plan = read_plan(app, area);
     let (gut, col, code) = (plan.gut, plan.col, plan.code);
     fr.text_width = col.width as usize;
-    let (Some(shown), Some(note)) = (plan.shown, app.note().cloned()) else { return draw_no_version(f, app, t, col) };
+    let (Some(shown), Some(note)) = (plan.shown, crate::app::info::note(app).cloned()) else { return draw_no_version(f, app, t, col) };
     fr.regions.push((crate::text::select::Region::Note, col));
     (fr.word_limit, fr.word_count, fr.over_limit) = (plan.word_limit, plan.word_count, plan.over_limit);
     fr.read_text = shown.text.clone();
@@ -115,7 +115,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     }
     // The cursor and the selection show only where the keys go.
     let active = crate::app::info::reads(app) && app.focus == Focus::Note;
-    let marks = confusing_rows(app, &app.rel(&note.path), &fr.read_rows, shown.lines.len());
+    let marks = confusing_rows(app, &crate::app::info::rel(app, &note.path), &fr.read_rows, shown.lines.len());
     let w = col.width as usize;
     // The frame of this draw, not the stored one: the app has none while `ui` draws.
     let table = if active { app.docs.writer.view().table(&fr.read_text) } else { None };
@@ -179,7 +179,7 @@ pub(crate) fn spec_button_on(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
 
 /// The first hint without notes: the key of a new note, and where notes go (PANES-28).
 fn no_notes_new(app: &App) -> String {
-    let dir = app.rel(&app.cfg.notes_dir);
+    let dir = crate::app::info::rel(app, &app.cfg.notes_dir);
     app.keys.key(crate::keys::Pane::Read, "new").map_or(format!("A new note goes to {dir}."), |k| format!("Press {k} to write the first one. It goes to {dir}."))
 }
 

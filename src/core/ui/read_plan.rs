@@ -54,14 +54,14 @@ pub struct ReadPlan {
 }
 
 pub fn read_plan(app: &App, area: Rect) -> ReadPlan {
-    let note = app.note();
+    let note = crate::app::info::note(app);
     let code = note.is_some_and(|n| shows_code(&n.path));
     let (gut, col) = match note {
-        Some(n) if code => code_column(area, app.code_width(), n.body.lines().count()),
-        _ => (Rect::default(), column(area, app.column_width())),
+        Some(n) if code => code_column(area, crate::app::info::code_width(app), n.body.lines().count()),
+        _ => (Rect::default(), column(area, crate::app::info::column_width(app))),
     };
-    let shown = note.map(|n| read_rows(app, n, col.width as usize, app.theme()));
-    let word_limit = note.map_or(crate::app::DEFAULT_WORDS, |n| app.word_limit_for(&n.path));
+    let shown = note.map(|n| read_rows(app, n, col.width as usize, crate::app::info::theme(app)));
+    let word_limit = note.map_or(crate::app::DEFAULT_WORDS, |n| crate::app::info::word_limit_for(app, &n.path));
     let word_count = shown.as_ref().map_or(0, |shown| shown.words.iter().sum());
     let over_limit = shown.as_ref().and_then(|shown| over_limit(&shown.words, word_limit));
     ReadPlan { gut, col, code, shown, word_limit, word_count, over_limit }

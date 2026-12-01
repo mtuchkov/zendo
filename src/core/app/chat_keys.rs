@@ -6,7 +6,7 @@ pub(crate) fn key_panel(app: &mut App, k: KeyEvent, act: Option<ChatAct>) {
     if act != Some(ChatAct::Back) && crate::app::questions::question_key(app, &k, act) {
         return;
     }
-    let key = app.key();
+    let key = crate::app::info::key(app);
     let busy = app.agent.threads.get(&key).is_some_and(|t| t.busy.is_some());
     match act {
         Some(ChatAct::Back) if busy => stop_answer(app, key),
@@ -17,7 +17,7 @@ pub(crate) fn key_panel(app: &mut App, k: KeyEvent, act: Option<ChatAct>) {
             app.focus = Focus::Note;
         }
         Some(ChatAct::Back) => {
-            if app.composer().input().is_empty() {
+            if crate::app::info::composer(app).input().is_empty() {
                 crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Hide));
                 crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
                 crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::ClearChips });
@@ -56,7 +56,7 @@ pub(crate) fn queue_to_input(app: &mut App, key: &str) {
 /// A command of zendo does not go: zendo cannot start a new thread there, keeps the command
 /// in the input and says why (CLAUDE-28, HISTORY-11).
 fn send_to_claude_code(app: &mut App) {
-    if fresh::strip_new(app.composer().input().text().trim_start()).is_some() {
+    if fresh::strip_new(crate::app::info::composer(app).input().text().trim_start()).is_some() {
         crate::app::cli::cli_blocks(app);
         return;
     }
@@ -76,7 +76,7 @@ fn new_thread(app: &mut App, key: String) {
     // The messages of the old thread go into the common history (HISTORY-2).
     app.state.history.merge(app.state.session.min(SESSIONS - 1), app.now.local);
     crate::app::fresh::fresh_thread(app, &key);
-    app.flash("new thread");
+    crate::app::info::flash(app, "new thread");
 }
 
 /// A message of the chat input: the parent gives it the width and the history, and does
@@ -116,7 +116,7 @@ fn input_act(app: &App, act: ChatAct) -> crate::core::chat_input::Msg {
 /// history of the session goes into the common history (HISTORY-2); `/new` goes first into the
 /// history of the new thread (HISTORY-8).
 fn remember_input(app: &mut App) {
-    let (text, chips) = app.composer().history_entry();
+    let (text, chips) = crate::app::info::composer(app).history_entry();
     let session = app.state.session.min(SESSIONS - 1);
     if fresh::strip_new(text.trim_start()).is_some() {
         app.state.history.merge(session, app.now.local);

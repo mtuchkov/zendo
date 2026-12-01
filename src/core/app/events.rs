@@ -46,7 +46,7 @@ pub(crate) fn on_agent(app: &mut App, e: Event) {
             }
             TMsg::TurnEnd { held: crate::app::hold::holds(app, &key), key, stop, now: app.now }
         }
-        Event::Error { key, text } => TMsg::Item { key: key.unwrap_or_else(|| app.key()), item: Item::Error(error_text(text)), now },
+        Event::Error { key, text } => TMsg::Item { key: key.unwrap_or_else(|| crate::app::info::key(app)), item: Item::Error(error_text(text)), now },
         Event::Exited { text } => return on_exited(app, text),
         Event::Commands { list } => return agent_msg(app, crate::core::agent::Msg::Commands(list)),
     };
@@ -71,7 +71,7 @@ pub(crate) fn agent_said(app: &mut App, outs: Vec<AgentOut>) -> bool {
     let mut asked = false;
     for out in outs {
         match out {
-            AgentOut::Flash(text) => app.flash(text),
+            AgentOut::Flash(text) => crate::app::info::flash(app, text),
             AgentOut::Reload => crate::app::files::reload(app),
             AgentOut::StartCli { n, stopped } => crate::app::cli::start_cli(app, n, stopped.then_some(CONTINUE)),
             AgentOut::Transcript(out) => from_transcript(app, out),
@@ -212,7 +212,7 @@ fn on_exited(app: &mut App, text: String) {
     agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Drop));
     agent_msg(app, crate::core::agent::Msg::Transcript(TMsg::Exited));
     agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Down(text)));
-    let key = app.key();
+    let key = crate::app::info::key(app);
     if crate::app::hold::holds(app, &key) {
         return agent_msg(app, crate::core::agent::Msg::Hold(crate::core::hold::Msg::TurnEnded(session_of(&key))));
     }

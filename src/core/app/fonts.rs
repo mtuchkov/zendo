@@ -101,10 +101,10 @@ pub(crate) fn font_set(app: &mut App, family: String, name: &str, result: Result
     match result {
         Ok(escape) => {
             app.font_tip.current = Some(family);
-            app.flash(format!("Font: {name}"));
+            crate::app::info::flash(app, format!("Font: {name}"));
             app.out.extend(escape.map(Cmd::Escape));
         }
-        Err(e) => app.flash(format!("The font recipe failed: {e}. Run `zendo doctor --fix --agent`.")),
+        Err(e) => crate::app::info::flash(app, format!("The font recipe failed: {e}. Run `zendo doctor --fix --agent`.")),
     }
 }
 

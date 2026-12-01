@@ -8,10 +8,10 @@ use crate::session::{QUIT_AGAIN, keys};
 /// does not run. While the chat answers, the session view waits for the end of the turn
 /// (SESSIONS-7, HANDOFF-1).
 pub(crate) fn open_cli(app: &mut App) {
-    if app.handoff_cli().is_none() {
-        return app.flash(format!("{} has no command line with a resume", app.agent_label()));
+    if crate::app::info::handoff_cli(app).is_none() {
+        return crate::app::info::flash(app, format!("{} has no command line with a resume", crate::app::info::agent_label(app)));
     }
-    let (n, key) = (active(app), app.key());
+    let (n, key) = (active(app), crate::app::info::key(app));
     if app.agent.cli.running(n) {
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(n))));
         return;
@@ -25,11 +25,11 @@ pub(crate) fn open_cli(app: &mut App) {
 /// Start the Claude Code session of agent session `n` and show it; `prompt`: its first prompt
 /// (HANDOFF-5).
 pub(crate) fn start_cli(app: &mut App, n: usize, prompt: Option<&str>) {
-    let Some(cmd) = app.handoff_cli() else { return };
+    let Some(cmd) = crate::app::info::handoff_cli(app) else { return };
     let key = session_key(n);
     let id = app.agent.threads.get(&key).and_then(|t| t.session.clone()).or_else(|| app.state.session(&app.cfg.threads_key(), &key));
     let Some(id) = id else {
-        return app.flash("no thread yet: ask something first");
+        return crate::app::info::flash(app, "no thread yet: ask something first");
     };
     // The model counts the session as running at once; a start that fails comes back as a
     // message (`term_failed`).
@@ -40,8 +40,8 @@ pub(crate) fn start_cli(app: &mut App, n: usize, prompt: Option<&str>) {
 /// The program of slot `n` did not start: the model shows no terminal for it.
 pub(crate) fn term_failed(app: &mut App, n: usize, error: &str) {
     crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Failed(n)));
-    let what = if n < SESSIONS { app.handoff_cli().map_or_else(|| "Claude Code".to_string(), |cmd| cmd.program) } else { "the shell".to_string() };
-    app.flash(format!("could not start {what}: {error}"));
+    let what = if n < SESSIONS { crate::app::info::handoff_cli(app).map_or_else(|| "Claude Code".to_string(), |cmd| cmd.program) } else { "the shell".to_string() };
+    crate::app::info::flash(app, format!("could not start {what}: {error}"));
 }
 
 /// A key in the session view: leave, another session, or a key for Claude Code (SESSIONS-9 to
@@ -110,7 +110,7 @@ pub(crate) fn send_to_cli(app: &mut App) {
     let sent = crate::session::plain(&text);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Paste { n, text: text.clone(), soft: true, submit: true }));
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::UserAsked));
-    let (key, now) = (app.key(), app.now.instant);
+    let (key, now) = (crate::app::info::key(app), app.now.instant);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key, sent, shown, info: true, now }));
     crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::ToEnd));
     crate::app::chat::save_drafts(app);
@@ -123,7 +123,7 @@ pub(crate) fn cli_blocks(app: &mut App) -> bool {
         return false;
     }
     let shows = app.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();
-    let key = app.key();
+    let key = crate::app::info::key(app);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key: key.to_string(), item: Item::Info(format!("this agent session is open in Claude Code{shows}")), now: app.now.instant }));
     true
 }
@@ -156,7 +156,7 @@ pub fn settle_quit(app: &mut App) -> bool {
     crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::QuitAsked(app.now.instant)));
     let n = app.agent.cli.count();
     let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
-    app.flash(format!("{n} Claude Code session{s} or terminal command{s} {run}: quit again to stop {them}"));
+    crate::app::info::flash(app, format!("{n} Claude Code session{s} or terminal command{s} {run}: quit again to stop {them}"));
     false
 }
 
@@ -184,7 +184,7 @@ pub(crate) fn io_said(app: &mut App, out: crate::core::terms_io::Out) {
             if app.agent.view.shown() && active(app) == n {
                 crate::app::chat::open_session(app);
             }
-            app.flash(format!("Claude Code session {} ended", n + 1));
+            crate::app::info::flash(app, format!("Claude Code session {} ended", n + 1));
         }
         Out::Finished(n) => crate::app::attention::turn_ended(app, n),
     }

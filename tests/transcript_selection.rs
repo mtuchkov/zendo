@@ -35,7 +35,7 @@ fn chat_with_rows(name: &str, n: usize) -> (std::path::PathBuf, App) {
     let mut a = app(&root);
     a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Show));
     a.focus = Focus::Claude;
-    let k = a.key();
+    let k = zendo::app::info::key(&a);
     a.agent.threads.entry(&k).items.extend((0..n).map(|i| Item::Info(format!("row {i}"))));
     (root, a)
 }
@@ -92,7 +92,7 @@ async fn new_output_waits_below_a_selection() {
     let selected = a.agent.view.transcript().text();
     assert!(selected.starts_with("row 35") && selected.ends_with("row"), "{selected}");
     let frozen = a.agent.view.transcript().rows().len();
-    let k = a.key();
+    let k = zendo::app::info::key(&a);
     until(&mut a, |a| a.agent.threads.get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
     let after = shown(&draw(&mut a, 140, 30), b);
     let last = after.len() - 1;

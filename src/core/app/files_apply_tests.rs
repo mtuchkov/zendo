@@ -46,7 +46,7 @@ fn a_name_with_a_thread_of_the_profile_is_known() {
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
     assert!(!crate::app::version::name_known(&app, &path));
     let threads = app.cfg.threads_key();
-    let rel = app.rel(&path);
+    let rel = crate::app::info::rel(&app, &path);
     app.state.set_session(&threads, &rel, "id-1".into());
     assert!(crate::app::version::name_known(&app, &path), "the thread of the profile `work`");
 }
@@ -73,7 +73,7 @@ fn the_parent_routes_an_out_message() {
     let mut app = App::default();
     app.cfg.root = PathBuf::from("/r");
     let path = PathBuf::from("/r/notes/a.md");
-    let key = app.rel(&path);
+    let key = crate::app::info::rel(&app, &path);
     app.agent.threads.entry(&key);
     super::file_done(&mut app, FileOp::Delete { path }, Ok(None));
     assert!(app.agent.threads.get(&key).is_none(), "the thread of the deleted file goes");

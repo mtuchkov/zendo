@@ -159,7 +159,7 @@ pub(crate) fn keys_written(app: &mut App, word: String, result: Result<Box<KeysN
             app.keys = keys;
             app.key_help.update(crate::core::help::Msg::Keymap { problems, file });
             app.rekey.close();
-            app.flash(format!("{word}, saved in {}", path.display()));
+            crate::app::info::flash(app, format!("{word}, saved in {}", path.display()));
         }
         Err(e) => app.rekey.float.iter_mut().for_each(|f| f.message = Some(e.clone())),
     }

@@ -127,31 +127,31 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     s_on_note(&mut a);
     assert!(a.agent.titles.keeps_name(float), "the task in the input names the file: it keeps its name");
     assert_eq!(a.state.session, 0, "the active session");
-    let text = a.composer().input().text();
+    let text = zendo::app::info::composer(&a).input().text();
     assert!(text.starts_with(&format!("/new {}", spec_question(NOTE))) && text.ends_with("\ndraft"), "{text:?}");
-    let chips = a.composer().chips().to_vec();
+    let chips = zendo::app::info::composer(&a).chips().to_vec();
     assert_eq!(chips.len(), 1, "the instructions are one chip: {chips:?}");
     assert!(text.contains(&chips[0].label) && chips[0].context.as_deref().is_some_and(|c| c.contains("Do not change the note")), "{chips:?}");
-    assert!(!a.composer().has_context(), "no context apart from the task");
+    assert!(!zendo::app::info::composer(&a).has_context(), "no context apart from the task");
     assert_eq!(a.focus, Focus::Claude, "the chat input has the focus");
     assert!(asked(&a).is_empty(), "nothing goes to the agent: {:?}", asked(&a));
     s_on_note(&mut a);
-    assert_eq!(a.composer().input().text(), text, "the task is in the input one time");
+    assert_eq!(zendo::app::info::composer(&a).input().text(), text, "the task is in the input one time");
     // The user takes `/new` away to ask in this thread: `s` still adds no second task.
-    let e = a.composer_mut().input_mut();
+    let e = zendo::app::info::composer_mut(&mut a).input_mut();
     (e.row, e.col) = (0, 0);
     (0..5).for_each(|_| e.delete());
-    let without_new = a.composer().input().text();
+    let without_new = zendo::app::info::composer(&a).input().text();
     assert!(without_new.starts_with(&spec_question(NOTE)), "{without_new:?}");
     s_on_note(&mut a);
-    assert_eq!(a.composer().input().text(), without_new, "the task is in the input one time, also without `/new`");
+    assert_eq!(zendo::app::info::composer(&a).input().text(), without_new, "the task is in the input one time, also without `/new`");
     // The user takes the task away: the session is free of it, and nothing of it goes later.
-    a.composer_mut().input_mut().clear_text();
-    assert!(a.composer().is_blank(), "an input without the task is empty");
+    zendo::app::info::composer_mut(&mut a).input_mut().clear_text();
+    assert!(zendo::app::info::composer(&a).is_blank(), "an input without the task is empty");
     a.focus = Focus::Claude;
     typ(&mut a, "another question");
-    let q = a.composer_mut().take_question(&Default::default());
-    assert!(q.text == "another question" && !a.composer().has_context(), "the next question goes alone: {q:?}");
+    let q = zendo::app::info::composer_mut(&mut a).take_question(&Default::default());
+    assert!(q.text == "another question" && !zendo::app::info::composer(&a).has_context(), "the next question goes alone: {q:?}");
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -175,8 +175,8 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     a.agent_msg(zendo::core::agent::Msg::Titles(zendo::core::titles::Msg::Closed { opened: float, path: root.join(NOTE), text: String::new(), quiet: true }));
     s_on_note(&mut a);
     assert!(!a.agent.titles.keeps_name(float), "no task names the file: a title can still rename it");
-    assert_eq!(a.composer().input().text(), "", "no task in the input of Claude Code");
-    assert!(a.composer().is_blank());
+    assert_eq!(zendo::app::info::composer(&a).input().text(), "", "no task in the input of Claude Code");
+    assert!(zendo::app::info::composer(&a).is_blank());
     let said = a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in Claude Code"))));
     assert!(said, "zendo says why");
     a.agent.cli.stop_all();
@@ -420,7 +420,7 @@ async fn enter_sends_the_task_of_the_input_to_a_new_thread() {
     assert!(prompt.contains("Do not change the note") && prompt.contains(&spec_question(NOTE)), "the task and its instructions go:\n{prompt}");
     assert!(!prompt.contains("/new"), "zendo does `/new` itself:\n{prompt}");
     assert!(!prompt.contains("mock-old-0"), "the task goes to a new thread:\n{prompt}");
-    assert!(a.composer().is_blank(), "the input is empty after the task went");
+    assert!(zendo::app::info::composer(&a).is_blank(), "the input is empty after the task went");
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -434,13 +434,13 @@ async fn a_task_without_its_instructions_is_put_again() {
     no_session_is_free(&mut a);
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
-    let label = a.composer().chips()[0].label.clone();
-    let bare = a.composer_mut().input_mut().take().replace(&label, "");
-    a.composer_mut().input_mut().type_str(&bare);
+    let label = zendo::app::info::composer(&a).chips()[0].label.clone();
+    let bare = zendo::app::info::composer_mut(&mut a).input_mut().take().replace(&label, "");
+    zendo::app::info::composer_mut(&mut a).input_mut().type_str(&bare);
     s_on_note(&mut a);
-    let text = a.composer().input().text();
+    let text = zendo::app::info::composer(&a).input().text();
     let with_rules = |c: &zendo::app::Chip| text.contains(c.label.as_str()) && c.context.as_deref().is_some_and(|x| x.contains("Do not change the note"));
-    assert!(a.composer().chips().iter().any(with_rules), "the task has its instructions again: {text:?}");
+    assert!(zendo::app::info::composer(&a).chips().iter().any(with_rules), "the task has its instructions again: {text:?}");
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

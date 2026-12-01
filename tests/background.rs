@@ -200,7 +200,7 @@ async fn a_process_without_room_shows_as_more() {
     a.open_panel();
     let long = "/home/u/.nvm/versions/node/v24.15.0/bin/node /home/u/.local/lib/node_modules/@x/codegraph/dist/very/long/path/server.js --stdio --watch --verbose".to_string();
     for (pgid, label) in [(1, long), (2, "npm run dev".to_string())] {
-        let key = a.key();
+        let key = zendo::app::info::key(&a);
         a.bg.list.push(zendo::app::Bg { pgid, label, started: std::time::Instant::now(), key, stopping: None });
     }
     let s = draw(&mut a, 200, 30).join("\n");

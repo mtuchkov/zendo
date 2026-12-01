@@ -77,7 +77,7 @@ async fn the_float_hides_the_panes_and_the_hints() {
     let top = screen.iter().find(|l| l.contains("new note")).unwrap_or_else(|| panic!("no top line:\n{}", screen.join("\n")));
     assert!(top.contains("docs/notes/new note") && top.contains("master") && top.contains("[ esc close ]"), "{top}");
     assert!(!screen[39].contains(&hint), "no key hints:\n{}", screen.join("\n"));
-    let (dim, fg, ink) = (float_colors(&mut a, 120, 40), a.theme().fg, a.theme().on_float().fg);
+    let (dim, fg, ink) = (float_colors(&mut a, 120, 40), zendo::app::info::theme(&a).fg, zendo::app::info::theme(&a).on_float().fg);
     assert_ne!(dim.0, fg, "the screen behind is dim");
     assert_eq!(dim.1, ink, "the note in the float is not: it has the ink of the float");
     a.agent.cli.stop_all();
@@ -187,12 +187,12 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
     let mut a = app(&root);
     a.open_file(root.join(DESIGN));
     alt(&mut a, 'n');
-    assert_eq!(a.scope(), zendo::app::NEW_KEY, "a new note before its first save");
+    assert_eq!(zendo::app::info::scope(&a), zendo::app::NEW_KEY, "a new note before its first save");
     typ(&mut a, "Green builds");
     a.save();
     let saved = a.docs.writer.path().cloned().expect("the float has a file");
     assert_eq!(a.docs.files.current_path(), Some(root.join(DESIGN).as_path()), "the document behind stays open");
-    assert_eq!(a.scope(), saved.strip_prefix(&root).unwrap().to_string_lossy(), "the question is about the float note");
+    assert_eq!(zendo::app::info::scope(&a), saved.strip_prefix(&root).unwrap().to_string_lossy(), "the question is about the float note");
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.docs.files.current_path(), Some(root.join(DESIGN).as_path()));
     let _ = std::fs::remove_dir_all(&root);
@@ -253,7 +253,7 @@ async fn the_float_fits_the_text_column() {
     alt(&mut a, 'n');
     let screen = draw(&mut a, 160, 40);
     let (l, r) = float_box(&screen);
-    assert_eq!(r - l - 1, a.column_width() as usize + 8, "the column and two margins");
+    assert_eq!(r - l - 1, zendo::app::info::column_width(&a) as usize + 8, "the column and two margins");
     let centre = (l + r) / 2;
     assert!(centre.abs_diff(80) <= 1, "over the note pane, alone on the screen: {l}..{r}");
     let top = screen.iter().position(|row| row.contains("[ esc close ]")).unwrap();
@@ -328,7 +328,7 @@ async fn the_float_has_the_float_color_of_the_theme() {
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 40)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
-    let t = *a.theme();
+    let t = *zendo::app::info::theme(&a);
     let r = a.docs.writer.float().unwrap().rect;
     let border = (r.left()..r.right()).flat_map(|x| [(x, r.top()), (x, r.bottom() - 1)]).chain((r.top()..r.bottom()).flat_map(|y| [(r.left(), y), (r.right() - 1, y)]));
     let empty = (r.left()..r.right()).map(|x| (x, r.bottom() - 2));
@@ -357,7 +357,7 @@ async fn the_rows_of_the_float_have_its_ink() {
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 40)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
-    let ink = a.theme().on_float();
+    let ink = zendo::app::info::theme(&a).on_float();
     let r = a.docs.writer.float().unwrap().rect;
     let cells = |y: u16| (r.left()..r.right()).map(move |x| (x, y));
     let leaf = (r.top() + 2..r.bottom()).flat_map(cells).find(|&p| buf[p].symbol() == "L").unwrap();
@@ -648,7 +648,7 @@ async fn say_in_the_float_leaves_the_focus_behind() {
     typ(&mut a, "Hello world");
     a.save();
     a.on_key(KeyEvent::new(KeyCode::Char('S'), KeyModifiers::CONTROL | KeyModifiers::SHIFT));
-    assert!(a.composer().input().text().contains("write here"), "say ran: {:?}", a.composer().input().text());
+    assert!(zendo::app::info::composer(&a).input().text().contains("write here"), "say ran: {:?}", zendo::app::info::composer(&a).input().text());
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.focus, Focus::Note);
     a.agent.cli.stop_all();

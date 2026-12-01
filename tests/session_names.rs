@@ -267,7 +267,7 @@ async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     a.agent.cli.shell = Some("/bin/sh".into());
     a.open_panel();
     a.focus = Focus::Note;
-    let t = *a.theme();
+    let t = *zendo::app::info::theme(&a);
     assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 is active: still the third accent");
     assert_eq!(button_bg(&mut a, "F5"), t.fg, "the terminal is not");
     key(&mut a, KeyCode::F(5));
@@ -331,8 +331,8 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     let png = root.join("paste.png");
     std::fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
     zendo::app::chat::attach_pasted_image(&mut a, png);
-    until(&mut a, |a| a.composer().input().text().contains("login form")).await;
-    assert_eq!(a.composer().input().text(), "⟦Image: login form⟧ ");
+    until(&mut a, |a| zendo::app::info::composer(a).input().text().contains("login form")).await;
+    assert_eq!(zendo::app::info::composer(&a).input().text(), "⟦Image: login form⟧ ");
     let asked = cli.asked();
     let source = &asked[0].message["message"]["content"][0]["source"];
     assert_eq!((source["media_type"].as_str(), source["data"].as_str()), (Some("image/png"), Some("iVBORw==")));

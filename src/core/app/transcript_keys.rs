@@ -41,11 +41,11 @@ fn copy_transcript(app: &mut App) {
 fn transcript_to_chat(app: &mut App) {
     let text = app.agent.view.transcript().text();
     if text.is_empty() {
-        return app.flash("nothing to add here");
+        return crate::app::info::flash(app, "nothing to add here");
     }
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
     let ctx = format!("Text from this chat:\n{quoted}");
     let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base: format!("{CHAT_MARK} {}", chips::text_label(&text)), context: Some(ctx), attach: None, at_end: true }));
     crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Unselect));
-    app.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
+    crate::app::info::flash(app, format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
 }

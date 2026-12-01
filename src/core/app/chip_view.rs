@@ -94,7 +94,7 @@ impl App {
         for out in outs {
             match out {
                 Out::Fetch { ticket, label, path, image } => self.out.push(Cmd::OpenChip { session, ticket, label, path, image }),
-                Out::Flash(text) => self.flash(text),
+                Out::Flash(text) => crate::app::info::flash(self, text),
             }
         }
     }
@@ -102,7 +102,7 @@ impl App {
     /// The line of the open document: Some(true) for `[x]`, Some(false) for `[ ]`, None for no line.
     pub fn doc_line(&self) -> Option<bool> {
         let (id, stamp) = doc_id(self)?;
-        Some(self.composer().doc_selected(&id, stamp))
+        Some(crate::app::info::composer(self).doc_selected(&id, stamp))
     }
 
     /// The open document of the question, for the chip window: a click on its line, or a check
@@ -137,8 +137,8 @@ pub(crate) fn key_chip_view(app: &mut App, k: KeyEvent) {
 /// The open document of the question and the stamp of its text; None when the line of the
 /// open document does not show: all notes, a slash command, no document (CLAUDE-54).
 fn doc_id(app: &App) -> Option<(String, u64)> {
-    let scope = app.scope();
-    if scope == ALL_KEY || app.composer().input().text().starts_with('/') {
+    let scope = crate::app::info::scope(app);
+    if scope == ALL_KEY || crate::app::info::composer(app).input().text().starts_with('/') {
         return None;
     }
     if scope == NEW_KEY {

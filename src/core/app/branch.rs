@@ -40,7 +40,7 @@ pub fn doc_branch(app: &App) -> Option<String> {
 /// chat input, the recent files, and the last document of each agent session in its checkout.
 pub(crate) fn named_paths(app: &App) -> Vec<PathBuf> {
     let root = &app.cfg.root;
-    let chips = app.composer().chips().iter().filter_map(|c| c.attach.as_ref()).map(|a| a.path().to_path_buf());
+    let chips = crate::app::info::composer(app).chips().iter().filter_map(|c| c.attach.as_ref()).map(|a| a.path().to_path_buf());
     let recent = app.state.recent.iter().map(|o| root.join(&o.path));
     let docs = app.state.session_docs.iter().map(|(n, last)| root.join(app.docs.files.worktree_of(*n).unwrap_or_default()).join(&last.path));
     let mut paths: Vec<PathBuf> = chips.chain(recent).chain(docs).collect();

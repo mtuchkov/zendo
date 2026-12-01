@@ -80,11 +80,11 @@ async fn ctrl_j_is_a_new_line_and_the_status_bar_says_so() {
     typ(&mut a, "one");
     a.on_key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::CONTROL));
     typ(&mut a, "two");
-    assert_eq!(a.composer().input().text(), "one\ntwo");
+    assert_eq!(zendo::app::info::composer(&a).input().text(), "one\ntwo");
     key(&mut a, KeyCode::Left);
     key(&mut a, KeyCode::Left);
     typ(&mut a, "x");
-    assert_eq!(a.composer().input().text(), "one\ntxwo", "left moves back one char");
+    assert_eq!(zendo::app::info::composer(&a).input().text(), "one\ntxwo", "left moves back one char");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -97,20 +97,20 @@ async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.open_panel();
-    until(&mut a, |a| a.composer().slash().commands.iter().any(|c| c.name == "review")).await;
+    until(&mut a, |a| zendo::app::info::composer(a).slash().commands.iter().any(|c| c.name == "review")).await;
     a.focus = Focus::Claude;
     typ(&mut a, "/ne");
     let screen = draw(&mut a, 160, 30);
     assert!(screen.iter().any(|r| r.contains("/new") && r.contains("a new thread")), "{screen:#?}");
     assert!(!screen.iter().any(|r| r.contains("the new of the agent")), "{screen:#?}");
-    a.composer_mut().input_mut().take();
+    zendo::app::info::composer_mut(&mut a).input_mut().take();
     typ(&mut a, "/rev");
-    assert!(a.composer().slash().open, "`/` and a part of a name show the commands");
+    assert!(zendo::app::info::composer(&a).slash().open, "`/` and a part of a name show the commands");
     let screen = draw(&mut a, 160, 30);
     assert!(screen.iter().any(|r| r.contains("/review") && r.contains("review the note")), "{screen:#?}");
     key(&mut a, KeyCode::Tab);
-    assert_eq!(a.composer().input().text(), "/review ");
-    assert!(!a.composer().slash().open);
+    assert_eq!(zendo::app::info::composer(&a).input().text(), "/review ");
+    assert!(!zendo::app::info::composer(&a).slash().open);
     typ(&mut a, "the risks");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.agent.threads[CHAT_KEY].busy.is_none() && last_answer(a).contains("ran the command")).await;
@@ -164,13 +164,13 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     key(&mut a, KeyCode::Char('h'));
     key(&mut a, KeyCode::Char('h'));
     key(&mut a, KeyCode::Char('a'));
-    assert!(a.composer().input().text().contains("⟦↩ what · 1 line⟧"), "a chip of the chat (CLAUDE-41): {}", a.composer().input().text());
-    assert!(a.composer().chips().iter().any(|c| c.context.as_deref().is_some_and(|x| x.contains("> what"))));
+    assert!(zendo::app::info::composer(&a).input().text().contains("⟦↩ what · 1 line⟧"), "a chip of the chat (CLAUDE-41): {}", zendo::app::info::composer(&a).input().text());
+    assert!(zendo::app::info::composer(&a).chips().iter().any(|c| c.context.as_deref().is_some_and(|x| x.contains("> what"))));
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     let at = (0..30u16).flat_map(|y| (0..160u16).map(move |x| (x, y))).find(|p| buf[*p].symbol() == "↩").expect("the chip on the screen");
-    assert_eq!(buf[at].bg, a.theme().add, "a chip of the chat has its own color");
+    assert_eq!(buf[at].bg, zendo::app::info::theme(&a).add, "a chip of the chat has its own color");
     key(&mut a, KeyCode::Esc);
     assert!(!a.agent.view.transcript().on(), "esc: back to the input");
     let _ = std::fs::remove_dir_all(&root);
@@ -187,7 +187,7 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
     let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.contains("one")).unwrap();
     a.docs.writer.view_mut().to_row(at);
     a.on_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::ALT));
-    assert_eq!(a.composer().input().text(), "⟦write here :3⟧ ");
+    assert_eq!(zendo::app::info::composer(&a).input().text(), "⟦write here :3⟧ ");
     key(&mut a, KeyCode::Enter);
     until(&mut a, |a| a.agent.threads.get(CHAT_KEY).is_some_and(|t| !t.items.is_empty())).await;
     let asked = a.agent.threads[CHAT_KEY].items.iter().find_map(|i| if let Item::User(s) = i { Some(s.clone()) } else { None }).unwrap();
@@ -208,7 +208,7 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
     a.open_panel();
     ask(&mut a, "first session").await;
     key(&mut a, KeyCode::F(8));
-    assert_eq!((a.state.session, a.key()), (2, "(chat 3)".to_string()));
+    assert_eq!((a.state.session, zendo::app::info::key(&a)), (2, "(chat 3)".to_string()));
     assert!(a.agent.view.shown() && a.agent.threads.get("(chat 3)").is_none_or(|t| !t.items.iter().any(|i| matches!(i, Item::User(_)))), "its own thread");
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
@@ -216,8 +216,8 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
     let find = |s: &str| (0..30u16).flat_map(|y| (0..159u16).map(move |x| (x, y))).find(|p| buf[*p].symbol() == &s[..1] && buf[(p.0 + 1, p.1)].symbol() == &s[1..]).unwrap_or_else(|| panic!("{s}"));
     let (f6, f8) = (find("F6"), find("F8"));
     assert!(f6.1 == f8.1 && f6.0 < f8.0, "in one row");
-    assert_eq!((buf[f8].bg, buf[f6].bg), (a.theme().acc, a.theme().acc3), "the active one in the accent color, session 0 in the third accent");
-    assert_eq!(buf[find("F7")].bg, a.theme().acc2, "the others in the second accent");
+    assert_eq!((buf[f8].bg, buf[f6].bg), (zendo::app::info::theme(&a).acc, zendo::app::info::theme(&a).acc3), "the active one in the accent color, session 0 in the third accent");
+    assert_eq!(buf[find("F7")].bg, zendo::app::info::theme(&a).acc2, "the others in the second accent");
     for want in [(3, None), (4, None), (4, Some(zendo::session::shell(0))), (0, None)] {
         a.on_key(KeyEvent::new(KeyCode::Char(']'), KeyModifiers::ALT));
         assert_eq!((a.state.session, a.agent.cli.pane), want);
@@ -304,7 +304,7 @@ async fn the_first_tab_goes_to_the_sister_pane_of_the_chat() {
 
 /// The session ID that zendo keeps in the repository for the active thread.
 fn kept(a: &App) -> Option<String> {
-    zendo::setup::state::State::load(&a.cfg.root).session(&a.cfg.threads_key(), &a.key())
+    zendo::setup::state::State::load(&a.cfg.root).session(&a.cfg.threads_key(), &zendo::app::info::key(a))
 }
 
 // CLAUDE-40: a session that the chat opens and that gets no question leaves no session ID, so the
@@ -314,13 +314,13 @@ async fn a_session_id_is_kept_only_after_the_first_question() {
     let root = repo("chat-keep-after-question", &files());
     let mut a = app(&root);
     a.open_panel();
-    until(&mut a, |a| a.agent.threads.get(&a.key()).is_some_and(|t| t.session.is_some())).await;
+    until(&mut a, |a| a.agent.threads.get(&zendo::app::info::key(a)).is_some_and(|t| t.session.is_some())).await;
     assert_eq!(kept(&a), None, "an opened session without a question is not kept");
-    let k = a.key();
+    let k = zendo::app::info::key(&a);
     a.focus = Focus::Claude;
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads.get(&a.key()).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
+    until(&mut a, |a| a.agent.threads.get(&zendo::app::info::key(a)).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
     assert_eq!(kept(&a), a.agent.threads[&k].session.clone(), "the first question keeps the session ID");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -336,13 +336,13 @@ async fn pasted_images_are_numbered_chips() {
     let png = |n: &str| root.join(format!("docs/{n}.png"));
     zendo::app::chat::attach_pasted_image(&mut a, png("paste-1"));
     zendo::app::chat::attach_pasted_image(&mut a, png("paste-2"));
-    assert_eq!(a.composer().input().text(), "⟦Image #1⟧ ⟦Image #2⟧ ");
+    assert_eq!(zendo::app::info::composer(&a).input().text(), "⟦Image #1⟧ ⟦Image #2⟧ ");
     // Delete the first chip with the key, as the user does.
-    a.composer_mut().input_mut().home();
-    assert!(a.composer_mut().chip_key(zendo::keys::ChatAct::Delete));
-    a.composer_mut().input_mut().move_to_end();
+    zendo::app::info::composer_mut(&mut a).input_mut().home();
+    assert!(zendo::app::info::composer_mut(&mut a).chip_key(zendo::keys::ChatAct::Delete));
+    zendo::app::info::composer_mut(&mut a).input_mut().move_to_end();
     zendo::app::chat::attach_pasted_image(&mut a, png("paste-3"));
-    assert!(a.composer().input().text().ends_with("⟦Image #1⟧ "), "the free number: {}", a.composer().input().text());
+    assert!(zendo::app::info::composer(&a).input().text().ends_with("⟦Image #1⟧ "), "the free number: {}", zendo::app::info::composer(&a).input().text());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -359,17 +359,17 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
     let png = root.join("docs/paste.png");
     std::fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
     zendo::app::chat::attach_pasted_image(&mut a, png.clone());
-    assert_eq!(a.composer().input().text(), "⟦Image #1⟧ ", "the number until the name comes");
+    assert_eq!(zendo::app::info::composer(&a).input().text(), "⟦Image #1⟧ ", "the number until the name comes");
     typ(&mut a, "what is it");
-    until(&mut a, |a| a.composer().input().text().contains("red button")).await;
-    assert_eq!(a.composer().input().text(), "⟦Image: red button⟧ what is it");
-    assert_eq!(a.composer().chips().iter().map(|c| c.label.as_str()).collect::<Vec<_>>(), ["⟦Image: red button⟧"]);
+    until(&mut a, |a| zendo::app::info::composer(a).input().text().contains("red button")).await;
+    assert_eq!(zendo::app::info::composer(&a).input().text(), "⟦Image: red button⟧ what is it");
+    assert_eq!(zendo::app::info::composer(&a).chips().iter().map(|c| c.label.as_str()).collect::<Vec<_>>(), ["⟦Image: red button⟧"]);
     assert!(a.agent.threads.values().all(|t| t.items.is_empty()), "no message in a thread");
     let name = a.agent.link.name().unwrap_or_default().to_string();
     a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Ready { name, images: false }));
     zendo::app::chat::attach_pasted_image(&mut a, png);
     assert!(a.agent.link.image_names().idle(), "no question without images");
-    assert!(a.composer().input().text().ends_with("⟦Image #1⟧ "), "{}", a.composer().input().text());
+    assert!(zendo::app::info::composer(&a).input().text().ends_with("⟦Image #1⟧ "), "{}", zendo::app::info::composer(&a).input().text());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -411,14 +411,14 @@ async fn marks_in_a_pasted_or_added_text_are_escaped() {
     a.open_panel();
     a.focus = Focus::Claude;
     a.on_paste("a ⟦b⟧".into());
-    assert_eq!(a.composer().input().text(), "a \\⟦b\\⟧");
-    assert!(a.composer().chips().is_empty() && zendo::app::chips::chip_ranges(&a.composer().input().text()).is_empty(), "an escaped mark is no chip");
+    assert_eq!(zendo::app::info::composer(&a).input().text(), "a \\⟦b\\⟧");
+    assert!(zendo::app::info::composer(&a).chips().is_empty() && zendo::app::chips::chip_ranges(&zendo::app::info::composer(&a).input().text()).is_empty(), "an escaped mark is no chip");
     a.focus = Focus::Note;
     draw(&mut a, 120, 30);
     let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The ")).unwrap();
     a.docs.writer.view_mut().to_row(at);
     a.on_key(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::ALT));
-    let chip = a.composer().chips().last().cloned().expect("a chip of the line");
+    let chip = zendo::app::info::composer(&a).chips().last().cloned().expect("a chip of the line");
     assert!(chip.context.as_deref().is_some_and(|c| c.contains("> The \\⟦y\\⟧ mark")), "{chip:?}");
     assert!(!chip.label.contains('⟦') || chip.label.matches('⟦').count() == 1, "the label has no mark of its own: {}", chip.label);
     let _ = std::fs::remove_dir_all(&root);

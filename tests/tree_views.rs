@@ -77,7 +77,7 @@ async fn the_active_letter_has_the_accent_color() {
     let (root, mut a) = tree_app("tree-strip-color");
     let s = strip(&mut a);
     let b = screen(&mut a);
-    let t = *a.theme();
+    let t = *zendo::app::info::theme(&a);
     let at = |c: char| s.iter().find(|(l, _, _)| *l == c).map(|(_, x, y)| &b[(*x, *y)]).unwrap();
     assert_eq!(at('S').bg, t.acc, "the active view: structure");
     assert_eq!((at('D').fg, at('T').fg, at('N').fg), (t.acc2, t.acc2, t.acc2));
@@ -268,7 +268,7 @@ async fn the_hint_dims_the_tree() {
     let (root, mut a) = tree_app("tree-hint-dim");
     key(&mut a, KeyCode::Char('v'));
     let b = screen(&mut a);
-    let t = *a.theme();
+    let t = *zendo::app::info::theme(&a);
     let names = a.screen().view_buttons().to_vec();
     let right = names.iter().map(|(r, _)| r.right()).max().unwrap() + 1;
     let bottom = names.iter().map(|(r, _)| r.bottom()).max().unwrap();

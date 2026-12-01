@@ -16,7 +16,7 @@ pub struct TreePlan {
 }
 
 pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
-    let t = app.theme();
+    let t = crate::app::info::theme(app);
     // FILES-68: the strip of view letters on the left edge; the hint stands over the tree.
     let inner = Rect { x: area.x + super::tree_strip::STRIP_W, y: area.y, width: area.width.saturating_sub(super::tree_strip::STRIP_W + 1), height: area.height };
     let w = inner.width as usize;

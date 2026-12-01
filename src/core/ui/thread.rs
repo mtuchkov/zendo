@@ -22,10 +22,10 @@ pub(crate) type Blocks = Vec<(usize, usize, String)>;
 pub(crate) type MessageChips = Vec<(usize, u16, u16, String)>;
 
 pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize, now: crate::app::At) -> (Vec<Line<'static>>, Blocks, super::steps::Steps, MessageChips) {
-    let key = app.key();
+    let key = crate::app::info::key(app);
     let dim = Style::new().fg(t.dim);
     let Some(th) = app.agent.threads.get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()) else {
-        let mut out = empty_thread(app, &app.scope(), dim, w);
+        let mut out = empty_thread(app, &crate::app::info::scope(app), dim, w);
         out.extend(cli_line(app, t, now));
         return (out, Vec::new(), Vec::new(), Vec::new());
     };
@@ -210,9 +210,9 @@ pub fn agent_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
 
 /// What the chat says before the first question.
 fn empty_thread(app: &App, key: &str, dim: Style, w: usize) -> Vec<Line<'static>> {
-    let word = app.file_word();
+    let word = crate::app::info::file_word(app);
     let what = if key == ALL_KEY { "all notes".to_string() } else { format!("this {word}") };
-    let who = app.profile().map_or("The agent", |p| p.name);
+    let who = crate::app::info::profile(app).map_or("The agent", |p| p.name);
     let reads = if key == ALL_KEY { "the notes".to_string() } else { format!("the {word} and the notes it links to") };
     let mut out = Vec::new();
     for s in [

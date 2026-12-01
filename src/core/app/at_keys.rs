@@ -41,7 +41,7 @@ pub(crate) fn key_at(app: &mut App, k: KeyEvent) -> bool {
     let ctx = template_context(app, &rel);
     let file = Attachment::of(app.cfg.root.join(&rel));
     let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base: chips::file_label(&rel), context: Some(ctx), attach: Some(file), at_end: false }));
-    app.flash(format!("template {}", label.trim_matches([chips::OPEN, chips::CLOSE])));
+    crate::app::info::flash(app, format!("template {}", label.trim_matches([chips::OPEN, chips::CLOSE])));
     true
 }
 

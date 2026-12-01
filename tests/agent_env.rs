@@ -173,7 +173,7 @@ fn the_profile_shows_at_the_top() {
     let root = repo("agent-env-top", &[("docs/notes/a.md", "# A\n")]);
     let mut a = app_in(&root, AgentEnv { profile: Some("work".into()), ..Default::default() });
     let buf = rekey::frame(&mut a);
-    let (blue, ink) = (a.theme().ext.doc, a.theme().bg);
+    let (blue, ink) = (zendo::app::info::theme(&a).ext.doc, zendo::app::info::theme(&a).bg);
     let (x, _) = rekey::find(&buf, " work ", Some(0)).expect("the profile in the top line");
     let path = rekey::find(&buf, "docs/notes", Some(0)).expect("the path in the top line").0;
     assert!(x == 2 && x < path, "the badge is first: {x}, the path at {path}");
@@ -254,7 +254,7 @@ fn the_messages_of_the_start_show_one_after_another() {
         a.status.flash.as_mut().unwrap().1 -= Duration::from_secs(5);
         a.tick();
     };
-    a.flash_each(["[keys] 1 problem(s)".to_string(), ".envrc: zendo skipped line 5".to_string()]);
+    zendo::app::info::flash_each(&mut a, ["[keys] 1 problem(s)".to_string(), ".envrc: zendo skipped line 5".to_string()]);
     assert_eq!(a.status.flash.as_ref().map(|f| f.0.as_str()), Some("[keys] 1 problem(s)"));
     ends(&mut a);
     assert_eq!(a.status.flash.as_ref().map(|f| f.0.as_str()), Some(".envrc: zendo skipped line 5"));

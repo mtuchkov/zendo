@@ -3,7 +3,7 @@ use super::*;
 
 /// The review block under the recap: the summary, and each confusing line with why.
 pub(crate) fn review_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'static>> {
-    let rel = app.rel(&note.path);
+    let rel = crate::app::info::rel(app, &note.path);
     let dim = Style::new().fg(t.dim);
     let bar = Span::styled("▎ ", Style::new().fg(t.del));
     let reading = app.agent.jobs.job().is_some_and(|j| j.review && j.rel == rel) || app.agent.jobs.reviews().waits(&rel);

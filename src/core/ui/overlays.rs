@@ -136,7 +136,7 @@ impl Row {
             Row::Action(p, n) => (p, n),
         };
         let help = crate::keys::ACTIONS.iter().find(|a| a.pane == pane && a.name == name).map_or("", |a| a.help);
-        let help = if app.agent_can(name) { help.to_string() } else { format!("{help} (not with {})", app.agent_label()) };
+        let help = if crate::app::info::agent_can(app, name) { help.to_string() } else { format!("{help} (not with {})", crate::app::info::agent_label(app)) };
         let mut spans = vec![Span::raw("  ")];
         spans.extend(super::rekey::help_keys(app, t, pane, name, x + 2, y, targets));
         let width: usize = spans.iter().map(|s| s.content.width()).sum();
@@ -206,7 +206,7 @@ pub(crate) fn draw_confirm(f: &mut Frame, app: &App, t: &Theme, r: Rect) {
 /// the find panel cover what is under them for the mouse (MOUSE-4).
 pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &ScreenLayout, pass: super::Pass) {
     use crate::app::overlays::Overlay;
-    let theme = *app.theme();
+    let theme = *crate::app::info::theme(app);
     let on_float = |yes: bool| if yes { theme.on_float() } else { theme };
     for &super::Layer { overlay, area: r } in &lay.layers {
         let over_float = app.overlays.over(Overlay::Help, Overlay::Float);

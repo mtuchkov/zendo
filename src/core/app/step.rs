@@ -159,7 +159,7 @@ fn wrote(app: &mut App, file: Own, failure: Option<String>) {
         Own::Logs => "the undo history",
     };
     if let Some(error) = failure.filter(|_| !app.write_failed.contains(&file)) {
-        app.flash(format!("{name} is not saved: {error}"));
+        crate::app::info::flash(app, format!("{name} is not saved: {error}"));
     }
     app.write_failed.retain(|f| *f != file);
     if failed {
@@ -173,12 +173,12 @@ fn config_set(app: &mut App, setting: Setting, failure: Option<String>) {
         Setting::Sound(on) => format!("sound {}", if *on { "on" } else { "off" }),
         Setting::Music { word, .. } => word.clone(),
         Setting::TipsOff => match failure {
-            Some(error) => return app.flash(format!("tips: not saved: {error}")),
+            Some(error) => return crate::app::info::flash(app, format!("tips: not saved: {error}")),
             None => return,
         },
     };
     match failure {
-        None => app.flash(word),
-        Some(error) => app.flash(format!("{word}; not saved: {error}")),
+        None => crate::app::info::flash(app, word),
+        Some(error) => crate::app::info::flash(app, format!("{word}; not saved: {error}")),
     }
 }

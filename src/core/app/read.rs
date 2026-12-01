@@ -32,7 +32,7 @@ pub(crate) fn step_note(app: &mut App, d: isize) {
     if app.docs.files.notes().is_empty() {
         return;
     }
-    let i = app.note_index().unwrap_or(0) as isize + d;
+    let i = crate::app::info::note_index(app).unwrap_or(0) as isize + d;
     let i = i.clamp(0, app.docs.files.notes().len() as isize - 1) as usize;
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::ShowNote(i)));
     crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::ToStart));
@@ -86,7 +86,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
         ReadAct::AddToChat => crate::app::selection::add_to_chat(app),
         ReadAct::Say => crate::app::say::start_say(app),
         ReadAct::Copy => crate::app::selection::copy_selection(app),
-        ReadAct::Split => app.split_document(),
+        ReadAct::Split => crate::app::info::split_document(app),
         ReadAct::ToSpec => crate::app::spec::note_to_spec(app),
         ReadAct::NextNote => step_note(app, 1),
         ReadAct::PrevNote => step_note(app, -1),

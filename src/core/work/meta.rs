@@ -16,9 +16,9 @@ pub(crate) fn meta_said(app: &mut App, out: MetaOut) -> bool {
         MetaOut::Write { rel, text, what } => {
             // The model has the text at once; a write that fails says so by itself (WRITE-3).
             crate::app::files::change_doc(app, app.cfg.root.join(&rel), text);
-            app.flash(format!("added {what} to {rel}"));
+            crate::app::info::flash(app, format!("added {what} to {rel}"));
         }
-        MetaOut::Flash(text) => app.flash(text),
+        MetaOut::Flash(text) => crate::app::info::flash(app, text),
     }
     false
 }
@@ -36,7 +36,7 @@ pub(crate) fn ask_for_meta(app: &mut App) {
     if app.cfg.offline || meta_needs(app, &path).is_none() {
         return;
     }
-    let rel = app.rel(&path);
+    let rel = crate::app::info::rel(app, &path);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Meta(MetaMsg::Ask(rel))));
 }
 

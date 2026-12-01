@@ -25,7 +25,7 @@ pub(crate) fn when_open(app: &mut App, place: Place) {
 
 pub(super) fn place_when_open(app: &mut App) {
     // The place is in the open document: it waits while the float has the view.
-    if app.note().is_none() || app.docs.writer.float().is_some() {
+    if crate::app::info::note(app).is_none() || app.docs.writer.float().is_some() {
         return;
     }
     let place = files(app, crate::app::FilesMsg::TakePlace).into_iter().find_map(|e| if let Effect::Place(p) = e { Some(p) } else { None });
@@ -33,7 +33,7 @@ pub(super) fn place_when_open(app: &mut App) {
         None => {}
         Some(Place::Row(row)) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Jump(row))),
         Some(Place::Line(line)) => {
-            let rows = crate::ui::source_rows(app, app.column_width() as usize);
+            let rows = crate::ui::source_rows(app, crate::app::info::column_width(app) as usize);
             crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Jump(rows.get(line).copied().unwrap_or(0))));
         }
         Some(Place::At { scroll, row, col }) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::SetPlace { scroll, row, col })),
@@ -44,7 +44,7 @@ pub fn start_write(app: &mut App, new: bool) {
     crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
     if new {
         crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartNew));
-    } else if let Some(n) = app.note() {
+    } else if let Some(n) = crate::app::info::note(app) {
         let body = n.body.clone();
         let path = n.path.clone();
         crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: body.trim_end_matches('\n').to_string(), path }));
@@ -126,7 +126,7 @@ pub(crate) fn note_written(app: &mut App, path: PathBuf, result: Result<String, 
         }
         Err(error) => {
             writes(app, crate::app::WritesMsg::Failed(path.clone()));
-            app.flash(format!("not saved: {error}"));
+            crate::app::info::flash(app, format!("not saved: {error}"));
             // WRITE-3: the text stays in the editor, marked as not saved.
             crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
         }
@@ -199,7 +199,7 @@ pub(crate) fn disk_seen(app: &mut App, seen: crate::docs::disk::Seen) {
         super::tree::tree(app, crate::app::TreeMsg::FollowAtLook);
         look_now(app);
         if std::mem::take(&mut changed.worktree) && app.state.tree {
-            app.scan_tree();
+            crate::app::info::scan_tree(app);
         }
     }
     // The file of the delta pane in git HEAD can be different now.
@@ -213,7 +213,7 @@ pub(crate) fn disk_seen(app: &mut App, seen: crate::docs::disk::Seen) {
         // checkout and shows the open document (FILES-38, FILES-32, FILES-58).
         crate::app::version::follow_session(app);
         if changed.worktree && app.state.tree {
-            app.scan_tree();
+            crate::app::info::scan_tree(app);
         }
         crate::app::tree::follow_open_file(app);
     }
@@ -246,7 +246,7 @@ pub(crate) fn settle(app: &mut App) {
     crate::app::tips::tips_msg(app, crate::core::tips::Msg::MusicWaits(super::tips::music_waits(app)));
     crate::app::version::peek_tick(app);
     if app.state.tree && app.docs.files.tree_stale() {
-        app.scan_tree();
+        crate::app::info::scan_tree(app);
         crate::agent::work::mark_tree(app);
     }
     crate::agent::work::sync_visit(app);

@@ -78,7 +78,7 @@ settled! {
     fn attention_msg(&mut self, msg: crate::core::attention::Msg) = crate::app::attention::attention_msg;
     fn music_msg(&mut self, msg: crate::core::music::Msg) = crate::app::music::music_msg;
     fn reload(&mut self) = crate::app::files::reload;
-    fn scan_tree(&mut self) = App::scan_tree;
+    fn scan_tree(&mut self) = crate::app::info::scan_tree;
     fn load_structure(&mut self) = crate::app::tree::load_structure;
     fn tips_msg(&mut self, msg: crate::core::tips::Msg) = crate::app::tips::tips_msg;
     fn agent_msg(&mut self, msg: crate::core::agent::Msg) = crate::app::events::agent_msg;

@@ -105,7 +105,7 @@ fn snippet_line(s: &crate::docs::grep::Snippet, t: &Theme) -> Line<'static> {
 
 /// A row: the title, the path, and when the user opened the file (FIND-5).
 fn item_row(app: &App, t: &Theme, item: &FindItem, sel: bool, w: usize, now: crate::app::At) -> Line<'static> {
-    let path = app.rel(&item.path);
+    let path = crate::app::info::rel(app, &item.path);
     let when = item.at.map(|at| when_label(at, now.today())).unwrap_or_default();
     let pad = w.saturating_sub(item.title.width() + path.width() + when.width() + 8);
     let line = Line::from(vec![
@@ -145,7 +145,7 @@ fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::app::A
 /// FIND-10).
 fn draw_preview(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     let Some(note) = app.docs.files.find().preview() else { return };
-    let inner = Rect { x: area.x + 2, width: area.width.saturating_sub(4).min(app.column_width()), ..area };
+    let inner = Rect { x: area.x + 2, width: area.width.saturating_sub(4).min(crate::app::info::column_width(app)), ..area };
     let (mut lines, rows, _) = read_lines(app, note, inner.width as usize, t);
     let line = app.docs.files.find().items.get(app.docs.files.find().sel).and_then(|i| i.snippets.first()).map(|s| s.line);
     let row = line.and_then(|l| rows.get(l).copied());

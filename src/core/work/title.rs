@@ -22,7 +22,7 @@ pub(crate) fn titles_said(app: &mut App, out: TitlesOut) -> bool {
         TitlesOut::Gone => return true,
         TitlesOut::IntoFloat { title, text } => title_into_float(app, &title, &text),
         TitlesOut::IntoFile { path, title, old, rename } => title_into_file(app, &path, &title, old.as_deref(), rename),
-        TitlesOut::Flash(text) => app.flash(text),
+        TitlesOut::Flash(text) => crate::app::info::flash(app, text),
     }
     false
 }
@@ -54,7 +54,7 @@ pub(crate) fn titled(app: &mut App, job: TitleJob, answer: &str, failed: Option<
 
 /// The question for the title of the note of the open float (FLOAT-18).
 fn ask_for_float(app: &mut App, job: TitleJob) -> bool {
-    let rel = app.docs.writer.path().map_or_else(|| "new note".to_string(), |p| app.rel(p));
+    let rel = app.docs.writer.path().map_or_else(|| "new note".to_string(), |p| crate::app::info::rel(app, p));
     let text = app.docs.writer.editor().text();
     send_title(app, job, rel, text)
 }
@@ -62,7 +62,7 @@ fn ask_for_float(app: &mut App, job: TitleJob) -> bool {
 /// The question for the title of the note of a closed float in `path`.
 fn ask_for_file(app: &mut App, job: TitleJob, path: &Path) -> bool {
     let Some(text) = app.docs.files.body_of(path).map(str::to_string) else { return true };
-    let rel = app.rel(path);
+    let rel = crate::app::info::rel(app, path);
     send_title(app, job, rel, text)
 }
 
@@ -112,7 +112,7 @@ fn title_into_file(app: &mut App, path: &Path, title: &str, old: Option<&str>, r
     if let Some(t) = &target {
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(TitlesMsg::Moved { old: path.to_path_buf(), new: t.clone() }));
     }
-    app.flash(format!("added a title to {}", app.rel(target.as_deref().unwrap_or(path))));
+    crate::app::info::flash(app, format!("added a title to {}", crate::app::info::rel(app, target.as_deref().unwrap_or(path))));
 }
 
 /// Rename a note to its date and a short form of its title (FLOAT-20, NOTE-7). The new path,

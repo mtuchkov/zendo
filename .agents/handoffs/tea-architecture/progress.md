@@ -1478,3 +1478,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `finish_write`, `look`, `look_for_new_paths`, `look_now`, `note_outside`, `note_written`,
   `notes_loaded`, `open_file`, `place_when_open`, `reload`, `save`, `settle`, `start_write`,
   `structure_loaded`, `when_open`, `write_doc`, `write_note`); `app_methods` 34.
+- 2026-12-02 S12 step 1: the methods of `info.rs` are free functions (`agent_can`, `agent_label`,
+  `agent_late`, `agent_late_at`, `agent_short`, `change_width`, `code_width`, `column_width`,
+  `composer`, `composer_mut`, `file_word`, `flash`, `flash_each`, `handoff_cli`, `key`, `note`,
+  `note_index`, `profile`, `rel`, `repo_notes_outside`, `scan_tree`, `scope`, `split_document`,
+  `structure_missing`, `sync_label`, `theme`, `word_limit_for`); `app_methods` 7.

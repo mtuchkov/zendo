@@ -124,9 +124,9 @@ async fn a_global_action_works_everywhere() {
         let mut a = app(&root);
         enter(&mut a, &root);
         a.state.tree = false;
-        let width = a.column_width();
+        let width = zendo::app::info::column_width(&a);
         a.on_key(KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT));
-        assert_eq!(a.column_width(), width + 4, "alt-= in {name}");
+        assert_eq!(zendo::app::info::column_width(&a), width + 4, "alt-= in {name}");
         a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
         assert!(a.state.tree, "alt-b in {name}");
         a.on_key(KeyEvent::new(KeyCode::Char('-'), KeyModifiers::ALT));
@@ -162,7 +162,7 @@ async fn a_key_with_a_modifier_and_no_action_does_what_the_plain_key_does() {
     a.focus = Focus::Claude;
     typ(&mut a, "ab");
     press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
-    assert_eq!(a.composer().input().text(), "a", "shift-backspace in the chat input");
+    assert_eq!(zendo::app::info::composer(&a).input().text(), "a", "shift-backspace in the chat input");
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -208,9 +208,9 @@ async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
     a.focus = Focus::Claude;
     typ(&mut a, "draft");
     press(&mut a, KeyCode::Up, KeyModifiers::CONTROL);
-    assert_eq!(a.composer().input().text(), "draft", "ctrl-up keeps the draft");
+    assert_eq!(zendo::app::info::composer(&a).input().text(), "draft", "ctrl-up keeps the draft");
     press(&mut a, KeyCode::Up, KeyModifiers::NONE);
-    assert_eq!(a.composer().input().text(), "old message", "up takes the message before");
+    assert_eq!(zendo::app::info::composer(&a).input().text(), "old message", "up takes the message before");
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -224,11 +224,11 @@ async fn a_modified_arrow_moves_the_choice_of_the_suggestions() {
     zendo::app::chat::toggle_chat(&mut a);
     a.focus = Focus::Claude;
     let command = |name: &str| zendo::agent::Command { name: name.into(), description: String::new(), hint: None };
-    a.composer_mut().set_commands(vec![command("review"), command("recap")]);
+    zendo::app::info::composer_mut(&mut a).set_commands(vec![command("review"), command("recap")]);
     typ(&mut a, "/");
-    assert!(a.composer().slash().open && a.composer().slash().hits.len() > 1, "the suggestions of /");
+    assert!(zendo::app::info::composer(&a).slash().open && zendo::app::info::composer(&a).slash().hits.len() > 1, "the suggestions of /");
     press(&mut a, KeyCode::Down, KeyModifiers::CONTROL);
-    assert_eq!(a.composer().slash().sel, 1, "ctrl-down chooses the next one");
+    assert_eq!(zendo::app::info::composer(&a).slash().sel, 1, "ctrl-down chooses the next one");
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -242,10 +242,10 @@ async fn the_chat_closes_the_theme_picker() {
     a.open_file(root.join(A));
     zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Open);
     zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Next);
-    let shown = a.theme().name;
+    let shown = zendo::app::info::theme(&a).name;
     press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
     assert!(!a.picker.open, "the chat closed the picker");
-    assert_eq!(a.theme().name, shown, "the preview stays on the screen");
+    assert_eq!(zendo::app::info::theme(&a).name, shown, "the preview stays on the screen");
     // From the float the chat opens behind it, and the picker behind the float stays.
     zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Open);
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
@@ -264,9 +264,9 @@ async fn a_file_closes_the_theme_picker_and_keeps_the_preview() {
     a.open_file(root.join(A));
     zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Open);
     zendo::app::modes::picker_msg(&mut a, zendo::core::picker::Msg::Next);
-    let shown = a.theme().name;
+    let shown = zendo::app::info::theme(&a).name;
     a.open_file(root.join(b));
-    assert_eq!((a.picker.open, a.theme().name), (false, shown));
+    assert_eq!((a.picker.open, zendo::app::info::theme(&a).name), (false, shown));
     let _ = std::fs::remove_dir_all(&root);
 }
 

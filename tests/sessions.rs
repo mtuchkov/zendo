@@ -211,7 +211,7 @@ async fn ctrl_o_resumes_the_codex_thread() {
     let (root, mut a) = app_with_cli("sessions-codex");
     a.cfg.agent = "codex".into();
     a.agent.cli.command = None;
-    let cmd = a.handoff_cli().expect("Codex has a hand-off");
+    let cmd = zendo::app::info::handoff_cli(&a).expect("Codex has a hand-off");
     assert_eq!((cmd.program.as_str(), cmd.args, cmd.claude), ("codex", vec!["resume".to_string()], false));
     a.agent.cli.command = Some(codex_mock());
     chat_on(&mut a, 0);

@@ -27,7 +27,7 @@ fn the_text_view_opens_a_code_file_with_its_colors() {
     let buf = term.backend().buffer().clone();
     let cells: Vec<_> = (0..30u16).flat_map(|y| (0..140u16).map(move |x| (x, y))).collect();
     let at = cells.windows(2).find(|w| buf[w[0]].symbol() == "f" && buf[w[1]].symbol() == "n").map(|w| w[0]).expect("fn on the screen");
-    assert_eq!(buf[at].fg, a.theme().acc, "`fn` has the keyword color");
+    assert_eq!(buf[at].fg, zendo::app::info::theme(&a).acc, "`fn` has the keyword color");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -75,7 +75,7 @@ fn the_extensions_have_the_colors_of_the_theme() {
         let at = cells.windows(text.len()).find(|w| w.iter().zip(text.chars()).all(|(c, ch)| buf[*c].symbol() == ch.to_string())).map(|w| w[0]).unwrap_or_else(|| panic!("{text} in the tree"));
         buf[at].fg
     };
-    let ext = a.theme().ext;
+    let ext = zendo::app::info::theme(&a).ext;
     assert_eq!(color_of(".rs"), ext.code);
     assert_eq!(color_of(".toml"), ext.config);
     assert_eq!(color_of(".md"), ext.doc);
@@ -89,9 +89,9 @@ fn the_width_keys_change_the_code_column_on_a_code_file() {
     let root = repo("code-width", &[("docs/notes/2026-11-12-a.md", "# A\n"), ("src/main.rs", "fn main() {}\n")]);
     let mut a = app(&root);
     a.open_file(root.join("src/main.rs"));
-    let text = a.column_width();
+    let text = zendo::app::info::column_width(&a);
     a.on_key(KeyEvent::new(KeyCode::Char('-'), KeyModifiers::ALT));
-    assert_eq!((a.code_width(), a.column_width()), (116, text));
-    assert_eq!(app(&root).code_width(), 116, "kept for the repository");
+    assert_eq!((zendo::app::info::code_width(&a), zendo::app::info::column_width(&a)), (116, text));
+    assert_eq!(zendo::app::info::code_width(&app(&root)), 116, "kept for the repository");
     let _ = std::fs::remove_dir_all(&root);
 }

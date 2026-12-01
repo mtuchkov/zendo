@@ -61,7 +61,7 @@ fn saved(root: &std::path::Path) -> String {
 #[test]
 fn lofi_toggles() {
     let (root, mut a) = app_with("lofi-toggles", Some(true), Output::Test);
-    let (blue, gray) = (a.theme().ext.doc, a.theme().dim);
+    let (blue, gray) = (zendo::app::info::theme(&a).ext.doc, zendo::app::info::theme(&a).dim);
     let buf = frame(&mut a);
     let at = find(&buf, "[music]").expect("the music button");
     let sound = find(&buf, "[sound]").expect("the sound button");
@@ -97,7 +97,7 @@ fn lofi_without_audio() {
     let (root, mut a) = app_with("lofi-no-audio", Some(true), Output::Missing);
     let buf = frame(&mut a);
     let at = find(&buf, "[music]").expect("the music button");
-    assert_eq!(buf[at].fg, a.theme().dim);
+    assert_eq!(buf[at].fg, zendo::app::info::theme(&a).dim);
     click(&mut a, at);
     assert_eq!(a.music.state(), State::Unavailable);
     let text = screen(&frame(&mut a));

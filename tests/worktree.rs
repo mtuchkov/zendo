@@ -325,7 +325,7 @@ async fn ask(a: &mut App) {
         key(a, KeyCode::Char(c));
     }
     key(a, KeyCode::Enter);
-    let k = a.key();
+    let k = zendo::app::info::key(a);
     until(a, |a| a.agent.threads.get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, zendo::app::Item::Agent(_))))).await;
 }
 

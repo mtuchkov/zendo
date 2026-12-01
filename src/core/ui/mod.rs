@@ -103,7 +103,7 @@ enum Pass {
 }
 
 fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
-    let t = *app.theme();
+    let t = *crate::app::info::theme(app);
     // The geometry is the one that `update` corrected the model with (LAYOUT-2).
     let lay = layout(app);
     let area = lay.area;
