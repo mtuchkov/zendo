@@ -70,6 +70,7 @@ fn the_names_ask_when_a_question_is_due() {
     let check = |size, now| Msg::Check { n: 1, id: "s".into(), size, busy: Some(t0), now };
     assert_eq!(names.next_at("s", t0), None, "no question yet");
     assert_eq!(names.update(check(50, t0)), [Out::Ask { n: 1, id: "s".into() }]);
+    assert_eq!(names.asked("s"), Some(&Asked { size: 50, at: t0 }), "the size and the time of the question are kept");
     assert_eq!(names.next_at("s", t0), Some(t0 + STEP_TIME));
     assert_eq!(names.update(check(60, t0 + Duration::from_secs(10))), [], "not due yet");
     assert_eq!(names.update(check(60, t0 + STEP_TIME)), [Out::Ask { n: 1, id: "s".into() }], "the turn ran 30 s");

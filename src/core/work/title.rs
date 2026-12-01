@@ -3,7 +3,7 @@
 //! file (COMP-7, docs/zendo/float-title.md).
 use super::*;
 use crate::agent::api::Question;
-use crate::core::titles::{Msg as TitlesMsg, Out as TitlesOut, TitleJob, body_of, ripe, title_of, with_title};
+use crate::core::titles::{Msg as TitlesMsg, Out as TitlesOut, TitleJob, with_title};
 use crate::docs::notes;
 use chrono::DateTime;
 use std::path::{Path, PathBuf};
@@ -20,9 +20,10 @@ impl App {
             match out {
                 TitlesOut::Waits if self.link.api().is_none() => self.ensure_agent(),
                 TitlesOut::Waits => {}
+                TitlesOut::AskFloat(job) => asked |= ask_for_float(self, job),
                 TitlesOut::Ask { job, path } => asked |= ask_for_file(self, job, &path),
                 TitlesOut::Gone => asked = true,
-                TitlesOut::IntoFloat { title, old } => title_into_float(self, &title, old.as_deref()),
+                TitlesOut::IntoFloat { title, text } => title_into_float(self, &title, &text),
                 TitlesOut::IntoFile { path, title, old, rename } => title_into_file(self, &path, &title, old.as_deref(), rename),
                 TitlesOut::Flash(text) => self.flash(text),
             }
@@ -33,40 +34,34 @@ impl App {
 
 /// The float waits for a title, or a closed float does: the agent has to run.
 pub(super) fn wants_title(app: &App) -> bool {
-    app.titles.waits() || live_title(app).is_some()
+    app.titles.waits() || app.writer.float().is_some_and(|fl| app.titles.live(fl.opened, &app.writer.editor().text()))
 }
 
 /// Ask the name model for the title of the float, or of a closed float. True when it asked.
 pub(super) fn title_tick(app: &mut App) -> bool {
-    let Some(opened) = live_title(app) else { return app.titles_msg(TitlesMsg::Next) };
-    if let Some(fl) = app.writer.float_mut() {
-        fl.title.asked = true;
-    }
-    let rel = app.writer.path().map_or_else(|| "new note".to_string(), |p| app.rel(p));
-    let text = app.writer.editor().text();
-    send_title(app, TitleJob { opened, old: None }, rel, text)
+    let typed = app.writer.float().map(|fl| TitlesMsg::Typed { opened: fl.opened, text: app.writer.editor().text() });
+    typed.is_some_and(|msg| app.titles_msg(msg)) || app.titles_msg(TitlesMsg::Next)
 }
 
 /// The float closes with its note in `path`: the titles decide whether a title is asked
 /// (FLOAT-19, FLOAT-21). A question that runs for this float puts its title into the file.
 pub(crate) fn title_on_close(app: &mut App, path: PathBuf) {
-    let Some(fl) = app.writer.float() else { return };
-    let (opened, agent) = (fl.opened, fl.title.agent.clone());
+    let Some(opened) = app.writer.float().map(|fl| fl.opened) else { return };
     let quiet = app.cfg.offline || title_runs(app, opened);
-    app.titles_msg(TitlesMsg::Closed { opened, path, text: app.writer.editor().text(), agent, quiet });
+    app.titles_msg(TitlesMsg::Closed { opened, path, text: app.writer.editor().text(), quiet });
 }
 
 /// The answer for a title: the title goes into the float, or into the file of the closed float.
 pub(crate) fn titled(app: &mut App, job: TitleJob, answer: &str, failed: Option<String>) {
-    let in_float = app.writer.float().is_some_and(|f| f.opened == job.opened);
-    app.titles_msg(TitlesMsg::Answer { job, title: crate::core::meta::parse_meta(answer).0, failed, in_float });
+    let float = app.writer.float().filter(|f| f.opened == job.opened).map(|_| app.writer.editor().text());
+    app.titles_msg(TitlesMsg::Answer { job, title: crate::core::meta::parse_meta(answer).0, failed, float });
 }
 
-/// The float with a body of three lines and no title, not asked yet (FLOAT-18, FLOAT-23).
-fn live_title(app: &App) -> Option<DateTime<Local>> {
-    let fl = app.writer.float().filter(|f| !f.title.asked)?;
+/// The question for the title of the note of the open float (FLOAT-18).
+fn ask_for_float(app: &mut App, job: TitleJob) -> bool {
+    let rel = app.writer.path().map_or_else(|| "new note".to_string(), |p| app.rel(p));
     let text = app.writer.editor().text();
-    (title_of(&text).is_none() && ripe(&text)).then_some(fl.opened)
+    send_title(app, job, rel, text)
 }
 
 /// The question for the title of the note of a closed float in `path`.
@@ -101,21 +96,17 @@ fn title_runs(app: &App, opened: DateTime<Local>) -> bool {
 
 /// The title as the first line of the note in the float; the cursor stays on its char
 /// (FLOAT-18, FLOAT-20).
-fn title_into_float(app: &mut App, title: &str, old: Option<&str>) {
+fn title_into_float(app: &mut App, title: &str, new: &str) {
     let text = app.writer.editor().text();
-    let Some(new) = with_title(&text, title, old) else { return };
     let shift = new.split('\n').count().saturating_sub(text.split('\n').count());
     let e = app.writer.editor_mut();
     let (row, col, anchor) = (e.row + shift, e.col, e.anchor.map(|(r, c)| (r + shift, c)));
     // The loglet stays: the title goes into the file with the next save (UNDO-16).
-    e.set_text(&new);
+    e.set_text(new);
     e.row = row.min(e.lines.len() - 1);
     e.col = col.min(e.lines[e.row].chars().count());
     e.anchor = anchor;
     e.dirty = true;
-    if let Some(fl) = app.writer.float_mut() {
-        fl.title.agent = Some((title.trim().to_string(), body_of(&new).to_string()));
-    }
     app.save();
     if let Some(target) = app.writer.path().cloned().and_then(|p| name_by_title(app, &p, title)) {
         app.writer.saved(target, app.now.local);

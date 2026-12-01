@@ -461,6 +461,21 @@ async fn closing_the_float_titles_or_updates_the_note() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// FLOAT-19: the close of a float whose note has no title starts the agent that writes it, also
+// when the agent went down before.
+#[tokio::test]
+async fn closing_the_float_starts_the_agent_for_its_title() {
+    let root = repo("float-title-starts", &files());
+    let mut a = app(&root);
+    alt(&mut a, 'n');
+    typ(&mut a, "Only one line.");
+    a.link.disconnect("gone".into());
+    key(&mut a, KeyCode::Esc);
+    assert!(a.link.running(), "the agent starts for the title");
+    a.cli.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A mock `claude` in `root` that answers `title` to each question.
 fn title_api(root: &std::path::Path, title: &str) -> MockClaude {
     mock_claude(&root.join(".claude-mock"), &format!("TITLE: {title}"))

@@ -1,5 +1,6 @@
 use super::*;
 
+// NOTE-22, NOTE-23: the title and the front matter go in only where the file lacks them.
 #[test]
 fn title_and_front_matter_go_in_only_when_missing() {
     let answer = "TITLE: Retention of audit logs\nFRONT MATTER:\nstatus: draft\ndate: 2026-11-12\nlevel: the retention rules\nEND";
@@ -16,7 +17,7 @@ fn title_and_front_matter_go_in_only_when_missing() {
     assert_eq!(with_meta("Rate limits\n\nThe API shall allow 100.\n", plain, Some("Rate limits"), None).unwrap(), "# Rate limits\n\nThe API shall allow 100.\n", "the first line becomes the title");
 }
 
-// COMP-4: a file waits once; the next file goes to the agent; the answer goes into the text, and
+// COMP-4, NOTE-22, NOTE-23: a file waits once; the next file goes to the agent; the answer goes into the text, and
 // an answer without what the file lacks says so only when the turn failed.
 #[test]
 fn a_file_waits_once_and_takes_the_answer() {

@@ -27,8 +27,8 @@ fn three_lines_or_200_chars_are_enough_for_a_title() {
     assert_eq!(body_of("Green.\nBlack.\n"), "Green.\nBlack.");
 }
 
-fn closed(t: &mut Titles, opened: DateTime<Local>, path: &str, text: &str) {
-    t.update(Msg::Closed { opened, path: path.into(), text: text.into(), agent: None, quiet: false });
+fn closed(t: &mut Titles, opened: DateTime<Local>, path: &str, text: &str) -> Vec<Out> {
+    t.update(Msg::Closed { opened, path: path.into(), text: text.into(), quiet: false })
 }
 
 // SPEC-7, FLOAT-20: the note of a closed float that went to spec keeps the name of its file; the
@@ -51,17 +51,39 @@ fn a_note_that_went_to_spec_keeps_its_name() {
 #[test]
 fn a_closed_float_waits_for_its_title() {
     let (mut t, opened) = (Titles::default(), Local::now());
-    closed(&mut t, opened, "/r/a.md", "# Mine\n\nGreen tea.");
+    assert_eq!(closed(&mut t, opened, "/r/a.md", "# Mine\n\nGreen tea."), []);
     assert!(!t.waits() && t.closed_note(opened).is_none(), "the title of the user stays");
-    closed(&mut t, opened, "/r/a.md", "Green tea.");
+    assert_eq!(closed(&mut t, opened, "/r/a.md", "Green tea."), [Out::Waits], "the agent has to run");
     assert!(t.waits());
+    t.update(Msg::Moved { old: "/r/a.md".into(), new: "/r/b.md".into() });
+    assert_eq!(t.closed_note(opened), Some(&"/r/b.md".into()), "the note follows its file");
+    t.update(Msg::Moved { old: "/r/b.md".into(), new: "/r/a.md".into() });
     let job = TitleJob { opened, old: None };
     assert_eq!(t.update(Msg::Next), [Out::Ask { job: job.clone(), path: "/r/a.md".into() }]);
     assert_eq!(t.update(Msg::Next), [], "nothing waits");
     t.update(Msg::KeepName("/r/a.md".into()));
-    let answer = |title: Option<&str>, in_float| Msg::Answer { job: job.clone(), title: title.map(str::to_string), failed: Some("down".into()), in_float };
+    let answer = |title: Option<&str>, float: Option<&str>| Msg::Answer { job: job.clone(), title: title.map(str::to_string), failed: Some("down".into()), float: float.map(str::to_string) };
     let into_file = Out::IntoFile { path: "/r/a.md".into(), title: "Tea".into(), old: None, rename: false };
-    assert_eq!(t.update(answer(Some("Tea"), false)), [into_file]);
-    assert_eq!(t.update(answer(Some("Tea"), true)), [Out::IntoFloat { title: "Tea".into(), old: None }]);
-    assert_eq!(t.update(answer(None, false)), [Out::Flash("no title from the agent: down".into())]);
+    assert_eq!(t.update(answer(Some("Tea"), None)), [into_file]);
+    assert_eq!(t.update(answer(Some("Tea"), Some("Green tea."))), [Out::IntoFloat { title: "Tea".into(), text: "# Tea\n\nGreen tea.".into() }]);
+    assert_eq!(t.update(answer(None, None)), [Out::Flash("no title from the agent: down".into())]);
+}
+
+// COMP-4, FLOAT-18, FLOAT-21, FLOAT-23: the open float asks once, when its body has three lines
+// and no title; its title of the agent goes again at the close when the text changed since.
+#[test]
+fn the_open_float_asks_once_and_the_close_asks_again() {
+    let (mut t, opened) = (Titles::default(), Local::now());
+    let typed = |text: &str| Msg::Typed { opened, text: text.into() };
+    assert_eq!(t.update(typed("One.\nTwo.")), [], "two lines");
+    assert_eq!(t.update(typed("One.\nTwo.\nThree.")), [Out::AskFloat(TitleJob { opened, old: None })]);
+    assert_eq!(t.update(typed("One.\nTwo.\nThree.\nFour.")), [], "asked once");
+    let answer = Msg::Answer { job: TitleJob { opened, old: None }, title: Some("Count".into()), failed: None, float: Some("One.\nTwo.\nThree.".into()) };
+    assert_eq!(t.update(answer), [Out::IntoFloat { title: "Count".into(), text: "# Count\n\nOne.\nTwo.\nThree.".into() }]);
+    assert_eq!(closed(&mut t, opened, "/r/c.md", "# Count\n\nOne.\nTwo.\nThree."), [], "the same text: no question");
+    let mut t2 = Titles::default();
+    t2.update(Msg::Typed { opened, text: "One.\nTwo.\nThree.".into() });
+    t2.update(Msg::Answer { job: TitleJob { opened, old: None }, title: Some("Count".into()), failed: None, float: Some("One.\nTwo.\nThree.".into()) });
+    assert_eq!(closed(&mut t2, opened, "/r/c.md", "# Count\n\nOne.\nTwo.\nThree.\nFour."), [Out::Waits], "new text");
+    assert_eq!(t2.update(Msg::Next), [Out::Ask { job: TitleJob { opened, old: Some("Count".into()) }, path: "/r/c.md".into() }]);
 }

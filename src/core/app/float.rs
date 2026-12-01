@@ -10,8 +10,6 @@ pub struct Float {
     pub opened: chrono::DateTime<Local>,
     /// The area of the float in the last frame, for the mouse.
     pub rect: Rect,
-    /// The title of the note: asked, and the one of the agent (FLOAT-18, FLOAT-19).
-    pub title: crate::core::titles::Titling,
     /// The text of the new note, and its view.
     pub(super) draft: Draft,
     pub(super) view: Reader,
@@ -22,7 +20,7 @@ impl Float {
     /// line of the body (FLOAT-17).
     pub(crate) fn new(opened: chrono::DateTime<Local>) -> Self {
         let (draft, view) = (Draft::new_note(), Reader::default());
-        Self { opened, rect: Rect::default(), title: Default::default(), draft, view }
+        Self { opened, rect: Rect::default(), draft, view }
     }
 }
 

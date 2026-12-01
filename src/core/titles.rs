@@ -13,7 +13,7 @@ const TITLE_CHARS: usize = 200;
 /// The closed floats that the component remembers, for titles that come late.
 const CLOSED: usize = 8;
 
-/// What the float knows of the title of its note.
+/// What the titles know of the note of the open float.
 #[derive(Clone, Debug, Default)]
 pub struct Titling {
     /// The name model got the question while the float is open (FLOAT-23).
@@ -42,6 +42,8 @@ struct Closed {
 /// The closed floats, and the questions for their titles that wait (FLOAT-19).
 #[derive(Clone, Debug, Default)]
 pub struct Titles {
+    /// The title of the note of the open float, by the time the float opened.
+    float: Option<(DateTime<Local>, Titling)>,
     waiting: VecDeque<TitleJob>,
     closed: VecDeque<Closed>,
 }
@@ -49,18 +51,21 @@ pub struct Titles {
 /// A message of the titles.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Msg {
-    /// The float that opened at `opened` closed with its note in `path` and the text `text`;
-    /// `agent` is its title of the agent. `quiet`: no question goes (offline, or one runs).
-    Closed { opened: DateTime<Local>, path: PathBuf, text: String, agent: Option<(String, String)>, quiet: bool },
+    /// The float that opened at `opened` has the text `text`: the first question goes when the
+    /// body is long enough and has no title (FLOAT-18, FLOAT-23).
+    Typed { opened: DateTime<Local>, text: String },
+    /// The float that opened at `opened` closed with its note in `path` and the text `text`.
+    /// `quiet`: no question goes (offline, or one runs).
+    Closed { opened: DateTime<Local>, path: PathBuf, text: String, quiet: bool },
     /// The note in `path` went to spec: it keeps the name of its file (SPEC-7).
     KeepName(PathBuf),
     /// The file `old` is `new` now: the note of a closed float follows it.
     Moved { old: PathBuf, new: PathBuf },
     /// The agent can take the next question that waits.
     Next,
-    /// The answer for `job`: the title in it, or the error of the turn. `in_float`: the float of
-    /// the job is still open.
-    Answer { job: TitleJob, title: Option<String>, failed: Option<String>, in_float: bool },
+    /// The answer for `job`: the title in it, or the error of the turn. `float`: the text of the
+    /// float of the job, while it is open.
+    Answer { job: TitleJob, title: Option<String>, failed: Option<String>, float: Option<String> },
 }
 
 /// What the titles tell their parent.
@@ -68,12 +73,14 @@ pub enum Msg {
 pub enum Out {
     /// A question waits: the agent has to run.
     Waits,
+    /// Ask for the title of the note of the open float.
+    AskFloat(TitleJob),
     /// Ask for the title of the note in `path`.
     Ask { job: TitleJob, path: PathBuf },
     /// The next question went: its float is gone.
     Gone,
-    /// Put `title` into the open float, in place of `old`.
-    IntoFloat { title: String, old: Option<String> },
+    /// The open float gets the text `text` with the title `title` (FLOAT-18).
+    IntoFloat { title: String, text: String },
     /// Put `title` into the file of a closed float, in place of `old`; `rename` by the title.
     IntoFile { path: PathBuf, title: String, old: Option<String>, rename: bool },
     /// A line for the status bar.
@@ -83,13 +90,25 @@ pub enum Out {
 impl Titles {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Closed { opened, path, text, agent, quiet } => self.closed(opened, path, &text, agent, quiet),
+            Msg::Typed { opened, text } if self.live(opened, &text) => {
+                self.float = Some((opened, Titling { asked: true, agent: None }));
+                return vec![Out::AskFloat(TitleJob { opened, old: None })];
+            }
+            Msg::Typed { .. } => {}
+            Msg::Closed { opened, path, text, quiet } => return self.closed(opened, path, &text, quiet).into_iter().collect(),
             Msg::KeepName(path) => self.closed.iter_mut().filter(|c| c.path == path).for_each(|c| c.keeps_name = true),
             Msg::Moved { old, new } => self.closed.iter_mut().filter(|c| c.path == old).for_each(|c| c.path.clone_from(&new)),
             Msg::Next => return self.waiting.pop_front().map(|job| self.ask(job)).into_iter().collect(),
-            Msg::Answer { job, title, failed, in_float } => return self.answer(job, title, failed, in_float).into_iter().collect(),
+            Msg::Answer { job, title, failed, float } => return self.answer(job, title, failed, float).into_iter().collect(),
         }
         vec![]
+    }
+
+    /// The float that opened at `opened`, with the text `text`, needs its first question: the
+    /// body has three lines and no title, and no question went yet (FLOAT-18, FLOAT-23).
+    pub fn live(&self, opened: DateTime<Local>, text: &str) -> bool {
+        let asked = self.float.as_ref().is_some_and(|(o, t)| *o == opened && t.asked);
+        !asked && title_of(text).is_none() && ripe(text)
     }
 
     /// A question for a closed float waits (FLOAT-19).
@@ -109,20 +128,23 @@ impl Titles {
 
     /// A question goes when the note has no title, or has the title of the agent and new text
     /// (FLOAT-19, FLOAT-21).
-    fn closed(&mut self, opened: DateTime<Local>, path: PathBuf, text: &str, agent: Option<(String, String)>, quiet: bool) {
+    fn closed(&mut self, opened: DateTime<Local>, path: PathBuf, text: &str, quiet: bool) -> Option<Out> {
+        let agent = self.float.take().filter(|(o, _)| *o == opened).and_then(|(_, t)| t.agent);
         let old = match (title_of(text), agent) {
             (None, _) => None,
             (Some(t), Some((a, body))) if t == a && body_of(text) != body => Some(a),
-            _ => return,
+            _ => return None,
         };
         self.closed.retain(|c| c.opened != opened);
         self.closed.push_back(Closed { opened, path, keeps_name: false });
         while self.closed.len() > CLOSED {
             self.closed.pop_front();
         }
-        if !quiet {
-            self.waiting.push_back(TitleJob { opened, old });
+        if quiet {
+            return None;
         }
+        self.waiting.push_back(TitleJob { opened, old });
+        Some(Out::Waits)
     }
 
     fn ask(&self, job: TitleJob) -> Out {
@@ -132,12 +154,16 @@ impl Titles {
         }
     }
 
-    fn answer(&self, job: TitleJob, title: Option<String>, failed: Option<String>, in_float: bool) -> Option<Out> {
+    fn answer(&mut self, job: TitleJob, title: Option<String>, failed: Option<String>, float: Option<String>) -> Option<Out> {
         let Some(title) = title else {
             return failed.map(|e| Out::Flash(format!("no title from the agent: {}", e.lines().next().unwrap_or(""))));
         };
-        if in_float {
-            return Some(Out::IntoFloat { title, old: job.old });
+        if let Some(text) = float {
+            // The title of the agent in the float: a later one replaces it (FLOAT-21).
+            let text = with_title(&text, &title, job.old.as_deref())?;
+            let agent = Some((title.trim().to_string(), body_of(&text).to_string()));
+            self.float = Some((job.opened, Titling { asked: true, agent }));
+            return Some(Out::IntoFloat { title, text });
         }
         let path = self.closed_note(job.opened)?.clone();
         // A note that went to spec gets a title only where it has none (SPEC-7).

@@ -116,8 +116,8 @@ pub(super) fn name_tick(app: &mut App) -> bool {
 /// Ask for the name of agent session `n` now: through the API of the agent, else in a throwaway
 /// session (NAMES-15, NAMES-16).
 fn ask_name(app: &mut App, n: usize, id: String) {
-    let t = &app.threads[&session_key(n)];
-    let messages = conversation(&t.items[t.name_from..]);
+    let Some(t) = app.threads.get(&session_key(n)) else { return };
+    let messages = conversation(t.items.get(t.name_from..).unwrap_or_default());
     let prompt = NAME_PROMPT.replace("{{TAKEN}}", &taken_names(app, n).join(", ")).replace("{{MESSAGES}}", &messages);
     if app.link.api().is_some() {
         return app.link.ask_api(Question::Name { n, id }, prompt, None);
