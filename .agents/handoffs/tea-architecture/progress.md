@@ -1445,3 +1445,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 S12 step 1: the methods of `worktree.rs` are free functions (`confirm_text`,
   `key_confirm`, `session_works`, `tree_act`, `worktree_diff`, `worktree_recap_at`,
   `worktree_recap_tick`); `app_methods` 159.
+- 2026-12-02 S12 step 1: the methods of `count.rs` are free functions (`count_selection`,
+  `count_session_button`, `did`, `did_by_mouse`, `did_some`, `drawn`, `end_actions`, `input_read`);
+  `app_methods` 151.

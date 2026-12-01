@@ -21,7 +21,7 @@ pub(crate) fn field_action(app: &mut App, k: &KeyEvent, field: FieldOf) -> Optio
     let act = app.keys.get::<crate::keys::FieldAct>(k)?.name();
     let typed = field_typed(app, field, Some(act), k)?;
     if typed != Typed::Not {
-        app.did(crate::keys::Pane::Field, act);
+        crate::app::count::did(app, crate::keys::Pane::Field, act);
     }
     match typed {
         Typed::Not => None,

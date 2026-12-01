@@ -64,12 +64,12 @@ pub(crate) fn pane_terminal(app: &App) -> Option<usize> {
 pub(crate) fn key_pane_terminal(app: &mut App, n: usize, k: KeyEvent) {
     use crate::keys::Pane;
     if app.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
-        app.did(Pane::Session, "leave");
+        crate::app::count::did(app, Pane::Session, "leave");
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(None)));
         return;
     }
     if app.keys.get::<crate::keys::ChatAct>(&k) == Some(crate::keys::ChatAct::Handoff) {
-        app.did(Pane::Chat, "handoff");
+        crate::app::count::did(app, Pane::Chat, "handoff");
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(Some(n))));
         return;
     }

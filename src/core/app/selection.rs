@@ -49,7 +49,7 @@ impl App {
     /// an empty one goes away.
     pub(crate) fn end_selection(&mut self, m: KeyModifiers) {
         let Some((region, to_chat)) = self.pointer.release(m) else { return };
-        self.count_selection(region, to_chat);
+        crate::app::count::count_selection(self, region, to_chat);
         // A selection in the transcript is of its rows, which the model has (PANES-50); the
         // text of each other selection is what the last frame shows in its cells.
         match self.pointer.sel() {
@@ -190,7 +190,7 @@ impl App {
         if pane == Pane::Write && cut {
             crate::app::files_apply::docs_msg(self, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
         }
-        self.did(Pane::Selected, act.name());
+        crate::app::count::did(self, Pane::Selected, act.name());
         true
     }
 }

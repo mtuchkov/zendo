@@ -59,10 +59,10 @@ pub fn take_out(app: &mut App) -> Vec<Cmd> {
 /// The input of the user, the clock, and the events of the agent.
 fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
     if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_)) {
-        app.input_read();
+        crate::app::count::input_read(app);
     }
     match msg {
-        Msg::Drawn => app.drawn(),
+        Msg::Drawn => crate::app::count::drawn(app),
         Msg::Key(key) => app.on_key(key),
         Msg::Paste(text) => app.on_paste(text),
         Msg::Pointer(pointed) => app.on_mouse(pointed),

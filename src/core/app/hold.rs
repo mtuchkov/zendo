@@ -22,11 +22,11 @@ pub fn hold_line(app: &App) -> String {
 /// no other key goes anywhere (HANDOFF-4, HANDOFF-9, HANDOFF-10).
 pub(crate) fn key_hold(app: &mut App, k: KeyEvent) {
     if app.keys.get::<crate::keys::ChatAct>(&k) == Some(crate::keys::ChatAct::Handoff) {
-        app.did(Pane::Chat, "handoff");
+        crate::app::count::did(app, Pane::Chat, "handoff");
         return crate::app::events::agent_msg(app, crate::core::agent::Msg::Hold(HoldMsg::Again(app.now.instant)));
     }
     if app.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
-        app.did(Pane::Session, "leave");
+        crate::app::count::did(app, Pane::Session, "leave");
         return crate::app::events::agent_msg(app, crate::core::agent::Msg::Hold(HoldMsg::Leave));
     }
     let global = app.keys.get::<crate::keys::GlobalAct>(&k);

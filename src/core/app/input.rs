@@ -40,7 +40,7 @@ pub(super) fn key_in(app: &mut App, k: KeyEvent) {
 pub(super) fn global_key(app: &mut App, act: GlobalAct, pane: crate::keys::Pane) -> bool {
     let ran = run_global(app, act, pane);
     if ran {
-        app.did(crate::keys::Pane::Global, act.name());
+        crate::app::count::did(app, crate::keys::Pane::Global, act.name());
     }
     ran
 }
@@ -104,14 +104,14 @@ fn key_question(app: &mut App, top: Overlay, k: KeyEvent) {
     }
     let global = app.keys.get::<GlobalAct>(&k);
     if global == Some(GlobalAct::Help) {
-        app.did(Pane::Global, "help");
+        crate::app::count::did(app, Pane::Global, "help");
         return open_help(app, help_pane_now(app));
     }
     match top {
         Overlay::WorktreeConfirm => crate::app::worktree::key_confirm(app, k),
         Overlay::FilePrompt => crate::app::files_apply::key_file_prompt(app, k),
         _ if global == Some(GlobalAct::Quit) => {
-            app.did(Pane::Global, "quit");
+            crate::app::count::did(app, Pane::Global, "quit");
             app.quit = true;
         }
         _ => crate::app::find::key_find(app, k),
@@ -179,7 +179,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
     }
     // f1 shows the keys of the pane or the mode, from everywhere.
     if app.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Help) {
-        app.did(Pane::Global, "help");
+        crate::app::count::did(app, Pane::Global, "help");
         return open_help(app, help_pane_now(app));
     }
     if app.picker.open {
@@ -190,7 +190,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
             return;
         }
         if app.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Quit) {
-            app.did(Pane::Global, "quit");
+            crate::app::count::did(app, Pane::Global, "quit");
             app.quit = true;
             return;
         }
@@ -219,7 +219,7 @@ fn key_screen(app: &mut App, k: KeyEvent) {
     {
         return;
     }
-    app.did_some(pane, local.map(crate::keys::Act::name));
+    crate::app::count::did_some(app, pane, local.map(crate::keys::Act::name));
     let keys = &app.keys;
     match pane {
         Pane::Chat => crate::app::chat_keys::key_panel(app, k, keys.get(&k)),

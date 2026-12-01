@@ -124,13 +124,13 @@ pub(crate) fn drag_to(app: &mut App, dx: i32) {
 fn click_tree(app: &mut App, p: &Pointed) -> bool {
     if let Some(v) = p.find(|t| if let Target::TreeView(v) = t { Some(*v) } else { None }) {
         app.focus = Focus::Tree;
-        app.did_by_mouse(crate::keys::Pane::Tree, "view");
+        crate::app::count::did_by_mouse(app, crate::keys::Pane::Tree, "view");
         app.show_tree_view(v);
     } else if let Some(open) = p.find(|t| if let Target::TreeFold(open) = t { Some(*open) } else { None }) {
         app.fold_all(open);
     } else if let Some(i) = p.find(|t| if let Target::TreeRow(i) = t { Some(*i) } else { None }) {
         super::tree::tree(app, crate::app::TreeMsg::SelectRow(i));
-        app.did_by_mouse(crate::keys::Pane::Tree, "preview");
+        crate::app::count::did_by_mouse(app, crate::keys::Pane::Tree, "preview");
         app.tree_activate(false);
     } else {
         return false;
@@ -195,10 +195,10 @@ fn click_button(app: &mut App, p: &Pointed) -> bool {
     } else if p.on(&Target::Sound) {
         crate::app::attention::attention_msg(app, crate::core::attention::Msg::ToggleSound);
     } else if p.on(&Target::Spec) {
-        app.did_by_mouse(crate::keys::Pane::Read, "to_spec");
+        crate::app::count::did_by_mouse(app, crate::keys::Pane::Read, "to_spec");
         crate::app::spec::note_to_spec(app);
     } else if p.on(&Target::Upgrade) {
-        app.did_by_mouse(crate::keys::Pane::Read, "upgrade");
+        crate::app::count::did_by_mouse(app, crate::keys::Pane::Read, "upgrade");
         crate::app::upgrade::version_msg(app, crate::core::version::Msg::Upgrade);
     } else {
         return false;
@@ -210,7 +210,7 @@ fn click_button(app: &mut App, p: &Pointed) -> bool {
 /// the play button of a shell block. True when the click hit one.
 fn click_panel_button(app: &mut App, p: &Pointed) -> bool {
     if let Some(n) = p.find(|t| if let Target::Session(n) = t { Some(*n) } else { None }) {
-        app.count_session_button(n);
+        crate::app::count::count_session_button(app, n);
         if n < SESSIONS { app.switch_session(n) } else { crate::app::terminal::open_terminal(app, n - SESSIONS) }
     } else if p.on(&Target::NewTerminal) {
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::New));
@@ -221,7 +221,7 @@ fn click_panel_button(app: &mut App, p: &Pointed) -> bool {
         let at = app.now.instant;
         crate::app::background::background_msg(app, if stop { Bg::Stop { pgid, at } } else { Bg::Show { pgid, at } });
     } else if let Some(cmd) = p.find(|t| if let Target::Play(cmd) = t { Some(cmd.clone()) } else { None }) {
-        app.did_by_mouse(crate::keys::Pane::Global, "terminal");
+        crate::app::count::did_by_mouse(app, crate::keys::Pane::Global, "terminal");
         crate::app::events::agent_msg(app, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Put { command: cmd, run: false }));
     } else {
         return false;

@@ -46,7 +46,7 @@ impl Driver {
 
     /// The exit: the actions that wait get their events, and the log is written.
     pub fn end_telemetry(&mut self) {
-        self.app.end_actions();
+        crate::app::count::end_actions(&mut self.app);
         self.settle();
         self.services.finish();
     }

@@ -49,12 +49,12 @@ impl App {
     /// SESSIONS-11).
     pub(crate) fn key_cli(&mut self, n: usize, k: KeyEvent) {
         if self.keys.get::<crate::keys::SessionAct>(&k) == Some(crate::keys::SessionAct::Leave) {
-            self.did(Pane::Session, "leave");
+            crate::app::count::did(self, Pane::Session, "leave");
             return crate::app::events::agent_msg(self, crate::core::agent::Msg::Terms(crate::core::terms::Msg::Leave(n)));
         }
         use crate::keys::GlobalAct;
         let global = self.keys.get::<crate::keys::GlobalAct>(&k).filter(|a| *a != GlobalAct::TerminalRun && count::session_action(*a));
-        self.did_some(Pane::Global, global.map(GlobalAct::name));
+        crate::app::count::did_some(self, Pane::Global, global.map(GlobalAct::name));
         if let Some(a @ (GlobalAct::NextSession | GlobalAct::PrevSession)) = global {
             return crate::app::events::agent_msg(self, crate::core::agent::Msg::Terms(crate::core::terms::Msg::StepFull { forward: a == GlobalAct::NextSession }));
         }
@@ -202,7 +202,7 @@ fn quit_now(app: &mut App) -> bool {
     app.end_visit();
     crate::app::find::track_recent(app);
     app.save_drafts();
-    app.end_actions();
+    crate::app::count::end_actions(app);
     crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Quit));
     true
 }

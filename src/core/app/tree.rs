@@ -119,7 +119,7 @@ impl App {
     /// `[+]` or `[-]` in the head of the tree: open or close every folder (FILES-57).
     pub fn fold_all(&mut self, open: bool) {
         self.focus = Focus::Tree;
-        self.did_by_mouse(crate::keys::Pane::Tree, if open { "expand_all" } else { "collapse_all" });
+        crate::app::count::did_by_mouse(self, crate::keys::Pane::Tree, if open { "expand_all" } else { "collapse_all" });
         tree(self, if open { TreeMsg::ExpandAll } else { TreeMsg::CollapseAll });
     }
 }

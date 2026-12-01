@@ -62,7 +62,7 @@ pub(crate) fn key_float(app: &mut App, k: KeyEvent) {
     use crate::keys::{GlobalAct, WriteAct};
     let global = app.keys.get::<crate::keys::GlobalAct>(&k);
     if global == Some(GlobalAct::Help) {
-        app.did(Pane::Global, "help");
+        crate::app::count::did(app, Pane::Global, "help");
         return crate::app::input::open_help(app, Pane::Write);
     }
     if crate::app::date_keys::date_key(app, Pane::Write, &k) || app.selection_key(Pane::Write, &k) {
@@ -71,7 +71,7 @@ pub(crate) fn key_float(app: &mut App, k: KeyEvent) {
     let local = app.keys.get::<crate::keys::WriteAct>(&k);
     // The keys that open a pane or move the focus do nothing in the float (FLOAT-10).
     let inert = |a: &WriteAct| matches!(a, WriteAct::Chat | WriteAct::Delta | WriteAct::ToggleTree | WriteAct::AddToChat);
-    app.did_some(Pane::Write, local.filter(|a| !inert(a)).map(WriteAct::name));
+    crate::app::count::did_some(app, Pane::Write, local.filter(|a| !inert(a)).map(WriteAct::name));
     match (local, global) {
         (Some(WriteAct::Done), _) => close_float(app),
         (Some(a), _) if inert(&a) => {}
