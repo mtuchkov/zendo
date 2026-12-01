@@ -208,8 +208,8 @@ pub struct App {
     unfit: bool,
     /// The documents and the open one, the file tree, the find panel, the questions about a file.
     pub files: Files,
-    pub theme: usize,
-    pub theme_before: usize,
+    /// The theme picker and the theme that shows (PANES-15).
+    pub picker: crate::core::picker::ThemePicker,
     pub state: State,
 
     /// The check for a newer zendo, and the upgrade at the quit.

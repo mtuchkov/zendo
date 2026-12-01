@@ -126,7 +126,7 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
     let right = draw_top_right(f, app, fr, t, area);
 
     // CMD-11: a newer zendo shows as a message and the upgrade button, left of the other buttons.
-    if app.update.latest().is_some() && matches!(app.writer.mode(), Mode::Read | Mode::Write) {
+    if app.update.latest().is_some() && !app.picker.open {
         let w = (UPGRADE_HINT.width() + 1 + UPGRADE.width()) as u16;
         let x = area.right().saturating_sub(right + 5 + w);
         if x > area.x + (lead + left.width()) as u16 + 4 {

@@ -81,7 +81,7 @@ impl App {
             self.did(Pane::Global, "help");
             return self.open_help(self.help_pane_now());
         }
-        if self.writer.mode() == Mode::Theme {
+        if self.picker.open {
             // KEYMAP-3: a global key with ctrl or alt that the theme picker does not take.
             let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
             if let Some(act) = self.global_of(&k).filter(|_| modified && self.keys.act(Pane::Theme, &k).is_none()) {
@@ -93,7 +93,7 @@ impl App {
                 self.quit = true;
                 return;
             }
-            return self.key_theme(k);
+            return super::modes::key_theme(self, k);
         }
         if self.composer().at().is_some() && self.key_pane() == Pane::Chat && self.key_at(k) {
             return;
@@ -193,11 +193,10 @@ impl App {
 
     /// The pane whose keys the help shows: the pane in focus, or only the global keys.
     fn help_pane_now(&self) -> crate::keys::Pane {
-        match self.writer.mode() {
-            _ if self.overlays.has(Overlay::Find) => crate::keys::Pane::Global,
-            Mode::Read | Mode::Write => self.key_pane(),
-            Mode::Theme => crate::keys::Pane::Global,
+        if self.overlays.has(Overlay::Find) || self.picker.open {
+            return crate::keys::Pane::Global;
         }
+        self.key_pane()
     }
 
     pub fn open_help(&mut self, pane: crate::keys::Pane) {

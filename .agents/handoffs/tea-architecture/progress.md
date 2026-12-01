@@ -869,3 +869,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `App::tips_msg` replaces `start_tips`, `tips_loaded`, `tips_tick`, `key_tips`, `click_tips`,
   `close_tips`; the parent tells the tips whether the music question waits
   (`tips::music_waits`, COMP-7). `app_methods` 499.
+- 2026-12-01 S9 theme picker done: `src/core/picker.rs` (`ThemePicker { open, index, before }`,
+  `Msg { Open, Next, Prev, Keep, Cancel, Show }`, `Out { Opened, Keep }`), test
+  `the_theme_picker_runs_alone`. `Mode::Theme` is gone: the editor has only Read and Write
+  (ACTIVE-2); the checks that meant "not the theme picker" read `picker.open`; `App.theme` and
+  `App.theme_before` are `picker.index` and its `before`. `App::picker_msg`; `key_theme` is a
+  free function of modes.rs. A file that opens cancels the picker, as before. S14 makes it a side
+  panel. `app_methods` 499.

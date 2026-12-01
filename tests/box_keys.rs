@@ -39,20 +39,19 @@ fn press(a: &mut App, code: KeyCode, m: KeyModifiers) {
 #[test]
 fn the_theme_list_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-theme");
-    a.writer.set_mode(Mode::Theme);
-    a.theme_before = a.theme;
-    let first = a.theme;
+    a.picker_msg(zendo::core::picker::Msg::Open);
+    let first = a.picker.index;
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
-    assert_eq!(a.theme, first, "j is not the key any more");
+    assert_eq!(a.picker.index, first, "j is not the key any more");
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
-    assert_ne!(a.theme, first);
+    assert_ne!(a.picker.index, first);
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
-    assert_eq!((a.writer.mode(), a.theme), (Mode::Read, first), "esc is fixed");
-    a.writer.set_mode(Mode::Theme);
+    assert_eq!((a.picker.open, a.picker.index), (false, first), "esc is fixed");
+    a.picker_msg(zendo::core::picker::Msg::Open);
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert_eq!(a.writer.mode(), Mode::Read);
-    assert_ne!(a.theme, first, "ctrl-o keeps the theme");
+    assert!(!a.picker.open);
+    assert_ne!(a.picker.index, first, "ctrl-o keeps the theme");
 }
 
 /// PANES-48: in the find panel, the keys of the keymap move and open; a plain char types. The

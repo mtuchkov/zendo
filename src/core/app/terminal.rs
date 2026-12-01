@@ -78,7 +78,7 @@ impl App {
 
     /// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.
     pub(crate) fn pane_terminal(&self) -> Option<usize> {
-        let shown = self.threads.shown() && self.focus == Focus::Claude && self.writer.float().is_none() && matches!(self.writer.mode(), Mode::Read | Mode::Write);
+        let shown = self.threads.shown() && self.focus == Focus::Claude && self.writer.float().is_none() && !self.picker.open;
         self.cli.pane.filter(|_| shown && self.cli.view.is_none())
     }
 

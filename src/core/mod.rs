@@ -3,6 +3,7 @@
 
 pub mod app;
 pub mod music;
+pub mod picker;
 pub mod tips;
 pub mod ui;
 pub mod work;

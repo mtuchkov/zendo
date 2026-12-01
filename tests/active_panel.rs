@@ -109,7 +109,7 @@ fn places() -> Vec<Place> {
         ("a file question", |a, _| a.files.ask(zendo::app::FilePrompt::Rename(A.into(), Default::default()))),
         ("the theme picker", |a, root| {
             a.open_file(root.join(A));
-            a.writer.set_mode(zendo::app::Mode::Theme);
+            a.picker_msg(zendo::core::picker::Msg::Open);
         }),
     ]
 }

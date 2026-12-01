@@ -40,11 +40,7 @@ impl App {
             ReadAct::New => self.open_float(),
             ReadAct::Notes => self.open_notes(),
             ReadAct::Chat => self.toggle_chat(),
-            ReadAct::Theme => {
-                self.theme_before = self.theme;
-                self.writer.set_mode(Mode::Theme);
-                self.look_at_fonts();
-            }
+            ReadAct::Theme => self.picker_msg(crate::core::picker::Msg::Open),
             ReadAct::Help => self.open_help(crate::keys::Pane::Read),
             ReadAct::Delta => self.toggle_delta(),
             ReadAct::Tree => self.toggle_tree(),

@@ -7,7 +7,7 @@ pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
     let dim = Style::new().fg(t.dim);
     let mut lines = vec![Line::styled("THEME", dim), Line::raw("")];
     for (i, th) in THEMES.iter().enumerate() {
-        let sel = i == app.theme;
+        let sel = i == app.picker.index;
         let mut spans = vec![
             Span::styled(if sel { "› " } else { "  " }, Style::new().fg(t.acc)),
             Span::styled(format!("{:<9}", th.name), Style::new().fg(t.fg)),

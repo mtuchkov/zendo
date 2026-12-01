@@ -103,7 +103,7 @@ impl App {
     }
 
     pub fn theme(&self) -> &Theme {
-        &THEMES[self.theme]
+        &THEMES[self.picker.index]
     }
 
     pub fn note(&self) -> Option<&Note> {

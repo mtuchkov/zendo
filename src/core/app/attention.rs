@@ -73,7 +73,7 @@ impl App {
     /// The user sees session slot `n`: it is on the screen, or the chat of its agent session is,
     /// and the terminal has the focus (ATTN-11).
     pub fn sees(&self, n: usize) -> bool {
-        let chat = self.threads.shown() && matches!(self.writer.mode(), Mode::Read | Mode::Write);
+        let chat = self.threads.shown() && !self.picker.open;
         let shown = match self.cli.view {
             Some(v) => v == n,
             None => chat && self.cli.pane.map_or(n == self.state.session, |p| p == n),

@@ -3,7 +3,7 @@ use super::*;
 
 /// The chat pane has the keys.
 fn claude(app: &App) -> bool {
-    app.threads.shown() && app.focus == Focus::Claude && matches!(app.writer.mode(), Mode::Read | Mode::Write) && !app.overlays.has(crate::app::overlays::Overlay::Find)
+    app.threads.shown() && app.focus == Focus::Claude && !app.picker.open && !app.overlays.has(crate::app::overlays::Overlay::Find)
 }
 
 /// The badge, its color, and the key hints with the key of the help first: it is always on the
@@ -72,8 +72,8 @@ type Hints = Vec<(String, String, Vec<(crate::keys::Pane, &'static str)>)>;
 /// The badge of the pane in focus and its key hints, from the keymap: the first key of each action.
 fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str, Color, Hints) {
     use crate::keys::Pane;
-    let delta = app.work.delta_open() && app.focus == Focus::Delta && matches!(app.writer.mode(), Mode::Read | Mode::Write);
-    let tree = app.state.tree && app.focus == Focus::Tree && matches!(app.writer.mode(), Mode::Read | Mode::Write);
+    let delta = app.work.delta_open() && app.focus == Focus::Delta && !app.picker.open;
+    let tree = app.state.tree && app.focus == Focus::Tree && !app.picker.open;
     let hints = |p: Pane, list: &[(&'static str, &str)]| hints(app, p, list);
     let one = |p: Pane, a: &'static str, text: &str| one(app, p, a, text);
     let next = one(Pane::Global, "next_pane", "next pane");
@@ -115,6 +115,11 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
         v.push(one(Pane::Global, "next_session", "next session"));
         return ("CHAT", t.acc, with_next(v));
     }
+    if app.picker.open {
+        let mut v = hints(Pane::Theme, &[("down", "preview"), ("keep", "keep")]);
+        v.push(("esc".into(), "cancel".into(), Vec::new()));
+        return ("THEME", t.acc, v);
+    }
     match app.writer.mode() {
         Mode::Read if app.writer.view().anchor().is_some() => ("SELECT", t.acc2, hints(Pane::Read, &[("select_down", "extend"), ("ask", "ask claude"), ("add_to_chat", "add to chat"), ("copy", "copy"), ("back", "cancel")])),
         Mode::Read => ("READ", t.acc, read_hints(app, fr)),
@@ -124,11 +129,6 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
             ("WRITE", t.acc2, v)
         }
 
-        Mode::Theme => {
-            let mut v = hints(Pane::Theme, &[("down", "preview"), ("keep", "keep")]);
-            v.push(("esc".into(), "cancel".into(), Vec::new()));
-            ("THEME", t.acc, v)
-        }
     }
 }
 
@@ -198,7 +198,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
             format!("{words} words · {saved}")
         }
 
-        Mode::Theme => THEMES[app.theme].name.to_string(),
+        _ if app.picker.open => THEMES[app.picker.index].name.to_string(),
         _ if app.note().is_some() && fr.word_limit > 0 => format!("{} / {} words", fr.word_count, fr.word_limit),
         _ => app.note().map(|_| format!("{} words", fr.word_count)).unwrap_or_default(),
     }

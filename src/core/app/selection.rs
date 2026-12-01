@@ -24,7 +24,6 @@ impl App {
             Mode::Write => self.writer.editor().selected_text().unwrap_or_default(),
             Mode::Read if self.writer.view().table(&self.shown().text).is_some() => self.selection_text(),
             Mode::Read => self.read_seed(),
-            _ => String::new(),
         };
         text.trim().replace('\n', &NEW_LINE.to_string())
     }

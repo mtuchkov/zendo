@@ -10,7 +10,7 @@ impl App {
     pub fn top_branch(&self) -> Option<String> {
         match self.focus {
             Focus::Tree if self.state.tree => self.view_branch(),
-            Focus::Note if matches!(self.writer.mode(), Mode::Read | Mode::Write) => self.doc_branch(),
+            Focus::Note if !self.picker.open => self.doc_branch(),
             _ => self.session_branch(),
         }
     }

@@ -8,7 +8,6 @@ pub enum Mode {
     #[default]
     Read,
     Write,
-    Theme,
 }
 
 impl App {
@@ -46,26 +45,36 @@ impl App {
         self.focus = Focus::Tree;
     }
 
-    /// A key in the theme list: the keys of `[theme]`; `esc` is fixed (PANES-48).
-    pub(crate) fn key_theme(&mut self, k: KeyEvent) {
-        if let Some(i) = self.font_tip.list {
-            return self.key_font_list(k, i);
-        }
-        let n = THEMES.len();
-        match (k.code, self.keys.get::<crate::keys::ThemeAct>(&k)) {
-            (_, Some(crate::keys::ThemeAct::Font)) => self.open_font_list(),
-            (_, Some(crate::keys::ThemeAct::Down)) => self.theme = (self.theme + 1) % n,
-            (_, Some(crate::keys::ThemeAct::Up)) => self.theme = (self.theme + n - 1) % n,
-            (_, Some(crate::keys::ThemeAct::Keep)) => {
-                self.state.theme = THEMES[self.theme].name.to_string();
-                self.save_state();
-                self.writer.set_mode(Mode::Read);
+    /// A message of the theme picker: the parent looks at the fonts when it opens, and saves the
+    /// theme that the user keeps (COMP-3).
+    pub fn picker_msg(&mut self, msg: crate::core::picker::Msg) {
+        use crate::core::picker::Out;
+        for out in self.picker.update(msg) {
+            match out {
+                Out::Opened => self.look_at_fonts(),
+                Out::Keep(name) => {
+                    self.state.theme = name.to_string();
+                    self.save_state();
+                }
             }
-            (KeyCode::Esc, _) | (_, Some(crate::keys::ThemeAct::Cancel)) => {
-                self.theme = self.theme_before;
-                self.writer.set_mode(Mode::Read);
-            }
-            _ => {}
         }
     }
+}
+
+/// A key in the theme list: the keys of `[theme]`; `esc` is fixed (PANES-48).
+pub(crate) fn key_theme(app: &mut App, k: KeyEvent) {
+    if let Some(i) = app.font_tip.list {
+        return app.key_font_list(k, i);
+    }
+    use crate::core::picker::Msg as Picker;
+    use crate::keys::ThemeAct;
+    let msg = match (k.code, app.keys.get::<ThemeAct>(&k)) {
+        (_, Some(ThemeAct::Font)) => return app.open_font_list(),
+        (_, Some(ThemeAct::Down)) => Picker::Next,
+        (_, Some(ThemeAct::Up)) => Picker::Prev,
+        (_, Some(ThemeAct::Keep)) => Picker::Keep,
+        (KeyCode::Esc, _) | (_, Some(ThemeAct::Cancel)) => Picker::Cancel,
+        _ => return,
+    };
+    app.picker_msg(msg);
 }

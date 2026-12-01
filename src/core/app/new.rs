@@ -75,8 +75,7 @@ impl App {
         // Each start shows the structure view, else docs; the view of the last run goes (FILES-66).
         state.tree_view.clear();
         state.tree_all = false;
-        self.theme = theme::index_of(&state.theme);
-        self.theme_before = self.theme;
+        self.picker.update(crate::core::picker::Msg::Show(theme::index_of(&state.theme)));
         (self.state, self.logs) = (*state, *logs);
         let drafts = self.state.drafts.clone();
         self.chat.load(&drafts);
