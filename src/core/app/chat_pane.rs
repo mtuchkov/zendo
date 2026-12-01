@@ -1,6 +1,6 @@
 //! The chat pane as a container: one chat input for each agent session, and the slash commands of
 //! the agent, which are the same for all sessions (ADR 0011). The chat pane does not see the app.
-use super::{Chip, Composer, SESSIONS};
+use super::{Chip, Composer, ComposerMsg, SESSIONS};
 use crate::agent::Command;
 use crate::setup::state::InputDraft;
 use std::collections::BTreeMap;
@@ -43,8 +43,7 @@ impl ChatPane {
     pub fn set_commands(&mut self, list: Vec<Command>) {
         self.commands = list;
         for s in &mut self.sessions {
-            s.composer.set_commands(self.commands.clone());
-            s.composer.update_slash();
+            s.composer.update(ComposerMsg::Commands(self.commands.clone()));
         }
     }
 
@@ -60,7 +59,7 @@ impl ChatPane {
         let Some(n) = self.session_with(has) else { return };
         let c = self.composer_mut(n);
         if let Some(old) = c.chips().iter().find(|c| has(c)).map(|c| c.label.clone()) {
-            c.rename_chip(&old, &format!("Image: {name}"));
+            c.update(ComposerMsg::RenameChip { old, new: format!("Image: {name}") });
         }
     }
 
@@ -73,7 +72,7 @@ impl ChatPane {
     pub fn load(&mut self, drafts: &BTreeMap<usize, InputDraft>) {
         for (n, d) in drafts.iter().filter(|(n, _)| **n < SESSIONS) {
             self.sessions[*n].composer = Composer::from_draft(d);
-            self.sessions[*n].composer.set_commands(self.commands.clone());
+            self.sessions[*n].composer.update(ComposerMsg::Commands(self.commands.clone()));
         }
         self.saved = self.drafts();
         self.seen = self.saved.clone();

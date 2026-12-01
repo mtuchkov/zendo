@@ -149,7 +149,7 @@ fn cut(q: &str, ranges: Vec<(usize, usize)>) -> String {
 
 impl Composer {
     /// Put a chip into the chat input: at the cursor, or at the end. The label is unique.
-    pub fn add_chip(&mut self, base: String, context: Option<String>, attach: Option<Attachment>, at_end: bool) -> String {
+    pub(in crate::core::chat_input) fn add_chip(&mut self, base: String, context: Option<String>, attach: Option<Attachment>, at_end: bool) -> String {
         let label = self.free_label(&base);
         if at_end {
             self.input.move_to_end();
@@ -173,7 +173,7 @@ impl Composer {
 
     /// Questions that go back into the input, before what it holds: each chip in them is a chip
     /// again (CLAUDE-34, CLAUDE-62).
-    pub fn put_back(&mut self, shown: &str) {
+    pub(in crate::core::chat_input) fn put_back(&mut self, shown: &str) {
         let rest = self.input.take();
         let chars: Vec<char> = shown.chars().collect();
         let at = chip_ranges(shown).into_iter().fold(0, |at, (a, b)| {
@@ -208,7 +208,7 @@ impl Composer {
 
     /// Label the chip `old` with a free label from `base`, in the input and in the chips; the
     /// cursor stays at its place in the text.
-    pub fn rename_chip(&mut self, old: &str, base: &str) {
+    pub(in crate::core::chat_input) fn rename_chip(&mut self, old: &str, base: &str) {
         let new = self.free_label(base);
         let Some(row) = self.input.lines.iter().position(|l| l.contains(old)) else { return };
         let line = &self.input.lines[row];

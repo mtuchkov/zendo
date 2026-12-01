@@ -38,6 +38,10 @@ pub enum Msg {
     KeyAt { key: KeyEvent, act: Option<crate::keys::ChatAct>, take: bool },
     PickTemplate,
     /// The slash commands follow the text; a key in them.
+    /// The slash commands of the agent: the suggestions follow them.
+    Commands(Vec<crate::agent::Command>),
+    /// The chip `old` gets the label `new`: the name of a pasted image came (CLAUDE-38).
+    RenameChip { old: String, new: String },
     UpdateSlash,
     KeySlash { key: KeyEvent, act: Option<crate::keys::ChatAct>, take: bool },
     /// The question, the message for Claude Code, the context or the files of the input go out.
@@ -123,6 +127,11 @@ impl Composer {
             Msg::FilesListed { files, named } => self.files_listed(files, &named),
             Msg::PickTemplate => self.pick_template(),
             Msg::UpdateSlash => self.update_slash(),
+            Msg::Commands(list) => {
+                self.set_commands(list);
+                self.update_slash();
+            }
+            Msg::RenameChip { old, new } => self.rename_chip(&old, &new),
             Msg::Scroll(by) => self.scroll_view(by),
             Msg::Commit => self.input_mut().commit(),
             _ => {}

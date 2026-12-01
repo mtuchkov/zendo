@@ -178,7 +178,7 @@ impl Agent {
             // The questions of the queue go back into the input of the session of the thread,
             // also while another one is active (CLAUDE-47).
             T::Queued { key, parts } if session_of(&key) < crate::app::SESSIONS => {
-                self.chat.composer_mut(session_of(&key)).put_back(&parts.join("\n"));
+                self.chat.composer_mut(session_of(&key)).update(crate::app::ComposerMsg::PutBack(parts.join("\n")));
             }
             T::Held(key) => {
                 out.push(Out::Reload);

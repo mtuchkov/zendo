@@ -74,7 +74,7 @@ impl Composer {
     }
 
     /// The editor of the input, for the keys that edit it.
-    pub fn input_mut(&mut self) -> &mut Editor {
+    pub(in crate::core::chat_input) fn input_mut(&mut self) -> &mut Editor {
         &mut self.input
     }
 
@@ -179,7 +179,7 @@ impl Composer {
     }
 
     /// Text that goes with the next question.
-    pub fn set_context(&mut self, context: String) {
+    pub(in crate::core::chat_input) fn set_context(&mut self, context: String) {
         self.context = Some(context);
     }
 

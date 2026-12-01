@@ -72,7 +72,7 @@ impl Writer {
     }
 
     /// The editor, for the keys that edit the text.
-    pub fn editor_mut(&mut self) -> &mut Editor {
+    pub(in crate::core::editor) fn editor_mut(&mut self) -> &mut Editor {
         &mut self.active_mut().editor
     }
 

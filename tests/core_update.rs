@@ -1,5 +1,6 @@
 //! MODEL-3: only `update` changes the model of a component of the core. A function with any
-//! `pub` that gets a `&mut` to a model of a component, other than its `update`, and a field of a
+//! `pub` that gets a `&mut` to a model of a component, other than its `update` (or the update of a
+//! part: a method of the model that takes a message), and a field of a
 //! model that is not private, let code outside the component change it. Their number is the
 //! baseline `model_changers` of tests/core-baseline.toml during the move (ADR 0028); it only goes
 //! down.
@@ -154,8 +155,10 @@ impl Changers<'_> {
 
     fn check(&mut self, visibility: &syn::Visibility, signature: &syn::Signature) {
         let reachable = self.in_a_trait || self.outside(visibility);
-        // The `update` of a model, as a method or as a free function of its component.
-        let is_the_update = signature.ident == "update" && (self.in_a_model || !self.in_an_impl);
+        // The `update` of a model, as a method or as a free function of its component; a method
+        // of a model that takes a message of one of its parts is the `update` of that part.
+        let takes_a_msg = signature.inputs.iter().any(|input| matches!(input, syn::FnArg::Typed(typed) if type_name(&typed.ty).is_some_and(|name| name.ends_with("Msg"))));
+        let is_the_update = (signature.ident == "update" && (self.in_a_model || !self.in_an_impl)) || (self.in_a_model && takes_a_msg);
         if reachable && !is_the_update && self.changes_a_model(signature) {
             self.found.push(format!("fn {}", signature.ident));
         }

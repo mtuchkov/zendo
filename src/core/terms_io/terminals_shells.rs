@@ -17,7 +17,7 @@ impl Terminals {
 
     /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
     /// `enter` (TERM-1, TERM-21).
-    pub fn put(&mut self, i: usize, command: &str, run: bool, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn put(&mut self, i: usize, command: &str, run: bool, asks: &mut Vec<TermCmd>) {
         if let Some(slot) = self.slots[shell(i)].as_mut() {
             slot.fact.pending = Some(command.to_string());
             asks.push(TermCmd::Put { i, command: command.to_string(), run });

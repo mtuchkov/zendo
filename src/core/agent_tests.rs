@@ -10,7 +10,7 @@ use std::time::Instant;
 #[test]
 fn the_name_of_an_image_reaches_its_chip_in_the_group() {
     let (mut g, path) = (Agent::default(), std::path::PathBuf::from("/tmp/a.png"));
-    g.chat.composer_mut(0).add_chip("Image #1".into(), None, Some(Attachment::Image(path.clone())), false);
+    g.chat.composer_mut(0).update(crate::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(path.clone())), at_end: false });
     let out = g.update(Msg::Link(crate::app::LinkMsg::Images(images::Msg::Answer { path, answer: "red car".into() })), Instant::now());
     assert!(out.is_empty(), "{out:?}");
     assert_eq!(g.chat.composer_mut(0).chips()[0].label, "⟦Image: red car⟧");

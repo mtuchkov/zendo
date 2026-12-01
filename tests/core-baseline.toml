@@ -26,4 +26,4 @@ test_arrange = 107
 
 # Functions with any `pub` that get a `&mut` to the model of a component, other than its
 # `update`, and fields of a model that are not private (MODEL-3). Stage 5, S12 step 5.
-model_changers = 23
+model_changers = 12

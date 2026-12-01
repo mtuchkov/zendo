@@ -35,7 +35,7 @@ pub fn matches(commands: &[Command], q: &str) -> Vec<Command> {
 
 impl Composer {
     /// The commands of the agent, as it sent them.
-    pub fn set_commands(&mut self, commands: Vec<Command>) {
+    pub(in crate::core::chat_input) fn set_commands(&mut self, commands: Vec<Command>) {
         self.slash.commands = with_own(commands);
     }
 
@@ -48,7 +48,7 @@ impl Composer {
     }
 
     /// After a key in the chat input: open, update or close the suggestions.
-    pub fn update_slash(&mut self) {
+    pub(in crate::core::chat_input) fn update_slash(&mut self) {
         let token = self.slash_token().filter(|_| !self.slash.commands.is_empty());
         let Some(q) = token else {
             self.slash.open = false;
