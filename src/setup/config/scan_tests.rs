@@ -198,3 +198,15 @@ fn a_valid_list_as_deep_as_toml_reads_is_a_list() {
     assert_eq!(heads(&deep(64)), [4]);
     assert_eq!(heads(&deep(79)), [4]);
 }
+
+// CMD-17: found by the property tests: after a list that a typo left open, a header with a quoted
+// key that holds `=` or `,` is a header: the check of a whole header reads the line as TOML.
+#[test]
+fn a_quoted_key_with_an_equal_sign_is_a_header() {
+    // `[["a,b"]]` there is a value of TOML, a list in a list, so it is an element.
+    for header in ["[profiles.\"=\"]", "[profiles.\",\"]", "[[\"a,b\".c]]"] {
+        assert_eq!(heads(&format!("oops = [\n{header}\na = \"\"")), [2], "{header}");
+    }
+    let (cfg, _) = read_text("sound = false\noops = [\n[profiles.\"=\"]\na = \"x\"\n");
+    assert_eq!(cfg.profiles.get("=").and_then(|p| p.get("a")).map(String::as_str), Some("x"));
+}
