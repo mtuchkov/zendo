@@ -4,7 +4,7 @@
 
 /// A string over several lines.
 #[derive(Clone, Copy, PartialEq)]
-pub(super) enum Long {
+enum Long {
     /// `"""`: a `\` takes the meaning from the next char.
     Basic,
     /// `'''`: no escapes.
@@ -13,18 +13,18 @@ pub(super) enum Long {
 
 /// The state of the scan between two lines.
 #[derive(Default)]
-pub(super) struct Scan {
+struct Scan {
     /// The lists in brackets that are open.
-    pub(super) depth: usize,
+    depth: usize,
     /// The string over several lines that is open.
-    pub(super) long: Option<Long>,
+    long: Option<Long>,
     /// Where the last line opened a string over several lines: the lists that were open, and the
     /// last char of code before it.
     opened: Option<(usize, Option<char>)>,
     /// The last char of code, without blanks and comments: after `,` or `[` a list goes on.
-    pub(super) last: Option<char>,
+    last: Option<char>,
     /// The tables in braces that are open: TOML 1.1 lets one go over several lines.
-    pub(super) braces: usize,
+    braces: usize,
 }
 
 /// The deepest list where zendo checks that a line goes on with the list: the TOML reader reads no
@@ -32,14 +32,14 @@ pub(super) struct Scan {
 const DEEPEST: usize = 80;
 
 /// The number of `q` at the start of `s`.
-fn run(s: &[char], q: char) -> usize {
+pub(super) fn run(s: &[char], q: char) -> usize {
     s.iter().take_while(|c| **c == q).count()
 }
 
 impl Scan {
     /// Scan one line from its char `from`. True for a table header: a `[` first on the line, in
     /// the code.
-    pub(super) fn line(&mut self, line: &str, from: usize) -> bool {
+    fn line(&mut self, line: &str, from: usize) -> bool {
         let s: Vec<char> = line.chars().collect();
         let (in_code, depth, last) = (self.long.is_none() && from == 0, self.depth, self.last);
         self.opened = None;
@@ -161,7 +161,12 @@ fn is_header(t: &str, list: List) -> bool {
 /// The char after the end of a string over several lines that the quote `q` closes, on a line
 /// that starts in the string; None when it does not end there.
 fn end_in(line: &str, q: char) -> Option<usize> {
-    let s: Vec<char> = line.chars().collect();
+    end_of(&line.chars().collect::<Vec<_>>(), q)
+}
+
+/// The char after the end of a string over several lines that the quote `q` closes, in the chars
+/// `s` of the string; None when they do not end it.
+pub(super) fn end_of(s: &[char], q: char) -> Option<usize> {
     let mut i = 0;
     while i < s.len() {
         let n = run(&s[i..], q);
