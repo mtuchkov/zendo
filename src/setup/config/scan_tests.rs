@@ -150,7 +150,7 @@ fn a_deep_list_is_read_fast() {
     let lines = format!("a = [\n{}]\n[notes]\n", "  [1],\n".repeat(5000));
     let many = format!("a = {}\n[x]\n", "[".repeat(10_000));
     // Whole lines in brackets deep in a list, after a comma: each is read as values of the list.
-    let checked = format!("a = {}\n{}", "[".repeat(50), "[1]\n,\n".repeat(2500));
+    let checked = format!("a = {}\n{}", "[".repeat(64), "[1]\n,\n".repeat(2500));
     for text in [deep, lines, many, checked] {
         let start = std::time::Instant::now();
         let _ = heads(&text);
@@ -169,4 +169,32 @@ fn a_list_goes_on_after_a_text_that_does_not_close() {
     assert_eq!(heads("sound = false\nzz = [\n  [1],\n  \"\"\"oops,\n  [2]\n]\nmusic = true\n[notes]"), [8]);
     let (cfg, _) = read_text("trusted_dirs = [\n  \"/a\", \"\"\"oops\n  [\"/b\"]\n]\nsound = false\n");
     assert_eq!(cfg.sound, Some(false));
+}
+
+// CMD-17: TOML lets only a blank, a comment, `,`, `]` or `}` stand after the end of a text over
+// several lines. An end with other code after it is the start of a new text that a typo left
+// open, so the text before it is a typo too: two of them do not hide the tables between them.
+#[test]
+fn two_texts_that_do_not_close_do_not_pair_up() {
+    let text = "sound = false\noops1 = \"\"\"x\n[notes]\npath = \"/n\"\nmachine = \"m\"\noops2 = \"\"\"y\n[profiles.work]\nX = \"1\"\n";
+    assert_eq!(heads(text), [3, 7]);
+    let (cfg, problems) = read_text(text);
+    assert_eq!(cfg.notes.map(|n| n.path.display().to_string()).as_deref(), Some("/n"), "{problems:?}");
+    assert_eq!(cfg.profiles.get("work").and_then(|p| p.get("X")).map(String::as_str), Some("1"), "{problems:?}");
+    // A valid end: a comma, a bracket, a comment.
+    assert_eq!(heads("a = [\"\"\"\nx\n\"\"\", 1]\nb = \"\"\"\n[y]\n\"\"\" # c\n[notes]"), [7]);
+    // Many such lines take no noticeable time.
+    let many = format!("{}[notes]\n", "k = \\\"\"\"y\n".repeat(5000));
+    let start = std::time::Instant::now();
+    assert_eq!(heads(&many).last(), Some(&5001));
+    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
+}
+
+// CMD-17: a valid list as deep as the TOML reader reads, 80, is read as a list.
+#[test]
+fn a_valid_list_as_deep_as_toml_reads_is_a_list() {
+    let deep = |n: usize| format!("a = {}\n[1]\n{}\n[notes]\npath = \"/n\"", "[".repeat(n), "]".repeat(n));
+    // The element `[1]` is one list deeper than the brackets before it.
+    assert_eq!(heads(&deep(64)), [4]);
+    assert_eq!(heads(&deep(79)), [4]);
 }

@@ -106,3 +106,14 @@ fn an_empty_list_written_twice_is_a_problem() {
     assert!(problems[0].error.contains("set twice"), "{problems:?}");
     assert_eq!(toml::Value::try_from(&cfg).unwrap()["highlight"]["languages"].as_array().map(Vec::len), Some(0));
 }
+
+// CMD-17: a block with an error is read setting by setting, each once: a long file with many typos
+// takes no noticeable time.
+#[test]
+fn a_long_file_with_many_typos_is_read_fast() {
+    let text = format!("{}[notes]\npath = \"/n\"\nmachine = \"m\"\n", "a = 1\noops = \"\"\"x\nb = 2\n".repeat(50) + &"c = 3\n".repeat(5000));
+    let start = std::time::Instant::now();
+    let (cfg, _) = read_text(&text);
+    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
+    assert_eq!(cfg.notes.map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
+}

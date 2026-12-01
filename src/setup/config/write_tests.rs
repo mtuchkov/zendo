@@ -178,3 +178,43 @@ fn a_byte_order_mark_stays_first() {
         assert_eq!((cfg.sound, cfg.notes.map(|n| n.path.display().to_string())), (Some(false), Some("/n".into())), "{after:?}");
     }
 }
+
+// CMD-19: in a file with an error, a setting over several lines, as a list or a text, changes and
+// goes as a whole: no line of its old value stays behind.
+#[test]
+fn a_setting_over_several_lines_changes_as_a_whole() {
+    let list = "trusted_dirs = [\n  \"/a\",\n  \"/b\",\n]\noops\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
+    assert_eq!(save(list, |c| c.trusted_dirs.truncate(1)), "trusted_dirs = [\"/a\"]\noops\n[notes]\npath = \"/n\"\nmachine = \"m\"\n");
+    assert_eq!(save(list, |c| c.trusted_dirs.clear()), "oops\n[notes]\npath = \"/n\"\nmachine = \"m\"\n");
+    let text = "agent = \"\"\"\nmy\n\"\"\"\noops\n";
+    assert_eq!(save(text, |c| c.agent = Some("x".into())), "agent = \"x\"\noops\n");
+    for out in [save(list, |c| c.trusted_dirs.truncate(1)), save(text, |c| c.agent = Some("x".into()))] {
+        assert_eq!(read_text(&out).1.len(), 1, "only the typo: {out}");
+    }
+}
+
+// CMD-19: a line in a text over several lines is no setting: zendo changes the setting itself.
+#[test]
+fn a_line_in_a_text_is_no_setting() {
+    let text = "s = \"\"\"\nsound = true\n\"\"\"\noops\nsound = false\n";
+    assert_eq!(save(text, |c| c.sound = Some(true)), "s = \"\"\"\nsound = true\n\"\"\"\noops\nsound = true\n");
+}
+
+// CMD-19: the removal of the last table of a file with an error keeps the line end at the end.
+#[test]
+fn the_line_end_at_the_end_stays() {
+    let text = "oops\nsound = false\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
+    assert_eq!(save(text, |c| c.notes = None), "oops\nsound = false\n");
+    assert_eq!(save("oops\nsound = false", |c| c.sound = Some(true)), "oops\nsound = true");
+}
+
+// CMD-19: a value with a line end, which zendo writes as a text over several lines, reads back,
+// also in a file with an error.
+#[test]
+fn a_value_with_a_line_end_reads_back() {
+    for text in ["[notes]\npath = \"/n\"\nmachine = \"m\"\n", "oops\n[notes]\npath = \"/n\"\nmachine = \"m\"\n[profiles.w]\nA = \"1\"\n"] {
+        let out = save(text, |c| c.notes.as_mut().unwrap().machine = "a\nb".into());
+        let (cfg, _) = read_text(&out);
+        assert_eq!(cfg.notes.map(|n| n.machine).as_deref(), Some("a\nb"), "{out}");
+    }
+}
