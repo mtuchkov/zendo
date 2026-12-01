@@ -24,7 +24,7 @@ impl App {
     /// (NAMES-19).
     pub(crate) fn api_answer(&mut self, question: Question, answer: Result<String, String>) {
         if let Question::Keys(generation) = question {
-            return self.hints_answer(generation, answer.ok());
+            return crate::app::key_hints::hints_answer(self, generation, answer.ok());
         }
         let (text, error) = match answer {
             Ok(text) => (text, None),

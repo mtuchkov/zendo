@@ -50,7 +50,7 @@ mod new;
 mod pointer;
 mod read;
 mod reader;
-mod key_hints;
+pub(crate) mod key_hints;
 mod latest;
 pub mod overlays;
 use overlays::Overlay;

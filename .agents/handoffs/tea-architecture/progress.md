@@ -1392,3 +1392,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `background_sub`, `on_procs`); `app_methods` 284.
 - 2026-12-02 S12 step 1: the methods of `float.rs` are free functions (`close_float`, `key_float`,
   `open_float`); `app_methods` 281.
+- 2026-12-02 S12 step 1: the methods of `key_hints.rs` are free functions (`hints_answer`,
+  `hints_ask`, `hints_open`); `app_methods` 278.

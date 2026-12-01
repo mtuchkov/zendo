@@ -128,7 +128,7 @@ impl App {
     pub(super) fn open_key_float(&mut self, target: KeyTarget) {
         self.rekey.generation += 1;
         self.rekey.float = Some(KeyFloat { target, choice: Choice::Replace, message: None, suggestions: Vec::new(), from_model: false, opened: self.now.instant });
-        self.hints_open();
+        crate::app::key_hints::hints_open(self);
     }
 
     /// A click while the float is open: on a choice, on `[remove]` or on a suggested key.
@@ -197,7 +197,7 @@ fn clash(app: &mut App, key: Key, c: Clash) {
     if c != Clash::Esc {
         f.suggestions = crate::keys::suggest(&app.keys, f.target.pane, f.target.action, &[f.target.key, key], 3);
         f.from_model = false;
-        app.hints_ask(key);
+        crate::app::key_hints::hints_ask(app, key);
     }
 }
 

@@ -5,32 +5,30 @@ use super::*;
 use crate::agent::api::Question;
 use crate::keys::{ACTIONS, Key, Keymap, Pane};
 
-impl App {
-    /// The float opens: the hint channel takes the keymap in effect (REKEY-10).
-    pub(super) fn hints_open(&mut self) {
-        self.rekey.keymap_text = keymap_text(&self.keys);
-    }
+/// The float opens: the hint channel takes the keymap in effect (REKEY-10).
+pub(super) fn hints_open(app: &mut App) {
+    app.rekey.keymap_text = keymap_text(&app.keys);
+}
 
-    /// A key clashed: one question to the model, as a command; the float does not wait (REKEY-3,
-    /// REKEY-4, REKEY-6).
-    pub(super) fn hints_ask(&mut self, pressed: Key) {
-        self.rekey.generation += 1;
-        let (Some(api), Some(f)) = (self.rekey.api.as_ref(), self.rekey.float()) else { return };
-        let prompt = prompt(&self.rekey.keymap_text, f.target, pressed, f.message().unwrap_or_default());
-        let question = Question::Keys(self.rekey.generation);
-        self.out.push(Cmd::AskApi { api: api.clone(), question, prompt, image: None });
-    }
+/// A key clashed: one question to the model, as a command; the float does not wait (REKEY-3,
+/// REKEY-4, REKEY-6).
+pub(super) fn hints_ask(app: &mut App, pressed: Key) {
+    app.rekey.generation += 1;
+    let (Some(api), Some(f)) = (app.rekey.api.as_ref(), app.rekey.float()) else { return };
+    let prompt = prompt(&app.rekey.keymap_text, f.target, pressed, f.message().unwrap_or_default());
+    let question = Question::Keys(app.rekey.generation);
+    app.out.push(Cmd::AskApi { api: api.clone(), question, prompt, image: None });
+}
 
-    /// The answer of the current question gives the checked keys of the model; an answer of an
-    /// older question, or an error, changes nothing (REKEY-5, REKEY-7, REKEY-13).
-    pub(crate) fn hints_answer(&mut self, generation: u64, text: Option<String>) {
-        let text = text.filter(|_| generation == self.rekey.generation);
-        let (Some(text), Some(t)) = (text, self.rekey.float().map(|f| f.target)) else { return };
-        let words: Vec<&str> = text.split(|c: char| c.is_whitespace() || c == ',').map(|w| w.trim_matches(|c| matches!(c, '`' | '"' | '\'' | '.'))).filter(|w| !w.is_empty()).collect();
-        let keys = crate::keys::checked(&self.keys, t.pane, t.action, &words);
-        if let Some(f) = self.rekey.float_mut() {
-            f.set_suggestions(keys.into_iter().take(3).collect());
-        }
+/// The answer of the current question gives the checked keys of the model; an answer of an
+/// older question, or an error, changes nothing (REKEY-5, REKEY-7, REKEY-13).
+pub(crate) fn hints_answer(app: &mut App, generation: u64, text: Option<String>) {
+    let text = text.filter(|_| generation == app.rekey.generation);
+    let (Some(text), Some(t)) = (text, app.rekey.float().map(|f| f.target)) else { return };
+    let words: Vec<&str> = text.split(|c: char| c.is_whitespace() || c == ',').map(|w| w.trim_matches(|c| matches!(c, '`' | '"' | '\'' | '.'))).filter(|w| !w.is_empty()).collect();
+    let keys = crate::keys::checked(&app.keys, t.pane, t.action, &words);
+    if let Some(f) = app.rekey.float_mut() {
+        f.set_suggestions(keys.into_iter().take(3).collect());
     }
 }
 
