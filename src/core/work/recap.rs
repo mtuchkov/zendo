@@ -75,7 +75,7 @@ impl App {
             return;
         }
         let idle = self.agent_idle();
-        if idle && (self.review_tick() || self.meta_tick()) {
+        if idle && (self.review_msg(crate::core::reviews::Msg::Next) || self.meta_tick()) {
             return;
         }
         if self.title_tick() || self.name_tick() || !idle {
@@ -133,7 +133,8 @@ impl App {
             return self.name_done(job);
         }
         if job.review {
-            return self.review_done(job);
+            self.review_msg(crate::core::reviews::Msg::Done { rel: job.rel, buf: job.buf, failed: job.failed, at: self.now.local });
+            return;
         }
         let text = job.buf.trim().to_string();
         if let Some(e) = job.failed.filter(|_| text.is_empty()) {

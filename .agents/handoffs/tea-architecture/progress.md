@@ -1005,3 +1005,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   src/keys/pane.rs; `Act` comes from the macro `act_of_panes`. Left: `options.*` (ASK-8: the
   options of a question of the agent with a focus of their own), `chat.agent_mode`,
   `chat.take_suggestion`, `chat.steer_now` (new behaviour, not only keys).
+- 2026-12-02 S10 reviews done: `src/core/reviews.rs` (`Review`, `Reviews`, `parse_review`,
+  `REVIEW_PROMPT` moved from work/review.rs; `Msg { Key, Ask, Next, Done, Here }`, `Out { Now,
+  Hint, Asked, Start, Flash }`), test `the_reviews_run_alone`. `Work` forwards (`review_msg`,
+  `reviews()`); `App::review_msg` saves, starts the agent and sends the prompt (`start_review`).
+  `review_tick` and `review_done` go. `app_methods` 348.

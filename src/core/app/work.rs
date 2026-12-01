@@ -1,7 +1,7 @@
 //! The work on a document: the delta and its base, the visit that counts, and the jobs that the
 //! agent does in the background: recaps and reviews (ADR 0008). The work does not see the app.
 use super::{AUTO_PER_HOUR, AUTO_REST, Base, ENGAGED, IDLE, Latest, RecapJob, Ticket, Visit};
-use crate::agent::work::{Review, Reviews};
+use crate::core::reviews::Reviews;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -238,47 +238,14 @@ impl Work {
         self.auto.push(now);
     }
 
-    /// The review key: the first press waits for the second. True at a second press within `chord`.
-    pub fn review_chord(&mut self, chord: Duration, now: Instant) -> bool {
-        if self.reviews.armed.take().is_some_and(|t| now.saturating_duration_since(t) < chord) {
-            return true;
-        }
-        self.reviews.armed = Some(now);
-        false
+    /// A message of the reviews (COMP-5).
+    pub fn review_msg(&mut self, msg: crate::core::reviews::Msg) -> Vec<crate::core::reviews::Out> {
+        self.reviews.update(msg)
     }
 
-    /// The user asked for a review of the file. False when one waits already.
-    pub fn ask_review(&mut self, rel: String) -> bool {
-        let new = !self.reviews.queue.contains(&rel);
-        if new {
-            self.reviews.queue.push_back(rel);
-        }
-        new
-    }
-
-    pub fn next_review(&mut self) -> Option<String> {
-        self.reviews.queue.pop_front()
-    }
-
-    /// A review of the file waits for the agent.
-    pub fn review_waits(&self, rel: &str) -> bool {
-        self.reviews.queue.iter().any(|r| r == rel)
-    }
-
-    pub fn show_review(&mut self, review: Review) {
-        self.reviews.shown = Some(review);
-    }
-
-    /// The review on the screen.
-    pub fn review(&self) -> Option<&Review> {
-        self.reviews.shown.as_ref()
-    }
-
-    /// The review goes when `here`, the open file, is not its file.
-    pub fn keep_review_of(&mut self, here: Option<&str>) {
-        if self.reviews.shown.as_ref().is_some_and(|r| Some(r.rel.as_str()) != here) {
-            self.reviews.shown = None;
-        }
+    /// The reviews: the ones that wait, and the one on the screen.
+    pub fn reviews(&self) -> &Reviews {
+        &self.reviews
     }
 }
 

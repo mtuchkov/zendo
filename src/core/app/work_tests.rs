@@ -1,6 +1,5 @@
 //! The work without an app (ADR 0008).
 use super::*;
-use chrono::Local;
 
 fn job(rel: &str) -> RecapJob {
     RecapJob { rel: rel.into(), ..RecapJob::default() }
@@ -82,24 +81,6 @@ fn automatic_recaps_wait_for_an_idle_user_and_have_a_limit() {
     assert!(!w.auto_allowed(now));
 }
 
-// ADR 0008: the second press of the review key within the chord asks; one review of a file waits
-// at a time; the review goes when another file is open.
-#[test]
-fn a_review_needs_two_presses_and_goes_with_its_file() {
-    let mut w = Work::default();
-    let now = Instant::now();
-    assert!(!w.review_chord(Duration::from_secs(2), now), "the first press waits");
-    assert!(w.review_chord(Duration::from_secs(2), now));
-    assert!(!w.review_chord(Duration::ZERO, now) && !w.review_chord(Duration::ZERO, now), "too late: a first press again");
-    assert!(w.ask_review("a.md".into()) && !w.ask_review("a.md".into()));
-    assert!(w.review_waits("a.md"));
-    assert_eq!((w.next_review().as_deref(), w.next_review()), (Some("a.md"), None));
-    w.show_review(Review { rel: "a.md".into(), summary: "s".into(), lines: vec![], at: Local::now() });
-    w.keep_review_of(Some("a.md"));
-    assert!(w.review().is_some());
-    w.keep_review_of(Some("b.md"));
-    assert!(w.review().is_none());
-}
 
 // TICKET-4, TICKET-5: the model asks once for the file of the delta in git HEAD, again after a
 // look at the disk, and takes only the answer to its last question.
