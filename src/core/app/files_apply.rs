@@ -3,35 +3,35 @@
 use super::*;
 
 /// A message of the docs group: the root does what the group cannot do alone (COMP-3).
-pub fn docs_msg(app: &mut App, msg: crate::core::docs::Msg) {
+pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::docs::Msg) {
     for out in app.docs.update(msg) {
         match out {
-            crate::core::docs::Out::Files(effect) => files_said(app, effect),
+            crate::core::docs::Out::Files(effect) => files_said(app, cmds, effect),
             crate::core::docs::Out::Editor(crate::core::editor::Out::Copy(text)) => app.pointer.copy(text),
             // The keys of write mode see the edits themselves (`write.rs`).
             crate::core::docs::Out::Editor(_) => {}
             // A move by words counts as work where the read keys move (`read.rs`).
             crate::core::docs::Out::Reader(_) => {}
-            crate::core::docs::Out::Find(out) => super::find::find_said(app, out),
-            crate::core::docs::Out::Tree(out) => super::tree::tree_said(app, &out),
-            crate::core::docs::Out::Work(out) => crate::agent::work::work_said(app, out),
-            crate::core::docs::Out::Logs => app.out.push(Cmd::Write { file: Own::Logs, text: app.docs.logs.text() }),
+            crate::core::docs::Out::Find(out) => super::find::find_said(app, cmds, out),
+            crate::core::docs::Out::Tree(out) => super::tree::tree_said(app, cmds, &out),
+            crate::core::docs::Out::Work(out) => crate::agent::work::work_said(app, cmds, out),
+            crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: app.docs.logs.text() }),
             // The callers of the writes and of the fields read them (`writes`, `field_key`).
             crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) => {}
-            crate::core::docs::Out::Write { path, body, base } => app.out.push(Cmd::WriteNote { path, body, base, new: false }),
+            crate::core::docs::Out::Write { path, body, base } => cmds.push(Cmd::WriteNote { path, body, base, new: false }),
         }
     }
 }
 
 /// The keys while a question about a file is open.
-pub(crate) fn key_file_prompt(app: &mut App, k: KeyEvent) {
+pub(crate) fn key_file_prompt(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     // The name or the folder takes the keys of `[textbox]`; the files do the typing (TEXT-1).
-    if crate::app::field_keys::field_action(app, &k, crate::core::docs::FieldAt::Prompt).is_some() {
+    if crate::app::field_keys::field_action(app, cmds, &k, crate::core::docs::FieldAt::Prompt).is_some() {
         return;
     }
     let act = app.keys.get::<crate::keys::QuestionAct>(&k);
     let root = app.cfg.root.clone();
-    docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Prompt { key: k, act, root }));
+    docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::app::FilesMsg::Prompt { key: k, act, root }));
 }
 
 /// The best folder for the last part of a typed path: `docs/zen` → `docs/zendo/`.
@@ -42,101 +42,101 @@ pub fn complete_folder(app: &App, text: &str) -> Option<String> {
 /// The runtime gave a new note the file `at`: a file with the name `asked` was there, of a
 /// worktree or of another program. The document, its writes that wait, its undo history and
 /// its keys follow the file (NOTE-35).
-pub(crate) fn note_placed(app: &mut App, asked: &Path, at: &Path) {
-    docs_msg(app, crate::core::docs::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf(), editors: true });
-    keys_moved(app, asked, at);
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
-    app.out.push(Cmd::NoteFollowed { asked: asked.to_path_buf() });
+pub(crate) fn note_placed(app: &mut App, cmds: &mut Commands, asked: &Path, at: &Path) {
+    docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf(), editors: true });
+    keys_moved(app, cmds, asked, at);
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
+    cmds.push(Cmd::NoteFollowed { asked: asked.to_path_buf() });
     crate::app::info::flash(app, format!("saved as {}: a file with the first name is there", crate::app::info::rel(app, at)));
 }
 
 /// Move a file, and its thread and session with it. The model has the new path at once; the
 /// runtime moves the file after the writes of the old path that wait.
-pub(crate) fn move_file(app: &mut App, old: &Path, target: &Path) {
+pub(crate) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
     // The editors and the writes follow when the runtime answers (`file_done`).
-    docs_msg(app, crate::core::docs::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf(), editors: false });
-    keys_moved(app, old, target);
-    app.out.push(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }));
+    docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf(), editors: false });
+    keys_moved(app, cmds, old, target);
+    cmds.push(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }));
     // A load of the notes that runs now has the file under its old name: one more load,
     // after the move, makes its answer old (TICKET-1).
-    docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Reload));
+    docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::app::FilesMsg::Reload));
 }
 
 /// The runtime did a file operation, or refused it.
-pub(crate) fn file_done(app: &mut App, op: FileOp, result: Result<Option<String>, Refusal>) {
+pub(crate) fn file_done(app: &mut App, cmds: &mut Commands, op: FileOp, result: Result<Option<String>, Refusal>) {
     let at = app.now.local;
-    docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Done { op, result, at }));
+    docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::app::FilesMsg::Done { op, result, at }));
 }
 
 /// The documents of the newest load came. Each editor that writes a document takes its change:
 /// the float, and the note pane behind it (WRITE-12). What waited for the text of the open
 /// document goes on.
-fn notes_came(app: &mut App) {
+fn notes_came(app: &mut App, cmds: &mut Commands) {
     // The editors took the changes in the docs group (`Docs::loaded`).
-    crate::app::files::place_when_open(app);
-    crate::app::new::start_has_notes(app);
+    crate::app::files::place_when_open(app, cmds);
+    crate::app::new::start_has_notes(app, cmds);
 }
 
 /// The thread, the session and the history of a deleted file go with it: its name is free
 /// for a new note (NOTE-35).
-fn file_deleted(app: &mut App, key: String) {
+fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
     app.state.forget_note(&key);
     app.state.files.remove(&key);
     app.state.recent.retain(|opened| opened.path != key);
-    docs_msg(app, crate::core::docs::Msg::Logs(crate::app::LogsMsg::Remove(key.clone())));
-    crate::app::cmd::save_state(app);
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key.clone())));
-    crate::app::info::scan_tree(app);
+    docs_msg(app, cmds, crate::core::docs::Msg::Logs(crate::app::LogsMsg::Remove(key.clone())));
+    crate::app::cmd::save_state(app, cmds);
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key.clone())));
+    crate::app::info::scan_tree(app, cmds);
     crate::app::info::flash(app, format!("deleted {key}"));
 }
 
 /// A new file opens to write.
-fn file_made(app: &mut App, path: PathBuf) {
-    crate::app::info::scan_tree(app);
+fn file_made(app: &mut App, cmds: &mut Commands, path: PathBuf) {
+    crate::app::info::scan_tree(app, cmds);
     let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
-    super::tree::tree(app, crate::app::TreeMsg::Reveal(rel.clone()));
-    crate::app::files::open_file(app, path);
+    super::tree::tree(app, cmds, crate::app::TreeMsg::Reveal(rel.clone()));
+    crate::app::files::open_file(app, cmds, path);
     app.focus = Focus::Note;
-    crate::app::files::start_write(app, false);
+    crate::app::files::start_write(app, cmds, false);
 }
 
 /// A renamed or moved file shows in the tree and the notes list under its new name.
-fn file_moved(app: &mut App, old: &Path, target: &Path, done: &str) {
-    keys_moved(app, old, target);
+fn file_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path, done: &str) {
+    keys_moved(app, cmds, old, target);
     // The editors, the writes and the visit followed the file in the docs group (`Docs::update`).
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
-    app.out.push(Cmd::NoteFollowed { asked: old.to_path_buf() });
-    crate::app::info::scan_tree(app);
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
+    cmds.push(Cmd::NoteFollowed { asked: old.to_path_buf() });
+    crate::app::info::scan_tree(app, cmds);
     // Show the file under its new name, also when a name filter found it.
-    super::tree::tree(app, crate::app::TreeMsg::CloseFilter);
+    super::tree::tree(app, cmds, crate::app::TreeMsg::CloseFilter);
     let new_rel = target.strip_prefix(&app.cfg.root).unwrap_or(target).to_path_buf();
-    super::tree::tree(app, crate::app::TreeMsg::Reveal(new_rel.clone()));
+    super::tree::tree(app, cmds, crate::app::TreeMsg::Reveal(new_rel.clone()));
     crate::app::info::flash(app, format!("{done} to {}", crate::app::info::rel(app, target)));
 }
 
 /// The session, the place in the recent files, the last document of the agent sessions and the
 /// thread of a file follow its new path.
-fn keys_moved(app: &mut App, old: &Path, target: &Path) {
+fn keys_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
     let (ok, nk) = (crate::app::info::rel(app, old), crate::app::info::rel(app, target));
     if app.state.move_note(&ok, &nk) {
-        crate::app::cmd::save_state(app);
+        crate::app::cmd::save_state(app, cmds);
     }
     crate::app::version::rename_session_docs(app, old, target);
-    crate::app::find::rename_recent(app, &ok, &nk);
+    crate::app::find::rename_recent(app, cmds, &ok, &nk);
     // The undo history and the facts of the file follow it: the old name is free.
     if let Some(facts) = app.state.files.remove(&ok) {
         app.state.files.insert(nk.clone(), facts);
-        crate::app::cmd::save_state(app);
+        crate::app::cmd::save_state(app, cmds);
     }
-    docs_msg(app, crate::core::docs::Msg::Logs(crate::app::LogsMsg::Rename { old: ok.clone(), new: nk.clone() }));
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Rename { old: ok, new: nk }));
+    docs_msg(app, cmds, crate::core::docs::Msg::Logs(crate::app::LogsMsg::Rename { old: ok.clone(), new: nk.clone() }));
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Rename { old: ok, new: nk }));
 }
 
 /// A file operation that the runtime did not do shows why (FAIL-1). A move that the model
 /// made by itself goes back to the old path.
-fn file_refused(app: &mut App, op: FileOp, refusal: Refusal) {
+fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refusal: Refusal) {
     let why = match refusal {
-        Refusal::Exists => return undo_move(app, &op, "a file with that name exists".to_string()),
+        Refusal::Exists => return undo_move(app, cmds, &op, "a file with that name exists".to_string()),
         Refusal::Failed(error) => error,
     };
     let text = match &op {
@@ -145,38 +145,38 @@ fn file_refused(app: &mut App, op: FileOp, refusal: Refusal) {
         FileOp::Make { .. } => format!("could not make the file: {why}"),
         FileOp::MakeFolder { .. } => format!("could not make the folder: {why}"),
     };
-    undo_move(app, &op, text);
+    undo_move(app, cmds, &op, text);
 }
 
-fn undo_move(app: &mut App, op: &FileOp, text: String) {
+fn undo_move(app: &mut App, cmds: &mut Commands, op: &FileOp, text: String) {
     if let FileOp::Move { old, target, done: None } = op {
         // `move_file` moved neither the editors nor the writes: they keep the old name already.
-        docs_msg(app, crate::core::docs::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf(), editors: false });
-        keys_moved(app, target, old);
-        crate::app::events::agent_msg(app, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() }));
+        docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf(), editors: false });
+        keys_moved(app, cmds, target, old);
+        crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() }));
     }
     crate::app::info::flash(app, text);
 }
 
 /// What the library asks the root for (ADR 0008): a flash, a file op, and what a file that went,
 /// moved or came changes in the chat, the sessions, the tree and the focus.
-fn files_said(app: &mut App, effect: Effect) {
+fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
     match effect {
         Effect::Flash(text) => crate::app::info::flash(app, text),
-        Effect::Deleted(key) => file_deleted(app, key),
-        Effect::Moved { old, target, done } => file_moved(app, &old, &target, done),
-        Effect::MadeFile(path) => file_made(app, path),
-        Effect::Do(op) => app.out.push(Cmd::File(op)),
+        Effect::Deleted(key) => file_deleted(app, cmds, key),
+        Effect::Moved { old, target, done } => file_moved(app, cmds, &old, &target, done),
+        Effect::MadeFile(path) => file_made(app, cmds, path),
+        Effect::Do(op) => cmds.push(Cmd::File(op)),
         // The model follows the file since it asked for the move (`move_file`).
-        Effect::Followed(asked) => app.out.push(Cmd::NoteFollowed { asked }),
-        Effect::Refused { op, refusal } => file_refused(app, op, refusal),
-        Effect::Loaded => notes_came(app),
+        Effect::Followed(asked) => cmds.push(Cmd::NoteFollowed { asked }),
+        Effect::Refused { op, refusal } => file_refused(app, cmds, op, refusal),
+        Effect::Loaded => notes_came(app, cmds),
         // The callers of the looks and of the place read them (`files::files`).
         Effect::Look(_) | Effect::Watched | Effect::Seen(_) | Effect::Place(_) => {}
         Effect::MadeFolder(path) => {
-            crate::app::info::scan_tree(app);
+            crate::app::info::scan_tree(app, cmds);
             let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
-            super::tree::tree(app, crate::app::TreeMsg::Reveal(rel.clone()));
+            super::tree::tree(app, cmds, crate::app::TreeMsg::Reveal(rel.clone()));
             crate::app::info::flash(app, format!("made {}/ · the text view shows it", rel.display()));
         }
     }

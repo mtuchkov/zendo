@@ -204,7 +204,7 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
 async fn the_float_leaves_the_focus_of_the_screen_behind() {
     let root = repo("float-behind-focus", &files());
     let mut a = app(&root);
-    zendo::app::chat::toggle_chat(&mut a);
+    a.step(zendo::app::chat::toggle_chat);
     a.focus = Focus::Claude;
     alt(&mut a, 'n');
     typ(&mut a, "Typed");
@@ -662,7 +662,7 @@ async fn a_change_from_outside_reaches_the_note_pane_behind_the_float() {
     let root = repo("float-outside-behind", &files());
     let mut a = app(&root);
     a.open_file(root.join(NOTE));
-    zendo::app::files::start_write(&mut a, false);
+    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
     alt(&mut a, 'n');
     let disk = std::fs::read_to_string(root.join(NOTE)).unwrap();
     std::fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();

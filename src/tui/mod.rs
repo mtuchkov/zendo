@@ -72,9 +72,7 @@ pub async fn run(
     // change only (SUB-3).
     let mut poll = tokio::time::interval(POLL);
     poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    // The lofi music opens its output here, not in `init`, so tests play nothing (LOFI-11).
-    crate::app::music::music_msg(app, crate::core::music::Msg::Start(crate::music::Output::System));
-    crate::app::tips::tips_msg(app, crate::core::tips::Msg::Start);
+    start.first.extend(started(app));
     let (results_tx, mut results) = mpsc::unbounded_channel();
     let mut executor = begin(app, start, results_tx);
     // The first size of the terminal; each later one comes as an event (LAYOUT-4).
@@ -181,6 +179,16 @@ fn on_inputs(app: &mut App, executor: &Executor, first: Input, keys: &mut mpsc::
     true
 }
 
+/// The lofi music opens its output here, not in `init`, so tests play nothing (LOFI-11), and the
+/// tip menu starts: their commands go after the first commands of the core.
+fn started(app: &mut App) -> Vec<crate::app::Cmd> {
+    let ((), commands) = crate::app::step::run(app, |app, cmds| {
+        crate::app::music::music_msg(app, cmds, crate::core::music::Msg::Start(crate::music::Output::System));
+        crate::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::Start);
+    });
+    commands
+}
+
 /// The executor with its services, and what the start of the program hands over: the first
 /// commands of the core start, and the answer of the update check comes as a message.
 fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
@@ -235,11 +243,15 @@ const EXIT_LIMIT: Duration = Duration::from_secs(2);
 /// exit, the loop takes the answers of the writes of documents until none waits, within the
 /// limit, and the commands in order are done before the loop ends (WRITE-7).
 async fn leaves(app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>) -> bool {
-    executor_run(executor, crate::app::step::take_out(app));
-    if !(app.quit && crate::app::cli::settle_quit(app)) {
+    executor_run(executor, crate::app::step::finish(app, crate::app::Commands::default()));
+    if !app.quit {
         return false;
     }
-    executor_run(executor, crate::app::step::take_out(app));
+    let (quits, commands) = crate::app::step::run(app, crate::app::cli::settle_quit);
+    executor_run(executor, commands);
+    if !quits {
+        return false;
+    }
     let limit = tokio::time::Instant::now() + EXIT_LIMIT;
     while !crate::app::cli::writes_done(app) {
         match tokio::time::timeout_at(limit, results.recv()).await {

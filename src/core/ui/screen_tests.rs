@@ -38,9 +38,10 @@ fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
 #[test]
 fn an_overlay_does_not_change_the_geometry_under_it() {
     let mut app = app();
+    let mut cmds = crate::app::Commands::default();
     let panes = layout(&app).panes().to_vec();
     assert!(panes.len() >= 2, "the tree and the note: {panes:?}");
-    crate::app::find::open_find(&mut app);
+    crate::app::find::open_find(&mut app, &mut cmds);
     let lay = layout(&app);
     assert_eq!(overlays(&lay), [Overlay::Find]);
     assert_eq!(lay.panes(), &panes[..], "the find panel does not move the panes");

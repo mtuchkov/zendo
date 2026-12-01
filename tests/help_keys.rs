@@ -22,7 +22,7 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
                 a.open_panel();
                 a.focus = Focus::Claude;
             }
-            3 => zendo::app::modes::open_notes(&mut a),
+            3 => a.step(zendo::app::modes::open_notes),
             4 => a.open_find(),
             _ => {}
         }

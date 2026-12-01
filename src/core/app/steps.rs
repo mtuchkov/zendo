@@ -4,45 +4,45 @@ use super::*;
 
 /// `o` or a click on a step: open or close it; on the line of a run, all of its steps (INTER-2).
 /// True when the cursor is on a step.
-pub(crate) fn toggle_step(app: &mut App) -> bool {
+pub(crate) fn toggle_step(app: &mut App, cmds: &mut Commands) -> bool {
     let Some((item, step)) = step_at_cursor(app) else { return false };
     let key = crate::app::info::key(app);
     if !matches!(app.agent.threads.get(&key).and_then(|t| t.items.get(item)), Some(Item::Tools { .. })) {
         return false;
     }
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Step { key, item, step }));
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Step { key, item, step }));
     // The rows below the step move: the transcript freezes the new ones (PANES-56).
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::Step)));
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::Step)));
     true
 }
 
 /// A click in the transcript: on the file of a step, the file opens at its line (INTER-9); on
 /// another part of a step, the step opens or closes (INTER-2).
-pub(crate) fn click_step(app: &mut App) {
+pub(crate) fn click_step(app: &mut App, cmds: &mut Commands) {
     let (row, col) = app.agent.view.transcript().cursor();
     let Some((place, line)) = step_file_at(app, row, col) else {
-        toggle_step(app);
+        toggle_step(app, cmds);
         return;
     };
     // The runtime tells whether the place is a file here; the file opens with its answer.
     let source = crate::docs::disk::Source::File(app.cfg.root.join(&place));
-    app.out.push(Cmd::Read { why: Why::Step { place, line }, source });
+    cmds.push(Cmd::Read { why: Why::Step { place, line }, source });
 }
 
 /// The file of a step was read: it opens at its line, or the place is no file here.
-pub(crate) fn step_read(app: &mut App, place: String, line: Option<u32>, there: bool) {
+pub(crate) fn step_read(app: &mut App, cmds: &mut Commands, place: String, line: Option<u32>, there: bool) {
     if !there {
         return crate::app::info::flash(app, format!("{place} is not a file here"));
     }
-    crate::app::files::open_file(app, app.cfg.root.join(&place));
+    crate::app::files::open_file(app, cmds, app.cfg.root.join(&place));
     if let Some(l) = line {
-        crate::app::files::when_open(app, Place::Row(l.saturating_sub(1) as usize));
+        crate::app::files::when_open(app, cmds, Place::Row(l.saturating_sub(1) as usize));
     }
 }
 
 /// `a` on a step without a selection: its title, its input and its output go to the question
 /// as a chip (INTER-10). True when the cursor is on a step.
-pub(crate) fn step_to_chat(app: &mut App) -> bool {
+pub(crate) fn step_to_chat(app: &mut App, cmds: &mut Commands) -> bool {
     if app.agent.view.transcript().selecting() {
         return false;
     }
@@ -53,7 +53,7 @@ pub(crate) fn step_to_chat(app: &mut App) -> bool {
     ctx.extend(u.info.exit.iter().map(|c| format!("Exit code: {c}\n")));
     ctx.extend(u.info.output.iter().map(|l| format!("> {l}\n")));
     let base = format!("{CHAT_MARK} {}", chips::text_label(&u.title));
-    let label = super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
+    let label = super::chat::label_of(super::chat::input(app, cmds, crate::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
     crate::app::info::flash(app, format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
     true
 }

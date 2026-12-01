@@ -26,63 +26,63 @@ impl Float {
 
 /// `alt-n`, `n`: a new note in a float over the screen; the open file in write mode is saved
 /// first (FLOAT-1, FLOAT-4, FLOAT-5). Nothing while a float is open (FLOAT-11).
-pub fn open_float(app: &mut App) {
+pub fn open_float(app: &mut App, cmds: &mut Commands) {
     if app.docs.writer.float().is_some() {
         return;
     }
     if app.docs.writer.mode() == Mode::Write {
-        crate::app::files::save(app);
+        crate::app::files::save(app, cmds);
     }
-    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::OpenFloat(app.now.local)));
+    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::OpenFloat(app.now.local)));
 }
 
 /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
 /// A note without text makes no file (FLOAT-3, FLOAT-12, FLOAT-13, FLOAT-19).
-pub fn close_float(app: &mut App) {
-    crate::app::files::save(app);
+pub fn close_float(app: &mut App, cmds: &mut Commands) {
+    crate::app::files::save(app, cmds);
     let made = app.docs.writer.path().cloned();
     if let Some(p) = &made {
-        crate::agent::work::title_on_close(app, p.clone());
+        crate::agent::work::title_on_close(app, cmds, p.clone());
     }
     if app.docs.writer.float().is_none() {
         return;
     }
-    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
+    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
     // A place to open that came while the float had the view (FLOAT-3).
-    crate::app::files::place_when_open(app);
+    crate::app::files::place_when_open(app, cmds);
     // The new note is a recent file (FIND-6).
     if let Some(p) = made {
-        crate::app::find::add_recent(app, &p);
+        crate::app::find::add_recent(app, cmds, &p);
     }
 }
 
 /// A key in the float: the keys of write mode; the keys that open a pane or move the focus do
 /// nothing (FLOAT-10).
-pub(crate) fn key_float(app: &mut App, k: KeyEvent) {
+pub(crate) fn key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     use crate::keys::{GlobalAct, WriteAct};
     let global = app.keys.get::<crate::keys::GlobalAct>(&k);
     if global == Some(GlobalAct::Help) {
-        crate::app::count::did(app, Pane::Global, "help");
+        crate::app::count::did(app, cmds, Pane::Global, "help");
         return crate::app::input::open_help(app, Pane::Write);
     }
-    if crate::app::date_keys::date_key(app, Pane::Write, &k) || crate::app::selection::selection_key(app, Pane::Write, &k) {
+    if crate::app::date_keys::date_key(app, cmds, Pane::Write, &k) || crate::app::selection::selection_key(app, cmds, Pane::Write, &k) {
         return;
     }
     let local = app.keys.get::<crate::keys::WriteAct>(&k);
     // The keys that open a pane or move the focus do nothing in the float (FLOAT-10).
     let inert = |a: &WriteAct| matches!(a, WriteAct::Chat | WriteAct::Delta | WriteAct::ToggleTree | WriteAct::AddToChat);
-    crate::app::count::did_some(app, Pane::Write, local.filter(|a| !inert(a)).map(WriteAct::name));
+    crate::app::count::did_some(app, cmds, Pane::Write, local.filter(|a| !inert(a)).map(WriteAct::name));
     match (local, global) {
-        (Some(WriteAct::Done), _) => close_float(app),
+        (Some(WriteAct::Done), _) => close_float(app, cmds),
         (Some(a), _) if inert(&a) => {}
-        (Some(_), _) | (None, None) => crate::app::write::key_write(app, k, local),
+        (Some(_), _) | (None, None) => crate::app::write::key_write(app, cmds, k, local),
         (None, Some(GlobalAct::Quit)) => {
-            close_float(app);
-            crate::app::input::global_key(app, GlobalAct::Quit, Pane::Write);
+            close_float(app, cmds);
+            crate::app::input::global_key(app, cmds, GlobalAct::Quit, Pane::Write);
         }
         // The global keys that open no pane and move no focus work (KEYMAP-3, FLOAT-10).
         (None, Some(a @ (GlobalAct::Wider | GlobalAct::Narrower | GlobalAct::Music))) => {
-            crate::app::input::global_key(app, a, Pane::Write);
+            crate::app::input::global_key(app, cmds, a, Pane::Write);
         }
         (None, Some(_)) => {}
     }

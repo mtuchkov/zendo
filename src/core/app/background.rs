@@ -44,7 +44,7 @@ pub(crate) fn background_sub(app: &App) -> Option<Sub> {
 /// A scan of the process tree came: `me` is the process of zendo, `exist` are the groups of
 /// the list that are still there. The parent finds the thread of each new group; a command
 /// that a step runs now is not in the background yet.
-pub(crate) fn on_procs(app: &mut App, me: u32, procs: &[Proc], exist: &[u32]) {
+pub(crate) fn on_procs(app: &mut App, cmds: &mut Commands, me: u32, procs: &[Proc], exist: &[u32]) {
     let terminals: Vec<u32> = (SESSIONS..SESSIONS + crate::session::TERMINALS).filter_map(|n| app.agent.cli.pid(n)).collect();
     let now = app.now.instant;
     let mut found = Vec::new();
@@ -55,18 +55,18 @@ pub(crate) fn on_procs(app: &mut App, me: u32, procs: &[Proc], exist: &[u32]) {
             found.push(Bg { pgid: g.pgid, label: g.label, started, key, stopping: None });
         }
     }
-    background_msg(app, BgMsg::Scanned { found, procs: procs.to_vec(), exist: exist.to_vec(), at: now });
+    background_msg(app, cmds, BgMsg::Scanned { found, procs: procs.to_vec(), exist: exist.to_vec(), at: now });
 }
 
 /// A message of the background processes. True when the quit may go on, or a key answered
 /// the question of the quit (BG-4).
-pub(crate) fn background_msg(app: &mut App, msg: BgMsg) -> bool {
+pub(crate) fn background_msg(app: &mut App, cmds: &mut Commands, msg: BgMsg) -> bool {
     let mut goes = false;
     for out in app.bg.update(msg) {
         match out {
             // The runtime writes the signal into `.zendo/agent.log` (BG-3, BG-9).
-            BgOut::Signal { pgid, force, label } => app.out.push(Cmd::StopGroup { pgid, force, label }),
-            BgOut::Info { key, text } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key, item: Item::Info(text), now: app.now.instant })),
+            BgOut::Signal { pgid, force, label } => cmds.push(Cmd::StopGroup { pgid, force, label }),
+            BgOut::Info { key, text } => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key, item: Item::Info(text), now: app.now.instant })),
             BgOut::Flash(text) => crate::app::info::flash(app, text),
             BgOut::MayQuit(may) => {
                 app.quit &= may;

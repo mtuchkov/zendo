@@ -3,6 +3,32 @@
 use super::*;
 
 impl Driver {
+    /// A step that a test takes with no message: `change` changes the state with the commands
+    /// of a step, and each command that it asks for is done, as after a message.
+    pub fn step<R>(&mut self, change: impl FnOnce(&mut App, &mut crate::app::Commands) -> R) -> R {
+        let mut cmds = crate::app::Commands::default();
+        let out = change(&mut self.app, &mut cmds);
+        self.finish_at(cmds, clock::now());
+        out
+    }
+
+    /// A step of the core alone: its commands wait until the next step of the driver, as while
+    /// the executor of the program still works on them.
+    pub fn alone<R>(&mut self, change: impl FnOnce(&mut App, &mut crate::app::Commands) -> R) -> R {
+        let (out, commands) = crate::app::step::run(&mut self.app, change);
+        self.waiting.extend(commands);
+        out
+    }
+
+    /// The end of a step: the parts that it changed, the overlays and the side panels follow
+    /// them, as after a message (OVERLAY-1, SIDE-6), and each command of the step is done.
+    pub(super) fn finish_at(&mut self, mut cmds: crate::app::Commands, at: At) {
+        crate::app::fit::fit(&mut self.app, &mut cmds);
+        let mut commands = std::mem::take(&mut self.waiting);
+        commands.extend(crate::app::step::finish(&mut self.app, cmds));
+        self.perform(commands, at);
+    }
+
     /// The input thread read the next input event at `read`: its message has that time (RESP-1).
     pub fn input_at(&mut self, read: std::time::Instant) {
         self.read = Some(read);
@@ -22,11 +48,9 @@ impl Driver {
     /// The quit, as the loop runs it: with a terminal that runs, the first step asks the
     /// service for the facts of this moment, and the step after their answer decides.
     pub fn settle_quit(&mut self) -> bool {
-        let mut quits = crate::app::cli::settle_quit(&mut self.app);
-        self.settle();
+        let mut quits = self.step(crate::app::cli::settle_quit);
         if !quits && self.app.quit {
-            quits = crate::app::cli::settle_quit(&mut self.app);
-            self.settle();
+            quits = self.step(crate::app::cli::settle_quit);
         }
         quits
     }
@@ -46,8 +70,7 @@ impl Driver {
 
     /// The exit: the actions that wait get their events, and the log is written.
     pub fn end_telemetry(&mut self) {
-        crate::app::count::end_actions(&mut self.app);
-        self.settle();
+        self.step(crate::app::count::end_actions);
         self.services.finish();
     }
 }
@@ -58,9 +81,7 @@ macro_rules! settled {
     ($(fn $name:ident(&mut self $(, $arg:ident: $kind:ty)*) $(-> $out:ty)? = $step:path;)*) => {
         impl Driver {
             $(pub fn $name(&mut self $(, $arg: $kind)*) $(-> $out)? {
-                let out = $step(&mut self.app $(, $arg)*);
-                self.settle();
-                out
+                self.step(|app, cmds| $step(app, cmds $(, $arg)*))
             })*
         }
     };

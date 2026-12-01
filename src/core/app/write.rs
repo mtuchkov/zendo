@@ -2,52 +2,52 @@
 use super::*;
 use crate::keys::WriteAct;
 
-pub(crate) fn key_write(app: &mut App, k: KeyEvent, act: Option<WriteAct>) {
+pub(crate) fn key_write(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Option<WriteAct>) {
     // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
     let edits = |a: &WriteAct| matches!(a, WriteAct::Left | WriteAct::Right | WriteAct::Up | WriteAct::Down | WriteAct::PageUp | WriteAct::PageDown | WriteAct::Newline | WriteAct::Backspace | WriteAct::Delete);
     let plain = || app.keys.get::<WriteAct>(&crate::keys::plain(&k)).filter(edits);
     let act = act.or_else(|| crate::keys::typed(&k).is_none().then(plain).flatten());
     let edited = match act {
-        Some(a) => match write_action(app, a) {
+        Some(a) => match write_action(app, cmds, a) {
             Some(edited) => edited,
             None => return,
         },
         None => write_key(app, k),
     };
     if edited {
-        crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
+        crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
     }
 }
 
 /// An action of the keymap. `Some(edited)`, or `None` when the action needs no more work.
-fn write_action(app: &mut App, a: WriteAct) -> Option<bool> {
+fn write_action(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
     match a {
-        WriteAct::Done => crate::app::files::finish_write(app),
+        WriteAct::Done => crate::app::files::finish_write(app, cmds),
         WriteAct::Delta => {
-            crate::agent::work::toggle_delta(app);
+            crate::agent::work::toggle_delta(app, cmds);
             app.focus = Focus::Note;
         }
-        WriteAct::ToggleTree => crate::app::tree::toggle_tree(app),
-        WriteAct::Say => crate::app::say::start_say(app),
-        WriteAct::Review => crate::agent::work::review::review_key(app),
+        WriteAct::ToggleTree => crate::app::tree::toggle_tree(app, cmds),
+        WriteAct::Say => crate::app::say::start_say(app, cmds),
+        WriteAct::Review => crate::agent::work::review::review_key(app, cmds),
         WriteAct::Chat => {
-            crate::app::files::save(app);
-            crate::app::chat::toggle_chat(app);
+            crate::app::files::save(app, cmds);
+            crate::app::chat::toggle_chat(app, cmds);
         }
-        WriteAct::AddToChat => crate::app::selection::add_line_to_chat(app),
-        _ => return write_edit(app, a),
+        WriteAct::AddToChat => crate::app::selection::add_line_to_chat(app, cmds),
+        _ => return write_edit(app, cmds, a),
     }
     None
 }
 
 /// The actions that change the text, then the moves.
-fn write_edit(app: &mut App, a: WriteAct) -> Option<bool> {
+fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
     use crate::core::editor::Msg as Edit;
     let page = crate::app::fit::view_height(app) as isize - 2;
     let rows = [(WriteAct::Up, -1), (WriteAct::Down, 1), (WriteAct::PageUp, -page), (WriteAct::PageDown, page)];
     if let Some((_, delta)) = rows.iter().find(|(act, _)| *act == a) {
         edit(app, Edit::Unselect);
-        crate::app::write_rows::write_vertical(app, *delta);
+        crate::app::write_rows::write_vertical(app, cmds, *delta);
         return Some(false);
     }
     let prose = !app.docs.writer.file().is_some_and(crate::text::code::is_code);
@@ -61,16 +61,16 @@ fn write_edit(app: &mut App, a: WriteAct) -> Option<bool> {
         WriteAct::Paste => {
             // The text goes into the editor when the runtime has read the clipboard.
             app.held.hold(app.now.instant);
-            app.out.push(Cmd::ReadClipboard { into: PasteInto::Editor });
+            cmds.push(Cmd::ReadClipboard { into: PasteInto::Editor });
             return None;
         }
         WriteAct::Indent => Edit::Indent,
-        WriteAct::Undo => return crate::app::undo::write_undo(app),
-        WriteAct::Redo => return crate::app::undo::write_redo(app),
+        WriteAct::Undo => return crate::app::undo::write_undo(app, cmds),
+        WriteAct::Redo => return crate::app::undo::write_redo(app, cmds),
         WriteAct::SelectUp | WriteAct::SelectDown => {
             let e = app.docs.writer.editor();
             let anchor = e.anchor.unwrap_or((e.row, e.col));
-            crate::app::write_rows::write_vertical(app, if a == WriteAct::SelectUp { -1 } else { 1 });
+            crate::app::write_rows::write_vertical(app, cmds, if a == WriteAct::SelectUp { -1 } else { 1 });
             edit(app, Edit::Anchor(anchor));
             return Some(false);
         }

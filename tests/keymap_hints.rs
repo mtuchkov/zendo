@@ -61,7 +61,7 @@ fn screen(a: &mut App) -> String {
 #[test]
 fn the_review_names_its_key() {
     let (root, mut a) = with_notes("hints-review");
-    zendo::agent::work::review::review_key(&mut a);
+    a.step(zendo::agent::work::review::review_key);
     let f = flash(&a);
     assert!(f.starts_with("^y again"), "{f}");
     let _ = std::fs::remove_dir_all(&root);
@@ -101,7 +101,7 @@ fn the_screen_without_notes_names_its_keys() {
     assert!(s.contains("Press N to write the first one"), "{s}");
     assert!(s.contains("Press C to talk to Claude, f12 for keys."), "{s}");
     assert!(!s.contains("alt-?"), "{s}");
-    zendo::app::modes::open_notes(&mut a);
+    a.step(zendo::app::modes::open_notes);
     let s = screen(&mut a);
     assert!(s.contains("No notes yet. Press N."), "the Notes view of the tree: {s}");
     let _ = std::fs::remove_dir_all(&root);
@@ -129,7 +129,7 @@ fn an_action_without_a_key_has_no_hint() {
     assert!(!s.contains(" for keys"), "no help hint without a help key:\n{s}");
     let status = draw(&mut a, 160, 30).into_iter().nth(28).unwrap_or_default();
     assert!(!status.contains(" keys "), "the status bar shows no hint without a key: {status}");
-    zendo::agent::work::review::review_key(&mut a);
+    a.step(zendo::agent::work::review::review_key);
     assert!(!flash(&a).contains(" again"), "{}", flash(&a));
     let _ = std::fs::remove_dir_all(&root);
 }

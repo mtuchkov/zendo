@@ -22,53 +22,53 @@ pub(crate) fn input_read(app: &mut App) {
 
 /// The draw of the screen ended at the time of this message: the actions whose work ended
 /// get their times (RESP-1).
-pub(crate) fn drawn(app: &mut App) {
+pub(crate) fn drawn(app: &mut App, cmds: &mut Commands) {
     let works = in_flight(app);
     app.responsiveness.drawn(stamp(app), &works);
-    record(app);
+    record(app, cmds);
 }
 
 /// At the exit: the actions that still wait get their events, with no time (RESP-9); the
 /// runtime writes the log (TELEM-9).
-pub fn end_actions(app: &mut App) {
+pub fn end_actions(app: &mut App, cmds: &mut Commands) {
     app.responsiveness.end(stamp(app));
-    record(app);
+    record(app, cmds);
 }
 
 /// A key ran the action `act` of the keymap pane `pane` (USAGE-1, USAGE-7).
-pub(crate) fn did(app: &mut App, pane: Pane, act: &str) {
-    ran(app, pane, act, Trigger::Key);
+pub(crate) fn did(app: &mut App, cmds: &mut Commands, pane: Pane, act: &str) {
+    ran(app, cmds, pane, act, Trigger::Key);
 }
 
 /// A key ran the action of `pane` that it has there, if it has one.
-pub(crate) fn did_some(app: &mut App, pane: Pane, act: Option<&str>) {
+pub(crate) fn did_some(app: &mut App, cmds: &mut Commands, pane: Pane, act: Option<&str>) {
     if let Some(a) = act {
-        did(app, pane, a);
+        did(app, cmds, pane, a);
     }
 }
 
 /// The mouse did what the action `act` of `pane` does (USAGE-1).
-pub(crate) fn did_by_mouse(app: &mut App, pane: Pane, act: &str) {
-    ran(app, pane, act, Trigger::Mouse);
+pub(crate) fn did_by_mouse(app: &mut App, cmds: &mut Commands, pane: Pane, act: &str) {
+    ran(app, cmds, pane, act, Trigger::Mouse);
 }
 
 /// The mouse selection is final: a copy, or with alt the text for the chat (PANES-44). The
 /// pane is the one whose keymap has that action for the text under the mouse.
-pub(crate) fn count_selection(app: &mut App, region: Region, to_chat: bool) {
+pub(crate) fn count_selection(app: &mut App, cmds: &mut Commands, region: Region, to_chat: bool) {
     let pane = match region {
         Region::Note if app.docs.writer.mode() == Mode::Write => Pane::Write,
         Region::Note => Pane::Read,
         Region::Panel => Pane::Transcript,
         Region::Delta => Pane::Delta,
     };
-    did_by_mouse(app, pane, if to_chat { "add_to_chat" } else { "copy" });
+    did_by_mouse(app, cmds, pane, if to_chat { "add_to_chat" } else { "copy" });
 }
 
 /// A click on the button of an agent session or of the `F5` terminal.
-pub(crate) fn count_session_button(app: &mut App, n: usize) {
+pub(crate) fn count_session_button(app: &mut App, cmds: &mut Commands, n: usize) {
     let act = if n < SESSIONS { format!("session_{n}") } else { "terminal".to_string() };
     if n <= SESSIONS {
-        did_by_mouse(app, Pane::Global, &act);
+        did_by_mouse(app, cmds, Pane::Global, &act);
     }
 }
 
@@ -78,9 +78,9 @@ fn stamp(app: &App) -> crate::responsiveness::Stamp {
 }
 
 /// The events of the actions that ended go to the log, which the runtime writes (TELEM-1).
-fn record(app: &mut App) {
+fn record(app: &mut App, cmds: &mut Commands) {
     let events = app.responsiveness.take().into_iter().map(Cmd::Record);
-    app.out.extend(events);
+    cmds.root.extend(events);
 }
 
 /// The work in the background that the user waits for: the walk and the search of the find
@@ -95,7 +95,7 @@ fn in_flight(app: &App) -> BTreeSet<Work> {
 
 /// The one place that every action of the keymap passes: its event and its time (USAGE-1,
 /// RESP-1, RESP-2).
-fn ran(app: &mut App, pane: Pane, act: &str, trigger: Trigger) {
+fn ran(app: &mut App, cmds: &mut Commands, pane: Pane, act: &str, trigger: Trigger) {
     app.responsiveness.ran(pane, act, trigger, stamp(app));
-    record(app);
+    record(app, cmds);
 }

@@ -29,6 +29,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
     let (keys, key_problems) = user.keymap();
     let kind = crate::setup::config::kind_of(&cfg.agent);
     let name_model = user.name_model(kind);
+    let cmds = &mut Commands::default();
     let mut app = App {
         now: at,
         cfg,
@@ -47,29 +48,29 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
     for config in [&mut app.attention.config, &mut app.music.config, &mut app.tips.config, &mut app.rekey.config] {
         config.clone_from(&app.cfg.user_config);
     }
-    crate::app::events::agent_msg(&mut app, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
+    crate::app::events::agent_msg(&mut app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
     app.agent.cli.born_at(at.instant);
     app.tips.pick(at.local.timestamp_subsec_nanos());
     app.agent.cli.env = app.cfg.agent_env.vars.clone();
     app.agent.cli.shell_env = app.cfg.agent_env.shell_vars();
     // TRUST-10: the records of the trust that zendo found, in the log of the repository.
     if !app.cfg.agent_env.trusted.is_empty() {
-        app.out.push(Cmd::Log(app.cfg.agent_env.trusted.iter().map(|line| format!("zendo: {line}")).collect()));
+        cmds.push(Cmd::Log(app.cfg.agent_env.trusted.iter().map(|line| format!("zendo: {line}")).collect()));
     }
-    app.out.push(Cmd::LoadState { root: app.cfg.root.clone() });
-    app.out.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind), env: app.cfg.agent_env.vars.clone() });
-    crate::app::files::reload(&mut app);
+    cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
+    cmds.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind), env: app.cfg.agent_env.vars.clone() });
+    crate::app::files::reload(&mut app, cmds);
     if connect {
-        crate::app::chat::ensure_agent(&mut app);
+        crate::app::chat::ensure_agent(&mut app, cmds);
     }
-    let first = crate::app::step::take_out(&mut app);
+    let first = crate::app::step::finish(&mut app, std::mem::take(cmds));
     (app, first)
 }
 
 /// The saved state came: the theme, the agent session, the chat inputs as the user left
 /// them (CLAUDE-45). The look at the disk that follows opens the last document of the
 /// session (FILES-55), and the structure file gives the tree its view.
-pub(crate) fn state_loaded(app: &mut App, saved: Saved) {
+pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     let Saved { mut state, logs } = saved;
     // Each start shows the structure view, else docs; the view of the last run goes (FILES-66).
     state.tree_view.clear();
@@ -78,32 +79,32 @@ pub(crate) fn state_loaded(app: &mut App, saved: Saved) {
     (app.state, app.docs.logs) = (*state, *logs);
     let drafts = app.state.drafts.clone();
     app.agent.chat.load(&drafts);
-    super::tree::tree(app, crate::app::TreeMsg::FollowAtLook);
-    crate::app::files::look_now(app);
-    crate::app::tree::load_structure(app);
+    super::tree::tree(app, cmds, crate::app::TreeMsg::FollowAtLook);
+    crate::app::files::look_now(app, cmds);
+    crate::app::tree::load_structure(app, cmds);
 }
 
 /// The first documents came.
-pub(crate) fn start_has_notes(app: &mut App) {
-    start_step(app, NOTES);
+pub(crate) fn start_has_notes(app: &mut App, cmds: &mut Commands) {
+    start_step(app, cmds, NOTES);
 }
 
 /// The first look at the disk with the saved state came.
-pub(crate) fn start_has_disk(app: &mut App) {
-    start_step(app, DISK);
+pub(crate) fn start_has_disk(app: &mut App, cmds: &mut Commands) {
+    start_step(app, cmds, DISK);
 }
 
 /// The light models that the runtime found on the machine: the one of the names counts after
 /// its check, the one of the key hints asks with low effort (REKEY-6).
-pub(crate) fn api_found(app: &mut App, names: Option<Api>, hints: Option<Api>) {
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::StartApi(names)));
+pub(crate) fn api_found(app: &mut App, cmds: &mut Commands, names: Option<Api>, hints: Option<Api>) {
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::StartApi(names)));
     app.rekey.api = hints.map(|a| Api { effort: Some("low".into()), ..a });
 }
 
 /// One thing of the start came. With the documents and the look: the document on the screen
 /// is not a new recent file, and the tree that was open last time fills; with no document,
 /// zendo starts in it.
-fn start_step(app: &mut App, came: u8) {
+fn start_step(app: &mut App, cmds: &mut Commands, came: u8) {
     if app.start_waits & came == 0 {
         return;
     }
@@ -112,9 +113,9 @@ fn start_step(app: &mut App, came: u8) {
         return;
     }
     let seen = app.docs.files.current().cloned();
-    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Find(crate::app::FindMsg::Started(seen)));
+    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(crate::app::FindMsg::Started(seen)));
     if app.state.tree {
-        crate::app::info::scan_tree(app);
+        crate::app::info::scan_tree(app, cmds);
         if app.docs.files.current().is_none() {
             app.focus = Focus::Tree;
         }

@@ -131,22 +131,22 @@ pub(super) fn open_key_float(app: &mut App, target: KeyTarget) {
 }
 
 /// A click while the float is open: on a choice, on `[remove]` or on a suggested key.
-pub(super) fn click_key_float(app: &mut App, p: &Pointed) {
+pub(super) fn click_key_float(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     let Some(b) = p.find(|t| if let Target::KeyFloat(button) = t { Some(*button) } else { None }) else { return };
     match b {
         FloatButton::Choice(c) => app.rekey.float.iter_mut().for_each(|f| f.choice = c),
-        FloatButton::Remove => remove_key(app),
-        FloatButton::Suggestion(k) => take_key(app, k),
+        FloatButton::Remove => remove_key(app, cmds),
+        FloatButton::Suggestion(k) => take_key(app, cmds, k),
     }
 }
 
 /// A key while the float is open: `esc` closes it, any other key is the new key (REKEY-2,
 /// REKEY-3, REKEY-14).
-pub(super) fn key_key_float(app: &mut App, k: KeyEvent) {
+pub(super) fn key_key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     if k.code == KeyCode::Esc {
         return app.rekey.close();
     }
-    take_key(app, Key::from_event(&k));
+    take_key(app, cmds, Key::from_event(&k));
 }
 
 /// The keys are in their file: the keymap that the runtime read again applies at once, so
@@ -167,14 +167,14 @@ pub(crate) fn keys_written(app: &mut App, word: String, result: Result<Box<KeysN
 
 /// The new key: a free one goes to the keymap, one that clashes stays out, with the reason and
 /// suggestions.
-fn take_key(app: &mut App, key: Key) {
+fn take_key(app: &mut App, cmds: &mut Commands, key: Key) {
     let Some(f) = app.rekey.float.as_ref() else { return };
     let (t, choice) = (f.target, f.choice);
     if choice == Choice::Replace && key == t.key {
         return app.rekey.close();
     }
     if let Some(c) = crate::keys::clash(&app.keys, t.pane, t.action, key) {
-        return clash(app, key, c);
+        return clash(app, cmds, key, c);
     }
     // The new key once; it takes the place of the old key, or comes first (REKEY-9, REKEY-25).
     let mut keys: Vec<Key> = app.keys.keys_of(t.pane, t.action).into_iter().filter(|k| *k != key).collect();
@@ -186,21 +186,21 @@ fn take_key(app: &mut App, key: Key) {
         Choice::Add => format!("{}: {} added", t.action, key.label()),
         Choice::Replace => format!("{} → {}", t.key.label(), key.label()),
     };
-    save_keys(app, t, &keys, &word);
+    save_keys(app, cmds, t, &keys, &word);
 }
 
-fn clash(app: &mut App, key: Key, c: Clash) {
+fn clash(app: &mut App, cmds: &mut Commands, key: Key, c: Clash) {
     let Some(f) = app.rekey.float.as_mut() else { return };
     f.message = Some(c.text(key));
     if c != Clash::Esc {
         f.suggestions = crate::keys::suggest(&app.keys, f.target.pane, f.target.action, &[f.target.key, key], 3);
         f.from_model = false;
-        crate::app::key_hints::hints_ask(app, key);
+        crate::app::key_hints::hints_ask(app, cmds, key);
     }
 }
 
 /// `[remove]`: the key goes, but not the last key of a frequent action (REKEY-29, REKEY-31).
-fn remove_key(app: &mut App) {
+fn remove_key(app: &mut App, cmds: &mut Commands) {
     let Some(t) = app.rekey.float.as_ref().map(|f| f.target) else { return };
     let mut keys = app.keys.keys_of(t.pane, t.action);
     keys.retain(|k| *k != t.key);
@@ -208,11 +208,11 @@ fn remove_key(app: &mut App) {
         let msg = format!("{} is the last key of {}: a frequent action keeps a key", t.key.label(), t.action);
         return app.rekey.float.iter_mut().for_each(|f| f.message = Some(msg.clone()));
     }
-    save_keys(app, t, &keys, &format!("{}: {} removed", t.action, t.key.label()));
+    save_keys(app, cmds, t, &keys, &format!("{}: {} removed", t.action, t.key.label()));
 }
 
 /// Write the keys, apply the keymap at once and say what changed; a failed write keeps the
 /// float open with the error (REKEY-2, REKEY-16, REKEY-27).
-fn save_keys(app: &mut App, t: KeyTarget, keys: &[Key], word: &str) {
-    app.out.push(Cmd::WriteKeys { config: app.rekey.config.clone(), target: t, keys: keys.to_vec(), word: word.to_string() });
+fn save_keys(app: &mut App, cmds: &mut Commands, t: KeyTarget, keys: &[Key], word: &str) {
+    cmds.push(Cmd::WriteKeys { config: app.rekey.config.clone(), target: t, keys: keys.to_vec(), word: word.to_string() });
 }

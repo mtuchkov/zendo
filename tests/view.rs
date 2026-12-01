@@ -51,7 +51,7 @@ async fn the_view_does_not_change_the_model() {
     let second = frame(&mut terminal, &a);
     assert_eq!(places(&a), before, "the draws changed no place");
     assert_eq!(first, second);
-    assert!(zendo::app::step::take_out(a.core()).is_empty(), "the draws asked for no command");
+    assert!(zendo::app::step::finish(a.core(), Default::default()).is_empty(), "the draws asked for no command");
     let _ = std::fs::remove_dir_all(&root);
 }
 

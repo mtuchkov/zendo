@@ -80,7 +80,7 @@ async fn the_clipboard_comes_as_a_message() {
     let mut app = app(&root);
     let at = clock::now();
     let pasted = |into, text: &str| Msg::Clipboard { into, image: None, text: Some(text.to_string()), files: None };
-    zendo::app::files::start_write(&mut app, true);
+    app.step(|app, cmds| zendo::app::files::start_write(app, cmds, true));
     let commands = zendo::app::step::update(app.core(), Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Editor })), "{commands:?}");
     app.send_at(pasted(PasteInto::Editor, "from the clipboard"), at);
@@ -127,7 +127,7 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     let mut app = app(&root);
     let at = clock::now();
     app.focus = Focus::Note;
-    zendo::app::files::start_write(&mut app, false);
+    app.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
     let _ = zendo::app::step::update(app.core(), Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     key(&mut app, KeyCode::Esc);
     assert_eq!(app.docs.writer.mode(), Mode::Write, "esc waits for the paste");
@@ -184,7 +184,7 @@ fn the_first_frame_does_not_wait() {
     // in the note pane and in the notes view of the tree.
     assert!(first_frame.contains("Reading the notes") && !first_frame.contains("No notes yet"), "{first_frame}");
     core.state.tree = true;
-    zendo::app::tree::show_tree_view(&mut core, zendo::docs::tree::View::Notes);
+    zendo::app::step::run(&mut core, |app, cmds| zendo::app::tree::show_tree_view(app, cmds, zendo::docs::tree::View::Notes));
     let with_tree = frame(&mut core, at);
     assert_eq!(with_tree.matches("Reading the notes").count(), 2, "the note pane and the tree: {with_tree}");
     let ticket = first.iter().find_map(|c| match c {
@@ -222,10 +222,8 @@ fn a_late_answer_of_an_old_request_does_not_show() {
     use zendo::app::Cmd;
     let (mut core, at, root) = bare("late");
     let ticket = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None });
-    zendo::app::files::reload(&mut core);
-    let old = ticket(zendo::app::step::take_out(&mut core)).expect("the first load");
-    zendo::app::files::reload(&mut core);
-    let new = ticket(zendo::app::step::take_out(&mut core)).expect("the second load");
+    let old = ticket(zendo::app::step::run(&mut core, zendo::app::files::reload).1).expect("the first load");
+    let new = ticket(zendo::app::step::run(&mut core, zendo::app::files::reload).1).expect("the second load");
     zendo::app::step::update(&mut core, Msg::NotesLoaded { ticket: new, notes: vec![note(&root, "2026-11-20-new.md", "# New\n", at)], gone: Vec::new() }, at);
     zendo::app::step::update(&mut core, Msg::NotesLoaded { ticket: old, notes: vec![note(&root, "2026-11-19-old.md", "# Old\n", at)], gone: Vec::new() }, at);
     let titles: Vec<&str> = core.docs.files.notes().iter().map(|n| n.title.as_str()).collect();
@@ -262,8 +260,7 @@ fn a_replayed_log_gives_the_same_state() {
     use zendo::app::Cmd;
     let play = || {
         let (mut core, at, root) = bare("replay");
-        zendo::app::files::reload(&mut core);
-        let ticket = zendo::app::step::take_out(&mut core).into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load");
+        let ticket = zendo::app::step::run(&mut core, zendo::app::files::reload).1.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load");
         (core, at, root, ticket)
     };
     let (mut one, at, root, ticket) = play();
@@ -298,8 +295,7 @@ fn later(at: zendo::app::At, ms: u64) -> zendo::app::At {
 fn nothing_runs_while_nothing_changes() {
     use zendo::app::{Cmd, Sub};
     let (mut core, at, root) = bare("rest");
-    zendo::app::files::reload(&mut core);
-    let ticket = zendo::app::step::take_out(&mut core).into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load");
+    let ticket = zendo::app::step::run(&mut core, zendo::app::files::reload).1.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load");
     zendo::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n\nfirst line\n", at)], gone: Vec::new() }, at);
     let rest = later(at, 1000);
     zendo::app::step::update(&mut core, Msg::Tick, rest);
@@ -333,8 +329,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     let scans = |commands: &[Cmd]| commands.iter().filter_map(|c| if let Cmd::ScanTree(scan) = c { Some(scan.clone()) } else { None }).collect::<Vec<_>>();
     let closed = zendo::app::sub::subscriptions(&core);
     assert!(!closed.iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree is closed: no source");
-    zendo::app::tree::toggle_tree(&mut core);
-    let mut asked = scans(&zendo::app::step::take_out(&mut core));
+    let mut asked = scans(&zendo::app::step::run(&mut core, zendo::app::tree::toggle_tree).1);
     asked.extend(scans(&zendo::app::step::update(&mut core, Msg::Tick, later(at, 10))));
     let [scan] = &asked[..] else { panic!("one scan when the tree opens: {asked:?}") };
     let found = |files: &[&str]| Scanned { scan: scan.clone(), files: files.iter().map(Into::into).collect(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: None };
@@ -349,7 +344,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     // The source found one more file.
     zendo::app::step::update(&mut core, Msg::TreeScanned(Box::new(found(&["docs/notes/a.md", "docs/notes/b.md"]))), later(at, 61_000));
     assert_eq!(core.docs.files.tree().files.len(), 2, "the answer of the source shows");
-    zendo::app::tree::toggle_tree(&mut core);
+    zendo::app::step::run(&mut core, zendo::app::tree::toggle_tree);
     assert!(!zendo::app::sub::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree closed: the source stops");
 }
 

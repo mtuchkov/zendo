@@ -34,7 +34,7 @@ async fn a_rename_while_the_editor_holds_the_document() {
     let root = repo("rename-open", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.focus = Focus::Note;
-    zendo::app::files::start_write(&mut a, false);
+    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
     typ(&mut a, "one ");
     a.save();
     assert_eq!(a.docs.writer.mode(), Mode::Write);
@@ -55,9 +55,9 @@ async fn the_visit_of_a_renamed_document_goes_with_it() {
     let root = repo("rename-visit", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.focus = Focus::Note;
-    zendo::app::files::start_write(&mut a, false);
+    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
     typ(&mut a, "edit ");
-    zendo::app::files::finish_write(&mut a);
+    a.step(zendo::app::files::finish_write);
     a.tick();
     rename(&mut a, A, "2026-11-20-z.md");
     a.look();
@@ -83,7 +83,7 @@ async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
     let root = repo("rename-race", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.focus = Focus::Note;
-    zendo::app::files::start_write(&mut a, false);
+    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
     typ(&mut a, "one ");
     a.save();
     a.tick();
@@ -122,7 +122,7 @@ async fn a_refused_rename_leaves_the_editor_on_the_old_name() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.focus = Focus::Note;
-    zendo::app::files::start_write(&mut a, false);
+    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
     typ(&mut a, "one ");
     a.save();
     rename(&mut a, A, "2026-11-20-z.md");
@@ -158,7 +158,7 @@ async fn an_autosave_before_a_refused_rename_keeps_the_text() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.focus = Focus::Note;
-    zendo::app::files::start_write(&mut a, false);
+    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, false));
     typ(&mut a, "one ");
     a.save();
     a.tick();

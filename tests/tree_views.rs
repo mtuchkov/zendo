@@ -106,7 +106,7 @@ async fn a_click_on_a_letter_keeps_the_view() {
     click(&mut a, x, y);
     assert_eq!(a.docs.files.tree().view, View::Docs);
     a.scan_tree();
-    zendo::app::tree::apply_tree_view(&mut a);
+    a.step(zendo::app::tree::apply_tree_view);
     assert_eq!(a.docs.files.tree().view, View::Docs, "the view stays while zendo runs");
     let mut b = app(&root);
     b.toggle_tree();
@@ -293,9 +293,9 @@ async fn the_hint_dims_the_tree() {
 #[tokio::test]
 async fn a_picked_view_is_kept_in_the_state() {
     let (root, mut a) = tree_app("tree-view-kept");
-    zendo::app::tree::show_tree_view(&mut a, View::Notes);
+    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Notes));
     assert_eq!(a.state.tree_view, View::Notes.name());
-    zendo::app::tree::show_tree_view(&mut a, View::Docs);
+    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Docs));
     assert_eq!(a.state.tree_view, View::Docs.name());
     a.settle();
     let saved = std::fs::read_to_string(root.join(".zendo/db.json")).unwrap_or_default();

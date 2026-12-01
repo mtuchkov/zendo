@@ -61,14 +61,14 @@ impl Held {
 
 /// The input that waited plays in its order, each event with its own time. An event of the
 /// input can ask for one more answer: the rest waits again.
-pub(crate) fn play_held(app: &mut App) {
+pub(crate) fn play_held(app: &mut App, cmds: &mut Commands) {
     app.held.since = None;
     let now = app.now;
     let mut input = std::mem::take(&mut app.held.input).into_iter();
     while !app.held.waits() {
         let Some((msg, at)) = input.next() else { break };
         let commands = crate::app::step::update(app, msg, at);
-        app.out.extend(commands);
+        cmds.root.extend(commands);
     }
     let rest: Vec<(Msg, At)> = input.chain(std::mem::take(&mut app.held.input)).collect();
     app.held.since = app.held.since.or((!rest.is_empty()).then_some(now.instant));

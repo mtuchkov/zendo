@@ -53,9 +53,9 @@ struct Row {
 
 
 /// What the find service sent: the list of files, the matches of the query (FIND-36).
-pub(crate) fn found(app: &mut App, out: Out) {
+pub(crate) fn found(app: &mut App, cmds: &mut Commands, out: Out) {
     let open = app.overlays.has(Overlay::Find);
-    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Find(super::FindMsg::Found { out, open }));
+    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(super::FindMsg::Found { out, open }));
 }
 
 /// The walk or the search of an open panel has not ended: a test waits for it.
@@ -64,13 +64,13 @@ pub fn finding(app: &App) -> bool {
 }
 
 /// The titles of files came: the rows that waited for them show.
-pub(crate) fn find_meta_read(app: &mut App, metas: Vec<(PathBuf, String, bool)>) {
+pub(crate) fn find_meta_read(app: &mut App, cmds: &mut Commands, metas: Vec<(PathBuf, String, bool)>) {
     let open = app.overlays.has(Overlay::Find);
-    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Find(super::FindMsg::Titles { metas, open }));
+    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(super::FindMsg::Titles { metas, open }));
 }
 
 /// The lists of every mode for the query: the counts, and the rows of the active mode.
-pub(crate) fn make_find_list(app: &mut App) {
+pub(crate) fn make_find_list(app: &mut App, cmds: &mut Commands) {
     let wanted = Wanted::default();
     let rows = find_rows(app, &wanted);
     let counts = FindMode::ALL.map(|m| rows.iter().filter(|(ms, _)| ms.contains(&m)).count());
@@ -79,7 +79,7 @@ pub(crate) fn make_find_list(app: &mut App) {
     mine.sort_by(|a, b| (a.key, &a.path).cmp(&(b.key, &b.path)));
     let items = mine.into_iter().filter_map(|r| find_item(app, r, &wanted)).collect::<Vec<_>>();
     let wanted = wanted.into_inner().into_iter().collect();
-    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, items, wanted }));
+    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, items, wanted }));
 }
 
 /// The files whose title the list lacks while it is made: the model asks for them.

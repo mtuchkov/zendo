@@ -22,14 +22,14 @@ pub(crate) fn board_sub(app: &App) -> Option<Sub> {
 /// After a message: the board reads the journal when its source told a change, and decides
 /// what follows from the board and from the sessions as they are now. One command runs at a
 /// time: while one runs, the state of the board is not the newest.
-pub fn board_tick(app: &mut App) {
+pub fn board_tick(app: &mut App, cmds: &mut Commands) {
     let session = |n: usize| {
         let t = app.agent.threads.get(&session_key(n));
         let busy = t.is_some_and(|t| t.busy.is_some() || t.asking().is_some());
         crate::core::board_link::Session { thread: t.and_then(|t| t.session.clone()), ready: !busy || app.agent.cli.running(n), running: board_running(app, n) }
     };
     let sessions = (0..SESSIONS).map(session).collect();
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(BoardMsg::Tick { sessions, offline: app.cfg.offline }));
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(BoardMsg::Tick { sessions, offline: app.cfg.offline }));
 }
 
 pub(crate) fn board_state_name(app: &App, n: usize) -> &'static str {
@@ -58,13 +58,13 @@ fn board_state(app: &App, n: usize) -> &'static str {
 
 /// What the board tells: the messages that it won go to their sessions, and the chats get what
 /// it tells (BOARD-2, BOARD-10, BOARD-21, BOARD-37).
-pub(crate) fn board_said(app: &mut App, out: BoardOut) {
+pub(crate) fn board_said(app: &mut App, cmds: &mut Commands, out: BoardOut) {
     match out {
-        BoardOut::Won { session, msgs } => crate::app::board_deliver::board_send(app, session, &msgs),
-        BoardOut::Held(r) => crate::app::board_deliver::board_held(app, r),
-        BoardOut::Watched { session, msg } => crate::app::board_deliver::board_show_watched(app, session, &msg),
-        BoardOut::Ask { request, msg } => crate::app::board_deliver::board_ask(app, request, &msg),
-        BoardOut::Command(cmd) => app.out.push(cmd),
+        BoardOut::Won { session, msgs } => crate::app::board_deliver::board_send(app, cmds, session, &msgs),
+        BoardOut::Held(r) => crate::app::board_deliver::board_held(app, cmds, r),
+        BoardOut::Watched { session, msg } => crate::app::board_deliver::board_show_watched(app, cmds, session, &msg),
+        BoardOut::Ask { request, msg } => crate::app::board_deliver::board_ask(app, cmds, request, &msg),
+        BoardOut::Command(cmd) => cmds.push(cmd),
         BoardOut::Context(_) | BoardOut::Replied => {}
     }
 }

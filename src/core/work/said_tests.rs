@@ -7,11 +7,12 @@ use super::*;
 fn a_question_that_goes_counts_as_asked() {
     use crate::core::{names, titles};
     let mut app = App::default();
-    assert!(names_said(&mut app, names::Out::Ask { n: 0, id: "s".into() }));
-    assert!(!names_said(&mut app, names::Out::Named { id: "s".into(), name: "parser".into() }));
+    let mut cmds = crate::app::Commands::default();
+    assert!(names_said(&mut app, &mut cmds, names::Out::Ask { n: 0, id: "s".into() }));
+    assert!(!names_said(&mut app, &mut cmds, names::Out::Named { id: "s".into(), name: "parser".into() }));
     assert_eq!(app.state.names.get("s").map(String::as_str), Some("parser"));
-    assert!(titles_said(&mut app, titles::Out::Gone), "the question of a gone float is taken");
-    assert!(!titles_said(&mut app, titles::Out::Flash("x".into())));
+    assert!(titles_said(&mut app, &mut cmds, titles::Out::Gone), "the question of a gone float is taken");
+    assert!(!titles_said(&mut app, &mut cmds, titles::Out::Flash("x".into())));
 }
 
 // NOTE-22, WORK-9: a review that starts, and a file that takes its question for its metadata,
@@ -20,10 +21,11 @@ fn a_question_that_goes_counts_as_asked() {
 fn a_job_that_starts_counts_as_asked() {
     use crate::core::{meta, reviews};
     let mut app = App::default();
-    assert!(!reviews_said(&mut app, reviews::Out::Flash("x".into())));
-    assert!(meta_said(&mut app, meta::Out::Ask("a.md".into())), "the file took its question");
-    assert!(!meta_said(&mut app, meta::Out::Flash("x".into())));
-    assert!(reviews_said(&mut app, reviews::Out::Start("missing.md".into())), "the review of a file that is gone is taken");
+    let mut cmds = crate::app::Commands::default();
+    assert!(!reviews_said(&mut app, &mut cmds, reviews::Out::Flash("x".into())));
+    assert!(meta_said(&mut app, &mut cmds, meta::Out::Ask("a.md".into())), "the file took its question");
+    assert!(!meta_said(&mut app, &mut cmds, meta::Out::Flash("x".into())));
+    assert!(reviews_said(&mut app, &mut cmds, reviews::Out::Start("missing.md".into())), "the review of a file that is gone is taken");
 }
 
 // WORK-9, COMP-3: a review that waits starts on the tick of the jobs, and the tick counts it.
@@ -32,9 +34,10 @@ fn a_review_that_waits_starts_on_the_tick() {
     use crate::core::agent::Msg as Group;
     use crate::core::{jobs, reviews};
     let mut app = App::default();
-    crate::app::events::agent_msg(&mut app, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Ask("a.md".into()))));
-    assert!(crate::core::app::agent_step(&mut app, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))));
-    assert!(!crate::core::app::agent_step(&mut app, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))), "none waits");
+    let mut cmds = crate::app::Commands::default();
+    crate::app::events::agent_msg(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Ask("a.md".into()))));
+    assert!(crate::core::app::agent_step(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))));
+    assert!(!crate::core::app::agent_step(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))), "none waits");
 }
 
 // NOTE-22, COMP-3: a file that waits for its title takes its question on the tick of the jobs, and
@@ -44,9 +47,10 @@ fn a_file_that_waits_for_its_metadata_takes_the_tick() {
     use crate::core::agent::Msg as Group;
     use crate::core::{jobs, meta};
     let mut app = App::default();
-    crate::app::events::agent_msg(&mut app, Group::Jobs(jobs::Msg::Meta(meta::Msg::Ask("a.md".into()))));
-    assert!(crate::core::app::agent_step(&mut app, Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))));
-    assert!(!crate::core::app::agent_step(&mut app, Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))), "none waits");
+    let mut cmds = crate::app::Commands::default();
+    crate::app::events::agent_msg(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Meta(meta::Msg::Ask("a.md".into()))));
+    assert!(crate::core::app::agent_step(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))));
+    assert!(!crate::core::app::agent_step(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))), "none waits");
 }
 
 // COMP-3, ADR 0008, UNDO-4, WRITE-3: what the docs group tells the root lands: the delta that
@@ -56,16 +60,17 @@ fn a_file_that_waits_for_its_metadata_takes_the_tick() {
 fn the_root_does_what_the_docs_group_tells() {
     use crate::app::{Cmd, Focus};
     let mut app = App::default();
-    crate::app::files_apply::docs_msg(&mut app, crate::core::docs::Msg::Work(crate::app::WorkMsg::Toggle));
+    let mut cmds = crate::app::Commands::default();
+    crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::Toggle));
     assert_eq!(app.focus, Focus::Delta);
-    crate::app::files_apply::docs_msg(&mut app, crate::core::docs::Msg::Work(crate::app::WorkMsg::AskHead("a.md".into())));
-    assert!(crate::app::step::take_out(&mut app).iter().any(|c| matches!(c, Cmd::Read { .. })), "the text in git HEAD is asked");
-    crate::app::files_apply::docs_msg(&mut app, crate::core::docs::Msg::KeepLog { rel: "a.md".into(), at: chrono::Local::now() });
-    assert!(crate::app::step::take_out(&mut app).iter().any(|c| matches!(c, Cmd::Write { file: crate::app::Own::Logs, .. })), "the history is written");
+    crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::AskHead("a.md".into())));
+    assert!(crate::app::step::finish(&mut app, std::mem::take(&mut cmds)).iter().any(|c| matches!(c, Cmd::Read { .. })), "the text in git HEAD is asked");
+    crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::KeepLog { rel: "a.md".into(), at: chrono::Local::now() });
+    assert!(crate::app::step::finish(&mut app, std::mem::take(&mut cmds)).iter().any(|c| matches!(c, Cmd::Write { file: crate::app::Own::Logs, .. })), "the history is written");
     let path = std::path::PathBuf::from("/r/a.md");
-    crate::app::files_apply::docs_msg(&mut app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: "x".into(), path: path.clone() }));
-    crate::app::files_apply::docs_msg(&mut app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(crate::app::Mode::Write)));
+    crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: "x".into(), path: path.clone() }));
+    crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(crate::app::Mode::Write)));
     app.docs.writer.editor_mut().dirty = false;
-    crate::app::files_apply::docs_msg(&mut app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
+    crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
     assert!(app.docs.writer.editor().dirty, "the text is not saved");
 }

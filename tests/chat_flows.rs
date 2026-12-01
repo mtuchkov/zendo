@@ -334,14 +334,14 @@ async fn pasted_images_are_numbered_chips() {
     a.open_panel();
     a.focus = Focus::Claude;
     let png = |n: &str| root.join(format!("docs/{n}.png"));
-    zendo::app::chat::attach_pasted_image(&mut a, png("paste-1"));
-    zendo::app::chat::attach_pasted_image(&mut a, png("paste-2"));
+    a.step(|app, cmds| zendo::app::chat::attach_pasted_image(app, cmds, png("paste-1")));
+    a.step(|app, cmds| zendo::app::chat::attach_pasted_image(app, cmds, png("paste-2")));
     assert_eq!(zendo::app::info::composer(&a).input().text(), "⟦Image #1⟧ ⟦Image #2⟧ ");
     // Delete the first chip with the key, as the user does.
     zendo::app::info::composer_mut(&mut a).input_mut().home();
     assert!(zendo::app::info::composer_mut(&mut a).chip_key(zendo::keys::ChatAct::Delete));
     zendo::app::info::composer_mut(&mut a).input_mut().move_to_end();
-    zendo::app::chat::attach_pasted_image(&mut a, png("paste-3"));
+    a.step(|app, cmds| zendo::app::chat::attach_pasted_image(app, cmds, png("paste-3")));
     assert!(zendo::app::info::composer(&a).input().text().ends_with("⟦Image #1⟧ "), "the free number: {}", zendo::app::info::composer(&a).input().text());
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -358,7 +358,7 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
     until(&mut a, |a| a.agent.link.images()).await;
     let png = root.join("docs/paste.png");
     std::fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
-    zendo::app::chat::attach_pasted_image(&mut a, png.clone());
+    a.step(|app, cmds| zendo::app::chat::attach_pasted_image(app, cmds, png.clone()));
     assert_eq!(zendo::app::info::composer(&a).input().text(), "⟦Image #1⟧ ", "the number until the name comes");
     typ(&mut a, "what is it");
     until(&mut a, |a| zendo::app::info::composer(a).input().text().contains("red button")).await;
@@ -367,7 +367,7 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
     assert!(a.agent.threads.values().all(|t| t.items.is_empty()), "no message in a thread");
     let name = a.agent.link.name().unwrap_or_default().to_string();
     a.agent_msg(zendo::core::agent::Msg::Link(zendo::app::LinkMsg::Ready { name, images: false }));
-    zendo::app::chat::attach_pasted_image(&mut a, png);
+    a.step(|app, cmds| zendo::app::chat::attach_pasted_image(app, cmds, png));
     assert!(a.agent.link.image_names().idle(), "no question without images");
     assert!(zendo::app::info::composer(&a).input().text().ends_with("⟦Image #1⟧ "), "{}", zendo::app::info::composer(&a).input().text());
     let _ = std::fs::remove_dir_all(&root);

@@ -5,9 +5,9 @@ pub use crate::core::tips::{TIPS, Tips};
 use crate::core::tips::{Msg as TipsMsg, Out as TipsOut};
 
 /// A message of the tips: its out-messages become commands.
-pub fn tips_msg(app: &mut App, msg: TipsMsg) {
+pub fn tips_msg(app: &mut App, cmds: &mut Commands, msg: TipsMsg) {
     for out in app.tips.update(msg) {
-        app.out.push(match out {
+        cmds.push(match out {
             TipsOut::Load(config) => Cmd::LoadTips { config },
             TipsOut::SaveOff(config) => Cmd::SetConfig { config, setting: Setting::TipsOff },
         });
@@ -23,20 +23,20 @@ pub(super) fn music_waits(app: &App) -> bool {
 
 /// A key while the tip menu is open: `ok` closes it, `toggle` turns the option on or off, other
 /// keys do nothing (TIPS-3, TIPS-5).
-pub(super) fn key_tips(app: &mut App, k: &KeyEvent) {
+pub(super) fn key_tips(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
     use crate::keys::TipAct;
     match app.keys.get::<TipAct>(k) {
-        Some(TipAct::Ok) => tips_msg(app, TipsMsg::Ok),
-        Some(TipAct::Toggle) => tips_msg(app, TipsMsg::Toggle),
+        Some(TipAct::Ok) => tips_msg(app, cmds, TipsMsg::Ok),
+        Some(TipAct::Toggle) => tips_msg(app, cmds, TipsMsg::Toggle),
         _ => {}
     }
 }
 
 /// A click while the tip menu is open: on the option or on `[OK]`; other clicks do nothing.
-pub(super) fn click_tips(app: &mut App, p: &Pointed) {
+pub(super) fn click_tips(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     match p.find(|t| if let Target::Tip(ok) = t { Some(*ok) } else { None }) {
-        Some(false) => tips_msg(app, TipsMsg::Toggle),
-        Some(true) => tips_msg(app, TipsMsg::Ok),
+        Some(false) => tips_msg(app, cmds, TipsMsg::Toggle),
+        Some(true) => tips_msg(app, cmds, TipsMsg::Ok),
         None => {}
     }
 }

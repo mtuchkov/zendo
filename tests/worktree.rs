@@ -47,7 +47,7 @@ fn tree_in(root: &Path, view: View) -> App {
     a.state.session = 1;
     a.toggle_tree();
     // As a click on its letter: `v` would show the hint over the tree (FILES-73, FILES-74).
-    zendo::app::tree::show_tree_view(&mut a, view);
+    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, view));
     // FILES-79: the text views walk the files on a thread.
     a.settle_tree();
     a
@@ -120,7 +120,7 @@ async fn the_changed_view_reads_git_off_the_ui_thread() {
     a.switch_session(2);
     a.send(zendo::app::Msg::Resize { width: 120, height: 30 });
     // The step alone: the scan is a command that the runtime has not done yet.
-    zendo::app::chat::switch_session(a.core(), 1);
+    a.alone(|app, cmds| zendo::app::chat::switch_session(app, cmds, 1));
     assert!(a.docs.files.tree().scanning(), "git runs away from the UI loop");
     assert!(a.docs.files.tree().files.is_empty(), "{:?}", a.docs.files.tree().files);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
@@ -254,7 +254,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     let wt = root.join(".worktrees/1");
     write(wt.join("a.md"), "# a\n\nchanged\n");
     let mut a = tree_in(&root, View::WorktreeChanged);
-    zendo::app::chat::ensure_agent(&mut a);
+    a.step(zendo::app::chat::ensure_agent);
     until(&mut a, |a| a.agent.link.ready()).await;
     let recap = |a: &App| a.state.files.get(".worktrees/1").and_then(|f| f.recap.as_ref()).map(|r| (r.text.clone(), r.of_hash.clone()));
 
@@ -477,7 +477,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     let mut a = app(&root);
     a.switch_session(1);
     a.settle_tree();
-    zendo::app::files::start_write(&mut a, true);
+    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, true));
     for c in "idea\n\nwritten in one".chars() {
         key(&mut a, if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) });
     }
@@ -489,7 +489,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     assert!(screen(&mut a).contains("written in one"));
     a.switch_session(3);
     a.settle_tree();
-    zendo::app::files::start_write(&mut a, true);
+    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, true));
     for c in "other".chars() {
         key(&mut a, KeyCode::Char(c));
     }
@@ -518,7 +518,7 @@ async fn a_new_note_of_a_notes_repo_stays_in_the_notes_repo() {
     .unwrap();
     a.switch_session(1);
     a.settle_tree();
-    zendo::app::files::start_write(&mut a, true);
+    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, true));
     for c in "kept".chars() {
         key(&mut a, KeyCode::Char(c));
     }
@@ -698,7 +698,7 @@ fn session_0_shows_the_changes_against_origin_main() {
     let mut a = app(&root);
     a.state.session = 0;
     a.toggle_tree();
-    zendo::app::tree::show_tree_view(&mut a, View::WorktreeChanged);
+    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::WorktreeChanged));
     settle(&mut a);
     let rows: Vec<String> = a.docs.files.tree().rows().iter().map(|r| r.rel.display().to_string()).collect();
     assert_eq!(rows, vec!["b.md", "c.md"], "{rows:?}");
@@ -716,7 +716,7 @@ fn session_0_cannot_choose_the_worktree_view() {
     let screen = draw(&mut a, 120, 30);
     assert!(screen.iter().any(|l| l.starts_with('W')), "W shows: {}", screen.join("\n"));
     assert!(!a.screen().view_buttons().iter().any(|(_, v)| *v == View::Worktree), "W takes no click");
-    zendo::app::tree::show_tree_view(&mut a, View::Text);
+    a.step(|app, cmds| zendo::app::tree::show_tree_view(app, cmds, View::Text));
     a.focus = Focus::Tree;
     key(&mut a, KeyCode::Char('v'));
     assert_eq!(a.docs.files.tree().view, View::WorktreeChanged, "v passes W");

@@ -72,9 +72,10 @@ fn the_float_is_an_overlay_of_the_stack() {
     // keys; the help opens over the float; the order comes from the stack.
     let at = At::default();
     let mut app = App::default();
+    let mut cmds = crate::app::Commands::default();
     crate::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);
-    crate::app::find::open_find(&mut app);
-    crate::app::float::open_float(&mut app);
+    crate::app::find::open_find(&mut app, &mut cmds);
+    crate::app::float::open_float(&mut app, &mut cmds);
     crate::app::step::update(&mut app, Msg::Tick, at);
     assert_eq!(app.overlays.bottom_up().collect::<Vec<_>>(), [Overlay::Find, Overlay::Float]);
     crate::app::step::update(&mut app, Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
@@ -84,7 +85,7 @@ fn the_float_is_an_overlay_of_the_stack() {
     press(&mut app, KeyCode::Esc, at);
     assert_eq!(app.overlays.top(), Some(Overlay::Float), "a key closed the help over the float");
     // The model of the test has no keymap: the float closes as `done` closes it.
-    crate::app::float::close_float(&mut app);
+    crate::app::float::close_float(&mut app, &mut cmds);
     crate::app::step::update(&mut app, Msg::Tick, at);
     assert_eq!(app.overlays.bottom_up().collect::<Vec<_>>(), [Overlay::Find], "the float closed, the find panel is under it");
 }

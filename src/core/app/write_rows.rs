@@ -79,7 +79,7 @@ pub fn cursor_span(spans: &[RowSpan], pos: (usize, usize)) -> Option<usize> {
 
 /// Up or down by rows on the screen, as write mode shows them; the editor's own rows when the
 /// screen has none yet.
-pub(crate) fn write_vertical(app: &mut App, delta: isize) {
+pub(crate) fn write_vertical(app: &mut App, cmds: &mut Commands, delta: isize) {
     use crate::core::editor::Msg as Edit;
     let plan = crate::app::fit::written(app);
     let (spans, width) = (&plan.shown.spans, usize::from(plan.col.width));
@@ -93,7 +93,7 @@ pub(crate) fn write_vertical(app: &mut App, delta: isize) {
             Edit::Place { row, col, want_x }
         }
     };
-    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(msg));
+    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(msg));
 }
 
 

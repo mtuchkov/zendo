@@ -20,7 +20,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     let root = repo("new-note-name", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     let theirs = root.join(format!("docs/notes/{}-plan.md", today()));
-    zendo::app::files::start_write(&mut a, true);
+    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, true));
     assert_eq!(a.docs.writer.mode(), Mode::Write);
     a.focus = Focus::Note;
     typ(&mut a, "# Plan");
@@ -51,7 +51,7 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
     a.switch_session(1);
     a.look();
     assert!(a.docs.files.worktree_of(1).is_some(), "session 1 has its worktree");
-    zendo::app::files::start_write(&mut a, true);
+    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, true));
     a.focus = Focus::Note;
     typ(&mut a, "Plan");
     key(&mut a, KeyCode::Enter);
@@ -63,7 +63,7 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
 }
 
 fn new_note(a: &mut zendo::runtime::Driver, title: &str, text: &str) {
-    zendo::app::files::start_write(a, true);
+    a.step(|app, cmds| zendo::app::files::start_write(app, cmds, true));
     a.focus = Focus::Note;
     typ(a, title);
     key(a, KeyCode::Enter);
@@ -85,7 +85,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         new_note(&mut a, "Plan", "of this morning");
         a.save();
         typ(&mut a, " and more");
-        zendo::app::files::finish_write(&mut a);
+        a.step(zendo::app::files::finish_write);
         a.tick();
         draw(&mut a, 120, 30);
         assert!(a.docs.logs.get(&plan).is_some(), "the note of this morning has its undo history");
@@ -124,7 +124,7 @@ async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
     let mut names = Vec::new();
     for round in 0..3 {
         new_note(&mut a, "# Plan", "mine");
-        zendo::app::files::finish_write(&mut a);
+        a.step(zendo::app::files::finish_write);
         a.tick();
         let path = a.docs.files.current().cloned().unwrap();
         names.push(path.file_name().unwrap().to_string_lossy().into_owned());

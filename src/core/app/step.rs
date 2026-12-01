@@ -5,12 +5,19 @@
 use super::*;
 
 /// The only way into the state: the message changes it, and the commands that it asks for go
-/// back to the runtime (MSG-2, COMMAND-6).
+/// back to the runtime (MSG-2, COMMAND-6). The commands of the step wait in `cmds`, not in the
+/// model (MODEL-2).
 pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
+    let mut cmds = Commands::default();
+    step(app, &mut cmds, msg, at);
+    finish(app, cmds)
+}
+
+fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     app.now = at;
-    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Today(at.today())));
+    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::app::FilesMsg::Today(at.today())));
     // A key that comes while the model waits for the clipboard plays after the paste.
-    let Some(msg) = app.held.back(msg, at) else { return take_out(app) };
+    let Some(msg) = app.held.back(msg, at) else { return };
     // The stack follows the overlays that a step without a message opened or closed.
     let open = overlays::open_now(app);
     app.overlays.follow(&open);
@@ -20,11 +27,11 @@ pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
     // correction: the transcript keeps its view by itself (PANES-58). The input of the user
     // gets a model that is corrected for all of them.
     if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) && std::mem::take(&mut app.unfit) {
-        crate::app::fit::fit(app);
+        crate::app::fit::fit(app, cmds);
     }
     let before = matches!(msg, Msg::Agent(_)).then(|| crate::ui::layout(app));
     // Each group takes its messages and gives the others back.
-    let rest = on_input(app, msg).and_then(|msg| on_disk(app, msg)).and_then(|msg| on_service(app, msg));
+    let rest = on_input(app, cmds, msg).and_then(|msg| on_disk(app, cmds, msg)).and_then(|msg| on_service(app, cmds, msg));
     debug_assert!(rest.is_none(), "a message without a handler: {rest:?}");
     // An overlay that the message opened goes on top; one that it closed leaves (OVERLAY-3).
     let open = overlays::open_now(app);
@@ -32,53 +39,64 @@ pub fn update(app: &mut App, msg: Msg, at: At) -> Vec<Cmd> {
     app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
     // The end of a draw changes no state that the steps after a message follow.
     if !drawn {
-        crate::app::wake::after(app, timer);
+        crate::app::wake::after(app, cmds, timer);
         // The model is correct for its screen before the draw (LAYOUT-3).
         app.unfit = before.is_some_and(|before| before == crate::ui::layout(app));
         if !app.unfit {
-            crate::app::fit::fit(app);
+            crate::app::fit::fit(app, cmds);
         }
     }
-    take_out(app)
 }
 
-/// The commands that the state asked for since the last call, those of the files with them.
-pub fn take_out(app: &mut App) -> Vec<Cmd> {
-    crate::app::selection::clip_out(app);
-    crate::app::files::look_for_new_paths(app);
-    crate::app::at_keys::ask_folders(app);
-    crate::agent::work::ask_delta_head(app);
-    app.out.append(&mut app.docs.files.asks);
-    app.out.append(&mut app.agent.link.take_out());
-    app.out.append(&mut app.agent.cli.take_out());
-    app.out.extend(app.music.take_asks().into_iter().map(Cmd::Music));
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Send));
-    std::mem::take(&mut app.out)
+/// A step outside a message, of the runtime or of a test: `change` changes the state with the
+/// commands of a step, and the step ends as after a message.
+pub fn run<R>(app: &mut App, change: impl FnOnce(&mut App, &mut Commands) -> R) -> (R, Vec<Cmd>) {
+    let mut cmds = Commands::default();
+    let result = change(app, &mut cmds);
+    (result, finish(app, cmds))
+}
+
+/// The end of a step: the asks that follow the state as it is now, and the commands of the step
+/// in the order of the runtime, the send of the board last.
+pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
+    crate::app::selection::clip_out(app, &mut cmds);
+    crate::app::files::look_for_new_paths(app, &mut cmds);
+    crate::app::at_keys::ask_folders(app, &mut cmds);
+    crate::agent::work::ask_delta_head(app, &mut cmds);
+    cmds.files.append(&mut app.docs.files.asks);
+    cmds.link.append(&mut app.agent.link.take_out());
+    cmds.terms.append(&mut app.agent.cli.take_out());
+    cmds.music.extend(app.music.take_asks().into_iter().map(Cmd::Music));
+    let mut out = cmds.into_vec();
+    let mut board = Commands::default();
+    crate::app::events::agent_msg(app, &mut board, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Send));
+    out.extend(board.into_vec());
+    out
 }
 
 /// The input of the user, the clock, and the events of the agent.
-fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
+fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
     if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_)) {
         crate::app::count::input_read(app);
     }
     match msg {
-        Msg::Drawn => crate::app::count::drawn(app),
-        Msg::Key(key) => crate::app::undo::on_key(app, key),
-        Msg::Paste(text) => crate::app::undo::on_paste(app, text),
-        Msg::Pointer(pointed) => crate::app::undo::on_mouse(app, pointed),
-        Msg::Focus(focused) => crate::app::attention::on_focus(app, focused),
+        Msg::Drawn => crate::app::count::drawn(app, cmds),
+        Msg::Key(key) => crate::app::undo::on_key(app, cmds, key),
+        Msg::Paste(text) => crate::app::undo::on_paste(app, cmds, text),
+        Msg::Pointer(pointed) => crate::app::undo::on_mouse(app, cmds, pointed),
+        Msg::Focus(focused) => crate::app::attention::on_focus(app, cmds, focused),
         Msg::Resize { width, height } => (app.screen, app.sized) = (ratatui::layout::Size::new(width, height), true),
-        Msg::Agent(event) => crate::app::events::on_agent(app, event),
+        Msg::Agent(event) => crate::app::events::on_agent(app, cmds, event),
         // A timer message: `after` runs what the time changes.
         Msg::Tick => {}
-        Msg::Pulse => crate::app::transcript_mouse::edge_scroll(app),
-        Msg::Clipboard { into, image, text, files } => crate::app::field_keys::clipboard(app, into, image, text, files),
-        Msg::ScreenText { text, chat } => crate::app::selection::selected(app, text, chat, false),
+        Msg::Pulse => crate::app::transcript_mouse::edge_scroll(app, cmds),
+        Msg::Clipboard { into, image, text, files } => crate::app::field_keys::clipboard(app, cmds, into, image, text, files),
+        Msg::ScreenText { text, chat } => crate::app::selection::selected(app, cmds, text, chat, false),
         Msg::Dropped { text, files } => {
-            crate::app::chat::pasted_into_chat(app, &text, files);
-            crate::app::undo::commit_edits(app);
+            crate::app::chat::pasted_into_chat(app, cmds, &text, files);
+            crate::app::undo::commit_edits(app, cmds);
             if app.held.answered() {
-                crate::app::held::play_held(app);
+                crate::app::held::play_held(app, cmds);
             }
         }
         other => return Some(other),
@@ -87,36 +105,36 @@ fn on_input(app: &mut App, msg: Msg) -> Option<Msg> {
 }
 
 /// The answers to the commands that read or write the disk and git.
-fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
+fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
     match msg {
         Msg::Wrote { file, failure } => wrote(app, file, failure),
-        Msg::NoteWritten { path, result } => crate::app::files::note_written(app, path, result),
-        Msg::NoteOutside { path, disk } => crate::app::files::note_outside(app, path, disk),
-        Msg::NotePlaced { asked, at } => crate::app::files_apply::note_placed(app, &asked, &at),
-        Msg::NotesLoaded { ticket, notes, gone } => crate::app::files::notes_loaded(app, ticket, notes, &gone),
+        Msg::NoteWritten { path, result } => crate::app::files::note_written(app, cmds, path, result),
+        Msg::NoteOutside { path, disk } => crate::app::files::note_outside(app, cmds, path, disk),
+        Msg::NotePlaced { asked, at } => crate::app::files_apply::note_placed(app, cmds, &asked, &at),
+        Msg::NotesLoaded { ticket, notes, gone } => crate::app::files::notes_loaded(app, cmds, ticket, notes, &gone),
         Msg::WasRead { why: Why::Peek(other, ticket), text } => crate::app::version::peeked(app, other, ticket, text),
-        Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Work(crate::app::WorkMsg::HeadRead { ticket, rel, text })),
-        Msg::WasRead { why: Why::Step { place, line }, text } => crate::app::steps::step_read(app, place, line, text.is_some()),
-        Msg::WorktreeDiff { wt, diff } => crate::app::worktree::worktree_diff(app, wt, diff),
-        Msg::FilesListed { session, files } => crate::app::at_keys::files_listed(app, session, files),
-        Msg::FoldersListed { parent, names } => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Folders { parent, names })),
-        Msg::ChipOpened { session, ticket, label, opened } => crate::app::composer::chip_view::chip_msg(app, session, crate::core::chip_window::Msg::Opened { ticket, label, opened }),
-        Msg::RecapInput { auto, input } => crate::agent::work::recap_input(app, auto, input.map(|input| *input)),
-        Msg::DiskSeen(seen) => crate::app::files::disk_seen(app, *seen),
-        Msg::StructureLoaded(now) => crate::app::files::structure_loaded(app, *now),
-        Msg::FilesMarked(changed) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Marked(changed))),
+        Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::HeadRead { ticket, rel, text })),
+        Msg::WasRead { why: Why::Step { place, line }, text } => crate::app::steps::step_read(app, cmds, place, line, text.is_some()),
+        Msg::WorktreeDiff { wt, diff } => crate::app::worktree::worktree_diff(app, cmds, wt, diff),
+        Msg::FilesListed { session, files } => crate::app::at_keys::files_listed(app, cmds, session, files),
+        Msg::FoldersListed { parent, names } => crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::app::FilesMsg::Folders { parent, names })),
+        Msg::ChipOpened { session, ticket, label, opened } => crate::app::composer::chip_view::chip_msg(app, cmds, session, crate::core::chip_window::Msg::Opened { ticket, label, opened }),
+        Msg::RecapInput { auto, input } => crate::agent::work::recap_input(app, cmds, auto, input.map(|input| *input)),
+        Msg::DiskSeen(seen) => crate::app::files::disk_seen(app, cmds, *seen),
+        Msg::StructureLoaded(now) => crate::app::files::structure_loaded(app, cmds, *now),
+        Msg::FilesMarked(changed) => crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::app::FilesMsg::Marked(changed))),
         Msg::TreeScanned(answer) => {
-            super::tree::tree(app, crate::app::TreeMsg::Scanned { answer, now: app.now.instant });
+            super::tree::tree(app, cmds, crate::app::TreeMsg::Scanned { answer, now: app.now.instant });
         }
-        Msg::FileDone { op, result } => crate::app::files_apply::file_done(app, op, result),
+        Msg::FileDone { op, result } => crate::app::files_apply::file_done(app, cmds, op, result),
         Msg::ConfigSet { setting, failure } => config_set(app, setting, failure),
         Msg::KeysWritten { word, result } => crate::app::rekey::keys_written(app, word, result),
-        Msg::StateLoaded(saved) => crate::app::new::state_loaded(app, saved),
-        Msg::BoardStirred { alive } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive))),
-        Msg::Board(news) => crate::app::events::agent_msg(app, crate::core::agent::Msg::Board(crate::core::board_link::Msg::News(*news))),
-        Msg::TipsLoaded(wanted) => crate::app::tips::tips_msg(app, crate::core::tips::Msg::Loaded(wanted)),
+        Msg::StateLoaded(saved) => crate::app::new::state_loaded(app, cmds, saved),
+        Msg::BoardStirred { alive } => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Stirred(alive))),
+        Msg::Board(news) => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::News(*news))),
+        Msg::TipsLoaded(wanted) => crate::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::Loaded(wanted)),
         Msg::FontsSeen { missing, works, current } => crate::app::fonts::fonts_seen(app, &missing, works, current),
-        Msg::FontSet { family, name, result } => crate::app::fonts::font_set(app, family, &name, result),
+        Msg::FontSet { family, name, result } => crate::app::fonts::font_set(app, cmds, family, &name, result),
         other => return Some(other),
     }
     None
@@ -124,28 +142,28 @@ fn on_disk(app: &mut App, msg: Msg) -> Option<Msg> {
 
 /// What the services of the runtime tell: the find worker, the terminals, the light model,
 /// the scanner of the processes, the check for a newer zendo.
-fn on_service(app: &mut App, msg: Msg) -> Option<Msg> {
+fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
     match msg {
-        Msg::Found(out) => crate::app::find::find_list::found(app, out),
-        Msg::FindMeta(metas) => crate::app::find::find_list::find_meta_read(app, metas),
-        Msg::FindPreview { ticket, note } => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Find(crate::app::FindMsg::PreviewRead { ticket, note: note.map(|note| *note) })),
+        Msg::Found(out) => crate::app::find::find_list::found(app, cmds, out),
+        Msg::FindMeta(metas) => crate::app::find::find_list::find_meta_read(app, cmds, metas),
+        Msg::FindPreview { ticket, note } => crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(crate::app::FindMsg::PreviewRead { ticket, note: note.map(|note| *note) })),
         // CMD-11: the message names no commit and no key; the top line has the button.
-        Msg::UpdateFound(found) => crate::app::upgrade::version_msg(app, crate::core::version::Msg::Found(found)),
-        Msg::SyncLabel(label) => crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Files(crate::app::FilesMsg::Sync(label))),
-        Msg::MusicOutput(open) => crate::app::music::music_msg(app, crate::core::music::Msg::Output(open)),
-        Msg::Procs { me, procs, exist } => crate::app::background::on_procs(app, me, &procs, &exist),
+        Msg::UpdateFound(found) => crate::app::upgrade::version_msg(app, cmds, crate::core::version::Msg::Found(found)),
+        Msg::SyncLabel(label) => crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::app::FilesMsg::Sync(label))),
+        Msg::MusicOutput(open) => crate::app::music::music_msg(app, cmds, crate::core::music::Msg::Output(open)),
+        Msg::Procs { me, procs, exist } => crate::app::background::on_procs(app, cmds, me, &procs, &exist),
         Msg::StopRefused { pgid, label } => {
-            crate::app::background::background_msg(app, crate::core::background::Msg::Refused { pgid, label });
+            crate::app::background::background_msg(app, cmds, crate::core::background::Msg::Refused { pgid, label });
         }
         Msg::Terms(news) => {
-            crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::News(news)));
-            crate::app::cli::cli_tick(app);
+            crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::News(news)));
+            crate::app::cli::cli_tick(app, cmds);
         }
-        Msg::Screens(snaps) => crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Screens(snaps))),
-        Msg::TermFailed { n, error } => crate::app::cli::term_failed(app, n, &error),
-        Msg::ApiFound { names, hints } => crate::app::new::api_found(app, names, hints),
-        Msg::ApiChecked(api) => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Api(api))),
-        Msg::ApiAnswer { question, result } => crate::agent::work::names::api_answer(app, question, result),
+        Msg::Screens(snaps) => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Screens(snaps))),
+        Msg::TermFailed { n, error } => crate::app::cli::term_failed(app, cmds, n, &error),
+        Msg::ApiFound { names, hints } => crate::app::new::api_found(app, cmds, names, hints),
+        Msg::ApiChecked(api) => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::Api(api))),
+        Msg::ApiAnswer { question, result } => crate::agent::work::names::api_answer(app, cmds, question, result),
         other => return Some(other),
     }
     None

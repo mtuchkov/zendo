@@ -16,12 +16,12 @@ pub(crate) fn sees(app: &App, n: usize) -> bool {
 
 /// A message of the attention: a call is a chime in the music while it plays, else the bell
 /// (LOFI-13); the setting goes into the config.
-pub fn attention_msg(app: &mut App, msg: AttentionMsg) {
+pub fn attention_msg(app: &mut App, cmds: &mut Commands, msg: AttentionMsg) {
     for out in app.attention.update(msg) {
         match out {
             // The music chimes, or tells that the bell rings (LOFI-13).
-            AttentionOut::Call => crate::app::music::music_msg(app, crate::core::music::Msg::Call),
-            AttentionOut::Save { config, on } => app.out.push(Cmd::SetConfig { config, setting: Setting::Sound(on) }),
+            AttentionOut::Call => crate::app::music::music_msg(app, cmds, crate::core::music::Msg::Call),
+            AttentionOut::Save { config, on } => cmds.push(Cmd::SetConfig { config, setting: Setting::Sound(on) }),
         }
     }
 }
@@ -33,37 +33,37 @@ pub fn blink(app: &App, n: usize) -> Option<f32> {
 
 /// The turn or the command of slot `n` ended: the bell and the blink, if the user does not see
 /// it (ATTN-1, ATTN-2).
-pub(crate) fn turn_ended(app: &mut App, n: usize) {
-    attention_msg(app, AttentionMsg::Ended { slot: n, seen: sees(app, n), at: app.now.instant });
+pub(crate) fn turn_ended(app: &mut App, cmds: &mut Commands, n: usize) {
+    attention_msg(app, cmds, AttentionMsg::Ended { slot: n, seen: sees(app, n), at: app.now.instant });
 }
 
 /// The end of an answer in the chat of an agent session. An answer that the user stopped, or
 /// one with a question in the queue after it, does not count (ATTN-5).
-pub(crate) fn chat_turn_ended(app: &mut App, key: &str, stop: &str, queued: bool) {
+pub(crate) fn chat_turn_ended(app: &mut App, cmds: &mut Commands, key: &str, stop: &str, queued: bool) {
     let n = (0..SESSIONS).find(|n| session_key(*n) == key);
     if let Some(n) = n.filter(|_| stop != "cancelled" && !queued) {
-        turn_ended(app, n);
+        turn_ended(app, cmds, n);
     }
 }
 
 /// Each tick: the turns that ended, and the end of the blink of each session that the user
 /// sees (ATTN-4).
-pub(crate) fn attention_tick(app: &mut App) {
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Finished));
+pub(crate) fn attention_tick(app: &mut App, cmds: &mut Commands) {
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Finished));
     let seen: Vec<usize> = app.attention.blinks().filter(|n| sees(app, *n)).collect();
     if !seen.is_empty() {
-        attention_msg(app, AttentionMsg::Seen(seen));
+        attention_msg(app, cmds, AttentionMsg::Seen(seen));
     }
 }
 
 /// The terminal got or lost the focus (ATTN-11); the music pauses without it (LOFI-15). Back
 /// in write mode, zendo looks at the file at once: a change outside zendo goes into the
 /// loglet (UNDO-15).
-pub(crate) fn on_focus(app: &mut App, focused: bool) {
-    attention_msg(app, AttentionMsg::Focus(focused));
-    crate::app::music::music_msg(app, crate::core::music::Msg::Focus(focused));
+pub(crate) fn on_focus(app: &mut App, cmds: &mut Commands, focused: bool) {
+    attention_msg(app, cmds, AttentionMsg::Focus(focused));
+    crate::app::music::music_msg(app, cmds, crate::core::music::Msg::Focus(focused));
     if focused && app.docs.writer.mode() == Mode::Write {
-        crate::app::files::reload(app);
+        crate::app::files::reload(app, cmds);
     }
 }
 

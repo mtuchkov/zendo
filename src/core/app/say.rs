@@ -96,21 +96,21 @@ type Place = ((usize, usize), (usize, usize), Option<String>, Vec<String>);
 
 /// `ctrl-shift-s` in read mode or write mode: the arrow, the context, and the chat with the
 /// start of the sentence.
-pub(crate) fn start_say(app: &mut App) {
+pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
     let Some(path) = super::info::active_doc(app).cloned() else { return crate::app::info::flash(app, "open a note first") };
     let (mark, range, picked, lines) = if app.docs.writer.mode() == Mode::Write { say_in_editor(app) } else { say_in_read(app) };
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
     let rel = crate::app::info::rel(app, &path);
     let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref()));
     let rewrite = picked.is_some();
-    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
-    crate::app::chat::open_panel(app);
+    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
+    crate::app::chat::open_panel(app, cmds);
     let key = crate::app::info::key(app);
-    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Default { question: (if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Clear });
+    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Default { question: (if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::app::ComposerMsg::Clear });
     // The chip brings the place and the task; the user writes the idea after it.
-    super::chat::label_of(super::chat::input(app, crate::app::ComposerMsg::AddChip { base: say_label(rewrite, mark.0), context: Some(format!("{ctx}\nThe idea of the user is the question.")), attach: None, at_end: false }));
+    super::chat::label_of(super::chat::input(app, cmds, crate::app::ComposerMsg::AddChip { base: say_label(rewrite, mark.0), context: Some(format!("{ctx}\nThe idea of the user is the question.")), attach: None, at_end: false }));
     // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
     if app.docs.writer.float().is_none() {
         app.focus = Focus::Claude;

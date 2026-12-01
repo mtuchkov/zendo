@@ -23,20 +23,20 @@ pub fn draw(app: &mut App, f: &mut ratatui::Frame, at: At) -> Vec<(Rect, Target)
 
 /// Correct the model for the screen as it is now. With a float open, the screen behind it
 /// has a state of its own, which gets the same corrections.
-pub fn fit(app: &mut App) {
+pub fn fit(app: &mut App, cmds: &mut Commands) {
     // A test changes the model with no message: the stack follows it before the draw.
     let open = overlays::open_now(app);
     app.overlays.follow(&open);
     app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
     match app.docs.writer.take_float() {
         Some(mut float) => {
-            fit_screen(app);
+            fit_screen(app, cmds);
             // The float stands over the note pane of the screen behind it (FLOAT-8).
             float.rect = crate::ui::float_rect(app, &crate::ui::layout(app));
             app.docs.writer.set_float(float);
             fit_editor(app, &crate::ui::layout(app));
         }
-        None => fit_screen(app),
+        None => fit_screen(app, cmds),
     }
     // The button of a key follows the focus and the mode of the screen in front, also with a
     // float open (REKEY-30).
@@ -93,12 +93,12 @@ pub fn shown(app: &App) -> std::rc::Rc<crate::ui::ReadRows> {
     crate::ui::read_plan(app, area).shown.unwrap_or_default()
 }
 
-fn fit_screen(app: &mut App) {
+fn fit_screen(app: &mut App, cmds: &mut Commands) {
     // FILES-58: while the tree shows, it shows the open document, whatever changed it.
     if app.state.tree {
         app.docs.files.follow_current();
     }
-    crate::agent::work::review::drop_old_review(app);
+    crate::agent::work::review::drop_old_review(app, cmds);
     // The focus stays on a pane that is on the screen; the panes can depend on the focus.
     let visible: Vec<Focus> = crate::ui::layout(app).panes().iter().map(|(pane, _)| *pane).collect();
     if !visible.is_empty() {
@@ -110,8 +110,8 @@ fn fit_screen(app: &mut App) {
     let (rows, cols) = lay.terminal_size();
     let pane = lay.pane(Focus::Claude).map(|area| crate::ui::chat_places(app, area).terminal);
     if app.sized {
-        crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Resize { rows, cols }));
-        pane.into_iter().for_each(|terminal| crate::app::events::agent_msg(app, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::ResizePane { rows: terminal.height, cols: terminal.width })));
+        crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Resize { rows, cols }));
+        pane.into_iter().for_each(|terminal| crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::ResizePane { rows: terminal.height, cols: terminal.width })));
     }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
     if let Some(area) = lay.note_area().filter(|_| app.sized && app.docs.writer.mode() != Mode::Write) {

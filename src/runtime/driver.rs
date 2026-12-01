@@ -32,6 +32,8 @@ pub struct Driver {
     ptys: super::sources::PtySubs,
     /// What the terminal of the test has: its last frame, and its clipboard.
     pub(super) terminal: steps::Terminal,
+    /// The commands of a step of the core alone, which the executor has not done yet.
+    waiting: Vec<Cmd>,
 }
 
 impl Driver {
@@ -46,7 +48,7 @@ impl Driver {
         let (mut app, first) = crate::app::new::init(config, &user, at, false);
         app.machine = super::machine();
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default() };
+        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new() };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -77,7 +79,8 @@ impl Driver {
 
     /// One message with a time that the caller gives: a test of what the time changes.
     pub fn send_at(&mut self, msg: Msg, at: At) {
-        let commands = crate::app::step::update(&mut self.app, msg, at);
+        let mut commands = std::mem::take(&mut self.waiting);
+        commands.extend(crate::app::step::update(&mut self.app, msg, at));
         self.perform(commands, at);
     }
 
@@ -88,11 +91,7 @@ impl Driver {
     }
 
     fn settle_at(&mut self, at: At) {
-        // The parts that a direct call changed: the overlays and the side panels follow them, as
-        // after a message (OVERLAY-1, SIDE-6).
-        crate::app::fit::fit(&mut self.app);
-        let commands = crate::app::step::take_out(&mut self.app);
-        self.perform(commands, at);
+        self.finish_at(crate::app::Commands::default(), at);
     }
 
     /// Each command at once, and the messages of its result, until none is left. The results
@@ -155,8 +154,9 @@ impl Driver {
             self.send_at(Msg::Resize { width: area.width, height: area.height }, at);
         }
         // A test can change the model with no message: the corrections of `update` run here.
-        crate::app::fit::fit(&mut self.app);
-        self.settle_at(at);
+        let mut cmds = crate::app::Commands::default();
+        crate::app::fit::fit(&mut self.app, &mut cmds);
+        self.finish_at(cmds, at);
         let hits = crate::app::fit::draw(&mut self.app, frame, at);
         self.terminal.mouse.show(hits);
         self.terminal.frame = Some(frame.buffer_mut().clone());

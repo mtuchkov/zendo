@@ -12,12 +12,12 @@ pub(super) fn hints_open(app: &mut App) {
 
 /// A key clashed: one question to the model, as a command; the float does not wait (REKEY-3,
 /// REKEY-4, REKEY-6).
-pub(super) fn hints_ask(app: &mut App, pressed: Key) {
+pub(super) fn hints_ask(app: &mut App, cmds: &mut Commands, pressed: Key) {
     app.rekey.generation += 1;
     let (Some(api), Some(f)) = (app.rekey.api.as_ref(), app.rekey.float()) else { return };
     let prompt = prompt(&app.rekey.keymap_text, f.target, pressed, f.message().unwrap_or_default());
     let question = Question::Keys(app.rekey.generation);
-    app.out.push(Cmd::AskApi { api: api.clone(), question, prompt, image: None });
+    cmds.push(Cmd::AskApi { api: api.clone(), question, prompt, image: None });
 }
 
 /// The answer of the current question gives the checked keys of the model; an answer of an

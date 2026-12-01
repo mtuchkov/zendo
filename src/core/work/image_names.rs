@@ -7,18 +7,18 @@ use crate::core::images::Msg as ImagesMsg;
 
 /// Ask the name model for a name of the pasted image at `path`: through the API of the agent,
 /// else in a throwaway session where the agent takes images (CLAUDE-37, CLAUDE-39, NAMES-15).
-pub(crate) fn name_image(app: &mut App, path: std::path::PathBuf) {
+pub(crate) fn name_image(app: &mut App, cmds: &mut crate::app::Commands, path: std::path::PathBuf) {
     let (api, sessions) = (app.agent.link.api().is_some(), app.agent.link.running() && app.agent.link.images());
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Pasted { path, api, sessions })));
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Pasted { path, api, sessions })));
 }
 
 /// An event of a throwaway session that names an image.
-pub(crate) fn on_image_event(app: &mut App, e: Event) {
+pub(crate) fn on_image_event(app: &mut App, cmds: &mut crate::app::Commands, e: Event) {
     match e {
-        Event::Text { key, text } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Text { key, text }))),
-        Event::Permission { request, .. } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Answer { request, option: None }))),
-        Event::TurnEnd { key, .. } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Ended { key, ok: true }))),
-        Event::Error { key: Some(key), .. } => crate::app::events::agent_msg(app, crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Ended { key, ok: false }))),
+        Event::Text { key, text } => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Text { key, text }))),
+        Event::Permission { request, .. } => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Answer { request, option: None }))),
+        Event::TurnEnd { key, .. } => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Ended { key, ok: true }))),
+        Event::Error { key: Some(key), .. } => crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(LinkMsg::Images(ImagesMsg::Ended { key, ok: false }))),
         _ => {}
     }
 }

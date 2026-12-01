@@ -83,24 +83,24 @@ pub fn doc_missing(app: &App) -> bool {
 
 /// After a change of the agent session: the last document of that session, else the open
 /// document, in the version of that session (FILES-39, FILES-41, FILES-50, FILES-51).
-pub(crate) fn follow_session(app: &mut App) {
-    if open_session_doc(app) {
+pub(crate) fn follow_session(app: &mut App, cmds: &mut Commands) {
+    if open_session_doc(app, cmds) {
         return;
     }
     if let Some(p) = app.docs.files.current().map(|p| session_path(app, p)).filter(|p| app.docs.files.current() != Some(p)) {
-        crate::app::files::open_file(app, p);
+        crate::app::files::open_file(app, cmds, p);
     }
 }
 
 /// The last document of the active session, where the user left it (FILES-50, FILES-54,
 /// FILES-55). False when the session has none in its checkout.
-pub(crate) fn open_session_doc(app: &mut App) -> bool {
+pub(crate) fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
     let Some((p, last)) = session_doc(app) else { return false };
     if app.docs.files.current() != Some(&p) {
-        crate::app::files::open_file(app, p);
+        crate::app::files::open_file(app, cmds, p);
     }
     if app.docs.writer.mode() == Mode::Read {
-        crate::app::files::when_open(app, Place::At { scroll: last.scroll, row: last.row, col: last.col });
+        crate::app::files::when_open(app, cmds, Place::At { scroll: last.scroll, row: last.row, col: last.col });
     }
     true
 }
@@ -108,7 +108,7 @@ pub(crate) fn open_session_doc(app: &mut App) -> bool {
 /// A file on the screen is the last document of the active session, and in read mode the place
 /// in it too. The state file changes with a new document; the place goes to it with the next
 /// save (FILES-50, FILES-52, FILES-54).
-pub(crate) fn track_session_doc(app: &mut App, p: &Path) {
+pub(crate) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
     // A document without a file is the last document of no session.
     if app.docs.files.body_of(p).is_none() {
         return;
@@ -124,7 +124,7 @@ pub(crate) fn track_session_doc(app: &mut App, p: &Path) {
         (last.scroll, last.row, last.col) = (scroll, row, col);
     }
     if new {
-        crate::app::cmd::save_state(app);
+        crate::app::cmd::save_state(app, cmds);
     }
 }
 
@@ -135,7 +135,7 @@ pub(crate) fn rename_session_docs(app: &mut App, old: &Path, new: &Path) {
 }
 
 /// `m` or `u` in read mode: show the other version, or note one more auto-repeat of the key.
-pub(crate) fn peek_at(app: &mut App, other: Other) {
+pub(crate) fn peek_at(app: &mut App, cmds: &mut Commands, other: Other) {
     app.docs.files.peek.last = Some(app.now.instant);
     if app.docs.files.peek.on == Some(other) {
         app.docs.files.peek.repeated = true;
@@ -152,7 +152,7 @@ pub(crate) fn peek_at(app: &mut App, other: Other) {
         Other::Disk => crate::docs::disk::Source::File(app.cfg.root.join(&doc)),
         Other::Main => crate::docs::disk::Source::Main { root: app.cfg.root.clone(), doc },
     };
-    app.out.push(Cmd::Read { why: Why::Peek(other, ticket), source });
+    cmds.push(Cmd::Read { why: Why::Peek(other, ticket), source });
 }
 
 /// The other version came, for the key that is still held.

@@ -4,10 +4,10 @@ use super::*;
 use crate::text::markdown::{task_box, toggle_task};
 
 /// A click at `dx`, `dy` of the note: true when it hit the box of a task and changed it.
-pub(crate) fn click_task(app: &mut App, dy: usize, dx: usize) -> bool {
+pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) -> bool {
     let at = app.docs.writer.view().scroll() + dy;
     if app.docs.writer.mode() == Mode::Write {
-        return click_task_in_write(app, at, dx);
+        return click_task_in_write(app, cmds, at, dx);
     }
     let row = crate::app::fit::shown(app).text.get(at).cloned().unwrap_or_default();
     let under = row.chars().nth(crate::text::select::col_at(&row, dx));
@@ -20,13 +20,13 @@ pub(crate) fn click_task(app: &mut App, dy: usize, dx: usize) -> bool {
     let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
     let Some(i) = hit else { return false };
     lines[i] = toggle_task(&lines[i]).unwrap_or_default();
-    crate::app::files::write_doc(app, path, format!("{}\n", lines.join("\n").trim_end()));
+    crate::app::files::write_doc(app, cmds, path, format!("{}\n", lines.join("\n").trim_end()));
     true
 }
 
 /// Write mode: the box is where the row of the task starts; on the cursor row the source shows,
 /// and the box is the `[ ]` after the bullet.
-fn click_task_in_write(app: &mut App, at: usize, dx: usize) -> bool {
+fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize) -> bool {
     let plan = crate::app::fit::written(app);
     let spans = &plan.shown.spans;
     let Some(k) = spans.iter().position(|s| s.row == at) else { return false };
@@ -41,7 +41,7 @@ fn click_task_in_write(app: &mut App, at: usize, dx: usize) -> bool {
         return false;
     }
     let text = toggle_task(&app.docs.writer.editor().lines[line]).unwrap_or_default();
-    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Line { row: line, text }));
-    crate::app::files_apply::docs_msg(app, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
+    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Line { row: line, text }));
+    crate::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
     true
 }

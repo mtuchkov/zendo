@@ -32,11 +32,11 @@ const MOMENT: Duration = Duration::from_millis(1);
 /// After each message: the steps that follow the state and the time. A timer message runs
 /// them always; other messages run them at most each `SETTLE_EVERY`, and the timer of
 /// `next_wake` runs them after the last one.
-pub(crate) fn after(app: &mut App, timer: bool) {
+pub(crate) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
     let now = app.now.instant;
     if timer && crate::app::transcript_mouse::edge_drag(app).is_some() && app.wakes.edged.is_none_or(|at| now.saturating_duration_since(at) >= EDGE) {
         app.wakes.edged = Some(now);
-        crate::app::transcript_mouse::edge_scroll(app);
+        crate::app::transcript_mouse::edge_scroll(app, cmds);
     }
     if !timer && app.wakes.settled.is_some_and(|at| now.saturating_duration_since(at) < SETTLE_EVERY) {
         app.wakes.unsettled = true;
@@ -44,9 +44,9 @@ pub(crate) fn after(app: &mut App, timer: bool) {
     }
     (app.wakes.settled, app.wakes.unsettled) = (Some(now), false);
     if app.held.late(app.now) {
-        crate::app::held::play_held(app);
+        crate::app::held::play_held(app, cmds);
     }
-    crate::app::files::settle(app);
+    crate::app::files::settle(app, cmds);
 }
 
 /// The time of the next change of the model that no other message brings; none: the model
@@ -68,13 +68,13 @@ pub fn next_wake(app: &App) -> Option<Instant> {
 }
 
 /// The editor saves after a pause; the message of the status bar goes after its time.
-pub(crate) fn settle_times(app: &mut App) {
+pub(crate) fn settle_times(app: &mut App, cmds: &mut Commands) {
     if app.agent.chat.due(app.now.instant) {
-        crate::app::chat::save_drafts(app);
+        crate::app::chat::save_drafts(app, cmds);
     }
     if app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty && app.docs.writer.idle(app.now.instant) > AUTOSAVE {
         app.wakes.autosaved = Some(app.docs.writer.last_edit());
-        crate::app::files::save(app);
+        crate::app::files::save(app, cmds);
     }
     // A message whose time is over goes; the next that waits shows (ENV-7).
     app.status.update(crate::core::status::Msg::Tick(app.now.instant));

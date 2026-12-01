@@ -43,13 +43,13 @@ async fn brief_open_does_not_count_but_work_does() {
     let root = repo("visit");
     let mut a = app(&root);
     a.sync_visit();
-    zendo::agent::work::interact(&mut a, 3);
+    a.step(|app, cmds| zendo::agent::work::interact(app, cmds, 3));
     a.overlays.open(zendo::app::overlays::Overlay::Find);
     a.sync_visit();
     assert!(!a.state.files.contains_key(REL), "a brief open must not count");
 
     a.overlays.close(zendo::app::overlays::Overlay::Find);
-    zendo::agent::work::interact(&mut a, ENGAGED);
+    a.step(|app, cmds| zendo::agent::work::interact(app, cmds, ENGAGED));
     a.overlays.open(zendo::app::overlays::Overlay::Find);
     a.sync_visit();
     let f = &a.state.files[REL];
@@ -83,11 +83,11 @@ async fn recaps_on_request_and_when_idle() {
     git(&root, &["add", "."]);
     git(&root, &["commit", "-q", "-m", "add the event log"]);
     let mut a = app(&root);
-    zendo::app::chat::ensure_agent(&mut a);
+    a.step(zendo::app::chat::ensure_agent);
     until(&mut a, |a| a.agent.link.ready()).await;
 
     // On request.
-    zendo::agent::work::recap::recap_now(&mut a);
+    a.step(zendo::agent::work::recap::recap_now);
     until(&mut a, |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
     let r = a.state.files[REL].recap.clone().unwrap();
     assert!(!r.auto);
@@ -98,7 +98,7 @@ async fn recaps_on_request_and_when_idle() {
     assert!(a.agent.threads.values().all(|t| t.items.is_empty()));
 
     // Work on the note, change it, then go idle: Claude writes a new recap by itself.
-    zendo::agent::work::interact(&mut a, ENGAGED);
+    a.step(|app, cmds| zendo::agent::work::interact(app, cmds, ENGAGED));
     std::fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
     a.reload();
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
@@ -120,9 +120,9 @@ async fn recaps_on_request_and_when_idle() {
 async fn no_auto_recap_while_the_user_is_active() {
     let root = repo("active");
     let mut a = app(&root);
-    zendo::app::chat::ensure_agent(&mut a);
+    a.step(zendo::app::chat::ensure_agent);
     until(&mut a, |a| a.agent.link.ready()).await;
-    zendo::agent::work::interact(&mut a, ENGAGED);
+    a.step(|app, cmds| zendo::agent::work::interact(app, cmds, ENGAGED));
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now()))));
     for _ in 0..10 {
         a.tick();
@@ -141,7 +141,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     let mut a = app(&root);
     a.reload();
     a.open_file(root.join(REL));
-    zendo::app::chat::ensure_agent(&mut a);
+    a.step(zendo::app::chat::ensure_agent);
     until(&mut a, |a| a.agent.link.ready()).await;
     let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
     a.on_key(ctrl_r);

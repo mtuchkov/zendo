@@ -10,6 +10,7 @@ mod steps;
 pub(crate) mod branch;
 pub mod chat;
 pub(crate) mod cmd;
+mod commands;
 mod msg;
 pub mod step;
 pub mod sub;
@@ -103,6 +104,7 @@ pub use crate::core::board_link::{BoardAsk, BoardLink, BoardNews, BoardWatch};
 pub use background::{Background, Bg, ran};
 pub use questions::Ask;
 pub use effect::Effect;
+pub use commands::Commands;
 pub use cmd::{Cmd, FileOp, FindCmd, Own, PasteInto, Refusal, Setting, TermCmd, Why};
 pub use sub::Sub;
 pub use target::{Pointed, Target, Under};
@@ -276,8 +278,6 @@ pub struct App {
     wakes: wake::Wakes,
     /// The input that waits for an answer of the runtime.
     held: held::Held,
-    /// The commands of the message that `update` handles; `update` returns them (COMMAND-6).
-    pub(crate) out: Vec<Cmd>,
     /// The files of zendo whose last write failed, and the user saw it (FAIL-1).
     write_failed: Vec<Own>,
 }

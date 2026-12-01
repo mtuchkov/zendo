@@ -44,10 +44,10 @@ impl FontTip {
 
 /// The picker opens: the runtime looks at the fonts on the machine and at the recipe of the
 /// terminal; the list shows with its answer.
-pub(crate) fn look_at_fonts(app: &mut App) {
+pub(crate) fn look_at_fonts(app: &mut App, cmds: &mut Commands) {
     let tip = &mut app.font_tip;
     tip.list = None;
-    app.out.push(Cmd::LookAtFonts { dirs: tip.dirs.clone(), recipes: tip.recipes.clone(), terminal: tip.terminal.clone() });
+    cmds.push(Cmd::LookAtFonts { dirs: tip.dirs.clone(), recipes: tip.recipes.clone(), terminal: tip.terminal.clone() });
 }
 
 /// What the runtime found: the names of the recommended fonts that are not on the machine,
@@ -69,40 +69,40 @@ pub(super) fn open_font_list(app: &mut App) {
 }
 
 /// A key while the font list is open: the keys of the theme picker move, keep and close it.
-pub(super) fn key_font_list(app: &mut App, k: KeyEvent, i: usize) {
+pub(super) fn key_font_list(app: &mut App, cmds: &mut Commands, k: KeyEvent, i: usize) {
     let n = app.font_tip.installed.len().max(1);
     match (k.code, app.keys.get::<crate::keys::ThemeAct>(&k)) {
         (_, Some(crate::keys::ThemeAct::Down)) => app.font_tip.list = Some((i + 1) % n),
         (_, Some(crate::keys::ThemeAct::Up)) => app.font_tip.list = Some((i + n - 1) % n),
-        (_, Some(crate::keys::ThemeAct::Keep)) => set_font(app, i),
+        (_, Some(crate::keys::ThemeAct::Keep)) => set_font(app, cmds, i),
         (KeyCode::Esc, _) | (_, Some(crate::keys::ThemeAct::Cancel)) | (_, Some(crate::keys::ThemeAct::Font)) => app.font_tip.list = None,
         _ => {}
     }
 }
 
 /// A click on a font of the open list.
-pub(super) fn click_font_list(app: &mut App, p: &Pointed) -> bool {
+pub(super) fn click_font_list(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     let hit = p.find(|t| if let Target::FontItem(i) = t { Some(*i) } else { None });
-    hit.inspect(|i| set_font(app, *i)).is_some()
+    hit.inspect(|i| set_font(app, cmds, *i)).is_some()
 }
 
 /// Ask the runtime to set the font in the terminal by the recipe, without the agent
 /// (FONT-35).
-pub fn set_font(app: &mut App, i: usize) {
+pub fn set_font(app: &mut App, cmds: &mut Commands, i: usize) {
     app.font_tip.list = None;
     let Some(font) = app.font_tip.installed.get(i).copied() else { return };
     let tip = &app.font_tip;
-    app.out.push(Cmd::SetFont { recipes: tip.recipes.clone(), terminal: tip.terminal.clone(), family: font.family.to_string(), name: font.name.to_string() });
+    cmds.push(Cmd::SetFont { recipes: tip.recipes.clone(), terminal: tip.terminal.clone(), family: font.family.to_string(), name: font.name.to_string() });
 }
 
 /// The recipe set the font, with an escape sequence that the terminal has to get, or it
 /// failed: the failure goes to the flash line with the repair (FONT-38).
-pub(crate) fn font_set(app: &mut App, family: String, name: &str, result: Result<Option<String>, String>) {
+pub(crate) fn font_set(app: &mut App, cmds: &mut Commands, family: String, name: &str, result: Result<Option<String>, String>) {
     match result {
         Ok(escape) => {
             app.font_tip.current = Some(family);
             crate::app::info::flash(app, format!("Font: {name}"));
-            app.out.extend(escape.map(Cmd::Escape));
+            cmds.root.extend(escape.map(Cmd::Escape));
         }
         Err(e) => crate::app::info::flash(app, format!("The font recipe failed: {e}. Run `zendo doctor --fix --agent`.")),
     }

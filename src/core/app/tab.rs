@@ -41,14 +41,14 @@ impl TabRun {
 }
 
 /// `tab` in `pane`.
-pub(crate) fn tab(app: &mut App, pane: Pane) {
+pub(crate) fn tab(app: &mut App, cmds: &mut Commands, pane: Pane) {
     let from_transcript = app.tab_run.step(pane, app.now.instant);
     let in_chat = matches!(pane, Pane::Chat | Pane::Transcript);
     // The pane of the pair where the run comes into the chat goes on to its sister.
     if in_chat && (pane == Pane::Transcript) == from_transcript {
-        return show_transcript(app, pane == Pane::Chat);
+        return show_transcript(app, cmds, pane == Pane::Chat);
     }
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(false)));
     crate::app::input::next_pane(app);
     if app.focus != Focus::Claude {
         return;
@@ -57,10 +57,10 @@ pub(crate) fn tab(app: &mut App, pane: Pane) {
         // No other pane on screen.
         app.focus = Focus::Note;
     } else {
-        show_transcript(app, from_transcript);
+        show_transcript(app, cmds, from_transcript);
     }
 }
 
-fn show_transcript(app: &mut App, on: bool) {
-    crate::app::events::agent_msg(app, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(on)));
+fn show_transcript(app: &mut App, cmds: &mut Commands, on: bool) {
+    crate::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::app::ViewMsg::Focus(on)));
 }

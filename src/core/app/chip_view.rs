@@ -86,13 +86,13 @@ impl Composer {
 
 /// A message of the chip window of the chat input of session `session`: the runtime opens
 /// the file of a chip, and a line goes to the status bar (COMP-3).
-pub(crate) fn chip_msg(app: &mut App, session: usize, msg: crate::core::chip_window::Msg) {
+pub(crate) fn chip_msg(app: &mut App, cmds: &mut crate::app::Commands, session: usize, msg: crate::core::chip_window::Msg) {
     use crate::core::chip_window::Out;
     let outs = app.agent.update(crate::core::agent::Msg::Window { session, msg }, app.now.instant);
     let outs: Vec<Out> = outs.into_iter().filter_map(|o| if let crate::core::agent::Out::Window { out, .. } = o { Some(out) } else { None }).collect();
     for out in outs {
         match out {
-            Out::Fetch { ticket, label, path, image } => app.out.push(Cmd::OpenChip { session, ticket, label, path, image }),
+            Out::Fetch { ticket, label, path, image } => cmds.push(Cmd::OpenChip { session, ticket, label, path, image }),
             Out::Flash(text) => crate::app::info::flash(app, text),
         }
     }
@@ -106,16 +106,16 @@ pub fn doc_line(app: &App) -> Option<bool> {
 
 /// The open document of the question, for the chip window: a click on its line, or a check
 /// after a message (CLAUDE-55, CLAUDE-56).
-pub(crate) fn doc_msg(app: &mut App, toggle: bool) {
+pub(crate) fn doc_msg(app: &mut App, cmds: &mut crate::app::Commands, toggle: bool) {
     use crate::core::chip_window::Msg;
     if let Some((id, stamp)) = doc_id(app) {
-        chip_msg(app, app.state.session, if toggle { Msg::ToggleDoc { id, stamp } } else { Msg::SyncDoc { id, stamp } });
+        chip_msg(app, cmds, app.state.session, if toggle { Msg::ToggleDoc { id, stamp } } else { Msg::SyncDoc { id, stamp } });
     }
 }
 
 /// The keys while the chip window is open: the scroll keys and `esc`; the others do nothing
 /// (CLAUDE-50, CLAUDE-51).
-pub(crate) fn key_chip_view(app: &mut App, k: KeyEvent) {
+pub(crate) fn key_chip_view(app: &mut App, cmds: &mut crate::app::Commands, k: KeyEvent) {
     use crate::core::chip_window::Msg;
     use crate::keys::ChipAct;
     let page = 10;
@@ -129,7 +129,7 @@ pub(crate) fn key_chip_view(app: &mut App, k: KeyEvent) {
         Some(ChipAct::Bottom) => Msg::Scroll(isize::MAX / 2),
         _ => return,
     };
-    chip_msg(app, app.state.session, msg);
+    chip_msg(app, cmds, app.state.session, msg);
 }
 
 /// The open document of the question and the stamp of its text; None when the line of the
