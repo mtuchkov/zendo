@@ -123,6 +123,10 @@ impl Files {
         if !target.starts_with(&self.store.dir) && !self.extra.iter().any(|p| p == target) {
             self.extra.push(target.to_path_buf());
         }
+        // A move that zendo made pairs its two places in the worktree changed view (FILES-87).
+        if let (Ok(o), Ok(t)) = (old.strip_prefix(&self.store.root), target.strip_prefix(&self.store.root)) {
+            self.tree.moved_here(o.to_path_buf(), t.to_path_buf());
+        }
         self.fill_notes_view(self.today);
     }
 

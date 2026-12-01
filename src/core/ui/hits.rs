@@ -12,6 +12,7 @@ impl Frame {
         out.extend(self.regions.iter().map(|(region, area)| (*area, Target::Region(*region))));
         out.extend(self.tree_rows.iter().map(|(area, row)| (*area, Target::TreeRow(*row))));
         out.extend(self.tree_fold.iter().map(|(area, open)| (*area, Target::TreeFold(*open))));
+        out.extend(self.tree_moves.iter().map(|(area, to)| (*area, Target::TreeMove(to.clone()))));
         out.extend(self.view_buttons.iter().map(|(area, view)| (*area, Target::TreeView(*view))));
         out.extend(self.buttons());
         out.extend(self.chips());

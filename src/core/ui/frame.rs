@@ -17,6 +17,8 @@ pub struct Frame {
     pub(super) tree_rows: Vec<(Rect, usize)>,
     /// `[+]` and `[-]` in the head of the tree: true opens every folder (FILES-57).
     pub(super) tree_fold: Vec<(Rect, bool)>,
+    /// `[→]` and `[←]` of the moved files, with the place each one leads to (FILES-84, FILES-85).
+    pub(super) tree_moves: Vec<(Rect, std::path::PathBuf)>,
     /// The letters of the view strip of the tree, or the names of its hint (FILES-73).
     pub(super) view_buttons: Vec<(Rect, crate::docs::tree::View)>,
     pub(super) session_buttons: Vec<(Rect, usize)>,
@@ -107,6 +109,7 @@ impl Frame {
         self.clear_buttons();
         self.pane_rects.clear();
         self.tree_rows.clear();
+        self.tree_moves.clear();
         self.view_buttons.clear();
         (self.font_button, self.external_answers, self.music_answers, self.float) = (None, None, None, None);
         self.font_items.clear();

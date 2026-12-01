@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-01"
 revision: "1"
 date: "2026-12-01"
@@ -7,7 +7,7 @@ parent: "files.md"
 prev: "files-worktree.md"
 next: "files-worktree-recap.md"
 level: "the kinds of change in the worktree changed view, and the way from the old place of a moved file to the new one and back"
-note: "From the request of the user on 2026-12-01 (moves in the worktree delta, new and changed files told apart). The user approved the requirements and the letters of git on 2026-12-01, and added the way back."
+note: "From the request of the user on 2026-12-01 (moves in the worktree delta, new and changed files told apart). The user approved the requirements and the letters of git on 2026-12-01, and added the way back. Implemented in zendo 0.139.162."
 ---
 
 # File tree: kinds of change in the worktree changed view

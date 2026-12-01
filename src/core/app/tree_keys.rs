@@ -39,6 +39,11 @@ impl Files {
                 self.tree.toggle(&row.rel);
                 Picked::Nothing
             }
+            // FILES-86: enter on the old place of a move opens the file at its new place.
+            Kind::File if let Some(crate::docs::tree::ChangeKind::MovedTo(to)) = self.tree.change(&row.rel).cloned() => {
+                self.tree.reveal(&to);
+                Picked::File(to)
+            }
             Kind::File if self.tree.deleted.contains(&row.rel) => Picked::Deleted,
             Kind::File => Picked::File(row.rel),
             Kind::Head => Picked::Nothing,

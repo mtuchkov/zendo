@@ -183,6 +183,7 @@ mod notes;
 mod scan;
 mod sections;
 pub mod worktree;
+pub use worktree::ChangeKind;
 pub use scan::{Scan, Scanned, Want, is_text, perform};
 pub use sections::section_id;
 

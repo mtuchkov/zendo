@@ -1,6 +1,7 @@
 //! The file tree pane.
 use super::*;
-use crate::docs::tree::{Kind, Row, View};
+use crate::docs::tree::{ChangeKind, Kind, Row, View};
+use std::path::PathBuf;
 
 /// Where the parts of the tree pane are in its area, and its rows: the same for `update`, which
 /// keeps the selection in the rows and in the view, and for the draw (LAYOUT-2).
@@ -29,6 +30,7 @@ pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
 pub(crate) fn draw_tree(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     fr.tree_rows.clear();
     fr.tree_fold.clear();
+    fr.tree_moves.clear();
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), area);
     draw_tree_body(f, app, fr, t, tree_plan(app, area));
     super::tree_strip::draw_strip(f, app, fr, t, area);
@@ -87,7 +89,9 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
         let r = Rect { x: inner.x, y: body.y + (i - app.docs.files.tree().scroll) as u16, width: inner.width, height: 1 };
         fr.tree_rows.push((r, i));
         let is_current = current.as_deref() == Some(row.rel.as_path());
-        let mut line = tree_line(app, t, row, is_current, w);
+        let (mut line, way) = tree_line(app, t, row, is_current, w);
+        // FILES-84, FILES-85: the button of a move, at the end of its row.
+        fr.tree_moves.extend(way.map(|(at, to)| (Rect { x: r.x + at, width: 3, ..r }, to)));
         if i == app.docs.files.tree().sel && app.focus == Focus::Tree {
             line = line.style(Style::new().bg(t.sel));
         }
@@ -182,8 +186,23 @@ fn fold_buttons(f: &mut Frame, fr: &mut Cache, t: &Theme, area: Rect) {
     }
 }
 
-/// One row: the indent, the icon, the name, and `Δ` for a file that changed.
-fn tree_line(app: &App, t: &Theme, row: &Row, is_current: bool, w: usize) -> Line<'static> {
+/// The letter of the change of a file of the worktree changed view, the place that its move
+/// leads to, and the text and the button of that move (FILES-83 to FILES-85).
+fn change_of(app: &App, row: &Row) -> Option<(char, Option<PathBuf>, String)> {
+    let tree = app.docs.files.tree();
+    let kind = tree.change(&row.rel).filter(|_| row.kind == Kind::File && tree.view == View::WorktreeChanged)?;
+    let short = |p: &PathBuf| tree.worktree.as_ref().and_then(|wt| p.strip_prefix(wt).ok()).unwrap_or(p).display().to_string();
+    Some(match kind {
+        ChangeKind::MovedTo(to) => (kind.letter(), Some(to.clone()), format!(" → {}", short(to))),
+        ChangeKind::MovedFrom(from) => (kind.letter(), Some(from.clone()), String::new()),
+        _ => (kind.letter(), None, String::new()),
+    })
+}
+
+/// One row: the indent, the icon (or the letter of a change), the name, and `Δ` for a file that
+/// changed; and the column of the button of a move, with the place that it leads to.
+fn tree_line(app: &App, t: &Theme, row: &Row, is_current: bool, w: usize) -> (Line<'static>, Option<(u16, PathBuf)>) {
+    let change = change_of(app, row);
     let indent = "  ".repeat(row.depth);
     let (icon, name_style) = match row.kind {
         // A main material of the project: first class, in the plain text color and bold.
@@ -209,9 +228,18 @@ fn tree_line(app: &App, t: &Theme, row: &Row, is_current: bool, w: usize) -> Lin
     let name_style = if app.docs.files.tree().deleted.contains(&row.rel) { Style::new().fg(t.dim).add_modifier(Modifier::CROSSED_OUT) } else { name_style };
     let changed = row.kind == Kind::File && app.docs.files.tree().changed.contains(&row.rel);
     let mark = if changed { " Δ" } else { "" };
-    let room = w.saturating_sub(indent.width() + 5 + mark.width());
+    let (icon, to, moved) = match change {
+        Some((letter, to, moved)) => (format!(" {letter}  "), to, moved),
+        None => (icon.to_string(), None, String::new()),
+    };
+    let button = match (&to, app.docs.files.tree().deleted.contains(&row.rel)) {
+        (None, _) => "",
+        (Some(_), true) => " [→]",
+        (Some(_), false) => " [←]",
+    };
+    let room = w.saturating_sub(indent.width() + 5 + mark.width() + moved.width() + button.width());
     let name = if name.width() > room { name.chars().take(room.saturating_sub(1)).collect::<String>() + "…" } else { name };
-    let pad = w.saturating_sub(1 + indent.width() + 4 + name.width() + mark.width());
+    let pad = w.saturating_sub(1 + indent.width() + 4 + name.width() + moved.width() + button.width() + mark.width());
     // The extension in the color of its kind of file.
     let notes = app.docs.files.tree().view == View::Notes;
     let cut = if row.kind == Kind::File && !row.section && !notes { name.rfind('.').filter(|i| *i > 0) } else { None };
@@ -219,13 +247,17 @@ fn tree_line(app: &App, t: &Theme, row: &Row, is_current: bool, w: usize) -> Lin
         Some(i) => (name[..i].to_string(), name[i..].to_string()),
         None => (name, String::new()),
     };
-    Line::from(vec![
+    let line = Line::from(vec![
         Span::raw(" "),
         Span::raw(indent),
         Span::styled(icon, Style::new().fg(if is_current { t.acc } else { t.dim })),
         Span::styled(stem, name_style),
         Span::styled(ext, name_style.fg(theme::ext_color(&t.ext, &row.name))),
+        Span::styled(moved, Style::new().fg(t.dim)),
         Span::raw(" ".repeat(pad)),
+        Span::styled(button, Style::new().fg(t.acc)),
         Span::styled(mark, Style::new().fg(t.acc2)),
-    ])
+    ]);
+    let at = u16::try_from(w.saturating_sub(mark.width() + 3)).unwrap_or(0);
+    (line, to.map(|to| (at, to)))
 }

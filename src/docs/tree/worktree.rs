@@ -62,21 +62,58 @@ fn untracked(wt: &Path) -> Result<Vec<String>, String> {
     Ok(out.lines().filter(|l| !l.is_empty()).map(str::to_string).collect())
 }
 
+/// The kind of the change of a file (FILES-83). A moved or renamed file has two places: the old
+/// one names the new one, and the new one the old one (FILES-84, FILES-85).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChangeKind {
+    Added,
+    Modified,
+    Deleted,
+    /// The old place of a move, with its new place.
+    MovedTo(PathBuf),
+    /// The new place of a move, with its old place.
+    MovedFrom(PathBuf),
+}
+
+impl ChangeKind {
+    /// The letter of `git status` (FILES-83).
+    pub fn letter(&self) -> char {
+        match self {
+            ChangeKind::Added => 'A',
+            ChangeKind::Modified => 'M',
+            ChangeKind::Deleted => 'D',
+            ChangeKind::MovedTo(_) | ChangeKind::MovedFrom(_) => 'R',
+        }
+    }
+}
+
 /// A file that differs from the base, from the worktree.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Change {
     pub rel: PathBuf,
-    pub deleted: bool,
+    pub kind: ChangeKind,
 }
 
-/// The files that differ from the base: changed, new (also not tracked) and deleted, in path order;
-/// or the error of git.
+/// The changes of one line of `git diff --name-status`: a move gives its two places (FILES-87).
+fn parse(line: &str) -> Vec<Change> {
+    let mut parts = line.split('\t');
+    let (Some(status), Some(path)) = (parts.next(), parts.next()) else { return Vec::new() };
+    let change = |rel: &str, kind| Change { rel: rel.into(), kind };
+    match (status.chars().next(), parts.next()) {
+        (Some('R'), Some(to)) => vec![change(path, ChangeKind::MovedTo(to.into())), change(to, ChangeKind::MovedFrom(path.into()))],
+        (Some('D'), _) => vec![change(path, ChangeKind::Deleted)],
+        (Some('A'), _) => vec![change(path, ChangeKind::Added)],
+        _ => vec![change(path, ChangeKind::Modified)],
+    }
+}
+
+/// The files that differ from the base: changed, new (also not tracked), deleted and moved, in path
+/// order; or the error of git.
 pub fn changes(wt: &Path) -> Result<Vec<Change>, String> {
     let base = base(wt)?;
-    let tracked = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--name-status", "--no-renames", &base], LIMIT)?;
-    let parse = |l: &str| l.split_once('\t').map(|(st, p)| Change { rel: p.into(), deleted: st.starts_with('D') });
-    let new = untracked(wt)?.into_iter().map(|p| Change { rel: p.into(), deleted: false });
-    let mut out: Vec<Change> = tracked.lines().filter_map(parse).chain(new).collect();
+    let tracked = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--name-status", "-M", &base], LIMIT)?;
+    let new = untracked(wt)?.into_iter().map(|p| Change { rel: p.into(), kind: ChangeKind::Added });
+    let mut out: Vec<Change> = tracked.lines().flat_map(parse).chain(new).collect();
     out.sort_by(|a, b| a.rel.cmp(&b.rel));
     out.dedup_by(|a, b| a.rel == b.rel);
     Ok(out)

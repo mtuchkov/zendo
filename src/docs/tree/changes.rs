@@ -1,7 +1,11 @@
 //! The worktree changed view shows what git tells: the files that differ from the base, or the
 //! error of git (ADR 0009). The scan itself runs away from the UI loop (see `scan.rs`).
-use super::worktree::Change;
+use super::worktree::{Change, ChangeKind};
 use super::*;
+use std::collections::BTreeMap;
+
+/// The moves that zendo keeps, the last ones: enough for the moves of a session.
+const OWN_MOVES: usize = 200;
 
 /// The state of git for the worktree changed view.
 #[derive(Default)]
@@ -10,12 +14,29 @@ pub(super) struct Changes {
     pub(super) shown: Option<PathBuf>,
     /// The error of git for that worktree.
     error: Option<String>,
+    /// The kind of the change of each file of the view, from the repo root (FILES-83).
+    kinds: BTreeMap<PathBuf, ChangeKind>,
+    /// The moves that zendo made, from the repo root: they pair a deleted and a new file that git
+    /// does not pair (FILES-87).
+    own: Vec<(PathBuf, PathBuf)>,
 }
 
 impl Tree {
     /// Forget git: the view is another one now, or the session has no worktree.
     pub(super) fn drop_changes(&mut self) {
-        self.git = Changes::default();
+        self.git = Changes { own: std::mem::take(&mut self.git.own), ..Changes::default() };
+    }
+
+    /// zendo moved `old` to `new`, both from the repo root (FILES-87).
+    pub fn moved_here(&mut self, old: PathBuf, new: PathBuf) {
+        self.git.own.push((old, new));
+        let extra = self.git.own.len().saturating_sub(OWN_MOVES);
+        self.git.own.drain(..extra);
+    }
+
+    /// The kind of the change of the file `rel` in the worktree changed view (FILES-83).
+    pub fn change(&self, rel: &Path) -> Option<&ChangeKind> {
+        self.git.kinds.get(rel)
     }
 
     /// The answer of git for the worktree `wt`: its changed and deleted files, or its error.
@@ -23,12 +44,25 @@ impl Tree {
         self.files.clear();
         self.deleted.clear();
         self.git.error = answer.as_ref().err().cloned();
-        for c in answer.unwrap_or_default() {
-            let rel = wt.join(&c.rel);
-            if c.deleted {
+        let at = |p: &Path| wt.join(p);
+        let kinds: BTreeMap<PathBuf, ChangeKind> = answer
+            .unwrap_or_default()
+            .into_iter()
+            .map(|Change { rel, kind }| {
+                let kind = match kind {
+                    ChangeKind::MovedTo(p) => ChangeKind::MovedTo(at(&p)),
+                    ChangeKind::MovedFrom(p) => ChangeKind::MovedFrom(at(&p)),
+                    kind => kind,
+                };
+                (at(&rel), kind)
+            })
+            .collect();
+        self.git.kinds = pair_own(kinds, &self.git.own);
+        for (rel, kind) in &self.git.kinds {
+            if matches!(kind, ChangeKind::Deleted | ChangeKind::MovedTo(_)) {
                 self.deleted.insert(rel.clone());
             }
-            self.files.push(rel);
+            self.files.push(rel.clone());
         }
         self.git.shown = Some(wt);
     }
@@ -49,4 +83,15 @@ impl Tree {
     pub fn error(&self) -> Option<&str> {
         self.git.error.as_deref()
     }
+}
+
+/// A deleted file and a new file that zendo moved one into the other are a move (FILES-87).
+fn pair_own(mut kinds: BTreeMap<PathBuf, ChangeKind>, own: &[(PathBuf, PathBuf)]) -> BTreeMap<PathBuf, ChangeKind> {
+    for (old, new) in own {
+        if kinds.get(old) == Some(&ChangeKind::Deleted) && kinds.get(new) == Some(&ChangeKind::Added) {
+            kinds.insert(old.clone(), ChangeKind::MovedTo(new.clone()));
+            kinds.insert(new.clone(), ChangeKind::MovedFrom(old.clone()));
+        }
+    }
+    kinds
 }
