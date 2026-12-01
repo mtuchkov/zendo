@@ -107,6 +107,30 @@ pub fn profile_file(config: &Path, name: &str) -> PathBuf {
     config.with_file_name("profiles").join(format!("{name}.toml"))
 }
 
+/// The file that `zendo setup` writes: the profile file with `--profile <name>`, else the config
+/// file (PROFILE-17).
+pub fn settings_file(config: &Path, flag: Option<&str>) -> PathBuf {
+    flag.map_or_else(|| config.to_path_buf(), |name| profile_file(config, name))
+}
+
+/// Save in the file `path` each setting that differs from `before` to `after`, the settings of a
+/// run, as a whole: a profile file reads each of its settings alone, so a table there has all its
+/// keys (PROFILE-17). Every other line of the file stays (CMD-19).
+pub fn save_into(path: &Path, before: &UserConfig, after: &UserConfig) -> Result<(), String> {
+    let table = |c: &UserConfig| toml::Table::try_from(c).unwrap_or_default();
+    let (old, new) = (table(before), table(after));
+    let own = UserConfig::load_from(path);
+    let mut mine = table(&own);
+    for k in old.keys().chain(new.keys()).filter(|k| old.get(*k) != new.get(*k)) {
+        match new.get(k) {
+            Some(v) => drop(mine.insert(k.clone(), v.clone())),
+            None => drop(mine.remove(k)),
+        }
+    }
+    let mine: UserConfig = toml::Value::Table(mine).try_into().map_err(|e: toml::de::Error| e.to_string())?;
+    mine.save_changes(path, &own)
+}
+
 /// The profile `name` is there: its file, or a table `[profiles.<name>]` of an older config
 /// (PROFILE-3).
 pub fn profile_is_there(config: &Path, name: &str) -> bool {

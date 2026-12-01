@@ -24,6 +24,19 @@ pub(super) fn check_off(env: &config::AgentEnv, o: &mut Out) {
     }
 }
 
+/// The other problems of the profile file of the run, with the file and the line: a setting of
+/// zendo itself with an error falls back, and doctor names it (PROFILE-15, PROFILE-20).
+pub(super) fn check_profile_file(env: &config::AgentEnv, config: &Path, o: &Out) {
+    let Some(name) = env.profile.as_deref() else { return };
+    let file = config::layers::profile_file(config, name);
+    let run = config::layers::load(config, Some(name));
+    let strict = |e: &str| run.off.values().any(|o| o.problem.error == e);
+    for (_, p) in run.problems.iter().filter(|(origin, p)| *origin == config::parts::Origin::Profile && !strict(&p.error)) {
+        let line = p.line.map(|n| format!(" line {n}")).unwrap_or_default();
+        o.warn("profile", format!("{}{line}: {}", file.display(), p.error));
+    }
+}
+
 /// Why no agent starts in this run, or None (PROFILE-14). With an error in `env`, `zendo doctor`
 /// asks in `terminal` whether to start the agents of its checks without the variables of the
 /// profile, and they start only after `y` (PROFILE-21); with an error in `agent`, nothing starts.

@@ -72,7 +72,8 @@ fn parse() -> Result<Run> {
         std::fs::create_dir_all(&dir).and_then(|()| std::env::set_current_dir(&dir)).map_err(|e| anyhow::anyhow!("cannot work in {}: {e}", dir.display()))?;
     }
     let agents_off = matches!(a.sub, "doctor" | "setup" | "notes").then(|| doctor::agents_off_here(&env, a.sub == "doctor")).flatten();
-    let paths = doctor::Paths { root: root.clone(), notes_dir: notes_dir.clone(), repo_notes, env: env.clone(), agents_off };
+    let settings = config::layers::settings_file(&config::config_path(), a.profile.as_deref());
+    let paths = doctor::Paths { root: root.clone(), notes_dir: notes_dir.clone(), repo_notes, env: env.clone(), agents_off, settings };
     Ok(match a.sub {
         "setup" if a.fonts => Run::Fonts(env),
         "setup" => Run::Setup(paths, a.agent, a.notes_repo),

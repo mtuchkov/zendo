@@ -109,7 +109,7 @@ fn an_upgrade_ends_with_doctor_fix() {
 // run; without the setting, the agent environment as it is.
 #[test]
 fn the_system_ca_of_the_config_counts_in_the_same_run() {
-    let paths = Paths { root: PathBuf::new(), notes_dir: PathBuf::new(), repo_notes: PathBuf::new(), env: Default::default(), agents_off: None };
+    let paths = Paths { root: PathBuf::new(), notes_dir: PathBuf::new(), repo_notes: PathBuf::new(), env: Default::default(), agents_off: None, settings: PathBuf::new() };
     let on = UserConfig { system_ca: Some(true), ..Default::default() };
     assert!(agent_vars(&on, &paths)["NODE_OPTIONS"].contains(SYSTEM_CA));
     assert!(!agent_vars(&UserConfig::default(), &paths).contains_key("NODE_OPTIONS"));

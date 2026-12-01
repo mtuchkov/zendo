@@ -41,6 +41,9 @@ pub struct Paths {
     pub env: config::AgentEnv,
     /// Why no agent starts in this run: a strict setting with an error (PROFILE-14, PROFILE-21).
     pub agents_off: Option<String>,
+    /// The file that `zendo setup` and `zendo doctor --fix` write: the profile file with
+    /// `--profile`, else the config (PROFILE-17).
+    pub settings: PathBuf,
 }
 
 /// The variable `name` of the agents: from the agent environment `env`, else from zendo (ENV-2).

@@ -4,7 +4,7 @@ mod agent_env;
 mod envrc;
 mod keys_write;
 pub mod layers;
-mod parts;
+pub mod parts;
 mod merge;
 mod paths;
 mod profile;

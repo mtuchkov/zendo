@@ -39,7 +39,7 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
         cfg.agent = keep; // use the installed adapter
     }
 
-    if let Err(e) = cfg.save_changes(&config::config_path(), &before) {
+    if let Err(e) = config::layers::save_into(&paths.settings, &before, &cfg) {
         o.fail("config", e);
         return false;
     }
@@ -78,7 +78,7 @@ pub(super) async fn fix_adapter(paths: &Paths, o: &mut Out) -> bool {
         return true;
     }
     let system_ca = matches!(run("node", &[SYSTEM_CA, "-e", "0"], &BTreeMap::new(), 20).await, Some((true, _)));
-    install_adapter(profile, &env, system_ca, &mut cfg, o).await && cfg.save_changes(&config::config_path(), &before).is_ok()
+    install_adapter(profile, &env, system_ca, &mut cfg, o).await && config::layers::save_into(&paths.settings, &before, &cfg).is_ok()
 }
 
 /// `--notes-repo`: turn the notes repo on or off. `Some(true)` when it was turned on now; `None` on an error.

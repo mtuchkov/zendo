@@ -46,3 +46,20 @@ fn doctor_explains_each_strict_setting_with_an_error() {
         assert!(text.contains(want), "{want}: {text}");
     }
 }
+
+// PROFILE-15, PROFILE-20: doctor names the other problems of the profile file of the run too, each
+// once, with the file and the line; a strict setting is named only as off.
+#[test]
+fn doctor_names_the_problems_of_the_profile_file() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/off-problems-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("profiles")).unwrap();
+    std::fs::write(dir.join("config.toml"), "").unwrap();
+    std::fs::write(dir.join("profiles/work.toml"), "width = \"wide\"\nagent = 5\n").unwrap();
+    let env = config::AgentEnv { profile: Some("work".into()), off: [("agent".to_string(), "agent: off".to_string())].into(), ..Default::default() };
+    let o = Out::new();
+    check_profile_file(&env, &dir.join("config.toml"), &o);
+    let text = o.text();
+    assert!(text.contains("profiles/work.toml line 1") && text.contains("width"), "{text}");
+    assert!(!text.contains("agent"), "the strict one is named as off only: {text}");
+}

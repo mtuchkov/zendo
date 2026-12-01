@@ -58,7 +58,13 @@ fn from(s: &Setting, profile: bool) -> Option<toml::Value> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 3000, failure_persistence: None, ..ProptestConfig::default() })]
+    // A fixed seed keeps `cargo test` the same at each run; `PROPTEST_SEED=<n>` tries other files.
+    #![proptest_config(ProptestConfig {
+        cases: 3000,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
 
     // PROFILE-11, PROFILE-14, PROFILE-15: each setting takes the value of the profile file when it
     // is there; a setting of zendo itself with an error in the profile takes the config, else the
@@ -118,7 +124,8 @@ fn a_table_lies_over_key_by_key() {
 
 /// A clean folder of the test `name` with a config file `config` and profile files `profiles`.
 fn files(name: &str, config: &str, profiles: &[(&str, &str)]) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("zendo-layers-{name}-{}", std::process::id()));
+    // A folder of the project, not of the system (the test writes no file outside the project).
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/layers-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("profiles")).unwrap();
     std::fs::write(dir.join("config.toml"), config).unwrap();
@@ -169,4 +176,20 @@ fn an_older_profile_moves_into_its_file() {
 fn a_profile_is_there_when_its_file_is() {
     let config = files("there", "[profiles.old]\nA = \"1\"\n", &[("work", "")]);
     assert!(profile_is_there(&config, "work") && profile_is_there(&config, "old") && !profile_is_there(&config, "home"));
+}
+
+// PROFILE-17: `zendo setup --profile work` writes the settings that it changes into the profile file
+// only; without `--profile` it writes the config.
+#[test]
+fn setup_writes_the_settings_into_the_profile_file() {
+    let config = files("setup", "# mine\n[notes]\npath = \"/all\"\nmachine = \"m\"\n", &[("work", "[env]\nA = \"1\"\n")]);
+    assert_eq!((settings_file(&config, Some("work")), settings_file(&config, None)), (profile_file(&config, "work"), config.clone()));
+    let mut cfg = load(&config, Some("work")).cfg;
+    let before = cfg.copy();
+    cfg.notes = Some(super::super::NotesRepo { path: "/work".into(), machine: "m".into(), sync_seconds: 15 });
+    save_into(&settings_file(&config, Some("work")), &before, &cfg).unwrap();
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "# mine\n[notes]\npath = \"/all\"\nmachine = \"m\"\n", "the config stays");
+    let l = load(&config, Some("work"));
+    assert_eq!((l.cfg.notes.map(|n| n.path.display().to_string()), l.env.map(|e| e["A"].clone())), (Some("/work".into()), Some("1".into())));
+    assert_eq!(load(&config, None).cfg.notes.map(|n| n.path.display().to_string()), Some("/all".into()));
 }
