@@ -242,7 +242,7 @@ Slices, each one or a few commits with the suite green:
   7d moves to 6.1: the view of the note pane takes its editor as a parameter (the pane or the
   float), so `App::draw` stops taking the float out of the writer and takes `&self`, and
   `float.rect` leaves the model (the layout gives it).
-- [ ] S8 Each key handler takes `Act`; the string shim goes; `key_literals` 0. Test
+- [x] S8 Each key handler takes `Act`; the string shim goes; `key_literals` 0. Test
   `a_global_action_works_everywhere` (after the revision of KEYMAP-3).
 - [ ] S9 The leaf components: status, version, help, theme, music, attention, background, board.
 - [ ] S10 The agent group: link, terms, threads, chat, jobs, then the `agent` parent.

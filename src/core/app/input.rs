@@ -227,6 +227,9 @@ impl App {
 /// closes it), the float (FLOAT-10), the chip window (CLAUDE-50), and the find panel and the
 /// questions of a file action after a few global keys.
 fn key_overlay(app: &mut App, top: Overlay, k: KeyEvent) {
+    if global_over(app, top, &k) {
+        return;
+    }
     match top {
         Overlay::MusicQuestion => app.key_music_question(k),
         Overlay::Tips => app.key_tips(k),
@@ -263,4 +266,26 @@ fn key_question(app: &mut App, top: Overlay, k: KeyEvent) {
         }
         _ => app.key_find(k),
     }
+}
+
+/// KEYMAP-3: a global action whose key has `ctrl` or `alt` works over an overlay, when the
+/// overlay has no action of its own for the key (KEYMAP-2); not in the key float, which takes the
+/// next key as its answer (REKEY-2), and not in the float, where the keys that open a pane or
+/// move the focus do nothing (FLOAT-10). The help closes as with any key. True when it ran.
+fn global_over(app: &mut App, top: Overlay, k: &KeyEvent) -> bool {
+    use crate::keys::Pane;
+    let own: &[Pane] = match top {
+        Overlay::KeyFloat | Overlay::Float => return false,
+        Overlay::Find => &[Pane::List, Pane::Field],
+        Overlay::FilePrompt => &[Pane::Question, Pane::Field],
+        Overlay::ChipView => &[Pane::List],
+        _ => &[Pane::Question],
+    };
+    let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+    let Some(act) = app.global_of(k).filter(|_| modified && !own.iter().any(|pane| app.keys.act(*pane, k).is_some())) else { return false };
+    if top == Overlay::Help {
+        app.overlays.close(Overlay::Help);
+    }
+    let pane = app.help_pane_now();
+    app.global_key(act, pane)
 }

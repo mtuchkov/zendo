@@ -832,3 +832,21 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   requirements. Session 1 cleans the other requirements of key names on its own branch
   `docs/requirements-name-actions`; it does not touch panes.md, key-change.md, internals/ and
   side-panels.md. Next: S8.
+- 2026-12-01 S8 done (after `cargo clean` of 557 GB that the user asked for):
+  - `ce05064`, `37a19f1`: each key handler of the core takes a typed action (`ReadAct`,
+    `WriteAct`, ...); `Keymap::get::<A: PaneAct>(&k)` replaces `keys.local` in the core (the
+    string shim). Shared helpers that take a name stay: `text_edit::rich_action`, `Field::key`,
+    `Transcript::key`, `soft_stop`, and `did` (the usage counts are by name).
+  - `610f2ed` (0.135.0), `46a8fc0` (0.136.0): the editing keys and the keys of the lists and the
+    questions are actions of the keymap with the old keys as defaults: `[write]` left, right, up,
+    down, page_up, page_down, newline, backspace, delete; `[chat]` left, right, up, down,
+    backspace, delete; `[list]` page_down, page_up, top, bottom, close_filter; `[question]` no,
+    toggle. A key with no action types its char (`keys::typed`); the suggestions of `/` and `@`
+    take one with the key of `next_pane`; the date selector moves with the arrows of its pane
+    and with `h j k l` typed alone (TEXT-16). `key_literals` is 0.
+  - 0.137.0: KEYMAP-3: a global action with `ctrl` or `alt` works over each overlay that has no
+    action of its own for the key (`global_over` in input.rs), but the key float (REKEY-2) and
+    the float: FLOAT-10 says that the keys that open a pane or move the focus do nothing in the
+    float, which contradicts KEYMAP-3; this waits for the user. Test
+    `a_global_action_works_everywhere` (tests/active_panel.rs).
+  Next: the critic review of stage 5 part 2 (S8), then S9.

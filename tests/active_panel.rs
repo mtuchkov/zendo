@@ -82,3 +82,51 @@ async fn a_paste_goes_only_to_the_active_panel() {
     a.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Each panel and overlay of the test, as a name and a way to make it the active panel.
+type Place = (&'static str, fn(&mut zendo::runtime::Driver, &std::path::Path));
+
+/// The panels and their modes, and the overlays, one after the other as the active panel.
+fn places() -> Vec<Place> {
+    vec![
+        ("read mode", |a, root| a.open_file(root.join(A))),
+        ("write mode", |a, root| {
+            a.open_file(root.join(A));
+            a.start_write(false);
+        }),
+        ("the chat input", |a, _| {
+            a.toggle_chat();
+            a.focus = Focus::Claude;
+        }),
+        ("the file tree", |a, _| {
+            a.state.tree = true;
+            a.focus = Focus::Tree;
+        }),
+        ("the tips", |a, _| a.tips.open = true),
+        ("the music question", |a, _| a.music.asking = true),
+        ("the help", |a, _| a.open_help(zendo::keys::Pane::Read)),
+        ("the find panel", |a, _| a.open_find()),
+        ("a file question", |a, _| a.files.ask(zendo::app::FilePrompt::Rename(A.into(), Default::default()))),
+    ]
+}
+
+// KEYMAP-3: a global action whose key has `ctrl` or `alt` works in each panel, mode and overlay:
+// `alt-=` makes the text column wider and `alt-b` shows the file tree, also where the panel takes
+// text or an overlay waits for an answer.
+#[tokio::test]
+async fn a_global_action_works_everywhere() {
+    let root = repo("active-panel-global", &[(A, "# A\n\nfirst line\n")]);
+    for (name, enter) in places() {
+        let mut a = app(&root);
+        enter(&mut a, &root);
+        a.state.tree = false;
+        let width = a.column_width();
+        a.on_key(KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT));
+        assert_eq!(a.column_width(), width + 4, "alt-= in {name}");
+        a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
+        assert!(a.state.tree, "alt-b in {name}");
+        a.on_key(KeyEvent::new(KeyCode::Char('-'), KeyModifiers::ALT));
+        a.cli.stop_all();
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
