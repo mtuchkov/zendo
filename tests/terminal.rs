@@ -384,3 +384,18 @@ async fn f5_goes_through_the_terminals() {
     assert_eq!((a.cli.pane, a.cli.view), (Some(shell(1)), None), "F5 on the full screen: the next one in the chat pane");
     done(&root, &mut a);
 }
+
+// FLOAT-10, FLOAT-14, OVERLAY-2: a paste in the float over a full-screen terminal goes into the
+// float, not into the terminal behind it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_paste_in_the_float_over_a_full_screen_terminal_goes_into_the_float() {
+    let (root, mut a) = app_with_shell("term-float-paste");
+    f5(&mut a, false);
+    ctrl(&mut a, 'o');
+    assert_eq!(a.cli.view, Some(shell(0)));
+    alt(&mut a, 'n');
+    a.on_paste("PASTED".to_string());
+    let text = a.writer.editor().text();
+    done(&root, &mut a);
+    assert!(text.contains("PASTED"), "the paste went to the terminal, not the float: {text:?}");
+}

@@ -248,17 +248,17 @@ impl App {
             return;
         }
         self.tab_run.end();
-        // The active panel takes the paste (OVERLAY-2, FLOAT-10); an overlay with no field, none.
+        // The active panel takes it (OVERLAY-2); the float before a session behind it (FLOAT-14).
         use super::overlays::{Overlay, Panel};
-        match super::overlays::active(self) {
-            Panel::Overlay(Overlay::Float) => {}
+        let float = match super::overlays::active(self) {
+            Panel::Overlay(Overlay::Float) => true,
             Panel::Overlay(_) | Panel::Pane(_) if self.paste_into_field(&s) => return,
             Panel::Overlay(_) => return,
-            Panel::Pane(_) => {}
-        }
-        if let Some(n) = self.cli.view.or_else(|| self.pane_terminal()) {
+            Panel::Pane(_) => false,
+        };
+        if let Some(n) = self.cli.view.or_else(|| self.pane_terminal()).filter(|_| !float) {
             self.paste_cli(n, &s);
-        } else if self.threads.shown() && self.focus == Focus::Claude && self.writer.float().is_none() {
+        } else if !float && self.threads.shown() && self.focus == Focus::Claude {
             self.paste_into_chat(s);
         } else if self.writer.mode() == Mode::Write {
             self.writer.editor_mut().type_str(&s);
