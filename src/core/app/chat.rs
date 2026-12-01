@@ -16,7 +16,7 @@ impl App {
             return;
         }
         self.ensure_agent();
-        if self.docs.writer.mode() != Mode::Write { self.docs.writer.set_mode(Mode::Read) }
+        if self.docs.writer.mode() != Mode::Write { self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read))) }
         if self.docs.writer.float().is_none() { self.picker_msg(crate::core::picker::Msg::Close) } // the chat takes the screen (PANES-15)
         self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Show));
         // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
@@ -167,8 +167,8 @@ impl App {
         } else if !float && self.agent.view.shown() && self.focus == Focus::Claude {
             self.paste_into_chat(s);
         } else if self.docs.writer.mode() == Mode::Write {
-            self.docs.writer.editor_mut().type_str(&s);
-            self.docs.writer.touch(self.now.instant);
+            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::TypeStr(s.to_string())));
+            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
         }
     }
 

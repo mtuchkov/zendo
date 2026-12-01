@@ -104,7 +104,7 @@ fn title_into_float(app: &mut App, title: &str, new: &str) {
     e.dirty = true;
     app.save();
     if let Some(target) = app.docs.writer.path().cloned().and_then(|p| name_by_title(app, &p, title)) {
-        app.docs.writer.saved(target, app.now.local);
+        app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: target, at: app.now.local }));
     }
 }
 

@@ -34,7 +34,7 @@ impl App {
         if self.docs.writer.mode() == Mode::Write {
             self.save();
         }
-        self.docs.writer.set_float(Float::new(self.now.local));
+        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::OpenFloat(self.now.local)));
     }
 
     /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
@@ -45,9 +45,10 @@ impl App {
         if let Some(p) = &made {
             crate::agent::work::title_on_close(self, p.clone());
         }
-        if self.docs.writer.take_float().is_none() {
+        if self.docs.writer.float().is_none() {
             return;
         }
+        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
         // A place to open that came while the float had the view (FLOAT-3).
         self.place_when_open();
         // The new note is a recent file (FIND-6).

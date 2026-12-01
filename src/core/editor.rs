@@ -7,7 +7,7 @@ use crate::app::Writer;
 use crate::text::editor::{DateFormat, Editor};
 
 /// A message of the editor.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub enum Msg {
     /// A key with no action typed `c`. In prose, `//` at the start of a word becomes the date and a
     /// line longer than `width` breaks at a word; code only wraps (TEXT-15).
@@ -32,6 +32,33 @@ pub enum Msg {
     /// A shared action of the rich editors: copy, cut, bold, italic, underline, delete a word, a
     /// move in the line (TEXT-4, TEXT-5, TEXT-6).
     Rich(&'static str),
+    /// Text that goes in at the cursor: a paste, an output, a field.
+    TypeStr(String),
+    /// The mode of the active editor (ACTIVE-2).
+    Mode(crate::app::Mode),
+    /// The text changed at this time: the autosave waits for a pause.
+    Touch(std::time::Instant),
+    /// A new note, or the document `path` with `text`, in the editor of the note pane.
+    StartNew,
+    StartOn { text: String, path: std::path::PathBuf },
+    /// The text is on disk in `path` since `at`.
+    Saved { path: std::path::PathBuf, at: chrono::DateTime<chrono::Local> },
+    /// The text as it goes to disk: the history keeps it as saved.
+    Flush(String),
+    /// The file `old` is `new` now.
+    Moved { old: std::path::PathBuf, new: std::path::PathBuf },
+    /// The document `path` changed outside: the editor that writes it takes the change.
+    External { path: std::path::PathBuf, text: String },
+    /// The question before the undo of an external change opens or closes (UNDO-12).
+    AsksExternal(bool),
+    /// The external change stays (UNDO-12).
+    KeepExternal,
+    /// The float opens at `at`, or closes (FLOAT-1, FLOAT-3).
+    OpenFloat(chrono::DateTime<chrono::Local>),
+    CloseFloat,
+    /// The arrow of "say it here" starts, or ends.
+    StartSay(crate::app::Say),
+    EndSay,
 }
 
 /// What the editor tells its parent.
@@ -73,7 +100,7 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
         }
         Msg::Left | Msg::Right => {
             e.clear_selection();
-            if msg == Msg::Left { e.left() } else { e.right() }
+            if matches!(msg, Msg::Left) { e.left() } else { e.right() }
             false
         }
         Msg::Indent => {
@@ -97,8 +124,37 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
             false
         }
         Msg::Rich(act) => return rich(e, act),
+        Msg::TypeStr(text) => {
+            e.type_str(&text);
+            true
+        }
+        other => {
+            life(writer, other);
+            false
+        }
     };
     edited.then_some(Out::Edited).into_iter().collect()
+}
+
+/// The life of the editors of the writer: the mode, the document, the float, the saves.
+fn life(writer: &mut Writer, msg: Msg) {
+    match msg {
+        Msg::Mode(mode) => writer.set_mode(mode),
+        Msg::Touch(now) => writer.touch(now),
+        Msg::StartNew => writer.start_new(),
+        Msg::StartOn { text, path } => writer.start_on(&text, path),
+        Msg::Saved { path, at } => writer.saved(path, at),
+        Msg::Flush(text) => writer.editor_mut().flush(&text),
+        Msg::Moved { old, new } => writer.moved(&old, &new),
+        Msg::External { path, text } => writer.external(&path, &text),
+        Msg::AsksExternal(on) => writer.set_asks_external(on),
+        Msg::KeepExternal => writer.editor_mut().keep_external(),
+        Msg::OpenFloat(at) => writer.set_float(crate::app::Float::new(at)),
+        Msg::CloseFloat => drop(writer.take_float()),
+        Msg::StartSay(say) => writer.start_say(say),
+        Msg::EndSay => writer.end_say(),
+        _ => {}
+    }
 }
 
 fn rich(e: &mut Editor, act: &str) -> Vec<Out> {

@@ -16,7 +16,7 @@ impl App {
             None => self.write_key(k),
         };
         if edited {
-            self.docs.writer.touch(self.now.instant);
+            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
         }
     }
 

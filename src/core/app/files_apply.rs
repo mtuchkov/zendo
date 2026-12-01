@@ -42,7 +42,7 @@ impl App {
         self.docs.writes.renamed(asked, at);
         self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
         keys_moved(self, asked, at);
-        self.docs.writer.moved(asked, at);
+        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
         self.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
         self.out.push(Cmd::NoteFollowed { asked: asked.to_path_buf() });
         self.flash(format!("saved as {}: a file with the first name is there", self.rel(at)));
@@ -70,10 +70,9 @@ impl App {
 /// the float, and the note pane behind it (WRITE-12). What waited for the text of the open
 /// document goes on.
 fn notes_came(app: &mut App) {
-    for path in app.docs.writer.written_docs().into_iter().filter(|path| !app.docs.writes.waits(path)) {
-        if let Some(disk) = app.docs.files.text_of(&path) {
-            app.docs.writer.external(&path, &disk);
-        }
+    let changes: Vec<(PathBuf, String)> = app.docs.writer.written_docs().into_iter().filter(|path| !app.docs.writes.waits(path)).filter_map(|path| app.docs.files.text_of(&path).map(|disk| (path, disk))).collect();
+    for (path, text) in changes {
+        app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::External { path, text }));
     }
     app.place_when_open();
     app.start_has_notes();
@@ -110,7 +109,7 @@ fn file_moved(app: &mut App, old: &Path, target: &Path, done: &str) {
     // An editor that holds the document follows the file: its next save goes there. A save
     // that the model asked for before this answer the runtime gave to the file under its
     // new name already (FILES-13).
-    app.docs.writer.moved(old, target);
+    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
     app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
     app.docs.writes.renamed(old, target);
     app.out.push(Cmd::NoteFollowed { asked: old.to_path_buf() });
@@ -163,7 +162,7 @@ fn undo_move(app: &mut App, op: &FileOp, text: String) {
     if let FileOp::Move { old, target, done: None } = op {
         app.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Moved { old: target.to_path_buf(), new: old.to_path_buf() }));
         keys_moved(app, target, old);
-        app.docs.writer.moved(target, old);
+        app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf() }));
         app.agent_msg(crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() }));
     }
     app.flash(text);

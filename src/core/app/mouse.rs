@@ -274,7 +274,7 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
         }
         Some(Region::Note) if app.docs.writer.mode() == Mode::Write => {
             let width = app.text_width();
-            app.docs.writer.editor_mut().vertical(if up { -ni } else { ni }, width)
+            app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Vertical { delta: if up { -ni } else { ni }, width }));
         }
         Some(Region::Note) => {
             app.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Wheel { up, n }));

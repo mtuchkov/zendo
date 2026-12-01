@@ -1230,3 +1230,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   writes that wait (the link between two children in their parent, COMP-7); `Effect::Loaded`
   lets the root follow the editors and the place (`notes_came`). Test
   `a_load_keeps_the_text_that_waits_for_its_write` (docs_tests.rs).
+- 2026-12-02 S11 step 10: the life of the writer as editor messages: `TypeStr`, `Mode`, `Touch`,
+  `StartNew`, `StartOn`, `Saved`, `Flush`, `Moved`, `External`, `AsksExternal`, `KeepExternal`,
+  `OpenFloat`, `CloseFloat`, `StartSay`, `EndSay`; the wheel in write mode is `Vertical`. Test
+  `the_float_takes_the_edits_while_it_is_open`. Left of the writer: the shared helpers that take
+  `&mut Editor` (selection, dates, undo `resume`/`history`, tasks, the title of a float, the
+  cursor map), and the swap of the float in `fit` (the draw).

@@ -107,7 +107,7 @@ impl App {
         self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::Unselect));
         self.open_panel();
         let key = self.key();
-        self.docs.writer.start_say(Say { path, line: mark.0, col: mark.1, key, rewrite });
+        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
         self.composer_mut().set_default((if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), if rewrite { "the selection" } else { "the mark" });
         self.composer_mut().clear();
         // The chip brings the place and the task; the user writes the idea after it.

@@ -42,11 +42,11 @@ impl App {
     pub fn start_write(&mut self, new: bool) {
         self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Unpin));
         if new {
-            self.docs.writer.start_new();
+            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartNew));
         } else if let Some(n) = self.note() {
             let body = n.body.clone();
             let path = n.path.clone();
-            self.docs.writer.start_on(body.trim_end_matches('\n'), path);
+            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: body.trim_end_matches('\n').to_string(), path }));
             self.resume_log();
             self.cursor_to_editor();
             self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::KeepScreenRow));
@@ -54,7 +54,7 @@ impl App {
             return self.start_write(true);
         }
         self.docs.writer.not_saved();
-        self.docs.writer.set_mode(Mode::Write);
+        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Write)));
         self.focus = Focus::Note;
     }
 
@@ -82,9 +82,9 @@ impl App {
         };
         // The model takes the text as saved now: the loglet of the document has it as the text
         // on disk (UNDO-16), and a write that fails comes back as a message.
-        self.docs.writer.editor_mut().flush(text.trim_end());
+        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Flush(text.trim_end().to_string())));
         self.keep_log(&path);
-        self.docs.writer.saved(path.clone(), self.now.local);
+        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: path.clone(), at: self.now.local }));
         self.write_doc(path.clone(), body.clone());
         // A new note does not take a file that is there (NOTE-35).
         if let Some(Cmd::WriteNote { new: fresh, .. }) = self.out.last_mut() {
@@ -110,7 +110,7 @@ impl App {
     /// A job of zendo gave the document `path` the text `body`: the model has it at once, and
     /// an editor that holds the document takes it as a change from outside (SPEC-7, UNDO-13).
     pub(crate) fn change_doc(&mut self, path: PathBuf, body: String) {
-        self.docs.writer.external(&path, body.trim_end_matches('\n'));
+        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::External { path: path.clone(), text: body.trim_end_matches('\n').to_string() }));
         self.write_doc(path, body);
     }
 
@@ -136,7 +136,7 @@ impl App {
     /// with the text that is not saved yet moved over it (UNDO-6, UNDO-13, WRITE-12).
     pub(crate) fn note_outside(&mut self, path: PathBuf, disk: String) {
         let Some(merged) = self.docs.writes.outside(&path, &disk) else { return };
-        self.docs.writer.external(&path, &merged);
+        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::External { path: path.clone(), text: merged.clone() }));
         let body = format!("{merged}\n");
         self.docs.files.has_text(path.clone(), &body, self.now.local);
         self.out.push(Cmd::WriteNote { path, body, base: Some(disk), new: false });
@@ -145,7 +145,7 @@ impl App {
     pub fn finish_write(&mut self) {
         self.save();
         crate::agent::work::ask_for_meta(self);
-        self.docs.writer.set_mode(Mode::Read);
+        self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
         // The read cursor on the char of the write cursor, at the same height on the screen.
         self.cursor_to_read();
         self.docs_msg(crate::core::docs::Msg::Reader(crate::core::reader::Msg::KeepScreenRow));
@@ -259,7 +259,7 @@ impl App {
     pub fn open_file(&mut self, path: PathBuf) {
         if self.docs.writer.mode() == Mode::Write {
             self.save();
-            self.docs.writer.set_mode(Mode::Read);
+            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
         }
         let path = self.session_path(&path);
         self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Open(path)));

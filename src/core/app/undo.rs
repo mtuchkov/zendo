@@ -47,7 +47,7 @@ impl App {
 
     pub(crate) fn after_write(&mut self, step: AfterWrite) {
         match step {
-            AfterWrite::Undo if self.docs.writer.editor().external_next() => self.docs.writer.set_asks_external(true),
+            AfterWrite::Undo if self.docs.writer.editor().external_next() => self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(true))),
             AfterWrite::Undo => undone(self, Editor::undo),
             AfterWrite::Redo => undone(self, Editor::redo),
         }
@@ -115,11 +115,11 @@ fn undone(app: &mut App, step: fn(&mut Editor) -> bool) {
 }
 
 fn answer_external(app: &mut App, undo_it: Option<bool>) {
-    app.docs.writer.set_asks_external(false);
+    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(false)));
     match undo_it {
         Some(true) => undone(app, Editor::undo),
         Some(false) => {
-            app.docs.writer.editor_mut().keep_external();
+            app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::KeepExternal));
             app.write_undo();
         }
         None => {}

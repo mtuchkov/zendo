@@ -27,7 +27,7 @@ impl App {
         }
         let took = e.date_key(key);
         if took && pane == Pane::Write {
-            self.docs.writer.touch(self.now.instant);
+            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
         }
         took
     }

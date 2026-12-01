@@ -37,3 +37,17 @@ fn the_editor_copies_and_gives_back_other_actions() {
     assert_eq!(update(&mut w, Msg::Rich("cut")), [Out::Copy("one".into()), Out::Edited]);
     assert_eq!(w.editor().text(), " two");
 }
+
+// COMP-4, ACTIVE-2, FLOAT-1, FLOAT-3: the mode and the float change by messages; while the float
+// is open, the edits go to its editor, and the note pane behind it keeps its text.
+#[test]
+fn the_float_takes_the_edits_while_it_is_open() {
+    let mut w = writer("behind");
+    update(&mut w, Msg::OpenFloat(chrono::Local::now()));
+    update(&mut w, Msg::Mode(crate::app::Mode::Write));
+    assert!(w.float().is_some() && w.mode() == crate::app::Mode::Write);
+    update(&mut w, Msg::TypeStr("new".into()));
+    assert!(w.editor().text().contains("new"));
+    update(&mut w, Msg::CloseFloat);
+    assert_eq!(w.editor().text(), "behind", "the note pane kept its text");
+}

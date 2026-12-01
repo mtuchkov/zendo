@@ -26,7 +26,7 @@ impl App {
             return;
         }
         if self.docs.writer.mode() != Mode::Write {
-            self.docs.writer.set_mode(Mode::Read);
+            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
         }
         // The chat takes the screen: the theme picker closes, its theme stays (PANES-15); behind
         // a float the screen stays as it is.

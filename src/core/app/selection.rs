@@ -190,7 +190,7 @@ impl App {
         }
         self.pointer.copy(text);
         if pane == Pane::Write && act == SelectedAct::Cut {
-            self.docs.writer.touch(self.now.instant);
+            self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
         }
         self.did(Pane::Selected, act.name());
         true

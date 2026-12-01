@@ -72,8 +72,8 @@ impl App {
             (PasteInto::Chat, None, Some(text)) => self.pasted_into_chat(&text, files),
             (PasteInto::Chat, None, None) => {}
             (PasteInto::Editor, _, Some(text)) => {
-                self.docs.writer.editor_mut().type_str(&text);
-                self.docs.writer.touch(self.now.instant);
+                self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::TypeStr(text.to_string())));
+                self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(self.now.instant)));
             }
             (PasteInto::Field, _, Some(text)) => drop(self.paste_into_field(&text)),
             (_, _, None) => self.flash("the clipboard is empty, or zendo cannot read it here"),

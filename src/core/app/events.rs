@@ -43,7 +43,7 @@ impl App {
             Event::Blocked { key, title } => TMsg::Item { key, item: Item::Blocked(title), now },
             Event::TurnEnd { key, stop } => {
                 if self.docs.writer.say().is_some_and(|s| s.key == key) {
-                    self.docs.writer.end_say();
+                    self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
                 }
                 TMsg::TurnEnd { held: self.holds(&key), key, stop, now: self.now }
             }

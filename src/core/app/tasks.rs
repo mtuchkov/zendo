@@ -45,6 +45,6 @@ fn click_task_in_write(app: &mut App, at: usize, dx: usize) -> bool {
     let e = app.docs.writer.editor_mut();
     e.lines[line] = toggle_task(&e.lines[line]).unwrap_or_default();
     e.dirty = true;
-    app.docs.writer.touch(app.now.instant);
+    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
     true
 }

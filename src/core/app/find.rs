@@ -198,7 +198,7 @@ fn find_enter(app: &mut App) {
             return;
         }
         app.close_find();
-        app.docs.writer.set_mode(Mode::Read);
+        app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
         app.picker_msg(crate::core::picker::Msg::Close);
         app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Pin(ALL_KEY.to_string())));
         app.open_panel();
@@ -208,7 +208,7 @@ fn find_enter(app: &mut App) {
     app.close_find();
     app.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::View(None)));
     app.open_file(item.path);
-    app.docs.writer.set_mode(Mode::Read);
+    app.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     app.focus = Focus::Note;
     if let Some(line) = item.snippets.first().map(|s| s.line) {
         app.when_open(Place::Line(line));

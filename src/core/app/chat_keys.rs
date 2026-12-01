@@ -12,7 +12,7 @@ impl App {
         match act {
             Some(ChatAct::Back) if busy => stop_answer(self, key),
             Some(ChatAct::Back) if self.docs.writer.say().is_some() => {
-                self.docs.writer.end_say();
+                self.docs_msg(crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
                 self.composer_mut().input_mut().take();
                 self.composer_mut().drop_context();
                 self.focus = Focus::Note;
