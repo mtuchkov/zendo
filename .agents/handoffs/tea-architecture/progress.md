@@ -1226,3 +1226,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   Left of the library: the looks at the disk (`next_look`, `look_at`, `watch`, `seen`), `loaded`
   (it asks the writes, a sibling: the docs parent has to give that link), the `place` of the open
   document, `structure`/`tree` reads.
+- 2026-12-02 S11 step 9: `FilesMsg::Loaded` goes to the docs parent, which gives the library the
+  writes that wait (the link between two children in their parent, COMP-7); `Effect::Loaded`
+  lets the root follow the editors and the place (`notes_came`). Test
+  `a_load_keeps_the_text_that_waits_for_its_write` (docs_tests.rs).

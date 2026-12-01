@@ -21,6 +21,9 @@ pub enum Effect {
     Followed(PathBuf),
     /// The runtime did not do the operation.
     Refused { op: super::FileOp, refusal: super::Refusal },
+    /// The documents of the newest load came: the editors and the place of the open document
+    /// follow them.
+    Loaded,
 }
 
 impl Effect {

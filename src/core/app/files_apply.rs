@@ -66,6 +66,19 @@ impl App {
     }
 }
 
+/// The documents of the newest load came. Each editor that writes a document takes its change:
+/// the float, and the note pane behind it (WRITE-12). What waited for the text of the open
+/// document goes on.
+fn notes_came(app: &mut App) {
+    for path in app.docs.writer.written_docs().into_iter().filter(|path| !app.docs.writes.waits(path)) {
+        if let Some(disk) = app.docs.files.text_of(&path) {
+            app.docs.writer.external(&path, &disk);
+        }
+    }
+    app.place_when_open();
+    app.start_has_notes();
+}
+
 /// The thread, the session and the history of a deleted file go with it: its name is free
 /// for a new note (NOTE-35).
 fn file_deleted(app: &mut App, key: String) {
@@ -168,6 +181,7 @@ fn files_said(app: &mut App, effect: Effect) {
         // The model follows the file since it asked for the move (`move_file`).
         Effect::Followed(asked) => app.out.push(Cmd::NoteFollowed { asked }),
         Effect::Refused { op, refusal } => file_refused(app, op, refusal),
+        Effect::Loaded => notes_came(app),
         Effect::MadeFolder(path) => {
             app.scan_tree();
             let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();

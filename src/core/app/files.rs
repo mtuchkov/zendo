@@ -13,19 +13,7 @@ impl App {
     /// saved yet (UNDO-6, UNDO-13); a file whose write waits has no news here. What waited for
     /// the text of the open document goes on.
     pub(crate) fn notes_loaded(&mut self, ticket: Ticket, notes: Vec<Note>, gone: &[PathBuf]) {
-        let writes = &self.docs.writes;
-        if !self.docs.files.loaded(ticket, notes, gone, |path| writes.waits(path)) {
-            return;
-        }
-        // Each editor that writes a document takes its change: the float, and the note pane
-        // behind it (WRITE-12).
-        for path in self.docs.writer.written_docs().into_iter().filter(|path| !self.docs.writes.waits(path)) {
-            if let Some(disk) = self.docs.files.text_of(&path) {
-                self.docs.writer.external(&path, &disk);
-            }
-        }
-        self.place_when_open();
-        self.start_has_notes();
+        self.docs_msg(crate::core::docs::Msg::Files(crate::app::FilesMsg::Loaded { ticket, notes, gone: gone.to_vec() }));
     }
 
     /// Put the reader where `place` says, now or when the text of the open document comes: a

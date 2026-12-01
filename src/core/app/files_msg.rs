@@ -23,6 +23,9 @@ pub enum Msg {
     Done { op: crate::app::FileOp, result: Result<Option<String>, crate::app::Refusal>, at: chrono::DateTime<chrono::Local> },
     /// Read the documents again.
     Reload,
+    /// The documents of load `ticket` came, and the paths that are gone. The docs group gives
+    /// the writes that wait (`Docs::update`).
+    Loaded { ticket: crate::app::Ticket, notes: Vec<crate::app::Note>, gone: Vec<PathBuf> },
     /// The document `path` is on disk with `body` since `at`.
     Saved { path: PathBuf, body: String, at: chrono::DateTime<chrono::Local> },
     /// The file `old` is `new` now.

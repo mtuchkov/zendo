@@ -46,6 +46,12 @@ impl Docs {
     /// The message goes to its child; what the child tells goes to the root.
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
+            // A document whose write waits has no news in a load: the writes tell the library.
+            Msg::Files(crate::app::FilesMsg::Loaded { ticket, notes, gone }) => {
+                let writes = &self.writes;
+                let newest = self.files.loaded(ticket, notes, &gone, |path| writes.waits(path));
+                newest.then_some(Out::Files(crate::app::Effect::Loaded)).into_iter().collect()
+            }
             Msg::Files(msg) => self.files.update(msg).into_iter().map(Out::Files).collect(),
             Msg::Tree(msg) => self.files.tree_update(msg).into_iter().map(Out::Tree).collect(),
             Msg::Find(msg) => self.files.find_mut().update(msg).into_iter().map(Out::Find).collect(),
@@ -54,3 +60,7 @@ impl Docs {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "docs_tests.rs"]
+mod tests;
