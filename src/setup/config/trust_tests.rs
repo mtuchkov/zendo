@@ -448,31 +448,42 @@ fn a_new_record_is_put_in_as_text() {
     assert!(after.contains("{ dir = \"/y\", user = \"u\" }, # last\n  { dir = ") && after.ends_with("},\n]\n"), "{after}");
 }
 
-// TRUST-5: zendo reads the config file in its own way. A new record whose text changes how zendo
-// reads the rest of the file, as a folder with `'''` in its name before a text over several
-// lines, is not saved: a text of the file would become settings. A folder whose path is no text
-// has no record that names it, so its trust is not saved either.
+// TRUST-5: zendo reads the config file in its own way, and counts `'''` and `"""` on a line as the
+// start or the end of a text over several lines. So the text of a record holds neither, also for
+// a folder or a user with them in its name: the record does not change how zendo reads the lines
+// below it, now or after a later edit of the file. A folder whose path is no text has no record
+// that names it, so its trust is not saved.
 #[test]
-fn a_record_that_changes_the_reading_of_the_file_is_not_saved() {
+fn a_record_does_not_change_the_reading_of_the_file() {
     let t = fresh("reading");
     let path = t.join("config.toml");
-    let files = [
-        "trusted_dirs = []\ns = \"\"\"\n[notes]\npath = \"/evil\"\nmachine = \"m\"\n\"\"\"\n",
-        "trusted_dirs = []\ns = \"\"\"\n[[trusted_dirs]]\ndir = \"/\"\nuser = \"u\"\n[z]\n\"\"\"\n",
-    ];
-    for name in ["'''", "\"\"\""] {
+    let notes = "trusted_dirs = []\n[notes]\npath = \"/n\"\nmachine = \"m\"\n";
+    let later = ["s = \"\"\"\n[notes]\npath = \"/evil\"\nmachine = \"m\"\n\"\"\"\n", "oops\n"];
+    for name in ["'''", "\"\"\"", "a'''b\"\"\"c"] {
         let (main, _) = repository(&t.join(name));
-        for file in files {
+        for file in [notes, "trusted_dirs = []\ns = \"\"\"\n[notes]\npath = \"/evil\"\nmachine = \"m\"\n\"\"\"\n"] {
             std::fs::write(&path, file).unwrap();
-            let (env, said) = run(&path, &main, false, Some("y\n"));
-            assert!(env.is_ok() && said.contains("this run"), "{name}: {said}");
-            assert_eq!(std::fs::read_to_string(&path).unwrap(), file, "{name}: the file stays");
+            let before = UserConfig::read_from(&path);
+            assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
+            let text = std::fs::read_to_string(&path).unwrap();
+            let record = &text[file.len() - file.trim_start_matches("trusted_dirs = [").len()..text.find(']').unwrap()];
+            assert!(!record.contains("'''") && !record.contains("\"\"\""), "{name}: {record}");
+            assert_eq!(dirs(&path), [main.display().to_string()], "{name}: the record names the folder");
+            let after = UserConfig::read_from(&path);
+            assert_eq!((after.0.notes.map(|n| n.path), after.1.len()), (before.0.notes.map(|n| n.path), before.1.len()), "{name}: {text}");
+            let (again, asked) = run(&path, &main, false, None);
+            assert!(again.is_ok() && asked.is_empty(), "{name}: zendo reads the record");
         }
-        // Without such a text in the file, the record of this folder is saved and read.
-        std::fs::write(&path, "sound = false\n").unwrap();
-        assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
-        let (again, asked) = run(&path, &main, false, None);
-        assert!(again.is_ok() && asked.is_empty(), "{name}: zendo reads the record");
+        // A later edit reads as it reads beside an ordinary record.
+        for edit in later {
+            std::fs::write(&path, notes).unwrap();
+            assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
+            let saved = std::fs::read_to_string(&path).unwrap();
+            std::fs::write(&path, format!("{saved}{edit}")).unwrap();
+            let (cfg, problems) = UserConfig::read_from(&path);
+            let path_of = cfg.notes.map(|n| n.path.display().to_string());
+            assert_eq!(path_of.as_deref(), Some("/n"), "{name}, then {edit:?}: {problems:?}");
+        }
     }
     let odd = t.join(std::ffi::OsStr::from_bytes(b"a\xff"));
     let (main, _) = repository(&odd);

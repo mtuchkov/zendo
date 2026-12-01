@@ -14,7 +14,7 @@ struct Record<'a>(&'a str, &'a str, &'a str);
 
 impl Record<'_> {
     fn fields(&self) -> [(&'static str, String); 3] {
-        [("dir", self.0), ("user", self.1), ("since", self.2)].map(|(k, v)| (k, Value::from(v).to_string()))
+        [("dir", self.0), ("user", self.1), ("since", self.2)].map(|(k, v)| (k, quoted(v)))
     }
 
     /// `{ dir = "…", user = "…", since = "…" }`
@@ -80,6 +80,20 @@ fn same_reading(before: &str, after: &str, new: &[String], user: &str) -> bool {
     let ((old, was, errors), (now, is, errors_now)) = (read(before), read(after));
     let added = now.len() == old.len() + new.len() && now.starts_with(&old) && now[old.len()..].iter().zip(new).all(|(r, d)| r.dir() == d && r.user() == user);
     added && was == is && errors == errors_now
+}
+
+/// `text` as a TOML string in double quotes, on one line, without `'''` and `"""`: zendo reads
+/// its config line by line, and takes three quotes on a line for the start or the end of a text
+/// over several lines (TRUST-5). A quote of either kind and a control char are escapes.
+fn quoted(text: &str) -> String {
+    let char_of = |c: char| match c {
+        '"' => "\\\"".to_string(),
+        '\\' => "\\\\".to_string(),
+        '\'' => "\\u0027".to_string(),
+        c if c.is_control() => format!("\\u{:04X}", u32::from(c)),
+        c => c.to_string(),
+    };
+    format!("\"{}\"", text.chars().map(char_of).collect::<String>())
 }
 
 /// The list `trusted_dirs` of the file `text`, as a TOML reader reads it. None for a file with an
