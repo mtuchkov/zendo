@@ -75,7 +75,7 @@ pub(crate) fn key_float(app: &mut App, k: KeyEvent) {
     match (local, global) {
         (Some(WriteAct::Done), _) => close_float(app),
         (Some(a), _) if inert(&a) => {}
-        (Some(_), _) | (None, None) => app.key_write(k, local),
+        (Some(_), _) | (None, None) => crate::app::write::key_write(app, k, local),
         (None, Some(GlobalAct::Quit)) => {
             close_float(app);
             app.global_key(GlobalAct::Quit, Pane::Write);
