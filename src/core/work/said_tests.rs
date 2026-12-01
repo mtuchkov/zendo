@@ -6,7 +6,7 @@ use super::*;
 #[test]
 fn a_question_that_goes_counts_as_asked() {
     use crate::core::{names, titles};
-    let mut app = App::default();
+    let mut app = crate::app::new::tests::app();
     let mut cmds = crate::app::Commands::default();
     assert!(names_said(&mut app, &mut cmds, names::Out::Ask { n: 0, id: "s".into() }));
     assert!(!names_said(&mut app, &mut cmds, names::Out::Named { id: "s".into(), name: "parser".into() }));
@@ -20,7 +20,7 @@ fn a_question_that_goes_counts_as_asked() {
 #[test]
 fn a_job_that_starts_counts_as_asked() {
     use crate::core::{meta, reviews};
-    let mut app = App::default();
+    let mut app = crate::app::new::tests::app();
     let mut cmds = crate::app::Commands::default();
     assert!(!reviews_said(&mut app, &mut cmds, reviews::Out::Flash("x".into())));
     assert!(meta_said(&mut app, &mut cmds, meta::Out::Ask("a.md".into())), "the file took its question");
@@ -33,7 +33,7 @@ fn a_job_that_starts_counts_as_asked() {
 fn a_review_that_waits_starts_on_the_tick() {
     use crate::core::agent::Msg as Group;
     use crate::core::{jobs, reviews};
-    let mut app = App::default();
+    let mut app = crate::app::new::tests::app();
     let mut cmds = crate::app::Commands::default();
     crate::app::events::agent_msg(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Ask("a.md".into()))));
     assert!(crate::core::app::agent_step(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Reviews(reviews::Msg::Next))));
@@ -46,7 +46,7 @@ fn a_review_that_waits_starts_on_the_tick() {
 fn a_file_that_waits_for_its_metadata_takes_the_tick() {
     use crate::core::agent::Msg as Group;
     use crate::core::{jobs, meta};
-    let mut app = App::default();
+    let mut app = crate::app::new::tests::app();
     let mut cmds = crate::app::Commands::default();
     crate::app::events::agent_msg(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Meta(meta::Msg::Ask("a.md".into()))));
     assert!(crate::core::app::agent_step(&mut app, &mut cmds, Group::Jobs(jobs::Msg::Meta(meta::Msg::Next))));
@@ -59,7 +59,7 @@ fn a_file_that_waits_for_its_metadata_takes_the_tick() {
 #[test]
 fn the_root_does_what_the_docs_group_tells() {
     use crate::app::{Cmd, Focus};
-    let mut app = App::default();
+    let mut app = crate::app::new::tests::app();
     let mut cmds = crate::app::Commands::default();
     crate::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Work(crate::app::WorkMsg::Toggle));
     assert_eq!(app.focus, Focus::Delta);

@@ -1,6 +1,6 @@
 //! The commands of a step, and their order for the runtime.
 use super::*;
-use crate::app::{App, Msg, Own};
+use crate::app::{Msg, Own};
 
 fn write(text: &str) -> Cmd {
     Cmd::Write { file: Own::Logs, text: text.into() }
@@ -27,24 +27,25 @@ fn the_commands_keep_the_order_of_their_parts() {
 // before it: they keep their place and their part.
 #[test]
 fn held_input_goes_after_the_commands_before_it() {
-    let mut app = App::default();
+    let mut app = crate::app::new::tests::app();
     let mut cmds = Commands::default();
     cmds.push(write("root before"));
     cmds.link.push(write("link before"));
     let now = app.now;
     app.held.hold(now.instant);
-    let key = ratatui::crossterm::event::KeyEvent::new(ratatui::crossterm::event::KeyCode::Char('x'), ratatui::crossterm::event::KeyModifiers::NONE);
+    let key = ratatui::crossterm::event::KeyEvent::new(ratatui::crossterm::event::KeyCode::Char('='), ratatui::crossterm::event::KeyModifiers::ALT);
     assert!(app.held.back(Msg::Key(key), now).is_none(), "the key waits for the answer");
     assert!(app.held.answered());
     crate::app::held::play_held(&mut app, &mut cmds);
     cmds.push(write("later"));
-    // The held key asks for a look at the disk: that is the command of the held input.
+    // The held `alt-=` makes the column wider and saves the state: that is the command of the
+    // held input.
     let texts: Vec<String> = cmds
         .into_vec()
         .into_iter()
         .filter_map(|c| match c {
-            Cmd::Write { text, .. } => Some(text),
-            Cmd::LookAtDisk { .. } => Some("held".into()),
+            Cmd::Write { file: Own::Logs, text } => Some(text),
+            Cmd::Write { file: Own::State, .. } => Some("held".into()),
             _ => None,
         })
         .collect();
@@ -55,7 +56,7 @@ fn held_input_goes_after_the_commands_before_it() {
 // model; the end of the step sends the last one, once.
 #[test]
 fn the_end_of_the_step_copies_the_last_text() {
-    let mut app = App::default();
+    let mut app = crate::app::new::tests::app();
     let mut cmds = Commands::default();
     cmds.copy("one".into());
     cmds.copy("two".into());

@@ -21,8 +21,8 @@ fn the_stack_keeps_the_order_of_opening() {
 /// A model of 120 × 30 with the tips open first, then the window of the change of a key of the
 /// read view.
 fn tips_then_key_float() -> (App, At) {
-    let at = At::default();
-    let mut app = App { keys: crate::keys::Keymap::defaults(), ..App::default() };
+    let at = crate::runtime::clock::now();
+    let mut app = App { keys: crate::keys::Keymap::defaults(), ..crate::app::new::tests::app() };
     crate::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);
     app.tips.open = true;
     crate::app::step::update(&mut app, Msg::Tick, at);
@@ -70,8 +70,8 @@ fn a_closed_overlay_gives_the_keys_back() {
 fn the_float_is_an_overlay_of_the_stack() {
     // OVERLAY-1, OVERLAY-2, OVERLAY-5, FLOAT-14: the float opens over the find panel and takes the
     // keys; the help opens over the float; the order comes from the stack.
-    let at = At::default();
-    let mut app = App::default();
+    let at = crate::runtime::clock::now();
+    let mut app = crate::app::new::tests::app();
     let mut cmds = crate::app::Commands::default();
     crate::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);
     crate::app::find::open_find(&mut app, &mut cmds);

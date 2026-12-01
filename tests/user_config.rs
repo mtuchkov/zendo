@@ -56,11 +56,12 @@ fn the_settings_go_to_the_config_file_that_config_names() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// LOFI-8, ATTN-8, TIPS-7: an app that `App::default()` makes has no config file, so a button
+// LOFI-8, ATTN-8, TIPS-7: an app of a config that names no config file has none, so a button
 // never writes `~/.zendo/config.toml`.
 #[test]
 fn a_default_app_names_no_config_file() {
-    let a = zendo::app::App::default();
+    let user = zendo::setup::config::UserConfig::default();
+    let (a, _) = zendo::app::new::init(Config::default(), &user, zendo::runtime::clock::now(), false);
     let none = std::path::PathBuf::new();
     assert_eq!([&a.attention.config, &a.music.config, &a.tips.config, &a.rekey.config], [&none; 4]);
     let saved = zendo::setup::config::UserConfig::update(&none, |u| u.sound = Some(false));

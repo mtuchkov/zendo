@@ -2,13 +2,13 @@
 //! not move (LAYOUT-5, LAYOUT-6).
 use super::*;
 use crate::app::overlays::Overlay;
-use crate::app::{At, Msg};
+use crate::app::Msg;
 
 /// A model of 160 × 40 with the file tree open.
 fn app() -> App {
-    let mut app = App::default();
+    let mut app = crate::app::new::tests::app();
     app.state.tree = true;
-    crate::app::step::update(&mut app, Msg::Resize { width: 160, height: 40 }, At::default());
+    crate::app::step::update(&mut app, Msg::Resize { width: 160, height: 40 }, crate::runtime::clock::now());
     app
 }
 
@@ -23,7 +23,7 @@ fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
     let mut app = app();
     assert!(layout(&app).layers.is_empty(), "no overlay, no layer");
     app.tips.open = true;
-    crate::app::step::update(&mut app, Msg::Tick, At::default());
+    crate::app::step::update(&mut app, Msg::Tick, crate::runtime::clock::now());
     crate::app::input::open_help(&mut app, crate::keys::Pane::Read);
     let lay = layout(&app);
     assert_eq!(overlays(&lay), [Overlay::Tips, Overlay::Help]);

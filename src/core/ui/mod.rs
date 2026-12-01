@@ -80,8 +80,7 @@ const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
 /// Draw the screen of the model (VIEW-1, VIEW-3): the view reads the model, changes nothing,
 /// and builds the whole frame. The result names the elements of the frame for the mouse.
 pub fn draw(f: &mut Frame, app: &App, now: crate::app::At) -> Cache {
-    let mut fr = Cache::sized(f.area().height.saturating_sub(4) as usize, 70, crate::app::DEFAULT_WORDS);
-    fr.now = now;
+    let mut fr = Cache::sized(f.area().height.saturating_sub(4) as usize, 70, crate::app::DEFAULT_WORDS, now);
     draw_into(f, app, &mut fr);
     fr
 }
@@ -112,7 +111,7 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
     let rows = match &lay.base {
         Base::Hold => {
             fr.regions.clear();
-            draw_hold(f, app, &t, area, fr.now);
+            draw_hold(f, app, &t, area, fr.now());
             return draw_selection(f, app, fr, &t);
         }
         Base::Terminal(n) => {

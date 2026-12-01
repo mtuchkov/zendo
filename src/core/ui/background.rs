@@ -98,10 +98,10 @@ pub(super) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Re
         return;
     }
     let w = area.width as usize;
-    let Some(first) = line(app, w, fr.now) else { return };
+    let Some(first) = line(app, w, fr.now()) else { return };
     let n = app.bg.of(&crate::app::info::key(app)).count();
     fr.bg_toggle = Some(Rect { width: head(app, n).chars().count() as u16, height: 1, ..area });
-    let all = std::iter::once(first).chain(if app.bg.open { rows(app, w, fr.now) } else { Vec::new() });
+    let all = std::iter::once(first).chain(if app.bg.open { rows(app, w, fr.now()) } else { Vec::new() });
     for (y, (text, spots)) in all.enumerate().take(area.height as usize) {
         let row = Rect { y: area.y + y as u16, height: 1, ..area };
         f.render_widget(Paragraph::new(Line::styled(text, Style::new().fg(t.dim))), row);

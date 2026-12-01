@@ -14,10 +14,3 @@ pub fn now() -> At {
 pub fn at(instant: Instant) -> At {
     At { instant, local: Local::now() }
 }
-
-/// A model that no message came to yet has the time of its making.
-impl Default for At {
-    fn default() -> Self {
-        now()
-    }
-}

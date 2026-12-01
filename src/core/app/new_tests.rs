@@ -1,6 +1,11 @@
 //! The start: the first model from the config.
 use super::*;
 
+/// The model of a unit test: the start of a run with the default config, now.
+pub(crate) fn app() -> App {
+    init(Config::default(), &UserConfig::default(), crate::runtime::clock::now(), false).0
+}
+
 // PROFILE-14: an error in `name_models` turns the name model off, one in `hint_models` the key
 // hints, and one in `env` both; the light models that the runtime finds do not count then (the
 // review of the merge of main, R-3).
@@ -12,8 +17,8 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
         if off != "nothing" {
             cfg.agent_env.off.insert(off.into(), format!("{off}: broken: the setting is off"));
         }
-        let (mut app, _) = init(cfg, &UserConfig::default(), At::default(), false);
-        let cmds = crate::app::step::update(&mut app, Msg::ApiFound { names: Some(api.clone()), hints: Some(api.clone()) }, At::default());
+        let (mut app, _) = init(cfg, &UserConfig::default(), crate::runtime::clock::now(), false);
+        let cmds = crate::app::step::update(&mut app, Msg::ApiFound { names: Some(api.clone()), hints: Some(api.clone()) }, crate::runtime::clock::now());
         let checks = cmds.iter().any(|c| matches!(c, Cmd::CheckApi(_)));
         assert_eq!((checks, app.rekey.api.is_some()), (names, hints), "{off}");
     }

@@ -4,7 +4,7 @@ use crate::session::Message;
 
 /// An app with the Claude session `id` kept for agent session 0, and its thread with a question.
 fn kept(id: &str) -> App {
-    let mut app = App::default();
+    let mut app = crate::app::new::tests::app();
     let mut cmds = crate::app::Commands::default();
     let key = session_key(0);
     app.state.set_session(&app.cfg.threads_key(), &key, id.into());

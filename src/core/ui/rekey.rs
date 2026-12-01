@@ -108,7 +108,7 @@ fn key_float_lines(app: &App, t: &Theme, kf: &crate::app::rekey::KeyFloat, late:
 /// REKEY-29).
 pub(crate) fn draw_key_float(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
     let Some(kf) = app.rekey.float() else { return };
-    let (lines, rows) = key_float_lines(app, t, kf, fr.now.since(kf.opened) > NO_KEY);
+    let (lines, rows) = key_float_lines(app, t, kf, fr.now().since(kf.opened) > NO_KEY);
     let h = r.height;
     // Only the rows inside the float take a click.
     for (i, list) in rows.into_iter().filter(|(i, _)| (*i as u16) + 2 < h) {

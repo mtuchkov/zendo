@@ -212,12 +212,11 @@ impl Config {
     }
 }
 
-#[derive(smart_default::SmartDefault)]
+/// `new::init` makes the one model of a run from its config (CORE-6): it has no `Default`.
 pub struct App {
     pub cfg: Config,
     pub machine: Machine,
     /// The size of the terminal, as its last message told (LAYOUT-4).
-    #[default(ratatui::layout::Size::new(80, 24))]
     pub screen: ratatui::layout::Size,
     /// A message told the size of the terminal: before it, `screen` is a size to start with,
     /// and `update` corrects no scroll for it.

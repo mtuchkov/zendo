@@ -23,7 +23,7 @@ fn repo(name: &str) -> (PathBuf, Files) {
     std::fs::write(root.join("docs/b.md"), "# B\n\nsecond\n").unwrap();
     std::fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();
     // The files as after the start: blank, then the first documents come from the runtime.
-    let mut files = Files::blank(Store::new(root.clone(), root.join("docs")), At::default());
+    let mut files = Files::blank(Store::new(root.clone(), root.join("docs")), crate::runtime::clock::now());
     let ask = files.reload();
     load(&mut files, ask);
     (root, files)

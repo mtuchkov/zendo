@@ -43,7 +43,29 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
         music: crate::music::Music::from_config(user),
         agent: crate::core::agent::Agent { link: AgentLink::with_name_model(name_model.clone(), naming_off), ..Default::default() },
         start_waits: NOTES | DISK,
-        ..Default::default()
+        machine: Default::default(),
+        screen: ratatui::layout::Size::new(80, 24),
+        sized: false,
+        unfit: false,
+        side: Default::default(),
+        picker: Default::default(),
+        state: Default::default(),
+        update: Default::default(),
+        focus: Default::default(),
+        tab_run: Default::default(),
+        status: Default::default(),
+        red: Default::default(),
+        responsiveness: Default::default(),
+        quit: false,
+        font_tip: Default::default(),
+        rekey: Default::default(),
+        tips: Default::default(),
+        overlays: Default::default(),
+        find_back: None,
+        pointer: Default::default(),
+        wakes: Default::default(),
+        held: Default::default(),
+        write_failed: Vec::new(),
     };
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     for config in [&mut app.attention.config, &mut app.music.config, &mut app.tips.config, &mut app.rekey.config] {
@@ -134,4 +156,4 @@ fn start_step(app: &mut App, cmds: &mut Commands, came: u8) {
 
 #[cfg(test)]
 #[path = "new_tests.rs"]
-mod tests;
+pub(crate) mod tests;

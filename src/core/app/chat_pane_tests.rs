@@ -1,6 +1,6 @@
 use super::*;
 use crate::agent::Attachment;
-use crate::app::{App, Outgoing, session_key};
+use crate::app::{Outgoing, session_key};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -45,7 +45,7 @@ fn the_drafts_are_due_two_seconds_after_the_last_change() {
 // active.
 #[test]
 fn background_changes_go_to_the_input_of_their_session() {
-    let mut a = App::default();
+    let mut a = crate::app::new::tests::app();
     let mut cmds = crate::app::Commands::default();
     let img = PathBuf::from("/tmp/zendo-test-paste.png");
     a.agent.chat.composer_mut(0).add_chip("Image #1".into(), None, Some(Attachment::Image(img.clone())), false);

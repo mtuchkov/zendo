@@ -9,8 +9,8 @@ use ratatui::layout::Rect;
 #[derive(Default)]
 pub struct Frame {
     /// The time of the frame: the view takes it as a parameter, and the model keeps the time of
-    /// its last message (VIEW-1, VIEW-8).
-    pub(crate) now: crate::app::At,
+    /// its last message (VIEW-1, VIEW-8). None in a frame that no draw made.
+    now: Option<crate::app::At>,
     pub(super) visible: Vec<Focus>,
     pub(super) pane_rects: Vec<(Focus, Rect)>,
     pub(super) regions: Vec<(Region, Rect)>,
@@ -70,8 +70,13 @@ pub struct Frame {
 
 impl Frame {
     /// The frame before the first draw: the height of the view and the width of the text.
-    pub(crate) fn sized(view_height: usize, text_width: usize, word_limit: usize) -> Self {
-        Self { view_height, text_width, word_limit, input_width: 40, ..Self::default() }
+    pub(crate) fn sized(view_height: usize, text_width: usize, word_limit: usize, now: crate::app::At) -> Self {
+        Self { now: Some(now), view_height, text_width, word_limit, input_width: 40, ..Self::default() }
+    }
+
+    /// The time of the draw that made the frame.
+    pub(crate) fn now(&self) -> crate::app::At {
+        self.now.expect("a draw makes the frame with its time")
     }
 
     /// Forget the buttons of the panes of the last draw: the sessions, the new terminal, the play

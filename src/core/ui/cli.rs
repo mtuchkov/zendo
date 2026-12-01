@@ -42,7 +42,7 @@ pub(crate) fn draw_cli(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, n: u
     if let Some(Some(pos)) = app.agent.cli.with_screen(n, |s| paint(s, f.buffer_mut(), screen)) {
         f.set_cursor_position(pos);
     }
-    draw_cli_bar(f, app, t, (n, fr.now), bar);
+    draw_cli_bar(f, app, t, (n, fr.now()), bar);
 }
 
 /// The session view that waits for the end of a turn: the answer of the chat as it streams, and

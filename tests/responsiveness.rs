@@ -93,10 +93,11 @@ async fn an_action_waits_for_the_work_that_it_started() {
 }
 
 /// The files of `src`, outside the module of the measurements, that use it, with their reason.
-const HOOKS: [(&str, &str); 6] = [
+const HOOKS: [(&str, &str); 7] = [
     ("src/lib.rs", "declares the module"),
     ("src/main.rs", "turns the measurements and the log on at the start"),
     ("src/core/app/mod.rs", "the field of the app"),
+    ("src/core/app/new.rs", "the start makes the field, with the measurements off"),
     ("src/core/app/count.rs", "the one place where the actions of the keymap are counted and timed, with the input, the draw and the work in the background"),
     ("src/runtime/driver.rs", "the driver of the tests: the read of an input event, as the terminal loop marks it"),
     ("src/telemetry/mod.rs", "deletes the old folder `responsiveness/` of the data folder (TELEM-14)"),
