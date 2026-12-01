@@ -84,6 +84,8 @@ fn the_view_changes_by_its_messages() {
     t.transcript_mut().show_rows((0..10).map(|i| format!("row {i}")).collect());
     t.update(Msg::Click { y: 2, h: 10, x: 1 });
     assert!(t.transcript().on() && t.transcript().cursor() == (2, 1));
+    t.update(Msg::Drag { y: 4, h: 10, x: 3, free: true });
+    assert_eq!(t.transcript().cursor(), (4, 3), "a free drag goes to the char under the pointer");
     t.update(Msg::Focus(false));
     assert!(!t.transcript().on());
     let now = std::time::Instant::now();

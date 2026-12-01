@@ -173,8 +173,15 @@ pub(crate) fn io_said(app: &mut App, out: crate::core::terms_io::Out) {
     use crate::core::terms_io::Out;
     match out {
         Out::Message(n, crate::session::Message::Session { id, clear }) => app.claude_session_started(n, id, clear),
-        Out::Message(..) => {}
+        Out::Message(n, message) => {
+            let msg = crate::core::transcript::Msg::Cli { key: session_key(n), message, now: app.now.instant };
+            app.agent_msg(crate::core::agent::Msg::Transcript(msg));
+        }
+        Out::Ended(n) if n >= SESSIONS => {}
         Out::Ended(n) => {
+            let key = session_key(n);
+            app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() })));
+            app.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key)));
             if app.agent.view.shown() && active(app) == n {
                 app.open_session();
             }
@@ -198,3 +205,7 @@ fn quit_now(app: &mut App) -> bool {
     app.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::Quit));
     true
 }
+
+#[cfg(test)]
+#[path = "cli_tests.rs"]
+mod tests;

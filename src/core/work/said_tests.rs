@@ -13,3 +13,15 @@ fn a_question_that_goes_counts_as_asked() {
     assert!(titles_said(&mut app, titles::Out::Gone), "the question of a gone float is taken");
     assert!(!titles_said(&mut app, titles::Out::Flash("x".into())));
 }
+
+// NOTE-22, WORK-9: a review that starts, and a file that takes its question for its metadata,
+// count as the job of the tick; a hint or a flash does not.
+#[test]
+fn a_job_that_starts_counts_as_asked() {
+    use crate::core::{meta, reviews};
+    let mut app = App::default();
+    assert!(!reviews_said(&mut app, reviews::Out::Flash("x".into())));
+    assert!(meta_said(&mut app, meta::Out::Ask("a.md".into())), "the file took its question");
+    assert!(!meta_said(&mut app, meta::Out::Flash("x".into())));
+    assert!(reviews_said(&mut app, reviews::Out::Start("missing.md".into())), "the review of a file that is gone is taken");
+}

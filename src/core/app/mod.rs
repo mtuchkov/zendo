@@ -25,7 +25,7 @@ pub mod cursor_map;
 mod composer;
 mod date_keys;
 mod events;
-pub(crate) use events::agent_step;
+pub(crate) use events::{agent_said, agent_step};
 mod effect;
 mod files;
 mod files_apply;

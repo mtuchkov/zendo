@@ -39,8 +39,20 @@ fn the_input_of_a_recap_holds_the_work() {
     assert!(j.update(Msg::Recaps(recaps::Msg::Read { auto: false, input: Some(input), free: false, now })).is_empty());
     assert!(j.free());
     let next = j.update(Msg::Recaps(recaps::Msg::Next(now)));
-    assert!(matches!(&next[..], [Out::Recaps(recaps::Out::Read { candidates, auto: false })] if candidates[0].0 == "a.md"), "it goes first");
+    assert!(matches!(&next[..], [Out::Recaps(recaps::Out::Read { candidates, auto: false })] if *candidates == [("a.md".to_string(), None)]), "it goes first");
     j.update(Msg::Recaps(recaps::Msg::Read { auto: false, input: None, free: true, now }));
     j.update(Msg::Recaps(recaps::Msg::Auto(vec![("c.md".into(), None)])));
     assert!(!j.free(), "the input of an automatic recap");
+}
+
+// COMP-5, NOTE-22, WORK-9: the jobs give the messages of the reviews and the metadata to them, and
+// their outs back.
+#[test]
+fn the_jobs_route_the_reviews_and_the_metadata() {
+    let mut j = Jobs::default();
+    let review = j.update(Msg::Reviews(reviews::Msg::Ask("a.md".into())));
+    assert!(matches!(&review[..], [Out::Reviews(reviews::Out::Asked)]), "{review:?}");
+    assert!(matches!(&j.update(Msg::Reviews(reviews::Msg::Next))[..], [Out::Reviews(reviews::Out::Start(rel))] if rel == "a.md"));
+    assert!(matches!(&j.update(Msg::Meta(meta::Msg::Ask("b.md".into())))[..], [Out::Meta(meta::Out::Waits)]));
+    assert!(matches!(&j.update(Msg::Meta(meta::Msg::Next))[..], [Out::Meta(meta::Out::Ask(rel))] if rel == "b.md"));
 }

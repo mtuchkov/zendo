@@ -263,7 +263,10 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
     }
     match p.region().map(|(r, _)| r) {
         // The wheel over a terminal in the chat pane scrolls through the lines that left it.
-        Some(Region::Panel) if app.agent.cli.pane.is_some() => app.agent.cli.scroll(app.agent.cli.pane.unwrap_or_default(), up),
+        Some(Region::Panel) if app.agent.cli.pane.is_some() => {
+            let n = app.agent.cli.pane.unwrap_or_default();
+            app.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Scroll { n, up }));
+        }
         Some(Region::Panel) => app.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Scroll { up, n })),
         Some(Region::Delta) => {
             app.docs.work.scroll_delta(up, n);

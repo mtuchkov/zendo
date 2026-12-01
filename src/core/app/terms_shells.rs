@@ -66,4 +66,11 @@ impl Terminals {
     pub(crate) fn quit_decided(&mut self) {
         self.told = None;
     }
+
+    /// What the runtime told in one tick: messages of Claude Code, and slots that ended.
+    #[cfg(test)]
+    pub(crate) fn tick_told(&mut self, messages: Vec<(usize, crate::session::Message)>, ended: Vec<usize>) {
+        self.messages.extend(messages);
+        self.ended.extend(ended);
+    }
 }

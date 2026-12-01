@@ -125,10 +125,8 @@ pub(crate) fn recap_done(app: &mut App, key: String) {
     app.agent_msg(crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Ended(key)));
 }
 
-/// The job of the throwaway session `key` ended: the session goes, and its answer goes to the
-/// part that asked.
-pub(crate) fn job_ended(app: &mut App, key: String, job: RecapJob) {
-    app.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(Cmd::Forget { key })));
+/// The job of a throwaway session ended: its answer goes to the part that asked.
+pub(crate) fn job_ended(app: &mut App, job: RecapJob) {
     if job.meta.is_some() {
         return meta::meta_done(app, job);
     }

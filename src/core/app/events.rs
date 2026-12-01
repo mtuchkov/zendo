@@ -64,8 +64,14 @@ impl App {
 /// A message of the agent group, and whether a question for a name or a title went: the ticks of
 /// the names and the titles ask one at a time.
 pub(crate) fn agent_step(app: &mut App, msg: crate::core::agent::Msg) -> bool {
+    let outs = app.agent.update(msg, app.now.instant);
+    agent_said(app, outs)
+}
+
+/// The root does the out-messages of the agent group; true when a question went (`agent_step`).
+pub(crate) fn agent_said(app: &mut App, outs: Vec<AgentOut>) -> bool {
     let mut asked = false;
-    for out in app.agent.update(msg, app.now.instant) {
+    for out in outs {
         match out {
             AgentOut::Flash(text) => app.flash(text),
             AgentOut::Reload => app.reload(),
@@ -75,7 +81,8 @@ pub(crate) fn agent_step(app: &mut App, msg: crate::core::agent::Msg) -> bool {
             AgentOut::Terms(out) => super::terminal::terms_said(app, out),
             AgentOut::Names(out) => asked |= crate::agent::work::names_said(app, out),
             AgentOut::Titles(out) => asked |= crate::agent::work::titles_said(app, out),
-            // A key that the transcript did not use: the caller asks the group itself.
+            // The only out of the view is a key that the transcript did not use: the caller of
+            // the key reads it (`key_transcript`).
             AgentOut::View(_) => {}
             AgentOut::TermIo(out) => super::cli::io_said(app, out),
             AgentOut::Jobs(out) => asked |= jobs_said(app, out),
@@ -88,7 +95,8 @@ pub(crate) fn agent_step(app: &mut App, msg: crate::core::agent::Msg) -> bool {
 fn jobs_said(app: &mut App, out: crate::core::jobs::Out) -> bool {
     use crate::core::jobs::Out;
     match out {
-        Out::Ended { key, job } => crate::agent::work::job_ended(app, key, *job),
+        // The group told the agent to forget the throwaway session already.
+        Out::Ended { job, .. } => crate::agent::work::job_ended(app, *job),
         Out::Recaps(out) => crate::agent::work::recaps_said(app, out),
         Out::Reviews(out) => return crate::agent::work::reviews_said(app, out),
         Out::Meta(out) => return crate::agent::work::meta_said(app, out),

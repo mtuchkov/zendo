@@ -92,31 +92,19 @@ impl Agent {
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => out.extend(self.view.update(msg).into_iter().map(Out::View)),
             Msg::Commands(list) => self.chat.set_commands(list),
-            Msg::Jobs(msg) => out.extend(self.jobs.update(msg).into_iter().map(Out::Jobs)),
-            Msg::TermIo(msg) => crate::core::terms_io::update(&mut self.cli, msg).into_iter().for_each(|o| self.io_said(o, now, out)),
+            Msg::Jobs(msg) => self.jobs.update(msg).into_iter().for_each(|o| self.job_said(o, now, out)),
+            // The root takes the messages of Claude Code and the ends in their order: a new Claude
+            // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
+            Msg::TermIo(msg) => out.extend(crate::core::terms_io::update(&mut self.cli, msg).into_iter().map(Out::TermIo)),
         }
     }
 
-    /// What the terminals tell: the messages of Claude Code go into the threads; a session that
-    /// ended leaves the agent and its thread goes (CLIMSG-1, SESSIONS-12). The root gets the new
-    /// sessions, the ends and the turns that ended.
-    fn io_said(&mut self, o: crate::core::terms_io::Out, now: std::time::Instant, out: &mut Vec<Out>) {
-        use crate::core::terms_io::Out as Io;
-        use crate::session::Message;
-        match o {
-            Io::Message(n, message) if !matches!(message, Message::Session { .. }) => {
-                let key = crate::app::session_key(n);
-                self.route(Msg::Transcript(crate::core::transcript::Msg::Cli { key, message, now }), now, out);
-            }
-            Io::Ended(n) if n < crate::app::SESSIONS => {
-                let key = crate::app::session_key(n);
-                self.route(Msg::Link(crate::app::LinkMsg::Send(crate::agent::Cmd::Forget { key: key.clone() })), now, out);
-                self.route(Msg::Transcript(crate::core::transcript::Msg::Remove(key)), now, out);
-                out.push(Out::TermIo(Io::Ended(n)));
-            }
-            Io::Ended(_) => {}
-            other => out.push(Out::TermIo(other)),
+    /// The throwaway session of a job that ended goes at the agent; the root routes its answer.
+    fn job_said(&mut self, o: crate::core::jobs::Out, now: std::time::Instant, out: &mut Vec<Out>) {
+        if let crate::core::jobs::Out::Ended { key, .. } = &o {
+            self.route(Msg::Link(crate::app::LinkMsg::Send(crate::agent::Cmd::Forget { key: key.clone() })), now, out);
         }
+        out.push(Out::Jobs(o));
     }
 
     fn link_said(&mut self, o: crate::app::LinkOut, now: std::time::Instant, out: &mut Vec<Out>) {

@@ -1183,3 +1183,13 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   { Steps }`), through `docs::Msg::Reader`; the rows go as the `Rc<ReadRows>` of the draw, with no
   copy. `fit` keeps `fit` and `follow` of the view (the correction before the draw). Test
   `the_read_view_moves_by_its_messages`.
+- 2026-12-02 Review of stage 5 part 8 (a0d9168, f1667b2, 5810431): S10-27 and S10-28 (a `/clear`
+  or a new Claude session and the messages or the end of the session in one tick came out of
+  order: the group routed the messages and ends at once, the session start went to the root
+  later) fixed: the root takes the outs of the terminals in their order (`cli::io_said`), tests
+  `a_clear_and_its_text_in_one_tick_name_the_new_conversation`,
+  `a_start_and_an_end_in_one_tick_open_the_session_again`. S10-29 (`mouse.rs` scrolled the
+  terminal directly) fixed; S10-31 (the Forget of a job went through the root) fixed: the group
+  forgets the session when the job ends; S10-32 fixed (`agent_said`: a transcript key does the
+  other outs too); S10-33..36 tests. S10-30 (two components on `Terminals`) proposed as no change
+  needed: one model with two concerns, as the composer has the chat input and the chip window.

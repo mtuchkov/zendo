@@ -13,7 +13,10 @@ impl App {
             return self.agent_msg(crate::core::agent::Msg::View(crate::app::ViewMsg::Refreeze(Refreeze::End)));
         }
         let key = crate::core::agent::Msg::View(crate::app::ViewMsg::Key { act: act.name(), page, now: self.now.instant });
-        if !self.agent.update(key, self.now.instant).iter().any(|o| matches!(o, crate::core::agent::Out::View(crate::app::ViewOut::Unused))) {
+        let outs = self.agent.update(key, self.now.instant);
+        let unused = outs.iter().any(|o| matches!(o, crate::core::agent::Out::View(crate::app::ViewOut::Unused)));
+        crate::core::app::agent_said(self, outs);
+        if !unused {
             return;
         }
         match act {
