@@ -1,6 +1,6 @@
 //! The frozen rows of the transcript (PANES-51, PANES-54 to PANES-57, ADR 0026).
 use super::*;
-use crate::app::Threads;
+use crate::app::ChatView;
 use ratatui::text::Line;
 
 fn rows(texts: &[&str]) -> Rows {
@@ -16,14 +16,14 @@ fn texts(r: &Rows) -> Vec<String> {
 }
 
 /// The transcript has the keys, with the cursor on its last row.
-fn on(t: &mut Threads) {
+fn on(t: &mut ChatView) {
     t.transcript_mut().focus(true);
 }
 
 // PANES-51: while the transcript has the keys, its rows stay, and new output waits below them.
 #[test]
 fn the_rows_stay_while_the_transcript_has_the_keys() {
-    let mut t = Threads::default();
+    let mut t = ChatView::default();
     let ten = numbered(10);
     let ten: Vec<&str> = ten.iter().map(String::as_str).collect();
     let (shown, new) = t.view_rows("a", 80, false, rows(&ten));
@@ -42,7 +42,7 @@ fn the_rows_stay_while_the_transcript_has_the_keys() {
 // PANES-57: a message that grows after the freeze keeps its frozen rows; the rest is new rows.
 #[test]
 fn a_message_that_grows_keeps_its_frozen_rows() {
-    let mut t = Threads::default();
+    let mut t = ChatView::default();
     on(&mut t);
     t.view_rows("a", 80, true, rows(&["question", "", "the answer starts"]));
     let (shown, new) = t.view_rows("a", 80, true, rows(&["question", "", "the answer starts here and", "goes on"]));
@@ -53,7 +53,7 @@ fn a_message_that_grows_keeps_its_frozen_rows() {
 // selection keeps its start.
 #[test]
 fn bottom_takes_the_new_rows_and_keeps_the_selection() {
-    let mut t = Threads::default();
+    let mut t = ChatView::default();
     on(&mut t);
     t.view_rows("a", 80, true, rows(&["one", "two", "three"]));
     t.transcript_mut().place(1, 0);
@@ -71,7 +71,7 @@ fn bottom_takes_the_new_rows_and_keeps_the_selection() {
 // cursor goes to the last row with text. The cursor on row 16 of a thread of 6 rows stopped zendo.
 #[test]
 fn a_shorter_thread_starts_the_transcript_over() {
-    let mut t = Threads::default();
+    let mut t = ChatView::default();
     on(&mut t);
     let long = numbered(17);
     t.view_rows("a", 80, true, rows(&long.iter().map(String::as_str).collect::<Vec<_>>()));
@@ -89,7 +89,7 @@ fn a_shorter_thread_starts_the_transcript_over() {
 // row with text; `o` on a step freezes the new rows, keeps the cursor and drops the selection.
 #[test]
 fn a_new_width_or_a_step_freezes_the_new_rows() {
-    let mut t = Threads::default();
+    let mut t = ChatView::default();
     on(&mut t);
     t.view_rows("a", 80, true, rows(&["one", "two", "three"]));
     t.transcript_mut().place(0, 0);

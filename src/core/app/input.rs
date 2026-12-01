@@ -57,9 +57,9 @@ impl App {
         // The float is an editor in write mode over the panes (ACTIVE-2).
         if self.writer.float().is_some() {
             Pane::Write
-        } else if self.agent.threads.shown() && self.focus == Focus::Claude && self.agent.threads.transcript().on() {
+        } else if self.agent.view.shown() && self.focus == Focus::Claude && self.agent.view.transcript().on() {
             Pane::Transcript
-        } else if self.agent.threads.shown() && self.focus == Focus::Claude {
+        } else if self.agent.view.shown() && self.focus == Focus::Claude {
             Pane::Chat
         } else if self.work.delta_open() && self.focus == Focus::Delta {
             Pane::Delta

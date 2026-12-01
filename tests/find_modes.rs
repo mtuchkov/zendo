@@ -119,7 +119,7 @@ async fn slash_opens_find_where_no_text_is_typed() {
         ("transcript", true, |a| {
             a.open_panel();
             a.focus = Focus::Claude;
-            a.agent.threads.transcript_mut().focus(true);
+            a.agent.view.transcript_mut().focus(true);
         }),
         ("write", false, |a| key(a, KeyCode::Char('i'))),
         ("chat input", false, |a| {

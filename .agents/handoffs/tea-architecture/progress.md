@@ -1118,3 +1118,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   functions). `App::agent_msg` is the one entry; `agent_step` (free) tells whether a question for
   a name or a title went. `board_msg`, `terms_msg`, `names_msg`, `titles_msg` go.
   `app_methods` 322.
+- 2026-12-02 S10 the view of the chat pane leaves the threads: `app::ChatView` (shown, pinned,
+  the transcript cursor, the scroll, the frozen rows) is `Agent.view`; `Threads` keeps the
+  threads and the numbers of the questions, the model of the transcript component (closes the
+  reason of S10-13 and S10-19). Tests split into chat_view_tests.rs and threads_tests.rs; the
+  frozen tests use the view. Next: the view, the terminals and the chat inputs get messages.

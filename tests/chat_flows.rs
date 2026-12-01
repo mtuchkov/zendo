@@ -147,19 +147,19 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     ask(&mut a, "what is in it").await;
     draw(&mut a, 160, 30);
     key(&mut a, KeyCode::Tab);
-    assert!(a.agent.threads.transcript().on() && a.focus == Focus::Claude, "tab: the transcript");
+    assert!(a.agent.view.transcript().on() && a.focus == Focus::Claude, "tab: the transcript");
     let bar = draw(&mut a, 160, 30).into_iter().rev().find(|r| r.contains("TRANSCRIPT")).unwrap_or_default();
     assert!(bar.contains("y copy") && bar.contains("a to chat"), "{bar}");
-    while !a.agent.threads.transcript().rows()[a.agent.threads.transcript().cursor().0].trim_start().starts_with("› what is in it") {
+    while !a.agent.view.transcript().rows()[a.agent.view.transcript().cursor().0].trim_start().starts_with("› what is in it") {
         key(&mut a, KeyCode::Char('k'));
     }
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(a.clip(), Some("what is in it"), "no selection: the message");
     a.take_clip();
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
-    let row = a.agent.threads.transcript().rows()[a.agent.threads.transcript().cursor().0].clone();
-    let at = a.agent.threads.transcript().cursor().0;
-    a.agent.threads.transcript_mut().place(at, row[..row.find("what").unwrap()].chars().count());
+    let row = a.agent.view.transcript().rows()[a.agent.view.transcript().cursor().0].clone();
+    let at = a.agent.view.transcript().cursor().0;
+    a.agent.view.transcript_mut().place(at, row[..row.find("what").unwrap()].chars().count());
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     key(&mut a, KeyCode::Char('h'));
     key(&mut a, KeyCode::Char('h'));
@@ -172,7 +172,7 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     let at = (0..30u16).flat_map(|y| (0..160u16).map(move |x| (x, y))).find(|p| buf[*p].symbol() == "↩").expect("the chip on the screen");
     assert_eq!(buf[at].bg, a.theme().add, "a chip of the chat has its own color");
     key(&mut a, KeyCode::Esc);
-    assert!(!a.agent.threads.transcript().on(), "esc: back to the input");
+    assert!(!a.agent.view.transcript().on(), "esc: back to the input");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -209,7 +209,7 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
     ask(&mut a, "first session").await;
     key(&mut a, KeyCode::F(8));
     assert_eq!((a.state.session, a.key()), (2, "(chat 3)".to_string()));
-    assert!(a.agent.threads.shown() && a.agent.threads.get("(chat 3)").is_none_or(|t| !t.items.iter().any(|i| matches!(i, Item::User(_)))), "its own thread");
+    assert!(a.agent.view.shown() && a.agent.threads.get("(chat 3)").is_none_or(|t| !t.items.iter().any(|i| matches!(i, Item::User(_)))), "its own thread");
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
@@ -254,7 +254,7 @@ async fn edit_is_applied_without_a_question() {
     let text = std::fs::read_to_string(root.join(A)).unwrap();
     assert!(text.contains("- WHEN the mock agent"), "the edit is in the file: {text}");
     draw(&mut a, 160, 50);
-    let chat = a.agent.threads.transcript().rows().join("\n");
+    let chat = a.agent.view.transcript().rows().join("\n");
     assert!(!chat.contains("WHEN the mock agent") && !chat.contains("discard"), "no diff and no question in the chat:\n{chat}");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -262,7 +262,7 @@ async fn edit_is_applied_without_a_question() {
 /// Where the keys go: the chat input, its transcript, or another pane.
 fn place(a: &App) -> &'static str {
     match a.focus {
-        Focus::Claude if a.agent.threads.transcript().on() => "transcript",
+        Focus::Claude if a.agent.view.transcript().on() => "transcript",
         Focus::Claude => "chat",
         Focus::Note => "note",
         Focus::Delta => "delta",

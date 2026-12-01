@@ -18,13 +18,13 @@ impl App {
         self.ensure_agent();
         if self.writer.mode() != Mode::Write { self.writer.set_mode(Mode::Read) }
         if self.writer.float().is_none() { self.picker_msg(crate::core::picker::Msg::Close) } // the chat takes the screen (PANES-15)
-        self.agent.threads.show();
+        self.agent.view.show();
         // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
         if self.writer.float().is_none() {
             self.focus = Focus::Claude;
-            self.agent.threads.transcript_mut().focus(false);
+            self.agent.view.transcript_mut().focus(false);
         }
-        self.agent.threads.to_end();
+        self.agent.view.to_end();
         self.open_session();
     }
 
@@ -99,7 +99,7 @@ impl App {
         }
         let sent = file.as_ref().map(|p| self.rel(p));
         let out = Outgoing { question: shown, text, attach, sent, command, n: self.agent.threads.number(), fresh: is_new };
-        self.agent.threads.to_end();
+        self.agent.view.to_end();
         self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Ask { key, out }));
     }
 
@@ -164,7 +164,7 @@ impl App {
         };
         if let Some(n) = self.agent.cli.view.or_else(|| self.pane_terminal()).filter(|_| !float) {
             self.paste_cli(n, &s);
-        } else if !float && self.agent.threads.shown() && self.focus == Focus::Claude {
+        } else if !float && self.agent.view.shown() && self.focus == Focus::Claude {
             self.paste_into_chat(s);
         } else if self.writer.mode() == Mode::Write {
             self.writer.editor_mut().type_str(&s);
@@ -174,9 +174,9 @@ impl App {
 
     /// `c` and `[ chat ]`: open the chat, or close it when it is open.
     pub fn toggle_chat(&mut self) {
-        if self.agent.threads.shown() {
-            self.agent.threads.hide();
-            self.agent.threads.unpin();
+        if self.agent.view.shown() {
+            self.agent.view.hide();
+            self.agent.view.unpin();
             if self.focus == Focus::Claude {
                 self.focus = Focus::Note;
             }

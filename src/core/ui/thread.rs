@@ -270,8 +270,8 @@ pub fn chip_spans_at(text: &str, offset: usize, base: Style, chip: [Style; 3], h
 /// and the cursor row and the selection show.
 pub(super) fn draw_transcript(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, body: Rect, lines: Vec<Line<'static>>, (w, start): (usize, usize)) {
     let h = body.height as usize;
-    let on = app.agent.threads.transcript().on() && app.focus == Focus::Claude;
-    let tr = app.agent.threads.transcript();
+    let on = app.agent.view.transcript().on() && app.focus == Focus::Claude;
+    let tr = app.agent.view.transcript();
     let (row, col) = tr.cursor();
     let sel = delta::mix(t.bg, t.acc2, 0.42);
     let table = if on { tr.table() } else { None };
@@ -288,7 +288,7 @@ pub(super) fn draw_transcript(f: &mut Frame, app: &App, fr: &mut Cache, t: &Them
         .collect();
     f.render_widget(Paragraph::new(view), body);
     let shown = |(a, ..): &&(usize, usize, String)| *a >= start && *a < start + h;
-    let play = app.agent.threads.transcript().blocks().iter().filter(shown).map(|(a, _, c)| (Rect { x: body.x + (w as u16).saturating_sub(2), y: body.y + (a - start) as u16, width: 2, height: 1 }, c.clone())).collect::<Vec<_>>();
+    let play = app.agent.view.transcript().blocks().iter().filter(shown).map(|(a, _, c)| (Rect { x: body.x + (w as u16).saturating_sub(2), y: body.y + (a - start) as u16, width: 2, height: 1 }, c.clone())).collect::<Vec<_>>();
     fr.play_buttons = play;
     if on && row >= start && row < start + h {
         let x: usize = tr.rows()[row].chars().take(col).map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)).sum();

@@ -54,7 +54,7 @@ impl App {
         // text of each other selection is what the last frame shows in its cells.
         match self.pointer.sel() {
             Some(_) if self.pointer.rows() => {
-                let text = self.agent.threads.transcript().text();
+                let text = self.agent.view.transcript().text();
                 self.selected(text, to_chat, true);
             }
             Some(selection) => self.out.push(Cmd::ReadScreen(selection)),
@@ -106,9 +106,9 @@ impl App {
         };
         let label = self.composer_mut().add_chip(chips::text_label(&text), Some(ctx), None, true);
         self.open_panel();
-        if self.agent.threads.shown() && self.writer.float().is_none() {
+        if self.agent.view.shown() && self.writer.float().is_none() {
             self.focus = Focus::Claude;
-            self.agent.threads.transcript_mut().focus(false);
+            self.agent.view.transcript_mut().focus(false);
         }
         self.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
     }
@@ -136,7 +136,7 @@ impl App {
         self.writer.view_mut().unselect();
         let back = self.focus;
         self.open_panel();
-        if self.agent.threads.shown() {
+        if self.agent.view.shown() {
             self.focus = back;
             self.flash(format!("{label} is in the chat"));
         }
@@ -164,7 +164,7 @@ impl App {
         let label = self.composer_mut().add_chip(chips::text_label(&text), Some(ctx), None, true);
         let back = self.focus;
         self.open_panel();
-        if self.agent.threads.shown() {
+        if self.agent.view.shown() {
             self.focus = back;
             self.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
         }

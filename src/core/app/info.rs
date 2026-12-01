@@ -89,7 +89,7 @@ impl App {
         let rel = self.rel(&path);
         let ctx = SPLIT_PROMPT.replace("{{FILE}}", &rel).replace("{{WORDS}}", &words.to_string()).replace("{{LIMIT}}", &limit.to_string());
         self.open_panel();
-        if !self.agent.threads.shown() {
+        if !self.agent.view.shown() {
             return;
         }
         self.composer_mut().set_context(ctx);
@@ -135,7 +135,7 @@ impl App {
     /// What a question is about: the file on screen, a new note, or all notes. The float is
     /// about its own note.
     pub fn scope(&self) -> String {
-        if let Some(p) = self.agent.threads.pinned().filter(|_| self.writer.float().is_none()) {
+        if let Some(p) = self.agent.view.pinned().filter(|_| self.writer.float().is_none()) {
             return p.to_string();
         }
         if self.writer.mode() == Mode::Write && self.writer.path().is_none() {

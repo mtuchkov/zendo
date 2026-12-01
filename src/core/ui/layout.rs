@@ -71,8 +71,8 @@ pub fn side_width(app: &App, side: Side, total: u16) -> u16 {
 pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
     let shows = |side: Side| match side {
         Side::Tree => app.state.tree,
-        Side::Chat => app.agent.threads.shown(),
-        Side::Delta => app.work.delta_open() && app.files.current().is_some() && app.agent.threads.pinned().is_none(),
+        Side::Chat => app.agent.view.shown(),
+        Side::Delta => app.work.delta_open() && app.files.current().is_some() && app.agent.view.pinned().is_none(),
         Side::Theme => app.picker.open,
     };
     // Before the first size of the screen comes, the open side panels are all there.
@@ -127,7 +127,7 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
                 format!("new note → {}", app.rel(&p))
             }
         },
-        _ => match app.agent.threads.pinned() {
+        _ => match app.agent.view.pinned() {
             Some(ALL_KEY) => format!("{} · all notes", app.rel(&app.cfg.notes_dir)),
             // FILES-45, FILES-47: a held key names the version that it shows.
             _ if app.files.peek().on.is_some() => {

@@ -19,8 +19,8 @@ impl App {
             }
             Some(ChatAct::Back) => {
                 if self.composer_mut().input_mut().is_empty() {
-                    self.agent.threads.hide();
-                    self.agent.threads.unpin();
+                    self.agent.view.hide();
+                    self.agent.view.unpin();
                     self.composer_mut().clear_chips();
                 }
                 self.focus = Focus::Note;
@@ -28,8 +28,8 @@ impl App {
             Some(ChatAct::NewThread) => new_thread(self, key),
             Some(ChatAct::Handoff) => self.open_cli(),
             Some(ChatAct::InsertOutput) => self.insert_output(),
-            Some(ChatAct::ScrollUp) => self.agent.threads.scroll_by(true, self.view_height() / 2),
-            Some(ChatAct::ScrollDown) => self.agent.threads.scroll_by(false, self.view_height() / 2),
+            Some(ChatAct::ScrollUp) => self.agent.view.scroll_by(true, self.view_height() / 2),
+            Some(ChatAct::ScrollDown) => self.agent.view.scroll_by(false, self.view_height() / 2),
 
             // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
             // Up and down only move the cursor then: the history is for the plain keys (HISTORY-5).

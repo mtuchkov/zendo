@@ -10,9 +10,9 @@ impl App {
         let Some(act) = act else { return };
         // `bottom` takes the new rows into the frozen transcript (PANES-54).
         if act == TranscriptAct::Bottom {
-            return self.agent.threads.refreeze(Refreeze::End);
+            return self.agent.view.refreeze(Refreeze::End);
         }
-        if self.agent.threads.transcript_mut().key(act.name(), page, self.now.instant) {
+        if self.agent.view.transcript_mut().key(act.name(), page, self.now.instant) {
             return;
         }
         match act {
@@ -28,22 +28,22 @@ impl App {
 }
 
 fn copy_transcript(app: &mut App) {
-    let text = app.agent.threads.transcript().text();
+    let text = app.agent.view.transcript().text();
     if !text.is_empty() {
         app.pointer.copy(text);
-        app.agent.threads.transcript_mut().unselect();
+        app.agent.view.transcript_mut().unselect();
     }
 }
 
 /// `a`: the selected text of the chat goes to the input as a chip of its own color.
 fn transcript_to_chat(app: &mut App) {
-    let text = app.agent.threads.transcript().text();
+    let text = app.agent.view.transcript().text();
     if text.is_empty() {
         return app.flash("nothing to add here");
     }
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
     let ctx = format!("Text from this chat:\n{quoted}");
     let label = app.composer_mut().add_chip(format!("{CHAT_MARK} {}", chips::text_label(&text)), Some(ctx), None, true);
-    app.agent.threads.transcript_mut().unselect();
+    app.agent.view.transcript_mut().unselect();
     app.flash(format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
 }

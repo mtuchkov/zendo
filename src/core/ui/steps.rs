@@ -112,7 +112,7 @@ pub(super) fn tool_lines(app: &App, uses: &[crate::app::ToolUse], took: std::tim
     let mut out = vec![Line::styled(summary(uses, took), dim)];
     let mut rows = vec![(0, None)];
     for (j, u) in uses.iter().enumerate() {
-        if !(app.agent.threads.details() || u.open || u.state == ToolState::Failed) {
+        if !(app.agent.view.details() || u.open || u.state == ToolState::Failed) {
             continue;
         }
         rows.push((out.len(), Some(j)));

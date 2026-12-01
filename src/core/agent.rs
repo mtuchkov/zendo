@@ -2,15 +2,17 @@
 //! COMP-10): the link to the agent process, the chat threads, the terminals of Claude Code, the
 //! chat inputs, the message board, the waiting view, and the names and titles that the name model
 //! writes. They send each other out-messages, so they have one parent below the root.
-use crate::app::{AgentLink, BoardLink, ChatPane, Hold, Terminals, Threads};
+use crate::app::{AgentLink, BoardLink, ChatPane, ChatView, Hold, Terminals, Threads};
 
 /// The models of the agent group.
 #[derive(Default)]
 pub struct Agent {
     /// The connection to the agent, and the questions for the names of sessions and images.
     pub link: AgentLink,
-    /// The chat threads, the transcript cursor, the pinned thread, and the scroll of the chat pane.
+    /// The chat threads: their items, turns and queues.
     pub threads: Threads,
+    /// The view of the chat pane: shown, the pinned thread, the transcript cursor, the scroll.
+    pub view: ChatView,
     /// The Claude Code sessions of the agent sessions, in terminals that zendo owns.
     pub cli: Terminals,
     /// The chat input of each agent session: what goes into its next question (ADR 0011).

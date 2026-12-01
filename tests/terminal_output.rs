@@ -47,7 +47,7 @@ fn run(a: &mut App, i: usize, command: &str) {
 fn to_input(a: &mut App) {
     alt(a, 'q');
     a.focus = Focus::Claude;
-    a.agent.threads.transcript_mut().focus(false);
+    a.agent.view.transcript_mut().focus(false);
 }
 
 fn input(a: &App) -> String {

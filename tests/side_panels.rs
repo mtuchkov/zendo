@@ -40,7 +40,7 @@ async fn a_standard_screen_shows_one_side_panel_on_each_side() {
     a.open_panel();
     delta(&mut a);
     assert_eq!(screen(&mut a).0, [Focus::Tree, Focus::Note, Focus::Delta]);
-    assert!(a.agent.threads.shown(), "the chat stays open");
+    assert!(a.agent.view.shown(), "the chat stays open");
     a.agent.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

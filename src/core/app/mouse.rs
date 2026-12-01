@@ -239,7 +239,7 @@ fn focus_pane_at(app: &mut App, p: &Pointed) {
     }
     if let Some(pane) = p.find(|t| if let Target::Pane(pane) = t { Some(*pane) } else { None }) {
         app.focus = pane;
-        app.agent.threads.transcript_mut().focus(false);
+        app.agent.view.transcript_mut().focus(false);
     }
 }
 
@@ -264,7 +264,7 @@ fn wheel(app: &mut App, p: &Pointed, up: bool) {
     match p.region().map(|(r, _)| r) {
         // The wheel over a terminal in the chat pane scrolls through the lines that left it.
         Some(Region::Panel) if app.agent.cli.pane.is_some() => app.agent.cli.scroll(app.agent.cli.pane.unwrap_or_default(), up),
-        Some(Region::Panel) => app.agent.threads.scroll_by(up, n),
+        Some(Region::Panel) => app.agent.view.scroll_by(up, n),
         Some(Region::Delta) => {
             app.work.scroll_delta(up, n);
             app.interact(1);

@@ -89,14 +89,14 @@ pub fn transcript_live(app: &App, t: &Theme, w: usize, now: crate::app::At) -> c
 
 /// The transcript has the keys: its rows stay, and new output waits below (PANES-51).
 pub fn transcript_holds(app: &App) -> bool {
-    app.agent.threads.transcript().on() && app.focus == Focus::Claude
+    app.agent.view.transcript().on() && app.focus == Focus::Claude
 }
 
 /// The rows and the first row of the transcript in a view of `h` rows, with no change of the
 /// state: what `update` set at its last correction, and what the agent sent since.
 pub fn transcript_plan(app: &App, t: &Theme, w: usize, h: usize, now: crate::app::At) -> TranscriptPlan {
     let hold = transcript_holds(app);
-    let (rows, new) = app.agent.threads.peek_rows(&app.key(), w, hold, transcript_live(app, t, w, now));
-    let start = app.agent.threads.start(rows.lines.len(), h, hold);
+    let (rows, new) = app.agent.view.peek_rows(&app.key(), w, hold, transcript_live(app, t, w, now));
+    let start = app.agent.view.start(rows.lines.len(), h, hold);
     TranscriptPlan { rows, new, start }
 }

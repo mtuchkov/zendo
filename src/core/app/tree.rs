@@ -129,7 +129,7 @@ fn attach_tree_file(app: &mut App) {
     app.attach(Attachment::of(app.cfg.root.join(rel)));
     let back = app.focus;
     app.open_panel();
-    if app.agent.threads.shown() {
+    if app.agent.view.shown() {
         app.focus = back;
     }
 }

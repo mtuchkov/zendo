@@ -16,7 +16,7 @@ use zendo::session::Command;
 
 /// Ask in the chat of agent session `n` and wait until the turn ends.
 async fn ask(a: &mut App, n: usize, q: &str) {
-    if a.state.session != n || !a.agent.threads.shown() {
+    if a.state.session != n || !a.agent.view.shown() {
         a.switch_session(n);
     }
     a.focus = Focus::Claude;

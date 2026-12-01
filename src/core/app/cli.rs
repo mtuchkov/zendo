@@ -90,7 +90,7 @@ impl App {
             let key = session_key(n);
             self.agent_msg(crate::core::agent::Msg::Link(crate::app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() })));
             self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key)));
-            if self.agent.threads.shown() && active(self) == n {
+            if self.agent.view.shown() && active(self) == n {
                 self.open_session();
             }
             self.flash(format!("Claude Code session {} ended", n + 1));
@@ -121,7 +121,7 @@ impl App {
         self.agent_msg(crate::core::agent::Msg::Board(crate::core::board_link::Msg::UserAsked));
         let (key, now) = (self.key(), self.now.instant);
         self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key, sent, shown, info: true, now }));
-        self.agent.threads.to_end();
+        self.agent.view.to_end();
         self.save_drafts();
     }
 

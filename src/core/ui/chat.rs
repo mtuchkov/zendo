@@ -65,7 +65,7 @@ fn draw_input(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, input: Rect, 
     let key = app.key();
     f.render_widget(Block::new().style(Style::new().bg(t.bg)), input);
     let box_in = Rect { x: input.x + 1, y: input.y + 1, width: input.width.saturating_sub(2), height: in_h };
-    let focused = app.focus == Focus::Claude && !app.agent.threads.transcript().on();
+    let focused = app.focus == Focus::Claude && !app.agent.view.transcript().on();
     let mark = Span::styled("› ", Style::new().fg(if focused { t.acc } else { t.dim }));
     let text_area = Rect { x: box_in.x + 2, width: box_in.width.saturating_sub(2), ..box_in };
     if app.composer().input().is_empty() {

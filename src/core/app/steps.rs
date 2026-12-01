@@ -13,14 +13,14 @@ impl App {
         }
         self.agent_msg(crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Step { key, item, step }));
         // The rows below the step move: the transcript freezes the new ones (PANES-56).
-        self.agent.threads.refreeze(Refreeze::Step);
+        self.agent.view.refreeze(Refreeze::Step);
         true
     }
 
     /// A click in the transcript: on the file of a step, the file opens at its line (INTER-9); on
     /// another part of a step, the step opens or closes (INTER-2).
     pub(crate) fn click_step(&mut self) {
-        let (row, col) = self.agent.threads.transcript().cursor();
+        let (row, col) = self.agent.view.transcript().cursor();
         let Some((place, line)) = step_file_at(self, row, col) else {
             self.toggle_step();
             return;
@@ -44,7 +44,7 @@ impl App {
     /// `a` on a step without a selection: its title, its input and its output go to the question
     /// as a chip (INTER-10). True when the cursor is on a step.
     pub(crate) fn step_to_chat(&mut self) -> bool {
-        if self.agent.threads.transcript().selecting() {
+        if self.agent.view.transcript().selecting() {
             return false;
         }
         let Some((item, Some(j))) = step_at_cursor(self) else { return false };
@@ -62,7 +62,7 @@ impl App {
 
 /// The item and the step at the row of the transcript cursor; no step for the line of a run.
 fn step_at_cursor(app: &App) -> Option<(usize, Option<usize>)> {
-    let tr = app.agent.threads.transcript();
+    let tr = app.agent.view.transcript();
     tr.step_at(tr.cursor().0)
 }
 
@@ -76,10 +76,10 @@ fn step(app: &App, item: usize, j: usize) -> Option<&ToolUse> {
 
 /// The file of the step at `row` and its line, when `col` is on the file in that row.
 fn step_file_at(app: &App, row: usize, col: usize) -> Option<(String, Option<u32>)> {
-    let (item, Some(j)) = app.agent.threads.transcript().step_at(row)? else { return None };
+    let (item, Some(j)) = app.agent.view.transcript().step_at(row)? else { return None };
     let u = step(app, item, j)?;
     let place = u.info.place.clone().filter(|p| !p.is_empty())?;
-    let text = app.agent.threads.transcript().rows().get(row)?;
+    let text = app.agent.view.transcript().rows().get(row)?;
     let start = text[..text.find(&place)?].chars().count();
     (start..start + place.chars().count()).contains(&col).then_some((place, u.info.line))
 }

@@ -37,7 +37,7 @@ impl App {
         let i = i.clamp(0, self.files.notes().len() as isize - 1) as usize;
         self.files.show_note(i);
         self.writer.view_mut().to_start();
-        self.agent.threads.unpin();
+        self.agent.view.unpin();
     }
 
     /// The cursor to the start of the next word, or of this or the previous word.
@@ -52,7 +52,7 @@ fn read_action(app: &mut App, act: ReadAct, page: isize) {
     match act {
         ReadAct::Back if app.writer.say().is_some() => app.writer.end_say(),
         ReadAct::Back if app.writer.view().anchor().is_some() => app.writer.view_mut().unselect(),
-        ReadAct::Back if app.agent.threads.shown() => app.agent.threads.hide(),
+        ReadAct::Back if app.agent.view.shown() => app.agent.view.hide(),
         ReadAct::Back if app.work.delta_open() => app.work.close_delta(),
         ReadAct::Quit => app.quit = true,
         ReadAct::Write => app.start_write(false),

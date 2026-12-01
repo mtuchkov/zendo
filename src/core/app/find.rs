@@ -237,7 +237,7 @@ fn find_enter(app: &mut App) {
         app.close_find();
         app.writer.set_mode(Mode::Read);
         app.picker_msg(crate::core::picker::Msg::Close);
-        app.agent.threads.pin(ALL_KEY);
+        app.agent.view.pin(ALL_KEY);
         app.open_panel();
         return app.ask(q, ALL_KEY.into());
     }

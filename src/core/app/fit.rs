@@ -142,8 +142,8 @@ fn fit_panes(app: &mut App, lay: &crate::ui::ScreenLayout) {
     if let Some(body) = chat.and_then(|places| places.rows.map(|rows| rows.body)) {
         let (w, hold) = (usize::from(body.width), crate::ui::transcript_holds(app));
         let live = crate::ui::transcript_live(app, app.theme(), w, app.now);
-        let (rows, _) = app.agent.threads.view_rows(&app.key(), w, hold, live);
-        app.agent.threads.fit(rows.lines.len(), usize::from(body.height), hold);
+        let (rows, _) = app.agent.view.view_rows(&app.key(), w, hold, live);
+        app.agent.view.fit(rows.lines.len(), usize::from(body.height), hold);
     }
 }
 

@@ -9,8 +9,8 @@ impl App {
     /// terminal that does not run a command; without a block, the `F5` terminal shows (TERM-1,
     /// TERM-4, TERM-11, TERM-21).
     pub(crate) fn terminal_key(&mut self, run: bool) {
-        let on_block = self.agent.threads.shown() && self.focus == Focus::Claude && self.agent.cli.pane.is_none() && self.agent.threads.transcript().on();
-        match self.agent.threads.transcript().block().filter(|_| on_block).map(str::to_string) {
+        let on_block = self.agent.view.shown() && self.focus == Focus::Claude && self.agent.cli.pane.is_none() && self.agent.view.transcript().on();
+        match self.agent.view.transcript().block().filter(|_| on_block).map(str::to_string) {
             Some(command) => self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Put { command, run })),
             None => self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Next)),
         }
@@ -33,7 +33,7 @@ impl App {
         if self.writer.float().is_none() {
             self.picker_msg(crate::core::picker::Msg::Close);
         }
-        self.agent.threads.show();
+        self.agent.view.show();
         self.focus = Focus::Claude;
         self.agent_msg(crate::core::agent::Msg::Terms(crate::core::terms::Msg::Pane(Some(shell(i)))));
         self.agent.cli.touch(shell(i));
@@ -55,7 +55,7 @@ impl App {
 
     /// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.
     pub(crate) fn pane_terminal(&self) -> Option<usize> {
-        let shown = self.agent.threads.shown() && self.focus == Focus::Claude && self.writer.float().is_none() && !self.picker.open;
+        let shown = self.agent.view.shown() && self.focus == Focus::Claude && self.writer.float().is_none() && !self.picker.open;
         self.agent.cli.pane.filter(|_| shown && self.agent.cli.view.is_none())
     }
 
