@@ -86,7 +86,7 @@ fn the_old_env_table_is_a_problem() {
     let (cfg, problems) = read_text("sound = true\n\n[env]\nNODE_OPTIONS = \"--use-system-ca\"\n");
     assert_eq!(cfg.sound, Some(true));
     assert_eq!(lines_of(&problems), [3]);
-    assert!(problems[0].error.contains("[env]") && problems[0].error.contains("[profiles."), "{problems:?}");
+    assert!(problems[0].error.contains("[env]") && problems[0].error.contains("~/.zendo/profiles/"), "{problems:?}");
 }
 
 // PROFILE-9: a profile that is no table costs only itself: the other profiles stay.
