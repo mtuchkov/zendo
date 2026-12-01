@@ -1,13 +1,13 @@
 ---
-status: "draft"
-approved: "2026-11-30"
+status: "approved"
+approved: "2026-12-01"
 revision: "2"
 date: "2026-11-30"
 parent: "zendo.md"
 prev: "agent-profiles.md"
 next: "profile-errors.md"
 level: "the file of a profile: what it can set over config.toml, the notes repo of a run, how setup writes it, and the move of older profiles"
-note: "From the requests of the user on 2026-11-30 in chat: each profile can use its own notes repo; a profile is a file that overrides any section of the config; a setting falls back on an error only when it changes the state of zendo itself, and any other fallback needs a requirement that gives its reason. Approved by the user on 2026-11-30 in chat. Revision 2, from the answers of the user on 2026-11-30 after the review of the code: the table that results is checked (PROFILE-11), `notes = false` (PROFILE-22), the file that a change in zendo writes (PROFILE-23), the move keeps every line (PROFILE-18), unknown settings are named (PROFILE-13)."
+note: "From the requests of the user on 2026-11-30 in chat: each profile can use its own notes repo; a profile is a file that overrides any section of the config; a setting falls back on an error only when it changes the state of zendo itself, and any other fallback needs a requirement that gives its reason. Approved by the user on 2026-11-30 in chat. Revision 2, from the answers of the user on 2026-11-30 after the review of the code: the table that results is checked (PROFILE-11), `notes = false` (PROFILE-22), the file that a change in zendo writes (PROFILE-23), the move keeps every line (PROFILE-18), unknown settings are named (PROFILE-13). The user approved revision 2 on 2026-12-01 in chat."
 ---
 
 # The file of a profile

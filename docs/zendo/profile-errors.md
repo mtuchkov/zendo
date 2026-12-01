@@ -1,13 +1,13 @@
 ---
-status: "draft"
-approved: "2026-11-30"
+status: "approved"
+approved: "2026-12-01"
 revision: "2"
 date: "2026-11-30"
 parent: "zendo.md"
 prev: "profile-files.md"
 next: "trust.md"
 level: "an error in a setting of the config or of a profile file: which settings fall back, which are strict, what zendo and zendo doctor show"
-note: "From the requests of the user on 2026-11-30 in chat: a setting falls back on an error only when it changes the state of zendo itself, and any other fallback needs a requirement that gives its reason; a strict error shows in red and in zendo doctor; doctor may start an agent without the variables of a broken profile after a question. Approved by the user on 2026-11-30 in chat. Revision 2, after the review of the code on 2026-11-30: a line with an error in a strict setting is an error of the setting; `hint_models` is strict; `[env]` in the config is a notice (PROFILE-24)."
+note: "From the requests of the user on 2026-11-30 in chat: a setting falls back on an error only when it changes the state of zendo itself, and any other fallback needs a requirement that gives its reason; a strict error shows in red and in zendo doctor; doctor may start an agent without the variables of a broken profile after a question. Approved by the user on 2026-11-30 in chat. Revision 2, after the review of the code on 2026-11-30: a line with an error in a strict setting is an error of the setting; `hint_models` is strict; `[env]` in the config is a notice (PROFILE-24). The user approved revision 2 on 2026-12-01 in chat."
 ---
 
 # Errors of the settings of a profile
