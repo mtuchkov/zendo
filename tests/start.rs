@@ -38,7 +38,7 @@ async fn the_start_does_not_open_a_last_document_that_is_gone() {
 #[tokio::test]
 async fn the_start_in_a_worktree_session_does_not_open_a_last_document_that_is_gone() {
     let wt_a = format!(".worktrees/1/{A}");
-    let root = repo("start-worktree-gone", &[(B, "# B\n\nolder\n"), (".worktrees/1/.git", "gitdir: x\n"), (&wt_a, "# A\n\nnewest of the worktree\n")]);
+    let root = repo("start-worktree-gone", &[(B, "# B\n\nolder\n"), (".worktrees/1/.git", "gitdir: ../../.git\n"), (&wt_a, "# A\n\nnewest of the worktree\n")]);
     std::thread::sleep(std::time::Duration::from_millis(20));
     std::fs::write(root.join(A), "# A\n\nnewest\n").unwrap();
     std::fs::create_dir_all(root.join(".zendo")).unwrap();

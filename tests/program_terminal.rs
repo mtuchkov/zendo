@@ -19,7 +19,10 @@ fn place(name: &str) -> (PathBuf, PathBuf) {
     let _ = std::fs::remove_dir_all(&dir);
     let root = dir.join("repo");
     std::fs::create_dir_all(root.join("docs/notes")).unwrap();
-    std::fs::create_dir_all(root.join(".git")).unwrap();
+    // A repository as git sees one, with no program: `HEAD`, `objects` and `refs` (ZENDO-8).
+    std::fs::create_dir_all(root.join(".git/objects")).unwrap();
+    std::fs::create_dir_all(root.join(".git/refs")).unwrap();
+    std::fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
     std::fs::write(root.join(NOTE), "# A\n\nfirst line\n").unwrap();
     // No music, no sound, no tips and no telemetry: the test is silent and asks no question.
     std::fs::create_dir_all(dir.join("home/.zendo")).unwrap();

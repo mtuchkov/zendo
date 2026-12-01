@@ -1,6 +1,6 @@
 [package]
 name = "zendo"
-version = "0.132.48"
+version = "0.132.49"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"

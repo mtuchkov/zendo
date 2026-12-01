@@ -59,7 +59,7 @@ pub fn look(look: &Look) -> Seen {
         .unwrap_or_default();
     let open = look.open.as_deref().and_then(modified);
     Seen {
-        repo: look.root.join(".git").exists(),
+        repo: crate::repo::is_repo(&look.root),
         structure: modified(&look.root.join(structure::FILE)),
         notes: (notes.len(), notes.iter().copied().chain([open]).max().flatten()),
         open: look.open.clone().map(|path| (path.clone(), path.exists())),

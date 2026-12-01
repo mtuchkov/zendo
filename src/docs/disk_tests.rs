@@ -88,3 +88,16 @@ fn the_file_of_a_chip_opens_as_text_or_outside() {
     assert!(matches!(open_chip(&root.join("no.md"), false, outside), Opened::Failed(t) if t.ends_with("no.md is gone")));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// ZENDO-8: the look takes a folder for a repository only as git does: an empty `.git` folder is
+// no repository.
+#[test]
+fn the_look_sees_a_repository_as_git_does() {
+    let root = repo("look-repo");
+    let seen = |root: &Path| look(&Look { root: root.to_path_buf(), notes: root.join("docs/notes"), ..Look::default() }).repo;
+    assert!(seen(&root), "a repository of git");
+    let empty = root.join("empty");
+    std::fs::create_dir_all(empty.join(".git")).unwrap();
+    assert!(!seen(&empty), "an empty .git folder");
+    let _ = std::fs::remove_dir_all(&root);
+}

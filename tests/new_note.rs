@@ -46,7 +46,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
 #[tokio::test]
 async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
     let theirs = format!(".worktrees/1/docs/notes/{}-plan.md", today());
-    let root = repo("new-note-worktree", &[(A, "# A\n\nfirst\n"), (".worktrees/1/.git", "gitdir: x\n"), (&theirs, "# Plan\n\nthe plan of this morning\n")]);
+    let root = repo("new-note-worktree", &[(A, "# A\n\nfirst\n"), (".worktrees/1/.git", "gitdir: ../../.git\n"), (&theirs, "# Plan\n\nthe plan of this morning\n")]);
     let mut a = app(&root);
     a.switch_session(1);
     a.look();
@@ -76,7 +76,7 @@ fn new_note(a: &mut zendo::runtime::Driver, title: &str, text: &str) {
 #[tokio::test]
 async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
     let wt_a = format!(".worktrees/1/{A}");
-    let root = repo("new-note-keeps", &[(A, "# A\n\nfirst\n"), (".worktrees/1/.git", "gitdir: x\n"), (&wt_a, "# A\n\nof the worktree\n")]);
+    let root = repo("new-note-keeps", &[(A, "# A\n\nfirst\n"), (".worktrees/1/.git", "gitdir: ../../.git\n"), (&wt_a, "# A\n\nof the worktree\n")]);
     let plan = format!(".worktrees/1/docs/notes/{}-plan.md", today());
     {
         let mut a = app(&root);
