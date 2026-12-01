@@ -1564,3 +1564,15 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   attention/tips/terminals at the start. Left (8): the program, shell and home of the
   terminals, `threads.entry` and the board fuse count (test setup, S13a); the float swap and the
   view fit of `fit.rs` (LAYOUT-3 corrections before the draw).
+- 2026-12-01 W1 done (81d18f3, 997ea82, b2022b8): the worktree changed view marks A/M/D/R, the
+  old place of a move names the new one with `[→]`, the new place has `[←]`; pairs from git
+  (`-z -M`) and from the moves of zendo (kept in the state, chained, pruned). Spec
+  files-worktree-changes.md (FILES-83 to FILES-87, implemented). Review W1: W1-1..W1-9 fixed
+  (W1-3, W1-9 at their second round).
+- 2026-12-01 Review of S12 steps 4–5 (part 14): P14-1..P14-11; new check
+  `the_parents_open_no_door_into_their_children` (`parent_doors` 16); the path checks read macros
+  and `#[path]` files (third round pending at b2022b8). Plan S13b: the doors of `App`.
+- 2026-12-01 S13a (test setup): `Config::programs`, `common::config`, `common::saved`,
+  `common::app_with_keys`, restarts that read the config; `test_arrange` 143 → 47 (left: times of
+  things in progress, pane widths of drags, git branch and recap times, the fuse, fonts, the
+  measurements; stage 8 with 8.5). S13 (745268c): the aliases of the old paths are gone.
