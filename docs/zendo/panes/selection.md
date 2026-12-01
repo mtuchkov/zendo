@@ -5,7 +5,7 @@ date: "2026-11-14"
 parent: "panes.md"
 next: "transcript-selection.md"
 level: "how the user selects and copies text in the panes: the mouse, tables, the selection keys"
-note: "Draft, split from panes.md on 2026-11-14; no requirement changed. PANES-34 to PANES-45 are drafts. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the text of PANES-37 and 38 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
+note: "Draft, split from panes.md on 2026-11-14; no requirement changed. PANES-34 to PANES-45 are drafts. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the text of PANES-37 and 38 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user. On 2026-12-01 the text of PANES-42 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Text selection
@@ -59,7 +59,7 @@ and `x` cuts; the keys are in `[selection]` of the [keymap](keymap.md).
 | PANES-36 | Unwanted   | If a selection starts outside a table, or in a table drawn with `\|`, `-` and `+`, then the system shall select the text line by line. | User, 2026-11-13 |
 | PANES-40 | Event      | When the user copies a selection in a table, the system shall put a tab between the cells of a row, leave out the lines and the rules of the table, and leave out the rows with no text. | Design |
 | PANES-41 | Event      | When the end of a selection in a table goes above or below the table, the system shall select the column of the start to its end; when it goes left or right of the table, the system shall stop it at the first or the last column. | Design |
-| PANES-42 | State      | While a selection that started in a table grows by the keys, the system shall stop the cursor at the edge of its cell, and shall move it on to the next cell in the direction of the key when the user presses the key again 60 to 400 ms after the stop. | User, 2026-11-13 |
+| PANES-42 | State      | While a selection that started in a table grows by a select action, the system shall stop the cursor at the edge of its cell, and shall move it on to the next cell in the direction of the action when the user runs the action again 60 to 400 ms after the stop. | User, 2026-11-13 |
 | PANES-43 | State      | While the user holds Ctrl or Shift during a drag of the mouse, the system shall select whole lines, also in a table. | User, 2026-11-13 |
 | PANES-44 | Event      | When the user releases the mouse button with Alt held during the drag, the system shall put the selection into the chat input as a chip with its file and lines, move the focus to the chat input, and leave the clipboard as it is. | User, 2026-11-13 |
 | PANES-45 | State      | While the user drags the mouse to select, the system shall show `MOUSE SELECTION` in the badge of the status bar, and the hints of the release, Alt, Ctrl and the cancel. | User, 2026-11-13 |

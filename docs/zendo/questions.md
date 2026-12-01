@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "trust-records.md"
 next: "threads.md"
 level: "the questions of the agent before a tool call: which ones zendo answers, the quick action in the chat, its keys, a shell command in a terminal of zendo"
-note: "Draft from the requests of the user on 2026-11-17. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Replaces CLAUDE-3 and CLAUDE-33. See ADR 0019. ASK-14 (a mark on a command that ran without a question) is withdrawn: the user does not want it (2026-11-17); the ID is not reused. The answers of the user on 2026-11-18: `up` goes to the options first (ASK-5), and not for Claude Code in a terminal: ASK-16 is withdrawn, and the ID is not reused."
+note: "Draft from the requests of the user on 2026-11-17. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Replaces CLAUDE-3 and CLAUDE-33. See ADR 0019. ASK-14 (a mark on a command that ran without a question) is withdrawn: the user does not want it (2026-11-17); the ID is not reused. The answers of the user on 2026-11-18: `up` goes to the options first (ASK-5), and not for Claude Code in a terminal: ASK-16 is withdrawn, and the ID is not reused. On 2026-12-01 the text of ASK-5 and 8 (the actions of `options` are new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Questions of the agent
@@ -63,7 +63,7 @@ Code. A command there runs in Claude Code, never in a terminal of zendo.
 | ASK-2 | Unwanted   | If the agent of a thread asks for any other tool call, also of a kind that zendo does not know, then the system shall show the question in the chat of that thread with the options of the agent, and answer it only with the choice of the user. | User, 2026-11-17 |
 | ASK-3 | Ubiquitous | The system shall show in each question the full command or the full input of the tool, not only its title. | Design |
 | ASK-4 | Event      | When the user answers `Run in zendo shell` to a shell command, the system shall run the command in a terminal of zendo and watch it for that session, as TERM-55 does, and give its output to the agent as the result of its shell command where the agent allows it. | User, 2026-11-17 |
-| ASK-5 | State      | While a question waits, the system shall move to its options when the user presses `up` on the first line of the chat input, before `up` brings a waiting question back (HISTORY-5, INTER-14). | User, 2026-11-17; User, 2026-11-18 |
+| ASK-5 | State      | While a question waits, the system shall move to its options when the user moves the cursor up from the first line of the chat input, before that move brings a waiting question back (HISTORY-5, INTER-14). | User, 2026-11-17; User, 2026-11-18 |
 | ASK-6 | Event      | When the user answers `Say what to do instead`, the system shall answer *no* to the agent and move the cursor into the chat input. | User, 2026-11-17 |
 | ASK-7 | Unwanted   | If a question comes from work of zendo without a user, then the system shall answer *no* to each call that ASK-1 does not allow. | Design |
 
@@ -114,7 +114,7 @@ The tests are in `tests/questions.rs`. They use the mock agent, and `bash` as th
 
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
-| ASK-8  | State      | While the options have the focus, the system shall move between them with `left` and `right`, answer with `enter`, and go back to the input with `esc` or `down`. | User, 2026-11-17 |
+| ASK-8  | State      | While the options have the focus, the system shall move between them with the actions `options.prev` and `options.next`, answer with `options.answer`, and go back to the input with `esc` or `options.back`. | User, 2026-11-17 |
 | ASK-9  | Event      | When the user clicks an option, the system shall answer with it. | Design |
 | ASK-10 | Ubiquitous | The system shall show one question at a time for each thread, in the order of the requests. | Design |
 | ASK-11 | Event      | When the user answers `No` to a shell command, the system shall answer *no* to the agent, and `command_result` shall report the command as refused. | Design |

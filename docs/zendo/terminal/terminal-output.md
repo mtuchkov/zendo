@@ -6,7 +6,7 @@ parent: "terminal.md"
 prev: "terminal-view.md"
 next: "terminal-watch.md"
 level: "the result of the last command of a terminal: how zendo finds it, and how the user puts it into the chat of an agent session"
-note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. A child of terminal.md. Revision 2 changed TERM-25: a watched command also gives its output to the agent (terminal-watch.md, user, 2026-11-17). Revision 4 (user, 2026-11-18, in chat; not reviewed): TERM-26 and TERM-27 changed, TERM-74 to TERM-76 added. On 2026-12-01 the user approved the new text of TERM-36: a requirement names the action of the keymap, not its key."
+note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. A child of terminal.md. Revision 2 changed TERM-25: a watched command also gives its output to the agent (terminal-watch.md, user, 2026-11-17). Revision 4 (user, 2026-11-18, in chat; not reviewed): TERM-26 and TERM-27 changed, TERM-74 to TERM-76 added. On 2026-12-01 the user approved the new text of TERM-36: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of TERM-24 and 28 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Terminal output
@@ -40,7 +40,7 @@ gives the exit code, and a new prompt ends a command whose end mark got lost.
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
 | TERM-23 | Ubiquitous | The system shall keep the result of the last command of each terminal: the command, the exit code, and the output. | User, 2026-11-12 |
-| TERM-24 | Event      | When the user presses the insert-output key in the input of a chat, the system shall put into that input the result of the terminal that the user viewed last, without sending it. | User, 2026-11-12 |
+| TERM-24 | Event      | When the user runs the action `chat.insert_output` in the input of a chat, the system shall put into that input the result of the terminal that the user viewed last, without sending it. | User, 2026-11-12 |
 | TERM-25 | Ubiquitous | The system shall give the output of a terminal to an agent only when the user puts it into the input, or when the user watches the command for that agent (TERM-55). | Design; TERM-2; User, 2026-11-17 |
 | TERM-26 | Event      | When the shell sends the OSC 133 command-end mark before the command ends by TERM-27, the system shall end the command at the mark, take the exit code from the mark, and take the output from the output-start mark, or from the moment when the command went into the shell when no output-start mark came. | User, 2026-11-12; User, 2026-11-18 |
 | TERM-27 | Event      | When no program of the command runs in the terminal and the terminal was quiet for 300 ms, the system shall end the command, also while the shell sends OSC 133 marks, take as the result the output from the moment when the command went into the shell, and show the exit code as unknown. | User, 2026-11-12; User, 2026-11-18 |
@@ -75,7 +75,7 @@ as the shell with marks, and `/bin/sh` as the shell without marks.
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| TERM-28 | Event      | When the user presses the insert-output key again before any other key, the system shall replace the inserted result with the result of the next terminal, in the sequence from the terminal viewed last to the terminal viewed first, and then from the start again. | User, 2026-11-12 |
+| TERM-28 | Event      | When the user runs the action `chat.insert_output` again before any other key, the system shall replace the inserted result with the result of the next terminal, in the sequence from the terminal viewed last to the terminal viewed first, and then from the start again. | User, 2026-11-12 |
 | TERM-29 | State      | While the system goes through the terminals, the system shall skip each terminal that has no result. | Design |
 | TERM-30 | State      | While a terminal runs a command, the system shall give the output up to that moment, and mark it as not complete. | Design |
 | TERM-31 | Unwanted   | If no terminal has a result, then the system shall put nothing into the input, and shall tell the user. | Design |

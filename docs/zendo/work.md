@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "files/files.md"
 next: "claude.md"
 level: "visits that count as work, the delta pane, recaps"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
+note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user. On 2026-12-01 the text of WORK-11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the new text waits for the review of the user."
 ---
 
 # Work, delta and recaps
@@ -72,7 +72,7 @@ base and `a` asks Claude about the changes. `r` asks for a recap now; `R` shows 
 | WORK-8  | Event      | When the user runs the action `delta.ask` and sends an empty question, the system shall ask Claude a default question about the changes. | Design      |
 | WORK-9  | Event      | When the user runs the action `read.recap` or `delta.recap`, the system shall ask Claude for a recap of the open file.                          | User, 2026-11-11 |
 | WORK-10 | Ubiquitous | The system shall write the recaps of the most recently worked files first, and only a set number of recaps in each hour.          | Design           |
-| WORK-11 | Event      | When the user presses `R`, the system shall show or hide the recap above the note.                                                | Design           |
+| WORK-11 | Event      | When the user runs the action `read.recap_toggle`, the system shall show or hide the recap above the note.                                                | Design           |
 | WORK-12 | Ubiquitous | The system shall have each recap say what the file is about, and what its changes against git `HEAD` do, or else what the last commit of the file did, without open questions. | User, 2026-11-12 |
 | WORK-13 | Event      | When the user runs the action `read.review` or `write.review` twice, the system shall ask Claude for the confusing lines of the file, show the summary at the top, and mark the lines until the user opens another file, without keeping the review. | User, 2026-11-12 |
 
