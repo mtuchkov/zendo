@@ -7,7 +7,7 @@ parent: "files.md"
 prev: "files-worktree-recap.md"
 next: "files-session-doc.md"
 level: "the open document and the agent session: which version of it the note pane shows and the agent gets"
-note: "From the request of the user on 2026-11-14: a question in agent session 2 named a file of .worktrees/1. The user approved the requirements in the chat on 2026-11-15, with `m` and `u` for the other versions. Implemented in zendo 0.71.0. FILES-49 (the user, 2026-11-15) came later. Revision 2 (approved by the user on 2026-11-17): FILES-39 yields to the last document of the session (FILES-50, FILES-51)."
+note: "From the request of the user on 2026-11-14: a question in agent session 2 named a file of .worktrees/1. The user approved the requirements in the chat on 2026-11-15, with `m` and `u` for the other versions. Implemented in zendo 0.71.0. FILES-49 (the user, 2026-11-15) came later. Revision 2 (approved by the user on 2026-11-17): FILES-39 yields to the last document of the session (FILES-50, FILES-51). On 2026-12-01 the user approved the new text of FILES-45, 47 and 48: a requirement names the action of the keymap, not its key."
 ---
 
 # File tree: the document of the session
@@ -70,10 +70,10 @@ The tests are in `tests/worktree.rs`.
 | FILES-42 | Event      | When the user opens a file from any view while an agent session is active, the system shall open the version of the file in the checkout of that session. | User, 2026-11-14 |
 | FILES-43 | Ubiquitous | The system shall keep the open document when the user chooses a terminal. | Design |
 | FILES-44 | Event      | When the open document comes into being in the checkout of the active session while the note pane says that it does not exist, the system shall show the document. | Design |
-| FILES-45 | State      | While the user holds `m` in read mode, the system shall show the version of the open document in the last commit of the branch `main`, and when the user lets go of `m`, the version of the active session. | User, 2026-11-15 |
+| FILES-45 | State      | While the user holds the key of the action `read.peek_main`, the system shall show the version of the open document in the last commit of the branch `main`, and when the user lets go of it, the version of the active session. | User, 2026-11-15 |
 | FILES-46 | Unwanted   | If the terminal does not report that a key goes up, then the system shall take the end of the auto-repeat of the key as the moment that it goes up. | Design |
-| FILES-47 | State      | While the user holds `u` in read mode, the system shall show the version of the open document in the main checkout on disk, and when the user lets go of `u`, the version of the active session. | User, 2026-11-15 |
-| FILES-48 | Unwanted   | If the open document does not exist in the version that the user holds `m` or `u` for, then the system shall say so in the note pane. | Design |
+| FILES-47 | State      | While the user holds the key of the action `read.peek_disk`, the system shall show the version of the open document in the main checkout on disk, and when the user lets go of it, the version of the active session. | User, 2026-11-15 |
+| FILES-48 | Unwanted   | If the open document does not exist in the version that the action `read.peek_main` or `read.peek_disk` shows, then the system shall say so in the note pane. | Design |
 | FILES-49 | Event      | When the user saves a new note while an agent session is active, the system shall save it in the notes folder of the checkout of that session, or in the notes repo where the user turned it on (NOTESREP-1). | User, 2026-11-15 |
 
 Tests that verify detailed requirements, in `tests/worktree.rs`:
