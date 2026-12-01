@@ -255,7 +255,7 @@ fn each_event_goes_through_update() {
 fn neighbors() -> Vec<(String, usize)> {
     let files: Vec<(PathBuf, String)> = code(&CORE).into_iter().filter(|(path, _)| path.parent() == Some(Path::new("src/core"))).collect();
     let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
-    let parents = ["mod", "agent", "docs", "jobs"];
+    let parents = ["mod", "agent", "docs", "jobs", "shared"];
     let components: Vec<String> = files.iter().map(|(path, _)| stem(path)).filter(|s| !parents.contains(&s.as_str())).collect();
     let named = |me: &str, line: &str| {
         let sibling = components.iter().filter(|other| *other != me && !other.starts_with(&format!("{me}_"))).any(|other| line.contains(&format!("crate::core::{other}::")));
@@ -271,6 +271,15 @@ fn neighbors() -> Vec<(String, usize)> {
 
 // COMP-2, the acceptance test of components.md: a component names no type of its parent or of a
 // sibling. The lines that still do are the baseline (S12 of the plan).
+#[test]
+fn the_shared_types_name_no_component() {
+    // COMP-2: what every component uses knows none of them, and nothing of the root.
+    let shared = code(&["src/core"]).into_iter().filter(|(path, _)| path == Path::new("src/core/shared.rs")).collect::<Vec<_>>();
+    assert_eq!(shared.len(), 1, "src/core/shared.rs");
+    let named: Vec<&str> = shared[0].1.lines().filter(|line| line.contains("crate::app::") || line.contains("crate::core::")).collect();
+    assert!(named.is_empty(), "a shared type of the core names a part of the core: {named:#?}");
+}
+
 #[test]
 fn a_component_names_no_neighbor() {
     check("component_neighbors", &neighbors());

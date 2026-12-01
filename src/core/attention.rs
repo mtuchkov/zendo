@@ -2,7 +2,7 @@
 //! and the blink of a slot whose turn or command ended while the user did not see it, and the
 //! sound setting. Whether the user sees a slot, and how the call sounds, the parent knows
 //! (COMP-7).
-use crate::core::app::SESSIONS;
+use crate::core::shared::SESSIONS;
 use crate::session::TERMINALS;
 use crate::setup::config::UserConfig;
 use std::path::PathBuf;

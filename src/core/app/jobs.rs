@@ -11,13 +11,7 @@ pub struct Visit {
 
 /// Scrolls and clicks that make a visit count, when there is no edit.
 pub const ENGAGED: u32 = 12;
-/// Claude writes recaps only after the user is idle this long.
-pub const IDLE: Duration = Duration::from_secs(45);
-/// At most this many automatic recaps per hour.
-pub const AUTO_PER_HOUR: usize = 6;
-/// The wait before the model asks again which file needs an automatic recap, after the answer
-/// that none does. A change of a document that zendo sees ends the wait at once.
-pub const AUTO_REST: std::time::Duration = std::time::Duration::from_secs(300);
+pub use crate::core::recaps::{AUTO_PER_HOUR, AUTO_REST, IDLE};
 
 #[derive(Clone, Debug, Default)]
 pub struct RecapJob {

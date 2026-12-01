@@ -3,10 +3,17 @@
 //! (WORK-10, WORK-12). The component keeps the files that wait, the times of the automatic recaps
 //! and of the last input; the parent reads the input of a recap, asks the agent and keeps the
 //! recap in the state (COMP-7).
-use crate::app::{AUTO_PER_HOUR, AUTO_REST, IDLE};
 use crate::docs::disk::RecapInput;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
+
+/// Claude writes recaps only after the user is idle this long.
+pub const IDLE: Duration = Duration::from_secs(45);
+/// At most this many automatic recaps per hour.
+pub const AUTO_PER_HOUR: usize = 6;
+/// The wait before the model asks again which file needs an automatic recap, after the answer
+/// that none does. A change of a document that zendo sees ends the wait at once.
+pub const AUTO_REST: Duration = Duration::from_secs(300);
 
 /// The files that wait for a recap, and when an automatic one can start.
 #[derive(Clone, Debug, Default)]

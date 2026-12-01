@@ -3,7 +3,8 @@
 //! session, keeps the threads and the leases, and gives each session the posts it did not see.
 //! The parent tells it the sessions as they are (COMP-7). The model holds no file:
 //! each command names the folder of the journal and the place that the model read to (ADR 0028).
-use crate::app::{Cmd, SESSIONS};
+use crate::app::Cmd;
+use crate::core::shared::SESSIONS;
 use crate::board::{Event, Line, SessionInfo, State};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;

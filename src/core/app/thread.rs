@@ -3,8 +3,7 @@ use super::*;
 
 /// The key of the first chat thread.
 pub const CHAT_KEY: &str = "(chat)";
-/// The agent sessions of the chat: F6 to F10.
-pub const SESSIONS: usize = 5;
+pub use crate::core::shared::SESSIONS;
 
 /// The key of the chat thread of session `n`, from 0.
 pub fn session_key(n: usize) -> String {
