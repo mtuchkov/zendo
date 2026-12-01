@@ -104,8 +104,9 @@ async fn esc_saves_the_float_and_restores_the_screen() {
     let mut a = app(&root);
     a.open_file(root.join(DESIGN));
     draw(&mut a, 120, 40);
-    a.docs.writer.view_mut().to_row(12);
-    a.docs.writer.view_mut().select_from((10, 0));
+    a.reader(zendo::core::reader::Msg::Place { row: 10, col: 0 });
+    a.reader(zendo::core::reader::Msg::Select);
+    a.reader(zendo::core::reader::Msg::Place { row: 12, col: 0 });
     let scroll = a.docs.writer.view().scroll();
     alt(&mut a, 'n');
     typ(&mut a, "A line of text.");
@@ -608,7 +609,7 @@ async fn a_question_over_the_float_takes_an_answer_outside_it() {
     assert!(!a.music.asking && a.docs.writer.float().is_some(), "the music answer at {at:?}: asking {}, float {}", a.music.asking, a.docs.writer.float().is_some());
     let _ = std::fs::remove_dir_all(&root);
     let (root, mut a) = float_right_of_a_wide_tree("float-external-wide");
-    a.docs.writer.set_asks_external(true);
+    a.editor(zendo::core::editor::Msg::AsksExternal(true));
     let at = click_on(&mut a, &Target::ExternalAnswer(true));
     assert!(!a.docs.writer.asks_external() && a.docs.writer.float().is_some(), "the external answer at {at:?}: asking {}, float {}", a.docs.writer.asks_external(), a.docs.writer.float().is_some());
     let _ = std::fs::remove_dir_all(&root);

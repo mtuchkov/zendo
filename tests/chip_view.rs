@@ -170,7 +170,7 @@ async fn a_double_click_on_an_image_chip_opens_it_outside() {
     std::fs::write(&bin, [0u8, 159, 146, 150]).unwrap();
     let mut a = chat(&root);
     a.set_opener(record);
-    zendo::app::info::composer_mut(&mut a).add_chip("Image #1".into(), None, Some(Attachment::Image(png.clone())), false);
+    a.composer(zendo::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(png.clone())), at_end: false });
     a.on_paste(bin.display().to_string());
     double_click_chip(&mut a, 0);
     assert!(zendo::app::info::composer(&a).view().is_none());
@@ -190,7 +190,7 @@ async fn a_gone_file_shows_its_error_in_the_chip_window() {
     let mut a = chat(&root);
     a.set_opener(fail);
     a.on_paste(root.join(B).display().to_string());
-    zendo::app::info::composer_mut(&mut a).add_chip("Image #1".into(), None, Some(Attachment::Image(png)), false);
+    a.composer(zendo::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(png)), at_end: false });
     std::fs::remove_file(root.join(B)).unwrap();
     double_click_chip(&mut a, 0);
     let (rows, _) = draw_buf(&mut a, 160, 30);

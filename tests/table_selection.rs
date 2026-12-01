@@ -26,7 +26,7 @@ fn the_keys_of_read_mode_select_in_a_column() {
     draw(&mut a, 120, 30);
     let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.contains("keep it")).expect("the table row");
     let col = zendo::app::fit::shown(&a).text[row].chars().position(|c| c == 'k').unwrap();
-    a.docs.writer.view_mut().place(row, col);
+    a.reader(zendo::core::reader::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('v'));
     key(&mut a, KeyCode::Char('j'));
     key(&mut a, KeyCode::Char('j'));
@@ -80,7 +80,7 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     draw(&mut a, 120, 30);
     let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.contains("keep it")).expect("the table row");
     let col = zendo::app::fit::shown(&a).text[row].chars().position(|c| c == 'N').unwrap();
-    a.docs.writer.view_mut().place(row, col);
+    a.reader(zendo::core::reader::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('v'));
     for _ in 0..12 {
         key(&mut a, KeyCode::Char('l'));

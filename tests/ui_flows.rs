@@ -154,7 +154,7 @@ async fn say_marks_the_place_until_the_answer_ends() {
     let mut a = app(&root);
     draw(&mut a, 120, 30);
     let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
-    a.docs.writer.view_mut().to_row(at);
+    a.reader(zendo::core::reader::Msg::Place { row: at, col: 0 });
     ctrl_shift(&mut a, 's');
     assert_eq!(zendo::app::info::composer(&a).input().text(), "⟦write here :3⟧ ", "a chip with the line of the mark");
     assert!(zendo::app::info::composer(&a).chips()[0].context.as_deref().is_some_and(|c| c.contains("line 3")));
@@ -181,7 +181,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     draw(&mut a, 120, 30);
     let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The second bold")).unwrap();
     let col = "The second ".len();
-    a.docs.writer.view_mut().place(row, col);
+    a.reader(zendo::core::reader::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer.mode(), Mode::Write);
     let line = &a.docs.writer.editor().lines[a.docs.writer.editor().row];
@@ -189,11 +189,12 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     let screen = draw(&mut a, 120, 30);
     assert!(screen.iter().any(|r| r.contains("The second **bold** paragraph.")), "the cursor line is source");
     assert!(screen.iter().any(|r| r.contains("│ one │ two │")), "the table keeps its borders");
-    a.docs.writer.editor_mut().row = a.docs.writer.editor().lines.iter().position(|l| l.starts_with("| one")).unwrap();
+    let (row, col) = (a.docs.writer.editor().lines.iter().position(|l| l.starts_with("| one")).unwrap(), a.docs.writer.editor().col);
+    a.editor(zendo::core::editor::Msg::Cursor { row, col });
     let screen = draw(&mut a, 120, 30);
     assert!(screen.iter().any(|r| r.contains("| one | two |")) && screen.iter().any(|r| r.contains("│ A   │ B   │")), "only the row of the cursor is source");
-    a.docs.writer.editor_mut().row = a.docs.writer.editor().lines.iter().position(|l| l.starts_with("The second")).unwrap();
-    a.docs.writer.editor_mut().col = "The second **".len();
+    let row = a.docs.writer.editor().lines.iter().position(|l| l.starts_with("The second")).unwrap();
+    a.editor(zendo::core::editor::Msg::Cursor { row, col: "The second **".len() });
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 120, 30);
     assert_eq!(&zendo::app::fit::shown(&a).text[a.docs.writer.view().row()][a.docs.writer.view().col()..a.docs.writer.view().col() + 4], "bold");
@@ -207,10 +208,10 @@ fn typing_past_the_column_breaks_the_line() {
     let mut a = app(&root);
     draw(&mut a, 120, 30);
     let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
-    a.docs.writer.view_mut().to_row(at);
+    a.reader(zendo::core::reader::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    a.docs.writer.editor_mut().end();
+    a.editor(zendo::core::editor::Msg::Cursor { row: a.docs.writer.editor().row, col: usize::MAX });
     typ(&mut a, " And it goes on with more words, so many that the line is longer than the text column.");
     key(&mut a, KeyCode::Esc);
     let text = std::fs::read_to_string(root.join(NOTE)).unwrap();
@@ -232,7 +233,7 @@ fn write_mode_wraps_as_read_mode_and_keeps_the_head() {
     a.state.file(rel).recap = Some(recap);
     let read = draw(&mut a, 100, 30);
     let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("A zendo is")).unwrap();
-    a.docs.writer.view_mut().to_row(row);
+    a.reader(zendo::core::reader::Msg::Place { row, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     let write = draw(&mut a, 100, 30);
     let trim = |s: &Vec<String>| s.iter().map(|l| l.trim_end().to_string()).collect::<Vec<_>>();
@@ -258,7 +259,7 @@ async fn say_and_add_to_chat_work_in_write_mode() {
     let mut a = app(&root);
     draw(&mut a, 120, 30);
     let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
-    a.docs.writer.view_mut().to_row(at);
+    a.reader(zendo::core::reader::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     ctrl_shift(&mut a, 's');
@@ -267,9 +268,9 @@ async fn say_and_add_to_chat_work_in_write_mode() {
     let screen = draw(&mut a, 120, 30);
     let row = screen.iter().find(|r| r.contains("The first paragraph")).unwrap();
     assert!(row.find('→').unwrap() < row.find("The first").unwrap(), "the arrow in write mode: {row}");
-    a.docs.writer.end_say();
-    zendo::app::info::composer_mut(&mut a).input_mut().take();
-    zendo::app::info::composer_mut(&mut a).clear_chips();
+    a.editor(zendo::core::editor::Msg::EndSay);
+    a.composer(zendo::app::ComposerMsg::TakeText);
+    a.composer(zendo::app::ComposerMsg::ClearChips);
     ctrl_shift(&mut a, 'a');
     let chip = zendo::app::info::composer(&a).chips().last().expect("the line as a chip");
     assert!(chip.label.contains("The first parag"), "{}", chip.label);
@@ -308,7 +309,7 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
     draw(&mut a, 120, 30);
     let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
     let col = 0;
-    a.docs.writer.view_mut().place(row, col);
+    a.reader(zendo::core::reader::Msg::Place { row, col });
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));

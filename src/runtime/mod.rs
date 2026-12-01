@@ -2,6 +2,7 @@
 //! to `update` as a message with its time, and does the commands that `update` returns.
 pub mod clock;
 mod driver;
+mod driver_msgs;
 mod driver_screen;
 mod executor;
 pub mod perform;

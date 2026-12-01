@@ -485,7 +485,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     let saved = a.docs.files.current().cloned().unwrap();
     assert!(saved.starts_with(root.join(".worktrees/1/docs/notes")) && saved.exists(), "{}", saved.display());
     assert!(!root.join("docs/notes").exists(), "nothing in the main checkout");
-    a.docs.writer.set_mode(zendo::app::Mode::Read);
+    a.editor(zendo::core::editor::Msg::Mode(zendo::app::Mode::Read));
     assert!(screen(&mut a).contains("written in one"));
     a.switch_session(3);
     a.settle_tree();

@@ -31,7 +31,7 @@ fn click(a: &mut App, x: u16, y: u16) {
 
 /// `s` on the open note in read mode.
 fn s_on_note(a: &mut App) {
-    a.docs.writer.set_mode(Mode::Read);
+    a.editor(zendo::core::editor::Msg::Mode(Mode::Read));
     a.focus_on(Focus::Note);
     key(a, KeyCode::Char('s'));
 }
@@ -138,19 +138,19 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     s_on_note(&mut a);
     assert_eq!(zendo::app::info::composer(&a).input().text(), text, "the task is in the input one time");
     // The user takes `/new` away to ask in this thread: `s` still adds no second task.
-    let e = zendo::app::info::composer_mut(&mut a).input_mut();
-    (e.row, e.col) = (0, 0);
-    (0..5).for_each(|_| e.delete());
+    let [zendo::app::ComposerOut::Text(text)] = &a.composer(zendo::app::ComposerMsg::TakeText)[..] else { panic!("the text of the input") };
+    a.composer(zendo::app::ComposerMsg::TypeStr(text.chars().skip(5).collect()));
     let without_new = zendo::app::info::composer(&a).input().text();
     assert!(without_new.starts_with(&spec_question(NOTE)), "{without_new:?}");
     s_on_note(&mut a);
     assert_eq!(zendo::app::info::composer(&a).input().text(), without_new, "the task is in the input one time, also without `/new`");
     // The user takes the task away: the session is free of it, and nothing of it goes later.
-    zendo::app::info::composer_mut(&mut a).input_mut().clear_text();
+    a.composer(zendo::app::ComposerMsg::TakeText);
     assert!(zendo::app::info::composer(&a).is_blank(), "an input without the task is empty");
     a.focus_on(Focus::Claude);
     typ(&mut a, "another question");
-    let q = zendo::app::info::composer_mut(&mut a).take_question(&Default::default());
+    let [zendo::app::ComposerOut::Question(q)] = &a.composer(zendo::app::ComposerMsg::TakeQuestion(Default::default()))[..] else { panic!("the question") };
+    let q = q.clone();
     assert!(q.text == "another question" && !zendo::app::info::composer(&a).has_context(), "the next question goes alone: {q:?}");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -435,8 +435,9 @@ async fn a_task_without_its_instructions_is_put_again() {
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
     let label = zendo::app::info::composer(&a).chips()[0].label.clone();
-    let bare = zendo::app::info::composer_mut(&mut a).input_mut().take().replace(&label, "");
-    zendo::app::info::composer_mut(&mut a).input_mut().type_str(&bare);
+    let [zendo::app::ComposerOut::Text(text)] = &a.composer(zendo::app::ComposerMsg::TakeText)[..] else { panic!("the text of the input") };
+    let bare = text.replace(&label, "");
+    a.composer(zendo::app::ComposerMsg::TypeStr(bare));
     s_on_note(&mut a);
     let text = zendo::app::info::composer(&a).input().text();
     let with_rules = |c: &zendo::app::Chip| text.contains(c.label.as_str()) && c.context.as_deref().is_some_and(|x| x.contains("Do not change the note"));

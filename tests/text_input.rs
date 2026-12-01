@@ -30,7 +30,7 @@ fn writing(name: &str) -> (std::path::PathBuf, App) {
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     assert_eq!(a.docs.writer.mode(), Mode::Write);
-    a.docs.writer.editor_mut().move_to_end();
+    a.editor(zendo::core::editor::Msg::Cursor { row: usize::MAX, col: usize::MAX });
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
     (root, a)
@@ -248,7 +248,7 @@ fn a_click_on_a_task_box_in_write_mode() {
     a.open_file(root.join(TASKS));
     draw(&mut a, 120, 30);
     let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("intro")).unwrap();
-    a.docs.writer.view_mut().to_row(at);
+    a.reader(zendo::core::reader::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     let screen = draw(&mut a, 120, 30);
     let (x, y) = find_on(&screen, '☐');

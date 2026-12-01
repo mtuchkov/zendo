@@ -35,10 +35,10 @@ fn row(a: &App, text: &str) -> usize {
 
 /// Select in read mode from the start of row `from` to the end of row `to`, and press `/`.
 fn select_and_find(a: &mut App, from: usize, to: usize) {
-    a.docs.writer.view_mut().place(from, 0);
-    a.docs.writer.view_mut().select();
+    a.reader(zendo::core::reader::Msg::Place { row: from, col: 0 });
+    a.reader(zendo::core::reader::Msg::Select);
     let end = zendo::app::fit::shown(a).text[to].trim_end().chars().count() - 1;
-    a.docs.writer.view_mut().place(to, end);
+    a.reader(zendo::core::reader::Msg::Place { row: to, col: end });
     key(a, KeyCode::Char('/'));
     // The search in the text runs on the worker (ADR 0017).
     a.settle_find();
@@ -100,9 +100,10 @@ async fn alt_slash_in_write_mode_takes_the_selection() {
     let (root, mut a) = open("find-sel-write");
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 80, 40);
-    let e = a.docs.writer.editor_mut();
-    assert_eq!(e.lines[5], "- item one");
-    (e.anchor, e.row, e.col) = (Some((5, 0)), 6, e.lines[6].chars().count());
+    assert_eq!(a.docs.writer.editor().lines[5], "- item one");
+    let end = a.docs.writer.editor().lines[6].chars().count();
+    a.editor(zendo::core::editor::Msg::Anchor((5, 0)));
+    a.editor(zendo::core::editor::Msg::Cursor { row: 6, col: end });
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     assert_eq!(
         (a.overlays.has(zendo::app::overlays::Overlay::Find), a.docs.files.find().query.text()),
@@ -126,8 +127,8 @@ async fn a_heading_in_the_selection_is_no_tag() {
     let (root, mut a) = open("find-sel-heading");
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 80, 40);
-    let e = a.docs.writer.editor_mut();
-    (e.anchor, e.row, e.col) = (Some((0, 0)), 2, 10);
+    a.editor(zendo::core::editor::Msg::Anchor((0, 0)));
+    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 10 });
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     a.settle_find();
     assert_eq!(a.docs.files.find().query.text(), "# Alpha⏎⏎First line");

@@ -24,11 +24,11 @@ async fn file_from_the_tree_works_like_a_note() {
 
     draw(&mut a, 120, 30);
     let row = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).expect("read mode shows the file");
-    a.docs.writer.view_mut().to_row(row);
+    a.reader(zendo::core::reader::Msg::Place { row, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer.mode(), Mode::Write, "write mode works on the file");
     typ(&mut a, "Added ");
-    a.docs.writer.edited_at(Instant::now() - Duration::from_secs(2));
+    a.editor(zendo::core::editor::Msg::Touch(Instant::now() - Duration::from_secs(2)));
     a.tick();
     assert!(std::fs::read_to_string(root.join(DESIGN)).unwrap().contains("Added The first"), "the file on disk has the line");
     key(&mut a, KeyCode::Esc);

@@ -13,7 +13,7 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
     let mut a = app(&root);
     let bar = |a: &mut zendo::runtime::Driver| status_bar(&draw(a, 160, 30));
     for (setup, pane) in [(0, Pane::Read), (1, Pane::Write), (2, Pane::Chat), (3, Pane::Tree), (4, Pane::Global)] {
-        a.docs.writer.set_mode(Mode::Read);
+        a.editor(zendo::core::editor::Msg::Mode(Mode::Read));
         a.agent_msg(zendo::core::agent::Msg::View(zendo::app::ViewMsg::Hide));
         a.focus_on(Focus::Note);
         match setup {

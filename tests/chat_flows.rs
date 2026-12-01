@@ -103,7 +103,7 @@ async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
     let screen = draw(&mut a, 160, 30);
     assert!(screen.iter().any(|r| r.contains("/new") && r.contains("a new thread")), "{screen:#?}");
     assert!(!screen.iter().any(|r| r.contains("the new of the agent")), "{screen:#?}");
-    zendo::app::info::composer_mut(&mut a).input_mut().take();
+    a.composer(zendo::app::ComposerMsg::TakeText);
     typ(&mut a, "/rev");
     assert!(zendo::app::info::composer(&a).slash().open, "`/` and a part of a name show the commands");
     let screen = draw(&mut a, 160, 30);
@@ -185,7 +185,7 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
     a.open_file(root.join(A));
     draw(&mut a, 140, 30);
     let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.contains("one")).unwrap();
-    a.docs.writer.view_mut().to_row(at);
+    a.reader(zendo::core::reader::Msg::Place { row: at, col: 0 });
     a.on_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::ALT));
     assert_eq!(zendo::app::info::composer(&a).input().text(), "⟦write here :3⟧ ");
     key(&mut a, KeyCode::Enter);
@@ -338,9 +338,10 @@ async fn pasted_images_are_numbered_chips() {
     a.step(|app, cmds| zendo::app::chat::attach_pasted_image(app, cmds, png("paste-2")));
     assert_eq!(zendo::app::info::composer(&a).input().text(), "⟦Image #1⟧ ⟦Image #2⟧ ");
     // Delete the first chip with the key, as the user does.
-    zendo::app::info::composer_mut(&mut a).input_mut().home();
-    assert!(zendo::app::info::composer_mut(&mut a).chip_key(zendo::keys::ChatAct::Delete));
-    zendo::app::info::composer_mut(&mut a).input_mut().move_to_end();
+    a.focus_on(Focus::Claude);
+    key(&mut a, KeyCode::Home);
+    key(&mut a, KeyCode::Delete);
+    key(&mut a, KeyCode::End);
     a.step(|app, cmds| zendo::app::chat::attach_pasted_image(app, cmds, png("paste-3")));
     assert!(zendo::app::info::composer(&a).input().text().ends_with("⟦Image #1⟧ "), "the free number: {}", zendo::app::info::composer(&a).input().text());
     let _ = std::fs::remove_dir_all(&root);
@@ -416,7 +417,7 @@ async fn marks_in_a_pasted_or_added_text_are_escaped() {
     a.focus_on(Focus::Note);
     draw(&mut a, 120, 30);
     let at = zendo::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The ")).unwrap();
-    a.docs.writer.view_mut().to_row(at);
+    a.reader(zendo::core::reader::Msg::Place { row: at, col: 0 });
     a.on_key(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::ALT));
     let chip = zendo::app::info::composer(&a).chips().last().cloned().expect("a chip of the line");
     assert!(chip.context.as_deref().is_some_and(|c| c.contains("> The \\⟦y\\⟧ mark")), "{chip:?}");

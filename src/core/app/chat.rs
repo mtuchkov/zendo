@@ -265,7 +265,7 @@ fn attach_as(app: &mut App, cmds: &mut Commands, label: String, a: Attachment) {
 }
 
 /// A message of the chat input of the active agent session; its outs come back to the caller.
-pub(crate) fn input(app: &mut App, cmds: &mut Commands, msg: crate::app::ComposerMsg) -> Vec<crate::app::ComposerOut> {
+pub fn input(app: &mut App, cmds: &mut Commands, msg: crate::app::ComposerMsg) -> Vec<crate::app::ComposerOut> {
     let session = app.state.session;
     input_of(app, cmds, session, msg)
 }

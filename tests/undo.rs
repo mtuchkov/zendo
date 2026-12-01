@@ -21,7 +21,7 @@ fn writing(root: &std::path::Path) -> App {
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     assert_eq!(a.docs.writer.mode(), Mode::Write);
-    a.docs.writer.editor_mut().move_to_end();
+    a.editor(zendo::core::editor::Msg::Cursor { row: usize::MAX, col: usize::MAX });
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
     a

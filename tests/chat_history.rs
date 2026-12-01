@@ -157,7 +157,7 @@ async fn new_starts_a_thread_and_sends_its_text() {
     a.open_panel();
     send(&mut a, "first question").await;
     let old = session_id(&a).expect("a session after the first question");
-    zendo::app::info::composer_mut(&mut a).set_context("CONTEXT OF THE TASK".into());
+    a.composer(zendo::app::ComposerMsg::Context("CONTEXT OF THE TASK".into()));
     send(&mut a, "/new second question").await;
     let new = session_id(&a).expect("a session for the new thread");
     assert_ne!(old, new, "a new thread");

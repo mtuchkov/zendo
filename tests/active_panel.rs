@@ -224,7 +224,7 @@ async fn a_modified_arrow_moves_the_choice_of_the_suggestions() {
     a.step(zendo::app::chat::toggle_chat);
     a.focus_on(Focus::Claude);
     let command = |name: &str| zendo::agent::Command { name: name.into(), description: String::new(), hint: None };
-    zendo::app::info::composer_mut(&mut a).set_commands(vec![command("review"), command("recap")]);
+    a.agent_msg(zendo::core::agent::Msg::Commands(vec![command("review"), command("recap")]));
     typ(&mut a, "/");
     assert!(zendo::app::info::composer(&a).slash().open && zendo::app::info::composer(&a).slash().hits.len() > 1, "the suggestions of /");
     press(&mut a, KeyCode::Down, KeyModifiers::CONTROL);
