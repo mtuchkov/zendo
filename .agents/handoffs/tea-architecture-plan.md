@@ -184,8 +184,12 @@ Planned 2026-11-30 from the code at `0b56fd4`. Decisions of the user, 2026-11-30
   keys of the dialogs (y, n, enter, space) become actions with default keys in the keymap
   (KEYMAP-5 with no new exception).
 - KEYMAP-3 changes: "keymap-3 is not realistic: alphabetic keys cannot work in every mode
-  without modifier. it has to be changed." A revision of KEYMAP-3 is proposed to the user; it
-  waits for the approval before S7 and S8.
+  without modifier. it has to be changed." Revision 2 of `keymap.md` (approved 2026-11-30): a
+  global action with `ctrl` or `alt` works in each panel, mode and overlay; one on a printable
+  symbol alone works where the active panel does not take the symbol (a text panel and an overlay
+  that waits for an answer take it). This changes what the user sees in S7 and S8: `ctrl-q`,
+  `alt-m` and the other global keys with a modifier work over the questions, the tips and the key
+  float.
 - The theme picker is a side panel, not an overlay: "one side panel is shown at a time, if the
   screen is not ultrawide. ultrawide mode (new undefined category atm) needs a new subspec."
   The rule of one side panel and the ultrawide mode wait for that specification; stage 5 keeps

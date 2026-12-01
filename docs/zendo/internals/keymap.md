@@ -1,13 +1,13 @@
 ---
 status: "approved"
-approved: "2026-11-29"
-revision: "1"
+approved: "2026-11-30"
+revision: "2"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "active-panel-and-overlays.md"
 next: "subscriptions.md"
 level: "the way of a key to a message: the key, the action, the active panel, the global keys, and sequences with time"
-note: "From the chapter The keymap of the zendo book, the target architecture (User, 2026-11-20)."
+note: "From the chapter The keymap of the zendo book, the target architecture (User, 2026-11-20). Revision 2: KEYMAP-3 limits a global action on a printable symbol alone (User, 2026-11-30)."
 ---
 
 # The keymap
@@ -35,14 +35,13 @@ A key goes to the keymap of the [active panel](active-panel-and-overlays.md) or 
 keymap. If neither has an action for the key, then nothing occurs. The keymap of a panel depends on
 its mode.
 
-**Global actions.** A global action works in all panels, in all modes and in all overlays, with no
-exception. A key that does not work in one place is not global: it is a key of each panel, and the
-panels use the same key for the same action.
+**Global actions.** A global action with `ctrl` or `alt` works in all panels, modes and overlays.
+A key that does not work in one place is not global: it is a key of each panel.
 
-The key of a global action can be a printable symbol (User, 2026-11-21). A panel that takes text
-needs the printable symbols for the text. So, in such a panel, the symbol alone is text, and the
-action needs the symbol together with `ctrl` or `alt`. This decision is newer than the chapter,
-which lets only combinations with `ctrl` and `alt` be global.
+The key of a global action can be a printable symbol (User, 2026-11-21), but such a key cannot
+work everywhere (User, 2026-11-30): a panel that takes text, and an overlay that waits for an
+answer, take the symbol, and the action needs it with `ctrl` or `alt` there. The chapter lets only
+combinations with `ctrl` and `alt` be global.
 
 `/` is a key of the panels, not a global key (User, 2026-11-21): it opens the find panel where
 the panel takes no text (FIND-22), and in write mode it is a symbol (FIND-23).
@@ -60,7 +59,7 @@ comparison in `update`.
 | -- | ------- | ----------- | ------ |
 | KEYMAP-1 | Event | When a key comes, the core shall take its action from the keymap, and then the message of that action from the active panel; a component shall work with actions and shall not know the keys. | User, 2026-11-20 |
 | KEYMAP-2 | Event | When a key comes, the core shall look for its action only in the keymap of the active panel, for the mode of that panel, and in the global keymap. | User, 2026-11-20 |
-| KEYMAP-3 | Ubiquitous | A global action shall work in each panel, each mode and each overlay, with no exception. | User, 2026-11-20 |
+| KEYMAP-3 | Ubiquitous | A global action whose key has `ctrl` or `alt` shall work in each panel, each mode and each overlay; a global action whose key is a printable symbol alone shall work where the active panel does not take that symbol, and a panel that takes text and an overlay that waits for an answer take it. | User, 2026-11-20; User, 2026-11-30 |
 | KEYMAP-4 | Optional | Where the key of a global action is a printable symbol, a panel or a mode that takes text shall take the symbol alone as text, and shall do the action for the symbol together with `ctrl` or `alt`. | User, 2026-11-21 |
 
 ### Acceptance tests
@@ -82,7 +81,8 @@ comparison in `update`.
 **`a_global_action_works_everywhere`** (unit test, not written yet; verifies KEYMAP-3)
 
 - Given each panel, each of its modes, and each overlay, one after the other as the active panel.
-- When the key of each global action comes, with `ctrl` or `alt` where the panel takes text.
+- When the key of each global action comes, with `ctrl` or `alt` where the panel takes text or an
+  overlay waits for an answer.
 - Then the core gives the message of the global action each time.
 
 **`a_printable_global_key_needs_ctrl_or_alt_where_text_goes`** (unit test, not written yet; verifies KEYMAP-4)
