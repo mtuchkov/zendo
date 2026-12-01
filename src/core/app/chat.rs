@@ -248,11 +248,15 @@ impl App {
             return;
         }
         self.tab_run.end();
-        if self.paste_into_field(&s) {
-            return;
+        // The active panel takes the paste (OVERLAY-2, FLOAT-10); an overlay with no field, none.
+        use super::overlays::{Overlay, Panel};
+        match super::overlays::active(self) {
+            Panel::Overlay(Overlay::Float) => {}
+            Panel::Overlay(_) | Panel::Pane(_) if self.paste_into_field(&s) => return,
+            Panel::Overlay(_) => return,
+            Panel::Pane(_) => {}
         }
-        // The float is the editor in front: a paste goes into it (FLOAT-10).
-        if let Some(n) = self.cli.view.or_else(|| self.pane_terminal()).filter(|_| self.writer.float().is_none()) {
+        if let Some(n) = self.cli.view.or_else(|| self.pane_terminal()) {
             self.paste_cli(n, &s);
         } else if self.threads.shown() && self.focus == Focus::Claude && self.writer.float().is_none() {
             self.paste_into_chat(s);

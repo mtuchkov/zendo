@@ -63,3 +63,22 @@ async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
     assert_eq!(state(&a), before, "no change of the model");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// OVERLAY-2, FLOAT-10: a paste goes to the active panel only: the help over the find panel takes
+// no text, and the note under both gets none.
+#[tokio::test]
+async fn a_paste_goes_only_to_the_active_panel() {
+    let root = repo("active-panel-paste", &[(A, "# A\n\nfirst line\n")]);
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.start_write(false);
+    a.open_find();
+    a.open_help(zendo::keys::Pane::Global);
+    a.on_paste("PASTED".to_string());
+    assert!(!a.writer.editor().text().contains("PASTED") && a.files.find().query.text().is_empty(), "nothing took the paste");
+    key(&mut a, KeyCode::Esc);
+    a.on_paste("QUERY".to_string());
+    assert_eq!(a.files.find().query.text(), "QUERY", "the find panel took it");
+    a.cli.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}

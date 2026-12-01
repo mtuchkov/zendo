@@ -51,10 +51,10 @@ impl App {
     pub(crate) fn paste_into_field(&mut self, text: &str) -> bool {
         let Some(f) = self.field_now() else { return false };
         f.paste(text);
-        match () {
-            _ if self.files.prompt().is_some() => {}
-            _ if self.overlays.has(Overlay::Find) => self.run_find(),
-            _ => self.files.filter_changed(),
+        match super::overlays::active(self) {
+            super::overlays::Panel::Overlay(Overlay::Find) => self.run_find(),
+            super::overlays::Panel::Overlay(_) => {}
+            super::overlays::Panel::Pane(_) => self.files.filter_changed(),
         }
         true
     }
