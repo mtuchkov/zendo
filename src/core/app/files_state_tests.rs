@@ -588,3 +588,24 @@ fn a_run_of_widths_while_a_document_loads_asks_once() {
     assert_eq!((f.loading().map(|(_, at)| at), f.writes_when_open(), f.place.is_some()), (Some(t0), true, true), "the open keeps its start, write mode and place");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-14: an answer that is dropped for its wrap is no ask any more: when the width comes back to
+// that wrap, the open asks again and ends.
+#[test]
+fn a_width_that_comes_back_after_a_dropped_answer_asks_again() {
+    use crate::core::app::Wrap;
+    let (root, mut f) = repo("open-rewrap-back");
+    let (t0, ms) = (Instant::now(), std::time::Duration::from_millis);
+    let Some(Effect::Open { ticket, .. }) = f.open(root.join("code.rs"), t0) else { panic!("an open") };
+    let _ = f.update(crate::core::app::FilesMsg::Asked { ticket, wrap: Wrap::Prose(80) });
+    assert_eq!(f.wrap_open(Wrap::Prose(60), t0 + ms(10)), None);
+    let _ = f.opened(ticket, root.join("code.rs"), None);
+    assert!(f.opening().is_some(), "the answer of the old width is dropped");
+    assert_eq!(f.wrap_open(Wrap::Prose(80), t0 + ms(20)), None, "the width comes back");
+    assert!(f.rewrap_at().is_some(), "and waits to ask again");
+    let Some(Effect::Open { ticket, .. }) = f.wrap_open(Wrap::Prose(80), t0 + ms(200)) else { panic!("a new ask") };
+    let _ = f.update(crate::core::app::FilesMsg::Asked { ticket, wrap: Wrap::Prose(80) });
+    let _ = f.opened(ticket, root.join("code.rs"), None);
+    assert_eq!((f.opening(), f.current()), (None, Some(&root.join("code.rs"))), "the open ends");
+    let _ = std::fs::remove_dir_all(&root);
+}

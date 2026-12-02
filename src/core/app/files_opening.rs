@@ -51,7 +51,10 @@ impl Files {
     /// its file in the library when it had none. An answer that is not of the open of now changes
     /// nothing.
     pub fn opened(&mut self, ticket: u64, path: PathBuf, read: Option<Note>) -> Option<Effect> {
-        if !self.opening.as_ref().is_some_and(|o| o.path == path && o.takes(ticket)) {
+        let o = self.opening.as_mut().filter(|o| o.path == path)?;
+        if !o.takes(ticket) {
+            // The ask of a dropped answer is no ask any more: a way back to its wrap asks again.
+            o.asks.retain(|(t, _)| *t != ticket);
             return None;
         }
         self.opening = None;
