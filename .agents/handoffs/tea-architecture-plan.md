@@ -493,7 +493,17 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   open (`Files.place`, applied by `place_when_open` today after a load). Start with a test of DOC-9
   that `alone` + `asks_now` can see (the command of the open, the first note kept), then move the
   readers of `info::note` that draw or move to the shown document, in parts, with a review each.
-- [ ] 6.3 The tail after a change of the structure (DOC-10, DOC-11, DOC-17, DOC-18).
+- [ ] 6.3 Only the visible part renders; the tail keeps its blocks (DOC-9, DOC-10, DOC-15 to DOC-18,
+  DOC-25, DOC-26; DOC-11 retired).
+  User, 2026-12-02 (texts approved the same day, document-edits.md revision 2): render
+  lazily, only the screen and the margin; the rest renders when a scroll comes near it. A block
+  is its text and the state at its start (no line number in its key). While the tail differs
+  from the new state, its old blocks stay with their old state and rows and are not rendered; a
+  parse that meets a block with the same text and state stops, and the tail is valid again with
+  no render. The cache of the view keeps the blocks of earlier texts within a memory limit (not
+  only the last render), so an opened and closed fence finds its blocks. Test: 10,000 lines, a
+  fence opened on the fifth row of the screen and closed again: only the screen and the margin
+  render, no block of the tail.
   Survey (2026-12-02): write mode changes no model rows: `fit_document` and `hold_document` run
   only outside write mode, and the view renders through `BlockStore` (`write_shown`, memo keyed by
   a hash of every line; `render_live_blocks` walks and hashes every block). `split::blocks` never
@@ -509,21 +519,26 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   (6.3b) A fence is many blocks: `Parse` carries the fence (its marker and its language), and
   `split::blocks` starts a block in a fence at a blank line and after at most 32 lines, so an
   unclosed fence is a run of blocks with the fence state, and DOC-16 holds per piece. The render
-  of a piece starts in the fence. The highlight of a fence with a language goes per piece (the
-  state of syntect across pieces is the open point of 6.4, with the code files).
-  (6.3c) `Kept::update` walks from the first changed block and stops at the first new block that is
-  the same as an old one (text and state at its start, DOC-15, DOC-16); the old blocks after it
-  stay, shifted. With a limit of rows (the bottom of the screen plus a margin of one screen, the
-  open point of DOC-10), it stops there too: the blocks after the limit are the old ones, marked
-  old from that line, and the update returns the job of the tail (the first line, the state at
-  it, the version). Test `an_open_fence_parses_only_the_visible_part` (10,000 lines, 50 rows).
-  (6.3d) The job is `Cmd::ParseTail { ticket, version, lines, at, width }`; its answer
-  `Msg::TailParsed` applies only with the ticket and the version of now (DOC-11; test
-  `an_old_answer_of_a_parse_is_discarded`). While the tail is old, a scroll or a cursor move past
-  the old line waits (the screen stays: the open point of DOC-17). A later edit whose parse meets
-  the old tail with the same state ends the wait and drops the ticket (DOC-18); the runtime gets
-  `Cmd::Cancel(ticket)`, which sets the stop flag of the parse (TICKET-7, TICKET-8): the executor
-  keeps a flag for each cancellable ticket, and the parse checks it between blocks.
+  of a piece starts in the fence, with the state of the highlight carried from the piece before
+  (in the identity: the language and a stamp of the fence lines before the piece).
+  (6.3c), on the approved texts (document-edits.md revision 2): `Kept::update` walks from the
+  first changed block and stops at the first new block whose text and state at its start are the
+  ones that an old block keeps (DOC-15, DOC-16, DOC-18); the old blocks after it stay, shifted,
+  with their rows. With a limit of rows (the bottom of the screen plus a margin of one screen, the
+  open point of DOC-10) it stops there too, and the blocks after it are not current: they keep
+  their rows and their state, and nothing renders them (DOC-17). Tests
+  `an_open_fence_parses_only_the_visible_part` (first half) and
+  `a_closed_fence_keeps_the_rows_of_the_tail`.
+  (6.3d) DOC-25: a scroll or a cursor move that brings the bottom of the screen within half of the
+  margin of a block that is not current or not rendered renders the next blocks synchronously, up
+  to the screen plus the margin (second half of the acceptance test). The rows of the blocks that
+  are not rendered count as their source lines for the total; `G` renders the last screen. The
+  open renders only the first screen and the margin (or the window of its place), DOC-9 revised;
+  the word count goes by block without the wrap.
+  (6.3e) User, 2026-12-02: the view of write mode renders only the blocks of the visible part and
+  the margin, from the blocks of the model: no hash of each line, no walk of each block on a key.
+  The cache of the view keeps the blocks of earlier texts within a limit of memory, not only the
+  last render (DOC-26). This moves the write-mode part of 6.4 here.
 - [ ] 6.4 The decoration from the cache; annotations (DOC-3, DOC-6, DOC-19 to DOC-24). With it,
   step (g) of 6.1 and the residuals of (e3): the view styles each block from its cache and puts
   together only the rows it shows, so a message in write mode does no work in the size of the

@@ -1853,3 +1853,22 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   version of the editor and the width); a typed char renders one or two blocks, a move none. The
   update still splits and compares the whole text and builds the geometry of all rows on each
   edit: 6.3(c) makes it walk from the edit and stop. Next: 6.3(b), a fence is many blocks.
+- 2026-12-02 User: in write mode only the visible blocks and the margin of a scroll render at once
+  after an edit that opens a fence, a quote or the like. Plan 6.3(e) added: the view of write mode
+  renders the visible part from the blocks of the model.
+- 2026-12-02 review part 14 (6.2b, 6.2c): 6 findings (D14-1 medium: each resize while loading
+  starts a full open; D14-2..D14-6 low). Fixes wait until the run of 6.3(b) in the checkout ends.
+- 2026-12-02 User approved: the parse of the tail starts only when the bottom of the screen comes
+  within half of the margin of the old tail. DOC-10 revised (no command at once), DOC-25 added, the
+  acceptance test `an_open_fence_parses_only_the_visible_part` extended (document-edits.md).
+- 2026-12-02 User: why render the whole document if the user never opens its end; the most
+  important is to keep the cache when the tail is the same after edits. Agreed (User "yes"): lazy
+  render (only the screen and the margin; the rest renders on a scroll), blocks keyed by text and
+  state, the tail keeps its old blocks while they differ and is valid again when the state comes
+  back, the cache of the view keeps older blocks within a memory limit. Plan 6.3 to be rebuilt
+  after the requirement texts are approved.
+- 2026-12-02 User approved the requirement texts (document-edits.md revision 2): DOC-9, DOC-10,
+  DOC-17, DOC-18, DOC-25 revised for the lazy render, DOC-26 added (the cache keeps the blocks of
+  earlier texts within a memory limit), DOC-11 retired; acceptance tests
+  `an_open_fence_parses_only_the_visible_part` and `a_closed_fence_keeps_the_rows_of_the_tail`.
+  DOC-9 now asks the open to wrap only the screen and the margin: the open of 6.2 wraps all.
