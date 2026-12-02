@@ -1719,3 +1719,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   blocks for a test (DOC-7, FILES-45).
 - 2026-12-02 review part 9 completed: D9-1..D9-4 fixed. 6.1(d) done. Next: 6.1(e), one geometry
   for both modes.
+- 2026-12-02 6.1(e) designed in the plan (e1..e3): one geometry for both modes, write mode
+  renders again only the block of the cursor line as source.

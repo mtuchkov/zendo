@@ -408,6 +408,18 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   Done (d2a, d2b): f0d339c (the left place of a document as a place in its text), 4b206c4 and
   b4d5ba5 (a new text maps the place through a diff of the lines; decoration keeps its place),
   with the fixes of reviews 7 and 8 (and a linear render of a long paragraph, 3b9013a..ed5f425).
+  Design of (e) (2026-12-02): today write mode renders the whole editor text again for each move
+  of the cursor to another line (`ui::write::write_shown`, the cursor row in the key; NOTE-31 shows
+  the cursor line as source). (e1) `Kept` renders its blocks in live mode with `raw = None` and
+  keeps the start of each row in the source (`Rendered.starts`); a property test pins that these
+  rows are the rows of read mode (text, rows, words), so one geometry serves both modes. (e2) Write
+  mode takes the geometry of the model and renders again only the block of the cursor line with
+  that line as source (`render_from` with `raw_line`), and splices its rows in: a move to another
+  line renders two blocks, not the document (DOC-7, BUDGET-1). `row_spans` and `WritePlan` take
+  the spliced rows. (e3) The model keeps the document in write mode too (the held editor is the
+  text of write mode), `fit` sends `Document` for write mode, and `write_shown` leaves the core.
+  Tests: the rows of write mode equal the old `render_live` rows (property test), and a move of
+  the cursor line renders at most two blocks.
   Done (d3): 6290eb03, the messages of the reader carry no rows; the reader moves in the rows of
   the model, with the fixes of review part 9 (a key that ends a peek fits first; no rows while no
   document shows, but a waiting peek keeps them). (d) is done; `cursor_map` stays for the maps of
