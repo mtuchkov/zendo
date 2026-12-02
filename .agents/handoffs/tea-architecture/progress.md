@@ -1885,3 +1885,17 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (D14-3); the name of the loading file shows before a message or the failure of the agent
   (D14-4); the first frame comes at 100 ms (D14-5); tests for each, the DOC-14 test with lines
   that wrap at each width (D14-6).
+- 2026-12-02 review part 14, fix review: D14-2..D14-6 accepted; D14-1 rejected (a dropped answer
+  kept its ask, so a width that came back never asked again). Re-fix a05fed37: the ask of a
+  dropped answer goes; frames at most 60 ms apart; tests for the way back and for the theme picker.
+- 2026-12-02 6.3(c): `Kept::update(src, width, limit)` walks from the block before the change
+  (`markdown::change::Change`), reuses the blocks before it, stops at the first part after the
+  change that is an old block at its shifted place with the same text, state and split state
+  (DOC-15, DOC-18), and stops at the limit (scroll plus two screens, `fit::limit_of`) where a
+  part starts at an old block: the blocks after it keep their rows and are not current
+  (`Kept::stale`, DOC-10, DOC-17). Replaced blocks go to `markdown::spare` (at most twice the rows
+  of the document, at least 1,024; DOC-26). `split::Splits` starts a split at any block start. A
+  width change still renders all. Tests: the first half of `an_open_fence_parses_only_the_visible_part`,
+  `a_closed_fence_keeps_the_rows_of_the_tail`, the kept tests and a property test with limits.
+  Doubts: the limit stop needs a part to start at an old block (a long paragraph renders to its
+  end); `Change::of` compares every line on each edit.

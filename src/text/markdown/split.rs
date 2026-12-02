@@ -13,33 +13,69 @@ const FENCE_RUN: usize = 32;
 /// rows of a table, so an open fence is a run of blocks (DOC-15). A list with no blank line is a
 /// block for each item (DOC-7, BUDGET-1).
 pub fn blocks(src: &[(String, Mark)]) -> Vec<Range<usize>> {
-    let (mut out, mut start) = (Vec::new(), 0);
-    // The first line of the body of the open fence.
-    let mut fence: Option<usize> = None;
-    let mut front = src.first().is_some_and(|l| l.0.trim() == "---");
-    let row = |k: usize| src[k].0.trim_start().starts_with('|');
-    for (i, (raw, _)) in src.iter().enumerate() {
-        let t = raw.trim();
+    Splits::new(src, 0, false).collect()
+}
+
+/// The blocks of `src` from the line `start`, where a block starts, with a code fence open there
+/// or not: the ranges that `blocks` gives from there (DOC-15).
+pub struct Splits<'a> {
+    src: &'a [(String, Mark)],
+    start: usize,
+    /// The first line of the body of the open fence.
+    fence: Option<usize>,
+    front: bool,
+}
+
+impl<'a> Splits<'a> {
+    pub fn new(src: &'a [(String, Mark)], start: usize, fenced: bool) -> Self {
+        let front = start == 0 && src.first().is_some_and(|l| l.0.trim() == "---");
+        Splits { src, start, fence: fenced.then_some(start), front }
+    }
+
+    /// Whether a code fence is open at the start of the next block.
+    pub fn fenced(&self) -> bool {
+        self.fence.is_some()
+    }
+
+    /// Whether a block starts at the line `i`.
+    fn splits_at(&self, i: usize) -> bool {
+        let (src, start) = (self.src, self.start);
+        let (raw, t) = (&src[i].0, src[i].0.trim());
         let after_blank = i > start && src[i - 1].0.trim().is_empty() && !t.is_empty();
-        let alone = i > start && !t.is_empty() && (bullet(raw.trim_start()).is_some() || heading(raw.trim_start()).is_some());
-        let split = match fence {
+        let row = |k: usize| src[k].0.trim_start().starts_with('|');
+        match self.fence {
             Some(body) => after_blank || (i >= start.max(body) + FENCE_RUN && !(row(i - 1) && row(i))),
-            None => (after_blank || alone) && !front,
-        };
-        if split {
-            out.push(start..i);
-            start = i;
-        }
-        if front {
-            front = i == 0 || t != "---";
-        } else if raw.trim_start().starts_with("```") {
-            fence = if fence.is_some() { None } else { Some(i + 1) };
+            None => {
+                let alone = i > start && !t.is_empty() && (bullet(raw.trim_start()).is_some() || heading(raw.trim_start()).is_some());
+                (after_blank || alone) && !self.front
+            }
         }
     }
-    if start < src.len() {
-        out.push(start..src.len());
+}
+
+impl Iterator for Splits<'_> {
+    type Item = Range<usize>;
+
+    fn next(&mut self) -> Option<Range<usize>> {
+        let start = self.start;
+        if start >= self.src.len() {
+            return None;
+        }
+        let end = (start..self.src.len()).find(|&i| {
+            let split = self.splits_at(i);
+            if !split {
+                let raw = &self.src[i].0;
+                if self.front {
+                    self.front = i == 0 || raw.trim() != "---";
+                } else if raw.trim_start().starts_with("```") {
+                    self.fence = if self.fence.is_some() { None } else { Some(i + 1) };
+                }
+            }
+            split
+        });
+        self.start = end.unwrap_or(self.src.len());
+        Some(start..self.start)
     }
-    out
 }
 
 /// The state of the parse at the start of a block (DOC-16): whether `---` opens the front matter

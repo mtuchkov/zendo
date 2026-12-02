@@ -2,7 +2,7 @@
 use super::*;
 
 fn change(path: &str, text: &str, width: usize) -> Change {
-    Change { key: 0, path: path.into(), src: crate::text::markdown::plain(text), width, head: vec!["A".into(), String::new()] }
+    Change { key: 0, path: path.into(), src: crate::text::markdown::plain(text), width, head: vec!["A".into(), String::new()], limit: None }
 }
 
 const DOC: &str = "# A\n\nThe first paragraph.\n\nThe second paragraph.\n\nThe last paragraph.\n";

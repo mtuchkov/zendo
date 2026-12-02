@@ -35,11 +35,11 @@ impl Document {
     /// The document `path` with the body `src` at `width`, under the head rows `head`: the blocks
     /// of the document of before stay where they are the same.
     pub(crate) fn update(before: Option<Document>, change: Change) -> Document {
-        let Change { key, path, src, width, head } = change;
+        let Change { key, path, src, width, head, limit } = change;
         let fresh = || if crate::text::code::is_code(&path) { Kept::code() } else { Kept::new(true) };
         let mut kept = before.filter(|d| d.path == path).map_or_else(fresh, |d| d.kept);
-        kept.update(&src, width);
         let first = head.len();
+        kept.update(&src, width, limit.map(|l| l.saturating_sub(first)));
         let mut text = head;
         text.extend(kept.text());
         let rows = kept.rows().into_iter().map(|r| r + first).collect();
@@ -78,4 +78,7 @@ pub struct Change {
     pub src: Vec<(String, Mark)>,
     pub width: usize,
     pub head: Vec<String>,
+    /// The rows from the top that must be current: the end of the screen and the margin; none
+    /// for all of them (DOC-10).
+    pub limit: Option<usize>,
 }

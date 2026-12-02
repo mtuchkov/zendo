@@ -70,7 +70,7 @@ pub(super) fn open_document(ticket: u64, path: PathBuf, text: Option<String>, wr
     let body = text.as_deref().or(read.as_ref().map(|n| n.body.as_str()));
     let kept = body.map(|body| {
         let mut kept = if wrap.code() { crate::text::markdown::Kept::code() } else { crate::text::markdown::Kept::new(true) };
-        kept.update(&crate::text::markdown::plain(body), wrap.width(body));
+        kept.update(&crate::text::markdown::plain(body), wrap.width(body), None);
         Box::new(kept)
     });
     Msg::DocumentOpened { ticket, path, read: read.map(Box::new), kept }

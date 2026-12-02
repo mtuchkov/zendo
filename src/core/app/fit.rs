@@ -105,11 +105,13 @@ fn fit_document(app: &mut App, cmds: &mut Commands, area: Rect) -> Option<std::r
         }
         return None;
     };
-    let width = usize::from(crate::core::ui::read_area(app, area).1.width);
+    let read = crate::core::ui::read_area(app, area).1;
+    let width = usize::from(read.width);
     let (key, head) = crate::core::ui::read_key(app, note, width);
     if app.docs.writer.document().is_none_or(|d| d.geometry().key != key) {
         let src = crate::core::ui::doc_lines(app, note).iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
-        let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head };
+        let limit = Some(limit_of(app, read.height));
+        let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit };
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(change)));
     }
     app.docs.writer.document().map(|d| std::rc::Rc::clone(d.geometry()))
@@ -161,15 +163,22 @@ fn fit_written(app: &mut App, cmds: &mut Commands) {
     if app.docs.writer.float().is_some() || !app.sized {
         return;
     }
-    let width = usize::from(written(app).col.width);
+    let col = written(app).col;
+    let width = usize::from(col.width);
     let path = app.docs.writer.path().cloned().unwrap_or_default();
     let key = crate::core::ui::stamp((&path, app.docs.writer.editor().version(), width));
     if app.docs.writer.document().is_some_and(|d| d.geometry().key == key) {
         return;
     }
     let src = app.docs.writer.editor().lines.iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
-    let change = crate::core::editor::DocumentChange { key, path, src, width, head: vec![] };
+    let change = crate::core::editor::DocumentChange { key, path, src, width, head: vec![], limit: Some(limit_of(app, col.height)) };
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(change)));
+}
+
+/// The rows of the document that an edit renders at most: to the end of the screen of `height`
+/// rows, and a margin of one more screen (DOC-10).
+fn limit_of(app: &App, height: u16) -> usize {
+    app.docs.writer.view().scroll() + 2 * usize::from(height)
 }
 
 /// The read cursor is a place in the text (DOC-4): new rows of the same document, of another

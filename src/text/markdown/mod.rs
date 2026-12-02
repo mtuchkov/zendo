@@ -3,9 +3,11 @@
 //! #tags and EARS keywords. It wraps text itself, so callers know the height.
 
 mod blocks;
+mod change;
 mod code;
 mod inline;
 mod kept;
+mod spare;
 mod split;
 mod starts;
 mod store;

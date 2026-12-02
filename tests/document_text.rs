@@ -614,7 +614,7 @@ async fn an_open_wraps_each_block_once() {
             a.tick();
             assert_eq!(a.docs.files.current(), Some(&root.join(file)));
             let mut fresh = if is_code { zendo::text::markdown::Kept::code() } else { zendo::text::markdown::Kept::new(true) };
-            fresh.update(&zendo::text::markdown::plain(&text), 40);
+            fresh.update(&zendo::text::markdown::plain(&text), 40, None);
             assert_eq!(a.docs.writer.renders(), fresh.renders(), "{file} at {width}: each block once");
             let _ = std::fs::remove_dir_all(&root);
         }
@@ -661,8 +661,8 @@ async fn the_model_takes_the_blocks_of_the_open() {
         .expect("the open asks for one command");
     let body = std::fs::read_to_string(root.join(B)).unwrap();
     let mut kept = zendo::text::markdown::Kept::new(true);
-    kept.update(&zendo::text::markdown::plain(&body), width / 2);
-    kept.update(&zendo::text::markdown::plain(&body), width);
+    kept.update(&zendo::text::markdown::plain(&body), width / 2, None);
+    kept.update(&zendo::text::markdown::plain(&body), width, None);
     let made = kept.renders();
     a.send(Msg::DocumentOpened { ticket, path: root.join(B), read: None, kept: Some(Box::new(kept)) });
     assert_eq!(a.docs.files.current(), Some(&root.join(B)), "the answer opens B");
@@ -790,5 +790,68 @@ async fn a_wide_code_pane_asks_for_no_new_wrap() {
     let _ = a.commands_of(Msg::Resize { width: 200, height: 30 }, at(10));
     let asked = a.commands_of(Msg::Tick, at(400));
     assert!(!asked.iter().any(|c| matches!(c, zendo::core::app::Cmd::OpenDocument { .. })), "the same code column asks nothing");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A note of 10,000 lines of short paragraphs, in write mode on a screen of 50 rows, with the
+/// cursor on the blank line in the fifth row of the screen.
+fn long_note_in_write_mode(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
+    let paragraphs: String = (0..5000).map(|i| format!("paragraph {i}\n\n")).collect();
+    let root = repo(name, &[(A, &format!("# A\n\n{paragraphs}"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 50 });
+    a.open_file(root.join(A));
+    a.tick();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    for _ in 0..4 {
+        key(&mut a, KeyCode::Down);
+    }
+    if !a.docs.writer.editor().lines[a.docs.writer.editor().row].is_empty() {
+        key(&mut a, KeyCode::Down);
+    }
+    assert_eq!(a.docs.writer.editor().lines[a.docs.writer.editor().row], "", "the cursor on a blank line");
+    (root, a)
+}
+
+/// The rows of the document that the model keeps.
+fn kept(a: &zendo::runtime::Driver) -> std::rc::Rc<zendo::core::editor::Geometry> {
+    std::rc::Rc::clone(a.docs.writer.document().expect("the model keeps the rows").geometry())
+}
+
+// DOC-10: a code fence opened in the fifth row of the screen makes the rows of the screen code;
+// only the blocks of the screen and the margin render, and `update` asks for no command.
+#[tokio::test]
+async fn an_open_fence_parses_only_the_visible_part() {
+    let (root, mut a) = long_note_in_write_mode("doc-text-open-fence");
+    let before = a.docs.writer.renders();
+    typ(&mut a, "``");
+    let at = a.now;
+    let cmds = a.commands_of(Msg::Key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('`'), ratatui::crossterm::event::KeyModifiers::NONE)), at);
+    let row = a.docs.writer.editor().row;
+    assert_eq!(a.docs.writer.editor().lines[row], "```");
+    let made = a.docs.writer.renders() - before;
+    assert!(made < 200, "only the screen and the margin render: {made}");
+    let rows = kept(&a);
+    assert!(rows.code[rows.rows[row + 1]..50].iter().all(|c| *c), "the rows of the screen are code");
+    assert!(cmds.is_empty(), "no command: {cmds:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-17, DOC-18, DOC-26: a code fence opened and closed again renders no block of the tail, and
+// the rows are the ones of before.
+#[tokio::test]
+async fn a_closed_fence_keeps_the_rows_of_the_tail() {
+    let (root, mut a) = long_note_in_write_mode("doc-text-closed-fence");
+    let shown = kept(&a);
+    typ(&mut a, "```");
+    let opened = a.docs.writer.renders();
+    for _ in 0..3 {
+        key(&mut a, KeyCode::Backspace);
+    }
+    let made = a.docs.writer.renders() - opened;
+    assert!(made <= 3, "a block for each key, no block of the tail: {made}");
+    let rows = kept(&a);
+    assert_eq!((&rows.text, &rows.rows, &rows.code), (&shown.text, &shown.rows, &shown.code), "the rows of before");
     let _ = std::fs::remove_dir_all(&root);
 }

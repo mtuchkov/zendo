@@ -140,7 +140,7 @@ impl Writer {
     }
 
     /// The document of the read view with its geometry, as the last change of it left it.
-    pub(crate) fn document(&self) -> Option<&super::Document> {
+    pub fn document(&self) -> Option<&super::Document> {
         self.document.as_ref()
     }
 
