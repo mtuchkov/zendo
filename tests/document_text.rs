@@ -492,3 +492,26 @@ async fn a_cursor_on_the_indent_of_a_wrapped_item_keeps_its_word() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-4: a selection from the bullet of an item keeps its other end on that bullet over a new
+// text with lines above and a new wrap: the selected text starts with the bullet.
+#[tokio::test]
+async fn the_other_end_on_a_bullet_goes_with_its_item() {
+    let root = repo("doc-text-anchor-bullet", &[(A, "# A\n\n- the first item\n- the second item\n\nafter the list\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    let item = rows(&a).iter().position(|row| row.contains("second")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: item, col: 0 });
+    a.reader(zendo::core::editor::read::Msg::Select);
+    let after = rows(&a).iter().position(|row| row.starts_with("after")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: after, col: 4 });
+    a.send(Msg::Tick);
+    a.editor(EditorMsg::External { path: root.join(A), text: "# A\n\nnew\n\nlines\n\n- the first item\n- the second item\n\nafter the list".into() });
+    a.send(Msg::Resize { width: 60, height: 30 });
+    let anchor = a.docs.writer.view().anchor().expect("the selection stays");
+    assert!(rows(&a)[anchor.0].contains("second"), "the other end on its item: {:?}", rows(&a)[anchor.0]);
+    assert_eq!(anchor.1, 0, "on the bullet");
+    let _ = std::fs::remove_dir_all(&root);
+}
