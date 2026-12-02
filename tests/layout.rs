@@ -297,3 +297,19 @@ async fn the_rows_of_a_code_file_are_in_the_model() {
     assert!(view.len() > 40, "the lines wrap: {}", view.len());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// INTER-9, DOC-2: the file of a step opens at its line: at the row of that source line in the
+// rows of the model, below the head and after the wrap of the lines before it.
+#[tokio::test]
+async fn the_file_of_a_step_opens_at_the_row_of_its_line() {
+    let words = "word ".repeat(30);
+    let body: String = (0..6).map(|_| format!("{}\n\n", words.trim_end())).collect();
+    let root = repo("layout-step-line", &[(A, &format!("# A\n\n{body}the line of the step\n"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 60, height: 30 });
+    a.send(Msg::WasRead { why: zendo::core::app::Why::Step { place: A.into(), line: Some(15) }, text: Some(String::new()) });
+    let shown = zendo::core::app::fit::shown(&a);
+    let row = shown.text.iter().position(|text| text.starts_with("the line of the step")).expect("the row of line 15");
+    assert_eq!(a.docs.writer.view().row(), row, "the cursor is on line 15");
+    let _ = std::fs::remove_dir_all(&root);
+}

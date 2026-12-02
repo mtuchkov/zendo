@@ -36,7 +36,7 @@ pub(crate) fn step_read(app: &mut App, cmds: &mut Commands, place: String, line:
     }
     crate::core::app::files::open_file(app, cmds, app.cfg.root.join(&place));
     if let Some(l) = line {
-        crate::core::app::files::when_open(app, cmds, Place::Row(l.saturating_sub(1) as usize));
+        crate::core::app::files::when_open(app, cmds, Place::Line(l.saturating_sub(1) as usize));
     }
 }
 

@@ -1606,3 +1606,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   colors; the rows are the same as with the colors of the language); the model keeps the rows of
   code files too, and `fit` has no fallback for them. Tests: a unit test and a property test in
   kept_tests.rs, `the_rows_of_a_code_file_are_in_the_model` in tests/layout.rs.
+- 2026-12-01 survey fix: the file of a step opens at the row of its line (`Place::Line`), not at
+  the screen row `line - 1` (INTER-9; `the_file_of_a_step_opens_at_the_row_of_its_line`).

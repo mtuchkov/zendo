@@ -703,7 +703,8 @@ async fn place_applies_at_close(off: Option<String>) {
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 140, 40);
     assert_eq!(a.docs.files.current_path(), Some(root.join(NOTE).as_path()));
-    assert_eq!((a.docs.writer.view().scroll(), a.docs.writer.view().cursor().0), (0, 0), "the place of the step applied");
+    let line_1 = zendo::core::app::fit::shown(&a).rows[0];
+    assert_eq!((a.docs.writer.view().scroll(), a.docs.writer.view().cursor().0), (0, line_1), "the place of the step applied: the row of its line 1");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
