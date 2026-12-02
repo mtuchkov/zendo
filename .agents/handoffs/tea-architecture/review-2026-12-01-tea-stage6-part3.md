@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "completed"
 date: "2026-12-01"
 scope: "branch tea-architecture, stage 6.1 (c4) and (c5): 874b7f9 (the rows of the read view in the model) and 6ae47ce (a find match opens at its row at the width of the pane)"
 reviewer: "a critic with a new context that did not write the code"
@@ -33,10 +33,10 @@ mutations of D3-1 and D3-3 were run again at dea3c48 with the same result.
 
 | ID   | Severity | Location                            | Finding | Requirement | Outcome |
 | ---- | -------- | ----------------------------------- | ------- | ----------- | ------- |
-| D3-1 | low      | `src/core/ui/read_plan.rs:73`       | Two parts of the key have no test: the head text replaced by its number of rows, and the body replaced by its length, each pass the whole suite. | DOC-2 | - |
-| D3-2 | low      | `src/core/ui/read.rs:71`            | With a recap, each `note_head` hashes the whole body byte by byte (FNV) to tell whether the note changed since; `j` builds the head three times in `update` and once in the draw. | - | - |
-| D3-3 | low      | `src/core/editor/geometry.rs:32`    | The reuse of the kept blocks in `Document::update` (DOC-7 in the model) has no test: a new `Kept` for each change passes the whole suite, and `Document::renders` has no caller. | DOC-7 | - |
-| D3-4 | low      | `tests/layout.rs:245`               | `the_rows_of_the_model_follow_the_head_the_text_and_the_width` reads the rows through `fit::shown`, which falls back to the view cache: with the model bypassed it passes. | DOC-2 | - |
+| D3-1 | low      | `src/core/ui/read_plan.rs:73`       | Two parts of the key have no test: the head text replaced by its number of rows, and the body replaced by its length, each pass the whole suite. | DOC-2 | fixed |
+| D3-2 | low      | `src/core/ui/read.rs:71`            | With a recap, each `note_head` hashes the whole body byte by byte (FNV) to tell whether the note changed since; `j` builds the head three times in `update` and once in the draw. | - | fixed |
+| D3-3 | low      | `src/core/editor/geometry.rs:32`    | The reuse of the kept blocks in `Document::update` (DOC-7 in the model) has no test: a new `Kept` for each change passes the whole suite, and `Document::renders` has no caller. | DOC-7 | fixed |
+| D3-4 | low      | `tests/layout.rs:245`               | `the_rows_of_the_model_follow_the_head_the_text_and_the_width` reads the rows through `fit::shown`, which falls back to the view cache: with the model bypassed it passes. | DOC-2 | fixed |
 
 ### D3-1: the head text and the body of the key
 
@@ -91,6 +91,15 @@ message with no failing test.
 
 Suggested fix: in the same test, take `zendo::core::ui::asked("read-geometry")` before and after
 `fit::shown` at each step and assert no ask, as the DOC-2 test does.
+
+## Fix review
+
+| Finding | Fix | Critic | Verdict | Note |
+| ------- | --- | ------ | ------- | ---- |
+| D3-1 | e28306c | a critic with a new context that did not write the fix | accepted | `read_plan_tests.rs` checks a checked task and a recap of the same length. Mutations, whole suite each: the head text as `text.len()` and the body as `note.body.len()` in the key each fail `each_change_of_the_text_or_the_head_gives_another_key` (1 failure besides `this_checkout_is_the_zendo_repo`). |
+| D3-2 | e28306c | a critic with a new context that did not write the fix | accepted | The FNV hash of the body is in the view cache under `memo::stamp(&note.body)` (kind `note-hash`, weight 1). Measured as in D3-2 (debug, a note of 310,895 bytes, 2,000 paragraphs, width 240, means of 30 messages): with a recap, `Tick` 3.46 ms before and 2.39 ms after, `j` 6.30 ms before and 3.05 ms after; without a recap 2.07 ms and 2.09 ms both times. The result depends only on the body, so the cache gives the same result. |
+| D3-3 | e28306c | a critic with a new context that did not write the fix | accepted | `geometry_tests.rs` calls `Document::update` and `renders()`. Mutations, whole suite each: a new `Kept` for each change (the old one dropped) and a `Kept` kept across paths (no `filter` on the path) each fail `the_document_keeps_its_blocks_across_changes`. |
+| D3-4 | e28306c | a critic with a new context that did not write the fix | accepted | The test counts the asks of `read-rows` and `read-geometry` around `fit::shown`. Mutations, whole suite each: the model bypassed in `fit_document` fails it ("at the start: the rows come from the model"), with `update_moves_the_cursor_by_screen_rows` and `the_rows_of_a_code_file_are_in_the_model`; a `fit_document` that updates the model only for a new document (no key check) fails it alone ("after the recap hides: the rows come from the model"). |
 
 ## Checks run
 

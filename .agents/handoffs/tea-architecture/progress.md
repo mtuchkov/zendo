@@ -1616,3 +1616,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   as D3-1). Fixes of D3-1..D3-4: a unit test of the key (a checked task, a recap of the same
   length), the hash of the text for the recap cached once per text, a test that the document of
   the model keeps its blocks, and the key test checks that the rows come from the model.
+- 2026-12-01 review part 4 (D3 fixes, DOC-8, INTER-9, the merge): D3-1..D3-4 fixed; the merge port
+  has no defect. Fixes of D4-1..D4-3: the code test counts one block per line, a test that the root
+  fills `{agent}`/`{cli}`, and a step past the end of a file opens at its last line.

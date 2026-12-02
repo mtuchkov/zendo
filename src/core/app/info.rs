@@ -236,3 +236,7 @@ pub(crate) fn reads(app: &App) -> bool {
 }
 
 
+
+#[cfg(test)]
+#[path = "info_tests.rs"]
+mod tests;

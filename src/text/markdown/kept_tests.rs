@@ -74,6 +74,7 @@ fn an_edit_of_code_renders_only_its_line() {
     let file = "fn main() {\n\tlet x = 1;\n}\n";
     let mut k = Kept::code();
     k.update(&src(file), 20);
+    assert_eq!(k.renders(), 3, "each line is a block");
     assert_eq!(kept(&k), whole_code(file, "rs", 20), "the colors of the language change no row");
     let before = k.renders();
     let edited = file.replace("let x = 1;", "let x = \"a long text that wraps\";");

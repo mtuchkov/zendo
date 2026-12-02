@@ -317,3 +317,15 @@ async fn the_file_of_a_step_opens_at_the_row_of_its_line() {
     assert_eq!(a.docs.writer.view().row(), row, "the cursor is on line 15");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// INTER-9: a step whose line is past the end of the file opens at the last row, not at the top.
+#[tokio::test]
+async fn a_step_past_the_end_opens_at_the_last_row() {
+    let root = repo("layout-step-past-end", &[(A, "# A\n\nfirst\n\nlast\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 60, height: 30 });
+    a.send(Msg::WasRead { why: zendo::core::app::Why::Step { place: A.into(), line: Some(400) }, text: Some(String::new()) });
+    let last = *zendo::core::app::fit::shown(&a).rows.last().expect("rows");
+    assert_eq!(a.docs.writer.view().row(), last, "the row of the last line");
+    let _ = std::fs::remove_dir_all(&root);
+}
