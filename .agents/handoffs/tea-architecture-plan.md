@@ -405,6 +405,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   D2-4, D2-6..D2-10) hold, and the DOC-2 and DOC-7 tests fail while `update` gets rows from the
   view.
   Done (b): a72078a with the fixes of review part 5 (81810fb, db98100, 13812ac).
+  Done (d1): 753578d, the place of the read cursor in the text kept over a new wrap (DOC-4
+  acceptance test), with the fixes of review part 6. Open for (d2), from review part 6: D6-2, a
+  new text keeps the line numbers of the places, not their symbols (map the place through the
+  change by aligning the old and the new lines; a peek moves the cursor the same way); D6-4, the
+  round trip of `shown_to_source`/`source_to_shown` moves a cursor that stands on decoration (a
+  bullet, a quote bar, a fence label, a table border) on the first new wrap.
   Design of the second try of (b) (2026-12-01, after c5): (b1) the note-pane draft holds the
   open document in read mode too: the root sends `editor::Msg::Hold { path, text }` when the
   open document is not the one that the draft holds (no compare in each message, D1-6); `Hold`

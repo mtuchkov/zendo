@@ -1655,3 +1655,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   acceptance test of DOC-4 is written (tests/document_text.rs). Tick 1.6 ms, `j` 0.31 ms (debug,
   313 KB). Next: review; then d2 (messages of the reader without rows, `Place`/`LastDoc` in text
   places).
+- 2026-12-01 review part 6 (d1): D6-1 (high) a key change put the cursor back over a move of the
+  same update (`esc` after an edit): the place keeps the rows position it was made at and is put
+  back only if the cursor did not move. D6-3: a cursor on the head keeps its row (`Geometry.head`).
+  D6-5: a test of the selection after a resize. D6-2 and D6-4 go to (d2) in the plan.

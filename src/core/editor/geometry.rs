@@ -15,6 +15,8 @@ pub struct Geometry {
     pub rows: Vec<usize>,
     /// The words of prose of each row.
     pub words: Vec<usize>,
+    /// The rows of the head above the text: the title, the date, the recap.
+    pub head: usize,
 }
 
 /// The document of the read view: its blocks and its geometry.
@@ -38,7 +40,7 @@ impl Document {
         let rows = kept.rows().into_iter().map(|r| r + first).collect();
         let mut words = vec![0; first];
         words.extend(kept.words());
-        Document { path, kept, geometry: Rc::new(Geometry { key, text, rows, words }) }
+        Document { path, kept, geometry: Rc::new(Geometry { key, text, rows, words, head: first }) }
     }
 
     pub fn geometry(&self) -> &Rc<Geometry> {

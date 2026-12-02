@@ -8,13 +8,17 @@ use std::time::Instant;
 pub type Pos = (usize, usize);
 
 /// The place of the cursor and of the other end of the selection in the text of a document: a
-/// source line and a char (DOC-4), as the rows with the key `key` show them.
+/// source line and a char (DOC-4), as the rows with the key `key` show them. `shown`: where they
+/// were on those rows; a cursor that moved since then is not put back.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextPlace {
     pub doc: std::path::PathBuf,
     pub key: u64,
     pub cursor: Pos,
     pub anchor: Option<Pos>,
+    pub shown: (Pos, Option<Pos>),
+    /// The cursor is on a row of the head, which has no place in the text: it keeps its row.
+    pub in_head: bool,
 }
 
 #[derive(Default)]

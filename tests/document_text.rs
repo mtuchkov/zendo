@@ -235,3 +235,49 @@ async fn the_cursor_stays_on_its_symbol_after_a_resize() {
     assert_eq!(symbol(&a), before, "the cursor is on the same word");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-4, NOTE-31: `esc` after an edit puts the read cursor where the write cursor was: the new
+// rows of the edited text do not take it back to its place before write mode.
+#[tokio::test]
+async fn esc_after_an_edit_keeps_the_place_of_write_mode() {
+    let root = repo("doc-text-esc-edit", &[(A, "# A\n\nfirst paragraph\n\nsecond paragraph\n\nthird paragraph\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    let first = rows(&a).iter().position(|row| row.starts_with("first")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: first, col: 2 });
+    key(&mut a, KeyCode::Char('i'));
+    (0..4).for_each(|_| key(&mut a, KeyCode::Down));
+    key(&mut a, KeyCode::Home);
+    typ(&mut a, "X");
+    key(&mut a, KeyCode::Esc);
+    let row = a.docs.writer.view().row();
+    assert!(rows(&a)[row].starts_with("Xthird"), "the read cursor is on the edit: {:?}", rows(&a)[row]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-4: the selection keeps its text after a resize, and a cursor on the title of the head keeps
+// its row.
+#[tokio::test]
+async fn the_selection_and_the_head_keep_their_places_after_a_resize() {
+    let words: String = (0..60).map(|n| format!("w{n} ")).collect();
+    let root = repo("doc-text-resize-sel", &[(A, &format!("# A\n\n{}\n", words.trim_end()))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 100, height: 40 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    let first = rows(&a).iter().position(|row| row.starts_with("w0 ")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: first, col: 4 });
+    a.reader(zendo::core::editor::read::Msg::Select);
+    a.reader(zendo::core::editor::read::Msg::Place { row: first + 2, col: 6 });
+    let words = |a: &zendo::runtime::Driver| a.docs.writer.view().selection_text(&rows(a)).split_whitespace().collect::<Vec<_>>().join(" ");
+    let selected = words(&a);
+    a.send(Msg::Resize { width: 60, height: 40 });
+    assert_eq!(words(&a), selected, "the same text is selected");
+    a.reader(zendo::core::editor::read::Msg::Unselect);
+    a.reader(zendo::core::editor::read::Msg::Place { row: 0, col: 0 });
+    a.send(Msg::Resize { width: 100, height: 40 });
+    assert_eq!(a.docs.writer.view().row(), 0, "the cursor on the title stays on it");
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -101,13 +101,13 @@ pub fn read_key(app: &App, note: &Note, width: usize) -> (u64, Vec<String>) {
 pub fn read_geometry(app: &App, area: Rect) -> Option<std::rc::Rc<crate::core::editor::Geometry>> {
     let note = crate::core::app::info::note(app)?;
     let width = usize::from(read_area(app, area).1.width);
-    let (key, _) = read_key(app, note, width);
+    let (key, head) = read_key(app, note, width);
     if let Some(kept) = app.docs.writer.document().map(|d| d.geometry()).filter(|g| g.key == key) {
         return Some(std::rc::Rc::clone(kept));
     }
     Some(memo::memo("read-geometry", key, note.body.len(), || {
         let shown = read_rows(app, note, width, crate::core::app::info::theme(app));
-        crate::core::editor::Geometry { key, text: shown.text.clone(), rows: shown.rows.clone(), words: shown.words.clone() }
+        crate::core::editor::Geometry { key, text: shown.text.clone(), rows: shown.rows.clone(), words: shown.words.clone(), head: head.len() }
     }))
 }
 
