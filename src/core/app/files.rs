@@ -36,7 +36,7 @@ pub(super) fn place_when_open(app: &mut App, cmds: &mut Commands) {
             // A line past the end of the file opens at the last line, and says so (INTER-15).
             let shown = crate::core::app::fit::shown(app);
             if line >= shown.rows.len() {
-                crate::core::app::info::flash(app, format!("the file has no line {}: it opens at its last line", line + 1));
+                crate::core::app::info::flash(app, format!("the file has no line {} anymore: ¯\\_(ツ)_/¯", line + 1));
             }
             let row = shown.rows.get(line).or(shown.rows.last()).copied().unwrap_or(0);
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Jump(row)));

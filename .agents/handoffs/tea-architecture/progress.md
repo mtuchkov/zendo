@@ -1623,3 +1623,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   and says so once); the prose of interactivity.md is shorter so that it stays at 1,000 words.
 - 2026-12-01 review part 4 completed: D4-1..D4-4 fixed (D4-4 after one rejection: dbd7da9 tests
   both sides of the message). Open with the user: the wording of INTER-15. Next: 6.1(b).
+- 2026-12-01 INTER-15 message: the user chose "the file has no line N anymore: ¯\_(ツ)_/¯". The
+  window with the text that the step read, and the whole output of a step (ACT-14), are W2 in
+  the plan (texts approved by the user).

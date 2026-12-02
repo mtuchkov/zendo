@@ -332,6 +332,6 @@ async fn a_step_past_the_end_opens_at_the_last_row() {
     let last = *zendo::core::app::fit::shown(&a).rows.last().expect("rows");
     assert_eq!(a.docs.writer.view().row(), last, "the row of the last line");
     let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
-    assert!(flash.contains("has no line 6"), "the status bar says why: {flash}");
+    assert_eq!(flash, "the file has no line 6 anymore: ¯\\_(ツ)_/¯", "the status bar says why");
     let _ = std::fs::remove_dir_all(&root);
 }

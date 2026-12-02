@@ -303,6 +303,23 @@ Slices, each one or a few commits with the suite green:
   that neither git nor zendo saw may stay two rows. First the requirement text in
   `docs/zendo/files/files-worktree.md` for the review of the user (new IDs only after it), then
   TDD.
+- [ ] W2 The text that a step read, when its line is gone (the user, 2026-12-01: "add to plan,
+  idk where"; it goes after 6.1, before stage 7, so that the review of stage 6 covers it). The
+  user approved these texts on 2026-12-01; they go into the specs with the work:
+  - ACT-14 (`docs/zendo/activity.md`, Ubiquitous): "The system shall keep the whole output of each
+    step, up to 1 MB; of a longer output, it shall keep the last 1 MB." Today `KEEP` in
+    `src/agent/tool_events.rs` keeps the last 200 lines, with no requirement behind it, so an
+    open Read of a long file shows lines from its middle, not its start.
+  - INTER-15 (`docs/zendo/interactivity.md`, Unwanted), new text: "If the line of a step is past
+    the end of its file, then the system shall open the file at its last line, say once "the
+    file has no line N anymore: ¯\_(ツ)_/¯", and, where the step kept its output, show that
+    output in the chip window (CLAUDE-49 to CLAUDE-51)." The message is in the code already
+    (`place_when_open`); the window opens at once over the file; without an output (the agent
+    sent none, or a restart) no window opens.
+  - Watch: `activity.md` has about 30 words of room under the limit of 1,000; the chip window
+    today shows the text of a chip of the chat input, so it needs a text that is no chip.
+  TDD: an output of 500 lines is kept whole and one over 1 MB keeps its last 1 MB; a click on a
+  step past the end opens the window with its output; a step at a line of the file opens none.
 - [ ] S13a The test setup past `update` (`Driver::arrange`, 126 lines; the user, 2026-12-01: "keep
   shrinking", with a plan). (1) The program and the settings that a real start reads (the
   Claude Code program, the shell, the config paths, the keymap, sound and music, offline, the
