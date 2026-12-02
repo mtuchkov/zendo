@@ -51,6 +51,10 @@ impl Document {
     }
 }
 
+#[cfg(test)]
+#[path = "geometry_tests.rs"]
+mod tests;
+
 /// A new text, head or width of the document of the read view.
 #[derive(Clone, Debug)]
 pub struct Change {

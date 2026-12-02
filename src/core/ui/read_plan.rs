@@ -97,3 +97,7 @@ pub fn read_plan(app: &App, area: Rect) -> ReadPlan {
     let over_limit = shown.as_ref().and_then(|shown| over_limit(&shown.words, word_limit));
     ReadPlan { gut, col, code, shown, word_limit, word_count, over_limit }
 }
+
+#[cfg(test)]
+#[path = "read_plan_tests.rs"]
+mod tests;

@@ -252,9 +252,13 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
     a.open_file(root.join(rel));
     a.focus_on(Focus::Note);
     let model = |a: &zendo::runtime::Driver| zendo::core::app::fit::shown(a);
+    let asked = || ["read-rows", "read-geometry"].map(zendo::core::ui::asked);
     let same_as_view = |a: &zendo::runtime::Driver, when: &str| {
+        let before = asked();
+        let kept = model(a);
+        assert_eq!(asked(), before, "{when}: the rows come from the model");
         let view = read_plan(a, layout(a).note_area().expect("the note pane shows")).shown.expect("rows").text.clone();
-        assert_eq!(model(a).text, view, "{when}: the rows of the model are the rows of the view");
+        assert_eq!(kept.text, view, "{when}: the rows of the model are the rows of the view");
     };
     same_as_view(&a, "at the start");
     assert!(model(&a).text.iter().any(|row| row.contains("RECAP")), "the head has the recap");

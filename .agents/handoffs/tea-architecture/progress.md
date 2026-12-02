@@ -1612,3 +1612,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   config, CODEXCLI-4): `info::names`; the components give `{agent}`/`{cli}` marks that the root
   fills; `ToCli.info` carries its line; tests/agent_names.rs scans `src/core`; the tests that ask
   the mock agent check the names of the mock (the program of its hand-off).
+- 2026-12-01 review part 3 of stage 6 (c4, c5): no correctness bug; part 2 closed (D2-3 goes on
+  as D3-1). Fixes of D3-1..D3-4: a unit test of the key (a checked task, a recap of the same
+  length), the hash of the text for the recap cached once per text, a test that the document of
+  the model keeps its blocks, and the key test checks that the rows come from the model.

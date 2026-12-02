@@ -68,7 +68,9 @@ fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'sta
     match recap {
         Some(r) => {
             let mut head = format!("RECAP · {} · {}", r.at.format("%a %-d %b %H:%M"), if r.auto { "while idle" } else { "on request" });
-            if r.of_hash != crate::setup::state::hash(&note.body) {
+            // The hash of the whole text, once for each text: the head shows after each message.
+            let hash = memo::memo("note-hash", memo::stamp(&note.body), 1, || crate::setup::state::hash(&note.body));
+            if r.of_hash != *hash {
                 head.push_str(" · the note changed since");
             }
             if writing {
