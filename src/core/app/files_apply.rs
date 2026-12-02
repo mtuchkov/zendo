@@ -105,6 +105,10 @@ fn file_made(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     super::tree::tree(app, cmds, crate::core::app::TreeMsg::Reveal(rel.clone()));
     crate::core::app::files::open_file(app, cmds, path);
     app.focus = Focus::Note;
+    // The new file shows when its open answers; write mode starts on it then (DOC-12).
+    if app.docs.files.opening().is_some() {
+        return docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WriteWhenOpen));
+    }
     crate::core::app::files::start_write(app, cmds, false);
 }
 

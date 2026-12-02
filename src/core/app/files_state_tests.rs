@@ -65,7 +65,10 @@ fn a_file_outside_the_notes_is_read_when_it_opens() {
     let first = f.current().cloned();
     let Some(Effect::Open { ticket, path, text }) = f.open(root.join("code.rs")) else { panic!("an open of the file") };
     assert_eq!((f.current().cloned(), text), (first, None), "the current document stays until the answer; the library has no text of the file");
-    assert!(f.opened(ticket, path, std::fs::read_to_string(root.join("code.rs")).ok(), chrono::Local::now()));
+    if let Some(ask) = f.opened(ticket, path, std::fs::read_to_string(root.join("code.rs")).ok(), chrono::Local::now()) {
+        load(&mut f, ask);
+    }
+    assert_eq!(f.current(), Some(&root.join("code.rs")));
     assert_eq!(f.notes().len(), 3);
     assert_eq!(f.note().map(|n| n.body.as_str()), Some("fn main() {}\n"));
     std::fs::remove_file(root.join("code.rs")).unwrap();
@@ -114,7 +117,7 @@ fn a_load_keeps_the_text_of_a_write_that_waits() {
 #[test]
 fn a_rename_asks_for_the_move_and_the_lists_follow() {
     let (root, mut f) = repo("rename");
-    f.open(root.join("docs/a.md"));
+    open_now(&mut f, root.join("docs/a.md"));
     assert_eq!(f.ask_file(None, 'r'), Effect::flash("select a file first"));
     assert_eq!(f.ask_file(Some("docs/a.md".into()), 'r'), None);
     assert_eq!(f.prompt(), Some(&FilePrompt::Rename("docs/a.md".into(), "a.md".into())));
@@ -136,7 +139,7 @@ fn a_rename_asks_for_the_move_and_the_lists_follow() {
 fn a_delete_asks_the_runtime_and_gives_the_key() {
     let (root, mut f) = repo("delete");
     let path = root.join("docs/a.md");
-    f.open(path.clone());
+    open_now(&mut f, path.clone());
     f.ask(FilePrompt::Delete("docs/a.md".into()));
     assert_eq!(f.key_prompt(key(KeyCode::Char('n')), action_of::<crate::keys::QuestionAct>(key(KeyCode::Char('n'))), &root), None);
     assert!(f.prompt().is_none());
@@ -383,6 +386,81 @@ fn a_component_runs_alone() {
 fn open_now(f: &mut Files, path: PathBuf) {
     if let Some(Effect::Open { ticket, path, text }) = f.open(path) {
         let text = text.or_else(|| std::fs::read_to_string(&path).ok());
-        assert!(f.opened(ticket, path, text, chrono::Local::now()));
+        if let Some(ask) = f.opened(ticket, path.clone(), text, chrono::Local::now()) {
+            load(f, ask);
+        }
+        assert_eq!(f.current(), Some(&path), "the answer opens the file");
     }
+}
+
+/// The answer of the open `ask` with the text of its file on disk.
+fn answer(f: &mut Files, ask: Option<Effect>) -> Option<Effect> {
+    let Some(Effect::Open { ticket, path, text }) = ask else { panic!("an open") };
+    let text = text.or_else(|| std::fs::read_to_string(&path).ok());
+    f.opened(ticket, path, text, chrono::Local::now())
+}
+
+// DOC-12, TICKET-1: a note that the user steps to while another file opens stays: the late answer
+// of the open does not show.
+#[test]
+fn a_step_to_a_note_drops_the_open_that_waits() {
+    let (root, mut f) = repo("open-step");
+    let ask = f.open(root.join("code.rs"));
+    f.show_note(1);
+    let note = f.current().cloned();
+    let _ = answer(&mut f, ask);
+    assert_eq!((f.current(), f.opening()), (note.as_ref(), None), "the note of the step stays");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-12, TICKET-1: a load asked before the answer of an open does not drop the file that opened.
+#[test]
+fn a_load_of_before_the_open_keeps_the_opened_file() {
+    let (root, mut f) = repo("open-load");
+    let Effect::Load { ticket: early, dir, .. } = f.reload() else { panic!("a load") };
+    let ask = f.open(root.join("code.rs"));
+    let late = answer(&mut f, ask);
+    let notes = Store::new(PathBuf::new(), dir).load_all().unwrap();
+    let _ = f.loaded(early, notes, &[], |_| false);
+    if let Some(ask) = late {
+        load(&mut f, ask);
+    }
+    assert_eq!(f.note().map(|n| n.path.clone()), Some(root.join("code.rs")), "the opened file stays in the library");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-12, FILES-58: a file in a folder of the notes folder, which the load of the notes does not
+// read, stays the open document after a load.
+#[test]
+fn a_file_in_a_folder_of_the_notes_stays_after_a_load() {
+    let (root, mut f) = repo("open-sub");
+    std::fs::create_dir_all(root.join("docs/sub")).unwrap();
+    std::fs::write(root.join("docs/sub/c.md"), "# C\n\nthird\n").unwrap();
+    open_now(&mut f, root.join("docs/sub/c.md"));
+    let ask = f.reload();
+    load(&mut f, ask);
+    assert_eq!(f.note().map(|n| n.path.clone()), Some(root.join("docs/sub/c.md")));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-12, INTER-9: the place of an open that another open replaced does not go to the next file.
+#[test]
+fn the_place_of_an_open_does_not_go_to_the_next_open() {
+    let (root, mut f) = repo("open-place");
+    std::fs::write(root.join("other.rs"), "fn other() {}\n").unwrap();
+    let _ = f.open(root.join("code.rs"));
+    let _ = f.update(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(80)));
+    let _ = f.open(root.join("other.rs"));
+    assert!(f.place.is_none(), "no place for the new open");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-9, BUDGET-1: a second open of the file that opens asks for no second read.
+#[test]
+fn a_second_open_of_the_file_that_opens_asks_nothing() {
+    let (root, mut f) = repo("open-twice");
+    assert!(f.open(root.join("code.rs")).is_some());
+    assert!(f.open(root.join("code.rs")).is_none(), "the open waits for its answer");
+    assert_eq!(f.opening(), Some(&root.join("code.rs")));
+    let _ = std::fs::remove_dir_all(&root);
 }

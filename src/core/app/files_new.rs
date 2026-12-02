@@ -43,9 +43,8 @@ impl Files {
 
     /// The runtime made the file `path` with the text `body`: the lists have it, with no read.
     pub fn made(&mut self, path: &Path, body: &str, at: chrono::DateTime<chrono::Local>) {
-        let open = self.current.clone();
-        self.saved(path.to_path_buf(), body, at);
-        self.current = open;
+        self.has_text(path.to_path_buf(), body, at);
+        self.as_is = self.as_is.take().filter(|p| *p == path);
     }
 
     /// A new folder. The text view shows it, also while it is empty (FILES-17).

@@ -26,6 +26,7 @@ impl Files {
         self.has_text(path.clone(), body, at);
         self.as_is = self.as_is.take().filter(|p| *p == path);
         self.current = Some(path);
+        self.drop_open();
     }
 
     /// The text of the document `path` as the model knows its file, without the new lines at

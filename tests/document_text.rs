@@ -619,3 +619,21 @@ async fn the_model_takes_the_blocks_of_the_open() {
     assert_eq!(a.docs.writer.renders(), made, "no block is wrapped again");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-12: write mode that starts while another file opens is on the document that shows, and the
+// open does not come after it.
+#[tokio::test]
+async fn write_mode_while_a_file_opens_keeps_the_shown_document() {
+    let root = repo("doc-text-open-write", &[(A, "# A\n\nthe first note\n"), (B, "# B\n\nthe second note\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.tick();
+    a.focus_on(Focus::Note);
+    a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(B)));
+    key(&mut a, KeyCode::Char('i'));
+    a.tick();
+    assert_eq!((a.docs.writer.path(), a.docs.files.current()), (Some(&root.join(A)), Some(&root.join(A))), "write mode and the open document are A");
+    assert_eq!(a.docs.files.opening(), None, "the open of B is dropped");
+    let _ = std::fs::remove_dir_all(&root);
+}

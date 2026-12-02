@@ -71,6 +71,10 @@ impl Files {
         if self.current.as_deref() == Some(path) {
             self.current = None;
         }
+        // The file that opens is gone: its answer has no file to show (DOC-12).
+        if self.opening().is_some_and(|p| p == path) {
+            self.drop_open();
+        }
         self.notes.edit().retain(|n| n.path != path);
         self.extra.retain(|p| p != path);
         self.fill_notes_view(self.today);
@@ -115,6 +119,10 @@ impl Files {
     pub fn moved(&mut self, old: &Path, target: &Path) {
         if self.current.as_deref() == Some(old) {
             self.current = Some(target.to_path_buf());
+        }
+        // The file that opens has another name: its answer names the old one (DOC-12).
+        if self.opening().is_some_and(|p| p == old) {
+            self.drop_open();
         }
         // The note of a spec task shows as it is under its new name too (SPEC-11).
         if self.as_is.as_deref() == Some(old) {

@@ -22,7 +22,7 @@ pub(crate) fn document_opened(app: &mut App, cmds: &mut Commands, ticket: u64, p
     if app.docs.files.opening() != Some(&path) {
         return;
     }
-    let at = app.now.local;
+    let (at, write) = (app.now.local, app.docs.files.writes_when_open());
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Opened { ticket, path: path.clone(), text, at }));
     if app.docs.files.current() != Some(&path) || app.docs.files.opening().is_some() {
         return;
@@ -31,6 +31,9 @@ pub(crate) fn document_opened(app: &mut App, cmds: &mut Commands, ticket: u64, p
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Blocks { path, kept }));
     }
     after_open(app, cmds);
+    if write {
+        crate::core::app::files::start_write(app, cmds, false);
+    }
 }
 
 /// The document of the open shows: the tree follows it, the view and the work go to its top, the

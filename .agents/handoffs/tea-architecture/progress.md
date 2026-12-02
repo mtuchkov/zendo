@@ -1816,3 +1816,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   of `alone` (`waiting`). Tests: DOC-9 acceptance (1 KB and 20 MB), the model takes the blocks of
   the answer and wraps none again. Next: the critic, then the readers of `info::note` that draw or
   move go to the shown document (DOC-12), then (6.2b).
+- 2026-12-02 review part 13 (6.2a): 11 findings. Fix part A: an open that waits is dropped when the
+  user chooses the document another way (a step to a note, a save, write mode, a delete or a move
+  of the file); a new file of the tree starts write mode when its open answers (D13-1); a change
+  of the session follows the chosen file (D13-3); a new open drops the place of the one before
+  (D13-4); an answer for a file the library did not know asks for a new load (D13-5) and puts it in
+  `extra` (D13-6); a second open of the file that opens asks nothing. The open code moved to
+  `files_opening.rs`. Next: part B (D13-7..D13-11).

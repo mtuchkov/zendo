@@ -87,7 +87,9 @@ pub(crate) fn follow_session(app: &mut App, cmds: &mut Commands) {
     if open_session_doc(app, cmds) {
         return;
     }
-    if let Some(p) = app.docs.files.current().map(|p| session_path(app, p)).filter(|p| app.docs.files.current() != Some(p)) {
+    // The file that the user chose: the one that opens, else the open one (DOC-12).
+    let chosen = app.docs.files.opening().or(app.docs.files.current());
+    if let Some(p) = chosen.map(|p| session_path(app, p)).filter(|p| app.docs.files.current() != Some(p) || app.docs.files.opening().is_some()) {
         crate::core::app::files::open_file(app, cmds, p);
     }
 }
@@ -96,7 +98,8 @@ pub(crate) fn follow_session(app: &mut App, cmds: &mut Commands) {
 /// FILES-55). False when the session has none in its checkout.
 fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
     let Some((p, last)) = session_doc(app) else { return false };
-    if app.docs.files.current() != Some(&p) {
+    // The open that waits is dropped too: the session shows its own document (DOC-12).
+    if app.docs.files.current() != Some(&p) || app.docs.files.opening().is_some() {
         crate::core::app::files::open_file(app, cmds, p);
     }
     if app.docs.writer.mode() == Mode::Read {
@@ -225,3 +228,7 @@ fn doc_key(app: &App, p: &Path) -> String {
     let p = app.cfg.root.join(p);
     doc_rel(app, &p).unwrap_or_else(|| p.display().to_string())
 }
+
+#[cfg(test)]
+#[path = "version_tests.rs"]
+mod tests;

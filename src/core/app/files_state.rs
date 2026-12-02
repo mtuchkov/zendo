@@ -32,7 +32,7 @@ pub struct Files {
     current: Option<PathBuf>,
     /// The document that opens, with the ticket of its open: the current one stays until the
     /// answer comes (DOC-9, DOC-12).
-    opening: Option<(u64, PathBuf)>,
+    opening: Option<opening::Opening>,
     opens: u64,
     /// Files opened from the tree outside the notes folder.
     extra: Vec<PathBuf>,
@@ -220,7 +220,8 @@ impl Files {
         let open = self.current.clone();
         self.extra.retain(|p| !gone.contains(p) || open.as_ref() == Some(p));
         self.fill_notes_view(self.today);
-        let first = std::mem::take(&mut self.first) && self.current.is_none();
+        // An open that waits gives the first document itself.
+        let first = std::mem::take(&mut self.first) && self.current.is_none() && self.opening.is_none();
         let known = |p: &PathBuf| self.extra.contains(p) || self.notes().iter().any(|n| &n.path == p);
         if first || self.current.as_ref().is_some_and(|p| !known(p)) {
             self.current = self.notes().first().map(|n| n.path.clone());
@@ -231,6 +232,7 @@ impl Files {
     pub fn show_note(&mut self, i: usize) {
         self.as_is = self.as_is.take().filter(|p| *p == self.notes()[i].path);
         self.current = Some(self.notes()[i].path.clone());
+        self.drop_open();
     }
 
     /// `path` shows as it is in each agent session, until another document opens (SPEC-11).
@@ -242,49 +244,14 @@ impl Files {
     pub fn as_is(&self, p: &Path) -> bool {
         self.as_is.as_deref() == Some(p)
     }
-
-    /// The open of `path`: one command reads, parses and wraps it, and the current document
-    /// stays until its answer (DOC-9, DOC-12); the current document again asks for nothing.
-    pub fn open(&mut self, path: PathBuf) -> Option<Effect> {
-        self.as_is = self.as_is.take().filter(|p| *p == path);
-        if self.current.as_ref() == Some(&path) {
-            self.opening = None;
-            return None;
-        }
-        self.opens += 1;
-        self.opening = Some((self.opens, path.clone()));
-        Some(Effect::Open { ticket: self.opens, text: self.text_of(&path), path })
-    }
-
-    /// The answer of the open `ticket`: `path` is the current document, with `text` in the library
-    /// when it had none. False for an answer that is not of the open of now.
-    pub fn opened(&mut self, ticket: u64, path: PathBuf, text: Option<String>, at: chrono::DateTime<chrono::Local>) -> bool {
-        if self.opening.as_ref().is_none_or(|(t, p)| *t != ticket || *p != path) {
-            return false;
-        }
-        self.opening = None;
-        if let Some(text) = text.filter(|_| self.text_of(&path).is_none()) {
-            self.has_text(path.clone(), &text, at);
-        }
-        // A file that the library does not know, also one that is not there: the loads look at
-        // it from now on (FILES-40, FILES-44).
-        if !self.notes().iter().any(|n| n.path == path) && !self.extra.contains(&path) {
-            self.extra.push(path.clone());
-        }
-        self.current = Some(path);
-        true
-    }
-
-    /// The document that opens, while its answer has not come.
-    pub fn opening(&self) -> Option<&PathBuf> {
-        self.opening.as_ref().map(|(_, path)| path)
-    }
 }
 
 #[path = "files_tree.rs"]
 mod tree;
 #[path = "files_text.rs"]
 mod text;
+#[path = "files_opening.rs"]
+mod opening;
 #[path = "files_disk.rs"]
 pub(crate) mod disk;
 #[path = "files_new.rs"]

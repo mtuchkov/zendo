@@ -1,0 +1,28 @@
+//! The document of the session without the runtime.
+use super::*;
+
+/// The ticket of the open that `cmds` ask for.
+fn open_in(cmds: &Commands) -> u64 {
+    cmds.files.iter().find_map(|c| if let Cmd::OpenDocument { ticket, .. } = c { Some(*ticket) } else { None }).expect("an open")
+}
+
+// FILES-39, FILES-42, DOC-12: a change of the agent session while a file opens shows the chosen
+// file, in the checkout of the new session, not the document that still shows.
+#[test]
+fn a_switch_while_a_file_opens_follows_the_chosen_file() {
+    let mut app = crate::core::app::new::tests::app();
+    app.cfg.root = PathBuf::from("/r");
+    let _ = app.docs.files.seen(crate::docs::disk::Seen { worktrees: [1, 2].into(), ..Default::default() }, 1);
+    app.state.session = 1;
+    let (a, b) = (PathBuf::from("/r/.worktrees/1/a.md"), PathBuf::from("/r/.worktrees/1/b.md"));
+    let mut cmds = Commands::default();
+    crate::core::app::files::open_file(&mut app, &mut cmds, a.clone());
+    let ticket = open_in(&cmds);
+    crate::core::app::files_open::document_opened(&mut app, &mut cmds, ticket, a.clone(), Some("# a\n".into()), None);
+    assert_eq!(app.docs.files.current(), Some(&a));
+    let mut cmds = Commands::default();
+    crate::core::app::files::open_file(&mut app, &mut cmds, b);
+    app.state.session = 2;
+    follow_session(&mut app, &mut cmds);
+    assert_eq!(app.docs.files.opening(), Some(&PathBuf::from("/r/.worktrees/2/b.md")), "the chosen file in the new session");
+}

@@ -1,0 +1,79 @@
+//! The open of a document (DOC-9, DOC-12): one command reads, parses and wraps it, and the
+//! current document stays until its answer comes.
+use super::Files;
+use crate::core::app::Effect;
+use std::path::PathBuf;
+
+/// An open whose answer has not come.
+#[derive(Debug)]
+pub(crate) struct Opening {
+    ticket: u64,
+    path: PathBuf,
+    /// Write mode starts when the document shows: a new file of the tree (FILES-19).
+    write: bool,
+}
+
+impl Files {
+    /// The open of `path`: one command reads, parses and wraps it, and the current document
+    /// stays until its answer (DOC-9, DOC-12). The current document again drops the open that
+    /// waits; the file that opens asks for nothing more (BUDGET-1). The place of an earlier open
+    /// does not go to the new one.
+    pub fn open(&mut self, path: PathBuf) -> Option<Effect> {
+        self.as_is = self.as_is.take().filter(|p| *p == path);
+        if self.current.as_ref() == Some(&path) {
+            self.opening = None;
+            return None;
+        }
+        if self.opening() == Some(&path) {
+            return None;
+        }
+        self.opens += 1;
+        self.place = None;
+        self.opening = Some(Opening { ticket: self.opens, path: path.clone(), write: false });
+        Some(Effect::Open { ticket: self.opens, text: self.text_of(&path), path })
+    }
+
+    /// The answer of the open `ticket`: `path` is the current document, with `text` in the library
+    /// when it had none. An answer that is not of the open of now changes nothing.
+    pub fn opened(&mut self, ticket: u64, path: PathBuf, text: Option<String>, at: chrono::DateTime<chrono::Local>) -> Option<Effect> {
+        if self.opening.as_ref().is_none_or(|o| o.ticket != ticket || o.path != path) {
+            return None;
+        }
+        self.opening = None;
+        // A file that the library does not know, also one that is not there: the loads look at
+        // it from now on (FILES-40, FILES-44), and a load asked before has no answer that counts
+        // (TICKET-1): its answer does not have the file.
+        let unknown = self.body_of(&path).is_none();
+        if unknown && !self.extra.contains(&path) {
+            self.extra.push(path.clone());
+        }
+        if let Some(text) = text.filter(|_| unknown) {
+            self.has_text(path.clone(), &text, at);
+        }
+        self.current = Some(path);
+        unknown.then(|| self.reload())
+    }
+
+    /// The document that opens, while its answer has not come.
+    pub fn opening(&self) -> Option<&PathBuf> {
+        self.opening.as_ref().map(|o| &o.path)
+    }
+
+    /// Write mode starts on the document that opens, when it shows.
+    pub fn write_when_open(&mut self) {
+        if let Some(o) = &mut self.opening {
+            o.write = true;
+        }
+    }
+
+    /// Write mode starts on the document that opens: true once its answer comes.
+    pub fn writes_when_open(&self) -> bool {
+        self.opening.as_ref().is_some_and(|o| o.write)
+    }
+
+    /// The user chose the document that shows another way: the open that waits is dropped
+    /// (DOC-12).
+    pub fn drop_open(&mut self) {
+        self.opening = None;
+    }
+}
