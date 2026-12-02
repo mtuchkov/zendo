@@ -483,6 +483,16 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   load the name of the new file shimmers in the status line (a style on the tick). (6.2c) DOC-14:
   a new width while a document loads asks for a new wrap (a new ticket with the width), and the
   read cursor moves on the rows of the screen until it comes.
+  Survey for (6.2a), 2026-12-02: `info::note` (100+ readers) is both the file that the user chose
+  and the document that the screen shows; DOC-12 splits them: while a file loads, `fit`, the read
+  view and the keys take the shown document (the one whose rows the model has), and the chosen
+  file waits for its answer. `open_file` has 14 callers (find, tree enter and preview, steps,
+  spec, version and session switch, files_apply after a write); some act on the new file right
+  after the call (`find_enter` sets the mode, the focus and `when_open`; the tree follows the open
+  file; `track_session_doc`): their actions after the open go to the answer, or to the place of the
+  open (`Files.place`, applied by `place_when_open` today after a load). Start with a test of DOC-9
+  that `alone` + `asks_now` can see (the command of the open, the first note kept), then move the
+  readers of `info::note` that draw or move to the shown document, in parts, with a review each.
 - [ ] 6.3 The tail after a change of the structure (DOC-10, DOC-11, DOC-17, DOC-18).
 - [ ] 6.4 The decoration from the cache; annotations (DOC-3, DOC-6, DOC-19 to DOC-24). With it,
   step (g) of 6.1 and the residuals of (e3): the view styles each block from its cache and puts

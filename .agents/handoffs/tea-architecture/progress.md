@@ -1803,3 +1803,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   write mode takes the blocks of `Kept` and splices the changed ones (D11-3, D12-4).
 - 2026-12-02 6.1 closed: (f) is the incremental render of `Kept` (c3); (g) and the residuals of
   (e3) (D11-3, D12-4) go to 6.4, where the view styles blocks from its cache. Next: 6.2.
+- 2026-12-02 6.2 designed and surveyed (plan): the open as one command needs the shown document
+  apart from the chosen file (DOC-12); 14 callers of `open_file`. Next: (6.2a) the DOC-9 test,
+  then the split, in parts.
