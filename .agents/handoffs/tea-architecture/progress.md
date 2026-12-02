@@ -1675,3 +1675,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   remembers the text place with key 0, so the first rows of a known width put the cursor on its
   word, and nothing moves before the size is known (FILES-55). A state without `text` works as
   before. Test `the_left_place_is_a_place_in_the_text`.
+- 2026-12-01 review part 7 (d2a): D7-1 a char past its line is clamped; D7-2 the put back keeps
+  the row of the cursor on the screen; D7-3 a test of the head and the screen row across a start
+  in another width (the filter of the document guards only a peek in a worktree session: an open
+  always forgets the place); D7-4 comments.

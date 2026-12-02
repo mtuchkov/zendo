@@ -43,7 +43,8 @@ pub(super) fn place_when_open(app: &mut App, cmds: &mut Commands) {
         }
         Some(Place::At { scroll, row, col, text }) => {
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::SetPlace { scroll, row, col }));
-            // No rows have a key 0: the first rows of a known width put the cursor on its text.
+            // The key of the rows is a hash, almost never 0: the first rows of a known width put the
+            // cursor on its place in the text.
             let place = text.zip(crate::core::app::info::note(app)).map(|(cursor, note)| crate::core::editor::TextPlace { doc: note.path.clone(), key: 0, cursor, anchor: None, in_head: (false, false) });
             place.into_iter().for_each(|at| crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Remember(at))));
         }

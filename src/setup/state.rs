@@ -103,7 +103,7 @@ pub struct Opened {
 }
 
 /// The last document of an agent session: its path without the worktree, and where the user left
-/// it in read mode, in rendered rows.
+/// it in read mode: the rendered rows, and the place of the cursor in the text (DOC-4).
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct LastDoc {
     pub path: String,

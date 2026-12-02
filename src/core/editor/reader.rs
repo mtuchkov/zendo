@@ -12,7 +12,7 @@ pub type Pos = (usize, usize);
 #[derive(Default)]
 pub struct Reader {
     /// The first row on the screen; write mode scrolls with it too.
-    scroll: usize,
+    pub(super) scroll: usize,
     pub(super) row: usize,
     pub(super) col: usize,
     /// The column that the cursor wants on up and down.

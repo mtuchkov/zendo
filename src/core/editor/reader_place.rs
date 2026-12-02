@@ -45,6 +45,9 @@ impl Reader {
     /// New rows of the document: the cursor and the other end of the selection where their
     /// places in the text are now (DOC-4).
     pub fn put_back(&mut self, cursor: Pos, anchor: Option<Pos>) {
+        // The cursor keeps its row on the screen (FILES-54).
+        let y = self.row.saturating_sub(self.scroll);
+        self.scroll = cursor.0.saturating_sub(y);
         (self.row, self.col, self.want) = (cursor.0, cursor.1, cursor.1);
         self.anchor = anchor;
     }

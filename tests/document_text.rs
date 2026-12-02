@@ -384,3 +384,52 @@ async fn the_left_place_is_a_place_in_the_text() {
     assert_eq!(word(&a), "w42", "the same word in another width");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-4, FILES-54: across a start in another width, the read cursor keeps its row on the screen
+// and its word; a cursor on the title keeps the title; a document that opened in the same step as
+// the quit takes no place of the document before it.
+#[tokio::test]
+async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
+    let words: String = (0..600).map(|n| format!("w{n} ")).collect();
+    let root = repo("doc-text-left-row", &[(A, &format!("# A\n\n{}\n", words.trim_end())), (B, "# B\n\nbee\n")]);
+    let word = |a: &zendo::runtime::Driver| rows(a)[a.docs.writer.view().row()].chars().skip(a.docs.writer.view().col()).take_while(|c| *c != ' ').collect::<String>();
+    let y = |a: &zendo::runtime::Driver| a.docs.writer.view().row() - a.docs.writer.view().scroll();
+    let start = |root: &std::path::Path, width: u16| {
+        let mut a = app(root);
+        a.tick();
+        a.send(Msg::Resize { width, height: 30 });
+        a
+    };
+    let left = {
+        let mut a = start(&root, 120);
+        a.open_file(root.join(A));
+        a.focus_on(Focus::Note);
+        let row = rows(&a).iter().position(|row| row.contains("w300 ")).unwrap();
+        let col = rows(&a)[row].find("w300 ").unwrap();
+        a.reader(zendo::core::editor::read::Msg::Jump(row));
+        a.reader(zendo::core::editor::read::Msg::Place { row, col });
+        (0..2).for_each(|_| a.tick());
+        assert!(y(&a) < 10, "the cursor near the top of the screen: {}", y(&a));
+        a.quit();
+        assert!(a.settle_quit());
+        y(&a)
+    };
+    let mut a = start(&root, 34);
+    assert_eq!((word(&a), y(&a)), ("w300".to_string(), left), "the word on the same row of the screen");
+    a.reader(zendo::core::editor::read::Msg::Place { row: 0, col: 0 });
+    (0..2).for_each(|_| a.tick());
+    a.quit();
+    assert!(a.settle_quit());
+    let mut a = start(&root, 100);
+    assert_eq!(a.docs.writer.view().row(), 0, "the cursor on the title stays on it");
+    let row = rows(&a).iter().position(|row| row.contains("w300 ")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row, col: 0 });
+    (0..2).for_each(|_| a.tick());
+    a.open_file(root.join(B));
+    a.quit();
+    assert!(a.settle_quit());
+    let a = start(&root, 100);
+    assert_eq!(a.docs.files.current(), Some(root.join(B)).as_ref());
+    assert_eq!(a.docs.writer.view().row(), 0, "B takes no place of A");
+    let _ = std::fs::remove_dir_all(&root);
+}

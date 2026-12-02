@@ -59,3 +59,14 @@ fn a_shorter_source_or_shown_text_gives_a_place() {
     let _ = shown_to_source(&shown, &[0, 5], &src, (5, 0));
     let _ = source_to_shown(&shown, &[0, 5], &src, (1, 0));
 }
+
+// FAIL-1, DOC-4: a char past the end of its line, as a broken state file can give, maps to the end
+// of the line, with no overflow.
+#[test]
+fn a_char_past_the_line_gives_its_end() {
+    // Two source lines of one paragraph: the second starts after the first.
+    let shown: Vec<String> = ["one two"].map(String::from).to_vec();
+    let (row, col) = source_to_shown(&shown, &[0, 0], &["one", "two"], (1, usize::MAX));
+    assert_eq!(row, 0);
+    assert!(col <= 7, "{col}");
+}

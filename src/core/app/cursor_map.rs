@@ -47,7 +47,8 @@ pub fn source_to_shown(shown: &[String], rows: &[usize], src: &[&str], (line, co
     let first = seen(src, first, last).min(line);
     let (view, view_starts) = joined(&shown[v.min(shown.len())..end.min(shown.len())]);
     let (source, src_starts) = joined(&src[first..=last]);
-    let j = src_starts[line - first] + col;
+    // A char past the end of its line, as a broken state can give, is the end of the line.
+    let j = src_starts[line - first] + col.min(src[line].chars().count());
     let i = to_shown(&align(&view, &source), j).min(view.len().saturating_sub(1));
     let (k, c) = split(&view_starts, i);
     (v + k, c)
