@@ -4,6 +4,8 @@
 //! The parent maps the keys, moves by the rows of the view, pastes, undoes with the history of
 //! the document, and copies to the clipboard (COMP-7).
 mod float;
+mod geometry;
+pub use geometry::{Change as DocumentChange, Document, Geometry};
 mod kinds;
 pub mod read;
 mod reader;
@@ -46,6 +48,9 @@ pub enum Msg {
     Mode(Mode),
     /// The text changed at this time: the autosave waits for a pause.
     Touch(std::time::Instant),
+    /// The text, the head or the width of the read view changed: the blocks that changed render
+    /// again (DOC-2, DOC-7).
+    Document(geometry::Change),
     /// A new note, or the document `path` with `text`, in the editor of the note pane.
     StartNew,
     StartOn { text: String, path: std::path::PathBuf },
@@ -191,6 +196,7 @@ fn life(writer: &mut Writer, msg: Msg) {
     match msg {
         Msg::Mode(mode) => writer.set_mode(mode),
         Msg::Touch(now) => writer.touch(now),
+        Msg::Document(change) => writer.change_document(change),
         Msg::StartNew => writer.start_new(),
         Msg::StartOn { text, path } => writer.start_on(&text, path),
         Msg::Saved { path, at } => writer.saved(path, at),

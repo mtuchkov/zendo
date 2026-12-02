@@ -1,0 +1,61 @@
+//! The geometry of the read view of the open document in the model (DOC-2): the head rows and the
+//! blocks of the body with their rows after the wrap, with no style of the theme (DOC-3). `update`
+//! renders again only the blocks that changed (DOC-7).
+use crate::text::markdown::{Kept, Mark};
+use std::rc::Rc;
+
+/// The rows of the read view of a document at one width.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Geometry {
+    /// What the rows are of: the document, its text, its head and the width.
+    pub key: u64,
+    /// The rows as plain text.
+    pub text: Vec<String>,
+    /// The row of each source line.
+    pub rows: Vec<usize>,
+    /// The words of prose of each row.
+    pub words: Vec<usize>,
+}
+
+/// The document of the read view: its blocks and its geometry.
+pub struct Document {
+    path: std::path::PathBuf,
+    kept: Kept,
+    geometry: Rc<Geometry>,
+}
+
+impl Document {
+    /// The document `path` with the body `src` at `width`, under the head rows `head`: the blocks
+    /// of the document of before stay where they are the same.
+    pub(crate) fn update(before: Option<Document>, change: Change) -> Document {
+        let Change { key, path, src, width, head } = change;
+        let mut kept = before.filter(|d| d.path == path).map_or_else(|| Kept::new(true), |d| d.kept);
+        kept.update(&src, width);
+        let first = head.len();
+        let mut text = head;
+        text.extend(kept.text());
+        let rows = kept.rows().into_iter().map(|r| r + first).collect();
+        let mut words = vec![0; first];
+        words.extend(kept.words());
+        Document { path, kept, geometry: Rc::new(Geometry { key, text, rows, words }) }
+    }
+
+    pub fn geometry(&self) -> &Rc<Geometry> {
+        &self.geometry
+    }
+
+    /// The blocks rendered so far: a test counts the work of an edit (DOC-7).
+    pub fn renders(&self) -> usize {
+        self.kept.renders()
+    }
+}
+
+/// A new text, head or width of the document of the read view.
+#[derive(Clone, Debug)]
+pub struct Change {
+    pub key: u64,
+    pub path: std::path::PathBuf,
+    pub src: Vec<(String, Mark)>,
+    pub width: usize,
+    pub head: Vec<String>,
+}

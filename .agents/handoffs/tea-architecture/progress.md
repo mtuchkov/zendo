@@ -1585,3 +1585,15 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-01 6.1 (c) first step (8b82474) undone (481c00b) after review part 2: a copy of the
   view rows changed nothing and cost a render per message. The user decided: "do as spec says"
   (rows in the model, incremental). Plan c1..c5 in the plan.
+- 2026-12-01 6.1 c1–c3 done: `markdown::blocks` and `render_blocks` (00a5ee9, a property test
+  that the blocks render as the whole), `markdown::Kept` (b94e563: an edit renders only the changed
+  blocks and stops at the first same block, DOC-7/15/16; property test over edit sequences). Next:
+  c4, the model keeps a `Kept` of the open document and the core reads its rows.
+- 2026-12-01 6.1 c4: the writer keeps a `Document` (a `Kept` of the open markdown document and its
+  head rows); `fit` sends `editor::Msg::Document` when the key (head text, path, body, width)
+  changes, only for the visible note pane in read mode; `fit::shown` and the reader messages take
+  `Geometry` from the model, with a cached fallback for a stale key, a hidden pane and code files
+  (DOC-8 open). The tags of the head are cached by the hash of the body: Tick 35.6 -> 2.0 ms and
+  `j` 103 -> 2.0 ms on a 313 KB note (debug). The DOC-2 acceptance test counts the asks of the view
+  cache (`ui::asked`) and fails while `update` takes rows from the view. The view still styles the
+  whole document from its cache: the styling per block moves to (g)/6.4. Next: c5.

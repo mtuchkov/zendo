@@ -73,6 +73,13 @@ impl Memo {
 
 thread_local! {
     static MEMO: RefCell<Memo> = RefCell::new(Memo::default());
+    /// The asks of each kind on this thread: a test counts the work of a message.
+    static ASKED: RefCell<HashMap<&'static str, usize>> = RefCell::default();
+}
+
+/// The times that the cache was asked for a result of `kind` on this thread, found or made.
+pub fn asked(kind: &'static str) -> usize {
+    ASKED.with_borrow(|asked| asked.get(kind).copied().unwrap_or(0))
 }
 
 /// The result of `make` for the input with the hash `stamp` and the size `weight` in bytes;
@@ -80,6 +87,7 @@ thread_local! {
 /// cache holds a bounded weight (VIEW-6).
 pub(crate) fn memo<V: 'static>(kind: &'static str, stamp: u64, weight: usize, make: impl FnOnce() -> V) -> Rc<V> {
     let key = (kind, stamp);
+    ASKED.with_borrow_mut(|asked| *asked.entry(kind).or_default() += 1);
     let found = MEMO.with_borrow_mut(|memo| memo.find(key));
     if let Some(value) = found.and_then(|hit| hit.downcast::<V>().ok()) {
         return value;

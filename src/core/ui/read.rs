@@ -22,11 +22,13 @@ pub(crate) fn note_head(app: &App, note: &Note, width: usize, t: &Theme, title: 
         }
     }
     let mut meta = vec![Span::styled(date_label(note), Style::new().fg(t.dim))];
-    for tag in note.tags() {
+    // The tags come from a scan of the whole text: the head shows after each message.
+    let tags = memo::memo("tags", memo::stamp(&note.body), 1, || note.tags());
+    for tag in tags.iter() {
         meta.push(Span::styled(" ", Style::new()));
         meta.push(Span::styled(format!("#{tag}"), Style::new().fg(t.acc2)));
     }
-    let meta: Vec<Span> = if note.tags().is_empty() { meta } else {
+    let meta: Vec<Span> = if tags.is_empty() { meta } else {
         let mut m = vec![meta.remove(0), Span::styled(" ·", Style::new().fg(t.dim))];
         m.extend(meta);
         m

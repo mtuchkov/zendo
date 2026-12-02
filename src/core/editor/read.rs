@@ -3,7 +3,7 @@
 //! the active view takes the message (ACTIVE-2). The parent gives the rows of the view as the
 //! draw has them, maps the keys, and counts the moves as work (COMP-7).
 use super::{Pos, Writer};
-use crate::core::ui::ReadRows;
+use super::Geometry as ReadRows;
 use std::rc::Rc;
 use std::time::Instant;
 

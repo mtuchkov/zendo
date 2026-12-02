@@ -191,7 +191,8 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
 
 // DOC-2: `update_moves_the_cursor_by_screen_rows`: with a paragraph that wraps to three rows, the
 // cursor on its first row, and no frame drawn, `j` moves the cursor to the second row of the same
-// paragraph: `update` knows the rows after the wrap.
+// paragraph: `update` knows the rows after the wrap. They are in the model: `update` asks the
+// cache of the view for no rows, and the rows are the ones that the view draws.
 #[tokio::test]
 async fn update_moves_the_cursor_by_screen_rows() {
     let words = "word ".repeat(40);
@@ -204,7 +205,13 @@ async fn update_moves_the_cursor_by_screen_rows() {
     assert!(rows[first + 1].starts_with("word") && rows[first + 2].starts_with("word"), "it wraps to three rows: {rows:#?}");
     a.reader(zendo::core::editor::read::Msg::Place { row: first, col: 0 });
     a.focus_on(Focus::Note);
+    let asked = || ["read-rows", "read-geometry"].map(zendo::core::ui::asked);
+    let before = asked();
     key(&mut a, ratatui::crossterm::event::KeyCode::Char('j'));
+    assert_eq!(asked(), before, "`update` takes the rows from the model");
     assert_eq!(a.docs.writer.view().row(), first + 1, "the second row of the paragraph");
+    let area = layout(&a).note_area().expect("the note pane shows");
+    assert_eq!(read_plan(&a, area).shown.expect("the view has rows").text, rows, "the rows of the model are the rows of the view");
     let _ = std::fs::remove_dir_all(&root);
 }
+

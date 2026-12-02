@@ -53,13 +53,44 @@ pub struct ReadPlan {
     pub over_limit: Option<usize>,
 }
 
-pub fn read_plan(app: &App, area: Rect) -> ReadPlan {
+/// The line numbers and the text column of the read view in `area`, and whether it shows code.
+pub fn read_area(app: &App, area: Rect) -> (Rect, Rect, bool) {
     let note = crate::core::app::info::note(app);
     let code = note.is_some_and(|n| shows_code(&n.path));
     let (gut, col) = match note {
         Some(n) if code => code_column(area, crate::core::app::info::code_width(app), n.body.lines().count()),
         _ => (Rect::default(), column(area, crate::core::app::info::column_width(app))),
     };
+    (gut, col, code)
+}
+
+/// The head rows of `note` at `width` as text, and the key of the rows of its read view: the
+/// document, its text, its head and the width. The style of the theme is not in them (DOC-3).
+pub fn read_key(app: &App, note: &Note, width: usize) -> (u64, Vec<String>) {
+    let t = crate::core::app::info::theme(app);
+    let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
+    let text: Vec<String> = head.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
+    (memo::stamp((&text, &note.path, &note.body, width)), text)
+}
+
+/// The rows of the read view of the open document in `area`: the ones of the model when they are
+/// of this text, head and width (DOC-2), or the ones of the cache of the view.
+pub fn read_geometry(app: &App, area: Rect) -> Option<std::rc::Rc<crate::core::editor::Geometry>> {
+    let note = crate::core::app::info::note(app)?;
+    let width = usize::from(read_area(app, area).1.width);
+    let (key, _) = read_key(app, note, width);
+    if let Some(kept) = app.docs.writer.document().map(|d| d.geometry()).filter(|g| g.key == key) {
+        return Some(std::rc::Rc::clone(kept));
+    }
+    Some(memo::memo("read-geometry", key, note.body.len(), || {
+        let shown = read_rows(app, note, width, crate::core::app::info::theme(app));
+        crate::core::editor::Geometry { key, text: shown.text.clone(), rows: shown.rows.clone(), words: shown.words.clone() }
+    }))
+}
+
+pub fn read_plan(app: &App, area: Rect) -> ReadPlan {
+    let note = crate::core::app::info::note(app);
+    let (gut, col, code) = read_area(app, area);
     let shown = note.map(|n| read_rows(app, n, col.width as usize, crate::core::app::info::theme(app)));
     let word_limit = note.map_or(crate::core::app::DEFAULT_WORDS, |n| crate::core::app::info::word_limit_for(app, &n.path));
     let word_count = shown.as_ref().map_or(0, |shown| shown.words.iter().sum());

@@ -70,7 +70,7 @@ pub fn text_width(app: &App) -> usize {
     let lay = crate::core::ui::layout(app);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
     let read = app.docs.writer.mode() != Mode::Write && app.docs.writer.float().is_none();
-    usize::from(if read { crate::core::ui::read_plan(app, area).col.width } else { written(app).col.width })
+    usize::from(if read { crate::core::ui::read_area(app, area).1.width } else { written(app).col.width })
 }
 
 /// The words of the document on the screen, its word limit, and the row of the word after
@@ -80,17 +80,34 @@ pub(crate) fn words(app: &App) -> (usize, usize, Option<usize>) {
         let plan = written(app);
         return (plan.word_count, plan.word_limit, plan.over_limit);
     }
-    let lay = crate::core::ui::layout(app);
-    let plan = crate::core::ui::read_plan(app, lay.note_area().unwrap_or_else(|| lay.main()));
-    (plan.word_count, plan.word_limit, plan.over_limit)
+    let limit = crate::core::app::info::note(app).map_or(crate::core::app::DEFAULT_WORDS, |n| crate::core::app::info::word_limit_for(app, &n.path));
+    let words = shown(app).words.clone();
+    (words.iter().sum(), limit, crate::core::ui::over_limit(&words, limit))
 }
 
 /// The read view of the open document as the screen has it now: its rows for the keys and
 /// the mouse. While the note pane does not show, the rows are the ones of the main area.
-pub fn shown(app: &App) -> std::rc::Rc<crate::core::ui::ReadRows> {
+pub fn shown(app: &App) -> std::rc::Rc<crate::core::editor::Geometry> {
     let lay = crate::core::ui::layout(app);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
-    crate::core::ui::read_plan(app, area).shown.unwrap_or_default()
+    crate::core::ui::read_geometry(app, area).unwrap_or_default()
+}
+
+/// The rows of the read view in the note pane. Of a markdown document, the model keeps them: they
+/// follow its text, its head and the width, and only the blocks that changed render again (DOC-2,
+/// DOC-7).
+fn fit_document(app: &mut App, cmds: &mut Commands, area: Rect) -> Option<std::rc::Rc<crate::core::editor::Geometry>> {
+    let note = crate::core::app::info::note(app)?;
+    if crate::core::ui::shows_code(&note.path) {
+        return crate::core::ui::read_geometry(app, area);
+    }
+    let width = usize::from(crate::core::ui::read_area(app, area).1.width);
+    let (key, head) = crate::core::ui::read_key(app, note, width);
+    if app.docs.writer.document().is_none_or(|d| d.geometry().key != key) {
+        let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src: crate::text::markdown::plain(&note.body), width, head };
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(change)));
+    }
+    app.docs.writer.document().map(|d| std::rc::Rc::clone(d.geometry()))
 }
 
 fn fit_screen(app: &mut App, cmds: &mut Commands) {
@@ -114,11 +131,11 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
         pane.into_iter().for_each(|terminal| crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::ResizePane { rows: terminal.height, cols: terminal.width })));
     }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
-    if let Some(area) = lay.note_area().filter(|_| app.sized && app.docs.writer.mode() != Mode::Write) {
-        let plan = crate::core::ui::read_plan(app, area);
-        if let Some(shown) = &plan.shown {
-            app.docs.writer.view_mut().fit(&shown.text, usize::from(plan.col.height));
-        }
+    if let Some(area) = lay.note_area().filter(|_| app.sized && app.docs.writer.mode() != Mode::Write)
+        && let Some(shown) = fit_document(app, cmds, area)
+    {
+        let height = crate::core::ui::read_area(app, area).1.height;
+        app.docs.writer.view_mut().fit(&shown.text, usize::from(height));
     }
     if app.docs.writer.mode() == Mode::Write {
         fit_editor(app, &lay);

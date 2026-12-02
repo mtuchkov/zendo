@@ -58,11 +58,13 @@ pub struct Writer {
     float: Option<Float>,
     /// `ctrl-shift-s`: the arrow in the note, until the answer ends or `esc`.
     say: Option<Say>,
+    /// The document of the read view, with its geometry (DOC-2).
+    document: Option<super::Document>,
 }
 
 impl Default for Writer {
     fn default() -> Self {
-        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None }
+        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None, document: None }
     }
 }
 
@@ -74,6 +76,15 @@ impl Writer {
     /// The editor, for the keys that edit the text.
     pub(in crate::core::editor) fn editor_mut(&mut self) -> &mut Editor {
         &mut self.active_mut().editor
+    }
+
+    /// The document of the read view with its geometry, as the last change of it left it.
+    pub(crate) fn document(&self) -> Option<&super::Document> {
+        self.document.as_ref()
+    }
+
+    pub(in crate::core::editor) fn change_document(&mut self, change: super::DocumentChange) {
+        self.document = Some(super::Document::update(self.document.take(), change));
     }
 
     /// The file of the text in the editor.

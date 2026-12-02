@@ -2,7 +2,7 @@
 use super::*;
 
 fn rows(lines: &[&str]) -> Rc<ReadRows> {
-    Rc::new(ReadRows { text: lines.iter().map(|l| l.to_string()).collect(), ..ReadRows::default() })
+    Rc::new(ReadRows { text: lines.iter().map(|l| l.to_string()).collect(), ..Default::default() })
 }
 
 // COMP-4, NOTE-17: the read cursor moves by rows, chars and words in the rows of the view; a move by

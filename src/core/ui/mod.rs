@@ -18,6 +18,7 @@ mod hits;
 mod layers;
 mod layout;
 mod memo;
+pub use memo::asked;
 mod overlays;
 mod paint;
 mod read;
