@@ -148,6 +148,12 @@ impl Writer {
         self.document = Some(super::Document::update(self.document.take(), change));
     }
 
+    /// The blocks that the document of the model rendered so far: a test counts the work of a
+    /// change (DOC-7).
+    pub fn renders(&self) -> usize {
+        self.document.as_ref().map_or(0, super::Document::renders)
+    }
+
     pub(in crate::core::editor) fn drop_document(&mut self) {
         self.document = None;
     }

@@ -98,7 +98,8 @@ pub fn shown(app: &App) -> std::rc::Rc<crate::core::editor::Geometry> {
 /// DOC-8).
 fn fit_document(app: &mut App, cmds: &mut Commands, area: Rect) -> Option<std::rc::Rc<crate::core::editor::Geometry>> {
     let Some(note) = crate::core::app::info::note(app) else {
-        if app.docs.writer.document().is_some() {
+        // A peek that waits for its version keeps the blocks: a key that ends it fits first.
+        if app.docs.writer.document().is_some() && app.docs.files.peek().on.is_none() {
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NoDocument));
         }
         return None;

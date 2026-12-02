@@ -1714,3 +1714,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 review part 9 (d3): D9-1 a move key that ends a peek moved in the rows of the peeked
   version: the key fits the model after it ends a peek; D9-2 with no shown document the model
   drops its rows (`editor::Msg::NoDocument`); D9-3 comments. Tests in tests/branch.rs.
+- 2026-12-02 review part 9, second round: D9-1..D9-3 fixed. D9-4: while a peek waits for its
+  version the model keeps its blocks (no `NoDocument` during a peek); `Writer::renders` counts the
+  blocks for a test (DOC-7, FILES-45).

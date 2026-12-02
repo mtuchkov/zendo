@@ -250,3 +250,27 @@ async fn no_rows_while_the_document_has_no_version() {
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-7, FILES-45: while `m` waits for the version of `main`, the model keeps the blocks of the
+// document, so a version with the same text renders no block again.
+#[tokio::test]
+async fn a_peek_at_the_same_text_renders_no_block_again() {
+    let root = git_repo("peek-renders", "main");
+    let body: String = (0..40).map(|n| format!("paragraph {n}\n\n")).collect();
+    write(root.join("a.md"), &format!("# a\n\n{body}"));
+    git(&root, &["commit", "-qam", "paragraphs"]);
+    let mut a = app(&root);
+    a.send(zendo::core::app::Msg::Resize { width: 120, height: 30 });
+    a.open_file(root.join("a.md"));
+    a.focus_on(Focus::Note);
+    a.tick();
+    let before = a.docs.writer.renders();
+    assert!(before > 0, "the document rendered its blocks");
+    // The key asks for the version of `main`; its answer has not come yet.
+    let m = zendo::core::app::Msg::Key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('m'), ratatui::crossterm::event::KeyModifiers::NONE));
+    let asked = a.commands_of(m, zendo::runtime::clock::now());
+    assert!(!asked.is_empty(), "the peek asks for the other version");
+    assert_eq!(a.docs.writer.renders(), before, "the model keeps its blocks while the peek waits");
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
