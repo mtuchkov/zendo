@@ -1736,3 +1736,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 review part 10, third round: the index for each far look made ordinary notes slower
   (a data URI of 300 KB: 1.1 ms -> 75 ms). `align` scans as before and makes the index only when
   the scans of one call have read twice the source (`Far`); `first_at_or_after` has a unit test.
+- 2026-12-02 review part 10, fourth round: D10-1 the index comes at 16 reads of the source (a
+  quote with a data URI made it at 2); tests: the live render of such a quote near the read render,
+  and a property test of `align` against a scan. D10-5: a row of a word longer than a row starts in
+  the word (`row_starts` walks back only to a word start after the row before): a 200 KB word
+  renders its starts in linear time.

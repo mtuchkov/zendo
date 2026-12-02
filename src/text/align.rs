@@ -28,8 +28,10 @@ pub fn align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
 }
 
 /// The far look of one call: the first place at or after `j` of a word of four chars. It scans
-/// the source; once the scans of the call have read twice the source, an index of the places of
-/// each four chars answers in place of the scan, with the same answer (BUDGET-1).
+/// the source; once the scans of the call have read the source many times, an index of the places
+/// of each four chars answers in place of the scan, with the same answer. An index costs as much
+/// as hundreds of scans of a char, so it comes only for a source that is read again and again
+/// (BUDGET-1).
 struct Far<'a> {
     source: &'a [char],
     read: usize,
@@ -38,7 +40,7 @@ struct Far<'a> {
 
 impl<'a> Far<'a> {
     fn find(&mut self, word: &[char], j: usize) -> Option<usize> {
-        if self.index.is_none() && self.read > 2 * self.source.len() {
+        if self.index.is_none() && self.read > 16 * self.source.len() {
             let mut map: std::collections::HashMap<&'a [char], Vec<usize>> = Default::default();
             self.source.windows(4).enumerate().for_each(|(k, w)| map.entry(w).or_default().push(k));
             self.index = Some(map);

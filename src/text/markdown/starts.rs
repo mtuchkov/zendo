@@ -30,8 +30,16 @@ fn row_starts(shown: &[String], src: &[&str], first: usize) -> Vec<(usize, usize
         .enumerate()
         .map(|(k, &i)| {
             let mut j = if k == 0 { 0 } else { to_source(&map, i, source.len()).max(prev) };
-            while j > prev && !source[j - 1].is_whitespace() {
+            // Back to the start of the word, at most one row: a word longer than a row wraps in
+            // itself, and its rows start in it (BUDGET-1).
+            let floor = prev.max(j.saturating_sub(shown[k].chars().count()));
+            let at = j;
+            while j > floor && !source[j - 1].is_whitespace() {
                 j -= 1;
+            }
+            // The start of a word after the row before; else the row is in the word.
+            if k > 0 && !(j > prev && source[j - 1].is_whitespace()) {
+                j = at;
             }
             prev = j;
             let (l, c) = split(&src_starts, j);

@@ -50,3 +50,33 @@ fn the_index_gives_the_first_place_at_or_after() {
     assert_eq!(first_at_or_after(&places, 10), Some(30));
     assert_eq!(first_at_or_after(&places, 42), None);
 }
+
+/// The far look as one scan of the source from `j`: what the index must answer.
+fn scan_align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
+    let mut j = 0;
+    (0..shown.len())
+        .map(|i| {
+            let c = shown[i];
+            let look = if c.is_whitespace() { 1 } else { LOOK };
+            let near = (j..source.len().min(j + look)).find(|k| source[*k] == c);
+            let word = &shown[i..shown.len().min(i + 4)];
+            let far = || (word.len() == 4 && !c.is_whitespace()).then(|| source[j.min(source.len())..].windows(4).position(|w| w == word).map(|k| j + k)).flatten();
+            let hit = near.or_else(far);
+            if let Some(k) = hit {
+                j = k + 1;
+            }
+            hit
+        })
+        .collect()
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
+
+    // BUDGET-1, NOTE-28: the far look with its index gives the answer of a scan of the source.
+    #[test]
+    fn the_far_look_answers_as_a_scan(shown in "[ab │•x ]{0,60}", source in "[ab *x\\[\\]()]{0,400}") {
+        let (shown, source): (Vec<char>, Vec<char>) = (shown.chars().collect(), source.chars().collect());
+        proptest::prop_assert_eq!(align(&shown, &source), scan_align(&shown, &source));
+    }
+}

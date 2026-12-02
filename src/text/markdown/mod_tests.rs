@@ -202,3 +202,30 @@ fn a_long_quote_renders_its_starts_in_linear_time() {
     assert_eq!(r.starts.len(), r.lines.len());
     assert!(started.elapsed() < std::time::Duration::from_secs(3), "{:?}", started.elapsed());
 }
+
+// BUDGET-1, NOTE-31: a word longer than a row (a pasted base64 image) renders with the start of each
+// row in linear time: a row of the word starts in the word, not at its start.
+#[test]
+fn a_long_word_renders_its_starts_in_linear_time() {
+    let text = format!("before {} after\n", "a".repeat(200_000));
+    let started = std::time::Instant::now();
+    let r = render_live(&plain(&text), 80, &THEMES[0], None);
+    assert!(started.elapsed() < std::time::Duration::from_secs(3), "{:?}", started.elapsed());
+    let starts: Vec<usize> = r.starts.iter().flatten().map(|s| s.1).collect();
+    assert!(starts.windows(2).all(|w| w[0] < w[1]), "each row starts after the row before");
+}
+
+// BUDGET-1: a quote line with a pasted image in write mode costs about what read mode costs: the
+// far look scans, and makes no index for a source it reads only a few times.
+#[test]
+fn a_quote_with_a_long_url_renders_its_starts_near_the_read_time() {
+    let text = format!("> a quote\n> with [an image](data:image/png;base64,{}) in it\n> and its end\n", "QUJD".repeat(75_000));
+    let src = plain(&text);
+    let time = |live: bool| {
+        let started = std::time::Instant::now();
+        let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
+        started.elapsed()
+    };
+    let (read, live) = (time(false), time(true));
+    assert!(live < read * 5 + std::time::Duration::from_millis(50), "read {read:?}, live {live:?}");
+}
