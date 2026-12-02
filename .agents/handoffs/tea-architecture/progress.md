@@ -1788,3 +1788,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   part of the key (state and theme by a title and a heading of the same text, two themes);
   D11-5: the property test through one store compares styled rows and words. D11-3 (the linear
   work of each message) goes to (e3) in the plan.
+- 2026-12-02 review part 11 completed: D11-1, D11-2, D11-4, D11-5 fixed, D11-3 skipped to (e3)
+  with two more residuals in the plan. Next: (e3).

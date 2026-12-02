@@ -432,7 +432,10 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   still puts the whole text together and makes the spans of every row (10 ms on 300 KB in
   release, above BUDGET-1): splice the rows and spans of the changed blocks in, and make spans
   only for the rows that need them; the critic suggests taking the `raw = None` blocks from
-  `Kept` and rendering only the block of the cursor line.
+  `Kept` and rendering only the block of the cursor line. Also for (e3): a note with no blank
+  line is one block, rendered whole on each line move (13-20 ms for a 100 KB list, release); and a
+  round trip that hits the memo of `write-rows` (a resize and back) makes the next message render
+  every block again.
   Done (d3): 6290eb03, the messages of the reader carry no rows; the reader moves in the rows of
   the model, with the fixes of review part 9 (a key that ends a peek fits first; no rows while no
   document shows, but a waiting peek keeps them). (d) is done; `cursor_map` stays for the maps of
