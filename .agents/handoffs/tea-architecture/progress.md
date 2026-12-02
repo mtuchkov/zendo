@@ -1721,3 +1721,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   for both modes.
 - 2026-12-02 6.1(e) designed in the plan (e1..e3): one geometry for both modes, write mode
   renders again only the block of the cursor line as source.
+- 2026-12-02 6.1(e1): `Kept` renders its blocks in live mode (no source line) and keeps the
+  start of each row in the source; `Geometry.starts` carries them. Property tests: live rows with
+  no source line are the read rows, and the kept starts are the starts of the whole document
+  (markdown and code).

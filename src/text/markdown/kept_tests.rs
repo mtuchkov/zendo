@@ -100,6 +100,8 @@ proptest! {
             let text = lines.join("\n");
             k.update(&src(&text), width);
             prop_assert_eq!(kept(&k), whole(&text, width));
+            let live = render_live(&src(&text), width, &crate::core::ui::theme::THEMES[0], None);
+            prop_assert_eq!(k.starts(), live.starts, "the start of each row in the source");
         }
     }
 
@@ -112,6 +114,8 @@ proptest! {
             let text = lines.join("\n").replace("code", "\tcode");
             k.update(&src(&text), width);
             prop_assert_eq!(kept(&k), whole_code(&text, "", width));
+            let lines: Vec<String> = src(&text).into_iter().map(|(l, _)| l).collect();
+            prop_assert_eq!(k.starts(), crate::text::code::render(&lines, "", width, &crate::core::ui::theme::THEMES[0]).starts);
         }
     }
 }

@@ -17,6 +17,9 @@ pub struct Geometry {
     pub words: Vec<usize>,
     /// The rows of the head above the text: the title, the date, the recap.
     pub head: usize,
+    /// The source line and the char where each row starts; none on the head (NOTE-31). The rows
+    /// of the cache of the view, which stand in for a stale model, have none.
+    pub starts: Vec<Option<(usize, usize)>>,
 }
 
 /// The document of the read view: its blocks and its geometry.
@@ -40,7 +43,8 @@ impl Document {
         let rows = kept.rows().into_iter().map(|r| r + first).collect();
         let mut words = vec![0; first];
         words.extend(kept.words());
-        Document { path, kept, geometry: Rc::new(Geometry { key, text, rows, words, head: first }) }
+        let starts = std::iter::repeat_n(None, first).chain(kept.starts()).collect();
+        Document { path, kept, geometry: Rc::new(Geometry { key, text, rows, words, head: first, starts }) }
     }
 
     pub fn geometry(&self) -> &Rc<Geometry> {

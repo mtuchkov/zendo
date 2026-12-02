@@ -12,6 +12,8 @@ struct Block {
     text: Vec<String>,
     rows: Vec<usize>,
     words: Vec<usize>,
+    /// The source line in the block and the char where each row starts, for write mode.
+    starts: Vec<Option<(usize, usize)>>,
 }
 
 /// The blocks of a document at a width.
@@ -72,10 +74,10 @@ impl Kept {
             let lines: Vec<String> = part.iter().map(|(l, _)| l.clone()).collect();
             (crate::text::code::render(&lines, "", self.width, t), at)
         } else {
-            render_from(part, self.width, t, at, None, false)
+            render_from(part, self.width, t, at, None, true)
         };
         let text = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-        Block { src: part.to_vec(), at, end, text, rows: r.rows, words: r.words }
+        Block { src: part.to_vec(), at, end, text, rows: r.rows, words: r.words, starts: r.starts }
     }
 
     /// The blocks rendered so far: a test counts the work of an edit.
@@ -95,6 +97,17 @@ impl Kept {
         for b in &self.blocks {
             out.extend(b.rows.iter().map(|r| r + first));
             first += b.text.len();
+        }
+        out
+    }
+
+    /// The source line and the char where each row starts (write mode, NOTE-31).
+    pub fn starts(&self) -> Vec<Option<(usize, usize)>> {
+        let mut first = 0;
+        let mut out = Vec::new();
+        for b in &self.blocks {
+            out.extend(b.starts.iter().map(|s| s.map(|(line, ch)| (line + first, ch))));
+            first += b.src.len();
         }
         out
     }

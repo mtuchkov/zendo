@@ -107,7 +107,7 @@ pub fn read_geometry(app: &App, area: Rect) -> Option<std::rc::Rc<crate::core::e
     }
     Some(memo::memo("read-geometry", key, note.body.len(), || {
         let shown = read_rows(app, note, width, crate::core::app::info::theme(app));
-        crate::core::editor::Geometry { key, text: shown.text.clone(), rows: shown.rows.clone(), words: shown.words.clone(), head: head.len() }
+        crate::core::editor::Geometry { key, text: shown.text.clone(), rows: shown.rows.clone(), words: shown.words.clone(), head: head.len(), starts: Vec::new() }
     }))
 }
 

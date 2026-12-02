@@ -40,6 +40,21 @@ proptest! {
         prop_assert_eq!(&parts.rows, &whole.rows);
         prop_assert_eq!(&parts.words, &whole.words);
     }
+
+    // DOC-2, NOTE-31: the rows of write mode with no line as source are the rows of read mode
+    // (text, rows, words): one geometry serves both modes, and write mode knows where each row
+    // starts in the source.
+    #[test]
+    fn live_rows_without_a_source_line_are_the_read_rows(lines in prop::collection::vec(line(), 0..40), width in 12usize..60) {
+        let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
+        let t = &THEMES[0];
+        let read = render_text(&src, width, t, true, None, false);
+        let live = render_text(&src, width, t, true, None, true);
+        prop_assert_eq!(text(&live), text(&read));
+        prop_assert_eq!(&live.rows, &read.rows);
+        prop_assert_eq!(&live.words, &read.words);
+        prop_assert_eq!(live.starts.len(), live.lines.len());
+    }
 }
 
 // DOC-15: a block starts after a blank line outside a fence and outside the front matter.
