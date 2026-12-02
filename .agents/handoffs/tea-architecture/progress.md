@@ -1706,3 +1706,4 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 review part 8, fourth round: D8-6 rejected for a test that did not catch the memo off.
   `Text::find` remembers the last search of each closing mark, found or not, and the test adds
   brackets on 16,000 lines and a `](` with no `)` at the end (0.5 s; 9.6 s with the memo off).
+- 2026-12-02 review part 8 completed: D8-1..D8-3, D8-5, D8-6 fixed, D8-4 skipped. Next: (d3).

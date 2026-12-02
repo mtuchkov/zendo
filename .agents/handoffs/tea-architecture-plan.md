@@ -405,6 +405,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   D2-4, D2-6..D2-10) hold, and the DOC-2 and DOC-7 tests fail while `update` gets rows from the
   view.
   Done (b): a72078a with the fixes of review part 5 (81810fb, db98100, 13812ac).
+  Done (d2a, d2b): f0d339c (the left place of a document as a place in its text), 4b206c4 and
+  b4d5ba5 (a new text maps the place through a diff of the lines; decoration keeps its place),
+  with the fixes of reviews 7 and 8 (and a linear render of a long paragraph, 3b9013a..ed5f425).
+  Open in (d): the messages of the reader still carry the rows (`MoveRows` and the others take
+  `Rc<Geometry>` from `fit::shown`); next (d3) the reader takes the rows of the model itself, and
+  `cursor_map` shrinks.
   Done (d1): 753578d, the place of the read cursor in the text kept over a new wrap (DOC-4
   acceptance test), with the fixes of review part 6. Open for (d2), from review part 6: D6-2, a
   new text keeps the line numbers of the places, not their symbols (map the place through the
