@@ -408,9 +408,10 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   Done (d2a, d2b): f0d339c (the left place of a document as a place in its text), 4b206c4 and
   b4d5ba5 (a new text maps the place through a diff of the lines; decoration keeps its place),
   with the fixes of reviews 7 and 8 (and a linear render of a long paragraph, 3b9013a..ed5f425).
-  Open in (d): the messages of the reader still carry the rows (`MoveRows` and the others take
-  `Rc<Geometry>` from `fit::shown`); next (d3) the reader takes the rows of the model itself, and
-  `cursor_map` shrinks.
+  Done (d3): 6290eb03, the messages of the reader carry no rows; the reader moves in the rows of
+  the model, with the fixes of review part 9 (a key that ends a peek fits first; no rows while no
+  document shows, but a waiting peek keeps them). (d) is done; `cursor_map` stays for the maps of
+  the mode switch, the say mark, tasks and the selection, which take `fit::shown`. Next: (e).
   Done (d1): 753578d, the place of the read cursor in the text kept over a new wrap (DOC-4
   acceptance test), with the fixes of review part 6. Open for (d2), from review part 6: D6-2, a
   new text keeps the line numbers of the places, not their symbols (map the place through the

@@ -1717,3 +1717,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 review part 9, second round: D9-1..D9-3 fixed. D9-4: while a peek waits for its
   version the model keeps its blocks (no `NoDocument` during a peek); `Writer::renders` counts the
   blocks for a test (DOC-7, FILES-45).
+- 2026-12-02 review part 9 completed: D9-1..D9-4 fixed. 6.1(d) done. Next: 6.1(e), one geometry
+  for both modes.
