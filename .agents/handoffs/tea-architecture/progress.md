@@ -1576,3 +1576,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `common::app_with_keys`, restarts that read the config; `test_arrange` 143 → 47 (left: times of
   things in progress, pane widths of drags, git branch and recap times, the fuse, fonts, the
   measurements; stage 8 with 8.5). S13 (745268c): the aliases of the old paths are gone.
+- 2026-12-01 Stage 6 started. 6.1 (a) text version (bff7313, 4f63a7a: a new text goes on from
+  the version before); acceptance tests of DOC-1 (src/core/editor_tests.rs) and DOC-2
+  (tests/layout.rs); the rows do not depend on the theme (text/markdown/mod_tests.rs). 6.1 (b)
+  (660e21f) was undone (38c4eba) after review part 1 (D1-1 panic on `esc` after an empty last
+  line; D1-2..D1-7): its conditions are in the plan. Review part 1 completed. W1-10 at its sixth
+  check (cb60e7d: `within`). Next: 6.1 (b) again with the conditions, then (c).

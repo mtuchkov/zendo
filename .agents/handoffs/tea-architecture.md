@@ -305,9 +305,10 @@ The plan has the tasks. Notes from the work so far:
   jobs (recaps, reviews, meta), library (`FilesMsg`, out `Effect`), tree (`TreeMsg`), find
   (`FindMsg`), editor (write mode, the float, the history), reader (read view), work (delta,
   visit), writes, logs. `fit` keeps the direct correction calls before the draw (LAYOUT-3).
-  Reviews: parts 4–13, the merge of main completed; part 14 and W1 at their third check. S12,
-  W1, S13 (aliases) done; S13a down to 47 `arrange` lines (the rest in stage 8). Next: S13b (the
-  doors of `App`), the critic review of the whole stage 5, then stage 6.
+  Reviews: parts 4–14, the merge of main and stage 6 part 1 completed; W1 at its sixth check
+  (W1-10). S12, W1, S13 done; S13a down to 47 `arrange` lines (the rest in stage 8); S13b (the
+  doors of `App`) and the stage review of stage 5 open. Stage 6: 6.1 (a) done, (b) undone and
+  planned again with the conditions of review part 1, (c) designed (plan).
   The keymap lacks `options.*` (ASK-8), `chat.agent_mode`, `chat.take_suggestion`,
   `chat.steer_now`.
 - **Disk.** The `target` folder of the main checkout grows to about 550 GB in a day of this work
