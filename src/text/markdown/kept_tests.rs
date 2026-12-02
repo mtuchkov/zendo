@@ -73,6 +73,44 @@ fn an_edit_in_a_fence_renders_the_rest_of_the_fence() {
     assert_eq!(k.text(), r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect::<String>()).collect::<Vec<_>>());
 }
 
+// DOC-15, DOC-16 (D15-2): an edit in a piece of a fence that leaves the state of the highlight as it
+// was renders that piece only: the later pieces start in the same state, with the same text.
+#[test]
+fn an_edit_that_keeps_the_state_of_a_fence_renders_one_block() {
+    let text = "```rust\nlet a = 1;\n\nlet b = 2;\n\nlet c = 3;\n\nlet d = 4;\n```\n\nafter\n";
+    let mut k = Kept::new(false);
+    k.update(&src(text), 40, None);
+    let before = k.renders();
+    let edited = text.replace("let a = 1;", "let ab = 1;");
+    k.update(&src(&edited), 40, None);
+    assert_eq!(k.renders() - before, 1, "the changed piece only");
+    let r = render_text(&src(&edited), 40, &crate::core::ui::theme::THEMES[0], false, None, false);
+    assert_eq!(k.text(), r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect::<String>()).collect::<Vec<_>>());
+}
+
+/// A note of 2,000 paragraphs with a fence of rust opened after the fourth one and a long body of
+/// code with no end: the fence of a user who types code into it.
+fn long_rust_fence() -> String {
+    let code: String = (0..3000).map(|k| if k % 5 == 4 { "\n".to_string() } else { format!("let x{k} = {k};\n") }).collect();
+    opened(&paragraphs(2000)).replacen("```\n\n", &format!("```rust\n{code}"), 1)
+}
+
+// DOC-15, DOC-16, BUDGET-1 (D16-4): a key in a long open fence with a language renders one or two
+// blocks: the pieces after the change start in the same state.
+#[test]
+fn a_key_in_a_long_fence_renders_one_or_two_blocks() {
+    let text = long_rust_fence();
+    let mut k = Kept::new(true);
+    k.update(&src(&text), 40, Some(100));
+    let before = k.renders();
+    let edited = text.replacen("let x12 = 12;", "let x12 = 12 + 1;", 1);
+    k.update(&src(&edited), 40, Some(100));
+    let made = k.renders() - before;
+    assert!((1..=2).contains(&made), "one or two blocks: {made}");
+    let current = k.stale().unwrap_or(k.text().len());
+    assert_eq!(k.text()[..current], fresh(&edited, 40).text()[..current]);
+}
+
 /// The rows, the row of each line, the words, the starts and the marks of code.
 type Geometry = (Vec<String>, Vec<usize>, Vec<usize>, Vec<Option<(usize, usize)>>, Vec<bool>);
 
@@ -145,12 +183,129 @@ fn an_insert_above_shifts_the_blocks() {
     assert_eq!(all(&k), all(&fresh(&edited, 40)));
 }
 
-/// An edit: at a place of the lines, the number of lines it deletes, the lines it inserts, and the
-/// limit of rows.
-type Edit = (prop::sample::Index, usize, Vec<String>, Option<usize>);
+/// The source lines of the blocks that are not rendered.
+fn raw_lines(k: &Kept) -> usize {
+    k.blocks.iter().filter(|b| b.raw).map(|b| b.src.len()).sum()
+}
+
+/// The rows of `k` up to its first row that is not current are the ones of a new parse of `text`,
+/// each source line has a row, and the rows of the blocks that are not rendered are their source
+/// lines; the blocks that rendered since `base`.
+fn check_limited(k: &Kept, text: &str, base: usize) -> usize {
+    let whole = all(&fresh(text, 40));
+    let stale = k.stale().expect("the tail is not current");
+    assert_eq!(k.text()[..stale], whole.0[..stale], "the rows up to the limit are the new ones");
+    assert_eq!(k.rows().len(), src(text).len(), "a row for each source line");
+    assert_eq!(k.starts().len(), k.text().len(), "a start for each row");
+    k.renders() - base
+}
+
+// DOC-10, BUDGET-1 (D16-1): an Enter in a fence of 10,000 lines of json with no blank line moves
+// each later cut of the fence: the walk stops at the limit, and the old blocks after it stay.
+#[test]
+fn an_enter_in_a_long_fence_renders_up_to_the_limit() {
+    let body: String = (0..10_000).map(|k| format!("  \"k{k}\": {k},\n")).collect();
+    let text = format!("# Title\n\n```json\n{{\n{body}}}\n```\n\nafter\n");
+    let mut k = fresh(&text, 40);
+    let base = k.renders();
+    let edited = text.replacen("  \"k3\": 3,\n", "  \"k3\": 3,\n\n", 1);
+    k.update(&src(&edited), 40, Some(100));
+    let made = check_limited(&k, &edited, base);
+    assert!(made <= 8, "the blocks up to about the limit: {made}");
+    assert!(k.stale().is_some_and(|s| s < 140), "the first row that is not current: {:?}", k.stale());
+    assert!(raw_lines(&k) <= 40, "the old pieces stay with their rows: {} lines not rendered", raw_lines(&k));
+}
+
+// DOC-10, BUDGET-1 (D16-1): a paste of 10,000 lines of rust in a fence near the top renders up to
+// the limit; the rest of the pasted lines are rows of their source, not rendered.
+#[test]
+fn a_long_paste_renders_up_to_the_limit() {
+    let text = format!("# Title\n\n```rust\nfn a() {{}}\n```\n\n{}", paragraphs(200));
+    let mut k = fresh(&text, 40);
+    let base = k.renders();
+    let pasted: String = (0..10_000).map(|k| format!("let x{k} = {k};\n")).collect();
+    let edited = text.replacen("fn a() {}\n", &format!("fn a() {{}}\n{pasted}"), 1);
+    k.update(&src(&edited), 40, Some(100));
+    let made = check_limited(&k, &edited, base);
+    assert!(made <= 8, "the blocks up to about the limit: {made}");
+    let rows = k.rows();
+    assert_eq!(k.text()[rows[9_000]], "let x8996 = 8996;", "a pasted line far below is a row of its source");
+    assert_eq!(k.text().iter().rev().find(|r| !r.is_empty()).map(String::as_str), Some("paragraph 199"), "the old blocks after the paste stay");
+    assert!(raw_lines(&k) < 10_010, "the old blocks after the paste stay: {} lines not rendered", raw_lines(&k));
+}
+
+// DOC-10, BUDGET-1 (D16-1): one update with two distant changes, a fence opened near the top and
+// a new last line, renders up to the limit; the old blocks between stay, and the new last line is
+// a row of its source.
+#[test]
+fn two_distant_changes_render_up_to_the_limit() {
+    let text = paragraphs(2000);
+    let mut k = fresh(&text, 40);
+    let base = k.renders();
+    let edited = opened(&text).replace("paragraph 1999\n", "the new last line\n");
+    k.update(&src(&edited), 40, Some(100));
+    let made = check_limited(&k, &edited, base);
+    assert!(made <= 60, "the blocks up to about the limit: {made}");
+    assert!(k.text().iter().any(|r| r == "the new last line"), "the new line is a row of its source");
+    assert!(raw_lines(&k) <= 40, "the old blocks between stay with their rows: {} lines not rendered", raw_lines(&k));
+}
+
+// DOC-10, BUDGET-1 (D16-1): a fence opened above a paragraph of 3,000 lines renders the pieces of
+// the fence up to the limit, not to the end of the paragraph.
+#[test]
+fn a_fence_above_a_long_paragraph_renders_up_to_the_limit() {
+    let paragraph: String = (0..3000).map(|k| format!("word{k}\n")).collect();
+    let text = format!("# Title\n\nbefore\n\n{paragraph}\nafter\n");
+    let mut k = fresh(&text, 40);
+    let base = k.renders();
+    let edited = text.replacen("before\n\n", "before\n\n```\n", 1);
+    k.update(&src(&edited), 40, Some(100));
+    let made = check_limited(&k, &edited, base);
+    assert!(made <= 8, "the blocks up to about the limit: {made}");
+}
+
+// DOC-17, DOC-18, DOC-26 (D16-3): a fence that is opened, gets code, and is closed under its
+// opener: the walk goes on past the limit with the blocks of the spare store, meets the old tail
+// with the same state, and the tail is current again, equal to a new parse.
+#[test]
+fn a_fence_closed_under_its_opener_makes_the_tail_current() {
+    let text = paragraphs(2000);
+    let mut k = fresh(&text, 40);
+    let steps = ["```rust\n", "```rust\nlet a = 1;\n", "```rust\nlet a = 1;\nlet b = 2;\n", "```rust\nlet a = 1;\nlet b = 2;\n```\n\n"];
+    let mut edited = text.clone();
+    for step in steps {
+        edited = text.replacen("paragraph 4\n", &format!("{step}paragraph 4\n"), 1);
+        k.update(&src(&edited), 40, Some(100));
+    }
+    assert_eq!(k.stale(), None, "the tail is current again");
+    assert_eq!(all(&k), all(&fresh(&edited, 40)));
+}
+
+// DOC-17 (D16-6): an edit in the tail that is not current, below the limit, renders no block: the
+// blocks there stay not current, and each source line has a row.
+#[test]
+fn an_edit_in_the_stale_tail_renders_nothing() {
+    let text = paragraphs(2000);
+    let mut k = fresh(&text, 40);
+    let open = opened(&text);
+    k.update(&src(&open), 40, Some(100));
+    let (base, stale) = (k.renders(), k.stale());
+    let edited = open.replacen("paragraph 1000\n", "paragraph 1000 edited\n", 1);
+    k.update(&src(&edited), 40, Some(100));
+    assert_eq!(k.renders() - base, 0, "no block renders");
+    assert_eq!(k.stale(), stale, "the tail is not current");
+    assert_eq!(k.rows().len(), src(&edited).len(), "a row for each source line");
+    k.update(&src(&edited), 40, None);
+    assert_eq!(all(&k), all(&fresh(&edited, 40)));
+}
+
+/// One update: one or two changes at places of the lines, each the number of lines it deletes and
+/// the lines it inserts, and the limit of rows.
+type Edit = (Vec<(prop::sample::Index, usize, Vec<String>)>, Option<usize>);
 
 fn edit() -> impl Strategy<Value = Edit> {
-    (any::<prop::sample::Index>(), 0usize..4, prop::collection::vec(line(), 0..4), prop::option::of(0usize..40))
+    let change = (any::<prop::sample::Index>(), 0usize..4, prop::collection::vec(line(), 0..4));
+    (prop::collection::vec(change, 1..3), prop::option::of(0usize..40))
 }
 
 fn line() -> impl Strategy<Value = String> {
@@ -211,10 +366,12 @@ proptest! {
         let mut lines = base;
         let mut k = Kept::new(true);
         k.update(&src(&lines.join("\n")), width, None);
-        for (at, delete, insert, limit) in edits {
-            let at = at.index(lines.len() + 1);
-            let end = (at + delete).min(lines.len());
-            lines.splice(at..end, insert);
+        for (changes, limit) in edits {
+            for (at, delete, insert) in changes {
+                let at = at.index(lines.len() + 1);
+                let end = (at + delete).min(lines.len());
+                lines.splice(at..end, insert);
+            }
             let text = lines.join("\n");
             k.update(&src(&text), width, limit);
             let whole = all(&fresh(&text, width));
@@ -222,9 +379,15 @@ proptest! {
             prop_assert_eq!(k.starts().len(), k.text().len(), "a start for each row");
             let current = k.stale().unwrap_or(whole.0.len());
             prop_assert_eq!(&k.text()[..current], &whole.0[..current]);
+            prop_assert_eq!(&k.words()[..current], &whole.2[..current]);
+            prop_assert_eq!(&k.starts()[..current], &whole.3[..current]);
             prop_assert_eq!(&k.code_rows()[..current], &whole.4[..current]);
+            let lines = k.rows().iter().take_while(|r| **r < current).count();
+            prop_assert_eq!(&k.rows()[..lines], &whole.1[..lines], "the row of each line of the current part");
             if limit.is_none() {
                 prop_assert_eq!(k.stale(), None);
+            }
+            if k.stale().is_none() {
                 prop_assert_eq!(all(&k), whole);
             }
         }
@@ -249,15 +412,22 @@ proptest! {
 }
 
 // DOC-26: the blocks of earlier texts stay within a limit of memory: at most twice the rows of the
-// document, or 1,024 rows.
+// document, or 1,024 rows: edits and resizes through several widths put more rows than that into
+// the store.
 #[test]
 fn the_spare_blocks_stay_within_a_limit() {
-    let text = paragraphs(300);
+    let text = paragraphs(600);
     let mut k = fresh(&text, 40);
     for i in 0..300 {
         let edited = text.replacen(&format!("paragraph {i}\n"), &format!("paragraph {i} edited\n"), 1);
         k.update(&src(&edited), 40, None);
     }
-    k.update(&src(&text), 20, None);
-    assert!(k.spare.rows() <= (2 * k.text().len()).max(1024), "{} rows", k.spare.rows());
+    let mut put = 0;
+    for width in [30, 20, 15, 12, 11] {
+        put += k.text().len();
+        k.update(&src(&text), width, None);
+    }
+    let max = (2 * k.text().len()).max(1024);
+    assert!(put > max, "the resizes put {put} rows into the store, more than {max}");
+    assert!(k.spare.rows() <= max, "{} rows", k.spare.rows());
 }

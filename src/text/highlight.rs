@@ -200,7 +200,7 @@ fn pieces_in(lang: &str, lines: &[String], every: bool) -> Option<Rows> {
 /// The state of the highlight at a line of a code block: where the parse of its language is, and
 /// the scopes. A part of a code block goes on from the state at its first line, and its lines get
 /// the pieces that they get in the whole block.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Carry {
     state: ParseState,
     stack: ScopeStack,
@@ -224,6 +224,7 @@ impl Carry {
     }
 
     fn run(&mut self, lines: &[String]) -> Option<Rows> {
+        PARSED.with(|n| n.set(n.get() + lines.len()));
         let set = &engine().set;
         lines.iter().map(|line| self.line(line, set)).collect()
     }
@@ -255,6 +256,17 @@ impl Carry {
         }
         Some(row)
     }
+}
+
+thread_local! {
+    /// The lines that the highlight parsed on this thread: a test counts the work of a render.
+    static PARSED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The lines that the highlight parsed on this thread so far.
+#[cfg(test)]
+pub(crate) fn parsed() -> usize {
+    PARSED.with(std::cell::Cell::get)
 }
 
 #[cfg(test)]

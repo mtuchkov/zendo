@@ -1,13 +1,16 @@
 //! The blocks of a document that the model keeps with their rows (DOC-2, DOC-7): an edit renders
 //! again from the block that it changed, and stops at the first block that is the same as before
 //! (DOC-15, DOC-16, DOC-18), or at the end of the screen and the margin, after which the blocks
-//! are not current (DOC-10, DOC-17); a resize wraps each block again. In a code file a block is a
-//! line (DOC-8).
+//! are not current (DOC-10, DOC-17); a resize wraps each block again, up to the limit. In a code
+//! file a block is a line (DOC-8).
 use super::change::Change;
 use super::spare::{Spare, Spared, hash_of};
-use super::split::{Parse, Splits, render_from};
+use super::split::{Parse, render_from};
 use super::*;
-use std::ops::Range;
+use walk::Stop;
+
+#[path = "kept_walk.rs"]
+mod walk;
 
 /// One block with its rows: the geometry, with no style of the theme (DOC-3).
 #[derive(Clone, Debug)]
@@ -18,6 +21,8 @@ struct Block {
     /// Whether a code fence is open for the split at the start of the block and at its end.
     fenced: bool,
     fenced_end: bool,
+    /// Not rendered: a row for each source line, its text (DOC-17).
+    raw: bool,
     width: usize,
     text: Vec<String>,
     rows: Vec<usize>,
@@ -29,10 +34,24 @@ struct Block {
 }
 
 impl Block {
-    /// Whether the block is current after `before`: its state at its start is the one at the end
-    /// of `before` (DOC-17).
+    /// Whether the block is current after `before`: both are rendered, and its state at its start
+    /// is the one at the end of `before` (DOC-17).
     fn follows(&self, before: &Block) -> bool {
-        self.at == before.end && self.fenced == before.fenced_end
+        !self.raw && !before.raw && self.at == before.end && self.fenced == before.fenced_end
+    }
+
+    /// Whether the block is the part `part` with the state `at` and the split state `fenced` at its
+    /// start (DOC-16).
+    fn same(&self, part: &[(String, Mark)], at: &Parse, fenced: bool) -> bool {
+        !self.raw && self.src == part && self.at == *at && self.fenced == fenced
+    }
+
+    /// The lines `src` not rendered: a row for each line, its text, with no style (DOC-17).
+    fn raw(src: &[(String, Mark)], at: &Parse, width: usize) -> Block {
+        let n = src.len();
+        let text = src.iter().map(|(l, _)| l.clone()).collect();
+        let starts = (0..n).map(|i| Some((i, 0))).collect();
+        Block { src: src.to_vec(), at: at.clone(), end: at.clone(), fenced: false, fenced_end: false, raw: true, width, text, rows: (0..n).collect(), words: vec![0; n], starts, code: vec![false; n] }
     }
 
     /// The hash of its identity: its text, its state at its start and its width (DOC-16).
@@ -67,23 +86,6 @@ pub struct Kept {
     spare: Spare<Block>,
 }
 
-/// Where a walk stopped: at the block of the new blocks from which the old blocks stay.
-enum Stop {
-    /// A block that is the same as before (DOC-18).
-    Same(usize),
-    /// The end of the screen and the margin (DOC-10).
-    Limit(usize),
-    End,
-}
-
-/// The place of a walk in the new text, and the state of the parse there.
-struct Walk {
-    line: usize,
-    at: Parse,
-    fenced: bool,
-    rows: usize,
-}
-
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
         Kept { skip_title, code: false, width: 0, blocks: Vec::new(), renders: 0, stale: None, spare: Spare::default() }
@@ -96,18 +98,25 @@ impl Kept {
 
     /// The document `src` at `width`, rendered from the first block that changed up to the first
     /// block that is the same as before; with a `limit` of rows from the top, the walk stops there
-    /// too, and the old blocks after it stay with their rows, not current (DOC-10, DOC-15 to
-    /// DOC-18). A resize renders each block again.
+    /// too, and the blocks after it are not current: the old blocks keep their rows, and the other
+    /// lines are not rendered (DOC-10, DOC-15 to DOC-18). A resize renders each block again, up to
+    /// the limit.
     pub fn update(&mut self, src: &[(String, Mark)], width: usize, limit: Option<usize>) {
         if width != self.width {
-            std::mem::take(&mut self.blocks).into_iter().for_each(|b| self.spare.put(b.hash(), b));
+            std::mem::take(&mut self.blocks).into_iter().for_each(|b| self.put_spare(b));
             (self.width, self.stale) = (width, None);
         }
         let mut out = std::mem::take(&mut self.blocks);
         let change = Change::of(out.iter().map(|b| &b.src[..]), src);
         let first = self.first_block(&out, &change, limit);
-        let above = self.stale.filter(|s| *s < first);
-        self.stale = above.or(self.resume(src, &change, &mut out, first, limit));
+        // An edit below a block that is not current, beyond the limit, renders nothing (DOC-17).
+        self.stale = match self.stale.filter(|s| *s < first) {
+            Some(s) => {
+                self.resume(src, &change, &mut out, first, Some(0));
+                Some(s)
+            }
+            None => self.resume(src, &change, &mut out, first, limit),
+        };
         // A block that is not current above the limit renders too, with the blocks after it.
         while let Some(s) = self.stale.filter(|&s| limit.is_none_or(|l| rows_of(&out[..s]) < l)) {
             self.stale = self.resume(src, &Change::none(), &mut out, s, limit);
@@ -143,69 +152,23 @@ impl Kept {
         }
     }
 
-    /// The new blocks from the end of `out` on, from the old blocks `tail` that start there: the
-    /// old blocks stay where the walk stops.
-    fn walk(&mut self, src: &[(String, Mark)], change: &Change, out: &mut Vec<Block>, tail: Vec<Block>, limit: Option<usize>) -> Stop {
-        let (at, fenced) = out.last().map_or((Parse::start(self.skip_title), false), |b| (b.end.clone(), b.fenced_end));
-        let line = out.iter().map(|b| b.src.len()).sum();
-        let mut w = Walk { line, at, fenced, rows: rows_of(out) };
-        let (mut tail, mut old_line) = (tail.into_iter().peekable(), line);
-        while w.line < src.len() {
-            let (range, fenced_end) = self.part(src, w.line, w.fenced);
-            let part = &src[range.clone()];
-            let target = change.old_line(w.line);
-            // The old blocks before the place of the part do not come again.
-            while old_line < target.unwrap_or(change.old_end())
-                && let Some(b) = tail.next()
-            {
-                old_line += b.src.len();
-                self.spare.put(b.hash(), b);
-            }
-            let here = tail.peek().filter(|_| target == Some(old_line));
-            let after = w.line >= change.new_end;
-            let block = match here {
-                Some(b) if b.src == part && b.at == w.at && b.fenced == w.fenced => {
-                    if after {
-                        let k = out.len();
-                        out.extend(tail);
-                        return Stop::Same(k);
-                    }
-                    let b = tail.next().expect("the old block is there");
-                    old_line += b.src.len();
-                    b
-                }
-                Some(_) if after && limit.is_some_and(|l| w.rows >= l) => {
-                    let k = out.len();
-                    out.extend(tail);
-                    return Stop::Limit(k);
-                }
-                _ => self.block(part, w.at.clone(), (w.fenced, fenced_end)),
-            };
-            (w.line, w.rows, w.at, w.fenced) = (range.end, w.rows + block.text.len(), block.end.clone(), fenced_end);
-            out.push(block);
-        }
-        tail.for_each(|b| self.spare.put(b.hash(), b));
-        Stop::End
-    }
-
-    /// The source lines of the block that starts at `line`, and whether a fence is open after it.
-    fn part(&self, src: &[(String, Mark)], line: usize, fenced: bool) -> (Range<usize>, bool) {
-        if self.code {
-            return (line..line + 1, false);
-        }
-        let mut splits = Splits::new(src, line, fenced);
-        let range = splits.next().expect("a line is left");
-        (range, splits.fenced())
-    }
-
     /// The block `part` with the state `at` at its start: from the blocks of earlier texts, else
     /// rendered (DOC-26).
-    fn block(&mut self, part: &[(String, Mark)], at: Parse, (fenced, fenced_end): (bool, bool)) -> Block {
+    fn block(&mut self, part: &[(String, Mark)], at: Parse) -> Block {
+        self.spared(part, &at).unwrap_or_else(|| self.render(part, at))
+    }
+
+    /// The block `part` with the state `at` at its start from the blocks of earlier texts (DOC-26).
+    fn spared(&mut self, part: &[(String, Mark)], at: &Parse) -> Option<Block> {
         let width = self.width;
-        let spared = self.spare.take(hash_of(&(part, &at, width)), |b| b.width == width && b.at == at && b.src == part);
-        let mut block = spared.unwrap_or_else(|| self.render(part, at));
-        (block.fenced, block.fenced_end) = (fenced, fenced_end);
-        block
+        self.spare.take(hash_of(&(part, at, width)), |b| b.width == width && b.at == *at && b.src == part)
+    }
+
+    /// Keep the rendered block `block` for a structure that comes back (DOC-26).
+    fn put_spare(&mut self, block: Block) {
+        if !block.raw {
+            self.spare.put(block.hash(), block);
+        }
     }
 
     fn render(&mut self, part: &[(String, Mark)], at: Parse) -> Block {
@@ -219,7 +182,7 @@ impl Kept {
             render_from(part, self.width, t, at.clone(), None, true)
         };
         let text = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-        Block { src: part.to_vec(), at, end, fenced: false, fenced_end: false, width: self.width, text, rows: r.rows, words: r.words, starts: r.starts, code: r.code }
+        Block { src: part.to_vec(), at, end, fenced: false, fenced_end: false, raw: false, width: self.width, text, rows: r.rows, words: r.words, starts: r.starts, code: r.code }
     }
 
     /// The blocks rendered so far: a test counts the work of an edit.

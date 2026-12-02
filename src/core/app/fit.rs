@@ -96,7 +96,8 @@ pub fn shown(app: &App) -> std::rc::Rc<crate::core::editor::Geometry> {
 
 /// The rows of the read view in the note pane, which the model keeps: they follow the text of the
 /// document, its head and the width, and only the blocks that changed render again (DOC-2, DOC-7,
-/// DOC-8).
+/// DOC-8). The read view draws a render of the whole document, so the model renders all its rows
+/// too, with no limit, until the view draws from the model.
 fn fit_document(app: &mut App, cmds: &mut Commands, area: Rect) -> Option<std::rc::Rc<crate::core::editor::Geometry>> {
     let Some(note) = crate::core::app::info::note(app) else {
         // A peek that waits for its version keeps the blocks: a key that ends it fits first.
@@ -110,8 +111,7 @@ fn fit_document(app: &mut App, cmds: &mut Commands, area: Rect) -> Option<std::r
     let (key, head) = crate::core::ui::read_key(app, note, width);
     if app.docs.writer.document().is_none_or(|d| d.geometry().key != key) {
         let src = crate::core::ui::doc_lines(app, note).iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
-        let limit = Some(limit_of(app, read.height));
-        let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit };
+        let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: None };
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(change)));
     }
     app.docs.writer.document().map(|d| std::rc::Rc::clone(d.geometry()))
@@ -157,7 +157,8 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Write mode of the note pane: the model keeps the rows of the text of the editor, keyed by its
-/// version and the width, and only the blocks that changed render again (DOC-2, DOC-7, DOC-10).
+/// version and the width, and only the blocks that changed render again, up to the screen and the
+/// margin (DOC-2, DOC-7, DOC-10).
 /// The view of write mode renders its own styled rows.
 fn fit_written(app: &mut App, cmds: &mut Commands) {
     if app.docs.writer.float().is_some() || !app.sized {

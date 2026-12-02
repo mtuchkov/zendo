@@ -4,13 +4,9 @@ use super::*;
 use std::ops::Range;
 use std::sync::Arc;
 
-/// The lines of a fence since the start of a block, at most.
-const FENCE_RUN: usize = 32;
-
 /// The blocks of `src`, as ranges of its source lines. A block starts after a blank line, and at an
 /// item or a heading, which never joins the line before it; outside the front matter. In a code
-/// fence a block starts after a blank line and after at most 32 lines of the fence, but not in the
-/// rows of a table, so an open fence is a run of blocks (DOC-15). A list with no blank line is a
+/// fence a block starts where `Cuts` says, so an open fence is a run of blocks (DOC-15). A list with no blank line is a
 /// block for each item (DOC-7, BUDGET-1).
 pub fn blocks(src: &[(String, Mark)]) -> Vec<Range<usize>> {
     Splits::new(src, 0, false).collect()
@@ -21,15 +17,15 @@ pub fn blocks(src: &[(String, Mark)]) -> Vec<Range<usize>> {
 pub struct Splits<'a> {
     src: &'a [(String, Mark)],
     start: usize,
-    /// The first line of the body of the open fence.
-    fence: Option<usize>,
+    /// The cuts of the lines of the open fence in this block.
+    fence: Option<Cuts>,
     front: bool,
 }
 
 impl<'a> Splits<'a> {
     pub fn new(src: &'a [(String, Mark)], start: usize, fenced: bool) -> Self {
         let front = start == 0 && src.first().is_some_and(|l| l.0.trim() == "---");
-        Splits { src, start, fence: fenced.then_some(start), front }
+        Splits { src, start, fence: fenced.then(Cuts::default), front }
     }
 
     /// Whether a code fence is open at the start of the next block.
@@ -37,14 +33,13 @@ impl<'a> Splits<'a> {
         self.fence.is_some()
     }
 
-    /// Whether a block starts at the line `i`.
-    fn splits_at(&self, i: usize) -> bool {
+    /// Whether a block starts at the line `i`, the next line of the block.
+    fn splits_at(&mut self, i: usize) -> bool {
         let (src, start) = (self.src, self.start);
         let (raw, t) = (&src[i].0, src[i].0.trim());
         let after_blank = i > start && src[i - 1].0.trim().is_empty() && !t.is_empty();
-        let row = |k: usize| src[k].0.trim_start().starts_with('|');
-        match self.fence {
-            Some(body) => after_blank || (i >= start.max(body) + FENCE_RUN && !(row(i - 1) && row(i))),
+        match &mut self.fence {
+            Some(cuts) => cuts.cut(raw),
             None => {
                 let alone = i > start && !t.is_empty() && (bullet(raw.trim_start()).is_some() || heading(raw.trim_start()).is_some());
                 (after_blank || alone) && !self.front
@@ -61,6 +56,10 @@ impl Iterator for Splits<'_> {
         if start >= self.src.len() {
             return None;
         }
+        // The lines of the fence count from the start of the block.
+        if let Some(cuts) = &mut self.fence {
+            *cuts = Cuts::default();
+        }
         let end = (start..self.src.len()).find(|&i| {
             let split = self.splits_at(i);
             if !split {
@@ -68,7 +67,7 @@ impl Iterator for Splits<'_> {
                 if self.front {
                     self.front = i == 0 || raw.trim() != "---";
                 } else if raw.trim_start().starts_with("```") {
-                    self.fence = if self.fence.is_some() { None } else { Some(i + 1) };
+                    self.fence = if self.fence.is_some() { None } else { Some(Cuts::default()) };
                 }
             }
             split

@@ -189,10 +189,45 @@ fn a_long_fence_is_a_block_each_32_lines() {
     let rows = ["| a | b |", "|---|---|", "| 1 | 2 |", "| 3 | 4 |"].map(str::to_string);
     let table: Vec<(String, Mark)> = std::iter::once("```".to_string()).chain((0..30).map(|k| format!("line {k}"))).chain(rows).map(|l| (l, Mark::None)).collect();
     assert_eq!(blocks(&table), vec![0..35], "the rows of a table are not cut");
+    let header = ["| a | b |", "| c | d |", "|---|---|", "| 1 | 2 |"].map(str::to_string);
+    let late: Vec<(String, Mark)> = std::iter::once("```".to_string()).chain((0..31).map(|k| format!("line {k}"))).chain(header).map(|l| (l, Mark::None)).collect();
+    assert_eq!(blocks(&late), vec![0..33, 33..36], "a table starts at the row over its separator");
     let t = &THEMES[0];
-    for src in [&src, &table] {
+    for src in [&src, &table, &late] {
         assert_eq!(render_blocks(src, 30, t, false).lines, render_text(src, 30, t, false, None, false).lines);
     }
+}
+
+// DOC-15, DOC-10 (D15-4): bar lines in a fence that are no table, with no separator row, are cut
+// each 32 lines like other code, and the pieces render as the whole note.
+#[test]
+fn bar_lines_that_are_no_table_are_cut_in_a_fence() {
+    let src: Vec<(String, Mark)> = std::iter::once("```sh".to_string()).chain((0..2000).map(|k| format!("| grep x{k}"))).map(|l| (l, Mark::None)).collect();
+    let parts = blocks(&src);
+    assert!(parts.iter().all(|r| r.len() <= 33), "no block holds more than 32 lines of the fence");
+    assert_eq!(parts.len(), 63, "a block each 32 lines: {}", parts.len());
+    let t = &THEMES[0];
+    let (whole, pieces) = (render_text(&src, 30, t, false, None, false), render_blocks(&src, 30, t, false));
+    assert_eq!((text(&pieces), pieces.rows, pieces.code), (text(&whole), whole.rows, whole.code));
+}
+
+// DOC-9, BUDGET-1 (D15-1): the pieces of a fence come from a cache of the highlight, keyed by the
+// state of the fence at their start and their lines: once the blocks rendered, the whole note and
+// the blocks again render with no line highlighted again.
+#[test]
+fn the_pieces_of_a_fence_come_from_a_cache() {
+    // Lines of this test only: the cache is shared by the tests of the process.
+    let salt = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let src: Vec<(String, Mark)> = open_fence().into_iter().map(|(l, m)| (l.replace("let x", &format!("let s{salt}x")), m)).chain([("```".to_string(), Mark::None)]).collect();
+    let t = &THEMES[0];
+    let parts = render_blocks(&src, 40, t, true);
+    let before = crate::text::highlight::parsed();
+    assert!(before > 1000, "the blocks highlight the lines of the fence once");
+    let whole = render_text(&src, 40, t, true, None, false);
+    assert_eq!(crate::text::highlight::parsed() - before, 0, "the whole note highlights no line again");
+    assert_eq!(whole.lines, parts.lines);
+    render_blocks(&src, 40, t, true);
+    assert_eq!(crate::text::highlight::parsed() - before, 0, "the blocks again highlight no line");
 }
 
 /// The state of the parse at the start of each block.
@@ -208,9 +243,11 @@ fn states(src: &[(String, Mark)]) -> Vec<Parse> {
         .collect()
 }
 
-// DOC-16: a piece of a fence is the same block as an old one only with the same fence above it:
-// the same text in a fence and out of it are two blocks, and a change of a line of a fence with a
-// language changes the state at each later piece of that fence, and at no block after the fence.
+// DOC-16: a piece of a fence is the same block as an old one only with the same state of the fence
+// at its start: the same text in a fence and out of it are two blocks; a change of a line of a
+// fence with a language that changes the state of its highlight (an open comment) changes the
+// state at each later piece of that fence, and at no block after the fence; a change that leaves
+// the state as it was changes no state after it (D15-2).
 #[test]
 fn a_piece_of_a_fence_carries_the_fence_above_it() {
     let inside = plain("```rust\nlet a = 1;\n\nlet b = 2;\n\nlet c = 3;\n```\n\nafter\n");
@@ -225,6 +262,11 @@ fn a_piece_of_a_fence_carries_the_fence_above_it() {
     assert_ne!(before[1], after[1], "the piece after the change");
     assert_ne!(before[2], after[2], "each later piece of the fence");
     assert_eq!(before[3], after[3], "the block after the fence");
+    let same = plain("```rust\nlet ab = 1;\n\nlet b = 2;\n\nlet c = 3;\n```\n\nafter\n");
+    assert_eq!(states(&same), before, "the same state of the highlight after the change");
+    let hash = |p: &Parse| crate::core::ui::stamp(p);
+    assert_eq!(states(&same).iter().map(hash).collect::<Vec<_>>(), before.iter().map(hash).collect::<Vec<_>>(), "the same hash");
+    assert_ne!(hash(&before[2]), hash(&after[2]), "another state, another hash");
 }
 
 // DOC-15, DOC-16: a fence with no language has no colors, so a change of a line of it changes
@@ -243,6 +285,7 @@ fn fence_line() -> impl Strategy<Value = String> {
     prop::sample::select(vec![
         "", "", "```", "```rust", "```py", "```rs file", "let x = 1;", "/* a comment", "the end of it */", "let s = \"a string",
         "that ends\";", "\"\"\"", "def f():", "| a | b |", "|---|---|", "prose after", "# Title", "- an item",
+        "  ```rust", "````", "```klingon", "---", "key: value", "| grep x",
     ])
     .prop_map(str::to_string)
 }
@@ -267,12 +310,16 @@ proptest! {
             let parts = render_blocks(&src, width, t, false);
             prop_assert_eq!(&parts.lines, &whole.lines);
             prop_assert_eq!(&parts.rows, &whole.rows);
+            prop_assert_eq!(&parts.words, &whole.words);
             prop_assert_eq!(&parts.code, &whole.code);
             let raw = Some(raw.index(src.len()));
             let live = render_text(&src, width, t, true, raw, true);
             let stored = store.render(&src, raw, width, t);
             prop_assert_eq!(&stored.lines, &live.lines);
+            prop_assert_eq!(&stored.rows, &live.rows);
+            prop_assert_eq!(&stored.words, &live.words);
             prop_assert_eq!(&stored.starts, &live.starts);
+            prop_assert_eq!(&stored.code, &live.code);
         }
     }
 }

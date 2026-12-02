@@ -758,11 +758,21 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// DOC-2, DOC-7, DOC-10: in write mode the model keeps the rows of the document too, from the text
-// of the editor: a typed char renders one or two blocks again, not the document.
+/// The rows of a new parse of the text of the editor at the width of write mode, with no line as
+/// source.
+fn fresh_rows(a: &zendo::runtime::Driver) -> Vec<String> {
+    let src = zendo::text::markdown::plain(&a.docs.writer.editor().lines.join("\n"));
+    let width = zendo::core::app::fit::text_width(a);
+    let r = zendo::text::markdown::render_live(&src, width, &zendo::core::ui::theme::THEMES[0], None);
+    r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect()
+}
+
+// DOC-2, DOC-7: in write mode the model keeps the rows of the document too, from the text of the
+// editor at the width of write mode: a typed char renders one or two blocks again, not the
+// document, and its rows are in the model; a new width renders the rows of the screen again.
 #[tokio::test]
 async fn write_mode_keeps_the_rows_in_the_model() {
-    let paragraphs: String = (0..200).map(|i| format!("paragraph {i}\n\n")).collect();
+    let paragraphs: String = (0..200).map(|i| format!("paragraph {i} with words enough to wrap at a narrow width\n\n")).collect();
     let root = repo("doc-text-write-rows", &[(A, &format!("# A\n\n{paragraphs}"))]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 80, height: 30 });
@@ -771,11 +781,16 @@ async fn write_mode_keeps_the_rows_in_the_model() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     let before = a.docs.writer.renders();
-    key(&mut a, KeyCode::Char('x'));
+    typ(&mut a, "xyz ");
     let made = a.docs.writer.renders() - before;
-    assert!((1..=2).contains(&made), "a typed char renders one or two blocks: {made}");
+    assert!((4..=8).contains(&made), "each typed char renders one or two blocks: {made}");
+    assert_eq!(kept(&a).text, fresh_rows(&a), "the rows of the text of the editor");
+    assert!(kept(&a).text.iter().any(|r| r.contains("xyz")), "the typed chars are in the rows");
     key(&mut a, KeyCode::Down);
     assert_eq!(a.docs.writer.renders() - before, made, "a move renders nothing");
+    a.send(Msg::Resize { width: 60, height: 30 });
+    let (rows, fresh) = (kept(&a).text.clone(), fresh_rows(&a));
+    assert_eq!(rows[..60], fresh[..60], "the rows of the screen at the new width");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -835,27 +850,53 @@ async fn an_open_fence_parses_only_the_visible_part() {
     let row = a.docs.writer.editor().row;
     assert_eq!(a.docs.writer.editor().lines[row], "```");
     let made = a.docs.writer.renders() - before;
-    assert!(made < 200, "only the screen and the margin render: {made}");
+    assert!(made <= 60, "only the blocks of the screen and the margin render, about 50: {made}");
     let rows = kept(&a);
     assert!(rows.code[rows.rows[row + 1]..50].iter().all(|c| *c), "the rows of the screen are code");
     assert!(cmds.is_empty(), "no command: {cmds:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// DOC-17, DOC-18, DOC-26: a code fence opened and closed again renders no block of the tail, and
-// the rows are the ones of before.
+// DOC-17, DOC-18, DOC-26: a code fence opened, and closed again under its opener, renders no block
+// of the tail: the tail has the rows that it had before, and the rows are the ones of a new parse.
 #[tokio::test]
 async fn a_closed_fence_keeps_the_rows_of_the_tail() {
     let (root, mut a) = long_note_in_write_mode("doc-text-closed-fence");
     let shown = kept(&a);
     typ(&mut a, "```");
     let opened = a.docs.writer.renders();
-    for _ in 0..3 {
-        key(&mut a, KeyCode::Backspace);
+    // The paragraph under the opener goes into the fence, two lines of code come after it, and a
+    // typed fence closes it.
+    for code in [KeyCode::Down, KeyCode::End] {
+        key(&mut a, code);
     }
+    for line in ["let a = 1;", "let b = 2;", "```"] {
+        key(&mut a, KeyCode::Enter);
+        typ(&mut a, line);
+    }
+    let row = a.docs.writer.editor().row;
+    assert_eq!(a.docs.writer.editor().lines[row - 4..=row], ["```", "paragraph 2", "let a = 1;", "let b = 2;", "```"], "the fence is closed under its opener");
     let made = a.docs.writer.renders() - opened;
-    assert!(made <= 3, "a block for each key, no block of the tail: {made}");
+    assert!(made <= 30, "about a block for each of the 26 keys, no block of the tail: {made}");
     let rows = kept(&a);
-    assert_eq!((&rows.text, &rows.rows, &rows.code), (&shown.text, &shown.rows, &shown.code), "the rows of before");
+    let tail = shown.text.len() - 200;
+    assert_eq!(rows.text[rows.text.len() - tail..], shown.text[shown.text.len() - tail..], "the tail has the rows of before");
+    assert_eq!(rows.text, fresh_rows(&a), "the rows of a new parse");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-2, DOC-17 (D16-2): a code fence opened in write mode, then `esc`: read mode keeps the rows of
+// the whole document in the model, the rows that the read view draws.
+#[tokio::test]
+async fn read_mode_after_an_open_fence_keeps_the_rows_that_it_draws() {
+    let (root, mut a) = long_note_in_write_mode("doc-text-read-after-fence");
+    typ(&mut a, "```");
+    key(&mut a, KeyCode::Esc);
+    a.tick();
+    let area = zendo::core::ui::layout(&a).note_area().expect("the note pane shows");
+    let drawn = zendo::core::ui::read_plan(&a, area).shown.expect("the read view shows the note").text.clone();
+    let model = a.docs.writer.document().expect("the model keeps the rows").geometry().text.clone();
+    assert_eq!(model.len(), drawn.len(), "as many rows as the read view draws");
+    assert_eq!(model, drawn, "the rows that the read view draws");
     let _ = std::fs::remove_dir_all(&root);
 }

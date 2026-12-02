@@ -63,7 +63,8 @@ identifiers are never reused.
 - Then `update` returns the same open command in both runs, and the model keeps the first note
   until the answer comes.
 
-**`an_open_fence_parses_only_the_visible_part`** (unit test, not written yet; verifies DOC-10, DOC-25)
+**`an_open_fence_parses_only_the_visible_part`** (integration test in `tests/document_text.rs`, the
+part with the scroll not written yet; verifies DOC-10, DOC-25)
 
 - Given a model with a note of 10,000 lines and a screen of 50 rows.
 - When the user types an opening code fence in the fifth visible row.
@@ -73,8 +74,8 @@ identifiers are never reused.
   blocks that are not current.
 - Then the next blocks render synchronously, and `update` returns no command.
 
-**`a_closed_fence_keeps_the_rows_of_the_tail`** (unit test, not written yet; verifies DOC-17,
-DOC-18, DOC-26)
+**`a_closed_fence_keeps_the_rows_of_the_tail`** (integration test in `tests/document_text.rs`;
+verifies DOC-17, DOC-18, DOC-26)
 
 - Given the same model.
 - When the user opens a code fence and then closes it.

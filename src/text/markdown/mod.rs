@@ -5,6 +5,7 @@
 mod blocks;
 mod change;
 mod code;
+mod fence;
 mod inline;
 mod kept;
 mod spare;
@@ -20,6 +21,7 @@ pub use split::{Parse, blocks, render_block, render_blocks, render_live_blocks};
 pub use store::BlockStore;
 pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 use code::*;
+use fence::*;
 pub use code::FILE_FENCE;
 pub use inline::*;
 use table::*;

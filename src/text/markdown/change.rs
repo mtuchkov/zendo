@@ -42,8 +42,15 @@ impl Change {
         }
     }
 
-    /// The line of the old text before which the old blocks can not come again.
-    pub(super) fn old_end(&self) -> usize {
-        self.old_end
+    /// The place in the new text of the old line `line`: the same before the change, and shifted by
+    /// the change from its start on. The old lines there are the new ones only out of the change.
+    pub(super) fn shifted(&self, line: usize) -> Option<usize> {
+        if line < self.same { Some(line) } else { (line + self.new_end).checked_sub(self.old_end) }
+    }
+
+    /// Whether the old lines `line..line + len` are out of the change: the new lines at their
+    /// shifted place are the same.
+    pub(super) fn unchanged(&self, line: usize, len: usize) -> bool {
+        line >= self.old_end || line + len <= self.same
     }
 }

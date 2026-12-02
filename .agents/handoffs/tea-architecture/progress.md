@@ -1901,3 +1901,28 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   end); `Change::of` compares every line on each edit.
 - 2026-12-02 review part 14 completed: D14-1..D14-6 fixed (rounds on 2c4db623, a05fed37, cb592e48,
   daa0c6e7); while a document loads, a frame each 60 ms.
+- 2026-12-02 review part 16 (6.3c): 7 findings. D16-1 high: the limit stops only where a part
+  starts at an old block (a paste of 10,000 lines renders 313 blocks). D16-2: read mode keeps
+  limited model rows while the view draws all. D16-3: a fence closed under its opener leaves the
+  tail stale. D16-4: each key in a fence with a language renders to the limit (the stamp of the
+  fence lines). D16-5 weak tests, D16-6 `or_else`, D16-7 spec references. Planned fixes: at the
+  limit stop at any part boundary, keep old blocks whose text matches at their shifted place and
+  make the lines between them blocks of raw rows that are not current; past the limit go on with
+  no render while parts come from the spare store or match; read mode gets no limit until the
+  view draws from the model; `Fence` equal by the carried syntect state (`ParseState` and
+  `ScopeStack` are `Eq`), hashed by the language. Waits for the review of part 15 (6.3a, 6.3b).
+- 2026-12-02 review part 15 (6.3a, 6.3b): 5 findings. D15-1 medium: the pieces of a fence with a
+  language have no highlight cache (first draw of a 300 KB rust note 1.1 s against 24 ms); D15-2
+  medium = D16-4 (identity by a stamp of lines); D15-3 low: per-key work in the size of the note
+  (goes to 6.3e); D15-4 low: `|` lines in a fence are never cut; D15-5 low: weak tests. The fixes
+  of parts 15 and 16 run as one change.
+- 2026-12-02 fixes of parts 15 and 16 (one change): `Fence` (`markdown/fence.rs`) equal by the
+  language, the file flag and the carried syntect state, hashed once with the `Debug` text of the
+  state (D15-2, D16-4); a cache of the pieces of a fence shared by threads (first draw of a 305 KB
+  rust note 1.17 s → 47 ms; D15-1); the walk (`markdown/kept_walk.rs`) stops at the next part
+  boundary after the limit, keeps old blocks whose text and next line match at their shifted
+  place, and makes the other lines blocks of raw rows that are not current (renders 313 → 4;
+  D16-1); past the limit it goes on with no render through the spare store (D16-3); read mode has
+  no limit until 6.3e (D16-2); an edit in the stale tail walks with limit 0 (D16-6); bar lines are
+  a table only from the row above a separator (D15-4); tests (D15-5, D16-5); spec references
+  (D16-7). D15-3 goes to 6.3e.
