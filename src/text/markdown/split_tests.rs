@@ -99,7 +99,7 @@ proptest! {
 #[test]
 fn a_block_starts_after_a_blank_line_outside_a_fence() {
     let src = plain("---\nkey: v\n---\n# T\n\nprose\nmore\n\n```\na\n\nb\n```\n\n- item\n");
-    assert_eq!(blocks(&src), [0..5, 5..8, 8..14, 14..15]);
+    assert_eq!(blocks(&src), [0..3, 3..5, 5..8, 8..14, 14..15]);
 }
 
 // DOC-7: a move of the cursor within one block renders that block again, as write mode of the
@@ -133,4 +133,12 @@ fn a_store_keys_its_blocks_by_state_and_theme() {
         let parts = store.render(&src, Some(4), 40, t);
         assert_eq!(parts.lines, render_text(&src, 40, t, true, Some(4), true).lines);
     }
+}
+
+// DOC-7, BUDGET-1: a list with no blank line is a block for each item, so a move of the cursor in
+// it renders one item, not the list.
+#[test]
+fn each_item_of_a_list_is_a_block() {
+    let src: Vec<(String, Mark)> = ["- one", "- two", "  goes on", "- three", "## Head", "text"].iter().map(|l| (l.to_string(), Mark::None)).collect();
+    assert_eq!(blocks(&src), [0..1, 1..3, 3..4, 4..6].to_vec());
 }

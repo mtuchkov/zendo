@@ -3,15 +3,17 @@
 use super::*;
 use std::ops::Range;
 
-/// The blocks of `src`, as ranges of its source lines. A block starts after a blank line, outside
-/// a code fence and outside the front matter; its blank lines end it.
+/// The blocks of `src`, as ranges of its source lines. A block starts after a blank line, and at an
+/// item or a heading, which never joins the line before it; outside a code fence and outside the
+/// front matter. A list with no blank line is a block for each item (DOC-7, BUDGET-1).
 pub fn blocks(src: &[(String, Mark)]) -> Vec<Range<usize>> {
     let (mut out, mut start, mut fence) = (Vec::new(), 0, false);
     let mut front = src.first().is_some_and(|l| l.0.trim() == "---");
     for (i, (raw, _)) in src.iter().enumerate() {
         let t = raw.trim();
         let after_blank = i > start && src[i - 1].0.trim().is_empty();
-        if after_blank && !t.is_empty() && !fence && !front {
+        let alone = i > start && (bullet(raw.trim_start()).is_some() || heading(raw.trim_start()).is_some());
+        if (after_blank || alone) && !t.is_empty() && !fence && !front {
             out.push(start..i);
             start = i;
         }

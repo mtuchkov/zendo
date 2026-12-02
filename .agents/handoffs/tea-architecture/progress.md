@@ -1790,3 +1790,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   work of each message) goes to (e3) in the plan.
 - 2026-12-02 review part 11 completed: D11-1, D11-2, D11-4, D11-5 fixed, D11-3 skipped to (e3)
   with two more residuals in the plan. Next: (e3).
+- 2026-12-02 6.1(e3), first part: a block also starts at an item or a heading (outside a fence
+  and the front matter), so a list with no blank line is a block for each item: a line move in a
+  list of 3,000 items renders 2 blocks (41 ms in debug, the rest is the assembly of D11-3). The
+  property tests of the blocks, `Kept` and the store hold.
