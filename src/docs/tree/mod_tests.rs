@@ -354,3 +354,19 @@ fn a_move_of_zendo_goes_only_when_git_no_longer_lists_it() {
     t.take_changes(wt, Ok(Vec::new()));
     assert_eq!(t.own_moves(), [main, other], "the moves of other folders stay");
 }
+
+// FILES-87: a move stays fresh until an answer for its own folder: an answer for the main checkout
+// or for another worktree does not count (the review of W1, W1-10).
+#[test]
+fn a_move_stays_fresh_until_an_answer_for_its_folder() {
+    let p = |s: &str| PathBuf::from(s);
+    let (wt, mv) = (p(".worktrees/1"), (p(".worktrees/1/b.md"), p(".worktrees/1/c.md")));
+    let mut t = Tree::default();
+    t.moved_here(mv.0.clone(), mv.1.clone());
+    t.take_changes(p(""), Ok(Vec::new()));
+    t.take_changes(p(".worktrees/2"), Ok(Vec::new()));
+    t.take_changes(wt.clone(), Ok(Vec::new()));
+    assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "the first answer for its folder keeps it");
+    t.take_changes(wt, Ok(Vec::new()));
+    assert!(t.own_moves().is_empty(), "the next one does not");
+}

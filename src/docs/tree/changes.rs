@@ -82,7 +82,7 @@ impl Tree {
             .collect();
         if answered {
             // The moves since the last answer for this folder are fresh no more; the others stay.
-            let (seen, other): (Vec<PathBuf>, Vec<PathBuf>) = std::mem::take(&mut self.git.fresh).into_iter().partition(|p| p.starts_with(&wt));
+            let (seen, other): (Vec<PathBuf>, Vec<PathBuf>) = std::mem::take(&mut self.git.fresh).into_iter().partition(|p| within(p, &wt));
             self.git.fresh = other;
             prune(&mut self.git.own, &seen, &wt, &kinds);
         }
@@ -114,11 +114,17 @@ impl Tree {
     }
 }
 
+/// The path `p` is in the folder `wt` of an answer of git: the main checkout (`wt` empty) does not
+/// hold the worktrees, which its git does not list.
+fn within(p: &Path, wt: &Path) -> bool {
+    p.starts_with(wt) && !(wt.as_os_str().is_empty() && p.starts_with(".worktrees"))
+}
+
 /// A move of zendo in the worktree `wt` whose places git no longer lists is over (FILES-87). A move
 /// since the last answer stays for one more, and the main checkout (`wt` empty) leaves the moves of
 /// the worktrees, which its git does not list.
 fn prune(own: &mut Vec<(PathBuf, PathBuf)>, fresh: &[PathBuf], wt: &Path, kinds: &BTreeMap<PathBuf, ChangeKind>) {
-    let elsewhere = |p: &PathBuf| !p.starts_with(wt) || (wt.as_os_str().is_empty() && p.starts_with(".worktrees"));
+    let elsewhere = |p: &PathBuf| !within(p, wt);
     let listed = |old: &PathBuf, new: &PathBuf| kinds.contains_key(old) || kinds.contains_key(new);
     own.retain(|(old, new)| elsewhere(old) || elsewhere(new) || fresh.contains(new) || listed(old, new));
 }
