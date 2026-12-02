@@ -89,13 +89,11 @@ pub(crate) fn settle_times(app: &mut App, cmds: &mut Commands) {
 /// runtime draws again after this wait (VIEW-9): a blinking button, a spinner, the seconds
 /// of a turn, of a step or of a background process, the name of a document that loads.
 pub fn frame_wait(app: &App) -> Option<Duration> {
-    // The name of a document that loads shimmers after 100 ms: the first frame then (DOC-13).
-    if let Some((_, since)) = app.docs.files.loading() {
-        let shows = since + SHIMMER_AFTER;
-        // The time of the model stays while frames come with no message: once the name shows, a
-        // frame each 60 ms (VIEW-9).
-        let left = shows.saturating_duration_since(app.now.instant);
-        return Some(if left.is_zero() { Duration::from_millis(60) } else { left.min(Duration::from_millis(60)) });
+    // The name of a document that loads shimmers after 100 ms: a frame each 60 ms while it loads.
+    // The time of the model stays while frames come with no message, so the wait does not count
+    // from it (DOC-13, VIEW-9).
+    if app.docs.files.opening().is_some() {
+        return Some(Duration::from_millis(60));
     }
     if app.attention.blinking() {
         return Some(Duration::from_millis(100));
