@@ -101,7 +101,7 @@ fn fit_document(app: &mut App, cmds: &mut Commands, area: Rect) -> Option<std::r
     let width = usize::from(crate::core::ui::read_area(app, area).1.width);
     let (key, head) = crate::core::ui::read_key(app, note, width);
     if app.docs.writer.document().is_none_or(|d| d.geometry().key != key) {
-        let src = crate::core::ui::doc_lines(app, note).into_iter().map(|line| (line, crate::text::markdown::Mark::None)).collect();
+        let src = crate::core::ui::doc_lines(app, note).iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
         let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head };
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(change)));
     }
@@ -148,11 +148,13 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
 /// The note pane holds the open document, when it holds another one: a load that changes the open
 /// document reaches the held text as a change of the library (`Docs::loaded`).
 fn hold_document(app: &mut App, cmds: &mut Commands) {
-    let Some(note) = crate::core::app::info::note(app) else { return };
-    if app.docs.writer.held().is_some_and(|(path, _)| path == note.path) {
+    // The document of the library, not the version that the user peeks at (FILES-45).
+    let Some(path) = app.docs.files.current().cloned() else { return };
+    if app.docs.writer.held().is_some_and(|(held, _)| held == path) {
         return;
     }
-    let (path, text) = (note.path.clone(), note.body.trim_end_matches('\n').to_string());
+    let Some(text) = app.docs.files.text_of(&path) else { return };
+    let text = text.trim_end_matches('\n').to_string();
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Hold { path, text }));
 }
 

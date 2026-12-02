@@ -1631,3 +1631,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   as a new base); `ui::doc_lines` is the one text of read mode for the rows, the key (the version
   of the held text) and every map of rows to lines; write mode starts on it. Tests in
   tests/document_text.rs (D1-1 probe, D1-2, D1-3, D1-7), two mutations checked. Next: review.
+- 2026-12-01 review part 5 of stage 6 (6.1(b)): fixes of D5-1..D5-7. D5-1 (high): a peek shows its
+  version (no held editor while peeking; the root holds the document of the library). D5-2: after
+  write mode the pane takes the saved (trimmed) text. D5-3: the maps of rows to lines are bounded
+  by the source. D5-4: the key of the held text is the hash of its lines (a counter in the model
+  breaks MODEL-2). D5-5: a late paste in read mode goes nowhere. D5-6: `doc_lines` borrows,
+  `hold` compares without a join, tags of the held text. D5-7: tests of write mode and the task
+  click on the held text. Debug, 313 KB: Tick 3.3 ms, `j` 5.8 ms (2.0/2.0 with the version key).
+  `cargo clean` at 91% of the disk (target was 410 GB).

@@ -25,7 +25,7 @@ pub(crate) fn read_rows(app: &App, note: &Note, width: usize, t: &Theme) -> std:
         let lines = doc_lines(app, note);
         let body = match &lang {
             Some(lang) => code::render(&lines, lang, width, t),
-            None => markdown::render(&lines.into_iter().map(|l| (l, markdown::Mark::None)).collect::<Vec<_>>(), width, t, true),
+            None => markdown::render(&lines.iter().map(|l| (l.clone(), markdown::Mark::None)).collect::<Vec<_>>(), width, t, true),
         };
         let (lines, rows, words) = with_head(head, first, body);
         let text = lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
@@ -65,25 +65,34 @@ pub fn read_area(app: &App, area: Rect) -> (Rect, Rect, bool) {
     (gut, col, code)
 }
 
-/// The editor of the note pane when it holds `note` (DOC-1): read mode shows its text.
+/// The editor of the note pane when it holds `note` (DOC-1): read mode shows its text. While the
+/// user peeks at another version, the note is that version, and no editor holds it (FILES-45,
+/// FILES-47).
 pub fn held_editor<'a>(app: &'a App, note: &Note) -> Option<&'a crate::text::editor::Editor> {
+    if app.docs.files.peek().on.is_some() {
+        return None;
+    }
     app.docs.writer.held().filter(|(path, _)| *path == note.path).map(|(_, editor)| editor)
 }
 
 /// The lines of `note` that read mode shows: the text that the note pane holds, else the text of
 /// the library. Every map of rows to source lines takes these lines (DOC-1).
-pub fn doc_lines(app: &App, note: &Note) -> Vec<String> {
-    held_editor(app, note).map_or_else(|| note.body.lines().map(str::to_string).collect(), |editor| editor.lines.clone())
+pub fn doc_lines<'a>(app: &'a App, note: &Note) -> std::borrow::Cow<'a, [String]> {
+    match held_editor(app, note) {
+        Some(editor) => std::borrow::Cow::Borrowed(&editor.lines),
+        None => std::borrow::Cow::Owned(note.body.lines().map(str::to_string).collect()),
+    }
 }
 
 /// The head rows of `note` at `width` as text, and the key of the rows of its read view: the
-/// document, its text (the version of the held text, else the text), its head and the width. The
-/// style of the theme is not in them (DOC-3).
+/// document, the text that read mode shows, its head and the width. The style of the theme is not
+/// in them (DOC-3). The key comes from the text itself: the cache of the view is shared by the
+/// models of one thread, whose versions can be equal.
 pub fn read_key(app: &App, note: &Note, width: usize) -> (u64, Vec<String>) {
     let t = crate::core::app::info::theme(app);
     let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
     let text: Vec<String> = head.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-    let body = held_editor(app, note).map_or_else(|| memo::stamp(&note.body), |editor| memo::stamp(("held", editor.version())));
+    let body = held_editor(app, note).map_or_else(|| memo::stamp(&note.body), |editor| memo::stamp(&editor.lines));
     (memo::stamp((&text, &note.path, body, width)), text)
 }
 

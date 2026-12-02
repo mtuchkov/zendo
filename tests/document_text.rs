@@ -79,11 +79,110 @@ async fn esc_after_an_empty_last_line_draws() {
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    a.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::End, ratatui::crossterm::event::KeyModifiers::CONTROL));
+    (0..3).for_each(|_| key(&mut a, KeyCode::Down));
+    key(&mut a, KeyCode::End);
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 80, 30);
     let shown = zendo::core::app::fit::shown(&a);
     assert_eq!(shown.rows.len(), a.docs.writer.editor().lines.len(), "a row for each line of the held text");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// UNDO-6, UNDO-12, DOC-1: the save trims the end of the text; write mode again goes on from the
+// saved text, so `ctrl-z` takes back the edit of the user, with no question about a change of
+// another writer.
+#[tokio::test]
+async fn a_trimmed_save_is_no_change_of_another_writer() {
+    let root = repo("doc-text-trim", &[(A, "# A\n\ntext\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    (0..3).for_each(|_| key(&mut a, KeyCode::Down));
+    key(&mut a, KeyCode::End);
+    typ(&mut a, "x ");
+    key(&mut a, KeyCode::Esc);
+    key(&mut a, KeyCode::Char('i'));
+    assert!(!a.docs.writer.editor().external_next(), "the next undo is the edit of the user");
+    ctrl(&mut a, 'z');
+    assert!(!a.docs.writer.asks_external(), "no question about another writer");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-2: the key of the rows names the model that holds the text: a second start in the same
+// thread, with another text of the file at the same version, shows its own text.
+#[tokio::test]
+async fn a_second_start_shows_its_own_text() {
+    let root = repo("doc-text-second-start", &[(A, "# A\n\nfirst run\n")]);
+    let mut first = app(&root);
+    first.send(Msg::Resize { width: 80, height: 30 });
+    first.open_file(root.join(A));
+    first.send(Msg::Tick);
+    assert!(draw(&mut first, 80, 30).iter().any(|row| row.contains("first run")));
+    std::fs::write(root.join(A), "# A\n\nsecond run\n").unwrap();
+    let mut second = app(&root);
+    second.send(Msg::Resize { width: 80, height: 30 });
+    second.open_file(root.join(A));
+    second.send(Msg::Tick);
+    assert_eq!(second.docs.writer.editor().version(), first.docs.writer.editor().version(), "the same version");
+    let screen = draw(&mut second, 80, 30);
+    assert!(screen.iter().any(|row| row.contains("second run")), "{}", screen.join("\n"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-1, TEXT-2: a paste whose text comes after write mode ended changes no text of read mode.
+#[tokio::test]
+async fn a_late_paste_changes_no_text_of_read_mode() {
+    use zendo::core::app::PasteInto;
+    let root = repo("doc-text-late-paste", &[(A, "# A\n\ntext\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.send(Msg::Tick);
+    let before = a.docs.writer.editor().text();
+    a.send(Msg::Clipboard { into: PasteInto::Editor, image: None, text: Some("PASTED".into()), files: None });
+    assert_eq!(a.docs.writer.editor().text(), before, "read mode keeps its text");
+    assert!(!rows(&a).iter().any(|row| row.contains("PASTED")));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A click at `x`, `y` of the screen.
+fn click(a: &mut zendo::runtime::Driver, x: u16, y: u16) {
+    use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE });
+    }
+}
+
+// DOC-1, TEXT-14: a click on a task in read mode changes the task in the text that read mode
+// shows.
+#[tokio::test]
+async fn the_task_click_takes_the_held_text() {
+    let root = repo("doc-text-task", &[(A, "# A\n\n- [ ] milk\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 120, height: 30 });
+    a.open_file(root.join(A));
+    a.editor(EditorMsg::Hold { path: root.join(A), text: "# A\n\nheld line\n\n- [ ] milk".into() });
+    let screen = draw(&mut a, 120, 30);
+    let y = screen.iter().position(|row| row.contains('☐')).expect("the box of the task");
+    let x = screen[y].chars().position(|c| c == '☐').unwrap();
+    click(&mut a, x as u16, y as u16);
+    assert_eq!(std::fs::read_to_string(root.join(A)).unwrap(), "# A\n\nheld line\n\n- [x] milk\n", "the task of the held text");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-1: write mode starts on the text that read mode shows.
+#[tokio::test]
+async fn write_mode_starts_on_the_held_text() {
+    let root = repo("doc-text-write-held", &[(A, "# A\n\nthe file\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    a.editor(EditorMsg::Hold { path: root.join(A), text: "# A\n\nthe held text".into() });
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(a.docs.writer.editor().text(), "# A\n\nthe held text");
     let _ = std::fs::remove_dir_all(&root);
 }

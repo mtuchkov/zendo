@@ -55,7 +55,7 @@ pub fn joined<S: AsRef<str>>(lines: &[S]) -> (Vec<char>, Vec<usize>) {
 /// The line and the char of an index into joined lines.
 pub fn split(starts: &[usize], i: usize) -> (usize, usize) {
     let k = starts.iter().rposition(|s| *s <= i).unwrap_or(0);
-    (k, i - starts[k])
+    (k, i - starts.get(k).copied().unwrap_or(0).min(i))
 }
 
 #[cfg(test)]

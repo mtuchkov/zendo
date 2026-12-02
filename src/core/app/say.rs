@@ -108,7 +108,7 @@ pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
 
 /// The mark, the source lines around it, the selected text, and the source: from the read cursor.
 fn say_in_read(app: &App) -> Place {
-    let lines = crate::core::app::info::note(app).map(|note| crate::core::ui::doc_lines(app, note)).unwrap_or_default();
+    let lines = crate::core::app::info::note(app).map(|note| crate::core::ui::doc_lines(app, note).into_owned()).unwrap_or_default();
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
     let shown = crate::core::app::fit::shown(app);
     let to_src = |p| cursor_map::shown_to_source(&shown.text, &shown.rows, &refs, p);

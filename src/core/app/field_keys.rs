@@ -70,6 +70,8 @@ pub(crate) fn clipboard(app: &mut App, cmds: &mut Commands, into: PasteInto, ima
         (PasteInto::Chat, None, Some(text)) if own => crate::core::app::chat::paste_into_chat(app, cmds, text),
         (PasteInto::Chat, None, Some(text)) => crate::core::app::chat::pasted_into_chat(app, cmds, &text, files),
         (PasteInto::Chat, None, None) => {}
+        // After write mode ended, a paste has no text to go into (DOC-1).
+        (PasteInto::Editor, _, Some(_)) if app.docs.writer.mode() != Mode::Write && app.docs.writer.float().is_none() => {}
         (PasteInto::Editor, _, Some(text)) => {
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::TypeStr(text.to_string())));
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));

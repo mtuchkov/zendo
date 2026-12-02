@@ -26,12 +26,14 @@ fn seen(src: &[&str], first: usize, last: usize) -> usize {
 
 /// The source line and char under a cursor of the formatted text.
 pub fn shown_to_source(shown: &[String], rows: &[usize], src: &[&str], (row, col): (usize, usize)) -> (usize, usize) {
+    // A source shorter than its rows maps only the lines that it has (FAIL-1).
+    let rows = &rows[..rows.len().min(src.len())];
     let Some(line) = rows.iter().rposition(|r| *r <= row) else { return (0, 0) };
     let (v, end, first, last) = group(rows, shown.len(), line);
     let first = seen(src, first, last);
-    let (view, view_starts) = joined(&shown[v..end.min(shown.len())]);
+    let (view, view_starts) = joined(&shown[v.min(shown.len())..end.min(shown.len())]);
     let (source, src_starts) = joined(&src[first..=last]);
-    let i = view_starts.get(row - v).copied().unwrap_or(0) + col;
+    let i = view_starts.get(row.saturating_sub(v)).copied().unwrap_or(0) + col;
     let j = to_source(&align(&view, &source), i, source.len());
     let (k, c) = split(&src_starts, j);
     (first + k, c)
@@ -39,10 +41,11 @@ pub fn shown_to_source(shown: &[String], rows: &[usize], src: &[&str], (row, col
 
 /// The formatted row and char of a source line and char.
 pub fn source_to_shown(shown: &[String], rows: &[usize], src: &[&str], (line, col): (usize, usize)) -> (usize, usize) {
+    let rows = &rows[..rows.len().min(src.len())];
     let Some(&_) = rows.get(line) else { return (rows.last().copied().unwrap_or(0), 0) };
     let (v, end, first, last) = group(rows, shown.len(), line);
     let first = seen(src, first, last).min(line);
-    let (view, view_starts) = joined(&shown[v..end.min(shown.len())]);
+    let (view, view_starts) = joined(&shown[v.min(shown.len())..end.min(shown.len())]);
     let (source, src_starts) = joined(&src[first..=last]);
     let j = src_starts[line - first] + col;
     let i = to_shown(&align(&view, &source), j).min(view.len().saturating_sub(1));

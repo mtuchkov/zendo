@@ -188,3 +188,20 @@ async fn the_branch_stands_left_of_the_path() {
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FILES-45, DOC-1: in the main checkout, holding `m` shows the text of `main`, not the text that
+// the note pane holds for read mode.
+#[tokio::test]
+async fn holding_m_in_the_main_checkout_shows_main() {
+    let root = git_repo("peek-held", "main");
+    write(root.join("a.md"), "# a\n\nbody on disk\n");
+    let mut a = app(&root);
+    a.open_file(root.join("a.md"));
+    a.focus_on(Focus::Note);
+    assert!(draw(&mut a, 120, 30).iter().any(|row| row.contains("body on disk")), "the file on disk first");
+    key(&mut a, KeyCode::Char('m'));
+    let screen = draw(&mut a, 120, 30);
+    assert!(screen.iter().any(|row| row.contains("body main")), "m: the text of main\n{}", screen.join("\n"));
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}

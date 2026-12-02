@@ -157,6 +157,12 @@ pub fn finish_write(app: &mut App, cmds: &mut Commands) {
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     // The read cursor on the char of the write cursor, at the same height on the screen.
     crate::core::app::cursor_map::cursor_to_read(app, cmds);
+    // The note pane holds the text as it was saved: the save trims its end (DOC-1, UNDO-6).
+    if let Some(path) = app.docs.writer.path().cloned()
+        && let Some(text) = app.docs.files.text_of(&path)
+    {
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Rebase { path, text }));
+    }
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::KeepScreenRow));
 }
 

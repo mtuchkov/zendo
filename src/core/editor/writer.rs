@@ -88,8 +88,11 @@ impl Writer {
     /// the version before, with no selection and no history (DOC-1); the same text changes
     /// nothing, and write mode keeps the text of the user.
     pub(in crate::core::editor) fn hold(&mut self, text: &str, path: PathBuf) {
-        let same = self.draft.path.as_deref() == Some(path.as_path()) && self.draft.editor.text() == text;
-        if self.mode == Mode::Write || same {
+        if self.mode == Mode::Write {
+            return;
+        }
+        let same_path = self.draft.path.as_deref() == Some(path.as_path());
+        if same_path && self.draft.editor.lines.iter().map(String::as_str).eq(text.split('\n')) {
             return;
         }
         let before = self.draft.editor.version();

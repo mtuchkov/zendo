@@ -45,3 +45,17 @@ fn a_row_with_a_trailing_space() {
     assert_eq!(shown_to_source(&shown, &rows, &src, (2, 7)), (4, 10));
     assert_eq!(source_to_shown(&shown, &rows, &src, (4, 10)), (2, 7));
 }
+
+// FAIL-1, DOC-1: rows of a longer text than the source, and rows past the shown text, give a place
+// in the text and no panic.
+#[test]
+fn a_shorter_source_or_shown_text_gives_a_place() {
+    let shown: Vec<String> = ["one", "two", "three"].map(String::from).to_vec();
+    let rows = [0, 1, 2, 3];
+    let src = ["one", "two"];
+    let _ = shown_to_source(&shown, &rows, &src, (2, 1));
+    let _ = source_to_shown(&shown, &rows, &src, (1, 1));
+    let _ = source_to_shown(&shown, &rows, &src, (3, 0));
+    let _ = shown_to_source(&shown, &[0, 5], &src, (5, 0));
+    let _ = source_to_shown(&shown, &[0, 5], &src, (1, 0));
+}

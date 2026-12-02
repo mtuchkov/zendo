@@ -15,7 +15,7 @@ pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usiz
         return false;
     }
     let Some(note) = crate::core::app::info::note(app) else { return false };
-    let (path, mut lines) = (note.path.clone(), crate::core::ui::doc_lines(app, note));
+    let (path, mut lines) = (note.path.clone(), crate::core::ui::doc_lines(app, note).into_owned());
     let shown = crate::core::app::fit::shown(app);
     let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
     let Some(i) = hit else { return false };
