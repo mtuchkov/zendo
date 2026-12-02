@@ -469,6 +469,20 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   goes to (g).
 - [ ] 6.2 The open is one command; the previous document stays; the shimmer (DOC-9, DOC-12 to
   DOC-14).
+  Design (2026-12-02). Today `Files::open` makes the file current at once; a note comes from the
+  library in memory, a file outside the notes is read with a load. (6.2a) Each open is one
+  command: `Files::open` keeps the current document and returns an effect with a ticket; the
+  runtime reads the file (or takes the text of the library that the command carries), and builds
+  the `Kept` blocks of its body at the width of the read view; its answer (`Opened`, with the
+  ticket, the text and the blocks) makes the file current, gives the text to the library and the
+  blocks to the document of the model (`fit_document` then finds them the same: no render), and
+  then the place of the open (`ToTop`, `when_open`). A stale ticket is dropped. Acceptance test
+  `a_document_of_each_size_opens_through_one_command` (DOC-9, DOC-12). Watch: the many tests that
+  open a file and look at once (the driver runs the command in the same step), the peek, the
+  float, the tree preview, `when_open`, the session switch. (6.2b) DOC-13: after 100 ms of a
+  load the name of the new file shimmers in the status line (a style on the tick). (6.2c) DOC-14:
+  a new width while a document loads asks for a new wrap (a new ticket with the width), and the
+  read cursor moves on the rows of the screen until it comes.
 - [ ] 6.3 The tail after a change of the structure (DOC-10, DOC-11, DOC-17, DOC-18).
 - [ ] 6.4 The decoration from the cache; annotations (DOC-3, DOC-6, DOC-19 to DOC-24). With it,
   step (g) of 6.1 and the residuals of (e3): the view styles each block from its cache and puts
