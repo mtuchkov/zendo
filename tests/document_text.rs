@@ -330,3 +330,29 @@ async fn the_cursor_keeps_its_word_when_the_chat_opens() {
     assert_eq!(word(&a), "w42", "the cursor stays on its word");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-4: `+` with a selection adds it to the chat and ends it while the note gets narrower: the
+// new rows bring no selection back, and the cursor stays on its word.
+#[tokio::test]
+async fn an_ended_selection_stays_ended_when_the_chat_opens() {
+    let words: String = (0..80).map(|n| format!("w{n} ")).collect();
+    let root = repo("doc-text-chat-sel", &[(A, &format!("# A\n\n{}\n", words.trim_end()))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 90, height: 40 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    let at = |a: &zendo::runtime::Driver, word: &str| {
+        let row = rows(a).iter().position(|row| row.contains(&format!("{word} "))).unwrap();
+        (row, rows(a)[row].find(&format!("{word} ")).unwrap())
+    };
+    let (row, col) = at(&a, "w30");
+    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    a.reader(zendo::core::editor::read::Msg::Select);
+    let (row, col) = at(&a, "w42");
+    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    key(&mut a, KeyCode::Char('+'));
+    assert_eq!(a.docs.writer.view().anchor(), None, "the selection ended");
+    let word = rows(&a)[a.docs.writer.view().row()].chars().skip(a.docs.writer.view().col()).take_while(|c| *c != ' ').collect::<String>();
+    assert_eq!(word, "w42", "the cursor stays on its word");
+    let _ = std::fs::remove_dir_all(&root);
+}
