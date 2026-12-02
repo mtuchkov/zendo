@@ -1703,3 +1703,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   3b9013a was still quadratic with marks on each line; the marks look at the rest of the line as
   a slice (`inline::Text`) and a missing closing mark is looked for once. Test with four kinds of
   marks on 4,000 lines.
+- 2026-12-02 review part 8, fourth round: D8-6 rejected for a test that did not catch the memo off.
+  `Text::find` remembers the last search of each closing mark, found or not, and the test adds
+  brackets on 16,000 lines and a `](` with no `)` at the end (0.5 s; 9.6 s with the memo off).

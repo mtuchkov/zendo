@@ -27,20 +27,20 @@ pub fn inline(s: &str, base: Style, t: &Theme) -> Vec<Span<'static>> {
     spans
 }
 
-/// A line for its marks: its chars, the byte where each starts, and the closing marks that are
-/// not there from a byte on. A mark looks at the rest of the line with no copy of it, and a
-/// closing mark that is missing is looked for once (BUDGET-1).
+/// A line for its marks: its chars, the byte where each starts, and the last place where each
+/// closing mark was looked for: from a byte, its next byte or none. A mark looks at the rest of the
+/// line with no copy of it, and a closing mark is looked for once over the line (BUDGET-1).
 struct Text<'a> {
     s: &'a str,
     chars: Vec<char>,
     bytes: Vec<usize>,
-    missing: std::cell::RefCell<Vec<(&'static str, usize)>>,
+    found: std::cell::RefCell<Vec<(&'static str, usize, Option<usize>)>>,
 }
 
 impl<'a> Text<'a> {
     fn new(s: &'a str) -> Self {
         let (bytes, chars) = s.char_indices().unzip();
-        Text { s, chars, bytes, missing: Default::default() }
+        Text { s, chars, bytes, found: Default::default() }
     }
 
     /// The line from its char `i`.
@@ -51,16 +51,18 @@ impl<'a> Text<'a> {
     /// `mark` in the line from the byte `from` of `rest`, which starts at the char `i`: its byte in
     /// `rest`.
     fn find(&self, i: usize, from: usize, mark: &'static str) -> Option<usize> {
-        let start = self.bytes.get(i).copied().unwrap_or(self.s.len()) + from;
-        let missing = self.missing.borrow().iter().any(|(m, at)| *m == mark && *at <= start);
-        if missing {
-            return None;
-        }
-        let found = self.s[start..].find(mark).map(|at| at + from);
-        if found.is_none() {
-            self.missing.borrow_mut().push((mark, start));
-        }
-        found
+        let base = self.bytes.get(i).copied().unwrap_or(self.s.len());
+        let start = base + from;
+        // A search of the mark from an earlier byte whose answer is still ahead answers this one.
+        let known = self.found.borrow().iter().find(|(m, at, next)| *m == mark && *at <= start && next.is_none_or(|n| n >= start)).map(|(_, _, next)| *next);
+        let next = known.unwrap_or_else(|| {
+            let next = self.s[start..].find(mark).map(|at| at + start);
+            let mut found = self.found.borrow_mut();
+            found.retain(|(m, _, _)| *m != mark);
+            found.push((mark, start, next));
+            next
+        });
+        next.map(|at| at - base)
     }
 }
 

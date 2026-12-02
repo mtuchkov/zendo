@@ -180,4 +180,13 @@ fn a_long_paragraph_with_marks_renders_in_linear_time() {
         assert!(r.lines.len() > 400, "{line}: {}", r.lines.len());
         assert!(started.elapsed() < std::time::Duration::from_secs(3), "{line}: {:?}", started.elapsed());
     }
+    // Brackets on each line, and one `](` at the end with no `)`: a closing mark is looked for
+    // once, found or not.
+    for (lines, end) in [(16000, ""), (8000, "[last](")] {
+        let mut text: String = (0..lines).map(|n| format!("[x] and [y] {n}\n")).collect();
+        text.push_str(end);
+        let started = std::time::Instant::now();
+        let _ = render(&plain(&text), 80, &THEMES[0], false);
+        assert!(started.elapsed() < std::time::Duration::from_secs(3), "{lines} lines, end {end:?}: {:?}", started.elapsed());
+    }
 }
