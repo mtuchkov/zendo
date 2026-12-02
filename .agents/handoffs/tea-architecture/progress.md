@@ -1699,3 +1699,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   paragraph for each line, `is_rule` collected it, and `emphasis`/`link` made the rest of the line
   for each char. Now linear (1,000 lines: 17.7 s -> 14.7 ms, debug); test
   `a_long_paragraph_renders_in_linear_time` (BUDGET-1).
+- 2026-12-02 review part 8, third round: D8-3, D8-5 fixed. D8-6 (the long paragraph): the fix of
+  3b9013a was still quadratic with marks on each line; the marks look at the rest of the line as
+  a slice (`inline::Text`) and a missing closing mark is looked for once. Test with four kinds of
+  marks on 4,000 lines.

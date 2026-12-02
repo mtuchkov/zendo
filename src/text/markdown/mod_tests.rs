@@ -168,3 +168,16 @@ fn a_long_paragraph_renders_in_linear_time() {
     assert!(r.lines.len() > 1000, "the paragraph wraps: {}", r.lines.len());
     assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
 }
+
+// BUDGET-1: a long paragraph with marks on each line renders in time too: a mark looks at the rest
+// of the line with no copy of it, and a closing mark that is not there is looked for once.
+#[test]
+fn a_long_paragraph_with_marks_renders_in_linear_time() {
+    for line in ["`code` and **bold** {n}", "a * b * c {n}", "snake_case a < b {n}", "[x] and [y] {n}"] {
+        let text: String = (0..4000).map(|n| format!("{}\n", line.replace("{n}", &n.to_string()))).collect();
+        let started = std::time::Instant::now();
+        let r = render(&plain(&text), 80, &THEMES[0], false);
+        assert!(r.lines.len() > 400, "{line}: {}", r.lines.len());
+        assert!(started.elapsed() < std::time::Duration::from_secs(3), "{line}: {:?}", started.elapsed());
+    }
+}
