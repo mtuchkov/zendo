@@ -4,8 +4,6 @@ use super::*;
 /// The read view of a note at a width: its rows, and what the keys and the mouse need of them.
 #[derive(Default)]
 pub struct ReadRows {
-    /// What the rows are of, but the theme: the key of their geometry (DOC-2).
-    pub key: u64,
     pub lines: Vec<Line<'static>>,
     /// The rows as plain text.
     pub text: Vec<String>,
@@ -22,8 +20,6 @@ pub(crate) fn read_rows(app: &App, note: &Note, width: usize, t: &Theme) -> std:
     let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
     let lang = code::is_code(&note.path).then(|| code::lang_of(&note.path));
     let key = memo::stamp((&head, &note.body, &lang, width, t));
-    let head_text: Vec<String> = head.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-    let geometry = memo::stamp((&head_text, &note.body, &lang, width));
     memo::memo("read-rows", key, note.body.len(), || {
         let first = head.len();
         let body = match &lang {
@@ -32,15 +28,8 @@ pub(crate) fn read_rows(app: &App, note: &Note, width: usize, t: &Theme) -> std:
         };
         let (lines, rows, words) = with_head(head, first, body);
         let text = lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-        ReadRows { key: geometry, lines, text, rows, words }
+        ReadRows { lines, text, rows, words }
     })
-}
-
-impl ReadRows {
-    /// The rows without their styles: what the model keeps (DOC-2, DOC-3).
-    pub fn geometry(&self) -> crate::core::editor::Geometry {
-        crate::core::editor::Geometry { key: self.key, text: self.text.clone(), rows: self.rows.clone(), words: self.words.clone() }
-    }
 }
 
 pub(crate) fn read_lines(app: &App, note: &Note, width: usize, t: &Theme) -> (Vec<Line<'static>>, Vec<usize>, Vec<usize>) {

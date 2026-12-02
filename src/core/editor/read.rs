@@ -3,7 +3,7 @@
 //! the active view takes the message (ACTIVE-2). The parent gives the rows of the view as the
 //! draw has them, maps the keys, and counts the moves as work (COMP-7).
 use super::{Pos, Writer};
-use super::Geometry;
+use crate::core::ui::ReadRows;
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -22,13 +22,13 @@ pub enum Msg {
     Unselect,
     ToggleSelect,
     /// The cursor `by` rows, a char, or a word, in the rows of the view.
-    MoveRows { rows: Rc<Geometry>, by: isize },
-    MoveCol { rows: Rc<Geometry>, right: bool },
-    MoveWord { rows: Rc<Geometry>, right: bool },
+    MoveRows { rows: Rc<ReadRows>, by: isize },
+    MoveCol { rows: Rc<ReadRows>, right: bool },
+    MoveWord { rows: Rc<ReadRows>, right: bool },
     /// A turn of the wheel: `n` rows.
     Wheel { up: bool, n: usize },
     /// After the action `act` from the place `before`: a long move stops softly at a heading.
-    SoftStop { rows: Rc<Geometry>, act: &'static str, before: Pos, now: Instant },
+    SoftStop { rows: Rc<ReadRows>, act: &'static str, before: Pos, now: Instant },
     /// The text changes under the view: the cursor keeps its row on the screen.
     KeepScreenRow,
 }

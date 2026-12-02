@@ -251,7 +251,7 @@ fn focus_pane_at(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     crate::core::work::interact(app, cmds, 1);
     let at = app.docs.writer.view().scroll() + dy;
-    let row = crate::core::app::fit::geometry(app).text.get(at).cloned().unwrap_or_default();
+    let row = crate::core::app::fit::shown(app).text.get(at).cloned().unwrap_or_default();
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Place { row: at, col: crate::text::select::col_at(&row, dx) }));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect));
 }

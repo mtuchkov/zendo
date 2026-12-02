@@ -4,14 +4,14 @@ use crate::keys::ReadAct;
 
 /// Move the read cursor by rows; the view follows it, the column stays where it can.
 fn move_cursor(app: &mut App, cmds: &mut Commands, by: isize) {
-    let rows = crate::core::app::fit::geometry(app);
+    let rows = crate::core::app::fit::shown(app);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::MoveRows { rows, by }));
     crate::core::work::interact(app, cmds, 1);
 }
 
 /// Move the read cursor by chars, across rows.
 pub(crate) fn move_col(app: &mut App, cmds: &mut Commands, by: isize) {
-    let rows = crate::core::app::fit::geometry(app);
+    let rows = crate::core::app::fit::shown(app);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::MoveCol { rows, right: by > 0 }));
     crate::core::work::interact(app, cmds, 1);
 }
@@ -24,7 +24,7 @@ pub(crate) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<ReadAct>)
     }
     let before = app.docs.writer.view().cursor();
     read_action(app, cmds, act, page);
-    let rows = crate::core::app::fit::geometry(app);
+    let rows = crate::core::app::fit::shown(app);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::SoftStop { rows, act: act.name(), before, now: app.now.instant }));
 }
 
@@ -41,7 +41,7 @@ fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
 
 /// The cursor to the start of the next word, or of this or the previous word.
 pub(crate) fn move_word(app: &mut App, cmds: &mut Commands, right: bool) {
-    let rows = crate::core::app::fit::geometry(app);
+    let rows = crate::core::app::fit::shown(app);
     let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::MoveWord { rows, right }));
     let steps = outs.iter().map(|out| if let crate::core::docs::Out::Reader(crate::core::editor::read::Out::Steps(n)) = out { *n } else { 0 }).sum();
     crate::core::work::interact(app, cmds, steps);

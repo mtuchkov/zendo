@@ -85,16 +85,6 @@ pub(crate) fn words(app: &App) -> (usize, usize, Option<usize>) {
     (plan.word_count, plan.word_limit, plan.over_limit)
 }
 
-/// The geometry of the read view of the open document (DOC-2): the one that the model keeps when
-/// it is of the text, the head and the width of now, else the one of the rows of now.
-pub fn geometry(app: &App) -> std::rc::Rc<crate::core::editor::Geometry> {
-    let shown = shown(app);
-    match app.docs.writer.geometry() {
-        Some(kept) if kept.key == shown.key => kept.clone(),
-        _ => std::rc::Rc::new(shown.geometry()),
-    }
-}
-
 /// The read view of the open document as the screen has it now: its rows for the keys and
 /// the mouse. While the note pane does not show, the rows are the ones of the main area.
 pub fn shown(app: &App) -> std::rc::Rc<crate::core::ui::ReadRows> {
@@ -122,11 +112,6 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
     if app.sized {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Resize { rows, cols }));
         pane.into_iter().for_each(|terminal| crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::ResizePane { rows: terminal.height, cols: terminal.width })));
-    }
-    // DOC-2: the model keeps the geometry of the read view of now.
-    let kept = geometry(app);
-    if app.docs.writer.geometry().map(|g| g.key) != Some(kept.key) {
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Geometry(kept)));
     }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
     if let Some(area) = lay.note_area().filter(|_| app.sized && app.docs.writer.mode() != Mode::Write) {

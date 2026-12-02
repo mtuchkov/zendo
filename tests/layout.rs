@@ -208,21 +208,3 @@ async fn update_moves_the_cursor_by_screen_rows() {
     assert_eq!(a.docs.writer.view().row(), first + 1, "the second row of the paragraph");
     let _ = std::fs::remove_dir_all(&root);
 }
-
-// DOC-2, DOC-3: the model keeps the geometry of the read view, the rows with no style; a resize
-// gives it the rows of the new width.
-#[tokio::test]
-async fn the_model_keeps_the_geometry_of_the_read_view() {
-    let words = "word ".repeat(40);
-    let root = repo("layout-doc-geometry", &[(A, &format!("# A\n\n{}\n", words.trim_end()))]);
-    let mut a = app(&root);
-    a.send(Msg::Resize { width: 120, height: 30 });
-    a.open_file(root.join(A));
-    a.tick();
-    let wide = a.docs.writer.geometry().expect("the geometry in the model").clone();
-    assert_eq!(wide.text, zendo::core::app::fit::shown(&a).text, "the rows of the view");
-    a.send(Msg::Resize { width: 70, height: 30 });
-    let narrow = a.docs.writer.geometry().expect("the geometry").clone();
-    assert!(narrow.key != wide.key && narrow.text.len() > wide.text.len(), "more rows at a narrower width");
-    let _ = std::fs::remove_dir_all(&root);
-}

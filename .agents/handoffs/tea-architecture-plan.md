@@ -343,8 +343,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   the changed blocks (DOC-7); (g) the highlight apart, in the cache of the view (DOC-3, DOC-6).
   The latent problems of the survey (`steps.rs` line as row, `source_rows` width, the three wrap
   paths) get tests on the way.
-  Done: (a) bff7313 (with D1-4: a new text goes on from the version before), the acceptance tests
-  of DOC-1 and DOC-2. (b) 660e21f was undone (38c4eba) after the review of part 1
+  Done: (a) bff7313 (with D1-4: a new text goes on from the version before), the acceptance test
+  of DOC-1. The test `update_moves_the_cursor_by_screen_rows` (DOC-2) exists but passes without
+  the model; DOC-2 is not accepted until (c) is complete (review part 2, D2-4). (b) 660e21f was undone (38c4eba) after the review of part 1
   (`tea-architecture/review-2026-12-01-tea-stage6-part1.md`): its next try must (D1-1) map rows to source lines with
   the text that the read view renders, everywhere (`cursor_map`, `say_row_read`, `click_task`),
   safe for a shorter source; (D1-2) start write mode on the kept text with no selection, date or
@@ -362,11 +363,16 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   functions of the core that read `fit::shown(app).text/rows/words` read the geometry of the model;
   only the view renders the styled lines (memo, the cache of the view) for the theme. A test pins
   that the styled lines of each theme have the rows of the geometry.
-  (c) first step done (2026-12-01): `editor::Geometry { key, text, rows, words }` in the writer,
-  keyed by the text, the head, the kind and the width (not the theme); `fit` keeps it after each
-  message; the core and the messages of the reader use `fit::geometry`. Left for (c): the core
-  still renders through `core::ui::read_plan` to get the rows; the head rows are inside the
-  geometry; (b) comes again before (d), since a cursor in the text needs one text.
+  A first step of (c) (8b82474) was undone (review part 2, `tea-architecture/review-2026-12-01-
+  tea-stage6-part2.md`): a copy of the rows of the view in the model changed nothing (D2-1) and
+  cost one more render of the plan in each message (D2-2). Conditions for (c): `update` builds the
+  geometry from what the model has (the text or its version, the width, the head rows) with no
+  call of `core::ui::read_plan`, and skips the work when the key is the same; only in read mode,
+  and not for a hidden pane (D2-8); the tags of a note are not scanned in each call (D2-2); tests
+  of each part of the key (D2-3) and a DOC-2 test that fails while `update` gets its rows from the
+  view (D2-4); the theme test covers code files, tabs and wide tables, and `rows`/`words` (D2-6);
+  the getter checks the key or is not public (D2-7); every core read of rows goes through the
+  geometry (D2-10).
 - [ ] 6.2 The open is one command; the previous document stays; the shimmer (DOC-9, DOC-12 to
   DOC-14).
 - [ ] 6.3 The tail after a change of the structure (DOC-10, DOC-11, DOC-17, DOC-18).
