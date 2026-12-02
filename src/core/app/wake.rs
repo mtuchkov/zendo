@@ -92,7 +92,10 @@ pub fn frame_wait(app: &App) -> Option<Duration> {
     // The name of a document that loads shimmers after 100 ms: the first frame then (DOC-13).
     if let Some((_, since)) = app.docs.files.loading() {
         let shows = since + SHIMMER_AFTER;
-        return Some(shows.saturating_duration_since(app.now.instant).clamp(Duration::from_millis(1), Duration::from_millis(60)));
+        // The time of the model stays while frames come with no message: once the name shows, a
+        // frame each 60 ms (VIEW-9).
+        let left = shows.saturating_duration_since(app.now.instant);
+        return Some(if left.is_zero() { Duration::from_millis(60) } else { left.min(Duration::from_millis(60)) });
     }
     if app.attention.blinking() {
         return Some(Duration::from_millis(100));

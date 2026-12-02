@@ -717,6 +717,8 @@ async fn the_name_of_a_document_that_loads_shimmers() {
     assert_eq!(first, second, "the same text");
     assert_ne!(one, two, "the style moves with the time");
     assert!(zendo::core::app::wake::frame_wait(&a).is_some(), "frames while it loads");
+    let _ = a.commands_of(Msg::Tick, zendo::runtime::clock::at(a.now.instant + ms(150)));
+    assert_eq!(zendo::core::app::wake::frame_wait(&a), Some(ms(60)), "a frame each 60 ms after a message, not a loop");
     a.tick();
     assert_eq!(a.docs.files.opening(), None, "the answer came");
     assert!(zendo::core::app::wake::frame_wait(&a).is_none(), "no frames after the answer");

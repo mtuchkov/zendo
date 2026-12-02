@@ -299,13 +299,14 @@ async fn the_note_behind_the_theme_picker_takes_no_click() {
 async fn an_open_with_the_theme_picker_asks_for_one_wrap() {
     let root = repo("active-panel-picker-open", &[(A, "# A\n\nfirst line\n"), ("other/b.md", "# B\n\nsecond\n")]);
     let mut a = app(&root);
-    a.send(zendo::core::app::Msg::Resize { width: 120, height: 30 });
+    a.send(zendo::core::app::Msg::Resize { width: 100, height: 30 });
     a.open_file(root.join(A));
     a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
     a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join("other/b.md")));
-    let start = a.now.instant;
-    let later = zendo::runtime::clock::at(start + std::time::Duration::from_millis(400));
-    let asked = a.commands_of(zendo::core::app::Msg::Tick, later);
+    let start = a.now;
+    let later = zendo::runtime::clock::at(start.instant + std::time::Duration::from_millis(400));
+    let mut asked = a.commands_of(zendo::core::app::Msg::Tick, start);
+    asked.extend(a.commands_of(zendo::core::app::Msg::Tick, later));
     assert!(!asked.iter().any(|c| matches!(c, zendo::core::app::Cmd::OpenDocument { .. })), "one wrap: {asked:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
