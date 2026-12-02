@@ -1729,3 +1729,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   1,000 chars (a long quote: 8.5 s -> 0.35 s for 8,000 lines, debug); D10-2 the generators make
   tags-only lines and tables; D10-3 a test of `Geometry.starts`; D10-4 the cache fallback has one
   start for each row.
+- 2026-12-02 review part 10, second round: D10-2..D10-4 fixed. D10-1: the window broke the map
+  past a link with a URL of 980 chars or more; `align` now finds the far word in an index of the
+  places of each four chars of the source, made once per call (the same answer as the full scan,
+  a search in place of a scan). Tests: a URL of 3,000 chars, and the long quote.

@@ -4,14 +4,19 @@
 /// How far the match looks ahead in the source for the next shown char.
 const LOOK: usize = 12;
 
-/// How far the far look goes in the source: past a long URL, and not to the end of a long quote
-/// for each bar of its rows (BUDGET-1).
-const FAR: usize = 1000;
 
 /// For each char of `shown`, the index of the same char in `source`, or `None` for a decoration
 /// (a border, a bullet, a pad space).
 pub fn align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
     let mut j = 0;
+    // The places of each four chars of the source, made at the first far look: a far look is a
+    // search in them, not a scan to the end of the source for each shown char (BUDGET-1).
+    let places = std::cell::OnceCell::new();
+    let index = || -> std::collections::HashMap<&[char], Vec<usize>> {
+        let mut map: std::collections::HashMap<&[char], Vec<usize>> = Default::default();
+        source.windows(4).enumerate().for_each(|(k, w)| map.entry(w).or_default().push(k));
+        map
+    };
     (0..shown.len())
         .map(|i| {
             let c = shown[i];
@@ -21,8 +26,10 @@ pub fn align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
             let look = if c.is_whitespace() { 1 } else { LOOK };
             let near = (j..source.len().min(j + look)).find(|k| source[*k] == c);
             let word = &shown[i..shown.len().min(i + 4)];
-            let window = &source[j.min(source.len())..source.len().min(j + FAR)];
-            let far = || (word.len() == 4 && !c.is_whitespace()).then(|| window.windows(4).position(|w| w == word).map(|k| j + k)).flatten();
+            let far = || {
+                let found = (word.len() == 4 && !c.is_whitespace()).then(|| places.get_or_init(index).get(word)).flatten()?;
+                found.get(found.partition_point(|k| *k < j)).copied()
+            };
             let hit = near.or_else(far);
             if let Some(k) = hit {
                 j = k + 1;

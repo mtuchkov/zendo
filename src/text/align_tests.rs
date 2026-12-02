@@ -26,3 +26,16 @@ fn a_table_row_maps_cell_by_cell() {
     let i = shown.iter().position(|c| *c == '3').unwrap();
     assert_eq!(src[to_source(&map, i, src.len())], '3');
 }
+
+// NOTE-28, NOTE-31: past a link with a URL of thousands of chars, the chars after it map to their
+// own place in the source.
+#[test]
+fn a_char_past_a_long_url_maps_to_its_place() {
+    let url = "x".repeat(3000);
+    let src = chars(&format!("see the [spec](http://e.org/{url}) and more words here"));
+    let shown = chars("see the spec and more words here");
+    let map = align(&shown, &src);
+    let i = shown.iter().collect::<String>().find("words").unwrap();
+    let j = to_source(&map, i, src.len());
+    assert_eq!(src[j..j + 5].iter().collect::<String>(), "words");
+}
