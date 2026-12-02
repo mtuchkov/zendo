@@ -1619,3 +1619,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-01 review part 4 (D3 fixes, DOC-8, INTER-9, the merge): D3-1..D3-4 fixed; the merge port
   has no defect. Fixes of D4-1..D4-3: the code test counts one block per line, a test that the root
   fills `{agent}`/`{cli}`, and a step past the end of a file opens at its last line.
+- 2026-12-01 D4-4: the user chose INTER-15 (a step past the end of its file opens at the last line
+  and says so once); the prose of interactivity.md is shorter so that it stays at 1,000 words.
