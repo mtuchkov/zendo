@@ -1679,3 +1679,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   the row of the cursor on the screen; D7-3 a test of the head and the screen row across a start
   in another width (the filter of the document guards only a peek in a worktree session: an open
   always forgets the place); D7-4 comments.
+- 2026-12-01 review part 7 completed (d2a): D7-1..D7-4 fixed (the filter of the document accepted
+  without a test: it guards a quit with no key during a peek in a worktree session, as after an
+  upgrade). The critic also found that a broken row place or scroll in the state overflowed in a
+  debug build (FAIL-1): `shown_to_source` and `Reader::follow` saturate now, with unit tests.
+  Next: (d2b) a new text maps the place through the change (D6-2), and D6-4.

@@ -111,3 +111,13 @@ fn a_jump_puts_the_row_in_the_view() {
     a.jump(40);
     assert_eq!((a.row(), a.scroll()), (40, 37));
 }
+
+// FAIL-1: a scroll past every row, as a broken state can give, follows the cursor with no
+// overflow.
+#[test]
+fn a_scroll_past_the_rows_follows_with_no_overflow() {
+    let mut r = Reader::default();
+    r.set_place(usize::MAX, 5, 0);
+    r.follow(5, 20, 40);
+    assert!(r.scroll() <= 5, "{}", r.scroll());
+}

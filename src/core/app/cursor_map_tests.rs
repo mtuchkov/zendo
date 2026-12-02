@@ -70,3 +70,11 @@ fn a_char_past_the_line_gives_its_end() {
     assert_eq!(row, 0);
     assert!(col <= 7, "{col}");
 }
+
+// FAIL-1: a column past every row, as a broken state can give, maps with no overflow.
+#[test]
+fn a_column_past_the_rows_maps_with_no_overflow() {
+    // One source line on two rows: the second row starts after the first.
+    let shown: Vec<String> = ["one", "two"].map(String::from).to_vec();
+    let _ = shown_to_source(&shown, &[0], &["one two"], (1, usize::MAX));
+}

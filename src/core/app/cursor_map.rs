@@ -33,7 +33,7 @@ pub fn shown_to_source(shown: &[String], rows: &[usize], src: &[&str], (row, col
     let first = seen(src, first, last);
     let (view, view_starts) = joined(&shown[v.min(shown.len())..end.min(shown.len())]);
     let (source, src_starts) = joined(&src[first..=last]);
-    let i = view_starts.get(row.saturating_sub(v)).copied().unwrap_or(0) + col;
+    let i = view_starts.get(row.saturating_sub(v)).copied().unwrap_or(0).saturating_add(col);
     let j = to_source(&align(&view, &source), i, source.len());
     let (k, c) = split(&src_starts, j);
     (first + k, c)

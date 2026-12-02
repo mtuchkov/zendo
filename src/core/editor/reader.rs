@@ -247,6 +247,8 @@ impl Reader {
             self.scroll = vrow.saturating_sub(y);
         }
         let margin = 3.min(h / 4);
+        // A broken state can give any scroll: past the rows it is the end of them (FAIL-1).
+        self.scroll = self.scroll.min(total);
         if vrow < self.scroll + margin {
             self.scroll = vrow.saturating_sub(margin);
         } else if vrow + margin >= self.scroll + h {
