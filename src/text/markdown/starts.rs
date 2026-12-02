@@ -14,9 +14,10 @@ pub(super) fn add(r: &mut Renderer, starts: &mut Vec<Option<(usize, usize)>>, fr
         return;
     }
     // A line of code is a hard wrap: its rows start where the render cut it.
-    let code: Vec<(usize, usize)> = r.code_rows.iter().filter(|(row, _)| *row >= from).copied().collect();
+    // The rows of code come in order: the ones of this line are the last (BUDGET-1).
+    let code = &r.code_rows[r.code_rows.partition_point(|(row, _)| *row < from)..];
     if !code.is_empty() {
-        starts.extend(code.into_iter().map(|(_, ch)| Some((first, ch))));
+        starts.extend(code.iter().map(|(_, ch)| Some((first, *ch))));
         return;
     }
     let shown: Vec<String> = r.out[from..].iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();

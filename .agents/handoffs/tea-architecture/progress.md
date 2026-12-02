@@ -1768,3 +1768,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `Kept::code_rows`, `Geometry.code`, `ReadRows.code`), and the cursor maps take it
   (`shown_to_source_in`, `source_to_shown_in`); the scan of fences goes. D10-9: `code_line` records
   where each row of a code line starts, and `starts::add` takes those starts (a hard wrap).
+- 2026-12-02 review part 10, eleventh round: D10-7 fixed. D10-9 rejected (a scan of the code rows
+  for each logical line; tests missed the indent of the first row and the marks through the app):
+  the code rows of a line come by `partition_point`; tests: the starts of a wrapped code line, a
+  long code block near the read time, and the read cursor on a bar of a wrapped code row keeps it
+  in write mode. The alignment of code rows in the cursor maps (older) is in the plan for (e2).

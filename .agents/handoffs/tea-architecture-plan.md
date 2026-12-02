@@ -420,6 +420,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   text of write mode), `fit` sends `Document` for write mode, and `write_shown` leaves the core.
   Tests: the rows of write mode equal the old `render_live` rows (property test), and a move of
   the cursor line renders at most two blocks.
+  Open for (e2), from review part 10: the cursor maps still align the rows of code, so the read
+  cursor on the leading spaces of an indented code line lands a few chars off (as before this
+  work); (e2) maps code rows by the starts that the render gives them, with no alignment.
   Done (d3): 6290eb03, the messages of the reader carry no rows; the reader moves in the rows of
   the model, with the fixes of review part 9 (a key that ends a peek fits first; no rows while no
   document shows, but a waiting peek keeps them). (d) is done; `cursor_map` stays for the maps of

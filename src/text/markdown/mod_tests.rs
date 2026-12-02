@@ -302,3 +302,27 @@ fn row_after_a_link_starts_at_x(text: &str) {
     let (line, ch) = r.starts[row].expect("a start");
     assert_eq!(lines[line].chars().nth(ch), Some('x'), "{:?}", r.starts);
 }
+
+// NOTE-31: the rows of a wrapped code line start at their own chars: the first row has the indent of
+// the panel before its chars, the others none.
+#[test]
+fn the_rows_of_a_code_line_start_at_their_chars() {
+    let text = "```\nabcdefghijklmnopqrstuvwxyz\n```";
+    let r = render_live(&plain(text), 12, &THEMES[0], None);
+    let code: Vec<(usize, usize)> = r.starts.iter().zip(&r.code).filter(|(_, c)| **c).filter_map(|(s, _)| *s).collect();
+    assert_eq!(code, [(1, 0), (1, 10), (1, 22)], "{:?}", r.starts);
+}
+
+// BUDGET-1: a long code block renders its starts in about the time of read mode.
+#[test]
+fn a_long_code_block_renders_its_starts_near_the_read_time() {
+    let text = format!("```\n{}```\n", (0..16000).map(|n| format!("let x{n} = {n};\n")).collect::<String>());
+    let src = plain(&text);
+    let time = |live: bool| {
+        let started = std::time::Instant::now();
+        let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
+        started.elapsed()
+    };
+    let (read, live) = (time(false), time(true));
+    assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
+}

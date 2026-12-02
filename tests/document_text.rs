@@ -515,3 +515,25 @@ async fn the_other_end_on_a_bullet_goes_with_its_item() {
     assert_eq!(anchor.1, 0, "on the bullet");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// NOTE-28, NOTE-31: the read cursor on a bar of a wrapped code line goes to that bar in write mode:
+// the marks of code go from the render through the model to the map of the cursor.
+#[tokio::test]
+async fn the_cursor_on_a_bar_of_code_keeps_it_in_write_mode() {
+    // Bars at many places of a long line: some row of its wrap starts with spaces and a bar.
+    let line: String = (0..40).map(|k| format!("{}   │ y", "x".repeat(k))).collect();
+    let root = repo("doc-text-code-bar", &[(A, &format!("# A\n\n```\n{line}\n```\n"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    // A row of the wrap after the first: the first row starts the line itself.
+    let bar_rows: Vec<usize> = rows(&a).iter().enumerate().filter(|(_, row)| row.starts_with(' ') && row.trim_start().starts_with('│')).map(|(i, _)| i).collect();
+    let row = *bar_rows.get(1).unwrap_or_else(|| panic!("a wrapped row that starts with spaces and a bar: {:#?}", rows(&a)));
+    let col = rows(&a)[row].chars().position(|c| c == '│').unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    key(&mut a, KeyCode::Char('i'));
+    let e = a.docs.writer.editor();
+    assert_eq!(e.lines[e.row].chars().nth(e.col), Some('│'), "the write cursor on the bar: {}, {}", e.row, e.col);
+    let _ = std::fs::remove_dir_all(&root);
+}
