@@ -46,13 +46,13 @@ pub fn config_json(exe: &Path, session: usize) -> String {
 /// that is not an agent session.
 pub fn acp_servers(key: &str) -> Vec<McpServer> {
     let session = (0..SESSIONS).find(|n| session_key(*n) == key);
-    let (Some(n), Ok(exe)) = (session, std::env::current_exe()) else { return Vec::new() };
+    let (Some(n), Some(exe)) = (session, crate::setup::exe::exe()) else { return Vec::new() };
     vec![McpServer::Stdio(McpServerStdio::new("zendo", exe).args(args(n)))]
 }
 
 /// The board of the server of `session` in the folder `cwd`, when the user has a home (ADR 0021).
 pub fn board(session: usize, cwd: &Path) -> Option<Ctx> {
-    let exe = std::env::current_exe().ok()?.display().to_string();
+    let exe = crate::setup::exe::exe()?.display().to_string();
     let journal = crate::board::Journal::at(crate::board::default_dir()?);
     Some(Ctx { journal, repo: crate::board::repo_of(cwd), session, exe, choose_for: std::time::Duration::from_secs(600) })
 }
