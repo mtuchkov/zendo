@@ -1899,3 +1899,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `a_closed_fence_keeps_the_rows_of_the_tail`, the kept tests and a property test with limits.
   Doubts: the limit stop needs a part to start at an old block (a long paragraph renders to its
   end); `Change::of` compares every line on each edit.
+- 2026-12-02 review part 14 completed: D14-1..D14-6 fixed (rounds on 2c4db623, a05fed37, cb592e48,
+  daa0c6e7); while a document loads, a frame each 60 ms.
