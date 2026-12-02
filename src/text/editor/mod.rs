@@ -99,7 +99,9 @@ impl Editor {
         self.version += 1;
     }
 
-    /// The version of the text: each change makes it greater (DOC-1).
+    /// The version of the text: each change makes it greater (DOC-1). It is the version of a
+    /// document in the editors of documents (the note pane, the float); the chat input does not
+    /// keep it. A cache keyed by it is keyed by the editor too: each float starts its own.
     pub fn version(&self) -> u64 {
         self.version
     }
