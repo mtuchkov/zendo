@@ -96,12 +96,31 @@ impl Writer {
         }
         let same_path = self.draft.path.as_deref() == Some(path.as_path());
         if same_path && self.draft.editor.lines.iter().map(String::as_str).eq(text.split('\n')) {
+            if self.held_hash().is_none() {
+                self.draft.hash = Some((self.draft.editor.version(), crate::core::ui::stamp(&self.draft.editor.lines)));
+            }
             return;
         }
         let before = self.draft.editor.version();
         let editor = document(text).after(before);
         let hash = Some((editor.version(), crate::core::ui::stamp(&editor.lines)));
         self.draft = Draft { editor, path: Some(path), hash, ..Draft::empty() };
+    }
+
+    /// Write mode ended: the text as a save leaves it, with the cursor kept in it, and the hash of
+    /// its lines for the key of read mode (BUDGET-1).
+    pub(in crate::core::editor) fn keep_saved(&mut self) {
+        let text = self.draft.editor.text();
+        let saved = text.trim_end();
+        if saved != text {
+            let (row, col) = (self.draft.editor.row, self.draft.editor.col);
+            let before = self.draft.editor.version();
+            self.draft.editor = document(saved).after(before);
+            let e = &mut self.draft.editor;
+            e.row = row.min(e.lines.len().saturating_sub(1));
+            e.col = col.min(e.lines[e.row].chars().count());
+        }
+        self.draft.hash = Some((self.draft.editor.version(), crate::core::ui::stamp(&self.draft.editor.lines)));
     }
 
     /// The hash of the lines of the held text, while the text is the one that it was made of.

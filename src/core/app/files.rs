@@ -157,16 +157,7 @@ pub fn finish_write(app: &mut App, cmds: &mut Commands) {
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     // The read cursor on the char of the write cursor, at the same height on the screen.
     crate::core::app::cursor_map::cursor_to_read(app, cmds);
-    hold_saved(app, cmds);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::KeepScreenRow));
-}
-
-/// After write mode, the note pane holds the text as it was saved: the save trims its end
-/// (DOC-1, UNDO-6).
-fn hold_saved(app: &mut App, cmds: &mut Commands) {
-    let Some(path) = app.docs.writer.path().cloned() else { return };
-    let Some(text) = app.docs.files.text_of(&path) else { return };
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Rebase { path, text }));
 }
 
 /// Ask for a look at the disk now: an event of the user needs the facts of this moment. The
@@ -286,7 +277,6 @@ pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     if app.docs.writer.mode() == Mode::Write {
         save(app, cmds);
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
-        hold_saved(app, cmds);
     }
     let path = crate::core::app::version::session_path(app, &path);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Open(path)));

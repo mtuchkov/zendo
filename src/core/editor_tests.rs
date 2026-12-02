@@ -124,3 +124,21 @@ fn a_new_text_goes_on_from_the_version_before() {
     update(&mut w, Msg::StartNew);
     assert!(w.editor().version() > before);
 }
+
+// DOC-1, UNDO-6, BUDGET-1: however write mode ends, the note pane holds its text as a save leaves
+// it, with the end trimmed and the cursor in it, and the key of read mode is made once.
+#[test]
+fn the_end_of_write_mode_holds_the_saved_text() {
+    let mut w = Writer::default();
+    update(&mut w, Msg::Mode(Mode::Write));
+    update(&mut w, Msg::StartOn { text: "# A\n\ntext".into(), path: "/r/a.md".into() });
+    update(&mut w, Msg::Cursor { row: 2, col: 4 });
+    update(&mut w, Msg::TypeStr("x \n\n".into()));
+    update(&mut w, Msg::Mode(Mode::Read));
+    assert_eq!(w.editor().text(), "# A\n\ntextx", "the end is trimmed");
+    assert!(w.editor().row < w.editor().lines.len(), "the cursor is in the text");
+    assert!(w.held_hash().is_some(), "the key of read mode is kept");
+    update(&mut w, Msg::Mode(Mode::Write));
+    update(&mut w, Msg::Mode(Mode::Read));
+    assert!(w.held_hash().is_some(), "also when the text is the same");
+}

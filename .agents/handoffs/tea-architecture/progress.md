@@ -1643,3 +1643,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   write mode also holds the saved text (`hold_saved` for both ends of write mode). D5-8: the hash
   of the held lines is made once in `hold` and kept in the draft with its version (Tick 1.4 ms,
   `j` 0.22 ms, debug, 313 KB).
+- 2026-12-01 review part 5, third round: the critic found a third end of write mode (`?` in the
+  find panel) and a stale hash after `esc`. The writer itself now trims the text and makes the
+  hash when write mode ends (`set_mode` → `keep_saved`), for every path; `hold_saved` of the root
+  goes. After `i`, a char and `esc`: Tick 1.46 ms, `j` 0.23 ms (debug, 313 KB).

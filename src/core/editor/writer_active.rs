@@ -24,8 +24,14 @@ impl Writer {
     }
 
     /// The note pane goes into `mode`.
+    /// The mode of the note pane. When write mode ends, the pane holds its text as a save
+    /// leaves it, with the end trimmed (DOC-1, UNDO-6).
     pub(in crate::core::editor) fn set_mode(&mut self, mode: Mode) {
+        let ends_write = self.mode == Mode::Write && mode != Mode::Write;
         self.mode = mode;
+        if ends_write {
+            self.keep_saved();
+        }
     }
 
     /// The view of the active editor: the cursor, the selection and the scroll.
