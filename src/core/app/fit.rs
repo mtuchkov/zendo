@@ -97,7 +97,12 @@ pub fn shown(app: &App) -> std::rc::Rc<crate::core::editor::Geometry> {
 /// document, its head and the width, and only the blocks that changed render again (DOC-2, DOC-7,
 /// DOC-8).
 fn fit_document(app: &mut App, cmds: &mut Commands, area: Rect) -> Option<std::rc::Rc<crate::core::editor::Geometry>> {
-    let note = crate::core::app::info::note(app)?;
+    let Some(note) = crate::core::app::info::note(app) else {
+        if app.docs.writer.document().is_some() {
+            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NoDocument));
+        }
+        return None;
+    };
     let width = usize::from(crate::core::ui::read_area(app, area).1.width);
     let (key, head) = crate::core::ui::read_key(app, note, width);
     if app.docs.writer.document().is_none_or(|d| d.geometry().key != key) {

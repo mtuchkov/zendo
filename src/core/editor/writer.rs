@@ -148,6 +148,10 @@ impl Writer {
         self.document = Some(super::Document::update(self.document.take(), change));
     }
 
+    pub(in crate::core::editor) fn drop_document(&mut self) {
+        self.document = None;
+    }
+
     /// The file of the text in the editor.
     pub fn path(&self) -> Option<&PathBuf> {
         self.active().path.as_ref()

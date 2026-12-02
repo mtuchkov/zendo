@@ -205,3 +205,48 @@ async fn holding_m_in_the_main_checkout_shows_main() {
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FILES-45, DOC-2: a move key that ends the peek at `main` moves the read cursor in the rows of
+// the session version, which shows again.
+#[tokio::test]
+async fn a_move_key_that_ends_a_peek_moves_in_the_session_text() {
+    let root = git_repo("peek-move", "main");
+    write(root.join("a.md"), "# a\n\nshort\n");
+    git(&root, &["commit", "-qam", "short"]);
+    git(&root, &["worktree", "add", "-q", ".worktrees/1", "-b", "agent"]);
+    let body: String = (0..40).map(|n| format!("paragraph {n}\n\n")).collect();
+    write(root.join(".worktrees/1/a.md"), &format!("# a\n\n{body}"));
+    let mut a = app(&root);
+    a.switch_session(1);
+    a.send(zendo::core::app::Msg::Resize { width: 120, height: 30 });
+    a.open_file(root.join("a.md"));
+    a.focus_on(Focus::Note);
+    a.reader(zendo::core::editor::read::Msg::Place { row: 10, col: 0 });
+    a.tick();
+    key(&mut a, KeyCode::Char('m'));
+    let peeked = a.docs.writer.view().row();
+    key(&mut a, KeyCode::Down);
+    assert_eq!(a.docs.writer.view().row(), peeked + 1, "the key moved the cursor");
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-2, FILES-48: while the open document has no version in the session, the model keeps no
+// rows of it: the read keys move the cursor in no rows.
+#[tokio::test]
+async fn no_rows_while_the_document_has_no_version() {
+    let root = repo("no-version-rows");
+    write(root.join("c.md"), &format!("# c\n\n{}", (0..30).map(|n| format!("line {n}\n\n")).collect::<String>()));
+    let mut a = app(&root);
+    a.send(zendo::core::app::Msg::Resize { width: 120, height: 30 });
+    a.open_file(root.join("c.md"));
+    a.focus_on(Focus::Note);
+    a.tick();
+    a.switch_session(1);
+    a.focus_on(Focus::Note);
+    a.reader(zendo::core::editor::read::Msg::ToTop);
+    (0..15).for_each(|_| key(&mut a, KeyCode::Down));
+    assert_eq!(a.docs.writer.view().row(), 0, "no rows to move in");
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}

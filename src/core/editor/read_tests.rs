@@ -10,7 +10,7 @@ fn writer_of(lines: &[&str]) -> Writer {
     w
 }
 
-// COMP-4, NOTE-17: the read cursor moves by rows, chars and words in the rows of the view; a move by
+// COMP-4, NOTE-17: the read cursor moves by rows, chars and words in the rows of the model; a move by
 // words tells how far it went; a selection starts at the cursor and goes.
 #[test]
 fn the_read_view_moves_by_its_messages() {

@@ -1,7 +1,7 @@
 //! The read view of the note pane and of the float as a component (COMP-1, COMP-4;
 //! docs/zendo/read.md): the read cursor, the selection and the scroll. The model is the writer;
-//! the active view takes the message (ACTIVE-2). The parent gives the rows of the view as the
-//! draw has them, maps the keys, and counts the moves as work (COMP-7).
+//! the active view takes the message (ACTIVE-2), and moves in the rows of the document that the
+//! model keeps (DOC-2). The parent maps the keys and counts the moves as work (COMP-7).
 use super::{Pos, Writer};
 use std::rc::Rc;
 use std::time::Instant;

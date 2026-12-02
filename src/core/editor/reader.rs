@@ -1,5 +1,5 @@
 //! The view of the note: the read cursor, the selection, and the scroll (ADR 0008). The reader does
-//! not see the app: its methods take the rendered rows of the last frame.
+//! not see the app: its methods take the rows of the document that the model keeps (DOC-2).
 use crate::text::boxtable::{self, Range};
 use crate::text::softstop::{Dir, SoftStop};
 use std::time::Instant;

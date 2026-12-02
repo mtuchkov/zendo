@@ -174,6 +174,19 @@ fn peek_end(app: &mut App) {
     *app.docs.files.peek.note.edit() = None;
 }
 
+/// `peek_key`; a key that ended a peek has the rows of the version that shows again in the model
+/// before it moves in them (DOC-2, FILES-45).
+pub(crate) fn peek_key_fit(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
+    let peeking = app.docs.files.peek().on.is_some();
+    if peek_key(app, k) {
+        return true;
+    }
+    if peeking && app.docs.files.peek().on.is_none() {
+        crate::core::app::fit::fit(app, cmds);
+    }
+    false
+}
+
 /// A key event while `m` or `u` is held: its release or another key ends the hold. True when
 /// the event is done with.
 pub(crate) fn peek_key(app: &mut App, k: &KeyEvent) -> bool {

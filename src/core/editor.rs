@@ -52,6 +52,8 @@ pub enum Msg {
     /// The text, the head or the width of the read view changed: the blocks that changed render
     /// again (DOC-2, DOC-7).
     Document(geometry::Change),
+    /// No document shows: the model keeps no rows (DOC-2).
+    NoDocument,
     /// Read mode: the note pane holds the open document `path` with `text` (DOC-1).
     Hold { path: std::path::PathBuf, text: String },
     /// Read mode: zendo wrote `text` to `path`; the note pane that holds it takes it.
@@ -202,6 +204,7 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::Mode(mode) => writer.set_mode(mode),
         Msg::Touch(now) => writer.touch(now),
         Msg::Document(change) => writer.change_document(change),
+        Msg::NoDocument => writer.drop_document(),
         Msg::Hold { path, text } => writer.hold(&text, path),
         Msg::Rebase { path, text } => writer.rebase(&text, &path),
         Msg::StartNew => writer.start_new(),

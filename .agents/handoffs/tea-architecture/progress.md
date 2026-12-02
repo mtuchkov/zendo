@@ -1709,6 +1709,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 review part 8 completed: D8-1..D8-3, D8-5, D8-6 fixed, D8-4 skipped. Next: (d3).
 - 2026-12-02 6.1(d) part d3: `MoveRows`, `MoveCol`, `MoveWord` and `SoftStop` carry no rows; the
   reader takes the rows of the document in the model (`writer.document()`), which `fit` makes at
-  the end of each update (DOC-2). A guard that made the rows before each move had no path that
-  needs it (the model is fresh at the start of each update; a hidden note pane takes no read
-  keys) and went.
+  the end of each update (DOC-2). (Corrected by review part 9: a key that ends a peek changes the
+  shown version in the update before it moves; `version::peek_key_fit` fits the model then.)
+- 2026-12-02 review part 9 (d3): D9-1 a move key that ends a peek moved in the rows of the peeked
+  version: the key fits the model after it ends a peek; D9-2 with no shown document the model
+  drops its rows (`editor::Msg::NoDocument`); D9-3 comments. Tests in tests/branch.rs.
