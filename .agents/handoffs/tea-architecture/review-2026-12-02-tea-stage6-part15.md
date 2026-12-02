@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "completed"
 date: "2026-12-02"
 scope: "branch tea-architecture, stage 6 part 15 (plan 6.3a, 6.3b): 29b76910, adcc8a2b"
 reviewer: "a critic with a new context that did not write the code"
@@ -43,11 +43,11 @@ shared machine. Only differences of more than 30 % are reported.
 
 | ID    | Severity | Location | Finding | Requirement | Outcome |
 | ----- | -------- | -------- | ------- | ----------- | ------- |
-| D15-1 | medium   | `src/text/markdown/code.rs:53`, `src/text/highlight.rs:220` | The pieces of a fence with a language are highlighted with no cache. The first draw after the open of a note with a large fence does the full highlight on the UI thread. A keystroke in the fence highlights each later piece twice, once for the model and once for the view. | DOC-9, BUDGET-1 | |
-| D15-2 | medium   | `src/text/markdown/code.rs:27`, `:57` | Two fences are equal by a stamp of all the lines before the piece, not by the state of the highlight. An edit in a fence that leaves the state the same still renders each later piece of the fence again. | DOC-15, DOC-16 | |
-| D15-3 | low      | `src/core/app/fit.rs:171`, `src/core/editor/geometry.rs:41` | Each keystroke in write mode copies every line, walks every block, and builds a new geometry from every row. This work grows with the size of the document, and no reader uses the write-mode geometry yet. | DOC-7, BUDGET-1 | |
-| D15-4 | low      | `src/text/markdown/split.rs:20`, `:26` | The rule "no cut between two table rows" tests only for a leading `\|`. A fence of lines that start with a bar but are not a table stays one block of any length. | DOC-10, DOC-15 | |
-| D15-5 | low      | `tests/document_text.rs:751`, `src/text/markdown/split_tests.rs:635` | The new tests check counts and lines only. The 6.3a test does not check that the model rows are the editor text at the write width, but it names DOC-10. The fence property test does not compare words. | DOC-2, DOC-10 | |
+| D15-1 | medium   | `src/text/markdown/code.rs:53`, `src/text/highlight.rs:220` | The pieces of a fence with a language are highlighted with no cache. The first draw after the open of a note with a large fence does the full highlight on the UI thread. A keystroke in the fence highlights each later piece twice, once for the model and once for the view. | DOC-9, BUDGET-1 | fixed |
+| D15-2 | medium   | `src/text/markdown/code.rs:27`, `:57` | Two fences are equal by a stamp of all the lines before the piece, not by the state of the highlight. An edit in a fence that leaves the state the same still renders each later piece of the fence again. | DOC-15, DOC-16 | fixed |
+| D15-3 | low      | `src/core/app/fit.rs:171`, `src/core/editor/geometry.rs:41` | Each keystroke in write mode copies every line, walks every block, and builds a new geometry from every row. This work grows with the size of the document, and no reader uses the write-mode geometry yet. | DOC-7, BUDGET-1 | skipped |
+| D15-4 | low      | `src/text/markdown/split.rs:20`, `:26` | The rule "no cut between two table rows" tests only for a leading `\|`. A fence of lines that start with a bar but are not a table stays one block of any length. | DOC-10, DOC-15 | fixed |
+| D15-5 | low      | `tests/document_text.rs:751`, `src/text/markdown/split_tests.rs:635` | The new tests check counts and lines only. The 6.3a test does not check that the model rows are the editor text at the write width, but it names DOC-10. The fence property test does not compare words. | DOC-2, DOC-10 | fixed |
 
 ### D15-1: the pieces of a fence bypass the highlight cache
 
@@ -182,5 +182,49 @@ D15-3) on c1585e9e, 29b76910 and adcc8a2b.
 
 ## Fix review
 
+The fixes are in 475f3503. A critic with a new context, the author of the findings, reviewed
+them on a copy at 475f3503. The probes of the review were run again on the new API, and the
+cost probes were measured in release. A mutation of each fix showed whether its new test fails
+without it.
+
 | Finding | Fix | Critic | Verdict | Note |
 | ------- | --- | ------ | ------- | ---- |
+| D15-1 | 475f3503 | a critic with a new context that did not write the fix | accepted | Shared piece cache in `fence.rs`. On the 300 KB rust note, the first draw after the open takes 28.9 ms (it was 1.125 s), and a key at the top of the fence takes 14.6 ms (it was 2.73 s), 16.7 ms with a draw. `render_blocks` after `render_text` takes 18.6 ms, at another width 14.9 ms, and on another thread 22.8 ms with 0 lines parsed. With the cache read turned off, `the_pieces_of_a_fence_come_from_a_cache` fails. |
+| D15-2 | 475f3503 | a critic with a new context that did not write the fix | accepted | `Fence` is equal by `(lang, file, carry)` and hashed from the `Debug` text of the state. The probe renders 1 block (it was 4). The hash costs about 1.1 µs per piece (354 bytes of `Debug` text), and it runs only on a cache miss: a highlight of 5 lines takes about 540 µs. Equal states render the same: the highlight goes on only from the state and the lines, and the derived `Debug` names each field. |
+| D15-3 | - | a critic with a new context that did not write the fix | skipped, accepted | The skip to 6.3e is accepted, but the 6.3e entry of the plan names only the view ("no hash of each line, no walk of each block on a key"). Name D15-3 there for the model too: the copy of the lines in `fit_written`, the walk of `blocks()`, and the rebuild of the geometry in `Document::update`. A key in the 300 KB prose note takes 15.9 ms now (13.4 ms before 29b76910). |
+| D15-4 | 475f3503 | a critic with a new context that did not write the fix | accepted | `Cuts` in `fence.rs`. The probe now cuts 2,000 bar lines each 32 lines. A new probe passed: a table header at lines 25 to 39 of a block, with 0 to 2 bar lines above it, at widths 20 and 40, pieces equal to the whole. With the old rule (`self.bar && bar`), `bar_lines_that_are_no_table_are_cut_in_a_fence` and `a_long_fence_is_a_block_each_32_lines` fail. |
+| D15-5 | 475f3503 | a critic with a new context that did not write the fix | rejected (one point) | The fence property test now compares words, rows and code, and has the new fence kinds. The 6.3a test names DOC-2 and DOC-7 and compares the model rows with a new parse. It fails for a stale key and for a narrower model width (-1, -5), but passes for a wider one (+3, +10): no paragraph line is longer than the write width (57 chars). Fix: lines longer than the width, and compare the rows up to the screen height. With 2-row paragraphs, the 60 rows of the resize check reach past the limit of rows and the test fails without a mutation. |
+
+Second review, of 3021bd74 (release, on a copy):
+
+| Finding | Fix | Critic | Verdict | Note |
+| ------- | --- | ------ | ------- | ---- |
+| D15-3 | - (plan entry 6.3e) | a critic with a new context that did not write the fix | skipped, accepted | The 6.3e entry now names D15-3 with the work of the model: the copy of the lines in `fit_written`, the walk of `blocks()` and `Change::of`, and the geometry of all rows, with the timings. The condition of the first review is met. |
+| D15-5 | 3021bd74 | a critic with a new context that did not write the fix | rejected (one point) | `write_mode_keeps_the_rows_in_the_model` now fails for a stale key and for a model width of +1, +2, +3, +10, -3 and -5. It passes for -1 and -2, and -1 failed it before this commit. The 30 compared rows are paragraphs 0 to 9, which all have the same shape: a one-digit number and the same repeated words. So a cut one or two columns earlier falls in the same space. Fix, checked on the copy: vary the length per paragraph, `format!("paragraph {i}{} {}\n\n", "x".repeat(i % 7), "words enough to wrap ".repeat(6))`. The test then passes with no mutation and fails for -1, -2, +1, +3 and -5. |
+
+With this, each finding of part 15 has an accepted fix or an accepted skip except D15-5, which
+needs the one-line change of the test text above.
+
+Checks of 475f3503 (release, on a copy):
+
+- The render probes passed, 3,000 cases each, with the new fence kinds and runs of bar lines,
+  table rows and separators:
+  - `probe_pieces_render_as_whole`: each render twice, so that the second one reads the cache.
+  - `probe_kept_follows_small_edits`: `Kept` and `BlockStore`, with words.
+  - `probe_close_after_32` and `probe_table_at_cut`.
+- Mutations: `Fence::eq` never equal for a fence with colors makes three tests fail:
+  `an_edit_that_keeps_the_state_of_a_fence_renders_one_block`,
+  `a_key_in_a_long_fence_renders_one_or_two_blocks` and
+  `a_piece_of_a_fence_carries_the_fence_above_it`. A hash with no state fails only
+  `a_piece_of_a_fence_carries_the_fence_above_it`; the property tests with a `BlockStore` do not
+  catch it.
+- `cargo clippy --all-targets -- -D warnings` passed, and so did `code_size`, `traceability`,
+  `doc_limits` and `document_text` (36 tests).
+- `cargo test --lib` passed five times in one process. One unrelated test failed twice:
+  `setup::sync::tests::index_lock_shows_after_three_failures_and_then_clears`.
+- `the_pieces_of_a_fence_come_from_a_cache` uses the cache of the process, which empties above
+  100,000 lines. Under `cargo test`, another test could empty it between the two renders. It did
+  not fail in five runs, and nextest runs each test in its own process.
+
+
+D15-5, third round (c080e66f): the line that the critic proposed and tried on a copy (the first word of each paragraph has another length); a model width of -2, -1, +1 or +2 fails the test. D15-3 skipped to plan part 6.3e, accepted by the critic.

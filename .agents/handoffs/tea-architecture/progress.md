@@ -1932,3 +1932,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   in the plan); D15-5 rejected on one point (the write-mode test passed with a wider model width):
   the test has lines longer than the column and compares the rows of the screen; a model 3 wider
   fails it.
+- 2026-12-02 review part 15 completed: D15-1, D15-2, D15-4, D15-5 fixed (475f3503, 3021bd74,
+  c080e66f), D15-3 skipped to 6.3e.
