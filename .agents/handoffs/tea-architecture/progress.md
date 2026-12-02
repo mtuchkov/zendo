@@ -1647,3 +1647,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   find panel) and a stale hash after `esc`. The writer itself now trims the text and makes the
   hash when write mode ends (`set_mode` → `keep_saved`), for every path; `hold_saved` of the root
   goes. After `i`, a char and `esc`: Tick 1.46 ms, `j` 0.23 ms (debug, 313 KB).
+- 2026-12-01 review part 5 completed (6.1(b)): D5-1..D5-8 fixed. Next: 6.1(d), the cursor of the
+  reader as a position in the text; W2 after 6.1.

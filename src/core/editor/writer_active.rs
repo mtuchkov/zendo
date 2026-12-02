@@ -23,7 +23,6 @@ impl Writer {
         if self.float.is_some() { Mode::Write } else { self.mode }
     }
 
-    /// The note pane goes into `mode`.
     /// The mode of the note pane. When write mode ends, the pane holds its text as a save
     /// leaves it, with the end trimmed (DOC-1, UNDO-6).
     pub(in crate::core::editor) fn set_mode(&mut self, mode: Mode) {

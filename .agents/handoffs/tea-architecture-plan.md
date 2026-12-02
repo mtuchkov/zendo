@@ -404,6 +404,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   styles each block from its cache (DOC-3, DOC-6). (c5) The conditions of review part 2 (D2-3,
   D2-4, D2-6..D2-10) hold, and the DOC-2 and DOC-7 tests fail while `update` gets rows from the
   view.
+  Done (b): a72078a with the fixes of review part 5 (81810fb, db98100, 13812ac).
   Design of the second try of (b) (2026-12-01, after c5): (b1) the note-pane draft holds the
   open document in read mode too: the root sends `editor::Msg::Hold { path, text }` when the
   open document is not the one that the draft holds (no compare in each message, D1-6); `Hold`
