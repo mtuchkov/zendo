@@ -550,10 +550,13 @@ async fn a_line_move_in_write_mode_renders_two_blocks() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     key(&mut a, KeyCode::Down);
-    let before = zendo::core::ui::made("write-block");
+    let before = zendo::core::ui::write_blocks_made();
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Down);
-    let made = zendo::core::ui::made("write-block") - before;
-    assert!(made <= 4, "two moves render at most two blocks each: {made}");
+    let made = zendo::core::ui::write_blocks_made() - before;
+    assert!((1..=4).contains(&made), "two moves render one to two blocks each: {made}");
+    let before = zendo::core::ui::write_blocks_made();
+    a.send(Msg::Tick);
+    assert_eq!(zendo::core::ui::write_blocks_made(), before, "a tick renders no block");
     let _ = std::fs::remove_dir_all(&root);
 }

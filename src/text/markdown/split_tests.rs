@@ -41,6 +41,28 @@ proptest! {
         prop_assert_eq!(&parts.words, &whole.words);
     }
 
+    // DOC-7, NOTE-31, D11-4: through one store, a run of edits, moves of the cursor line, widths and
+    // themes gives each time the write mode of the whole: the styled rows, their words, the row of
+    // each source line, the starts and the marks of code; the store keeps only the blocks of the
+    // last render.
+    #[test]
+    fn a_store_of_blocks_follows_edits_moves_widths_and_themes(steps in prop::collection::vec((prop::collection::vec(line(), 1..20), any::<prop::sample::Index>(), 12usize..40, 0usize..2), 1..6)) {
+        let mut store = BlockStore::default();
+        for (lines, raw, width, theme) in steps {
+            let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
+            let t = &THEMES[theme];
+            let raw = Some(raw.index(src.len()));
+            let whole = render_text(&src, width, t, true, raw, true);
+            let parts = store.render(&src, raw, width, t);
+            prop_assert_eq!(&parts.lines, &whole.lines);
+            prop_assert_eq!(&parts.words, &whole.words);
+            prop_assert_eq!(&parts.rows, &whole.rows);
+            prop_assert_eq!(&parts.starts, &whole.starts);
+            prop_assert_eq!(&parts.code, &whole.code);
+            prop_assert!(store.len() <= blocks(&src).len(), "the store keeps the blocks of the last render");
+        }
+    }
+
     // DOC-7, NOTE-31: write mode block by block, each from the state at its start and with the
     // cursor line as source in its block, is write mode of the whole document: the same rows, the
     // same row of each source line, the same starts and marks of code.
@@ -78,4 +100,37 @@ proptest! {
 fn a_block_starts_after_a_blank_line_outside_a_fence() {
     let src = plain("---\nkey: v\n---\n# T\n\nprose\nmore\n\n```\na\n\nb\n```\n\n- item\n");
     assert_eq!(blocks(&src), [0..5, 5..8, 8..14, 14..15]);
+}
+
+// DOC-7: a move of the cursor within one block renders that block again, as write mode of the
+// whole shows it; a render of the same text and cursor renders nothing.
+#[test]
+fn a_store_renders_only_the_blocks_that_change() {
+    let t = &THEMES[0];
+    let src: Vec<(String, Mark)> = ["#tagone", "#tagtwo", "", "- one **a**", "- two **b**", "", "after"].iter().map(|l| (l.to_string(), Mark::None)).collect();
+    let mut store = BlockStore::default();
+    let first = store.render(&src, Some(0), 40, t);
+    assert_eq!(text(&first), text(&render_text(&src, 40, t, true, Some(0), true)));
+    let made = store.made();
+    let same = store.render(&src, Some(0), 40, t);
+    assert_eq!(store.made(), made, "the same render makes no block");
+    assert_eq!(text(&same), text(&first));
+    for raw in [1, 4, 3] {
+        let before = store.made();
+        let moved = store.render(&src, Some(raw), 40, t);
+        assert!(store.made() > before, "a move to line {raw} makes a block");
+        assert_eq!(text(&moved), text(&render_text(&src, 40, t, true, Some(raw), true)), "line {raw}");
+    }
+}
+
+// DOC-7, DOC-16: a block is the same only with the same state of the parse and the same theme: the
+// title and a later heading of the same text, and a new theme, render as the whole does.
+#[test]
+fn a_store_keys_its_blocks_by_state_and_theme() {
+    let src: Vec<(String, Mark)> = ["# A", "", "# A", "", "text"].iter().map(|l| (l.to_string(), Mark::None)).collect();
+    let mut store = BlockStore::default();
+    for t in [&THEMES[0], &THEMES[1], &THEMES[0]] {
+        let parts = store.render(&src, Some(4), 40, t);
+        assert_eq!(parts.lines, render_text(&src, 40, t, true, Some(4), true).lines);
+    }
 }

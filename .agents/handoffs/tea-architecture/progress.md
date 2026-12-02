@@ -1782,3 +1782,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   of a line for each char and each row; it makes them once. A line move in write mode on a 313 KB
   note: 721 ms -> 45 ms (debug). The model geometry is not used for write mode: the view needs the
   styled rows; (e3) is to decide again with (g).
+- 2026-12-02 review part 11 (e2): D11-1 (high) the memo kept a whole render for each cursor line of
+  a one-block note (GBs); D11-2 it thrashed above 2,048 blocks. `markdown::BlockStore` keeps the
+  blocks of the last render of each editor (pane, float) and nothing else. D11-4: tests pin each
+  part of the key (state and theme by a title and a heading of the same text, two themes);
+  D11-5: the property test through one store compares styled rows and words. D11-3 (the linear
+  work of each message) goes to (e3) in the plan.

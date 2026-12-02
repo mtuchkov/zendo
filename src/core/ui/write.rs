@@ -108,6 +108,17 @@ pub fn write_plan(app: &App, area: Rect) -> WritePlan {
     WritePlan { gut, col, code, cur, vrow, vx, word_limit, word_count: words.iter().sum(), over_limit: over_limit(&words, word_limit), shown }
 }
 
+thread_local! {
+    /// The blocks of write mode of the note pane and of the float: each holds the blocks of its
+    /// document as it shows now (DOC-7).
+    static BLOCKS: std::cell::RefCell<[markdown::BlockStore; 2]> = Default::default();
+}
+
+/// The blocks that write mode rendered so far: a test counts the work of a message (DOC-7).
+pub fn write_blocks_made() -> usize {
+    BLOCKS.with_borrow(|stores| stores.iter().map(markdown::BlockStore::made).sum())
+}
+
 /// The rows of write mode at the width `w`: the head of the note as in read mode, then the text.
 /// The result is in the cache of the view under the hash of the head, the text of the editor and
 /// the row of its cursor, whose source shows (VIEW-6).
@@ -125,9 +136,8 @@ fn write_shown(app: &App, t: &Theme, w: usize) -> std::rc::Rc<WriteRows> {
                 let src: Vec<(String, Mark)> = editor.lines.iter().map(|l| (l.clone(), Mark::None)).collect();
                 // Block by block from the cache: a move to another line renders two blocks (DOC-7).
                 let raw = (title != Some(editor.row)).then_some(editor.row);
-                markdown::render_live_blocks(&src, raw, |part, at, raw| {
-                    memo::memo("write-block", memo::stamp((part, at, raw, w, t)), 1, || markdown::render_block(part, w, t, at, raw))
-                })
+                let float = app.docs.writer.float().is_some();
+                BLOCKS.with_borrow_mut(|stores| stores[usize::from(float)].render(&src, raw, w, t))
             }
         };
         let mut lines = head;

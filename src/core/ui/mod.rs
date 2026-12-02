@@ -56,7 +56,7 @@ pub use screen::{Base, Body, Rows, ScreenLayout, layout};
 use review::*;
 use status::*;
 pub use thread::*;
-pub use write::{WritePlan, WriteRows, write_plan};
+pub use write::{WritePlan, WriteRows, write_blocks_made, write_plan};
 pub use tree::*;
 use write::*;
 

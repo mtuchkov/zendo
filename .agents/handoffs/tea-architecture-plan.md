@@ -426,6 +426,13 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   (D10-10). Tests to add with (e2), from the same review: write -> read on a bar of code (C9),
   the read cursor on code after a resize (C10, C11), and the code marks of the head and the body
   in `the_geometry_has_the_start_of_each_row` (C6: marks shifted by the head rows).
+  Done (e2), first part: 289e91ba and its review part 11: write mode renders block by block
+  from a store of blocks of the view for each editor (`markdown::BlockStore`, it keeps the blocks
+  of the last render only). Open for (e3), from review part 11 (D11-3): a message in write mode
+  still puts the whole text together and makes the spans of every row (10 ms on 300 KB in
+  release, above BUDGET-1): splice the rows and spans of the changed blocks in, and make spans
+  only for the rows that need them; the critic suggests taking the `raw = None` blocks from
+  `Kept` and rendering only the block of the cursor line.
   Done (d3): 6290eb03, the messages of the reader carry no rows; the reader moves in the rows of
   the model, with the fixes of review part 9 (a key that ends a peek fits first; no rows while no
   document shows, but a waiting peek keeps them). (d) is done; `cursor_map` stays for the maps of

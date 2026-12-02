@@ -8,12 +8,14 @@ mod inline;
 mod kept;
 mod split;
 mod starts;
+mod store;
 mod table;
 mod wrap;
 
 use blocks::*;
 pub use kept::Kept;
 pub use split::{Parse, blocks, render_block, render_blocks, render_live_blocks};
+pub use store::BlockStore;
 pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 use code::*;
 pub use code::FILE_FENCE;
