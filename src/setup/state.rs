@@ -113,6 +113,10 @@ pub struct LastDoc {
     pub row: usize,
     #[serde(default)]
     pub col: usize,
+    /// The place of the read cursor in the text: a source line and a char (DOC-4). A state
+    /// without it gives the rows above.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<(usize, usize)>,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]

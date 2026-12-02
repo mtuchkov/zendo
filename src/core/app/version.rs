@@ -100,7 +100,7 @@ fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
         crate::core::app::files::open_file(app, cmds, p);
     }
     if app.docs.writer.mode() == Mode::Read {
-        crate::core::app::files::when_open(app, cmds, Place::At { scroll: last.scroll, row: last.row, col: last.col });
+        crate::core::app::files::when_open(app, cmds, Place::At { scroll: last.scroll, row: last.row, col: last.col, text: last.text });
     }
     true
 }
@@ -115,13 +115,16 @@ pub(crate) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
     }
     let (doc, read) = (doc_key(app, p), app.docs.writer.mode() == Mode::Read);
     let (scroll, row, col) = (app.docs.writer.view().scroll(), app.docs.writer.view().row(), app.docs.writer.view().col());
+    // The place in the text, when the last rows made it for this document and the cursor is in
+    // the text, not in the head (DOC-4).
+    let text = app.docs.writer.view().at().filter(|at| at.doc == p && !at.in_head.0).map(|at| at.cursor);
     let last = app.state.session_docs.entry(app.state.session).or_default();
     let new = last.path != doc;
     if new {
         *last = LastDoc { path: doc, ..LastDoc::default() };
     }
     if read {
-        (last.scroll, last.row, last.col) = (scroll, row, col);
+        (last.scroll, last.row, last.col, last.text) = (scroll, row, col, text);
     }
     if new {
         crate::core::app::cmd::save_state(app, cmds);

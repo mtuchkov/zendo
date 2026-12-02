@@ -1670,3 +1670,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-01 review part 6 completed (6.1(d) part d1): D6-1, D6-3, D6-5..D6-10 fixed, D6-2 and
   D6-4 skipped to (d2). A unit test pins the start of a selection at the place of the cursor.
   Next: (d2).
+- 2026-12-01 6.1(d) part d2a: the left place of a document (`LastDoc`) keeps the place of the read
+  cursor in the text (`text`, from `view().at()`); `Place::At` sets the rows place as before and
+  remembers the text place with key 0, so the first rows of a known width put the cursor on its
+  word, and nothing moves before the size is known (FILES-55). A state without `text` works as
+  before. Test `the_left_place_is_a_place_in_the_text`.

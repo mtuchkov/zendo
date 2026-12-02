@@ -356,3 +356,31 @@ async fn an_ended_selection_stays_ended_when_the_chat_opens() {
     assert_eq!(word, "w42", "the cursor stays on its word");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-4, FILES-54: the place where the user left a document is a place in its text: the next
+// start in a terminal of another width puts the read cursor on the same word.
+#[tokio::test]
+async fn the_left_place_is_a_place_in_the_text() {
+    let words: String = (0..80).map(|n| format!("w{n} ")).collect();
+    let root = repo("doc-text-left-place", &[(A, &format!("# A\n\n{}\n", words.trim_end()))]);
+    let word = |a: &zendo::runtime::Driver| rows(a)[a.docs.writer.view().row()].chars().skip(a.docs.writer.view().col()).take_while(|c| *c != ' ').collect::<String>();
+    {
+        let mut a = app(&root);
+        a.send(Msg::Resize { width: 100, height: 40 });
+        a.open_file(root.join(A));
+        a.focus_on(Focus::Note);
+        let row = rows(&a).iter().position(|row| row.contains("w42 ")).unwrap();
+        let col = rows(&a)[row].find("w42 ").unwrap();
+        a.reader(zendo::core::editor::read::Msg::Place { row, col });
+        a.tick();
+        a.tick();
+        assert_eq!(word(&a), "w42");
+        a.quit();
+        assert!(a.settle_quit());
+    }
+    let mut a = app(&root);
+    a.tick();
+    a.send(Msg::Resize { width: 60, height: 40 });
+    assert_eq!(word(&a), "w42", "the same word in another width");
+    let _ = std::fs::remove_dir_all(&root);
+}
