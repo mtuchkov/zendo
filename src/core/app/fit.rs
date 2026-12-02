@@ -101,7 +101,8 @@ fn fit_document(app: &mut App, cmds: &mut Commands, area: Rect) -> Option<std::r
     let width = usize::from(crate::core::ui::read_area(app, area).1.width);
     let (key, head) = crate::core::ui::read_key(app, note, width);
     if app.docs.writer.document().is_none_or(|d| d.geometry().key != key) {
-        let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src: crate::text::markdown::plain(&note.body), width, head };
+        let src = crate::core::ui::doc_lines(app, note).into_iter().map(|line| (line, crate::text::markdown::Mark::None)).collect();
+        let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head };
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(change)));
     }
     app.docs.writer.document().map(|d| std::rc::Rc::clone(d.geometry()))
@@ -127,6 +128,10 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Resize { rows, cols }));
         pane.into_iter().for_each(|terminal| crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::ResizePane { rows: terminal.height, cols: terminal.width })));
     }
+    // Read mode: the note pane holds the open document (DOC-1).
+    if app.docs.writer.mode() != Mode::Write {
+        hold_document(app, cmds);
+    }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
     if let Some(area) = lay.note_area().filter(|_| app.sized && app.docs.writer.mode() != Mode::Write)
         && let Some(shown) = fit_document(app, cmds, area)
@@ -138,6 +143,17 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
         fit_editor(app, &lay);
     }
     fit_panes(app, &lay);
+}
+
+/// The note pane holds the open document, when it holds another one: a load that changes the open
+/// document reaches the held text as a change of the library (`Docs::loaded`).
+fn hold_document(app: &mut App, cmds: &mut Commands) {
+    let Some(note) = crate::core::app::info::note(app) else { return };
+    if app.docs.writer.held().is_some_and(|(path, _)| path == note.path) {
+        return;
+    }
+    let (path, text) = (note.path.clone(), note.body.trim_end_matches('\n').to_string());
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Hold { path, text }));
 }
 
 /// The tree keeps its selection in its rows and in its view, the delta keeps its scroll in

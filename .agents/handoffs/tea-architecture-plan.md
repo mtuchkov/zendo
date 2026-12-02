@@ -404,6 +404,21 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   styles each block from its cache (DOC-3, DOC-6). (c5) The conditions of review part 2 (D2-3,
   D2-4, D2-6..D2-10) hold, and the DOC-2 and DOC-7 tests fail while `update` gets rows from the
   view.
+  Design of the second try of (b) (2026-12-01, after c5): (b1) the note-pane draft holds the
+  open document in read mode too: the root sends `editor::Msg::Hold { path, text }` when the
+  open document is not the one that the draft holds (no compare in each message, D1-6); `Hold`
+  makes `document(text).after(before)` with no selection and keeps the mode. (b2) A change of
+  the library in read mode replaces the text of the held draft as a new base (a new version, the
+  history cleared, no operation of the loglet, D1-3); `written_docs` names the held document;
+  an equal text changes nothing. `not_written` keeps marking only write mode and the float
+  (D1-5: a failed write in read mode marks no editor; its flash says it). (b3) One accessor of
+  the lines of the open document (the held draft, else `Note.body`) for the read view, the key
+  of the rows (the version in place of the hash of the body) and every map of rows to source
+  lines (`cursor_map`, `say_row_read`, `click_task`), safe for a shorter source (D1-1). (b4)
+  Write mode starts as today with `StartOn` on the held text (a new editor, the version goes on,
+  no selection or date or wanted column of before, D1-2). Tests (D1-7): a held text that differs
+  from `Note.body` shows in read mode; write mode after read mode has the version of read mode
+  plus one and no selection; `esc` after an empty last line does not panic (D1-1 probe P1).
   Done: c4 (the model keeps the rows of a markdown document; D2-2, D2-4, D2-7, D2-8 hold) and c5
   (D2-3, D2-6, D2-9, D2-10). Code files are in the model too (DOC-8). The styling of the view per block
   goes to (g).

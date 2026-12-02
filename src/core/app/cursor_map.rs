@@ -61,9 +61,10 @@ pub(crate) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {
 
 /// Write → read: the read cursor on the char of the editor cursor, in the text as it is now.
 pub(crate) fn cursor_to_read(app: &mut App, cmds: &mut Commands) {
-    let Some(note) = crate::core::app::info::note(app).cloned() else { return };
+    let Some(note) = crate::core::app::info::note(app) else { return };
+    let lines = crate::core::ui::doc_lines(app, note);
     let shown = crate::core::app::fit::shown(app);
-    let src: Vec<&str> = note.body.lines().collect();
+    let src: Vec<&str> = lines.iter().map(String::as_str).collect();
     let (row, col) = source_to_shown(&shown.text, &shown.rows, &src, (app.docs.writer.editor().row, app.docs.writer.editor().col));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Place { row, col }));
 }

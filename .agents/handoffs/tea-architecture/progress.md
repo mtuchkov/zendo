@@ -1626,3 +1626,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-01 INTER-15 message: the user chose "the file has no line N anymore: ¯\_(ツ)_/¯". The
   window with the text that the step read, and the whole output of a step (ACT-14), are W2 in
   the plan (texts approved by the user).
+- 2026-12-01 6.1(b) second try: the note pane holds the open document in read mode
+  (`editor::Msg::Hold` from `fit`, `Msg::Rebase` after a write of zendo, `external` in read mode
+  as a new base); `ui::doc_lines` is the one text of read mode for the rows, the key (the version
+  of the held text) and every map of rows to lines; write mode starts on it. Tests in
+  tests/document_text.rs (D1-1 probe, D1-2, D1-3, D1-7), two mutations checked. Next: review.

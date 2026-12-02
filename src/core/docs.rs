@@ -126,6 +126,9 @@ impl Docs {
         let outs = self.writes.update(WritesMsg::Ask { path: path.clone(), text, known });
         let base = outs.into_iter().find_map(|o| if let WritesOut::Base(b) = o { Some(b) } else { None }).expect("a write gives its base");
         self.files.update(crate::core::app::FilesMsg::HasText { path: path.clone(), body: body.clone(), at });
+        // The note pane in read mode that holds the document shows the new text (DOC-1).
+        let text = body.trim_end_matches('\n').to_string();
+        crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Rebase { path: path.clone(), text });
         Out::Write { path, body, base }
     }
 

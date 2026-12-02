@@ -14,8 +14,8 @@ pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usiz
     if !under.is_some_and(|c| c == crate::text::markdown::TASK_OPEN || c == crate::text::markdown::TASK_DONE) {
         return false;
     }
-    let (Some(path), Some(text)) = (app.docs.files.current().cloned(), crate::core::work::note_text(app)) else { return false };
-    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let Some(note) = crate::core::app::info::note(app) else { return false };
+    let (path, mut lines) = (note.path.clone(), crate::core::ui::doc_lines(app, note));
     let shown = crate::core::app::fit::shown(app);
     let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
     let Some(i) = hit else { return false };

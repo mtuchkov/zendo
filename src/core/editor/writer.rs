@@ -78,6 +78,32 @@ impl Writer {
         &mut self.active_mut().editor
     }
 
+    /// The document that the note pane holds, with its editor: in read mode the open document,
+    /// in write mode the one that the user writes (DOC-1).
+    pub fn held(&self) -> Option<(&Path, &Editor)> {
+        Some((self.draft.path.as_deref()?, &self.draft.editor))
+    }
+
+    /// Read mode: the note pane holds the document `path` with `text`. A new text goes on from
+    /// the version before, with no selection and no history (DOC-1); the same text changes
+    /// nothing, and write mode keeps the text of the user.
+    pub(in crate::core::editor) fn hold(&mut self, text: &str, path: PathBuf) {
+        let same = self.draft.path.as_deref() == Some(path.as_path()) && self.draft.editor.text() == text;
+        if self.mode == Mode::Write || same {
+            return;
+        }
+        let before = self.draft.editor.version();
+        self.draft = Draft { editor: document(text).after(before), path: Some(path), ..Draft::empty() };
+    }
+
+    /// Read mode: the document `path` that the note pane holds has the new text `text`, from
+    /// the library or from a write of zendo (UNDO-6: no operation of the history).
+    pub(in crate::core::editor) fn rebase(&mut self, text: &str, path: &Path) {
+        if self.draft.path.as_deref() == Some(path) {
+            self.hold(text, path.to_path_buf());
+        }
+    }
+
     /// The document of the read view with its geometry, as the last change of it left it.
     pub(crate) fn document(&self) -> Option<&super::Document> {
         self.document.as_ref()

@@ -48,16 +48,17 @@ impl Writer {
         pane.into_iter().chain(float).filter(move |draft| draft.path.as_deref() == Some(path))
     }
 
-    /// The documents that the editors write: the one of the float, and the one of the note pane
-    /// in write mode.
+    /// The documents that the editors hold: the one of the float, and the one of the note pane.
     pub fn written_docs(&self) -> Vec<PathBuf> {
-        let pane = self.draft.path.clone().filter(|_| self.mode == Mode::Write);
+        let pane = self.draft.path.clone();
         pane.into_iter().chain(self.float.as_ref().and_then(|float| float.draft.path.clone())).collect()
     }
 
     /// The document `path` changed outside the editors: each one that writes it takes the change
-    /// as one external operation, with its text that is not saved moved over it (UNDO-13).
+    /// as one external operation, with its text that is not saved moved over it (UNDO-13); the
+    /// note pane in read mode takes it as its new text.
     pub(in crate::core::editor) fn external(&mut self, path: &Path, text: &str) {
+        self.rebase(text, path);
         for draft in self.holding(path) {
             draft.editor.external(text);
         }
