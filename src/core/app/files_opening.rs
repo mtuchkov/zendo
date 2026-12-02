@@ -18,11 +18,11 @@ impl Files {
     /// The open of `path`: one command reads, parses and wraps it, and the current document
     /// stays until its answer (DOC-9, DOC-12). The current document again drops the open that
     /// waits; the file that opens asks for nothing more (BUDGET-1). The place of an earlier open
-    /// does not go to the new one.
+    /// goes to no other document.
     pub fn open(&mut self, path: PathBuf) -> Option<Effect> {
         self.as_is = self.as_is.take().filter(|p| *p == path);
         if self.current.as_ref() == Some(&path) {
-            self.opening = None;
+            self.drop_open();
             return None;
         }
         if self.opening() == Some(&path) {
@@ -74,8 +74,9 @@ impl Files {
     }
 
     /// The user chose the document that shows another way: the open that waits is dropped
-    /// (DOC-12).
+    /// (DOC-12), and its place goes to no document. A caller sets its own place after the open.
     pub fn drop_open(&mut self) {
         self.opening = None;
+        self.place = None;
     }
 }

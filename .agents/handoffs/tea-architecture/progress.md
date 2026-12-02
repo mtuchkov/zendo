@@ -1831,3 +1831,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   path for a markdown and a code file in a narrow and a wide terminal, an open at a line renders
   no rows on the loop, a stale ticket, the open of the shown document, a missing file, the time
   of the file; the acceptance test reads a file outside the notes and applies the answer (D13-11).
+- 2026-12-02 review part 13, fix review of part A: D13-1, D13-2, D13-3, D13-5, D13-6 and the second
+  open of D13-10 accepted; D13-4 rejected in part (the place outlived a dropped open). Re-fix: a
+  dropped open drops its place too, also the open of the shown document. Tests for the drops of
+  a delete, a move and the first load, and for a switch to the document of the session. The scope
+  of `send_to_spec` is back as it was: a question with its note does not read it.

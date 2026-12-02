@@ -518,3 +518,40 @@ fn an_opened_file_keeps_the_time_of_its_file() {
     assert_eq!(f.note().map(|n| n.modified), Some(then));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-12, INTER-9: the place of an open that ends without its answer goes to no document: not to
+// the shown one opened again, and not to a note that the user steps to.
+#[test]
+fn the_place_of_a_dropped_open_goes_nowhere() {
+    let (root, mut f) = repo("open-place-drop");
+    let shown = f.current().cloned().expect("a note");
+    let _ = f.open(root.join("code.rs"));
+    let _ = f.update(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(80)));
+    let _ = f.open(shown);
+    assert!(f.place.is_none(), "the shown document opened again");
+    let _ = f.open(root.join("code.rs"));
+    let _ = f.update(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(80)));
+    f.show_note(1);
+    assert!(f.place.is_none(), "a step to a note");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-12: the delete or the move of the file that opens drops its open; the first load does not
+// choose a note while an open waits.
+#[test]
+fn a_delete_or_a_move_of_the_file_that_opens_drops_the_open() {
+    let (root, mut f) = repo("open-gone");
+    let _ = f.open(root.join("code.rs"));
+    let _ = f.deleted(&root.join("code.rs"));
+    assert_eq!(f.opening(), None, "deleted");
+    std::fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();
+    let _ = f.open(root.join("code.rs"));
+    f.moved(&root.join("code.rs"), &root.join("moved.rs"));
+    assert_eq!(f.opening(), None, "moved");
+    let mut fresh = Files::blank(Store::new(root.clone(), root.join("docs")), crate::runtime::clock::now());
+    let ask = fresh.reload();
+    let _ = fresh.open(root.join("code.rs"));
+    load(&mut fresh, ask);
+    assert_eq!((fresh.current(), fresh.opening()), (None, Some(&root.join("code.rs"))), "the open gives the first document");
+    let _ = std::fs::remove_dir_all(&root);
+}
