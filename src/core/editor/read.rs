@@ -3,7 +3,6 @@
 //! the active view takes the message (ACTIVE-2). The parent gives the rows of the view as the
 //! draw has them, maps the keys, and counts the moves as work (COMP-7).
 use super::{Pos, Writer};
-use super::Geometry as ReadRows;
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -21,14 +20,14 @@ pub enum Msg {
     Select,
     Unselect,
     ToggleSelect,
-    /// The cursor `by` rows, a char, or a word, in the rows of the view.
-    MoveRows { rows: Rc<ReadRows>, by: isize },
-    MoveCol { rows: Rc<ReadRows>, right: bool },
-    MoveWord { rows: Rc<ReadRows>, right: bool },
+    /// The cursor `by` rows, a char, or a word, in the rows of the document in the model (DOC-2).
+    MoveRows { by: isize },
+    MoveCol { right: bool },
+    MoveWord { right: bool },
     /// A turn of the wheel: `n` rows.
     Wheel { up: bool, n: usize },
     /// After the action `act` from the place `before`: a long move stops softly at a heading.
-    SoftStop { rows: Rc<ReadRows>, act: &'static str, before: Pos, now: Instant },
+    SoftStop { act: &'static str, before: Pos, now: Instant },
     /// The text changes under the view: the cursor keeps its row on the screen.
     KeepScreenRow,
     /// The place of the cursor in the text, as the rows show it now (DOC-4).
@@ -54,12 +53,13 @@ pub enum Out {
 /// cursor makes its place in the text new (DOC-4); a change of the selection keeps the place of
 /// the cursor, and the other end of the selection starts at it or ends.
 pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
+    let rows = writer.document().map(|d| Rc::clone(d.geometry())).unwrap_or_default();
     let v = writer.view_mut();
     let before = v.cursor();
     let keeps = matches!(msg, Msg::Remember(_) | Msg::PutBack { .. } | Msg::KeepScreenRow);
     let selection = matches!(msg, Msg::Select | Msg::Unselect | Msg::ToggleSelect);
     let places = matches!(msg, Msg::Place { .. } | Msg::Jump(_) | Msg::SetPlace { .. } | Msg::ToTop | Msg::ToStart);
-    let out = apply(v, msg);
+    let out = apply(v, &rows.text, msg);
     if selection {
         v.anchor_changed();
     } else if places || (!keeps && v.cursor() != before) {
@@ -68,7 +68,7 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
     out
 }
 
-fn apply(v: &mut super::Reader, msg: Msg) -> Vec<Out> {
+fn apply(v: &mut super::Reader, rows: &[String], msg: Msg) -> Vec<Out> {
     match msg {
         Msg::Place { row, col } => v.place(row, col),
         Msg::Jump(row) => v.jump(row),
@@ -78,11 +78,11 @@ fn apply(v: &mut super::Reader, msg: Msg) -> Vec<Out> {
         Msg::Select => v.select(),
         Msg::Unselect => v.unselect(),
         Msg::ToggleSelect => v.toggle_select(),
-        Msg::MoveRows { rows, by } => v.move_rows(&rows.text, by),
-        Msg::MoveCol { rows, right } => v.move_col(&rows.text, right),
-        Msg::MoveWord { rows, right } => return vec![Out::Steps(v.move_word(&rows.text, right))],
+        Msg::MoveRows { by } => v.move_rows(rows, by),
+        Msg::MoveCol { right } => v.move_col(rows, right),
+        Msg::MoveWord { right } => return vec![Out::Steps(v.move_word(rows, right))],
         Msg::Wheel { up, n } => v.wheel(up, n),
-        Msg::SoftStop { rows, act, before, now } => v.soft_stop(&rows.text, act, before, now),
+        Msg::SoftStop { act, before, now } => v.soft_stop(rows, act, before, now),
         Msg::KeepScreenRow => v.keep_screen_row(),
         Msg::Remember(at) => v.remember(at),
         Msg::PutBack { cursor, anchor } => v.put_back(cursor, anchor),
