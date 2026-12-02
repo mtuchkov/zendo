@@ -49,7 +49,7 @@ pub use layers::Layer;
 pub use layout::*;
 use overlays::*;
 pub use paint::*;
-pub use read::*;
+pub(crate) use read::*;
 pub use read_plan::*;
 pub use screen::{Base, Body, Rows, ScreenLayout, layout};
 use review::*;

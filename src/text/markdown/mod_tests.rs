@@ -141,13 +141,18 @@ fn the_cache_tells_apart_themes_with_another_page() {
     assert_eq!(stripe(&other), Some(crate::core::ui::theme::mix(other.bg, other.fg, TABLE_STRIPE)), "the stripe of the other page");
 }
 
-// DOC-2, DOC-3: the theme changes the colors, not the rows: the geometry of a document is the same
-// in each theme, so the model can keep it, and the view styles it.
+// DOC-2, DOC-3, DOC-8: the theme changes the colors, not the rows: the geometry of a document (the
+// text of its rows, the row of each source line, the words of each row) is the same in each theme,
+// for markdown with tabs and a table wider than the column, and for a code file, so the model can
+// keep it, and the view styles it.
 #[test]
 fn each_theme_has_the_rows_of_the_geometry() {
-    let doc = "# Title\n\nA paragraph with **bold**, `code` and a [link](http://x.y) that wraps at the width of the column.\n\n- an item\n  - a sub item\n\n> a quote\n\n```rust\nfn main() { println!(\"x\"); }\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
-    let rows = |t: &crate::core::ui::theme::Theme| render(&plain(doc), 30, t, true).lines.iter().map(text).collect::<Vec<_>>();
+    let doc = "# Title\n\nA paragraph with **bold**, `code` and a [link](http://x.y) that wraps at the width of the column.\n\n- an item\n  - a sub item\n\n> a quote\n\n```rust\nfn main() {\n\tprintln!(\"x\");\n}\n```\n\ta tab\there\n\n| a | b | a wide column of the table | and one more wide column |\n|---|---|---|---|\n| 1 | 2 | three | four |\n";
+    let code: Vec<String> = ["fn main() {", "\tlet x = \"a long string that wraps at the width of the column\";", "}"].map(String::from).to_vec();
+    let geometry = |r: Rendered| (r.lines.iter().map(text).collect::<Vec<_>>(), r.rows, r.words);
+    let rows = |t: &crate::core::ui::theme::Theme| (geometry(render(&plain(doc), 30, t, true)), geometry(crate::text::code::render(&code, "rs", 30, t)));
     let first = rows(&THEMES[0]);
+    assert!(first.0.0.iter().any(|row| row.contains("wide")) && first.1.0.len() > code.len(), "the table and the code wrap: {first:#?}");
     for t in THEMES.iter() {
         assert_eq!(rows(t), first, "the rows of a theme");
     }

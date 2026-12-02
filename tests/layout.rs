@@ -215,3 +215,65 @@ async fn update_moves_the_cursor_by_screen_rows() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+
+// FIND-11, DOC-2: a match of the find panel opens at its row in the rows of the model: the row of
+// the read view at the width of the pane, not at the width that the column would have on a wide
+// screen.
+#[tokio::test]
+async fn a_match_opens_at_its_row_in_a_narrow_pane() {
+    let words = "word ".repeat(30);
+    let body: String = (0..8).map(|_| format!("{}\n\n", words.trim_end())).collect();
+    let root = repo("layout-find-row", &[("docs/a.md", &format!("# A\n\n{body}the target line\n"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 50, height: 30 });
+    a.open_file(root.join("docs/a.md"));
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('/'));
+    typ(&mut a, "target");
+    a.settle_find();
+    key(&mut a, KeyCode::Enter);
+    let shown = zendo::core::app::fit::shown(&a);
+    let row = shown.text.iter().position(|text| text.starts_with("the target")).expect("the row of the match");
+    assert_eq!(a.docs.writer.view().row(), row, "the cursor is on the match");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-2, DOC-3: the rows of the model follow each part of their key: the head (the recap hides),
+// the text (a write), and the width (a resize); after each, they are the rows that the view draws.
+// A theme changes no row: the model keeps its rows.
+#[tokio::test]
+async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
+    let (rel, body) = ("docs/notes/2026-11-20-a.md", format!("# A\n\n{}\n", "word ".repeat(40).trim_end()));
+    let root = repo("layout-doc-key", &[(rel, &body)]);
+    let recap = zendo::setup::state::Recap { text: "- Decides: the hall.".into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
+    saved(&root, |s| s.file(rel).recap = Some(recap));
+    let mut a = app_with_keys(&root, "[read]\nrecap_toggle = [\"f9\"]\n");
+    a.send(Msg::Resize { width: 100, height: 30 });
+    a.open_file(root.join(rel));
+    a.focus_on(Focus::Note);
+    let model = |a: &zendo::runtime::Driver| zendo::core::app::fit::shown(a);
+    let same_as_view = |a: &zendo::runtime::Driver, when: &str| {
+        let view = read_plan(a, layout(a).note_area().expect("the note pane shows")).shown.expect("rows").text.clone();
+        assert_eq!(model(a).text, view, "{when}: the rows of the model are the rows of the view");
+    };
+    same_as_view(&a, "at the start");
+    assert!(model(&a).text.iter().any(|row| row.contains("RECAP")), "the head has the recap");
+    let start = model(&a);
+    let theme = a.picker.index();
+    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Show(theme + 1)));
+    a.send(Msg::Tick);
+    assert_ne!(a.picker.index(), theme, "another theme shows");
+    assert!(std::rc::Rc::ptr_eq(&start, &model(&a)), "another theme keeps the rows of the model");
+    key(&mut a, KeyCode::F(9));
+    assert!(!model(&a).text.iter().any(|row| row.contains("RECAP")), "the head has no recap");
+    same_as_view(&a, "after the recap hides");
+    a.docs_msg(zendo::core::docs::Msg::Write { path: root.join(rel), body: format!("{body}\nnew line\n"), at: chrono::Local::now() });
+    a.send(Msg::Tick);
+    assert!(model(&a).text.iter().any(|row| row == "new line"), "the rows have the new text");
+    same_as_view(&a, "after the write");
+    let wide = model(&a).text.len();
+    a.send(Msg::Resize { width: 60, height: 30 });
+    assert!(model(&a).text.len() > wide, "a narrow pane has more rows");
+    same_as_view(&a, "after the resize");
+    let _ = std::fs::remove_dir_all(&root);
+}

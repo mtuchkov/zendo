@@ -387,10 +387,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   styles each block from its cache (DOC-3, DOC-6). (c5) The conditions of review part 2 (D2-3,
   D2-4, D2-6..D2-10) hold, and the DOC-2 and DOC-7 tests fail while `update` gets rows from the
   view.
-  Done: c4 (the model keeps the rows of a markdown document; D2-2, D2-4, D2-7, D2-8 hold). Open
-  for c5: D2-3 (tests of each part of the key), D2-6 (theme test for code, tabs, wide tables,
-  rows and words), D2-10 (every core read of rows through the geometry), and code files in the
-  model (DOC-8); the styling of the view per block goes to (g).
+  Done: c4 (the model keeps the rows of a markdown document; D2-2, D2-4, D2-7, D2-8 hold) and c5
+  (D2-3, D2-6, D2-9, D2-10). Open: code files in the model (DOC-8; today they take the rows of the
+  view cache); the styling of the view per block goes to (g).
 - [ ] 6.2 The open is one command; the previous document stays; the shimmer (DOC-9, DOC-12 to
   DOC-14).
 - [ ] 6.3 The tail after a change of the structure (DOC-10, DOC-11, DOC-17, DOC-18).

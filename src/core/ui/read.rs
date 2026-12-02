@@ -92,14 +92,6 @@ fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'sta
     out
 }
 
-/// Row of each source line in the read view, for scrolling to a line.
-pub fn source_rows(app: &App, width: usize) -> Vec<usize> {
-    match crate::core::app::info::note(app) {
-        Some(n) => read_lines(app, n, width, crate::core::app::info::theme(app)).1,
-        None => vec![],
-    }
-}
-
 pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let plan = read_plan(app, area);
     let (gut, col, code) = (plan.gut, plan.col, plan.code);

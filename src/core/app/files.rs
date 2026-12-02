@@ -33,8 +33,8 @@ pub(super) fn place_when_open(app: &mut App, cmds: &mut Commands) {
         None => {}
         Some(Place::Row(row)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Jump(row))),
         Some(Place::Line(line)) => {
-            let rows = crate::core::ui::source_rows(app, crate::core::app::info::column_width(app) as usize);
-            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Jump(rows.get(line).copied().unwrap_or(0))));
+            let row = crate::core::app::fit::shown(app).rows.get(line).copied().unwrap_or(0);
+            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Jump(row)));
         }
         Some(Place::At { scroll, row, col }) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::SetPlace { scroll, row, col })),
     }

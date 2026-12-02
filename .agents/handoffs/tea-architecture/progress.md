@@ -1597,3 +1597,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `j` 103 -> 2.0 ms on a 313 KB note (debug). The DOC-2 acceptance test counts the asks of the view
   cache (`ui::asked`) and fails while `update` takes rows from the view. The view still styles the
   whole document from its cache: the styling per block moves to (g)/6.4. Next: c5.
+- 2026-12-01 6.1 c5: a match of the find panel opens at its row at the width of the pane (the
+  rows of the model, not `source_rows` at the configured width; `source_rows` goes); a test of
+  each part of the key of the model rows (head, text, width; a theme keeps the rows), each part
+  checked by a mutation; the theme test compares text, rows and words, with tabs, a wide table and
+  a code file (D2-3, D2-6, D2-10). Next: a critic review of c4 and c5.
