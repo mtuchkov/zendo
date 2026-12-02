@@ -1,8 +1,8 @@
 //! The read view without an app (COMP-4).
 use super::*;
 
-fn rows(lines: &[&str]) -> Rc<ReadRows> {
-    Rc::new(ReadRows { text: lines.iter().map(|l| l.to_string()).collect(), ..ReadRows::default() })
+fn rows(lines: &[&str]) -> Rc<Geometry> {
+    Rc::new(crate::core::editor::Geometry { text: lines.iter().map(|l| l.to_string()).collect(), ..Default::default() })
 }
 
 // COMP-4, NOTE-17: the read cursor moves by rows, chars and words in the rows of the view; a move by

@@ -362,6 +362,11 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   functions of the core that read `fit::shown(app).text/rows/words` read the geometry of the model;
   only the view renders the styled lines (memo, the cache of the view) for the theme. A test pins
   that the styled lines of each theme have the rows of the geometry.
+  (c) first step done (2026-12-01): `editor::Geometry { key, text, rows, words }` in the writer,
+  keyed by the text, the head, the kind and the width (not the theme); `fit` keeps it after each
+  message; the core and the messages of the reader use `fit::geometry`. Left for (c): the core
+  still renders through `core::ui::read_plan` to get the rows; the head rows are inside the
+  geometry; (b) comes again before (d), since a cursor in the text needs one text.
 - [ ] 6.2 The open is one command; the previous document stays; the shimmer (DOC-9, DOC-12 to
   DOC-14).
 - [ ] 6.3 The tail after a change of the structure (DOC-10, DOC-11, DOC-17, DOC-18).

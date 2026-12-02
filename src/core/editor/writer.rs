@@ -58,11 +58,13 @@ pub struct Writer {
     float: Option<Float>,
     /// `ctrl-shift-s`: the arrow in the note, until the answer ends or `esc`.
     say: Option<Say>,
+    /// The geometry of the read view of the open document (DOC-2).
+    geometry: Option<std::rc::Rc<super::Geometry>>,
 }
 
 impl Default for Writer {
     fn default() -> Self {
-        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None }
+        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None, geometry: None }
     }
 }
 
@@ -77,6 +79,15 @@ impl Writer {
     }
 
     /// The file of the text in the editor.
+    /// The geometry of the read view that `update` keeps (DOC-2).
+    pub fn geometry(&self) -> Option<&std::rc::Rc<super::Geometry>> {
+        self.geometry.as_ref()
+    }
+
+    pub(in crate::core::editor) fn set_geometry(&mut self, geometry: std::rc::Rc<super::Geometry>) {
+        self.geometry = Some(geometry);
+    }
+
     pub fn path(&self) -> Option<&PathBuf> {
         self.active().path.as_ref()
     }

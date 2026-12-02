@@ -9,14 +9,14 @@ pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usiz
     if app.docs.writer.mode() == Mode::Write {
         return click_task_in_write(app, cmds, at, dx);
     }
-    let row = crate::core::app::fit::shown(app).text.get(at).cloned().unwrap_or_default();
+    let row = crate::core::app::fit::geometry(app).text.get(at).cloned().unwrap_or_default();
     let under = row.chars().nth(crate::text::select::col_at(&row, dx));
     if !under.is_some_and(|c| c == crate::text::markdown::TASK_OPEN || c == crate::text::markdown::TASK_DONE) {
         return false;
     }
     let (Some(path), Some(text)) = (app.docs.files.current().cloned(), crate::core::work::note_text(app)) else { return false };
     let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
-    let shown = crate::core::app::fit::shown(app);
+    let shown = crate::core::app::fit::geometry(app);
     let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
     let Some(i) = hit else { return false };
     lines[i] = toggle_task(&lines[i]).unwrap_or_default();
