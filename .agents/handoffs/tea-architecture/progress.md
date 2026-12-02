@@ -1799,3 +1799,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `render_text`, the block test with styles, starts and code, and the generators have indented,
   star and quoted items, `- - -`, `~~~`, indented code and headings; D12-3 a test of indented
   items and headings; D12-4 (a fixed cost per block) is in the plan for (e3).
+- 2026-12-02 review part 12 completed: D12-1..D12-3 fixed, D12-4 skipped to (e3). Next: (e3),
+  write mode takes the blocks of `Kept` and splices the changed ones (D11-3, D12-4).
