@@ -23,10 +23,12 @@ pub(super) fn starts_block(t: &str) -> bool {
 
 /// Join hard-wrapped lines: markdown reads them as one paragraph, so the reader rewraps them
 /// to the width of the pane. Code, tables, headings, front matter and hard breaks stay.
-pub(super) fn join(src: &[(String, Mark)]) -> Vec<Logical> {
+/// `at_start`: the lines are the start of the document, where `---` opens the front matter; in a
+/// block further down it is a rule.
+pub(super) fn join(src: &[(String, Mark)], at_start: bool) -> Vec<Logical> {
     let mut out: Vec<Logical> = Vec::new();
     let mut fence = false;
-    let mut front = src.first().is_some_and(|l| l.0.trim() == "---");
+    let mut front = at_start && src.first().is_some_and(|l| l.0.trim() == "---");
     for (i, (raw, mark)) in src.iter().enumerate() {
         let t = raw.trim_start();
         let new = |verbatim| Logical { text: raw.clone(), mark: *mark, n: 1, verbatim };

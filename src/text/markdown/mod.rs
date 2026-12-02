@@ -5,11 +5,13 @@
 mod blocks;
 mod code;
 mod inline;
+mod split;
 mod starts;
 mod table;
 mod wrap;
 
 use blocks::*;
+pub use split::{blocks, render_blocks};
 pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 use code::*;
 pub use code::FILE_FENCE;
@@ -86,62 +88,9 @@ fn cached(key: impl std::hash::Hash, make: impl FnOnce() -> Rendered) -> Rendere
 }
 
 fn render_text(src: &[(String, Mark)], width: usize, t: &Theme, skip_title: bool, raw_line: Option<usize>, live: bool) -> Rendered {
-    let logicals = join(src);
-    let firsts: Vec<usize> = logicals.iter().scan(0, |n, l| Some(std::mem::replace(n, *n + l.n))).collect();
-    let mut starts = Vec::new();
-    // The cursor line in write mode, as an index of the logical lines.
-    let raw_line = raw_line.and_then(|r| {
-        let mut seen = 0;
-        logicals.iter().position(|l| {
-            seen += l.n;
-            seen > r
-        })
-    });
-    let mut r = Renderer { width: width.max(10), t, skip_title, out: Vec::new(), fence: false, title_skipped: !skip_title, skip_blank: false, code: code_pieces(&logicals) };
-    let mut rows = Vec::with_capacity(src.len());
-    let mut skip_until = 0;
-    // The rows of the logical line before: prose or not.
-    let mut prose: Vec<bool> = Vec::new();
-    let mut open: Option<bool> = None;
-    for (i, logical) in logicals.iter().enumerate() {
-        if let Some(p) = open.take() {
-            prose.resize(r.out.len(), p);
-        }
-        if i < skip_until {
-            continue;
-        }
-        let raw = &logical.text;
-        open = Some(!logical.verbatim && !r.fence && !raw.trim_start().starts_with("```") && !is_rule(raw.trim()));
-        if let Some((end, table)) = table_at(&logicals, i, r.width, t, raw_line) {
-            for (k, start) in table.rows.into_iter().enumerate() {
-                starts.resize(r.out.len() + start, None);
-                starts.push(Some((firsts[i + k], 0)));
-                for _ in 0..logicals[i + k].n {
-                    rows.push(r.out.len() + start);
-                }
-            }
-            r.out.extend(table.lines);
-            skip_until = end;
-            continue;
-        }
-        for _ in 0..logical.n {
-            rows.push(r.out.len());
-        }
-        let from = r.out.len();
-        r.line(i, logical);
-        if live {
-            starts::add(&mut r, &mut starts, from, src, (firsts[i], logical.n), raw_line == Some(i));
-        }
-    }
-    if let Some(p) = open.take() {
-        prose.resize(r.out.len(), p);
-    }
-    let out = r.out;
-    prose.resize(out.len(), false);
-    let words = out.iter().zip(&prose).map(|(l, p)| if *p { count_words(&l.spans.iter().map(|s| s.content.as_ref()).collect::<String>()) } else { 0 }).collect();
-    starts.resize(out.len(), None);
-    Rendered { lines: out, rows, words, starts }
+    split::render_from(src, width, t, split::Parse::start(skip_title), raw_line, live).0
 }
+
 
 /// A source line as it is, wrapped as the editor wraps it, so the cursor stands on its char.
 pub fn raw_rows(text: &str, width: usize, t: &Theme) -> Vec<Line<'static>> {
