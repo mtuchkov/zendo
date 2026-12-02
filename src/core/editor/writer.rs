@@ -154,6 +154,10 @@ impl Writer {
         self.document.as_ref().map_or(0, super::Document::renders)
     }
 
+    pub(in crate::core::editor) fn take_blocks(&mut self, path: PathBuf, kept: crate::text::markdown::Kept) {
+        self.document = Some(super::Document::of(path, kept));
+    }
+
     pub(in crate::core::editor) fn drop_document(&mut self) {
         self.document = None;
     }

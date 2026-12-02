@@ -50,6 +50,12 @@ impl Document {
         Document { path, kept, geometry: Rc::new(Geometry { key, text, rows, words, head: first, starts, code }) }
     }
 
+    /// The document `path` with the blocks that its open made: its geometry comes with the first
+    /// change, which finds the blocks the same (DOC-9).
+    pub(crate) fn of(path: std::path::PathBuf, kept: Kept) -> Document {
+        Document { path, kept, geometry: Rc::new(Geometry::default()) }
+    }
+
     pub fn geometry(&self) -> &Rc<Geometry> {
         &self.geometry
     }

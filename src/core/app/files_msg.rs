@@ -45,6 +45,8 @@ pub enum Msg {
     /// Note `i` of the notes folder shows; the file `path` opens.
     ShowNote(usize),
     Open(PathBuf),
+    /// The answer of the open `ticket` of `path`, with its text (DOC-9).
+    Opened { ticket: u64, path: PathBuf, text: Option<String>, at: chrono::DateTime<chrono::Local> },
     /// The document `path` stays as it is: it went to spec (SPEC-7).
     KeepAsIs(PathBuf),
     /// The label of the sync of the notes repository.
@@ -109,6 +111,9 @@ impl Files {
         match msg {
             Msg::Reload => return Some(self.reload()),
             Msg::Open(path) => return self.open(path),
+            Msg::Opened { ticket, path, text, at } => {
+                self.opened(ticket, path, text, at);
+            }
             Msg::Saved { path, body, at } => self.saved(path, &body, at),
             Msg::Moved { old, new } => self.moved(&old, &new),
             Msg::ShowNote(i) => self.show_note(i),

@@ -5,6 +5,7 @@ use super::split::{Parse, render_from};
 use super::*;
 
 /// One block with its rows: the geometry, with no style of the theme (DOC-3).
+#[derive(Clone, Debug)]
 struct Block {
     src: Vec<(String, Mark)>,
     at: Parse,
@@ -19,6 +20,7 @@ struct Block {
 }
 
 /// The blocks of a document at a width.
+#[derive(Clone, Debug)]
 pub struct Kept {
     skip_title: bool,
     /// A code file: each line is a block, wrapped with no markup.

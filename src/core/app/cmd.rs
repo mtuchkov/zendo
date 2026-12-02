@@ -20,6 +20,10 @@ pub enum Cmd {
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
+    /// Open the document `path` (DOC-9): read it, or take `text` that the library has, and parse
+    /// and wrap its body at `width` in one command, for a document of each size; `code`: a code
+    /// file, whose blocks are its lines.
+    OpenDocument { ticket: u64, path: PathBuf, text: Option<String>, width: usize, code: bool },
     /// Read the saved state of zendo and the undo history of the repository `root`.
     LoadState { root: PathBuf },
     /// Find the light models on the machine: the one that names sessions and images, and the
@@ -208,7 +212,7 @@ impl Cmd {
             // A read comes after the writes that were asked for before it.
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
-            Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
+            Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } => false,
             Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
             Cmd::Term(_) | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) | Cmd::ReadScreen(_) => false,

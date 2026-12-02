@@ -93,6 +93,16 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::NotesLoaded { ticket, notes, gone }]
         }
         Cmd::Read { why, source } => vec![Msg::WasRead { why, text: disk::read(&source) }],
+        Cmd::OpenDocument { ticket, path, text, width, code } => {
+            // The read, the parse and the wrap of the open, away from the loop of the UI (DOC-9).
+            let text = text.or_else(|| disk::read(&disk::Source::File(path.clone())));
+            let kept = text.as_ref().map(|text| {
+                let mut kept = if code { crate::text::markdown::Kept::code() } else { crate::text::markdown::Kept::new(true) };
+                kept.update(&crate::text::markdown::plain(text), width);
+                Box::new(kept)
+            });
+            vec![Msg::DocumentOpened { ticket, path, text, kept }]
+        }
         Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
         Cmd::FindPreview { ticket, path } => vec![Msg::FindPreview { ticket, note: crate::docs::notes::load(&path).ok().map(Box::new) }],
         Cmd::LoadTips { config, profile } => vec![Msg::TipsLoaded(config::layers::load(&config, profile.as_deref()).cfg.tips != Some(false))],

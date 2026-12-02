@@ -41,6 +41,7 @@ use chip_view::*;
 pub(crate) use cli::blink;
 use cli::*;
 use code_pane::*;
+pub(crate) use code_pane::code_column;
 pub use delta_pane::*;
 use find::*;
 pub use float::float_rect;

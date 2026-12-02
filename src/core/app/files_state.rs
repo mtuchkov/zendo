@@ -30,6 +30,10 @@ pub struct Files {
     /// Where the reader goes when the text of the open document comes.
     pub(crate) place: Option<Place>,
     current: Option<PathBuf>,
+    /// The document that opens, with the ticket of its open: the current one stays until the
+    /// answer comes (DOC-9, DOC-12).
+    opening: Option<(u64, PathBuf)>,
+    opens: u64,
     /// Files opened from the tree outside the notes folder.
     extra: Vec<PathBuf>,
     tree: Tree,
@@ -239,15 +243,41 @@ impl Files {
         self.as_is.as_deref() == Some(p)
     }
 
-    /// The file is the open document; a file outside the notes is read: the load to ask for.
+    /// The open of `path`: one command reads, parses and wraps it, and the current document
+    /// stays until its answer (DOC-9, DOC-12); the current document again asks for nothing.
     pub fn open(&mut self, path: PathBuf) -> Option<Effect> {
         self.as_is = self.as_is.take().filter(|p| *p == path);
-        self.current = Some(path.clone());
-        if self.notes().iter().any(|n| n.path == path) || self.extra.contains(&path) {
+        if self.current.as_ref() == Some(&path) {
+            self.opening = None;
             return None;
         }
-        self.extra.push(path);
-        Some(self.reload())
+        self.opens += 1;
+        self.opening = Some((self.opens, path.clone()));
+        Some(Effect::Open { ticket: self.opens, text: self.text_of(&path), path })
+    }
+
+    /// The answer of the open `ticket`: `path` is the current document, with `text` in the library
+    /// when it had none. False for an answer that is not of the open of now.
+    pub fn opened(&mut self, ticket: u64, path: PathBuf, text: Option<String>, at: chrono::DateTime<chrono::Local>) -> bool {
+        if self.opening.as_ref().is_none_or(|(t, p)| *t != ticket || *p != path) {
+            return false;
+        }
+        self.opening = None;
+        if let Some(text) = text.filter(|_| self.text_of(&path).is_none()) {
+            self.has_text(path.clone(), &text, at);
+        }
+        // A file that the library does not know, also one that is not there: the loads look at
+        // it from now on (FILES-40, FILES-44).
+        if !self.notes().iter().any(|n| n.path == path) && !self.extra.contains(&path) {
+            self.extra.push(path.clone());
+        }
+        self.current = Some(path);
+        true
+    }
+
+    /// The document that opens, while its answer has not come.
+    pub fn opening(&self) -> Option<&PathBuf> {
+        self.opening.as_ref().map(|(_, path)| path)
     }
 }
 

@@ -174,6 +174,7 @@ fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
         Effect::Deleted(key) => file_deleted(app, cmds, key),
         Effect::Moved { old, target, done } => file_moved(app, cmds, &old, &target, done),
         Effect::MadeFile(path) => file_made(app, cmds, path),
+        Effect::Open { ticket, path, text } => crate::core::app::files_open::open_document(app, cmds, ticket, path, text),
         Effect::Do(op) => cmds.push(Cmd::File(op)),
         // The model follows the file since it asked for the move (`move_file`).
         Effect::Followed(asked) => cmds.push(Cmd::NoteFollowed { asked }),

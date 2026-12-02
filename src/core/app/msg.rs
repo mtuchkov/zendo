@@ -40,6 +40,9 @@ pub enum Msg {
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
+    /// The answer of the open `ticket` of `path`: its text (none: it could not be read), and the
+    /// blocks of its body (DOC-9).
+    DocumentOpened { ticket: u64, path: PathBuf, text: Option<String>, kept: Option<Box<crate::text::markdown::Kept>> },
     /// The saved state of zendo and the undo history.
     StateLoaded(Saved),
     /// The light models on the machine: the one of the names, the one of the key hints.
@@ -146,6 +149,7 @@ impl Msg {
             Msg::NotePlaced { .. } => "NotePlaced",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::WasRead { .. } => "WasRead",
+            Msg::DocumentOpened { .. } => "DocumentOpened",
             Msg::StateLoaded(_) => "StateLoaded",
             Msg::ApiFound { .. } => "ApiFound",
             Msg::BoardStirred { .. } => "BoardStirred",

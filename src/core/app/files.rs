@@ -24,8 +24,9 @@ pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: Place) {
 }
 
 pub(super) fn place_when_open(app: &mut App, cmds: &mut Commands) {
-    // The place is in the open document: it waits while the float has the view.
-    if crate::core::app::info::note(app).is_none() || app.docs.writer.float().is_some() {
+    // The place is in the open document: it waits while the float has the view, and while the
+    // document opens (DOC-12).
+    if crate::core::app::info::note(app).is_none() || app.docs.writer.float().is_some() || app.docs.files.opening().is_some() {
         return;
     }
     let place = files(app, cmds, crate::core::app::FilesMsg::TakePlace).into_iter().find_map(|e| if let Effect::Place(p) = e { Some(p) } else { None });
@@ -286,11 +287,10 @@ pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     }
     let path = crate::core::app::version::session_path(app, &path);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Open(path)));
-    // FILES-58: the tree shows the file, also when it was open before.
-    crate::core::app::tree::follow_open_file(app, cmds);
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::ToTop));
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Top));
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unpin));
+    // The current document again shows at its top now; another one when its open answers (DOC-9).
+    if app.docs.files.opening().is_none() {
+        crate::core::app::files_open::after_open(app, cmds);
+    }
     // A file that opens closes the theme picker; the theme that shows stays, not saved.
     crate::core::app::modes::picker_msg(app, cmds, crate::core::picker::Msg::Close);
 }

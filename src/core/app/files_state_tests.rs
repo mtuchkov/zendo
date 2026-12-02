@@ -62,13 +62,14 @@ fn a_file_outside_the_notes_is_read_when_it_opens() {
     let (root, mut f) = repo("open");
     assert_eq!(f.notes().len(), 2);
     assert!(f.current().is_some() && f.note().is_some());
-    let ask = f.open(root.join("code.rs")).expect("a load of the file");
-    assert_eq!((f.note().is_none(), f.rel(f.current().unwrap())), (true, "code.rs".to_string()), "the file is open, and its text comes with the load");
-    load(&mut f, ask);
+    let first = f.current().cloned();
+    let Some(Effect::Open { ticket, path, text }) = f.open(root.join("code.rs")) else { panic!("an open of the file") };
+    assert_eq!((f.current().cloned(), text), (first, None), "the current document stays until the answer; the library has no text of the file");
+    assert!(f.opened(ticket, path, std::fs::read_to_string(root.join("code.rs")).ok(), chrono::Local::now()));
     assert_eq!(f.notes().len(), 3);
     assert_eq!(f.note().map(|n| n.body.as_str()), Some("fn main() {}\n"));
     std::fs::remove_file(root.join("code.rs")).unwrap();
-    f.open(root.join("docs/a.md"));
+    open_now(&mut f, root.join("docs/a.md"));
     let ask = f.reload();
     load(&mut f, ask);
     assert_eq!(f.notes().len(), 2);
@@ -341,7 +342,7 @@ fn the_tree_changes_through_the_files() {
 fn the_tree_follows_the_open_document() {
     let (root, mut f) = repo("follow");
     f.set_view(View::Docs);
-    f.open(root.join("docs/b.md"));
+    open_now(&mut f, root.join("docs/b.md"));
     f.follow_current();
     assert_eq!(f.tree().rows().len(), 0, "a tree that was never filled does nothing");
     f.scan_wait(&root, None, None);
@@ -355,7 +356,7 @@ fn the_tree_follows_the_open_document() {
     assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/b.md")), "the app asks again");
     std::fs::create_dir_all(root.join(".worktrees/1/docs")).unwrap();
     std::fs::write(root.join(".worktrees/1/docs/a.md"), "# A\n").unwrap();
-    f.open(root.join(".worktrees/1/docs/a.md"));
+    open_now(&mut f, root.join(".worktrees/1/docs/a.md"));
     f.follow_current();
     assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/a.md")), "the worktree file at its place in the repository");
     let _ = std::fs::remove_dir_all(&root);
@@ -376,4 +377,12 @@ fn a_component_runs_alone() {
     assert_eq!(out, [Effect::Do(FileOp::Delete { path: path.clone() })]);
     assert!(f.prompt().is_none() && f.notes().iter().any(|n| n.path == path), "the delete runs: the runtime does it");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The open of `path` with its answer, as the runtime gives it (DOC-9).
+fn open_now(f: &mut Files, path: PathBuf) {
+    if let Some(Effect::Open { ticket, path, text }) = f.open(path) {
+        let text = text.or_else(|| std::fs::read_to_string(&path).ok());
+        assert!(f.opened(ticket, path, text, chrono::Local::now()));
+    }
 }

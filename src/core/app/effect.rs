@@ -13,6 +13,9 @@ pub enum Effect {
     Moved { old: PathBuf, target: PathBuf, done: &'static str },
     /// A new file: it opens to write.
     MadeFile(PathBuf),
+    /// Ask for the open of `path` with the ticket `ticket`, and the text that the library has
+    /// (DOC-9).
+    Open { ticket: u64, path: PathBuf, text: Option<String> },
     /// A new folder: the tree shows it.
     MadeFolder(PathBuf),
     /// Ask the runtime for an operation on a file; its answer comes as a message.

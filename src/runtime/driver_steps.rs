@@ -20,6 +20,11 @@ impl Driver {
         out
     }
 
+    /// The commands of the steps of the core alone that wait for the next step of the driver.
+    pub fn waiting(&self) -> &[crate::core::app::Cmd] {
+        &self.waiting
+    }
+
     /// The end of a step: the parts that it changed, the overlays and the side panels follow
     /// them, as after a message (OVERLAY-1, SIDE-6), and each command of the step is done.
     pub(super) fn finish_at(&mut self, mut cmds: crate::core::app::Commands, at: At) {

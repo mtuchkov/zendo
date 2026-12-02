@@ -1806,3 +1806,13 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 6.2 designed and surveyed (plan): the open as one command needs the shown document
   apart from the chosen file (DOC-12); 14 callers of `open_file`. Next: (6.2a) the DOC-9 test,
   then the split, in parts.
+- 2026-12-02 6.2(a), first part: each open of another document is one command
+  (`Cmd::OpenDocument` with a ticket): the runtime reads the file, or takes the text of the
+  library that the command carries, and builds its `Kept` blocks at the width of the read view;
+  the current document stays until the answer (`Msg::DocumentOpened`) makes the file current,
+  gives the text to the library and the blocks to the model (`editor::Msg::Blocks`), and then
+  the place of the open (`files_open::after_open`). A stale ticket is dropped; a file the library
+  does not know, also a missing one, joins `extra` with the answer. The driver shows the commands
+  of `alone` (`waiting`). Tests: DOC-9 acceptance (1 KB and 20 MB), the model takes the blocks of
+  the answer and wraps none again. Next: the critic, then the readers of `info::note` that draw or
+  move go to the shown document (DOC-12), then (6.2b).

@@ -560,3 +560,62 @@ async fn a_line_move_in_write_mode_renders_two_blocks() {
     assert_eq!(zendo::core::ui::write_blocks_made(), before, "a tick renders no block");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-9, DOC-12: `a_document_of_each_size_opens_through_one_command`: with a note open, the open of
+// a file of 1 KB, and in a second run of 20 MB, gives the same one command, and the model keeps
+// the first note until its answer comes.
+#[tokio::test]
+async fn a_document_of_each_size_opens_through_one_command() {
+    let mut asked = Vec::new();
+    for (run, size) in [1_000usize, 20_000_000].into_iter().enumerate() {
+        let big: String = "a line of the big file\n".repeat(size / 23 + 1);
+        let root = repo(&format!("doc-text-open-{run}"), &[(A, "# A\n\nthe first note\n"), (B, &format!("# B\n\n{big}"))]);
+        let mut a = app(&root);
+        a.send(Msg::Resize { width: 80, height: 30 });
+        a.open_file(root.join(A));
+        a.tick();
+        a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(B)));
+        let opens: Vec<String> = a
+            .waiting()
+            .iter()
+            .filter_map(|c| match c {
+                zendo::core::app::Cmd::OpenDocument { path, .. } => Some(path.display().to_string()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(opens, [root.join(B).display().to_string()], "one command opens B");
+        asked.push(opens.len());
+        assert_eq!(a.docs.files.current(), Some(&root.join(A)), "the model keeps the first note");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+    assert_eq!(asked, [1, 1], "the same command for each size");
+}
+
+// DOC-9: the blocks that the open built come to the model, and the model wraps no block of them
+// again: the blocks of the answer here were wrapped at two widths, and they keep that count.
+#[tokio::test]
+async fn the_model_takes_the_blocks_of_the_open() {
+    let root = repo("doc-text-open-blocks", &[(A, "# A\n\nthe first note\n"), (B, "# B\n\none\n\n- two\n- three\n\nfour\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.tick();
+    a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(B)));
+    let (ticket, width) = a
+        .waiting()
+        .iter()
+        .find_map(|c| match c {
+            zendo::core::app::Cmd::OpenDocument { ticket, width, .. } => Some((*ticket, *width)),
+            _ => None,
+        })
+        .expect("the open asks for one command");
+    let body = std::fs::read_to_string(root.join(B)).unwrap();
+    let mut kept = zendo::text::markdown::Kept::new(true);
+    kept.update(&zendo::text::markdown::plain(&body), width / 2);
+    kept.update(&zendo::text::markdown::plain(&body), width);
+    let made = kept.renders();
+    a.send(Msg::DocumentOpened { ticket, path: root.join(B), text: Some(body), kept: Some(Box::new(kept)) });
+    assert_eq!(a.docs.files.current(), Some(&root.join(B)), "the answer opens B");
+    assert_eq!(a.docs.writer.renders(), made, "no block is wrapped again");
+    let _ = std::fs::remove_dir_all(&root);
+}
