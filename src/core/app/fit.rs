@@ -136,6 +136,7 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
     if let Some(area) = lay.note_area().filter(|_| app.sized && app.docs.writer.mode() != Mode::Write)
         && let Some(shown) = fit_document(app, cmds, area)
     {
+        keep_text_place(app, cmds, &shown);
         let height = crate::core::ui::read_area(app, area).1.height;
         app.docs.writer.view_mut().fit(&shown.text, usize::from(height));
     }
@@ -143,6 +144,37 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
         fit_editor(app, &lay);
     }
     fit_panes(app, &lay);
+}
+
+/// The read cursor is a place in the text (DOC-4): new rows of the same document, of another
+/// width or text, put the cursor and the selection back on their places; else the place follows
+/// the cursor.
+fn keep_text_place(app: &mut App, cmds: &mut Commands, shown: &crate::core::editor::Geometry) {
+    use crate::core::app::cursor_map::{shown_to_source, source_to_shown};
+    let Some(note) = crate::core::app::info::note(app) else { return };
+    let doc = note.path.clone();
+    let lines = crate::core::ui::doc_lines(app, note);
+    let src: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let view = app.docs.writer.view();
+    let msgs = match view.at().filter(|at| at.doc == doc && at.key != shown.key) {
+        // The same place in the text, on the new rows.
+        Some(at) => {
+            let back = |p| source_to_shown(&shown.text, &shown.rows, &src, p);
+            let put = crate::core::editor::read::Msg::PutBack { cursor: back(at.cursor), anchor: at.anchor.map(back) };
+            vec![put, crate::core::editor::read::Msg::Remember(crate::core::editor::TextPlace { key: shown.key, ..at.clone() })]
+        }
+        None => {
+            let to_text = |p| shown_to_source(&shown.text, &shown.rows, &src, p);
+            let at = crate::core::editor::TextPlace { doc, key: shown.key, cursor: to_text(view.cursor()), anchor: view.anchor().map(to_text) };
+            if view.at() == Some(&at) {
+                return;
+            }
+            vec![crate::core::editor::read::Msg::Remember(at)]
+        }
+    };
+    for msg in msgs {
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(msg));
+    }
 }
 
 /// The note pane holds the open document, when it holds another one: a load that changes the open

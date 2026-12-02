@@ -206,3 +206,32 @@ async fn an_open_in_write_mode_holds_the_saved_text() {
     assert!(!a.docs.writer.editor().external_next(), "the next undo is the edit of the user");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-4: `the_cursor_stays_on_its_symbol_after_a_resize`: the cursor on a symbol in the third row
+// of a wrapped paragraph; after the message of a narrower screen, the cursor is on the same
+// symbol, in the row that the new wrap gives.
+#[tokio::test]
+async fn the_cursor_stays_on_its_symbol_after_a_resize() {
+    let words: String = (0..60).map(|n| format!("w{n} ")).collect();
+    let root = repo("doc-text-resize", &[(A, &format!("# A\n\n{}\n", words.trim_end()))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 100, height: 40 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    let shown = rows(&a);
+    let first = shown.iter().position(|row| row.starts_with("w0 ")).expect("the paragraph");
+    let row = first + 2;
+    let col = shown[row].find("w").expect("a word in the third row") + 1;
+    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    let symbol = |a: &zendo::runtime::Driver| {
+        let (row, col) = (a.docs.writer.view().row(), a.docs.writer.view().col());
+        let text = &rows(a)[row];
+        let start = text[..text.char_indices().nth(col).map_or(text.len(), |(i, _)| i)].rfind(' ').map_or(0, |i| i + 1);
+        text[start..].split(' ').next().unwrap_or_default().to_string()
+    };
+    let before = symbol(&a);
+    a.send(Msg::Resize { width: 60, height: 40 });
+    assert_ne!(rows(&a)[a.docs.writer.view().row()], shown[row], "the wrap changed");
+    assert_eq!(symbol(&a), before, "the cursor is on the same word");
+    let _ = std::fs::remove_dir_all(&root);
+}

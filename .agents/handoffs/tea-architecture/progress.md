@@ -1649,3 +1649,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   goes. After `i`, a char and `esc`: Tick 1.46 ms, `j` 0.23 ms (debug, 313 KB).
 - 2026-12-01 review part 5 completed (6.1(b)): D5-1..D5-8 fixed. Next: 6.1(d), the cursor of the
   reader as a position in the text; W2 after 6.1.
+- 2026-12-01 6.1(d) part d1: the reader keeps the place of its cursor and selection in the text
+  (`TextPlace`: document, key of the rows, line and char); `fit::keep_text_place` puts them back
+  on new rows of the same document (another width or text) and else follows the cursor. The
+  acceptance test of DOC-4 is written (tests/document_text.rs). Tick 1.6 ms, `j` 0.31 ms (debug,
+  313 KB). Next: review; then d2 (messages of the reader without rows, `Place`/`LastDoc` in text
+  places).

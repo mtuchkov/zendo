@@ -7,6 +7,16 @@ use std::time::Instant;
 /// A position in the rendered rows: (row, col in chars).
 pub type Pos = (usize, usize);
 
+/// The place of the cursor and of the other end of the selection in the text of a document: a
+/// source line and a char (DOC-4), as the rows with the key `key` show them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TextPlace {
+    pub doc: std::path::PathBuf,
+    pub key: u64,
+    pub cursor: Pos,
+    pub anchor: Option<Pos>,
+}
+
 #[derive(Default)]
 pub struct Reader {
     /// The first row on the screen; write mode scrolls with it too.
@@ -23,6 +33,8 @@ pub struct Reader {
     cursor_y: usize,
     /// After a mode change: the screen row that the cursor keeps at the next draw.
     keep_y: Option<usize>,
+    /// The place of the cursor in the text: new rows of the same document put it back (DOC-4).
+    at: Option<TextPlace>,
 }
 
 fn len_of(text: &[String], row: usize) -> usize {
@@ -52,6 +64,22 @@ impl Reader {
 
     pub fn cursor_y(&self) -> usize {
         self.cursor_y
+    }
+
+    /// The place of the cursor in the text, as the last rows showed it (DOC-4).
+    pub fn at(&self) -> Option<&TextPlace> {
+        self.at.as_ref()
+    }
+
+    pub fn remember(&mut self, at: TextPlace) {
+        self.at = Some(at);
+    }
+
+    /// New rows of the document: the cursor and the other end of the selection where their
+    /// places in the text are now (DOC-4).
+    pub fn put_back(&mut self, cursor: Pos, anchor: Option<Pos>) {
+        (self.row, self.col, self.want) = (cursor.0, cursor.1, cursor.1);
+        self.anchor = anchor;
     }
 
     /// The cursor on a char; up and down keep its column.

@@ -31,6 +31,10 @@ pub enum Msg {
     SoftStop { rows: Rc<ReadRows>, act: &'static str, before: Pos, now: Instant },
     /// The text changes under the view: the cursor keeps its row on the screen.
     KeepScreenRow,
+    /// The place of the cursor in the text, as the rows show it now (DOC-4).
+    Remember(super::reader::TextPlace),
+    /// New rows of the document: the cursor and the other end of the selection on their rows.
+    PutBack { cursor: Pos, anchor: Option<Pos> },
 }
 
 impl std::fmt::Debug for Msg {
@@ -64,6 +68,8 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
         Msg::Wheel { up, n } => v.wheel(up, n),
         Msg::SoftStop { rows, act, before, now } => v.soft_stop(&rows.text, act, before, now),
         Msg::KeepScreenRow => v.keep_screen_row(),
+        Msg::Remember(at) => v.remember(at),
+        Msg::PutBack { cursor, anchor } => v.put_back(cursor, anchor),
     }
     Vec::new()
 }
