@@ -1639,3 +1639,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `hold` compares without a join, tags of the held text. D5-7: tests of write mode and the task
   click on the held text. Debug, 313 KB: Tick 3.3 ms, `j` 5.8 ms (2.0/2.0 with the version key).
   `cargo clean` at 91% of the disk (target was 410 GB).
+- 2026-12-01 review part 5, second round: D5-1, D5-3..D5-7 fixed by the critic. D5-2: an open in
+  write mode also holds the saved text (`hold_saved` for both ends of write mode). D5-8: the hash
+  of the held lines is made once in `hold` and kept in the draft with its version (Tick 1.4 ms,
+  `j` 0.22 ms, debug, 313 KB).

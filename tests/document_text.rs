@@ -186,3 +186,23 @@ async fn write_mode_starts_on_the_held_text() {
     assert_eq!(a.docs.writer.editor().text(), "# A\n\nthe held text");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// UNDO-6, DOC-1: a document that opens while write mode runs saves it; the note pane then holds
+// the saved text, so write mode again has no change of another writer to undo.
+#[tokio::test]
+async fn an_open_in_write_mode_holds_the_saved_text() {
+    let root = repo("doc-text-open-trim", &[(A, "# A\n\ntext\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    (0..3).for_each(|_| key(&mut a, KeyCode::Down));
+    key(&mut a, KeyCode::End);
+    typ(&mut a, "x ");
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    assert!(!a.docs.writer.editor().external_next(), "the next undo is the edit of the user");
+    let _ = std::fs::remove_dir_all(&root);
+}

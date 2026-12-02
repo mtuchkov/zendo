@@ -19,6 +19,7 @@ mod layers;
 mod layout;
 mod memo;
 pub use memo::asked;
+pub(crate) use memo::stamp;
 mod overlays;
 mod paint;
 mod read;

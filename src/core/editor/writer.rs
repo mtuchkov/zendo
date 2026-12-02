@@ -15,12 +15,15 @@ pub struct Draft {
     saved_at: Option<DateTime<Local>>,
     /// The question before the undo of a change of another writer is open (UNDO-12).
     asks_external: bool,
+    /// The hash of the lines of a held text, with the version that it is of: the key of the
+    /// rows of read mode, made once for each text (BUDGET-1).
+    hash: Option<(u64, u64)>,
 }
 
 impl Draft {
     /// An empty editor, as before write mode.
     fn empty() -> Self {
-        Self { editor: document(""), path: None, last_edit: None, saved_at: None, asks_external: false }
+        Self { editor: document(""), path: None, last_edit: None, saved_at: None, asks_external: false, hash: None }
     }
 
     /// A new note: an empty title line, the cursor on the first line of the body (FLOAT-17).
@@ -96,7 +99,14 @@ impl Writer {
             return;
         }
         let before = self.draft.editor.version();
-        self.draft = Draft { editor: document(text).after(before), path: Some(path), ..Draft::empty() };
+        let editor = document(text).after(before);
+        let hash = Some((editor.version(), crate::core::ui::stamp(&editor.lines)));
+        self.draft = Draft { editor, path: Some(path), hash, ..Draft::empty() };
+    }
+
+    /// The hash of the lines of the held text, while the text is the one that it was made of.
+    pub fn held_hash(&self) -> Option<u64> {
+        self.draft.hash.filter(|(version, _)| *version == self.draft.editor.version()).map(|(_, hash)| hash)
     }
 
     /// Read mode: the document `path` that the note pane holds has the new text `text`, from
