@@ -529,6 +529,28 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   their rows and their state, and nothing renders them (DOC-17). Tests
   `an_open_fence_parses_only_the_visible_part` (first half) and
   `a_closed_fence_keeps_the_rows_of_the_tail`.
+  Design of (6.3e), 2026-12-02, after a survey (the read view draws from a whole render and clones
+  all rows per draw; `write_plan` runs at least three times per key and stamps every line each
+  time; the geometry of write mode has no reader; a code file highlights whole), in parts:
+  (e1) `Kept` exposes its blocks: for each, its first source line, its first row, its row count,
+  its `at` and whether it is current or raw, with the offsets kept by `update` (a lookup of the
+  blocks of a row window by binary search). The geometry of `Document` is made only when a reader
+  asks (write mode asks none). `write_plan` and `write_shown` key on the version of the editor,
+  not on a stamp of all lines.
+  (e2) The view of write mode draws the window (the screen plus the margin) from the blocks of the
+  model: each block of the window styled through `BlockStore` from its `at` (the block of the
+  cursor live, its row count against the model's moves the rows after it), the cursor row and
+  column from the starts of its block, the words and the word limit from the model. `BlockStore`
+  keeps the blocks of earlier texts within a limit of memory (DOC-26), for the pane and the float.
+  (e3) The view of read mode draws the window from the blocks of the model the same way; the
+  decorations that need all rows (the red area of the word limit, the confusing rows, the gutter
+  of code, the arrow of "say it here") read the model's offsets and words.
+  (e4) A code file is a block per line whose `at` carries the highlight state (as a fence piece,
+  6.3b), so the view highlights the lines of the window (DOC-16 for code files).
+  (e5) The rest of D15-3: no copy of all lines on a key (`fit_written` passes the lines that
+  changed, from the version of the editor), `Change::of` from that range.
+  Order (2026-12-02): (6.3e) before (6.3d): the lazy model helps the user only once the views
+  draw the visible part from it; the read view still renders all (D16-2).
   (6.3d) DOC-25: a scroll or a cursor move that brings the bottom of the screen within half of the
   margin of a block that is not current or not rendered renders the next blocks synchronously, up
   to the screen plus the margin (second half of the acceptance test). The rows of the blocks that
