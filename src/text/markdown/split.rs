@@ -2,25 +2,38 @@
 //! again only the blocks that it changed (DOC-7).
 use super::*;
 use std::ops::Range;
+use std::sync::Arc;
+
+/// The lines of a fence since the start of a block, at most.
+const FENCE_RUN: usize = 32;
 
 /// The blocks of `src`, as ranges of its source lines. A block starts after a blank line, and at an
-/// item or a heading, which never joins the line before it; outside a code fence and outside the
-/// front matter. A list with no blank line is a block for each item (DOC-7, BUDGET-1).
+/// item or a heading, which never joins the line before it; outside the front matter. In a code
+/// fence a block starts after a blank line and after at most 32 lines of the fence, but not in the
+/// rows of a table, so an open fence is a run of blocks (DOC-15). A list with no blank line is a
+/// block for each item (DOC-7, BUDGET-1).
 pub fn blocks(src: &[(String, Mark)]) -> Vec<Range<usize>> {
-    let (mut out, mut start, mut fence) = (Vec::new(), 0, false);
+    let (mut out, mut start) = (Vec::new(), 0);
+    // The first line of the body of the open fence.
+    let mut fence: Option<usize> = None;
     let mut front = src.first().is_some_and(|l| l.0.trim() == "---");
+    let row = |k: usize| src[k].0.trim_start().starts_with('|');
     for (i, (raw, _)) in src.iter().enumerate() {
         let t = raw.trim();
-        let after_blank = i > start && src[i - 1].0.trim().is_empty();
-        let alone = i > start && (bullet(raw.trim_start()).is_some() || heading(raw.trim_start()).is_some());
-        if (after_blank || alone) && !t.is_empty() && !fence && !front {
+        let after_blank = i > start && src[i - 1].0.trim().is_empty() && !t.is_empty();
+        let alone = i > start && !t.is_empty() && (bullet(raw.trim_start()).is_some() || heading(raw.trim_start()).is_some());
+        let split = match fence {
+            Some(body) => after_blank || (i >= start.max(body) + FENCE_RUN && !(row(i - 1) && row(i))),
+            None => (after_blank || alone) && !front,
+        };
+        if split {
             out.push(start..i);
             start = i;
         }
         if front {
             front = i == 0 || t != "---";
         } else if raw.trim_start().starts_with("```") {
-            fence = !fence;
+            fence = if fence.is_some() { None } else { Some(i + 1) };
         }
     }
     if start < src.len() {
@@ -30,19 +43,21 @@ pub fn blocks(src: &[(String, Mark)]) -> Vec<Range<usize>> {
 }
 
 /// The state of the parse at the start of a block (DOC-16): whether `---` opens the front matter
-/// here, whether the title is to skip, and whether it is skipped already with the blank after it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// here, whether the title is to skip, whether it is skipped already with the blank after it, and
+/// the code fence that is open here.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Parse {
     pub(super) front: bool,
     pub(super) skip_title: bool,
     pub(super) title_skipped: bool,
     pub(super) skip_blank: bool,
+    pub(super) fence: Option<Arc<Fence>>,
 }
 
 impl Parse {
     /// The start of a document.
     pub fn start(skip_title: bool) -> Self {
-        Parse { front: true, skip_title, title_skipped: !skip_title, skip_blank: false }
+        Parse { front: true, skip_title, title_skipped: !skip_title, skip_blank: false, fence: None }
     }
 }
 
@@ -61,7 +76,7 @@ pub fn render_live_blocks(src: &[(String, Mark)], raw: Option<usize>, mut block:
     for range in blocks(src) {
         let raw_in = raw.filter(|r| range.contains(r)).map(|r| r - range.start);
         let done = block(&src[range.clone()], at, raw_in);
-        let (r, end) = (&done.0, done.1);
+        let (r, end) = (&done.0, done.1.clone());
         let first = out.lines.len();
         out.rows.extend(r.rows.iter().map(|row| row + first));
         out.lines.extend(r.lines.iter().cloned());
@@ -94,7 +109,8 @@ pub fn render_blocks(src: &[(String, Mark)], width: usize, t: &Theme, skip_title
 /// The render of `src` from the state of the parse at its start, and the state at its end
 /// (DOC-16): a block renders as it does in the whole document.
 pub(super) fn render_from(src: &[(String, Mark)], width: usize, t: &Theme, at: Parse, raw_line: Option<usize>, live: bool) -> (Rendered, Parse) {
-    let logicals = join(src, at.front);
+    let logicals = join(src, at.front, at.fence.is_some());
+    let (code, fence) = code_pieces(&logicals, at.fence.as_deref());
     let firsts: Vec<usize> = logicals.iter().scan(0, |n, l| Some(std::mem::replace(n, *n + l.n))).collect();
     let mut starts = Vec::new();
     // The cursor line in write mode, as an index of the logical lines.
@@ -105,7 +121,7 @@ pub(super) fn render_from(src: &[(String, Mark)], width: usize, t: &Theme, at: P
             seen > r
         })
     });
-    let mut r = Renderer { width: width.max(10), t, skip_title: at.skip_title, out: Vec::new(), fence: false, title_skipped: at.title_skipped, skip_blank: at.skip_blank, code: code_pieces(&logicals), code_rows: Vec::new() };
+    let mut r = Renderer { width: width.max(10), t, skip_title: at.skip_title, out: Vec::new(), fence: at.fence.is_some(), title_skipped: at.title_skipped, skip_blank: at.skip_blank, code, code_rows: Vec::new() };
     let mut rows = Vec::with_capacity(src.len());
     let mut skip_until = 0;
     // The rows of the logical line before: prose or not.
@@ -150,7 +166,7 @@ pub(super) fn render_from(src: &[(String, Mark)], width: usize, t: &Theme, at: P
     starts.resize(out.len(), None);
     let mut code = vec![false; out.len()];
     r.code_rows.iter().for_each(|(row, _)| code[*row] = true);
-    let end = Parse { front: false, skip_title: at.skip_title, title_skipped: r.title_skipped, skip_blank: r.skip_blank };
+    let end = Parse { front: false, skip_title: at.skip_title, title_skipped: r.title_skipped, skip_blank: r.skip_blank, fence };
     (Rendered { lines: out, rows, words, starts, code }, end)
 }
 

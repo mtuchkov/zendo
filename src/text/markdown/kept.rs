@@ -54,17 +54,17 @@ impl Kept {
         let suffix = old.iter().rev().zip(parts.iter().rev()).take(room).take_while(|(b, p)| same(b, p)).count();
         let tail: Vec<Block> = old.drain(old.len() - suffix..).collect();
         old.truncate(prefix);
-        let mut at = old.last().map_or(Parse::start(self.skip_title), |b| b.end);
+        let mut at = old.last().map_or(Parse::start(self.skip_title), |b| b.end.clone());
         let mut kept = old;
         for part in &parts[prefix..parts.len() - suffix] {
             let block = self.render(part, at);
-            at = block.end;
+            at = block.end.clone();
             kept.push(block);
         }
         // A block at the end is the same as before only with the same state at its start (DOC-16).
         for (block, part) in tail.into_iter().zip(&parts[parts.len() - suffix..]) {
             let block = if block.at == at { block } else { self.render(part, at) };
-            at = block.end;
+            at = block.end.clone();
             kept.push(block);
         }
         self.blocks = kept;
@@ -76,9 +76,9 @@ impl Kept {
         let (r, end) = if self.code {
             // The rows of code need no colors: a file with no language has none to find.
             let lines: Vec<String> = part.iter().map(|(l, _)| l.clone()).collect();
-            (crate::text::code::render(&lines, "", self.width, t), at)
+            (crate::text::code::render(&lines, "", self.width, t), at.clone())
         } else {
-            render_from(part, self.width, t, at, None, true)
+            render_from(part, self.width, t, at.clone(), None, true)
         };
         let text = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
         Block { src: part.to_vec(), at, end, text, rows: r.rows, words: r.words, starts: r.starts, code: r.code }

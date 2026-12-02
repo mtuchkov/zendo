@@ -16,6 +16,7 @@ fn line() -> impl Strategy<Value = String> {
         "---", "key: value", "Text with **bold**, `code` and a [link](http://x.y).", "WHEN this THEN that SHALL hold.",
         "a hard break  ", "<!-- a comment -->", "***", "#tag #other", "  - [ ] an indented task", "* a star item", "+ a plus item",
         "- - -", "> - an item in a quote", "a break\\", "  ## an indented heading", "~~~", "    indented code",
+        "/* a comment", "the end of it */", "```py", "\"\"\"",
     ])
     .prop_map(str::to_string)
 }
@@ -98,11 +99,11 @@ proptest! {
     }
 }
 
-// DOC-15: a block starts after a blank line outside a fence and outside the front matter.
+// DOC-15: a block starts after a blank line outside the front matter, in a fence too.
 #[test]
-fn a_block_starts_after_a_blank_line_outside_a_fence() {
-    let src = plain("---\nkey: v\n---\n# T\n\nprose\nmore\n\n```\na\n\nb\n```\n\n- item\n");
-    assert_eq!(blocks(&src), [0..3, 3..5, 5..8, 8..14, 14..15]);
+fn a_block_starts_after_a_blank_line() {
+    let src = plain("---\nkey: v\n\nk: w\n---\n# T\n\nprose\nmore\n\n```\na\n\n\nb\n```\n\n- item\n");
+    assert_eq!(blocks(&src), [0..5, 5..7, 7..10, 10..14, 14..17, 17..18]);
 }
 
 // DOC-7: a move of the cursor within one block renders that block again, as write mode of the
@@ -144,4 +145,134 @@ fn a_store_keys_its_blocks_by_state_and_theme() {
 fn each_item_of_a_list_is_a_block() {
     let src: Vec<(String, Mark)> = ["- one", "- two", "  goes on", "- three", "## Head", "text", "  - nested", "  ## indented"].iter().map(|l| (l.to_string(), Mark::None)).collect();
     assert_eq!(blocks(&src), [0..1, 1..3, 3..4, 4..6, 6..7, 7..8].to_vec());
+}
+
+/// A note with a fence of rust that is open to its end, as when the user just typed the fence: a
+/// comment that goes on over a blank line, and 1,000 lines of code after it.
+fn open_fence() -> Vec<(String, Mark)> {
+    let head = ["# Note", "", "```rust", "/* a comment", "", "still the comment */"].map(str::to_string);
+    let code = (0..1000).map(|k| if k % 7 == 6 { String::new() } else { format!("let x{k} = \"{k}\"; // {k}") });
+    head.into_iter().chain(code).map(|l| (l, Mark::None)).collect()
+}
+
+// DOC-15, DOC-7: a fence that is open to the end of the note is a run of blocks, and each piece
+// renders from the fence at its start as the same lines in the whole note, with the colors of
+// the code: the comment goes on into the piece after the blank line.
+#[test]
+fn an_open_fence_is_a_run_of_blocks_that_render_as_the_whole() {
+    let src = open_fence();
+    let parts = blocks(&src);
+    assert!(parts.len() > 100, "a block starts after each blank line of the fence: {}", parts.len());
+    assert!(parts.iter().all(|r| r.len() <= 33), "no block holds more than 32 lines of the fence");
+    let t = &THEMES[0];
+    let whole = render_text(&src, 40, t, true, None, false);
+    let pieces = render_blocks(&src, 40, t, true);
+    assert_eq!(pieces.lines, whole.lines);
+    assert_eq!(pieces.rows, whole.rows);
+    assert_eq!(pieces.code, whole.code);
+    let still = &whole.lines[whole.rows[5]];
+    let comment = still.spans.iter().find(|s| s.content.contains("still")).expect("the line shows");
+    assert!(comment.style.add_modifier.contains(ratatui::style::Modifier::ITALIC), "the comment goes on after the blank line");
+    let live = render_text(&src, 40, t, true, Some(500), true);
+    let live_pieces = render_live_blocks(&src, Some(500), |part, at, raw| std::rc::Rc::new(render_block(part, 40, t, at, raw)));
+    assert_eq!(live_pieces.lines, live.lines);
+    assert_eq!(live_pieces.starts, live.starts);
+}
+
+// DOC-15, DOC-7: a fence with no blank line is a block each 32 lines, and a run of table rows in
+// it stays in one block, as the whole note shows it.
+#[test]
+fn a_long_fence_is_a_block_each_32_lines() {
+    let body = (0..100).map(|k| format!("line {k}"));
+    let src: Vec<(String, Mark)> = std::iter::once("```".to_string()).chain(body).chain(["```".into(), "after".into()]).map(|l| (l, Mark::None)).collect();
+    assert_eq!(blocks(&src), [0..33, 33..65, 65..97, 97..103]);
+    let rows = ["| a | b |", "|---|---|", "| 1 | 2 |", "| 3 | 4 |"].map(str::to_string);
+    let table: Vec<(String, Mark)> = std::iter::once("```".to_string()).chain((0..30).map(|k| format!("line {k}"))).chain(rows).map(|l| (l, Mark::None)).collect();
+    assert_eq!(blocks(&table), vec![0..35], "the rows of a table are not cut");
+    let t = &THEMES[0];
+    for src in [&src, &table] {
+        assert_eq!(render_blocks(src, 30, t, false).lines, render_text(src, 30, t, false, None, false).lines);
+    }
+}
+
+/// The state of the parse at the start of each block.
+fn states(src: &[(String, Mark)]) -> Vec<Parse> {
+    let mut at = Parse::start(true);
+    let t = &THEMES[0];
+    blocks(src)
+        .into_iter()
+        .map(|r| {
+            let end = render_from(&src[r], 40, t, at.clone(), None, false).1;
+            std::mem::replace(&mut at, end)
+        })
+        .collect()
+}
+
+// DOC-16: a piece of a fence is the same block as an old one only with the same fence above it:
+// the same text in a fence and out of it are two blocks, and a change of a line of a fence with a
+// language changes the state at each later piece of that fence, and at no block after the fence.
+#[test]
+fn a_piece_of_a_fence_carries_the_fence_above_it() {
+    let inside = plain("```rust\nlet a = 1;\n\nlet b = 2;\n\nlet c = 3;\n```\n\nafter\n");
+    let outside = plain("```rust\nlet a = 1;\n```\n\nlet b = 2;\n\nlet c = 3;\n\nafter\n");
+    let (bi, bo) = (blocks(&inside), blocks(&outside));
+    assert_eq!(inside[bi[1].clone()], outside[bo[1].clone()], "the same text");
+    assert_ne!(states(&inside)[1], states(&outside)[1], "in a fence and out of it");
+    let changed = plain("```rust\nlet a = /* 1;\n\nlet b = 2;\n\nlet c = 3;\n```\n\nafter\n");
+    let (before, after) = (states(&inside), states(&changed));
+    assert_eq!(before.len(), 4);
+    assert_eq!(before[0], after[0]);
+    assert_ne!(before[1], after[1], "the piece after the change");
+    assert_ne!(before[2], after[2], "each later piece of the fence");
+    assert_eq!(before[3], after[3], "the block after the fence");
+}
+
+// DOC-15, DOC-16: a fence with no language has no colors, so a change of a line of it changes
+// no state at the pieces after it.
+#[test]
+fn a_change_in_a_fence_with_no_colors_keeps_the_pieces_after_it() {
+    let (a, b) = (plain("```\nlet a = 1;\n\nlet b = 2;\n\nlet c = 3;\n"), plain("```\nlet a = /* 1;\n\nlet b = 2;\n\nlet c = 3;\n"));
+    let (before, after) = (states(&a), states(&b));
+    assert_eq!(before.len(), 3);
+    assert_eq!(before, after);
+    assert!(before[1].fence.is_some(), "the piece starts in the fence");
+}
+
+/// The lines of long fences: code whose colors go on over lines, blank lines, and rows of a table.
+fn fence_line() -> impl Strategy<Value = String> {
+    prop::sample::select(vec![
+        "", "", "```", "```rust", "```py", "```rs file", "let x = 1;", "/* a comment", "the end of it */", "let s = \"a string",
+        "that ends\";", "\"\"\"", "def f():", "| a | b |", "|---|---|", "prose after", "# Title", "- an item",
+    ])
+    .prop_map(str::to_string)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 300,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
+
+    // DOC-7, DOC-15, DOC-16: long fences are runs of blocks, and the blocks put together render as
+    // the whole note, with the colors of the code; in write mode through one store too.
+    #[test]
+    fn the_pieces_of_long_fences_render_as_the_whole(steps in prop::collection::vec((prop::collection::vec(fence_line(), 1..120), any::<prop::sample::Index>(), 12usize..60), 1..4)) {
+        let t = &THEMES[0];
+        let mut store = BlockStore::default();
+        for (lines, raw, width) in steps {
+            let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
+            let whole = render_text(&src, width, t, false, None, false);
+            let parts = render_blocks(&src, width, t, false);
+            prop_assert_eq!(&parts.lines, &whole.lines);
+            prop_assert_eq!(&parts.rows, &whole.rows);
+            prop_assert_eq!(&parts.code, &whole.code);
+            let raw = Some(raw.index(src.len()));
+            let live = render_text(&src, width, t, true, raw, true);
+            let stored = store.render(&src, raw, width, t);
+            prop_assert_eq!(&stored.lines, &live.lines);
+            prop_assert_eq!(&stored.starts, &live.starts);
+        }
+    }
 }

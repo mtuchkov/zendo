@@ -56,8 +56,25 @@ fn a_resize_renders_each_block() {
     assert_eq!(kept(&k), whole(DOC, 20));
 }
 
+/// A note with a fence of rust in three pieces, and two blocks after it.
+const FENCE: &str = "```rust\nlet a = 1;\n\nlet b = 2;\n\nlet c = 3;\n```\n\nafter\n\nmore\n";
+
+// DOC-15, DOC-16: an edit of a line of a fence renders its piece and each later piece of the
+// fence again, and no block after the fence.
+#[test]
+fn an_edit_in_a_fence_renders_the_rest_of_the_fence() {
+    let mut k = Kept::new(false);
+    k.update(&src(FENCE), 40);
+    assert_eq!(k.renders(), 5, "three pieces of the fence and two blocks");
+    let edited = FENCE.replace("let a = 1;", "let a = /* 1;");
+    k.update(&src(&edited), 40);
+    assert_eq!(k.renders() - 5, 3, "the pieces of the fence only");
+    let r = render_text(&src(&edited), 40, &crate::core::ui::theme::THEMES[0], false, None, false);
+    assert_eq!(k.text(), r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect::<String>()).collect::<Vec<_>>());
+}
+
 fn line() -> impl Strategy<Value = String> {
-    prop::sample::select(vec!["", "", "# Title", "prose that wraps at a narrow width of the column", "- item", "```", "code", "| a |", "|---|", "> quote", "---", "#tag #other", "  - [ ] nested task", "* star", "- - -", "> - quoted item", "## heading", "1. numbered **bold**"]).prop_map(str::to_string)
+    prop::sample::select(vec!["", "", "# Title", "prose that wraps at a narrow width of the column", "- item", "```", "code", "| a |", "|---|", "> quote", "---", "#tag #other", "  - [ ] nested task", "* star", "- - -", "> - quoted item", "## heading", "1. numbered **bold**", "```rust", "/* a comment", "the end */", "let x = 1;"]).prop_map(str::to_string)
 }
 
 /// The geometry of a whole code file in the language `lang`, rendered at once.
@@ -94,7 +111,7 @@ proptest! {
     // DOC-7, DOC-15, DOC-16: after each edit, the blocks that the model keeps are the geometry of
     // the whole document.
     #[test]
-    fn the_kept_blocks_follow_each_edit(edits in prop::collection::vec(prop::collection::vec(line(), 0..20), 1..6), width in 12usize..50) {
+    fn the_kept_blocks_follow_each_edit(edits in prop::collection::vec(prop::collection::vec(line(), 0..50), 1..6), width in 12usize..50) {
         let mut k = Kept::new(true);
         for lines in edits {
             let text = lines.join("\n");

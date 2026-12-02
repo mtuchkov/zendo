@@ -20,7 +20,7 @@ impl BlockStore {
         let old = std::mem::take(&mut self.blocks);
         let (mut used, mut made) = (HashMap::new(), 0);
         let r = render_live_blocks(src, raw, |part, at, raw| {
-            let key = crate::core::ui::stamp((part, at, raw, width, t));
+            let key = crate::core::ui::stamp((part, &at, raw, width, t));
             let block = old.get(&key).or_else(|| used.get(&key)).cloned().unwrap_or_else(|| {
                 made += 1;
                 Rc::new(render_block(part, width, t, at, raw))

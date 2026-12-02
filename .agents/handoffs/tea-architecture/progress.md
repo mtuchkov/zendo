@@ -1872,3 +1872,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   earlier texts within a memory limit), DOC-11 retired; acceptance tests
   `an_open_fence_parses_only_the_visible_part` and `a_closed_fence_keeps_the_rows_of_the_tail`.
   DOC-9 now asks the open to wrap only the screen and the margin: the open of 6.2 wraps all.
+- 2026-12-02 6.3(b): a fence is many blocks: in a fence a block starts after a blank line and
+  after 32 lines (not between two table rows); `Parse` carries `Fence { lang, file, carry, stamp }`
+  (the state of syntect carried from the piece before; equal by the language and a stamp of the
+  fence lines before; a fence with no colors has stamp 0, so an edit above does not change its
+  later pieces). The pieces render as the whole (property test with languages, `/*` comments over
+  blank lines and tables). Noted: `|` rows in a fence render as a table (as before); a syntect
+  error inside a fence leaves the pieces after it plain, the whole render all plain.
