@@ -773,7 +773,7 @@ fn fresh_rows(a: &zendo::runtime::Driver) -> Vec<String> {
 #[tokio::test]
 async fn write_mode_keeps_the_rows_in_the_model() {
     // Lines longer than the write column: the rows show the width of the model.
-    let paragraphs: String = (0..200).map(|i| format!("paragraph {i} {}\n\n", "words enough to wrap ".repeat(6))).collect();
+    let paragraphs: String = (0..200).map(|i| format!("paragraph {i}{} {}\n\n", "x".repeat(i % 7), "words enough to wrap ".repeat(6))).collect();
     let root = repo("doc-text-write-rows", &[(A, &format!("# A\n\n{paragraphs}"))]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 80, height: 30 });
