@@ -18,7 +18,7 @@ mod hits;
 mod layers;
 mod layout;
 mod memo;
-pub use memo::asked;
+pub use memo::{asked, made};
 pub(crate) use memo::stamp;
 mod overlays;
 mod paint;

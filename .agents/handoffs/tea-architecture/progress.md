@@ -1775,3 +1775,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   in write mode. The alignment of code rows in the cursor maps (older) is in the plan for (e2).
 - 2026-12-02 review part 10 completed (e1 and the alignment fixes): D10-1..D10-9 fixed, D10-10
   (the cursor maps align code rows, older) skipped to (e2) with its tests in the plan. Next: (e2).
+- 2026-12-02 6.1(e2), first part: write mode renders block by block from the cache of the view
+  (`markdown::render_live_blocks`, a block keyed by its text, its parse state, its source line,
+  the width and the theme): a move to another line renders two blocks (property test against the
+  whole; app test with `ui::made`). The main cost was elsewhere: `write_rows::spans` made the chars
+  of a line for each char and each row; it makes them once. A line move in write mode on a 313 KB
+  note: 721 ms -> 45 ms (debug). The model geometry is not used for write mode: the view needs the
+  styled rows; (e3) is to decide again with (g).

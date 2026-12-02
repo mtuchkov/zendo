@@ -123,7 +123,11 @@ fn write_shown(app: &App, t: &Theme, w: usize) -> std::rc::Rc<WriteRows> {
             Some(lang) => code::render(&editor.lines, lang, w, t),
             None => {
                 let src: Vec<(String, Mark)> = editor.lines.iter().map(|l| (l.clone(), Mark::None)).collect();
-                markdown::render_live(&src, w, t, (title != Some(editor.row)).then_some(editor.row))
+                // Block by block from the cache: a move to another line renders two blocks (DOC-7).
+                let raw = (title != Some(editor.row)).then_some(editor.row);
+                markdown::render_live_blocks(&src, raw, |part, at, raw| {
+                    memo::memo("write-block", memo::stamp((part, at, raw, w, t)), 1, || markdown::render_block(part, w, t, at, raw))
+                })
             }
         };
         let mut lines = head;

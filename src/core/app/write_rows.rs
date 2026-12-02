@@ -19,6 +19,8 @@ pub struct RowSpan {
 /// The spans of the rows that have a start: from the start of each row to the start of the next
 /// one, but never into a line that starts on a later row (a hidden line, the next block).
 pub fn spans(lines: &[String], starts: &[(usize, (usize, usize), usize)], line_rows: &[usize]) -> Vec<RowSpan> {
+    // The chars of each line once, not for each row or char of it (BUDGET-1).
+    let line_chars: Vec<Vec<char>> = lines.iter().map(|line| line.chars().collect()).collect();
     starts
         .iter()
         .enumerate()
@@ -26,7 +28,7 @@ pub fn spans(lines: &[String], starts: &[(usize, (usize, usize), usize)], line_r
             let next = starts.get(k + 1).map_or((lines.len(), 0), |s| s.1);
             let (mut chars, (mut l, mut c)) = (Vec::new(), start);
             while (l, c) < next && l < lines.len() {
-                let line: Vec<char> = lines[l].chars().collect();
+                let line = &line_chars[l];
                 if c < line.len() {
                     chars.push(((l, c), line[c]));
                     c += 1;

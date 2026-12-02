@@ -75,6 +75,14 @@ thread_local! {
     static MEMO: RefCell<Memo> = RefCell::new(Memo::default());
     /// The asks of each kind on this thread: a test counts the work of a message.
     static ASKED: RefCell<HashMap<&'static str, usize>> = RefCell::default();
+    /// The results of each kind that the cache made on this thread, not found.
+    static MADE: RefCell<HashMap<&'static str, usize>> = RefCell::default();
+}
+
+/// The results of `kind` that the cache made on this thread, not found: a test counts the renders
+/// of a message.
+pub fn made(kind: &'static str) -> usize {
+    MADE.with_borrow(|made| made.get(kind).copied().unwrap_or(0))
 }
 
 /// The times that the cache was asked for a result of `kind` on this thread, found or made.
@@ -94,6 +102,7 @@ pub(crate) fn memo<V: 'static>(kind: &'static str, stamp: u64, weight: usize, ma
     }
     // `make` can ask the cache itself: it runs outside the borrow.
     let value = Rc::new(make());
+    MADE.with_borrow_mut(|made| *made.entry(kind).or_default() += 1);
     MEMO.with_borrow_mut(|memo| memo.keep(key, (Rc::clone(&value) as Rc<dyn Any>, weight.max(1))));
     value
 }

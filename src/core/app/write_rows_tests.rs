@@ -23,3 +23,15 @@ fn a_row_spans_two_source_lines() {
     assert_eq!(s[0].at_x(40), (1, 3), "past the end: the space before the next row");
     assert_eq!(s[1].at_x(40), (2, 3));
 }
+
+// BUDGET-1: the spans of the rows of a long line take linear time: the chars of a line are made
+// once, not for each char of it.
+#[test]
+fn the_spans_of_a_long_line_take_linear_time() {
+    let line = "word ".repeat(40_000);
+    let starts: Vec<(usize, (usize, usize), usize)> = (0..2_500).map(|k| (k, (0, k * 80), 0)).collect();
+    let started = std::time::Instant::now();
+    let spans = spans(&[line], &starts, &[0]);
+    assert_eq!(spans.len(), 2_500);
+    assert!(started.elapsed() < std::time::Duration::from_secs(2), "{:?}", started.elapsed());
+}

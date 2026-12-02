@@ -13,7 +13,7 @@ mod wrap;
 
 use blocks::*;
 pub use kept::Kept;
-pub use split::{blocks, render_blocks};
+pub use split::{Parse, blocks, render_block, render_blocks, render_live_blocks};
 pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 use code::*;
 pub use code::FILE_FENCE;

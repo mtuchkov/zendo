@@ -41,6 +41,22 @@ proptest! {
         prop_assert_eq!(&parts.words, &whole.words);
     }
 
+    // DOC-7, NOTE-31: write mode block by block, each from the state at its start and with the
+    // cursor line as source in its block, is write mode of the whole document: the same rows, the
+    // same row of each source line, the same starts and marks of code.
+    #[test]
+    fn write_mode_by_blocks_is_write_mode_of_the_whole(lines in prop::collection::vec(line(), 1..40), width in 12usize..60, raw in any::<prop::sample::Index>()) {
+        let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
+        let t = &THEMES[0];
+        let raw = Some(raw.index(src.len()));
+        let whole = render_text(&src, width, t, true, raw, true);
+        let parts = render_live_blocks(&src, raw, |part, at, raw| std::rc::Rc::new(render_block(part, width, t, at, raw)));
+        prop_assert_eq!(text(&parts), text(&whole));
+        prop_assert_eq!(&parts.rows, &whole.rows);
+        prop_assert_eq!(&parts.starts, &whole.starts);
+        prop_assert_eq!(&parts.code, &whole.code);
+    }
+
     // DOC-2, NOTE-31: the rows of write mode with no line as source are the rows of read mode
     // (text, rows, words): one geometry serves both modes, and write mode knows where each row
     // starts in the source.

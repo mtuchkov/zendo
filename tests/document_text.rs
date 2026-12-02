@@ -537,3 +537,23 @@ async fn the_cursor_on_a_bar_of_code_keeps_it_in_write_mode() {
     assert_eq!(e.lines[e.row].chars().nth(e.col), Some('│'), "the write cursor on the bar: {}, {}", e.row, e.col);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-7, BUDGET-1: a move of the cursor to another line in write mode renders again only the
+// blocks that hold the old and the new cursor line, not the document.
+#[tokio::test]
+async fn a_line_move_in_write_mode_renders_two_blocks() {
+    let body: String = (0..200).map(|n| format!("paragraph {n} of the note\n\n")).collect();
+    let root = repo("doc-text-write-blocks", &[(A, &format!("# A\n\n{body}"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    key(&mut a, KeyCode::Down);
+    let before = zendo::core::ui::made("write-block");
+    key(&mut a, KeyCode::Down);
+    key(&mut a, KeyCode::Down);
+    let made = zendo::core::ui::made("write-block") - before;
+    assert!(made <= 4, "two moves render at most two blocks each: {made}");
+    let _ = std::fs::remove_dir_all(&root);
+}

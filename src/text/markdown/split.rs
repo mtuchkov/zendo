@@ -29,8 +29,8 @@ pub fn blocks(src: &[(String, Mark)]) -> Vec<Range<usize>> {
 
 /// The state of the parse at the start of a block (DOC-16): whether `---` opens the front matter
 /// here, whether the title is to skip, and whether it is skipped already with the blank after it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Parse {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Parse {
     pub(super) front: bool,
     pub(super) skip_title: bool,
     pub(super) title_skipped: bool,
@@ -39,9 +39,36 @@ pub(super) struct Parse {
 
 impl Parse {
     /// The start of a document.
-    pub(super) fn start(skip_title: bool) -> Self {
+    pub fn start(skip_title: bool) -> Self {
         Parse { front: true, skip_title, title_skipped: !skip_title, skip_blank: false }
     }
+}
+
+/// Write mode: the render of the block `src` from the state of the parse at its start, with its
+/// line `raw` as source, and the state at its end; with the start of each row in the block.
+pub fn render_block(src: &[(String, Mark)], width: usize, t: &Theme, at: Parse, raw: Option<usize>) -> (Rendered, Parse) {
+    render_from(src, width, t, at, raw, true)
+}
+
+/// Write mode of `src` block by block, with the line `raw` as source: `block` renders one block
+/// from the state at its start (the view keeps them in its cache), and the blocks put together are
+/// `render_live` of the whole (DOC-7): a move of the cursor to another line renders two blocks.
+pub fn render_live_blocks(src: &[(String, Mark)], raw: Option<usize>, mut block: impl FnMut(&[(String, Mark)], Parse, Option<usize>) -> std::rc::Rc<(Rendered, Parse)>) -> Rendered {
+    let mut out = Rendered { lines: Vec::new(), rows: Vec::new(), words: Vec::new(), starts: Vec::new(), code: Vec::new() };
+    let mut at = Parse::start(true);
+    for range in blocks(src) {
+        let raw_in = raw.filter(|r| range.contains(r)).map(|r| r - range.start);
+        let done = block(&src[range.clone()], at, raw_in);
+        let (r, end) = (&done.0, done.1);
+        let first = out.lines.len();
+        out.rows.extend(r.rows.iter().map(|row| row + first));
+        out.lines.extend(r.lines.iter().cloned());
+        out.words.extend(r.words.iter().copied());
+        out.starts.extend(r.starts.iter().map(|s| s.map(|(line, ch)| (line + range.start, ch))));
+        out.code.extend(r.code.iter().copied());
+        at = end;
+    }
+    out
 }
 
 /// The render of `src` block by block, each from the state at its start: what `render_text`
