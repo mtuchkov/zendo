@@ -344,7 +344,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
 
 ## Stage 6: the document (DOC-1 to DOC-24)
 
-- [ ] 6.1 Text, version, blocks and wrapped lines in the model of the document; the cursor is a
+- [x] 6.1 Text, version, blocks and wrapped lines in the model of the document; the cursor is a
   position in the text; the parse is incremental (DOC-1 to DOC-8, DOC-15, DOC-16). With it, 7d:
   the view of an editor takes the editor (the note pane or the float) as a parameter; `App::draw`
   takes `&self`; `float.rect` leaves the model.
@@ -470,7 +470,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
 - [ ] 6.2 The open is one command; the previous document stays; the shimmer (DOC-9, DOC-12 to
   DOC-14).
 - [ ] 6.3 The tail after a change of the structure (DOC-10, DOC-11, DOC-17, DOC-18).
-- [ ] 6.4 The decoration from the cache; annotations (DOC-3, DOC-6, DOC-19 to DOC-24).
+- [ ] 6.4 The decoration from the cache; annotations (DOC-3, DOC-6, DOC-19 to DOC-24). With it,
+  step (g) of 6.1 and the residuals of (e3): the view styles each block from its cache and puts
+  together only the rows it shows, so a message in write mode does no work in the size of the
+  note (D11-3: 10 ms on 300 KB, release), and the fixed cost of a block (D12-4) is found with a
+  profile. 6.1 closed on 2026-12-02: (a)..(e) done with reviews part 1..12; (f) is the
+  incremental render of `Kept` (c3); (g) moves here.
 
 ## Stage 7: the file writes (WRITE-1 to WRITE-33, FAIL-2, FAIL-7, ADR 0029)
 

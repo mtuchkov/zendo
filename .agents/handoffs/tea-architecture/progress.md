@@ -1801,3 +1801,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   items and headings; D12-4 (a fixed cost per block) is in the plan for (e3).
 - 2026-12-02 review part 12 completed: D12-1..D12-3 fixed, D12-4 skipped to (e3). Next: (e3),
   write mode takes the blocks of `Kept` and splices the changed ones (D11-3, D12-4).
+- 2026-12-02 6.1 closed: (f) is the incremental render of `Kept` (c3); (g) and the residuals of
+  (e3) (D11-3, D12-4) go to 6.4, where the view styles blocks from its cache. Next: 6.2.
