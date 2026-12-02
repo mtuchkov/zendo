@@ -104,6 +104,13 @@ impl Editor {
         self.version
     }
 
+    /// The editor of a new text that takes the place of one with the version `before`: its
+    /// version goes on from there (DOC-1).
+    pub fn after(mut self, before: u64) -> Self {
+        self.version = before + 1;
+        self
+    }
+
     /// A change of `lines` from outside the editor: the text has a new version (DOC-1).
     pub fn changed(&mut self) {
         self.dirty = true;

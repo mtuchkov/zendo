@@ -217,7 +217,6 @@ impl Composer {
             self.input.col = (self.input.col + new.chars().count()).saturating_sub(old.chars().count()).max(start);
         }
         self.input.lines[row] = line.replacen(old, &new, 1);
-        self.input.changed();
         self.chips.iter_mut().filter(|c| c.label == old).for_each(|c| c.label = new.clone());
     }
 

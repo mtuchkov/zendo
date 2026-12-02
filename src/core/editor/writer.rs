@@ -87,13 +87,15 @@ impl Writer {
 
     /// Write mode on a new note: an empty title line, no file yet, not saved (FLOAT-17).
     pub(in crate::core::editor) fn start_new(&mut self) {
-        self.active_mut().editor = new_note_editor();
+        let before = self.active().editor.version();
+        self.active_mut().editor = new_note_editor().after(before);
         self.active_mut().path = None;
     }
 
     /// Write mode on the text of a file.
     pub(in crate::core::editor) fn start_on(&mut self, text: &str, path: PathBuf) {
-        self.active_mut().editor = document(text);
+        let before = self.active().editor.version();
+        self.active_mut().editor = document(text).after(before);
         self.active_mut().path = Some(path);
     }
 

@@ -343,7 +343,16 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   the changed blocks (DOC-7); (g) the highlight apart, in the cache of the view (DOC-3, DOC-6).
   The latent problems of the survey (`steps.rs` line as row, `source_rows` width, the three wrap
   paths) get tests on the way.
-  Done: (a) bff7313, (b) 660e21f, the acceptance tests of DOC-1 and DOC-2.
+  Done: (a) bff7313 (with D1-4: a new text goes on from the version before), the acceptance tests
+  of DOC-1 and DOC-2. (b) 660e21f was undone (38c4eba) after the review of part 1
+  (review-2026-12-01-tea-stage6-part1.md): its next try must (D1-1) map rows to source lines with
+  the text that the read view renders, everywhere (`cursor_map`, `say_row_read`, `click_task`),
+  safe for a shorter source; (D1-2) start write mode on the kept text with no selection, date or
+  wanted column of an earlier session; (D1-3) take a change of the library in read mode as the
+  new base of the history, not as an operation of the loglet; (D1-5) decide whether a failed
+  write marks the read-mode pane; (D1-6) compare texts only when the library text or the path
+  changed, without copies; (D1-7) have tests that fail when read mode renders `Note.body`, when
+  write mode starts a new editor, and when a line write keeps the version.
   Design of (c) (2026-12-01): `ReadRows` holds the styled lines (the decoration) and the geometry
   (`text`, `rows`, `words`) together. The geometry does not depend on the theme: the widths are the
   same in each theme. So (c) adds a `Geometry { text, rows, words, head }` of the open document to

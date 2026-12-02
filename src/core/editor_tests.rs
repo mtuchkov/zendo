@@ -109,3 +109,18 @@ fn an_edit_changes_the_text_and_its_version() {
     }
     assert_eq!((app.docs.writer.editor().text(), app.docs.writer.editor().version()), (text, version), "the draws change nothing");
 }
+
+// DOC-1: a new text in the note pane goes on from the version of the one before, so a version names
+// one text of the pane (the review of 6.1, D1-4).
+#[test]
+fn a_new_text_goes_on_from_the_version_before() {
+    let mut w = Writer::default();
+    update(&mut w, Msg::StartOn { text: "# A\n\none".into(), path: "/r/a.md".into() });
+    update(&mut w, Msg::TypeStr("x".into()));
+    let before = w.editor().version();
+    update(&mut w, Msg::StartOn { text: "# B".into(), path: "/r/b.md".into() });
+    assert!(w.editor().version() > before, "{} after {before}", w.editor().version());
+    let before = w.editor().version();
+    update(&mut w, Msg::StartNew);
+    assert!(w.editor().version() > before);
+}
