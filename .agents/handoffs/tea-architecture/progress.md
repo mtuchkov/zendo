@@ -1848,3 +1848,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   with a new ticket (the old answer is stale). `Wrap::Code` keeps the columns, not the area: a new
   height asks for nothing. While it loads, the cursor moves on the rows that show. Next: the critic
   of 6.2b and 6.2c, then 6.3.
+- 2026-12-02 6.3 designed (plan: survey and parts a..d). 6.3(a): in write mode of the note pane the
+  model keeps the rows of the text of the editor (`fit::fit_written`, keyed by the path, the
+  version of the editor and the width); a typed char renders one or two blocks, a move none. The
+  update still splits and compares the whole text and builds the geometry of all rows on each
+  edit: 6.3(c) makes it walk from the edit and stop. Next: 6.3(b), a fence is many blocks.

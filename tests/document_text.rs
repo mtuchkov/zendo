@@ -747,3 +747,24 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
     assert_eq!(a.docs.writer.view().row(), row + 1, "the cursor moves on the rows that show");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-2, DOC-7, DOC-10: in write mode the model keeps the rows of the document too, from the text
+// of the editor: a typed char renders one or two blocks again, not the document.
+#[tokio::test]
+async fn write_mode_keeps_the_rows_in_the_model() {
+    let paragraphs: String = (0..200).map(|i| format!("paragraph {i}\n\n")).collect();
+    let root = repo("doc-text-write-rows", &[(A, &format!("# A\n\n{paragraphs}"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.tick();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    let before = a.docs.writer.renders();
+    key(&mut a, KeyCode::Char('x'));
+    let made = a.docs.writer.renders() - before;
+    assert!((1..=2).contains(&made), "a typed char renders one or two blocks: {made}");
+    key(&mut a, KeyCode::Down);
+    assert_eq!(a.docs.writer.renders() - before, made, "a move renders nothing");
+    let _ = std::fs::remove_dir_all(&root);
+}

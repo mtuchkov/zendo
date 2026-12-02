@@ -149,8 +149,27 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
     }
     if app.docs.writer.mode() == Mode::Write {
         fit_editor(app, &lay);
+        fit_written(app, cmds);
     }
     fit_panes(app, &lay);
+}
+
+/// Write mode of the note pane: the model keeps the rows of the text of the editor, keyed by its
+/// version and the width, and only the blocks that changed render again (DOC-2, DOC-7, DOC-10).
+/// The view of write mode renders its own styled rows.
+fn fit_written(app: &mut App, cmds: &mut Commands) {
+    if app.docs.writer.float().is_some() || !app.sized {
+        return;
+    }
+    let width = usize::from(written(app).col.width);
+    let path = app.docs.writer.path().cloned().unwrap_or_default();
+    let key = crate::core::ui::stamp((&path, app.docs.writer.editor().version(), width));
+    if app.docs.writer.document().is_some_and(|d| d.geometry().key == key) {
+        return;
+    }
+    let src = app.docs.writer.editor().lines.iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
+    let change = crate::core::editor::DocumentChange { key, path, src, width, head: vec![] };
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(change)));
 }
 
 /// The read cursor is a place in the text (DOC-4): new rows of the same document, of another
