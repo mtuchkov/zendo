@@ -101,6 +101,7 @@ proptest! {
             k.update(&src(&text), width);
             prop_assert_eq!(kept(&k), whole(&text, width));
             let live = render_live(&src(&text), width, &crate::core::ui::theme::THEMES[0], None);
+            prop_assert_eq!(k.code_rows(), live.code.clone(), "the marks of code");
             prop_assert_eq!(k.starts(), live.starts, "the start of each row in the source");
         }
     }
