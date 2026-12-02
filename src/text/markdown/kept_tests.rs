@@ -60,6 +60,28 @@ fn line() -> impl Strategy<Value = String> {
     prop::sample::select(vec!["", "", "# Title", "prose that wraps at a narrow width of the column", "- item", "```", "code", "| a |", "> quote", "---"]).prop_map(str::to_string)
 }
 
+/// The geometry of a whole code file in the language `lang`, rendered at once.
+fn whole_code(text: &str, lang: &str, width: usize) -> (Vec<String>, Vec<usize>, Vec<usize>) {
+    let lines: Vec<String> = src(text).into_iter().map(|(l, _)| l).collect();
+    let r = crate::text::code::render(&lines, lang, width, &crate::core::ui::theme::THEMES[0]);
+    (r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect(), r.rows, r.words)
+}
+
+// DOC-8: in a code file a block is a line: an edit of one line wraps that line again, and no
+// other.
+#[test]
+fn an_edit_of_code_renders_only_its_line() {
+    let file = "fn main() {\n\tlet x = 1;\n}\n";
+    let mut k = Kept::code();
+    k.update(&src(file), 20);
+    assert_eq!(kept(&k), whole_code(file, "rs", 20), "the colors of the language change no row");
+    let before = k.renders();
+    let edited = file.replace("let x = 1;", "let x = \"a long text that wraps\";");
+    k.update(&src(&edited), 20);
+    assert_eq!(k.renders() - before, 1, "only the changed line");
+    assert_eq!(kept(&k), whole_code(&edited, "rs", 20));
+}
+
 proptest! {
     #![proptest_config(ProptestConfig {
         cases: 500,
@@ -77,6 +99,18 @@ proptest! {
             let text = lines.join("\n");
             k.update(&src(&text), width);
             prop_assert_eq!(kept(&k), whole(&text, width));
+        }
+    }
+
+    // DOC-8: after each edit of a code file, the lines that the model keeps are the geometry of
+    // the whole file.
+    #[test]
+    fn the_kept_lines_of_code_follow_each_edit(edits in prop::collection::vec(prop::collection::vec(line(), 0..20), 1..6), width in 12usize..50) {
+        let mut k = Kept::code();
+        for lines in edits {
+            let text = lines.join("\n").replace("code", "\tcode");
+            k.update(&src(&text), width);
+            prop_assert_eq!(kept(&k), whole_code(&text, "", width));
         }
     }
 }

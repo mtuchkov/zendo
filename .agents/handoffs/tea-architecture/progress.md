@@ -1602,3 +1602,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   each part of the key of the model rows (head, text, width; a theme keeps the rows), each part
   checked by a mutation; the theme test compares text, rows and words, with tabs, a wide table and
   a code file (D2-3, D2-6, D2-10). Next: a critic review of c4 and c5.
+- 2026-12-01 6.1 DOC-8: `Kept::code()` keeps the lines of a code file as blocks (one line, no
+  colors; the rows are the same as with the colors of the language); the model keeps the rows of
+  code files too, and `fit` has no fallback for them. Tests: a unit test and a property test in
+  kept_tests.rs, `the_rows_of_a_code_file_are_in_the_model` in tests/layout.rs.

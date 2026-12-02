@@ -277,3 +277,23 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
     same_as_view(&a, "after the resize");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-2, DOC-8: the rows of a code file are in the model too: `j` takes them from the model, and
+// they are the rows that the view draws.
+#[tokio::test]
+async fn the_rows_of_a_code_file_are_in_the_model() {
+    let code: String = (0..40).map(|n| format!("\tlet line_{n} = \"a text that wraps at the width of a narrow pane\";\n")).collect();
+    let root = repo("layout-code-model", &[("src/main.rs", &code)]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 60, height: 30 });
+    a.open_file(root.join("src/main.rs"));
+    a.focus_on(Focus::Note);
+    let asked = || ["read-rows", "read-geometry"].map(zendo::core::ui::asked);
+    let before = asked();
+    (0..5).for_each(|_| key(&mut a, KeyCode::Char('j')));
+    assert_eq!(asked(), before, "`update` takes the rows of the code from the model");
+    let view = read_plan(&a, layout(&a).note_area().expect("the note pane shows")).shown.expect("rows").text.clone();
+    assert_eq!(zendo::core::app::fit::shown(&a).text, view, "the rows of the model are the rows of the view");
+    assert!(view.len() > 40, "the lines wrap: {}", view.len());
+    let _ = std::fs::remove_dir_all(&root);
+}

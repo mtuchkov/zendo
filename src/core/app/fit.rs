@@ -93,14 +93,11 @@ pub fn shown(app: &App) -> std::rc::Rc<crate::core::editor::Geometry> {
     crate::core::ui::read_geometry(app, area).unwrap_or_default()
 }
 
-/// The rows of the read view in the note pane. Of a markdown document, the model keeps them: they
-/// follow its text, its head and the width, and only the blocks that changed render again (DOC-2,
-/// DOC-7).
+/// The rows of the read view in the note pane, which the model keeps: they follow the text of the
+/// document, its head and the width, and only the blocks that changed render again (DOC-2, DOC-7,
+/// DOC-8).
 fn fit_document(app: &mut App, cmds: &mut Commands, area: Rect) -> Option<std::rc::Rc<crate::core::editor::Geometry>> {
     let note = crate::core::app::info::note(app)?;
-    if crate::core::ui::shows_code(&note.path) {
-        return crate::core::ui::read_geometry(app, area);
-    }
     let width = usize::from(crate::core::ui::read_area(app, area).1.width);
     let (key, head) = crate::core::ui::read_key(app, note, width);
     if app.docs.writer.document().is_none_or(|d| d.geometry().key != key) {

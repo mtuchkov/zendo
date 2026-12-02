@@ -1,6 +1,6 @@
 //! The blocks of a document that the model keeps with their rows (DOC-2, DOC-7): an edit renders
 //! again only the blocks that it changed, and stops at the first block that is the same as before
-//! (DOC-15, DOC-16); a resize wraps each block again.
+//! (DOC-15, DOC-16); a resize wraps each block again. In a code file a block is a line (DOC-8).
 use super::split::{Parse, render_from};
 use super::*;
 
@@ -17,6 +17,8 @@ struct Block {
 /// The blocks of a document at a width.
 pub struct Kept {
     skip_title: bool,
+    /// A code file: each line is a block, wrapped with no markup.
+    code: bool,
     width: usize,
     blocks: Vec<Block>,
     renders: usize,
@@ -24,7 +26,12 @@ pub struct Kept {
 
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
-        Kept { skip_title, width: 0, blocks: Vec::new(), renders: 0 }
+        Kept { skip_title, code: false, width: 0, blocks: Vec::new(), renders: 0 }
+    }
+
+    /// The lines of a code file (DOC-8).
+    pub fn code() -> Self {
+        Kept { code: true, ..Kept::new(false) }
     }
 
     /// The document `src` at `width`: the blocks that are the same as before stay.
@@ -32,7 +39,7 @@ impl Kept {
         if width != self.width {
             (self.width, self.blocks) = (width, Vec::new());
         }
-        let parts: Vec<&[(String, Mark)]> = blocks(src).into_iter().map(|r| &src[r]).collect();
+        let parts: Vec<&[(String, Mark)]> = if self.code { src.chunks(1).collect() } else { blocks(src).into_iter().map(|r| &src[r]).collect() };
         let mut old = std::mem::take(&mut self.blocks);
         // The blocks that are the same from the start, and the ones with the same text at the end.
         let same = |b: &Block, part: &[(String, Mark)]| b.src == part;
@@ -59,7 +66,14 @@ impl Kept {
 
     fn render(&mut self, part: &[(String, Mark)], at: Parse) -> Block {
         self.renders += 1;
-        let (r, end) = render_from(part, self.width, &crate::core::ui::theme::THEMES[0], at, None, false);
+        let t = &crate::core::ui::theme::THEMES[0];
+        let (r, end) = if self.code {
+            // The rows of code need no colors: a file with no language has none to find.
+            let lines: Vec<String> = part.iter().map(|(l, _)| l.clone()).collect();
+            (crate::text::code::render(&lines, "", self.width, t), at)
+        } else {
+            render_from(part, self.width, t, at, None, false)
+        };
         let text = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
         Block { src: part.to_vec(), at, end, text, rows: r.rows, words: r.words }
     }

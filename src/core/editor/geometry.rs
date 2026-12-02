@@ -1,6 +1,6 @@
 //! The geometry of the read view of the open document in the model (DOC-2): the head rows and the
 //! blocks of the body with their rows after the wrap, with no style of the theme (DOC-3). `update`
-//! renders again only the blocks that changed (DOC-7).
+//! renders again only the blocks that changed (DOC-7), and the lines of a code file (DOC-8).
 use crate::text::markdown::{Kept, Mark};
 use std::rc::Rc;
 
@@ -29,7 +29,8 @@ impl Document {
     /// of the document of before stay where they are the same.
     pub(crate) fn update(before: Option<Document>, change: Change) -> Document {
         let Change { key, path, src, width, head } = change;
-        let mut kept = before.filter(|d| d.path == path).map_or_else(|| Kept::new(true), |d| d.kept);
+        let fresh = || if crate::text::code::is_code(&path) { Kept::code() } else { Kept::new(true) };
+        let mut kept = before.filter(|d| d.path == path).map_or_else(fresh, |d| d.kept);
         kept.update(&src, width);
         let first = head.len();
         let mut text = head;
