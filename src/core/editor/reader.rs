@@ -17,8 +17,9 @@ pub struct TextPlace {
     pub cursor: Pos,
     pub anchor: Option<Pos>,
     pub shown: (Pos, Option<Pos>),
-    /// The cursor is on a row of the head, which has no place in the text: it keeps its row.
-    pub in_head: bool,
+    /// The cursor, and the other end of the selection, are on a row of the head, which has no
+    /// place in the text: they keep their rows.
+    pub in_head: (bool, bool),
 }
 
 #[derive(Default)]
@@ -77,6 +78,11 @@ impl Reader {
 
     pub fn remember(&mut self, at: TextPlace) {
         self.at = Some(at);
+    }
+
+    /// The cursor was placed or moved: its place in the text is made again from the rows.
+    pub fn forget_place(&mut self) {
+        self.at = None;
     }
 
     /// New rows of the document: the cursor and the other end of the selection where their

@@ -53,6 +53,10 @@ pub enum Out {
 /// The active read view of the writer after the message.
 pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
     let v = writer.view_mut();
+    // A message that places or moves the cursor makes its place in the text new (DOC-4).
+    if !matches!(msg, Msg::Remember(_) | Msg::PutBack { .. } | Msg::KeepScreenRow) {
+        v.forget_place();
+    }
     match msg {
         Msg::Place { row, col } => v.place(row, col),
         Msg::Jump(row) => v.jump(row),

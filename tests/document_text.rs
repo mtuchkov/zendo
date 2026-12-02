@@ -279,5 +279,33 @@ async fn the_selection_and_the_head_keep_their_places_after_a_resize() {
     a.reader(zendo::core::editor::read::Msg::Place { row: 0, col: 0 });
     a.send(Msg::Resize { width: 100, height: 40 });
     assert_eq!(a.docs.writer.view().row(), 0, "the cursor on the title stays on it");
+    a.reader(zendo::core::editor::read::Msg::Select);
+    a.reader(zendo::core::editor::read::Msg::Place { row: first + 1, col: 2 });
+    a.send(Msg::Resize { width: 60, height: 40 });
+    assert_eq!(a.docs.writer.view().anchor().map(|(row, _)| row), Some(0), "the other end on the title stays on it");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-4: a placement that puts the read cursor on the rows position of its old place is a move
+// too: `esc` after an edit that adds a line puts the cursor on the line of the write cursor.
+#[tokio::test]
+async fn a_placement_on_the_old_position_is_a_move() {
+    let root = repo("doc-text-same-pos", &[(A, "# A\n\naaa\n\nbbb\n\nshort\n\ntarget line\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    // A line added in a paragraph: the lines after it move, their rows do not.
+    let short = rows(&a).iter().position(|row| row.starts_with("short")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: short, col: 2 });
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(EditorMsg::Cursor { row: 2, col: 3 });
+    key(&mut a, KeyCode::Enter);
+    typ(&mut a, "ccc");
+    let line = a.docs.writer.editor().lines.iter().position(|line| line == "short").unwrap();
+    a.editor(EditorMsg::Cursor { row: line, col: 2 });
+    key(&mut a, KeyCode::Esc);
+    let row = a.docs.writer.view().row();
+    assert!(rows(&a)[row].starts_with("short"), "the read cursor is on the line of the write cursor: {:?}", rows(&a)[row]);
     let _ = std::fs::remove_dir_all(&root);
 }

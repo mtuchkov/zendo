@@ -162,14 +162,14 @@ fn keep_text_place(app: &mut App, cmds: &mut Commands, shown: &crate::core::edit
         // The same place in the text, on the new rows.
         Some(at) => {
             let back = |p| source_to_shown(&shown.text, &shown.rows, &src, p);
-            let cursor = if at.in_head { cursor } else { back(at.cursor) };
-            let anchor = at.anchor.map(back);
+            let cursor = if at.in_head.0 { cursor } else { back(at.cursor) };
+            let anchor = if at.in_head.1 { anchor } else { at.anchor.map(back) };
             let put = crate::core::editor::read::Msg::PutBack { cursor, anchor };
             (vec![put], crate::core::editor::TextPlace { key: shown.key, shown: (cursor, anchor), ..at.clone() })
         }
         None => {
             let to_text = |p| shown_to_source(&shown.text, &shown.rows, &src, p);
-            let place = crate::core::editor::TextPlace { doc, key: shown.key, cursor: to_text(cursor), anchor: anchor.map(to_text), shown: (cursor, anchor), in_head: cursor.0 < shown.head };
+            let place = crate::core::editor::TextPlace { doc, key: shown.key, cursor: to_text(cursor), anchor: anchor.map(to_text), shown: (cursor, anchor), in_head: (cursor.0 < shown.head, anchor.is_some_and(|a| a.0 < shown.head)) };
             (vec![], place)
         }
     };
