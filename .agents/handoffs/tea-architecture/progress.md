@@ -1759,3 +1759,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 review part 10, eighth round: D10-6 fixed. D10-7: the rows after the first join with
   no bar and no hang (`joined_view`), and the maps give the left-out chars back; D10-8: tests pin
   the first row of a quote at its mark, and a continuation ` > five` and `>> six`.
+- 2026-12-02 review part 10, ninth round: D10-7 rejected (the skip took spaces and bars that are
+  text in code rows): `joined_view` skips decoration only in prose (`!r.fence` in `row_starts`;
+  `in_code` by the fences before the line in the cursor maps). D10-8: the three probes of the
+  critic are tests. `align::joined` had no caller and went.

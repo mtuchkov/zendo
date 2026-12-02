@@ -112,32 +112,18 @@ pub fn to_shown(map: &[Option<usize>], j: usize) -> usize {
     map.iter().position(|m| m.is_some_and(|k| k >= j)).unwrap_or(map.len())
 }
 
-/// The chars of some lines joined with a space, and where each line starts.
-pub fn joined<S: AsRef<str>>(lines: &[S]) -> (Vec<char>, Vec<usize>) {
-    let mut chars = Vec::new();
-    let mut starts = Vec::new();
-    for l in lines {
-        if !starts.is_empty() {
-            chars.push(' ');
-        }
-        starts.push(chars.len());
-        // A wrapped row can end in its break space; the join puts one space back.
-        chars.extend(l.as_ref().trim_end().chars());
-    }
-    (chars, starts)
-}
-
 /// The rows of one logical line joined with a space, where each starts in the joined chars, and the
-/// chars of decoration that each row after the first leaves out (the bar of a quote, the hang of
-/// an item): no text of the source matches them.
-pub fn joined_view<S: AsRef<str>>(rows: &[S]) -> (Vec<char>, Vec<usize>, Vec<usize>) {
+/// chars of decoration that each row of prose after the first leaves out (the bar of a quote, the
+/// hang of an item): no text of the source matches them. A row of code keeps its spaces and bars,
+/// which are text.
+pub fn joined_view<S: AsRef<str>>(rows: &[S], prose: bool) -> (Vec<char>, Vec<usize>, Vec<usize>) {
     let (mut chars, mut starts, mut skips) = (Vec::new(), Vec::new(), Vec::new());
     for (k, row) in rows.iter().enumerate() {
         if k > 0 {
             chars.push(' ');
         }
         let row = row.as_ref().trim_end();
-        let skip = if k == 0 { 0 } else { row.chars().take_while(|c| *c == ' ' || *c == '│').count() };
+        let skip = if k == 0 || !prose { 0 } else { row.chars().take_while(|c| *c == ' ' || *c == '│').count() };
         starts.push(chars.len());
         skips.push(skip);
         chars.extend(row.chars().skip(skip));

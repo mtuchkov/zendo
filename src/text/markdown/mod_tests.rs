@@ -289,11 +289,16 @@ fn a_long_quote_with_links_renders_its_starts_near_the_read_time() {
 // word: the hang of the row is no text to match.
 #[test]
 fn a_row_after_a_link_in_an_item_starts_at_its_word() {
-    let text = "- See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n  x\n  *it* see the end of it\n";
+    for text in ["- See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n  x\n  *it* see the end of it\n", "> See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n> x\n> *it* see the end of it\n"] {
+        row_after_a_link_starts_at_x(text);
+    }
+}
+
+fn row_after_a_link_starts_at_x(text: &str) {
     let r = render_live(&plain(text), 31, &THEMES[0], None);
     let lines: Vec<&str> = text.lines().collect();
     let rows: Vec<String> = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-    let row = rows.iter().position(|row| row.trim_start().starts_with("x ")).expect("the row of x");
+    let row = rows.iter().position(|row| row.trim_start_matches(['│', ' ']).starts_with("x ")).expect("the row of x");
     let (line, ch) = r.starts[row].expect("a start");
     assert_eq!(lines[line].chars().nth(ch), Some('x'), "{:?}", r.starts);
 }

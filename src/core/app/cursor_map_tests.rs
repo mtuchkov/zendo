@@ -131,3 +131,48 @@ fn a_nested_quote_maps_its_words() {
         assert!(src[line].chars().skip(ch).collect::<String>().starts_with(word), "{word}: {line}, {ch}");
     }
 }
+
+/// The read row and column of `word` in `shown`.
+fn place_of(shown: &[String], word: &str) -> (usize, usize) {
+    let row = shown.iter().position(|r| r.contains(word)).unwrap_or_else(|| panic!("no {word} in {shown:?}"));
+    (row, shown[row][..shown[row].find(word).unwrap()].chars().count())
+}
+
+// NOTE-28: in an item and in a quote, a row after a link that closes a line maps its first word to
+// its char, both ways: the hang and the bar of the row are no text.
+#[test]
+fn a_row_after_a_link_maps_its_first_word() {
+    for (text, mark) in [("- See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n  x\n  *it* see the end", 2), ("> See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n> x\n> *it* see the end", 2)] {
+        let (shown, rows) = rows_of(text, 31);
+        let src: Vec<&str> = text.lines().collect();
+        let x = place_of(&shown, "x it");
+        assert_eq!(shown_to_source(&shown, &rows, &src, x), (1, mark), "{text:?}");
+        assert_eq!(source_to_shown(&shown, &rows, &src, (1, mark)), x, "{text:?}");
+    }
+}
+
+// NOTE-28: in a code block, spaces and a `│` at the start of a wrapped row are text: the cursor on
+// the `│` stays on it.
+#[test]
+fn a_wrapped_code_row_keeps_its_spaces() {
+    let line = format!("{}   │ y", "x".repeat(18));
+    let text = format!("```\n{line}\n```");
+    let (shown, rows) = rows_of(&text, 20);
+    let src: Vec<&str> = text.lines().collect();
+    let bar = place_of(&shown, "│");
+    let (l, c) = shown_to_source(&shown, &rows, &src, bar);
+    assert_eq!(src[l].chars().nth(c), Some('│'), "{shown:?}");
+}
+
+// NOTE-28: a continuation with a space before its mark, and one with two marks, keep the `>` that
+// is text.
+#[test]
+fn a_mark_that_is_text_maps_to_itself() {
+    for text in ["> one\n > >= 5 MB", "> one\n>> >= 5 MB"] {
+        let (shown, rows) = rows_of(text, 80);
+        let src: Vec<&str> = text.lines().collect();
+        assert_eq!(shown_to_source(&shown, &rows, &src, place_of(&shown, ">=")), (1, 3), "{text:?}");
+    }
+    let r = crate::text::markdown::render_live(&crate::text::markdown::plain("> aaaa bbbb\n>>x cccc"), 12, &crate::core::ui::theme::THEMES[0], None);
+    assert!(r.starts.contains(&Some((1, 2))), "the row of `x` starts after the marks: {:?}", r.starts);
+}
