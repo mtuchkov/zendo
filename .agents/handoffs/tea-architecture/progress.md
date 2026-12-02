@@ -1693,3 +1693,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (`map_line`, crate `similar`) when it takes a new text of the same document, in place of
   `find_line`; D8-3 the other end has a lead too; D8-5 unit tests of `map_line`. D8-4 (the left
   place in the state has no lead and no old text to map) is left: no old text is known at a start.
+- 2026-12-02 review part 8, second round: D8-1, D8-2 fixed, D8-4 skipped; a test of the other end
+  on a bullet over a new text and a wrap answers D8-3 and D8-5. The critic found that a long
+  paragraph rendered in quadratic time (33 s for 4,000 lines, release): the join copied the
+  paragraph for each line, `is_rule` collected it, and `emphasis`/`link` made the rest of the line
+  for each char. Now linear (1,000 lines: 17.7 s -> 14.7 ms, debug); test
+  `a_long_paragraph_renders_in_linear_time` (BUDGET-1).

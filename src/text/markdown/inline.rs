@@ -30,6 +30,10 @@ pub fn inline(s: &str, base: Style, t: &Theme) -> Vec<Span<'static>> {
 /// Code, bold, italic and underline at `i`: the spans and the chars they take.
 fn emphasis(chars: &[char], i: usize, base: Style, t: &Theme) -> Option<(Vec<Span<'static>>, usize)> {
     let c = chars[i];
+    // Only these chars start a mark: the rest of a long paragraph is made for them only.
+    if !matches!(c, '`' | '*' | '<' | '_') {
+        return None;
+    }
     let rest: String = chars[i..].iter().collect();
     if c == '`'
         && let Some(end) = rest[1..].find('`') {
@@ -67,6 +71,9 @@ fn emphasis(chars: &[char], i: usize, base: Style, t: &Theme) -> Option<(Vec<Spa
 
 /// `[[name]]` and `[text](url)` at `i`: the link text and the chars it takes.
 fn link(chars: &[char], i: usize, base: Style, t: &Theme) -> Option<(Vec<Span<'static>>, usize)> {
+    if chars[i] != '[' {
+        return None;
+    }
     let link = base.fg(t.acc2).add_modifier(Modifier::UNDERLINED);
     let rest: String = chars[i..].iter().collect();
     if rest.starts_with("[[")

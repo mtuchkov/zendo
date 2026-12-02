@@ -157,3 +157,14 @@ fn each_theme_has_the_rows_of_the_geometry() {
         assert_eq!(rows(t), first, "the rows of a theme");
     }
 }
+
+// BUDGET-1: a paragraph of 4,000 lines with no blank line renders in time: the lines join in
+// linear time (a join copied the whole paragraph for each line).
+#[test]
+fn a_long_paragraph_renders_in_linear_time() {
+    let text: String = (0..4000).map(|n| format!("line {n} of one long paragraph\n")).collect();
+    let started = std::time::Instant::now();
+    let r = render(&plain(&text), 80, &THEMES[0], false);
+    assert!(r.lines.len() > 1000, "the paragraph wraps: {}", r.lines.len());
+    assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
+}
