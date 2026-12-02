@@ -5,12 +5,14 @@
 mod blocks;
 mod code;
 mod inline;
+mod kept;
 mod split;
 mod starts;
 mod table;
 mod wrap;
 
 use blocks::*;
+pub use kept::Kept;
 pub use split::{blocks, render_blocks};
 pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 use code::*;

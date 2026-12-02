@@ -1,0 +1,82 @@
+//! The blocks that the model keeps, and the ones that an edit renders again (DOC-7, DOC-15,
+//! DOC-16).
+use super::*;
+use proptest::prelude::*;
+
+fn src(text: &str) -> Vec<(String, Mark)> {
+    plain(text)
+}
+
+/// The geometry of the whole document, rendered at once.
+fn whole(text: &str, width: usize) -> (Vec<String>, Vec<usize>, Vec<usize>) {
+    let r = render_blocks(&src(text), width, &crate::core::ui::theme::THEMES[0], true);
+    (r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect(), r.rows, r.words)
+}
+
+fn kept(k: &Kept) -> (Vec<String>, Vec<usize>, Vec<usize>) {
+    (k.text(), k.rows(), k.words())
+}
+
+const DOC: &str = "# Title\n\nThe first paragraph.\n\nThe second paragraph.\n\n- an item\n\nThe last paragraph.\n";
+
+// DOC-7, DOC-15: an edit of one paragraph renders that block again, and no other.
+#[test]
+fn an_edit_renders_only_its_block() {
+    let mut k = Kept::new(true);
+    k.update(&src(DOC), 40);
+    assert_eq!(kept(&k), whole(DOC, 40));
+    let before = k.renders();
+    let edited = DOC.replace("second paragraph", "second paragraph, longer now");
+    k.update(&src(&edited), 40);
+    assert_eq!(k.renders() - before, 1, "only the changed block");
+    assert_eq!(kept(&k), whole(&edited, 40));
+}
+
+// DOC-16: a block is the same only with the same text and the same state at its start: when the
+// title goes, the blank after it shows, and each block after it renders again.
+#[test]
+fn a_new_state_renders_the_blocks_after_it() {
+    let mut k = Kept::new(true);
+    k.update(&src(DOC), 40);
+    let before = k.renders();
+    let edited = DOC.replace("# Title", "Title");
+    k.update(&src(&edited), 40);
+    assert_eq!(kept(&k), whole(&edited, 40));
+    assert_eq!(k.renders() - before, 1, "the first block only: the state after it is the same");
+}
+
+// DOC-2, DOC-7: a resize wraps each block again.
+#[test]
+fn a_resize_renders_each_block() {
+    let mut k = Kept::new(true);
+    k.update(&src(DOC), 40);
+    let before = k.renders();
+    k.update(&src(DOC), 20);
+    assert_eq!(k.renders() - before, blocks(&src(DOC)).len());
+    assert_eq!(kept(&k), whole(DOC, 20));
+}
+
+fn line() -> impl Strategy<Value = String> {
+    prop::sample::select(vec!["", "", "# Title", "prose that wraps at a narrow width of the column", "- item", "```", "code", "| a |", "> quote", "---"]).prop_map(str::to_string)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 500,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
+
+    // DOC-7, DOC-15, DOC-16: after each edit, the blocks that the model keeps are the geometry of
+    // the whole document.
+    #[test]
+    fn the_kept_blocks_follow_each_edit(edits in prop::collection::vec(prop::collection::vec(line(), 0..20), 1..6), width in 12usize..50) {
+        let mut k = Kept::new(true);
+        for lines in edits {
+            let text = lines.join("\n");
+            k.update(&src(&text), width);
+            prop_assert_eq!(kept(&k), whole(&text, width));
+        }
+    }
+}
