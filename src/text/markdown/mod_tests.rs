@@ -193,7 +193,7 @@ fn a_long_paragraph_with_marks_renders_in_linear_time() {
 }
 
 // BUDGET-1, NOTE-31: a long quote renders with the start of each row in linear time: the bar of
-// each row matches no source char, and the look for it goes no further than a window.
+// each row matches no source char, and the far look for it does not scan the quote each time.
 #[test]
 fn a_long_quote_renders_its_starts_in_linear_time() {
     let text: String = (0..8000).map(|n| format!("> line {n} of one long quote\n")).collect();

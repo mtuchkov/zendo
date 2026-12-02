@@ -4,19 +4,11 @@
 /// How far the match looks ahead in the source for the next shown char.
 const LOOK: usize = 12;
 
-
 /// For each char of `shown`, the index of the same char in `source`, or `None` for a decoration
 /// (a border, a bullet, a pad space).
 pub fn align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
     let mut j = 0;
-    // The places of each four chars of the source, made at the first far look: a far look is a
-    // search in them, not a scan to the end of the source for each shown char (BUDGET-1).
-    let places = std::cell::OnceCell::new();
-    let index = || -> std::collections::HashMap<&[char], Vec<usize>> {
-        let mut map: std::collections::HashMap<&[char], Vec<usize>> = Default::default();
-        source.windows(4).enumerate().for_each(|(k, w)| map.entry(w).or_default().push(k));
-        map
-    };
+    let mut far = Far { source, read: 0, index: None };
     (0..shown.len())
         .map(|i| {
             let c = shown[i];
@@ -26,17 +18,44 @@ pub fn align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
             let look = if c.is_whitespace() { 1 } else { LOOK };
             let near = (j..source.len().min(j + look)).find(|k| source[*k] == c);
             let word = &shown[i..shown.len().min(i + 4)];
-            let far = || {
-                let found = (word.len() == 4 && !c.is_whitespace()).then(|| places.get_or_init(index).get(word)).flatten()?;
-                found.get(found.partition_point(|k| *k < j)).copied()
-            };
-            let hit = near.or_else(far);
+            let hit = near.or_else(|| (word.len() == 4 && !c.is_whitespace()).then(|| far.find(word, j)).flatten());
             if let Some(k) = hit {
                 j = k + 1;
             }
             hit
         })
         .collect()
+}
+
+/// The far look of one call: the first place at or after `j` of a word of four chars. It scans
+/// the source; once the scans of the call have read twice the source, an index of the places of
+/// each four chars answers in place of the scan, with the same answer (BUDGET-1).
+struct Far<'a> {
+    source: &'a [char],
+    read: usize,
+    index: Option<std::collections::HashMap<&'a [char], Vec<usize>>>,
+}
+
+impl<'a> Far<'a> {
+    fn find(&mut self, word: &[char], j: usize) -> Option<usize> {
+        if self.index.is_none() && self.read > 2 * self.source.len() {
+            let mut map: std::collections::HashMap<&'a [char], Vec<usize>> = Default::default();
+            self.source.windows(4).enumerate().for_each(|(k, w)| map.entry(w).or_default().push(k));
+            self.index = Some(map);
+        }
+        if let Some(index) = &self.index {
+            return index.get(word).and_then(|places| first_at_or_after(places, j));
+        }
+        let rest = &self.source[j.min(self.source.len())..];
+        let at = rest.windows(4).position(|w| w == word);
+        self.read += at.map_or(rest.len(), |k| k + 4);
+        at.map(|k| j + k)
+    }
+}
+
+/// The first of the sorted `places` at or after `j`.
+fn first_at_or_after(places: &[usize], j: usize) -> Option<usize> {
+    places.get(places.partition_point(|k| *k < j)).copied()
 }
 
 /// The source index of the shown char `i`: its own, or the next one that has one.

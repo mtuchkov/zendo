@@ -39,3 +39,14 @@ fn a_char_past_a_long_url_maps_to_its_place() {
     let j = to_source(&map, i, src.len());
     assert_eq!(src[j..j + 5].iter().collect::<String>(), "words");
 }
+
+// BUDGET-1: the index of the far look answers as the scan: the first place at or after the match
+// so far, not the first or the last place of the word.
+#[test]
+fn the_index_gives_the_first_place_at_or_after() {
+    let places = [2, 9, 30, 41];
+    assert_eq!(first_at_or_after(&places, 0), Some(2));
+    assert_eq!(first_at_or_after(&places, 9), Some(9));
+    assert_eq!(first_at_or_after(&places, 10), Some(30));
+    assert_eq!(first_at_or_after(&places, 42), None);
+}

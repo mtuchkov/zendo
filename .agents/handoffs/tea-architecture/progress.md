@@ -1733,3 +1733,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   past a link with a URL of 980 chars or more; `align` now finds the far word in an index of the
   places of each four chars of the source, made once per call (the same answer as the full scan,
   a search in place of a scan). Tests: a URL of 3,000 chars, and the long quote.
+- 2026-12-02 review part 10, third round: the index for each far look made ordinary notes slower
+  (a data URI of 300 KB: 1.1 ms -> 75 ms). `align` scans as before and makes the index only when
+  the scans of one call have read twice the source (`Far`); `first_at_or_after` has a unit test.
