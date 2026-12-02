@@ -534,11 +534,17 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   to the screen plus the margin (second half of the acceptance test). The rows of the blocks that
   are not rendered count as their source lines for the total; `G` renders the last screen. The
   open renders only the first screen and the margin (or the window of its place), DOC-9 revised;
-  the word count goes by block without the wrap.
+  the word count goes by block without the wrap. With it D16-8: an edit far below the first
+  block that is not current walks from that block (a fence opened at the top, `G`, an edit at line
+  5,000: 1.1 s); the blocks between the stale start and the screen become raw blocks instead. And
+  a pasted paragraph with no blank line is one block and renders whole (90 ms for 10,000 lines).
   (6.3e) User, 2026-12-02: the view of write mode renders only the blocks of the visible part and
   the margin, from the blocks of the model: no hash of each line, no walk of each block on a key.
   The cache of the view keeps the blocks of earlier texts within a limit of memory, not only the
-  last render (DOC-26). This moves the write-mode part of 6.4 here.
+  last render (DOC-26). This moves the write-mode part of 6.4 here. With it D15-3, the model's
+  work on each key in the size of the note: the copy of the lines in `fit_written`, the walk of
+  `blocks()` and `Change::of` over all lines, and the geometry of all rows (a key in a 300 KB
+  prose note: 15.9 ms against 13.4 ms before 6.3a).
 - [ ] 6.4 The decoration from the cache; annotations (DOC-3, DOC-6, DOC-19 to DOC-24). With it,
   step (g) of 6.1 and the residuals of (e3): the view styles each block from its cache and puts
   together only the rows it shows, so a message in write mode does no work in the size of the

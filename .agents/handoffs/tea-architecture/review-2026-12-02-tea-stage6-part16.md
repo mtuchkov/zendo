@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "completed"
 date: "2026-12-02"
 scope: "branch tea-architecture, stage 6 part 16 (plan 6.3c): 2683fd7c"
 reviewer: "a critic with a new context that did not write the code"
@@ -60,13 +60,14 @@ Probes that found no defect:
 
 | ID     | Severity | Location | Finding | Requirement | Outcome |
 | ------ | -------- | -------- | ------- | ----------- | ------- |
-| D16-1  | high     | `src/text/markdown/kept.rs:177` | The limit stops the walk only where a part after the change starts at an old block, so a paste, an Enter in a long fence or paragraph, and an update with two distant changes render to the end of the change or of the misaligned run. | DOC-10, BUDGET-1 | |
-| D16-2  | medium   | `src/core/app/fit.rs:113` | Read mode now gets a stale tail too, but the read view still draws a whole new render. Cursor, selection, copy, task click and word count of read mode use model rows that differ from the drawn rows. | DOC-2, DOC-4, DOC-17 | |
-| D16-3  | medium   | `src/text/markdown/kept.rs:177` | A fence closed under its opener leaves the tail not current: the walk meets an old fenced block at the limit before it reaches the old stale start, whose blocks would match. | DOC-18, DOC-17 | |
-| D16-4  | medium   | `src/text/markdown/code.rs:27`, `src/text/markdown/kept.rs:167` | While a fence with a language is open, each key renders every piece up to the limit (42 blocks, 15 to 19 ms in release), because the identity of a piece holds a stamp of all fence lines before it. | DOC-15, DOC-16, BUDGET-1 | |
-| D16-5  | low      | `src/text/markdown/kept_tests.rs:254`, `:210`, `tests/document_text.rs:834`, `:853` | Weak tests: the spare test passes with `trim` removed, the property test does not compare rows, words and starts in the current part, and the acceptance tests have a loose bound and do not close the fence. | DOC-26, DOC-10, DOC-18 | |
-| D16-6  | low      | `src/text/markdown/kept.rs:110` | `above.or(self.resume(..))` always runs the walk, also when a stale block above the edit and beyond the limit makes its result unused. | - | |
-| D16-7  | low      | `docs/zendo/internals/document/document-edits.md:66`, `:76` | The specification still calls both acceptance tests "unit test, not written yet". They are integration tests in `tests/document_text.rs` now. | DOC-10, DOC-18 | |
+| D16-1  | high     | `src/text/markdown/kept.rs:177` | The limit stops the walk only where a part after the change starts at an old block, so a paste, an Enter in a long fence or paragraph, and an update with two distant changes render to the end of the change or of the misaligned run. | DOC-10, BUDGET-1 | fixed |
+| D16-2  | medium   | `src/core/app/fit.rs:113` | Read mode now gets a stale tail too, but the read view still draws a whole new render. Cursor, selection, copy, task click and word count of read mode use model rows that differ from the drawn rows. | DOC-2, DOC-4, DOC-17 | fixed |
+| D16-3  | medium   | `src/text/markdown/kept.rs:177` | A fence closed under its opener leaves the tail not current: the walk meets an old fenced block at the limit before it reaches the old stale start, whose blocks would match. | DOC-18, DOC-17 | fixed |
+| D16-4  | medium   | `src/text/markdown/code.rs:27`, `src/text/markdown/kept.rs:167` | While a fence with a language is open, each key renders every piece up to the limit (42 blocks, 15 to 19 ms in release), because the identity of a piece holds a stamp of all fence lines before it. | DOC-15, DOC-16, BUDGET-1 | fixed |
+| D16-5  | low      | `src/text/markdown/kept_tests.rs:254`, `:210`, `tests/document_text.rs:834`, `:853` | Weak tests: the spare test passes with `trim` removed, the property test does not compare rows, words and starts in the current part, and the acceptance tests have a loose bound and do not close the fence. | DOC-26, DOC-10, DOC-18 | fixed |
+| D16-6  | low      | `src/text/markdown/kept.rs:110` | `above.or(self.resume(..))` always runs the walk, also when a stale block above the edit and beyond the limit makes its result unused. | - | fixed |
+| D16-7  | low      | `docs/zendo/internals/document/document-edits.md:66`, `:76` | The specification still calls both acceptance tests "unit test, not written yet". They are integration tests in `tests/document_text.rs` now. | DOC-10, DOC-18 | fixed |
+| D16-8  | low      | `src/text/markdown/kept.rs:150` (at 475f3503) | Found in the fix review. When the first stale block is above the limit, an edit walks from that block and renders every block between it and the limit, including rows above the screen: 1.1 s for 5,000 lines of an open `rust` fence. | DOC-10, DOC-17 | skipped |
 
 ### D16-1: the limit needs an old block start after the change
 
@@ -194,10 +195,61 @@ writes the first half of `an_open_fence_parses_only_the_visible_part` and all of
 Suggested fix: change the references to "integration test in `tests/document_text.rs`", and say
 that the second half of the first test comes with 6.3d (a reference-only edit).
 
+### D16-8: an edit walks from a stale block far above the screen
+
+Found in the fix review of 475f3503; 2683fd7c has the same code. `first_block` starts the walk at
+the first stale block whenever that block is above the limit, and the limit counts from the top of
+the document. In write mode the scroll renders nothing yet, so a user who moves far down past a
+stale tail and types renders every block from the stale start to the screen. Those rows above the
+screen are not needed (DOC-17). Probe `probe_bench_stale_keystroke` (300 KB, a `rust` fence opened
+at line 10, then an edit at line 5,000 with the screen there): the first key takes 1.1 s in
+release, and the next keys take 1.8 ms. 6.3d renders on a scroll, so the stale start follows the
+screen in steps. A jump (`G`, a search hit, a go to line) followed by an edit still renders the
+whole gap.
+
+Suggested fix: take this into the design of 6.3d. A jump makes the blocks between the stale start
+and the screen raw (as `keep_tail` does), or the walk starts at the block before the edit, with
+the blocks above it kept as not current. The limit is then a window around the screen, not a
+count from the top.
+
 ## Fix review
+
+Reviewed: 475f3503, the fix of D16-1 to D16-7. D16-4 also has a review of its own in part 15.
+The review used a new copy of the repository with the probes of the first review run again, a
+property probe extended for the new code, two integration probes for the read cursor after Esc,
+and a mutation of each fix against its new tests.
 
 | Finding | Fix | Critic | Verdict | Note |
 | ------- | --- | ------ | ------- | ---- |
+| D16-1 | 475f3503 | a critic with a new context that did not write the fix | accepted | At the limit the walk stops at the next part. `keep_tail` keeps an old block whose text and following line match at its shifted place, and the other lines become raw blocks. Probes with limit 100: an Enter in a 10,000-line `json` fence renders 4 blocks (was 313) in 5.4 ms; a paste of 10,000 lines of `rust` renders 3 blocks (was 313) in 9.6 ms. The four new tests fail when the limit again needs an old block start after the change. Remaining case, not a defect of the fix: a pasted prose paragraph with no blank line is one block (DOC-7) and renders whole, 90 ms for 10,000 lines. |
+| D16-2 | 475f3503 | same | accepted | `fit_document` passes no limit. The first fit in read mode after write mode renders the stale and raw tail, so the model rows equal the drawn rows. `read_mode_after_an_open_fence_keeps_the_rows_that_it_draws` fails when the limit comes back. Probes: after a resize in write mode (raw tail), 600 lines down, an edit and Esc, the read cursor is on the edited row; after a paste of 3,000 lines and Esc, the model rows equal the drawn rows. |
+| D16-3 | 475f3503 | same | accepted | Past the limit, a part that comes from the spare store, or matches an old block, takes no render, so the walk reaches the old stale start. `probe_type_in_fence_then_close` now ends with no stale tail and equals a new parse (close: 1 render). `probe_close_far_below` gives the same. Both new tests fail when the spare store is not read past the limit. |
+| D16-4 | 475f3503 | same | accepted | `Fence` is equal by language, flag and carried state (`Carry` derives `Eq`). Its hash comes from the `Debug` text of the state, which has no map, so equal states hash equally. A key in an open `rust` fence on 300 KB renders 1 block in 1.9 ms (was 42 blocks, 15 to 19 ms). Both fence tests fail when a fence with a state never equals another. The cache of pieces belongs to part 15. |
+| D16-5 | 475f3503 | same | accepted | The spare test fails without `trim`, and the open-fence bound is 60. The property test compares words, starts and the rows of the lines of the current part, and compares in full when no tail is stale. It also runs two changes per update. |
+| D16-6 | 475f3503 | same | accepted | `or_else` alone would leave the old lines of the edit in the blocks, so the walk is needed. Here the first stale block is beyond the limit and the edit is below it, so the walk starts at or past the limit. `Some(0)` therefore behaves like `limit`: the test passes with either. It does fail with the walk of 2683fd7c, which rendered the edited block. With the walk of D16-1 nothing renders, and the edited lines become raw blocks. `Some(0)` can stay as a statement of intent. |
+| D16-7 | 475f3503 | same | accepted | The specification names both tests as integration tests in `tests/document_text.rs`, and says that the scroll part of the first comes later. |
+
+Regression checks, all without a failure:
+
+- A property probe of 4,000 cases. It runs up to 12 updates of one or two changes each on up to
+  150 lines, with front matter, title, fences with `rust` and `json`, tables, random widths and
+  random or no limits. After each update:
+  - Each source line has a row. Each row has a start, a word count and a code mark. The source line
+    of each start lies at or above its row.
+  - With no stale tail: no raw block, and the result equals a new `Kept`.
+  - With a stale tail: no raw block above the first stale row, and text, words, starts and code
+    rows above it equal a new parse.
+  - At the end, an update with a limit past the end makes the whole tail current and equal to a
+    new parse, so raw blocks do not stay forever.
+- Raw blocks never go to the spare store, never match as `same`, and never count as following
+  another block, so a walk always renders them again.
+- In read mode no raw block reaches `keep_text_place`, `cursor_map`, the selection, the word count
+  or the task click: read mode passes no limit, and the `while` loop of `update` renders each stale
+  block when no limit is given.
+- The integration probes above. `esc_after_an_edit_keeps_the_place_of_write_mode` and the other
+  DOC-4 tests pass.
+
+New finding: D16-8 (low), above. It is not caused by the fix.
 
 ## Checks run
 
@@ -216,3 +268,15 @@ In the copy with the probes (release): the two property probes pass. `probe_ente
 `probe_read_mode_after_an_open_fence` fail as described. `probe_bench_keystroke` measured 0.35 ms
 per key against 1.12 ms at adcc8a2b, and `probe_bench_stale_keystroke` 15 to 19 ms per key in an
 open fence.
+
+On a clean copy of 475f3503 (fix review):
+
+- `cargo clippy --all-targets -- -D warnings`: no warning.
+- `cargo nextest run`: 1,726 tests pass, 3 skipped. `kept.rs` has 238 lines, `kept_walk.rs` 123,
+  `fence.rs` 142, `split.rs` 210 and `fit.rs` 275.
+- Probes in release: all probes of the first review pass or show the fixed numbers above.
+  `probe_bench_plain` measures 0.37 ms per key of prose on 300 KB. The mutations of each fix make
+  its new tests fail, except the change of `Some(0)` to `limit` of D16-6, which behaves the same.
+
+
+D16-8 skipped: it goes to plan part 6.3d, where the blocks between the first stale block and the screen become raw blocks (critic and author, 2026-12-02).

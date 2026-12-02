@@ -1926,3 +1926,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   no limit until 6.3e (D16-2); an edit in the stale tail walks with limit 0 (D16-6); bar lines are
   a table only from the row above a separator (D15-4); tests (D15-5, D16-5); spec references
   (D16-7). D15-3 goes to 6.3e.
+- 2026-12-02 review part 16 completed: D16-1..D16-7 fixed (475f3503), D16-8 (an edit far below the
+  stale start renders the gap) skipped to 6.3d.
+- 2026-12-02 review part 15, fix review: D15-1, D15-2, D15-4 accepted; D15-3 skipped to 6.3e (named
+  in the plan); D15-5 rejected on one point (the write-mode test passed with a wider model width):
+  the test has lines longer than the column and compares the rows of the screen; a model 3 wider
+  fails it.

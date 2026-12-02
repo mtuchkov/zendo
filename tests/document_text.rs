@@ -772,7 +772,8 @@ fn fresh_rows(a: &zendo::runtime::Driver) -> Vec<String> {
 // document, and its rows are in the model; a new width renders the rows of the screen again.
 #[tokio::test]
 async fn write_mode_keeps_the_rows_in_the_model() {
-    let paragraphs: String = (0..200).map(|i| format!("paragraph {i} with words enough to wrap at a narrow width\n\n")).collect();
+    // Lines longer than the write column: the rows show the width of the model.
+    let paragraphs: String = (0..200).map(|i| format!("paragraph {i} {}\n\n", "words enough to wrap ".repeat(6))).collect();
     let root = repo("doc-text-write-rows", &[(A, &format!("# A\n\n{paragraphs}"))]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 80, height: 30 });
@@ -784,13 +785,14 @@ async fn write_mode_keeps_the_rows_in_the_model() {
     typ(&mut a, "xyz ");
     let made = a.docs.writer.renders() - before;
     assert!((4..=8).contains(&made), "each typed char renders one or two blocks: {made}");
-    assert_eq!(kept(&a).text, fresh_rows(&a), "the rows of the text of the editor");
+    let screen = 30;
+    assert_eq!(kept(&a).text[..screen], fresh_rows(&a)[..screen], "the rows of the text of the editor");
     assert!(kept(&a).text.iter().any(|r| r.contains("xyz")), "the typed chars are in the rows");
     key(&mut a, KeyCode::Down);
     assert_eq!(a.docs.writer.renders() - before, made, "a move renders nothing");
     a.send(Msg::Resize { width: 60, height: 30 });
     let (rows, fresh) = (kept(&a).text.clone(), fresh_rows(&a));
-    assert_eq!(rows[..60], fresh[..60], "the rows of the screen at the new width");
+    assert_eq!(rows[..screen], fresh[..screen], "the rows of the screen at the new width");
     let _ = std::fs::remove_dir_all(&root);
 }
 
