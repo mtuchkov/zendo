@@ -1,7 +1,7 @@
 //! Write mode: where each rendered row starts in the source, so that the row with the cursor can
 //! show the source of its own words and keep the wrap of read mode.
 use super::*;
-use crate::text::align::{align, joined, split, to_source};
+use crate::text::align::{align, joined, joined_source, split, to_source_each};
 
 /// The starts of the rows `from..` of `out`: the render of the source lines `first..first + n`.
 /// A logical line that shows nothing (a line of tags) shows its source while the cursor is on it.
@@ -22,14 +22,14 @@ pub(super) fn add(r: &mut Renderer, starts: &mut Vec<Option<(usize, usize)>>, fr
 /// others at the word that begins them, with the markup before the word.
 fn row_starts(shown: &[String], src: &[&str], first: usize) -> Vec<(usize, usize)> {
     let (view, view_starts) = joined(shown);
-    let (source, src_starts) = joined(src);
-    let map = align(&view, &source);
+    let (source, src_starts, skips) = joined_source(src);
+    let map = to_source_each(&align(&view, &source), source.len());
     let mut prev = 0;
     view_starts
         .iter()
         .enumerate()
         .map(|(k, &i)| {
-            let mut j = if k == 0 { 0 } else { to_source(&map, i, source.len()).max(prev) };
+            let mut j = if k == 0 { 0 } else { map.get(i).copied().unwrap_or(source.len()).max(prev) };
             // Back to the start of the word, with the markup before it, not past the row before:
             // a word longer than a row wraps in itself, and its rows start in it (BUDGET-1).
             let at = j;
@@ -42,7 +42,7 @@ fn row_starts(shown: &[String], src: &[&str], first: usize) -> Vec<(usize, usize
             }
             prev = j;
             let (l, c) = split(&src_starts, j);
-            (first + l, c)
+            (first + l, c + skips[l])
         })
         .collect()
 }

@@ -1,7 +1,7 @@
 //! The cursor stays on the same char when the mode changes: the read cursor is a row and a char of
 //! the formatted text, the write cursor a line and a char of the source.
 use super::*;
-use crate::text::align::{align, joined, split, to_shown, to_source};
+use crate::text::align::{align, joined, joined_source, split, to_shown, to_source};
 
 /// The rendered rows of the source line `line`, and the source lines that share them (a joined
 /// paragraph): `(first row, end row, first line, last line)`.
@@ -32,11 +32,11 @@ pub fn shown_to_source(shown: &[String], rows: &[usize], src: &[&str], (row, col
     let (v, end, first, last) = group(rows, shown.len(), line);
     let first = seen(src, first, last);
     let (view, view_starts) = joined(&shown[v.min(shown.len())..end.min(shown.len())]);
-    let (source, src_starts) = joined(&src[first..=last]);
+    let (source, src_starts, skips) = joined_source(&src[first..=last]);
     let i = view_starts.get(row.saturating_sub(v)).copied().unwrap_or(0).saturating_add(col);
     let j = to_source(&align(&view, &source), i, source.len());
     let (k, c) = split(&src_starts, j);
-    (first + k, c)
+    (first + k, c + skips[k])
 }
 
 /// The formatted row and char of a source line and char.
@@ -46,9 +46,10 @@ pub fn source_to_shown(shown: &[String], rows: &[usize], src: &[&str], (line, co
     let (v, end, first, last) = group(rows, shown.len(), line);
     let first = seen(src, first, last).min(line);
     let (view, view_starts) = joined(&shown[v.min(shown.len())..end.min(shown.len())]);
-    let (source, src_starts) = joined(&src[first..=last]);
-    // A char past the end of its line, as a broken state can give, is the end of the line.
-    let j = src_starts[line - first] + col.min(src[line].chars().count());
+    let (source, src_starts, skips) = joined_source(&src[first..=last]);
+    // A char past the end of its line, as a broken state can give, is the end of the line; a char
+    // in the continuation markup of the line is its first char.
+    let j = src_starts[line - first] + col.min(src[line].chars().count()).saturating_sub(skips[line - first]);
     let i = to_shown(&align(&view, &source), j).min(view.len().saturating_sub(1));
     let (k, c) = split(&view_starts, i);
     (v + k, c)

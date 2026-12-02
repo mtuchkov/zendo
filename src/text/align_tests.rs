@@ -80,3 +80,15 @@ proptest::proptest! {
         proptest::prop_assert_eq!(align(&shown, &source), scan_align(&shown, &source));
     }
 }
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
+
+    // BUDGET-1: the source of each shown char in one pass is `to_source` of each.
+    #[test]
+    fn to_source_each_is_to_source(map in proptest::collection::vec(proptest::option::of(0usize..50), 0..40), len in 0usize..60) {
+        let each = to_source_each(&map, len);
+        let one: Vec<usize> = (0..map.len()).map(|i| to_source(&map, i, len)).collect();
+        proptest::prop_assert_eq!(each, one);
+    }
+}

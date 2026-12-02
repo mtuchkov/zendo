@@ -243,3 +243,44 @@ fn a_row_after_a_link_starts_at_its_markup() {
     let last = r.starts.iter().flatten().last().copied().expect("rows");
     assert_eq!(&line[last.1..last.1 + 1], "[", "{:?}", r.starts);
 }
+
+// NOTE-28, NOTE-31: in a quote and in a list item, a link that closes at the end of a source line
+// keeps the map: each later row starts at its own word.
+#[test]
+fn a_link_at_the_end_of_a_quote_line_keeps_the_starts() {
+    let quote = "> See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n> The note in write mode is a file. More words here and there to wrap.\n> As said (TERM-24). The end.\n";
+    let item = "- See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n  The note in write mode is a file. More words here and there to wrap.\n  As said (TERM-24). The end.\n";
+    for (text, mark) in [(quote, "> "), (item, "  ")] {
+        let r = render_live(&plain(text), 30, &THEMES[0], None);
+        let lines: Vec<&str> = text.lines().collect();
+        for (row, start) in r.lines.iter().zip(&r.starts).skip(1) {
+            let row: String = row.spans.iter().map(|s| s.content.as_ref()).collect();
+            let (line, ch) = start.expect("a start");
+            let word = row.trim_start_matches(['│', '•', ' ']).split(' ').next().unwrap_or_default();
+            // A row that starts with the end of a link starts at its markup: only rows that start
+            // with a word are checked.
+            if !word.starts_with(|c: char| c.is_alphanumeric() || c == '(') {
+                continue;
+            }
+            let source = &lines[line][ch..];
+            assert!(source.trim_start_matches(mark).starts_with(word), "{text:?}: row {row:?} starts at {source:?}");
+        }
+    }
+}
+
+// BUDGET-1: a long quote of prose with links renders its starts in about the time of read mode.
+#[test]
+fn a_long_quote_with_links_renders_its_starts_near_the_read_time() {
+    let links: String = (0..2000).map(|n| format!("> line {n} with a [link](a{n}.md)\n> and (TERM-{n}). More words\n")).collect();
+    let ends = "> See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n> The note in write mode is a file. More words here and there to wrap.\n> As said (TERM-24). The end.\n".repeat(1000);
+    for text in [links, ends] {
+        let src = plain(&text);
+        let time = |live: bool| {
+            let started = std::time::Instant::now();
+            let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
+            started.elapsed()
+        };
+        let (read, live) = (time(false), time(true));
+        assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
+    }
+}

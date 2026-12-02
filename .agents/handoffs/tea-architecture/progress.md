@@ -1747,3 +1747,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   link into its hidden URL: the walk back goes to the row before, as before, and is taken only
   when it ends at a word start after it. Tests: the quote with a long word (4 x read + 20 ms), and
   the row after a link starts at `[`.
+- 2026-12-02 review part 10, sixth round: D10-1, D10-5 fixed. D10-6 (older): in a quote or an item,
+  a link that closed at the end of a line lost the map, as the source kept `> ` or the indent at
+  each join: `joined_source` leaves the continuation markup out and gives it back in the places
+  (row starts and the cursor maps); `to_source_each` maps each shown char in one pass.
