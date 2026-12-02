@@ -46,7 +46,7 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
             }
             TMsg::TurnEnd { held: crate::core::app::hold::holds(app, &key), key, stop, now: app.now }
         }
-        Event::Error { key, text } => TMsg::Item { key: key.unwrap_or_else(|| crate::core::app::info::key(app)), item: Item::Error(error_text(text)), now },
+        Event::Error { key, text } => TMsg::Item { key: key.unwrap_or_else(|| crate::core::app::info::key(app)), item: Item::Error(error_text(app, text)), now },
         Event::Exited { text } => return on_exited(app, cmds, text),
         Event::Commands { list } => return agent_msg(app, cmds, crate::core::agent::Msg::Commands(list)),
     };
@@ -86,7 +86,7 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
     let mut asked = false;
     for out in outs {
         match out {
-            AgentOut::Flash(text) => crate::core::app::info::flash(app, text),
+            AgentOut::Flash(text) => crate::core::app::info::flash(app, crate::core::app::info::names(app).fill(&text)),
             AgentOut::Reload => crate::core::app::files::reload(app, cmds),
             AgentOut::StartCli { n, stopped } => crate::core::app::cli::start_cli(app, cmds, n, stopped.then_some(CONTINUE)),
             AgentOut::Transcript(out) => from_transcript(app, cmds, out),
@@ -167,11 +167,11 @@ fn keep_session(app: &mut App, cmds: &mut Commands, key: &str) {
 use crate::core::agent::session_of;
 
 /// The error of the agent, with what the user can do about a missing login.
-fn error_text(text: String) -> String {
-    if text.contains("Authentication required") {
-        return "Claude is not logged in. Run `claude` once in a terminal and log in, then ask again.".to_string();
+fn error_text(app: &App, text: String) -> String {
+    match crate::core::app::info::profile(app) {
+        Some(p) if text.contains("Authentication required") => format!("{} is not logged in. Run `{}` once in a terminal and log in, then ask again.", p.name, p.cli),
+        _ => text,
     }
-    text
 }
 
 /// The thread an event belongs to.

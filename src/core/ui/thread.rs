@@ -114,10 +114,11 @@ fn cli_line(app: &App, t: &Theme, now: crate::core::app::At) -> Option<Line<'sta
     let state = app.agent.cli.state(app.state.session.min(crate::core::app::SESSIONS - 1))?;
     let shows = app.keys.key(crate::keys::Pane::Chat, "handoff").map(|k| format!(" · {k} shows it")).unwrap_or_default();
     let spin = SPIN[(app.agent.cli.since(now.instant).as_millis() / 300) as usize % 4];
+    let cli = crate::core::app::info::names(app).cli;
     let (text, color) = match state {
-        State::Works => (format!("Claude Code works {spin}"), t.dim),
-        State::Waits => ("Claude Code waits for you".to_string(), t.acc),
-        State::Idle => ("Claude Code is idle".to_string(), t.dim),
+        State::Works => (format!("{cli} works {spin}"), t.dim),
+        State::Waits => (format!("{cli} waits for you"), t.acc),
+        State::Idle => (format!("{cli} is idle"), t.dim),
     };
     Some(Line::from(vec![Span::styled(text, Style::new().fg(color)), Span::styled(shows, Style::new().fg(t.dim))]))
 }

@@ -106,7 +106,7 @@ fn draw_input(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, input: Rect, 
 fn input_hint(app: &App, key: &str) -> String {
     let busy = app.agent.threads.get(key).is_some_and(|th| th.busy.is_some());
     if app.agent.cli.running(app.state.session.min(crate::core::app::SESSIONS - 1)) {
-        "goes to Claude Code, which queues it while it works".to_string()
+        format!("goes to {}, which queues it while it works", crate::core::app::info::names(app).cli)
     } else if busy {
         let send = app.keys.key(crate::keys::Pane::Chat, "send").map(|k| format!("{k} queues the next question"));
         let stop = app.keys.key(crate::keys::Pane::Chat, "back").map(|k| format!("{k} stops"));

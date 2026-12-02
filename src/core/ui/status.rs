@@ -93,7 +93,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
         return ("FILES", t.acc, with_next(hints(Pane::Tree, &[("down", "move"), ("open", "open"), ("view", "view"), ("search", "name"), ("add_to_chat", "to chat"), ("rename", "rename"), ("move", "move to"), ("delete", "delete"), ("close", "close")])));
     }
     if delta {
-        return ("DELTA", t.acc2, with_next(hints(Pane::Delta, &[("base", "other base"), ("ask", "ask claude"), ("recap", "recap"), ("close", "close")])));
+        return ("DELTA", t.acc2, with_next(hints(Pane::Delta, &[("base", "other base"), ("ask", "ask {agent}"), ("recap", "recap"), ("close", "close")])));
     }
     if claude && crate::core::app::terminal::pane_terminal(app).is_some_and(|n| n >= crate::core::app::SESSIONS) {
         // A shell in the chat pane gets every other key (PANES-33, TERM-38).
@@ -113,7 +113,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
     let selected = |e: &crate::text::editor::Editor| if e.selection().is_some() { hints(Pane::Selected, &[("copy", "copy"), ("cut", "cut")]) } else { Vec::new() };
     if claude {
         let mut v = selected(crate::core::app::info::composer(app).input());
-        v.extend(hints(Pane::Chat, &[("send", "send"), ("newline", "new line"), ("new_thread", "new thread"), ("handoff", "Claude Code"), ("back", "back")]));
+        v.extend(hints(Pane::Chat, &[("send", "send"), ("newline", "new line"), ("new_thread", "new thread"), ("handoff", "{cli}"), ("back", "back")]));
         v.push(one(Pane::Global, "next_session", "next session"));
         return ("CHAT", t.acc, with_next(v));
     }
@@ -123,7 +123,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
         return ("THEME", t.acc, v);
     }
     match app.docs.writer.mode() {
-        Mode::Read if app.docs.writer.view().anchor().is_some() => ("SELECT", t.acc2, hints(Pane::Read, &[("select_down", "extend"), ("ask", "ask claude"), ("add_to_chat", "add to chat"), ("copy", "copy"), ("back", "cancel")])),
+        Mode::Read if app.docs.writer.view().anchor().is_some() => ("SELECT", t.acc2, hints(Pane::Read, &[("select_down", "extend"), ("ask", "ask {agent}"), ("add_to_chat", "add to chat"), ("copy", "copy"), ("back", "cancel")])),
         Mode::Read => ("READ", t.acc, read_hints(app, fr)),
         Mode::Write => {
             let mut v = selected(app.docs.writer.editor());
@@ -141,7 +141,7 @@ fn hints(app: &App, p: crate::keys::Pane, list: &[(&'static str, &str)]) -> Hint
 
 /// The hint of one action: its first key and `text`.
 fn one(app: &App, p: crate::keys::Pane, a: &'static str, text: &str) -> (String, String, Vec<(crate::keys::Pane, &'static str)>) {
-    (app.keys.first(p, a), text.to_string(), vec![(p, a)])
+    (app.keys.first(p, a), crate::core::app::info::names(app).fill(text), vec![(p, a)])
 }
 
 /// The hints of read mode: the four cursor keys and the four select keys each with one label.

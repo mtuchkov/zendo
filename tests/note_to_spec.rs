@@ -174,7 +174,8 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     assert!(!a.agent.titles.keeps_name(float), "no task names the file: a title can still rename it");
     assert_eq!(zendo::core::app::info::composer(&a).input().text(), "", "no task in the input of Claude Code");
     assert!(zendo::core::app::info::composer(&a).is_blank());
-    let said = a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in Claude Code"))));
+    // CODEXCLI-4: the mock agent is another agent: the text names the program of its hand-off.
+    let said = a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli"))));
     assert!(said, "zendo says why");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);

@@ -208,7 +208,7 @@ impl Agent {
         }
         // After the start of Claude Code: this message stays (HANDOFF-6).
         if late {
-            out.push(Out::Flash("the turn did not stop within 5 s: Claude Code started anyway".into()));
+            out.push(Out::Flash("the turn did not stop within 5 s: {cli} started anyway".into()));
         }
     }
 }

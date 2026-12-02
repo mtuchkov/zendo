@@ -57,6 +57,18 @@ pub(crate) fn agent_late_at(app: &App) -> Option<Instant> {
     app.agent.link.late_at(limit).filter(|at| *at > app.now.instant)
 }
 
+/// The names of the agent and its command-line tool in the text of the UI, from the config
+/// (CODEXCLI-4). Another agent: the name that it gave, and the program of the hand-off.
+pub fn names(app: &App) -> crate::setup::config::Names {
+    if let Some(p) = profile(app) {
+        return p.names();
+    }
+    let agent = app.agent.link.name().filter(|n| !n.is_empty()).unwrap_or("the agent").to_string();
+    let program = handoff_cli(app).map(|c| c.program);
+    let cli = program.as_deref().and_then(|p| std::path::Path::new(p).file_name()).map_or("the command line".into(), |n| n.to_string_lossy().into_owned());
+    crate::setup::config::Names { agent, cli }
+}
+
 pub fn agent_label(app: &App) -> &'static str {
     profile(app).map_or("this agent", |p| p.name)
 }
@@ -160,7 +172,7 @@ pub(crate) fn agents_off(app: &App) -> Option<String> {
 pub(crate) fn say_offline(app: &mut App) {
     match agents_off(app) {
         Some(why) => flash_red(app, [why]),
-        None => flash(app, "offline: start zendo without --offline to use Claude"),
+        None => flash(app, format!("offline: start zendo without --offline to use {}", names(app).agent)),
     }
 }
 

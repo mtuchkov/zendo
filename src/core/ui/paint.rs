@@ -34,7 +34,7 @@ pub(crate) fn draw_over_limit(f: &mut Frame, app: &App, fr: &Cache, t: &Theme, a
         Line::raw(""),
     ];
     let mut text = text;
-    text.extend(markdown::wrap(vec![Span::styled(format!("{key} split it with Claude, keep the altitude"), Style::new().fg(t.dim))], w, "", ""));
+    text.extend(markdown::wrap(vec![Span::styled(format!("{key} split it with {}, keep the altitude", crate::core::app::info::names(app).agent), Style::new().fg(t.dim))], w, "", ""));
     let h = (text.len() as u16).min(area.bottom() - y0);
     f.render_widget(Paragraph::new(text), Rect { x: area.x + 1, y: y0, width: margin - 2, height: h });
 }

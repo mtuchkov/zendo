@@ -1608,3 +1608,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   kept_tests.rs, `the_rows_of_a_code_file_are_in_the_model` in tests/layout.rs.
 - 2026-12-01 survey fix: the file of a step opens at the row of its line (`Place::Line`), not at
   the screen row `line - 1` (INTER-9; `the_file_of_a_step_opens_at_the_row_of_its_line`).
+- 2026-12-01 merge of origin/main (#62 the path of a replaced binary, #63 the agent names of the
+  config, CODEXCLI-4): `info::names`; the components give `{agent}`/`{cli}` marks that the root
+  fills; `ToCli.info` carries its line; tests/agent_names.rs scans `src/core`; the tests that ask
+  the mock agent check the names of the mock (the program of its hand-off).

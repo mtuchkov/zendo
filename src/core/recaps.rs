@@ -73,7 +73,7 @@ impl Recaps {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         let out = match msg {
             Msg::Ask { rel, in_work, .. } if in_work || self.waits(&rel) => Some(Out::Flash("the recap is on its way".into())),
-            Msg::Ask { offline: true, .. } => Some(Out::Flash("offline: start zendo without --offline to use Claude".into())),
+            Msg::Ask { offline: true, .. } => Some(Out::Flash("offline: start zendo without --offline to use {agent}".into())),
             Msg::Ask { rel, .. } => {
                 self.queue.push_back(rel);
                 Some(Out::Asked)

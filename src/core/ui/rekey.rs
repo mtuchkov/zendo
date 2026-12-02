@@ -66,7 +66,7 @@ type ButtonRow = (usize, Vec<(u16, u16, FloatButton)>);
 fn key_float_lines(app: &App, t: &Theme, kf: &crate::core::app::rekey::KeyFloat, late: bool) -> (Vec<Line<'static>>, Vec<ButtonRow>) {
     let tg = kf.target;
     let dim = Style::new().fg(t.dim);
-    let help = crate::keys::ACTIONS.iter().find(|a| a.pane == tg.pane && a.name == tg.action).map_or("", |a| a.help);
+    let help = crate::core::app::info::names(app).fill(crate::keys::ACTIONS.iter().find(|a| a.pane == tg.pane && a.name == tg.action).map_or("", |a| a.help));
     let mut keys = vec![Span::raw("  keys: ")];
     for k in app.keys.keys_of(tg.pane, tg.action) {
         let style = if k == tg.key { Style::new().fg(t.bg).bg(t.acc2) } else { Style::new().fg(t.fg) };

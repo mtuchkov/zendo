@@ -35,7 +35,7 @@ pub(crate) fn recaps_said(app: &mut App, cmds: &mut crate::core::app::Commands, 
         RecapsOut::Read { candidates, auto } => cmds.push(crate::core::app::Cmd::RecapInput { root: app.cfg.root.clone(), candidates, auto }),
         RecapsOut::Start { input, auto } => start_recap(app, cmds, input, auto),
         RecapsOut::Keep { rel, text, of_hash, of_text, auto } => keep_recap(app, cmds, rel, Recap { text, of_hash, of_text, at: app.now.local, auto }),
-        RecapsOut::Flash(text) => crate::core::app::info::flash(app, text),
+        RecapsOut::Flash(text) => crate::core::app::info::flash(app, crate::core::app::info::names(app).fill(&text)),
     }
 }
 

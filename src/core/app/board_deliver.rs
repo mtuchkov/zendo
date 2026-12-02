@@ -52,7 +52,7 @@ pub(super) fn board_ask(app: &mut App, cmds: &mut Commands, request: u64, m: &Ms
 fn board_send_cli(app: &mut App, cmds: &mut Commands, r: usize, shown: &str, text: &str) {
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Paste { n: r, text: text.to_string(), soft: true, submit: true }));
     let (sent, shown) = (crate::session::plain(text), shown.to_string());
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key: session_key(r), sent, shown, info: false, now: app.now.instant }));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::ToCli { key: session_key(r), sent, shown, info: None, now: app.now.instant }));
 }
 
 fn board_choice_title(app: &App, n: usize) -> String {

@@ -42,7 +42,7 @@ pub enum Msg {
     Cli { key: String, message: crate::session::Message, now: Instant },
     /// The chat sent `shown` to the Claude Code session of the thread, as `sent`; `info`: the
     /// thread says that Claude Code queues it (SESSIONS-4, BOARD-8).
-    ToCli { key: String, sent: String, shown: String, info: bool, now: Instant },
+    ToCli { key: String, sent: String, shown: String, info: Option<String>, now: Instant },
     /// The thread goes: its session ended, or its file.
     Remove(String),
     /// A new thread in the place of `key`; `keep_queue`: the questions that wait go with it

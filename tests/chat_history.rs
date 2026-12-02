@@ -260,7 +260,8 @@ async fn new_does_not_go_to_claude_code() {
     typ(&mut a, "/new a task");
     key(&mut a, KeyCode::Enter);
     assert_eq!(input(&a), "/new a task", "the command stays in the chat input");
-    let said = a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in Claude Code"))));
+    // CODEXCLI-4: the mock agent is another agent: the text names the program of its hand-off.
+    let said = a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli"))));
     assert!(said, "zendo says why");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);

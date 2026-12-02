@@ -135,8 +135,8 @@ impl Row {
             Row::Text(l) => return l,
             Row::Action(p, n) => (p, n),
         };
-        let help = crate::keys::ACTIONS.iter().find(|a| a.pane == pane && a.name == name).map_or("", |a| a.help);
-        let help = if crate::core::app::info::agent_can(app, name) { help.to_string() } else { format!("{help} (not with {})", crate::core::app::info::agent_label(app)) };
+        let help = crate::core::app::info::names(app).fill(crate::keys::ACTIONS.iter().find(|a| a.pane == pane && a.name == name).map_or("", |a| a.help));
+        let help = if crate::core::app::info::agent_can(app, name) { help } else { format!("{help} (not with {})", crate::core::app::info::agent_label(app)) };
         let mut spans = vec![Span::raw("  ")];
         spans.extend(super::rekey::help_keys(app, t, pane, name, x + 2, y, targets));
         let width: usize = spans.iter().map(|s| s.content.width()).sum();

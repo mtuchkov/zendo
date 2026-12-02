@@ -235,7 +235,7 @@ fn claude_options(b: &mut CommandBuilder, dir: &Path, n: usize, state_file: &Pat
     let settings = dir.join("hooks.json");
     std::fs::write(&settings, hooks::settings())?;
     // `--mcp-config` takes several files, so the option `--settings` must follow it, not a prompt.
-    if let Ok(exe) = std::env::current_exe() {
+    if let Some(exe) = crate::setup::exe::exe() {
         let mcp = dir.join(format!("{}.mcp.json", n + 1));
         std::fs::write(&mcp, crate::mcp::config_json(&exe, n + 1))?;
         b.arg("--mcp-config");

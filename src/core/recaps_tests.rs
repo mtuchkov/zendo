@@ -12,7 +12,7 @@ fn input(rel: &str) -> RecapInput {
 fn a_recap_on_request_waits_once_and_goes_first() {
     let (mut r, t0) = (Recaps::default(), Instant::now());
     let ask = |rel: &str| Msg::Ask { rel: rel.into(), in_work: false, offline: false };
-    assert_eq!(r.update(Msg::Ask { rel: "a.md".into(), in_work: false, offline: true }), [Out::Flash("offline: start zendo without --offline to use Claude".into())]);
+    assert_eq!(r.update(Msg::Ask { rel: "a.md".into(), in_work: false, offline: true }), [Out::Flash("offline: start zendo without --offline to use {agent}".into())]);
     assert_eq!(r.update(ask("a.md")), [Out::Asked]);
     assert_eq!(r.update(ask("a.md")), [Out::Flash("the recap is on its way".into())]);
     let in_work = Msg::Ask { rel: "b.md".into(), in_work: true, offline: false };

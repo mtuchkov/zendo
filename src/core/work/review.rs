@@ -14,14 +14,14 @@ pub fn review_key(app: &mut App, cmds: &mut crate::core::app::Commands) {
 fn review_now(app: &mut App, cmds: &mut crate::core::app::Commands) {
     let Some(path) = crate::core::app::info::active_doc(app).cloned() else { return };
     if app.cfg.offline {
-        return crate::core::app::info::flash(app, "offline: start zendo without --offline to use Claude");
+        return crate::core::app::info::flash(app, format!("offline: start zendo without --offline to use {}", crate::core::app::info::names(app).agent));
     }
     if app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty {
         crate::core::app::files::save(app, cmds);
     }
     let rel = crate::core::app::info::rel(app, &path);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Ask(rel))));
-    crate::core::app::info::flash(app, "Claude reads the file for confusing lines");
+    crate::core::app::info::flash(app, format!("{} reads the file for confusing lines", crate::core::app::info::names(app).agent));
 }
 
 /// The review of a file, while it is the open file.
@@ -44,7 +44,7 @@ pub(crate) fn reviews_said(app: &mut App, cmds: &mut crate::core::app::Commands,
         ReviewOut::Hint => {
             let pane = if app.docs.writer.mode() == crate::core::app::Mode::Write { crate::keys::Pane::Write } else { crate::keys::Pane::Read };
             if let Some(k) = app.keys.key(pane, "review") {
-                crate::core::app::info::flash(app, format!("{k} again: Claude marks the confusing lines"));
+                crate::core::app::info::flash(app, format!("{k} again: {} marks the confusing lines", crate::core::app::info::names(app).agent));
             }
         }
         ReviewOut::Asked => crate::core::app::chat::ensure_agent(app, cmds),

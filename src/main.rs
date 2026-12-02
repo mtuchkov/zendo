@@ -168,7 +168,7 @@ async fn main() -> Result<()> {
         Run::Upgrade(force) => std::process::exit(if doctor::upgrade(force).await { 0 } else { 1 }),
     };
     // The path of this binary, before an upgrade replaces it.
-    let exe = std::env::current_exe().ok();
+    let exe = zendo::setup::exe::exe();
     let (mut app, mut start) = open_app(cfg).await?;
     // The message board between the sessions, in the folder of the user (ADR 0021).
     if let Some(dir) = zendo::board::default_dir() {
@@ -260,7 +260,6 @@ async fn upgrade_and_restart(exe: Option<PathBuf>) {
         std::process::exit(1);
     }
     if let Some(exe) = exe {
-        let exe = PathBuf::from(exe.to_string_lossy().trim_end_matches(" (deleted)").to_string());
         println!();
         #[cfg(unix)]
         {

@@ -74,7 +74,7 @@ fn the_messages_of_claude_code_go_into_the_thread() {
     use crate::session::Message;
     let (mut th, t0) = (Threads::default(), Instant::now());
     let cli = |m: Message| Msg::Cli { key: "k".into(), message: m, now: t0 };
-    update(&mut th, Msg::ToCli { key: "k".into(), sent: "fix it".into(), shown: "fix it".into(), info: true, now: t0 });
+    update(&mut th, Msg::ToCli { key: "k".into(), sent: "fix it".into(), shown: "fix it".into(), info: Some("sent to the tool; it queues the message while it works".into()), now: t0 });
     update(&mut th, cli(Message::Prompt("fix it".into())));
     update(&mut th, cli(Message::Prompt("typed there".into())));
     for id in ["1", "2"] {

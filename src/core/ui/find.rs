@@ -20,10 +20,10 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), boxr);
     let q = app.docs.files.find().query.clone();
     let hint = match q.chars().next() {
-        None => "recent files",
-        Some('?') if app.docs.files.find().mode == FindMode::Notes => "enter asks Claude",
-        Some('?') => "? asks Claude in Notes",
-        Some(_) => "",
+        None => "recent files".to_string(),
+        Some('?') if app.docs.files.find().mode == FindMode::Notes => format!("enter asks {}", crate::core::app::info::names(app).agent),
+        Some('?') => format!("? asks {} in Notes", crate::core::app::info::names(app).agent),
+        Some(_) => String::new(),
     };
     // The hint ends before `[.*]` at the end of the line.
     super::field::draw_query(f, t, Rect { width: boxr.width.saturating_sub(6), ..boxr }, &q, Span::styled(hint, Style::new().fg(t.dim)));

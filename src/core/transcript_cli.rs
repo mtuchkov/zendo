@@ -31,12 +31,12 @@ pub(super) fn cli_message(threads: &mut Threads, key: String, message: crate::se
 }
 
 /// The chat sent `shown` to the Claude Code session of the thread `key`, as `sent`; `info`: the
-/// thread says that Claude Code queues it (SESSIONS-4, BOARD-8).
-pub(super) fn to_cli(threads: &mut Threads, key: &str, sent: String, shown: String, info: bool, now: Instant) {
+/// line in which the thread says that the command-line tool queues it (SESSIONS-4, BOARD-8).
+pub(super) fn to_cli(threads: &mut Threads, key: &str, sent: String, shown: String, info: Option<String>, now: Instant) {
     let t = threads.entry(key);
     t.sent_to_cli.push(sent);
     t.push(Item::User(shown), now);
-    if info {
-        t.push(Item::Info("sent to Claude Code; it queues the message while it works".into()), now);
+    if let Some(info) = info {
+        t.push(Item::Info(info), now);
     }
 }

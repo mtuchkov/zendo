@@ -63,7 +63,8 @@ async fn ctrl_o_during_a_turn_waits_for_its_end() {
     assert!(a.agent.hold.is_some(), "the session view waits");
     assert!(!a.agent.cli.running(0), "Claude Code does not start while the turn runs");
     let s = screen(&mut a);
-    assert!(s.contains("Claude Code starts when the turn ends"), "the bottom line says why:\n{s}");
+    // CODEXCLI-4: the mock agent is another agent: the text names the program of its hand-off.
+    assert!(s.contains("zendo-mock-cli starts when the turn ends"), "the bottom line says why:\n{s}");
     assert!(s.contains("again: stop the turn"), "the bottom line shows the stop:\n{s}");
     until(&mut a, |a| a.agent.cli.running(0)).await;
     assert_eq!(a.agent.cli.view(), Some(0), "Claude Code shows in the session view");

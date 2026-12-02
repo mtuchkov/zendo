@@ -60,10 +60,16 @@ pub fn saved(root: &Path, change: impl FnOnce(&mut zendo::setup::state::State)) 
 
 /// The app of `root` whose config names the keymap file with `keys`, as a start reads it.
 pub fn app_with_keys(root: &Path, keys: &str) -> App {
-    let (keymap, config_file) = (root.join("keymap.toml"), root.join("zendo-config.toml"));
+    app_with_keys_of(config(root), keys)
+}
+
+/// The app of `cfg` whose config names the keymap file with `keys`, as a start reads it.
+#[allow(dead_code)]
+pub fn app_with_keys_of(cfg: zendo::core::app::Config, keys: &str) -> App {
+    let (keymap, config_file) = (cfg.root.join("keymap.toml"), cfg.root.join("zendo-config.toml"));
     std::fs::write(&keymap, keys).unwrap();
     std::fs::write(&config_file, format!("keymap = \"{}\"\n", keymap.display())).unwrap();
-    App::new(config(root)).unwrap()
+    App::new(cfg).unwrap()
 }
 
 pub fn app(root: &Path) -> App {

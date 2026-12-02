@@ -89,7 +89,7 @@ impl Group {
     }
 }
 
-/// An action of a pane, its group, and what the help says about it.
+/// An action of a pane, its group, and its help, with the agent names as marks (CODEXCLI-4).
 pub struct Action {
     pub pane: Pane,
     pub group: Group,

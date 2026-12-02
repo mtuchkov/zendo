@@ -94,7 +94,9 @@ async fn the_question_about_a_selection_names_the_send_key() {
 // PANES-28: the screen without notes names the keys of the keymap.
 #[test]
 fn the_screen_without_notes_names_its_keys() {
-    let (root, mut a) = without_notes("hints-empty");
+    // CODEXCLI-4: the texts name Claude when Claude is the agent; the mock agent is another one.
+    let root = repo("hints-empty", &[("README.txt", "no notes\n")]);
+    let mut a = common::app_with_keys_of(zendo::core::app::Config { agent: "claude".into(), ..common::config(&root) }, KEYS);
     let s = screen(&mut a);
     assert!(s.contains("Press N to write the first one"), "{s}");
     assert!(s.contains("Press C to talk to Claude, f12 for keys."), "{s}");
