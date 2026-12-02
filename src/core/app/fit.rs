@@ -147,35 +147,53 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The read cursor is a place in the text (DOC-4): new rows of the same document, of another
-/// width, put the cursor and the selection back on their places; a message of the reader that
-/// moved the cursor in the update forgets its place, and the place follows the cursor. A new text keeps the line numbers of the places.
+/// width or text, put the cursor and the selection back on their places; a message of the reader
+/// that moved the cursor in the update forgets its place, and the place follows the cursor.
 fn keep_text_place(app: &mut App, cmds: &mut Commands, shown: &crate::core::editor::Geometry) {
-    use crate::core::app::cursor_map::{shown_to_source, source_to_shown};
     let Some(note) = crate::core::app::info::note(app) else { return };
     let doc = note.path.clone();
     let lines = crate::core::ui::doc_lines(app, note);
     let src: Vec<&str> = lines.iter().map(String::as_str).collect();
     let view = app.docs.writer.view();
-    let (cursor, anchor) = (view.cursor(), view.anchor());
     let (msgs, at) = match view.at().filter(|at| at.doc == doc && at.key != shown.key) {
-        // The same place in the text, on the new rows.
-        Some(at) => {
-            let back = |p| source_to_shown(&shown.text, &shown.rows, &src, p);
-            let cursor = if at.in_head.0 { cursor } else { back(at.cursor) };
-            let anchor = if at.in_head.1 { anchor } else { at.anchor.map(back) };
-            let put = crate::core::editor::read::Msg::PutBack { cursor, anchor };
-            (vec![put], crate::core::editor::TextPlace { key: shown.key, ..at.clone() })
-        }
-        None => {
-            let to_text = |p| shown_to_source(&shown.text, &shown.rows, &src, p);
-            let place = crate::core::editor::TextPlace { doc, key: shown.key, cursor: to_text(cursor), anchor: anchor.map(to_text), in_head: (cursor.0 < shown.head, anchor.is_some_and(|a| a.0 < shown.head)) };
-            (vec![], place)
-        }
+        Some(at) => put_back(shown, &src, at, (view.cursor(), view.anchor())),
+        None => (vec![], place_of(shown, &src, doc, (view.cursor(), view.anchor()))),
     };
     let msgs = msgs.into_iter().chain((view.at() != Some(&at)).then_some(crate::core::editor::read::Msg::Remember(at)));
     for msg in msgs.collect::<Vec<_>>() {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(msg));
     }
+}
+
+/// The cursor and the other end on the new rows: each on its line, found again in a new text,
+/// with its decoration; on the head they keep their rows.
+fn put_back(shown: &crate::core::editor::Geometry, src: &[&str], at: &crate::core::editor::TextPlace, now: (crate::core::editor::Pos, Option<crate::core::editor::Pos>)) -> (Vec<crate::core::editor::read::Msg>, crate::core::editor::TextPlace) {
+    use crate::core::editor::find_line;
+    let back = |(line, col): crate::core::editor::Pos, text: Option<&String>| {
+        let line = find_line(src, line, text.map(String::as_str));
+        (crate::core::app::cursor_map::source_to_shown(&shown.text, &shown.rows, src, (line, col)), line)
+    };
+    let ((cursor, line), found) = (back(at.cursor, at.lines.0.as_ref()), at.anchor.map(|a| back(a, at.lines.1.as_ref())));
+    let cursor = if at.in_head.0 { now.0 } else { (cursor.0, cursor.1.saturating_sub(at.lead)) };
+    let anchor = if at.in_head.1 { now.1 } else { found.map(|(a, _)| a) };
+    let put = crate::core::editor::read::Msg::PutBack { cursor, anchor };
+    let anchor_at = at.anchor.zip(found).map(|(a, (_, line))| (line, a.1));
+    let moved = crate::core::editor::TextPlace { key: shown.key, cursor: (line, at.cursor.1), anchor: anchor_at, ..at.clone() };
+    (vec![put], moved)
+}
+
+/// The place in the text of the cursor and of the other end, from the rows.
+fn place_of(shown: &crate::core::editor::Geometry, src: &[&str], doc: std::path::PathBuf, (cursor, anchor): (crate::core::editor::Pos, Option<crate::core::editor::Pos>)) -> crate::core::editor::TextPlace {
+    use crate::core::app::cursor_map::{shown_to_source, source_to_shown};
+    let to_text = |p| shown_to_source(&shown.text, &shown.rows, src, p);
+    let (text, anchor_text) = (to_text(cursor), anchor.map(to_text));
+    // A cursor before the text of its row, on a bullet or a quote bar, keeps the chars between.
+    let back = source_to_shown(&shown.text, &shown.rows, src, text);
+    let lead = if back.0 == cursor.0 { back.1.saturating_sub(cursor.1) } else { 0 };
+    let line_of = |p: crate::core::editor::Pos| src.get(p.0).map(|l| l.to_string());
+    let in_head = (cursor.0 < shown.head, anchor.is_some_and(|a| a.0 < shown.head));
+    let lines = (line_of(text), anchor_text.and_then(line_of));
+    crate::core::editor::TextPlace { doc, key: shown.key, cursor: text, anchor: anchor_text, in_head, lines, lead }
 }
 
 /// The note pane holds the open document, when it holds another one: a load that changes the open

@@ -433,3 +433,40 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
     assert_eq!(a.docs.writer.view().row(), 0, "B takes no place of A");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-4: a new text of the document keeps the read cursor on its line where the line is still
+// there: lines added above it move it down with its line.
+#[tokio::test]
+async fn a_new_text_keeps_the_cursor_on_its_line() {
+    let root = repo("doc-text-new-lines", &[(A, "# A\n\nalpha\n\nbeta\n\ngamma\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    let row = rows(&a).iter().position(|row| row == "gamma").unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row, col: 2 });
+    a.send(Msg::Tick);
+    a.editor(EditorMsg::External { path: root.join(A), text: "# A\n\nnew\n\nlines\n\nalpha\n\nbeta\n\ngamma".into() });
+    a.send(Msg::Tick);
+    assert_eq!(rows(&a)[a.docs.writer.view().row()], "gamma", "the cursor moved with its line");
+    assert_eq!(a.docs.writer.view().col(), 2);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-4: a read cursor on the bullet of an item keeps it after a new wrap.
+#[tokio::test]
+async fn a_cursor_on_a_bullet_keeps_it_after_a_resize() {
+    let root = repo("doc-text-bullet", &[(A, "# A\n\n- the first item of the list\n- the second item\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    let row = rows(&a).iter().position(|row| row.contains("second")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row, col: 0 });
+    a.send(Msg::Tick);
+    a.send(Msg::Resize { width: 60, height: 30 });
+    let row = a.docs.writer.view().row();
+    assert!(rows(&a)[row].contains("second"), "{:?}", rows(&a)[row]);
+    assert_eq!(a.docs.writer.view().col(), 0, "on the bullet");
+    let _ = std::fs::remove_dir_all(&root);
+}

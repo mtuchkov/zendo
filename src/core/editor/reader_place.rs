@@ -13,6 +13,26 @@ pub struct TextPlace {
     /// The cursor, and the other end of the selection, are on a row of the head, which has no
     /// place in the text: they keep their rows.
     pub in_head: (bool, bool),
+    /// The text of the lines of the cursor and of the other end: a new text finds them again
+    /// near their old line numbers; none when it is not known.
+    pub lines: (Option<String>, Option<String>),
+    /// The chars of decoration before the text where the cursor stands (a bullet, a quote bar).
+    pub lead: usize,
+}
+
+impl TextPlace {
+    /// A place with no text of its lines and no decoration.
+    pub fn at(doc: std::path::PathBuf, key: u64, cursor: Pos) -> Self {
+        TextPlace { doc, key, cursor, anchor: None, in_head: (false, false), lines: (None, None), lead: 0 }
+    }
+}
+
+/// The line of `text` nearest to `at` in `lines`, where the line `at` is no longer `text`.
+pub fn find_line(lines: &[&str], at: usize, text: Option<&str>) -> usize {
+    let last = lines.len().saturating_sub(1);
+    let Some(text) = text.filter(|text| lines.get(at) != Some(text)) else { return at.min(last) };
+    let near = (1..=lines.len()).flat_map(|d| [at.checked_sub(d), Some(at + d)]).flatten();
+    near.into_iter().find(|i| lines.get(*i) == Some(&text)).unwrap_or(at.min(last))
 }
 
 impl Reader {

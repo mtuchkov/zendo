@@ -45,7 +45,7 @@ pub(super) fn place_when_open(app: &mut App, cmds: &mut Commands) {
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::SetPlace { scroll, row, col }));
             // The key of the rows is a hash, almost never 0: the first rows of a known width put the
             // cursor on its place in the text.
-            let place = text.zip(crate::core::app::info::note(app)).map(|(cursor, note)| crate::core::editor::TextPlace { doc: note.path.clone(), key: 0, cursor, anchor: None, in_head: (false, false) });
+            let place = text.zip(crate::core::app::info::note(app)).map(|(cursor, note)| crate::core::editor::TextPlace::at(note.path.clone(), 0, cursor));
             place.into_iter().for_each(|at| crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Remember(at))));
         }
     }

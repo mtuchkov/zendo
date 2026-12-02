@@ -1684,3 +1684,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   upgrade). The critic also found that a broken row place or scroll in the state overflowed in a
   debug build (FAIL-1): `shown_to_source` and `Reader::follow` saturate now, with unit tests.
   Next: (d2b) a new text maps the place through the change (D6-2), and D6-4.
+- 2026-12-01 6.1(d) part d2b: a new text finds the line of the cursor and of the other end again
+  near its old number (`find_line`, the text of the lines in `TextPlace`), D6-2; a cursor on the
+  decoration of its row (a bullet, a quote bar) keeps it (`TextPlace.lead`), D6-4. Tick 1.64 ms,
+  `j` 0.40 ms (debug, 313 KB). Next: review of d2b with the overflow fixes (6f7fc5b).

@@ -27,7 +27,7 @@ fn the_read_view_moves_by_its_messages() {
 fn a_selection_starts_at_the_place_of_the_cursor() {
     let mut w = Writer::default();
     update(&mut w, Msg::Place { row: 2, col: 3 });
-    let at = crate::core::editor::TextPlace { doc: "/r/a.md".into(), key: 1, cursor: (5, 7), anchor: None, in_head: (false, false) };
+    let at = crate::core::editor::TextPlace::at("/r/a.md".into(), 1, (5, 7));
     update(&mut w, Msg::Remember(at));
     update(&mut w, Msg::ToggleSelect);
     assert_eq!(w.view().at().and_then(|at| at.anchor), Some((5, 7)), "the other end at the place of the cursor");
