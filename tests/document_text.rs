@@ -309,3 +309,24 @@ async fn a_placement_on_the_old_position_is_a_move() {
     assert!(rows(&a)[row].starts_with("short"), "the read cursor is on the line of the write cursor: {:?}", rows(&a)[row]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-4: `+` with no selection opens the chat, and the note gets narrower in the same update: the
+// read cursor stays on its word; a change of the selection is no move of the cursor.
+#[tokio::test]
+async fn the_cursor_keeps_its_word_when_the_chat_opens() {
+    let words: String = (0..80).map(|n| format!("w{n} ")).collect();
+    let root = repo("doc-text-chat-opens", &[(A, &format!("# A\n\n{}\n", words.trim_end()))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 90, height: 40 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    let row = rows(&a).iter().position(|row| row.contains("w42 ")).unwrap();
+    let col = rows(&a)[row].chars().collect::<String>().find("w42 ").unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row, col });
+    let word = |a: &zendo::runtime::Driver| rows(a)[a.docs.writer.view().row()].chars().skip(a.docs.writer.view().col()).take_while(|c| *c != ' ').collect::<String>();
+    assert_eq!(word(&a), "w42");
+    key(&mut a, KeyCode::Char('+'));
+    assert!(a.docs.writer.view().anchor().is_none(), "no selection");
+    assert_eq!(word(&a), "w42", "the cursor stays on its word");
+    let _ = std::fs::remove_dir_all(&root);
+}

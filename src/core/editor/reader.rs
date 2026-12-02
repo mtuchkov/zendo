@@ -3,35 +3,22 @@
 use crate::text::boxtable::{self, Range};
 use crate::text::softstop::{Dir, SoftStop};
 use std::time::Instant;
+pub use super::reader_place::TextPlace;
 
 /// A position in the rendered rows: (row, col in chars).
 pub type Pos = (usize, usize);
 
-/// The place of the cursor and of the other end of the selection in the text of a document: a
-/// source line and a char (DOC-4), as the rows with the key `key` show them. `shown`: where they
-/// were on those rows; a cursor that moved since then is not put back.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TextPlace {
-    pub doc: std::path::PathBuf,
-    pub key: u64,
-    pub cursor: Pos,
-    pub anchor: Option<Pos>,
-    pub shown: (Pos, Option<Pos>),
-    /// The cursor, and the other end of the selection, are on a row of the head, which has no
-    /// place in the text: they keep their rows.
-    pub in_head: (bool, bool),
-}
 
 #[derive(Default)]
 pub struct Reader {
     /// The first row on the screen; write mode scrolls with it too.
     scroll: usize,
-    row: usize,
-    col: usize,
+    pub(super) row: usize,
+    pub(super) col: usize,
     /// The column that the cursor wants on up and down.
-    want: usize,
+    pub(super) want: usize,
     /// The other end of the selection.
-    anchor: Option<Pos>,
+    pub(super) anchor: Option<Pos>,
     /// The stop at the edge of a table cell (PANES-42).
     stop: SoftStop,
     /// The screen row of the cursor at the last draw: a mode change keeps it.
@@ -39,7 +26,7 @@ pub struct Reader {
     /// After a mode change: the screen row that the cursor keeps at the next draw.
     keep_y: Option<usize>,
     /// The place of the cursor in the text: new rows of the same document put it back (DOC-4).
-    at: Option<TextPlace>,
+    pub(super) at: Option<TextPlace>,
 }
 
 fn len_of(text: &[String], row: usize) -> usize {
@@ -71,26 +58,6 @@ impl Reader {
         self.cursor_y
     }
 
-    /// The place of the cursor in the text, as the last rows showed it (DOC-4).
-    pub fn at(&self) -> Option<&TextPlace> {
-        self.at.as_ref()
-    }
-
-    pub fn remember(&mut self, at: TextPlace) {
-        self.at = Some(at);
-    }
-
-    /// The cursor was placed or moved: its place in the text is made again from the rows.
-    pub fn forget_place(&mut self) {
-        self.at = None;
-    }
-
-    /// New rows of the document: the cursor and the other end of the selection where their
-    /// places in the text are now (DOC-4).
-    pub fn put_back(&mut self, cursor: Pos, anchor: Option<Pos>) {
-        (self.row, self.col, self.want) = (cursor.0, cursor.1, cursor.1);
-        self.anchor = anchor;
-    }
 
     /// The cursor on a char; up and down keep its column.
     pub fn place(&mut self, row: usize, col: usize) {

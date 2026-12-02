@@ -50,13 +50,25 @@ pub enum Out {
     Steps(u32),
 }
 
-/// The active read view of the writer after the message.
+/// The active read view of the writer after the message. A message that places or moves the
+/// cursor makes its place in the text new (DOC-4); a change of the selection keeps the place of
+/// the cursor, and the other end of the selection starts at it or ends.
 pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
     let v = writer.view_mut();
-    // A message that places or moves the cursor makes its place in the text new (DOC-4).
-    if !matches!(msg, Msg::Remember(_) | Msg::PutBack { .. } | Msg::KeepScreenRow) {
+    let before = v.cursor();
+    let keeps = matches!(msg, Msg::Remember(_) | Msg::PutBack { .. } | Msg::KeepScreenRow);
+    let selection = matches!(msg, Msg::Select | Msg::Unselect | Msg::ToggleSelect);
+    let places = matches!(msg, Msg::Place { .. } | Msg::Jump(_) | Msg::SetPlace { .. } | Msg::ToTop | Msg::ToStart);
+    let out = apply(v, msg);
+    if selection {
+        v.anchor_changed();
+    } else if places || (!keeps && v.cursor() != before) {
         v.forget_place();
     }
+    out
+}
+
+fn apply(v: &mut super::Reader, msg: Msg) -> Vec<Out> {
     match msg {
         Msg::Place { row, col } => v.place(row, col),
         Msg::Jump(row) => v.jump(row),

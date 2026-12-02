@@ -147,8 +147,8 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The read cursor is a place in the text (DOC-4): new rows of the same document, of another
-/// width, put the cursor and the selection back on their places, unless the update moved them
-/// itself; else the place follows the cursor. A new text keeps the line numbers of the places.
+/// width, put the cursor and the selection back on their places; a message of the reader that
+/// moved the cursor in the update forgets its place, and the place follows the cursor. A new text keeps the line numbers of the places.
 fn keep_text_place(app: &mut App, cmds: &mut Commands, shown: &crate::core::editor::Geometry) {
     use crate::core::app::cursor_map::{shown_to_source, source_to_shown};
     let Some(note) = crate::core::app::info::note(app) else { return };
@@ -157,19 +157,18 @@ fn keep_text_place(app: &mut App, cmds: &mut Commands, shown: &crate::core::edit
     let src: Vec<&str> = lines.iter().map(String::as_str).collect();
     let view = app.docs.writer.view();
     let (cursor, anchor) = (view.cursor(), view.anchor());
-    let unmoved = |at: &&crate::core::editor::TextPlace| at.doc == doc && at.key != shown.key && at.shown == (cursor, anchor);
-    let (msgs, at) = match view.at().filter(unmoved) {
+    let (msgs, at) = match view.at().filter(|at| at.doc == doc && at.key != shown.key) {
         // The same place in the text, on the new rows.
         Some(at) => {
             let back = |p| source_to_shown(&shown.text, &shown.rows, &src, p);
             let cursor = if at.in_head.0 { cursor } else { back(at.cursor) };
             let anchor = if at.in_head.1 { anchor } else { at.anchor.map(back) };
             let put = crate::core::editor::read::Msg::PutBack { cursor, anchor };
-            (vec![put], crate::core::editor::TextPlace { key: shown.key, shown: (cursor, anchor), ..at.clone() })
+            (vec![put], crate::core::editor::TextPlace { key: shown.key, ..at.clone() })
         }
         None => {
             let to_text = |p| shown_to_source(&shown.text, &shown.rows, &src, p);
-            let place = crate::core::editor::TextPlace { doc, key: shown.key, cursor: to_text(cursor), anchor: anchor.map(to_text), shown: (cursor, anchor), in_head: (cursor.0 < shown.head, anchor.is_some_and(|a| a.0 < shown.head)) };
+            let place = crate::core::editor::TextPlace { doc, key: shown.key, cursor: to_text(cursor), anchor: anchor.map(to_text), in_head: (cursor.0 < shown.head, anchor.is_some_and(|a| a.0 < shown.head)) };
             (vec![], place)
         }
     };

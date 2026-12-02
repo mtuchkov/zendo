@@ -1663,3 +1663,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   New D6-6: a placement on the old rows position looked unmoved; each reader message but
   Remember/PutBack/KeepScreenRow now forgets the place. D6-7: the other end of the selection on
   the head keeps its row too.
+- 2026-12-01 review part 6, third round: D6-6, D6-7 fixed. D6-8: the selection messages and the
+  soft stop after each action forgot the place; now a placement forgets it, a move only when the
+  cursor moved, and a selection change sets only the other end. D6-9: the compare of the rows
+  position goes (`TextPlace.shown`). The place code is in reader_place.rs.

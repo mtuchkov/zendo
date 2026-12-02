@@ -9,6 +9,7 @@ pub use geometry::{Change as DocumentChange, Document, Geometry};
 mod kinds;
 pub mod read;
 mod reader;
+mod reader_place;
 mod writer;
 pub use float::Float;
 pub use kinds::{Mode, Say};
