@@ -1773,3 +1773,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   the code rows of a line come by `partition_point`; tests: the starts of a wrapped code line, a
   long code block near the read time, and the read cursor on a bar of a wrapped code row keeps it
   in write mode. The alignment of code rows in the cursor maps (older) is in the plan for (e2).
+- 2026-12-02 review part 10 completed (e1 and the alignment fixes): D10-1..D10-9 fixed, D10-10
+  (the cursor maps align code rows, older) skipped to (e2) with its tests in the plan. Next: (e2).
