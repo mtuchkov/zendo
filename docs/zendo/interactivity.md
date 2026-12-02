@@ -18,11 +18,12 @@ act on the turn without Claude Code. Some of it uses extensions of the Claude ad
 Where an agent does not have a feature, only its keys turn off (CLAUDE-14).
 
 **Steer the turn.** While a turn runs, a question that the user sends with `enter` steers the turn:
-there is no queue. zendo gives it to the agent when the step that runs now ends. The transcript shows it at its place with `↪ next step`. When
-the turn ends first, it goes as the next question. The action `steer_now` gives the waiting questions and the text of the input to
-the agent at once: the agent stops what it writes and reads them, and a command that runs goes on
-in the background. `up` brings a waiting question back into the input (HISTORY-5), and takes it out of the waiting questions. Where the agent cannot
-steer, a question during a turn waits for the end of the turn.
+there is no queue. zendo gives it to the agent when the step that runs now ends. The transcript
+shows it at its place with `↪ next step`. When the turn ends first, it goes as the next question.
+The action `steer_now` gives the waiting questions and the text of the input to the agent at once:
+the agent stops what it writes and reads them, and a command that runs goes on in the background.
+`up` brings a waiting question back into the input (HISTORY-5), and takes it out of the waiting
+questions. Where the agent cannot steer, a question during a turn waits for the end of the turn.
 
 **Open a step.** In the transcript, a click on a step or `o` on it opens it under its line: the
 input of the tool, its output, its diff, or its error; for a command, the last three lines of its

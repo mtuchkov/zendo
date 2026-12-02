@@ -315,6 +315,8 @@ async fn the_file_of_a_step_opens_at_the_row_of_its_line() {
     let shown = zendo::core::app::fit::shown(&a);
     let row = shown.text.iter().position(|text| text.starts_with("the line of the step")).expect("the row of line 15");
     assert_eq!(a.docs.writer.view().row(), row, "the cursor is on line 15");
+    let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    assert!(!flash.contains("has no line"), "a line of the file says nothing: {flash}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -325,10 +327,11 @@ async fn a_step_past_the_end_opens_at_the_last_row() {
     let root = repo("layout-step-past-end", &[(A, "# A\n\nfirst\n\nlast\n")]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 60, height: 30 });
-    a.send(Msg::WasRead { why: zendo::core::app::Why::Step { place: A.into(), line: Some(400) }, text: Some(String::new()) });
+    // The file has five lines: line 6 is the first one past its end.
+    a.send(Msg::WasRead { why: zendo::core::app::Why::Step { place: A.into(), line: Some(6) }, text: Some(String::new()) });
     let last = *zendo::core::app::fit::shown(&a).rows.last().expect("rows");
     assert_eq!(a.docs.writer.view().row(), last, "the row of the last line");
     let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
-    assert!(flash.contains("has no line 400"), "the status bar says why: {flash}");
+    assert!(flash.contains("has no line 6"), "the status bar says why: {flash}");
     let _ = std::fs::remove_dir_all(&root);
 }
