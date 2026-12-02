@@ -103,6 +103,9 @@ impl Writer {
         }
         let before = self.draft.editor.version();
         let editor = document(text).after(before);
+        if same_path {
+            self.view.text_changed(&self.draft.editor.lines, &editor.lines);
+        }
         let hash = Some((editor.version(), crate::core::ui::stamp(&editor.lines)));
         self.draft = Draft { editor, path: Some(path), hash, ..Draft::empty() };
     }

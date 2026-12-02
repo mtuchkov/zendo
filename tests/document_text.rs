@@ -470,3 +470,25 @@ async fn a_cursor_on_a_bullet_keeps_it_after_a_resize() {
     assert_eq!(a.docs.writer.view().col(), 0, "on the bullet");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-4: a cursor on the indent of a wrapped item keeps its word over new wraps: the decoration
+// before it goes only where the new row has decoration before the place.
+#[tokio::test]
+async fn a_cursor_on_the_indent_of_a_wrapped_item_keeps_its_word() {
+    let item: String = (0..40).map(|n| format!("i{n} ")).collect();
+    let root = repo("doc-text-indent", &[(A, &format!("# A\n\n- {}\n", item.trim_end()))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 70, height: 30 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    let first = rows(&a).iter().position(|row| row.contains("i0 ")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: first + 1, col: 0 });
+    a.send(Msg::Tick);
+    let next = |a: &zendo::runtime::Driver| rows(a)[a.docs.writer.view().row()].chars().skip(a.docs.writer.view().col()).skip_while(|c| !c.is_alphanumeric()).take_while(|c| *c != ' ').collect::<String>();
+    let word = next(&a);
+    for width in [110, 90, 130, 70] {
+        a.send(Msg::Resize { width, height: 30 });
+        assert_eq!(next(&a), word, "at {width} columns");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

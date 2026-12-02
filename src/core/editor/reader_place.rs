@@ -13,26 +13,16 @@ pub struct TextPlace {
     /// The cursor, and the other end of the selection, are on a row of the head, which has no
     /// place in the text: they keep their rows.
     pub in_head: (bool, bool),
-    /// The text of the lines of the cursor and of the other end: a new text finds them again
-    /// near their old line numbers; none when it is not known.
-    pub lines: (Option<String>, Option<String>),
-    /// The chars of decoration before the text where the cursor stands (a bullet, a quote bar).
-    pub lead: usize,
+    /// The chars of decoration before the text where the cursor and the other end stand (a
+    /// bullet, a quote bar, the indent of a wrapped item).
+    pub lead: (usize, usize),
 }
 
 impl TextPlace {
     /// A place with no text of its lines and no decoration.
     pub fn at(doc: std::path::PathBuf, key: u64, cursor: Pos) -> Self {
-        TextPlace { doc, key, cursor, anchor: None, in_head: (false, false), lines: (None, None), lead: 0 }
+        TextPlace { doc, key, cursor, anchor: None, in_head: (false, false), lead: (0, 0) }
     }
-}
-
-/// The line of `text` nearest to `at` in `lines`, where the line `at` is no longer `text`.
-pub fn find_line(lines: &[&str], at: usize, text: Option<&str>) -> usize {
-    let last = lines.len().saturating_sub(1);
-    let Some(text) = text.filter(|text| lines.get(at) != Some(text)) else { return at.min(last) };
-    let near = (1..=lines.len()).flat_map(|d| [at.checked_sub(d), Some(at + d)]).flatten();
-    near.into_iter().find(|i| lines.get(*i) == Some(&text)).unwrap_or(at.min(last))
 }
 
 impl Reader {
@@ -62,6 +52,13 @@ impl Reader {
         }
     }
 
+    /// A new text of the document: the lines of the place go through the change (DOC-4).
+    pub fn text_changed(&mut self, old: &[String], new: &[String]) {
+        let Some(at) = self.at.as_mut() else { return };
+        at.cursor.0 = map_line(old, new, at.cursor.0);
+        at.anchor = at.anchor.map(|(line, col)| (map_line(old, new, line), col));
+    }
+
     /// New rows of the document: the cursor and the other end of the selection where their
     /// places in the text are now (DOC-4).
     pub fn put_back(&mut self, cursor: Pos, anchor: Option<Pos>) {
@@ -72,3 +69,21 @@ impl Reader {
         self.anchor = anchor;
     }
 }
+
+/// The line `line` of `old` in `new`, through the diff of the lines: a line that stays keeps its
+/// place among the lines that stay; a changed or deleted line goes to the lines that took its
+/// place, at its offset in them, or to the line after them (DOC-4).
+pub fn map_line(old: &[String], new: &[String], line: usize) -> usize {
+    let last = new.len().saturating_sub(1);
+    let diff = similar::capture_diff_slices(similar::Algorithm::Myers, old, new);
+    let op = diff.iter().find(|op| op.old_range().contains(&line));
+    let mapped = op.map_or(new.len(), |op| {
+        let (o, n) = (op.old_range(), op.new_range());
+        n.start + (line - o.start).min(n.len().saturating_sub(1))
+    });
+    mapped.min(last)
+}
+
+#[cfg(test)]
+#[path = "reader_place_tests.rs"]
+mod tests;

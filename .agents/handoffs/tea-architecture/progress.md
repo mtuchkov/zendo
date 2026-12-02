@@ -1688,3 +1688,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   near its old number (`find_line`, the text of the lines in `TextPlace`), D6-2; a cursor on the
   decoration of its row (a bullet, a quote bar) keeps it (`TextPlace.lead`), D6-4. Tick 1.64 ms,
   `j` 0.40 ms (debug, 313 KB). Next: review of d2b with the overflow fixes (6f7fc5b).
+- 2026-12-01 review part 8 (d2b): D8-1 (regression) the lead goes back only over decoration on the
+  new row; D8-2 the writer maps the lines of the place through a diff of the old and the new text
+  (`map_line`, crate `similar`) when it takes a new text of the same document, in place of
+  `find_line`; D8-3 the other end has a lead too; D8-5 unit tests of `map_line`. D8-4 (the left
+  place in the state has no lead and no old text to map) is left: no old text is known at a start.

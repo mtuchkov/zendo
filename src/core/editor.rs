@@ -14,7 +14,6 @@ mod writer;
 pub use float::Float;
 pub use kinds::{Mode, Say};
 pub use reader::{Pos, Reader, TextPlace};
-pub use reader_place::find_line;
 pub use writer::{Draft, Writer};
 use crate::text::editor::{DateFormat, Editor};
 

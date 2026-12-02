@@ -165,35 +165,38 @@ fn keep_text_place(app: &mut App, cmds: &mut Commands, shown: &crate::core::edit
     }
 }
 
-/// The cursor and the other end on the new rows: each on its line, found again in a new text,
-/// with its decoration; on the head they keep their rows.
+/// The cursor and the other end on the new rows, each on its place in the text with its
+/// decoration; on the head they keep their rows.
 fn put_back(shown: &crate::core::editor::Geometry, src: &[&str], at: &crate::core::editor::TextPlace, now: (crate::core::editor::Pos, Option<crate::core::editor::Pos>)) -> (Vec<crate::core::editor::read::Msg>, crate::core::editor::TextPlace) {
-    use crate::core::editor::find_line;
-    let back = |(line, col): crate::core::editor::Pos, text: Option<&String>| {
-        let line = find_line(src, line, text.map(String::as_str));
-        (crate::core::app::cursor_map::source_to_shown(&shown.text, &shown.rows, src, (line, col)), line)
-    };
-    let ((cursor, line), found) = (back(at.cursor, at.lines.0.as_ref()), at.anchor.map(|a| back(a, at.lines.1.as_ref())));
-    let cursor = if at.in_head.0 { now.0 } else { (cursor.0, cursor.1.saturating_sub(at.lead)) };
-    let anchor = if at.in_head.1 { now.1 } else { found.map(|(a, _)| a) };
-    let put = crate::core::editor::read::Msg::PutBack { cursor, anchor };
-    let anchor_at = at.anchor.zip(found).map(|(a, (_, line))| (line, a.1));
-    let moved = crate::core::editor::TextPlace { key: shown.key, cursor: (line, at.cursor.1), anchor: anchor_at, ..at.clone() };
-    (vec![put], moved)
+    let back = |p, lead| decorated(shown, crate::core::app::cursor_map::source_to_shown(&shown.text, &shown.rows, src, p), lead);
+    let cursor = if at.in_head.0 { now.0 } else { back(at.cursor, at.lead.0) };
+    let anchor = if at.in_head.1 { now.1 } else { at.anchor.map(|a| back(a, at.lead.1)) };
+    (vec![crate::core::editor::read::Msg::PutBack { cursor, anchor }], crate::core::editor::TextPlace { key: shown.key, ..at.clone() })
+}
+
+/// The place `(row, col)` moved back over `lead` chars of decoration, as far as the row has only
+/// decoration before it.
+fn decorated(shown: &crate::core::editor::Geometry, (row, col): crate::core::editor::Pos, lead: usize) -> crate::core::editor::Pos {
+    let text = shown.text.get(row).map_or("", String::as_str);
+    let before = text.chars().take(col).collect::<Vec<_>>();
+    let decoration = before.iter().rev().take_while(|c| !c.is_alphanumeric()).count();
+    let only = decoration == before.len();
+    (row, if only { col - lead.min(decoration) } else { col })
 }
 
 /// The place in the text of the cursor and of the other end, from the rows.
 fn place_of(shown: &crate::core::editor::Geometry, src: &[&str], doc: std::path::PathBuf, (cursor, anchor): (crate::core::editor::Pos, Option<crate::core::editor::Pos>)) -> crate::core::editor::TextPlace {
     use crate::core::app::cursor_map::{shown_to_source, source_to_shown};
     let to_text = |p| shown_to_source(&shown.text, &shown.rows, src, p);
+    // A place before the text of its row, on a bullet or a quote bar, keeps the chars between.
+    let lead = |p: crate::core::editor::Pos, text| {
+        let back = source_to_shown(&shown.text, &shown.rows, src, text);
+        if back.0 == p.0 { back.1.saturating_sub(p.1) } else { 0 }
+    };
     let (text, anchor_text) = (to_text(cursor), anchor.map(to_text));
-    // A cursor before the text of its row, on a bullet or a quote bar, keeps the chars between.
-    let back = source_to_shown(&shown.text, &shown.rows, src, text);
-    let lead = if back.0 == cursor.0 { back.1.saturating_sub(cursor.1) } else { 0 };
-    let line_of = |p: crate::core::editor::Pos| src.get(p.0).map(|l| l.to_string());
+    let lead = (lead(cursor, text), anchor.zip(anchor_text).map_or(0, |(a, t)| lead(a, t)));
     let in_head = (cursor.0 < shown.head, anchor.is_some_and(|a| a.0 < shown.head));
-    let lines = (line_of(text), anchor_text.and_then(line_of));
-    crate::core::editor::TextPlace { doc, key: shown.key, cursor: text, anchor: anchor_text, in_head, lines, lead }
+    crate::core::editor::TextPlace { doc, key: shown.key, cursor: text, anchor: anchor_text, in_head, lead }
 }
 
 /// The note pane holds the open document, when it holds another one: a load that changes the open
