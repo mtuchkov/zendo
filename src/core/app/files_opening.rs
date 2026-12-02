@@ -15,9 +15,17 @@ pub(crate) struct Opening {
     write: bool,
     /// When the open started: after a while its name shimmers (DOC-13).
     since: Instant,
-    /// The wrap that its command asked for (DOC-14).
+    /// The wrap of the read view now, and the wrap that each command of the open asked for
+    /// (DOC-14).
     wrap: Option<Wrap>,
+    asks: Vec<(u64, Wrap)>,
+    /// Since when the read view has a wrap that no command asked for.
+    changed: Option<Instant>,
 }
+
+/// A new width asks for a new wrap once it stays this long: a drag of the edge of the terminal
+/// asks once (DOC-14, BUDGET-1).
+const REWRAP_AFTER: std::time::Duration = std::time::Duration::from_millis(150);
 
 impl Files {
     /// The open of `path`: one command reads, parses and wraps it, and the current document
@@ -35,7 +43,7 @@ impl Files {
         }
         self.opens += 1;
         self.place = None;
-        self.opening = Some(Opening { ticket: self.opens, path: path.clone(), write: false, since: at, wrap: None });
+        self.opening = Some(Opening { ticket: self.opens, path: path.clone(), write: false, since: at, wrap: None, asks: Vec::new(), changed: None });
         Some(Effect::Open { ticket: self.opens, text: self.body_of(&path).map(str::to_string), path })
     }
 
@@ -43,7 +51,7 @@ impl Files {
     /// its file in the library when it had none. An answer that is not of the open of now changes
     /// nothing.
     pub fn opened(&mut self, ticket: u64, path: PathBuf, read: Option<Note>) -> Option<Effect> {
-        if self.opening.as_ref().is_none_or(|o| o.ticket != ticket || o.path != path) {
+        if !self.opening.as_ref().is_some_and(|o| o.path == path && o.takes(ticket)) {
             return None;
         }
         self.opening = None;
@@ -71,19 +79,34 @@ impl Files {
         self.opening.as_ref().map(|o| (&o.path, o.since))
     }
 
-    /// The wrap that the command of the open asked for, and the one that the read view has now:
-    /// another width asks for the open again with a new ticket, whose answer is the one that
-    /// counts (DOC-14).
-    pub fn wrap_open(&mut self, wrap: Wrap) -> Option<Effect> {
-        let o = self.opening.as_mut()?;
-        let asked = o.wrap.replace(wrap);
-        if asked.is_none_or(|asked| asked == wrap) {
-            return None;
+    /// The command `ticket` of the open asked for `wrap`.
+    pub fn asked(&mut self, ticket: u64, wrap: Wrap) {
+        if let Some(o) = &mut self.opening {
+            o.wrap.get_or_insert(wrap);
+            o.asks.push((ticket, wrap));
         }
+    }
+
+    /// The read view has the wrap `wrap` at `now`: a wrap that no command asked for asks for the
+    /// open again with a new ticket once it stays for a while; the answer of an ask with the wrap
+    /// of now is the one that counts (DOC-14).
+    pub fn wrap_open(&mut self, wrap: Wrap, now: Instant) -> Option<Effect> {
+        let o = self.opening.as_mut().filter(|o| o.wrap.is_some())?;
+        if o.wrap != Some(wrap) {
+            o.wrap = Some(wrap);
+            o.changed = (!o.asks.iter().any(|(_, w)| *w == wrap)).then_some(now);
+        }
+        o.changed.filter(|at| now.saturating_duration_since(*at) >= REWRAP_AFTER)?;
+        o.changed = None;
         self.opens += 1;
         o.ticket = self.opens;
         let path = o.path.clone();
         Some(Effect::Open { ticket: self.opens, text: self.body_of(&path).map(str::to_string), path })
+    }
+
+    /// When a wrap that no command asked for has stayed long enough to ask.
+    pub fn rewrap_at(&self) -> Option<Instant> {
+        self.opening.as_ref().and_then(|o| o.changed).map(|at| at + REWRAP_AFTER)
     }
 
     /// Write mode starts on the document that opens, when it shows.
@@ -103,5 +126,16 @@ impl Files {
     pub fn drop_open(&mut self) {
         self.opening = None;
         self.place = None;
+    }
+}
+
+impl Opening {
+    /// The answer `ticket` counts: its ask has the wrap of now, or it is the last ask, of a wrap
+    /// that no ask recorded.
+    fn takes(&self, ticket: u64) -> bool {
+        match self.asks.iter().find(|(t, _)| *t == ticket) {
+            Some((_, wrap)) => self.changed.is_none() && self.wrap.is_none_or(|now| now == *wrap),
+            None => ticket == self.ticket,
+        }
     }
 }

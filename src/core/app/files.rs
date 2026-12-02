@@ -287,12 +287,13 @@ pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
         save(app, cmds);
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     }
+    // A file that opens closes the theme picker; the theme that shows stays, not saved. It closes
+    // first: the open asks for the wrap of the screen without it (DOC-14).
+    crate::core::app::modes::picker_msg(app, cmds, crate::core::picker::Msg::Close);
     let path = crate::core::app::version::session_path(app, &path);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Open { path, at: app.now.instant }));
     // The current document again shows at its top now; another one when its open answers (DOC-9).
     if app.docs.files.opening().is_none() {
         crate::core::app::files_open::after_open(app, cmds);
     }
-    // A file that opens closes the theme picker; the theme that shows stays, not saved.
-    crate::core::app::modes::picker_msg(app, cmds, crate::core::picker::Msg::Close);
 }

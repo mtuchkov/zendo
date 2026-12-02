@@ -555,3 +555,36 @@ fn a_delete_or_a_move_of_the_file_that_opens_drops_the_open() {
     assert_eq!((fresh.current(), fresh.opening()), (None, Some(&root.join("code.rs"))), "the open gives the first document");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-14, BUDGET-1: a new width while a document loads asks for a new wrap once the width stays
+// for a while; a run of widths asks once, and the way back to the asked width asks nothing and
+// takes the answer of that ask. The open keeps its write mode, its place and its start.
+#[test]
+fn a_run_of_widths_while_a_document_loads_asks_once() {
+    use crate::core::app::Wrap;
+    let (root, mut f) = repo("open-rewrap");
+    let t0 = Instant::now();
+    let ms = std::time::Duration::from_millis;
+    let Some(Effect::Open { ticket, .. }) = f.open(root.join("code.rs"), t0) else { panic!("an open") };
+    let _ = f.update(crate::core::app::FilesMsg::Asked { ticket, wrap: Wrap::Prose(80) });
+    f.write_when_open();
+    let _ = f.update(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(3)));
+    let asks: Vec<bool> = [70, 60, 50].iter().enumerate().map(|(k, w)| f.wrap_open(Wrap::Prose(*w), t0 + ms(10 * k as u64)).is_some()).collect();
+    assert_eq!(asks, [false, false, false], "no ask while the width changes");
+    assert_eq!(f.wrap_open(Wrap::Prose(80), t0 + ms(40)), None, "back to the asked width");
+    assert_eq!(f.wrap_open(Wrap::Prose(80), t0 + ms(400)), None, "nothing waits");
+    let _ = f.opened(ticket, root.join("code.rs"), None);
+    assert_eq!(f.current(), Some(&root.join("code.rs")), "the answer of the asked width opens it");
+    let Some(Effect::Open { ticket, .. }) = f.open(root.join("other.rs"), t0) else { panic!("an open") };
+    let _ = f.update(crate::core::app::FilesMsg::Asked { ticket, wrap: Wrap::Prose(80) });
+    f.write_when_open();
+    let _ = f.update(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(3)));
+    assert_eq!(f.wrap_open(Wrap::Prose(60), t0 + ms(10)), None);
+    assert_eq!(f.rewrap_at(), Some(t0 + ms(160)), "a wake when the width has stayed");
+    let Some(Effect::Open { ticket: again, .. }) = f.wrap_open(Wrap::Prose(60), t0 + ms(160)) else { panic!("one new ask") };
+    assert!(again > ticket);
+    let _ = f.opened(ticket, root.join("other.rs"), None);
+    assert!(f.opening().is_some(), "the answer of the old width is stale");
+    assert_eq!((f.loading().map(|(_, at)| at), f.writes_when_open(), f.place.is_some()), (Some(t0), true, true), "the open keeps its start, write mode and place");
+    let _ = std::fs::remove_dir_all(&root);
+}

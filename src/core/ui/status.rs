@@ -32,9 +32,14 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
     let (badge, color, keys) = bar_keys(app, fr, t);
     let mut spans = vec![Span::raw("  "), Span::styled(format!(" {badge} "), Style::new().bg(color).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  ")];
     let message = app.status.flash().as_ref().map(|(m, _)| m.clone());
-    // The name of a document that loads for a while shimmers, where no message shows (DOC-13).
-    let loading = loading(app, fr.now()).filter(|_| message.is_none());
-    let right = message.or_else(|| loading.as_ref().map(|(name, _)| name.clone())).unwrap_or_else(|| status_right(app, fr, claude(app)));
+    // The name of a document that loads for a while shimmers, before a message or a failure
+    // (DOC-13, ZENDO-2).
+    let loading = loading(app, fr.now());
+    let after = message.clone().or_else(|| crate::core::app::info::agent_late(app).then(|| status_right(app, fr, claude(app))));
+    let right = match &loading {
+        Some((name, _)) => after.as_ref().map_or_else(|| name.clone(), |m| format!("{name} · {m}")),
+        None => message.unwrap_or_else(|| status_right(app, fr, claude(app))),
+    };
     // The right side shows whole: the hints at the end give way, the help key stays.
     let room = (area.width as usize).saturating_sub(right.width() + 2 + spans.iter().map(|s| s.content.width()).sum::<usize>());
     let fit = keys.iter().scan(0, |w, (k, v, _)| {
@@ -66,21 +71,22 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
     spans.push(Span::raw(" ".repeat(pad)));
     // An error that turned a feature off shows in red (PROFILE-19).
     let red = app.status.flash().as_ref().is_some_and(|(m, _)| app.red.contains(m));
+    let style = Style::new().fg(if red { t.del } else { t.dim });
     match loading {
-        Some((name, long)) => spans.extend(shimmer(&name, long, t)),
-        None => spans.push(Span::styled(right, Style::new().fg(if red { t.del } else { t.dim }))),
+        Some((name, long)) => {
+            spans.extend(shimmer(&name, long, t));
+            spans.extend(after.map(|m| Span::styled(format!(" · {m}"), style)));
+        }
+        None => spans.push(Span::styled(right, style)),
     }
     f.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
-/// A document loads this long before its name shimmers (DOC-13).
-const SHIMMER_AFTER: std::time::Duration = std::time::Duration::from_millis(100);
-
-/// The name of the document that loads for longer than `SHIMMER_AFTER` at `now`, and how long.
+/// The name of the document that loads for `SHIMMER_AFTER` or longer at `now`, and how long.
 fn loading(app: &App, now: crate::core::app::At) -> Option<(String, std::time::Duration)> {
     let (path, since) = app.docs.files.loading()?;
     let long = now.instant.saturating_duration_since(since);
-    (long > SHIMMER_AFTER).then(|| (crate::core::app::info::rel(app, path), long))
+    (long >= crate::core::app::wake::SHIMMER_AFTER).then(|| (crate::core::app::info::rel(app, path), long))
 }
 
 /// The name in a light that runs over it: the text stays, its colors move with the time (DOC-13).

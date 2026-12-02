@@ -5,7 +5,7 @@ use super::*;
 /// Ask for the open `ticket` of `path`, at the width of the read view of the note pane.
 pub(crate) fn open_document(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, text: Option<String>) {
     let wrap = wrap_of(app, &path);
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WrapOpen(wrap)));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Asked { ticket, wrap }));
     cmds.files.push(Cmd::OpenDocument { ticket, path, text, wrap });
 }
 
@@ -13,8 +13,8 @@ pub(crate) fn open_document(app: &mut App, cmds: &mut Commands, ticket: u64, pat
 /// width (DOC-14).
 pub(crate) fn rewrap(app: &mut App, cmds: &mut Commands) {
     if let Some(path) = app.docs.files.opening().cloned() {
-        let wrap = wrap_of(app, &path);
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WrapOpen(wrap)));
+        let (wrap, at) = (wrap_of(app, &path), app.now.instant);
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WrapOpen { wrap, at }));
     }
 }
 
@@ -24,7 +24,9 @@ fn wrap_of(app: &App, path: &Path) -> crate::core::app::Wrap {
     let lay = crate::core::ui::layout(app);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
     if crate::core::ui::shows_code(path) {
-        crate::core::app::Wrap::Code { columns: area.width, width: crate::core::app::info::code_width(app) }
+        // A wider pane than the code width and the widest gutter changes no wrap.
+        let width = crate::core::app::info::code_width(app);
+        crate::core::app::Wrap::Code { columns: area.width.min(width.saturating_add(4 + 21)), width }
     } else {
         crate::core::app::Wrap::Prose(usize::from(crate::core::ui::column(area, crate::core::app::info::column_width(app)).width))
     }

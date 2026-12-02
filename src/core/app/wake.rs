@@ -26,6 +26,9 @@ pub struct Wakes {
     autosaved: Option<Option<Instant>>,
 }
 
+/// A document loads this long before its name shimmers (DOC-13).
+pub const SHIMMER_AFTER: Duration = Duration::from_millis(100);
+
 /// A step that compares with "later than" is due one moment after its time.
 const MOMENT: Duration = Duration::from_millis(1);
 
@@ -63,7 +66,9 @@ pub fn next_wake(app: &App) -> Option<Instant> {
     let late = crate::core::app::info::agent_late_at(app);
     // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
     let hint = app.docs.files.view_hint_ends_at(now).map(|at| at + MOMENT);
-    let timed = [trailing, edge, flash, autosave, app.agent.chat.due_at(), hold, crate::core::app::version::peek_ends_at(app), crate::core::app::tree::tree_stale_at(app), crate::core::app::worktree::worktree_recap_at(app), crate::core::work::recap_at(app), crate::core::work::name_at(app), late, app.held.until(), hint];
+    // A new width while a document loads asks for its wrap once it stays (DOC-14).
+    let rewrap = app.docs.files.rewrap_at().map(|at| at + MOMENT);
+    let timed = [rewrap, trailing, edge, flash, autosave, app.agent.chat.due_at(), hold, crate::core::app::version::peek_ends_at(app), crate::core::app::tree::tree_stale_at(app), crate::core::app::worktree::worktree_recap_at(app), crate::core::work::recap_at(app), crate::core::work::name_at(app), late, app.held.until(), hint];
     timed.into_iter().flatten().min()
 }
 
@@ -84,9 +89,10 @@ pub(crate) fn settle_times(app: &mut App, cmds: &mut Commands) {
 /// runtime draws again after this wait (VIEW-9): a blinking button, a spinner, the seconds
 /// of a turn, of a step or of a background process, the name of a document that loads.
 pub fn frame_wait(app: &App) -> Option<Duration> {
-    // The name of a document that loads shimmers (DOC-13).
-    if app.docs.files.opening().is_some() {
-        return Some(Duration::from_millis(60));
+    // The name of a document that loads shimmers after 100 ms: the first frame then (DOC-13).
+    if let Some((_, since)) = app.docs.files.loading() {
+        let shows = since + SHIMMER_AFTER;
+        return Some(shows.saturating_duration_since(app.now.instant).max(Duration::from_millis(60)));
     }
     if app.attention.blinking() {
         return Some(Duration::from_millis(100));

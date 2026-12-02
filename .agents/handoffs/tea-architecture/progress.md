@@ -1879,3 +1879,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   later pieces). The pieces render as the whole (property test with languages, `/*` comments over
   blank lines and tables). Noted: `|` rows in a fence render as a table (as before); a syntect
   error inside a fence leaves the pieces after it plain, the whole render all plain.
+- 2026-12-02 review part 14 fixes: a new width while loading asks once it stays 150 ms (a wake for
+  it), and an answer counts when its ask has the wrap of now (D14-1); a code pane wider than the
+  code width and the widest gutter asks nothing (D14-2); the theme picker closes before the open
+  (D14-3); the name of the loading file shows before a message or the failure of the agent
+  (D14-4); the first frame comes at 100 ms (D14-5); tests for each, the DOC-14 test with lines
+  that wrap at each width (D14-6).
