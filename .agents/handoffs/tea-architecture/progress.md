@@ -1582,3 +1582,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (660e21f) was undone (38c4eba) after review part 1 (D1-1 panic on `esc` after an empty last
   line; D1-2..D1-7): its conditions are in the plan. Review part 1 completed. W1-10 at its sixth
   check (cb60e7d: `within`). Next: 6.1 (b) again with the conditions, then (c).
+- 2026-12-01 6.1 (c) first step (8b82474) undone (481c00b) after review part 2: a copy of the
+  view rows changed nothing and cost a render per message. The user decided: "do as spec says"
+  (rows in the model, incremental). Plan c1..c5 in the plan.

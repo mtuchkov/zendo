@@ -373,6 +373,20 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   view (D2-4); the theme test covers code files, tabs and wide tables, and `rows`/`words` (D2-6);
   the getter checks the key or is not public (D2-7); every core read of rows goes through the
   geometry (D2-10).
+  Decision of the user (2026-12-01): "do as spec says": the rows live in the model of the
+  document and are computed incrementally (DOC-2, DOC-7), not by the pure render of the view with
+  its cache. Plan of the literal (c) and (f):
+  (c1) `text::markdown::blocks(src)`: the blocks of a document (heading, paragraph, item, fence,
+  table, quote, blank) with their source lines and the parse state at their start (in a fence),
+  DOC-15, DOC-16. (c2) A property test (proptest): the rows of the blocks, each rendered alone and
+  put together, are the rows of the whole document (text, source rows, words), for markdown and
+  code. (c3) The model of the document keeps its blocks with their rows at the width: an edit
+  parses again from the first changed block until the blocks meet the old ones again, and wraps
+  only those (DOC-7); a resize wraps each block again with no parse; the head rows stay apart.
+  (c4) The core reads its rows from the model, with no call of `core::ui::read_plan`; the view
+  styles each block from its cache (DOC-3, DOC-6). (c5) The conditions of review part 2 (D2-3,
+  D2-4, D2-6..D2-10) hold, and the DOC-2 and DOC-7 tests fail while `update` gets rows from the
+  view.
 - [ ] 6.2 The open is one command; the previous document stays; the shimmer (DOC-9, DOC-12 to
   DOC-14).
 - [ ] 6.3 The tail after a change of the structure (DOC-10, DOC-11, DOC-17, DOC-18).
