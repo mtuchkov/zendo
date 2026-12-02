@@ -184,12 +184,12 @@ pub enum Setting {
     TipsOff,
 }
 
-/// The wrap of a document that opens: the column of prose, or the code pane in `area` with the
-/// code width `width`, whose gutter needs the number of lines of the text (DOC-8, DOC-9).
+/// The wrap of a document that opens: the column of prose, or the code pane `columns` wide with
+/// the code width `width`, whose gutter needs the number of lines of the text (DOC-8, DOC-9).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wrap {
     Prose(usize),
-    Code { area: ratatui::layout::Rect, width: u16 },
+    Code { columns: u16, width: u16 },
 }
 
 impl Wrap {
@@ -197,7 +197,7 @@ impl Wrap {
     pub fn width(self, text: &str) -> usize {
         match self {
             Wrap::Prose(width) => width,
-            Wrap::Code { area, width } => usize::from(crate::core::ui::code_column(area, width, text.lines().count()).1.width),
+            Wrap::Code { columns, width } => usize::from(crate::core::ui::code_column(ratatui::layout::Rect::new(0, 0, columns, 1), width, text.lines().count()).1.width),
         }
     }
 

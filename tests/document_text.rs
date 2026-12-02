@@ -720,3 +720,30 @@ async fn the_name_of_a_document_that_loads_shimmers() {
     assert!(zendo::core::app::wake::frame_wait(&a).is_none(), "no frames after the answer");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-14: a new width while a document loads asks for a new wrap, with a new ticket, and the
+// cursor moves on the rows that show until it comes.
+#[tokio::test]
+async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
+    const LOADS: &str = "big/loads.md";
+    let long: String = (0..40).map(|i| format!("line {i}\n\n")).collect();
+    let root = repo("doc-text-rewrap", &[(A, &format!("# A\n\n{long}")), (LOADS, "# Loads\n\ntext\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 120, height: 30 });
+    a.open_file(root.join(A));
+    a.tick();
+    a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(LOADS)));
+    let open = |cmds: &[zendo::core::app::Cmd]| cmds.iter().find_map(|c| if let zendo::core::app::Cmd::OpenDocument { ticket, wrap, .. } = c { Some((*ticket, wrap.width(""))) } else { None });
+    let (first, wide) = open(a.waiting()).expect("the open");
+    let at = a.now;
+    let asked = a.commands_of(Msg::Resize { width: 70, height: 30 }, at);
+    let (again, narrow) = open(&asked).expect("a new wrap");
+    assert!(again > first && narrow < wide, "a new ticket at the new width: {first} {wide} → {again} {narrow}");
+    let at = a.now;
+    assert_eq!(open(&a.commands_of(Msg::Resize { width: 70, height: 20 }, at)), None, "another height asks for no wrap");
+    let row = a.docs.writer.view().row();
+    key(&mut a, KeyCode::Down);
+    assert_eq!(a.docs.files.current(), Some(&root.join(A)), "the answer of the old wrap does not open it");
+    assert_eq!(a.docs.writer.view().row(), row + 1, "the cursor moves on the rows that show");
+    let _ = std::fs::remove_dir_all(&root);
+}

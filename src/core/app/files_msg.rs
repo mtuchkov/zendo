@@ -49,6 +49,8 @@ pub enum Msg {
     /// the document that shows: the open that waits is dropped (DOC-12).
     WriteWhenOpen,
     DropOpen,
+    /// The wrap of the read view for the document that opens (DOC-14).
+    WrapOpen(crate::core::app::Wrap),
     /// The answer of the open `ticket` of `path`, with the note of its file when the open read it
     /// (DOC-9).
     Opened { ticket: u64, path: PathBuf, read: Option<Box<crate::docs::notes::Note>> },
@@ -117,6 +119,7 @@ impl Files {
             Msg::Reload => return Some(self.reload()),
             Msg::Open { path, at } => return self.open(path, at),
             Msg::Opened { ticket, path, read } => return self.opened(ticket, path, read.map(|n| *n)),
+            Msg::WrapOpen(wrap) => return self.wrap_open(wrap),
             Msg::WriteWhenOpen => self.write_when_open(),
             Msg::DropOpen => self.drop_open(),
             Msg::Saved { path, body, at } => self.saved(path, &body, at),

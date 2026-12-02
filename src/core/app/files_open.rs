@@ -4,15 +4,30 @@ use super::*;
 
 /// Ask for the open `ticket` of `path`, at the width of the read view of the note pane.
 pub(crate) fn open_document(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, text: Option<String>) {
+    let wrap = wrap_of(app, &path);
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WrapOpen(wrap)));
+    cmds.files.push(Cmd::OpenDocument { ticket, path, text, wrap });
+}
+
+/// The width of the read view changed while a document opens: its open goes again at the new
+/// width (DOC-14).
+pub(crate) fn rewrap(app: &mut App, cmds: &mut Commands) {
+    if let Some(path) = app.docs.files.opening().cloned() {
+        let wrap = wrap_of(app, &path);
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WrapOpen(wrap)));
+    }
+}
+
+/// The wrap of `path` in the read view of the note pane now. The gutter of a code file needs the
+/// number of its lines: the runtime counts them.
+fn wrap_of(app: &App, path: &Path) -> crate::core::app::Wrap {
     let lay = crate::core::ui::layout(app);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
-    // The gutter of a code file needs the number of its lines: the runtime counts them.
-    let wrap = if crate::core::ui::shows_code(&path) {
-        crate::core::app::Wrap::Code { area, width: crate::core::app::info::code_width(app) }
+    if crate::core::ui::shows_code(path) {
+        crate::core::app::Wrap::Code { columns: area.width, width: crate::core::app::info::code_width(app) }
     } else {
         crate::core::app::Wrap::Prose(usize::from(crate::core::ui::column(area, crate::core::app::info::column_width(app)).width))
-    };
-    cmds.files.push(Cmd::OpenDocument { ticket, path, text, wrap });
+    }
 }
 
 /// The answer of the open `ticket`: when it is of the open of now, `path` is the current

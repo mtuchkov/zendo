@@ -1,7 +1,7 @@
 //! The open of a document (DOC-9, DOC-12): one command reads, parses and wraps it, and the
 //! current document stays until its answer comes.
 use super::Files;
-use crate::core::app::Effect;
+use crate::core::app::{Effect, Wrap};
 use crate::docs::notes::Note;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -15,6 +15,8 @@ pub(crate) struct Opening {
     write: bool,
     /// When the open started: after a while its name shimmers (DOC-13).
     since: Instant,
+    /// The wrap that its command asked for (DOC-14).
+    wrap: Option<Wrap>,
 }
 
 impl Files {
@@ -33,7 +35,7 @@ impl Files {
         }
         self.opens += 1;
         self.place = None;
-        self.opening = Some(Opening { ticket: self.opens, path: path.clone(), write: false, since: at });
+        self.opening = Some(Opening { ticket: self.opens, path: path.clone(), write: false, since: at, wrap: None });
         Some(Effect::Open { ticket: self.opens, text: self.body_of(&path).map(str::to_string), path })
     }
 
@@ -67,6 +69,21 @@ impl Files {
     /// The document that opens, and when its open started (DOC-13).
     pub fn loading(&self) -> Option<(&PathBuf, Instant)> {
         self.opening.as_ref().map(|o| (&o.path, o.since))
+    }
+
+    /// The wrap that the command of the open asked for, and the one that the read view has now:
+    /// another width asks for the open again with a new ticket, whose answer is the one that
+    /// counts (DOC-14).
+    pub fn wrap_open(&mut self, wrap: Wrap) -> Option<Effect> {
+        let o = self.opening.as_mut()?;
+        let asked = o.wrap.replace(wrap);
+        if asked.is_none_or(|asked| asked == wrap) {
+            return None;
+        }
+        self.opens += 1;
+        o.ticket = self.opens;
+        let path = o.path.clone();
+        Some(Effect::Open { ticket: self.opens, text: self.body_of(&path).map(str::to_string), path })
     }
 
     /// Write mode starts on the document that opens, when it shows.

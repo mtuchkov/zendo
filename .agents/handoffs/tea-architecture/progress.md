@@ -1841,3 +1841,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   that runs over it (the colors only, from the time of the frame); `frame_wait` draws a frame each
   60 ms while an open waits. Test: no name at 50 ms, the same text at 150 and 330 ms with other
   styles, frames until the answer. Next: (6.2c) DOC-14.
+- 2026-12-02 review part 13 completed: D13-1..D13-11 fixed (critic rounds on fe80199b, 74923b94,
+  e520528e); the rename of a file that opens drops the open (no change needed).
+- 2026-12-02 6.2(c), DOC-14: the open keeps the wrap of its command; at the end of each fit the
+  wrap of the read view now goes to `Files::wrap_open`, and another width asks for the open again
+  with a new ticket (the old answer is stale). `Wrap::Code` keeps the columns, not the area: a new
+  height asks for nothing. While it loads, the cursor moves on the rows that show. Next: the critic
+  of 6.2b and 6.2c, then 6.3.

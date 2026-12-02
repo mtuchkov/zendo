@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "completed"
 date: "2026-12-02"
 scope: "branch tea-architecture, stage 6 part 13 (plan 6.2a): 91d75606"
 reviewer: "a critic with a new context that did not write the code"
@@ -46,17 +46,17 @@ the repository.
 
 | ID     | Severity | Location | Finding | Requirement | Outcome |
 | ------ | -------- | -------- | ------- | ----------- | ------- |
-| D13-1  | high     | `src/core/app/files_apply.rs:102` | A new file of the tree opens write mode on the previous document, because `start_write` comes right after `open_file`, while the open waits. | FILES-19, DOC-12 | |
-| D13-2  | medium   | `src/core/app/files_state.rs:231`, `src/core/app/files_text.rs:25` | A waiting open is not dropped when the current document changes another way (`show_note`, `saved`), so its late answer replaces the choice of the user, also under write mode. | TICKET-1, DOC-12 | |
-| D13-3  | medium   | `src/core/app/version.rs:86` | A change of the agent session while a file opens follows the current document, not the chosen file: the chosen file is lost, or it gets the place of the session document. | FILES-39, FILES-42, FILES-50 | |
-| D13-4  | medium   | `src/core/app/files_msg.rs:126` | `Files.place` is not tied to an open: the line of a step or a find for B applies to C when an open of C replaces the open of B. | INTER-9 | |
-| D13-5  | medium   | `src/core/app/files_state.rs:261` | A notes load that was asked before the answer drops the opened file from the library, and the note pane shows no document until the next load. | TICKET-1, DOC-12 | |
-| D13-6  | medium   | `src/core/app/files_state.rs:266` | A file in the notes folder that the load does not read (a subfolder, a file that is not `.md`) does not join `extra`, so the next load drops it and the current document jumps to the newest note. | FILES-58, DOC-12 | |
-| D13-7  | medium   | `src/core/app/files_open.rs:11` | For a code file that the library does not have, the command takes the gutter of one line, so in a pane narrower than the code width the model wraps every line again. | DOC-9 | |
-| D13-8  | medium   | `src/core/app/files_open.rs:44`, `src/core/editor/geometry.rs:55` | `place_when_open` with `Place::Line` reads `fit::shown` before the fit, and the empty geometry of `Document::of` makes the cache render the whole document on the loop of the UI. | DOC-9, BUDGET-1 | |
-| D13-9  | low      | `src/core/app/files_state.rs:267` | The note of a file that opens gets the time of the answer, not the time of the file: the date in the head and the order of the notes are wrong until a load. | - | |
-| D13-10 | low      | `src/core/app/files_state.rs:256`, `:266` | For a library document, the step copies the whole text up to three times on the loop of the UI, and a second open of the file that opens sends a second command. | DOC-9, BUDGET-1 | |
-| D13-11 | low      | `tests/document_text.rs:568`, `:597` | The tests do not run the runtime part of the open, the read path, or the ticket cases. The spec still says that the acceptance test is not written. | DOC-9, DOC-12 | |
+| D13-1  | high     | `src/core/app/files_apply.rs:102` | A new file of the tree opens write mode on the previous document, because `start_write` comes right after `open_file`, while the open waits. | FILES-19, DOC-12 | fixed |
+| D13-2  | medium   | `src/core/app/files_state.rs:231`, `src/core/app/files_text.rs:25` | A waiting open is not dropped when the current document changes another way (`show_note`, `saved`), so its late answer replaces the choice of the user, also under write mode. | TICKET-1, DOC-12 | fixed |
+| D13-3  | medium   | `src/core/app/version.rs:86` | A change of the agent session while a file opens follows the current document, not the chosen file: the chosen file is lost, or it gets the place of the session document. | FILES-39, FILES-42, FILES-50 | fixed |
+| D13-4  | medium   | `src/core/app/files_msg.rs:126` | `Files.place` is not tied to an open: the line of a step or a find for B applies to C when an open of C replaces the open of B. | INTER-9 | fixed |
+| D13-5  | medium   | `src/core/app/files_state.rs:261` | A notes load that was asked before the answer drops the opened file from the library, and the note pane shows no document until the next load. | TICKET-1, DOC-12 | fixed |
+| D13-6  | medium   | `src/core/app/files_state.rs:266` | A file in the notes folder that the load does not read (a subfolder, a file that is not `.md`) does not join `extra`, so the next load drops it and the current document jumps to the newest note. | FILES-58, DOC-12 | fixed |
+| D13-7  | medium   | `src/core/app/files_open.rs:11` | For a code file that the library does not have, the command takes the gutter of one line, so in a pane narrower than the code width the model wraps every line again. | DOC-9 | fixed |
+| D13-8  | medium   | `src/core/app/files_open.rs:44`, `src/core/editor/geometry.rs:55` | `place_when_open` with `Place::Line` reads `fit::shown` before the fit, and the empty geometry of `Document::of` makes the cache render the whole document on the loop of the UI. | DOC-9, BUDGET-1 | fixed |
+| D13-9  | low      | `src/core/app/files_state.rs:267` | The note of a file that opens gets the time of the answer, not the time of the file: the date in the head and the order of the notes are wrong until a load. | - | fixed |
+| D13-10 | low      | `src/core/app/files_state.rs:256`, `:266` | For a library document, the step copies the whole text up to three times on the loop of the UI, and a second open of the file that opens sends a second command. | DOC-9, BUDGET-1 | fixed |
+| D13-11 | low      | `tests/document_text.rs:568`, `:597` | The tests do not run the runtime part of the open, the read path, or the ticket cases. The spec still says that the acceptance test is not written. | DOC-9, DOC-12 | fixed |
 
 ### D13-1: a new file of the tree opens write mode on the previous document
 
@@ -90,6 +90,12 @@ the note while it opens; that matches the old order (the open unpinned before `i
 test covers it: the mutant that restores `info::scope(app)` passes `note_to_spec` and the spec unit
 tests. Part B can add that test; it does not block the fix.
 
+Fix review (e520528e), the scope of `send_to_spec`: accepted. The scope change is reverted, and
+the reason given holds. `send_to_spec` passes `path` as `doc` to `ask_about`. `ask_question` uses
+`scope` only in `prompt_text`, and `prompt_text` takes the `doc` branch first (`file_lines` of the
+note) and does not read `scope` then. So the old scope of the document before the open goes
+nowhere, and no change or test is needed.
+
 ### D13-2: a late answer replaces a later choice of the current document
 
 Evidence: only `Files::open` clears `opening`. `show_note` (the keys of the next and the previous
@@ -120,6 +126,15 @@ opens (tree preview, then `r`) shows the previous document and not the renamed f
 91d75606 the renamed file showed. (2) If the open that waits at the first load is dropped later,
 `current` stays `None`, because `first` is used up. No path to this was found.
 
+Fix review (e520528e), the gaps in the tests: accepted. `a_delete_or_a_move_of_the_file_that_opens_drops_the_open`
+fails when the drop in `deleted`, the drop in `moved`, or the first-load condition is removed (three
+mutants, each killed). Note (1), the rename: no change needed. A rename of the file that opens must
+come before the answer. That takes a prompt and typing, and the answer of a normal file comes in
+milliseconds, so it needs a very large or slow file. Then the previous document stays on the screen
+and the user can open the renamed file. Nothing is lost or written wrong. Following the new name
+would need the answer of the old path to count for the new one, which is more logic than the case
+is worth.
+
 ### D13-3: a change of the session while a file opens
 
 Evidence: `follow_session` and `open_session_doc` read `files.current()`. Probe
@@ -141,6 +156,10 @@ returns `None`. `open_session_doc` calls `open_file` also when its document is c
 waits. The current-document branch of `open` drops the waiting open, and `when_open` then sets the
 session place on the right document. `a_switch_while_a_file_opens_follows_the_chosen_file` fails
 when `chosen` is `current()` only. The `open_session_doc` branch has no test.
+
+Fix review (e520528e), the test of `open_session_doc`: accepted.
+`a_switch_to_the_document_of_the_session_drops_the_open` fails when the `|| opening().is_some()`
+condition of `open_session_doc` is removed.
 
 ### D13-4: a place of one open applies to another
 
@@ -169,6 +188,17 @@ waiting open still leave its place, and both were reproduced in a copy of fe8019
 Change: clear `place` in `drop_open` and in the current-document branch of `open`. The callers
 (`find_enter`, `step_read`, `open_session_doc`) call `when_open` after `open_file`, so their own
 place stays. Add the two probes as tests.
+
+Fix review (e520528e): accepted. `drop_open` clears `place`, and the current-document branch of
+`open` goes through `drop_open`. Both probes of the first fix review now pass in a copy of
+e520528e: `probe_stale_place_current` (A stays at row 0) and `probe_stale_place_after_drop` (row 0
+after the `[` and the load). `the_place_of_a_dropped_open_goes_nowhere` covers both ways. It fails
+when `drop_open` keeps the place, and it fails when the current-document branch only sets
+`opening = None`. No legitimate place is lost:
+
+- `find_enter`, `step_read` and `open_session_doc` call `when_open` after `open_file`.
+- `start_write` after `file_made` runs after `after_open`, which has used the place already.
+- A save in the float does not reach `Files::saved`, so a place that waits for the float stays.
 
 ### D13-5: an older notes load drops the opened file
 
@@ -221,6 +251,14 @@ Suggested fix: compute the gutter where the text is known: send the area and the
 the command, and let the runtime take `code_column` with the line count of the text it read. Add
 the probe as a test.
 
+Fix review (74923b94): accepted. `Cmd::OpenDocument` carries `Wrap::Code { area, width }`, and
+`Wrap::width(text)` calls `code_column(area, width, text.lines().count())`. The runtime runs it on
+the text that it wraps, which is the same body that `read_area` counts. `open` now sends the
+untrimmed `body_of`, so the counts are equal for a library document too.
+`an_open_wraps_each_block_once` (30 code lines and a markdown file, at widths 70 and 200, with the
+driver running the real command) fails with the gutter of one line put back. It also fails when the
+runtime always builds `Kept::new(true)`.
+
 ### D13-8: a place of lines renders the whole document before the fit
 
 Evidence: `document_opened` gives `Document::of`, with `Geometry::default()` (key 0), and then
@@ -234,6 +272,13 @@ new path keeps the blocks to avoid it.
 Suggested fix: apply the place after the model has the geometry: run `fit_document` (or build
 the geometry from the `Kept`, with the head and the key) in `document_opened` before `after_open`.
 
+Fix review (74923b94): accepted. `document_opened` calls `fit::fit` after `Blocks` and before
+`after_open`. `fit_document` then makes the geometry from the blocks with no render, and `shown`
+finds the key of the model. `an_open_at_a_line_renders_no_rows_on_the_loop` fails when the call is
+removed: `read-rows` and `read-geometry` are each made once. The fit runs twice in that step (here
+and at the end). The second fit finds the same key and does no wrap, and `fit` is already called
+inside an update elsewhere (`peek_key_fit`).
+
 ### D13-9: the time of a file that opens
 
 Evidence: `opened` calls `has_text(path, &text, app.now.local)`, and `Note::of` takes that time
@@ -244,6 +289,13 @@ so until a notes load, which comes only after a change of the notes.
 
 Suggested fix: the runtime reads the time of the file with the text, and `DocumentOpened` carries
 it to `opened`.
+
+Fix review (74923b94): accepted. The runtime reads the file with `notes::load` (body and file
+time), and `opened` keeps that note with `keep_note`. `an_opened_file_keeps_the_time_of_its_file`
+covers `Files`. The runtime half has no test: a mutant that builds the note with the time of now in
+`perform_files::open_document` passes the whole suite. This is low risk. The load that `opened`
+asks for an unknown file (D13-5) brings the time of the file anyway, a moment later. No change is
+needed.
 
 ### D13-10: copies of the text on the loop of the UI
 
@@ -263,6 +315,13 @@ Fix review (fe80199b), the second open only: accepted. `open` returns `None` whe
 opening already, and `open_file` then does not run `after_open`, because the open still waits.
 `a_second_open_of_the_file_that_opens_asks_nothing` fails without the check. The copies are for
 part B and were not reviewed.
+
+Fix review (74923b94), the copies: accepted. `open` sends `body_of(..).to_string()`. That is one
+copy, needed to send the text to the runtime, and it is no longer trimmed. The answer no longer
+returns the text of the library. `opened` decides with `body_of(..).is_none()`, with no copy, and
+moves the note of the runtime into the library (`keep_note`). `has_text` is not used on this path.
+The lines of a code file are counted in the runtime (`Wrap::width`). One full copy is left on the
+loop, for a document of the library.
 
 ### D13-11: the tests miss the runtime path and the ticket cases
 
@@ -291,6 +350,20 @@ alone (three runs). Under load, B's write can end on a later time step, and then
 before the test opens A. The cause is in the test from 91d75606, not in part A. Change: make B older
 than A (`File::set_modified`), or open A before the `Resize`.
 
+Fix review (74923b94): accepted. Changes in the tests:
+
+- The acceptance test opens `big/b.md`, outside the notes folder, so the start does not load it,
+  and the hang above cannot happen. The command must have `text: None` (the command reads the
+  file). The 1 KB run applies the answer and checks that B is current.
+- `an_open_wraps_each_block_once` and `an_open_at_a_line_renders_no_rows_on_the_loop` run the real
+  runtime path.
+- The `Files` tests cover a stale ticket (also for the same file again), the open of the shown
+  document, a missing file, and the time of the file.
+- `document-edits.md:66` names the integration test.
+
+The answer of the 20 MB run is not applied, on purpose: a debug build wraps 20 MB too slowly for
+a test. That run therefore checks only "one command" (DOC-9), which is what the requirement asks.
+
 ## Fix review
 
 | Finding | Fix      | Critic                                                 | Verdict          | Note |
@@ -302,6 +375,15 @@ than A (`File::set_modified`), or open A before the `Resize`.
 | D13-5   | fe80199b | a critic with a new context that did not write the fix | accepted         | A new load ticket for an unknown file. |
 | D13-6   | fe80199b | a critic with a new context that did not write the fix | accepted         | `unknown` comes before `has_text`. |
 | D13-10  | fe80199b | a critic with a new context that did not write the fix | accepted (second open only) | The copies come in part B. |
+| D13-7   | 74923b94 | a critic with a new context that did not write the fix | accepted         | `Wrap::Code`; the runtime takes the gutter from the lines of the text. The test fails with the gutter of one line. |
+| D13-8   | 74923b94 | a critic with a new context that did not write the fix | accepted         | `fit::fit` before `after_open`. The test fails without it: one `read-rows` and one `read-geometry` made. |
+| D13-9   | 74923b94 | a critic with a new context that did not write the fix | accepted         | `notes::load` in the runtime and `keep_note`. The runtime half has no test; the next load brings the time anyway. |
+| D13-10  | 74923b94 | a critic with a new context that did not write the fix | accepted (copies) | One copy is left, needed to send the library text. |
+| D13-11  | 74923b94 | a critic with a new context that did not write the fix | accepted         | Runtime-path tests, ticket tests, the acceptance test reads a file outside the notes (the hang is gone), the spec reference is updated. |
+| D13-4   | e520528e | a critic with a new context that did not write the fix | accepted         | `drop_open` clears `place`; both probes pass; the test fails for each mutant. |
+| D13-1   | e520528e | a critic with a new context that did not write the fix | accepted         | The scope revert is right: with `doc` set, `prompt_text` does not read `scope`. |
+| D13-2   | e520528e | a critic with a new context that did not write the fix | accepted         | The first-load, `deleted` and `moved` drops now have a test. The rename drop needs no change. |
+| D13-3   | e520528e | a critic with a new context that did not write the fix | accepted         | The `open_session_doc` branch now has a test. |
 
 ## Checks run
 
@@ -330,3 +412,18 @@ than A (`File::set_modified`), or open A before the `Resize`.
   the scope of `send_to_spec`.
 - Probes of the fix: `probe_stale_place_other` passes; `probe_stale_place_current` and
   `probe_stale_place_after_drop` fail (D13-4).
+- Fix review of part B and the second fix of D13-4, in a copy of e520528e: `cargo clippy
+  --all-targets -- -D warnings`: no warning. `cargo nextest run --no-fail-fast`: 1695 passed, 3
+  skipped, and the acceptance test did not hang. `cmd.rs` has 259 lines, `perform.rs` 289,
+  `perform_files.rs` 77, `files_opening.rs` 82.
+- Mutants of e520528e against the new tests, each killed:
+  - the gutter of one line in `Wrap::width`;
+  - no `fit::fit` in `document_opened`;
+  - `Kept::new(true)` for code;
+  - `drop_open` keeps `place`;
+  - the current-document branch of `open` without `drop_open`;
+  - the first-load condition, and the drops in `deleted` and in `moved`;
+  - the `opening` condition of `open_session_doc`.
+
+  One mutant survived: the time of now for the note in `perform_files::open_document` (D13-9, low).
+- `probe_stale_place_current` and `probe_stale_place_after_drop` pass on e520528e.

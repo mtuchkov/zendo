@@ -41,6 +41,7 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     // The button of a key follows the focus and the mode of the screen in front, also with a
     // float open (REKEY-30).
     app.rekey.follow((app.focus, app.docs.writer.mode(), app.overlays.top()));
+    crate::core::app::files_open::rewrap(app, cmds);
 }
 
 /// The rows of the main area: the keys that move by a page take them.
