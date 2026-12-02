@@ -182,9 +182,12 @@ fn a_long_paragraph_with_marks_renders_in_linear_time() {
     }
     // Brackets on each line, and one `](` at the end with no `)`: a closing mark is looked for
     // once, found or not.
-    let mut text: String = (0..16000).map(|n| format!("[x] and [y] {n}\n")).collect();
-    text.push_str("[last](");
-    let started = std::time::Instant::now();
-    let _ = render(&plain(&text), 80, &THEMES[0], false);
-    assert!(started.elapsed() < std::time::Duration::from_secs(3), "brackets and an open link: {:?}", started.elapsed());
+    // Each part of the memo: a closing mark that is missing, and one that was found ahead.
+    for end in ["", "[last]("] {
+        let mut text: String = (0..16000).map(|n| format!("[x] and [y] {n}\n")).collect();
+        text.push_str(end);
+        let started = std::time::Instant::now();
+        let _ = render(&plain(&text), 80, &THEMES[0], false);
+        assert!(started.elapsed() < std::time::Duration::from_secs(3), "brackets, end {end:?}: {:?}", started.elapsed());
+    }
 }
