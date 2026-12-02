@@ -78,3 +78,40 @@ fn a_column_past_the_rows_maps_with_no_overflow() {
     let shown: Vec<String> = ["one", "two"].map(String::from).to_vec();
     let _ = shown_to_source(&shown, &[0], &["one two"], (1, usize::MAX));
 }
+
+/// The rows of read mode of `text` at `width`, and the row of each source line.
+fn rows_of(text: &str, width: usize) -> (Vec<String>, Vec<usize>) {
+    let r = crate::text::markdown::render(&crate::text::markdown::plain(text), width, &crate::core::ui::theme::THEMES[0], true);
+    (r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect(), r.rows)
+}
+
+// NOTE-28: in a quote, a char of a continuation line maps to its char after the `> ` of the
+// line, and back; the first line keeps its `> `.
+#[test]
+fn a_quote_continuation_maps_past_its_mark() {
+    let text = "> one two\n> three four";
+    let (shown, rows) = rows_of(text, 80);
+    let src: Vec<&str> = text.lines().collect();
+    let row = shown.iter().position(|r| r.contains("three")).unwrap();
+    let col = shown[row].chars().collect::<String>().find("three").unwrap();
+    let col = shown[row][..col].chars().count();
+    assert_eq!(shown_to_source(&shown, &rows, &src, (row, col)), (1, 2), "`three` after `> `");
+    assert_eq!(source_to_shown(&shown, &rows, &src, (1, 2)), (row, col), "and back");
+    let one = shown[row][..shown[row].find("one").unwrap()].chars().count();
+    assert_eq!(source_to_shown(&shown, &rows, &src, (0, 2)), (row, one), "the first line keeps its mark");
+}
+
+// NOTE-28: in a nested quote, a `>` that the join keeps is text: the words after it map to
+// their own chars.
+#[test]
+fn a_nested_quote_maps_its_words() {
+    let text = "> Did we agree on it?\n> > Yes -> we ship it on Friday, after the tests pass";
+    let (shown, rows) = rows_of(text, 30);
+    let src: Vec<&str> = text.lines().collect();
+    for word in ["Yes", "ship", "Friday", "tests"] {
+        let row = shown.iter().position(|r| r.contains(word)).unwrap();
+        let col = shown[row][..shown[row].find(word).unwrap()].chars().count();
+        let (line, ch) = shown_to_source(&shown, &rows, &src, (row, col));
+        assert!(src[line].chars().skip(ch).collect::<String>().starts_with(word), "{word}: {line}, {ch}");
+    }
+}

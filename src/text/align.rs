@@ -74,22 +74,37 @@ pub fn to_source(map: &[Option<usize>], i: usize, source_len: usize) -> usize {
     map.iter().skip(i).find_map(|m| *m).or_else(|| map.iter().take(i).rev().find_map(|m| m.map(|k| k + 1))).unwrap_or(0).min(source_len)
 }
 
-/// `to_source` of each shown char, in one pass each way: a long run of chars with no source char
-/// does not make each row look through it again (BUDGET-1).
-pub fn to_source_each(map: &[Option<usize>], source_len: usize) -> Vec<usize> {
-    let mut before = vec![None; map.len()];
-    let mut last = None;
-    for (i, m) in map.iter().enumerate() {
-        before[i] = last;
-        last = m.map(|k| k + 1).or(last);
+/// `to_source` of shown chars at places that only grow, with two pointers that only move forward:
+/// a long run of chars with no source char is not looked through again for each place (BUDGET-1).
+pub struct ToSource<'a> {
+    map: &'a [Option<usize>],
+    source_len: usize,
+    /// The next mapped char at or after the last place, and the char after the last mapped one
+    /// before it.
+    next: usize,
+    before: Option<usize>,
+    passed: usize,
+}
+
+impl<'a> ToSource<'a> {
+    pub fn new(map: &'a [Option<usize>], source_len: usize) -> Self {
+        ToSource { map, source_len, next: 0, before: None, passed: 0 }
     }
-    let mut out = vec![0; map.len()];
-    let mut next = None;
-    for i in (0..map.len()).rev() {
-        next = map[i].or(next);
-        out[i] = next.or(before[i]).unwrap_or(0).min(source_len);
+
+    /// `to_source` of the shown char `i`, not before the last one asked.
+    pub fn at(&mut self, i: usize) -> usize {
+        while self.passed < i.min(self.map.len()) {
+            if let Some(k) = self.map[self.passed] {
+                self.before = Some(k + 1);
+            }
+            self.passed += 1;
+        }
+        self.next = self.next.max(i);
+        while self.next < self.map.len() && self.map[self.next].is_none() {
+            self.next += 1;
+        }
+        self.map.get(self.next).copied().flatten().or(self.before).unwrap_or(0).min(self.source_len)
     }
-    out
 }
 
 /// The shown index of the source char `j`: the shown char at it, or the first one after it.
@@ -113,8 +128,8 @@ pub fn joined<S: AsRef<str>>(lines: &[S]) -> (Vec<char>, Vec<usize>) {
 }
 
 /// The source lines of one logical line joined with a space, where each starts in the joined chars,
-/// and the chars of continuation markup that each line after the first leaves out (a quote mark,
-/// an indent): the view joins the lines with no such markup, so the source joins them so too.
+/// and the chars of continuation markup that each line after the first leaves out: what the join of
+/// the lines in the view leaves out (its indent, the `>` marks of a quote, the space after them).
 pub fn joined_source<S: AsRef<str>>(lines: &[S]) -> (Vec<char>, Vec<usize>, Vec<usize>) {
     let (mut chars, mut starts, mut skips) = (Vec::new(), Vec::new(), Vec::new());
     for (k, l) in lines.iter().enumerate() {
@@ -122,7 +137,8 @@ pub fn joined_source<S: AsRef<str>>(lines: &[S]) -> (Vec<char>, Vec<usize>, Vec<
             chars.push(' ');
         }
         let l = l.as_ref().trim_end();
-        let skip = if k == 0 { 0 } else { l.chars().take_while(|c| c.is_whitespace() || *c == '>').count() };
+        let kept = l.trim_start().trim_start_matches('>').trim_start();
+        let skip = if k == 0 { 0 } else { l.chars().count() - kept.chars().count() };
         starts.push(chars.len());
         skips.push(skip);
         chars.extend(l.chars().skip(skip));

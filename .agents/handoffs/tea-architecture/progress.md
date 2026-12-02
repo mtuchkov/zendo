@@ -1751,3 +1751,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   a link that closed at the end of a line lost the map, as the source kept `> ` or the indent at
   each join: `joined_source` leaves the continuation markup out and gives it back in the places
   (row starts and the cursor maps); `to_source_each` maps each shown char in one pass.
+- 2026-12-02 review part 10, seventh round: D10-6 rejected (the source lost every leading `>`,
+  more than the join, which broke nested quotes; two vectors per logical line cost the base64
+  quote its budget). `joined_source` leaves out what the join does (`trim_start`, the `>` marks,
+  `trim_start`); `ToSource` maps growing places with pointers that move forward. Tests: a quote
+  continuation maps past its mark and back, the first line keeps it; a nested quote maps its words.
