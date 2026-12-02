@@ -1725,3 +1725,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   start of each row in the source; `Geometry.starts` carries them. Property tests: live rows with
   no source line are the read rows, and the kept starts are the starts of the whole document
   (markdown and code).
+- 2026-12-02 review part 10 (e1): D10-1 the far look of `align` goes no further than a window of
+  1,000 chars (a long quote: 8.5 s -> 0.35 s for 8,000 lines, debug); D10-2 the generators make
+  tags-only lines and tables; D10-3 a test of `Geometry.starts`; D10-4 the cache fallback has one
+  start for each row.

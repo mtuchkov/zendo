@@ -191,3 +191,14 @@ fn a_long_paragraph_with_marks_renders_in_linear_time() {
         assert!(started.elapsed() < std::time::Duration::from_secs(3), "brackets, end {end:?}: {:?}", started.elapsed());
     }
 }
+
+// BUDGET-1, NOTE-31: a long quote renders with the start of each row in linear time: the bar of
+// each row matches no source char, and the look for it goes no further than a window.
+#[test]
+fn a_long_quote_renders_its_starts_in_linear_time() {
+    let text: String = (0..8000).map(|n| format!("> line {n} of one long quote\n")).collect();
+    let started = std::time::Instant::now();
+    let r = render_live(&plain(&text), 80, &THEMES[0], None);
+    assert_eq!(r.starts.len(), r.lines.len());
+    assert!(started.elapsed() < std::time::Duration::from_secs(3), "{:?}", started.elapsed());
+}

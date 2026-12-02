@@ -4,6 +4,10 @@
 /// How far the match looks ahead in the source for the next shown char.
 const LOOK: usize = 12;
 
+/// How far the far look goes in the source: past a long URL, and not to the end of a long quote
+/// for each bar of its rows (BUDGET-1).
+const FAR: usize = 1000;
+
 /// For each char of `shown`, the index of the same char in `source`, or `None` for a decoration
 /// (a border, a bullet, a pad space).
 pub fn align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
@@ -17,7 +21,8 @@ pub fn align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
             let look = if c.is_whitespace() { 1 } else { LOOK };
             let near = (j..source.len().min(j + look)).find(|k| source[*k] == c);
             let word = &shown[i..shown.len().min(i + 4)];
-            let far = || (word.len() == 4 && !c.is_whitespace()).then(|| source[j.min(source.len())..].windows(4).position(|w| w == word).map(|k| j + k)).flatten();
+            let window = &source[j.min(source.len())..source.len().min(j + FAR)];
+            let far = || (word.len() == 4 && !c.is_whitespace()).then(|| window.windows(4).position(|w| w == word).map(|k| j + k)).flatten();
             let hit = near.or_else(far);
             if let Some(k) = hit {
                 j = k + 1;

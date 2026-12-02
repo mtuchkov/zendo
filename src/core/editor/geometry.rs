@@ -17,8 +17,8 @@ pub struct Geometry {
     pub words: Vec<usize>,
     /// The rows of the head above the text: the title, the date, the recap.
     pub head: usize,
-    /// The source line and the char where each row starts; none on the head (NOTE-31). The rows
-    /// of the cache of the view, which stand in for a stale model, have none.
+    /// The source line and the char where each row starts, one for each row; none on the head
+    /// (NOTE-31), and none in the rows of the cache of the view, which stand in for a stale model.
     pub starts: Vec<Option<(usize, usize)>>,
 }
 

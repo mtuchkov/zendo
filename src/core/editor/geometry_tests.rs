@@ -21,3 +21,16 @@ fn the_document_keeps_its_blocks_across_changes() {
     let other = Document::update(Some(edited), change("/r/docs/notes/2026-11-20-b.md", DOC, 40));
     assert_eq!(other.renders(), crate::text::markdown::blocks(&crate::text::markdown::plain(DOC)).len(), "another document renders each block");
 }
+
+// NOTE-31, DOC-2: the geometry has the start of each row in the source: none on the head, then
+// the starts of write mode with no source line.
+#[test]
+fn the_geometry_has_the_start_of_each_row() {
+    let text = "# A\n\n- an item that wraps at the width\n\n> a quote\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
+    let doc = Document::update(None, change("/r/docs/notes/2026-11-20-a.md", text, 20));
+    let g = doc.geometry();
+    assert_eq!(g.starts.len(), g.text.len());
+    assert!(g.starts[..g.head].iter().all(Option::is_none), "the head has no source");
+    let live = crate::text::markdown::render_live(&crate::text::markdown::plain(text), 20, &crate::core::ui::theme::THEMES[0], None);
+    assert_eq!(&g.starts[g.head..], &live.starts[..]);
+}

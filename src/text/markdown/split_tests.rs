@@ -14,7 +14,7 @@ fn line() -> impl Strategy<Value = String> {
         "and the next line of it", "- an item", "  - a sub item", "1. a numbered item", "> a quote",
         "> more of the quote", "```", "```rust", "fn main() {}", "| a | b |", "|---|---|", "| 1 | 2 |",
         "---", "key: value", "Text with **bold**, `code` and a [link](http://x.y).", "WHEN this THEN that SHALL hold.",
-        "a hard break  ", "<!-- a comment -->", "***",
+        "a hard break  ", "<!-- a comment -->", "***", "#tag #other",
     ])
     .prop_map(str::to_string)
 }

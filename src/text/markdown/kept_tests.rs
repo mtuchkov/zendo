@@ -57,7 +57,7 @@ fn a_resize_renders_each_block() {
 }
 
 fn line() -> impl Strategy<Value = String> {
-    prop::sample::select(vec!["", "", "# Title", "prose that wraps at a narrow width of the column", "- item", "```", "code", "| a |", "> quote", "---"]).prop_map(str::to_string)
+    prop::sample::select(vec!["", "", "# Title", "prose that wraps at a narrow width of the column", "- item", "```", "code", "| a |", "|---|", "> quote", "---", "#tag #other"]).prop_map(str::to_string)
 }
 
 /// The geometry of a whole code file in the language `lang`, rendered at once.
