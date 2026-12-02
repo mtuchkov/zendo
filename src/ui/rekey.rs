@@ -57,7 +57,7 @@ pub(crate) fn draw_key_float(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
     let Some(kf) = app.rekey.float() else { return };
     let tg = kf.target;
     let dim = Style::new().fg(t.dim);
-    let help = crate::keys::ACTIONS.iter().find(|a| a.pane == tg.pane && a.name == tg.action).map_or("", |a| a.help);
+    let help = app.names().fill(crate::keys::ACTIONS.iter().find(|a| a.pane == tg.pane && a.name == tg.action).map_or("", |a| a.help));
     let mut keys = vec![Span::raw("  keys: ")];
     for k in app.keys.keys_of(tg.pane, tg.action) {
         let style = if k == tg.key { Style::new().fg(t.bg).bg(t.acc2) } else { Style::new().fg(t.fg) };

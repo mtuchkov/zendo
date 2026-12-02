@@ -249,6 +249,8 @@ async fn a_queued_new_goes_back_into_the_input_as_new() {
 async fn new_does_not_go_to_claude_code() {
     let root = repo("history-new-cli", &[(A, "# A\n")]);
     let mut a = app(&root);
+    // CODEXCLI-4: the texts name Claude Code when Claude is the agent; the mock agent is another one.
+    a.cfg.agent = "claude".into();
     a.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
     a.thread(&session_key(0)).session = Some("s1".into());
     a.open_panel();

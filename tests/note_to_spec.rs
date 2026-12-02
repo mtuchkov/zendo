@@ -161,6 +161,8 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
 async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     let root = repo("note-to-spec-cli", &[(NOTE, "# Tea\n\nGreen tea is calm.\n")]);
     let mut a = app(&root);
+    // CODEXCLI-4: the texts name Claude Code when Claude is the agent; the mock agent is another one.
+    a.cfg.agent = "claude".into();
     a.cli.command = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
     no_session_is_free(&mut a);
     a.thread(&session_key(0)).session = Some("mock-old-0".into());

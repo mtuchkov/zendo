@@ -203,7 +203,7 @@ fn no_notes_new(app: &App) -> String {
 /// The second hint without notes: the keys of the chat and of the help (PANES-28, PANES-29).
 fn no_notes_keys(app: &App) -> String {
     use crate::keys::Pane;
-    let chat = app.keys.key(Pane::Read, "chat").map(|k| format!("{k} to talk to Claude"));
+    let chat = app.keys.key(Pane::Read, "chat").map(|k| format!("{k} to talk to {}", app.names().agent));
     let help = app.keys.key(Pane::Global, "help").map(|k| format!("{k} for keys"));
     let parts: Vec<String> = chat.into_iter().chain(help).collect();
     if parts.is_empty() { String::new() } else { format!("Press {}.", parts.join(", ")) }

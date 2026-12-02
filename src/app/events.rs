@@ -54,10 +54,9 @@ impl App {
             Event::TurnEnd { key, stop } => self.on_turn_end(key, stop),
             Event::Error { key, text } => {
                 let key = key.unwrap_or_else(|| self.key());
-                let text = if text.contains("Authentication required") {
-                    "Claude is not logged in. Run `claude` once in a terminal and log in, then ask again.".to_string()
-                } else {
-                    text
+                let text = match self.profile() {
+                    Some(p) if text.contains("Authentication required") => format!("{} is not logged in. Run `{}` once in a terminal and log in, then ask again.", p.name, p.cli),
+                    _ => text,
                 };
                 self.thread(&key).push(Item::Error(text));
             }

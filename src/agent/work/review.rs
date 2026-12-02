@@ -55,7 +55,7 @@ impl App {
         }
         let pane = if self.mode == crate::app::Mode::Write { crate::keys::Pane::Write } else { crate::keys::Pane::Read };
         if let Some(k) = self.keys.key(pane, "review") {
-            self.flash(format!("{k} again: Claude marks the confusing lines"));
+            self.flash(format!("{k} again: {} marks the confusing lines", self.names().agent));
         }
     }
 
@@ -63,7 +63,7 @@ impl App {
     pub fn review_now(&mut self) {
         let Some(path) = self.files.current().cloned() else { return };
         if self.cfg.offline {
-            return self.flash("offline: start zendo without --offline to use Claude");
+            return self.flash(format!("offline: start zendo without --offline to use {}", self.names().agent));
         }
         if self.mode == Mode::Write && self.writer.editor_mut().dirty {
             self.save();
@@ -73,7 +73,7 @@ impl App {
             self.ensure_agent();
             self.work.ask_review(rel);
         }
-        self.flash("Claude reads the file for confusing lines");
+        self.flash(format!("{} reads the file for confusing lines", self.names().agent));
     }
 
     /// Start a review that waits. True when one started.

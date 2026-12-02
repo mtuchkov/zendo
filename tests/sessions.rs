@@ -132,6 +132,8 @@ async fn claude_code_gets_the_chips_at_their_places() {
 #[tokio::test(flavor = "multi_thread")]
 async fn chat_shows_the_state_of_its_claude_code_session() {
     let (root, mut a) = app_with_cli("sessions-chat-state");
+    // CODEXCLI-4: the texts name Claude Code when Claude is the agent; the mock agent is another one.
+    a.cfg.agent = "claude".into();
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| counter(a, 0) >= 1);
@@ -185,6 +187,8 @@ async fn state_shows_within_a_second() {
 #[tokio::test(flavor = "multi_thread")]
 async fn quit_asks_while_sessions_run() {
     let (root, mut a) = app_with_cli("sessions-quit");
+    // CODEXCLI-4: the texts name Claude Code when Claude is the agent; the mock agent is another one.
+    a.cfg.agent = "claude".into();
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');
     leave(&mut a);
@@ -243,6 +247,23 @@ async fn a_session_without_hooks_takes_its_state_from_its_terminal() {
     key(&mut a, KeyCode::Enter);
     leave(&mut a);
     wait(&mut a, 5, |a| a.cli.state(0) == Some(State::Idle));
+    a.cli.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// CODEXCLI-4: with Codex as the agent, the text of the UI names Codex, not Claude Code.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_ui_names_codex_when_codex_is_the_agent() {
+    let (root, mut a) = app_with_cli("sessions-codex-names");
+    a.cfg.agent = "codex".into();
+    a.cli.command = Some(codex_mock());
+    chat_on(&mut a, 0);
+    ctrl(&mut a, 'o');
+    wait(&mut a, 10, |a| counter(a, 0) >= 1);
+    leave(&mut a);
+    let screen = draw(&mut a, 160, 30).join("\n");
+    assert!(screen.contains("Codex works"), "{screen}");
+    assert!(!screen.contains("Claude"), "{screen}");
     a.cli.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

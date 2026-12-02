@@ -82,15 +82,16 @@ impl App {
         t.dropped = true;
         t.push(Item::Info("stopped".into()));
         self.hold_turn_ended(&session_key(h.n));
-        self.flash("the turn did not stop within 5 s: Claude Code started anyway");
+        self.flash(format!("the turn did not stop within 5 s: {} started anyway", self.names().cli));
     }
 
     /// The text of the bottom line of the waiting view (HANDOFF-7, HANDOFF-8).
     pub fn hold_line(&self) -> String {
+        let cli = self.names().cli;
         if self.hold.is_some_and(|h| h.stopped.is_some()) {
-            return "stopping the turn… Claude Code starts when it ends".into();
+            return format!("stopping the turn… {cli} starts when it ends");
         }
-        let again = self.keys.key(Pane::Chat, "handoff").map(|k| format!(" · {k} again: stop the turn and continue in Claude Code"));
-        format!("Claude Code starts when the turn ends{}", again.unwrap_or_default())
+        let again = self.keys.key(Pane::Chat, "handoff").map(|k| format!(" · {k} again: stop the turn and continue in {cli}"));
+        format!("{cli} starts when the turn ends{}", again.unwrap_or_default())
     }
 }

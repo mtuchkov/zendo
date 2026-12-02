@@ -40,7 +40,7 @@ impl App {
             return;
         }
         if self.cfg.offline {
-            self.flash("offline: start zendo without --offline to use Claude");
+            self.flash(format!("offline: start zendo without --offline to use {}", self.names().agent));
             return;
         }
         self.ensure_agent();

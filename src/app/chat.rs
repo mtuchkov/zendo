@@ -16,7 +16,7 @@ impl App {
     fn say_offline(&mut self) {
         match self.agents_off() {
             Some(why) => self.flash_red([why]),
-            None => self.flash("offline: start zendo without --offline to use Claude"),
+            None => self.flash(format!("offline: start zendo without --offline to use {}", self.names().agent)),
         }
     }
 
