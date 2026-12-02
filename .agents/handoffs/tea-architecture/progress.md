@@ -1741,3 +1741,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   and a property test of `align` against a scan. D10-5: a row of a word longer than a row starts in
   the word (`row_starts` walks back only to a word start after the row before): a 200 KB word
   renders its starts in linear time.
+- 2026-12-02 review part 10, fifth round: D10-1 a base64 word on a quote line still made the
+  index (each bar misses): `Far` remembers a char that the rest of the source does not have, and a
+  word that starts with it is not looked for. D10-5 the limit of one row moved short rows after a
+  link into its hidden URL: the walk back goes to the row before, as before, and is taken only
+  when it ends at a word start after it. Tests: the quote with a long word (4 x read + 20 ms), and
+  the row after a link starts at `[`.

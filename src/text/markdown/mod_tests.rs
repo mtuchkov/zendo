@@ -219,13 +219,27 @@ fn a_long_word_renders_its_starts_in_linear_time() {
 // far look scans, and makes no index for a source it reads only a few times.
 #[test]
 fn a_quote_with_a_long_url_renders_its_starts_near_the_read_time() {
-    let text = format!("> a quote\n> with [an image](data:image/png;base64,{}) in it\n> and its end\n", "QUJD".repeat(75_000));
-    let src = plain(&text);
-    let time = |live: bool| {
-        let started = std::time::Instant::now();
-        let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-        started.elapsed()
-    };
-    let (read, live) = (time(false), time(true));
-    assert!(live < read * 5 + std::time::Duration::from_millis(50), "read {read:?}, live {live:?}");
+    let image = "QUJD".repeat(75_000);
+    let link = format!("> a quote\n> with [an image](data:image/png;base64,{image}) in it\n> and its end\n");
+    // A word longer than many rows: each row starts with the bar, which the source does not have.
+    let word = format!("> {image}\n");
+    for text in [link, word] {
+        let src = plain(&text);
+        let time = |live: bool| {
+            let started = std::time::Instant::now();
+            let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
+            started.elapsed()
+        };
+        let (read, live) = (time(false), time(true));
+        assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
+    }
+}
+
+// NOTE-31: a row after a link starts at the markup of the link, not in its hidden URL.
+#[test]
+fn a_row_after_a_link_starts_at_its_markup() {
+    let line = "aaaa bbbb cccc dddd eeee ffff, see [zendo](../../zendo/zendo.md).";
+    let r = render_live(&plain(line), 40, &THEMES[0], None);
+    let last = r.starts.iter().flatten().last().copied().expect("rows");
+    assert_eq!(&line[last.1..last.1 + 1], "[", "{:?}", r.starts);
 }

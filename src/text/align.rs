@@ -8,7 +8,7 @@ const LOOK: usize = 12;
 /// (a border, a bullet, a pad space).
 pub fn align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
     let mut j = 0;
-    let mut far = Far { source, read: 0, index: None };
+    let mut far = Far { source, read: 0, index: None, absent: Vec::new() };
     (0..shown.len())
         .map(|i| {
             let c = shown[i];
@@ -36,10 +36,16 @@ struct Far<'a> {
     source: &'a [char],
     read: usize,
     index: Option<std::collections::HashMap<&'a [char], Vec<usize>>>,
+    /// Chars that the source does not have from a place on: a word that starts with one is not
+    /// there (the bar of each row of a long quote).
+    absent: Vec<(char, usize)>,
 }
 
 impl<'a> Far<'a> {
     fn find(&mut self, word: &[char], j: usize) -> Option<usize> {
+        if self.absent.iter().any(|(c, at)| *c == word[0] && *at <= j) {
+            return None;
+        }
         if self.index.is_none() && self.read > 16 * self.source.len() {
             let mut map: std::collections::HashMap<&'a [char], Vec<usize>> = Default::default();
             self.source.windows(4).enumerate().for_each(|(k, w)| map.entry(w).or_default().push(k));
@@ -51,6 +57,9 @@ impl<'a> Far<'a> {
         let rest = &self.source[j.min(self.source.len())..];
         let at = rest.windows(4).position(|w| w == word);
         self.read += at.map_or(rest.len(), |k| k + 4);
+        if at.is_none() && !rest.contains(&word[0]) {
+            self.absent.push((word[0], j));
+        }
         at.map(|k| j + k)
     }
 }
