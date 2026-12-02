@@ -65,7 +65,7 @@ fn a_file_outside_the_notes_is_read_when_it_opens() {
     let first = f.current().cloned();
     let Some(Effect::Open { ticket, path, text }) = f.open(root.join("code.rs")) else { panic!("an open of the file") };
     assert_eq!((f.current().cloned(), text), (first, None), "the current document stays until the answer; the library has no text of the file");
-    if let Some(ask) = f.opened(ticket, path, std::fs::read_to_string(root.join("code.rs")).ok(), chrono::Local::now()) {
+    if let Some(ask) = f.opened(ticket, path, crate::docs::notes::load(&root.join("code.rs")).ok()) {
         load(&mut f, ask);
     }
     assert_eq!(f.current(), Some(&root.join("code.rs")));
@@ -385,8 +385,8 @@ fn a_component_runs_alone() {
 /// The open of `path` with its answer, as the runtime gives it (DOC-9).
 fn open_now(f: &mut Files, path: PathBuf) {
     if let Some(Effect::Open { ticket, path, text }) = f.open(path) {
-        let text = text.or_else(|| std::fs::read_to_string(&path).ok());
-        if let Some(ask) = f.opened(ticket, path.clone(), text, chrono::Local::now()) {
+        let read = text.is_none().then(|| crate::docs::notes::load(&path).ok()).flatten();
+        if let Some(ask) = f.opened(ticket, path.clone(), read) {
             load(f, ask);
         }
         assert_eq!(f.current(), Some(&path), "the answer opens the file");
@@ -396,8 +396,8 @@ fn open_now(f: &mut Files, path: PathBuf) {
 /// The answer of the open `ask` with the text of its file on disk.
 fn answer(f: &mut Files, ask: Option<Effect>) -> Option<Effect> {
     let Some(Effect::Open { ticket, path, text }) = ask else { panic!("an open") };
-    let text = text.or_else(|| std::fs::read_to_string(&path).ok());
-    f.opened(ticket, path, text, chrono::Local::now())
+    let read = text.is_none().then(|| crate::docs::notes::load(&path).ok()).flatten();
+    f.opened(ticket, path, read)
 }
 
 // DOC-12, TICKET-1: a note that the user steps to while another file opens stays: the late answer
@@ -462,5 +462,59 @@ fn a_second_open_of_the_file_that_opens_asks_nothing() {
     assert!(f.open(root.join("code.rs")).is_some());
     assert!(f.open(root.join("code.rs")).is_none(), "the open waits for its answer");
     assert_eq!(f.opening(), Some(&root.join("code.rs")));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// TICKET-1, DOC-12: the answer of an open that a later open replaced changes nothing, also for
+// the same file; the answer of the open of now opens it.
+#[test]
+fn the_answer_of_a_replaced_open_changes_nothing() {
+    let (root, mut f) = repo("open-stale");
+    std::fs::write(root.join("other.rs"), "fn other() {}\n").unwrap();
+    let first = f.current().cloned();
+    let old = f.open(root.join("code.rs"));
+    let _ = f.open(root.join("other.rs"));
+    let now = f.open(root.join("code.rs"));
+    let _ = answer(&mut f, old);
+    assert_eq!((f.current(), f.opening()), (first.as_ref(), Some(&root.join("code.rs"))), "the old answer is dropped");
+    let _ = answer(&mut f, now);
+    assert_eq!(f.current(), Some(&root.join("code.rs")));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-12: the open of the document that shows, while another one opens, drops that open.
+#[test]
+fn the_open_of_the_shown_document_drops_the_open_that_waits() {
+    let (root, mut f) = repo("open-shown");
+    let first = f.current().cloned().expect("a note");
+    let ask = f.open(root.join("code.rs"));
+    assert!(f.open(first.clone()).is_none(), "the shown document asks nothing");
+    let _ = answer(&mut f, ask);
+    assert_eq!((f.current(), f.opening()), (Some(&first), None));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-40, FILES-44: a file that is not there opens as a document with no text, and the loads look
+// at it (the look says that it does not exist).
+#[test]
+fn a_missing_file_opens_with_no_text() {
+    let (root, mut f) = repo("open-missing");
+    let missing = root.join("gone.md");
+    let ask = f.open(missing.clone());
+    if let Some(load) = answer(&mut f, ask) {
+        assert!(matches!(&load, Effect::Load { extra, .. } if extra.contains(&missing)), "the load looks at it");
+    }
+    assert_eq!((f.current(), f.note().is_none()), (Some(&missing), true), "the open document has no text");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-9: a file that opens keeps the time of its file: the head and the order of the notes have it.
+#[test]
+fn an_opened_file_keeps_the_time_of_its_file() {
+    let (root, mut f) = repo("open-time");
+    let Some(Effect::Open { ticket, path, .. }) = f.open(root.join("code.rs")) else { panic!("an open") };
+    let then = chrono::Local::now() - chrono::Duration::days(30);
+    let _ = f.opened(ticket, path.clone(), Some(Note::of(&path, "fn main() {}\n".into(), then)));
+    assert_eq!(f.note().map(|n| n.modified), Some(then));
     let _ = std::fs::remove_dir_all(&root);
 }

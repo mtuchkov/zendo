@@ -2,6 +2,7 @@
 //! current document stays until its answer comes.
 use super::Files;
 use crate::core::app::Effect;
+use crate::docs::notes::Note;
 use std::path::PathBuf;
 
 /// An open whose answer has not come.
@@ -30,12 +31,13 @@ impl Files {
         self.opens += 1;
         self.place = None;
         self.opening = Some(Opening { ticket: self.opens, path: path.clone(), write: false });
-        Some(Effect::Open { ticket: self.opens, text: self.text_of(&path), path })
+        Some(Effect::Open { ticket: self.opens, text: self.body_of(&path).map(str::to_string), path })
     }
 
-    /// The answer of the open `ticket`: `path` is the current document, with `text` in the library
-    /// when it had none. An answer that is not of the open of now changes nothing.
-    pub fn opened(&mut self, ticket: u64, path: PathBuf, text: Option<String>, at: chrono::DateTime<chrono::Local>) -> Option<Effect> {
+    /// The answer of the open `ticket`: `path` is the current document, with the note `read` of
+    /// its file in the library when it had none. An answer that is not of the open of now changes
+    /// nothing.
+    pub fn opened(&mut self, ticket: u64, path: PathBuf, read: Option<Note>) -> Option<Effect> {
         if self.opening.as_ref().is_none_or(|o| o.ticket != ticket || o.path != path) {
             return None;
         }
@@ -47,8 +49,8 @@ impl Files {
         if unknown && !self.extra.contains(&path) {
             self.extra.push(path.clone());
         }
-        if let Some(text) = text.filter(|_| unknown) {
-            self.has_text(path.clone(), &text, at);
+        if let Some(note) = read.filter(|_| unknown) {
+            self.keep_note(note);
         }
         self.current = Some(path);
         unknown.then(|| self.reload())

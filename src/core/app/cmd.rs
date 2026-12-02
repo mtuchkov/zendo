@@ -21,9 +21,8 @@ pub enum Cmd {
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
     /// Open the document `path` (DOC-9): read it, or take `text` that the library has, and parse
-    /// and wrap its body at `width` in one command, for a document of each size; `code`: a code
-    /// file, whose blocks are its lines.
-    OpenDocument { ticket: u64, path: PathBuf, text: Option<String>, width: usize, code: bool },
+    /// and wrap its body as `wrap` says in one command, for a document of each size.
+    OpenDocument { ticket: u64, path: PathBuf, text: Option<String>, wrap: Wrap },
     /// Read the saved state of zendo and the undo history of the repository `root`.
     LoadState { root: PathBuf },
     /// Find the light models on the machine: the one that names sessions and images, and the
@@ -183,6 +182,28 @@ pub enum Setting {
     /// `word` is what the status bar says about the change.
     Music { on: bool, word: String },
     TipsOff,
+}
+
+/// The wrap of a document that opens: the column of prose, or the code pane in `area` with the
+/// code width `width`, whose gutter needs the number of lines of the text (DOC-8, DOC-9).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wrap {
+    Prose(usize),
+    Code { area: ratatui::layout::Rect, width: u16 },
+}
+
+impl Wrap {
+    /// The width of the text of `text` in the read view.
+    pub fn width(self, text: &str) -> usize {
+        match self {
+            Wrap::Prose(width) => width,
+            Wrap::Code { area, width } => usize::from(crate::core::ui::code_column(area, width, text.lines().count()).1.width),
+        }
+    }
+
+    pub fn code(self) -> bool {
+        matches!(self, Wrap::Code { .. })
+    }
 }
 
 impl Setting {

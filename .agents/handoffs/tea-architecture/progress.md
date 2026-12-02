@@ -1823,3 +1823,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (D13-4); an answer for a file the library did not know asks for a new load (D13-5) and puts it in
   `extra` (D13-6); a second open of the file that opens asks nothing. The open code moved to
   `files_opening.rs`. Next: part B (D13-7..D13-11).
+- 2026-12-02 review part 13, fix part B: the open command carries a `Wrap` (the prose column, or
+  the code pane, whose gutter the runtime takes from the lines of the text it has) (D13-7); the
+  model fits the blocks of the answer before the place of the open (D13-8); the runtime answers
+  with the note of the file it read, with the time of the file, which goes into the library with
+  no copy (D13-9, D13-10); the command takes the body of the library as it is. Tests: the runtime
+  path for a markdown and a code file in a narrow and a wide terminal, an open at a line renders
+  no rows on the loop, a stale ticket, the open of the shown document, a missing file, the time
+  of the file; the acceptance test reads a file outside the notes and applies the answer (D13-11).

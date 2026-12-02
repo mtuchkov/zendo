@@ -11,9 +11,13 @@ impl Files {
         if !path.starts_with(&self.store.dir) && !self.extra.contains(&path) {
             self.extra.push(path.clone());
         }
-        let note = Note::of(&path, body.to_string(), at);
+        self.keep_note(Note::of(&path, body.to_string(), at));
+    }
+
+    /// The library has `note` in the place of the one of its path.
+    pub(super) fn keep_note(&mut self, note: Note) {
         let notes = self.notes.edit();
-        match notes.iter_mut().find(|n| n.path == path) {
+        match notes.iter_mut().find(|n| n.path == note.path) {
             Some(known) => *known = note,
             None => notes.push(note),
         }

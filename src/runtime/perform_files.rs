@@ -62,3 +62,16 @@ pub(super) fn file_op(op: &FileOp) -> Result<Option<String>, Refusal> {
         FileOp::MakeFolder { path } => std::fs::create_dir_all(path).map(|()| None).map_err(failed),
     }
 }
+
+/// The read, the parse and the wrap of an open, away from the loop of the UI (DOC-9): the text
+/// that the library has, else the note of the file with its time.
+pub(super) fn open_document(ticket: u64, path: PathBuf, text: Option<String>, wrap: crate::core::app::Wrap) -> Msg {
+    let read = text.is_none().then(|| notes::load(&path).ok()).flatten();
+    let body = text.as_deref().or(read.as_ref().map(|n| n.body.as_str()));
+    let kept = body.map(|body| {
+        let mut kept = if wrap.code() { crate::text::markdown::Kept::code() } else { crate::text::markdown::Kept::new(true) };
+        kept.update(&crate::text::markdown::plain(body), wrap.width(body));
+        Box::new(kept)
+    });
+    Msg::DocumentOpened { ticket, path, read: read.map(Box::new), kept }
+}

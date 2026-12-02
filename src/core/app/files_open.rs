@@ -6,30 +6,32 @@ use super::*;
 pub(crate) fn open_document(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, text: Option<String>) {
     let lay = crate::core::ui::layout(app);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
-    let code = crate::core::ui::shows_code(&path);
-    let width = if code {
-        let lines = text.as_deref().map_or(1, |t| t.lines().count());
-        crate::core::ui::code_column(area, crate::core::app::info::code_width(app), lines).1.width
+    // The gutter of a code file needs the number of its lines: the runtime counts them.
+    let wrap = if crate::core::ui::shows_code(&path) {
+        crate::core::app::Wrap::Code { area, width: crate::core::app::info::code_width(app) }
     } else {
-        crate::core::ui::column(area, crate::core::app::info::column_width(app)).width
+        crate::core::app::Wrap::Prose(usize::from(crate::core::ui::column(area, crate::core::app::info::column_width(app)).width))
     };
-    cmds.files.push(Cmd::OpenDocument { ticket, path, text, width: usize::from(width), code });
+    cmds.files.push(Cmd::OpenDocument { ticket, path, text, wrap });
 }
 
 /// The answer of the open `ticket`: when it is of the open of now, `path` is the current
 /// document, its blocks are in the model, and the view goes to the place of the open.
-pub(crate) fn document_opened(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, text: Option<String>, kept: Option<Box<crate::text::markdown::Kept>>) {
+pub(crate) fn document_opened(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, read: Option<Box<Note>>, kept: Option<Box<crate::text::markdown::Kept>>) {
     if app.docs.files.opening() != Some(&path) {
         return;
     }
-    let (at, write) = (app.now.local, app.docs.files.writes_when_open());
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Opened { ticket, path: path.clone(), text, at }));
+    let write = app.docs.files.writes_when_open();
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Opened { ticket, path: path.clone(), read }));
     if app.docs.files.current() != Some(&path) || app.docs.files.opening().is_some() {
         return;
     }
     if let Some(kept) = kept {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Blocks { path, kept }));
     }
+    // The rows of the model come from the blocks before the place of the open needs them: the
+    // loop of the UI renders none (DOC-9).
+    crate::core::app::fit::fit(app, cmds);
     after_open(app, cmds);
     if write {
         crate::core::app::files::start_write(app, cmds, false);

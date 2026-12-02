@@ -562,33 +562,83 @@ async fn a_line_move_in_write_mode_renders_two_blocks() {
 }
 
 // DOC-9, DOC-12: `a_document_of_each_size_opens_through_one_command`: with a note open, the open of
-// a file of 1 KB, and in a second run of 20 MB, gives the same one command, and the model keeps
-// the first note until its answer comes.
+// a file of 1 KB, and in a second run of 20 MB, gives the same one command, which reads the file,
+// and the model keeps the first note until its answer comes; the answer opens the file.
 #[tokio::test]
 async fn a_document_of_each_size_opens_through_one_command() {
+    const BIG: &str = "big/b.md";
     let mut asked = Vec::new();
     for (run, size) in [1_000usize, 20_000_000].into_iter().enumerate() {
         let big: String = "a line of the big file\n".repeat(size / 23 + 1);
-        let root = repo(&format!("doc-text-open-{run}"), &[(A, "# A\n\nthe first note\n"), (B, &format!("# B\n\n{big}"))]);
+        let root = repo(&format!("doc-text-open-{run}"), &[(A, "# A\n\nthe first note\n"), (BIG, &format!("# B\n\n{big}"))]);
         let mut a = app(&root);
         a.send(Msg::Resize { width: 80, height: 30 });
         a.open_file(root.join(A));
         a.tick();
-        a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(B)));
-        let opens: Vec<String> = a
+        a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(BIG)));
+        let opens: Vec<(String, bool)> = a
             .waiting()
             .iter()
             .filter_map(|c| match c {
-                zendo::core::app::Cmd::OpenDocument { path, .. } => Some(path.display().to_string()),
+                zendo::core::app::Cmd::OpenDocument { path, text, .. } => Some((path.display().to_string(), text.is_none())),
                 _ => None,
             })
             .collect();
-        assert_eq!(opens, [root.join(B).display().to_string()], "one command opens B");
+        assert_eq!(opens, [(root.join(BIG).display().to_string(), true)], "one command reads B");
         asked.push(opens.len());
         assert_eq!(a.docs.files.current(), Some(&root.join(A)), "the model keeps the first note");
+        // The answer of the small file opens it; the big one is not wrapped in a test.
+        if run == 0 {
+            a.tick();
+            assert_eq!(a.docs.files.current(), Some(&root.join(BIG)), "the answer opens B");
+        }
         let _ = std::fs::remove_dir_all(&root);
     }
     assert_eq!(asked, [1, 1], "the same command for each size");
+}
+
+// DOC-9: the open wraps each block of a markdown file and of a code file once, at the width of
+// the read view, in a narrow and in a wide terminal: the model wraps none of them again.
+#[tokio::test]
+async fn an_open_wraps_each_block_once() {
+    let code: String = (0..30).map(|i| format!("let x{i} = {i};\n")).collect();
+    let prose = "# B\n\none\n\n- two\n- three\n\nfour\n".to_string();
+    for (run, (file, text, is_code)) in [("src/x.rs", code, true), ("other/b.md", prose, false)].into_iter().enumerate() {
+        for width in [70u16, 200] {
+            let root = repo(&format!("doc-text-open-once-{run}-{width}"), &[(A, "# A\n\nthe first note\n"), (file, &text)]);
+            let mut a = app(&root);
+            a.send(Msg::Resize { width, height: 30 });
+            a.open_file(root.join(A));
+            a.tick();
+            a.open_file(root.join(file));
+            a.tick();
+            assert_eq!(a.docs.files.current(), Some(&root.join(file)));
+            let mut fresh = if is_code { zendo::text::markdown::Kept::code() } else { zendo::text::markdown::Kept::new(true) };
+            fresh.update(&zendo::text::markdown::plain(&text), 40);
+            assert_eq!(a.docs.writer.renders(), fresh.renders(), "{file} at {width}: each block once");
+            let _ = std::fs::remove_dir_all(&root);
+        }
+    }
+}
+
+// DOC-9, BUDGET-1: an open at a line of the file puts the cursor there from the rows of the
+// model: the loop of the UI renders no rows of the document.
+#[tokio::test]
+async fn an_open_at_a_line_renders_no_rows_on_the_loop() {
+    let long: String = (0..60).map(|i| format!("line {i}\n\n")).collect();
+    let root = repo("doc-text-open-line", &[(A, "# A\n\nthe first note\n"), ("other/b.md", &format!("# B\n\n{long}"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.tick();
+    let (rows, geometry) = (zendo::core::ui::made("read-rows"), zendo::core::ui::made("read-geometry"));
+    let why = zendo::core::app::Why::Step { place: "other/b.md".into(), line: Some(80) };
+    a.send(Msg::WasRead { why, text: Some(String::new()) });
+    a.tick();
+    assert_eq!(a.docs.files.current(), Some(&root.join("other/b.md")));
+    assert!(a.docs.writer.view().row() > 20, "the cursor at the line: {}", a.docs.writer.view().row());
+    assert_eq!((zendo::core::ui::made("read-rows") - rows, zendo::core::ui::made("read-geometry") - geometry), (0, 0), "no rows rendered on the loop");
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 // DOC-9: the blocks that the open built come to the model, and the model wraps no block of them
@@ -605,7 +655,7 @@ async fn the_model_takes_the_blocks_of_the_open() {
         .waiting()
         .iter()
         .find_map(|c| match c {
-            zendo::core::app::Cmd::OpenDocument { ticket, width, .. } => Some((*ticket, *width)),
+            zendo::core::app::Cmd::OpenDocument { ticket, wrap, .. } => Some((*ticket, wrap.width(""))),
             _ => None,
         })
         .expect("the open asks for one command");
@@ -614,7 +664,7 @@ async fn the_model_takes_the_blocks_of_the_open() {
     kept.update(&zendo::text::markdown::plain(&body), width / 2);
     kept.update(&zendo::text::markdown::plain(&body), width);
     let made = kept.renders();
-    a.send(Msg::DocumentOpened { ticket, path: root.join(B), text: Some(body), kept: Some(Box::new(kept)) });
+    a.send(Msg::DocumentOpened { ticket, path: root.join(B), read: None, kept: Some(Box::new(kept)) });
     assert_eq!(a.docs.files.current(), Some(&root.join(B)), "the answer opens B");
     assert_eq!(a.docs.writer.renders(), made, "no block is wrapped again");
     let _ = std::fs::remove_dir_all(&root);

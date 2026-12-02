@@ -49,8 +49,9 @@ pub enum Msg {
     /// the document that shows: the open that waits is dropped (DOC-12).
     WriteWhenOpen,
     DropOpen,
-    /// The answer of the open `ticket` of `path`, with its text (DOC-9).
-    Opened { ticket: u64, path: PathBuf, text: Option<String>, at: chrono::DateTime<chrono::Local> },
+    /// The answer of the open `ticket` of `path`, with the note of its file when the open read it
+    /// (DOC-9).
+    Opened { ticket: u64, path: PathBuf, read: Option<Box<crate::docs::notes::Note>> },
     /// The document `path` stays as it is: it went to spec (SPEC-7).
     KeepAsIs(PathBuf),
     /// The label of the sync of the notes repository.
@@ -115,7 +116,7 @@ impl Files {
         match msg {
             Msg::Reload => return Some(self.reload()),
             Msg::Open(path) => return self.open(path),
-            Msg::Opened { ticket, path, text, at } => return self.opened(ticket, path, text, at),
+            Msg::Opened { ticket, path, read } => return self.opened(ticket, path, read.map(|n| *n)),
             Msg::WriteWhenOpen => self.write_when_open(),
             Msg::DropOpen => self.drop_open(),
             Msg::Saved { path, body, at } => self.saved(path, &body, at),

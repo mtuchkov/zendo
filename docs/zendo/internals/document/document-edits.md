@@ -63,7 +63,7 @@ cancels the command. If the command finished before, `update` discards its answe
 
 ### Acceptance tests
 
-**`a_document_of_each_size_opens_through_one_command`** (unit test, not written yet; verifies DOC-9)
+**`a_document_of_each_size_opens_through_one_command`** (integration test in `tests/document_text.rs`; verifies DOC-9)
 
 - Given a model with an open note.
 - When the user opens a file of 1 KB, and in a second run a file of 20 MB.
