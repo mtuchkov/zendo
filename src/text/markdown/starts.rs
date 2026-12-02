@@ -1,7 +1,7 @@
 //! Write mode: where each rendered row starts in the source, so that the row with the cursor can
 //! show the source of its own words and keep the wrap of read mode.
 use super::*;
-use crate::text::align::{ToSource, align, joined, joined_source, split};
+use crate::text::align::{ToSource, align, joined_source, joined_view, split};
 
 /// The starts of the rows `from..` of `out`: the render of the source lines `first..first + n`.
 /// A logical line that shows nothing (a line of tags) shows its source while the cursor is on it.
@@ -21,7 +21,7 @@ pub(super) fn add(r: &mut Renderer, starts: &mut Vec<Option<(usize, usize)>>, fr
 /// Where each row of one logical line starts: the first row at the start of its first line, the
 /// others at the word that begins them, with the markup before the word.
 fn row_starts(shown: &[String], src: &[&str], first: usize) -> Vec<(usize, usize)> {
-    let (view, view_starts) = joined(shown);
+    let (view, view_starts, _) = joined_view(shown);
     let (source, src_starts, skips) = joined_source(src);
     let map = align(&view, &source);
     let mut to_source = ToSource::new(&map, source.len());

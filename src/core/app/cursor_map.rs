@@ -1,7 +1,7 @@
 //! The cursor stays on the same char when the mode changes: the read cursor is a row and a char of
 //! the formatted text, the write cursor a line and a char of the source.
 use super::*;
-use crate::text::align::{align, joined, joined_source, split, to_shown, to_source};
+use crate::text::align::{align, joined_source, joined_view, split, to_shown, to_source};
 
 /// The rendered rows of the source line `line`, and the source lines that share them (a joined
 /// paragraph): `(first row, end row, first line, last line)`.
@@ -31,9 +31,11 @@ pub fn shown_to_source(shown: &[String], rows: &[usize], src: &[&str], (row, col
     let Some(line) = rows.iter().rposition(|r| *r <= row) else { return (0, 0) };
     let (v, end, first, last) = group(rows, shown.len(), line);
     let first = seen(src, first, last);
-    let (view, view_starts) = joined(&shown[v.min(shown.len())..end.min(shown.len())]);
+    let (view, view_starts, view_skips) = joined_view(&shown[v.min(shown.len())..end.min(shown.len())]);
     let (source, src_starts, skips) = joined_source(&src[first..=last]);
-    let i = view_starts.get(row.saturating_sub(v)).copied().unwrap_or(0).saturating_add(col);
+    // A char in the decoration of a row is the first char after it.
+    let k = row.saturating_sub(v);
+    let i = view_starts.get(k).copied().unwrap_or(0).saturating_add(col.saturating_sub(view_skips.get(k).copied().unwrap_or(0)));
     let j = to_source(&align(&view, &source), i, source.len());
     let (k, c) = split(&src_starts, j);
     (first + k, c + skips[k])
@@ -45,14 +47,14 @@ pub fn source_to_shown(shown: &[String], rows: &[usize], src: &[&str], (line, co
     let Some(&_) = rows.get(line) else { return (rows.last().copied().unwrap_or(0), 0) };
     let (v, end, first, last) = group(rows, shown.len(), line);
     let first = seen(src, first, last).min(line);
-    let (view, view_starts) = joined(&shown[v.min(shown.len())..end.min(shown.len())]);
+    let (view, view_starts, view_skips) = joined_view(&shown[v.min(shown.len())..end.min(shown.len())]);
     let (source, src_starts, skips) = joined_source(&src[first..=last]);
     // A char past the end of its line, as a broken state can give, is the end of the line; a char
     // in the continuation markup of the line is its first char.
     let j = src_starts[line - first] + col.min(src[line].chars().count()).saturating_sub(skips[line - first]);
     let i = to_shown(&align(&view, &source), j).min(view.len().saturating_sub(1));
     let (k, c) = split(&view_starts, i);
-    (v + k, c)
+    (v + k, c + view_skips.get(k).copied().unwrap_or(0))
 }
 
 /// Read → write: the editor cursor on the char of the read cursor.

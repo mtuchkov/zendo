@@ -127,6 +127,24 @@ pub fn joined<S: AsRef<str>>(lines: &[S]) -> (Vec<char>, Vec<usize>) {
     (chars, starts)
 }
 
+/// The rows of one logical line joined with a space, where each starts in the joined chars, and the
+/// chars of decoration that each row after the first leaves out (the bar of a quote, the hang of
+/// an item): no text of the source matches them.
+pub fn joined_view<S: AsRef<str>>(rows: &[S]) -> (Vec<char>, Vec<usize>, Vec<usize>) {
+    let (mut chars, mut starts, mut skips) = (Vec::new(), Vec::new(), Vec::new());
+    for (k, row) in rows.iter().enumerate() {
+        if k > 0 {
+            chars.push(' ');
+        }
+        let row = row.as_ref().trim_end();
+        let skip = if k == 0 { 0 } else { row.chars().take_while(|c| *c == ' ' || *c == '│').count() };
+        starts.push(chars.len());
+        skips.push(skip);
+        chars.extend(row.chars().skip(skip));
+    }
+    (chars, starts, skips)
+}
+
 /// The source lines of one logical line joined with a space, where each starts in the joined chars,
 /// and the chars of continuation markup that each line after the first leaves out: what the join of
 /// the lines in the view leaves out (its indent, the `>` marks of a quote, the space after them).

@@ -99,6 +99,22 @@ fn a_quote_continuation_maps_past_its_mark() {
     assert_eq!(source_to_shown(&shown, &rows, &src, (1, 2)), (row, col), "and back");
     let one = shown[row][..shown[row].find("one").unwrap()].chars().count();
     assert_eq!(source_to_shown(&shown, &rows, &src, (0, 2)), (row, one), "the first line keeps its mark");
+    // A continuation with a space before its mark, and one with two marks.
+    for (text, word) in [("> one two\n > five six", "five"), ("> one two\n>> six seven", "six")] {
+        let (shown, rows) = rows_of(text, 80);
+        let src: Vec<&str> = text.lines().collect();
+        let row = shown.iter().position(|r| r.contains(word)).unwrap();
+        let col = shown[row][..shown[row].find(word).unwrap()].chars().count();
+        let (line, ch) = shown_to_source(&shown, &rows, &src, (row, col));
+        assert!(src[line].chars().skip(ch).collect::<String>().starts_with(word), "{text:?}: {line}, {ch}");
+    }
+}
+
+// NOTE-31: the first row of a quote starts at its mark, the start of its line.
+#[test]
+fn the_first_row_of_a_quote_starts_at_its_mark() {
+    let r = crate::text::markdown::render_live(&crate::text::markdown::plain("> one two\n> three"), 80, &crate::core::ui::theme::THEMES[0], None);
+    assert_eq!(r.starts.first().copied().flatten(), Some((0, 0)));
 }
 
 // NOTE-28: in a nested quote, a `>` that the join keeps is text: the words after it map to

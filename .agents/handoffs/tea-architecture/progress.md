@@ -1756,3 +1756,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   quote its budget). `joined_source` leaves out what the join does (`trim_start`, the `>` marks,
   `trim_start`); `ToSource` maps growing places with pointers that move forward. Tests: a quote
   continuation maps past its mark and back, the first line keeps it; a nested quote maps its words.
+- 2026-12-02 review part 10, eighth round: D10-6 fixed. D10-7: the rows after the first join with
+  no bar and no hang (`joined_view`), and the maps give the left-out chars back; D10-8: tests pin
+  the first row of a quote at its mark, and a continuation ` > five` and `>> six`.
