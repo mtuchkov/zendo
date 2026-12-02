@@ -1667,3 +1667,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   soft stop after each action forgot the place; now a placement forgets it, a move only when the
   cursor moved, and a selection change sets only the other end. D6-9: the compare of the rows
   position goes (`TextPlace.shown`). The place code is in reader_place.rs.
+- 2026-12-01 review part 6 completed (6.1(d) part d1): D6-1, D6-3, D6-5..D6-10 fixed, D6-2 and
+  D6-4 skipped to (d2). A unit test pins the start of a selection at the place of the cursor.
+  Next: (d2).

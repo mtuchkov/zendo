@@ -21,3 +21,16 @@ fn the_read_view_moves_by_its_messages() {
     update(&mut w, Msg::Unselect);
     assert_eq!(w.view().anchor(), None);
 }
+
+// DOC-4: a selection that starts at the cursor starts at the place of the cursor in the text too.
+#[test]
+fn a_selection_starts_at_the_place_of_the_cursor() {
+    let mut w = Writer::default();
+    update(&mut w, Msg::Place { row: 2, col: 3 });
+    let at = crate::core::editor::TextPlace { doc: "/r/a.md".into(), key: 1, cursor: (5, 7), anchor: None, in_head: (false, false) };
+    update(&mut w, Msg::Remember(at));
+    update(&mut w, Msg::ToggleSelect);
+    assert_eq!(w.view().at().and_then(|at| at.anchor), Some((5, 7)), "the other end at the place of the cursor");
+    update(&mut w, Msg::ToggleSelect);
+    assert_eq!(w.view().at().and_then(|at| at.anchor), None, "no other end");
+}
