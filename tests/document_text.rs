@@ -687,3 +687,36 @@ async fn write_mode_while_a_file_opens_keeps_the_shown_document() {
     assert_eq!(a.docs.files.opening(), None, "the open of B is dropped");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The screen at `after` the time of the model, as text, and its buffer.
+fn screen_at(a: &mut zendo::runtime::Driver, after: std::time::Duration) -> (String, ratatui::buffer::Buffer) {
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+    let at = zendo::runtime::clock::at(a.now.instant + after);
+    term.draw(|f| drop(a.draw_alone(f, at))).unwrap();
+    let buffer = term.backend().buffer().clone();
+    (buffer.content().iter().map(|c| c.symbol()).collect(), buffer)
+}
+
+// DOC-13: while a document loads for more than 100 ms, its name shimmers: the same text, in a
+// style that changes with the time; the screen draws frames for it while no message comes.
+#[tokio::test]
+async fn the_name_of_a_document_that_loads_shimmers() {
+    const BIG: &str = "big/loads.md";
+    let root = repo("doc-text-shimmer", &[(A, "# A\n\nthe first note\n"), (BIG, "# Loads\n\ntext\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 100, height: 30 });
+    a.open_file(root.join(A));
+    a.tick();
+    a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join(BIG)));
+    let ms = std::time::Duration::from_millis;
+    assert!(!screen_at(&mut a, ms(50)).0.contains(BIG), "no name before 100 ms");
+    let ((first, one), (second, two)) = (screen_at(&mut a, ms(150)), screen_at(&mut a, ms(330)));
+    assert!(first.contains(BIG), "the name after 100 ms");
+    assert_eq!(first, second, "the same text");
+    assert_ne!(one, two, "the style moves with the time");
+    assert!(zendo::core::app::wake::frame_wait(&a).is_some(), "frames while it loads");
+    a.tick();
+    assert_eq!(a.docs.files.opening(), None, "the answer came");
+    assert!(zendo::core::app::wake::frame_wait(&a).is_none(), "no frames after the answer");
+    let _ = std::fs::remove_dir_all(&root);
+}

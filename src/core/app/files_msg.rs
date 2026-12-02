@@ -44,7 +44,7 @@ pub enum Msg {
     Moved { old: PathBuf, new: PathBuf },
     /// Note `i` of the notes folder shows; the file `path` opens.
     ShowNote(usize),
-    Open(PathBuf),
+    Open { path: PathBuf, at: std::time::Instant },
     /// Write mode starts on the document that opens, when it shows (FILES-19); the user chose
     /// the document that shows: the open that waits is dropped (DOC-12).
     WriteWhenOpen,
@@ -115,7 +115,7 @@ impl Files {
     fn change(&mut self, msg: Msg) -> Option<Effect> {
         match msg {
             Msg::Reload => return Some(self.reload()),
-            Msg::Open(path) => return self.open(path),
+            Msg::Open { path, at } => return self.open(path, at),
             Msg::Opened { ticket, path, read } => return self.opened(ticket, path, read.map(|n| *n)),
             Msg::WriteWhenOpen => self.write_when_open(),
             Msg::DropOpen => self.drop_open(),

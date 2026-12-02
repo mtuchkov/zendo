@@ -288,7 +288,7 @@ pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     }
     let path = crate::core::app::version::session_path(app, &path);
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Open(path)));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Open { path, at: app.now.instant }));
     // The current document again shows at its top now; another one when its open answers (DOC-9).
     if app.docs.files.opening().is_none() {
         crate::core::app::files_open::after_open(app, cmds);

@@ -1836,3 +1836,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   dropped open drops its place too, also the open of the shown document. Tests for the drops of
   a delete, a move and the first load, and for a switch to the document of the session. The scope
   of `send_to_spec` is back as it was: a question with its note does not read it.
+- 2026-12-02 6.2(b), DOC-13: an open keeps the time it started (`Files::open(path, at)`); after
+  100 ms the status bar shows the name of the file that loads, where no message shows, in a light
+  that runs over it (the colors only, from the time of the frame); `frame_wait` draws a frame each
+  60 ms while an open waits. Test: no name at 50 ms, the same text at 150 and 330 ms with other
+  styles, frames until the answer. Next: (6.2c) DOC-14.

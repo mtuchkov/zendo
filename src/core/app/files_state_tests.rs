@@ -63,7 +63,7 @@ fn a_file_outside_the_notes_is_read_when_it_opens() {
     assert_eq!(f.notes().len(), 2);
     assert!(f.current().is_some() && f.note().is_some());
     let first = f.current().cloned();
-    let Some(Effect::Open { ticket, path, text }) = f.open(root.join("code.rs")) else { panic!("an open of the file") };
+    let Some(Effect::Open { ticket, path, text }) = f.open(root.join("code.rs"), Instant::now()) else { panic!("an open of the file") };
     assert_eq!((f.current().cloned(), text), (first, None), "the current document stays until the answer; the library has no text of the file");
     if let Some(ask) = f.opened(ticket, path, crate::docs::notes::load(&root.join("code.rs")).ok()) {
         load(&mut f, ask);
@@ -384,7 +384,7 @@ fn a_component_runs_alone() {
 
 /// The open of `path` with its answer, as the runtime gives it (DOC-9).
 fn open_now(f: &mut Files, path: PathBuf) {
-    if let Some(Effect::Open { ticket, path, text }) = f.open(path) {
+    if let Some(Effect::Open { ticket, path, text }) = f.open(path, Instant::now()) {
         let read = text.is_none().then(|| crate::docs::notes::load(&path).ok()).flatten();
         if let Some(ask) = f.opened(ticket, path.clone(), read) {
             load(f, ask);
@@ -405,7 +405,7 @@ fn answer(f: &mut Files, ask: Option<Effect>) -> Option<Effect> {
 #[test]
 fn a_step_to_a_note_drops_the_open_that_waits() {
     let (root, mut f) = repo("open-step");
-    let ask = f.open(root.join("code.rs"));
+    let ask = f.open(root.join("code.rs"), Instant::now());
     f.show_note(1);
     let note = f.current().cloned();
     let _ = answer(&mut f, ask);
@@ -418,7 +418,7 @@ fn a_step_to_a_note_drops_the_open_that_waits() {
 fn a_load_of_before_the_open_keeps_the_opened_file() {
     let (root, mut f) = repo("open-load");
     let Effect::Load { ticket: early, dir, .. } = f.reload() else { panic!("a load") };
-    let ask = f.open(root.join("code.rs"));
+    let ask = f.open(root.join("code.rs"), Instant::now());
     let late = answer(&mut f, ask);
     let notes = Store::new(PathBuf::new(), dir).load_all().unwrap();
     let _ = f.loaded(early, notes, &[], |_| false);
@@ -448,9 +448,9 @@ fn a_file_in_a_folder_of_the_notes_stays_after_a_load() {
 fn the_place_of_an_open_does_not_go_to_the_next_open() {
     let (root, mut f) = repo("open-place");
     std::fs::write(root.join("other.rs"), "fn other() {}\n").unwrap();
-    let _ = f.open(root.join("code.rs"));
+    let _ = f.open(root.join("code.rs"), Instant::now());
     let _ = f.update(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(80)));
-    let _ = f.open(root.join("other.rs"));
+    let _ = f.open(root.join("other.rs"), Instant::now());
     assert!(f.place.is_none(), "no place for the new open");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -459,8 +459,8 @@ fn the_place_of_an_open_does_not_go_to_the_next_open() {
 #[test]
 fn a_second_open_of_the_file_that_opens_asks_nothing() {
     let (root, mut f) = repo("open-twice");
-    assert!(f.open(root.join("code.rs")).is_some());
-    assert!(f.open(root.join("code.rs")).is_none(), "the open waits for its answer");
+    assert!(f.open(root.join("code.rs"), Instant::now()).is_some());
+    assert!(f.open(root.join("code.rs"), Instant::now()).is_none(), "the open waits for its answer");
     assert_eq!(f.opening(), Some(&root.join("code.rs")));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -472,9 +472,9 @@ fn the_answer_of_a_replaced_open_changes_nothing() {
     let (root, mut f) = repo("open-stale");
     std::fs::write(root.join("other.rs"), "fn other() {}\n").unwrap();
     let first = f.current().cloned();
-    let old = f.open(root.join("code.rs"));
-    let _ = f.open(root.join("other.rs"));
-    let now = f.open(root.join("code.rs"));
+    let old = f.open(root.join("code.rs"), Instant::now());
+    let _ = f.open(root.join("other.rs"), Instant::now());
+    let now = f.open(root.join("code.rs"), Instant::now());
     let _ = answer(&mut f, old);
     assert_eq!((f.current(), f.opening()), (first.as_ref(), Some(&root.join("code.rs"))), "the old answer is dropped");
     let _ = answer(&mut f, now);
@@ -487,8 +487,8 @@ fn the_answer_of_a_replaced_open_changes_nothing() {
 fn the_open_of_the_shown_document_drops_the_open_that_waits() {
     let (root, mut f) = repo("open-shown");
     let first = f.current().cloned().expect("a note");
-    let ask = f.open(root.join("code.rs"));
-    assert!(f.open(first.clone()).is_none(), "the shown document asks nothing");
+    let ask = f.open(root.join("code.rs"), Instant::now());
+    assert!(f.open(first.clone(), Instant::now()).is_none(), "the shown document asks nothing");
     let _ = answer(&mut f, ask);
     assert_eq!((f.current(), f.opening()), (Some(&first), None));
     let _ = std::fs::remove_dir_all(&root);
@@ -500,7 +500,7 @@ fn the_open_of_the_shown_document_drops_the_open_that_waits() {
 fn a_missing_file_opens_with_no_text() {
     let (root, mut f) = repo("open-missing");
     let missing = root.join("gone.md");
-    let ask = f.open(missing.clone());
+    let ask = f.open(missing.clone(), Instant::now());
     if let Some(load) = answer(&mut f, ask) {
         assert!(matches!(&load, Effect::Load { extra, .. } if extra.contains(&missing)), "the load looks at it");
     }
@@ -512,7 +512,7 @@ fn a_missing_file_opens_with_no_text() {
 #[test]
 fn an_opened_file_keeps_the_time_of_its_file() {
     let (root, mut f) = repo("open-time");
-    let Some(Effect::Open { ticket, path, .. }) = f.open(root.join("code.rs")) else { panic!("an open") };
+    let Some(Effect::Open { ticket, path, .. }) = f.open(root.join("code.rs"), Instant::now()) else { panic!("an open") };
     let then = chrono::Local::now() - chrono::Duration::days(30);
     let _ = f.opened(ticket, path.clone(), Some(Note::of(&path, "fn main() {}\n".into(), then)));
     assert_eq!(f.note().map(|n| n.modified), Some(then));
@@ -525,11 +525,11 @@ fn an_opened_file_keeps_the_time_of_its_file() {
 fn the_place_of_a_dropped_open_goes_nowhere() {
     let (root, mut f) = repo("open-place-drop");
     let shown = f.current().cloned().expect("a note");
-    let _ = f.open(root.join("code.rs"));
+    let _ = f.open(root.join("code.rs"), Instant::now());
     let _ = f.update(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(80)));
-    let _ = f.open(shown);
+    let _ = f.open(shown, Instant::now());
     assert!(f.place.is_none(), "the shown document opened again");
-    let _ = f.open(root.join("code.rs"));
+    let _ = f.open(root.join("code.rs"), Instant::now());
     let _ = f.update(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(80)));
     f.show_note(1);
     assert!(f.place.is_none(), "a step to a note");
@@ -541,16 +541,16 @@ fn the_place_of_a_dropped_open_goes_nowhere() {
 #[test]
 fn a_delete_or_a_move_of_the_file_that_opens_drops_the_open() {
     let (root, mut f) = repo("open-gone");
-    let _ = f.open(root.join("code.rs"));
+    let _ = f.open(root.join("code.rs"), Instant::now());
     let _ = f.deleted(&root.join("code.rs"));
     assert_eq!(f.opening(), None, "deleted");
     std::fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();
-    let _ = f.open(root.join("code.rs"));
+    let _ = f.open(root.join("code.rs"), Instant::now());
     f.moved(&root.join("code.rs"), &root.join("moved.rs"));
     assert_eq!(f.opening(), None, "moved");
     let mut fresh = Files::blank(Store::new(root.clone(), root.join("docs")), crate::runtime::clock::now());
     let ask = fresh.reload();
-    let _ = fresh.open(root.join("code.rs"));
+    let _ = fresh.open(root.join("code.rs"), Instant::now());
     load(&mut fresh, ask);
     assert_eq!((fresh.current(), fresh.opening()), (None, Some(&root.join("code.rs"))), "the open gives the first document");
     let _ = std::fs::remove_dir_all(&root);

@@ -4,6 +4,7 @@ use super::Files;
 use crate::core::app::Effect;
 use crate::docs::notes::Note;
 use std::path::PathBuf;
+use std::time::Instant;
 
 /// An open whose answer has not come.
 #[derive(Debug)]
@@ -12,6 +13,8 @@ pub(crate) struct Opening {
     path: PathBuf,
     /// Write mode starts when the document shows: a new file of the tree (FILES-19).
     write: bool,
+    /// When the open started: after a while its name shimmers (DOC-13).
+    since: Instant,
 }
 
 impl Files {
@@ -19,7 +22,7 @@ impl Files {
     /// stays until its answer (DOC-9, DOC-12). The current document again drops the open that
     /// waits; the file that opens asks for nothing more (BUDGET-1). The place of an earlier open
     /// goes to no other document.
-    pub fn open(&mut self, path: PathBuf) -> Option<Effect> {
+    pub fn open(&mut self, path: PathBuf, at: Instant) -> Option<Effect> {
         self.as_is = self.as_is.take().filter(|p| *p == path);
         if self.current.as_ref() == Some(&path) {
             self.drop_open();
@@ -30,7 +33,7 @@ impl Files {
         }
         self.opens += 1;
         self.place = None;
-        self.opening = Some(Opening { ticket: self.opens, path: path.clone(), write: false });
+        self.opening = Some(Opening { ticket: self.opens, path: path.clone(), write: false, since: at });
         Some(Effect::Open { ticket: self.opens, text: self.body_of(&path).map(str::to_string), path })
     }
 
@@ -59,6 +62,11 @@ impl Files {
     /// The document that opens, while its answer has not come.
     pub fn opening(&self) -> Option<&PathBuf> {
         self.opening.as_ref().map(|o| &o.path)
+    }
+
+    /// The document that opens, and when its open started (DOC-13).
+    pub fn loading(&self) -> Option<(&PathBuf, Instant)> {
+        self.opening.as_ref().map(|o| (&o.path, o.since))
     }
 
     /// Write mode starts on the document that opens, when it shows.
