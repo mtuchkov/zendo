@@ -9,7 +9,7 @@ fn src(text: &str) -> Vec<(String, Mark)> {
 
 /// The geometry of the whole document, rendered at once.
 fn whole(text: &str, width: usize) -> (Vec<String>, Vec<usize>, Vec<usize>) {
-    let r = render_blocks(&src(text), width, &crate::core::ui::theme::THEMES[0], true);
+    let r = render_text(&src(text), width, &crate::core::ui::theme::THEMES[0], true, None, false);
     (r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect(), r.rows, r.words)
 }
 
@@ -57,7 +57,7 @@ fn a_resize_renders_each_block() {
 }
 
 fn line() -> impl Strategy<Value = String> {
-    prop::sample::select(vec!["", "", "# Title", "prose that wraps at a narrow width of the column", "- item", "```", "code", "| a |", "|---|", "> quote", "---", "#tag #other"]).prop_map(str::to_string)
+    prop::sample::select(vec!["", "", "# Title", "prose that wraps at a narrow width of the column", "- item", "```", "code", "| a |", "|---|", "> quote", "---", "#tag #other", "  - [ ] nested task", "* star", "- - -", "> - quoted item", "## heading", "1. numbered **bold**"]).prop_map(str::to_string)
 }
 
 /// The geometry of a whole code file in the language `lang`, rendered at once.

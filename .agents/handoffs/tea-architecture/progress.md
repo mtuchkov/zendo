@@ -1794,3 +1794,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   and the front matter), so a list with no blank line is a block for each item: a line move in a
   list of 3,000 items renders 2 blocks (41 ms in debug, the rest is the assembly of D11-3). The
   property tests of the blocks, `Kept` and the store hold.
+- 2026-12-02 review part 12 (e3 first part): no render differs by the new splits. D12-1
+  `render_blocks` offsets the starts by the block; D12-2 the `Kept` test compares with
+  `render_text`, the block test with styles, starts and code, and the generators have indented,
+  star and quoted items, `- - -`, `~~~`, indented code and headings; D12-3 a test of indented
+  items and headings; D12-4 (a fixed cost per block) is in the plan for (e3).

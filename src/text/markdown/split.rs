@@ -79,13 +79,13 @@ pub fn render_blocks(src: &[(String, Mark)], width: usize, t: &Theme, skip_title
     let mut out = Rendered { lines: Vec::new(), rows: Vec::new(), words: Vec::new(), starts: Vec::new(), code: Vec::new() };
     let mut at = Parse::start(skip_title);
     for range in blocks(src) {
-        let (r, end) = render_from(&src[range], width, t, at, None, false);
+        let (r, end) = render_from(&src[range.clone()], width, t, at, None, false);
         at = end;
         let first = out.lines.len();
         out.rows.extend(r.rows.iter().map(|row| row + first));
         out.lines.extend(r.lines);
         out.words.extend(r.words);
-        out.starts.extend(r.starts);
+        out.starts.extend(r.starts.into_iter().map(|s| s.map(|(line, ch)| (line + range.start, ch))));
         out.code.extend(r.code);
     }
     out

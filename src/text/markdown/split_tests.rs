@@ -14,7 +14,8 @@ fn line() -> impl Strategy<Value = String> {
         "and the next line of it", "- an item", "  - a sub item", "1. a numbered item", "> a quote",
         "> more of the quote", "```", "```rust", "fn main() {}", "| a | b |", "|---|---|", "| 1 | 2 |",
         "---", "key: value", "Text with **bold**, `code` and a [link](http://x.y).", "WHEN this THEN that SHALL hold.",
-        "a hard break  ", "<!-- a comment -->", "***", "#tag #other",
+        "a hard break  ", "<!-- a comment -->", "***", "#tag #other", "  - [ ] an indented task", "* a star item", "+ a plus item",
+        "- - -", "> - an item in a quote", "a break\\", "  ## an indented heading", "~~~", "    indented code",
     ])
     .prop_map(str::to_string)
 }
@@ -36,9 +37,11 @@ proptest! {
         let t = &THEMES[0];
         let whole = render_text(&src, width, t, skip, None, false);
         let parts = render_blocks(&src, width, t, skip);
-        prop_assert_eq!(text(&parts), text(&whole));
+        prop_assert_eq!(&parts.lines, &whole.lines);
         prop_assert_eq!(&parts.rows, &whole.rows);
         prop_assert_eq!(&parts.words, &whole.words);
+        prop_assert_eq!(&parts.starts, &whole.starts);
+        prop_assert_eq!(&parts.code, &whole.code);
     }
 
     // DOC-7, NOTE-31, D11-4: through one store, a run of edits, moves of the cursor line, widths and
@@ -139,6 +142,6 @@ fn a_store_keys_its_blocks_by_state_and_theme() {
 // it renders one item, not the list.
 #[test]
 fn each_item_of_a_list_is_a_block() {
-    let src: Vec<(String, Mark)> = ["- one", "- two", "  goes on", "- three", "## Head", "text"].iter().map(|l| (l.to_string(), Mark::None)).collect();
-    assert_eq!(blocks(&src), [0..1, 1..3, 3..4, 4..6].to_vec());
+    let src: Vec<(String, Mark)> = ["- one", "- two", "  goes on", "- three", "## Head", "text", "  - nested", "  ## indented"].iter().map(|l| (l.to_string(), Mark::None)).collect();
+    assert_eq!(blocks(&src), [0..1, 1..3, 3..4, 4..6, 6..7, 7..8].to_vec());
 }
