@@ -157,10 +157,11 @@ fn a_row_after_a_link_maps_its_first_word() {
 fn a_wrapped_code_row_keeps_its_spaces() {
     let line = format!("{}   │ y", "x".repeat(18));
     let text = format!("```\n{line}\n```");
-    let (shown, rows) = rows_of(&text, 20);
+    let r = crate::text::markdown::render(&crate::text::markdown::plain(&text), 20, &crate::core::ui::theme::THEMES[0], true);
+    let shown: Vec<String> = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
     let src: Vec<&str> = text.lines().collect();
     let bar = place_of(&shown, "│");
-    let (l, c) = shown_to_source(&shown, &rows, &src, bar);
+    let (l, c) = shown_to_source_in(&shown, &r.rows, &r.code, &src, bar);
     assert_eq!(src[l].chars().nth(c), Some('│'), "{shown:?}");
 }
 
@@ -175,4 +176,28 @@ fn a_mark_that_is_text_maps_to_itself() {
     }
     let r = crate::text::markdown::render_live(&crate::text::markdown::plain("> aaaa bbbb\n>>x cccc"), 12, &crate::core::ui::theme::THEMES[0], None);
     assert!(r.starts.contains(&Some((1, 2))), "the row of `x` starts after the marks: {:?}", r.starts);
+}
+
+// NOTE-28, NOTE-31: rows of code keep their text, also in a code file (no fence) and after a fence
+// in the front matter, and in an indented fence; a wrapped code row starts at its own char.
+#[test]
+fn code_rows_are_code_wherever_they_are() {
+    let line = format!("{}   │ y", "x".repeat(18));
+    let t = &crate::core::ui::theme::THEMES[0];
+    let file = crate::text::code::render(std::slice::from_ref(&line), "rs", 20, t);
+    let shown: Vec<String> = file.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
+    let bar = place_of(&shown, "│");
+    let (l, c) = shown_to_source_in(&shown, &file.rows, &file.code, &[line.as_str()], bar);
+    assert_eq!(line.chars().nth(c), Some('│'), "a code file: {l}, {c}");
+    for text in [format!("  ```\n{line}\n  ```"), format!("---\nkey: ```\n---\n\n```\n{line}\n```")] {
+        let r = crate::text::markdown::render_live(&crate::text::markdown::plain(&text), 20, t, None);
+        let shown: Vec<String> = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
+        let src: Vec<&str> = text.lines().collect();
+        let bar = place_of(&shown, "│");
+        let (l, c) = shown_to_source_in(&shown, &r.rows, &r.code, &src, bar);
+        assert_eq!(src[l].chars().nth(c), Some('│'), "{text:?}");
+        let row = shown.iter().position(|r| r.contains('│')).unwrap();
+        let (l, c) = r.starts[row].expect("a start");
+        assert_eq!(src[l].chars().nth(c), shown[row].chars().next(), "the code row starts at its own char: {:?}", r.starts);
+    }
 }

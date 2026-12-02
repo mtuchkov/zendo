@@ -31,6 +31,8 @@ pub struct Frame {
     pub(super) new_terminal_button: Option<Rect>,
     pub(super) read_text: Vec<String>,
     pub(super) read_rows: Vec<usize>,
+    /// Whether each row of read mode is code (NOTE-28).
+    pub(super) read_code: Vec<bool>,
     pub(super) view_height: usize,
     pub(super) text_width: usize,
     pub(super) word_limit: usize,

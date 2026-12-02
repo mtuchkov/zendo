@@ -20,6 +20,8 @@ pub struct Geometry {
     /// The source line and the char where each row starts, one for each row; none on the head
     /// (NOTE-31), and none in the rows of the cache of the view, which stand in for a stale model.
     pub starts: Vec<Option<(usize, usize)>>,
+    /// Whether each row is code, whose spaces and bars are text; the head is not (NOTE-28).
+    pub code: Vec<bool>,
 }
 
 /// The document of the read view: its blocks and its geometry.
@@ -44,7 +46,8 @@ impl Document {
         let mut words = vec![0; first];
         words.extend(kept.words());
         let starts = std::iter::repeat_n(None, first).chain(kept.starts()).collect();
-        Document { path, kept, geometry: Rc::new(Geometry { key, text, rows, words, head: first, starts }) }
+        let code = std::iter::repeat_n(false, first).chain(kept.code_rows()).collect();
+        Document { path, kept, geometry: Rc::new(Geometry { key, text, rows, words, head: first, starts, code }) }
     }
 
     pub fn geometry(&self) -> &Rc<Geometry> {

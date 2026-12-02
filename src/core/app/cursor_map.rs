@@ -24,19 +24,20 @@ fn seen(src: &[&str], first: usize, last: usize) -> usize {
     (first..=last).find(|k| !unseen(src, *k)).unwrap_or(first)
 }
 
-/// The source line `first` is in a code block: the fences before it are odd.
-fn in_code(src: &[&str], first: usize) -> bool {
-    src[..first.min(src.len())].iter().filter(|l| l.trim_start().starts_with("```")).count() % 2 == 1
+/// The source line and char under a cursor of the formatted text.
+pub fn shown_to_source(shown: &[String], rows: &[usize], src: &[&str], at: (usize, usize)) -> (usize, usize) {
+    shown_to_source_in(shown, rows, &[], src, at)
 }
 
-/// The source line and char under a cursor of the formatted text.
-pub fn shown_to_source(shown: &[String], rows: &[usize], src: &[&str], (row, col): (usize, usize)) -> (usize, usize) {
+/// `shown_to_source` with whether each row is code: the decoration of a row of prose is no text,
+/// the spaces and bars of a row of code are (NOTE-28).
+pub fn shown_to_source_in(shown: &[String], rows: &[usize], code: &[bool], src: &[&str], (row, col): (usize, usize)) -> (usize, usize) {
     // A source shorter than its rows maps only the lines that it has (FAIL-1).
     let rows = &rows[..rows.len().min(src.len())];
     let Some(line) = rows.iter().rposition(|r| *r <= row) else { return (0, 0) };
     let (v, end, first, last) = group(rows, shown.len(), line);
     let first = seen(src, first, last);
-    let (view, view_starts, view_skips) = joined_view(&shown[v.min(shown.len())..end.min(shown.len())], !in_code(src, first));
+    let (view, view_starts, view_skips) = joined_view(&shown[v.min(shown.len())..end.min(shown.len())], !code.get(v).copied().unwrap_or(false));
     let (source, src_starts, skips) = joined_source(&src[first..=last]);
     // A char in the decoration of a row is the first char after it.
     let k = row.saturating_sub(v);
@@ -47,12 +48,17 @@ pub fn shown_to_source(shown: &[String], rows: &[usize], src: &[&str], (row, col
 }
 
 /// The formatted row and char of a source line and char.
-pub fn source_to_shown(shown: &[String], rows: &[usize], src: &[&str], (line, col): (usize, usize)) -> (usize, usize) {
+pub fn source_to_shown(shown: &[String], rows: &[usize], src: &[&str], at: (usize, usize)) -> (usize, usize) {
+    source_to_shown_in(shown, rows, &[], src, at)
+}
+
+/// `source_to_shown` with whether each row is code.
+pub fn source_to_shown_in(shown: &[String], rows: &[usize], code: &[bool], src: &[&str], (line, col): (usize, usize)) -> (usize, usize) {
     let rows = &rows[..rows.len().min(src.len())];
     let Some(&_) = rows.get(line) else { return (rows.last().copied().unwrap_or(0), 0) };
     let (v, end, first, last) = group(rows, shown.len(), line);
     let first = seen(src, first, last).min(line);
-    let (view, view_starts, view_skips) = joined_view(&shown[v.min(shown.len())..end.min(shown.len())], !in_code(src, first));
+    let (view, view_starts, view_skips) = joined_view(&shown[v.min(shown.len())..end.min(shown.len())], !code.get(v).copied().unwrap_or(false));
     let (source, src_starts, skips) = joined_source(&src[first..=last]);
     // A char past the end of its line, as a broken state can give, is the end of the line; a char
     // in the continuation markup of the line is its first char.
@@ -67,7 +73,7 @@ pub(crate) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {
     let src: Vec<String> = app.docs.writer.editor().lines.clone();
     let src: Vec<&str> = src.iter().map(String::as_str).collect();
     let shown = crate::core::app::fit::shown(app);
-    let (line, col) = shown_to_source(&shown.text, &shown.rows, &src, app.docs.writer.view().cursor());
+    let (line, col) = shown_to_source_in(&shown.text, &shown.rows, &shown.code, &src, app.docs.writer.view().cursor());
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Cursor { row: line, col }));
 }
 
@@ -77,7 +83,7 @@ pub(crate) fn cursor_to_read(app: &mut App, cmds: &mut Commands) {
     let lines = crate::core::ui::doc_lines(app, note);
     let shown = crate::core::app::fit::shown(app);
     let src: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let (row, col) = source_to_shown(&shown.text, &shown.rows, &src, (app.docs.writer.editor().row, app.docs.writer.editor().col));
+    let (row, col) = source_to_shown_in(&shown.text, &shown.rows, &shown.code, &src, (app.docs.writer.editor().row, app.docs.writer.editor().col));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Place { row, col }));
 }
 

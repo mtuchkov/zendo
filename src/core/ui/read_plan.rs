@@ -11,6 +11,8 @@ pub struct ReadRows {
     pub rows: Vec<usize>,
     /// The words of prose of each row.
     pub words: Vec<usize>,
+    /// Whether each row is code (NOTE-28).
+    pub code: Vec<bool>,
 }
 
 /// The rows of the read view of `note` at `width`. The head is small and follows the state of
@@ -27,9 +29,10 @@ pub(crate) fn read_rows(app: &App, note: &Note, width: usize, t: &Theme) -> std:
             Some(lang) => code::render(&lines, lang, width, t),
             None => markdown::render(&lines.iter().map(|l| (l.clone(), markdown::Mark::None)).collect::<Vec<_>>(), width, t, true),
         };
+        let code = std::iter::repeat_n(false, first).chain(body.code.iter().copied()).collect();
         let (lines, rows, words) = with_head(head, first, body);
         let text = lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-        ReadRows { lines, text, rows, words }
+        ReadRows { lines, text, rows, words, code }
     })
 }
 
@@ -107,7 +110,7 @@ pub fn read_geometry(app: &App, area: Rect) -> Option<std::rc::Rc<crate::core::e
     }
     Some(memo::memo("read-geometry", key, note.body.len(), || {
         let shown = read_rows(app, note, width, crate::core::app::info::theme(app));
-        crate::core::editor::Geometry { key, text: shown.text.clone(), rows: shown.rows.clone(), words: shown.words.clone(), head: head.len(), starts: vec![None; shown.text.len()] }
+        crate::core::editor::Geometry { key, text: shown.text.clone(), rows: shown.rows.clone(), words: shown.words.clone(), head: head.len(), starts: vec![None; shown.text.len()], code: shown.code.clone() }
     }))
 }
 

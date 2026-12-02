@@ -174,7 +174,7 @@ fn keep_text_place(app: &mut App, cmds: &mut Commands, shown: &crate::core::edit
 /// The cursor and the other end on the new rows, each on its place in the text with its
 /// decoration; on the head they keep their rows.
 fn put_back(shown: &crate::core::editor::Geometry, src: &[&str], at: &crate::core::editor::TextPlace, now: (crate::core::editor::Pos, Option<crate::core::editor::Pos>)) -> (Vec<crate::core::editor::read::Msg>, crate::core::editor::TextPlace) {
-    let back = |p, lead| decorated(shown, crate::core::app::cursor_map::source_to_shown(&shown.text, &shown.rows, src, p), lead);
+    let back = |p, lead| decorated(shown, crate::core::app::cursor_map::source_to_shown_in(&shown.text, &shown.rows, &shown.code, src, p), lead);
     let cursor = if at.in_head.0 { now.0 } else { back(at.cursor, at.lead.0) };
     let anchor = if at.in_head.1 { now.1 } else { at.anchor.map(|a| back(a, at.lead.1)) };
     (vec![crate::core::editor::read::Msg::PutBack { cursor, anchor }], crate::core::editor::TextPlace { key: shown.key, ..at.clone() })
@@ -192,11 +192,11 @@ fn decorated(shown: &crate::core::editor::Geometry, (row, col): crate::core::edi
 
 /// The place in the text of the cursor and of the other end, from the rows.
 fn place_of(shown: &crate::core::editor::Geometry, src: &[&str], doc: std::path::PathBuf, (cursor, anchor): (crate::core::editor::Pos, Option<crate::core::editor::Pos>)) -> crate::core::editor::TextPlace {
-    use crate::core::app::cursor_map::{shown_to_source, source_to_shown};
-    let to_text = |p| shown_to_source(&shown.text, &shown.rows, src, p);
+    use crate::core::app::cursor_map::{shown_to_source_in, source_to_shown_in};
+    let to_text = |p| shown_to_source_in(&shown.text, &shown.rows, &shown.code, src, p);
     // A place before the text of its row, on a bullet or a quote bar, keeps the chars between.
     let lead = |p: crate::core::editor::Pos, text| {
-        let back = source_to_shown(&shown.text, &shown.rows, src, text);
+        let back = source_to_shown_in(&shown.text, &shown.rows, &shown.code, src, text);
         if back.0 == p.0 { back.1.saturating_sub(p.1) } else { 0 }
     };
     let (text, anchor_text) = (to_text(cursor), anchor.map(to_text));

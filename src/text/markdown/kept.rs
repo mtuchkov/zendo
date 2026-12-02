@@ -14,6 +14,8 @@ struct Block {
     words: Vec<usize>,
     /// The source line in the block and the char where each row starts, for write mode.
     starts: Vec<Option<(usize, usize)>>,
+    /// Whether each row is code.
+    code: Vec<bool>,
 }
 
 /// The blocks of a document at a width.
@@ -77,7 +79,7 @@ impl Kept {
             render_from(part, self.width, t, at, None, true)
         };
         let text = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-        Block { src: part.to_vec(), at, end, text, rows: r.rows, words: r.words, starts: r.starts }
+        Block { src: part.to_vec(), at, end, text, rows: r.rows, words: r.words, starts: r.starts, code: r.code }
     }
 
     /// The blocks rendered so far: a test counts the work of an edit.
@@ -110,6 +112,11 @@ impl Kept {
             first += b.src.len();
         }
         out
+    }
+
+    /// Whether each row is code (NOTE-28).
+    pub fn code_rows(&self) -> Vec<bool> {
+        self.blocks.iter().flat_map(|b| b.code.iter().copied()).collect()
     }
 
     /// The words of each row.

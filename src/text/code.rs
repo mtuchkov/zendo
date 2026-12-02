@@ -30,7 +30,7 @@ pub fn gutter(n: usize) -> u16 {
 /// each line, and `starts` the line and the char where each row starts.
 pub fn render(lines: &[String], lang: &str, width: usize, t: &Theme) -> Rendered {
     let pieces = highlight::file_pieces(lang, lines);
-    let mut out = Rendered { lines: Vec::new(), rows: Vec::new(), words: Vec::new(), starts: Vec::new() };
+    let mut out = Rendered { lines: Vec::new(), rows: Vec::new(), words: Vec::new(), starts: Vec::new(), code: Vec::new() };
     for (i, line) in lines.iter().enumerate() {
         out.rows.push(out.lines.len());
         let chars: Vec<char> = line.chars().collect();
@@ -41,6 +41,7 @@ pub fn render(lines: &[String], lang: &str, width: usize, t: &Theme) -> Rendered
         }
     }
     out.words = vec![0; out.lines.len()];
+    out.code = vec![true; out.lines.len()];
     out
 }
 

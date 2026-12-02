@@ -109,6 +109,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     (fr.word_limit, fr.word_count, fr.over_limit) = (plan.word_limit, plan.word_count, plan.over_limit);
     fr.read_text = shown.text.clone();
     fr.read_rows = shown.rows.clone();
+    fr.read_code = shown.code.clone();
     let h = col.height as usize;
     // `update` kept the cursor in the text and the view on the cursor (LAYOUT-3).
     if let Some(r) = fr.over_limit {
@@ -247,7 +248,7 @@ fn say_row_read(app: &App, fr: &Cache, note: &Note) -> Option<usize> {
     let say = app.docs.writer.say().filter(|s| s.path == note.path)?;
     let lines = doc_lines(app, note);
     let src: Vec<&str> = lines.iter().map(String::as_str).collect();
-    Some(crate::core::app::cursor_map::source_to_shown(&fr.read_text, &fr.read_rows, &src, (say.line, say.col)).0)
+    Some(crate::core::app::cursor_map::source_to_shown_in(&fr.read_text, &fr.read_rows, &fr.read_code, &src, (say.line, say.col)).0)
 }
 
 /// The arrow of "say it here": in the empty space left of the marked row.

@@ -47,7 +47,7 @@ impl Parse {
 /// The render of `src` block by block, each from the state at its start: what `render_text`
 /// gives for the whole document.
 pub fn render_blocks(src: &[(String, Mark)], width: usize, t: &Theme, skip_title: bool) -> Rendered {
-    let mut out = Rendered { lines: Vec::new(), rows: Vec::new(), words: Vec::new(), starts: Vec::new() };
+    let mut out = Rendered { lines: Vec::new(), rows: Vec::new(), words: Vec::new(), starts: Vec::new(), code: Vec::new() };
     let mut at = Parse::start(skip_title);
     for range in blocks(src) {
         let (r, end) = render_from(&src[range], width, t, at, None, false);
@@ -57,6 +57,7 @@ pub fn render_blocks(src: &[(String, Mark)], width: usize, t: &Theme, skip_title
         out.lines.extend(r.lines);
         out.words.extend(r.words);
         out.starts.extend(r.starts);
+        out.code.extend(r.code);
     }
     out
 }
@@ -75,7 +76,7 @@ pub(super) fn render_from(src: &[(String, Mark)], width: usize, t: &Theme, at: P
             seen > r
         })
     });
-    let mut r = Renderer { width: width.max(10), t, skip_title: at.skip_title, out: Vec::new(), fence: false, title_skipped: at.title_skipped, skip_blank: at.skip_blank, code: code_pieces(&logicals) };
+    let mut r = Renderer { width: width.max(10), t, skip_title: at.skip_title, out: Vec::new(), fence: false, title_skipped: at.title_skipped, skip_blank: at.skip_blank, code: code_pieces(&logicals), code_rows: Vec::new() };
     let mut rows = Vec::with_capacity(src.len());
     let mut skip_until = 0;
     // The rows of the logical line before: prose or not.
@@ -118,8 +119,10 @@ pub(super) fn render_from(src: &[(String, Mark)], width: usize, t: &Theme, at: P
     prose.resize(out.len(), false);
     let words = out.iter().zip(&prose).map(|(l, p)| if *p { count_words(&l.spans.iter().map(|s| s.content.as_ref()).collect::<String>()) } else { 0 }).collect();
     starts.resize(out.len(), None);
+    let mut code = vec![false; out.len()];
+    r.code_rows.iter().for_each(|(row, _)| code[*row] = true);
     let end = Parse { front: false, skip_title: at.skip_title, title_skipped: r.title_skipped, skip_blank: r.skip_blank };
-    (Rendered { lines: out, rows, words, starts }, end)
+    (Rendered { lines: out, rows, words, starts, code }, end)
 }
 
 #[cfg(test)]

@@ -44,6 +44,8 @@ pub struct Rendered {
     pub words: Vec<usize>,
     /// Write mode: for each rendered row, the source line and char where it starts.
     pub starts: Vec<Option<(usize, usize)>>,
+    /// For each rendered row, whether it is code: its spaces and bars are text (NOTE-28).
+    pub code: Vec<bool>,
 }
 
 /// The words of a row: pieces with a letter or a digit.
@@ -112,6 +114,9 @@ struct Renderer<'a> {
     title_skipped: bool,
     skip_blank: bool,
     code: HashMap<usize, Vec<(crate::text::highlight::Kind, String)>>,
+    /// The rows of code so far, each with the char of its line where it starts: a row of code is
+    /// a hard wrap of its line.
+    code_rows: Vec<(usize, usize)>,
 }
 
 impl Renderer<'_> {
@@ -178,7 +183,12 @@ impl Renderer<'_> {
             Some(p) => std::iter::once((style, "  ".to_string())).chain(p.iter().map(|(k, s)| (k.style(style, t), s.clone()))).collect(),
             None => vec![(style, format!("  {raw}"))],
         };
-        for row in hard_wrap_styled(pieces, width) {
+        // The first row starts with the indent of the panel, which is no char of the line.
+        let mut at = 0usize;
+        for (k, row) in hard_wrap_styled(pieces, width).into_iter().enumerate() {
+            let chars: usize = row.iter().map(|s| s.content.chars().count()).sum();
+            self.code_rows.push((self.out.len(), at));
+            at += if k == 0 { chars.saturating_sub(2) } else { chars };
             self.out.push(pad(row, width, Style::new().bg(t.panel)));
         }
     }

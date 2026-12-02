@@ -13,15 +13,21 @@ pub(super) fn add(r: &mut Renderer, starts: &mut Vec<Option<(usize, usize)>>, fr
         starts.extend(crate::text::editor::wrap_line(line, r.width).into_iter().map(|(a, _)| Some((first, a))));
         return;
     }
+    // A line of code is a hard wrap: its rows start where the render cut it.
+    let code: Vec<(usize, usize)> = r.code_rows.iter().filter(|(row, _)| *row >= from).copied().collect();
+    if !code.is_empty() {
+        starts.extend(code.into_iter().map(|(_, ch)| Some((first, ch))));
+        return;
+    }
     let shown: Vec<String> = r.out[from..].iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
     let lines: Vec<&str> = src[first..first + n].iter().map(|(l, _)| l.as_str()).collect();
-    starts.extend(row_starts(&shown, &lines, first, !r.fence).into_iter().map(Some));
+    starts.extend(row_starts(&shown, &lines, first).into_iter().map(Some));
 }
 
 /// Where each row of one logical line starts: the first row at the start of its first line, the
 /// others at the word that begins them, with the markup before the word.
-fn row_starts(shown: &[String], src: &[&str], first: usize, prose: bool) -> Vec<(usize, usize)> {
-    let (view, view_starts, _) = joined_view(shown, prose);
+fn row_starts(shown: &[String], src: &[&str], first: usize) -> Vec<(usize, usize)> {
+    let (view, view_starts, _) = joined_view(shown, true);
     let (source, src_starts, skips) = joined_source(src);
     let map = align(&view, &source);
     let mut to_source = ToSource::new(&map, source.len());

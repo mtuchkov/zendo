@@ -1763,3 +1763,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   text in code rows): `joined_view` skips decoration only in prose (`!r.fence` in `row_starts`;
   `in_code` by the fences before the line in the cursor maps). D10-8: the three probes of the
   critic are tests. `align::joined` had no caller and went.
+- 2026-12-02 review part 10, tenth round: D10-8 fixed. D10-7 rejected again (code files and a fence
+  in the front matter were taken as prose): the render marks each row of code (`Rendered.code`,
+  `Kept::code_rows`, `Geometry.code`, `ReadRows.code`), and the cursor maps take it
+  (`shown_to_source_in`, `source_to_shown_in`); the scan of fences goes. D10-9: `code_line` records
+  where each row of a code line starts, and `starts::add` takes those starts (a hard wrap).
