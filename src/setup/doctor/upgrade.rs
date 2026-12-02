@@ -190,8 +190,7 @@ pub(super) const AFTER_UPGRADE: [&str; 2] = ["doctor", "--fix"];
 
 /// Built from your clone: pull it (fast-forward only) and build it again.
 pub(super) async fn upgrade_clone(src: &Path, force: bool, o: &mut Out) -> bool {
-    let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("zendo"));
-    let exe = PathBuf::from(exe.to_string_lossy().trim_end_matches(" (deleted)").to_string());
+    let exe = crate::setup::exe::exe().unwrap_or_else(|| PathBuf::from("zendo"));
     let env = git_env();
     let git = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(src).args(args).envs(&env).output();
     o.ok("clone", src.display().to_string());
@@ -244,8 +243,7 @@ pub async fn upgrade(force: bool) -> bool {
     }
     let repos = repos();
     // Take the path now: after cargo replaces the file, Linux reports it as "… (deleted)".
-    let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("zendo"));
-    let exe = PathBuf::from(exe.to_string_lossy().trim_end_matches(" (deleted)").to_string());
+    let exe = crate::setup::exe::exe().unwrap_or_else(|| PathBuf::from("zendo"));
     let env = git_env();
 
     // Find a repo URL that works, and the newest commit on main.
