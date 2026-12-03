@@ -1942,3 +1942,16 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   of the editor, with no stamp of all lines; the weight, the words and the over-limit row are made
   once on a miss (`memo::memo_weighed`). A key on a 305 KB note in release: 12.5 → 10.6 ms. A
   global editor id of the implementer was replaced by the slot of the editor (determinism).
+- 2026-12-02 review part 17 (6.3e1): 5 findings. D17-1 medium: the key of the rows of write mode is
+  not a hash of its input: two apps in one thread (tests) or two floats at the same time share
+  rows. D17-2 medium: the head of the note in write mode stamps every line on each `write_plan`.
+  D17-3 low: the test of the hit misses it. D17-4 low: no head-row accessor without the geometry.
+  D17-5 low: the offsets are rebuilt from block 0 (to e5). Fixes in progress: an app identity from
+  the runtime and a count of floats in the key, the tags keyed by version.
+- 2026-12-02 review part 17 fixes: the app has an identity from the runtime (`runtime::app_identity`,
+  passed to `init`), the writer counts its floats, and the key of the rows of write mode is (app,
+  float number or pane, path, version, ...) (D17-1); the tags of the head key on the app, the path
+  and the version, and each hash of the lines of an editor goes through `memo::stamp_lines`
+  (D17-2); counters `lines_hashed`/`bytes_hashed` and a test of hits and moves (D17-3);
+  `Document::head_rows` (D17-4). A `write_plan` hit on 326 KB: 72 → 2.6 µs, a move key 175 → 30 µs.
+  The recap stamp of the saved text goes to e2; D17-5 to e5.

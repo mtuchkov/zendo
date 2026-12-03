@@ -22,9 +22,10 @@ const DISK: u8 = 2;
 
 /// The first model, and the commands that bring the rest: the saved state, the documents,
 /// the light model, and with `connect` the agent. `user` is the config file as the runtime
-/// read it, `at` the time of the start. The first frame draws from this model and waits for
-/// none of them (CORE-6, CORE-7, ZENDO-2).
-pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<Cmd>) {
+/// read it, `at` the time of the start, `identity` the one that the runtime gives this app
+/// (`runtime::app_identity`). The first frame draws from this model and waits for none of them
+/// (CORE-6, CORE-7, ZENDO-2).
+pub fn init(cfg: Config, user: &UserConfig, at: At, identity: u64, connect: bool) -> (App, Vec<Cmd>) {
     let files = Files::blank(Store::new(cfg.root.clone(), cfg.notes_dir.clone()), at);
     let (keys, key_problems) = user.keymap();
     let kind = crate::setup::config::kind_of(&cfg.agent);
@@ -35,6 +36,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, connect: bool) -> (App, Vec<
     let config_file = cfg.user_config.clone();
     let terminals = crate::core::terms_io::Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
     let mut app = App {
+        identity,
         now: at,
         cfg,
         docs: crate::core::docs::Docs { files, ..Default::default() },

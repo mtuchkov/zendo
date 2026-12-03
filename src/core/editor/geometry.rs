@@ -81,9 +81,15 @@ impl Document {
         Geometry { key: self.key, text, rows, words, head: first, starts, code }
     }
 
-    /// The blocks of the body, for a view that reads them block by block (DOC-10).
+    /// The blocks of the body, for a view that reads them block by block (DOC-10). Their rows are
+    /// rows of the body: the first is the row under the head, `head_rows` rows from the top.
     pub fn kept(&self) -> &Kept {
         &self.kept
+    }
+
+    /// The rows of the head above the body, with no geometry made (DOC-10).
+    pub fn head_rows(&self) -> usize {
+        self.head.len()
     }
 
     /// The geometries made so far: a test counts the work of a change (DOC-7).

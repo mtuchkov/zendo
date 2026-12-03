@@ -214,6 +214,9 @@ impl Config {
 
 /// `new::init` makes the one model of a run from its config (CORE-6): it has no `Default`.
 pub struct App {
+    /// The identity of this app among the apps of the process, from the runtime: the key of a
+    /// result of the cache of the view that names a text by its version has it (VIEW-6).
+    pub(crate) identity: u64,
     pub cfg: Config,
     pub machine: Machine,
     /// The size of the terminal, as its last message told (LAYOUT-4).

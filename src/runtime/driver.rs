@@ -45,7 +45,7 @@ impl Driver {
         crate::text::highlight::init(user.highlight.as_ref());
         let context = Context::new(config.root.clone());
         let at = clock::now();
-        let (mut app, first) = crate::core::app::new::init(config, &user, at, false);
+        let (mut app, first) = crate::core::app::new::init(config, &user, at, super::app_identity(), false);
         app.machine = super::machine();
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
         let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new() };

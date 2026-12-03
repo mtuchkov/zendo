@@ -219,7 +219,7 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::External { path, text } => writer.external(&path, &text),
         Msg::AsksExternal(on) => writer.set_asks_external(on),
         Msg::KeepExternal => writer.editor_mut().keep_external(),
-        Msg::OpenFloat { at, error } => writer.set_float(Float::new(at, error)),
+        Msg::OpenFloat { at, error } => writer.open_float(Float::new(at, error)),
         Msg::CloseFloat => drop(writer.take_float()),
         Msg::StartSay(say) => writer.start_say(say),
         Msg::EndSay => writer.end_say(),

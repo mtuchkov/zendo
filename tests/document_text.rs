@@ -132,6 +132,53 @@ async fn a_second_start_shows_its_own_text() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// VIEW-6, DOC-2: the rows of write mode name the model that holds the text: two apps in one
+// thread write different texts into the same note, at the same version, and each draws its own.
+#[tokio::test]
+async fn two_apps_in_write_mode_draw_their_own_rows() {
+    let root = repo("doc-text-two-apps-write", &[(A, "# Idea\n\nthe body\n")]);
+    let write = |typed: &str| {
+        let mut a = app(&root);
+        a.send(Msg::Resize { width: 80, height: 30 });
+        a.open_file(root.join(A));
+        a.focus_on(Focus::Note);
+        key(&mut a, KeyCode::Char('i'));
+        typ(&mut a, typed);
+        let screen = draw(&mut a, 80, 30).join("\n");
+        (a, screen)
+    };
+    let (first, screen) = write("AAAA");
+    assert!(screen.contains("AAAA"), "{screen}");
+    let (second, screen) = write("BBBB");
+    assert_eq!(second.docs.writer.editor().version(), first.docs.writer.editor().version(), "the same version");
+    assert_ne!(second.docs.writer.editor().text(), first.docs.writer.editor().text());
+    assert!(screen.contains("BBBB") && !screen.contains("AAAA"), "{screen}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// VIEW-6, FLOAT-1: two floats opened at the same time each show their own text: the rows of write
+// mode name the float by the count of the floats opened, not by its time.
+#[tokio::test]
+async fn two_floats_opened_at_one_time_show_their_own_text() {
+    let root = repo("doc-text-two-floats", &[(A, "# A\n\nthe note\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 30 });
+    a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
+    let at = a.now.local;
+    let float = |a: &mut zendo::runtime::Driver, typed: &str| {
+        a.editor(EditorMsg::OpenFloat { at, error: None });
+        typ(a, typed);
+        let screen = draw(a, 80, 30).join("\n");
+        a.editor(EditorMsg::CloseFloat);
+        screen
+    };
+    assert!(float(&mut a, "AAAA").contains("AAAA"));
+    let screen = float(&mut a, "BBBB");
+    assert!(screen.contains("BBBB") && !screen.contains("AAAA"), "{screen}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // DOC-1, TEXT-2: a paste whose text comes after write mode ended changes no text of read mode.
 #[tokio::test]
 async fn a_late_paste_changes_no_text_of_read_mode() {
@@ -581,6 +628,34 @@ async fn the_rows_of_write_mode_are_found_with_no_read_of_the_lines() {
     assert_eq!(again.vx + 1, plan.vx, "the cursor moved in its row");
     typ(&mut a, "y");
     assert_eq!(zendo::core::ui::made("write-rows"), made + 1, "a new version makes them again");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// BUDGET-1, DOC-7: a found result of write mode, and a move of the cursor, hash no line of the
+// editor: the rows, the head of the note with its tags, and the fit find their results by the
+// version of the editor, not by a hash of the text. A found result, and a move in the line with
+// its draw, hash no text in the size of the note at all.
+#[tokio::test]
+async fn write_mode_hashes_no_line_of_the_editor_on_a_hit_or_a_move() {
+    let (root, mut a) = long_note_in_write_mode("doc-text-write-no-hash");
+    typ(&mut a, "x #tag");
+    draw(&mut a, 80, 50);
+    let size = a.docs.writer.editor().text().len();
+    let (lines, bytes) = (zendo::core::ui::lines_hashed(), zendo::core::ui::bytes_hashed());
+    let area = zendo::core::ui::layout(&a).editor_area().expect("write mode shows");
+    let _ = zendo::core::ui::write_plan(&a, area);
+    let small = |what: &str| assert!(zendo::core::ui::bytes_hashed() - bytes < size / 8, "{what} hashes no text of the size of the note");
+    small("a found result");
+    for code in [KeyCode::Left, KeyCode::Left, KeyCode::Right] {
+        key(&mut a, code);
+        draw(&mut a, 80, 50);
+        small(&format!("the move {code:?} and its draw"));
+    }
+    for code in [KeyCode::Down, KeyCode::Up] {
+        key(&mut a, code);
+        draw(&mut a, 80, 50);
+    }
+    assert_eq!(zendo::core::ui::lines_hashed(), lines, "the moves and their draws hash no line of the editor");
     let _ = std::fs::remove_dir_all(&root);
 }
 

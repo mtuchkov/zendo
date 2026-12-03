@@ -63,11 +63,13 @@ pub struct Writer {
     say: Option<Say>,
     /// The document of the read view, with its geometry (DOC-2).
     document: Option<super::Document>,
+    /// The floats opened so far: the number of the open one names its editor (VIEW-6).
+    floats: u64,
 }
 
 impl Default for Writer {
     fn default() -> Self {
-        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None, document: None }
+        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None, document: None, floats: 0 }
     }
 }
 
@@ -97,7 +99,7 @@ impl Writer {
         let same_path = self.draft.path.as_deref() == Some(path.as_path());
         if same_path && self.draft.editor.lines.iter().map(String::as_str).eq(text.split('\n')) {
             if self.held_hash().is_none() {
-                self.draft.hash = Some((self.draft.editor.version(), crate::core::ui::stamp(&self.draft.editor.lines)));
+                self.draft.hash = Some((self.draft.editor.version(), crate::core::ui::stamp_lines(&self.draft.editor.lines)));
             }
             return;
         }
@@ -106,7 +108,7 @@ impl Writer {
         if same_path {
             self.view.text_changed(&self.draft.editor.lines, &editor.lines);
         }
-        let hash = Some((editor.version(), crate::core::ui::stamp(&editor.lines)));
+        let hash = Some((editor.version(), crate::core::ui::stamp_lines(&editor.lines)));
         self.draft = Draft { editor, path: Some(path), hash, ..Draft::empty() };
     }
 
@@ -123,7 +125,7 @@ impl Writer {
             e.row = row.min(e.lines.len().saturating_sub(1));
             e.col = col.min(e.lines[e.row].chars().count());
         }
-        self.draft.hash = Some((self.draft.editor.version(), crate::core::ui::stamp(&self.draft.editor.lines)));
+        self.draft.hash = Some((self.draft.editor.version(), crate::core::ui::stamp_lines(&self.draft.editor.lines)));
     }
 
     /// The hash of the lines of the held text, while the text is the one that it was made of.
@@ -248,6 +250,18 @@ impl Writer {
 
     pub fn set_float(&mut self, float: Float) {
         self.float = Some(float);
+    }
+
+    /// A new float: its number is the count of the floats opened, with it.
+    pub(in crate::core::editor) fn open_float(&mut self, float: Float) {
+        self.floats += 1;
+        self.float = Some(float);
+    }
+
+    /// The number of the open float among the floats that this writer opened: a float that opens
+    /// at the same time as one before it still has a number of its own (VIEW-6).
+    pub fn float_number(&self) -> Option<u64> {
+        self.float.as_ref().map(|_| self.floats)
     }
 
     pub fn say(&self) -> Option<&Say> {

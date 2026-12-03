@@ -43,6 +43,19 @@ fn the_geometry_is_made_when_a_reader_asks() {
     assert_eq!(after.geometries(), 1, "the count goes on, with no geometry made by the change");
 }
 
+// DOC-2, DOC-10: the document gives the number of its head rows with no geometry made, so a view
+// that reads the blocks puts their body rows under the head; it is the head of the geometry.
+#[test]
+fn the_head_rows_come_with_no_geometry() {
+    let path = "/r/docs/notes/2026-11-20-a.md";
+    let three = vec!["A".into(), "a date".into(), String::new()];
+    let doc = Document::update(None, Change { head: three, ..change(path, DOC, 40) });
+    assert_eq!((doc.head_rows(), doc.geometries()), (3, 0), "the head with no geometry");
+    assert_eq!(doc.geometry().head, doc.head_rows());
+    let opened = Document::of(path.into(), crate::text::markdown::Kept::new(true));
+    assert_eq!(opened.head_rows(), opened.geometry().head, "the document of an open");
+}
+
 // NOTE-31, DOC-2: the geometry has the start of each row in the source: none on the head, then
 // the starts of write mode with no source line.
 #[test]

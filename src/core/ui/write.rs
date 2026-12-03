@@ -149,17 +149,16 @@ pub fn write_lines_read() -> usize {
 }
 
 /// The rows of write mode at the width `w`: the head of the note as in read mode, then the text.
-/// The result is in the cache of the view under the editor (the note pane, or the float by the
-/// time it opened) and the version of its text, the path, the head, the row of its cursor, whose
-/// source shows, and the word limit (VIEW-6): a found result reads no line of the text. The
+/// The result is in the cache of the view under the editor (the app, and the note pane or the
+/// float by its number) and the version of its text, the path, the head, the row of its cursor,
+/// whose source shows, and the word limit (VIEW-6): a found result reads no line of the text. The
 /// versions of the note pane go on from editor to editor (`Editor::after`), so a version names
-/// one text of the pane.
+/// one text of the pane; each float starts its own versions under its own number.
 fn write_shown(app: &App, t: &Theme, w: usize, word_limit: usize) -> std::rc::Rc<WriteRows> {
     let editor = app.docs.writer.editor();
     let lang = app.docs.writer.file().filter(|p| code::is_code(p)).map(code::lang_of);
     let (head, title) = write_head(app, t, w);
-    let slot = app.docs.writer.float().map(|f| f.opened);
-    let key = memo::stamp((slot, app.docs.writer.path(), editor.version(), &head, title, editor.row, &lang, w, t, word_limit));
+    let key = memo::stamp((app.identity, app.docs.writer.float_number(), app.docs.writer.path(), editor.version(), &head, title, editor.row, &lang, w, t, word_limit));
     memo::memo_weighed("write-rows", key, || {
         LINES_READ.set(LINES_READ.get() + editor.lines.len());
         let weight = editor.lines.iter().map(|line| line.len() + 1).sum();

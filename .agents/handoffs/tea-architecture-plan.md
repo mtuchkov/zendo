@@ -542,6 +542,8 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   cursor live, its row count against the model's moves the rows after it), the cursor row and
   column from the starts of its block, the words and the word limit from the model. `BlockStore`
   keeps the blocks of earlier texts within a limit of memory (DOC-26), for the pane and the float.
+  With (e2): the recap of the head stamps the whole saved text on each `write_plan` (55 µs a hit on
+  326 KB when the note has a recap); the model keeps that stamp or the "changed since" flag.
   (e3) The view of read mode draws the window from the blocks of the model the same way; the
   decorations that need all rows (the red area of the word limit, the confusing rows, the gutter
   of code, the arrow of "say it here") read the model's offsets and words.

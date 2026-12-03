@@ -114,17 +114,44 @@ pub(crate) fn memo_weighed<V: 'static>(kind: &'static str, stamp: u64, make: imp
     value
 }
 
+thread_local! {
+    /// The lines of the editors that a hash read on this thread.
+    static LINES_HASHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The bytes of text that the hashes of `stamp` read on this thread.
+    static BYTES_HASHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The hash of the lines of an editor, as `stamp`: each hash of the lines of an editor goes
+/// through it, so a test sees the lines that the hashes read (BUDGET-1).
+pub(crate) fn stamp_lines(lines: &[String]) -> u64 {
+    LINES_HASHED.set(LINES_HASHED.get() + lines.len());
+    stamp(lines)
+}
+
+/// The lines of the editors that a hash read on this thread: a test sees that a found result and
+/// a move of the cursor cost no work in the size of the note (BUDGET-1).
+pub fn lines_hashed() -> usize {
+    LINES_HASHED.get()
+}
+
+/// The bytes of text that the hashes of the cache read on this thread: a test sees that a found
+/// result hashes no text in the size of the note (BUDGET-1).
+pub fn bytes_hashed() -> usize {
+    BYTES_HASHED.get()
+}
+
 /// The hash of an input of the cache.
 pub(crate) fn stamp(input: impl Hash) -> u64 {
     let mut hasher = Fast::default();
     input.hash(&mut hasher);
+    BYTES_HASHED.set(BYTES_HASHED.get() + hasher.1);
     hasher.finish()
 }
 
 /// A hasher that takes eight bytes in a step: the input is the text of a document, and the
-/// hash runs after each message.
+/// hash runs after each message. It counts the bytes of text that it took.
 #[derive(Default)]
-struct Fast(u64);
+struct Fast(u64, usize);
 
 const MIX: u64 = 0x9E37_79B9_7F4A_7C15;
 
@@ -136,6 +163,7 @@ impl Fast {
 
 impl Hasher for Fast {
     fn write(&mut self, bytes: &[u8]) {
+        self.1 += bytes.len();
         let (words, rest) = bytes.as_chunks::<8>();
         words.iter().for_each(|word| self.word(u64::from_le_bytes(*word)));
         let rest = rest.iter().fold(bytes.len() as u64, |word, byte| (word << 8) | u64::from(*byte));

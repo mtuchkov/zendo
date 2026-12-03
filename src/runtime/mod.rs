@@ -14,6 +14,14 @@ pub mod sources;
 pub use driver::Driver;
 pub use executor::Executor;
 
+/// A new identity of an app of this process, for `app::new::init`: no two apps get the same one.
+/// The cache of the view is shared by the apps of a thread, and keeps the results of each apart
+/// by it (VIEW-6).
+pub fn app_identity() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The facts of the machine that the core shows: the runtime reads them once, at the start.
 pub fn machine() -> crate::core::app::Machine {
     crate::core::app::Machine { version: crate::setup::doctor::help_version(), dates: crate::text::editor::DateFormat::system() }

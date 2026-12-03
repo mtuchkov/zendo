@@ -231,7 +231,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
     let user = zendo::setup::config::layers::load(&cfg.user_config, cfg.agent_env.profile.as_deref()).cfg;
     zendo::text::highlight::init(user.highlight.as_ref());
     let connect = !cfg.offline;
-    let (mut app, first) = zendo::core::app::new::init(cfg, &user, zendo::runtime::clock::now(), connect);
+    let (mut app, first) = zendo::core::app::new::init(cfg, &user, zendo::runtime::clock::now(), zendo::runtime::app_identity(), connect);
     app.machine = zendo::runtime::machine();
     let fonts = (zendo::setup::fonts::search_dirs(), zendo::setup::fonts::recipe::path(), zendo::setup::fonts::recipe::current_terminal());
     app.font_tip.place(fonts.0, fonts.1, fonts.2);

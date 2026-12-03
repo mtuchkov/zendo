@@ -22,10 +22,12 @@ pub(crate) fn note_head(app: &App, note: &Note, width: usize, t: &Theme, title: 
         }
     }
     let mut meta = vec![Span::styled(date_label(note), Style::new().fg(t.dim))];
-    // The tags come from a scan of the whole text: the head shows after each message.
+    // The tags come from a scan of the whole text: the head shows after each message. The text
+    // of the note pane is named by its hash while it is held, else by the app and its version, as
+    // the rows of write mode, so a found result reads no line (BUDGET-1).
     let tags = match held_editor(app, note) {
         Some(editor) => {
-            let key = app.docs.writer.held_hash().unwrap_or_else(|| memo::stamp(&editor.lines));
+            let key = app.docs.writer.held_hash().unwrap_or_else(|| memo::stamp((app.identity, &note.path, editor.version())));
             memo::memo("tags", key, 1, || crate::docs::notes::tags_in(&editor.text()))
         }
         None => memo::memo("tags", memo::stamp(&note.body), 1, || note.tags()),
