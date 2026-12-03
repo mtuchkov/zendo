@@ -33,6 +33,9 @@ impl App {
             "back" if self.work.delta_open() => self.work.close_delta(),
             "quit" => self.quit = true,
             "write" => self.start_write(false),
+            // `enter` opens the link under the cursor; elsewhere it starts write mode (LINK-8).
+            "open_link" if self.open_link_at_reader() => {}
+            "open_link" => self.start_write(false),
             "new" => self.open_float(),
             "notes" => self.open_notes(),
             "chat" => self.toggle_chat(),

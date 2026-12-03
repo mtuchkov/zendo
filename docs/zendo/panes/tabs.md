@@ -25,15 +25,15 @@ before.
 
 **Tab row.** The tab row shows the file name of each tab. The active tab stands on the accent color.
 A tab of a file outside the checkout of the session and outside the notes folder has the *danger*
-color of the theme, a new color that each theme defines. When the tabs do not fit, the row shows the tabs
-around the active tab and a mark at each end that has more. A click on a tab makes it active.
+color of the theme. When the tabs do not fit, the row shows the tabs
+around the active tab and a mark at each end that has more. A click on a tab makes it active. One tab shows only when it is outside (TABS-5).
 
-**Keys.** The action `global.next_tab` makes the next tab active, `global.prev_tab` the previous one,
-and `global.close_tab` closes the active tab and makes its neighbour active. Their default keys have a
-modifier, so that they work in both modes: `alt-.`, `alt-,` and `alt-w`. The last tab of a session does not close.
+**Keys.** `alt-.` and `alt-,` (the actions `global.next_tab` and `global.prev_tab`) show the next
+and the previous tab, in read mode and in write mode. `alt-w` (`global.close_tab`) closes the active
+tab, but not the last one.
 
-**Sessions.** Each agent session (`F6` to `F10`) has its own tabs. A choice of a session shows its tabs, in
-the version of its checkout. The active tab is the last document of the session
+**Sessions.** Each agent session (`F6` to `F10`) has its own tabs, in the version of its checkout.
+The active tab is the last document of the session
 ([Last document of a session](../files/files-session-doc.md)); zendo keeps the tabs as it keeps
 that document.
 
@@ -67,7 +67,7 @@ The tests are in `tests/doc_tabs.rs`.
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
 | TABS-4 | Event      | When the user opens a document from the file tree, find or the notes list, the system shall show it in the active tab. | Design |
-| TABS-5 | Ubiquitous | The system shall show a row of tabs at the top of the note pane, with the file name of each tab and the active tab on the accent color. | User, 2026-12-03 |
+| TABS-5 | State      | While the active agent session has two or more tabs, or one tab of a file outside, the system shall show a row of tabs at the top of the note pane, with the file name of each tab and the active tab on the accent color. | User, 2026-12-03 |
 | TABS-6 | Ubiquitous | The system shall show a tab of a file outside the checkout of the session and outside the notes folder in the danger color of the theme. | User, 2026-12-03 |
 | TABS-7 | Ubiquitous | The system shall define a danger color in each theme. | User, 2026-12-03 |
 | TABS-8 | Event      | When the user runs the action `global.next_tab` or `global.prev_tab`, or clicks a tab, the system shall make that tab active and show its document at its place. | User, 2026-12-03 |
@@ -77,6 +77,14 @@ The tests are in `tests/doc_tabs.rs`.
 | TABS-12 | State      | While the tabs do not fit the width of the pane, the system shall show the tabs around the active tab and a mark at each end that has more tabs. | Design |
 | TABS-13 | Ubiquitous | The system shall keep the tabs of each agent session, with their places, in the local state of the repository, so that they stay after zendo quits. | Design; FILES-52 |
 | TABS-14 | Event      | When the user renames or moves a file in zendo, the system shall change the path of each tab that had the file. | Design; FILES-53 |
+
+Tests that verify detailed requirements, in `tests/doc_tabs.rs`: `the_keys_and_a_click_change_the_tabs`
+(TABS-4, TABS-8, TABS-9, TABS-10), `a_link_opens_a_tab_and_a_second_open_shows_it` (TABS-5),
+`a_tab_outside_the_repository_has_the_danger_color` (TABS-6), `a_change_of_the_tab_saves_the_document`
+(TABS-11), `the_tabs_stay_after_a_restart` (TABS-13); in `src/ui/theme_tests.rs`:
+`each_theme_has_a_danger_color_of_its_own` (TABS-7); in `src/ui/tab_row_tests.rs`:
+`the_tabs_around_the_active_one_show_when_they_do_not_fit` (TABS-12); in
+`src/setup/doc_tabs_tests.rs`: `a_rename_changes_each_tab_of_the_file` (TABS-14).
 
 ## Open points
 

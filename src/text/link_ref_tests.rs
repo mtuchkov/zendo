@@ -1,0 +1,108 @@
+use super::*;
+
+fn path(p: &str, line: Option<u32>, col: Option<u32>) -> Target {
+    Target::Path { path: p.into(), line, col }
+}
+
+/// The targets of the candidates at `col`, best first.
+fn at(text: &str, col: usize) -> Vec<Target> {
+    links_at(text, col).into_iter().map(|f| f.target).collect()
+}
+
+#[test]
+fn a_path_with_a_line_gives_the_path_and_the_line() {
+    // LINK-3: the parser gives the candidate; the resolver checks the file.
+    let t = "see src/a.rs:3 and src/b.rs:4";
+    assert_eq!(at(t, 6)[0], path("src/a.rs", Some(3), None));
+    assert_eq!(at(t, 21)[0], path("src/b.rs", Some(4), None));
+    assert!(at(t, 1).iter().all(|t| *t != path("src/a.rs", Some(3), None)), "not on the link");
+}
+
+#[test]
+fn each_common_line_reference_is_read() {
+    // LINK-6
+    let cases = [
+        ("a.rs:12", Some(12), None),
+        ("a.rs:12:5", Some(12), Some(5)),
+        ("a.rs:12-20", Some(12), None),
+        ("a.rs#L12", Some(12), None),
+        ("a.rs#L12-L20", Some(12), None),
+        ("a.rs#L12C5", Some(12), Some(5)),
+        ("a.rs(12)", Some(12), None),
+        ("a.rs(12,5)", Some(12), Some(5)),
+        ("a.rs", None, None),
+    ];
+    for (text, line, col) in cases {
+        assert_eq!(at(text, 1)[0], path("a.rs", line, col), "{text}");
+    }
+}
+
+#[test]
+fn a_python_trace_names_the_file_and_the_line() {
+    // LINK-6
+    let t = r#"  File "/x/y z.py", line 42, in main"#;
+    assert_eq!(at(t, 10)[0], path("/x/y z.py", Some(42), None));
+    assert_eq!(at(t, 22)[0], path("/x/y z.py", Some(42), None), "on the line number");
+}
+
+#[test]
+fn trailing_marks_give_shorter_candidates() {
+    // LINK-3: the longest form whose file exists wins, so the parser gives each form.
+    let t = "open docs/a.md.";
+    let all = at(t, 7);
+    assert_eq!(all[0], path("docs/a.md.", None, None));
+    assert!(all.contains(&path("docs/a.md", None, None)));
+    let t = "(see `src/x.rs:9`)";
+    assert_eq!(at(t, 9)[0], path("src/x.rs", Some(9), None));
+}
+
+#[test]
+fn a_markdown_link_gives_its_target_on_the_text_and_on_the_target() {
+    // LINK-5
+    let t = "read [the spec](docs/s.md#L7) now";
+    for col in [6, 12, 20] {
+        let f = &links_at(t, col)[0];
+        assert_eq!(f.target, path("docs/s.md", Some(7), None), "col {col}");
+        assert!(f.explicit);
+    }
+    assert_eq!(at("[x](https://e.com/a)", 1)[0], Target::Url("https://e.com/a".into()));
+    assert_eq!(at("<docs/s.md>", 3)[0], path("docs/s.md", None, None));
+    assert_eq!(at("[x](file:///tmp/a.md)", 1)[0], path("/tmp/a.md", None, None));
+}
+
+#[test]
+fn a_note_link_gives_the_name() {
+    // LINK-5, NOTE-11
+    let t = "see [[my note]] here";
+    let f = &links_at(t, 8)[0];
+    assert_eq!(f.target, Target::Note("my note".into()));
+    assert!(f.explicit);
+}
+
+#[test]
+fn a_web_address_drops_the_mark_at_its_end() {
+    // LINK-5
+    assert_eq!(at("see https://example.com/x.", 8)[0], Target::Url("https://example.com/x".into()));
+    assert_eq!(at("(http://e.com/a_(b))", 5)[0], Target::Url("http://e.com/a_(b)".into()));
+    assert_eq!(at("go http://e.com, now", 6)[0], Target::Url("http://e.com".into()));
+}
+
+#[test]
+fn home_and_absolute_paths_are_kept() {
+    // LINK-5
+    assert_eq!(at("~/n/a.md:3", 2)[0], path("~/n/a.md", Some(3), None));
+    assert_eq!(at("/etc/hosts", 2)[0], path("/etc/hosts", None, None));
+}
+
+#[test]
+fn columns_count_chars_not_bytes() {
+    let t = "ünïcode → src/a.rs:2";
+    assert_eq!(at(t, 12)[0], path("src/a.rs", Some(2), None));
+    assert!(links_at(t, 2).is_empty());
+}
+
+#[test]
+fn a_span_covers_the_link_in_chars() {
+    let f = &links_at("ab src/a.rs:2 cd", 4)[0];
+    assert_eq!((f.start, f.end), (3, 13));
+}

@@ -42,6 +42,9 @@ wider = ["alt-="]  # a wider text column
 narrower = ["alt--"]  # a narrower text column
 edge_left = ["ctrl-left"]  # move the edge of the pane in focus
 edge_right = ["ctrl-right"]  # move the edge of the pane in focus
+next_tab = ["alt-."]  # the next tab of the note
+prev_tab = ["alt-,"]  # the previous tab of the note
+close_tab = ["alt-w"]  # close the tab of the note
 
 # zendo
 music = ["alt-m"]  # lofi music on or off
@@ -72,7 +75,8 @@ select_word_right = ["alt-shift-l", "alt-shift-right"]  # select a word right
 copy = ["y", "ctrl-c"]  # copy the selection
 
 # editing
-write = ["i", "enter"]  # write here
+write = ["i"]  # write here
+open_link = ["enter"]  # open the link under the cursor; elsewhere write here
 new = ["n"]  # new note
 
 # features
@@ -103,6 +107,7 @@ quit = ["q"]  # quit
 
 [write]
 # navigation
+open_link = ["ctrl-enter"]  # open the link under the cursor
 word_left = ["ctrl-left", "alt-left"]  # word left
 word_right = ["ctrl-right", "alt-right"]  # word right
 home = ["home"]  # line start
@@ -244,7 +249,8 @@ add_to_chat = ["a", "alt-a", "ctrl-shift-a", "+"]  # add the selection, or the m
 open_step = ["o"]  # open or close a step
 
 # panes and view
-input = ["i", "enter"]  # back to the input
+input = ["i"]  # back to the input
+open_link = ["enter"]  # open the link under the cursor; elsewhere back to the input
 back = ["esc"]  # clear the selection / back to the input
 
 [tree]

@@ -20,6 +20,7 @@ mod read;
 mod review;
 mod rekey;
 mod status;
+mod tab_row;
 mod tips;
 mod thread;
 mod tree;
@@ -95,7 +96,7 @@ fn draw_into(f: &mut Frame, app: &mut App, fr: &mut Cache) {
     f.render_widget(Block::new().style(Style::new().bg(t.bg).fg(t.fg)), area);
     // The root layout: the top line, the panes, the rule and the one line of the status bar. No
     // pane, mode or message changes the height of the status bar (PANES-49).
-    let [top, _, main, rule, status] = Layout::vertical([
+    let [top, tab_row, main, rule, status] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Min(1),
@@ -121,6 +122,7 @@ fn draw_into(f: &mut Frame, app: &mut App, fr: &mut Cache) {
         }
         Mode::Read | Mode::Write | Mode::Help => {
             draw_panes(f, app, fr, &t, main);
+            tab_row::draw_tabs(f, app, fr, &t, tab_row);
             draw_chip_view(f, app, fr, &t);
             if app.mode == Mode::Help {
                 // Over the panes and the top line, not over the status bar.

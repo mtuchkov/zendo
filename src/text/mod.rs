@@ -11,4 +11,5 @@ pub mod boxtable;
 pub mod clipboard;
 pub mod softstop;
 pub mod select;
+pub mod link_ref;
 pub mod shell;

@@ -28,15 +28,13 @@ path could be a part of its name, zendo takes the longest form whose file exists
 
 **Open.** A ctrl-click on a link opens it: a click with ctrl and no drag. A plain click places
 the cursor, and a drag with ctrl selects, as before ([Panes and layouts](panes.md), PANES-46). In read mode and in the transcript, `enter` opens the link
-under the cursor; in write mode, `ctrl-enter` does. Where no link is under the cursor, the key does
-what it did before.
+under the cursor; in write mode, `ctrl-enter` does. Where no link is under the cursor, `enter` does
+what it did before, and `ctrl-enter` does nothing.
 
 **Where it opens.** A document, a note or a file opens in a [tab](tabs.md) of the note pane, in read
 mode, with the cursor on the line of the link, or on the first line. A line past the end of the file
-opens at the last line, and zendo says so once, as for the file of a step (INTER-15). A web address
-opens in the program that the system has for it: `xdg-open` on Linux, `open` on macOS. A file
-outside the checkout of the session and outside the notes folder opens in a tab of the danger color
-(TABS-6).
+opens at the last line, and zendo says so once. A web address
+opens in the program that the system has for it: `xdg-open` on Linux, `open` on macOS.
 
 **Not found.** A note link to no note or a markdown link to no file opens nothing (LINK-11).
 
@@ -51,7 +49,7 @@ outside the checkout of the session and outside the notes folder opens in a tab 
 
 ### Acceptance tests
 
-The tests are in `tests/links.rs`.
+The tests are in `tests/links.rs`, and the unit tests in `src/app/link_open_tests.rs`.
 
 **`a_ctrl_click_opens_the_file_at_its_line`** (mock agent; verifies LINK-1, LINK-2)
 
@@ -71,11 +69,11 @@ The tests are in `tests/links.rs`.
 - When zendo looks for a link in `see src/a.rs:3 and src/b.rs:4`.
 - Then it finds `src/a.rs` at line 3 and no link at `src/b.rs`.
 
-**`a_web_address_goes_to_the_program_of_the_system`** (unit test; verifies LINK-4)
+**`a_web_address_goes_to_the_program_of_the_system`** (mock agent; verifies LINK-4)
 
-- Given the text `see https://example.com/x.`.
-- When the user opens the link.
-- Then the core asks the runtime to open `https://example.com/x` with the program of the system.
+- Given a note with the text `see https://example.com/x.`.
+- When the user ctrl-clicks the address.
+- Then zendo gives `https://example.com/x` to the program of the system, and the note stays.
 
 ## Detailed requirements
 
@@ -86,6 +84,13 @@ The tests are in `tests/links.rs`.
 | LINK-7  | Ubiquitous | The system shall look for a relative path in the folder of the document, then in the checkout of the active session; for the transcript, in the checkout of the session. | Design |
 | LINK-8  | Event      | When the user presses `enter` in read mode or in the transcript, or `ctrl-enter` in write mode, on a link, the system shall open the link. | User, 2026-12-03 |
 | LINK-9  | Event      | When the user clicks a link without ctrl, the system shall place the cursor under the pointer and open nothing (PANES-46). | User, 2026-12-03 |
-| LINK-10 | Unwanted   | If the line of a link is past the end of its file, then the system shall open the file at its last line and say once that the file has no such line. | INTER-15 |
+| LINK-10 | Unwanted   | If the line of a link is past the end of its file, then the system shall open the file at its last line and say once that the file has no such line. | Design |
 | LINK-11 | Unwanted   | If a note link names no note or a markdown link names no file, then the system shall open nothing and say which target it did not find. | Design |
 | LINK-12 | Unwanted   | If the program that opens a web address fails or is missing, then the system shall say so in the flash line. | Design |
+
+Tests that verify detailed requirements: `each_common_line_reference_is_read` and
+`a_python_trace_names_the_file_and_the_line` (LINK-6), `a_markdown_link_gives_its_target_on_the_text_and_on_the_target`
+(LINK-5), `a_relative_path_is_looked_for_in_each_base_in_order` (LINK-7),
+`enter_opens_the_link_under_the_cursor` (LINK-8), `a_plain_click_places_the_cursor` (LINK-9),
+`a_line_past_the_end_opens_at_the_last_line` (LINK-10), `a_note_link_opens_its_note_or_says_it_is_not_found`
+(LINK-11), `a_failed_program_is_said` (LINK-12).

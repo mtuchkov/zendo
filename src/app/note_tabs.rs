@@ -1,0 +1,96 @@
+//! The tabs of the note pane (docs/zendo/panes/tabs.md, ADR 0031): a link opens its document in a
+//! tab, the actions and a click change the active tab. The tabs are in the state of the repo, by
+//! agent session; the tick writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
+use super::*;
+use crate::setup::doc_tabs::Tabs;
+
+impl App {
+    /// The tabs of the active agent session.
+    pub fn tabs(&self) -> Option<&Tabs> {
+        self.state.session_tabs.get(&self.state.session)
+    }
+
+    fn tabs_mut(&mut self) -> &mut Tabs {
+        self.state.session_tabs.entry(self.state.session).or_default()
+    }
+
+    /// A link opens a file: in its tab, or in a new tab right of the active one, then at the line
+    /// of the link (TABS-1, TABS-2, LINK-2).
+    pub(crate) fn open_in_tab(&mut self, p: PathBuf, line: Option<u32>) {
+        // The tick writes the open document and its place into the active tab (TABS-4).
+        self.track_recent();
+        let key = self.doc_key(&p);
+        self.tabs_mut().open(&key);
+        self.show_active_tab();
+        if let Some(l) = line {
+            self.jump_to_line(l);
+        }
+        self.focus = Focus::Note;
+        self.track_recent();
+    }
+
+    /// `global.next_tab`, `global.prev_tab`, `global.close_tab` and a click on a tab (TABS-8,
+    /// TABS-9). True when the action ran.
+    pub(crate) fn tab_action(&mut self, act: &str) -> bool {
+        let change: Box<dyn FnOnce(&mut Tabs) -> bool> = match act {
+            "next_tab" => Box::new(|t: &mut Tabs| t.docs.len() > 1 && { t.step(1); true }),
+            "prev_tab" => Box::new(|t: &mut Tabs| t.docs.len() > 1 && { t.step(-1); true }),
+            "close_tab" => Box::new(Tabs::close),
+            _ => return false,
+        };
+        self.change_tab(change);
+        true
+    }
+
+    /// A click on a tab of the tab row makes it active (TABS-8). True when the click hit a tab.
+    pub(crate) fn click_tab_at(&mut self, x: u16, y: u16) -> bool {
+        let at = ratatui::layout::Position::new(x, y);
+        let Some(i) = self.frame.tab_buttons().iter().find(|(r, _)| r.contains(at)).map(|(_, i)| *i) else { return false };
+        self.change_tab(|t: &mut Tabs| i < t.docs.len() && { t.active = i; true });
+        true
+    }
+
+    fn change_tab(&mut self, change: impl FnOnce(&mut Tabs) -> bool) {
+        // The tick writes the open document and its place into the active tab (TABS-4).
+        self.track_recent();
+        if change(self.tabs_mut()) {
+            self.show_active_tab();
+            self.track_recent();
+        }
+    }
+
+    /// The document of the active tab at its place, in the version of the session; the state
+    /// keeps the new tabs (TABS-8, TABS-13).
+    fn show_active_tab(&mut self) {
+        let Some(doc) = self.tabs().and_then(Tabs::active).cloned() else { return };
+        let p = self.session_path(&self.cfg.root.join(&doc.path));
+        if !p.is_file() {
+            self.flash(format!("{} is not here", doc.path));
+        }
+        if self.files.current() != Some(&p) {
+            self.open_file(p);
+        }
+        if self.mode == Mode::Read {
+            self.reader.set_place(doc.scroll, doc.row, doc.col);
+        }
+        self.state.save(&self.cfg.root);
+    }
+
+    /// The cursor on the source line `line`, from 1; a line past the end goes to the last line,
+    /// and the flash line says so once (LINK-10).
+    pub(crate) fn jump_to_line(&mut self, line: u32) {
+        let n = self.note().map_or(0, |n| n.body.lines().count());
+        let at = (line as usize).saturating_sub(1);
+        if n > 0 && at >= n {
+            self.flash(format!("the file has no line {line}: it opens at its last line"));
+        }
+        let rows = crate::ui::source_rows(self, self.column_width() as usize);
+        self.reader.jump(rows.get(at.min(n.saturating_sub(1))).copied().unwrap_or(0));
+    }
+
+    /// A tab of a file outside the checkout of the session and outside the notes folder (TABS-6).
+    pub fn tab_outside(&self, path: &str) -> bool {
+        let p = self.cfg.root.join(path);
+        self.doc_rel(&p).is_none() && !p.starts_with(&self.files.store().dir)
+    }
+}

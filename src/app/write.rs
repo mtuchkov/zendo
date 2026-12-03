@@ -32,6 +32,9 @@ impl App {
                 self.toggle_chat();
             }
             "add_to_chat" => self.add_line_to_chat(),
+            "open_link" => {
+                self.open_link_at_editor();
+            }
             _ => return self.write_edit(a),
         }
         None

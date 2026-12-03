@@ -55,7 +55,7 @@ impl App {
                 self.pointer.hold(m.modifiers);
             }
             MouseEventKind::Drag(MouseButton::Left) => self.drag_selection(x, y, m.modifiers),
-            MouseEventKind::Up(MouseButton::Left) => self.end_selection(m.modifiers),
+            MouseEventKind::Up(MouseButton::Left) => self.release_left(m.modifiers),
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => self.wheel(x, y, m.kind == MouseEventKind::ScrollUp),
             _ => {}
         }
@@ -111,7 +111,7 @@ impl App {
         if self.mode == Mode::Theme && self.frame.font_button().is_some_and(|r| hit(&r)) {
             return self.open_font_list();
         }
-        if self.click_key(x, y) {
+        if self.click_key(x, y) || self.click_tab_at(x, y) {
             return;
         }
         self.focus_pane_at(x, y);

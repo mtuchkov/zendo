@@ -48,6 +48,8 @@ pub mod tips;
 mod say;
 mod spec;
 mod selection;
+mod link_open;
+mod note_tabs;
 mod tab;
 mod tasks;
 mod text_edit;
