@@ -107,13 +107,16 @@ pub struct Kept {
     stale: Option<usize>,
     /// The first block of another width before it: its state is current, its rows are not.
     wrapped: Option<usize>,
+    /// The first block that the last update or render of a window changed: the rows before it are
+    /// the same (DOC-25).
+    changed: usize,
     /// The blocks of earlier texts (DOC-26).
     spare: Spare<Block>,
 }
 
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
-        Kept { first: Parse::start(skip_title), width: 0, blocks: Vec::new(), offsets: vec![(0, 0, 0)], renders: 0, counted: 0, stale: None, wrapped: None, spare: Spare::default() }
+        Kept { first: Parse::start(skip_title), width: 0, blocks: Vec::new(), offsets: vec![(0, 0, 0)], renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, spare: Spare::default() }
     }
 
     /// The lines of a code file in the language `lang`, the extension of the file or its name
@@ -134,7 +137,7 @@ impl Kept {
     /// each block, which does not depend on the width, and the rows of the old width, not current,
     /// until a window renders them (DOC-17, DOC-25); with no limit it renders each of them.
     pub fn update(&mut self, src: &[(String, Mark)], width: usize, limit: Option<usize>) {
-        self.width = width;
+        (self.width, self.changed) = (width, 0);
         let mut out = std::mem::take(&mut self.blocks);
         let change = Change::of(out.iter().map(|b| &b.src[..]), src);
         let first = self.first_block(&out, &change, limit);
@@ -167,6 +170,7 @@ impl Kept {
     /// The walk from the block `from` of `out`, and the first block that is not current after it.
     fn resume(&mut self, src: &[(String, Mark)], change: &Change, out: &mut Vec<Block>, from: usize, limit: Option<usize>) -> Option<usize> {
         let stale = self.stale.is_some();
+        self.changed = self.changed.min(from);
         let tail = out.split_off(from);
         match self.walk(src, change, out, tail, limit) {
             Stop::Limit(k) => Some(k),

@@ -116,3 +116,132 @@ async fn a_page_round_trip_after_a_fence_lands_on_the_lines_of_the_whole() {
     let whole = round_trip("pages-fence-whole", &fenced, false, 116);
     assert_eq!(typed, whole, "the lines of each page move, and the last");
 }
+
+/// The places of the read cursor after `down` moves down and then each of 40 page downs, in a note
+/// with code fences on a screen of 100 by 40, and whether one of them is on the label row of a
+/// fence; with every block rendered first when `whole`.
+fn read_pages(name: &str, whole: bool, down: usize) -> (Vec<(usize, usize)>, bool) {
+    let sections: String = (0..120).map(|k| format!("## Section {k}\n\nA paragraph {k} of prose with words that wrap over the rows of the column of the note.\n\n```rust\nfn main() {{ println!(\"{k}\"); }}\n```\n\n")).collect();
+    let root = repo(name, &[(NOTE, &format!("# A\n\n{sections}"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 100, height: 40 });
+    a.open_file(root.join(NOTE));
+    a.tick();
+    a.focus_on(Focus::Note);
+    if whole {
+        key(&mut a, KeyCode::Char('G'));
+        draw(&mut a, 100, 40);
+        assert_eq!(a.docs.writer.document().and_then(|d| d.kept().stale()), None, "every block is current");
+        a.reader(zendo::core::editor::read::Msg::ToTop);
+    }
+    draw(&mut a, 100, 40);
+    (0..down).for_each(|_| key(&mut a, KeyCode::Char('j')));
+    let (mut places, mut label) = (Vec::new(), false);
+    for _ in 0..40 {
+        key(&mut a, KeyCode::PageDown);
+        draw(&mut a, 100, 40);
+        let cursor = a.docs.writer.view().cursor();
+        label |= zendo::core::app::fit::shown(&a).text[cursor.0].trim() == "rust";
+        places.push(cursor);
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    (places, label)
+}
+
+// DOC-4, DOC-25 (D19-4): page downs in read mode through a note with code fences land on the rows
+// and the chars of the whole render: a render of the rows that a page reaches leaves the rows
+// above the cursor as they were, so the cursor keeps its row, also on the label row of a fence.
+#[tokio::test]
+async fn page_downs_through_fences_land_on_the_places_of_the_whole() {
+    let mut label = false;
+    for down in [0, 3, 5, 7] {
+        let lazy = read_pages(&format!("pages-fences-lazy-{down}"), false, down);
+        assert_eq!(lazy, read_pages(&format!("pages-fences-whole-{down}"), true, down), "after {down} moves down");
+        label |= lazy.1;
+    }
+    assert!(label, "a page lands on the label row of a fence");
+}
+
+// DOC-4, DOC-25 (D19-4): a render of rows below the read cursor leaves the rows above it as they
+// were: the cursor keeps its row and its char on each row of the first screen, also where the map
+// from a row to the text and back moves it (a blank row over a table, a border, a fence label).
+#[tokio::test]
+async fn a_render_below_keeps_the_place_of_the_cursor() {
+    let sections: String = (0..60).map(|k| format!("## Section {k}\n\nA paragraph {k} of prose with words that wrap over the rows of the column, and [a link](http://x.y) and **bold**.\n```rust\nfn main() {{ println!(\"{k}\"); }}\n```\n- an item {k}\n  - [ ] a task\n> a quote\n\n| a | b |\n|---|---|\n| {k} | x |\n\n")).collect();
+    let root = repo("pages-place", &[(NOTE, &format!("---\ntags: x\n---\n# A\n\n{sections}"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 100, height: 40 });
+    a.open_file(root.join(NOTE));
+    a.tick();
+    a.focus_on(Focus::Note);
+    draw(&mut a, 100, 40);
+    let stale = a.docs.writer.document().and_then(|d| d.kept().stale()).expect("rows past the margin are not current");
+    let places = (0..30).flat_map(|row| [0, 4, 8].map(|col| (row, col)));
+    for (k, (row, col)) in places.enumerate() {
+        a.reader(zendo::core::editor::read::Msg::Place { row, col });
+        draw(&mut a, 100, 40);
+        let before = a.docs.writer.view().cursor();
+        // A render of rows below the screen with the same key, as a page down makes it.
+        let note = zendo::core::app::info::note(&a).expect("the note").clone();
+        let area = zendo::core::ui::layout(&a).note_area().expect("the note pane");
+        let width = usize::from(zendo::core::ui::read_area(&a, area).1.width);
+        let (key, head) = zendo::core::ui::read_key(&a, &note, width);
+        let src = zendo::text::markdown::plain(&zendo::core::ui::doc_lines(&a, &note).join("\n"));
+        let rows = stale + 3 * k..stale + 3 * (k + 1);
+        a.editor(zendo::core::editor::Msg::Document(zendo::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: Some(rows) }));
+        draw(&mut a, 100, 40);
+        assert_eq!(a.docs.writer.view().cursor(), before, "the cursor keeps its place");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The rows of read mode of `a` under the same key made current from the rows `rows`, as a page
+/// down makes them.
+fn render_rows(a: &mut zendo::runtime::Driver, rows: std::ops::Range<usize>) {
+    let note = zendo::core::app::info::note(a).expect("the note").clone();
+    let area = zendo::core::ui::layout(a).note_area().expect("the note pane");
+    let width = usize::from(zendo::core::ui::read_area(a, area).1.width);
+    let (key, head) = zendo::core::ui::read_key(a, &note, width);
+    let src = zendo::text::markdown::plain(&zendo::core::ui::doc_lines(a, &note).join("\n"));
+    a.editor(zendo::core::editor::Msg::Document(zendo::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: Some(rows) }));
+}
+
+// DOC-25, VIEW-6: a render of a window under the same key that finds its blocks in the spare store,
+// with no render and with the same first row that is not current, draws its new rows: the cache of
+// the view keys the window by the renders of the window.
+#[tokio::test]
+async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
+    let paragraph = "the same paragraph with words that wrap over the rows of a narrow column and a wide one too\n\n";
+    let root = repo("pages-spare", &[(NOTE, &format!("# A\n\n{}", paragraph.repeat(600)))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 60, height: 40 });
+    a.open_file(root.join(NOTE));
+    a.tick();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('G'));
+    draw(&mut a, 60, 40);
+    a.reader(zendo::core::editor::read::Msg::ToTop);
+    draw(&mut a, 60, 40);
+    // Wide: the blocks of the top window and of a large window in the middle wrap wide, and their
+    // narrow blocks go to the spare store.
+    a.send(Msg::Resize { width: 120, height: 40 });
+    draw(&mut a, 120, 40);
+    a.reader(zendo::core::editor::read::Msg::Place { row: 600, col: 0 });
+    draw(&mut a, 120, 40);
+    let scroll = a.docs.writer.view().scroll();
+    render_rows(&mut a, scroll.saturating_sub(40)..scroll + 160);
+    // Narrow again: the window wraps narrow from the store; the rows after it stay wide.
+    a.send(Msg::Resize { width: 60, height: 40 });
+    draw(&mut a, 60, 40);
+    let scroll = a.docs.writer.view().scroll();
+    let model = a.docs.writer.document().expect("the model");
+    let (renders, stale) = (model.renders(), model.kept().stale());
+    assert!(!model.kept().current_in(scroll + 50..scroll + 80), "rows of the window below the screen are wide");
+    render_rows(&mut a, scroll.saturating_sub(40)..scroll + 120);
+    draw(&mut a, 60, 40);
+    let model = a.docs.writer.document().expect("the model");
+    assert_eq!((model.renders(), model.kept().stale(), a.docs.writer.view().scroll()), (renders, stale, scroll), "no render, the same first row that is not current, the same scroll");
+    assert!(model.kept().current_in(scroll + 50..scroll + 80), "the rows of the window are narrow now");
+    read_view_is(&a, &zendo::core::app::fit::shown(&a).text, "the window has the new rows");
+    let _ = std::fs::remove_dir_all(&root);
+}

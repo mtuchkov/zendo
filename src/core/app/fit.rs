@@ -208,7 +208,12 @@ fn keep_text_place(app: &mut App, cmds: &mut Commands, shown: &crate::core::edit
     let lines = crate::core::ui::doc_lines(app, note);
     let src: Vec<&str> = lines.iter().map(String::as_str).collect();
     let view = app.docs.writer.view();
+    // A render of a window that left the rows of the cursor and of the other end as they were
+    // keeps their places: the map from a row to the text and back is not the same on each row.
+    let above = |row: usize| shown.kept.is_some_and(|(key, from)| view.at().is_some_and(|at| at.key == key) && row < from);
+    let kept = above(view.cursor().0) && view.anchor().is_none_or(|a| above(a.0));
     let (msgs, at) = match view.at().filter(|at| at.doc == doc && at.key != shown.key) {
+        Some(at) if kept => (vec![], crate::core::editor::TextPlace { key: shown.key, ..at.clone() }),
         Some(at) => put_back(shown, &src, at, (view.cursor(), view.anchor())),
         None => (vec![], place_of(shown, &src, doc, (view.cursor(), view.anchor()))),
     };

@@ -2044,3 +2044,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (`Kept::extend(src, rows)`, `kept_window.rs`, `Document::generation`); a resize at the end of
   326 KB: read 40 → 4 ms, write 40 → 2.3 ms; a test of `bytes_hashed` during a peek with a recap;
   `Note::body` is private (`body()`, `Note::new`). `G` still renders the whole gap.
+- 2026-12-02 review part 18 completed: D18-1..D18-6 fixed (d9ff0c8a, 553802bb), D18-7 skipped (open
+  question of the user). Note: right after a resize the rows far above the screen keep their old
+  width, so the screen starts a few rows off the whole render until the rows above render.
+- 2026-12-02 review part 19, second round: D19-2a and the peek gap accepted; new D19-4 (the cursor
+  mapped through the text after a render below it). Fix: `Kept::changed()` and `Geometry::kept`:
+  `keep_text_place` keeps the row and the char when the cursor and the selection are above the
+  first changed row; a test of the memo key by `generation()`.

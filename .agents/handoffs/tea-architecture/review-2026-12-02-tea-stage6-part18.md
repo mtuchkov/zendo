@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "completed"
 date: "2026-12-02"
 scope: "branch tea-architecture, stage 6 part 18 (plan 6.3e2): 309f897e"
 reviewer: "a critic with a new context that did not write the code"
@@ -86,11 +86,13 @@ Probes that found no defect:
 
 | ID     | Severity | Location | Finding | Requirement | Outcome |
 | ------ | -------- | -------- | ------- | ----------- | ------- |
-| D18-1  | high     | `src/core/ui/write_window.rs:114`, `src/text/markdown/kept_walk.rs:72` | After a paste longer than the margin, or after any change of the column width, the screen shows source lines that are not rendered: one row for each line, no wrap, no style, cut at the column. | DOC-10, DOC-17, NOTE-31 | |
-| D18-2  | high     | `src/core/ui/write_window.rs:142`, `src/text/markdown/kept.rs:61` | The word count and the row of the word limit count the source words of raw blocks (also code) and the old words of stale blocks. A false red area covers the screen. | DOC-17 | |
-| D18-3  | medium   | `src/core/ui/read.rs:80` | Each `write_plan` call on a note with a recap still stamps the whole saved text, although the plan assigns that work to e2. | BUDGET-1 | |
-| D18-4  | low      | `tests/document_text.rs:1058`, `tests/document_text.rs:1071`, `src/core/ui/write_window_tests.rs:105` | Two new tests do not check the window, and the property test skips the words and the cursor whenever the model has a block that is not current. | DOC-10, DOC-7 | |
-| D18-5  | low      | `src/core/ui/write_window_tests.rs:94` | The oracle of `the_window_is_write_mode_of_the_whole` compares stale rows above the cursor block, so the test fails on correct code with `PROPTEST_SEED=5`. | - | |
+| D18-1  | high     | `src/core/ui/write_window.rs:114`, `src/text/markdown/kept_walk.rs:72` | After a paste longer than the margin, or after any change of the column width, the screen shows source lines that are not rendered: one row for each line, no wrap, no style, cut at the column. | DOC-10, DOC-17, NOTE-31 | fixed |
+| D18-2  | high     | `src/core/ui/write_window.rs:142`, `src/text/markdown/kept.rs:61` | The word count and the row of the word limit count the source words of raw blocks (also code) and the old words of stale blocks. A false red area covers the screen. | DOC-17 | fixed |
+| D18-3  | medium   | `src/core/ui/read.rs:80` | Each `write_plan` call on a note with a recap still stamps the whole saved text, although the plan assigns that work to e2. | BUDGET-1 | fixed |
+| D18-4  | low      | `tests/document_text.rs:1058`, `tests/document_text.rs:1071`, `src/core/ui/write_window_tests.rs:105` | Two new tests do not check the window, and the property test skips the words and the cursor whenever the model has a block that is not current. | DOC-10, DOC-7 | fixed |
+| D18-5  | low      | `src/core/ui/write_window_tests.rs:94` | The oracle of `the_window_is_write_mode_of_the_whole` compares stale rows above the cursor block, so the test fails on correct code with `PROPTEST_SEED=5`. | - | fixed |
+| D18-6  | low      | `src/core/app/write_rows.rs:87`, `src/core/app/fit.rs:75` (d9ff0c8a) | Found in the fix review: `PageDown` and `PageUp` count the spans of rows that are not current, so the cursor lands on another line than with the whole render, and a page down and back up after a fence does not return to the same line. | NOTE-31 | fixed |
+| D18-7  | low      | `src/text/markdown/kept_words.rs:40`, `src/text/markdown/kept.rs:168` (d9ff0c8a) | Found in the fix review: the count of the words of the tail is a pass in the size of the note on each change of the state before it, so the key that opens or closes a fence costs more than the budget on a long note. | BUDGET-1 | skipped |
 
 ### D18-1: rows that are not rendered show on the screen after a paste or a resize
 
@@ -194,9 +196,94 @@ the strategy can start to fail with no change of the code.
 Suggested fix: set `current` to the smaller of the stale start (shifted by the gain only below
 the cursor block) and the row of the cursor block. Run the test with a few seeds once.
 
+### D18-6: the page keys count rows that are not current
+
+Found in the review of d9ff0c8a. The margin is now a quarter of a screen, so the current rows end
+at the scroll plus 1.25 screens. `write_vertical` moves by `page - 2` spans of the window. From the
+bottom of the screen, those spans reach into blocks that are not current: raw blocks have one row
+for each source line, and stale blocks have the rows of their old state. The cursor then lands on
+another source line than with the whole render. After that, `fit_window` renders the blocks, and
+the screen is right for that cursor. At e2, with a margin of a screen, the 117 frames of the moves
+probe were the same as at b807acc5.
+
+- Moves probe (80x40, the mixed note, no edit): `PageDown` 2 lands on line 163 (scroll 144)
+  against 164 (scroll 145) at b807acc5, and `PageDown` 6 on 299 against 300. The later frames
+  meet again.
+- Select probe: a fence typed on line 116, eight `PageDown` and eight `PageUp`. The cursor comes
+  back to line 128 against 116 at b807acc5, and one `PageUp` stops at column 77 of line 223. The
+  three backspaces of the probe then remove other chars than the fence.
+
+Suggested fix: before `write_vertical` takes the target span, render the blocks up to the target
+row (the DOC-25 render with the limit at the cursor row plus the page), or move by rows of the
+model and take the span after that render. A test: a page down and a page up after a fence come
+back to the same line, and each lands where the whole render puts it.
+
+### D18-7: the count of the tail words is a pass in the size of the note
+
+Found in the review of d9ff0c8a. `count_tail` walks all the blocks that are not current, and it
+parses each part again with `words_from` whenever the state before it changes. A fence opened or
+closed above the tail changes that state, so each such key counts the whole tail. The commit
+reports about 7 ms for this pass on 326 KB. BUDGET-1 allows 8 ms for the whole cycle.
+
+Release, 120x50, under a load average of 80 to 90 from other work on the machine, so the numbers
+are high:
+
+| Note | Fence key with draw | Typed key below the fence | Paste of 800 lines |
+| ---- | ------------------- | ------------------------- | ------------------ |
+| 326 KB | 18 to 21 ms | 3.4 to 3.7 ms | 15 to 16 ms |
+| 1.3 MB | 121 ms | 21 ms | 46 ms |
+
+At e2 the fence key on 326 KB took 5.9 ms, and at b807acc5 67 ms. So the fix is still far below
+the whole render, but this pass grows with the note.
+
+Suggested fix: count the tail lazily. Keep the last exact count for the blocks after the margin,
+and run the pass in pieces after the draw or as a command, with the version of the editor in its
+answer. Or count only up to the word limit plus one, which is all that the red area needs, and
+show the total as "at least". This needs a decision of the user, because DOC-17 and the word count
+do not say when the total may lag.
+
 ## Fix review
 
-No fix is reviewed yet.
+Reviewed: d9ff0c8a, the fix of D18-1 to D18-5. The same commit fixes parts 19 and 20, which this
+review did not cover. The review used a new copy of the repository. It reran the probes of the
+first review at d9ff0c8a and at b807acc5 (the whole render), and checked each fix with a mutation
+against its tests. It also added one probe: about 100 frames of moves, page keys, a fence typed
+and removed, typing below the fence, a resize to 64 columns with page downs, a resize back, `Up`
+and undo, each checked with `write_screen_is_whole` of `tests/document_text.rs`.
+
+| Finding | Fix | Critic | Verdict | Note |
+| ------- | --- | ------ | ------- | ---- |
+| D18-1 | d9ff0c8a | a critic with a new context that did not write the fix | accepted | `fit_window` (write mode) and `fit_read_window` (read mode) render on from the first block that is not current when it comes within half of the margin of the screen bottom. `Kept::extend` does this for the same key. A width change keeps the old blocks stale instead of moving them to the spare. Raw blocks follow the split of a parse. The paste probe now shows no row of source right after the paste and through 12 `PageUp`. The resize probe shows none through 30 `PageDown`. The probe of about 100 frames matches the whole render on every screen row, and on the words and the red row. The paste scenario of the differential probe (the paste, 8 `PageUp`, a typed key, undo, redo) gives the same screens, styles included, as b807acc5. With `fit_window` and `fit_read_window` disabled, `a_long_paste_shows_styled_rows_and_the_words`, `a_jump_after_a_fence_at_the_top_shows_the_rows_of_the_whole` and `a_resize_and_page_downs_show_styled_rows` fail. With the old width change (blocks to the spare), `a_resize_keeps_the_blocks_after_the_limit` fails. The integration tests still pass then, because the DOC-25 render covers the screen. The page keys now land on other lines than the whole render (D18-6). |
+| D18-2 | d9ff0c8a | same | accepted | The words of the blocks that are not current come from `count_tail`, a parse with no colors under the state before them, kept while that state stays. The over-limit row of a block that is not current is its first row, which `fit_window` keeps below the screen. Probes: a paste of 400 code lines into a fence gives 1 word and no red row (1,825 words and a red row at e2). A fence at the top of 2,000 paragraphs gives 5 words and no red row, and removing it gives back 10,000 words and row 403. After a resize, the words and the red row stay the same (8,000 words, row 212). With `count()` returning the words of the old rows, `the_words_of_the_tail_follow_the_state_before_it`, `the_words_of_the_tail_are_counted_once`, `a_fence_at_the_top_gives_the_words_of_the_whole` and `the_window_is_write_mode_of_the_whole` fail. Residual: the pass grows with the note (D18-7). |
+| D18-3 | d9ff0c8a | same | accepted | `Note::text_hash()` keeps the hash of the body in a `OnceLock`. The recap, the tags and `read_key` use it. With a recap shown, a `Down` with its draw hashes 5,931 bytes and a typed key 5,473 bytes of a 78,893-byte note (480,281 at e2). With `stamp(&note.body)` put back in `recap_lines`, `write_mode_renders_and_reads_only_the_window` and `read_mode_draws_only_the_window` fail. A new text comes in a new `Note`, so the cached hash cannot be stale. |
+| D18-4 | d9ff0c8a | same | accepted | `a_move_in_the_window_renders_at_most_two_blocks` now also checks the lines read and the bytes hashed on each move. At b807acc5 it fails (10,001 lines read). The typed-char check names the line of the cursor (`xparagraph `) and its row on the screen. The property test compares the current rows, the words and the cursor (see D18-5), and fails when the tail words come from the old rows. |
+| D18-5 | d9ff0c8a | same | accepted | The oracle compares only the rows above the first block that is not current. Seeds 1 to 24 pass in debug. |
+
+D18-6 and D18-7 were found in this review and have no fix yet.
+
+Second fix review: 553802bb, the fix of D18-6. D18-7 is an open question for the user in the
+plan. The review used a new copy of the repository and reran the differential probe at 553802bb
+and at b807acc5. It also checked each screen of write mode against the whole render with
+`write_screen_is_whole` of `tests/document_text.rs`, and with a variant that finds the screen as a
+slice of the whole render, so that it does not depend on the scroll index.
+
+| Finding | Fix | Critic | Verdict | Note |
+| ------- | --- | ------ | ------- | ---- |
+| D18-6 | 553802bb | a critic with a new context that did not write the fix | accepted | `fit::reach` makes the rows that a move reaches current before the move applies: in write mode the page keys, `Up`, `Down` and Shift-`Up`/`Down`, in read mode every move. The moves probe is again the same as b807acc5 in all 117 frames, styles included: `PageDown` 2 lands on line 164 (scroll 145) and `PageDown` 6 on line 300. In the select probe, eight `PageDown` and eight `PageUp` after the fence on line 116 come back to line 116 at each step as at b807acc5. The three backspaces remove the fence, and every later frame has the cursor on the same line and column as at b807acc5. The paste probe (the paste, 8 `PageUp`, a typed key, undo, redo) and the small notes are the same as b807acc5. With `reach` returning at once, the three tests of `tests/page_moves.rs` fail, including `a_page_round_trip_after_a_fence_lands_on_the_lines_of_the_whole`. One difference remains, and it is not a defect. A resize now wraps again only the rows around the screen, so the rows far above keep their old width. The scroll index then points at another row than in the whole render: the screen right after a resize from 80 to 64 columns starts 4 rows lower in the text than at b807acc5. The rows of each screen are still a contiguous slice of the whole render with the words of the whole: after the resize, through 14 `PageUp` and 14 `PageDown`, a resize back, 40 `Up` and the page keys up to the top. The difference shrinks as the page keys render the rows above, and at the top the head shows. |
+| D18-7 | - | same | accepted as `skipped` | The plan records the question for the user with the measured cost (18 to 21 ms on 326 KB, 121 ms on 1.3 MB, against 8 ms). It also records the default until the user answers: the count is exact at once, which is what d9ff0c8a does. The choice between an exact count and a fast key is the user's, and both options are named. The reason holds for `skipped`, as long as the plan item stays open until the user answers. |
+
+With these verdicts, every finding of part 18 has a fix or a skip that a critic accepted. D18-1 to
+D18-6 can have the outcome `fixed`, and D18-7 `skipped`, tracked by the open question in the plan.
+
+Checks of 553802bb: `cargo clippy --all-targets -- -D warnings` gives no warning. `cargo nextest
+run` passes 1,783 tests with 3 skipped. The first undo after a paste and a typed key sometimes
+undoes only the typed key and sometimes the paste too, at either commit. That depends on the time
+between the keys, and the reruns at both commits agree.
+
+Checks of the fix: `cargo clippy --all-targets -- -D warnings` gives no warning. `cargo nextest run`
+passes 1,779 tests with 3 skipped. Release timings, under the load named in D18-7: on 326 KB a
+typed key with its draw takes 3.4 to 4.0 ms and a `PageDown` 2.5 to 2.9 ms. The worst `PageDown`
+below an open fence or after a resize takes 5 to 6 ms, and a resize in write mode 0.9 ms.
 
 ## Checks run
 
@@ -208,3 +295,6 @@ No fix is reviewed yet.
 - `the_window_is_write_mode_of_the_whole` in release with `PROPTEST_SEED` 1 to 8: seed 5 fails
   (D18-5).
 - The probes above, at 309f897e and at b807acc5, in a copy of the repository.
+
+
+D18-7 skipped: an open question of the user in the plan (6.3; default: the count is exact at once). Accepted by the critic.

@@ -24,6 +24,9 @@ pub struct Geometry {
     pub starts: Vec<Option<(usize, usize)>>,
     /// Whether each row is code, whose spaces and bars are text; the head is not (NOTE-28).
     pub code: Vec<bool>,
+    /// After a render of a window under the same text: the key of the rows before it, and the
+    /// first row that it changed; the rows above it are the same (DOC-25).
+    pub kept: Option<(u64, usize)>,
 }
 
 /// The document of the read view: its blocks, its head and the key of its rows. Its geometry is
@@ -99,10 +102,8 @@ impl Document {
         let words = std::iter::repeat_n(0, first).chain(kept.words()).collect();
         let starts = std::iter::repeat_n(None, first).chain(kept.starts()).collect();
         let code = std::iter::repeat_n(false, first).chain(kept.code_rows()).collect();
-        // The rows of one key change when the blocks that are not current render (DOC-25): the
-        // place of the cursor in the text goes on to the new rows.
-        let key = if self.extended == 0 { self.key } else { crate::core::ui::stamp((self.key, self.extended)) };
-        Geometry { key, text, rows, words, head: first, starts, code }
+        let kept = (self.extended > 0).then(|| (rows_key(self.key, self.extended - 1), first + self.kept.changed()));
+        Geometry { key: rows_key(self.key, self.extended), text, rows, words, head: first, starts, code, kept }
     }
 
     /// The blocks of the body, for a view that reads them block by block (DOC-10). Their rows are
@@ -135,6 +136,13 @@ impl Document {
 #[cfg(test)]
 #[path = "geometry_tests.rs"]
 mod tests;
+
+/// The key of the rows of the text of `key` after `extended` renders of a window: the rows of one
+/// text change when the blocks that are not current render (DOC-25), and the place of the cursor
+/// in the text goes on to the new rows.
+fn rows_key(key: u64, extended: usize) -> u64 {
+    if extended == 0 { key } else { crate::core::ui::stamp((key, extended)) }
+}
 
 /// A new text, head or width of the document of the read view.
 #[derive(Clone, Debug)]

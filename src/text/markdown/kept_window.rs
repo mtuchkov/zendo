@@ -5,6 +5,12 @@ use super::*;
 use std::ops::Range;
 
 impl Kept {
+    /// The first row that the last update or render of a window changed: the rows before it are
+    /// the same (DOC-25).
+    pub fn changed(&self) -> usize {
+        self.offsets[self.changed.min(self.blocks.len())].1
+    }
+
     /// Whether each block whose rows meet the rows `rows` is current (DOC-25).
     pub fn current_in(&self, rows: Range<usize>) -> bool {
         self.blocks_in(rows).all(|i| self.view(i).is_some_and(|v| v.state == BlockState::Current))
@@ -21,6 +27,7 @@ impl Kept {
             first -= 1;
         }
         let mut out = std::mem::take(&mut self.blocks);
+        self.changed = usize::MAX;
         // The walk keeps the blocks whose state is the same, also of another width: they wrap
         // again after it.
         while self.rewrap(&mut out, first, rows.end) < rows.end && self.stale.is_some_and(|s| s < out.len()) {
@@ -37,6 +44,9 @@ impl Kept {
         for (i, slot) in out.iter_mut().enumerate().take(chain).skip(first) {
             if row >= end {
                 break;
+            }
+            if slot.width != self.width {
+                self.changed = self.changed.min(i);
             }
             let same = slot.width == self.width || self.wrap(slot);
             row += slot.text.len();

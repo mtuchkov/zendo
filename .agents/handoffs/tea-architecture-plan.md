@@ -570,8 +570,8 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   After the fixes of parts 18-20 (2026-12-02): DOC-25 (the window renders its stale blocks before a
   draw) is done, read mode takes the limit, the margin is a quarter screen. Over the 8 ms budget:
   a `{` in a 300 KB rust file (16 ms: syntect 0.21 ms a line, one screen 10 ms: a cheaper highlight
-  or an asynchronous render of the colors), `G` in read mode after an edit at the top (40 ms: the
-  model keeps one stale index and walks the whole gap), the first key that opens a fence (12 ms:
+  or an asynchronous render of the colors), `G` in read mode on a 327 KB note after the open or after an
+  edit at the top (40 ms: the model keeps one stale index and walks the whole gap), the first key that opens a fence (12 ms:
   the word pass of the tail, once).
   Open question for the user (review part 18, D18-7; default until the user answers: the count is
   exact at once): the word count of the tail that is not rendered is a pass over the note on each
