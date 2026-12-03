@@ -70,7 +70,7 @@ fn a_file_outside_the_notes_is_read_when_it_opens() {
     }
     assert_eq!(f.current(), Some(&root.join("code.rs")));
     assert_eq!(f.notes().len(), 3);
-    assert_eq!(f.note().map(|n| n.body.as_str()), Some("fn main() {}\n"));
+    assert_eq!(f.note().map(|n| n.body()), Some("fn main() {}\n"));
     std::fs::remove_file(root.join("code.rs")).unwrap();
     open_now(&mut f, root.join("docs/a.md"));
     let ask = f.reload();
@@ -91,7 +91,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
     assert!(!f.loaded(old, note("old answer"), &[], |_| false), "an old answer is discarded");
     assert_eq!(f.notes().len(), 2, "the list is as before");
     assert!(f.loaded(latest, note("latest answer"), &[], |_| false));
-    assert_eq!(f.notes().iter().map(|n| n.body.as_str()).collect::<Vec<_>>(), ["latest answer"]);
+    assert_eq!(f.notes().iter().map(|n| n.body()).collect::<Vec<_>>(), ["latest answer"]);
     let _ = std::fs::remove_dir_all(&root);
 }
 

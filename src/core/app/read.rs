@@ -4,6 +4,7 @@ use crate::keys::ReadAct;
 
 /// Move the read cursor by rows; the view follows it, the column stays where it can.
 fn move_cursor(app: &mut App, cmds: &mut Commands, by: isize) {
+    crate::core::app::fit::reach(app, cmds, by);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::MoveRows { by }));
     crate::core::work::interact(app, cmds, 1);
 }

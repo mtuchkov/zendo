@@ -28,7 +28,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
     let old = d.update(Msg::Files(FilesMsg::Loaded { ticket: first, notes: vec![], gone: vec![], waiting: vec![] }));
     assert!(old.is_empty(), "an older load");
     d.update(Msg::Files(FilesMsg::Loaded { ticket: second, notes: vec![note("/r/docs/notes/a.md", "disk")], gone: vec![], waiting: vec![] }));
-    assert_eq!(d.files.notes()[0].body, "mine", "the write of the model waits");
+    assert_eq!(d.files.notes()[0].body(), "mine", "the write of the model waits");
 }
 
 // COMP-7, FILES-13: a file that moved takes its writes that wait with it.

@@ -69,6 +69,29 @@ pub(crate) fn written(app: &App) -> crate::core::ui::WritePlan {
 #[path = "fit_model.rs"]
 mod model;
 
+/// Before a move of the cursor by `by` rows, the rows that it reaches are current, with half of the
+/// margin around them, so that the move counts the rows of the whole render; the model makes them
+/// current with the margin after them and a screen before them (DOC-25). In write mode the cursor is on the screen: the rows that it
+/// reaches are the screen moved by `by`.
+pub(crate) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
+    let rows = |(lo, hi): (usize, usize), h: usize| (lo.saturating_sub(margin(h) / 2)..hi.saturating_add(margin(h) / 2), lo.saturating_sub(h)..hi.saturating_add(margin(h)));
+    let scroll = app.docs.writer.view().scroll();
+    if app.docs.writer.mode() == Mode::Write {
+        let h = usize::from(written_column(app).height);
+        let (check, rows) = rows((scroll.saturating_add_signed(by), (scroll + h).saturating_add_signed(by)), h);
+        model::written_rows_current(app, cmds, check, rows);
+        return;
+    }
+    let Some(area) = crate::core::ui::layout(app).note_area().filter(|_| app.sized) else { return };
+    let h = usize::from(crate::core::ui::read_area(app, area).1.height);
+    let to = app.docs.writer.view().row().saturating_add_signed(by);
+    let (check, rows) = rows((to, to + 1), h);
+    if let Some(shown) = model::read_rows_current(app, cmds, area, check, rows) {
+        keep_text_place(app, cmds, &shown);
+        app.docs.writer.view_mut().fit(&shown.text, h);
+    }
+}
+
 /// The margin after the screen of `height` rows that an edit renders, the open point of DOC-10: a
 /// quarter of a screen, so that a key that changes the state of all the lines after it renders
 /// little more than the screen (BUDGET-1); a scroll renders on with DOC-25.

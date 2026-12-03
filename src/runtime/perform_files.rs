@@ -67,7 +67,7 @@ pub(super) fn file_op(op: &FileOp) -> Result<Option<String>, Refusal> {
 /// that the library has, else the note of the file with its time.
 pub(super) fn open_document(ticket: u64, path: PathBuf, text: Option<String>, wrap: crate::core::app::Wrap) -> Msg {
     let read = text.is_none().then(|| notes::load(&path).ok()).flatten();
-    let body = text.as_deref().or(read.as_ref().map(|n| n.body.as_str()));
+    let body = text.as_deref().or(read.as_ref().map(|n| n.body()));
     let kept = body.map(|body| {
         let mut kept = if wrap.code() { crate::text::markdown::Kept::code(&crate::text::code::lang_of(&path)) } else { crate::text::markdown::Kept::new(true) };
         kept.update(&crate::text::markdown::plain(body), wrap.width(body), None);

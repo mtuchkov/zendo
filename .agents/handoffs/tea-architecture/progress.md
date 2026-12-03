@@ -2028,3 +2028,19 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (Esc on 300 KB rust 1.5-3 s → 21 ms); the margin a quarter screen; the piece cache shares states
   and holds 32 MB; tests for the window offsets, the words, the oracle. Over budget: `{` in rust
   16 ms, read `G` after an edit at the top 40 ms, the first fence key 12 ms (noted in the plan).
+- 2026-12-02 fix review of part 19 (d9ff0c8a): D19-1, D19-3 accepted; D19-2 rejected: D19-2a, page
+  down in read mode moves over raw rows (one per line) below the margin, then renders them, so
+  rows are never shown (36 of 300 paragraphs). Also: a resize far down 42.6 ms (re-render from
+  block 0), `G` after an edit at the top 41 ms (residual), no test for the whole-body stamp in
+  `read_key` during a peek, `Note::hash` over a public `body`. Waits for the verdicts of 18 and 20.
+- 2026-12-02 review part 20 completed: D20-1, D20-3, D20-4, D20-5 fixed (d9ff0c8a); D20-2 skipped (the
+  plan note: a cheaper highlight or colors after the cycle).
+- 2026-12-02 fix review of part 18 (d9ff0c8a): D18-1..D18-5 accepted; new D18-6 low (= D19-2a, page
+  keys count rows not rendered) and D18-7 low (the word pass of the tail per fence key, 18-121 ms):
+  D18-7 is an open question of the user in the plan (default: exact at once).
+- 2026-12-02 fix round of D19-2a/D18-6 and part 19 notes: `fit::reach` renders the rows that a move
+  reaches before it applies (read: every move; write: page keys, Up/Down); a block is current only
+  at the current width, a resize keeps blocks with their state and re-wraps only the window
+  (`Kept::extend(src, rows)`, `kept_window.rs`, `Document::generation`); a resize at the end of
+  326 KB: read 40 → 4 ms, write 40 → 2.3 ms; a test of `bytes_hashed` during a peek with a recap;
+  `Note::body` is private (`body()`, `Note::new`). `G` still renders the whole gap.

@@ -42,6 +42,6 @@ impl Files {
     /// The whole text of the document `path` as the model knows its file: a note, or a file that
     /// was open in this run.
     pub fn body_of(&self, path: &Path) -> Option<&str> {
-        self.notes().iter().find(|n| n.path == path).map(|n| n.body.as_str())
+        self.notes().iter().find(|n| n.path == path).map(|n| n.body())
     }
 }

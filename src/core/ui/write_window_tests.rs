@@ -80,13 +80,17 @@ const FITS: usize = crate::core::app::fit::FITS;
 /// the model renders on up to the screen and the margin around the cursor.
 pub(crate) fn fit(kept: &mut Kept, src: &[(String, Mark)], cursor: usize, scroll: usize, height: usize) {
     let margin = crate::core::app::fit::margin(height);
+    let top = scroll.saturating_sub(height);
     for _ in 0..FITS {
         let block = kept.view(kept.block_of_line(cursor).expect("a block")).expect("a view");
-        let (state, end) = (block.state, block.row + block.rows);
-        if kept.stale().is_none_or(|s| s >= scroll + height + margin / 2) && state == BlockState::Current {
+        let (state, row, end) = (block.state, block.row, block.row + block.rows);
+        if !kept.current_in(top..scroll + height + margin / 2) {
+            kept.extend(src, top..scroll + height + margin);
+        } else if state != BlockState::Current {
+            kept.extend(src, row.saturating_sub(height)..end + height + margin);
+        } else {
             return;
         }
-        kept.extend(src, (scroll + height + margin).max(end + height + margin));
     }
 }
 

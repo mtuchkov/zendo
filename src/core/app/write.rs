@@ -47,6 +47,7 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
     let rows = [(WriteAct::Up, -1), (WriteAct::Down, 1), (WriteAct::PageUp, -page), (WriteAct::PageDown, page)];
     if let Some((_, delta)) = rows.iter().find(|(act, _)| *act == a) {
         edit(app, cmds, Edit::Unselect);
+        crate::core::app::fit::reach(app, cmds, *delta);
         crate::core::app::write_rows::write_vertical(app, cmds, *delta);
         return Some(false);
     }
@@ -70,7 +71,9 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
         WriteAct::SelectUp | WriteAct::SelectDown => {
             let e = app.docs.writer.editor();
             let anchor = e.anchor.unwrap_or((e.row, e.col));
-            crate::core::app::write_rows::write_vertical(app, cmds, if a == WriteAct::SelectUp { -1 } else { 1 });
+            let by = if a == WriteAct::SelectUp { -1 } else { 1 };
+            crate::core::app::fit::reach(app, cmds, by);
+            crate::core::app::write_rows::write_vertical(app, cmds, by);
             edit(app, cmds, Edit::Anchor(anchor));
             return Some(false);
         }

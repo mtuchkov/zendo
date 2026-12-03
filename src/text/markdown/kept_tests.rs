@@ -307,7 +307,7 @@ fn sums(k: &Kept) -> Vec<(usize, usize, usize, usize, Parse, BlockState)> {
     for (i, b) in k.blocks.iter().enumerate() {
         let state = if b.raw {
             BlockState::Raw
-        } else if k.stale.is_some_and(|s| i >= s) {
+        } else if k.stale.is_some_and(|s| i >= s) || b.width != k.width {
             BlockState::Stale
         } else {
             BlockState::Current
@@ -451,7 +451,7 @@ proptest! {
             w = if resize && w == width { width + 7 } else if resize { width } else { w };
             k.update(&src(&text), w, limit);
             if let Some(scroll) = scroll {
-                k.extend(&src(&text), scroll);
+                k.extend(&src(&text), 0..scroll);
                 prop_assert!(k.stale().is_none_or(|s| s >= scroll), "a scroll renders up to {}: {:?}", scroll, k.stale());
             }
             check_views(&k, window)?;

@@ -69,6 +69,7 @@ impl Kept {
         let state = match self.stale {
             _ if b.raw => BlockState::Raw,
             Some(s) if i >= s => BlockState::Stale,
+            _ if b.width != self.width => BlockState::Stale,
             _ => BlockState::Current,
         };
         let (src, text, line_rows, row_words, starts, code) = (&b.src[..], &b.text[..], &b.rows[..], &b.words[..], &b.starts[..], &b.code[..]);

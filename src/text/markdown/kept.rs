@@ -17,6 +17,9 @@ mod walk;
 #[path = "kept_words.rs"]
 mod words;
 
+#[path = "kept_window.rs"]
+mod window;
+
 #[path = "kept_view.rs"]
 mod view;
 
@@ -47,16 +50,16 @@ struct Block {
 }
 
 impl Block {
-    /// Whether the block is current after `before`: both are rendered at the same width, and its
-    /// state at its start is the one at the end of `before` (DOC-17).
+    /// Whether the state at the start of the block is the one at the end of `before`: both are
+    /// rendered, at any width, since the state does not depend on the width (DOC-17).
     fn follows(&self, before: &Block) -> bool {
-        !self.raw && !before.raw && self.width == before.width && self.at == before.end && self.fenced == before.fenced_end
+        !self.raw && !before.raw && self.at == before.end && self.fenced == before.fenced_end
     }
 
     /// Whether the block is the part `part` with the state `at` and the split state `fenced` at its
-    /// start, rendered at `width` (DOC-16).
-    fn same(&self, part: &[(String, Mark)], at: &Parse, fenced: bool, width: usize) -> bool {
-        !self.raw && self.width == width && self.src == part && self.at == *at && self.fenced == fenced
+    /// start, at any width (DOC-16).
+    fn same(&self, part: &[(String, Mark)], at: &Parse, fenced: bool) -> bool {
+        !self.raw && self.src == part && self.at == *at && self.fenced == fenced
     }
 
     /// The lines `src` not rendered: a row for each line, its text, with no style, and the words of
@@ -100,15 +103,17 @@ pub struct Kept {
     renders: usize,
     /// The blocks that are not current whose words were counted so far: a test counts the work.
     counted: usize,
-    /// The first block that is not current (DOC-17).
+    /// The first block whose state at its start is not current (DOC-17).
     stale: Option<usize>,
+    /// The first block of another width before it: its state is current, its rows are not.
+    wrapped: Option<usize>,
     /// The blocks of earlier texts (DOC-26).
     spare: Spare<Block>,
 }
 
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
-        Kept { first: Parse::start(skip_title), width: 0, blocks: Vec::new(), offsets: vec![(0, 0, 0)], renders: 0, counted: 0, stale: None, spare: Spare::default() }
+        Kept { first: Parse::start(skip_title), width: 0, blocks: Vec::new(), offsets: vec![(0, 0, 0)], renders: 0, counted: 0, stale: None, wrapped: None, spare: Spare::default() }
     }
 
     /// The lines of a code file in the language `lang`, the extension of the file or its name
@@ -125,12 +130,11 @@ impl Kept {
     /// The document `src` at `width`, rendered from the first block that changed up to the first
     /// block that is the same as before; with a `limit` of rows from the top, the walk stops there
     /// too, and the blocks after it are not current: the old blocks keep their rows, and the other
-    /// lines are not rendered (DOC-10, DOC-15 to DOC-18). A resize renders each block again, up to
-    /// the limit; the blocks after it keep their rows of the old width, not current (DOC-17).
+    /// lines are not rendered (DOC-10, DOC-15 to DOC-18). A resize keeps the state at the start of
+    /// each block, which does not depend on the width, and the rows of the old width, not current,
+    /// until a window renders them (DOC-17, DOC-25); with no limit it renders each of them.
     pub fn update(&mut self, src: &[(String, Mark)], width: usize, limit: Option<usize>) {
-        if width != self.width {
-            (self.width, self.stale) = (width, (!self.blocks.is_empty()).then_some(0));
-        }
+        self.width = width;
         let mut out = std::mem::take(&mut self.blocks);
         let change = Change::of(out.iter().map(|b| &b.src[..]), src);
         let first = self.first_block(&out, &change, limit);
@@ -143,23 +147,10 @@ impl Kept {
             None => self.resume(src, &change, &mut out, first, limit),
         };
         self.render_stale(src, &mut out, limit);
-        self.finish(src, out);
-    }
-
-    /// The same text `src`, rendered from the first block that is not current up to the `limit` of
-    /// rows: the screen and the margin that a scroll or a move reached (DOC-25). The blocks between
-    /// are rendered too: the state at the start of the screen comes from them.
-    pub fn extend(&mut self, src: &[(String, Mark)], limit: usize) {
-        let mut out = std::mem::take(&mut self.blocks);
-        self.render_stale(src, &mut out, Some(limit));
-        self.finish(src, out);
-    }
-
-    /// A block that is not current above the limit renders, with the blocks after it.
-    fn render_stale(&mut self, src: &[(String, Mark)], out: &mut Vec<Block>, limit: Option<usize>) {
-        while let Some(s) = self.stale.filter(|&s| limit.is_none_or(|l| rows_of(&out[..s]) < l)) {
-            self.stale = self.resume(src, &Change::none(), out, s, limit);
+        if limit.is_none() {
+            self.rewrap(&mut out, 0, usize::MAX);
         }
+        self.finish(src, out);
     }
 
     /// The blocks `out` are the blocks of the document now: the words of the blocks that are not
@@ -168,6 +159,8 @@ impl Kept {
         self.count_tail(src, &mut out);
         self.spare.trim(rows_of(&out));
         self.offsets = Self::offsets_of(&out, self.stale);
+        let chain = self.stale.unwrap_or(out.len());
+        self.wrapped = out[..chain].iter().position(|b| b.width != self.width);
         self.blocks = out;
     }
 
@@ -231,9 +224,10 @@ impl Kept {
         self.renders
     }
 
-    /// The first row of the first block that is not current (DOC-17).
+    /// The first row of the first block that is not current: of another width, or with a state
+    /// at its start that is not current (DOC-17).
     pub fn stale(&self) -> Option<usize> {
-        self.stale.map(|s| self.offsets[s].1)
+        self.wrapped.or(self.stale).map(|s| self.offsets[s].1)
     }
 
     /// The rows as plain text.

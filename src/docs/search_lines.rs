@@ -19,11 +19,11 @@ pub(super) fn search(notes: &[Note], q: &str) -> Vec<Group> {
 }
 
 fn group(note: usize, n: &Note, needle: &[char], head: &str) -> Option<Group> {
-    let lines = starts(&flat(&n.body), needle);
+    let lines = starts(&flat(n.body()), needle);
     if lines.is_empty() {
         return None;
     }
-    let src: Vec<&str> = n.body.lines().collect();
+    let src: Vec<&str> = n.body().lines().collect();
     let mut shown = lines.clone();
     shown.dedup();
     let snippet = |ln: usize| {

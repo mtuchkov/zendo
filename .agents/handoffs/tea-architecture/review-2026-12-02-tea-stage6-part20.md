@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "completed"
 date: "2026-12-02"
 scope: "branch tea-architecture, stage 6 part 20 (plan 6.3e4): 6b92f108"
 reviewer: "a critic with a new context that did not write the code"
@@ -80,11 +80,11 @@ Probes that found no defect:
 
 | ID    | Severity | Location | Finding | Requirement | Outcome |
 | ----- | -------- | -------- | ------- | ----------- | ------- |
-| D20-1 | high     | `src/core/app/files.rs:168`, `src/core/ui/read_plan.rs:120`, `src/core/ui/read_plan.rs:34`, `src/core/app/fit.rs:120` | `Esc` after an edit of a 307 KB rust file blocks the loop for 1.5 s, and for 3.0 s when the edit changed the state of the highlight; at the parent it took 40 ms. | BUDGET-1, DOC-10, DOC-8 | |
-| D20-2 | medium   | `src/text/markdown/kept_walk.rs:72`, `src/core/app/fit.rs:188` | A key that changes the state at the end of its line (`(`, `{`, `"`, `/*`) highlights every line up to the limit: 16 to 21 ms for a key at 50 rows. | BUDGET-1, DOC-10 | |
-| D20-3 | medium   | `src/core/ui/write_window.rs:114`, `src/core/ui/read_window.rs:115` | After such a key, the rows past the margin are stale. They show with no colors, and the line of the cursor among them takes the colors of the old state. Before e4 a code file always showed in the colors of its whole text. | DOC-8, DOC-17, DOC-25 | |
-| D20-4 | medium   | `src/text/markdown/fence.rs:13`, `src/text/markdown/fence.rs:111`, `src/text/markdown/code.rs:54` | The shared cache of pieces counts lines, but each line of code is one entry with two deep copies of the syntect state. After 91,000 lines of rust were opened and closed, about 160 MB stays held. | DOC-26 | |
-| D20-5 | low      | `src/text/markdown/fence.rs:88`, `src/core/ui/write_window.rs:161`, `src/core/ui/read_window_tests.rs:23` | No test fails when a code file loses the languages that are off in fences, or when a wrapped code row gets an indent. | DOC-8, NOTE-31 | |
+| D20-1 | high     | `src/core/app/files.rs:168`, `src/core/ui/read_plan.rs:120`, `src/core/ui/read_plan.rs:34`, `src/core/app/fit.rs:120` | `Esc` after an edit of a 307 KB rust file blocks the loop for 1.5 s, and for 3.0 s when the edit changed the state of the highlight; at the parent it took 40 ms. | BUDGET-1, DOC-10, DOC-8 | fixed |
+| D20-2 | medium   | `src/text/markdown/kept_walk.rs:72`, `src/core/app/fit.rs:188` | A key that changes the state at the end of its line (`(`, `{`, `"`, `/*`) highlights every line up to the limit: 16 to 21 ms for a key at 50 rows. | BUDGET-1, DOC-10 | skipped |
+| D20-3 | medium   | `src/core/ui/write_window.rs:114`, `src/core/ui/read_window.rs:115` | After such a key, the rows past the margin are stale. They show with no colors, and the line of the cursor among them takes the colors of the old state. Before e4 a code file always showed in the colors of its whole text. | DOC-8, DOC-17, DOC-25 | fixed |
+| D20-4 | medium   | `src/text/markdown/fence.rs:13`, `src/text/markdown/fence.rs:111`, `src/text/markdown/code.rs:54` | The shared cache of pieces counts lines, but each line of code is one entry with two deep copies of the syntect state. After 91,000 lines of rust were opened and closed, about 160 MB stays held. | DOC-26 | fixed |
+| D20-5 | low      | `src/text/markdown/fence.rs:88`, `src/core/ui/write_window.rs:161`, `src/core/ui/read_window_tests.rs:23` | No test fails when a code file loses the languages that are off in fences, or when a wrapped code row gets an indent. | DOC-8, NOTE-31 | fixed |
 
 ### D20-1: the return to read mode renders the whole code file on the loop
 
@@ -185,6 +185,32 @@ default for fences.
 Suggested fix: add a language that is off for fences (`toml` or `html`) to `code_file()` and to
 `file()` in `kept_code_tests.rs`, and a line with a run of spaces longer than the width.
 
+## Fix review
+
+Reviewed: d9ff0c8a, the fix of D20-1 to D20-5. It also fixes the findings of parts 18 and 19,
+which this section does not judge. The review used a new copy of the repository. It reran the
+probes of the first review at d9ff0c8a (release, 307 KB of the repository's rust at 160x50) and
+ran the probe of D20-3 at 6b92f108 too, to show that the probe sees the defect. It checked each
+new test with a mutation.
+
+| Finding | Fix | Critic | Verdict | Note |
+| ------- | --- | ------ | ------- | ---- |
+| D20-1 | d9ff0c8a | a critic with a new context that did not write the fix | accepted | `cursor_to_read` takes `fit::read_model`, which fits the model to the read key with the limit of the screen and the margin. `Esc` after `x`: 18 ms (was 1.49 s); after `fn g() {`: 15 ms (was 2.98 s); after `/* `: 15 ms. Each made no `read-rows` and rendered no block in the model. With the old call (`fit::shown`) put back, `esc_after_an_edit_of_a_long_code_file_renders_the_window` fails. |
+| D20-2 | d9ff0c8a | same | rejected as a fix; accept as a skip with the plan note | The margin is a quarter screen. At 50 rows, `{` at the top of the file takes 13.5 ms and `(` 9.8 ms (were 21.0 and 16.5 ms). Other keys take 2.6 to 3.9 ms, `/* ` included, because the lines in a comment parse fast. A key at the top still parses the screen and the margin, about 62 lines at 0.2 ms each, so it stays over the 8 ms of BUDGET-1 on a large screen. No margin removes that cost. Only a cheaper highlight, or colors rendered after the cycle, can do it. The plan now records this (`{` 16 ms, "a cheaper highlight or an asynchronous render of the colors"). The finding should stay open as `skipped`, tracked by that plan note, not be closed as `fixed`. |
+| D20-3 | d9ff0c8a | same | accepted | The fit renders the stale blocks of the window before a draw, in both modes (`fit_window`, `fit_read_window`, `Kept::extend`). App probe: `/* ` typed at the top, then six `PageDown` in write mode and six in read mode. Every `fn`, `let` and `pub` on the screen has the comment color, and each `PageDown` takes 1.4 to 1.9 ms plus a 1.2 ms draw. At 6b92f108 the same probe finds 6 to 11 such rows on the screen without the comment color from the third `PageDown` on. With `fit_window` turned off, three markdown tests of `document_text.rs` fail. The code test `a_scroll_after_an_opened_comment_shows_the_colors_of_the_whole` checks a copy of the fit loop in the test, not `fit_window` itself. The app path for code is the same, and the app probe passes. |
+| D20-4 | d9ff0c8a | same | accepted | The fences share their state through an `Arc`, and the cache weighs each entry at `STATE_BYTES` (1 KB) plus its pieces, up to 32 MB. With the same 91,000-line probe, the RSS levels off at +70 MB after 58,500 lines, where it rose to +162 MB before. The plateau includes memory that the allocator keeps after the cache starts again. `the_cache_of_pieces_stays_within_its_bytes` checks the limit by the estimate and the shared state. It does not check that 1 KB is near the real size of a state. That is acceptable for a limit by estimate. |
+| D20-5 | d9ff0c8a | same | accepted | `toml` and a long run of spaces are in the strategies. Mutation `Fence::file` → `start(lang, false)`: three property tests fail (the read window, the write window, `the_lines_of_code_render_as_the_whole_file`). Mutation `indent_of` ignores `code`: `the_window_of_a_code_file_is_the_whole_file` fails. |
+
+Regression checks, all without a failure:
+
+- Every file of the repository read as code still renders as the whole file. This includes the
+  `.md` files in the language `md` and the `.html`, `.toml`, `.sh` and `.yml` files, after the
+  change of the state to `Arc<Carry>`.
+- `cargo clippy --all-targets -- -D warnings` passes at d9ff0c8a, and so do `code_size`,
+  `traceability`, `doc_limits`, `user_data_writes` and the fence tests.
+- The open of the 307 KB file still takes 1.42 s in the runtime, as the plan accepts until 6.3d.
+  An open of the same text with the cache of pieces warm takes 38 ms.
+
 ## Checks run
 
 - `cargo clippy --all-targets -- -D warnings` at 6b92f108: passes.
@@ -196,3 +222,6 @@ Suggested fix: add a language that is off for fences (`toml` or `html`) to `code
   `probe_brace_in_code_then_esc` (also run at ab28def3), `probe_small_code_files`,
   `probe_comment_typed_then_scroll`, `probe_wrapped_code_row_with_spaces`, and the three
   mutations above.
+
+
+D20-2 skipped: a key at the top of a rust file still parses about one screen of lines (~0.2 ms each); the plan (6.3, after the fixes of parts 18-20) names a cheaper highlight or colors rendered after the cycle. Accepted by the critic.

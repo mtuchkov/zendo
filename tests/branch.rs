@@ -2,7 +2,7 @@
 //! repository on `main` with a worktree on the branch `agent` for agent session 1.
 
 mod common;
-use common::{app, draw, key};
+use common::{app, draw, key, saved};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use zendo::core::app::Focus;
@@ -271,6 +271,36 @@ async fn a_peek_at_the_same_text_renders_no_block_again() {
     let asked = a.commands_of(m, zendo::runtime::clock::now());
     assert!(!asked.is_empty(), "the peek asks for the other version");
     assert_eq!(a.docs.writer.renders(), before, "the model keeps its blocks while the peek waits");
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-45, BUDGET-1: while the user peeks at the version of `main` of a long note with a recap, a
+// draw hashes no text in the size of the note: the note keeps the hash of its text.
+#[tokio::test]
+async fn a_peek_with_a_recap_hashes_no_text_on_a_draw() {
+    let root = git_repo("peek-recap", "main");
+    let body: String = (0..5000).map(|n| format!("paragraph {n}\n\n")).collect();
+    write(root.join("a.md"), &format!("# a\n\n{body}"));
+    git(&root, &["commit", "-qam", "paragraphs"]);
+    git(&root, &["worktree", "add", "-q", ".worktrees/1", "-b", "agent"]);
+    write(root.join(".worktrees/1/a.md"), "# a\n\nshort\n");
+    let recap = zendo::setup::state::Recap { text: "- Decides: the hall.".into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
+    saved(&root, |s| s.file("a.md").recap = Some(recap));
+    let mut a = app(&root);
+    a.switch_session(1);
+    a.send(zendo::core::app::Msg::Resize { width: 120, height: 30 });
+    a.open_file(root.join("a.md"));
+    a.focus_on(Focus::Note);
+    a.tick();
+    key(&mut a, KeyCode::Char('m'));
+    let screen = draw(&mut a, 120, 30);
+    assert!(screen.iter().any(|row| row.contains("paragraph 3")) && screen.iter().any(|row| row.contains("RECAP")), "the text of main with its recap\n{}", screen.join("\n"));
+    let bytes = zendo::core::ui::bytes_hashed();
+    draw(&mut a, 120, 30);
+    let bytes = zendo::core::ui::bytes_hashed() - bytes;
+    assert!(a.docs.files.peek().on.is_some(), "the peek goes on");
+    assert!(bytes < body.len() / 8, "a draw hashes no text in the size of the note: {bytes} of {}", body.len());
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

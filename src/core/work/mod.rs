@@ -31,7 +31,7 @@ pub fn note_text(app: &App) -> Option<String> {
     if app.docs.writer.mode() == Mode::Write && app.docs.writer.path() == app.docs.files.current() {
         return Some(format!("{}\n", app.docs.writer.editor().text().trim_end()));
     }
-    crate::core::app::info::note(app).map(|n| n.body.clone())
+    crate::core::app::info::note(app).map(|n| n.body().to_string())
 }
 
 // ----- visits ------------------------------------------------------------

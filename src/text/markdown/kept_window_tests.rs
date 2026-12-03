@@ -39,9 +39,9 @@ fn a_scroll_renders_the_blocks_up_to_its_limit() {
     k.update(&src(&open), 40, Some(100));
     let stale = k.stale().expect("the tail is not current");
     let base = k.renders();
-    k.extend(&src(&open), stale - 10);
+    k.extend(&src(&open), 0..stale - 10);
     assert_eq!((k.renders(), k.stale()), (base, Some(stale)), "a limit above the first block that is not current renders nothing");
-    k.extend(&src(&open), 300);
+    k.extend(&src(&open), 200..300);
     let now = k.stale().expect("the tail after the limit is not current");
     assert!((300..310).contains(&now), "the first row that is not current: {now}");
     let made = k.renders() - base;
@@ -51,25 +51,32 @@ fn a_scroll_renders_the_blocks_up_to_its_limit() {
     assert_eq!(k.code_rows()[..now], whole.code_rows()[..now], "the rows are code");
 }
 
-// DOC-17, DOC-25 (D18-1): a resize renders up to the limit; the blocks after it keep their rows of
-// the old width, not current, and no line is a row of its source; a scroll renders them at the
-// new width.
+// DOC-17, DOC-25 (D18-1, part 19): a resize renders no block: each block keeps the state at its
+// start, which does not depend on the width, and its rows of the old width, not current, and no
+// line is a row of its source; a window far down wraps only its own blocks again, and they are the
+// blocks of a new parse at the new width.
 #[test]
-fn a_resize_keeps_the_blocks_after_the_limit() {
+fn a_resize_wraps_only_the_blocks_of_a_window() {
     let text = paragraphs(400);
     let mut k = fresh(&text, 80);
-    let before = k.text();
+    let (before, base) = (k.text(), k.renders());
     k.update(&src(&text), 30, Some(100));
-    let stale = k.stale().expect("the blocks after the limit are not current");
-    assert!((100..110).contains(&stale), "the first row that is not current: {stale}");
+    assert_eq!((k.renders(), k.stale()), (base, Some(0)), "no block renders; none is current");
     assert!(!states(&k).contains(&BlockState::Raw), "no line is a row of its source");
-    let tail = k.text().len() - stale;
-    assert_eq!(k.text()[stale..], before[before.len() - tail..], "the blocks after the limit keep the rows of the old width");
-    k.extend(&src(&text), 400);
-    let now = k.stale().expect("the rest is not current");
-    assert_eq!(k.text()[..now], fresh(&text, 30).text()[..now], "a scroll renders at the new width");
+    assert_eq!(k.text(), before, "the blocks keep the rows of the old width");
+    let far = 700..760;
+    k.extend(&src(&text), far.clone());
+    assert!(k.current_in(far.clone()), "the blocks of the window are current");
+    let made = k.renders() - base;
+    assert!(made <= 40, "the blocks of the window only: {made}");
+    let new = fresh(&text, 30);
+    for i in k.blocks_in(far) {
+        let v = k.view(i).expect("a view");
+        let j = new.block_of_line(v.line).expect("the block of a new parse");
+        assert_eq!(v.text, new.view(j).expect("a view").text, "the block of the line {} at the new width", v.line);
+    }
     k.update(&src(&text), 30, None);
-    assert_eq!(k.text(), fresh(&text, 30).text());
+    assert_eq!(k.text(), new.text());
 }
 
 // DOC-17 (D18-2): the words of the blocks that are not current are the ones of a new parse: a

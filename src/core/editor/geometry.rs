@@ -42,21 +42,23 @@ pub struct Document {
 
 impl Document {
     /// The document `path` with the body `src` at `width`, under the head rows `head`: the blocks
-    /// of the document of before stay where they are the same. The same key with a limit renders
-    /// on from the first block that is not current up to the limit (DOC-25).
+    /// of the document of before stay where they are the same: an edit renders up to the end of the
+    /// rows that must be current, and the same key makes each block of those rows current (DOC-10,
+    /// DOC-25).
     pub(crate) fn update(before: Option<Document>, change: Change) -> Document {
         let Change { key, path, src, width, head, limit } = change;
         let fresh = || if crate::text::code::is_code(&path) { Kept::code(&crate::text::code::lang_of(&path)) } else { Kept::new(true) };
         let made = before.as_ref().map_or(0, Document::geometries);
         let same = before.as_ref().filter(|d| d.key == key && d.path == path).map(|d| d.extended);
         let mut kept = before.filter(|d| d.path == path).map_or_else(fresh, |d| d.kept);
-        let extended = match (limit.map(|l| l.saturating_sub(head.len())), same) {
-            (Some(limit), Some(n)) => {
-                kept.extend(&src, limit);
+        let body = |rows: std::ops::Range<usize>| rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
+        let extended = match (limit.map(body), same) {
+            (Some(rows), Some(n)) => {
+                kept.extend(&src, rows);
                 n + 1
             }
-            (limit, _) => {
-                kept.update(&src, width, limit);
+            (rows, _) => {
+                kept.update(&src, width, rows.map(|r| r.end));
                 0
             }
         };
@@ -68,6 +70,12 @@ impl Document {
     pub(crate) fn of(path: std::path::PathBuf, kept: Kept) -> Document {
         let geometry = OnceCell::from(Rc::new(Geometry::default()));
         Document { path, kept, key: Geometry::default().key, head: Vec::new(), extended: 0, geometry, made: Cell::new(0) }
+    }
+
+    /// The renders of the blocks that were not current under this key: a view keys its rows by it
+    /// (DOC-25).
+    pub fn generation(&self) -> usize {
+        self.extended
     }
 
     /// The key of the rows: what they are of, with no geometry made.
@@ -136,7 +144,7 @@ pub struct Change {
     pub src: Vec<(String, Mark)>,
     pub width: usize,
     pub head: Vec<String>,
-    /// The rows from the top that must be current: the end of the screen and the margin; none
-    /// for all of them (DOC-10).
-    pub limit: Option<usize>,
+    /// The rows from the top that must be current: the screen and the margin, a screen above it
+    /// too; an edit renders up to their end; none for all of them (DOC-10, DOC-25).
+    pub limit: Option<std::ops::Range<usize>>,
 }

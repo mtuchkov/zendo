@@ -13,13 +13,24 @@ pub struct Note {
     pub title: String,
     pub created: Option<NaiveDate>,
     pub modified: DateTime<Local>,
-    pub body: String,
+    /// The text: read only, so that the hash made of it stays the hash of it.
+    body: String,
     /// The hash of `body`, made on the first ask: a new text comes in a new note, so a draw of the
     /// note reads its text once (BUDGET-1).
-    pub hash: std::sync::OnceLock<String>,
+    hash: std::sync::OnceLock<String>,
 }
 
 impl Note {
+    /// The note `path` with the title `title` and the text `body`, with no read of the file.
+    pub fn new(path: PathBuf, title: String, created: Option<NaiveDate>, modified: DateTime<Local>, body: String) -> Note {
+        Note { path, title, created, modified, body, hash: std::sync::OnceLock::new() }
+    }
+
+    /// The text of the note.
+    pub fn body(&self) -> &str {
+        &self.body
+    }
+
     pub fn stem(&self) -> String {
         self.path
             .file_stem()
@@ -122,7 +133,7 @@ impl Note {
     let is_md = path.extension().is_some_and(|e| e == "md");
     let title = if is_md { title_of(&body) } else { None }
         .unwrap_or_else(|| if is_md { strip_date(&stem).replace('-', " ") } else { path.file_name().unwrap_or_default().to_string_lossy().into_owned() });
-    Note { path: path.to_path_buf(), title, created, modified, body, hash: Default::default() }
+    Note::new(path.to_path_buf(), title, created, modified, body)
     }
 }
 

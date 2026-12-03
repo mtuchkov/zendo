@@ -132,7 +132,7 @@ impl Files {
             *path = target.to_path_buf();
         }
         if let Some(note) = self.notes.edit().iter_mut().find(|n| n.path == old) {
-            *note = Note::of(target, std::mem::take(&mut note.body), note.modified);
+            *note = Note::of(target, note.body().to_string(), note.modified);
         }
         // A file that left the notes folder stays in the lists as a file opened from outside it.
         if !target.starts_with(&self.store.dir) && !self.extra.iter().any(|p| p == target) {

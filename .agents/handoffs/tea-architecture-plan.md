@@ -573,6 +573,11 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   or an asynchronous render of the colors), `G` in read mode after an edit at the top (40 ms: the
   model keeps one stale index and walks the whole gap), the first key that opens a fence (12 ms:
   the word pass of the tail, once).
+  Open question for the user (review part 18, D18-7; default until the user answers: the count is
+  exact at once): the word count of the tail that is not rendered is a pass over the note on each
+  key that opens or closes a fence (18-21 ms on 326 KB, 121 ms on 1.3 MB, against the budget of
+  8 ms). A count that comes a moment later (after the cycle), or a count only up to the word
+  limit, would keep the key fast; the status bar would show the old count for that moment.
   Order (2026-12-02): (6.3e) before (6.3d): the lazy model helps the user only once the views
   draw the visible part from it; the read view still renders all (D16-2).
   (6.3d) DOC-25: a scroll or a cursor move that brings the bottom of the screen within half of the

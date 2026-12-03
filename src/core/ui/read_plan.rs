@@ -26,7 +26,7 @@ pub(crate) fn read_rows(app: &App, note: &Note, width: usize, t: &Theme) -> std:
 fn read_rows_of(app: &App, note: &Note, (width, key): (usize, u64), t: &Theme) -> std::rc::Rc<ReadRows> {
     let lang = code::is_code(&note.path).then(|| code::lang_of(&note.path));
     let key = memo::stamp((key, &lang, t));
-    memo::memo("read-rows", key, note.body.len(), || {
+    memo::memo("read-rows", key, note.body().len(), || {
         let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
         let first = head.len();
         let lines = doc_lines(app, note);
@@ -71,7 +71,7 @@ pub fn read_area(app: &App, area: Rect) -> (Rect, Rect, bool) {
     let note = crate::core::app::info::note(app);
     let code = note.is_some_and(|n| shows_code(&n.path));
     let (gut, col) = match note {
-        Some(n) if code => code_column(area, crate::core::app::info::code_width(app), n.body.lines().count()),
+        Some(n) if code => code_column(area, crate::core::app::info::code_width(app), n.body().lines().count()),
         _ => (Rect::default(), column(area, crate::core::app::info::column_width(app))),
     };
     (gut, col, code)
@@ -92,7 +92,7 @@ pub fn held_editor<'a>(app: &'a App, note: &Note) -> Option<&'a crate::text::edi
 pub fn doc_lines<'a>(app: &'a App, note: &Note) -> std::borrow::Cow<'a, [String]> {
     match held_editor(app, note) {
         Some(editor) => std::borrow::Cow::Borrowed(&editor.lines),
-        None => std::borrow::Cow::Owned(note.body.lines().map(str::to_string).collect()),
+        None => std::borrow::Cow::Owned(note.body().lines().map(str::to_string).collect()),
     }
 }
 
@@ -117,7 +117,7 @@ pub fn read_geometry(app: &App, area: Rect) -> Option<std::rc::Rc<crate::core::e
     if let Some(kept) = app.docs.writer.document().filter(|d| d.key() == key).map(|d| d.geometry()) {
         return Some(std::rc::Rc::clone(kept));
     }
-    Some(memo::memo("read-geometry", key, note.body.len(), || {
+    Some(memo::memo("read-geometry", key, note.body().len(), || {
         let shown = read_rows(app, note, width, crate::core::app::info::theme(app));
         crate::core::editor::Geometry { key, text: shown.text.clone(), rows: shown.rows.clone(), words: shown.words.clone(), head: head.len(), starts: vec![None; shown.text.len()], code: shown.code.clone() }
     }))
@@ -145,7 +145,7 @@ fn read_shown(app: &App, note: &Note, col: Rect, word_limit: usize) -> (std::rc:
     let model = app.docs.writer.document().filter(|d| d.key() == key);
     if let Some(d) = model {
         let kept = d.kept();
-        let stamp = memo::stamp((key, d.renders(), kept.block_count(), kept.stale(), t, scroll, height, word_limit));
+        let stamp = memo::stamp((key, d.generation(), d.renders(), kept.block_count(), kept.stale(), t, scroll, height, word_limit));
         let shown = memo::memo_weighed("read-window", stamp, || {
             let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
             let of = ReadOf { kept, head: &head, scroll, height, width, word_limit };

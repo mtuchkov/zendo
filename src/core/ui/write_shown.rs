@@ -68,7 +68,7 @@ pub(super) fn write_shown(app: &App, t: &Theme, col: Rect, word_limit: usize) ->
     let (head, title) = write_head(app, t, w);
     let model = app.docs.writer.document().filter(|d| app.docs.writer.float().is_none() && d.key() == write_key(app, w));
     let (scroll, height) = (app.docs.writer.view().scroll(), usize::from(col.height));
-    let blocks = model.map(|d| (d.key(), d.kept().block_count(), d.kept().stale(), scroll, height));
+    let blocks = model.map(|d| (d.key(), d.generation(), d.kept().block_count(), d.kept().stale(), scroll, height));
     let key = memo::stamp((app.identity, app.docs.writer.float_number(), app.docs.writer.path(), editor.version(), &head, title, editor.row, &lang, w, t, word_limit, blocks));
     memo::memo_weighed("write-rows", key, || {
         let of = model.map(|d| WindowOf { kept: d.kept(), cursor: editor.row, title, head: head.len(), scroll, height, width: w, word_limit });

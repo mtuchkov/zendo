@@ -58,7 +58,7 @@ impl Kept {
             {
                 self.put_spare(b);
             }
-            let same = target == Some(old.line) && old.blocks.peek().is_some_and(|b| b.same(part, &w.at, w.fenced, self.width));
+            let same = target == Some(old.line) && old.blocks.peek().is_some_and(|b| b.same(part, &w.at, w.fenced));
             let mut block = if same {
                 if w.line >= change.new_end {
                     let k = out.len();
