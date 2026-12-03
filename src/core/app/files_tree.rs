@@ -162,10 +162,12 @@ impl Files {
         self.tree.sel = i;
     }
 
-    /// The wheel: the tree scrolls by `n` rows. The next draw keeps the scroll in the rows.
+    /// The wheel: the tree scrolls by `n` rows, and the selection moves with it. The next draw
+    /// keeps both in the rows; a selection that stayed behind would pull the scroll back to it.
     pub fn scroll_tree(&mut self, up: bool, n: usize) {
         let t = &mut self.tree;
-        t.scroll = if up { t.scroll.saturating_sub(n) } else { t.scroll + n };
+        let by = |at: usize| if up { at.saturating_sub(n) } else { at + n };
+        (t.sel, t.scroll) = (by(t.sel), by(t.scroll));
     }
 
     /// The typing of a file name filter is on.
