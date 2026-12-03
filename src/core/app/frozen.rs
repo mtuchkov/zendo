@@ -39,6 +39,11 @@ impl Freeze {
         self.again = Some(why);
     }
 
+    /// The thread and the width of the last draw are not `key` and `width`.
+    pub(super) fn moved(&self, key: &str, width: usize) -> bool {
+        self.last.as_ref().is_some_and(|(k, w)| k != key || *w != width)
+    }
+
     /// The rows are frozen.
     pub(super) fn holds(&self) -> bool {
         self.rows.is_some()
@@ -49,7 +54,7 @@ impl Freeze {
     pub(super) fn peek(&self, (key, width): (&str, usize), hold: bool, live: Shown) -> (Shown, usize) {
         let moved = self.last.as_ref().is_some_and(|(k, w)| k != key || *w != width);
         match &self.rows {
-            Some(old) if hold && !moved && self.again.is_none() => (old.clone(), live.len().saturating_sub(old.len())),
+            Some(old) if hold && !moved && self.again.is_none() => (old.clone(), live.new_below(old)),
             _ => (live, 0),
         }
     }
@@ -63,9 +68,11 @@ impl Freeze {
         let again = self.again.take();
         let (rows, new) = match self.rows.take() {
             Some(old) if hold && !moved && again.is_none() => {
-                let new = live.len().saturating_sub(old.len());
+                let new = live.new_below(&old);
                 (old, new)
             }
+            // Frozen rows have sums of their own: the rows that the thread gets do not move them.
+            _ if hold => (live.frozen(), 0),
             _ => (live, 0),
         };
         if hold {

@@ -53,7 +53,7 @@ pub(crate) fn end_selection(app: &mut App, cmds: &mut Commands, m: KeyModifiers)
     // text of each other selection is what the last frame shows in its cells.
     match app.pointer.sel() {
         Some(_) if app.pointer.rows() => {
-            let text = app.agent.view.transcript().text();
+            let text = app.agent.view.selected_text();
             selected(app, cmds, text, to_chat, true);
         }
         Some(selection) => cmds.push(Cmd::ReadScreen(selection)),

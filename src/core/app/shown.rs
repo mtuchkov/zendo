@@ -1,98 +1,26 @@
 //! The rows of the transcript as the rows of its items (VIEW-4, VIEW-6, BUDGET-1): each item keeps
 //! its rows, or only their count until a draw or the cursor needs them; the sums of the rows before
-//! the items find the item of a row by a binary search. The view of the chat, its frozen rows and
-//! the cursor of the transcript share the items: a draw copies only the rows of its window.
+//! the items find the item of a row by a binary search. The view of the chat and the cursor of the
+//! transcript share the items and their sums; frozen rows have sums of their own. A draw copies
+//! only the rows of its window. The count of an item far from the window is a guess: `settle`
+//! gives the items of a window their real counts before the window is read.
 use super::Rows;
-use super::shown_held::{Held, count_copied, count_made, keep, use_rows};
-pub use super::shown_held::{items_made, rows_copied};
+use super::shown_held::count_copied;
+pub use super::shown_held::{items_counted, items_made, rows_copied};
+pub use laid::{Laid, RowPlace};
+pub use part::{Counter, ItemRows, Part};
 use ratatui::text::Line;
-use std::collections::VecDeque;
+use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
 
-/// The rows of one item, without the empty row after it; the places in them count from its first
-/// row.
-#[derive(Clone, Default)]
-pub struct ItemRows {
-    pub lines: Vec<Line<'static>>,
-    /// The shell blocks: their first row, the row after them, their command.
-    pub blocks: Vec<(usize, usize, String)>,
-    /// The rows of the steps of a run of tools, and the step of each.
-    pub steps: Vec<(usize, Option<usize>)>,
-    /// The chips of a message of the user: the row, the first column, the width, the text.
-    pub chips: Vec<(usize, u16, u16, String)>,
-}
-
-/// An item of the transcript: the count of its rows, its rows while it holds them, and the render
-/// that makes them, again after the limit of memory took them (`shown_held`).
-pub struct Part {
-    count: usize,
-    held: Rc<Held>,
-    make: Box<dyn Fn() -> ItemRows>,
-}
-
-impl Part {
-    /// An item that `make` renders now.
-    pub fn made(make: impl Fn() -> ItemRows + 'static) -> Part {
-        let rows = make();
-        let part = Part { count: rows.lines.len(), held: Rc::default(), make: Box::new(make) };
-        part.hold(rows);
-        part
-    }
-
-    /// An item of `count` rows that `make` renders when a draw or the cursor needs them.
-    pub fn later(count: usize, make: impl Fn() -> ItemRows + 'static) -> Part {
-        Part { count, held: Rc::default(), make: Box::new(make) }
-    }
-
-    /// The rows of the item, without the empty row after it.
-    pub fn count(&self) -> usize {
-        self.count
-    }
-
-    /// The rows; a call when the item holds none renders them. They keep the count, so the sums
-    /// stay true.
-    pub fn rows(&self) -> Rc<ItemRows> {
-        use_rows(&self.held);
-        if let Some(rows) = self.held.rows.borrow().clone() {
-            return rows;
-        }
-        let mut rows = (self.make)();
-        debug_assert_eq!(rows.lines.len(), self.count, "the count of the rows of an item");
-        rows.lines.resize(self.count, Line::default());
-        self.hold(rows)
-    }
-
-    fn hold(&self, rows: ItemRows) -> Rc<ItemRows> {
-        count_made();
-        let rows = Rc::new(rows);
-        *self.held.rows.borrow_mut() = Some(rows.clone());
-        keep(&self.held, self.count);
-        rows
-    }
-
-    /// The rows when the item holds them.
-    #[cfg(test)]
-    fn held(&self) -> Option<Rc<ItemRows>> {
-        self.held.rows.borrow().clone()
-    }
-}
-
 /// The rows of a transcript: the items with the sums of their rows, each item with an empty row
 /// after it, then the rows after the items (the state of the turn, the queue, the agent).
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Shown {
-    parts: Rc<VecDeque<Rc<Part>>>,
-    /// The sums of the rows before each item, and of all items at the end, from the sum of the
-    /// first item: an item that goes before the first one adds a sum below it, and the others stay.
-    sums: Rc<VecDeque<isize>>,
+    /// The items and their sums, shared with the cache of the view that follows the thread.
+    laid: Rc<RefCell<Laid>>,
     after: Rc<Vec<Line<'static>>>,
-}
-
-impl Default for Shown {
-    fn default() -> Self {
-        Shown::new(Rc::default(), Rc::new(VecDeque::from([0])), Vec::new())
-    }
 }
 
 impl FromIterator<String> for Shown {
@@ -123,13 +51,20 @@ impl Local {
 }
 
 impl Shown {
-    pub fn new(parts: Rc<VecDeque<Rc<Part>>>, sums: Rc<VecDeque<isize>>, after: Vec<Line<'static>>) -> Shown {
-        Shown { parts, sums, after: Rc::new(after) }
+    pub fn new(laid: Rc<RefCell<Laid>>, after: Vec<Line<'static>>) -> Shown {
+        Shown { laid, after: Rc::new(after) }
     }
 
     /// Rows that are not of items.
     pub fn from_lines(lines: Vec<Line<'static>>) -> Shown {
         Shown { after: Rc::new(lines), ..Shown::default() }
+    }
+
+    /// The same rows with sums of their own: what the cache of the view changes later does not
+    /// reach them (PANES-51).
+    pub fn frozen(&self) -> Shown {
+        super::shown_held::count_frozen(self.laid.borrow().len());
+        Shown { laid: Rc::new(RefCell::new(self.laid.borrow().clone())), after: self.after.clone() }
     }
 
     /// More rows after the items.
@@ -138,38 +73,52 @@ impl Shown {
     }
 
     pub fn len(&self) -> usize {
-        self.items_len() + self.after.len()
+        self.laid.borrow().rows() + self.after.len()
     }
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
-    fn items_len(&self) -> usize {
-        self.sums.len().checked_sub(1).map_or(0, |i| self.first(i))
+    /// The items with a row in `rows` render, and the sums follow their counts: the rows below an
+    /// item whose count was a guess move, the rows above it stay. True when a row moved; the
+    /// caller keeps its rows with `place_of` before and `row_of` after.
+    pub fn settle(&self, rows: Range<usize>) -> bool {
+        let mut laid = self.laid.borrow_mut();
+        let items = laid.items_in(rows);
+        items.clone().for_each(|i| drop(laid.part(i).rows()));
+        laid.reconcile(items)
     }
 
-    /// The first row of item `i`; of the rows after the items for the number of items.
-    fn first(&self, i: usize) -> usize {
-        (self.sums[i] - self.sums[0]) as usize
+    /// The place of row `row`: its item and the row in it.
+    pub fn place_of(&self, row: usize) -> RowPlace {
+        let laid = self.laid.borrow();
+        laid.place_of(row.min(laid.rows() + self.after.len()))
     }
 
-    /// The items, with the rows after them, whose first row `is` takes: a binary search.
-    fn items_while(&self, is: impl Fn(usize) -> bool) -> usize {
-        let base = self.sums.front().copied().unwrap_or(0);
-        self.sums.partition_point(|&s| is((s - base) as usize))
+    /// The row of `place` now.
+    pub fn row_of(&self, place: RowPlace) -> usize {
+        self.laid.borrow().row_of(place)
     }
 
-    /// The item of row `row`; none for a row after the items.
-    fn item_of(&self, row: usize) -> Option<usize> {
-        (row < self.items_len()).then(|| self.items_while(|s| s <= row) - 1)
+    /// The rows from the first row of the last item of `old` to the end, less the same rows of
+    /// `old`: the rows that came below `old` (PANES-53). The counts of earlier items, which may
+    /// be guesses in one and counted in the other, do not count.
+    pub fn new_below(&self, old: &Shown) -> usize {
+        let Some(last) = old.laid.borrow().last_item() else { return self.len().saturating_sub(old.len()) };
+        (self.len().saturating_sub(self.row_of(last))).saturating_sub(old.len() - old.row_of(last))
     }
 
     /// `read` of row `row`.
     fn with_line<R>(&self, row: usize, read: impl FnOnce(&Line<'static>) -> R) -> Option<R> {
-        let Some(i) = self.item_of(row) else { return self.after.get(row - self.items_len()).map(read) };
-        let (part, at) = (&self.parts[i], row - self.first(i));
-        Some(if at < part.count { read(&part.rows().lines[at]) } else { read(&Line::default()) })
+        let laid = self.laid.borrow();
+        let Some(i) = laid.item_of(row) else { return self.after.get(row - laid.rows()).map(read) };
+        let at = row - laid.first(i);
+        let rows = (at < laid.count_at(i)).then(|| laid.part(i).rows());
+        Some(match rows.as_ref().and_then(|r| r.lines.get(at)) {
+            Some(line) => read(line),
+            None => read(&Line::default()),
+        })
     }
 
     /// The text of row `row`.
@@ -182,99 +131,112 @@ impl Shown {
     #[cfg(test)]
     pub fn held(&self) -> (usize, usize) {
         let bytes = |l: &Line| size_of::<Line>() + l.spans.capacity() * size_of::<ratatui::text::Span>() + l.spans.iter().map(|s| s.content.len()).sum::<usize>();
-        let held = self.parts.iter().filter_map(|p| p.held());
+        let laid = self.laid.borrow();
+        let held = laid.parts().filter_map(|p| p.held());
         held.fold((0, 0), |(n, b), r| (n + r.lines.len(), b + r.lines.iter().map(bytes).sum::<usize>()))
     }
 
-    /// The text of all rows: for a test.
-    pub fn texts(&self) -> Vec<String> {
-        (0..self.len()).filter_map(|r| self.text(r)).collect()
+    /// The items whose count is still a guess, for a test.
+    #[cfg(test)]
+    pub fn guesses(&self) -> usize {
+        self.laid.borrow().parts().filter(|p| !p.sure()).count()
     }
 
-    /// The items with a row in `rows`, with their first rows.
-    fn items_in(&self, rows: Range<usize>) -> impl Iterator<Item = (usize, usize)> + '_ {
-        let end = rows.end.min(self.items_len());
-        let items = match (rows.start < end).then(|| self.item_of(rows.start)).flatten() {
-            Some(first) => first..self.items_while(|s| s < end),
-            None => 0..0,
-        };
-        items.map(|i| (i, self.first(i)))
+    /// The text of all rows, each item with the count of its render: for a test.
+    pub fn texts(&self) -> Vec<String> {
+        while self.settle(0..self.len()) {}
+        (0..self.len()).filter_map(|r| self.text(r)).collect()
     }
 
     /// The items with a row in the view of `h` rows from the row `start`, or in a screen above or
     /// below it, render if they did not yet: `update` makes them, and a page up or down finds
     /// them made (VIEW-4).
     pub fn prepare(&self, start: usize, h: usize) {
-        self.items_in(start.saturating_sub(h)..start + 2 * h).for_each(|(i, _)| {
-            let _ = self.parts[i].rows();
-        });
+        let laid = self.laid.borrow();
+        laid.items_in(around(start, h)).for_each(|i| drop(laid.part(i).rows()));
     }
 
     /// The rows `rows` with the places that start in them, in rows of the transcript: a draw
-    /// copies only these rows.
+    /// copies only these rows. An item whose count the sums do not have yet (no `settle` came
+    /// before the read) shows in the rows that the sums give it.
     pub fn window(&self, rows: Range<usize>) -> Rows {
         let rows = rows.start.min(self.len())..rows.end.min(self.len());
+        let laid = self.laid.borrow();
         let mut out = Rows::default();
-        for (i, first) in self.items_in(rows.clone()) {
-            let (part, inside) = (&self.parts[i], |r: &usize| rows.contains(&(r + first)));
-            let r = part.rows();
-            let (a, b) = (rows.start.max(first) - first, (rows.end - first).min(part.count + 1));
-            out.lines.extend(r.lines[a.min(part.count)..b.min(part.count)].iter().cloned());
-            out.lines.extend((b > part.count).then(Line::default));
+        for i in laid.items_in(rows.clone()) {
+            let (first, count, r) = (laid.first(i), laid.count_at(i), laid.part(i).rows());
+            let inside = |r: &usize| rows.contains(&(r + first));
+            let (a, b) = (rows.start.max(first) - first, (rows.end - first).min(count + 1));
+            out.lines.extend((a.min(count)..b.min(count)).map(|k| r.lines.get(k).cloned().unwrap_or_default()));
+            out.lines.extend((b > count).then(Line::default));
             out.blocks.extend(r.blocks.iter().filter(|(a, ..)| inside(a)).map(|(a, z, c)| (a + first, z + first, c.clone())));
             out.steps.extend(r.steps.iter().filter(|(row, _)| inside(row)).map(|(row, u)| (row + first, i, *u)));
             out.chips.extend(r.chips.iter().filter(|(row, ..)| inside(row)).map(|(row, x, w, c)| (row + first, *x, *w, c.clone())));
         }
-        let at = self.items_len();
+        let at = laid.rows();
         out.lines.extend(self.after[rows.start.max(at) - at..rows.end.max(at) - at].iter().cloned());
         count_copied(out.lines.len());
         out
     }
 
-    /// The part of item `i`, when the row `row` is in it, with its first row.
-    fn part_at(&self, row: usize) -> Option<(usize, &Part, usize)> {
-        self.item_of(row).map(|i| (i, &*self.parts[i], self.first(i)))
+    /// The item of row `row`, when the row is of an item, with its rows and its first row.
+    fn part_at(&self, row: usize) -> Option<(usize, Rc<ItemRows>, usize)> {
+        let laid = self.laid.borrow();
+        laid.item_of(row).map(|i| (i, laid.part(i).rows(), laid.first(i)))
     }
 
     /// The shell blocks that start in the rows `rows`.
     pub fn blocks_in(&self, rows: Range<usize>) -> Vec<(usize, usize, String)> {
-        let blocks = |(i, first): (usize, usize)| self.parts[i].rows().blocks.iter().map(|(a, z, c)| (a + first, z + first, c.clone())).collect::<Vec<_>>();
-        self.items_in(rows.clone()).flat_map(blocks).filter(|(a, ..)| rows.contains(a)).collect()
+        let laid = self.laid.borrow();
+        let blocks = |i: usize| laid.part(i).rows().blocks.iter().map(|(a, z, c)| (a + laid.first(i), z + laid.first(i), c.clone())).collect::<Vec<_>>();
+        laid.items_in(rows.clone()).flat_map(blocks).filter(|(a, ..)| rows.contains(a)).collect()
     }
 
     /// The command of the shell block over row `row`.
     pub fn block_at(&self, row: usize) -> Option<String> {
-        let (_, part, first) = self.part_at(row)?;
-        part.rows().blocks.iter().find(|(a, b, _)| (a + first..b + first).contains(&row)).map(|(.., c)| c.clone())
+        let (_, rows, first) = self.part_at(row)?;
+        rows.blocks.iter().find(|(a, b, _)| (a + first..b + first).contains(&row)).map(|(.., c)| c.clone())
     }
 
     /// The item and the step at row `row`, when a step is there.
     pub fn step_at(&self, row: usize) -> Option<(usize, Option<usize>)> {
-        let (i, part, first) = self.part_at(row)?;
-        part.rows().steps.iter().find(|(r, _)| r + first == row).map(|(_, u)| (i, *u))
+        let (i, rows, first) = self.part_at(row)?;
+        rows.steps.iter().find(|(r, _)| r + first == row).map(|(_, u)| (i, *u))
     }
 
     /// The last row with text; the first row when none has text.
     pub fn last_text(&self) -> usize {
         let text = |l: &Line| l.spans.iter().any(|s| !s.content.trim().is_empty());
+        let laid = self.laid.borrow();
         if let Some(k) = self.after.iter().rposition(text) {
-            return self.items_len() + k;
+            return laid.rows() + k;
         }
-        (0..self.parts.len()).rev().find_map(|i| self.parts[i].rows().lines.iter().rposition(text).map(|k| self.first(i) + k)).unwrap_or(0)
+        (0..laid.len()).rev().find_map(|i| laid.part(i).rows().lines.iter().rposition(text).map(|k| laid.first(i) + k)).unwrap_or(0)
     }
 
     /// The rows of the item of row `row` as text, or the rows after the items.
     pub fn around(&self, row: usize) -> Local {
         let texts = |lines: &[Line]| lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect::<String>()).collect::<Vec<_>>();
         let (first, mut rows) = match self.part_at(row) {
-            Some((_, part, first)) => (first, texts(&part.rows().lines)),
-            None => (self.items_len(), texts(&self.after)),
+            Some((_, rows, first)) => (first, texts(&rows.lines)),
+            None => (self.laid.borrow().rows(), texts(&self.after)),
         };
         rows.insert(0, String::new());
         rows.push(String::new());
         Local { first, rows }
     }
 }
+
+/// The rows of a view of `h` rows from the row `start`, with a screen above and below it: what a
+/// page up or down reaches (VIEW-4).
+pub fn around(start: usize, h: usize) -> Range<usize> {
+    start.saturating_sub(h)..start + 2 * h
+}
+
+#[path = "shown_laid.rs"]
+mod laid;
+#[path = "shown_part.rs"]
+mod part;
 
 #[cfg(test)]
 #[path = "shown_tests.rs"]

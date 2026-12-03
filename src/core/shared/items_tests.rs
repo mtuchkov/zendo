@@ -228,3 +228,15 @@ proptest! {
         }
     }
 }
+
+// VIEW-6, BUDGET-1 (plan W4.5): the view shares an item with the list, with no copy of its text; a
+// change of the item leaves the view the item as it was, and the list has the change.
+#[test]
+fn a_shared_item_is_no_copy_and_keeps_its_text_through_a_change() {
+    let mut items: Items = [Item::Agent("one".into()), Item::User("two".into())].into_iter().collect();
+    let (a, b) = (items.shared(0).expect("an item"), items.shared(0).expect("an item"));
+    assert!(std::rc::Rc::ptr_eq(&a, &b), "the same item, not a copy");
+    assert!(items.shared(2).is_none());
+    assert!(items.append(0, |_| true, " more"));
+    assert!(matches!((&*a, &items[0]), (Item::Agent(old), Item::Agent(new)) if old == "one" && new == "one more"));
+}

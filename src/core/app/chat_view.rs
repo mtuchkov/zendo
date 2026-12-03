@@ -2,7 +2,11 @@
 //! scroll and the frozen rows (ADR 0008, PANES-46, PANES-50 to PANES-58). The view does not see
 //! the app.
 use super::frozen::Freeze;
-use super::{Refreeze, Shown, Transcript};
+use super::{Refreeze, RowPlace, Shown, Transcript};
+
+/// The times that a fit settles the items of its window: a count that arrives moves the window,
+/// and the items that it then reaches settle in the next round.
+const SETTLES: usize = 3;
 
 #[derive(Default)]
 pub struct ChatView {
@@ -14,6 +18,9 @@ pub struct ChatView {
     scroll: usize,
     /// The rows of the thread at the last draw.
     total: Option<usize>,
+    /// The first row of the view at the last fit, and its place: the view stays on it when the
+    /// counts of the items above it arrive.
+    top: Option<(RowPlace, usize)>,
     /// The rows of the transcript while it has the keys or a selection (PANES-51).
     freeze: Freeze,
     /// The chat pane is open.
@@ -123,11 +130,52 @@ impl ChatView {
         start
     }
 
+    /// The rows that came above the first row of a view away from the end since the last fit: the
+    /// counts of the items above it that arrived, and the items that went before them.
+    fn came_above(&self, rows: &Shown) -> isize {
+        match self.top {
+            Some((place, row)) if self.scroll > 0 => rows.row_of(place) as isize - row as isize,
+            _ => 0,
+        }
+    }
+
+    /// `fit` for the rows that the transcript shows, in a view of `h` rows. The items of the view
+    /// and of a screen above and below it get the counts of their render first (`Shown::settle`):
+    /// the view, the cursor and the selection stay on their text while the counts arrive, and a
+    /// view at the end stays at the end.
+    pub fn fit_rows(&mut self, h: usize, on: bool) -> usize {
+        let rows = self.transcript.rows().clone();
+        let above = self.came_above(&rows);
+        self.total = self.total.map(|t| t.saturating_add_signed(above));
+        let mut start = self.fit(rows.len(), h, on);
+        for _ in 0..SETTLES {
+            let (top, pinned) = (rows.place_of(start), self.scroll == 0);
+            if !self.transcript.settle(super::shown::around(start, h)) {
+                break;
+            }
+            self.total = Some(rows.len());
+            self.scroll = if pinned { 0 } else { rows.len().saturating_sub(h).saturating_sub(rows.row_of(top)) };
+            start = self.fit(rows.len(), h, on);
+        }
+        self.top = Some((rows.place_of(start), start));
+        start
+    }
+
+    /// What `fit_rows` chooses for `rows`, with no change of the state.
+    pub fn start_rows(&self, rows: &Shown, h: usize, on: bool) -> usize {
+        self.start_after(self.total.map(|t| t.saturating_add_signed(self.came_above(rows))), rows.len(), h, on)
+    }
+
     /// The first row that `fit` chooses for `total` rows in a view of `h` rows, with no change
     /// of the state. Rows that came below a view away from the end since the last `fit` do not
     /// move it (PANES-58): the events of the agent need no correction of the scroll.
     pub fn start(&self, total: usize, h: usize, on: bool) -> usize {
-        let scroll = match self.total {
+        self.start_after(self.total, total, h, on)
+    }
+
+    /// `start` for a thread that had `before` rows at the last fit.
+    fn start_after(&self, before: Option<usize>, total: usize, h: usize, on: bool) -> usize {
+        let scroll = match before {
             Some(before) if self.scroll > 0 => (self.scroll + total).saturating_sub(before),
             _ => self.scroll,
         };
@@ -167,6 +215,10 @@ impl ChatView {
     /// The rows to draw of the thread `key` at `width`, and the number of new rows below them.
     /// While `hold`, the rows stay as they were (PANES-51); the transcript gets them.
     pub fn view_rows(&mut self, key: &str, width: usize, hold: bool, live: Shown) -> (Shown, usize) {
+        // Another thread or width has other rows: the place of the first row is not of them.
+        if self.freeze.moved(key, width) {
+            self.top = None;
+        }
         self.freeze.view((key, width), hold, live, &mut self.transcript)
     }
 
@@ -178,6 +230,13 @@ impl ChatView {
         if !self.freeze.holds() && !self.transcript.on() {
             self.transcript.release_rows();
         }
+    }
+
+    /// The selected text of the transcript, or the message under its cursor: the rows of the
+    /// selection get the counts of their render first.
+    pub fn selected_text(&mut self) -> String {
+        self.transcript.settle_selection();
+        self.transcript.text()
     }
 
     /// What `view_rows` gives for the same input, with no change of the state.

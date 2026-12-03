@@ -132,7 +132,7 @@ pub use tab::{TAB_PAUSE, TabRun};
 pub use crate::core::shared::{Chip, Item, Outgoing, ToolUse};
 pub use crate::core::transcript::{ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key};
 pub use frozen::{Refreeze, Rows};
-pub use shown::{ItemRows, Part, Shown};
+pub use shown::{Counter, ItemRows, Laid, Part, RowPlace, Shown};
 pub use crate::core::transcript::Threads;
 pub use chat_view::{ChatView, Msg as ViewMsg, Out as ViewOut};
 pub use transcript::{CHAT_MARK, Transcript};

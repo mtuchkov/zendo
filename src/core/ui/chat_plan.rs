@@ -98,6 +98,14 @@ pub fn transcript_holds(app: &App) -> bool {
 pub fn transcript_plan(app: &App, t: &Theme, w: usize, h: usize, now: crate::core::app::At) -> TranscriptPlan {
     let hold = transcript_holds(app);
     let (rows, new) = app.agent.view.peek_rows(&crate::core::app::info::key(app), w, hold, transcript_live(app, t, w, now));
-    let start = app.agent.view.start(rows.len(), h, hold);
+    let mut start = app.agent.view.start_rows(&rows, h, hold);
+    // An event of the agent can skip the fit: the items of the window get their counts here.
+    // Frozen rows get them only in `update`, which keeps the cursor on its text.
+    for _ in 0..2 {
+        if hold || !rows.settle(crate::core::app::shown::around(start, h)) {
+            break;
+        }
+        start = app.agent.view.start_rows(&rows, h, hold);
+    }
     TranscriptPlan { rows, new, start }
 }

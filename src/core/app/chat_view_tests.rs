@@ -106,3 +106,26 @@ fn a_free_drag_in_a_table_selects_chars() {
         assert_eq!(t.transcript().table().is_some(), !free, "free: {free}");
     }
 }
+
+// PANES-55, PANES-58 (plan W4.5): the place of the first row of a view away from the end is of one
+// thread at one width: at another width the view keeps the number of its first row, as before the
+// counts of the rows came in parts.
+#[test]
+fn a_new_width_keeps_the_number_of_the_first_row() {
+    use crate::core::app::shown::{ItemRows, Part};
+    use std::rc::Rc;
+    let item = |rows: usize| Rc::new(Part::later(rows, move || ItemRows { lines: vec![ratatui::text::Line::raw("row"); rows], ..Default::default() }));
+    let rows = |n: usize| Shown::new(Rc::new(std::cell::RefCell::new((0..50).map(|_| item(n)).collect())), Vec::new());
+    let mut t = ChatView::default();
+    t.view_rows("a", 80, false, rows(4));
+    assert_eq!(t.fit_rows(10, false), 240);
+    t.update(Msg::Scroll { up: true, n: 30 });
+    t.view_rows("a", 80, false, rows(4));
+    assert_eq!(t.fit_rows(10, false), 210);
+    t.view_rows("a", 60, false, rows(7));
+    assert_eq!(t.fit_rows(10, false), 210, "the same first row of the 400 rows of the other width");
+    // At one width, the view follows its first row: here an item that grew above it.
+    let grown = Shown::new(Rc::new(std::cell::RefCell::new((0..50).map(|i| item(if i == 3 { 12 } else { 7 })).collect())), Vec::new());
+    t.view_rows("a", 60, false, grown);
+    assert_eq!(t.fit_rows(10, false), 215, "five rows came above the view");
+}

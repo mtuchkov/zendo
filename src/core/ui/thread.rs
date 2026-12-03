@@ -34,6 +34,12 @@ pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize, now: crate::core::app:
 /// The last `n` rows of the thread of the chat at the width `w`, as `panel_lines` ends.
 pub(crate) fn panel_tail(app: &App, t: &Theme, w: usize, now: crate::core::app::At, n: usize) -> Vec<Line<'static>> {
     let shown = panel_lines(app, t, w, now);
+    // The items of the tail get the counts of their render: a guess of one of them moves the rows.
+    for _ in 0..3 {
+        if !shown.settle(shown.len().saturating_sub(n)..shown.len()) {
+            break;
+        }
+    }
     shown.window(shown.len().saturating_sub(n)..shown.len()).lines
 }
 
@@ -43,7 +49,7 @@ fn with_items<R>(app: &App, t: &Theme, w: usize, now: crate::core::app::At, read
     let key = crate::core::app::info::key(app);
     let th = app.agent.threads.get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some())?;
     let of = super::thread_rows::Of { app: app.identity, thread: &key, width: w, theme: t, now };
-    Some(super::thread_rows::with_rows(&of, &th.items, |it, last| item_rows(it, t, w, now, last), |rows| read(th, rows)))
+    Some(super::thread_rows::with_rows(&of, &th.items, |it, at_once| item_rows(it, t, w, now, at_once), |rows| read(th, rows)))
 }
 
 /// What the chat says with no item: what it does, and the state of the Claude Code session.
@@ -53,22 +59,37 @@ fn no_items(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Li
     out
 }
 
-/// The rows of one item, with a copy of the item to render them again after the limit of memory
-/// took them. A message of the agent before the last item counts its rows and renders them when a
-/// draw or the cursor needs them: a draw renders only the items of its window (VIEW-4, VIEW-6); the
-/// last item, which the stream changes, renders at once, once.
-fn item_rows(it: &Item, t: &Theme, w: usize, now: crate::core::app::At, last: bool) -> Part {
-    let t = *t;
-    match it {
-        Item::Agent(s) if !last => {
-            let src = s.clone();
-            Part::later(markdown::count_rows(&markdown::plain(s.trim_end()), w), move || agent_rows(&src, &t, w))
-        }
-        it => {
-            let (it, took) = (it.clone(), ran(it, now));
-            Part::made(move || plain_rows(&it, took, &t, w))
-        }
+/// The rows of one item, which render again after the limit of memory took them. The item renders at once when `now` (the last item, which the stream changes: once).
+/// Each other item gets a guess of its rows: a draw counts a budget of items, and a window counts
+/// its own, so no draw counts or renders all items (VIEW-4, VIEW-6, BUDGET-1). A message of the
+/// agent is counted with no render. The item is shared with the model: no copy of its text.
+fn item_rows(it: &std::rc::Rc<Item>, t: &Theme, w: usize, at: crate::core::app::At, now: bool) -> Part {
+    let (t, src, took) = (*t, it.clone(), ran(it, at));
+    let make = move || plain_rows(&src, took, &t, w);
+    if now {
+        return Part::made(make);
     }
+    let (size, guess) = guess_rows(it, w);
+    let Item::Agent(_) = &**it else { return Part::lazy(size, guess, None, make) };
+    let text = it.clone();
+    let counter = move || if let Item::Agent(s) = &*text { markdown::count_rows(&markdown::plain(s.trim_end()), w) } else { 0 };
+    Part::lazy(size, guess, Some(Box::new(counter)), make)
+}
+
+/// The bytes of the text of an item, roughly, and a guess of its rows at the width `w` with no
+/// read of the text: a row of text has about 64 bytes, or the width when that is less.
+fn guess_rows(it: &Item, w: usize) -> (usize, usize) {
+    let size = match it {
+        Item::User(s) | Item::Agent(s) | Item::Blocked(s) | Item::Info(s) | Item::Error(s) => s.len(),
+        Item::Tools { uses, .. } => uses.len() * 256,
+        Item::Question(_) => 1024,
+    };
+    let rows = match it {
+        Item::Tools { uses, .. } => uses.len() + 1,
+        Item::Info(_) => 1,
+        _ => 1 + size / w.clamp(1, 64),
+    };
+    (size, rows)
 }
 
 /// The time that a run of tools took, or runs until `now`; zero for the other items.
@@ -248,3 +269,7 @@ mod probe;
 #[cfg(test)]
 #[path = "thread_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "thread_count_tests.rs"]
+mod count_tests;

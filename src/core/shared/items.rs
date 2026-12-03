@@ -7,6 +7,7 @@
 //! answers the reads of the transcript, so that an event of the agent costs in its item.
 use super::Item;
 use std::collections::VecDeque;
+use std::rc::Rc;
 use std::time::Instant;
 
 #[path = "items_index.rs"]
@@ -23,7 +24,8 @@ pub(crate) const CHANGES: usize = 1024;
 pub struct Items {
     /// The number of the list among the lists of the threads of the app.
     number: u64,
-    list: VecDeque<Item>,
+    /// Each item is shared with the view, which renders it later with no copy of its text.
+    list: VecDeque<Rc<Item>>,
     stamps: VecDeque<u64>,
     /// The characters of each item in the conversation for a name.
     sizes: VecDeque<usize>,
@@ -68,21 +70,26 @@ impl Items {
     }
 
     pub fn get(&self, i: usize) -> Option<&Item> {
-        self.list.get(i)
+        self.list.get(i).map(|it| &**it)
+    }
+
+    /// The item `i`, shared: no copy of it.
+    pub fn shared(&self, i: usize) -> Option<Rc<Item>> {
+        self.list.get(i).cloned()
     }
 
     pub fn last(&self) -> Option<&Item> {
-        self.list.back()
+        self.list.back().map(|it| &**it)
     }
 
     /// The items, the first first: a walk, which a test counts (BUDGET-1).
     pub fn iter(&self) -> impl DoubleEndedIterator<Item = &Item> + ExactSizeIterator {
-        self.list.iter().inspect(|_| walked(1))
+        self.list.iter().map(|it| &**it).inspect(|_| walked(1))
     }
 
     /// The items from the item `from`.
     pub fn iter_from(&self, from: usize) -> impl Iterator<Item = &Item> {
-        self.list.range(from.min(self.list.len())..).inspect(|_| walked(1))
+        self.list.range(from.min(self.list.len())..).map(|it| &**it).inspect(|_| walked(1))
     }
 
     /// A copy of the items, for a test.
@@ -121,7 +128,7 @@ impl Items {
         let stamp = self.changed(i);
         let facts = Facts::of(&it, None);
         self.index.set(self.place(i), &facts, true);
-        self.list.push_back(it);
+        self.list.push_back(Rc::new(it));
         self.stamps.push_back(stamp);
         self.sizes.push_back(facts.size);
     }
@@ -139,7 +146,7 @@ impl Items {
             self.last += 1;
             self.index.fronted(self.place(0));
             self.index.set(self.place(0), &facts, true);
-            self.list.push_front(it);
+            self.list.push_front(Rc::new(it));
             self.stamps.push_front(self.last);
             return self.sizes.push_front(facts.size);
         }
@@ -150,7 +157,7 @@ impl Items {
         }
         self.index.inserted(place);
         self.index.set(place, &facts, true);
-        self.list.insert(i, it);
+        self.list.insert(i, Rc::new(it));
         self.stamps.insert(i, stamp);
         self.sizes.insert(i, facts.size);
     }
@@ -163,13 +170,13 @@ impl Items {
     /// `change` of the item `i` when `is` holds for it; `size` tells the new size of the item from
     /// its old size.
     fn change_sized<R>(&mut self, i: usize, is: impl FnOnce(&Item) -> bool, change: impl FnOnce(&mut Item) -> R, size: impl FnOnce(usize, &Item) -> usize) -> Option<R> {
-        if !self.list.get(i).is_some_and(is) {
+        if !self.get(i).is_some_and(is) {
             return None;
         }
         let place = self.place(i);
         self.stamps[i] = self.changed(i);
         self.index.set(place, &Facts::of(&self.list[i], Some(self.sizes[i])), false);
-        let out = change(&mut self.list[i]);
+        let out = change(Rc::make_mut(&mut self.list[i]));
         let facts = Facts::of(&self.list[i], Some(size(self.sizes[i], &self.list[i])));
         self.index.set(place, &facts, true);
         self.sizes[i] = facts.size;

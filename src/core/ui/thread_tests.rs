@@ -9,7 +9,7 @@ use proptest::prelude::*;
 
 /// The rows of a thread as each walk made them before the cache of the items: each item rendered,
 /// with the places in it moved to its first row.
-fn reference(app: &App, t: &Theme, w: usize, now: At) -> Rows {
+pub(super) fn reference(app: &App, t: &Theme, w: usize, now: At) -> Rows {
     let key = crate::core::app::info::key(app);
     let dim = Style::new().fg(t.dim);
     let th = app.agent.threads.get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()).expect("a thread");
@@ -44,6 +44,8 @@ fn reference(app: &App, t: &Theme, w: usize, now: At) -> Rows {
 }
 
 fn assert_same(got: &crate::core::app::Shown, want: &Rows, what: &str) {
+    // The counts of all items, which a draw gets in parts.
+    while got.settle(0..got.len()) {}
     let got = got.window(0..got.len());
     assert_eq!(got.lines, want.lines, "the lines, {what}");
     assert_eq!(got.blocks, want.blocks, "the blocks, {what}");
@@ -170,6 +172,20 @@ fn the_cache_keeps_other_threads_within_a_limit() {
     assert_eq!(items, 30, "the first width went");
 }
 
+/// Draws at the width `w` until the rows of all items of the thread are counted: each draw counts
+/// a budget of them.
+fn count_all(app: &App, w: usize, at: At) {
+    while panel_lines(app, &theme(), w, at).guesses() > 0 {}
+}
+
+/// Keys with their fit until the rows of all items of the thread of the chat are counted.
+fn count_all_by_keys(app: &mut App, at: At) {
+    press(app, ratatui::crossterm::event::KeyCode::Char('x'), at);
+    while app.agent.view.transcript().rows().guesses() > 0 {
+        press(app, ratatui::crossterm::event::KeyCode::Char('x'), at);
+    }
+}
+
 /// The rows of the end of the thread at the width `w`, as a draw of 48 rows takes them.
 fn draw_end(app: &App, w: usize, at: At) -> Rows {
     let rows = panel_lines(app, &theme(), w, at);
@@ -185,6 +201,7 @@ fn a_width_that_comes_back_renders_only_its_window() {
     use crate::core::app::shown_held::{rows_held, set_spare_rows};
     let (app, at) = long_app(400);
     set_spare_rows(300);
+    count_all(&app, 100, at);
     for w in [100, 80, 80, 80, 80] {
         draw_end(&app, w, at);
     }
@@ -212,7 +229,7 @@ fn an_item_over_the_limit_keeps_its_rows_in_the_window() {
     app.agent.threads.entry(&k).push(Item::Agent(big), at.instant);
     app.agent.threads.entry(&k).push(Item::Info("last".into()), at.instant);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
-    press(&mut app, ratatui::crossterm::event::KeyCode::Char('x'), at);
+    count_all_by_keys(&mut app, at);
     super::probe::draw(&mut term, &app, at);
     for cycle in 0..6 {
         let styled = crate::core::app::shown::items_made();
@@ -256,11 +273,16 @@ fn the_tail_is_the_end_of_the_rows() {
     let k = key(&app);
     app.agent.threads.entry(&k).busy = Some(at.instant);
     let t = theme();
+    count_all(&app, 70, at);
     let rows = panel_lines(&app, &t, 70, at);
     let all = rows.window(0..rows.len()).lines;
     for n in [0, 1, 2, 3, 5, 13, 48, 200, all.len(), all.len() + 9] {
         assert_eq!(panel_tail(&app, &t, 70, at, n), all[all.len().saturating_sub(n)..].to_vec(), "the last {n} rows");
     }
+    // At a width whose counts are guesses, the tail gives its items the counts of their render.
+    super::thread_rows::set_count_bytes(0);
+    let all = reference(&app, &t, 50, at).lines;
+    assert_eq!(panel_tail(&app, &t, 50, at, 300), all[all.len() - 300..].to_vec(), "the last 300 rows at a new width");
 }
 
 // VIEW-6: a cache that saw the thread before more changes than the log keeps still renders an
@@ -295,6 +317,7 @@ fn a_message_with_front_matter_has_the_rows_of_its_render() {
 fn a_streamed_chunk_renders_its_message_once() {
     let (mut app, at) = long_app(50);
     let k = key(&app);
+    count_all(&app, 100, at);
     draw_end(&app, 100, at);
     crate::core::transcript::update(&mut app.agent.threads, Msg::Text { key: k, text: " more words".into(), now: at.instant });
     let styled = crate::core::app::shown::items_made();
@@ -304,7 +327,7 @@ fn a_streamed_chunk_renders_its_message_once() {
     assert_eq!(crate::core::app::shown::items_made() - styled, 1, "and not again for the draw");
 }
 
-fn press(app: &mut App, code: ratatui::crossterm::event::KeyCode, at: At) {
+pub(super) fn press(app: &mut App, code: ratatui::crossterm::event::KeyCode, at: At) {
     let key = ratatui::crossterm::event::KeyEvent::new(code, ratatui::crossterm::event::KeyModifiers::NONE);
     crate::core::app::step::update(app, crate::core::app::Msg::Key(key), at);
 }
@@ -318,10 +341,10 @@ fn an_event_of_the_agent_copies_no_list_of_items() {
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
     press(&mut app, ratatui::crossterm::event::KeyCode::Char('x'), at);
     super::probe::draw(&mut term, &app, at);
-    let copied = super::thread_rows::lists_copied();
+    let copied = crate::core::app::shown_held::items_frozen();
     crate::core::app::step::update(&mut app, crate::core::app::Msg::Agent(crate::agent::Event::Text { key: k, text: " more".into() }), at);
     super::probe::draw(&mut term, &app, at);
-    assert_eq!(super::thread_rows::lists_copied() - copied, 0, "no copy of the list of the items");
+    assert_eq!(crate::core::app::shown_held::items_frozen() - copied, 0, "no copy of the list of the items");
     press(&mut app, ratatui::crossterm::event::KeyCode::Char('y'), at);
     assert!(!app.agent.view.transcript().rows().is_empty(), "the fit of the next key gives the rows back");
 }

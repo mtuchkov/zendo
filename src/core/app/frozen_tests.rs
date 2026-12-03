@@ -118,7 +118,7 @@ fn a_freeze_copies_no_rows() {
     let live = |n: usize, last: &str| {
         let mut parts: Vec<Rc<Part>> = (0..n - 1).map(|i| item(format!("message {i}"))).collect();
         parts.push(item(last.to_string()));
-        Shown::new(Rc::new(parts.into()), Rc::new((0..=n).map(|i| 2 * i as isize).collect()), Vec::new())
+        Shown::new(Rc::new(std::cell::RefCell::new(parts.into_iter().collect())), Vec::new())
     };
     let mut t = ChatView::default();
     t.view_rows("a", 80, true, live(5000, "the last one"));

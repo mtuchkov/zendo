@@ -2152,3 +2152,15 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-03 Review milestone R1 closed at 617f14c8: W42-10 and W44-5 accepted; the reports of W4
   part 2 (W42-1..10) and part 3 (W44-1..5) completed; every review of the branch is completed.
   Open for the user (plan): W41-5 (the text of VIEW-6), the concerns C1..C8 of R1. Next: W4.5.
+- 2026-12-03 The user answered: VIEW-6 allows a number that the model raises (view.md); the names
+  after `/clear` are ok; the critic clones are deleted. The user asked whether the whole branch
+  was reviewed: no; 39 commits of the branch have no review (`commits-with-no-review.txt`). Plan:
+  R2, the review of the whole branch, after W4.5; S13b moves before 6.4.
+- 2026-12-03 W4.5: the counts of the rows arrive in parts (a guess per item, 16 KB of items a
+  cycle from the end up); `Shown::settle` renders the window and reconciles the sums before a
+  read; a `RowPlace` (item, offset) keeps the view top, the cursor and the selection through a
+  correction; the cache and the live rows share the sums, frozen rows copy them; the drop of
+  rows goes in parts of 1,024; a count that differs is corrected, not padded; the items are
+  `Rc<Item>`. Release, 5,002 items: first draw 529 → 6.0 ms, a new width 359 → 4.8 ms, a width
+  back 9.4 → 2.5 ms, the replay 477 → 101 ms (worst batch 5.4 ms); a key while counting 2.5-3.6
+  ms. Concerns C9..C14 in the plan.

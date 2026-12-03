@@ -122,20 +122,40 @@ fn stream_into_a_long_message() -> Work {
     })
 }
 
-/// The replay of `n` items at the open of a chat, with a draw after each batch of 256 messages.
-fn replay(n: usize) -> Work {
+/// The replay of `n` items at the open of a chat, with a draw after each batch of 256 messages:
+/// the work of all of it, and the longest batch with its draw in milliseconds.
+fn replay(n: usize) -> (Work, f64) {
     let (mut app, at) = chat_app();
     let key = crate::core::app::info::key(&app);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
-    measure(|| {
+    let (mut worst, mut batch) = (0f64, Instant::now());
+    let all = measure(|| {
         for i in 0..n {
             let (user, text) = if i % 2 == 0 { (true, user_text(i)) } else { (false, agent_text(i)) };
             crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Replay { key: key.clone(), user, text }), at);
             if i % 256 == 255 || i + 1 == n {
                 draw(&mut term, &app, at);
+                worst = worst.max(batch.elapsed().as_secs_f64() * 1000.0);
+                batch = Instant::now();
             }
         }
-    })
+    });
+    (all, worst)
+}
+
+/// Keys in the chat input, each with its fit and draw, until the rows of all items are counted, at
+/// most `most`: the number of the cycles, the longest in milliseconds, and the guesses that stay.
+fn count_all(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, at: At, most: usize) -> (usize, f64, usize) {
+    let (mut cycles, mut worst) = (0, 0f64);
+    key(app, KeyCode::Char('x'), at);
+    while cycles < most && app.agent.view.transcript().rows().guesses() > 0 {
+        let w = measure(|| {
+            key(app, KeyCode::Char('x'), at);
+            draw(term, app, at);
+        });
+        (cycles, worst) = (cycles + 1, worst.max(w.ms));
+    }
+    (cycles, worst, app.agent.view.transcript().rows().guesses())
 }
 
 /// An event of the agent in the thread `k`, with its draw.
@@ -165,6 +185,9 @@ fn agent_events(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::Te
 #[test]
 #[ignore = "a timing probe: run it in release"]
 fn thread_probe_of_a_long_transcript() {
+    // The first draw of a process loads the themes and the grammars: not the cost of a thread.
+    let (warm, warm_at) = long_app(4);
+    draw(&mut ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal"), &warm, warm_at);
     let (mut app, at) = long_app(5000);
     let k = crate::core::app::info::key(&app);
     let bytes: usize = app.agent.threads.get(&k).map_or(0, |t| t.items.iter().map(|i| if let Item::Agent(s) | Item::User(s) = i { s.len() } else { 300 }).sum());
@@ -189,8 +212,16 @@ fn thread_probe_of_a_long_transcript() {
         crate::core::app::step::update(&mut app, Msg::Resize { width: 220, height: 48 }, at);
         draw(&mut narrow_term, &app, at);
     });
+    let narrow_key = measure(|| {
+        key(&mut app, KeyCode::Char('x'), at);
+        draw(&mut narrow_term, &app, at);
+    });
     let back = measure(|| {
         crate::core::app::step::update(&mut app, Msg::Resize { width: 160, height: 48 }, at);
+        draw(&mut term, &app, at);
+    });
+    let back_key = measure(|| {
+        key(&mut app, KeyCode::Char('x'), at);
         draw(&mut term, &app, at);
     });
     let held_back = held(&app);
@@ -199,13 +230,15 @@ fn thread_probe_of_a_long_transcript() {
     let mut rows = 0;
     super::panel_lines(&app, &t, 150, at);
     let walk = measure(|| rows = super::panel_lines(&app, &t, 150, at).len());
-    let replayed = replay(5000);
+    let (replayed, replay_worst) = replay(5000);
+    let counting = count_all(&mut app, &mut term, at, 2000);
+    println!("keys until all rows are counted: {} cycles, the longest {:.2} ms, {} guesses stay; the longest batch of the replay with its draw: {replay_worst:.2} ms", counting.0, counting.1, counting.2);
     let streamed = stream_into_a_long_message();
     println!("rows at 150 columns: {rows}");
     println!("transcript: {} items, {} KB", app.agent.threads.get(&k).map_or(0, |t| t.items.len()), bytes / 1024);
     let (a, b) = (held_now, held_back);
     println!("rows held by the drawn thread: {} rows, {} KB ({} rows by all); after a width that comes back: {} rows, {} KB ({} rows by all)", a.0, a.1 / 1024, a.2, b.0, b.1 / 1024, b.2);
-    let steps = [("first draw", first), ("second draw", second), ("streamed chunk + draw", chunk), ("key + fit + draw", typed), ("page up + draw", page), ("new width + fit + draw", narrow), ("width back + fit + draw", back)];
+    let steps = [("first draw", first), ("second draw", second), ("streamed chunk + draw", chunk), ("key + fit + draw", typed), ("page up + draw", page), ("new width + fit + draw", narrow), ("key after the new width", narrow_key), ("width back + fit + draw", back), ("key after the width back", back_key)];
     for (name, w) in steps.into_iter().chain(events).chain([("rows of the thread alone", walk), ("replay of 5,000 in chunks of 256", replayed), ("10 chunks into 110 KB + draws", streamed)]) {
         println!("{name:34} {:9.2} ms  items made {:5}  styled {:5}  rows copied {:6}  bytes hashed {:8}  walked {:6}", w.ms, w.items, w.styled, w.copied, w.bytes, w.walked);
     }
