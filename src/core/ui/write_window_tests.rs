@@ -78,16 +78,16 @@ const FITS: usize = crate::core::app::fit::FITS;
 /// The fit before a draw (DOC-25): the view follows the cursor, and when the screen comes within
 /// half of the margin of the first block that is not current, or the cursor is in such a block,
 /// the model renders on up to the screen and the margin around the cursor.
-pub(crate) fn fit(kept: &mut Kept, src: &[(String, Mark)], cursor: usize, scroll: usize, height: usize) {
+pub(crate) fn fit(kept: &mut Kept, cursor: usize, scroll: usize, height: usize) {
     let margin = crate::core::app::fit::margin(height);
     let top = scroll.saturating_sub(height);
     for _ in 0..FITS {
         let block = kept.view(kept.block_of_line(cursor).expect("a block")).expect("a view");
         let (state, row, end) = (block.state, block.row, block.row + block.rows);
         if !kept.current_in(top..scroll + height + margin / 2) {
-            kept.extend(src, top..scroll + height + margin);
+            kept.extend(top..scroll + height + margin);
         } else if state != BlockState::Current {
-            kept.extend(src, row.saturating_sub(height)..end + height + margin);
+            kept.extend(row.saturating_sub(height)..end + height + margin);
         } else {
             return;
         }
@@ -103,7 +103,7 @@ fn check(store: &mut BlockStore, (before, lines, at, scroll, height, width, head
     kept.update(&before.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
     kept.update(&src, width, limit);
     let cursor = at.0;
-    fit(&mut kept, &src, cursor, scroll, height);
+    fit(&mut kept, cursor, scroll, height);
     let title = super::super::write_shown::title_line(&lines);
     // The head has the rows of the title, as the head of a note has.
     let head = title.map_or(head, |i| head.max(crate::text::editor::wrap_line(&lines[i], width).len()));
@@ -251,7 +251,7 @@ fn a_scroll_after_an_opened_comment_shows_the_colors_of_the_whole() {
     kept.update(&src(&lines), 60, Some(60));
     assert!(kept.stale().is_some_and(|s| s < 200), "the lines past the margin are stale: {:?}", kept.stale());
     let (scroll, height, cursor) = (200, 30, 215);
-    fit(&mut kept, &src(&lines), cursor, scroll, height);
+    fit(&mut kept, cursor, scroll, height);
     let of = WindowOf { kept: &kept, cursor, title: None, head: 0, scroll, height, width: 60, word_limit: 0 };
     let w = window(&of, &mut BlockStore::default(), &THEMES[0]).expect("a window");
     let all = crate::text::code::render(&lines, "rs", 60, &THEMES[0]);

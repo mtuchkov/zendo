@@ -179,27 +179,43 @@ pub fn tags_in(body: &str) -> Vec<String> {
     let mut tags: Vec<String> = Vec::new();
     let mut fence = false;
     for line in body.lines() {
-        let t = line.trim_start();
-        if t.starts_with("```") {
-            fence = !fence;
-            continue;
-        }
-        if fence || t.starts_with('#') && t.trim_start_matches('#').starts_with(' ') {
-            continue;
-        }
-        for word in line.split(|c: char| c.is_whitespace() || c == ',' || c == '(' || c == ')') {
-            if let Some(tag) = word.strip_prefix('#') {
-                let tag: String = tag
-                    .chars()
-                    .take_while(|c| c.is_alphanumeric() || *c == '-' || *c == '_')
-                    .collect();
-                if !tag.is_empty() && !tag.chars().all(|c| c.is_ascii_digit()) && !tags.contains(&tag) {
-                    tags.push(tag);
-                }
-            }
+        match line_tags(line) {
+            None => fence = !fence,
+            Some(found) if !fence => found.into_iter().for_each(|tag| add_tag(&mut tags, tag)),
+            Some(_) => {}
         }
     }
     tags
+}
+
+/// The tags of one line outside a code fence, none on a heading; no list at a line that opens or
+/// closes a code fence.
+pub fn line_tags(line: &str) -> Option<Vec<String>> {
+    let t = line.trim_start();
+    if t.starts_with("```") {
+        return None;
+    }
+    let mut tags = Vec::new();
+    if t.starts_with('#') && t.trim_start_matches('#').starts_with(' ') {
+        return Some(tags);
+    }
+    for word in line.split(|c: char| c.is_whitespace() || c == ',' || c == '(' || c == ')') {
+        if let Some(tag) = word.strip_prefix('#') {
+            let tag: String = tag.chars().take_while(|c| c.is_alphanumeric() || *c == '-' || *c == '_').collect();
+            if !tag.is_empty() && !tag.chars().all(|c| c.is_ascii_digit()) {
+                add_tag(&mut tags, tag);
+            }
+        }
+    }
+    Some(tags)
+}
+
+/// The tag `tag` at the end of `tags`, when it is not there yet: the tags keep the order in which
+/// they first come.
+pub fn add_tag(tags: &mut Vec<String>, tag: String) {
+    if !tags.contains(&tag) {
+        tags.push(tag);
+    }
 }
 
 /// When the head of the checkout that holds `path` moved last: a commit, a checkout, a reset.

@@ -39,9 +39,9 @@ fn a_scroll_renders_the_blocks_up_to_its_limit() {
     k.update(&src(&open), 40, Some(100));
     let stale = k.stale().expect("the tail is not current");
     let base = k.renders();
-    k.extend(&src(&open), 0..stale - 10);
+    k.extend(0..stale - 10);
     assert_eq!((k.renders(), k.stale()), (base, Some(stale)), "a limit above the first block that is not current renders nothing");
-    k.extend(&src(&open), 200..300);
+    k.extend(200..300);
     let now = k.stale().expect("the tail after the limit is not current");
     assert!((300..310).contains(&now), "the first row that is not current: {now}");
     let made = k.renders() - base;
@@ -65,7 +65,7 @@ fn a_resize_wraps_only_the_blocks_of_a_window() {
     assert!(!states(&k).contains(&BlockState::Raw), "no line is a row of its source");
     assert_eq!(k.text(), before, "the blocks keep the rows of the old width");
     let far = 700..760;
-    k.extend(&src(&text), far.clone());
+    k.extend(far.clone());
     assert!(k.current_in(far.clone()), "the blocks of the window are current");
     let made = k.renders() - base;
     assert!(made <= 40, "the blocks of the window only: {made}");

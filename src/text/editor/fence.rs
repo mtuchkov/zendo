@@ -56,7 +56,8 @@ impl Editor {
             self.split_line(false);
             self.insert_str(&indent);
         }
-        self.touch();
+        // The closing fence is the line after the cursor.
+        self.touch(self.row..self.row + 2);
     }
 
     /// The code mark: on a selection of more than one line, fences around its lines, or away when
@@ -79,6 +80,7 @@ impl Editor {
             (self.row, self.col) = (r2 + 2, self.len(r2 + 2));
         }
         self.anchor = None;
-        self.touch();
+        // The lines between the fences moved: from the first fence to the last one.
+        self.touch(r1..if fenced { r2 - 1 } else { r2 + 3 });
     }
 }

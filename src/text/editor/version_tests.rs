@@ -78,3 +78,56 @@ proptest! {
         }
     }
 }
+
+/// Whether `since` describes the change from `old` to `new`: the lines that it names at the start
+/// and at the end are the same in both texts.
+fn describes(since: Since, old: &[String], new: &[String]) -> bool {
+    let Since { same, after } = since;
+    same + after <= old.len().min(new.len()) && old[..same] == new[..same] && old[old.len() - after..] == new[new.len() - after..]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 500,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
+
+    // DOC-7, BUDGET-1: the editor knows the lines that each action changed: the lines that it
+    // names as the same at the start and at the end of the text are the same since the version
+    // before the action, and since the version at the start, while it keeps the changes of each
+    // version since then.
+    #[test]
+    fn the_editor_knows_the_lines_that_changed(lines in prop::collection::vec(line(), 1..8), actions in prop::collection::vec(action(), 1..40)) {
+        let mut e = Editor::new(&lines.join("\n"));
+        e.as_document(&e.text());
+        let (first, start) = (e.lines.clone(), e.version());
+        for a in actions {
+            let (before, version) = (e.lines.clone(), e.version());
+            apply(&mut e, a);
+            let since = e.touched_since(version);
+            prop_assert!(since.is_some(), "{:?}: the change of one action is known", a);
+            prop_assert!(since.is_some_and(|s| describes(s, &before, &e.lines)), "{:?}: {:?} from {:?} to {:?}", a, since, before, e.lines);
+            if let Some(since) = e.touched_since(start) {
+                prop_assert!(describes(since, &first, &e.lines), "since the start: {:?}", since);
+            }
+        }
+        prop_assert_eq!(e.touched_since(e.version()), Some(Since { same: e.lines.len(), after: 0 }), "no change since the version now");
+        prop_assert_eq!(e.touched_since(e.version() + 1), None, "a later version is not known");
+    }
+}
+
+// DOC-7: an editor that takes the place of another one knows no change since a version of the
+// other: its text can be any text.
+#[test]
+fn a_new_editor_knows_no_change_of_an_earlier_one() {
+    let mut e = Editor::new("one\ntwo");
+    e.insert('x');
+    let v = e.version();
+    let mut next = Editor::new("other\ntext").after(v);
+    assert_eq!(next.touched_since(v), None);
+    next.insert('y');
+    assert_eq!(next.touched_since(v), None, "the versions before it are not its own");
+    assert!(next.touched_since(v + 1).is_some(), "its own versions are known");
+}

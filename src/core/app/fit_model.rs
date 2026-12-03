@@ -100,13 +100,12 @@ pub(super) fn written_rows_current(app: &mut App, cmds: &mut Commands, check: Ra
 }
 
 /// The text of the editor under the key `key` for the column `col`, with the rows `rows` current:
-/// the model renders from the first block that changed, or with the same key, makes the blocks of
-/// the rows current.
+/// the model renders from the first block that changed, which the editor names, or with the same
+/// key, makes the blocks of the rows current; no line is copied into the message (DOC-7).
 fn send(app: &mut App, cmds: &mut Commands, (key, col): (u64, Rect), rows: Range<usize>) {
     let path = app.docs.writer.path().cloned().unwrap_or_default();
-    let src = app.docs.writer.editor().lines.iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
-    let change = crate::core::editor::DocumentChange { key, path, src, width: usize::from(col.width), head: vec![], limit: Some(rows) };
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(change)));
+    let change = crate::core::editor::DocumentChange { key, path, src: Vec::new(), width: usize::from(col.width), head: vec![], limit: Some(rows) };
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Written(change)));
 }
 
 /// The rows of the view that must be current for a screen of `height` rows: the screen, the margin

@@ -7,6 +7,8 @@ use super::change::Change;
 use super::spare::{Spare, Spared, hash_of};
 use super::split::{Parse, render_from};
 use super::*;
+use sums::{Pass, Sums};
+use tags::BlockTags;
 use walk::Stop;
 use words::Light;
 pub use view::{BlockState, BlockView};
@@ -22,6 +24,12 @@ mod window;
 
 #[path = "kept_view.rs"]
 mod view;
+
+#[path = "kept_sums.rs"]
+mod sums;
+
+#[path = "kept_tags.rs"]
+mod tags;
 
 /// One block with its rows: the geometry, with no style of the theme (DOC-3).
 #[derive(Clone, Debug)]
@@ -47,6 +55,8 @@ struct Block {
     /// The words of its source under the state of the parse that comes before it, while it is not
     /// current (DOC-17).
     light: Option<Light>,
+    /// The tags of its lines (BUDGET-1).
+    tags: Option<Box<BlockTags>>,
 }
 
 impl Block {
@@ -70,18 +80,14 @@ impl Block {
         let starts = (0..n).map(|i| Some((i, 0))).collect();
         let words: Vec<usize> = src.iter().map(|(l, _)| count_words(l)).collect();
         let word_sum = words.iter().sum();
-        Block { src: src.to_vec(), at: at.clone(), end: at.clone(), fenced: false, fenced_end: false, raw: true, width, text, rows: (0..n).collect(), words, word_sum, starts, code: vec![at.is_code(); n], light: None }
+        let tags = BlockTags::of(src);
+        Block { src: src.to_vec(), at: at.clone(), end: at.clone(), fenced: false, fenced_end: false, raw: true, width, text, rows: (0..n).collect(), words, word_sum, starts, code: vec![at.is_code(); n], light: None, tags }
     }
 
     /// The hash of its identity: its text, its state at its start and its width (DOC-16).
     fn hash(&self) -> u64 {
         hash_of(&(&self.src[..], &self.at, self.width))
     }
-}
-
-/// The rows of the blocks `blocks`.
-fn rows_of(blocks: &[Block]) -> usize {
-    blocks.iter().map(|b| b.text.len()).sum()
 }
 
 impl Spared for Block {
@@ -98,8 +104,12 @@ pub struct Kept {
     first: Parse,
     width: usize,
     blocks: Vec<Block>,
+    /// The lines of the document.
+    src: Vec<(String, Mark)>,
     /// The source line, the row and the words before each block, and the ends of the last one.
-    offsets: Vec<(usize, usize, usize)>,
+    offsets: Vec<Sums>,
+    /// What the update or the render of a window changed so far (D17-5).
+    pass: Pass,
     renders: usize,
     /// The blocks that are not current whose words were counted so far: a test counts the work.
     counted: usize,
@@ -112,11 +122,14 @@ pub struct Kept {
     changed: usize,
     /// The blocks of earlier texts (DOC-26).
     spare: Spare<Block>,
+    /// The tags of the document, and whether a block with tags or a fence came or went since.
+    tags: Vec<String>,
+    tags_stale: bool,
 }
 
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
-        Kept { first: Parse::start(skip_title), width: 0, blocks: Vec::new(), offsets: vec![(0, 0, 0)], renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, spare: Spare::default() }
+        Kept { first: Parse::start(skip_title), width: 0, blocks: Vec::new(), src: Vec::new(), offsets: vec![(0, 0, 0)], pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, spare: Spare::default(), tags: Vec::new(), tags_stale: false }
     }
 
     /// The lines of a code file in the language `lang`, the extension of the file or its name
@@ -137,60 +150,94 @@ impl Kept {
     /// each block, which does not depend on the width, and the rows of the old width, not current,
     /// until a window renders them (DOC-17, DOC-25); with no limit it renders each of them.
     pub fn update(&mut self, src: &[(String, Mark)], width: usize, limit: Option<usize>) {
-        (self.width, self.changed) = (width, 0);
+        let change = Change::of(&self.src, src, |a, b| a == b);
+        let lines = src[change.same()..change.new_end].to_vec();
+        self.apply(change, lines, width, limit);
+    }
+
+    /// The document of the lines `lines` of an editor, as `update`. With `since`, the lines that
+    /// stay the same at the start and at the end since the text of the last update, as the editor
+    /// knows them, the update compares and copies no other line (DOC-7, BUDGET-1).
+    pub fn update_lines(&mut self, lines: &[String], since: Option<(usize, usize)>, width: usize, limit: Option<usize>) {
+        let change = match since {
+            Some((same, after)) => Change::known(self.src.len(), lines.len(), same, after),
+            None => Change::of(&self.src, lines, |(a, _), b| a == b),
+        };
+        #[cfg(debug_assertions)]
+        {
+            let (same, after) = (change.same(), lines.len() - change.new_end);
+            debug_assert!(self.src[..same].iter().zip(lines).all(|((a, _), b)| a == b), "the lines before the change are the same");
+            debug_assert!(self.src[change.old_end..].iter().zip(&lines[lines.len() - after..]).all(|((a, _), b)| a == b), "the lines after the change are the same");
+        }
+        let new = lines[change.same()..change.new_end].iter().map(|l| (l.clone(), Mark::None)).collect();
+        self.apply(change, new, width, limit);
+    }
+
+    /// The change `change` with its new lines `lines`, at `width` up to `limit`.
+    fn apply(&mut self, change: Change, lines: Vec<(String, Mark)>, width: usize, limit: Option<usize>) {
+        change::read(lines.len());
+        self.src.splice(change.same()..change.old_end, lines);
+        let src = std::mem::take(&mut self.src);
         let mut out = std::mem::take(&mut self.blocks);
-        let change = Change::of(out.iter().map(|b| &b.src[..]), src);
-        let first = self.first_block(&out, &change, limit);
+        self.begin(out.len(), width != self.width);
+        (self.width, self.changed) = (width, 0);
+        let first = self.first_block(out.len(), &change, limit);
         // An edit below a block that is not current, beyond the limit, renders nothing (DOC-17).
         self.stale = match self.stale.filter(|s| *s < first) {
             Some(s) => {
-                self.resume(src, &change, &mut out, first, Some(0));
+                self.resume(&src, &change, &mut out, first, Some(0));
                 Some(s)
             }
-            None => self.resume(src, &change, &mut out, first, limit),
+            None => self.resume(&src, &change, &mut out, first, limit),
         };
-        self.render_stale(src, &mut out, limit);
+        self.render_stale(&src, &mut out, limit);
         if limit.is_none() {
             self.rewrap(&mut out, 0, usize::MAX);
         }
-        self.finish(src, out);
+        self.finish(&src, out);
+        self.src = src;
     }
 
     /// The blocks `out` are the blocks of the document now: the words of the blocks that are not
-    /// current are counted, and the sums are made (DOC-17).
+    /// current are counted, and the sums and the tags are made again from the first block that
+    /// changed (DOC-17, D17-5).
     fn finish(&mut self, src: &[(String, Mark)], mut out: Vec<Block>) {
         self.count_tail(src, &mut out);
-        self.spare.trim(rows_of(&out));
-        self.offsets = Self::offsets_of(&out, self.stale);
-        let chain = self.stale.unwrap_or(out.len());
-        self.wrapped = out[..chain].iter().position(|b| b.width != self.width);
+        self.sums(&out);
+        self.spare.trim(self.totals().0);
+        self.tags_from(&out);
         self.blocks = out;
     }
 
     /// The walk from the block `from` of `out`, and the first block that is not current after it.
     fn resume(&mut self, src: &[(String, Mark)], change: &Change, out: &mut Vec<Block>, from: usize, limit: Option<usize>) -> Option<usize> {
-        let stale = self.stale.is_some();
+        let stale = self.stale;
         self.changed = self.changed.min(from);
-        let tail = out.split_off(from);
-        match self.walk(src, change, out, tail, limit) {
-            Stop::Limit(k) => Some(k),
-            Stop::Same(k) if stale => (k + 1..out.len()).find(|&j| !out[j].follows(&out[j - 1])),
-            _ => None,
+        let first = self.walk_from(from);
+        let (k, old) = match self.walk(src, change, out, from, limit) {
+            Stop::Limit(k) => return Some(k),
+            Stop::End => return None,
+            Stop::Same(k, old) => (k, old),
+        };
+        // The blocks after it are the ones of before, at the places of before when no walk moved
+        // them yet; the first one that is not current is the one of before, when the walk did not
+        // reach it: the blocks before it follow each other.
+        if first {
+            self.kept_from(k, old);
         }
+        let s = stale?;
+        let next = if s >= old { s - old + k } else { k };
+        (next.max(k + 1)..out.len()).find(|&j| !out[j].follows(&out[j - 1]))
     }
 
     /// The block where the walk starts: the one with the line before the change, or the first
     /// block that is not current, when it is above the limit (DOC-17).
-    fn first_block(&self, old: &[Block], change: &Change, limit: Option<usize>) -> usize {
+    fn first_block(&self, old: usize, change: &Change, limit: Option<usize>) -> usize {
         let line = change.same().saturating_sub(1);
-        let mut seen = 0;
-        let first = old.iter().position(|b| {
-            seen += b.src.len();
-            seen > line
-        });
-        let first = first.unwrap_or(0);
+        let first = self.offsets[1..].partition_point(|(end, _, _)| *end <= line);
+        let first = if first < old { first } else { 0 };
         match self.stale {
-            Some(s) if s < first && limit.is_none_or(|l| rows_of(&old[..s]) < l) => s,
+            Some(s) if s < first && limit.is_none_or(|l| self.offsets[s].1 < l) => s,
             _ => first,
         }
     }
@@ -220,7 +267,8 @@ impl Kept {
         let (r, end) = render_from(part, self.width, t, at.clone(), None, true);
         let text = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
         let word_sum = r.words.iter().sum();
-        Block { src: part.to_vec(), at, end, fenced: false, fenced_end: false, raw: false, width: self.width, text, rows: r.rows, words: r.words, word_sum, starts: r.starts, code: r.code, light: None }
+        let tags = BlockTags::of(part);
+        Block { src: part.to_vec(), at, end, fenced: false, fenced_end: false, raw: false, width: self.width, text, rows: r.rows, words: r.words, word_sum, starts: r.starts, code: r.code, light: None, tags }
     }
 
     /// The blocks rendered so far: a test counts the work of an edit.
@@ -232,38 +280,6 @@ impl Kept {
     /// at its start that is not current (DOC-17).
     pub fn stale(&self) -> Option<usize> {
         self.wrapped.or(self.stale).map(|s| self.offsets[s].1)
-    }
-
-    /// The rows as plain text.
-    pub fn text(&self) -> Vec<String> {
-        self.blocks.iter().flat_map(|b| b.text.iter().cloned()).collect()
-    }
-
-    /// The row of each source line.
-    pub fn rows(&self) -> Vec<usize> {
-        let mut first = 0;
-        let mut out = Vec::new();
-        for b in &self.blocks {
-            out.extend(b.rows.iter().map(|r| r + first));
-            first += b.text.len();
-        }
-        out
-    }
-
-    /// The source line and the char where each row starts (write mode, NOTE-31).
-    pub fn starts(&self) -> Vec<Option<(usize, usize)>> {
-        let mut first = 0;
-        let mut out = Vec::new();
-        for b in &self.blocks {
-            out.extend(b.starts.iter().map(|s| s.map(|(line, ch)| (line + first, ch))));
-            first += b.src.len();
-        }
-        out
-    }
-
-    /// Whether each row is code (NOTE-28).
-    pub fn code_rows(&self) -> Vec<bool> {
-        self.blocks.iter().flat_map(|b| b.code.iter().copied()).collect()
     }
 }
 

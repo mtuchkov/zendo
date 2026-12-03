@@ -2,25 +2,47 @@
 //! so that the walk of the blocks finds the old block at each place after it (DOC-15, DOC-16).
 use super::Mark;
 
+thread_local! {
+    /// The lines of the texts that the models compared or copied on this thread.
+    static LINES_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The lines of the texts that the models compared or copied on this thread: a test sees that a
+/// key costs no work in the size of the note (DOC-7, BUDGET-1).
+pub fn lines_read() -> usize {
+    LINES_READ.get()
+}
+
+/// The model compared or copied `n` lines.
+pub(super) fn read(n: usize) {
+    LINES_READ.set(LINES_READ.get() + n);
+}
+
 /// Where the text changed: the lines that stay the same at the start, and the lines of the old and
 /// of the new text where the lines that stay the same at the end start.
 pub(super) struct Change {
     same: usize,
-    old_end: usize,
+    pub(super) old_end: usize,
     pub(super) new_end: usize,
 }
 
 impl Change {
-    /// The change from the old text, block by block, to `src`.
-    pub(super) fn of<'a, I>(old: I, src: &[(String, Mark)]) -> Change
-    where
-        I: DoubleEndedIterator<Item = &'a [(String, Mark)]> + Clone,
-    {
-        let old_len: usize = old.clone().map(<[_]>::len).sum();
-        let same = old.clone().flatten().zip(src).take_while(|(a, b)| a == b).count();
-        let room = old_len.min(src.len()) - same;
-        let after = old.rev().flat_map(|b| b.iter().rev()).zip(src.iter().rev()).take(room).take_while(|(a, b)| a == b).count();
-        Change { same, old_end: old_len - after, new_end: src.len() - after }
+    /// The change from the old text `old` to the new text `new`, whose lines are the same as the
+    /// old ones by `eq`: a compare of the lines from both ends.
+    pub(super) fn of<T>(old: &[(String, Mark)], new: &[T], eq: impl Fn(&(String, Mark), &T) -> bool) -> Change {
+        let same = old.iter().zip(new).take_while(|(a, b)| eq(a, b)).count();
+        let room = old.len().min(new.len()) - same;
+        let after = old.iter().rev().zip(new.iter().rev()).take(room).take_while(|(a, b)| eq(a, b)).count();
+        read(same + after);
+        Change::known(old.len(), new.len(), same, after)
+    }
+
+    /// The change from a text of `old` lines to one of `new` lines whose first `same` lines and
+    /// last `after` lines are the old ones, as the editor knows them (DOC-7).
+    pub(super) fn known(old: usize, new: usize, same: usize, after: usize) -> Change {
+        let same = same.min(old).min(new);
+        let after = after.min(old.min(new) - same);
+        Change { same, old_end: old - after, new_end: new - after }
     }
 
     /// No change: each line is the old line.

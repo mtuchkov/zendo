@@ -119,7 +119,7 @@ impl Editor {
                 p.date = step(p.date, p.fmt.order[p.part], key == DateKey::Up);
                 let (b1, b2) = (self.byte(p.row, p.col), self.byte(p.row, p.col + LEN));
                 self.lines[p.row].replace_range(b1..b2, &p.fmt.format(p.date));
-                self.touch();
+                self.touch(p.row..p.row + 1);
             }
             DateKey::Left if p.part > 0 => p.part -= 1,
             DateKey::Right if p.part < 2 => p.part += 1,

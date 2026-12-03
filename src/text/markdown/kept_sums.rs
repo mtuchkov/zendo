@@ -1,0 +1,134 @@
+//! The sums of the blocks of a document (D17-5, BUDGET-1): the source line, the row and the words
+//! before each block. An update or a render of a window makes them again only from the first block
+//! that it changed; the blocks after a walk that stopped at a block that is the same as before keep
+//! their sums, shifted by the change.
+use super::*;
+
+/// The sums before a block, and the ones after the last block.
+pub(super) type Sums = (usize, usize, usize);
+
+/// What one update or one render of a window changed so far in the blocks.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Pass {
+    /// The first block whose sums are not the ones of before: the blocks before it are the same.
+    dirty: usize,
+    /// A walk changed the blocks: their places are not the ones of before.
+    walked: bool,
+    /// The first block, and the block of before, from which the blocks are the ones of before.
+    kept: Option<(usize, usize)>,
+    /// The first block of another width and the first block that is not current, before.
+    wrapped: Option<usize>,
+    stale: Option<usize>,
+    resized: bool,
+    /// The first block that is not current whose count of words changed.
+    counted: Option<usize>,
+}
+
+impl Kept {
+    /// An update or a render of a window of the blocks `blocks` starts.
+    pub(super) fn begin(&mut self, blocks: usize, resized: bool) {
+        self.pass = Pass { dirty: blocks, walked: false, kept: None, wrapped: self.wrapped, stale: self.stale, resized, counted: None };
+    }
+
+    /// The source line and the row where the block `i` of `out` starts: from the sums of the blocks
+    /// that are the same as before, and the blocks after them.
+    pub(super) fn prefix(&self, out: &[Block], i: usize) -> (usize, usize) {
+        if let Some((k, old)) = self.pass.kept.filter(|(k, _)| i > *k) {
+            let ((line, row), (l0, r0, _), (l1, r1, _)) = (self.prefix(out, k), self.offsets[old], self.offsets[i - k + old]);
+            return (line + l1 - l0, row + r1 - r0);
+        }
+        let v = self.pass.dirty.min(i);
+        let (line, row, _) = self.offsets[v];
+        out[v..i].iter().fold((line, row), |(l, r), b| (l + b.src.len(), r + b.text.len()))
+    }
+
+    /// The block `i` changed, with no change of the place of the others.
+    pub(super) fn touch(&mut self, i: usize) {
+        self.pass.dirty = self.pass.dirty.min(i);
+        if self.pass.kept.is_some_and(|(k, _)| i >= k) {
+            self.pass.kept = None;
+        }
+    }
+
+    /// A walk from the block `from` starts: the places of the blocks after it change.
+    pub(super) fn walk_from(&mut self, from: usize) -> bool {
+        self.pass.dirty = self.pass.dirty.min(from);
+        self.pass.kept = None;
+        !std::mem::replace(&mut self.pass.walked, true)
+    }
+
+    /// The first walk stopped at the block `k`, which is the block `old` of before, as each block
+    /// after it.
+    pub(super) fn kept_from(&mut self, k: usize, old: usize) {
+        self.pass.kept = Some((k, old));
+    }
+
+    /// The count of the words of the block `i`, which is not current, changed.
+    pub(super) fn counts_changed(&mut self, i: usize) {
+        self.pass.counted = Some(self.pass.counted.map_or(i, |c| c.min(i)));
+    }
+
+    /// The blocks from `k`, the blocks from `old` of before, keep their sums, shifted: the first
+    /// block that is not current is the same block, and no count of words changed.
+    fn shifts(&self, (k, old): (usize, usize)) -> bool {
+        let same = match (self.pass.stale, self.stale) {
+            (None, None) => true,
+            (Some(a), Some(b)) => a >= old && b >= k && a - old == b - k,
+            _ => false,
+        };
+        same && self.pass.counted.is_none()
+    }
+
+    /// The sums of the blocks `out` from the first block that changed; the first block of another
+    /// width before the first one that is not current.
+    pub(super) fn sums(&mut self, out: &[Block]) {
+        let kept = self.pass.kept.filter(|&k| self.shifts(k));
+        let p = &self.pass;
+        // Else the words of the blocks that are not current, before and now, are counted again.
+        let stale = [p.stale, self.stale].into_iter().flatten().filter(|_| kept.is_none());
+        let from = stale.fold(p.dirty, usize::min).min(out.len());
+        let stale = self.stale.unwrap_or(out.len());
+        let end = kept.map_or(out.len(), |(k, _)| k);
+        let mut at = self.offsets[from];
+        let made: Vec<Sums> = (from..end)
+            .map(|i| {
+                let b = &out[i];
+                at = (at.0 + b.src.len(), at.1 + b.text.len(), at.2 + if i < stale { b.word_sum } else { b.count() });
+                at
+            })
+            .collect();
+        match kept {
+            Some((k, old)) => {
+                let base = self.offsets[old];
+                self.offsets.splice(from + 1..=old, made);
+                let shift = |a: usize, now: usize, before: usize| a.wrapping_add(now.wrapping_sub(before));
+                for s in &mut self.offsets[k + 1..] {
+                    *s = (shift(s.0, at.0, base.0), shift(s.1, at.1, base.1), shift(s.2, at.2, base.2));
+                }
+            }
+            None => {
+                self.offsets.truncate(from + 1);
+                self.offsets.extend(made);
+            }
+        }
+        self.wrapped = self.wrapped_in(out);
+    }
+
+    /// The place now of the block `i` of before: shifted when the blocks from it are the ones of
+    /// before, else the first block that changed when it is after it.
+    fn now(&self, i: usize) -> usize {
+        match self.pass.kept {
+            Some((k, old)) if i >= old => i - old + k,
+            _ => i.min(self.pass.dirty),
+        }
+    }
+
+    /// The first block of another width before the first block that is not current: looked for
+    /// only from a block that changed, or from one that was of another width or not current.
+    fn wrapped_in(&self, out: &[Block]) -> Option<usize> {
+        let p = &self.pass;
+        let start = [p.resized.then_some(0), p.wrapped.map(|w| self.now(w)), p.stale.map(|s| self.now(s))].into_iter().flatten().min()?;
+        let chain = self.stale.unwrap_or(out.len()).min(out.len());
+        (start.min(chain)..chain).find(|&i| out[i].width != self.width)
+    }
+}

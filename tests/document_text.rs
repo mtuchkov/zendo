@@ -133,7 +133,8 @@ async fn a_second_start_shows_its_own_text() {
 }
 
 // VIEW-6, DOC-2: the rows of write mode name the model that holds the text: two apps in one
-// thread write different texts into the same note, at the same version, and each draws its own.
+// thread write different texts into the same note, at the same version, and each draws its own,
+// with its own tags in the head.
 #[tokio::test]
 async fn two_apps_in_write_mode_draw_their_own_rows() {
     let root = repo("doc-text-two-apps-write", &[(A, "# Idea\n\nthe body\n")]);
@@ -147,12 +148,13 @@ async fn two_apps_in_write_mode_draw_their_own_rows() {
         let screen = draw(&mut a, 80, 30).join("\n");
         (a, screen)
     };
-    let (first, screen) = write("AAAA");
-    assert!(screen.contains("AAAA"), "{screen}");
-    let (second, screen) = write("BBBB");
+    let (first, screen) = write("AAAA #alpha");
+    assert!(screen.contains("AAAA") && screen.contains("#alpha"), "{screen}");
+    let (second, screen) = write("BBBB #bravo");
     assert_eq!(second.docs.writer.editor().version(), first.docs.writer.editor().version(), "the same version");
     assert_ne!(second.docs.writer.editor().text(), first.docs.writer.editor().text());
     assert!(screen.contains("BBBB") && !screen.contains("AAAA"), "{screen}");
+    assert!(screen.contains("#bravo") && !screen.contains("#alpha"), "the tags of its own text: {screen}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -1361,4 +1363,63 @@ async fn read_mode_renders_the_window_after_esc_and_a_resize() {
     assert!(screen.iter().any(|row| row.contains("paragraph 4999")), "the end of the note shows: {screen:#?}");
     read_view_is(&a, &kept(&a).text, "the window at the end");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The counts of the work of a key: the lines that the models compared or copied, the lines and
+/// the bytes that the hashes read, the lines that write mode read, and the scans of the tags.
+fn work() -> [usize; 5] {
+    [zendo::text::markdown::lines_read(), zendo::core::ui::lines_hashed(), zendo::core::ui::bytes_hashed(), zendo::core::ui::write_lines_read(), zendo::core::ui::made("tags")]
+}
+
+/// Write mode on the file `file` of `text` in the middle of a screen of 50 rows, after a typed key:
+/// the first key of write mode compares the text with the one of read mode.
+fn write_mode_in(name: &str, file: &str, text: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
+    let root = repo(name, &[(A, "# A\n\nthe first note\n"), (file, text)]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 120, height: 50 });
+    a.open_file(root.join(A));
+    a.tick();
+    a.open_file(root.join(file));
+    a.tick();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    for _ in 0..20 {
+        key(&mut a, KeyCode::Down);
+    }
+    typ(&mut a, "x");
+    draw(&mut a, 120, 50);
+    (root, a)
+}
+
+// DOC-7, BUDGET-1 (D15-3, D17-5): a typed key in write mode of a long note, and of a long code file,
+// with its draw, reads only the line that it changed and the window: the model compares and copies
+// no other line, the tags of the head come from its blocks with no scan of the whole text, and no
+// hash reads the text. A typed tag shows in the head.
+#[tokio::test]
+async fn a_key_reads_only_its_lines_and_the_window() {
+    let note: String = (0..5000).map(|i| format!("paragraph {i} of the note #tag{}\n\n", i % 3)).collect();
+    let code: String = (0..3000).map(|i| format!("fn f{i}() {{\n    let s = {i}; // the line #{i}\n}}\n")).collect();
+    let cases = [("doc-text-key-lines-note", "docs/notes/2026-11-21-b.md", format!("# B\n\n{note}")), ("doc-text-key-lines-code", "src/x.rs", code)];
+    for (name, file, text) in cases {
+        let (root, mut a) = write_mode_in(name, file, &text);
+        let before = work();
+        typ(&mut a, "y");
+        let screen = draw(&mut a, 120, 50);
+        let [lines, hashed, bytes, read, tags] = std::array::from_fn(|i| work()[i] - before[i]);
+        assert!(lines <= 2, "{file}: the model compares and copies the changed line only: {lines}");
+        assert_eq!(hashed, 0, "{file}: no hash of the lines of the editor");
+        assert!(bytes < text.len() / 8, "{file}: the hashes read the window, not the text: {bytes}");
+        assert!(read <= 4 * 50, "{file}: write mode reads the lines of the window: {read}");
+        assert_eq!(tags, 0, "{file}: no scan of the tags of the whole text");
+        let row = a.docs.writer.editor().row;
+        assert!(a.docs.writer.editor().lines[row].contains("xy"), "{file}: the typed chars");
+        assert!(screen.iter().any(|r| r.contains("xy")), "{file}: {screen:#?}");
+        if file.ends_with(".md") {
+            assert!(screen.iter().any(|r| r.contains("#tag0 #tag1 #tag2")), "the tags in the head: {screen:#?}");
+            typ(&mut a, " #fresh");
+            let screen = draw(&mut a, 120, 50);
+            assert!(screen.iter().any(|r| r.contains("#fresh")), "a typed tag shows in the head: {screen:#?}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

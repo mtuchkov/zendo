@@ -36,19 +36,22 @@ struct Place {
 
 impl Kept {
     /// The words of the blocks of `out` that are not current, from the text `src` under the state
-    /// before them (DOC-17, BUDGET-1).
+    /// before them (DOC-17, BUDGET-1); the sums change from the first block whose count changed.
     pub(super) fn count_tail(&mut self, src: &[(String, Mark)], out: &mut [Block]) {
         let Some(s) = self.stale.filter(|_| !self.is_code()) else { return };
         let (at, fenced) = s.checked_sub(1).map_or((self.first.light(), false), |k| (out[k].end.light(), out[k].fenced_end));
-        let mut line: usize = out[..s].iter().map(|b| b.src.len()).sum();
+        let mut line = self.prefix(out, s).0;
         let mut place = Place { next: line, at, fenced };
-        for b in &mut out[s..] {
-            let start = place.next == line;
+        for (i, b) in out.iter_mut().enumerate().skip(s) {
+            let (start, was) = (place.next == line, b.count());
             let kept = b.light.take().filter(|l| start && l.aligned && l.at == place.at && l.fenced == place.fenced);
             line += b.src.len();
             let light = kept.or_else(|| Self::own(b, &place).filter(|_| start)).unwrap_or_else(|| self.count_parts(src, &mut place, line, start));
             (place.next, place.at, place.fenced) = (place.next.max(line), light.end.clone(), light.fenced_end);
             b.light = Some(light);
+            if b.count() != was {
+                self.counts_changed(i);
+            }
         }
     }
 

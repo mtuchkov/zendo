@@ -52,6 +52,9 @@ pub enum Msg {
     /// The text, the head or the width of the read view changed: the blocks that changed render
     /// again (DOC-2, DOC-7).
     Document(geometry::Change),
+    /// Write mode: the document of the read view takes the lines of the editor, with the key, the
+    /// width and the limit of the change; its `src` is empty (DOC-7).
+    Written(geometry::Change),
     /// No document shows: the model keeps no rows (DOC-2).
     NoDocument,
     /// The blocks of the document `path` that its open made (DOC-9): the rows of the model take
@@ -207,6 +210,7 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::Mode(mode) => writer.set_mode(mode),
         Msg::Touch(now) => writer.touch(now),
         Msg::Document(change) => writer.change_document(change),
+        Msg::Written(change) => writer.write_document(change),
         Msg::NoDocument => writer.drop_document(),
         Msg::Blocks { path, kept } => writer.take_blocks(path, *kept),
         Msg::Hold { path, text } => writer.hold(&text, path),
@@ -232,7 +236,7 @@ fn life(writer: &mut Writer, msg: Msg) {
             let e = writer.editor_mut();
             if let Some(line) = e.lines.get_mut(row) {
                 *line = text;
-                e.changed();
+                e.changed(row..row + 1);
             }
         }
         Msg::Retitle(new) => retitle(writer.editor_mut(), &new),

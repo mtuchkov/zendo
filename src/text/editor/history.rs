@@ -117,7 +117,7 @@ impl Editor {
         let h = &mut self.history;
         (h.logged, h.open) = (text, false);
         h.at = (self.row, self.col);
-        self.touch();
+        self.touch(0..0);
         true
     }
 
@@ -178,19 +178,20 @@ impl Editor {
     pub fn set_text(&mut self, text: &str) {
         self.set_lines(text);
         self.anchor = None;
-        self.touch();
+        self.touch(0..0);
     }
 
     /// Empty the text and keep the loglet: the clear can be undone.
     pub fn clear_text(&mut self) {
         self.set_lines("");
         (self.row, self.col, self.anchor) = (0, 0, None);
-        self.touch();
+        self.touch(0..0);
     }
 
+    /// A new text: its lines that changed are found by a compare (DOC-7).
     fn set_lines(&mut self, text: &str) {
-        self.lines = text.split('\n').map(str::to_string).collect();
-        self.version += 1;
+        let old = std::mem::replace(&mut self.lines, text.split('\n').map(str::to_string).collect());
+        self.touch_compared(&old);
     }
 
     /// The char index of the cursor in the text.

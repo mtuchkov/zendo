@@ -9,9 +9,11 @@ mod marks;
 mod wrap;
 mod motion;
 mod select;
+mod touched;
 
 pub use date::{DateFormat, DateKey, DatePick};
 pub use history::History;
+pub use touched::Since;
 use unicode_width::UnicodeWidthChar;
 
 /// A tab shows as this many spaces.
@@ -39,6 +41,8 @@ pub struct Editor {
     history: History,
     /// The version of the text: each change of the text makes it greater (DOC-1).
     version: u64,
+    /// The lines that the changes of the last versions touched (DOC-7).
+    touched: touched::Touched,
 }
 
 /// One visual row: logical line index and its char range.
@@ -55,7 +59,7 @@ impl Editor {
         if lines.is_empty() {
             lines.push(String::new());
         }
-        Self { history: History::of(text), lines, ..Default::default() }
+        Self { history: History::of(text), touched: touched::Touched::new(lines.len()), lines, ..Default::default() }
     }
 
     pub fn text(&self) -> String {
@@ -93,10 +97,11 @@ impl Editor {
         self.lines[row].char_indices().nth(col).map(|(b, _)| b).unwrap_or(self.lines[row].len())
     }
 
-    fn touch(&mut self) {
+    /// A change of the text in the lines `lines` of the new text (DOC-7).
+    fn touch(&mut self, lines: std::ops::Range<usize>) {
         self.dirty = true;
         self.want_x = None;
-        self.version += 1;
+        self.touch_lines(lines);
     }
 
     /// The version of the text: each change makes it greater (DOC-1). It is the version of a
@@ -110,13 +115,16 @@ impl Editor {
     /// version goes on from there (DOC-1).
     pub fn after(mut self, before: u64) -> Self {
         self.version = before + 1;
+        // No change of a version before it is known.
+        self.touched = touched::Touched::new(self.lines.len());
         self
     }
 
-    /// A change of `lines` from outside the editor: the text has a new version (DOC-1).
-    pub fn changed(&mut self) {
+    /// A change of the lines `lines` from outside the editor: the text has a new version (DOC-1),
+    /// and the lines before and after them are the ones of before (DOC-7).
+    pub fn changed(&mut self, lines: std::ops::Range<usize>) {
         self.dirty = true;
-        self.version += 1;
+        self.touch_lines(lines);
     }
 
 

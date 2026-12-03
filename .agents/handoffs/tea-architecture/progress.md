@@ -2053,3 +2053,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   first changed row; a test of the memo key by `generation()`.
 - 2026-12-02 review part 19 completed: D19-1, D19-2 (with D19-2a), D19-3, D19-4 fixed (d9ff0c8a,
   553802bb, 55d668b3).
+- 2026-12-02 6.3(e5): the editor keeps the changed line range of its last 64 versions
+  (`text/editor/touched.rs`); `fit_written` sends no lines (`editor::Msg::Written`), `Kept` keeps its
+  source and `update_lines` changes only the range; the walk splices in place; the sums update from
+  the first changed block (`kept_sums.rs`, D17-5); the tags come from the blocks (`kept_tags.rs`).
+  A typed key in release: 326 KB 1.85 → 0.19 ms, 1.3 MB 7.27 → 0.20 ms, 300 KB rust 3.08 → 1.09 ms.
+  Left: the word pass of a stale tail (D18-7), `Kept` holds the source twice, the tags key test gap.

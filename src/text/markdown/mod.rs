@@ -16,6 +16,7 @@ mod table;
 mod wrap;
 
 use blocks::*;
+pub use change::lines_read;
 pub use kept::{BlockState, BlockView, Kept};
 pub use split::{Parse, blocks, render_block, render_blocks, render_live_blocks};
 pub use store::BlockStore;

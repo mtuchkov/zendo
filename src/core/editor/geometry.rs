@@ -2,6 +2,7 @@
 //! blocks of the body with their rows after the wrap, with no style of the theme (DOC-3). `update`
 //! renders again only the blocks that changed (DOC-7), and the lines of a code file (DOC-8); the
 //! rows of the whole document are put together only for a reader that asks.
+use crate::text::editor::Editor;
 use crate::text::markdown::{Kept, Mark};
 use std::cell::{Cell, OnceCell};
 use std::rc::Rc;
@@ -35,6 +36,8 @@ pub struct Document {
     path: std::path::PathBuf,
     kept: Kept,
     key: u64,
+    /// The version of the editor whose lines the blocks are of; none for a text of another source.
+    version: Option<u64>,
     head: Vec<String>,
     /// The renders of the blocks that were not current since the key came (DOC-25).
     extended: usize,
@@ -50,29 +53,61 @@ impl Document {
     /// DOC-25).
     pub(crate) fn update(before: Option<Document>, change: Change) -> Document {
         let Change { key, path, src, width, head, limit } = change;
+        Self::changed(before, Text::Lines(&src), Change { key, path, src: Vec::new(), width, head, limit })
+    }
+
+    /// The document `path` with the lines of the editor `editor` at `width`, as `update`: when the
+    /// blocks are of an earlier version of the editor, the editor names the lines that changed
+    /// since, and no other line is compared or copied (DOC-7, BUDGET-1).
+    pub(crate) fn written(before: Option<Document>, change: Change, editor: &Editor) -> Document {
+        Self::changed(before, Text::Editor(editor), change)
+    }
+
+    fn changed(before: Option<Document>, text: Text, change: Change) -> Document {
+        let Change { key, path, width, head, limit, .. } = change;
         let fresh = || if crate::text::code::is_code(&path) { Kept::code(&crate::text::code::lang_of(&path)) } else { Kept::new(true) };
         let made = before.as_ref().map_or(0, Document::geometries);
         let same = before.as_ref().filter(|d| d.key == key && d.path == path).map(|d| d.extended);
-        let mut kept = before.filter(|d| d.path == path).map_or_else(fresh, |d| d.kept);
+        let before = before.filter(|d| d.path == path);
+        let since = before.as_ref().and_then(|d| d.version);
+        let mut kept = before.map_or_else(fresh, |d| d.kept);
         let body = |rows: std::ops::Range<usize>| rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
         let extended = match (limit.map(body), same) {
             (Some(rows), Some(n)) => {
-                kept.extend(&src, rows);
+                kept.extend(rows);
                 n + 1
             }
             (rows, _) => {
-                kept.update(&src, width, rows.map(|r| r.end));
+                let limit = rows.map(|r| r.end);
+                match text {
+                    Text::Lines(src) => kept.update(src, width, limit),
+                    Text::Editor(e) => kept.update_lines(&e.lines, since.and_then(|v| e.touched_since(v)).map(|s| (s.same, s.after)), width, limit),
+                }
                 0
             }
         };
-        Document { path, kept, key, head, extended, geometry: OnceCell::new(), made: Cell::new(made) }
+        let version = match text {
+            Text::Lines(_) => None,
+            Text::Editor(e) => Some(e.version()),
+        };
+        Document { path, kept, key, version, head, extended, geometry: OnceCell::new(), made: Cell::new(made) }
     }
 
     /// The document `path` with the blocks that its open made: its geometry comes with the first
     /// change, which finds the blocks the same (DOC-9).
     pub(crate) fn of(path: std::path::PathBuf, kept: Kept) -> Document {
         let geometry = OnceCell::from(Rc::new(Geometry::default()));
-        Document { path, kept, key: Geometry::default().key, head: Vec::new(), extended: 0, geometry, made: Cell::new(0) }
+        Document { path, kept, key: Geometry::default().key, version: None, head: Vec::new(), extended: 0, geometry, made: Cell::new(0) }
+    }
+
+    /// The file of the document.
+    pub fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+
+    /// The version of the editor whose lines the blocks are of: none for a text of another source.
+    pub fn version(&self) -> Option<u64> {
+        self.version
     }
 
     /// The renders of the blocks that were not current under this key: a view keys its rows by it
@@ -144,7 +179,15 @@ fn rows_key(key: u64, extended: usize) -> u64 {
     if extended == 0 { key } else { crate::core::ui::stamp((key, extended)) }
 }
 
-/// A new text, head or width of the document of the read view.
+/// The source of the text of a change: lines, or the editor of write mode.
+#[derive(Clone, Copy)]
+enum Text<'a> {
+    Lines(&'a [(String, Mark)]),
+    Editor(&'a Editor),
+}
+
+/// A new text, head or width of the document of the read view; write mode takes the text of the
+/// editor, and its `src` is empty.
 #[derive(Clone, Debug)]
 pub struct Change {
     pub key: u64,

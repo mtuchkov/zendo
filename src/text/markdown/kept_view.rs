@@ -42,21 +42,6 @@ pub struct BlockView<'a> {
 }
 
 impl Kept {
-    /// The source line, the row and the words where each block starts, and the ends of the last
-    /// block: made again after each update, in a step for each block. The blocks from `stale` on
-    /// count the words of their source under the state before them (DOC-17).
-    pub(super) fn offsets_of(blocks: &[Block], stale: Option<usize>) -> Vec<(usize, usize, usize)> {
-        let stale = stale.unwrap_or(blocks.len());
-        let mut out = Vec::with_capacity(blocks.len() + 1);
-        out.push((0, 0, 0));
-        out.extend(blocks.iter().enumerate().scan((0, 0, 0), |(line, row, words), (i, b)| {
-            let n = if i < stale { b.word_sum } else { b.count() };
-            (*line, *row, *words) = (*line + b.src.len(), *row + b.text.len(), *words + n);
-            Some((*line, *row, *words))
-        }));
-        out
-    }
-
     /// The blocks of the document.
     pub fn block_count(&self) -> usize {
         self.blocks.len()
@@ -100,5 +85,37 @@ impl Kept {
     pub fn block_of_word(&self, words: usize) -> Option<usize> {
         let i = self.offsets[1..].partition_point(|(_, _, sum)| *sum <= words);
         (i < self.blocks.len()).then_some(i)
+    }
+
+    /// The rows as plain text.
+    pub fn text(&self) -> Vec<String> {
+        self.blocks.iter().flat_map(|b| b.text.iter().cloned()).collect()
+    }
+
+    /// The row of each source line.
+    pub fn rows(&self) -> Vec<usize> {
+        let mut first = 0;
+        let mut out = Vec::new();
+        for b in &self.blocks {
+            out.extend(b.rows.iter().map(|r| r + first));
+            first += b.text.len();
+        }
+        out
+    }
+
+    /// The source line and the char where each row starts (write mode, NOTE-31).
+    pub fn starts(&self) -> Vec<Option<(usize, usize)>> {
+        let mut first = 0;
+        let mut out = Vec::new();
+        for b in &self.blocks {
+            out.extend(b.starts.iter().map(|s| s.map(|(line, ch)| (line + first, ch))));
+            first += b.src.len();
+        }
+        out
+    }
+
+    /// Whether each row is code (NOTE-28).
+    pub fn code_rows(&self) -> Vec<bool> {
+        self.blocks.iter().flat_map(|b| b.code.iter().copied()).collect()
     }
 }

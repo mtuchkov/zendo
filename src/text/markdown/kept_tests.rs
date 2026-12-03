@@ -371,13 +371,27 @@ fn the_blocks_of_a_row_window() {
 }
 
 /// One update: one or two changes at places of the lines, each the number of lines it deletes and
-/// the lines it inserts, the limit of rows, whether the width changes, and the limit of a scroll
-/// after it.
-type Edit = (Vec<(prop::sample::Index, usize, Vec<String>)>, Option<usize>, bool, Option<usize>);
+/// the lines it inserts, the limit of rows, whether the width changes, the limit of a scroll after
+/// it, and whether the lines that changed are known, as an editor knows them, with the lines that
+/// it names more than the ones that changed at the start and at the end.
+type Edit = (Vec<(prop::sample::Index, usize, Vec<String>)>, Option<usize>, bool, Option<usize>, Option<(usize, usize)>);
 
 fn edit() -> impl Strategy<Value = Edit> {
     let change = (any::<prop::sample::Index>(), 0usize..4, prop::collection::vec(line(), 0..4));
-    (prop::collection::vec(change, 1..3), prop::option::of(0usize..40), prop::bool::weighted(0.2), prop::option::weighted(0.3, 0usize..80))
+    (prop::collection::vec(change, 1..3), prop::option::of(0usize..40), prop::bool::weighted(0.2), prop::option::weighted(0.3, 0usize..80), prop::option::of((0usize..3, 0usize..3)))
+}
+
+/// The update of `k` from the lines `before` to the text `text` at `width` up to `limit`: with
+/// `known`, through the lines of an editor that names the lines that changed, more lines than the
+/// ones that changed by the numbers of `known`; else through a compare of all lines (DOC-7).
+fn update(k: &mut Kept, before: &[(String, Mark)], text: &str, (width, limit): (usize, Option<usize>), known: Option<(usize, usize)>) {
+    let lines = src(text);
+    let Some((more, more_after)) = known else { return k.update(&lines, width, limit) };
+    let same = before.iter().zip(&lines).take_while(|(a, b)| a == b).count();
+    let room = before.len().min(lines.len()) - same;
+    let after = before.iter().rev().zip(lines.iter().rev()).take(room).take_while(|(a, b)| a == b).count();
+    let lines: Vec<String> = lines.into_iter().map(|(l, _)| l).collect();
+    k.update_lines(&lines, Some((same.saturating_sub(more), after.saturating_sub(more_after))), width, limit);
 }
 
 fn line() -> impl Strategy<Value = String> {
@@ -416,7 +430,7 @@ proptest! {
     })]
 
     // DOC-7, DOC-15, DOC-16: after each edit, the blocks that the model keeps are the geometry of
-    // the whole document.
+    // the whole document, and their tags the ones of a scan of the whole text.
     #[test]
     fn the_kept_blocks_follow_each_edit(edits in prop::collection::vec(prop::collection::vec(line(), 0..50), 1..6), width in 12usize..50) {
         let mut k = Kept::new(true);
@@ -424,6 +438,7 @@ proptest! {
             let text = lines.join("\n");
             k.update(&src(&text), width, None);
             prop_assert_eq!(kept(&k), whole(&text, width));
+            prop_assert_eq!(k.tags(), &crate::docs::notes::tags_in(&text)[..], "the tags of a scan of the whole text");
             let live = render_live(&src(&text), width, &crate::core::ui::theme::THEMES[0], None);
             prop_assert_eq!(k.code_rows(), live.code.clone(), "the marks of code");
             prop_assert_eq!(k.starts(), live.starts, "the start of each row in the source");
@@ -434,14 +449,17 @@ proptest! {
     // first one that is not current are the ones of a new parse, and each source line has a row;
     // with no limit, and after an update with no limit, all of them are. A scroll renders up to its
     // limit. The words are the ones of a new parse. The offsets of the blocks are their sums, and
-    // the lookups of a row window and of a line find the blocks.
+    // the lookups of a row window and of a line find the blocks (D17-5). An update with the lines
+    // that changed known, as an editor knows them, gives the same (DOC-7), and the tags of the
+    // blocks are the ones of a scan of the whole text (BUDGET-1).
     #[test]
     fn an_edit_with_a_limit_keeps_the_rest(base in prop::collection::vec(line(), 0..60), edits in prop::collection::vec(edit(), 1..8), width in 12usize..50, window in (0usize..400, 0usize..400)) {
         let mut lines = base;
         let mut k = Kept::new(true);
         let mut w = width;
         k.update(&src(&lines.join("\n")), width, None);
-        for (changes, limit, resize, scroll) in edits {
+        for (changes, limit, resize, scroll, known) in edits {
+            let before = src(&lines.join("\n"));
             for (at, delete, insert) in changes {
                 let at = at.index(lines.len() + 1);
                 let end = (at + delete).min(lines.len());
@@ -449,9 +467,10 @@ proptest! {
             }
             let text = lines.join("\n");
             w = if resize && w == width { width + 7 } else if resize { width } else { w };
-            k.update(&src(&text), w, limit);
+            update(&mut k, &before, &text, (w, limit), known);
+            prop_assert_eq!(k.tags(), &crate::docs::notes::tags_in(&text)[..], "the tags of a scan of the whole text");
             if let Some(scroll) = scroll {
-                k.extend(&src(&text), 0..scroll);
+                k.extend(0..scroll);
                 prop_assert!(k.stale().is_none_or(|s| s >= scroll), "a scroll renders up to {}: {:?}", scroll, k.stale());
             }
             check_views(&k, window)?;
@@ -515,3 +534,4 @@ fn the_spare_blocks_stay_within_a_limit() {
     assert!(put > max, "the resizes put {put} rows into the store, more than {max}");
     assert!(k.spare.rows() <= max, "{} rows", k.spare.rows());
 }
+

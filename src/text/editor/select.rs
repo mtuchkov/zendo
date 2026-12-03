@@ -45,7 +45,7 @@ impl Editor {
         self.row = r1;
         self.col = c1;
         self.anchor = None;
-        self.touch();
+        self.touch(r1..r1 + 1);
         true
     }
 
@@ -130,7 +130,7 @@ impl Editor {
             self.col = end.1 + if start.0 == end.0 { on } else { 0 } + cn;
         }
         self.anchor = None;
-        self.touch();
+        self.touch(start.0..end.0 + 1);
     }
 
     /// The range without the spaces at its ends: marks must touch the text. None: only spaces.

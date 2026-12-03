@@ -22,14 +22,18 @@ pub(crate) fn note_head(app: &App, note: &Note, width: usize, t: &Theme, title: 
         }
     }
     let mut meta = vec![Span::styled(date_label(note), Style::new().fg(t.dim))];
-    // The tags come from a scan of the whole text: the head shows after each message. The text
-    // of the note pane is named by its hash while it is held, else by the app and its version, as
-    // the rows of write mode, so a found result reads no line (BUDGET-1).
+    // The tags of the text of the note pane come from the blocks of the model while they are of its
+    // version: a key scans only the lines that it changed (BUDGET-1). Else a scan of the whole text,
+    // named by its hash while it is held, else by the app and its version, as the rows of write
+    // mode, so a found result reads no line.
     let tags = match held_editor(app, note) {
-        Some(editor) => {
-            let key = app.docs.writer.held_hash().unwrap_or_else(|| memo::stamp((app.identity, &note.path, editor.version())));
-            memo::memo("tags", key, 1, || crate::docs::notes::tags_in(&editor.text()))
-        }
+        Some(editor) => match app.docs.writer.document().filter(|d| d.version() == Some(editor.version()) && d.path() == note.path) {
+            Some(doc) => std::rc::Rc::new(doc.kept().tags().to_vec()),
+            None => {
+                let key = app.docs.writer.held_hash().unwrap_or_else(|| memo::stamp((app.identity, &note.path, editor.version())));
+                memo::memo("tags", key, 1, || crate::docs::notes::tags_in(&editor.text()))
+            }
+        },
         None => memo::memo("tags", memo::stamp(note.text_hash()), 1, || note.tags()),
     };
     for tag in tags.iter() {

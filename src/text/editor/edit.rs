@@ -23,7 +23,7 @@ impl Editor {
         let b = self.byte(self.row, self.col);
         self.lines[self.row].insert(b, c);
         self.col += 1;
-        self.touch();
+        self.touch(self.row..self.row + 1);
     }
 
     pub fn insert_str(&mut self, s: &str) {
@@ -42,7 +42,7 @@ impl Editor {
             if len == self.len(self.row) {
                 self.lines[self.row].clear();
                 self.col = 0;
-                self.touch();
+                self.touch(self.row..self.row + 1);
                 return;
             }
             prefix = next;
@@ -51,7 +51,7 @@ impl Editor {
         self.row += 1;
         self.lines.insert(self.row, format!("{prefix}{tail}"));
         self.col = prefix.chars().count();
-        self.touch();
+        self.touch(self.row - 1..self.row + 1);
     }
 
     pub fn backspace(&mut self) {
@@ -67,7 +67,7 @@ impl Editor {
         } else {
             return;
         }
-        self.touch();
+        self.touch(self.row..self.row + 1);
     }
 
     pub fn delete(&mut self) {
@@ -80,7 +80,7 @@ impl Editor {
         } else {
             return;
         }
-        self.touch();
+        self.touch(self.row..self.row + 1);
     }
 
     pub fn delete_word_back(&mut self) {
@@ -93,6 +93,6 @@ impl Editor {
         let b = self.byte(self.row, self.col);
         self.lines[self.row].replace_range(a..b, "");
         self.col = target;
-        self.touch();
+        self.touch(self.row..self.row + 1);
     }
 }

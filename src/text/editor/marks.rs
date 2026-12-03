@@ -34,6 +34,6 @@ impl Editor {
         }
         (self.row, self.col) = (r2, self.len(r2));
         self.anchor = None;
-        self.touch();
+        self.touch(r1..r2 + 1);
     }
 }
