@@ -348,6 +348,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   it again, and a key that acts on it (open, preview, to the chat) first only shows it: the user,
   2026-12-02, "first show the line" (FILES-90). Commits 77449d7d, bd2d75c3, 703f972b and the one
   of FILES-90; reviewed as `2026-12-02-tea-tree-scroll`.
+  Open questions for the user (the review, T-9 and T-12; defaults hold until the user answers):
+  (1) FILES-90 holds two checks under one ID (what shows the selection again; which keys only
+  show it): split it into two requirements in EARS form? Default: as it is. (2) `-`, `+` and `h`
+  (fold, unfold, close the folder) act on a hidden selection at once, so `-` on a hidden `docs`
+  folds the whole tree: should they first only show the row, like open? Default: they act at
+  once.
 
 ## Stage 6: the document (DOC-1 to DOC-24)
 

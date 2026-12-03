@@ -153,6 +153,7 @@ impl Files {
 
     /// `[.*]` or `alt-r` in the filter: the text is a regular expression, or words again (FILES-67).
     pub fn toggle_filter_regex(&mut self) {
+        self.wheeled = None;
         self.tree.find_regex = !self.tree.find_regex;
         self.tree.sel = 0;
     }
@@ -164,6 +165,7 @@ impl Files {
 
     /// The text of the filter changed: the first match is selected.
     pub(crate) fn filter_changed(&mut self) {
+        self.wheeled = None;
         self.tree.sel = 0;
     }
 

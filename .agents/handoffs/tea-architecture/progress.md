@@ -1980,3 +1980,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-02 User answered W3: "first show the line". FILES-89 now states the wheel alone, FILES-90
   what shows the selection again and that open, preview and add to the chat first only show a row
   that the wheel scrolled off the screen (`Files::selection_hidden`, `tree_h`).
+- 2026-12-02 tree fix review: T-1, T-2, T-4, T-7 fixed; fixes of T-3 (the keys of the filter text box
+  and `[.*]` clear the wheel mark, T-8), T-5 (the tests paragraph names tests/tree_scroll.rs), T-10
+  (tests for the filter Enter, the range of `selection_hidden`, the edit keys) and T-11 (an open
+  document shows the selection also while filtering); T-9 and T-12 are open questions in W3.

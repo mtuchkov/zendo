@@ -189,3 +189,61 @@ fn enter_on_a_hidden_selection_shows_it_first() {
     assert_eq!(a.docs.files.current(), Some(&root.join(file)), "the second Enter opens it");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FILES-90: an edit of the filter text by a key of the text box shows the first match after the
+// wheel, and Enter in the filter on a match that the wheel scrolled away only shows it.
+#[test]
+fn the_filter_shows_a_hidden_match_first() {
+    let (root, mut a) = long_tree("tree-scroll-filter-edit");
+    key(&mut a, KeyCode::Char('`'));
+    typ(&mut a, "no te");
+    draw(&mut a, W, H);
+    wheel_away(&mut a);
+    a.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('w'), KeyModifiers::CONTROL));
+    draw(&mut a, W, H);
+    assert!(on_screen(&a, a.docs.files.tree().sel), "an edit of the text shows the first match");
+    wheel_away(&mut a);
+    let before = a.docs.files.current().cloned();
+    key(&mut a, KeyCode::Enter);
+    draw(&mut a, W, H);
+    assert_eq!(a.docs.files.current().cloned(), before, "the first Enter only shows the match");
+    assert!(on_screen(&a, a.docs.files.tree().sel), "the match shows");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-90: Enter on a selection that the wheel moved a little, still on the screen, opens at once.
+#[test]
+fn enter_on_a_selection_still_on_the_screen_opens_it() {
+    let (root, mut a) = long_tree("tree-scroll-enter-near");
+    key(&mut a, KeyCode::Home);
+    while a.docs.files.tree_file().is_none_or(|f| f.extension().is_none_or(|x| x != "md")) {
+        key(&mut a, KeyCode::Down);
+    }
+    (0..3).for_each(|_| key(&mut a, KeyCode::Down));
+    draw(&mut a, W, H);
+    while a.docs.files.tree_file().is_none_or(|f| f.extension().is_none_or(|x| x != "md")) {
+        key(&mut a, KeyCode::Down);
+    }
+    draw(&mut a, W, H);
+    let file = a.docs.files.tree_file().expect("a note row");
+    wheel(&mut a, true);
+    assert!(on_screen(&a, a.docs.files.tree().sel), "still on the screen");
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert_eq!(a.docs.files.current(), Some(&root.join(file)), "Enter opens it at once");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-58, FILES-90: a document that opens while the filter is on shows the selection again.
+#[test]
+fn an_open_document_shows_the_selection_while_filtering() {
+    let (root, mut a) = long_tree("tree-scroll-filter-open");
+    key(&mut a, KeyCode::Char('`'));
+    typ(&mut a, "note");
+    draw(&mut a, W, H);
+    wheel_away(&mut a);
+    a.open_file(root.join("docs/f49/b/note-1.md"));
+    draw(&mut a, W, H);
+    assert!(on_screen(&a, a.docs.files.tree().sel), "the selection shows");
+    let _ = std::fs::remove_dir_all(&root);
+}

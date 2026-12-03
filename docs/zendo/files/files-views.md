@@ -72,4 +72,5 @@ FILES-56), `the_text_view_shows_every_folder` (FILES-17), `structure_view_lists_
 and `the_worktree_views_follow_text_only_with_a_worktree` (FILES-4), `the_text_view_shows_every_text_file` (FILES-20),
 `expand_all_and_collapse_all` (FILES-57), `the_tree_follows_the_open_document` (FILES-58),
 `tests/tree_fold.rs` (FILES-56, FILES-57, FILES-58), `tests/tree_text.rs` (FILES-20, FILES-24),
-`tests/tree_start.rs` (FILES-66), and `the_text_view_walks_off_the_ui_thread` (FILES-79).
+`tests/tree_start.rs` (FILES-66), `the_text_view_walks_off_the_ui_thread` (FILES-79), and
+`tests/tree_scroll.rs` (FILES-88, FILES-89, FILES-90).
