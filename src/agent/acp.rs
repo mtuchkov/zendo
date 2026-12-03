@@ -11,6 +11,13 @@ pub(super) struct Shared {
     pub(super) next: AtomicU64,
     /// While a session is loading, its replayed messages carry this key.
     pub(super) loading: Mutex<Option<String>>,
+    /// The slash commands that the agent listed.
+    /// `None` until the agent sends its list.
+    pub(super) commands: Mutex<Option<Vec<Command>>>,
+    /// Session id → its settings of the model and of the effort (AGENTSET-1).
+    pub(super) settings: Mutex<HashMap<String, Vec<super::settings::Setting>>>,
+    /// The settings of the last session that the agent opened: zendo lists commands for them.
+    pub(super) listed: Mutex<Vec<super::settings::Setting>>,
 }
 
 impl Shared {
@@ -99,8 +106,10 @@ pub(super) async fn run(
 fn on_notification(s: &Shared, n: SessionNotification) {
     let key = s.key_of(&n.session_id);
     let replaying = s.loading.lock().unwrap().is_some();
-    if let SessionUpdate::AvailableCommandsUpdate(u) = n.update {
-        return s.emit(Event::Commands { list: commands_of(u) });
+    match n.update {
+        SessionUpdate::AvailableCommandsUpdate(u) => return s.agent_commands(commands_of(u)),
+        SessionUpdate::ConfigOptionUpdate(u) => return s.options(&n.session_id, &u.config_options),
+        _ => {}
     }
     if replaying {
         let (user, block) = match n.update {
@@ -230,7 +239,10 @@ async fn serve(cx: agent_client_protocol::v1::ConnectionTo<Agent>, shared: Arc<S
                         id
                     }
                 };
-                start_turn(&cx, &shared, key, PromptRequest::new(id, blocks(text, &attach, can_image)))?;
+                match shared.intercept(&id, &text) {
+                    Some(action) => super::settings::run(&cx, &shared, key, id, action)?,
+                    None => start_turn(&cx, &shared, key, PromptRequest::new(id, blocks(text, &attach, can_image)))?,
+                }
             }
             Cmd::Open { key, known } => {
                 if let std::collections::hash_map::Entry::Vacant(e) = sessions.entry(key) {
@@ -255,12 +267,14 @@ async fn serve(cx: agent_client_protocol::v1::ConnectionTo<Agent>, shared: Arc<S
             }
             Cmd::Forget { key } => {
                 if let Some(old) = sessions.remove(&key) {
+                    shared.forget(&old);
                     close_session(&cx, old, can_close).await;
                 }
             }
             Cmd::Model { key, model } => {
                 let id = model_session(&cx, &shared, &key, &model, &cwd).await?;
                 if let Some(old) = sessions.insert(key, id) {
+                    shared.forget(&old);
                     close_session(&cx, old, can_close).await;
                 }
             }

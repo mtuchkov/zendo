@@ -7,6 +7,7 @@ mod acp;
 pub mod api;
 mod model;
 mod sessions;
+mod settings;
 mod questions;
 mod tool_events;
 pub use questions::{Pick, Question};
@@ -215,6 +216,9 @@ pub fn spawn(command: String, env: BTreeMap<String, String>, cwd: PathBuf, log: 
         replies: Mutex::new(HashMap::new()),
         next: AtomicU64::new(1),
         loading: Mutex::new(None),
+        commands: Mutex::new(None),
+        settings: Mutex::new(HashMap::new()),
+        listed: Mutex::new(Vec::new()),
     });
     tokio::spawn(async move {
         let s = shared.clone();

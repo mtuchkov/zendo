@@ -80,18 +80,43 @@ fn propose(old: &str) -> String {
 }
 
 
-/// The model of each session that zendo set (NAMES-12).
-static MODELS: std::sync::Mutex<std::collections::BTreeMap<String, String>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+/// The settings of each session that zendo set, by session and setting: the model (NAMES-12) and
+/// the effort (AGENTSET-1).
+static SETTINGS: std::sync::Mutex<std::collections::BTreeMap<(String, String), String>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
-/// The models of the mock agent: `default` and `mock-light`, with `current` set.
-fn models(current: &str) -> Vec<SessionConfigOption> {
-    let values = vec![SessionConfigSelectOption::new("default", "Default"), SessionConfigSelectOption::new("mock-light", "Light")];
-    vec![SessionConfigOption::select("model", "Model", current.to_string(), values).category(SessionConfigOptionCategory::Model)]
+/// The setting `config` of session `sid` that zendo set, if any.
+pub(crate) fn setting_of(sid: &str, config: &str) -> Option<String> {
+    SETTINGS.lock().unwrap().get(&(sid.to_string(), config.to_string())).cloned()
 }
 
 /// The model that zendo set for session `sid`, if any.
 pub(crate) fn model_of(sid: &str) -> Option<String> {
-    MODELS.lock().unwrap().get(sid).cloned()
+    setting_of(sid, "model")
+}
+
+/// The settings of the mock agent, with their values for session `sid`: the models `default` and
+/// `mock-light` (and `mock-broken`, which it refuses), and the efforts `low`, `medium` and `high` of
+/// `reasoning_effort`, as Codex has them. It lists no command for them.
+fn settings(sid: &str) -> Vec<SessionConfigOption> {
+    let models = vec![SessionConfigSelectOption::new("default", "Default"), SessionConfigSelectOption::new("mock-light", "Light"), SessionConfigSelectOption::new("mock-broken", "Broken")];
+    let efforts = ["low", "medium", "high"].map(|e| SessionConfigSelectOption::new(e, format!("{}{}", e[..1].to_uppercase(), &e[1..]))).to_vec();
+    let model = model_of(sid).unwrap_or_else(|| "default".into());
+    let effort = setting_of(sid, "reasoning_effort").unwrap_or_else(|| "medium".into());
+    vec![
+        SessionConfigOption::select("model", "Model", model, models).category(SessionConfigOptionCategory::Model),
+        SessionConfigOption::select("reasoning_effort", "Reasoning effort", effort, efforts).category(SessionConfigOptionCategory::ThoughtLevel),
+    ]
+}
+
+/// Set a setting of a session; the model `mock-broken` is refused (AGENTSET-4).
+fn set_setting(req: SetSessionConfigOptionRequest) -> Result<SetSessionConfigOptionResponse> {
+    let value = serde_json::to_value(&req.value).ok().and_then(|v| v["value"].as_str().map(str::to_string)).unwrap_or_default();
+    let sid = req.session_id.0.to_string();
+    if value == "mock-broken" {
+        return Err(agent_client_protocol::Error::invalid_params());
+    }
+    SETTINGS.lock().unwrap().insert((sid.clone(), req.config_id.0.to_string()), value);
+    Ok(SetSessionConfigOptionResponse::new(settings(&sid)))
 }
 
 #[tokio::main]
@@ -119,17 +144,13 @@ async fn main() -> Result<()> {
                 // For the tests of SESSIONS-21: the MCP servers that zendo gave the session.
                 let _ = std::fs::write(req.cwd.join(".zendo/mock-mcp.json"), serde_json::to_string(&req.mcp_servers).unwrap_or_default());
                 let id = format!("mock-{}", std::process::id() as u64 * 1000 + NEXT.fetch_add(1, Ordering::Relaxed));
-                responder.respond(NewSessionResponse::new(id.clone()).config_options(models("default")))?;
+                responder.respond(NewSessionResponse::new(id.clone()).config_options(settings(&id)))?;
                 commands(&cx, &id.into())
             },
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
-            async move |req: SetSessionConfigOptionRequest, responder, _cx: Cx| {
-                let value = serde_json::to_value(&req.value).ok().and_then(|v| v["value"].as_str().map(str::to_string)).unwrap_or_default();
-                MODELS.lock().unwrap().insert(req.session_id.0.to_string(), value.clone());
-                responder.respond(SetSessionConfigOptionResponse::new(models(&value)))
-            },
+            async move |req: SetSessionConfigOptionRequest, responder, _cx: Cx| responder.respond_with_result(set_setting(req)),
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
@@ -141,7 +162,7 @@ async fn main() -> Result<()> {
                 ))?;
                 say(&cx, &sid, "(earlier answer, replayed by the mock agent)")?;
                 commands(&cx, &sid)?;
-                responder.respond(LoadSessionResponse::new())
+                responder.respond(LoadSessionResponse::new().config_options(settings(&sid.0)))
             },
             agent_client_protocol::on_receive_request!(),
         )

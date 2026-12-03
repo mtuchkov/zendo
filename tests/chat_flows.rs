@@ -423,3 +423,30 @@ async fn marks_in_a_pasted_or_added_text_are_escaped() {
     assert!(!chip.label.contains('⟦') || chip.label.matches('⟦').count() == 1, "the label has no mark of its own: {}", chip.label);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// AGENTSET-1, AGENTSET-3, AGENTSET-4, AGENTSET-6: the mock agent offers the settings `model` and
+// `reasoning_effort`, as Codex does, lists no command for them, and refuses the model `broken`.
+// zendo lists `/model`, `/models` and `/effort` and does them itself.
+#[tokio::test]
+async fn zendo_sets_the_model_and_the_effort_when_the_agent_has_no_command() {
+    let root = repo("chat-settings", &files());
+    let mut a = app(&root);
+    a.open_panel();
+    let listed = |a: &App, name: &str| zendo::core::app::info::composer(a).slash().commands.iter().any(|c| c.name == name);
+    until(&mut a, |a| ["review", "model", "models", "effort"].iter().all(|n| listed(a, n))).await;
+    let said = ask(&mut a, "/model light").await;
+    assert!(said.contains("Light"), "the thread shows the new model: {said}");
+    let said = ask(&mut a, "/effort HIGH").await;
+    assert!(said.contains("High"), "a value matches in any case: {said}");
+    let said = ask(&mut a, "/model nope").await;
+    assert!(said.contains("nope") && said.contains("mock-light") && said.contains("default"), "no change, and the values: {said}");
+    let said = ask(&mut a, "/model broken").await;
+    assert!(said.contains("did not set") && said.contains("mock-light"), "a refused value changes nothing: {said}");
+    let said = ask(&mut a, "/model").await;
+    assert!(said.contains("is Light") && said.contains("`default` Default"), "the current model, and the ID and name of each: {said}");
+    let said = ask(&mut a, "/models").await;
+    assert!(said.contains("`mock-light` Light") && said.contains("`default` Default"), "the IDs and names of the models: {said}");
+    let said = ask(&mut a, "which settings").await;
+    assert!(said.contains("model mock-light, effort high"), "the agent works with the new settings: {said}");
+    let _ = std::fs::remove_dir_all(&root);
+}
