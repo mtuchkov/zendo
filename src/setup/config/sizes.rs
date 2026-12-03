@@ -8,6 +8,13 @@ use super::scan::{end_of, ends, ends_well, run};
 /// typos takes more, and then a setting over several lines after them is read as a typo.
 const STEPS: usize = 4_000_000;
 
+#[cfg(test)]
+thread_local! {
+    /// The steps that the sizes of the files took on this thread: a test counts the work of a
+    /// file with many typos in place of its time.
+    pub(super) static STEPS_TAKEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// What the code of a line, from a char of it, does: the change of the lists and of the tables in
 /// braces, with the lowest point of each on the way, and the kind of quote of a string over several
 /// lines that it leaves open.
@@ -119,5 +126,7 @@ pub(super) fn sizes(lines: &[&str], is: &[bool]) -> Vec<usize> {
         out[i] = if is[i] { 1 } else { file.size(i, &mut steps).unwrap_or(1) };
         i += out[i];
     }
+    #[cfg(test)]
+    STEPS_TAKEN.set(STEPS_TAKEN.get() + STEPS - steps);
     out
 }

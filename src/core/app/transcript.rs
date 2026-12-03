@@ -276,6 +276,7 @@ impl Transcript {
 
 #[path = "transcript_places.rs"]
 mod places;
+pub use places::Places;
 
 #[cfg(test)]
 #[path = "transcript_tests.rs"]

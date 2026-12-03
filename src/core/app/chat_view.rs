@@ -17,6 +17,10 @@ pub struct ChatView {
     /// The first row of the view at the last fit, and its place: the view stays on it when the
     /// counts of the items above it arrive.
     top: Option<(RowPlace, usize)>,
+    /// The places of the cursor and the selection while the transcript has the keys and its rows
+    /// are not frozen (the focus is on another pane): the rows of the thread get their counts
+    /// meanwhile, and the next rows put the cursor back on its text (PANES-51).
+    kept: Option<super::transcript::Places>,
     /// The rows of the transcript while it has the keys or a selection (PANES-51).
     freeze: Freeze,
     /// The chat pane is open.
@@ -76,7 +80,10 @@ impl ChatView {
                 self.drag(y, h, x);
             }
             Msg::EdgeScroll(by) => self.transcript.move_rows(by),
-            Msg::Focus(on) => self.transcript.focus(on),
+            Msg::Focus(on) => {
+                self.kept = None;
+                self.transcript.focus(on);
+            }
             Msg::Unselect => self.transcript.unselect(),
             Msg::Place { row, col } => self.transcript.place(row, col),
             Msg::Key { act, page, now } => return (!self.transcript.key(act, page, now)).then_some(Out::Unused).into_iter().collect(),
@@ -212,10 +219,17 @@ impl ChatView {
     /// While `hold`, the rows stay as they were (PANES-51); the transcript gets them.
     pub fn view_rows(&mut self, key: &str, width: usize, hold: bool, live: Shown) -> (Shown, usize) {
         // Another thread or width has other rows: the place of the first row is not of them.
+        let other = self.freeze.moved(key, width) || self.freeze.again();
         if self.freeze.moved(key, width) {
             self.top = None;
         }
-        self.freeze.view((key, width), hold, live, &mut self.transcript)
+        self.keep_places();
+        let rows = self.freeze.view((key, width), hold, live, &mut self.transcript);
+        // The same thread with other sums, or with the counts that came: the cursor on its text.
+        if let Some(places) = self.kept.take().filter(|_| !other) {
+            self.transcript.put(places);
+        }
+        rows
     }
 
     /// The transcript lets the rows of the last fit go, unless they are frozen:
@@ -224,7 +238,16 @@ impl ChatView {
     /// event comes with a fit first.
     pub fn release_rows(&mut self) {
         if !self.freeze.holds() {
+            self.keep_places();
             self.transcript.release_rows();
+        }
+    }
+
+    /// The places of the cursor and the selection in the rows that the transcript has, while it
+    /// has the keys: they hold through the rows that it gets next.
+    fn keep_places(&mut self) {
+        if self.transcript.on() && self.kept.is_none() && !self.transcript.rows().is_empty() {
+            self.kept = Some(self.transcript.places());
         }
     }
 

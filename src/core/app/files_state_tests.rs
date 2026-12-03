@@ -211,13 +211,13 @@ fn a_file_action_waits_for_the_popup_while_the_agent_works() {
     let (root, mut f) = repo("confirm");
     let act = || TreeAct::File(Some("docs/a.md".into()), 'd');
     assert_eq!(f.tree_act(act(), true), None);
-    assert!(f.prompt().is_some() && f.confirm_text(0).is_none(), "not a worktree view: no popup");
+    assert!(f.prompt().is_some() && f.confirm_text(0, "y").is_none(), "not a worktree view: no popup");
     f.key_prompt(key(KeyCode::Esc), action_of::<crate::keys::QuestionAct>(key(KeyCode::Esc)), &root);
     f.set_view(View::Worktree);
     assert_eq!(f.tree_act(act(), true), None);
-    assert!(f.prompt().is_none() && f.confirm_text(1).is_some_and(|t| t.contains("session 2") && t.contains("delete")));
+    assert!(f.prompt().is_none() && f.confirm_text(1, "y").is_some_and(|t| t.contains("session 2") && t.contains("delete")));
     assert_eq!(f.key_confirm(false), None);
-    assert!(f.prompt().is_none() && f.confirm_text(1).is_none());
+    assert!(f.prompt().is_none() && f.confirm_text(1, "y").is_none());
     f.tree_act(act(), true);
     f.key_confirm(true);
     assert_eq!(f.prompt(), Some(&FilePrompt::Delete("docs/a.md".into())));

@@ -20,14 +20,16 @@ fn long_document(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
     a.send(Msg::Resize { width: 140, height: 30 });
     a.toggle_tree();
     a.open_panel();
+    a.focus_on(Focus::Note);
+    (0..40).for_each(|_| key(&mut a, KeyCode::Down));
     // A thread that came back in one burst: the counts of the rows of most items are guesses,
     // which a count of the view would correct in the rows that the model holds.
     let (thread, at) = (zendo::core::app::info::key(&a), zendo::runtime::clock::now());
     let text = |i: usize| (0..3 + i % 7).map(|k| format!("item {i} paragraph {k} {}", "word ".repeat(10 + (i * 7 + k * 3) % 60))).collect::<Vec<_>>().join("\n\n");
     (0..600).for_each(|i| a.send_at(Msg::Agent(zendo::agent::Event::Replay { key: thread.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { text(i) } }), at));
+    // One fit after the burst, and no key after it: each fit counts a part of the items, and
+    // the draws of the tests find the counts of most items still guesses.
     a.send_at(Msg::Tick, at);
-    a.focus_on(Focus::Note);
-    (0..40).for_each(|_| key(&mut a, KeyCode::Down));
     (root, a)
 }
 

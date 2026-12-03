@@ -49,6 +49,11 @@ impl Freeze {
         self.rows = Some(rows);
     }
 
+    /// The next rows freeze again: the cursor moves with them (`view`).
+    pub(super) fn again(&self) -> bool {
+        self.again.is_some()
+    }
+
     /// The rows are frozen.
     pub(super) fn holds(&self) -> bool {
         self.rows.is_some()

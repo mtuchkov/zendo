@@ -117,6 +117,36 @@ async fn the_widths_of_the_user_only_lower_the_number_of_side_panels() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// SIDE-3, SIDE-10 (review R2A-11): the file tree and the delta at their default widths both show in
+// a standard screen of 125 columns, where their least widths leave the note less than its own: the
+// default widths give way, and no panel hides. With a width of the user that leaves the note less
+// than its least width, the panel opened first hides.
+#[tokio::test]
+async fn side_panels_with_no_width_of_the_user_all_show() {
+    for width in [120, 125, 133] {
+        let (root, mut a) = opened(&format!("side-default-{width}"), width);
+        a.toggle_tree();
+        delta(&mut a);
+        assert_eq!(screen(&mut a).0, [Focus::Tree, Focus::Note, Focus::Delta], "{width} columns: both show");
+        assert_eq!(widths(&mut a).iter().map(|(_, w)| w).sum::<u16>(), width, "the panes fill the screen");
+        // The user drags the edge of the tree 12 columns to the right: it has a width of the user.
+        draw(&mut a, width, 40);
+        let edge = a.screen().pane_rects().iter().find(|(pane, _)| *pane == Focus::Note).map(|(_, area)| area.x).expect("the note");
+        let mouse = |kind, column| MouseEvent { kind, column, row: 5, modifiers: KeyModifiers::NONE };
+        a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), edge - 1));
+        a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), edge + 11));
+        a.on_mouse(mouse(MouseEventKind::Up(MouseButton::Left), edge + 11));
+        let tree = a.state.widths.get("tree").copied().expect("the tree has a width of the user");
+        // The drag gives the tree the columns that the note can give: the panel hides where its
+        // width, the least width of the delta and of the note are more than the screen.
+        let fits = tree + 56 + 50 <= width;
+        assert_eq!(screen(&mut a).0.contains(&Focus::Tree), fits, "{width} columns, the tree {tree} wide: the tree, opened first, hides when the note has less than 50");
+        assert!(width == 133 || !fits, "{width} columns: the tree hides");
+        a.stop_all();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
 /// The panes of the screen with their widths, left to right.
 fn widths(a: &mut App) -> Vec<(Focus, u16)> {
     let Base::Rows(rows) = layout(a).base else { panic!("not the rows") };

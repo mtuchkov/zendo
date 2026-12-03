@@ -594,6 +594,19 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     margin."; "When the selected row of the find panel changes, the system shall render the
     preview away from the UI loop, and the view shall style only the rows of its window."
     (7) The 126,366 old `zendo-*` folders in `/tmp` stay: the delete is the user's.
+  - C22 (2026-12-03, R2) From the round of W45-8, R2A-10, R2A-11, R2B-5, R2B-9 and the tests
+    with a time limit: (1) the two `..._near_the_read_time` tests of markdown keep their time
+    limit (the shortest of five runs) and no mutation tried makes them fail, before or after:
+    they guard nothing that could be shown; to remove, or to give a counter, by the user's word.
+    Default: kept. (2) `a_session_opens_its_last_document_again` has no time limit and passed 75
+    runs; the cause of its one failure under load is not found. (3) The test of W45-8 sets the
+    focus directly: no key or click path was found that leaves the transcript with the keys,
+    moves the focus away and comes back with the cursor kept, so the defect may not be
+    reachable by a user. (4) From the fix review of the runtime: new R2C-18 medium (after a
+    panic of the loop the terminal is given back twice and the shell writes over the failure),
+    R2C-19 (a way without the seam `ZENDO_TEST_PANIC`: a test program in `src/bin`), R2C-20 (the
+    threads of `look_now` and `scan_now` have no guard; `LoadState` after a panic leaves the
+    core waiting), two tests of 41 and 45 s, new lines of `fit_screen` with no test.
 
 - [ ] R2 Review of the whole branch (the user, 2026-12-03: "yes" to "wait for the implementer of
   W4.5, then review the whole branch, not at stage 8"). Starts when W4.5 is committed; it takes

@@ -42,9 +42,14 @@ fn repo(name: &str) -> PathBuf {
 
 /// The tree open in `view`.
 fn tree_in(root: &Path, view: View) -> App {
+    tree_with_keys(root, view, "")
+}
+
+/// The same, with the keymap file `keys` of the user.
+fn tree_with_keys(root: &Path, view: View, keys: &str) -> App {
     // SESSIONS-23: agent session 1 has the worktree `.worktrees/1`; session 0 works in the main checkout.
     common::saved(root, |s| s.session = 1);
-    let mut a = app(root);
+    let mut a = if keys.is_empty() { app(root) } else { common::app_with_keys(root, keys) };
     a.toggle_tree();
     // As a click on its letter: `v` would show the hint over the tree (FILES-73, FILES-74).
     a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, view));
@@ -224,7 +229,8 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
 #[test]
 fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     let root = repo("confirm");
-    let mut a = tree_in(&root, View::Worktree);
+    // KEYMAP-11 (review R2B-9): the popup names the first key of `yes` of the keymap.
+    let mut a = tree_with_keys(&root, View::Worktree, "[question]\nyes = [\"f9\", \"y\"]\n");
     a.focus_on(Focus::Tree);
     a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(Path::new(".worktrees/1/a.md"))));
 
@@ -240,6 +246,7 @@ fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     assert!(a.docs.files.prompt().is_none() && a.docs.files.worktree().confirm.is_some());
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains("works in this worktree"), "{screen}");
+    assert!(screen.contains("? f9 yes ·") && !screen.contains("y yes"), "the popup names the key of the keymap:\n{screen}");
     key(&mut a, KeyCode::Char('n'));
     assert!(a.docs.files.worktree().confirm.is_none() && a.docs.files.prompt().is_none());
     key(&mut a, KeyCode::F(2));

@@ -575,3 +575,33 @@ fn a_stream_shows_while_the_transcript_has_the_keys() {
     stream(&mut app, "\n\nSecond new paragraph.");
     assert!(screen(&app, at).0.iter().any(|row| row.contains("Second new")), "and a stream shows with the draw after it: {:#?}", screen(&app, at).0);
 }
+
+// PANES-51, VIEW-4 (review W45-8): with the keys in the transcript, the focus goes to the note, as
+// when a result of the search opens there, and comes back, as with a click on a chip of the input:
+// the counts of the rows arrive meanwhile, also with a stream and its draws, and the cursor and
+// the selection are on their text when the chat has the focus again.
+#[test]
+fn the_cursor_keeps_its_text_while_the_focus_is_away() {
+    let (mut app, at) = long_app(600);
+    let key = crate::core::app::info::key(&app);
+    press(&mut app, KeyCode::Char('x'), at);
+    press(&mut app, KeyCode::Tab, at);
+    assert!(guesses(&app) > 300);
+    (0..8).for_each(|_| act(&mut app, "page_up", at));
+    act(&mut app, "select", at);
+    (0..3).for_each(|_| act(&mut app, "up", at));
+    let (cursor, selected) = (cursor_text(&app), app.agent.view.selected_text());
+    app.focus = Focus::Note;
+    for cycle in 0..60 {
+        tick(&mut app, at);
+        assert_eq!(cursor_text(&app), cursor, "cycle {cycle} with the focus away");
+        if cycle % 10 == 5 {
+            crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Text { key: key.clone(), text: " more".into() }), at);
+            screen(&app, at);
+        }
+    }
+    assert!(app.agent.view.transcript().on() && guesses(&app) < 300, "counts arrived meanwhile: {} guesses", guesses(&app));
+    app.focus = Focus::Claude;
+    tick(&mut app, at);
+    assert_eq!((cursor_text(&app), app.agent.view.selected_text()), (cursor, selected));
+}

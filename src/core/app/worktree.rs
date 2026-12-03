@@ -53,9 +53,10 @@ pub(crate) fn key_confirm(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Confirm(yes)));
 }
 
-/// The text of the popup.
+/// The text of the popup; it names the key of `yes` from the keymap (KEYMAP-11).
 pub fn confirm_text(app: &App) -> Option<String> {
-    app.docs.files.confirm_text(app.state.session)
+    let yes = app.keys.key(crate::keys::Pane::Question, "yes").unwrap_or_else(|| "The key of yes".to_string());
+    app.docs.files.confirm_text(app.state.session, &yes)
 }
 
 /// The time of the next look at the changes of the worktree for its recap.

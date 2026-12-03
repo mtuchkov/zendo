@@ -195,10 +195,11 @@ impl Files {
         if yes { self.run_tree_act(act) } else { None }
     }
 
-    /// The text of the popup, for agent session `session`, from 0.
-    pub fn confirm_text(&self, session: usize) -> Option<String> {
+    /// The text of the popup, for agent session `session`, from 0; `yes` is the name of the key
+    /// of `yes` in the keymap (KEYMAP-11).
+    pub fn confirm_text(&self, session: usize, yes: &str) -> Option<String> {
         let act = self.worktree.confirm.as_ref()?;
         let n = session + 1;
-        Some(format!("The agent of session {n} works in this worktree and can change the same files. Go on with the {}? y yes · any other key no", act.name()))
+        Some(format!("The agent of session {n} works in this worktree and can change the same files. Go on with the {}? {yes} yes · any other key no", act.name()))
     }
 }

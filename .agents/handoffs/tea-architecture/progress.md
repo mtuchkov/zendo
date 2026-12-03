@@ -2207,3 +2207,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   TUI has its panic hook (`src/tui/panic.rs`); wake tests for 11 of 15 timers; each test removes
   its folder (`runtime::test_folder`, 83 sites); the key names of the screen come from the
   keymap (8 of 9); the source checks can fail again; tests for six requirements. Concern C21.
+- 2026-12-03 fix reviews of 62053327: the core part accepted except R2B-5 (`places` of
+  `tests/view.rs`), new R2B-9 (a literal "y" in the tree popup); the runtime part accepted (R2C-14
+  was a wrong finding), new R2C-18 medium, R2C-19, R2C-20.
+- 2026-12-03 round of small fixes: W45-8 (the transcript keeps the places of its cursor while its
+  rows are not frozen), tests for R2A-10 and R2A-11, R2B-5 (the burst after the keys), R2B-9 (the
+  name of `yes` from the keymap), `many_open_lists...` counts steps in place of time. Concern C22.
