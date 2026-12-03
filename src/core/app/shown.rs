@@ -67,6 +67,11 @@ impl Shown {
         Shown { laid: Rc::new(RefCell::new(self.laid.borrow().clone())), after: self.after.clone() }
     }
 
+    /// The cache of the view holds the sums of these rows too: a change of them there shows here.
+    pub fn shared(&self) -> bool {
+        Rc::strong_count(&self.laid) > 1
+    }
+
     /// More rows after the items.
     pub fn push_after(&mut self, lines: impl IntoIterator<Item = Line<'static>>) {
         Rc::make_mut(&mut self.after).extend(lines);

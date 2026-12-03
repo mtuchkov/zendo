@@ -501,6 +501,14 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     ("the transcript renders only its visible part, with counts that arrive in parts") is
     missing; the work stands under BUDGET-1 and VIEW-6 until the user gives a text or approves
     one. Default: no new requirement.
+  - C15 (2026-12-03, R2) The fix of R2B-1/R2B-2 keeps the `Rc` of the row sums shared between
+    the model and the cache of the view and makes the draw "quiet" while the model holds the
+    rows; the draw after an agent event still counts in the cache, after the model released its
+    rows. The rule "the draw changes nothing that `update` reads" rests on a flag, not on the
+    types. The replay's worst batch measured 8.3-19.2 ms at load 74-92 (5.4 ms before, at load
+    35), and the counts need 344 cycles (170): to measure again on a quiet machine.
+  - C16 (2026-12-03, R2) `a_quote_with_a_long_url_renders_its_starts_near_the_read_time` failed
+    once in ten runs of a critic under load: a test with a limit of time.
 
 - [ ] R2 Review of the whole branch (the user, 2026-12-03: "yes" to "wait for the implementer of
   W4.5, then review the whole branch, not at stage 8"). Starts when W4.5 is committed; it takes

@@ -78,7 +78,12 @@ pub struct TranscriptPlan {
 
 /// The rows of the thread as they are now, at the width `w`.
 pub fn transcript_live(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> crate::core::app::Shown {
-    let mut rows = panel_lines(app, t, w, now);
+    live_rows(app, t, w, now, false)
+}
+
+/// The same; `quiet`: for a draw while the model holds the sums of these rows (VIEW-1).
+fn live_rows(app: &App, t: &Theme, w: usize, now: crate::core::app::At, quiet: bool) -> crate::core::app::Shown {
+    let mut rows = super::thread::panel_rows(app, t, w, now, quiet);
     let dim = Style::new().fg(t.dim);
     if let Some(down) = app.agent.link.down() {
         rows.push_after(markdown::wrap(vec![Span::styled(format!("{down}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"), Style::new().fg(t.del))], w, "", ""));
@@ -97,12 +102,15 @@ pub fn transcript_holds(app: &App) -> bool {
 /// state: what `update` set at its last correction, and what the agent sent since.
 pub fn transcript_plan(app: &App, t: &Theme, w: usize, h: usize, now: crate::core::app::At) -> TranscriptPlan {
     let hold = transcript_holds(app);
-    let (rows, new) = app.agent.view.peek_rows(&crate::core::app::info::key(app), w, hold, transcript_live(app, t, w, now));
+    // The rows that `update` fitted are the model's: this draw counts and settles none of them
+    // (VIEW-1, MSG-4), and a pointer message finds the rows that the frame showed.
+    let quiet = app.agent.view.shares_rows();
+    let (rows, new) = app.agent.view.peek_rows(&crate::core::app::info::key(app), w, hold, live_rows(app, t, w, now, quiet));
     let mut start = app.agent.view.start_rows(&rows, h, hold);
-    // An event of the agent can skip the fit: the items of the window get their counts here.
-    // Frozen rows get them only in `update`, which keeps the cursor on its text.
+    // An event of the agent can skip the fit, and the model then holds no rows of the thread: the
+    // items of the window get their counts here. Frozen rows get them only in `update`.
     for _ in 0..2 {
-        if hold || !rows.settle(crate::core::app::shown::around(start, h)) {
+        if hold || quiet || !rows.settle(crate::core::app::shown::around(start, h)) {
             break;
         }
         start = app.agent.view.start_rows(&rows, h, hold);

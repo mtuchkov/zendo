@@ -26,14 +26,23 @@ pub(crate) type MessageChips = Vec<(usize, u16, u16, String)>;
 /// The rows of the thread of the chat at the width `w`: the rows of its items from the cache of the
 /// view, shared and not copied, then the status of the turn, the queue and the state of the Claude
 /// Code session.
+#[cfg(test)]
 pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> Shown {
-    let shown = with_items(app, t, w, now, |th, rows| rows.shown(after_items(app, th, t, w, now)));
+    panel_rows(app, t, w, now, false)
+}
+
+/// The same; `quiet`: the model holds the sums of these rows, and the draw changes none (VIEW-1).
+pub(crate) fn panel_rows(app: &App, t: &Theme, w: usize, now: crate::core::app::At, quiet: bool) -> Shown {
+    let shown = with_items(app, t, w, (now, quiet), |th, rows| rows.shown(after_items(app, th, t, w, now)));
     shown.unwrap_or_else(|| Shown::from_lines(no_items(app, t, w, now)))
 }
 
 /// The last `n` rows of the thread of the chat at the width `w`, as `panel_lines` ends.
 pub(crate) fn panel_tail(app: &App, t: &Theme, w: usize, now: crate::core::app::At, n: usize) -> Vec<Line<'static>> {
-    let shown = panel_lines(app, t, w, now);
+    // The rows of the chat that the model holds stay: the tail then gets sums of its own.
+    let quiet = app.agent.view.shares_rows();
+    let shown = panel_rows(app, t, w, now, quiet);
+    let shown = if quiet { shown.frozen() } else { shown };
     // The items of the tail get the counts of their render: a guess of one of them moves the rows.
     for _ in 0..3 {
         if !shown.settle(shown.len().saturating_sub(n)..shown.len()) {
@@ -45,10 +54,10 @@ pub(crate) fn panel_tail(app: &App, t: &Theme, w: usize, now: crate::core::app::
 
 /// `read` of the thread of the chat and the rows of its items; none while it has no item and no
 /// turn.
-fn with_items<R>(app: &App, t: &Theme, w: usize, now: crate::core::app::At, read: impl FnOnce(&crate::core::app::Thread, super::thread_rows::ThreadRows) -> R) -> Option<R> {
+fn with_items<R>(app: &App, t: &Theme, w: usize, (now, quiet): (crate::core::app::At, bool), read: impl FnOnce(&crate::core::app::Thread, super::thread_rows::ThreadRows) -> R) -> Option<R> {
     let key = crate::core::app::info::key(app);
     let th = app.agent.threads.get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some())?;
-    let of = super::thread_rows::Of { app: app.identity, thread: &key, width: w, theme: t, now };
+    let of = super::thread_rows::Of { app: app.identity, thread: &key, width: w, theme: t, now, quiet };
     Some(super::thread_rows::with_rows(&of, &th.items, |it, at_once| item_rows(it, t, w, now, at_once), |rows| read(th, rows)))
 }
 

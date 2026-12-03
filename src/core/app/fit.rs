@@ -285,7 +285,7 @@ fn fit_panes(app: &mut App, lay: &crate::core::ui::ScreenLayout) {
     let chat = lay.pane(Focus::Claude).map(|area| crate::core::ui::chat_places(app, area));
     if let Some(body) = chat.and_then(|places| places.rows.map(|rows| rows.body)) {
         let (w, h, hold) = (usize::from(body.width), usize::from(body.height), crate::core::ui::transcript_holds(app));
-        app.agent.view.release_rows();
+        app.agent.view.before_fit(hold);
         let live = crate::core::ui::transcript_live(app, crate::core::app::info::theme(app), w, app.now);
         app.agent.view.view_rows(&crate::core::app::info::key(app), w, hold, live);
         app.agent.view.fit_rows(h, hold);

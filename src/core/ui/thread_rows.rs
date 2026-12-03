@@ -36,6 +36,9 @@ pub(crate) struct Of<'a> {
     pub width: usize,
     pub theme: &'a Theme,
     pub now: At,
+    /// The model holds the sums of these rows since its last fit (VIEW-1): the draw changes none
+    /// of them. It counts no item, and the time of a step that runs shows only in the same rows.
+    pub quiet: bool,
 }
 
 /// The stamp of the rows of an item, with the time of a run of tools that runs, which they show
@@ -84,12 +87,26 @@ impl Kept {
             *self = Kept { list: items.number(), theme, fronts: items.fronts(), ..Kept::default() };
         }
         self.render_fronts(items, of, make);
-        let clocks = self.clocked.iter().copied().filter(|&i| items.get(i).is_none_or(|it| shows(it, of) != self.slots[i].shows));
-        let from = [items.changed_since(self.seen), clocks.min()].into_iter().flatten().min();
+        let late = |kept: &Kept, i: usize| items.get(i).is_none_or(|it| shows(it, of) != kept.slots[i].shows);
+        let clocks: Vec<usize> = self.clocked.iter().copied().filter(|&i| late(self, i)).collect();
+        if of.quiet {
+            return clocks.into_iter().for_each(|i| self.show_time(i, items, of, make));
+        }
+        let from = [items.changed_since(self.seen), clocks.into_iter().min()].into_iter().flatten().min();
         if let Some(from) = from.map(|f| f.min(self.slots.len())) {
             self.render_from(from, items, of, make);
         }
         self.seen = items.last_change();
+    }
+
+    /// The step `i` shows its time of now, when that takes the rows that it has: the sums stay.
+    fn show_time(&mut self, i: usize, items: &Items, of: &Of, make: &mut impl FnMut(&Rc<Item>, bool) -> Part) {
+        let Some(it) = items.shared(i).filter(|_| items.stamp(i) == self.slots[i].stamp) else { return };
+        let part = make(&it, true);
+        if part.count() == self.laid.borrow().count_at(i) {
+            self.laid.borrow_mut().set(i, Rc::new(part));
+            self.slots[i].shows = shows(&it, of);
+        }
     }
 
     /// The items before the sure ones get their counts, the last first, until `budget` bytes of
@@ -205,7 +222,7 @@ pub(crate) fn with_rows<R>(of: &Of, items: &Items, mut make: impl FnMut(&Rc<Item
         let made = ITEMS_MADE.get();
         kept.follow(items, of, theme, &mut make);
         // A draw that got many new items paid for them: it counts none besides.
-        kept.count_some(if ITEMS_MADE.get() - made > MANY_ITEMS { 0 } else { count });
+        kept.count_some(if of.quiet || ITEMS_MADE.get() - made > MANY_ITEMS { 0 } else { count });
         kept.used = draws;
         trim(&mut store.threads, draws, spare);
         crate::core::app::shown_held::trim();

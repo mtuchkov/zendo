@@ -107,6 +107,11 @@ impl Laid {
         self.parts.drain(from.min(self.parts.len())..).collect()
     }
 
+    /// `part` takes the place of item `i`, with the same count of rows.
+    pub fn set(&mut self, i: usize, part: Rc<Part>) {
+        self.parts[i] = part;
+    }
+
     pub fn push(&mut self, part: Rc<Part>) {
         self.parts.push_back(part);
     }

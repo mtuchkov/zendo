@@ -2164,3 +2164,14 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   `Rc<Item>`. Release, 5,002 items: first draw 529 → 6.0 ms, a new width 359 → 4.8 ms, a width
   back 9.4 → 2.5 ms, the replay 477 → 101 ms (worst batch 5.4 ms); a key while counting 2.5-3.6
   ms. Concerns C9..C14 in the plan.
+- 2026-12-03 R2 started with four critics: W4.5 (fc32bbb1), the 39 commits with no review, the
+  whole core, the whole runtime with the text model and the tests. Review of the core
+  (`2026-12-03-tea-r2-core`): R2B-1 high (a click in a long transcript takes the wrong row after a
+  burst or a new width; from W4.5), R2B-2 (the draw changed the rows of the model), R2B-3..8.
+  Review of the 39 commits (`2026-12-03-tea-r2-commits`): R2A-1 high (an open side panel does not
+  show on a narrow screen, no notice), R2A-2..5 medium (clipboard and bell write to the terminal
+  off the loop; an unreadable notes folder gives an empty list; a stale tree scan stays; the exit
+  waits with no limit), R2A-6..9 low.
+- 2026-12-03 fix of R2B-1, R2B-2: the draw counts and settles nothing while the model holds the
+  rows of the last fit; a click freezes the rows of the last frame before the fit; the tail of
+  the session view settles a copy. Tests in `tests/transcript_frames.rs`. Concern C15 in the plan.

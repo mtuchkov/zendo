@@ -44,6 +44,11 @@ impl Freeze {
         self.last.as_ref().is_some_and(|(k, w)| k != key || *w != width)
     }
 
+    /// `rows` are the frozen rows.
+    pub(super) fn keep(&mut self, rows: Shown) {
+        self.rows = Some(rows);
+    }
+
     /// The rows are frozen.
     pub(super) fn holds(&self) -> bool {
         self.rows.is_some()

@@ -239,6 +239,26 @@ impl ChatView {
         self.transcript.text()
     }
 
+    /// Before the rows of a fit: the transcript lets its rows go (`release_rows`), or, when it got
+    /// the keys since the last fit (`hold`), freezes them as they are: the fit counts rows of the
+    /// thread, and the cursor is a row of the rows that the last frame showed (PANES-46, PANES-51).
+    pub fn before_fit(&mut self, hold: bool) {
+        self.release_rows();
+        if hold && !self.freeze.holds() && self.transcript.rows().shared() {
+            let rows = self.transcript.rows().frozen();
+            self.freeze.keep(rows.clone());
+            self.transcript.show_rows(rows);
+        }
+    }
+
+    /// The rows of the last fit are the rows of the thread that the cache of the view follows:
+    /// the scroll and the places of `update` are in their sums, so a draw shall not change them
+    /// (VIEW-1, MSG-4). Frozen rows have sums of their own, and an event of the agent lets the
+    /// rows go until the next fit.
+    pub fn shares_rows(&self) -> bool {
+        !self.freeze.holds() && self.transcript.rows().shared()
+    }
+
     /// What `view_rows` gives for the same input, with no change of the state.
     pub fn peek_rows(&self, key: &str, width: usize, hold: bool, live: Shown) -> (Shown, usize) {
         self.freeze.peek((key, width), hold, live)

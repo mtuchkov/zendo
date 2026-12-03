@@ -302,3 +302,33 @@ fn a_view_at_the_end_stays_there_when_its_own_items_get_their_counts() {
     tick(&mut app, at);
     assert_eq!(screen(&app, at).1, start, "and the next cycle stays there");
 }
+
+// VIEW-1, MSG-4, BUDGET-1 (review R2B-2): a draw with no message changes no sum of the rows that
+// the model of the transcript holds, while most counts are guesses: it counts no item, the length
+// and the rows of the places stay, also over many frames; the next fit counts on.
+#[test]
+fn a_draw_with_no_message_leaves_the_sums_of_the_model() {
+    let (mut app, at) = long_app(600);
+    let mut term = term();
+    press(&mut app, KeyCode::Char('x'), at);
+    press(&mut app, KeyCode::PageUp, at);
+    let sums = |app: &App| {
+        let rows = app.agent.view.transcript().rows();
+        let places: Vec<usize> = (0..rows.len()).step_by(97).map(|r| rows.row_of(rows.place_of(r))).collect();
+        (rows.len(), rows.guesses(), places, crate::core::app::shown::items_counted())
+    };
+    let before = sums(&app);
+    assert!(before.1 > 400 && app.agent.view.shares_rows(), "most counts are guesses: {}", before.1);
+    let (first, start) = screen(&app, at);
+    for frame in 0..5 {
+        draw(&mut term, &app, At { instant: at.instant + std::time::Duration::from_millis(300 * frame), ..at });
+        assert_eq!(sums(&app), before, "frame {frame}");
+    }
+    assert_eq!(screen(&app, at), (first, start), "and the frames show the same rows");
+    // The tail of the thread for the session view settles sums of its own.
+    let tail = panel_tail(&app, crate::core::app::info::theme(&app), body(&app).0, at, 3000);
+    let after = sums(&app);
+    assert_eq!((tail.len(), after.0, &after.2), (3000, before.0, &before.2), "the tail leaves the sums too: it renders items, and the model keeps the rows that it gave them");
+    tick(&mut app, at);
+    assert!(sums(&app).3 > before.3, "the next fit counts on");
+}
