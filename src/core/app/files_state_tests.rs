@@ -320,11 +320,15 @@ fn the_tree_changes_through_the_files() {
 
     f.reveal(Path::new("docs/b.md"));
     assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/b.md")));
+    // FILES-89: the wheel scrolls the rows alone; a new selection shows again.
     f.select_row(0);
     f.scroll_tree(false, 50);
     let rows = f.tree().rows().len();
     f.fit_tree(rows, 3);
-    assert!(f.tree().sel >= f.tree().scroll && f.tree().sel < f.tree().scroll + 3, "the draw keeps the selection in view");
+    assert_eq!((f.tree().sel, f.tree().scroll), (0, rows.saturating_sub(3)), "the rows scroll, the selection stays");
+    f.select_row(1);
+    f.fit_tree(rows, 3);
+    assert!(f.tree().sel >= f.tree().scroll && f.tree().sel < f.tree().scroll + 3, "a new selection shows");
     f.scroll_tree(true, 50);
     assert_eq!(f.tree().scroll, 0);
 

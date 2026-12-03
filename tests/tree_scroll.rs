@@ -98,3 +98,71 @@ fn the_wheel_reaches_every_row_of_a_long_tree() {
     assert!(on_screen(&a, 0), "the wheel scrolls back to the first row");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The wheel down until the selection is off the screen.
+fn wheel_away(a: &mut App) {
+    while on_screen(a, a.docs.files.tree().sel) {
+        wheel(a, true);
+    }
+}
+
+// FILES-89: a key of the tree that does not move the selection shows it again after the wheel.
+#[test]
+fn a_key_that_keeps_the_selection_shows_it_again() {
+    let (root, mut a) = long_tree("tree-scroll-key");
+    key(&mut a, KeyCode::Home);
+    draw(&mut a, W, H);
+    wheel_away(&mut a);
+    key(&mut a, KeyCode::Up);
+    draw(&mut a, W, H);
+    assert_eq!(a.docs.files.tree().sel, 0);
+    assert!(on_screen(&a, 0), "the first row shows again");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-88, LAYOUT-3: a selection that the keys moved stays on the screen when the tree gets lower.
+#[test]
+fn a_lower_tree_keeps_the_selection_of_the_keys() {
+    let (root, mut a) = long_tree("tree-scroll-lower");
+    (0..25).for_each(|_| key(&mut a, KeyCode::Down));
+    draw(&mut a, W, H);
+    draw(&mut a, W, 16);
+    assert!(a.place_of(&Target::TreeRow(a.docs.files.tree().sel)).is_some(), "the selection shows in a lower tree");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-58, FILES-89: the tree hidden and shown again shows the row of the open document, also when
+// the wheel scrolled it away.
+#[test]
+fn a_tree_shown_again_shows_the_open_document() {
+    let (root, mut a) = long_tree("tree-scroll-again");
+    a.open_file(root.join("docs/f00/a/note-0.md"));
+    draw(&mut a, W, H);
+    let sel = a.docs.files.tree().sel;
+    wheel_away(&mut a);
+    a.toggle_tree();
+    draw(&mut a, W, H);
+    a.toggle_tree();
+    draw(&mut a, W, H);
+    assert_eq!(a.docs.files.tree().sel, sel);
+    assert!(on_screen(&a, sel), "the row of the open document shows");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-89: a key of the name filter shows the selection after the wheel.
+#[test]
+fn a_filter_key_shows_the_selection() {
+    let (root, mut a) = long_tree("tree-scroll-filter");
+    key(&mut a, KeyCode::Home);
+    draw(&mut a, W, H);
+    wheel_away(&mut a);
+    key(&mut a, KeyCode::Char('`'));
+    typ(&mut a, "note");
+    draw(&mut a, W, H);
+    assert!(on_screen(&a, a.docs.files.tree().sel), "the match shows");
+    wheel_away(&mut a);
+    key(&mut a, KeyCode::Up);
+    draw(&mut a, W, H);
+    assert!(on_screen(&a, a.docs.files.tree().sel), "a key of the filter shows the match again");
+    let _ = std::fs::remove_dir_all(&root);
+}

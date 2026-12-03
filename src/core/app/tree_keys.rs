@@ -53,7 +53,7 @@ impl Files {
     /// A key of the tree that only moves in it. False: the action is not one of them.
     pub fn key_tree(&mut self, act: TreeKey) -> bool {
         // A key of the tree shows the selection again after a scroll by the wheel (FILES-89).
-        self.tree_follow = true;
+        self.wheeled = None;
         let rows = self.tree.rows();
         let sel = self.tree.sel;
         let row = rows.get(sel);
@@ -106,6 +106,7 @@ impl Files {
     /// Typing in the file name filter of the tree.
     /// `act` is the action of the key in `[list]`; `esc` is fixed (PANES-48).
     pub fn key_filter(&mut self, k: KeyEvent, act: Option<crate::keys::ListAct>) -> FilterKey {
+        self.wheeled = None;
         let last = self.tree.rows().len().saturating_sub(1);
         let Some(empty) = self.tree.find.as_ref().map(|f| f.is_empty()) else { return FilterKey::Done };
         match (k.code, act) {

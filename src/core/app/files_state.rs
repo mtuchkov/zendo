@@ -37,10 +37,9 @@ pub struct Files {
     /// Files opened from the tree outside the notes folder.
     extra: Vec<PathBuf>,
     tree: Tree,
-    /// The selected row of the tree at the last fit, and whether a key of the tree asks the view
-    /// to show the selection: the wheel scrolls the rows alone (FILES-88, FILES-89).
-    tree_fit: Option<usize>,
-    tree_follow: bool,
+    /// The selected row when the wheel scrolled the tree last: the fit leaves the selection off the
+    /// screen until the selection changes, or a key or a reveal of the tree comes (FILES-89).
+    wheeled: Option<usize>,
     /// `alt-/`: the find panel and the recent files (FIND-1).
     pub(super) find: Find,
     /// `delete`, `f2` or `m` on a file: the question in the status bar.

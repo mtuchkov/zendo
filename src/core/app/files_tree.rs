@@ -109,12 +109,14 @@ impl Files {
     }
 
     pub fn set_view(&mut self, view: View) {
+        self.wheeled = None;
         self.tree.view = view;
     }
 
     /// `v`: the next view of the tree, from its first row, and the hint of the strip for 2.5 s
     /// (FILES-4, FILES-74). Gives the name that the state keeps.
     pub fn next_view(&mut self, now: Instant) -> &'static str {
+        self.wheeled = None;
         self.tree.next_view();
         self.tree.hint_until = Some(now + VIEW_HINT);
         (self.tree.sel, self.tree.scroll) = (0, 0);
@@ -123,6 +125,7 @@ impl Files {
 
     /// A click on a letter of the strip or a name of the hint (FILES-73).
     pub fn pick_view(&mut self, view: View) -> &'static str {
+        self.wheeled = None;
         self.tree.view = view;
         (self.tree.sel, self.tree.scroll) = (0, 0);
         self.first_selectable();
@@ -159,6 +162,7 @@ impl Files {
 
     /// The selection goes to row `i` of the rows on screen.
     pub fn select_row(&mut self, i: usize) {
+        self.wheeled = None;
         self.tree.sel = i;
     }
 
@@ -167,6 +171,7 @@ impl Files {
     pub fn scroll_tree(&mut self, up: bool, n: usize) {
         let t = &mut self.tree;
         t.scroll = if up { t.scroll.saturating_sub(n) } else { t.scroll + n };
+        self.wheeled = Some(t.sel);
     }
 
     /// The typing of a file name filter is on.
@@ -180,12 +185,14 @@ impl Files {
 
     /// The tree opens the folders above `rel`, and selects its row.
     pub fn reveal(&mut self, rel: &Path) {
+        self.wheeled = None;
         self.tree.reveal(rel);
     }
 
     /// The tree shows the row of the open document.
     pub fn reveal_current(&mut self) {
         if let Some(rel) = self.current_in_tree() {
+            self.wheeled = None;
             self.tree.reveal(&rel);
         }
     }
@@ -228,19 +235,23 @@ impl Files {
         self.tree.collapse_all();
     }
 
-    /// The draw of the tree: the selection stays in the `rows` rows, and in the view of `h` rows.
+    /// The draw of the tree: the selection stays in the `rows` rows, and in the view of `h` rows,
+    /// but after a scroll by the wheel, until the selection changes or a key or a reveal of the tree
+    /// comes (FILES-89).
     pub fn fit_tree(&mut self, rows: usize, h: usize) {
         let t = &mut self.tree;
         t.sel = t.sel.min(rows.saturating_sub(1));
         // The view goes to the selection when it moved or a key of the tree came; the wheel
         // scrolls the rows alone (FILES-89).
-        let follow = std::mem::take(&mut self.tree_follow) || self.tree_fit != Some(t.sel);
+        let follow = self.wheeled != Some(t.sel);
+        if follow {
+            self.wheeled = None;
+        }
         if follow && t.sel < t.scroll {
             t.scroll = t.sel;
         } else if follow && t.sel >= t.scroll + h {
             t.scroll = t.sel + 1 - h;
         }
         t.scroll = t.scroll.min(rows.saturating_sub(h));
-        self.tree_fit = Some(t.sel);
     }
 }
