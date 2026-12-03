@@ -33,6 +33,7 @@ async fn edit_is_proposed_and_applied_only_after_allow() {
 
     let mut streamed = String::new();
     let mut session = None;
+    let mut commands = Vec::new();
     loop {
         match next(&mut rx).await {
             Event::Session { id, resumed, .. } => {
@@ -54,11 +55,13 @@ async fn edit_is_proposed_and_applied_only_after_allow() {
                 assert_eq!(stop, "endturn");
                 break;
             }
-            Event::Commands { list } => assert!(list.iter().any(|c| c.name == "review"), "the slash commands of the agent: {list:?}"),
+            // The options of the session can list zendo's commands before the agent lists its own.
+            Event::Commands { list } => commands = list,
             e => panic!("unexpected {e:?}"),
         }
     }
     assert!(session.is_some());
+    assert!(commands.iter().any(|c| c.name == "review"), "the slash commands of the agent: {commands:?}");
     assert!(streamed.contains("You asked: \"what is missing?\""), "{streamed}");
     assert!(std::fs::read_to_string(&note).unwrap().contains("- WHEN the mock agent"));
 }

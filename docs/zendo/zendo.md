@@ -42,6 +42,7 @@ children:
   - "board-leases.md"
   - "board-watch.md"
   - "chat.md"
+  - "chat-settings.md"
   - "chat-chips.md"
   - "chat-messages.md"
   - "chat-history.md"
