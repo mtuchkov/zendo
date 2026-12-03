@@ -263,6 +263,11 @@ open of a 300 KB rust file (1.3 s in the runtime; 6.3(d) part 1).
 
 ## 7. What to do next, in this order
 
+**Changed on 2026-12-03** (the plan, "Order of the work from 2026-12-03", and the entries R1,
+R2): W4.0 to W4.4 and the review milestone R1 are done; the order is now W4.5, R2 (the review of
+the whole branch, also the review of stage 5), S13b with the rest of S12, 6.4 with 4.4, W2,
+stage 7, stage 8. The list below is the order of before, kept for its notes.
+
 1. **Settle the work in flight** (section 2): the W4.2/W4.3 changes in the working tree, the
    reviews of `e6fa13df` (W4 part 1) and of `4b984960` (part 22 and the fix review of part 21).
    Fix their findings (TDD), commit, and send each fix to a critic until every finding has an

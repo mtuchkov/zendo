@@ -90,7 +90,7 @@ changes it.
 
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
-| VIEW-6 | Ubiquitous | The cache shall keep each result under the hash of its input. | User, 2026-11-20 |
+| VIEW-6 | Ubiquitous | The cache shall keep each result under a key that changes with each change of its input: the hash of the input, or a number that the model raises with each change of the input. | User, 2026-11-20; User, 2026-12-03 |
 | VIEW-7 | State | While the cache has no result for the current input, the view shall show the old result or a placeholder. | User, 2026-11-20 |
 | VIEW-8 | Ubiquitous | The model shall keep only the start time of an animation, and the view shall calculate the phase from `now`. | User, 2026-11-20 |
 | VIEW-9 | Ubiquitous | The view shall tell the runtime the time of the next frame that it needs, and shall ask for no frame while nothing moves. | User, 2026-11-20 |

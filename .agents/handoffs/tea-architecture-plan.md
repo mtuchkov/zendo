@@ -294,7 +294,7 @@ Slices, each one or a few commits with the suite green:
   `the_pane_in_focus_stays`, `the_delta_closes_the_tree_when_it_does_not_fit`). Tests: the four
   acceptance tests of `side-panels.md`, and one for SIDE-10 and SIDE-11. Then `side-panels.md`
   gets `implemented`.
-- [ ] W1 The worktree changed view tells the kinds of change (the user, 2026-12-01: "in this
+- [x] W1 (done; the journal, 2026-12-01/02) The worktree changed view tells the kinds of change (the user, 2026-12-01: "in this
   branch", the plan decides when: after S12, before S13, so that the stage review covers it).
   New, changed, deleted and moved files look different (today new and changed look the same,
   FILES-27, FILES-35). A moved or renamed file: its deleted row names the new place, with a
@@ -331,11 +331,13 @@ Slices, each one or a few commits with the suite green:
   world and screens in between (git branch, worktree, the terminal shown, the music question;
   about 20 lines) come from real repositories of the test and keys, in stage 8. `test_arrange`
   is 0 at 8.4, or each line left names its reason for the user.
-- [ ] S13b The root opens doors into the parents: the fields of `App` that are not private
+- [ ] S13b (moved up by the user, 2026-12-03: right after R2, before 6.4, with the rest of
+  `model_changers`, 5 today; `parent_doors` is 16) The root opens doors into the parents: the fields of `App` that are not private
   (`app.agent`, `app.docs` and the others) let a root function change a child past its message.
   `parent_doors` (tests/core_update.rs) counts the doors of the parents, not those of `App`; add
   `App` to it, and lower both with messages (the review of part 14, P14-4).
-- [ ] S13 The aliases go (`zendo::app::` becomes `zendo::core::app::` in the tests); the critic
+- [ ] S13 (the aliases are gone: 745268c, 2026-12-01; left: the review of the stage, which R2
+  does) The aliases go (`zendo::app::` becomes `zendo::core::app::` in the tests); the critic
   review of the stage.
 
 The tests keep `Driver`: an old method becomes a step of `Driver` that sends the message of the
@@ -411,6 +413,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   and style every item (about 390-555 ms on 5,000 items, W42-2); a count that differs from the
   render is padded or cut in release (W42-1 fallback); the copy of each item for a render again is
   bounded by items, not bytes.
+  Answered by the user, 2026-12-03 ("change view - 6"): VIEW-6 now allows a number that the
+  model raises with each change of the input (view.md); C1 of R1 answered too ("clear update is
+  ok"); the critic clones are deleted by the user (C3, C8). The question was:
   Open question for the user (review W4 part 1, W41-5; the default holds until the user
   answers): VIEW-6 says that the view keeps each result under the hash of its input, but the rows
   of an item are keyed by a stamp that the model raises on each change of the item, so no text is
@@ -478,6 +483,49 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     (20,608 before). Accepted by the critic as is; left for W4.5.
   - C8 (2026-12-03) `/data0` is at 82% (172 GB free) with seven critic clones; a `cargo clean`
     of the main checkout comes at 85% or under 150 GB (the user allowed it).
+
+- W4.5 done on 2026-12-03 (under review; W4 closes with its review). Concerns of W4.5 for the
+  critic and the user:
+  - C9 The counts of the rows arrive in parts, 16 KB of items a cycle from the end up: an
+    ordinary key costs 2.5-3.6 ms while the counting goes on (0.4 ms before), about 170 cycles
+    on 5,000 items.
+  - C10 The counts arrive only with cycles: no wake asks for one (SUB-3), so an idle chat keeps
+    the guesses of its rows, and the scroll bar and the row numbers are estimates until then.
+  - C11 A change of behavior: a scrolled view follows its top item when rows change above it;
+    before, it kept its row number. A change of the width or the thread keeps the old behavior.
+    Default: as committed; the user may ask for the old one.
+  - C12 The first draw and a new width still make one part per item (6.0 and 4.8 ms on 5,000
+    items): under 8 ms here, over it on a larger transcript.
+  - C13 The pad or cut of rows stays in `Shown::window` for a read that no settle preceded.
+  - C14 Open question for the user: a requirement for the transcript in the style of DOC-25
+    ("the transcript renders only its visible part, with counts that arrive in parts") is
+    missing; the work stands under BUDGET-1 and VIEW-6 until the user gives a text or approves
+    one. Default: no new requirement.
+
+- [ ] R2 Review of the whole branch (the user, 2026-12-03: "yes" to "wait for the implementer of
+  W4.5, then review the whole branch, not at stage 8"). Starts when W4.5 is committed; it takes
+  the place of 8.4 for the work so far (8.4 then covers only what comes after). Facts
+  (2026-12-03): 489 commits over `main`; the 46 completed reports name or span 358; of the 131
+  others, 78 change code; 39 of those came with the merges of `main`, and 39 are of the branch
+  alone with no review: `tea-architecture/commits-with-no-review.txt` (20 `refactor(runtime)`,
+  5 `test(core)`, the rest single). Parts, each a critic with a new context in its own clone:
+  (R2.1) the 39 commits with no review, by area; (R2.2) the whole diff `main...HEAD` by area
+  (core/app, core/ui, core/shared and transcript, text/markdown and editor, runtime and tui,
+  tests), for what a review of parts cannot see: the seams between the document window and the
+  transcript window, tests that later changes made empty, requirements of the internals with
+  no test, dead code, the rules of AGENTS.md; (R2.3) fixes and fix reviews until every finding
+  has an accepted outcome, as in R1.
+
+- Order of the work from 2026-12-03 (the user: "ok. update the plan"; stage 6 and W4 started
+  on 2026-12-01/02 with stage 5 open: S13a waits for 8.5 by its own entry, S13b was found late by
+  the review of part 14 and deferred with no recorded decision, and the stage review was never
+  run). (1) W4.5, with its review. (2) R2, the review of the whole branch, which is also the
+  review of stage 5; its fixes until closure. (3) S13b and the rest of S12: `parent_doors` and
+  `model_changers` to 0, `Driver` without `DerefMut`, `App::default()` gone,
+  `only_update_changes_the_model`; so that 6.4 and the stages 7 and 8 are not built on the
+  doors. (4) 6.4 with 4.4 (the cache of the view filled by commands). (5) W2. (6) Stage 7.
+  (7) Stage 8 with the rest of S13a, then 8.4 for the work after R2. (8) By the user only: the
+  push, the experiment with a real Claude Code, the squash, the version.
 
 ## Stage 6: the document (DOC-1 to DOC-24)
 
@@ -604,7 +652,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   Done: c4 (the model keeps the rows of a markdown document; D2-2, D2-4, D2-7, D2-8 hold) and c5
   (D2-3, D2-6, D2-9, D2-10). Code files are in the model too (DOC-8). The styling of the view per block
   goes to (g).
-- [ ] 6.2 The open is one command; the previous document stays; the shimmer (DOC-9, DOC-12 to
+- [x] 6.2 (done; reviews part 13, 14) The open is one command; the previous document stays; the shimmer (DOC-9, DOC-12 to
   DOC-14).
   Design (2026-12-02). Today `Files::open` makes the file current at once; a note comes from the
   library in memory, a file outside the notes is read with a load. (6.2a) Each open is one
@@ -630,7 +678,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   open (`Files.place`, applied by `place_when_open` today after a load). Start with a test of DOC-9
   that `alone` + `asks_now` can see (the command of the open, the first note kept), then move the
   readers of `info::note` that draw or move to the shown document, in parts, with a review each.
-- [ ] 6.3 Only the visible part renders; the tail keeps its blocks (DOC-9, DOC-10, DOC-15 to DOC-18,
+- [x] 6.3 (done; reviews part 15 to 22, completed 2026-12-03) Only the visible part renders; the tail keeps its blocks (DOC-9, DOC-10, DOC-15 to DOC-18,
   DOC-25, DOC-26; DOC-11 retired).
   User, 2026-12-02 (texts approved the same day, document-edits.md revision 2): render
   lazily, only the screen and the margin; the rest renders when a scroll comes near it. A block

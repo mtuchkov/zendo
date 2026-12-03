@@ -1,0 +1,39 @@
+09a0a52a test(core): pin the start of a selection at the text place
+b5669aad feat(core): say that the line of a step is no more, with a shrug
+b94e5633 feat(text): keep the blocks of a document and render only the changed
+481c00ba revert(core): give up the copy of the geometry in the model
+745268cd refactor(core): name the core in each path
+4310d0b2 test(core): give the keymaps of the tests with their config
+45c6b8d2 test(core): leave the saved state of a test before its start
+c1cba8bf test(core): start the tests with their config and their messages
+86cd235d test(core): give the programs of the terminals with the config
+d80be8a8 refactor(core): make the reviews a component
+34464622 feat(keys): give the date selector, the chip window and the tips panes
+72c698a3 refactor(app): build the rows of the find panel with free functions
+d07c4836 feat(panes): show the side panels by the width of the window
+2cf8b232 refactor(core): make the chip window a component
+68715a89 test(ui): check an animation and a resize under an overlay
+1c444afc fix(runtime): tell a repository in the disk look as git does
+c30b565e fix(app): fit the code and the tests of main to the core and the runtime
+ac5bf2b1 test(app): make the checks of the core strict and replay a log
+dff3e5f8 refactor(app)!: start from the config with no IO and no wait
+9a7d7763 refactor(runtime): put the journal of the board behind commands
+5057ecfb refactor(runtime): move the music, the syncer and the fonts out
+a19050b6 refactor(runtime): write the telemetry log in the runtime
+0f99a114 refactor(runtime): make the bell, the copy and the update check effects
+e0011f70 refactor(runtime): scan the process tree in the runtime
+4e8952b2 refactor(runtime): move the terminal processes into the runtime
+9f8c414b refactor(runtime): move the agent process into the runtime
+86c113d6 refactor(runtime): list the files and folders of the repo as commands
+171a52d5 refactor(runtime): make the find worker a service of the runtime
+b21b143b refactor(runtime): read the clipboard as a command
+50f09876 refactor(runtime): open the file of a chip as a command
+ec51a538 refactor(runtime): tell from the disk look which files are gone
+e9d88b5a refactor(runtime): give the jobs of the agent their text as data
+54b470bc refactor(runtime): read other versions of a document as commands
+c796cd19 refactor(runtime): look at the disk as a command
+92dddbd0 refactor(runtime): scan the file tree as a command
+8f3416f3 refactor(runtime): load the documents from the disk as a command
+57502e2a refactor(runtime): make document writes and file operations commands
+0c03228b refactor(runtime): make the config, keymap and undo log writes commands
+93b7032b refactor(runtime): add the executor and make the state save a command
