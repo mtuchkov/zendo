@@ -16,12 +16,12 @@ Parent: [Panes and layouts](panes.md). Before: [Tabs of the note pane](tabs.md).
 **What is a link.** zendo finds a link in the text of the line under the pointer or the cursor,
 when the user opens it:
 
-- a markdown link `[text](target)` or `<target>`;
-- a note link `[[name]]` ([Notes list](../notes-list.md), NOTE-11);
+- a markdown link `[text](target)`, or `<target>` with a `/`, a `.` or a `:`;
+- a note link `[[name]]` in markdown and in the transcript ([Notes list](../notes-list.md), NOTE-11);
 - a web address that starts with `http://` or `https://`;
 - a path, absolute, from `~/`, or relative, with or without a line reference.
 
-A path is a link only when its file exists (LINK-7 says where zendo looks). When the text around a
+A path is a link only when its file exists (LINK-7). When the text around a
 path could be a part of its name, zendo takes the longest form whose file exists.
 
 **Line references.** A path or a markdown target can name a line in the most common forms (LINK-6).
@@ -91,6 +91,8 @@ The tests are in `tests/links.rs`, and the unit tests in `src/app/link_open_test
 Tests that verify detailed requirements: `each_common_line_reference_is_read` and
 `a_python_trace_names_the_file_and_the_line` (LINK-6), `a_markdown_link_gives_its_target_on_the_text_and_on_the_target`
 (LINK-5), `a_relative_path_is_looked_for_in_each_base_in_order` (LINK-7),
-`enter_opens_the_link_under_the_cursor` (LINK-8), `a_plain_click_places_the_cursor` (LINK-9),
+`a_note_link_counts_only_in_markdown` and `an_angle_word_is_no_link` (LINK-5),
+`enter_opens_the_link_under_the_cursor` and `enter_in_the_transcript_opens_the_link` (LINK-8),
+`a_plain_click_places_the_cursor` and `a_ctrl_click_off_the_text_opens_nothing` (LINK-9),
 `a_line_past_the_end_opens_at_the_last_line` (LINK-10), `a_note_link_opens_its_note_or_says_it_is_not_found`
 (LINK-11), `a_failed_program_is_said` (LINK-12).

@@ -78,18 +78,32 @@ async fn a_link_opens_a_tab_and_a_second_open_shows_it() {
 async fn each_session_has_its_own_tabs() {
     let d = scratch("sessions");
     let root = d.join("repo");
+    let _ = std::fs::remove_dir_all(root.join(".git"));
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(&root).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "docs"]);
+    git(&["worktree", "add", "-q", ".worktrees/1", "-b", "agent1"]);
     let mut a = on_a(&root);
     a.switch_session(1);
+    a.settle_tree();
     a.tick();
+    assert!(current(&a).contains(".worktrees/1/docs/a.md"), "{}", current(&a));
     ctrl_click(&mut a, "docs/b.md", 2);
+    assert!(current(&a).contains(".worktrees/1/docs/b.md"), "the version of the session: {}", current(&a));
     assert_eq!(tabs(&a).0.len(), 2);
     a.switch_session(2);
+    a.settle_tree();
     a.tick();
     assert_eq!(tabs(&a).0, ["docs/b.md"], "session 2 has the open document only");
     a.switch_session(1);
+    a.settle_tree();
     a.tick();
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
-    assert!(current(&a).ends_with("docs/b.md"));
+    assert!(current(&a).contains(".worktrees/1/docs/b.md"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -164,3 +178,45 @@ async fn the_tabs_stay_after_a_restart() {
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+// TABS-15: a tab change that cannot save keeps the tab and the text in write mode.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_failed_save_keeps_the_tab() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = scratch("save-fails");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    ctrl_click(&mut a, "docs/b.md", 2);
+    key(&mut a, KeyCode::Char('i'));
+    typ(&mut a, "zz");
+    let docs = root.join("docs");
+    std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o555)).unwrap();
+    alt(&mut a, ',');
+    std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(a.mode, Mode::Write, "the text stays in write mode");
+    assert!(a.writer.editor().text().contains("zz"));
+    assert_eq!(tabs(&a).1, 1, "the tab stays");
+    assert!(a.flash.as_ref().is_some_and(|f| f.0.contains("not saved")));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-8, PANES-47: a click on the help over the tab row changes no tab.
+#[tokio::test]
+async fn a_click_on_the_help_changes_no_tab() {
+    let d = scratch("help");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    ctrl_click(&mut a, "docs/b.md", 2);
+    let rows = draw(&mut a, 120, 30);
+    let x = rows[1].find(" a.md ").map(|i| rows[1][..i].chars().count() + 2).expect("the tab of a.md");
+    a.on_key(KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE));
+    draw(&mut a, 120, 30);
+    assert_eq!(a.mode, Mode::Help);
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x as u16, row: 1, modifiers: KeyModifiers::NONE });
+    }
+    assert_eq!(tabs(&a).1, 1);
+    let _ = std::fs::remove_dir_all(&d);
+}
+

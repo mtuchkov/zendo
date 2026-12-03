@@ -47,9 +47,11 @@ static DIGITS: LazyLock<Regex> = LazyLock::new(|| re(r"\d+"));
 pub fn links_at(text: &str, col: usize) -> Vec<Found> {
     let spans = Spans { text, col };
     let mut out = Vec::new();
-    out.extend(spans.of(&MARKDOWN, |c| Some(target(&c[1])), true));
+    out.extend(spans.of(&MARKDOWN, |c| target(&c[1]), true));
     out.extend(spans.of(&NOTE, |c| Some(Target::Note(c[1].trim().to_string())), true));
-    out.extend(spans.of(&AUTO, |c| Some(target(&c[1])), true));
+    // `<String>` or `<br>` is no autolink: only a target with a `/`, a `.` or a `:` counts, and it
+    // must exist, as a path in the text (LINK-3).
+    out.extend(spans.of(&AUTO, |c| c[1].contains(['/', '.', ':']).then(|| target(&c[1])).flatten(), false));
     out.extend(urls(&spans));
     out.extend(spans.of(&PYTHON, |c| Some(path(&c[1], c[2].parse().ok(), None)), false));
     out.extend(paths(&spans));
@@ -136,20 +138,19 @@ fn forms(word: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// The target of a markdown link: a web address, or a path with its line reference.
-fn target(t: &str) -> Target {
+/// The target of a markdown link: a web address, or a path with its line reference; none for a
+/// heading of the same document, `#heading`.
+fn target(t: &str) -> Option<Target> {
     if t.starts_with("http://") || t.starts_with("https://") || t.starts_with("mailto:") {
-        return Target::Url(t.to_string());
+        return Some(Target::Url(t.to_string()));
     }
     let t = t.strip_prefix("file://").unwrap_or(t);
-    match TARGET.captures(t) {
-        Some(c) if c.get(2).is_some() => {
-            let (line, col) = line_ref(&c[2]);
-            path(&c[1], line, col)
-        }
+    let (p, (line, col)) = match TARGET.captures(t) {
+        Some(c) if c.get(2).is_some() => (c.get(1).map_or("", |m| m.as_str()), line_ref(&c[2])),
         // A fragment that is no line reference, such as `#heading`, names no line.
-        _ => path(t.split('#').next().unwrap_or(t), None, None),
-    }
+        _ => (t.split('#').next().unwrap_or(t), (None, None)),
+    };
+    (!p.is_empty()).then(|| path(p, line, col))
 }
 
 /// The line and the column of a reference: `:12:5`, `#L12C5` and `(12,5)` have a column;

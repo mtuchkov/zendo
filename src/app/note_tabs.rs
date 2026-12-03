@@ -17,6 +17,9 @@ impl App {
     /// A link opens a file: in its tab, or in a new tab right of the active one, then at the line
     /// of the link (TABS-1, TABS-2, LINK-2).
     pub(crate) fn open_in_tab(&mut self, p: PathBuf, line: Option<u32>) {
+        if !self.saved_for_tab() {
+            return;
+        }
         // The tick writes the open document and its place into the active tab (TABS-4).
         self.track_recent();
         let key = self.doc_key(&p);
@@ -44,6 +47,9 @@ impl App {
 
     /// A click on a tab of the tab row makes it active (TABS-8). True when the click hit a tab.
     pub(crate) fn click_tab_at(&mut self, x: u16, y: u16) -> bool {
+        if !matches!(self.mode, Mode::Read | Mode::Write) {
+            return false;
+        }
         let at = ratatui::layout::Position::new(x, y);
         let Some(i) = self.frame.tab_buttons().iter().find(|(r, _)| r.contains(at)).map(|(_, i)| *i) else { return false };
         self.change_tab(|t: &mut Tabs| i < t.docs.len() && { t.active = i; true });
@@ -51,12 +57,25 @@ impl App {
     }
 
     fn change_tab(&mut self, change: impl FnOnce(&mut Tabs) -> bool) {
+        if !self.saved_for_tab() {
+            return;
+        }
         // The tick writes the open document and its place into the active tab (TABS-4).
         self.track_recent();
         if change(self.tabs_mut()) {
             self.show_active_tab();
             self.track_recent();
         }
+    }
+
+    /// In write mode the document saves before the tab changes; false when the save failed: the
+    /// tab and the text stay, and the flash line says so (TABS-11, TABS-15).
+    fn saved_for_tab(&mut self) -> bool {
+        if self.mode != Mode::Write {
+            return true;
+        }
+        self.save();
+        !self.writer.editor().dirty
     }
 
     /// The document of the active tab at its place, in the version of the session; the state

@@ -4,6 +4,7 @@
 use super::*;
 use crate::docs::tree::worktree;
 use crate::text::link_ref::{Found, Target, links_at};
+use crate::text::select::{Region, Selection};
 
 /// What a link opens.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,7 +66,10 @@ impl App {
         bases.push(self.session_root());
         let notes = self.session_path(&self.files.store().dir);
         let home = std::env::var_os("HOME").map(PathBuf::from);
-        let Some(o) = texts.iter().find_map(|(t, col)| resolve(&links_at(t, *col), &bases, &notes, home.as_deref())) else { return false };
+        // A note link counts in markdown and in the transcript, not in code: `[[bin]]` of TOML.
+        let notes_ok = doc.is_none_or(|d| d.extension().is_some_and(|e| e == "md"));
+        let found = |t: &str, col| links_at(t, col).into_iter().filter(|f| notes_ok || !matches!(f.target, Target::Note(_))).collect::<Vec<_>>();
+        let Some(o) = texts.iter().find_map(|(t, col)| resolve(&found(t, *col), &bases, &notes, home.as_deref())) else { return false };
         match o {
             Opening::File(p, line) => self.open_in_tab(p, line),
             Opening::Url(u) => {
@@ -82,7 +86,8 @@ impl App {
     pub(crate) fn open_link_at_reader(&mut self) -> bool {
         let Some(note) = self.note().cloned() else { return false };
         let src: Vec<&str> = note.body.lines().collect();
-        if src.is_empty() {
+        // The rows of the last draw must be of this document.
+        if src.is_empty() || self.frame.read_rows().len() != src.len() {
             return false;
         }
         let (line, col) = cursor_map::shown_to_source(self.frame.read_text(), self.frame.read_rows(), &src, self.reader.cursor());
@@ -93,7 +98,10 @@ impl App {
     /// The left button is up: the selection ends; a click with ctrl and no drag opens the link under
     /// the cursor that the click placed (LINK-1, LINK-9). A drag with ctrl stays a free selection.
     pub(crate) fn release_left(&mut self, m: KeyModifiers) {
-        let link = m.contains(KeyModifiers::CONTROL) && self.pointer.sel().is_none_or(|s| s.is_empty());
+        // Only a click that placed a cursor in the text of the note in read mode or in the
+        // transcript: no button, tab, overlay or other pane.
+        let in_text = |s: Selection| (s.region == Region::Note && self.mode == Mode::Read) || self.pointer.rows();
+        let link = m.contains(KeyModifiers::CONTROL) && self.pointer.sel().is_some_and(|s| s.is_empty() && in_text(s));
         self.end_selection(m);
         if link {
             self.open_link_at_click();
@@ -104,7 +112,6 @@ impl App {
         match self.key_pane() {
             crate::keys::Pane::Read => self.open_link_at_reader(),
             crate::keys::Pane::Transcript => self.open_link_at_transcript(),
-            crate::keys::Pane::Write => self.open_link_at_editor(),
             _ => false,
         };
     }

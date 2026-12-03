@@ -87,6 +87,7 @@ async fn a_ctrl_click_opens_the_file_at_its_line() {
     let at = spot(&mut a, "look at src/a.rs:30", 10);
     click(&mut a, at, KeyModifiers::CONTROL);
     assert!(current(&a).ends_with("src/a.rs"));
+    assert_eq!(line(&a), 30, "the transcript link has the line too");
     let tabs: Vec<String> = a.tabs().unwrap().docs.iter().map(|d| d.path.clone()).collect();
     assert_eq!(tabs, ["docs/notes/n.md", "src/a.rs"], "one tab of the file");
     let _ = std::fs::remove_dir_all(&root);
@@ -183,3 +184,60 @@ async fn a_note_link_opens_its_note_or_says_it_is_not_found() {
     assert!(current(&a).ends_with("2026-12-01-other.md"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// LINK-8: `enter` in the transcript opens the link under its cursor; elsewhere it goes back to the
+// input.
+#[tokio::test]
+async fn enter_in_the_transcript_opens_the_link() {
+    let root = scratch("enter-transcript", "# N\n");
+    let mut a = on_note(&root);
+    a.open_panel();
+    a.on_agent(Event::Text { key: session_key(0), text: "first words\n\nlook at src/a.rs:30 please".into() });
+    a.tick();
+    draw(&mut a, 160, 40);
+    a.focus = Focus::Claude;
+    let row = |a: &App, t: &str| a.threads.transcript().rows().iter().position(|r| r.contains(t)).expect("the row");
+    let (plain, link) = (row(&a, "first words"), row(&a, "src/a.rs:30"));
+    let col = a.threads.transcript().rows()[link].find("src/a.rs").unwrap() + 2;
+    a.threads.transcript_mut().focus(true);
+    a.threads.transcript_mut().place(link, col);
+    key(&mut a, KeyCode::Enter);
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    assert_eq!(line(&a), 30);
+    a.focus = Focus::Claude;
+    a.threads.transcript_mut().focus(true);
+    a.threads.transcript_mut().place(plain, 1);
+    key(&mut a, KeyCode::Enter);
+    assert!(!a.threads.transcript().on(), "back to the input");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-9: a ctrl-click off the text, on the top line, opens nothing, also while the
+// cursor is on a link.
+#[tokio::test]
+async fn a_ctrl_click_off_the_text_opens_nothing() {
+    let root = scratch("ctrl-off", "# N\n\nsee src/a.rs:30 now\n");
+    let mut a = on_note(&root);
+    let at = spot(&mut a, "src/a.rs:30", 3);
+    click(&mut a, at, KeyModifiers::NONE);
+    click(&mut a, (4, 0), KeyModifiers::CONTROL);
+    assert!(current(&a).ends_with("docs/notes/n.md"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-5, NOTE-11: `[[bin]]` in a file that is no markdown is no note link: `enter` writes.
+#[tokio::test]
+async fn a_note_link_counts_only_in_markdown() {
+    let root = scratch("toml", "# N\n");
+    std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"x\"\n\n[[bin]]\nname = \"y\"\n").unwrap();
+    let mut a = app(&root);
+    a.open_file(root.join("Cargo.toml"));
+    a.focus = Focus::Note;
+    a.tick();
+    let at = spot(&mut a, "[[bin]]", 3);
+    click(&mut a, at, KeyModifiers::NONE);
+    key(&mut a, KeyCode::Enter);
+    assert_eq!(a.mode, Mode::Write, "{}", flash(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+

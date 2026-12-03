@@ -106,3 +106,17 @@ fn a_span_covers_the_link_in_chars() {
     let f = &links_at("ab src/a.rs:2 cd", 4)[0];
     assert_eq!((f.start, f.end), (3, 13));
 }
+
+#[test]
+fn an_angle_word_is_no_link() {
+    // LINK-5: `<String>` or `<br>` is no autolink; `<docs/s.md>` is.
+    assert!(links_at("Vec<String>", 5).iter().all(|f| f.target != path("String", None, None) && !f.explicit));
+    assert!(links_at("a <br> b", 3).is_empty());
+    assert_eq!(at("<docs/s.md>", 3)[0], path("docs/s.md", None, None));
+}
+
+#[test]
+fn a_link_to_a_heading_of_the_same_document_is_no_link() {
+    // LINK-5: no path to open.
+    assert!(links_at("[x](#heading)", 1).is_empty());
+}
