@@ -8,9 +8,13 @@ use super::spare::{Spare, Spared, hash_of};
 use super::split::{Parse, render_from};
 use super::*;
 use walk::Stop;
+pub use view::{BlockState, BlockView};
 
 #[path = "kept_walk.rs"]
 mod walk;
+
+#[path = "kept_view.rs"]
+mod view;
 
 /// One block with its rows: the geometry, with no style of the theme (DOC-3).
 #[derive(Clone, Debug)]
@@ -79,6 +83,8 @@ pub struct Kept {
     code: bool,
     width: usize,
     blocks: Vec<Block>,
+    /// The source line and the row where each block starts, and the ends of the last one.
+    offsets: Vec<(usize, usize)>,
     renders: usize,
     /// The first block that is not current (DOC-17).
     stale: Option<usize>,
@@ -88,7 +94,7 @@ pub struct Kept {
 
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
-        Kept { skip_title, code: false, width: 0, blocks: Vec::new(), renders: 0, stale: None, spare: Spare::default() }
+        Kept { skip_title, code: false, width: 0, blocks: Vec::new(), offsets: vec![(0, 0)], renders: 0, stale: None, spare: Spare::default() }
     }
 
     /// The lines of a code file (DOC-8).
@@ -122,6 +128,7 @@ impl Kept {
             self.stale = self.resume(src, &Change::none(), &mut out, s, limit);
         }
         self.spare.trim(rows_of(&out));
+        self.offsets = Self::offsets_of(&out);
         self.blocks = out;
     }
 
@@ -192,7 +199,7 @@ impl Kept {
 
     /// The first row of the first block that is not current (DOC-17).
     pub fn stale(&self) -> Option<usize> {
-        self.stale.map(|s| rows_of(&self.blocks[..s]))
+        self.stale.map(|s| self.offsets[s].1)
     }
 
     /// The rows as plain text.

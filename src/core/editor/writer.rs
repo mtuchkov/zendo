@@ -154,6 +154,12 @@ impl Writer {
         self.document.as_ref().map_or(0, super::Document::renders)
     }
 
+    /// The geometries that the document of the model made so far: a test counts the work of a
+    /// change (DOC-7).
+    pub fn geometries(&self) -> usize {
+        self.document.as_ref().map_or(0, super::Document::geometries)
+    }
+
     pub(in crate::core::editor) fn take_blocks(&mut self, path: PathBuf, kept: crate::text::markdown::Kept) {
         self.document = Some(super::Document::of(path, kept));
     }

@@ -299,6 +299,64 @@ fn an_edit_in_the_stale_tail_renders_nothing() {
     assert_eq!(all(&k), all(&fresh(&edited, 40)));
 }
 
+/// The place of each block of `k`, its source lines, its rows, its state at its start and whether
+/// it is current, from the sums of its blocks (DOC-10, DOC-17).
+fn sums(k: &Kept) -> Vec<(usize, usize, usize, usize, Parse, BlockState)> {
+    let (mut line, mut row) = (0, 0);
+    let mut out = Vec::new();
+    for (i, b) in k.blocks.iter().enumerate() {
+        let state = if b.raw {
+            BlockState::Raw
+        } else if k.stale.is_some_and(|s| i >= s) {
+            BlockState::Stale
+        } else {
+            BlockState::Current
+        };
+        out.push((line, b.src.len(), row, b.text.len(), b.at.clone(), state));
+        (line, row) = (line + b.src.len(), row + b.text.len());
+    }
+    out
+}
+
+/// The views of the blocks of `k`.
+fn views(k: &Kept) -> Vec<(usize, usize, usize, usize, Parse, BlockState)> {
+    (0..k.block_count()).map(|i| k.view(i).expect("a view of each block")).map(|v| (v.line, v.lines, v.row, v.rows, v.at.clone(), v.state)).collect()
+}
+
+/// The views of the blocks of `k` are the sums of its blocks, and the lookups of a row window
+/// and of a source line find exactly the blocks of a walk over all of them (DOC-10).
+fn check_views(k: &Kept, (a, b): (usize, usize)) -> Result<(), TestCaseError> {
+    let views = views(k);
+    prop_assert_eq!(&views, &sums(k), "the offsets are the sums of the blocks");
+    prop_assert!(k.view(k.block_count()).is_none(), "no view after the last block");
+    let (rows, lines) = views.last().map_or((0, 0), |v| (v.2 + v.3, v.0 + v.1));
+    let from = a % (rows + 2);
+    let to = from + b % (rows + 2);
+    let meets: Vec<usize> = (0..views.len()).filter(|&i| views[i].2 < to && views[i].2 + views[i].3 > from).collect();
+    prop_assert_eq!(k.blocks_in(from..to).collect::<Vec<_>>(), meets, "the blocks of the rows {}..{}", from, to);
+    for line in 0..=lines {
+        let walk = (0..views.len()).find(|&i| views[i].0 <= line && line < views[i].0 + views[i].1);
+        prop_assert_eq!(k.block_of_line(line), walk, "the block of the line {}", line);
+    }
+    Ok(())
+}
+
+// DOC-10, DOC-17: the views of the blocks of a new `Kept` are current, and a row window finds its
+// blocks: the row of the second paragraph is in its block alone.
+#[test]
+fn the_blocks_of_a_row_window() {
+    let k = fresh(DOC, 40);
+    let all = views(&k);
+    assert!(all.iter().all(|v| v.5 == BlockState::Current));
+    let second = k.block_of_line(4).expect("the block of the second paragraph");
+    let (line, lines, row, rows) = (all[second].0, all[second].1, all[second].2, all[second].3);
+    assert!((line..line + lines).contains(&4), "the block holds the line");
+    let text = k.text();
+    let shown = (row..row + rows).position(|r| text[r] == "The second paragraph.").expect("the row of the paragraph") + row;
+    assert_eq!(k.blocks_in(shown..shown + 1).collect::<Vec<_>>(), [second]);
+    assert_eq!(k.block_of_line(usize::MAX), None, "no block after the last line");
+}
+
 /// One update: one or two changes at places of the lines, each the number of lines it deletes and
 /// the lines it inserts, and the limit of rows.
 type Edit = (Vec<(prop::sample::Index, usize, Vec<String>)>, Option<usize>);
@@ -360,9 +418,10 @@ proptest! {
 
     // DOC-10, DOC-15 to DOC-18: after each edit, the blocks up to the first one that is not current
     // are the ones of a new parse, and each source line has a row; with no limit, and after an
-    // update with no limit, all of them are.
+    // update with no limit, all of them are. The offsets of the blocks are their sums, and the
+    // lookups of a row window and of a line find the blocks.
     #[test]
-    fn an_edit_with_a_limit_keeps_the_rest(base in prop::collection::vec(line(), 0..60), edits in prop::collection::vec(edit(), 1..8), width in 12usize..50) {
+    fn an_edit_with_a_limit_keeps_the_rest(base in prop::collection::vec(line(), 0..60), edits in prop::collection::vec(edit(), 1..8), width in 12usize..50, window in (0usize..400, 0usize..400)) {
         let mut lines = base;
         let mut k = Kept::new(true);
         k.update(&src(&lines.join("\n")), width, None);
@@ -374,6 +433,7 @@ proptest! {
             }
             let text = lines.join("\n");
             k.update(&src(&text), width, limit);
+            check_views(&k, window)?;
             let whole = all(&fresh(&text, width));
             prop_assert_eq!(k.rows().len(), src(&text).len(), "a row for each source line");
             prop_assert_eq!(k.starts().len(), k.text().len(), "a start for each row");
@@ -389,6 +449,7 @@ proptest! {
             }
             if k.stale().is_none() {
                 prop_assert_eq!(all(&k), whole);
+                prop_assert_eq!(views(&k), views(&fresh(&text, width)), "the blocks of a new parse");
             }
         }
         let text = lines.join("\n");

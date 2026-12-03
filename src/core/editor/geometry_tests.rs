@@ -22,6 +22,27 @@ fn the_document_keeps_its_blocks_across_changes() {
     assert_eq!(other.renders(), crate::text::markdown::blocks(&crate::text::markdown::plain(DOC)).len(), "another document renders each block");
 }
 
+// DOC-2, DOC-7: a change keeps the blocks and the key, and makes no geometry; the first reader
+// makes it, the next ones take the same, and it has the rows of the head and of the blocks.
+#[test]
+fn the_geometry_is_made_when_a_reader_asks() {
+    let path = "/r/docs/notes/2026-11-20-a.md";
+    let first = Document::update(None, Change { key: 7, ..change(path, DOC, 40) });
+    assert_eq!((first.key(), first.geometries()), (7, 0), "the key with no geometry");
+    let edited = Document::update(Some(first), Change { key: 8, ..change(path, &DOC.replace("second", "other"), 40) });
+    assert_eq!((edited.key(), edited.geometries()), (8, 0), "a second change makes none either");
+    let g = std::rc::Rc::clone(edited.geometry());
+    assert!(std::rc::Rc::ptr_eq(&g, edited.geometry()), "the next reader takes the same");
+    assert_eq!(edited.geometries(), 1);
+    let kept = edited.kept();
+    let text: Vec<String> = ["A".to_string(), String::new()].into_iter().chain(kept.text()).collect();
+    let rows: Vec<usize> = kept.rows().iter().map(|r| r + 2).collect();
+    assert_eq!((g.key, g.head, &g.text, &g.rows), (8, 2, &text, &rows));
+    assert_eq!((g.words.len(), g.starts.len(), g.code.len()), (text.len(), text.len(), text.len()));
+    let after = Document::update(Some(edited), change(path, DOC, 40));
+    assert_eq!(after.geometries(), 1, "the count goes on, with no geometry made by the change");
+}
+
 // NOTE-31, DOC-2: the geometry has the start of each row in the source: none on the head, then
 // the starts of write mode with no source line.
 #[test]

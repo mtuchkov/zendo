@@ -561,6 +561,29 @@ async fn a_line_move_in_write_mode_renders_two_blocks() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// DOC-7, BUDGET-1: the rows of write mode are found by the version of the editor: a key makes them
+// once, and each later ask of the same key, from the fit, the keys and the draw, reads no line of
+// the note; a move of the cursor in its line keeps them.
+#[tokio::test]
+async fn the_rows_of_write_mode_are_found_with_no_read_of_the_lines() {
+    let (root, mut a) = long_note_in_write_mode("doc-text-write-memo");
+    typ(&mut a, "x");
+    let written = |a: &zendo::runtime::Driver| zendo::core::ui::write_plan(a, zendo::core::ui::layout(a).editor_area().expect("write mode shows"));
+    let (read, made, asked) = (zendo::core::ui::write_lines_read(), zendo::core::ui::made("write-rows"), zendo::core::ui::asked("write-rows"));
+    let plan = written(&a);
+    draw(&mut a, 80, 50);
+    key(&mut a, KeyCode::Left);
+    let again = written(&a);
+    assert!(zendo::core::ui::asked("write-rows") >= asked + 3, "the rows are asked for");
+    assert_eq!(zendo::core::ui::made("write-rows"), made, "found each time");
+    assert_eq!(zendo::core::ui::write_lines_read(), read, "a found result reads no line");
+    assert!(std::rc::Rc::ptr_eq(&plan.shown, &again.shown), "the same rows");
+    assert_eq!(again.vx + 1, plan.vx, "the cursor moved in its row");
+    typ(&mut a, "y");
+    assert_eq!(zendo::core::ui::made("write-rows"), made + 1, "a new version makes them again");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // DOC-9, DOC-12: `a_document_of_each_size_opens_through_one_command`: with a note open, the open of
 // a file of 1 KB, and in a second run of 20 MB, gives the same one command, which reads the file,
 // and the model keeps the first note until its answer comes; the answer opens the file.
@@ -884,6 +907,28 @@ async fn a_closed_fence_keeps_the_rows_of_the_tail() {
     let tail = shown.text.len() - 200;
     assert_eq!(rows.text[rows.text.len() - tail..], shown.text[shown.text.len() - tail..], "the tail has the rows of before");
     assert_eq!(rows.text, fresh_rows(&a), "the rows of a new parse");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-2, DOC-7, BUDGET-1: in write mode no reader takes the rows of the whole document: typed
+// chars and their draw put no geometry together; read mode after them gets the rows that the
+// read view draws.
+#[tokio::test]
+async fn a_key_in_write_mode_makes_no_geometry() {
+    let (root, mut a) = long_note_in_write_mode("doc-text-no-geometry");
+    let before = a.docs.writer.geometries();
+    typ(&mut a, "xyz");
+    draw(&mut a, 80, 50);
+    key(&mut a, KeyCode::Down);
+    draw(&mut a, 80, 50);
+    assert_eq!(a.docs.writer.geometries(), before, "no geometry in write mode");
+    key(&mut a, KeyCode::Esc);
+    a.tick();
+    draw(&mut a, 80, 50);
+    let area = zendo::core::ui::layout(&a).note_area().expect("the note pane shows");
+    let drawn = zendo::core::ui::read_plan(&a, area).shown.expect("the read view shows the note").text.clone();
+    assert_eq!(kept(&a).text, drawn, "read mode has the rows that the read view draws");
+    assert!(a.docs.writer.geometries() > before, "read mode makes its geometry");
     let _ = std::fs::remove_dir_all(&root);
 }
 

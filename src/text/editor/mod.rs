@@ -203,3 +203,7 @@ mod date_tests;
 #[cfg(test)]
 #[path = "history_tests.rs"]
 mod history_tests;
+
+#[cfg(test)]
+#[path = "version_tests.rs"]
+mod version_tests;

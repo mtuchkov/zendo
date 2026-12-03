@@ -1,7 +1,9 @@
 //! The geometry of the read view of the open document in the model (DOC-2): the head rows and the
 //! blocks of the body with their rows after the wrap, with no style of the theme (DOC-3). `update`
-//! renders again only the blocks that changed (DOC-7), and the lines of a code file (DOC-8).
+//! renders again only the blocks that changed (DOC-7), and the lines of a code file (DOC-8); the
+//! rows of the whole document are put together only for a reader that asks.
 use crate::text::markdown::{Kept, Mark};
+use std::cell::{Cell, OnceCell};
 use std::rc::Rc;
 
 /// The rows of the read view of a document at one width.
@@ -24,11 +26,16 @@ pub struct Geometry {
     pub code: Vec<bool>,
 }
 
-/// The document of the read view: its blocks and its geometry.
+/// The document of the read view: its blocks, its head and the key of its rows. Its geometry is
+/// made when a reader asks for it, once for each change: write mode asks for none.
 pub struct Document {
     path: std::path::PathBuf,
     kept: Kept,
-    geometry: Rc<Geometry>,
+    key: u64,
+    head: Vec<String>,
+    geometry: OnceCell<Rc<Geometry>>,
+    /// The geometries made so far: a test counts the work of a change.
+    made: Cell<usize>,
 }
 
 impl Document {
@@ -37,27 +44,51 @@ impl Document {
     pub(crate) fn update(before: Option<Document>, change: Change) -> Document {
         let Change { key, path, src, width, head, limit } = change;
         let fresh = || if crate::text::code::is_code(&path) { Kept::code() } else { Kept::new(true) };
+        let made = before.as_ref().map_or(0, Document::geometries);
         let mut kept = before.filter(|d| d.path == path).map_or_else(fresh, |d| d.kept);
-        let first = head.len();
-        kept.update(&src, width, limit.map(|l| l.saturating_sub(first)));
-        let mut text = head;
-        text.extend(kept.text());
-        let rows = kept.rows().into_iter().map(|r| r + first).collect();
-        let mut words = vec![0; first];
-        words.extend(kept.words());
-        let starts = std::iter::repeat_n(None, first).chain(kept.starts()).collect();
-        let code = std::iter::repeat_n(false, first).chain(kept.code_rows()).collect();
-        Document { path, kept, geometry: Rc::new(Geometry { key, text, rows, words, head: first, starts, code }) }
+        kept.update(&src, width, limit.map(|l| l.saturating_sub(head.len())));
+        Document { path, kept, key, head, geometry: OnceCell::new(), made: Cell::new(made) }
     }
 
     /// The document `path` with the blocks that its open made: its geometry comes with the first
     /// change, which finds the blocks the same (DOC-9).
     pub(crate) fn of(path: std::path::PathBuf, kept: Kept) -> Document {
-        Document { path, kept, geometry: Rc::new(Geometry::default()) }
+        let geometry = OnceCell::from(Rc::new(Geometry::default()));
+        Document { path, kept, key: Geometry::default().key, head: Vec::new(), geometry, made: Cell::new(0) }
     }
 
+    /// The key of the rows: what they are of, with no geometry made.
+    pub fn key(&self) -> u64 {
+        self.key
+    }
+
+    /// The rows of the document: made on the first call after a change.
     pub fn geometry(&self) -> &Rc<Geometry> {
-        &self.geometry
+        self.geometry.get_or_init(|| {
+            self.made.set(self.made.get() + 1);
+            Rc::new(self.make())
+        })
+    }
+
+    /// The head rows, then the rows of the blocks.
+    fn make(&self) -> Geometry {
+        let (kept, first) = (&self.kept, self.head.len());
+        let text = self.head.iter().cloned().chain(kept.text()).collect();
+        let rows = kept.rows().into_iter().map(|r| r + first).collect();
+        let words = std::iter::repeat_n(0, first).chain(kept.words()).collect();
+        let starts = std::iter::repeat_n(None, first).chain(kept.starts()).collect();
+        let code = std::iter::repeat_n(false, first).chain(kept.code_rows()).collect();
+        Geometry { key: self.key, text, rows, words, head: first, starts, code }
+    }
+
+    /// The blocks of the body, for a view that reads them block by block (DOC-10).
+    pub fn kept(&self) -> &Kept {
+        &self.kept
+    }
+
+    /// The geometries made so far: a test counts the work of a change (DOC-7).
+    pub fn geometries(&self) -> usize {
+        self.made.get()
     }
 
     /// The blocks rendered so far: a test counts the work of an edit (DOC-7).

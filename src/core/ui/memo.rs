@@ -94,6 +94,12 @@ pub fn asked(kind: &'static str) -> usize {
 /// `kind` names the function, so two functions with the same input do not share a result. The
 /// cache holds a bounded weight (VIEW-6).
 pub(crate) fn memo<V: 'static>(kind: &'static str, stamp: u64, weight: usize, make: impl FnOnce() -> V) -> Rc<V> {
+    memo_weighed(kind, stamp, || (make(), weight))
+}
+
+/// The result of `make` for the input with the hash `stamp`, as `memo`; `make` gives the weight of
+/// the input with the result, so a found result costs no measure of its input.
+pub(crate) fn memo_weighed<V: 'static>(kind: &'static str, stamp: u64, make: impl FnOnce() -> (V, usize)) -> Rc<V> {
     let key = (kind, stamp);
     ASKED.with_borrow_mut(|asked| *asked.entry(kind).or_default() += 1);
     let found = MEMO.with_borrow_mut(|memo| memo.find(key));
@@ -101,7 +107,8 @@ pub(crate) fn memo<V: 'static>(kind: &'static str, stamp: u64, weight: usize, ma
         return value;
     }
     // `make` can ask the cache itself: it runs outside the borrow.
-    let value = Rc::new(make());
+    let (value, weight) = make();
+    let value = Rc::new(value);
     MADE.with_borrow_mut(|made| *made.entry(kind).or_default() += 1);
     MEMO.with_borrow_mut(|memo| memo.keep(key, (Rc::clone(&value) as Rc<dyn Any>, weight.max(1))));
     value

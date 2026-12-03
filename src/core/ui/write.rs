@@ -75,6 +75,24 @@ pub struct WriteRows {
     /// The source line of the title, which is in the head.
     pub title: Option<usize>,
     pub spans: Vec<RowSpan>,
+    /// The words of the text, and the row of the word after the limit that the rows are of.
+    pub word_count: usize,
+    pub over_limit: Option<usize>,
+    /// The last place of the cursor that was asked for, and its span.
+    cursor: std::cell::Cell<Option<((usize, usize), usize)>>,
+}
+
+impl WriteRows {
+    /// The span of the cursor at `at`: the place of the last ask is kept, so the asks of one key
+    /// look it up once.
+    fn cursor_span(&self, at: (usize, usize)) -> usize {
+        if let Some((_, k)) = self.cursor.get().filter(|(was, _)| *was == at) {
+            return k;
+        }
+        let k = write_rows::cursor_span(&self.spans, at).unwrap_or(0);
+        self.cursor.set(Some((at, k)));
+        k
+    }
 }
 
 /// Where write mode is in `area`, and what it shows: the same for `update`, which moves the view
@@ -99,13 +117,13 @@ pub fn write_plan(app: &App, area: Rect) -> WritePlan {
     let editor = app.docs.writer.editor();
     let code = app.docs.writer.file().is_some_and(code::is_code);
     let (gut, col) = if code { code_column(area, crate::core::app::info::code_width(app), editor.lines.len()) } else { (Rect::default(), column(area, crate::core::app::info::column_width(app))) };
-    let shown = write_shown(app, &t, col.width as usize);
-    let at = (editor.row, editor.col);
-    let cur = write_rows::cursor_span(&shown.spans, at).unwrap_or(0);
-    let (vrow, vx) = shown.spans.get(cur).map_or((0, 0), |s| (s.row, s.x_of(at)));
     let word_limit = app.docs.writer.path().map_or(crate::core::app::DEFAULT_WORDS, |p| crate::core::app::info::word_limit_for(app, p));
-    let words: Vec<usize> = std::iter::repeat_n(0, shown.head).chain(shown.r.words.iter().copied()).collect();
-    WritePlan { gut, col, code, cur, vrow, vx, word_limit, word_count: words.iter().sum(), over_limit: over_limit(&words, word_limit), shown }
+    let shown = write_shown(app, &t, col.width as usize, word_limit);
+    let at = (editor.row, editor.col);
+    let cur = shown.cursor_span(at);
+    let (vrow, vx) = shown.spans.get(cur).map_or((0, 0), |s| (s.row, s.x_of(at)));
+    let (word_count, over_limit) = (shown.word_count, shown.over_limit);
+    WritePlan { gut, col, code, cur, vrow, vx, word_limit, word_count, over_limit, shown }
 }
 
 thread_local! {
@@ -119,16 +137,32 @@ pub fn write_blocks_made() -> usize {
     BLOCKS.with_borrow(|stores| stores.iter().map(markdown::BlockStore::made).sum())
 }
 
+thread_local! {
+    /// The lines of the editors that write mode read for its rows on this thread.
+    static LINES_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The lines of the editors that write mode read for its rows: a test sees that rows found in the
+/// cache of the view cost no work in the size of the note (BUDGET-1).
+pub fn write_lines_read() -> usize {
+    LINES_READ.get()
+}
+
 /// The rows of write mode at the width `w`: the head of the note as in read mode, then the text.
-/// The result is in the cache of the view under the hash of the head, the text of the editor and
-/// the row of its cursor, whose source shows (VIEW-6).
-fn write_shown(app: &App, t: &Theme, w: usize) -> std::rc::Rc<WriteRows> {
+/// The result is in the cache of the view under the editor (the note pane, or the float by the
+/// time it opened) and the version of its text, the path, the head, the row of its cursor, whose
+/// source shows, and the word limit (VIEW-6): a found result reads no line of the text. The
+/// versions of the note pane go on from editor to editor (`Editor::after`), so a version names
+/// one text of the pane.
+fn write_shown(app: &App, t: &Theme, w: usize, word_limit: usize) -> std::rc::Rc<WriteRows> {
     let editor = app.docs.writer.editor();
     let lang = app.docs.writer.file().filter(|p| code::is_code(p)).map(code::lang_of);
     let (head, title) = write_head(app, t, w);
-    let key = memo::stamp((&head, title, &editor.lines, editor.row, &lang, w, t));
-    let weight = editor.lines.iter().map(|line| line.len() + 1).sum();
-    memo::memo("write-rows", key, weight, || {
+    let slot = app.docs.writer.float().map(|f| f.opened);
+    let key = memo::stamp((slot, app.docs.writer.path(), editor.version(), &head, title, editor.row, &lang, w, t, word_limit));
+    memo::memo_weighed("write-rows", key, || {
+        LINES_READ.set(LINES_READ.get() + editor.lines.len());
+        let weight = editor.lines.iter().map(|line| line.len() + 1).sum();
         let first = head.len();
         let mut r = match &lang {
             Some(lang) => code::render(&editor.lines, lang, w, t),
@@ -144,7 +178,8 @@ fn write_shown(app: &App, t: &Theme, w: usize) -> std::rc::Rc<WriteRows> {
         lines.append(&mut r.lines);
         r.lines = lines;
         let spans = row_spans(&editor.lines, editor.row, &r, (first, title), w, lang.is_some());
-        WriteRows { r, head: first, title, spans }
+        let (word_count, over_limit) = (r.words.iter().sum(), over_limit(&r.words, word_limit).map(|row| row + first));
+        (WriteRows { r, head: first, title, spans, word_count, over_limit, cursor: Default::default() }, weight)
     })
 }
 

@@ -799,3 +799,24 @@ async fn a_broken_env_starts_no_session_of_claude_code() {
     assert!(a.red.iter().any(|m| m.contains("env: broken")), "{:?}", a.red);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// VIEW-6, FLOAT-1: a second float shows its own text: the rows that the view keeps for the first
+// float, at the same version of a new note, do not come back.
+#[tokio::test]
+async fn a_second_float_shows_its_own_text() {
+    let root = repo("float-second", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(DESIGN));
+    draw(&mut a, 120, 40);
+    alt(&mut a, 'n');
+    typ(&mut a, "first float");
+    assert!(draw(&mut a, 120, 40).join("\n").contains("first float"));
+    let version = a.docs.writer.editor().version();
+    key(&mut a, KeyCode::Esc);
+    alt(&mut a, 'n');
+    typ(&mut a, "second text");
+    let screen = draw(&mut a, 120, 40).join("\n");
+    assert_eq!(a.docs.writer.editor().version(), version, "the same version as the first float");
+    assert!(screen.contains("second text") && !screen.contains("first float"), "{screen}");
+    let _ = std::fs::remove_dir_all(&root);
+}

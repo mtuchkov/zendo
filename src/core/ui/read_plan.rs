@@ -105,7 +105,7 @@ pub fn read_geometry(app: &App, area: Rect) -> Option<std::rc::Rc<crate::core::e
     let note = crate::core::app::info::note(app)?;
     let width = usize::from(read_area(app, area).1.width);
     let (key, head) = read_key(app, note, width);
-    if let Some(kept) = app.docs.writer.document().map(|d| d.geometry()).filter(|g| g.key == key) {
+    if let Some(kept) = app.docs.writer.document().filter(|d| d.key() == key).map(|d| d.geometry()) {
         return Some(std::rc::Rc::clone(kept));
     }
     Some(memo::memo("read-geometry", key, note.body.len(), || {

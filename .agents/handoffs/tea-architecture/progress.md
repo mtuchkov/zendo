@@ -1934,3 +1934,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   fails it.
 - 2026-12-02 review part 15 completed: D15-1, D15-2, D15-4, D15-5 fixed (475f3503, 3021bd74,
   c080e66f), D15-3 skipped to 6.3e.
+- 2026-12-02 6.3(e1): `Kept` shows its blocks (`markdown::kept_view`: `BlockView` with the first
+  line, the line count, the first row, the row count, `at` and `BlockState`; prefix sums kept by
+  `update`; `blocks_in(rows)` and `block_of_line` by binary search). `Document` builds its
+  `Geometry` only when a reader asks (`geometries()` counter): write mode builds none. The rows of
+  write mode are keyed by the pane or the float (by the time it opened), the path and the version
+  of the editor, with no stamp of all lines; the weight, the words and the over-limit row are made
+  once on a miss (`memo::memo_weighed`). A key on a 305 KB note in release: 12.5 → 10.6 ms. A
+  global editor id of the implementer was replaced by the slot of the editor (determinism).

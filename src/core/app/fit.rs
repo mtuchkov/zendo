@@ -109,7 +109,7 @@ fn fit_document(app: &mut App, cmds: &mut Commands, area: Rect) -> Option<std::r
     let read = crate::core::ui::read_area(app, area).1;
     let width = usize::from(read.width);
     let (key, head) = crate::core::ui::read_key(app, note, width);
-    if app.docs.writer.document().is_none_or(|d| d.geometry().key != key) {
+    if app.docs.writer.document().is_none_or(|d| d.key() != key) {
         let src = crate::core::ui::doc_lines(app, note).iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
         let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: None };
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(change)));
@@ -168,7 +168,7 @@ fn fit_written(app: &mut App, cmds: &mut Commands) {
     let width = usize::from(col.width);
     let path = app.docs.writer.path().cloned().unwrap_or_default();
     let key = crate::core::ui::stamp((&path, app.docs.writer.editor().version(), width));
-    if app.docs.writer.document().is_some_and(|d| d.geometry().key == key) {
+    if app.docs.writer.document().is_some_and(|d| d.key() == key) {
         return;
     }
     let src = app.docs.writer.editor().lines.iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
