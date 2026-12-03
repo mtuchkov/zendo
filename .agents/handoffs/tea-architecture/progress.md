@@ -1995,3 +1995,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   clear ran on each fit while the filter was on and stopped the wheel). Fix: the clear runs once
   for each new open document (`shown_for`). T-9 stays an open question of the user (W3); T-12
   skipped with "act at once" (accepted by the critic).
+- 2026-12-02 tree review completed: T-1..T-8, T-10, T-11, T-13 fixed; T-9 and T-12 skipped (open
+  question W3 for the user).
