@@ -41,16 +41,42 @@ pub(crate) fn resolve(found: &[Found], b: &Bases) -> Option<Opening> {
     hit.or_else(|| found.iter().find(|f| f.explicit).map(|f| Opening::Missing(label(&f.target))))
 }
 
-/// The line, from 1, of the heading of `file` with the slug; a `#` line in a code block is none.
+/// The line, from 1, of the heading of the markdown `file` with the slug, as GitHub finds it: a
+/// second heading of the same name has `-1`, `%20` is a space; a `#` line in a code block or in the
+/// front matter is none (JUMP-3).
 fn heading_line(file: &Path, slug: &str) -> Option<u32> {
+    if file.extension().is_none_or(|e| e != "md") {
+        return None;
+    }
+    let want = slug.replace("%20", "-");
     let text = std::fs::read_to_string(file).ok()?;
-    let mut fenced = false;
-    let line = text.lines().position(|l| {
-        fenced ^= l.trim_start().starts_with("```");
-        let h = l.trim_start_matches('#');
-        !fenced && h.len() < l.len() && h.starts_with(' ') && crate::text::link_ref::slug(h) == slug
+    let mut seen = std::collections::HashMap::<String, usize>::new();
+    let line = headings(&text).find_map(|(i, h)| {
+        let base = crate::text::link_ref::slug(h);
+        let n = seen.entry(base.clone()).or_default();
+        let s = if *n == 0 { base } else { format!("{base}-{n}") };
+        *n += 1;
+        (s == want).then_some(i)
     })?;
     Some(line as u32 + 1)
+}
+
+/// The headings of a markdown text, by line index, without the `#` marks around them; not in a
+/// code block or in the front matter.
+fn headings(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    let front = if text.starts_with("---\n") { text.lines().skip(1).position(|l| l == "---").map_or(0, |e| e + 2) } else { 0 };
+    let mut fence: Option<&str> = None;
+    text.lines().enumerate().skip(front).filter_map(move |(i, l)| {
+        let t = l.trim_start();
+        let mark = ["```", "~~~"].into_iter().find(|m| t.starts_with(m));
+        match (fence, mark) {
+            (None, Some(m)) => fence = Some(m),
+            (Some(f), Some(m)) if f == m => fence = None,
+            _ => {}
+        }
+        let h = t.trim_start_matches('#');
+        (fence.is_none() && mark.is_none() && h.len() < t.len() && h.starts_with(' ')).then(|| (i, h.trim().trim_end_matches('#')))
+    })
 }
 
 /// The file of a path: from home, absolute, or in the first base that has it.
@@ -146,6 +172,12 @@ impl App {
 
     /// `ctrl-enter` in write mode: the link under the editor cursor (LINK-8).
     pub(crate) fn open_link_at_editor(&mut self) -> bool {
+        // The float of a new note keeps its text: no link opens from it.
+        if self.writer.float().is_some() {
+            return false;
+        }
+        // A heading or a line of this document is in the text as it is now (JUMP-3).
+        self.save();
         let e = self.writer.editor();
         let text = e.lines.get(e.row).cloned().unwrap_or_default();
         let (col, doc) = (e.col, self.writer.path().cloned());

@@ -58,6 +58,14 @@ fn button(a: &mut App) -> Option<((u16, u16), String)> {
     Some(((x as u16, y as u16), rows[y].clone()))
 }
 
+/// Type each line and `enter` after it.
+fn write_lines(a: &mut App, lines: &[&str]) {
+    for l in lines {
+        typ(a, l);
+        key(a, KeyCode::Enter);
+    }
+}
+
 fn alt_left(a: &mut App) {
     a.on_key(KeyEvent::new(KeyCode::Left, KeyModifiers::ALT));
     a.tick();
@@ -110,5 +118,82 @@ async fn a_heading_of_another_document_opens_at_the_heading() {
     assert!(button(&mut a).is_none());
     ctrl_click(&mut a, "nothing", 2);
     assert!(a.flash.as_ref().is_some_and(|f| f.0.contains("#nothing is not found")));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The place of `↩` on a screen of `w` columns, and the column where the note pane starts.
+fn button_in(a: &mut App, w: u16) -> Option<(u16, u16)> {
+    let rows = draw(a, w, 30);
+    let y = rows.iter().position(|r| r.contains('↩'))?;
+    Some((rows[y][..rows[y].find('↩').unwrap()].chars().count() as u16, y as u16))
+}
+
+fn note_x(a: &App) -> u16 {
+    a.frame.pane_rects().iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| r.x).unwrap()
+}
+
+// JUMP-1: the back button stands in the note pane also beside the chat and the tree, and a click
+// on the tree does not go back.
+#[tokio::test]
+async fn the_button_stays_in_the_note_pane() {
+    let root = scratch("narrow");
+    let mut a = on(&root, "docs/a.md");
+    a.open_panel();
+    a.focus = Focus::Note;
+    ctrl_click(&mut a, "the assignment", 3);
+    let (x, _) = button_in(&mut a, 120).expect("the button beside the chat");
+    assert!(x >= note_x(&a), "{x}");
+    a.toggle_tree();
+    draw(&mut a, 120, 30);
+    let (x, y) = button_in(&mut a, 120).expect("the button beside the tree");
+    assert!(x >= note_x(&a), "not over the tree: {x} < {}", note_x(&a));
+    let tree_x = note_x(&a).saturating_sub(3);
+    click_at(&mut a, (tree_x, y), KeyModifiers::NONE);
+    assert!(a.last_jump().is_some(), "a click on the tree does not go back");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// JUMP-1, JUMP-3: `ctrl-enter` in write mode jumps to the heading in the text as it is now, also
+// with new lines above it.
+#[tokio::test]
+async fn a_jump_from_write_mode_finds_the_heading_of_the_new_text() {
+    let root = scratch("write");
+    let mut a = on(&root, "docs/a.md");
+    key(&mut a, KeyCode::Char('i'));
+    (a.writer.editor_mut().row, a.writer.editor_mut().col) = (1, 0);
+    write_lines(&mut a, &["new", "", "more", ""]);
+    // The link is on line 9 now: `see [the assignment](#assignment) here`.
+    (a.writer.editor_mut().row, a.writer.editor_mut().col) = (8, 8);
+    a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
+    a.tick();
+    assert_eq!(cursor_row(&mut a), "Assignment");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// JUMP-1: a line past the end jumps to the last line, and the button stands there.
+#[tokio::test]
+async fn a_jump_past_the_end_has_its_button_at_the_last_line() {
+    let root = scratch("past-end");
+    std::fs::write(root.join("docs/c.md"), "# C\n\nsee docs/c.md:999 here\n\nlast words\n").unwrap();
+    let mut a = on(&root, "docs/c.md");
+    ctrl_click(&mut a, "docs/c.md:999", 3);
+    assert_eq!(cursor_row(&mut a), "last words");
+    let (_, row) = button(&mut a).expect("the button");
+    assert!(row.contains("last words"), "{row}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// JUMP-1: the float of a new note has no jumps.
+#[tokio::test]
+async fn the_float_has_no_jumps() {
+    let root = scratch("float");
+    let mut a = on(&root, "docs/a.md");
+    a.open_float();
+    write_lines(&mut a, &["# F", "", "## Part", "", "see [part](#part)"]);
+    a.writer.editor_mut().col = 6;
+    a.save();
+    a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
+    assert!(a.writer.float().is_some(), "the float stays");
+    assert!(a.last_jump().is_none());
     let _ = std::fs::remove_dir_all(&root);
 }

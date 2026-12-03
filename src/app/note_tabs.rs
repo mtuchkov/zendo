@@ -35,7 +35,7 @@ impl App {
     /// `global.next_tab`, `global.prev_tab`, `global.close_tab` and a click on a tab (TABS-8,
     /// TABS-9). True when the action ran.
     pub(crate) fn tab_action(&mut self, act: &str) -> bool {
-        let change: Box<dyn FnOnce(&mut Tabs) -> bool> = match act {
+        let change: Box<dyn Fn(&mut Tabs) -> bool> = match act {
             "next_tab" => Box::new(|t: &mut Tabs| t.docs.len() > 1 && { t.step(1); true }),
             "prev_tab" => Box::new(|t: &mut Tabs| t.docs.len() > 1 && { t.step(-1); true }),
             "close_tab" => Box::new(Tabs::close),
@@ -52,12 +52,14 @@ impl App {
         }
         let at = ratatui::layout::Position::new(x, y);
         let Some(i) = self.frame.tab_buttons().iter().find(|(r, _)| r.contains(at)).map(|(_, i)| *i) else { return false };
-        self.change_tab(|t: &mut Tabs| i < t.docs.len() && { t.active = i; true });
+        self.change_tab(|t: &mut Tabs| i < t.docs.len() && i != t.active && { t.active = i; true });
         true
     }
 
-    fn change_tab(&mut self, change: impl FnOnce(&mut Tabs) -> bool) {
-        if !self.saved_for_tab() {
+    fn change_tab(&mut self, change: impl Fn(&mut Tabs) -> bool) {
+        // Only a change of the tab saves and leaves write mode (TABS-11).
+        let mut probe = self.tabs().cloned().unwrap_or_default();
+        if !change(&mut probe) || !self.saved_for_tab() {
             return;
         }
         // The tick writes the open document and its place into the active tab (TABS-4).
@@ -80,9 +82,12 @@ impl App {
         let empty = self.writer.path().is_none() && (text.trim().is_empty() || text.trim() == "#");
         let saved = empty || !self.writer.editor().dirty;
         if saved {
-            // The tab keeps the place of the editor cursor, as read mode shows it (TABS-16).
-            self.cursor_to_read();
+            // Write mode ends as `done` ends it; the tab keeps the place of the editor cursor, as
+            // read mode shows it (TABS-16).
+            self.ask_for_meta();
             self.mode = Mode::Read;
+            self.cursor_to_read();
+            self.reader.keep_screen_row();
         }
         saved
     }

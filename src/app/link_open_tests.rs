@@ -90,3 +90,21 @@ fn a_heading_link_gives_the_line_of_the_heading() {
     assert_eq!(open(&d, "[x](src/doc.md#not-a-heading)", 1), Some(Opening::File(d.join("src/doc.md"), Some(9))));
     assert_eq!(open(&d, "[x](#nothing)", 1), Some(Opening::Missing("#nothing".into())));
 }
+
+#[test]
+fn a_heading_is_found_as_github_finds_it() {
+    // JUMP-3: a closing `##`, a `~~~` fence, front matter, a second heading of the same name
+    // (`-1`), a `%20` in the slug; a `#` comment of a file that is no markdown is no heading.
+    let d = scratch("github");
+    let md = "---\n# not: heading\n---\n# Doc\n\n## Same ##\n\n~~~\n# no\n~~~\n\n## Same\n\n## Two words\n";
+    std::fs::write(d.join("src/g.md"), md).unwrap();
+    std::fs::write(d.join("src/c.toml"), "# Same\nx = 1\n").unwrap();
+    let at = |t: &str| open(&d, t, 1);
+    let file = |l| Some(Opening::File(d.join("src/g.md"), Some(l)));
+    assert_eq!(at("[x](src/g.md#same)"), file(6));
+    assert_eq!(at("[x](src/g.md#same-1)"), file(12));
+    assert_eq!(at("[x](src/g.md#two%20words)"), None.or(at("[x](src/g.md#two-words)")));
+    assert_eq!(at("[x](src/g.md#two-words)"), file(14));
+    assert_eq!(at("[x](src/g.md#not-heading)"), Some(Opening::Missing("src/g.md#not-heading".into())));
+    assert_eq!(at("[x](src/c.toml#same)"), Some(Opening::Missing("src/c.toml#same".into())));
+}

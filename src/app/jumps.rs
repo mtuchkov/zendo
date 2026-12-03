@@ -20,6 +20,8 @@ impl App {
         let back = LastDoc { path, scroll: self.reader.scroll(), row: self.reader.row(), col: self.reader.col() };
         self.jump_to_line(line);
         self.focus = Focus::Note;
+        // A line past the end jumped to the last line: the button stands there.
+        let line = line.min(self.note().map_or(1, |n| n.body.lines().count().max(1) as u32));
         self.tabs_mut().push_jump(Jump { back, line });
     }
 

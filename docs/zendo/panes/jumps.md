@@ -20,10 +20,12 @@ cursor *jumps* to that place in the same tab.
 **Headings.** `#heading` names the heading whose slug it is, as GitHub makes it: lower case, a space
 is `-`, and only letters, digits, `-` and `_` stay. `## The plan: step 2` has the slug
 `the-plan-step-2`. `path#heading` names a heading of another document, which opens in its tab at
-that heading ([Tabs](tabs.md)). A `#` line in a code block is no heading.
+that heading ([Tabs](tabs.md)). A second heading of the same name has `-1`. Only a markdown file has
+headings, and a `#` line in a code block or in the front matter is none.
 
-**Back button.** After a jump, read mode shows a back button `↩`, on the add color, left of the
-text at the line where the jump landed. A click on it, or `alt-left` (the action
+**Back button.** After a jump, read mode shows a back button `↩`, on the add color, in the margin
+of the note pane left of the line where the jump landed. In a code file it stands on the number of
+that line. The float of a new note has no jumps. A click on it, or `alt-left` (the action
 `read.jump_back`), moves the cursor back to the place where the user opened the link, with the same
 first row on the screen. The button then goes away.
 
@@ -59,9 +61,13 @@ JUMP-2)
 | JUMP-4 | Event      | When the user goes back after many jumps inside a document, the system shall go back one jump at a time and show the button at the line of the last jump that is left. | Design |
 | JUMP-5 | Ubiquitous | The system shall keep the jumps of each document of a tab until zendo quits. | Design |
 | JUMP-6 | Ubiquitous | The system shall give the action `read.jump_back` the default key `alt-left`. | User, 2026-12-03 |
+| JUMP-7 | Ubiquitous | The system shall show the back button inside the note pane, never over another pane. | Design |
 
 Tests that verify detailed requirements: `a_heading_of_another_document_opens_at_the_heading` (JUMP-3)
 and `jumps_go_back_one_at_a_time` (JUMP-4, JUMP-6) in `tests/jumps.rs`; `a_heading_has_the_slug_of_github`
 and `a_link_to_a_heading_names_the_heading` in `src/text/link_ref_tests.rs`, and
 `a_heading_link_gives_the_line_of_the_heading` in `src/app/link_open_tests.rs` (JUMP-3);
-`jumps_go_back_one_at_a_time_and_do_not_stay` in `src/setup/doc_tabs_tests.rs` (JUMP-4, JUMP-5).
+`jumps_go_back_one_at_a_time_and_do_not_stay` and `a_rename_keeps_the_jumps` in
+`src/setup/doc_tabs_tests.rs` (JUMP-4, JUMP-5); `the_button_stays_in_the_note_pane` (JUMP-7),
+`a_jump_from_write_mode_finds_the_heading_of_the_new_text`, `a_jump_past_the_end_has_its_button_at_the_last_line`
+and `the_float_has_no_jumps` (JUMP-1) in `tests/jumps.rs`; `a_heading_is_found_as_github_finds_it` (JUMP-3).

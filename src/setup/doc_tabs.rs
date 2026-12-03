@@ -95,6 +95,10 @@ impl Tabs {
     /// A rename or a move in zendo (TABS-14).
     pub fn rename(&mut self, old: &str, new: &str) {
         self.docs.iter_mut().filter(|d| d.path == old).for_each(|d| d.path = new.to_string());
+        if let Some(mut js) = self.jumps.remove(old) {
+            js.iter_mut().for_each(|j| j.back.path = new.to_string());
+            self.jumps.insert(new.to_string(), js);
+        }
     }
 }
 

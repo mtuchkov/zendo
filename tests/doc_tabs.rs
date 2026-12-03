@@ -305,3 +305,15 @@ async fn each_tab_keeps_its_place() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+
+// TABS-8, TABS-11: a tab key that changes no tab keeps write mode.
+#[tokio::test]
+async fn a_tab_key_with_one_tab_keeps_write_mode() {
+    let d = scratch("one-tab-write");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    key(&mut a, KeyCode::Char('i'));
+    alt(&mut a, '.');
+    assert_eq!(a.mode, Mode::Write);
+    let _ = std::fs::remove_dir_all(&d);
+}

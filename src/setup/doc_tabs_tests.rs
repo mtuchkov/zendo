@@ -95,3 +95,12 @@ fn jumps_go_back_one_at_a_time_and_do_not_stay() {
     let kept: Tabs = serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();
     assert!(kept.last_jump("a").is_none(), "no jump after a restart");
 }
+
+#[test]
+fn a_rename_keeps_the_jumps() {
+    // JUMP-5, TABS-14
+    let mut t = tabs(&["a"], 0);
+    t.push_jump(Jump { back: LastDoc { path: "a".into(), ..LastDoc::default() }, line: 4 });
+    t.rename("a", "z");
+    assert_eq!(t.last_jump("z").map(|j| (j.line, j.back.path.as_str())), Some((4, "z")));
+}
