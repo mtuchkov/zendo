@@ -2128,3 +2128,12 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   items; the view puts a front item before its rows. Release, 5,000 items: a resumed session with
   its draw 0.92 → 0.32 ms, a tool call 0.51 → 0.35 ms; each event walks only its item. Note: after
   `/clear`, a resumed line that goes in front is no longer part of the conversation for names.
+- 2026-12-03 Review milestone R1 started (plan R1; the user: "work on findings until closure"):
+  no feature work until the reports of part 22, W4 part 2 and W4 part 3 are completed; concerns
+  go into the plan (C1..).
+- 2026-12-03 second fix of D22-1: `written_rows_current` turns its view rows into rows of the model
+  (minus the head) and anchors the scroll on the line of the cursor while it is on the screen; a
+  test of 40 page ups through tables, after `G` and after a step, against the whole render.
+- 2026-12-03 review W4 part 3 (a81aeb57): the index equals a walk in 10,240 cases, screens equal;
+  W44-1 (the names after `/clear` differ and the rule is not consistent), W44-2 (`running_step`
+  walks the turn on each draw), W44-3, W44-4 (test gaps), all low.

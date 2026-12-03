@@ -418,6 +418,47 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   change of its input, or record it as a decision? Default: the stamp key stays, and VIEW-6 is
   unchanged until the user answers.
 
+- [ ] R1 Review milestone (the user, 2026-12-03: "include into the plan a review milestone
+  starting now. it should work on findings until closure. work autonomously. if any concerns
+  arise - record them"). Starts now, before W4.5 and 6.4: no new feature work until it is closed.
+  Scope: every review of the branch that is not `completed`, and every commit with no review.
+  (R1.1) D22-1 (part 22, rejected at 8b79cfc9: page up in write mode after a jump): fix, critic.
+  (R1.2) W42-7, W42-8, W42-9 (W4 part 2, found in the fix review of 58203574): fix, critic.
+  (R1.3) W4.4 (a81aeb57): review `2026-12-03-tea-w4-part3` (W44-*), then its fixes.
+  (R1.4) Each fix commit goes back to a critic with a new context; a rejected fix or a new
+  finding goes back to the implementer; repeat until every finding has an outcome that a critic
+  accepted (`fixed`, `skipped` with the reason, or `no change needed`).
+  (R1.5) Closure: the reports of part 22, W4 part 2 and W4 part 3 are `completed` and copied to
+  `tea-architecture/review-*.md`; the journal has an entry; the checks of the handoff, section
+  4, pass on the last commit.
+  Concerns (recorded as they arise; none stops the work):
+  - C1 (2026-12-03) W4.4 changed what the names see after `/clear`: a resumed line or a replay
+    chunk that goes in front of the first item is no longer part of the conversation for names.
+    The implementer took it as a side effect; the critic of R1.3 checks whether the user can see
+    it. Default: as committed, until the critic or the user says otherwise.
+  - C2 (2026-12-03) The message of 58203574 says "27 KB instead of 7.3 MB" for the rows of the
+    drawn thread; the critic found that it compares two states of the fix, and the real bound is
+    about 16,384 spare rows (7.3 MB) in total. The squash message must not repeat the number.
+  - C3 (2026-12-03) The old critic clones `/data0/tmp/critic-s0-63d` and `-w41` are not deleted:
+    the permission check refused the delete. The user deletes them, with the clones of this
+    milestone at its end. `/data0` is at 77%.
+  - C4 (2026-12-03) The agents stopped on 2026-12-03 at the usage limit with work in the tree
+    (`fit_model.rs`, `tests/page_moves.rs`, a probe file `tests/zz_critic_probes.rs`); they are
+    resumed with their context.
+  - C1, answer of the critic (W44-1): yes, the user can see another name. After `/clear` with an
+    empty thread the replay chunks of the new session go in front and are left out, and the name
+    is asked later; with an item before, they stay in: the rule is not consistent. Default taken:
+    the replayed messages of the new session count for the name in both cases, as before W4.4;
+    the correction that a message from before `/clear` is not in the name prompt stays.
+  - C5 (2026-12-03) After the second fix of D22-1 five probes of the fix critic
+    (`probe_write_g_i_moves`, `probe_write_step_up_moves`, `probe_write_g_type_then_up`,
+    `probe_write_g_up_vs_whole`, `probe_read_page_up_after_g`) fail with the same numbers as
+    before the fix, and 2 of 41 page-up screens after `G` still differ (taken as the older `G`
+    difference on a wrapped last line, not confirmed). The critic of the fix says for each
+    whether it is a defect of the branch, an older difference, or a probe that expects too much.
+  - C6 (2026-12-03) W44-2: `running_step` walks the turn on each draw while busy (2,001 items in
+    a turn of 2,000); the walk is older than W4.4. Taken into the fix of R1.3.
+
 ## Stage 6: the document (DOC-1 to DOC-24)
 
 - [x] 6.1 Text, version, blocks and wrapped lines in the model of the document; the cursor is a

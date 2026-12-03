@@ -91,7 +91,7 @@ async fn page_up_from_the_end_shows_every_line() {
 /// Page downs from the top to the end render every block of the note of `a`: unlike a jump, which
 /// skims the blocks between, they leave no gap (DOC-25, D16-8).
 fn render_all(a: &mut zendo::runtime::Driver, (width, height): (u16, u16)) {
-    for _ in 0..200 {
+    for _ in 0..600 {
         if a.docs.writer.document().is_some_and(|d| d.kept().stale().is_none()) {
             return;
         }
@@ -383,4 +383,94 @@ fn write_pages_up(name: &str, whole: bool) -> Vec<(usize, Vec<String>)> {
 async fn page_ups_in_write_mode_after_a_jump_show_the_screens_of_the_whole() {
     let lazy = write_pages_up("pages-write-up-lazy", false);
     assert_eq!(lazy, write_pages_up("pages-write-up-whole", true));
+}
+
+/// A note like the project documents: sections with a heading, wrapped paragraphs, nested lists,
+/// a quote, a code fence and a table whose cells wrap, about 2,800 lines, and a last line of one
+/// row.
+fn documents_note() -> String {
+    let words = |k: usize, n: usize, c: char| (0..n).map(|i| format!("{c}{k}x{i}")).collect::<Vec<_>>().join(" ");
+    // The sections differ in their rows, so that the pages start at many places in them.
+    let section = |k: usize| {
+        let table = format!("| ID | Requirement |\n|----|-------------|\n| R-{k} | {} |\n| S-{k} | {} |\n| T-{k} | short |\n", words(k, 10 + k * 7 % 31, 'r'), words(k, 5 + k * 5 % 17, 's'));
+        let list = format!("- {}\n  - {}\n- [ ] a task {k}\n", words(k, 8 + k * 3 % 23, 'l'), words(k, 8, 'n'));
+        let fence = format!("```rust\nfn f{k}() {{ let x = {k}; }}\n```\n");
+        format!("## Section {k}\n\n{}\n\n{list}\n> {}\n\n{table}\n{fence}\n", words(k, 12 + k * 11 % 67, 'p'), words(k, 6 + k * 13 % 29, 'q'))
+    };
+    let body: String = (0..160).map(section).collect();
+    format!("# A\n\n{body}the end\n")
+}
+
+/// Where the page ups start: after `G`, or after a step of the transcript at a source line.
+#[derive(Clone, Copy)]
+enum Start {
+    End,
+    Line(u32),
+}
+
+/// The line of the cursor, its row on the screen and the text on the screen at the start and after
+/// each of `n` page ups in write mode or in read mode, in the note `documents_note`, with every block
+/// rendered first when `whole`.
+fn documents_pages_up(name: &str, start: Start, whole: bool, write: bool, n: usize) -> Vec<(usize, usize, Vec<String>)> {
+    let root = repo(name, &[(NOTE, &documents_note()), ("docs/notes/2026-11-20-b.md", "# B\n\nother\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 120, height: 30 });
+    a.open_file(root.join(if whole { NOTE } else { "docs/notes/2026-11-20-b.md" }));
+    a.tick();
+    a.focus_on(Focus::Note);
+    draw(&mut a, 120, 30);
+    if whole {
+        render_all(&mut a, (120, 30));
+        assert_eq!(a.docs.writer.document().and_then(|d| d.kept().stale()), None, "every block is current");
+        a.reader(zendo::core::editor::read::Msg::ToTop);
+        draw(&mut a, 120, 30);
+    }
+    match start {
+        Start::End => {
+            if !whole {
+                a.open_file(root.join(NOTE));
+                a.tick();
+                draw(&mut a, 120, 30);
+            }
+            key(&mut a, KeyCode::Char('G'));
+        }
+        Start::Line(line) => {
+            let why = zendo::core::app::Why::Step { place: NOTE.into(), line: Some(line) };
+            a.send(Msg::WasRead { why, text: Some(String::new()) });
+            a.tick();
+        }
+    }
+    draw(&mut a, 120, 30);
+    if write {
+        key(&mut a, KeyCode::Char('i'));
+        draw(&mut a, 120, 30);
+    }
+    let line = |a: &zendo::runtime::Driver| if write { a.docs.writer.editor().row } else { a.docs.writer.view().row() };
+    let mut pages = Vec::new();
+    for k in 0..=n {
+        if k > 0 {
+            key(&mut a, KeyCode::PageUp);
+        }
+        let (rows, y) = text_on_screen(&mut a);
+        pages.push((line(&a), y, rows));
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    pages
+}
+
+/// The pages of `documents_pages_up` from `start` are the ones of the whole render, page by page.
+fn pages_are_whole(name: &str, start: Start, write: bool) {
+    let lazy = documents_pages_up(&format!("{name}-lazy"), start, false, write, 40);
+    let whole = documents_pages_up(&format!("{name}-whole"), start, true, write, 40);
+    for (k, (l, w)) in lazy.iter().zip(&whole).enumerate() {
+        assert_eq!(l, w, "{name}: the page {k} is the page of the whole render");
+    }
+}
+
+// DOC-25 (D22-1): page ups in write mode through a note with tables, lists and fences, after `G`
+// and after a step at a line far down, show the screens and land on the lines of the whole render.
+#[tokio::test]
+async fn page_ups_in_write_mode_through_tables_show_the_screens_of_the_whole() {
+    pages_are_whole("pages-docs-write-end", Start::End, true);
+    pages_are_whole("pages-docs-write-step", Start::Line(2000), true);
 }

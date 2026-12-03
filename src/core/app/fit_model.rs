@@ -122,23 +122,31 @@ pub(super) fn fit_window(app: &mut App, cmds: &mut Commands) -> bool {
     written_rows_current(app, cmds, window_of(app, height).start..near, window_of(app, height))
 }
 
-/// Write mode: when the rows `check` meet a block that is not current, the model makes the blocks
-/// of the rows `rows` current (DOC-25). The rows of the view stand for the rows of the text: the
-/// rows of the head are fewer than a screen. True when it did.
+/// Write mode: when the rows `check` of the view meet a block that is not current, the model makes
+/// the blocks of the rows `rows` of the view current (DOC-25). The rows of the model are the rows of
+/// the view under the head (D22-1). True when it did.
 pub(super) fn written_rows_current(app: &mut App, cmds: &mut Commands, check: Range<usize>, rows: Range<usize>) -> bool {
     if app.docs.writer.float().is_some() || !app.sized {
         return false;
     }
     let col = written_column(app);
     let key = crate::core::ui::write_key(app, usize::from(col.width));
-    let current = app.docs.writer.document().filter(|d| d.key() == key).is_none_or(|d| d.kept().current_in(check));
-    if current {
+    let Some(kept) = app.docs.writer.document().filter(|d| d.key() == key).map(|d| d.kept()) else { return false };
+    // The head is shorter than a screen: rows that are current wherever it ends ask for no plan
+    // (BUDGET-1).
+    if kept.current_in(check.start.saturating_sub(usize::from(col.height))..check.end) {
         return false;
     }
-    let top = written_top(app);
-    send(app, cmds, (key, col), rows);
+    let plan = crate::core::app::fit::written(app);
+    let head = plan.shown.head.len();
+    let body = |r: Range<usize>| r.start.saturating_sub(head)..r.end.saturating_sub(head);
+    if kept.current_in(body(check)) {
+        return false;
+    }
+    let top = written_anchor(app, head, (plan.vrow, usize::from(plan.col.height)));
+    send(app, cmds, (key, col), body(rows));
     // The text on the screen stays where it was: the scroll moves by the rows that the blocks
-    // above it gained or lost (D22-1).
+    // above the cursor, or above the screen, gained or lost (D22-1).
     let now = top.and_then(|(row, place)| Some((row, app.docs.writer.document()?.kept().row_of_place(place)?)));
     if let Some((row, now)) = now {
         let v = app.docs.writer.view_mut();
@@ -149,12 +157,18 @@ pub(super) fn written_rows_current(app: &mut App, cmds: &mut Commands, check: Ra
     true
 }
 
-/// The row of the model at the top of the screen of write mode, and its place in the text; none
-/// while the screen starts in the head.
-fn written_top(app: &App) -> Option<(usize, (usize, isize))> {
-    let head = crate::core::app::fit::written(app).shown.head.len();
-    let row = app.docs.writer.view().scroll().checked_sub(head)?;
-    Some((row, app.docs.writer.document()?.kept().place_of_row(row)?))
+/// The row of the model that the screen of write mode keeps through a render, and its place in the
+/// text: the line of the cursor while the cursor is on the screen, so that it keeps its row on the
+/// screen as the view put it, else the top row of the screen; none while the screen starts in the
+/// head (D22-1).
+fn written_anchor(app: &App, head: usize, (vrow, height): (usize, usize)) -> Option<(usize, (usize, isize))> {
+    let (kept, scroll) = (app.docs.writer.document()?.kept(), app.docs.writer.view().scroll());
+    if (scroll..scroll + height).contains(&vrow) {
+        let place = (app.docs.writer.editor().row, 0);
+        return Some((kept.row_of_place(place)?, place));
+    }
+    let row = scroll.checked_sub(head)?;
+    Some((row, kept.place_of_row(row)?))
 }
 
 /// The text of the editor under the key `key` for the column `col`, with the rows `rows` current:
