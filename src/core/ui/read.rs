@@ -106,50 +106,58 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     let plan = read_plan(app, area);
     let (gut, col, code) = (plan.gut, plan.col, plan.code);
     fr.text_width = col.width as usize;
-    let (Some(shown), Some(note)) = (plan.shown, crate::core::app::info::note(app).cloned()) else { return draw_no_version(f, app, t, col) };
+    let (Some(shown), Some(note)) = (plan.shown.clone(), crate::core::app::info::note(app).cloned()) else { return draw_no_version(f, app, t, col) };
     fr.regions.push((crate::text::select::Region::Note, col));
     (fr.word_limit, fr.word_count, fr.over_limit) = (plan.word_limit, plan.word_count, plan.over_limit);
-    fr.read_text = shown.text.clone();
-    fr.read_rows = shown.rows.clone();
-    fr.read_code = shown.code.clone();
-    let h = col.height as usize;
+    let (h, scroll, row) = (col.height as usize, app.docs.writer.view().scroll(), app.docs.writer.view().row());
     // `update` kept the cursor in the text and the view on the cursor (LAYOUT-3).
     if let Some(r) = fr.over_limit {
-        let y0 = col.y as i64 + r as i64 - app.docs.writer.view().scroll() as i64;
+        let y0 = col.y as i64 + r as i64 - scroll as i64;
         draw_over_limit(f, app, fr, t, area, col, y0.max(col.y as i64) as u16);
     }
     // The cursor and the selection show only where the keys go.
     let active = crate::core::app::info::reads(app) && app.focus == Focus::Note;
-    let marks = confusing_rows(app, &crate::core::app::info::rel(app, &note.path), (0, &fr.read_rows), shown.lines.len());
+    let marks = confusing_rows(app, &crate::core::app::info::rel(app, &note.path), (shown.line0, &shown.line_rows), shown.end);
     let w = col.width as usize;
-    // The frame of this draw, not the stored one: the app has none while `ui` draws.
-    let table = if active { app.docs.writer.view().table(&fr.read_text) } else { None };
-    let view: Vec<Line> = shown
-        .lines
-        .iter()
-        .cloned()
-        .enumerate()
-        .skip(app.docs.writer.view().scroll())
-        .take(h)
-        .map(|(i, l)| if marks.contains(&i) { tint(l, confusing(t), w) } else { l })
-        .zip(app.docs.writer.view().scroll()..)
-        .map(|(l, i)| if active { mark_row(app, fr, t, i, l, w, table.as_ref()) } else { l })
+    let table = if active { table_of(app, &plan) } else { None };
+    // The rows of the screen, from the window (DOC-10).
+    let view: Vec<Line> = (scroll..(scroll + h).min(shown.rows().end))
+        .filter_map(|i| Some((i, shown.lines.get(i.checked_sub(shown.first)?)?.clone())))
+        .map(|(i, l)| (i, if marks.contains(&i) { tint(l, confusing(t), w) } else { l }))
+        .map(|(i, l)| if active { mark_row(app, &shown, t, i, l, w, table.as_ref()) } else { l })
         .collect();
     f.render_widget(Paragraph::new(view), col);
     if code {
-        draw_gutter(f, t, gut, &fr.read_rows, app.docs.writer.view().scroll(), active.then_some(app.docs.writer.view().row()));
+        draw_gutter(f, t, gut, (shown.line0, &shown.line_rows), scroll, active.then_some(row));
     }
-    if let Some(row) = say_row_read(app, fr, &note) {
+    if let Some(row) = say_row_read(app, &plan, &note) {
         say_arrow(f, app, t, area, col, row);
     }
-    let head: Vec<String> = fr.read_text.iter().take(HEAD_ROWS).cloned().collect();
+    let head: Vec<String> = (0..HEAD_ROWS.min(shown.total)).map(|i| shown.text_of(i).to_string()).collect();
     draw_spec_button(f, app, fr, t, col, &note, &head);
     // The block cursor on the current char; the terminal makes it blink.
-    if active && app.docs.writer.view().row() >= app.docs.writer.view().scroll() && app.docs.writer.view().row() < app.docs.writer.view().scroll() + h {
-        let row = fr.read_text.get(app.docs.writer.view().row()).cloned().unwrap_or_default();
-        let x: usize = row.chars().take(app.docs.writer.view().col()).map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)).sum();
-        f.set_cursor_position((col.x + (x as u16).min(col.width.saturating_sub(1)), col.y + (app.docs.writer.view().row() - app.docs.writer.view().scroll()) as u16));
+    if active && row >= scroll && row < scroll + h {
+        let x: usize = shown.text_of(row).chars().take(app.docs.writer.view().col()).map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)).sum();
+        f.set_cursor_position((col.x + (x as u16).min(col.width.saturating_sub(1)), col.y + (row - scroll) as u16));
     }
+}
+
+/// The selection in a table (PANES-34), with the first row of the rows that it is of and those
+/// rows: the rows around its ends, within the reach of a table (PANES-35).
+type InTable = (crate::text::boxtable::Range, usize, Vec<String>);
+
+fn table_of(app: &App, plan: &ReadPlan) -> Option<InTable> {
+    use crate::text::boxtable::{REACH, in_table};
+    let view = app.docs.writer.view();
+    let (anchor, cursor) = (view.anchor()?, view.cursor());
+    let rows = anchor.0.min(cursor.0).saturating_sub(REACH)..anchor.0.max(cursor.0) + REACH + 1;
+    let text = match &plan.whole {
+        Some(all) => all.text.get(rows.start.min(all.text.len())..rows.end.min(all.text.len())).unwrap_or_default().to_vec(),
+        None => app.docs.writer.document().map(|d| model_text(d.head(), d.kept(), rows.clone())).unwrap_or_default(),
+    };
+    let first = rows.start;
+    let range = in_table(&text, (anchor.0 - first, anchor.1), (cursor.0 - first, cursor.1))?;
+    Some((range, first, text))
 }
 
 /// The rows at the top of a note in which the line of the date can be.
@@ -226,17 +234,17 @@ fn draw_no_notes(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
 }
 
 /// The cursor line and the selection on one row; `table` is the selection in a table (PANES-34).
-fn mark_row(app: &App, fr: &Cache, t: &Theme, i: usize, l: Line<'static>, width: usize, table: Option<&crate::text::boxtable::Range>) -> Line<'static> {
+fn mark_row(app: &App, shown: &ReadShown, t: &Theme, i: usize, l: Line<'static>, width: usize, table: Option<&InTable>) -> Line<'static> {
     let l = if i == app.docs.writer.view().row() { tint(l, cursor_line(t), width) } else { l };
-    if let Some(r) = table {
-        return match r.chars(&fr.read_text, i) {
+    if let Some((r, first, text)) = table {
+        return match i.checked_sub(*first).and_then(|k| r.chars(text, k)) {
             Some((a, b)) => paint(l, a, b, delta::mix(t.bg, t.acc2, 0.42)),
             None => l,
         };
     }
     match crate::core::app::selection::read_selection(app) {
         Some(((r1, c1), (r2, c2))) if i >= r1 && i <= r2 => {
-            let n = fr.read_text.get(i).map_or(0, |r| r.trim_end().chars().count());
+            let n = shown.text_of(i).trim_end().chars().count();
             let from = if i == r1 { c1 } else { 0 };
             let to = if i == r2 { c2 + 1 } else { n.max(1) };
             paint(l, from, to, delta::mix(t.bg, t.acc2, 0.42))
@@ -245,12 +253,17 @@ fn mark_row(app: &App, fr: &Cache, t: &Theme, i: usize, l: Line<'static>, width:
     }
 }
 
-/// The row of the read view where the mark of "say it here" is, in this note.
-fn say_row_read(app: &App, fr: &Cache, note: &Note) -> Option<usize> {
+/// The row of the read view where the mark of "say it here" is, in this note: through the block of
+/// its line, or on the rows of the whole note when the window is cut from them.
+fn say_row_read(app: &App, plan: &ReadPlan, note: &Note) -> Option<usize> {
     let say = app.docs.writer.say().filter(|s| s.path == note.path)?;
+    let Some(all) = &plan.whole else {
+        let d = app.docs.writer.document()?;
+        return Some(say_row(d.kept(), d.head_rows(), (say.line, say.col)));
+    };
     let lines = doc_lines(app, note);
     let src: Vec<&str> = lines.iter().map(String::as_str).collect();
-    Some(crate::core::app::cursor_map::source_to_shown_in(&fr.read_text, &fr.read_rows, &fr.read_code, &src, (say.line, say.col)).0)
+    Some(crate::core::app::cursor_map::source_to_shown_in(&all.text, &all.rows, &all.code, &src, (say.line, say.col)).0)
 }
 
 /// The arrow of "say it here": in the empty space left of the marked row.

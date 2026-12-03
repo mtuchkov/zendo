@@ -19,8 +19,13 @@ pub struct ReadRows {
 /// zendo (the recap, the review); the text is the heavy part. The result is in the cache of
 /// the view under the hash of both, so `update` and the view render it one time (VIEW-6).
 pub(crate) fn read_rows(app: &App, note: &Note, width: usize, t: &Theme) -> std::rc::Rc<ReadRows> {
+    read_rows_of(app, note, (width, read_key(app, note, width).0), t)
+}
+
+/// `read_rows` with the key of the rows, `read_key`.
+fn read_rows_of(app: &App, note: &Note, (width, key): (usize, u64), t: &Theme) -> std::rc::Rc<ReadRows> {
     let lang = code::is_code(&note.path).then(|| code::lang_of(&note.path));
-    let key = memo::stamp((read_key(app, note, width).0, &lang, t));
+    let key = memo::stamp((key, &lang, t));
     memo::memo("read-rows", key, note.body.len(), || {
         let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
         let first = head.len();
@@ -31,7 +36,7 @@ pub(crate) fn read_rows(app: &App, note: &Note, width: usize, t: &Theme) -> std:
         };
         let code = std::iter::repeat_n(false, first).chain(body.code.iter().copied()).collect();
         let (lines, rows, words) = with_head(head, first, body);
-        let text = lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
+        let text = lines.iter().map(plain_of).collect();
         ReadRows { lines, text, rows, words, code }
     })
 }
@@ -49,8 +54,12 @@ pub struct ReadPlan {
     /// The text column.
     pub col: Rect,
     pub code: bool,
-    /// None: the document has no version to show.
-    pub shown: Option<std::rc::Rc<ReadRows>>,
+    /// The rows of the window: the screen and a screen above and below it. None: the document has
+    /// no version to show.
+    pub shown: Option<std::rc::Rc<ReadShown>>,
+    /// The rows of the whole document, when the window is cut from them: a code file, or a note
+    /// whose rows the model does not hold.
+    pub(crate) whole: Option<std::rc::Rc<ReadRows>>,
     pub word_limit: usize,
     pub word_count: usize,
     /// The row of the word after the limit.
@@ -117,11 +126,48 @@ pub fn read_geometry(app: &App, area: Rect) -> Option<std::rc::Rc<crate::core::e
 pub fn read_plan(app: &App, area: Rect) -> ReadPlan {
     let note = crate::core::app::info::note(app);
     let (gut, col, code) = read_area(app, area);
-    let shown = note.map(|n| read_rows(app, n, col.width as usize, crate::core::app::info::theme(app)));
     let word_limit = note.map_or(crate::core::app::DEFAULT_WORDS, |n| crate::core::app::info::word_limit_for(app, &n.path));
-    let word_count = shown.as_ref().map_or(0, |shown| shown.words.iter().sum());
-    let over_limit = shown.as_ref().and_then(|shown| over_limit(&shown.words, word_limit));
-    ReadPlan { gut, col, code, shown, word_limit, word_count, over_limit }
+    let (shown, whole) = note.map(|n| read_shown(app, n, col, word_limit)).unzip();
+    let (word_count, over_limit) = shown.as_ref().map_or((0, None), |shown| (shown.words, shown.over_limit));
+    ReadPlan { gut, col, code, shown, whole: whole.flatten(), word_limit, word_count, over_limit }
+}
+
+/// The window of read mode of `note` in the column `col`, and the rows of the whole note when the
+/// window is cut from them. A note whose rows the model holds styles only the blocks of the window
+/// (DOC-10, BUDGET-1); the result is in the cache of the view under the rows of the model, the
+/// theme, the scroll, the height and the word limit (VIEW-6).
+fn read_shown(app: &App, note: &Note, col: Rect, word_limit: usize) -> (std::rc::Rc<ReadShown>, Option<std::rc::Rc<ReadRows>>) {
+    let t = crate::core::app::info::theme(app);
+    let width = usize::from(col.width);
+    let (key, _) = read_key(app, note, width);
+    let (scroll, height) = (app.docs.writer.view().scroll(), usize::from(col.height));
+    let weight = |shown: &ReadShown| shown.text.iter().map(|row| row.len() + 1).sum::<usize>();
+    let model = app.docs.writer.document().filter(|d| !shows_code(&note.path) && d.key() == key);
+    if let Some(d) = model {
+        let kept = d.kept();
+        let stamp = memo::stamp((key, d.renders(), kept.block_count(), kept.stale(), t, scroll, height, word_limit));
+        let shown = memo::memo_weighed("read-window", stamp, || {
+            let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
+            let of = ReadOf { kept, head: &head, scroll, height, width, word_limit };
+            let shown = super::write::BLOCKS.with_borrow_mut(|stores| {
+                stores[0].start();
+                let found = window(&of, &mut stores[0], t);
+                stores[0].trim();
+                found
+            });
+            let n = weight(&shown);
+            (shown, n)
+        });
+        return (shown, None);
+    }
+    let whole = read_rows_of(app, note, (width, key), t);
+    let stamp = memo::stamp((key, &note.path, t, scroll, height, word_limit));
+    let shown = memo::memo_weighed("read-cut", stamp, || {
+        let shown = cut(&whole, scroll, height, word_limit);
+        let n = weight(&shown);
+        (shown, n)
+    });
+    (shown, Some(whole))
 }
 
 #[cfg(test)]

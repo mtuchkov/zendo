@@ -10,16 +10,23 @@ pub(crate) fn code_column(area: Rect, width: u16, n: usize) -> (Rect, Rect) {
     (Rect { width: g, ..all }, Rect { x: all.x + g, width: all.width - g, ..all })
 }
 
-/// The line numbers of the rows on the screen. `rows` has the first row of each line; the line of
-/// `cursor` shows in the text color.
-pub(crate) fn draw_gutter(f: &mut Frame, t: &Theme, area: Rect, rows: &[usize], scroll: usize, cursor: Option<usize>) {
+/// The line numbers of the rows on the screen. `rows` has the first row of each line from the line
+/// `line0`; the line of `cursor` shows in the text color.
+pub(crate) fn draw_gutter(f: &mut Frame, t: &Theme, area: Rect, rows: (usize, &[usize]), scroll: usize, cursor: Option<usize>) {
     let w = area.width.saturating_sub(1) as usize;
-    let here = cursor.map(|c| rows.partition_point(|r| *r <= c).saturating_sub(1));
-    let lines: Vec<Line> = (scroll..scroll + area.height as usize)
-        .map(|row| match rows.binary_search(&row) {
-            Ok(l) => Line::styled(format!("{:>w$} ", l + 1), Style::new().fg(if here == Some(l) { t.fg } else { t.dim })),
-            Err(_) => Line::raw(""),
+    let lines: Vec<Line> = gutter_rows(rows, scroll, area.height as usize, cursor)
+        .into_iter()
+        .map(|number| match number {
+            Some((l, here)) => Line::styled(format!("{:>w$} ", l + 1), Style::new().fg(if here { t.fg } else { t.dim })),
+            None => Line::raw(""),
         })
         .collect();
     f.render_widget(Paragraph::new(lines), area);
+}
+
+/// For each row of the screen of `height` rows from `scroll`: the line that starts on it, and
+/// whether it is the line of `cursor`. `rows` has the first row of each line from the line `line0`.
+pub(crate) fn gutter_rows((line0, rows): (usize, &[usize]), scroll: usize, height: usize, cursor: Option<usize>) -> Vec<Option<(usize, bool)>> {
+    let here = cursor.map(|c| line0 + rows.partition_point(|r| *r <= c).saturating_sub(1));
+    (scroll..scroll + height).map(|row| rows.binary_search(&row).ok().map(|l| (line0 + l, here == Some(line0 + l)))).collect()
 }

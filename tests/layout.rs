@@ -210,8 +210,7 @@ async fn update_moves_the_cursor_by_screen_rows() {
     key(&mut a, ratatui::crossterm::event::KeyCode::Char('j'));
     assert_eq!(asked(), before, "`update` takes the rows from the model");
     assert_eq!(a.docs.writer.view().row(), first + 1, "the second row of the paragraph");
-    let area = layout(&a).note_area().expect("the note pane shows");
-    assert_eq!(read_plan(&a, area).shown.expect("the view has rows").text, rows, "the rows of the model are the rows of the view");
+    read_view_is(&a, &rows, "the rows of the model are the rows of the view");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -257,8 +256,7 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
         let before = asked();
         let kept = model(a);
         assert_eq!(asked(), before, "{when}: the rows come from the model");
-        let view = read_plan(a, layout(a).note_area().expect("the note pane shows")).shown.expect("rows").text.clone();
-        assert_eq!(kept.text, view, "{when}: the rows of the model are the rows of the view");
+        read_view_is(a, &kept.text, &format!("{when}: the rows of the model are the rows of the view"));
     };
     same_as_view(&a, "at the start");
     assert!(model(&a).text.iter().any(|row| row.contains("RECAP")), "the head has the recap");
@@ -296,9 +294,9 @@ async fn the_rows_of_a_code_file_are_in_the_model() {
     let before = asked();
     (0..5).for_each(|_| key(&mut a, KeyCode::Char('j')));
     assert_eq!(asked(), before, "`update` takes the rows of the code from the model");
-    let view = read_plan(&a, layout(&a).note_area().expect("the note pane shows")).shown.expect("rows").text.clone();
-    assert_eq!(zendo::core::app::fit::shown(&a).text, view, "the rows of the model are the rows of the view");
-    assert!(view.len() > 40, "the lines wrap: {}", view.len());
+    let model = zendo::core::app::fit::shown(&a).text.clone();
+    read_view_is(&a, &model, "the rows of the model are the rows of the view");
+    assert!(model.len() > 40, "the lines wrap: {}", model.len());
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -55,7 +55,7 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
         spec_button_on(f, app, fr, t, col, &date, &head_rows);
     }
     if code {
-        draw_gutter(f, t, gut, &shown.line_rows, scroll, Some(vrow));
+        draw_gutter(f, t, gut, (shown.line0, &shown.line_rows), scroll, Some(vrow));
     }
     if let Some(say) = app.docs.writer.say().filter(|s| app.docs.writer.path() == Some(&s.path)) {
         let row = if say.line == app.docs.writer.editor().row { Some(vrow) } else if title == Some(say.line) { Some(0) } else { shown.line_row(say.line) };

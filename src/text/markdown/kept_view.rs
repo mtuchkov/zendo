@@ -31,12 +31,14 @@ pub struct BlockView<'a> {
     pub at: &'a Parse,
     pub state: BlockState,
     /// Its source lines, its rows as plain text, the row of each source line in the block, the
-    /// words of each row, and the source line in the block and the char where each row starts.
+    /// words of each row, the source line in the block and the char where each row starts, and
+    /// whether each row is code (NOTE-28).
     pub src: &'a [(String, Mark)],
     pub text: &'a [String],
     pub line_rows: &'a [usize],
     pub row_words: &'a [usize],
     pub starts: &'a [Option<(usize, usize)>],
+    pub code: &'a [bool],
 }
 
 impl Kept {
@@ -66,8 +68,8 @@ impl Kept {
             Some(s) if i >= s => BlockState::Stale,
             _ => BlockState::Current,
         };
-        let (src, text, line_rows, row_words, starts) = (&b.src[..], &b.text[..], &b.rows[..], &b.words[..], &b.starts[..]);
-        Some(BlockView { line, lines: end - line, row, rows: last - row, words_before, words: words - words_before, at: &b.at, state, src, text, line_rows, row_words, starts })
+        let (src, text, line_rows, row_words, starts, code) = (&b.src[..], &b.text[..], &b.rows[..], &b.words[..], &b.starts[..], &b.code[..]);
+        Some(BlockView { line, lines: end - line, row, rows: last - row, words_before, words: words - words_before, at: &b.at, state, src, text, line_rows, row_words, starts, code })
     }
 
     /// The rows and the words of the whole document.

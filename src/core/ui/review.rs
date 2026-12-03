@@ -27,11 +27,15 @@ pub(crate) fn review_lines(app: &App, note: &Note, width: usize, t: &Theme) -> V
 
 /// The screen rows of the confusing lines of the open file. `rows` has the first row of each source
 /// line from the line `line0`; `end` is the row after the last of them.
-pub(crate) fn confusing_rows(app: &App, rel: &str, (line0, rows): (usize, &[usize]), end: usize) -> Vec<usize> {
+pub(crate) fn confusing_rows(app: &App, rel: &str, rows: (usize, &[usize]), end: usize) -> Vec<usize> {
     let Some(r) = crate::core::work::review::review_of(app, rel) else { return Vec::new() };
-    r.lines
-        .iter()
-        .filter_map(|(l, _)| l.checked_sub(line0))
+    confusing_in(r.lines.iter().map(|(l, _)| *l), rows, end)
+}
+
+/// The rows of the source lines `lines`, as `confusing_rows`.
+pub(crate) fn confusing_in(lines: impl Iterator<Item = usize>, (line0, rows): (usize, &[usize]), end: usize) -> Vec<usize> {
+    lines
+        .filter_map(|l| l.checked_sub(line0))
         .filter_map(|l| rows.get(l).map(|a| (*a, rows.get(l + 1).copied().unwrap_or(end).max(a + 1))))
         .flat_map(|(a, b)| a..b)
         .collect()

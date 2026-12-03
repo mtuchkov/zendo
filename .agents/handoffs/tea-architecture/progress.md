@@ -1984,3 +1984,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   and `[.*]` clear the wheel mark, T-8), T-5 (the tests paragraph names tests/tree_scroll.rs), T-10
   (tests for the filter Enter, the range of `selection_hidden`, the edit keys) and T-11 (an open
   document shows the selection also while filtering); T-9 and T-12 are open questions in W3.
+- 2026-12-02 6.3(e3): read mode of the note pane draws the window (a screen above to a screen below)
+  from the blocks of the model (`ui::read_window`, `ReadShown`, memo "read-window"), styled through
+  the store of the pane, stale and raw blocks plain; the decorations on the window and the model's
+  offsets; the frame keeps no copy of all rows. Code files, a model that does not match and the
+  find preview cut the window from the whole render. 327 KB in release: the first draw after the
+  open 28-40 → 1.9 ms, a draw 1.3 → 0.9 ms. Notes: the raw word count, the confusing rows at the
+  top edge untested, `read_key` still on each draw.

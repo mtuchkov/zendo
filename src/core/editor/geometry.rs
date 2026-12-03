@@ -92,6 +92,11 @@ impl Document {
         self.head.len()
     }
 
+    /// The rows of the head as plain text, with no geometry made (DOC-10).
+    pub fn head(&self) -> &[String] {
+        &self.head
+    }
+
     /// The geometries made so far: a test counts the work of a change (DOC-7).
     pub fn geometries(&self) -> usize {
         self.made.get()

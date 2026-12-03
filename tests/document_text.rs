@@ -1000,9 +1000,7 @@ async fn a_key_in_write_mode_makes_no_geometry() {
     key(&mut a, KeyCode::Esc);
     a.tick();
     draw(&mut a, 80, 50);
-    let area = zendo::core::ui::layout(&a).note_area().expect("the note pane shows");
-    let drawn = zendo::core::ui::read_plan(&a, area).shown.expect("the read view shows the note").text.clone();
-    assert_eq!(kept(&a).text, drawn, "read mode has the rows that the read view draws");
+    read_view_is(&a, &kept(&a).text, "read mode has the rows that the read view draws");
     assert!(a.docs.writer.geometries() > before, "read mode makes its geometry");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -1015,11 +1013,8 @@ async fn read_mode_after_an_open_fence_keeps_the_rows_that_it_draws() {
     typ(&mut a, "```");
     key(&mut a, KeyCode::Esc);
     a.tick();
-    let area = zendo::core::ui::layout(&a).note_area().expect("the note pane shows");
-    let drawn = zendo::core::ui::read_plan(&a, area).shown.expect("the read view shows the note").text.clone();
     let model = a.docs.writer.document().expect("the model keeps the rows").geometry().text.clone();
-    assert_eq!(model.len(), drawn.len(), "as many rows as the read view draws");
-    assert_eq!(model, drawn, "the rows that the read view draws");
+    read_view_is(&a, &model, "the rows that the read view draws");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -1062,6 +1057,42 @@ async fn write_mode_renders_and_reads_only_the_window() {
     assert!(read <= 4 * 50, "the lines of the window, not the 10,000 of the note: {read}");
     let bytes = zendo::core::ui::bytes_hashed() - bytes;
     assert!(bytes < size / 8, "the hashes read the window, not the note: {bytes} of {size}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-10, BUDGET-1: read mode of a note of 10,000 lines draws the window from the blocks of the
+// model: the first draw styles the blocks of about three screens, not the 5,000 of the note, puts no
+// render of the whole note together, and copies no row outside the window; a move of the cursor
+// with its draw styles no block, and a page down styles only the blocks that come into the window.
+#[tokio::test]
+async fn read_mode_draws_only_the_window() {
+    let (root, mut a) = long_note_in_read_mode("doc-text-read-window");
+    let (made, whole) = (zendo::core::ui::write_blocks_made(), zendo::core::ui::asked("read-rows"));
+    let screen = draw(&mut a, 80, 50).join("\n");
+    assert!(screen.contains("paragraph 1"), "the note shows: {screen}");
+    let opened = zendo::core::ui::write_blocks_made() - made;
+    assert!(opened <= 80, "the blocks of three screens of 50 rows, two rows each: {opened}");
+    assert_eq!(zendo::core::ui::asked("read-rows"), whole, "no render of the whole note");
+    let area = zendo::core::ui::layout(&a).note_area().expect("the note pane shows");
+    let plan = zendo::core::ui::read_plan(&a, area);
+    let shown = plan.shown.expect("the read view shows the note");
+    assert!(shown.lines.len() <= 3 * usize::from(plan.col.height), "the rows of the window: {}", shown.lines.len());
+    read_view_is(&a, &kept(&a).text, "the window has the rows of the model");
+    let made = zendo::core::ui::write_blocks_made();
+    key(&mut a, KeyCode::Down);
+    draw(&mut a, 80, 50);
+    assert_eq!(zendo::core::ui::write_blocks_made(), made, "a move of the cursor styles no block");
+    for _ in 0..3 {
+        let (made, scroll) = (zendo::core::ui::write_blocks_made(), a.docs.writer.view().scroll());
+        key(&mut a, KeyCode::PageDown);
+        let screen = draw(&mut a, 80, 50);
+        assert!(a.docs.writer.view().scroll() > scroll, "the page moves");
+        let came = zendo::core::ui::write_blocks_made() - made;
+        assert!(came <= 26, "the blocks of the rows that come into the window: {came}");
+        let model = kept(&a).text.clone();
+        let first = model[a.docs.writer.view().scroll()..].iter().find(|row| !row.is_empty()).expect("a row of text");
+        assert!(screen.iter().any(|row| row.contains(first.as_str())), "the screen of the scroll shows {first}: {screen:#?}");
+    }
     let _ = std::fs::remove_dir_all(&root);
 }
 
