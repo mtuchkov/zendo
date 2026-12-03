@@ -178,6 +178,8 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
         for _ in 0..FITS {
             keep_text_place(app, cmds, &shown);
             app.docs.writer.view_mut().fit(&shown.text, usize::from(height));
+            // The next rows take the ones that stay from these, with no copy when none holds them.
+            drop(std::mem::take(&mut shown));
             match model::fit_read_window(app, cmds, area) {
                 Some(more) => shown = more,
                 None => break,

@@ -175,14 +175,15 @@ impl Kept {
     /// stay the same at the start and at the end since the text of the last update, as the editor
     /// knows them, the update compares and copies no other line (DOC-7, BUDGET-1): only the line
     /// before them and the line after them, which are the old ones unless the range is wrong; then
-    /// it compares all lines (D21-1).
+    /// it compares all lines (D21-1). A debug build, also of the tests of the app, compares all lines
+    /// before and after the range too.
     pub fn update_lines(&mut self, lines: &[String], since: Option<(usize, usize)>, width: usize, limit: Option<usize>) {
         let named = since.map(|(same, after)| Change::known(self.src.len(), lines.len(), same, after));
         let change = match named.filter(|c| self.edges_same(c, lines)) {
             Some(change) => change,
             None => Change::of(&self.src, lines, |(a, _), b| a == b),
         };
-        #[cfg(test)]
+        #[cfg(debug_assertions)]
         {
             let after = lines.len() - change.new_end;
             assert!(self.src[..change.same()].iter().zip(lines).all(|((a, _), b)| a == b), "the lines before the change are the same");

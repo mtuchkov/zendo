@@ -61,6 +61,27 @@ impl Kept {
         Some(BlockView { line, lines: end - line, row, rows: last - row, words_before, words: words - words_before, at: &b.at, state, src, text, line_rows, row_words, starts, code })
     }
 
+    /// The place of the row `row` in a block that is current or not rendered: its source line, and
+    /// the rows from the first row of that line to it, negative on a row above the first line of
+    /// the block (a border); none in a block whose rows wait for a new render. A render of other
+    /// blocks keeps the place, so a view that keeps it keeps its text (D22-1, D22-2).
+    pub fn place_of_row(&self, row: usize) -> Option<(usize, isize)> {
+        let v = self.view(self.blocks_in(row..row + 1).start).filter(|v| v.state != BlockState::Stale && (v.row..v.row + v.rows).contains(&row))?;
+        let k = v.line_rows.partition_point(|r| v.row + r <= row).saturating_sub(1);
+        let first = v.row + v.line_rows.get(k)?;
+        Some((v.line + k, row as isize - first as isize))
+    }
+
+    /// The row of the place `(line, by)`: `by` rows from the first row of the source line `line`,
+    /// within the rows of that line, or above it in its block (D22-1, D22-2).
+    pub fn row_of_place(&self, (line, by): (usize, isize)) -> Option<usize> {
+        let v = self.view(self.block_of_line(line)?)?;
+        let k = line - v.line;
+        let first = v.row + v.line_rows.get(k)?;
+        let end = v.line_rows.get(k + 1).map_or(v.row + v.rows, |r| v.row + r);
+        Some(first.saturating_add_signed(by).clamp(v.row, end.saturating_sub(1).max(first)))
+    }
+
     /// The rows and the words of the whole document.
     pub fn totals(&self) -> (usize, usize) {
         self.offsets.last().map_or((0, 0), |(_, rows, words)| (*rows, *words))
@@ -85,6 +106,11 @@ impl Kept {
     pub fn block_of_word(&self, words: usize) -> Option<usize> {
         let i = self.offsets[1..].partition_point(|(_, _, sum)| *sum <= words);
         (i < self.blocks.len()).then_some(i)
+    }
+
+    /// The rows as plain text, with no copy.
+    pub fn text_rows(&self) -> impl DoubleEndedIterator<Item = &String> + Clone {
+        self.blocks.iter().flat_map(|b| b.text.iter())
     }
 
     /// The rows as plain text.

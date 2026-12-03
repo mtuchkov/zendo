@@ -408,6 +408,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   event costs in its item.
   (W4.5) The open with a replay: the chunks of a replay join one item each; with (W4.2) a draw
   during the replay costs the window.
+  Open question for the user (review W4 part 1, W41-5; the default holds until the user
+  answers): VIEW-6 says that the view keeps each result under the hash of its input, but the rows
+  of an item are keyed by a stamp that the model raises on each change of the item, so no text is
+  hashed on a draw. Change the text of VIEW-6 to allow a key that the model raises with each
+  change of its input, or record it as a decision? Default: the stamp key stays, and VIEW-6 is
+  unchanged until the user answers.
 
 ## Stage 6: the document (DOC-1 to DOC-24)
 

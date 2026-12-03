@@ -120,11 +120,21 @@ impl Editor {
         self
     }
 
-    /// A change of the lines `lines` from outside the editor: the text has a new version (DOC-1),
-    /// and the lines before and after them are the ones of before (DOC-7).
-    pub fn changed(&mut self, lines: std::ops::Range<usize>) {
+    /// A change of the lines `lines` that the editor made with no edit of its own: the text has a
+    /// new version (DOC-1), and the lines before and after them are the ones of before (DOC-7).
+    fn changed(&mut self, lines: std::ops::Range<usize>) {
         self.dirty = true;
         self.touch_lines(lines);
+    }
+
+    /// The line `row` set to `text` from outside the editor: the text has a new version (DOC-1),
+    /// and the change names that row, so that no caller names a wrong range (DOC-7, D21-1). False
+    /// when there is no such row.
+    pub fn set_line(&mut self, row: usize, text: String) -> bool {
+        let Some(line) = self.lines.get_mut(row) else { return false };
+        *line = text;
+        self.changed(row..row + 1);
+        true
     }
 
 

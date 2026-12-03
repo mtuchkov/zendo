@@ -2092,3 +2092,13 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   W4.4. New session started: the old critic of e6fa13df left no report and runs again; the report
   of part 22 (D22-1..5) and the fix review of part 21 (D21-1 rejected, D21-2..4 accepted) wait for
   their fixes after this commit.
+- 2026-12-03 review W4 part 1 (e6fa13df): screens equal at both commits (26 screens); W41-1..6
+  (W41-4 medium: no memory limit of the drawn thread, a width that comes back renders all items;
+  W41-5: VIEW-6 names a hash, the rows are keyed by a stamp, an open question of the user in the
+  plan). Given to one fix with the findings of W4 part 2.
+- 2026-12-03 fixes of D21-1 and D22-1..5: `Editor::set_line` names its own row (`changed` private),
+  the full compare under `debug_assertions` again; write mode keeps the source line at the top of
+  the screen through a render of skimmed blocks above it (`Kept::place_of_row`, `row_of_place`);
+  read mode keeps the cursor and the selection on their places on current blocks; `Document::make`
+  keeps the unchanged rows of the geometry before. Release 1.2 MB: `G` with its draw 16 → 7.5 ms,
+  page down 5.4 → 3.2 ms. Left: page keys in 317 KB rust up to 10 ms at their slowest.

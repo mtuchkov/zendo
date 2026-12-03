@@ -231,6 +231,16 @@ impl Reader {
         rows.join("\n").trim().to_string()
     }
 
+    /// New rows of the same text above the view: the view starts at the row `scroll`, and the
+    /// cursor and the other end of the selection go to the rows `row` and `anchor`, with their
+    /// columns (DOC-25, D22-1, D22-2).
+    pub fn rows_moved(&mut self, scroll: usize, row: usize, anchor: Option<usize>) {
+        (self.scroll, self.row) = (scroll, row);
+        if let (Some(a), Some(to)) = (self.anchor.as_mut(), anchor) {
+            a.0 = to;
+        }
+    }
+
     /// A mode change: the cursor keeps its row on the screen at the next draw.
     pub fn keep_screen_row(&mut self) {
         self.keep_y = Some(self.cursor_y);

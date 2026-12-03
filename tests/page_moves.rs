@@ -269,3 +269,118 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
     read_view_is(&a, &zendo::core::app::fit::shown(&a).text, "the window has the new rows");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The rows of the text on the screen of `a` at 120 by 30, write mode or read mode, and the row of
+/// the cursor on the screen.
+fn text_on_screen(a: &mut zendo::runtime::Driver) -> (Vec<String>, usize) {
+    draw(a, 120, 30);
+    let scroll = a.docs.writer.view().scroll();
+    let lay = zendo::core::ui::layout(a);
+    if a.docs.writer.mode() == zendo::core::app::Mode::Write {
+        let plan = zendo::core::ui::write_plan(a, lay.editor_area().expect("write mode shows"));
+        let rows = (scroll..scroll + usize::from(plan.col.height)).map(|i| plan.shown.row(i).spans.iter().map(|s| s.content.as_ref()).collect()).collect();
+        return (rows, plan.vrow - scroll);
+    }
+    let height = usize::from(zendo::core::ui::read_area(a, lay.note_area().expect("the note pane")).1.height);
+    let text = zendo::core::app::fit::shown(a).text.clone();
+    (text[scroll..(scroll + height).min(text.len())].to_vec(), a.docs.writer.view().row() - scroll)
+}
+
+/// How far the text moved down from `before` to `after`, negative when it moved up: the smallest
+/// shift under which the rows that both screens show are the same.
+fn moved(before: &[String], after: &[String]) -> Option<isize> {
+    let same = |s: isize| {
+        let (b, a) = if s >= 0 { (before, &after[(s as usize).min(after.len())..]) } else { (&before[s.unsigned_abs().min(before.len())..], after) };
+        a.iter().zip(b).all(|(x, y)| x == y)
+    };
+    (0..before.len() as isize).flat_map(|s| [s, -s]).find(|&s| same(s))
+}
+
+/// `n` keys up from the screen of `a`: each moves the text down by one row at most, and never up,
+/// and the cursor goes one row up in the text.
+fn up_is_continuous(a: &mut zendo::runtime::Driver, n: usize, when: &str) {
+    let (mut before, mut y) = text_on_screen(a);
+    for k in 0..n {
+        key(a, KeyCode::Up);
+        let (after, now) = text_on_screen(a);
+        let by = moved(&before, &after);
+        assert!(matches!(by, Some(0 | 1)), "{when}: the key {k} moves the text by {by:?} rows: {before:#?} → {after:#?}");
+        let by = by.unwrap_or(0) as usize;
+        if y > 0 && now + 1 < after.len() {
+            assert_eq!(now + 1, y + by, "{when}: the key {k} moves the cursor one row up in the text: {after:#?}");
+        }
+        (before, y) = (after, now);
+    }
+}
+
+/// A note of 300 paragraphs of words that are each once in it, wrapped over some rows, with a table
+/// of wrapped cells after each third when `tables`, and a last line of one row, on a screen of 120
+/// by 30 after `G` in read mode. Write mode shows the source of the line of the cursor, which in a table is not its rows.
+fn at_the_end(name: &str, tables: bool) -> (std::path::PathBuf, zendo::runtime::Driver) {
+    let paragraph = |i: usize| (0..40).map(|k| format!("w{i}x{k}")).collect::<Vec<_>>().join(" ");
+    let cell = |i: usize, c: char| (0..30).map(|k| format!("{c}{i}x{k}")).collect::<Vec<_>>().join(" ");
+    let table = |i: usize| if tables && i.is_multiple_of(3) { format!("| a{i} | b{i} |\n|---|---|\n| c{i} | {} |\n| {} | f{i} |\n\n", cell(i, 'd'), cell(i, 'e')) } else { String::new() };
+    let body: String = (0..300).map(|i| format!("{}\n\n{}", paragraph(i), table(i))).collect();
+    let root = repo(name, &[(NOTE, &format!("# A\n\n{body}the end\n"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 120, height: 30 });
+    a.open_file(root.join(NOTE));
+    a.tick();
+    a.focus_on(Focus::Note);
+    draw(&mut a, 120, 30);
+    key(&mut a, KeyCode::Char('G'));
+    draw(&mut a, 120, 30);
+    (root, a)
+}
+
+// DOC-25 (D22-1): in write mode after a jump to the end, each key up moves the text by one row at
+// most: the rows of the blocks above the screen that render keep the text where it was.
+#[tokio::test]
+async fn up_in_write_mode_after_a_jump_keeps_the_text() {
+    let (root, mut a) = at_the_end("pages-up-write", false);
+    key(&mut a, KeyCode::Char('i'));
+    up_is_continuous(&mut a, 500, "write mode");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-4, DOC-25 (D22-2): in read mode after a jump to the end, each key up moves the text by one
+// row at most and the cursor one row up, also on the rows of a table, while the blocks above the
+// screen render.
+#[tokio::test]
+async fn up_in_read_mode_after_a_jump_keeps_the_text() {
+    let (root, mut a) = at_the_end("pages-up-read", true);
+    up_is_continuous(&mut a, 500, "read mode");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The line of the cursor and the text on the screen after each of eight page ups in write mode
+/// from the end of the note of `at_the_end`, with every block rendered first when `whole`.
+fn write_pages_up(name: &str, whole: bool) -> Vec<(usize, Vec<String>)> {
+    let (root, mut a) = at_the_end(name, false);
+    if whole {
+        a.reader(zendo::core::editor::read::Msg::ToTop);
+        render_all(&mut a, (120, 30));
+        key(&mut a, KeyCode::Char('G'));
+    }
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 120, 30);
+    if whole {
+        assert_eq!(a.docs.writer.document().and_then(|d| d.kept().stale()), None, "every block is current");
+    }
+    let first = (a.docs.writer.editor().row, text_on_screen(&mut a).0);
+    let pages = std::iter::once(first).chain((0..8).map(|_| {
+        key(&mut a, KeyCode::PageUp);
+        (a.docs.writer.editor().row, text_on_screen(&mut a).0)
+    }));
+    let pages = pages.collect();
+    let _ = std::fs::remove_dir_all(&root);
+    pages
+}
+
+// DOC-25 (D22-1): page ups in write mode after a jump to the end show the screens and land on the
+// lines of the whole render, while the blocks above the screen render.
+#[tokio::test]
+async fn page_ups_in_write_mode_after_a_jump_show_the_screens_of_the_whole() {
+    let lazy = write_pages_up("pages-write-up-lazy", false);
+    assert_eq!(lazy, write_pages_up("pages-write-up-whole", true));
+}

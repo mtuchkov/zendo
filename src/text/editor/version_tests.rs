@@ -7,7 +7,7 @@ use proptest::prelude::*;
 type Action = (u8, usize);
 
 fn action() -> impl Strategy<Value = Action> {
-    (0u8..20, 0usize..64)
+    (0u8..21, 0usize..64)
 }
 
 fn line() -> impl Strategy<Value = String> {
@@ -45,6 +45,9 @@ fn apply(e: &mut Editor, (kind, n): Action) {
         16 => e.quote_lines(),
         17 => e.wrap_code(),
         18 => drop(crate::text::edit::selected(e, true)),
+        19 => {
+            e.set_line(n % e.lines.len(), format!("a line set from outside {n}"));
+        }
         _ => e.vertical(if n % 2 == 0 { 1 } else { -1 }, 12),
     }
     // The app keeps the cursor and the other end in the text, as after a new text (`retitle`).
@@ -116,6 +119,20 @@ proptest! {
         prop_assert_eq!(e.touched_since(e.version()), Some(Since { same: e.lines.len(), after: 0 }), "no change since the version now");
         prop_assert_eq!(e.touched_since(e.version() + 1), None, "a later version is not known");
     }
+}
+
+// DOC-1, DOC-7 (D21-1): a line set from outside the editor names its own row as the change: the
+// lines before it and after it stay the same, and a row past the end changes nothing.
+#[test]
+fn a_line_set_from_outside_names_its_row() {
+    let mut e = Editor::new("one\ntwo\nthree\nfour");
+    let v = e.version();
+    assert!(e.set_line(2, "three, changed".into()));
+    assert_eq!(e.lines, ["one", "two", "three, changed", "four"]);
+    assert_eq!(e.touched_since(v), Some(Since { same: 2, after: 1 }));
+    let v = e.version();
+    assert!(!e.set_line(9, "none".into()), "no row 9");
+    assert_eq!(e.version(), v, "no new version");
 }
 
 // DOC-7: an editor that takes the place of another one knows no change since a version of the

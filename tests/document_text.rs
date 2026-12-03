@@ -1321,6 +1321,20 @@ fn write_mode_on(name: &str, body: &str, row: usize) -> (std::path::PathBuf, zen
     (root, a)
 }
 
+// DOC-1, DOC-7 (D21-1): a line that the app sets in write mode, far from the cursor, shows in the
+// rows of the model at the next draw, before any other change of the text: the change names its
+// own row.
+#[tokio::test]
+async fn a_line_set_in_write_mode_shows_at_the_next_draw() {
+    let paragraphs: String = (0..40).map(|i| format!("paragraph {i} of the note\n\n")).collect();
+    let (root, mut a) = write_mode_on("doc-text-line-set", &format!("# A\n\n{paragraphs}"), 20);
+    assert_eq!(a.docs.writer.editor().lines[6], "paragraph 2 of the note");
+    a.editor(EditorMsg::Line { row: 6, text: "a line that the app set".into() });
+    let screen = draw(&mut a, 80, 50);
+    assert!(screen.iter().any(|r| r.contains("a line that the app set")) && !screen.iter().any(|r| r.contains("paragraph 2 of")), "{screen:#?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // DOC-10, DOC-17, DOC-25 (D18-1, D18-2): a paste longer than the margin shows styled, wrapped rows
 // right after it, and the word count and the row of the word limit of the whole; a paste of code
 // into a fence counts no word of it.

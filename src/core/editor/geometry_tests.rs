@@ -68,3 +68,22 @@ fn the_geometry_has_the_start_of_each_row() {
     let live = crate::text::markdown::render_live(&crate::text::markdown::plain(text), 20, &crate::core::ui::theme::THEMES[0], None);
     assert_eq!(&g.starts[g.head..], &live.starts[..]);
 }
+
+// DOC-25, BUDGET-1 (D22-3): a render of a window far down under the same key takes the rows that
+// stay the same from the geometry of before, at its start and at its end, with no copy of them
+// when no reader holds it; the rows are the ones of the blocks.
+#[test]
+fn a_window_render_keeps_the_rows_of_the_geometry_before() {
+    let path = "/r/docs/notes/2026-11-20-a.md";
+    let text: String = (0..400).map(|i| format!("paragraph {i} with words that wrap over the rows of a column\n\n")).collect();
+    let fenced = text.replacen("paragraph 3 ", "```\n\nparagraph 3 ", 1);
+    let first = Document::update(None, change(path, &text, 30));
+    let fenced = Document::update(Some(first), Change { limit: Some(0..60), ..change(path, &fenced, 30) });
+    let rows = fenced.geometry().text.len();
+    let ptr = |d: &Document, row: usize| d.geometry().text[row].as_ptr();
+    let (top, last) = (ptr(&fenced, 5), ptr(&fenced, rows - 1));
+    let far = Document::update(Some(fenced), Change { limit: Some(400..460), src: Vec::new(), ..change(path, "", 30) });
+    let g = far.geometry();
+    assert_eq!(g.text, ["A".to_string(), String::new()].into_iter().chain(far.kept().text()).collect::<Vec<_>>(), "the rows of the blocks");
+    assert_eq!((g.text[5].as_ptr(), g.text[g.text.len() - 1].as_ptr()), (top, last), "the rows of before that stay, with no copy");
+}

@@ -4,7 +4,7 @@
 //! rows of the whole document are put together only for a reader that asks.
 use crate::text::editor::Editor;
 use crate::text::markdown::{Kept, Mark};
-use std::cell::{Cell, OnceCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 
 /// The rows of the read view of a document at one width.
@@ -42,6 +42,8 @@ pub struct Document {
     /// The renders of the blocks that were not current since the key came (DOC-25).
     extended: usize,
     geometry: OnceCell<Rc<Geometry>>,
+    /// The geometry of the document of before: the next one keeps its rows that are the same.
+    base: RefCell<Option<Rc<Geometry>>>,
     /// The geometries made so far: a test counts the work of a change.
     made: Cell<usize>,
 }
@@ -68,8 +70,9 @@ impl Document {
         let fresh = || if crate::text::code::is_code(&path) { Kept::code(&crate::text::code::lang_of(&path)) } else { Kept::new(true) };
         let made = before.as_ref().map_or(0, Document::geometries);
         let same = before.as_ref().filter(|d| d.key == key && d.path == path).map(|d| d.extended);
-        let before = before.filter(|d| d.path == path);
+        let mut before = before.filter(|d| d.path == path);
         let since = before.as_ref().and_then(|d| d.version);
+        let base = before.as_mut().and_then(|d| d.geometry.take());
         let mut kept = before.map_or_else(fresh, |d| d.kept);
         let body = |rows: std::ops::Range<usize>| rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
         let extended = match (limit.map(body), same) {
@@ -92,14 +95,14 @@ impl Document {
             Text::Lines(_) => None,
             Text::Editor(e) => Some(e.version()),
         };
-        Document { path, kept, key, version, head, extended, geometry: OnceCell::new(), made: Cell::new(made) }
+        Document { path, kept, key, version, head, extended, geometry: OnceCell::new(), base: RefCell::new(base), made: Cell::new(made) }
     }
 
     /// The document `path` with the blocks that its open made: its geometry comes with the first
     /// change, which finds the blocks the same (DOC-9).
     pub(crate) fn of(path: std::path::PathBuf, kept: Kept) -> Document {
         let geometry = OnceCell::from(Rc::new(Geometry::default()));
-        Document { path, kept, key: Geometry::default().key, version: None, head: Vec::new(), extended: 0, geometry, made: Cell::new(0) }
+        Document { path, kept, key: Geometry::default().key, version: None, head: Vec::new(), extended: 0, geometry, base: RefCell::default(), made: Cell::new(0) }
     }
 
     /// The file of the document.
@@ -131,10 +134,12 @@ impl Document {
         })
     }
 
-    /// The head rows, then the rows of the blocks.
+    /// The head rows, then the rows of the blocks: the rows that are the same as the ones of the
+    /// geometry of before at its start and at its end are taken from it, with no copy when no
+    /// reader holds it (D22-3).
     fn make(&self) -> Geometry {
         let (kept, first) = (&self.kept, self.head.len());
-        let text = self.head.iter().cloned().chain(kept.text()).collect();
+        let text = patched(self.base.take(), self.head.iter().chain(kept.text_rows()), first + kept.totals().0);
         let rows = kept.rows().into_iter().map(|r| r + first).collect();
         let words = std::iter::repeat_n(0, first).chain(kept.words()).collect();
         let starts = std::iter::repeat_n(None, first).chain(kept.starts()).collect();
@@ -173,6 +178,25 @@ impl Document {
 #[cfg(test)]
 #[path = "geometry_tests.rs"]
 mod tests;
+
+/// The rows `new`, with the rows at their start and at their end that are the rows of the geometry
+/// `base` taken from it: moved when no reader holds it, else copied (D22-3).
+fn patched<'a>(base: Option<Rc<Geometry>>, new: impl DoubleEndedIterator<Item = &'a String> + Clone, len: usize) -> Vec<String> {
+    let Some(base) = base.filter(|b| !b.text.is_empty()) else { return new.cloned().collect() };
+    let old = &base.text;
+    let same = old.iter().zip(new.clone()).take_while(|(a, b)| a == b).count();
+    let after = old.iter().rev().zip(new.clone().rev()).take(old.len().min(len) - same).take_while(|(a, b)| a == b).count();
+    let middle = new.skip(same).take(len - same - after).cloned();
+    let end = old.len() - after;
+    match Rc::try_unwrap(base) {
+        Ok(g) => {
+            let mut text = g.text;
+            text.splice(same..end, middle);
+            text
+        }
+        Err(base) => base.text[..same].iter().cloned().chain(middle).chain(base.text[end..].iter().cloned()).collect(),
+    }
+}
 
 /// The key of the rows of the text of `key` after `extended` renders of a window: the rows of one
 /// text change when the blocks that are not current render (DOC-25), and the place of the cursor

@@ -669,6 +669,36 @@ async fn a_session_goes_back_to_the_place_in_its_last_document() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// FILES-54, DOC-9 (D22-5): the last document of a session opens again at the place where the user
+// left it far down, and its open renders the blocks of the screen there, not the ones of the top
+// too.
+#[tokio::test]
+async fn a_session_document_opens_again_with_only_its_place_rendered() {
+    let root = two_worktrees("last-place-renders");
+    let body: String = (1..=2000).map(|i| format!("line {i}\n\n")).collect();
+    write(root.join(".worktrees/1/long.md"), &format!("# long\n\n{body}"));
+    let mut a = app(&root);
+    a.switch_session(1);
+    a.settle_tree();
+    open_in(&mut a, &root, ".worktrees/1/long.md");
+    a.focus_on(Focus::Note);
+    screen(&mut a);
+    key(&mut a, KeyCode::Char('G'));
+    screen(&mut a);
+    a.tick();
+    let left = seen(&a);
+    a.switch_session(2);
+    a.settle_tree();
+    open_in(&mut a, &root, "b.md");
+    a.switch_session(1);
+    a.settle_tree();
+    let shown = screen(&mut a);
+    assert_eq!(seen(&a), left, "back where the user left it: {shown}");
+    let made = a.docs.writer.renders();
+    assert!(made <= 36, "the blocks of the screen at the place and its margin: {made}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // FILES-52, FILES-55
 #[tokio::test]
 async fn zendo_starts_on_the_last_document_of_the_active_session() {

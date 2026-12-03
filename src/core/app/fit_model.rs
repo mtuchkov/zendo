@@ -43,15 +43,55 @@ pub(super) fn read_rows_current(app: &mut App, cmds: &mut Commands, area: Rect, 
     if current {
         return None;
     }
+    let (rows_of_head, places) = (head.len(), read_places(app, head.len()));
     send_read(app, cmds, (key, head), read, rows);
-    app.docs.writer.document().map(|d| std::rc::Rc::clone(d.geometry()))
+    let shown = app.docs.writer.document().map(|d| std::rc::Rc::clone(d.geometry()))?;
+    places.into_iter().for_each(|places| keep_read_places(app, cmds, places, (&shown, rows_of_head)));
+    Some(shown)
+}
+
+/// The read cursor on its row of the view, and the places in the text of the cursor and of the
+/// other end of the selection: rows of blocks that are current, under `head` rows of the head.
+type ReadPlaces = (usize, (usize, isize), Option<(usize, isize)>);
+
+/// The places of the read cursor and of the other end of the selection, when both are on rows of
+/// blocks that are current, which a render of other blocks keeps (D22-2).
+fn read_places(app: &App, head: usize) -> Option<ReadPlaces> {
+    let kept = app.docs.writer.document()?.kept();
+    let place = |row: usize| row.checked_sub(head).filter(|&r| kept.current_in(r..r + 1)).and_then(|r| kept.place_of_row(r));
+    let v = app.docs.writer.view();
+    let anchor = match v.anchor() {
+        Some(a) => Some(place(a.0)?),
+        None => None,
+    };
+    Some((v.row(), place(v.row())?, anchor))
+}
+
+/// After a render of other blocks of the same text, the read cursor and the other end of the
+/// selection go to the new rows of their places, and the cursor keeps its row on the screen: no
+/// map from a row to the text and back, which is not the same on each row of a table (DOC-4,
+/// D22-2). Their place in the text is the one of the new rows.
+fn keep_read_places(app: &mut App, cmds: &mut Commands, (row, cursor, anchor): ReadPlaces, (shown, head): (&crate::core::editor::Geometry, usize)) {
+    let Some(kept) = app.docs.writer.document().map(|d| d.kept()) else { return };
+    let Some(now) = kept.row_of_place(cursor).map(|r| head + r) else { return };
+    let anchor = anchor.and_then(|a| kept.row_of_place(a)).map(|r| head + r);
+    let v = app.docs.writer.view_mut();
+    let scroll = (v.scroll() + now).saturating_sub(row);
+    v.rows_moved(scroll, now, anchor);
+    if let Some(at) = app.docs.writer.view().at().filter(|at| at.key != shown.key) {
+        let at = crate::core::editor::TextPlace { key: shown.key, ..at.clone() };
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Remember(at)));
+    }
 }
 
 /// The text that read mode shows under the key `key` with the head rows `head`, for the column
 /// `read`, with the rows `rows` current.
+/// A render of a window under the same key copies no line: the model has the text (D22-3).
 fn send_read(app: &mut App, cmds: &mut Commands, (key, head): (u64, Vec<String>), read: Rect, rows: Range<usize>) {
     let Some(note) = crate::core::app::info::note(app) else { return };
-    let src = crate::core::ui::doc_lines(app, note).iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
+    let same = app.docs.writer.document().is_some_and(|d| d.key() == key && d.path() == note.path);
+    let lines = |app| crate::core::ui::doc_lines(app, note).iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
+    let src = if same { Vec::new() } else { lines(app) };
     let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, width: usize::from(read.width), head, limit: Some(rows) };
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(change)));
 }
@@ -95,8 +135,26 @@ pub(super) fn written_rows_current(app: &mut App, cmds: &mut Commands, check: Ra
     if current {
         return false;
     }
+    let top = written_top(app);
     send(app, cmds, (key, col), rows);
+    // The text on the screen stays where it was: the scroll moves by the rows that the blocks
+    // above it gained or lost (D22-1).
+    let now = top.and_then(|(row, place)| Some((row, app.docs.writer.document()?.kept().row_of_place(place)?)));
+    if let Some((row, now)) = now {
+        let v = app.docs.writer.view_mut();
+        let scroll = v.scroll().saturating_add(now).saturating_sub(row);
+        let (row, anchor) = (v.row(), v.anchor().map(|a| a.0));
+        v.rows_moved(scroll, row, anchor);
+    }
     true
+}
+
+/// The row of the model at the top of the screen of write mode, and its place in the text; none
+/// while the screen starts in the head.
+fn written_top(app: &App) -> Option<(usize, (usize, isize))> {
+    let head = crate::core::app::fit::written(app).shown.head.len();
+    let row = app.docs.writer.view().scroll().checked_sub(head)?;
+    Some((row, app.docs.writer.document()?.kept().place_of_row(row)?))
 }
 
 /// The text of the editor under the key `key` for the column `col`, with the rows `rows` current:

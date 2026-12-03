@@ -195,3 +195,44 @@ fn an_edit_far_below_a_gap_renders_only_its_window() {
     assert!(made <= 60, "the blocks of the window, not of the gap: {made}");
     window_is_whole(&k, &edited, 3000..3100);
 }
+
+// DOC-25, BUDGET-1 (D16-8, D22-4): a jump past a gap whose old rows are many more than its source
+// lines renders only the blocks of its window: the skim of the gap takes its wrapped rows away,
+// and the end of the window moves by the same rows, so the window keeps its size in the new rows.
+#[test]
+fn a_jump_past_a_gap_of_wrapped_rows_renders_only_its_window() {
+    let text: String = (0..2000).map(|i| format!("paragraph {i} {}\n\n", "with words that wrap over the rows ".repeat(4))).collect();
+    let mut k = fresh(&text, 40);
+    let open = text.replacen("paragraph 3 ", "```\n\nparagraph 3 ", 1);
+    k.update(&src(&open), 40, Some(100));
+    let base = k.renders();
+    k.extend(6000..6100);
+    let made = k.renders() - base;
+    assert!(made <= 30, "the blocks of the window, not of the rows after it: {made}");
+    let window: usize = (0..k.block_count()).filter_map(|i| k.view(i)).filter(|v| v.line > 100 && v.state == BlockState::Current).map(|v| v.rows).sum();
+    assert!((100..130).contains(&window), "the rows of the window, about the 100 rows asked for: {window}");
+}
+
+// DOC-25 (D22-1, D22-2): the place of each row of a block that is current or not rendered is a
+// source line and the rows of that line above it, and the place leads back to the row; a render of
+// the blocks above it moves the place by the rows that they gained.
+#[test]
+fn a_row_has_a_place_that_a_render_above_keeps() {
+    let text: String = (0..300).map(|i| format!("paragraph {i} {}\n\n| a{i} | b |\n|---|---|\n| c | d |\n\n", "with words that wrap over the rows ".repeat(3))).collect();
+    let mut k = fresh(&text, 40);
+    let rows = k.totals().0;
+    for row in 0..rows {
+        let place = k.place_of_row(row).expect("a place");
+        assert_eq!(k.row_of_place(place), Some(row), "the row {row} at {place:?}");
+    }
+    let open = text.replacen("paragraph 3 ", "```\n\nparagraph 3 ", 1);
+    k.update(&src(&open), 40, Some(100));
+    k.extend(1500..1600);
+    let window = (0..k.block_count()).filter_map(|i| k.view(i)).find(|v| v.line > 100 && v.state == BlockState::Current && v.rows > 2).expect("a block of the window");
+    let row = window.row + 2;
+    let (place, text) = (k.place_of_row(row).expect("a place"), k.text()[row].clone());
+    k.extend(row - 300..row - 200);
+    let now = k.row_of_place(place).expect("the row of the place");
+    assert_eq!(k.text()[now], text, "the place keeps its row of text");
+    assert_ne!(now, row, "the rows above the place changed");
+}

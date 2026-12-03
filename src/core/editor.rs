@@ -233,11 +233,7 @@ fn life(writer: &mut Writer, msg: Msg) {
             e.col = col.min(e.lines[e.row].chars().count());
         }
         Msg::Line { row, text } => {
-            let e = writer.editor_mut();
-            if let Some(line) = e.lines.get_mut(row) {
-                *line = text;
-                e.changed(row..row + 1);
-            }
+            writer.editor_mut().set_line(row, text);
         }
         Msg::Retitle(new) => retitle(writer.editor_mut(), &new),
         Msg::Resume { log, text } => writer.editor_mut().resume(log, &text),
