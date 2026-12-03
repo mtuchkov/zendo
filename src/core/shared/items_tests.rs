@@ -152,8 +152,9 @@ fn apply(items: &mut Items, from: &mut Option<usize>, op: &Op, t0: Instant) {
     match *op {
         Op::Push(k, id) => items.push(item(k, id, t0)),
         Op::Insert(i, k, id) => {
-            let (i, len) = (i % (items.len() + 1), items.len());
-            *from = from.map(|f| if i < f || (i == 0 && len > 0) { f + 1 } else { f });
+            // An item before the first item of the conversation moves it; one at its place is in it.
+            let i = i % (items.len() + 1);
+            *from = from.map(|f| if i < f { f + 1 } else { f });
             items.insert(i, item(k, id, t0));
         }
         Op::Tool(i, id, c) => drop(items.change(at(i), |it| matches!(it, Item::Tools { .. }), |it| {
@@ -181,6 +182,8 @@ fn walk_answers(items: &[Item], from: usize, t0: Instant) -> String {
     let open: Vec<usize> = (0..items.len()).filter(|&i| matches!(items[i], Item::Tools { took: None, .. })).collect();
     let question = items.iter().rposition(|it| matches!(it, Item::Question(_)));
     let user = items.iter().rposition(|it| matches!(it, Item::User(_)));
+    let stepping = |it: &Item| matches!(it, Item::Tools { uses, .. } if uses.iter().any(|u| !u.state.ended()));
+    let running = items.iter().rposition(stepping).filter(|i| user.is_none_or(|u| u < *i));
     let uses = || items.iter().filter_map(|it| if let Item::Tools { uses, .. } = it { Some(uses) } else { None }).flatten();
     let command = |at: Instant, running: bool| uses().filter(|u| u.kind == "execute" && !(running && u.state.ended())).filter_map(|u| u.started).filter(|s| *s <= at).max();
     let told = |busy: bool| {
@@ -189,7 +192,7 @@ fn walk_answers(items: &[Item], from: usize, t0: Instant) -> String {
         (part.iter().any(|i| matches!(i, Item::User(_))), part.iter().enumerate().any(complete), part.iter().map(told_size).sum::<usize>())
     };
     let commands: Vec<_> = (0..10).map(|s| (command(t0 + Duration::from_secs(s), false), command(t0 + Duration::from_secs(s), true))).collect();
-    format!("{:?} {open:?} {question:?} {user:?} {commands:?} {:?} {:?} {from}", (0..5).map(|i| tool(&format!("t{i}"))).collect::<Vec<_>>(), told(false), told(true))
+    format!("{:?} {open:?} {question:?} {user:?} {running:?} {commands:?} {:?} {:?} {from}", (0..5).map(|i| tool(&format!("t{i}"))).collect::<Vec<_>>(), told(false), told(true))
 }
 
 /// The same answers from the index of `items`.
@@ -200,7 +203,7 @@ fn index_answers(items: &Items, t0: Instant) -> String {
         (t.asked, t.complete, t.size)
     };
     let tools: Vec<_> = (0..5).map(|i| items.tool(&format!("t{i}"))).collect();
-    format!("{tools:?} {:?} {:?} {:?} {commands:?} {:?} {:?} {}", items.open_tools(), items.last_question(), items.last_user(), told(false), told(true), items.name_from())
+    format!("{tools:?} {:?} {:?} {:?} {:?} {commands:?} {:?} {:?} {}", items.open_tools(), items.last_question(), items.last_user(), items.running_run(), told(false), told(true), items.name_from())
 }
 
 proptest! {

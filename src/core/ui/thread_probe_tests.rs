@@ -210,3 +210,42 @@ fn thread_probe_of_a_long_transcript() {
         println!("{name:34} {:9.2} ms  items made {:5}  styled {:5}  rows copied {:6}  bytes hashed {:8}  walked {:6}", w.ms, w.items, w.styled, w.copied, w.bytes, w.walked);
     }
 }
+
+// BUDGET-1, VIEW-4: a probe, in release, of a message of 20,000 rows in the window, more than the
+// limit of the rows: ten cycles of a key with its fit and draw.
+#[test]
+#[ignore = "a timing probe: run it in release"]
+fn thread_probe_of_an_item_over_the_limit() {
+    let (mut app, at) = long_app(10);
+    let k = crate::core::app::info::key(&app);
+    let big = format!("Here:\n\n```rust\n{}```\n\nDone.", (0..20_000).map(|i| format!("let v{i} = f({i});\n")).collect::<String>());
+    app.agent.threads.entry(&k).push(Item::Agent(big), at.instant);
+    app.agent.threads.entry(&k).push(Item::Info("last".into()), at.instant);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    key(&mut app, KeyCode::Char('x'), at);
+    draw(&mut term, &app, at);
+    let w = measure(|| {
+        for _ in 0..10 {
+            key(&mut app, KeyCode::Char('x'), at);
+            draw(&mut term, &app, at);
+        }
+    });
+    println!("10 keys + draws with an item of 20,000 rows: {:.2} ms, items styled {}", w.ms, w.styled);
+}
+
+// BUDGET-1, ACT-1: a probe, in release, of the draws of a turn that runs with 20,000 items after
+// the question of the user: ten draws with no change.
+#[test]
+#[ignore = "a timing probe: run it in release"]
+fn thread_probe_of_a_long_turn() {
+    let (mut app, at) = chat_app();
+    let k = crate::core::app::info::key(&app);
+    let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), sent: None, command: false, n: 0, fresh: false };
+    crate::core::transcript::update(&mut app.agent.threads, crate::core::transcript::Msg::Send { key: k.clone(), out, known: None, now: at.instant });
+    let th = app.agent.threads.entry(&k);
+    (0..20_000).for_each(|i| th.push(if i % 2 == 0 { tools(i, at.instant) } else { Item::Agent(format!("a{i}")) }, at.instant));
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    draw(&mut term, &app, at);
+    let w = measure(|| (0..10).for_each(|_| draw(&mut term, &app, at)));
+    println!("10 draws of a turn of 20,000 items: {:.2} ms, items walked {}", w.ms, w.walked);
+}

@@ -14,3 +14,17 @@ fn the_spec_task_asks_for_a_plan_first() {
     assert!(task.contains("Do not change the note") && task.contains("status: draft"), "{task}");
     assert!(spec_question("docs/notes/a.md").contains("docs/notes/a.md"));
 }
+
+// SPEC-9: a session that got a question is not free, also when its turn ended and it has no session
+// ID; a session with only a line of the system is free.
+#[test]
+fn a_session_with_a_question_is_not_free() {
+    let mut app = crate::core::app::new::tests::app();
+    let now = app.now.instant;
+    assert_eq!(free_session(&app), Some(0));
+    app.agent.threads.entry(&session_key(0)).push(Item::Info("a line".into()), now);
+    assert_eq!(free_session(&app), Some(0), "no question yet");
+    app.agent.threads.entry(&session_key(0)).push(Item::User("a question".into()), now);
+    app.agent.threads.entry(&session_key(0)).push(Item::Agent("an answer".into()), now);
+    assert_eq!(free_session(&app), Some(1), "session 0 got a question");
+}

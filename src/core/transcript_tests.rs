@@ -132,7 +132,9 @@ fn the_question_of_the_agent_takes_the_choices_of_the_user() {
     choose(&mut th, Choice::Down);
     choose(&mut th, Choice::Toggle);
     assert!(choose(&mut th, Choice::Answer(String::new())).is_empty(), "one more question");
+    assert!(th.get("k").unwrap().asking().is_some(), "the question waits (ACT-4)");
     let out = choose(&mut th, Choice::Answer("mine".into()));
+    assert!(th.get("k").unwrap().asking().is_none(), "an answered question does not wait (ACT-4)");
     assert!(matches!(&out[..], [Out::Reply { request: 7, picks: Some(p) }] if p[0].values == ["b", "a"] && p[1].own == "mine"), "{out:?}");
     assert!(choose(&mut th, Choice::Cancel).is_empty(), "the question is done");
     th.entry("k").push(Item::Question(Box::new(crate::core::app::Ask::new(8, vec![q(false)]))), Instant::now());
@@ -230,4 +232,69 @@ fn an_event_of_the_agent_walks_a_bounded_number_of_items() {
     let (short, long) = (walks_of_events(40), walks_of_events(4000));
     assert_eq!(short, long, "the walks do not grow with the thread");
     assert!(long.iter().all(|(_, n)| *n <= 2), "{long:?}");
+}
+
+// NAMES-1, NAMES-4: after `/clear`, the replayed messages of the new Claude session are in the
+// conversation for the name, on an empty thread and on one with an item, and the name is asked while
+// the turn runs; a message from before the `/clear` is not in the conversation, also after the line
+// of a resumed session went in front.
+#[test]
+fn the_replay_after_a_clear_is_in_the_conversation_for_the_name() {
+    let t0 = Instant::now();
+    let at = At { instant: t0, local: chrono::Local::now() };
+    let k = || "k".to_string();
+    for before in [false, true] {
+        let mut th = Threads::default();
+        if before {
+            update(&mut th, Msg::Item { key: k(), item: Item::Info("x".into()), now: t0 });
+        }
+        update(&mut th, Msg::Started { key: k(), id: "c".into(), clear: true });
+        update(&mut th, Msg::Send { key: k(), out: outgoing("question after clear"), known: None, now: t0 });
+        update(&mut th, Msg::Replay { key: k(), user: false, text: "a replayed answer".into() });
+        let items = &th.get("k").unwrap().items;
+        let told = crate::core::names::told(items, true);
+        assert!(told.is_some(), "an item before: {before}: the name is asked while the turn runs");
+        let conversation = crate::core::names::conversation(items);
+        assert!(conversation.contains("a replayed answer") && conversation.contains("question after clear"), "an item before: {before}: {conversation}");
+    }
+    let mut th = Threads::default();
+    update(&mut th, Msg::Send { key: k(), out: outgoing("q1"), known: None, now: t0 });
+    update(&mut th, Msg::Text { key: k(), text: "old answer".into(), now: t0 });
+    update(&mut th, Msg::TurnEnd { key: k(), stop: "end_turn".into(), held: false, now: at });
+    update(&mut th, Msg::Started { key: k(), id: "c".into(), clear: true });
+    update(&mut th, Msg::Session { key: k(), id: "s".into(), resumed: true });
+    update(&mut th, Msg::Send { key: k(), out: outgoing("q2"), known: None, now: t0 });
+    update(&mut th, Msg::Text { key: k(), text: "new answer".into(), now: t0 });
+    let conversation = crate::core::names::conversation(&th.get("k").unwrap().items);
+    assert!(conversation.contains("new answer") && !conversation.contains("old answer"), "{conversation}");
+}
+
+// CLAUDE-6: the earlier messages of a session go before the question that waits, in their order:
+// the replay, then the question.
+#[test]
+fn a_replay_goes_before_the_question_that_waits() {
+    let (mut th, t0) = (Threads::default(), Instant::now());
+    update(&mut th, Msg::Send { key: "k".into(), out: outgoing("the question"), known: None, now: t0 });
+    update(&mut th, Msg::Replay { key: "k".into(), user: true, text: "an old question".into() });
+    update(&mut th, Msg::Replay { key: "k".into(), user: false, text: "an old ".into() });
+    update(&mut th, Msg::Replay { key: "k".into(), user: false, text: "answer".into() });
+    let texts: Vec<String> = th.get("k").unwrap().items.iter().map(|it| if let Item::User(s) | Item::Agent(s) = it { s.clone() } else { String::new() }).collect();
+    assert_eq!(texts, ["an old question", "an old answer", "the question"]);
+}
+
+// ACT-1: the end of a turn gives each run of tools that runs its time, also when an item came
+// between two of them with no end of the first (a replay chunk).
+#[test]
+fn the_end_of_a_turn_times_each_open_run() {
+    let (mut th, t0) = (Threads::default(), Instant::now());
+    let at = At { instant: t0 + Duration::from_secs(2), local: chrono::Local::now() };
+    update(&mut th, Msg::Tool { key: "k".into(), tool: tool("1", "Read a", ToolState::Pending), now: t0 });
+    update(&mut th, Msg::Replay { key: "k".into(), user: false, text: "a replayed chunk".into() });
+    update(&mut th, Msg::Tool { key: "k".into(), tool: tool("2", "Read b", ToolState::Pending), now: t0 });
+    let items = &th.get("k").unwrap().items;
+    assert_eq!(items.open_tools().len(), 2, "two runs run: {:?}", items.to_vec());
+    update(&mut th, Msg::TurnEnd { key: "k".into(), stop: "end_turn".into(), held: false, now: at });
+    let items = th.get("k").unwrap().items.to_vec();
+    let timed = items.iter().filter(|it| matches!(it, Item::Tools { took: Some(_), .. })).count();
+    assert_eq!((timed, th.get("k").unwrap().items.open_tools().len()), (2, 0), "{items:?}");
 }

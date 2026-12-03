@@ -20,17 +20,11 @@ pub(super) fn status_line(th: &crate::core::app::Thread, start: std::time::Insta
     s
 }
 
-/// The last step of the turn that has not ended.
+/// The last step of the turn that has not ended: the index of the items names its run, with no
+/// walk of the turn (BUDGET-1).
 fn running_step(th: &crate::core::app::Thread) -> Option<&crate::core::app::ToolUse> {
-    th.items
-        .iter()
-        .rev()
-        .take_while(|it| !matches!(it, Item::User(_)))
-        .filter_map(|it| match it {
-            Item::Tools { uses, .. } => uses.iter().rev().find(|u| !u.state.ended()),
-            _ => None,
-        })
-        .next()
+    let Item::Tools { uses, .. } = th.items.get(th.items.running_run()?)? else { return None };
+    uses.iter().rev().find(|u| !u.state.ended())
 }
 
 /// What a step does, as the status line says it: `reading docs/a.md`.

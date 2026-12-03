@@ -2137,3 +2137,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-03 review W4 part 3 (a81aeb57): the index equals a walk in 10,240 cases, screens equal;
   W44-1 (the names after `/clear` differ and the rule is not consistent), W44-2 (`running_step`
   walks the turn on each draw), W44-3, W44-4 (test gaps), all low.
+- 2026-12-03 review part 22 completed: D22-1 fixed (8b79cfc9, e1a6fa99), D22-2..5 fixed (8b79cfc9). Noted (plan R1, C5): `G` right after an open lands one line off `G` after paging to the end; older than the windows.
+- 2026-12-03 fixes of W42-7..9 and W44-1..4: the rows of the last reads stay over the row limit
+  (an item of 20,000 rows: 10 keys with draws 303 → 3.4 ms); the conversation for the names
+  starts at an item that goes in front of its start (the replay after `/clear` counts on an empty
+  thread too); the index keeps the runs with a step not ended, `running_step` reads one item (a
+  turn of 20,000 items: 200,010 items walked in 10 draws → 0); tests for `next_draw`,
+  `release_rows`, `asking`, the replay before a question, a free session, the end of a turn with
+  two open runs. Noted (plan R1, C7): the first key after a width comes back costs 10 ms once.

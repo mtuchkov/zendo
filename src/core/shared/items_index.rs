@@ -17,6 +17,8 @@ pub(super) struct Facts {
     commands: Vec<(Instant, bool)>,
     /// A run of tools without its time yet.
     open: bool,
+    /// A run of tools with a step that has not ended (ACT-1).
+    stepping: bool,
     question: bool,
     user: bool,
     /// A message of the agent with text.
@@ -34,6 +36,7 @@ impl Facts {
             Item::Question(_) => facts.question = true,
             Item::Tools { uses, took, .. } => {
                 facts.open = took.is_none();
+                facts.stepping = uses.iter().any(|u| !u.state.ended());
                 facts.tools = uses.iter().map(|u| u.id.clone()).collect();
                 facts.commands = uses.iter().filter(|u| u.kind == "execute").filter_map(|u| u.started.map(|s| (s, u.state.ended()))).collect();
             }
@@ -58,6 +61,7 @@ pub fn told_size(it: &Item) -> usize {
 pub(super) struct Index {
     tools: HashMap<String, BTreeSet<i64>>,
     open: BTreeSet<i64>,
+    stepping: BTreeSet<i64>,
     questions: BTreeSet<i64>,
     users: BTreeSet<i64>,
     agents: BTreeSet<i64>,
@@ -113,6 +117,7 @@ impl Index {
             }
         }
         put(&mut self.open, place, facts.open, add);
+        put(&mut self.stepping, place, facts.stepping, add);
         put(&mut self.questions, place, facts.question, add);
         put(&mut self.users, place, facts.user, add);
         put(&mut self.agents, place, facts.agent, add);
@@ -128,6 +133,14 @@ impl Index {
     pub fn inserted(&mut self, place: i64) {
         if let Some(m) = self.mark.as_mut().filter(|m| **m > place) {
             *m += 1;
+        }
+    }
+
+    /// An item goes before the first item, at `place`: a conversation that starts at the first
+    /// item starts at the new one, as with no mark (NAMES-4).
+    pub fn fronted(&mut self, place: i64) {
+        if self.mark == Some(place + 1) {
+            self.mark = Some(place);
         }
     }
 
@@ -150,6 +163,11 @@ impl Index {
 
     pub fn open(&self) -> impl Iterator<Item = i64> + '_ {
         self.open.iter().copied()
+    }
+
+    /// The last run of tools with a step that has not ended.
+    pub fn stepping(&self) -> Option<i64> {
+        self.stepping.last().copied()
     }
 
     pub fn question(&self) -> Option<i64> {

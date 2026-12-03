@@ -185,17 +185,67 @@ fn a_width_that_comes_back_renders_only_its_window() {
     use crate::core::app::shown_held::{rows_held, set_spare_rows};
     let (app, at) = long_app(400);
     set_spare_rows(300);
-    for w in [100, 80, 80] {
+    for w in [100, 80, 80, 80, 80] {
         draw_end(&app, w, at);
     }
     let (held, used) = rows_held();
-    assert!(held <= used + 300, "{held} rows held, {used} of them of the draw");
+    assert!(held <= used + 300, "{held} rows held, {used} of them of the last draws");
+    // The bound does not come from the clock of the limit: the rows of the last items, which the
+    // draws read, and the limit.
+    assert!(held <= 300 + 150, "{held} rows held after draws of 48 rows");
     let (made, styled) = (items_made(), crate::core::app::shown::items_made());
     draw_end(&app, 100, at);
     assert_eq!(items_made() - made, 0, "the counts of the rows of the width stayed");
     assert!(crate::core::app::shown::items_made() - styled <= 4, "the items of the window: {}", crate::core::app::shown::items_made() - styled);
     let t = theme();
     assert_same(&panel_lines(&app, &t, 100, at), &reference(&app, &t, 100, at), "after the rows went");
+}
+
+// BUDGET-1, VIEW-4: the items that the last fit and the last draw read keep their rows, also an
+// item with more rows than the limit: no cycle of a key and a draw renders it again.
+#[test]
+fn an_item_over_the_limit_keeps_its_rows_in_the_window() {
+    let (mut app, at) = long_app(20);
+    let k = key(&app);
+    crate::core::app::shown_held::set_spare_rows(300);
+    let big = format!("Here:\n\n```rust\n{}```\n\nDone.", (0..700).map(|i| format!("let v{i} = f({i});\n")).collect::<String>());
+    app.agent.threads.entry(&k).push(Item::Agent(big), at.instant);
+    app.agent.threads.entry(&k).push(Item::Info("last".into()), at.instant);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    press(&mut app, ratatui::crossterm::event::KeyCode::Char('x'), at);
+    super::probe::draw(&mut term, &app, at);
+    for cycle in 0..6 {
+        let styled = crate::core::app::shown::items_made();
+        press(&mut app, ratatui::crossterm::event::KeyCode::Char('x'), at);
+        super::probe::draw(&mut term, &app, at);
+        assert_eq!(crate::core::app::shown::items_made() - styled, 0, "cycle {cycle} renders no item");
+    }
+    let (held, _) = crate::core::app::shown_held::rows_held();
+    assert!((700..700 + 300 + 100).contains(&held), "the item of the window and the limit: {held} rows");
+}
+
+// PANES-51, TERM-1, BUDGET-1: while the transcript has the keys, an event of the agent leaves it its
+// rows: the cursor, the selection and the shell block under the cursor stay for the draw after it.
+#[test]
+fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
+    use ratatui::crossterm::event::KeyCode;
+    let (mut app, at) = long_app(12);
+    let k = key(&app);
+    app.agent.threads.entry(&k).push(Item::Agent("Run:\n\n```sh\nls -la\n```\n\nDone.".into()), at.instant);
+    press(&mut app, KeyCode::Tab, at);
+    assert!(app.agent.view.transcript().on(), "the transcript has the keys");
+    let row = app.agent.view.transcript().rows().texts().iter().rposition(|l| l.contains("ls -la")).expect("a shell block");
+    let place = crate::core::agent::Msg::View(crate::core::app::ViewMsg::Place { row, col: 4 });
+    crate::core::app::step::run(&mut app, |a, c| crate::core::app::events::agent_msg(a, c, place));
+    press(&mut app, KeyCode::Char('v'), at);
+    let before = (app.agent.view.transcript().rows().len(), app.agent.view.transcript().cursor(), app.agent.view.transcript().selection());
+    assert!(app.agent.view.transcript().block().is_some_and(|c| c.contains("ls -la")), "the cursor is in the block");
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Agent(crate::agent::Event::Text { key: k, text: " more".into() }), at);
+    let tr = app.agent.view.transcript();
+    assert_eq!((tr.rows().len(), tr.cursor(), tr.selection()), before, "the rows, the cursor and the selection stay");
+    assert!(tr.block().is_some_and(|c| c.contains("ls -la")), "the block under the cursor stays");
+    assert_eq!(tr.row_text(row), tr.rows().text(row).unwrap_or_default());
+    assert!(tr.row_text(row).contains("ls -la"), "the row of the cursor has its text");
 }
 
 // HANDOFF-1: the tail of the rows, which the session view shows while the chat answers, is the end
@@ -461,4 +511,24 @@ fn a_running_step_keeps_its_time_after_a_resumed_session() {
     let (rows, items, _) = work(|| panel_lines(&app, &t, 90, later));
     assert_eq!(items, 1, "only the run that runs");
     assert_same(&rows, &reference(&app, &t, 90, later), "later");
+}
+
+// BUDGET-1, ACT-1: the status line of a turn that runs names its last step that has not ended, and a
+// draw of a long turn with no change walks no item of it.
+#[test]
+fn the_status_line_of_a_long_turn_walks_no_items() {
+    let (mut app, at) = chat_app();
+    let k = key(&app);
+    let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), sent: None, command: false, n: 0, fresh: false };
+    crate::core::transcript::update(&mut app.agent.threads, Msg::Send { key: k.clone(), out, known: None, now: at.instant });
+    let tool = ToolUse { id: "x".into(), title: "Read a.md".into(), kind: "read".into(), state: crate::agent::ToolState::Running, ..Default::default() };
+    crate::core::transcript::update(&mut app.agent.threads, Msg::Tool { key: k, tool, now: at.instant });
+    let th = app.agent.threads.entry(&key(&app));
+    (0..2000).for_each(|i| th.push(if i % 2 == 0 { super::probe::tools(i, at.instant) } else { Item::Agent(format!("a{i}")) }, at.instant));
+    let t = theme();
+    panel_lines(&app, &t, 100, at);
+    let walked = crate::core::shared::items::items_walked();
+    let rows = panel_lines(&app, &t, 100, at);
+    assert!(crate::core::shared::items::items_walked() - walked <= 2, "a draw with no change walked {} items", crate::core::shared::items::items_walked() - walked);
+    assert!(rows.texts().iter().any(|l| l.contains("reading Read a.md")), "the step that runs: {:?}", rows.texts().last());
 }

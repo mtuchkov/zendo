@@ -127,7 +127,8 @@ impl Items {
     }
 
     /// `it` goes before the item `i`: the items from `i` move one place. Before the first item, it
-    /// takes the place before it, and the others keep their places and stamps.
+    /// takes the place before it, and the others keep their places and stamps; a conversation that
+    /// starts at the first item then starts at it.
     pub fn insert(&mut self, i: usize, it: Item) {
         if i >= self.list.len() {
             return self.push(it);
@@ -136,6 +137,7 @@ impl Items {
         if i == 0 {
             self.fronts += 1;
             self.last += 1;
+            self.index.fronted(self.place(0));
             self.index.set(self.place(0), &facts, true);
             self.list.push_front(it);
             self.stamps.push_front(self.last);
@@ -225,6 +227,12 @@ impl Items {
     /// The runs of tools that run: they have no time yet.
     pub fn open_tools(&self) -> Vec<usize> {
         self.index.open().map(|p| self.at(p)).collect()
+    }
+
+    /// The last run of tools of the turn with a step that has not ended: after the last question
+    /// of the user (ACT-1).
+    pub fn running_run(&self) -> Option<usize> {
+        self.index.stepping().filter(|p| self.index.user().is_none_or(|u| u < *p)).map(|p| self.at(p))
     }
 
     /// The last question of the agent, answered or not (ACT-4).

@@ -422,7 +422,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   starting now. it should work on findings until closure. work autonomously. if any concerns
   arise - record them"). Starts now, before W4.5 and 6.4: no new feature work until it is closed.
   Scope: every review of the branch that is not `completed`, and every commit with no review.
-  (R1.1) D22-1 (part 22, rejected at 8b79cfc9: page up in write mode after a jump): fix, critic.
+  (R1.1, done: e1a6fa99 accepted, part 22 completed) D22-1 (part 22, rejected at 8b79cfc9: page up in write mode after a jump): fix, critic.
   (R1.2) W42-7, W42-8, W42-9 (W4 part 2, found in the fix review of 58203574): fix, critic.
   (R1.3) W4.4 (a81aeb57): review `2026-12-03-tea-w4-part3` (W44-*), then its fixes.
   (R1.4) Each fix commit goes back to a critic with a new context; a rejected fix or a new
@@ -456,8 +456,21 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     before the fix, and 2 of 41 page-up screens after `G` still differ (taken as the older `G`
     difference on a wrapped last line, not confirmed). The critic of the fix says for each
     whether it is a defect of the branch, an older difference, or a probe that expects too much.
+    Answer of the critic (e1a6fa99 accepted): none is a defect of the branch; all five give the
+    same numbers at 4b984960~1. Three expect too much (write mode shows the source of the cursor
+    line, so a table changes other rows). Three show an older difference, not fixed and with no
+    known cause: `G` right after an open lands one line or row away from `G` after paging down
+    to the end (line 2,480 against 2,481 in write mode). Left for the user to rank; candidate
+    for 6.4.
   - C6 (2026-12-03) W44-2: `running_step` walks the turn on each draw while busy (2,001 items in
     a turn of 2,000); the walk is older than W4.4. Taken into the fix of R1.3.
+  - C7 (2026-12-03) The fix of W42-7 keeps the rows of the last reads over the limit, so the rows
+    of a width that was left are dropped one cycle later: the first key after a width comes back
+    costs about 10 ms once (0.5 ms before the fix; BUDGET-1 is 8 ms), then 0.4 ms. No item is
+    rendered. The critic of the fix measures it; candidate for W4.5 with the first visit of a
+    width (380 ms).
+  - C8 (2026-12-03) `/data0` is at 82% (172 GB free) with seven critic clones; a `cargo clean`
+    of the main checkout comes at 85% or under 150 GB (the user allowed it).
 
 ## Stage 6: the document (DOC-1 to DOC-24)
 
