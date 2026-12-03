@@ -2145,3 +2145,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   turn of 20,000 items: 200,010 items walked in 10 draws → 0); tests for `next_draw`,
   `release_rows`, `asking`, the replay before a question, a free session, the end of a turn with
   two open runs. Noted (plan R1, C7): the first key after a width comes back costs 10 ms once.
+- 2026-12-03 fix review of 2d7eff36: W42-7..9 and W44-1..4 accepted; new test gaps W42-10 (the
+  sort of `Memory::trim`) and W44-5 (the last running step of the status line), closed by tests.
+  A width that comes back costs 10 ms once; the bound of memory is the limit plus the items of
+  the last three reads (plan R1, C7).

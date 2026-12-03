@@ -161,3 +161,24 @@ fn the_selection_keys_cross_the_items() {
     }
     assert_eq!(x.cursor().0, 7, "through the table into the last row of the next item");
 }
+
+// BUDGET-1, VIEW-6: over the limit, the rows used longest ago go first, whatever the order in which
+// the items rendered: an item that rendered first and that the last reads used keeps its rows.
+#[test]
+fn the_limit_drops_the_rows_used_longest_ago_first() {
+    use crate::core::app::shown_held::{next_draw, set_spare_rows, trim};
+    set_spare_rows(10);
+    let part = |name: &str| later((0..8).map(|k| format!("{name} {k}")).collect());
+    let (first, second, third) = (part("first"), part("second"), part("third"));
+    for p in [&first, &second, &third, &first, &first, &first] {
+        next_draw();
+        p.rows();
+    }
+    let made = items_made();
+    trim();
+    first.rows();
+    assert_eq!(items_made() - made, 0, "the item of the last reads kept its rows");
+    second.rows();
+    third.rows();
+    assert_eq!(items_made() - made, 2, "the items used longest ago gave theirs");
+}

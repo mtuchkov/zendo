@@ -469,6 +469,11 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     costs about 10 ms once (0.5 ms before the fix; BUDGET-1 is 8 ms), then 0.4 ms. No item is
     rendered. The critic of the fix measures it; candidate for W4.5 with the first visit of a
     width (380 ms).
+    Measured by the critic of 2d7eff36: 9.5-10.1 ms once (0.45 ms before); it is the late drop
+    of about 19,000 rows of the old width, and lands on the first key after the new width if one
+    comes (12.4 ms). The bound of memory is the limit plus the rows of the items of the last
+    three reads (was one): at most 62,221 rows when each window holds an item of 20,000 rows
+    (20,608 before). Accepted by the critic as is; left for W4.5.
   - C8 (2026-12-03) `/data0` is at 82% (172 GB free) with seven critic clones; a `cargo clean`
     of the main checkout comes at 85% or under 150 GB (the user allowed it).
 

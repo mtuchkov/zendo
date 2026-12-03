@@ -532,3 +532,20 @@ fn the_status_line_of_a_long_turn_walks_no_items() {
     assert!(crate::core::shared::items::items_walked() - walked <= 2, "a draw with no change walked {} items", crate::core::shared::items::items_walked() - walked);
     assert!(rows.texts().iter().any(|l| l.contains("reading Read a.md")), "the step that runs: {:?}", rows.texts().last());
 }
+
+// ACT-1: in a run with two steps that run, the status line names the last one; when it ends, the
+// one before it.
+#[test]
+fn the_status_line_names_the_last_step_that_runs() {
+    let (mut app, at) = chat_app();
+    let k = key(&app);
+    let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), sent: None, command: false, n: 0, fresh: false };
+    crate::core::transcript::update(&mut app.agent.threads, Msg::Send { key: k.clone(), out, known: None, now: at.instant });
+    let tool = |id: &str, title: &str, state| Msg::Tool { key: k.clone(), tool: ToolUse { id: id.into(), title: title.into(), kind: "read".into(), state, ..Default::default() }, now: at.instant };
+    crate::core::transcript::update(&mut app.agent.threads, tool("1", "Read a.md", crate::agent::ToolState::Running));
+    crate::core::transcript::update(&mut app.agent.threads, tool("2", "Read b.md", crate::agent::ToolState::Running));
+    let status = |app: &App| panel_lines(app, &theme(), 100, at).texts().into_iter().rfind(|l| l.contains("reading")).unwrap_or_default();
+    assert!(status(&app).contains("reading Read b.md"), "the last step that runs: {}", status(&app));
+    crate::core::transcript::update(&mut app.agent.threads, tool("2", "", crate::agent::ToolState::Done));
+    assert!(status(&app).contains("reading Read a.md"), "the step before it: {}", status(&app));
+}
