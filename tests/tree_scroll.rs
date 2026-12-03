@@ -45,7 +45,7 @@ fn wheel(a: &mut App, down: bool) {
     draw(a, W, H);
 }
 
-// FILES-57, LAYOUT-3: with every folder open, `down` reaches each row, and the row shows; `end`
+// FILES-57, FILES-88, LAYOUT-3: with every folder open, `down` reaches each row, and the row shows; `end`
 // selects the last row and shows it; `home` shows the first row again.
 #[test]
 fn the_keys_reach_every_row_of_a_long_tree() {
@@ -70,8 +70,9 @@ fn the_keys_reach_every_row_of_a_long_tree() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FILES-57, PANES-14: with every folder open, the wheel scrolls the tree to its last row and back
-// to its first row; each row shows on the way, and the selection stays on the screen.
+// FILES-57, FILES-88, FILES-89, PANES-14: with every folder open, the wheel scrolls the rows of
+// the tree to its last row and back, and each row shows on the way; the selection stays on its row,
+// also off the screen, until a key of the tree shows it again.
 #[test]
 fn the_wheel_reaches_every_row_of_a_long_tree() {
     let (root, mut a) = long_tree("tree-scroll-wheel");
@@ -79,17 +80,21 @@ fn the_wheel_reaches_every_row_of_a_long_tree() {
     key(&mut a, KeyCode::Home);
     draw(&mut a, W, H);
     let mut seen = vec![false; n];
+    let sel = a.docs.files.tree().sel;
     for _ in 0..n {
         (0..n).filter(|i| on_screen(&a, *i)).for_each(|i| seen[i] = true);
-        assert!(on_screen(&a, a.docs.files.tree().sel), "the selection stays on the screen");
         wheel(&mut a, true);
     }
     assert!(on_screen(&a, n - 1), "the wheel scrolls to the last row");
     assert_eq!(seen.iter().position(|s| !s), None, "each row shows on the way down");
+    assert_eq!(a.docs.files.tree().sel, sel, "the selection stays on its row");
+    assert!(!on_screen(&a, sel), "off the screen");
+    key(&mut a, KeyCode::Down);
+    draw(&mut a, W, H);
+    assert!(on_screen(&a, a.docs.files.tree().sel), "a key shows the selection again");
     for _ in 0..n {
         wheel(&mut a, false);
     }
     assert!(on_screen(&a, 0), "the wheel scrolls back to the first row");
-    assert!(on_screen(&a, a.docs.files.tree().sel), "the selection stays on the screen");
     let _ = std::fs::remove_dir_all(&root);
 }

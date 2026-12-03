@@ -162,12 +162,11 @@ impl Files {
         self.tree.sel = i;
     }
 
-    /// The wheel: the tree scrolls by `n` rows, and the selection moves with it. The next draw
-    /// keeps both in the rows; a selection that stayed behind would pull the scroll back to it.
+    /// The wheel: the rows of the tree scroll by `n`, and the selection stays on its row, also off
+    /// the screen; the next fit keeps the scroll in the rows (FILES-88, FILES-89).
     pub fn scroll_tree(&mut self, up: bool, n: usize) {
         let t = &mut self.tree;
-        let by = |at: usize| if up { at.saturating_sub(n) } else { at + n };
-        (t.sel, t.scroll) = (by(t.sel), by(t.scroll));
+        t.scroll = if up { t.scroll.saturating_sub(n) } else { t.scroll + n };
     }
 
     /// The typing of a file name filter is on.
@@ -233,11 +232,15 @@ impl Files {
     pub fn fit_tree(&mut self, rows: usize, h: usize) {
         let t = &mut self.tree;
         t.sel = t.sel.min(rows.saturating_sub(1));
-        if t.sel < t.scroll {
+        // The view goes to the selection when it moved or a key of the tree came; the wheel
+        // scrolls the rows alone (FILES-89).
+        let follow = std::mem::take(&mut self.tree_follow) || self.tree_fit != Some(t.sel);
+        if follow && t.sel < t.scroll {
             t.scroll = t.sel;
-        } else if t.sel >= t.scroll + h {
+        } else if follow && t.sel >= t.scroll + h {
             t.scroll = t.sel + 1 - h;
         }
         t.scroll = t.scroll.min(rows.saturating_sub(h));
+        self.tree_fit = Some(t.sel);
     }
 }

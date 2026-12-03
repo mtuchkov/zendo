@@ -52,6 +52,8 @@ impl Files {
 
     /// A key of the tree that only moves in it. False: the action is not one of them.
     pub fn key_tree(&mut self, act: TreeKey) -> bool {
+        // A key of the tree shows the selection again after a scroll by the wheel (FILES-89).
+        self.tree_follow = true;
         let rows = self.tree.rows();
         let sel = self.tree.sel;
         let row = rows.get(sel);

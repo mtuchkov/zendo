@@ -62,6 +62,8 @@ Two more views show the worktree of the active agent session: worktree and workt
 | FILES-56 | Ubiquitous | The system shall show each folder and each main material of the tree closed until the user or FILES-58 opens it. | User, 2026-11-17 |
 | FILES-57 | Event | When the user clicks `[+]` or `[-]` under the head of the tree, or presses its key, the system shall open or close every folder and main material of the view. | User, 2026-11-17 |
 | FILES-58 | Event | While the tree shows, when the tree opens, the agent session changes, a file opens, or the open document changes, the system shall open the folders above the open document and select its row. | User, 2026-11-17 |
+| FILES-88 | Ubiquitous | The system shall let the user reach each row of the file tree with the actions `tree.down`, `tree.up`, `tree.top` and `tree.bottom` and with the mouse wheel. | User, 2026-12-02 |
+| FILES-89 | Event | When the user turns the mouse wheel over the file tree, the system shall scroll the rows and keep the selection on its row, also off the screen; when a key of the tree comes, the system shall scroll the rows to the selection. | User, 2026-12-02 |
 | FILES-79 | Ubiquitous | The system shall walk the files of the text view and of the worktree view on a thread of its own, so that a switch to the view and the scan every few seconds do not wait for it; the view shows `Reading the files…` until the first walk ends (ADR 0009). | User, 2026-11-18 |
 
 Tests that verify detailed requirements: `rows_join_single_folders_and_collapse` (FILES-5, FILES-6,

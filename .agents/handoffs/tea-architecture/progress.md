@@ -1966,3 +1966,10 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   the last render and up to 16,384 rows of earlier blocks (DOC-26). The float and code files keep
   the whole render. 326 KB in release: a typed key with fit and draw 13.9 → 2.05 ms, Down 12.4 →
   1.0 ms. A jump into a stale tail shows plain old rows until 6.3d.
+- 2026-12-02 User: the tree view must scroll through all expanded items; it breaks with too many
+  items. A fix runs (test first; a missing requirement goes to the user).
+- 2026-12-02 tree scroll: the cause was the wheel moving only the scroll, which the next fit pulled
+  back to the selection (77449d7d moved both). User chose: the wheel scrolls only the rows; the
+  selection stays on its row, also off the screen, and a key of the tree shows it again; the user
+  approved FILES-88 (each row reachable by the keys and the wheel) and FILES-89 (the wheel and the
+  selection) in files-views.md.
