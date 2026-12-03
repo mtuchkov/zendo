@@ -13,13 +13,8 @@ pub(super) type Pieces = HashMap<usize, Vec<(Kind, String)>>;
 /// The highlighted pieces of each line of code: the fenced blocks, and the front matter as YAML;
 /// with the fence `open` at the start of the lines, and the fence that is open at their end.
 pub(super) fn code_pieces(logicals: &[Logical], open: Option<&Fence>) -> (Pieces, Option<Arc<Fence>>) {
-    let mut out = HashMap::new();
+    let mut out = front_pieces(logicals);
     let mut put = |idx: &mut dyn Iterator<Item = usize>, rows: Option<Rows>| out.extend(idx.zip(rows.into_iter().flatten()));
-    let front: Vec<usize> = logicals.iter().enumerate().filter(|(_, l)| l.verbatim && l.text.trim() != "---").map(|(i, _)| i).collect();
-    if !front.is_empty() {
-        let lines: Vec<String> = front.iter().map(|i| logicals[*i].text.clone()).collect();
-        put(&mut front.into_iter(), crate::text::highlight::pieces("yaml", &lines));
-    }
     let n = logicals.len();
     let is_fence = |k: &usize| !logicals[*k].verbatim && logicals[*k].text.trim_start().starts_with("```");
     let mut first = open.cloned();
@@ -42,6 +37,16 @@ pub(super) fn code_pieces(logicals: &[Logical], open: Option<&Fence>) -> (Pieces
         }
         at = end + 1;
     }
+}
+
+/// The highlighted pieces of the lines of the front matter, as YAML: a long line wraps by them.
+pub(super) fn front_pieces(logicals: &[Logical]) -> Pieces {
+    let front: Vec<usize> = logicals.iter().enumerate().filter(|(_, l)| l.verbatim && l.text.trim() != "---").map(|(i, _)| i).collect();
+    if front.is_empty() {
+        return HashMap::new();
+    }
+    let lines: Vec<String> = front.iter().map(|i| logicals[*i].text.clone()).collect();
+    front.into_iter().zip(crate::text::highlight::pieces("yaml", &lines).into_iter().flatten()).collect()
 }
 
 /// The lines `src` of a code file from the state of the highlight at their start: their rows as in

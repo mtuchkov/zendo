@@ -16,7 +16,6 @@ pub struct ChatView {
     total: Option<usize>,
     /// The rows of the transcript while it has the keys or a selection (PANES-51).
     freeze: Freeze,
-    details: bool,
     /// The chat pane is open.
     shown: bool,
 }
@@ -102,10 +101,6 @@ impl ChatView {
         self.pinned.as_deref()
     }
 
-    pub fn details(&self) -> bool {
-        self.details
-    }
-
     /// Scroll by `n` rows: up is away from the end.
     fn scroll_by(&mut self, up: bool, n: usize) {
         self.scroll = if up { self.scroll + n } else { self.scroll.saturating_sub(n) };
@@ -173,6 +168,16 @@ impl ChatView {
     /// While `hold`, the rows stay as they were (PANES-51); the transcript gets them.
     pub fn view_rows(&mut self, key: &str, width: usize, hold: bool, live: Shown) -> (Shown, usize) {
         self.freeze.view((key, width), hold, live, &mut self.transcript)
+    }
+
+    /// The transcript lets the rows of the last fit go, unless they are frozen or it has the keys:
+    /// the next rows of the thread then change its list of items in place, with no copy
+    /// (BUDGET-1). The next fit (`view_rows`) gives it the rows again; each key, paste and pointer
+    /// event comes with a fit first.
+    pub fn release_rows(&mut self) {
+        if !self.freeze.holds() && !self.transcript.on() {
+            self.transcript.release_rows();
+        }
     }
 
     /// What `view_rows` gives for the same input, with no change of the state.

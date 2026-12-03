@@ -36,6 +36,10 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
         crate::core::app::fit::fit(app, cmds);
     }
     let before = matches!(msg, Msg::Agent(_)).then(|| crate::core::ui::layout(app));
+    // The next draw changes the rows of the items in place; the next fit gives them back.
+    if before.is_some() {
+        app.agent.view.release_rows();
+    }
     // Each group takes its messages and gives the others back.
     let rest = on_input(app, cmds, msg).and_then(|msg| on_disk(app, cmds, msg)).and_then(|msg| on_service(app, cmds, msg));
     debug_assert!(rest.is_none(), "a message without a handler: {rest:?}");

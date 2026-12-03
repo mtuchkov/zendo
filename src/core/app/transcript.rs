@@ -133,6 +133,11 @@ impl Transcript {
         }
     }
 
+    /// The rows go until the next draw gives new ones; the cursor and the selection stay.
+    pub fn release_rows(&mut self) {
+        self.rows = Shown::default();
+    }
+
     /// A selection is under way.
     pub fn selecting(&self) -> bool {
         self.anchor.is_some()
@@ -201,7 +206,7 @@ impl Transcript {
     }
 
     /// The command of the shell block under the cursor.
-    pub fn block(&self) -> Option<&str> {
+    pub fn block(&self) -> Option<String> {
         self.rows.block_at(self.row)
     }
 

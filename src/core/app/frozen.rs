@@ -39,6 +39,11 @@ impl Freeze {
         self.again = Some(why);
     }
 
+    /// The rows are frozen.
+    pub(super) fn holds(&self) -> bool {
+        self.rows.is_some()
+    }
+
     /// What `view` gives for the same input, with no change of the state: the view of the
     /// screen draws these rows (VIEW-1).
     pub(super) fn peek(&self, (key, width): (&str, usize), hold: bool, live: Shown) -> (Shown, usize) {

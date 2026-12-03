@@ -3,14 +3,15 @@
 //! the items find the item of a row by a binary search. The view of the chat, its frozen rows and
 //! the cursor of the transcript share the items: a draw copies only the rows of its window.
 use super::Rows;
+use super::shown_held::{Held, keep, use_rows};
 use ratatui::text::Line;
-use std::cell::{Cell, OnceCell};
+use std::cell::Cell;
 use std::ops::Range;
 use std::rc::Rc;
 
 /// The rows of one item, without the empty row after it; the places in them count from its first
 /// row.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct ItemRows {
     pub lines: Vec<Line<'static>>,
     /// The shell blocks: their first row, the row after them, their command.
@@ -21,25 +22,26 @@ pub struct ItemRows {
     pub chips: Vec<(usize, u16, u16, String)>,
 }
 
-type Make = Box<dyn FnOnce() -> ItemRows>;
-
-/// An item of the transcript: its rows, or the count of its rows and the render that makes them.
+/// An item of the transcript: the count of its rows, its rows while it holds them, and the render
+/// that makes them, again after the limit of memory took them (`shown_held`).
 pub struct Part {
     count: usize,
-    rows: OnceCell<ItemRows>,
-    make: Cell<Option<Make>>,
+    held: Rc<Held>,
+    make: Box<dyn Fn() -> ItemRows>,
 }
 
 impl Part {
-    /// An item with its rows.
-    pub fn made(rows: ItemRows) -> Part {
-        count_made();
-        Part { count: rows.lines.len(), rows: OnceCell::from(rows), make: Cell::new(None) }
+    /// An item that `make` renders now.
+    pub fn made(make: impl Fn() -> ItemRows + 'static) -> Part {
+        let rows = make();
+        let part = Part { count: rows.lines.len(), held: Rc::default(), make: Box::new(make) };
+        part.hold(rows);
+        part
     }
 
     /// An item of `count` rows that `make` renders when a draw or the cursor needs them.
-    pub fn later(count: usize, make: impl FnOnce() -> ItemRows + 'static) -> Part {
-        Part { count, rows: OnceCell::new(), make: Cell::new(Some(Box::new(make))) }
+    pub fn later(count: usize, make: impl Fn() -> ItemRows + 'static) -> Part {
+        Part { count, held: Rc::default(), make: Box::new(make) }
     }
 
     /// The rows of the item, without the empty row after it.
@@ -47,15 +49,31 @@ impl Part {
         self.count
     }
 
-    /// The rows; the first call renders them. They keep the count, so the sums stay true.
-    pub fn rows(&self) -> &ItemRows {
-        self.rows.get_or_init(|| {
-            count_made();
-            let mut rows = self.make.take().map(|make| make()).unwrap_or_default();
-            debug_assert_eq!(rows.lines.len(), self.count, "the count of the rows of an item");
-            rows.lines.resize(self.count, Line::default());
-            rows
-        })
+    /// The rows; a call when the item holds none renders them. They keep the count, so the sums
+    /// stay true.
+    pub fn rows(&self) -> Rc<ItemRows> {
+        use_rows(&self.held);
+        if let Some(rows) = self.held.rows.borrow().clone() {
+            return rows;
+        }
+        let mut rows = (self.make)();
+        debug_assert_eq!(rows.lines.len(), self.count, "the count of the rows of an item");
+        rows.lines.resize(self.count, Line::default());
+        self.hold(rows)
+    }
+
+    fn hold(&self, rows: ItemRows) -> Rc<ItemRows> {
+        count_made();
+        let rows = Rc::new(rows);
+        *self.held.rows.borrow_mut() = Some(rows.clone());
+        keep(&self.held, self.count);
+        rows
+    }
+
+    /// The rows when the item holds them.
+    #[cfg(test)]
+    fn held(&self) -> Option<Rc<ItemRows>> {
+        self.held.rows.borrow().clone()
     }
 }
 
@@ -146,6 +164,15 @@ impl Shown {
         self.with_line(row, |l| l.spans.iter().map(|s| s.content.as_ref()).collect())
     }
 
+    /// The rows that the items of these rows hold, and their bytes, roughly: the lines, their
+    /// spans and the text of the spans. For the probe of the memory of the drawn thread.
+    #[cfg(test)]
+    pub fn held(&self) -> (usize, usize) {
+        let bytes = |l: &Line| size_of::<Line>() + l.spans.capacity() * size_of::<ratatui::text::Span>() + l.spans.iter().map(|s| s.content.len()).sum::<usize>();
+        let held = self.parts.iter().filter_map(|p| p.held());
+        held.fold((0, 0), |(n, b), r| (n + r.lines.len(), b + r.lines.iter().map(bytes).sum::<usize>()))
+    }
+
     /// The text of all rows: for a test.
     pub fn texts(&self) -> Vec<String> {
         (0..self.len()).filter_map(|r| self.text(r)).collect()
@@ -198,14 +225,14 @@ impl Shown {
 
     /// The shell blocks that start in the rows `rows`.
     pub fn blocks_in(&self, rows: Range<usize>) -> Vec<(usize, usize, String)> {
-        let blocks = self.items_in(rows.clone()).flat_map(|(i, first)| self.parts[i].rows().blocks.iter().map(move |(a, z, c)| (a + first, z + first, c)));
-        blocks.filter(|(a, ..)| rows.contains(a)).map(|(a, z, c)| (a, z, c.clone())).collect()
+        let blocks = |(i, first): (usize, usize)| self.parts[i].rows().blocks.iter().map(|(a, z, c)| (a + first, z + first, c.clone())).collect::<Vec<_>>();
+        self.items_in(rows.clone()).flat_map(blocks).filter(|(a, ..)| rows.contains(a)).collect()
     }
 
     /// The command of the shell block over row `row`.
-    pub fn block_at(&self, row: usize) -> Option<&str> {
+    pub fn block_at(&self, row: usize) -> Option<String> {
         let (_, part, first) = self.part_at(row)?;
-        part.rows().blocks.iter().find(|(a, b, _)| (a + first..b + first).contains(&row)).map(|(.., c)| c.as_str())
+        part.rows().blocks.iter().find(|(a, b, _)| (a + first..b + first).contains(&row)).map(|(.., c)| c.clone())
     }
 
     /// The item and the step at row `row`, when a step is there.

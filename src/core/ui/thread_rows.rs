@@ -3,25 +3,26 @@
 //! change, and the sums of the rows before each item. A draw renders only the items that changed
 //! since the stamp that it saw, which the log of the changes of the items names, and the sums from
 //! the first of them. The cache keeps the threads of the last draw and, of the others, a limit of
-//! rows, the ones used longest ago out first.
+//! items, the ones used longest ago out first; the rows of the items have their own limit
+//! (`shown_held`), and an item whose rows went keeps their count: a width or a thread that comes
+//! back renders only the items of its window.
 use super::*;
 use crate::core::app::{At, Part, Shown};
 use crate::core::shared::Items;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-/// The rows of the other threads that the cache keeps beyond the thread of the last draw: a few
-/// hundred screens, as the store of the blocks of a document keeps (DOC-26).
-pub(crate) const SPARE_ROWS: usize = 16_384;
+/// The items of the other threads and widths that the cache keeps beyond the thread of the last
+/// draw: their counts of rows, and a copy of each item to render it again (DOC-26 style).
+pub(crate) const SPARE_ITEMS: usize = 16_384;
 
 /// What the rows of a thread are made for: the identity of the app, the key of the thread, the
-/// width, the theme, the details of the steps, and the time of a draw.
+/// width, the theme, and the time of a draw.
 pub(crate) struct Of<'a> {
     pub app: u64,
     pub thread: &'a str,
     pub width: usize,
     pub theme: &'a Theme,
-    pub details: bool,
     pub now: At,
 }
 
@@ -43,13 +44,13 @@ fn shows(it: &Item, of: &Of) -> Shows {
 /// The rows of the items of one thread of one app at one width.
 #[derive(Default)]
 struct Kept {
-    /// The number of the list of items, the theme and the details of the steps of the rows.
+    /// The number of the list of items and the theme of the rows.
     list: u64,
     theme: u64,
-    details: bool,
     slots: Vec<Slot>,
     /// The rows of the items, shared with the views that show them: a change copies the list
-    /// only while a frozen view holds it.
+    /// only while a frozen view holds it (the transcript lets the rows of the last fit go before
+    /// the next fit, `ChatView::release_rows`).
     parts: Rc<Vec<Rc<Part>>>,
     /// The rows before each item, with the empty row after each, and the rows of all items.
     sums: Rc<Vec<usize>>,
@@ -63,11 +64,11 @@ struct Kept {
 
 impl Kept {
     /// The rows of `items` as they are now: the items that changed since the last draw, or whose
-    /// time changed, render again; the others keep their rows. Another list, theme or details of
-    /// the steps render all items.
-    fn follow(&mut self, items: &Items, of: &Of, theme: u64, make: &mut impl FnMut(&Item) -> Part) {
-        if (self.list, self.theme, self.details) != (items.number(), theme, of.details) || self.sums.is_empty() {
-            *self = Kept { list: items.number(), theme, details: of.details, sums: Rc::new(vec![0]), ..Kept::default() };
+    /// time changed, render again; the others keep their rows. Another list or theme renders all
+    /// items.
+    fn follow(&mut self, items: &Items, of: &Of, theme: u64, make: &mut impl FnMut(&Item, bool) -> Part) {
+        if (self.list, self.theme) != (items.number(), theme) || self.sums.is_empty() {
+            *self = Kept { list: items.number(), theme, sums: Rc::new(vec![0]), ..Kept::default() };
         }
         let clocks = self.clocked.iter().copied().filter(|&i| items.get(i).is_none_or(|it| shows(it, of) != self.slots[i].shows));
         let from = [items.changed_since(self.seen), clocks.min()].into_iter().flatten().min();
@@ -78,15 +79,17 @@ impl Kept {
     }
 
     /// The slots from the item `from`: a slot of the same stamp that shows the same keeps its
-    /// rows, the others render; the sums follow.
-    fn render_from(&mut self, from: usize, items: &Items, of: &Of, make: &mut impl FnMut(&Item) -> Part) {
+    /// rows, the others render (the last item at once, `make` is told); the sums follow.
+    fn render_from(&mut self, from: usize, items: &Items, of: &Of, make: &mut impl FnMut(&Item, bool) -> Part) {
+        LISTS_COPIED.with(|c| add(c, if Rc::strong_count(&self.parts) > 1 { self.parts.len() } else { 0 }));
+        SLOTS_VISITED.with(|c| add(c, items.len().saturating_sub(from)));
         let parts = Rc::make_mut(&mut self.parts);
         let mut old: HashMap<u64, (Slot, Rc<Part>)> = self.slots.drain(from..).zip(parts.drain(from..)).map(|(s, p)| (s.stamp, (s, p))).collect();
         for (i, it) in items.iter().enumerate().skip(from) {
             let (stamp, shown) = (items.stamp(i), shows(it, of));
             let (slot, part) = old.remove(&stamp).filter(|(s, _)| s.shows == shown).unwrap_or_else(|| {
-                count_item();
-                (Slot { stamp, shows: shown }, Rc::new(make(it)))
+                ITEMS_MADE.with(|c| add(c, 1));
+                (Slot { stamp, shows: shown }, Rc::new(make(it, i + 1 == items.len())))
             });
             self.slots.push(slot);
             parts.push(part);
@@ -100,10 +103,6 @@ impl Kept {
         }));
         self.clocked.retain(|&i| i < from);
         self.clocked.extend((from..self.slots.len()).filter(|&i| self.slots[i].shows.is_some()));
-    }
-
-    fn total(&self) -> usize {
-        self.sums.last().copied().unwrap_or(0)
     }
 }
 
@@ -128,14 +127,24 @@ struct Store {
 }
 
 thread_local! {
-    static STORE: std::cell::RefCell<Store> = std::cell::RefCell::new(Store { threads: HashMap::new(), draws: 0, spare: SPARE_ROWS });
+    static STORE: std::cell::RefCell<Store> = std::cell::RefCell::new(Store { threads: HashMap::new(), draws: 0, spare: SPARE_ITEMS });
     /// The items of the threads whose rows the view rendered on this thread.
     static ITEMS_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The slots of items that the cache visited to find the changed ones.
+    static SLOTS_VISITED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The items of the lists that a change copied because a view held them.
+    static LISTS_COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn add(counter: &std::cell::Cell<usize>, n: usize) {
+    counter.set(counter.get() + n);
 }
 
 /// The rows of the items `items` of the thread of `of`, for `read`: `make` renders an item that
-/// changed. `make` shall not ask the rows of a thread itself.
-pub(crate) fn with_rows<R>(of: &Of, items: &Items, mut make: impl FnMut(&Item) -> Part, read: impl FnOnce(ThreadRows) -> R) -> R {
+/// changed, and is told whether it is the last item. `make` shall not ask the rows of a thread
+/// itself.
+pub(crate) fn with_rows<R>(of: &Of, items: &Items, mut make: impl FnMut(&Item, bool) -> Part, read: impl FnOnce(ThreadRows) -> R) -> R {
+    crate::core::app::shown_held::next_draw();
     let theme = stamp(of.theme);
     STORE.with_borrow_mut(|store| {
         store.draws += 1;
@@ -145,15 +154,16 @@ pub(crate) fn with_rows<R>(of: &Of, items: &Items, mut make: impl FnMut(&Item) -
         kept.follow(items, of, theme, &mut make);
         kept.used = draws;
         trim(&mut store.threads, draws, spare);
+        crate::core::app::shown_held::trim();
         let kept = &store.threads[&key];
         read(ThreadRows { kept })
     })
 }
 
 /// The threads that the last draw did not use go, the ones used longest ago first, until their
-/// rows are within `spare`; over it, down to half of it, so that the next draws do not sort again.
+/// items are within `spare`; over it, down to half of it, so that the next draws do not sort again.
 fn trim(threads: &mut HashMap<(u64, String, usize), Kept>, now: u64, spare: usize) {
-    let rows = |threads: &HashMap<_, Kept>| threads.values().filter(|k| k.used != now).map(Kept::total).sum::<usize>();
+    let rows = |threads: &HashMap<_, Kept>| threads.values().filter(|k| k.used != now).map(|k| k.slots.len()).sum::<usize>();
     let mut over = rows(threads);
     if over <= spare {
         return;
@@ -164,7 +174,7 @@ fn trim(threads: &mut HashMap<(u64, String, usize), Kept>, now: u64, spare: usiz
         if over <= spare / 2 {
             break;
         }
-        over -= threads.remove(&key).map_or(0, |k| k.total());
+        over -= threads.remove(&key).map_or(0, |k| k.slots.len());
     }
 }
 
@@ -174,22 +184,31 @@ pub fn items_made() -> usize {
     ITEMS_MADE.get()
 }
 
-fn count_item() {
-    ITEMS_MADE.set(ITEMS_MADE.get() + 1);
+/// The slots of items that the cache visited to find the changes: a draw with no change visits
+/// none (BUDGET-1).
+#[cfg(test)]
+pub(super) fn slots_visited() -> usize {
+    SLOTS_VISITED.get()
 }
 
-/// The limit of the rows of the other threads, for a test.
+/// The items of the lists that a change copied because a view held the list (BUDGET-1).
 #[cfg(test)]
-pub(super) fn set_spare_rows(rows: usize) {
-    STORE.with_borrow_mut(|store| store.spare = rows);
+pub(super) fn lists_copied() -> usize {
+    LISTS_COPIED.get()
 }
 
-/// The rows that the cache keeps, and of them the rows of the threads that the last draw did not
-/// use, for a test.
+/// The limit of the items of the other threads, for a test.
 #[cfg(test)]
-pub(super) fn kept_rows() -> (usize, usize) {
+pub(super) fn set_spare_items(items: usize) {
+    STORE.with_borrow_mut(|store| store.spare = items);
+}
+
+/// The items that the cache keeps, and of them the items of the threads that the last draw did
+/// not use, for a test.
+#[cfg(test)]
+pub(super) fn kept_items() -> (usize, usize) {
     STORE.with_borrow(|store| {
-        let all = store.threads.values().map(Kept::total).sum();
-        (all, store.threads.values().filter(|k| k.used != store.draws).map(Kept::total).sum())
+        let all = store.threads.values().map(|k| k.slots.len()).sum();
+        (all, store.threads.values().filter(|k| k.used != store.draws).map(|k| k.slots.len()).sum())
     })
 }

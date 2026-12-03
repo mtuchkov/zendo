@@ -2102,3 +2102,14 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   read mode keeps the cursor and the selection on their places on current blocks; `Document::make`
   keeps the unchanged rows of the geometry before. Release 1.2 MB: `G` with its draw 16 → 7.5 ms,
   page down 5.4 → 3.2 ms. Left: page keys in 317 KB rust up to 10 ms at their slowest.
+- 2026-12-03 review W4 part 2 (cfe1598a): screens equal; W42-1 medium (the count of front matter
+  differs from its render), W42-2 medium (a new width or a width that comes back styles all items),
+  W42-3..6 low.
+- 2026-12-03 fixes of W41-1..4, W41-6 and W42-1..6 (W41-5 an open question): one row limit across
+  threads and widths (`core::app::shown_held`: the drawn window plus 16,384 spare rows, least
+  recently used dropped first; a dropped item keeps its count and renders again); spare threads
+  and widths limited by items; front matter counted by its YAML pieces; the last item renders once;
+  the transcript releases its rows on an agent event when not frozen; the dead `details` path
+  removed; tests for the tail, the stamp log, the visits, the soft stop and the prepare. Release,
+  5,000 items: a width that comes back 380 → 0.5 ms, rows held for the drawn thread 7.3 MB →
+  27 KB. Left (plan W4.5): the first visit to a width 390 ms.

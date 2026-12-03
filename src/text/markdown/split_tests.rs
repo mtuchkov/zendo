@@ -380,3 +380,36 @@ proptest! {
         prop_assert_eq!(count_rows(&src, width), super::render(&src, width, &THEMES[theme], false).lines.len());
     }
 }
+
+/// A line of front matter, often longer than the pane: words that the YAML highlight cuts into
+/// pieces.
+fn front_line() -> impl Strategy<Value = String> {
+    let words = prop::sample::select(vec![
+        "status:", "note:", "\"a", "quoted", "2026-11-18", "¯\\_(ツ)_/¯", "漢字の行", "word,", "longerwordthatwraps", "-", "x:", "\\\"",
+        "`code`", "(a)", "a.b.c", "#", "'single'",
+    ]);
+    let head = prop::sample::select(vec!["key: ", "note: \"", "  - \"", ""]);
+    (head, prop::collection::vec(words, 3..60)).prop_map(|(head, words)| format!("{head}{}", words.join(" ")))
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 1000,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
+
+    // VIEW-6, BUDGET-1: the count of the rows of a message that starts with front matter is the
+    // count of the rows of its render: a long line of the front matter wraps by its pieces in both.
+    #[test]
+    fn the_count_of_front_matter_is_the_count_of_the_render(front in prop::collection::vec(front_line(), 1..4), closed in any::<bool>(), width in 18usize..160) {
+        let mut lines = vec!["---".to_string()];
+        lines.extend(front);
+        if closed {
+            lines.extend(["---".to_string(), "Text after.".to_string()]);
+        }
+        let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
+        prop_assert_eq!(count_rows(&src, width), super::render(&src, width, &THEMES[0], false).lines.len());
+    }
+}

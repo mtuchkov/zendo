@@ -28,7 +28,7 @@ fn reference(app: &App, t: &Theme, w: usize, now: At) -> Rows {
                 out.lines.extend(lines);
             }
             Item::Tools { uses, started, took } => {
-                let (lines, rows) = super::steps::tool_lines(app.agent.view.details(), uses, took.unwrap_or_else(|| now.since(*started)), dim, w);
+                let (lines, rows) = super::steps::tool_lines(uses, took.unwrap_or_else(|| now.since(*started)), dim, w);
                 out.steps.extend(rows.into_iter().map(|(r, u)| (r + base, i, u)));
                 out.lines.extend(lines);
             }
@@ -76,8 +76,13 @@ fn a_streamed_chunk_renders_only_its_item() {
     let (_, items, bytes) = work(|| panel_lines(&app, &t, 100, at));
     assert_eq!(items, 0, "nothing changed");
     assert!(bytes < 1024, "a draw with no change hashes no message: {bytes} bytes");
+    let visited = super::thread_rows::slots_visited();
+    panel_lines(&app, &t, 100, at);
+    assert_eq!(super::thread_rows::slots_visited() - visited, 0, "a draw with no change visits no item");
     crate::core::transcript::update(&mut app.agent.threads, Msg::Text { key: k.clone(), text: " more words".into(), now: at.instant });
+    let visited = super::thread_rows::slots_visited();
     let (rows, items, bytes) = work(|| panel_lines(&app, &t, 100, at));
+    assert_eq!(super::thread_rows::slots_visited() - visited, 1, "a chunk visits only its item");
     assert_eq!(items, 1, "only the message of the chunk");
     assert!(bytes < agent_text(200).len() + 1024, "no other item is hashed: {bytes} bytes");
     assert_same(&rows, &reference(&app, &t, 100, at), "after a chunk");
@@ -146,23 +151,146 @@ fn a_new_thread_of_a_key_shows_its_own_rows() {
     assert!(rows.texts().iter().any(|l| l.contains("the new thread")));
 }
 
-// VIEW-6: the cache keeps the rows of the thread that it draws, and of the others only a limit of
-// rows, the ones used longest ago out first.
+// VIEW-6: the cache keeps the items of the thread that it draws, and of the other threads and
+// widths only a limit of items, the ones used longest ago out first.
 #[test]
 fn the_cache_keeps_other_threads_within_a_limit() {
     let (app, at) = long_app(30);
     let t = theme();
-    super::thread_rows::set_spare_rows(300);
+    super::thread_rows::set_spare_items(70);
     for w in (60..=140).step_by(20) {
         panel_lines(&app, &t, w, at);
-        let (all, spare) = super::thread_rows::kept_rows();
-        assert!(spare <= 300, "{spare} spare rows at width {w}");
-        assert!(all > spare, "the rows of the thread of the draw stay");
+        let (all, spare) = super::thread_rows::kept_items();
+        assert!(spare <= 70, "{spare} spare items at width {w}");
+        assert!(all > spare, "the items of the thread of the draw stay");
     }
     let (_, items, _) = work(|| panel_lines(&app, &t, 140, at));
     assert_eq!(items, 0, "the thread of the last draw stayed whole");
     let (_, items, _) = work(|| panel_lines(&app, &t, 60, at));
     assert_eq!(items, 30, "the first width went");
+}
+
+/// The rows of the end of the thread at the width `w`, as a draw of 48 rows takes them.
+fn draw_end(app: &App, w: usize, at: At) -> Rows {
+    let rows = panel_lines(app, &theme(), w, at);
+    rows.window(rows.len().saturating_sub(48)..rows.len())
+}
+
+// VIEW-6, BUDGET-1 (plan W4.1, in the style of DOC-26): the rows of the items stay within a limit of
+// memory beyond the rows of the draw, also the rows of the thread of the draw; an item whose rows
+// went keeps their count, so a width that comes back renders only the items of its window, and its
+// rows are still the rows of a render of each item.
+#[test]
+fn a_width_that_comes_back_renders_only_its_window() {
+    use crate::core::app::shown_held::{rows_held, set_spare_rows};
+    let (app, at) = long_app(400);
+    set_spare_rows(300);
+    for w in [100, 80, 80] {
+        draw_end(&app, w, at);
+    }
+    let (held, used) = rows_held();
+    assert!(held <= used + 300, "{held} rows held, {used} of them of the draw");
+    let (made, styled) = (items_made(), crate::core::app::shown::items_made());
+    draw_end(&app, 100, at);
+    assert_eq!(items_made() - made, 0, "the counts of the rows of the width stayed");
+    assert!(crate::core::app::shown::items_made() - styled <= 4, "the items of the window: {}", crate::core::app::shown::items_made() - styled);
+    let t = theme();
+    assert_same(&panel_lines(&app, &t, 100, at), &reference(&app, &t, 100, at), "after the rows went");
+}
+
+// HANDOFF-1: the tail of the rows, which the session view shows while the chat answers, is the end
+// of the rows of the thread, with the status line after the items.
+#[test]
+fn the_tail_is_the_end_of_the_rows() {
+    let (mut app, at) = long_app(40);
+    let k = key(&app);
+    app.agent.threads.entry(&k).busy = Some(at.instant);
+    let t = theme();
+    let rows = panel_lines(&app, &t, 70, at);
+    let all = rows.window(0..rows.len()).lines;
+    for n in [0, 1, 2, 3, 5, 13, 48, 200, all.len(), all.len() + 9] {
+        assert_eq!(panel_tail(&app, &t, 70, at, n), all[all.len().saturating_sub(n)..].to_vec(), "the last {n} rows");
+    }
+}
+
+// VIEW-6: a cache that saw the thread before more changes than the log keeps still renders an
+// early item that changed.
+#[test]
+fn a_stamp_older_than_the_log_renders_an_early_change() {
+    let (mut app, at) = long_app(40);
+    let (t, k) = (theme(), key(&app));
+    panel_lines(&app, &t, 90, at);
+    crate::core::transcript::update(&mut app.agent.threads, Msg::Step { key: k.clone(), item: 1, step: Some(1) });
+    for i in 0..crate::core::shared::items::CHANGES + 76 {
+        crate::core::transcript::update(&mut app.agent.threads, Msg::Item { key: k.clone(), item: Item::Info(format!("note {i}")), now: at.instant });
+    }
+    assert_same(&panel_lines(&app, &t, 90, at), &reference(&app, &t, 90, at), "a change older than the log");
+}
+
+// VIEW-6, BUDGET-1: a message of the agent that starts with front matter has the rows of its render:
+// a long line of the front matter wraps by its pieces in the count too.
+#[test]
+fn a_message_with_front_matter_has_the_rows_of_its_render() {
+    let (mut app, at) = chat_app();
+    let k = key(&app);
+    let text = "---\n¯\\_(ツ)_/¯ 2026-11-18 - longerwordthatwraps ¯\\_(ツ)_/¯ 2026-11-18 quoted `code` note: longerwordthatwraps a.b.c ¯\\_(ツ)_/¯ 'single' longerwordthatwraps status: (a)\n---\nText after.";
+    app.agent.threads.entry(&k).push(Item::Agent(text.into()), at.instant);
+    app.agent.threads.entry(&k).push(Item::Info("the last item".into()), at.instant);
+    let t = *crate::core::app::info::theme(&app);
+    assert_same(&panel_lines(&app, &t, 84, at), &reference(&app, &t, 84, at), "a message with front matter");
+}
+
+// BUDGET-1: a streamed chunk renders its message once, when it changes: the draw finds it made.
+#[test]
+fn a_streamed_chunk_renders_its_message_once() {
+    let (mut app, at) = long_app(50);
+    let k = key(&app);
+    draw_end(&app, 100, at);
+    crate::core::transcript::update(&mut app.agent.threads, Msg::Text { key: k, text: " more words".into(), now: at.instant });
+    let styled = crate::core::app::shown::items_made();
+    let rows = panel_lines(&app, &theme(), 100, at);
+    assert_eq!(crate::core::app::shown::items_made() - styled, 1, "the message renders at its change");
+    rows.window(rows.len().saturating_sub(48)..rows.len());
+    assert_eq!(crate::core::app::shown::items_made() - styled, 1, "and not again for the draw");
+}
+
+fn press(app: &mut App, code: ratatui::crossterm::event::KeyCode, at: At) {
+    let key = ratatui::crossterm::event::KeyEvent::new(code, ratatui::crossterm::event::KeyModifiers::NONE);
+    crate::core::app::step::update(app, crate::core::app::Msg::Key(key), at);
+}
+
+// BUDGET-1: an event of the agent changes the list of the rows of the items in place while no view
+// freezes it: the draw after it copies no list of all items.
+#[test]
+fn an_event_of_the_agent_copies_no_list_of_items() {
+    let (mut app, at) = long_app(300);
+    let k = key(&app);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    press(&mut app, ratatui::crossterm::event::KeyCode::Char('x'), at);
+    super::probe::draw(&mut term, &app, at);
+    let copied = super::thread_rows::lists_copied();
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Agent(crate::agent::Event::Text { key: k, text: " more".into() }), at);
+    super::probe::draw(&mut term, &app, at);
+    assert_eq!(super::thread_rows::lists_copied() - copied, 0, "no copy of the list of the items");
+    press(&mut app, ratatui::crossterm::event::KeyCode::Char('y'), at);
+    assert!(!app.agent.view.transcript().rows().is_empty(), "the fit of the next key gives the rows back");
+}
+
+// VIEW-4, BUDGET-1: `update` renders the items of the screen and of its margin before the draw: the
+// draw renders no item, also after a page up.
+#[test]
+fn update_renders_the_window_before_the_draw() {
+    let (mut app, at) = chat_app();
+    let k = key(&app);
+    let th = app.agent.threads.entry(&k);
+    (0..300).for_each(|i| th.push(Item::Agent(agent_text(i)), at.instant));
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    for code in [ratatui::crossterm::event::KeyCode::Char('x'), ratatui::crossterm::event::KeyCode::PageUp, ratatui::crossterm::event::KeyCode::PageUp] {
+        press(&mut app, code, at);
+        let styled = crate::core::app::shown::items_made();
+        super::probe::draw(&mut term, &app, at);
+        assert_eq!(crate::core::app::shown::items_made() - styled, 0, "the draw after {code:?} renders no item");
+    }
 }
 
 /// An event of the agent or of the user in the generated transcripts.

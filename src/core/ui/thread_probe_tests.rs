@@ -96,6 +96,29 @@ fn key(app: &mut App, code: KeyCode, at: At) {
     crate::core::app::step::update(app, Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), at);
 }
 
+/// The rows that the items of the thread of the last fit hold, their bytes, and the rows that the
+/// items of all threads and widths hold.
+fn held(app: &App) -> (usize, usize, usize) {
+    let (rows, bytes) = app.agent.view.transcript().rows().held();
+    (rows, bytes, crate::core::app::shown_held::rows_held().0)
+}
+
+/// Ten streamed chunks into a last message of the agent of about 110 KB, each with its draw.
+fn stream_into_a_long_message() -> Work {
+    let (mut app, at) = long_app(100);
+    let k = crate::core::app::info::key(&app);
+    let big: String = (0..60).map(agent_text).collect::<Vec<_>>().join("\n");
+    app.agent.threads.entry(&k).push(Item::Agent(big), at.instant);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    draw(&mut term, &app, at);
+    measure(|| {
+        for c in 0..10 {
+            crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Text { key: k.clone(), text: format!(" more words {c}") }), at);
+            draw(&mut term, &app, at);
+        }
+    })
+}
+
 /// The replay of `n` items at the open of a chat, with a draw after each batch of 256 messages.
 fn replay(n: usize) -> Work {
     let (mut app, at) = chat_app();
@@ -136,14 +159,29 @@ fn thread_probe_of_a_long_transcript() {
         key(&mut app, KeyCode::PageUp, at);
         draw(&mut term, &app, at);
     });
+    let held_now = held(&app);
+    let mut narrow_term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(220, 48)).expect("a terminal");
+    let narrow = measure(|| {
+        crate::core::app::step::update(&mut app, Msg::Resize { width: 220, height: 48 }, at);
+        draw(&mut narrow_term, &app, at);
+    });
+    let back = measure(|| {
+        crate::core::app::step::update(&mut app, Msg::Resize { width: 160, height: 48 }, at);
+        draw(&mut term, &app, at);
+    });
+    let held_back = held(&app);
     let t = *crate::core::app::info::theme(&app);
     let mut rows = 0;
     super::panel_lines(&app, &t, 150, at);
     let walk = measure(|| rows = super::panel_lines(&app, &t, 150, at).len());
     let replayed = replay(5000);
+    let streamed = stream_into_a_long_message();
     println!("rows at 150 columns: {rows}");
     println!("transcript: {} items, {} KB", app.agent.threads.get(&k).map_or(0, |t| t.items.len()), bytes / 1024);
-    for (name, w) in [("first draw", first), ("second draw", second), ("streamed chunk + draw", chunk), ("key + fit + draw", typed), ("page up + draw", page), ("rows of the thread alone", walk), ("replay of 5,000 in chunks of 256", replayed)] {
+    let (a, b) = (held_now, held_back);
+    println!("rows held by the drawn thread: {} rows, {} KB ({} rows by all); after a width that comes back: {} rows, {} KB ({} rows by all)", a.0, a.1 / 1024, a.2, b.0, b.1 / 1024, b.2);
+    let steps = [("first draw", first), ("second draw", second), ("streamed chunk + draw", chunk), ("key + fit + draw", typed), ("page up + draw", page), ("new width + fit + draw", narrow), ("width back + fit + draw", back)];
+    for (name, w) in steps.into_iter().chain([("rows of the thread alone", walk), ("replay of 5,000 in chunks of 256", replayed), ("10 chunks into 110 KB + draws", streamed)]) {
         println!("{name:34} {:9.2} ms  items made {:5}  styled {:5}  rows copied {:6}  bytes hashed {:8}", w.ms, w.items, w.styled, w.copied, w.bytes);
     }
 }

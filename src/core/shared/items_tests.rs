@@ -53,7 +53,8 @@ fn the_changes_since_a_stamp_name_their_first_item() {
     assert_eq!(items.stamps().len(), 7);
 }
 
-// BUDGET-1: the log of the changes is bounded; a stamp older than the log gets all items as changed.
+// BUDGET-1, VIEW-6: the log of the changes is bounded; a stamp older than the log gets all items as
+// changed, also when the change of an early item left the log.
 #[test]
 fn a_stamp_older_than_the_log_gets_all_items() {
     let mut items = Items::default();
@@ -62,6 +63,12 @@ fn a_stamp_older_than_the_log_gets_all_items() {
     (0..CHANGES + 1).for_each(|_| assert!(items.last_mut().is_some()));
     assert_eq!(items.changed_since(seen), Some(0));
     assert_eq!(items.changed_since(items.last_change()), None);
+    let mut items = Items::default();
+    ["a", "b", "c"].into_iter().for_each(|s| items.push(agent(s)));
+    let seen = items.last_change();
+    assert!(items.get_mut(1).is_some());
+    (0..CHANGES).for_each(|i| items.push(agent(&i.to_string())));
+    assert!(items.changed_since(seen).is_some_and(|i| i <= 1), "the change of item 1 left the log: {:?}", items.changed_since(seen));
 }
 
 // VIEW-6: a change of each item that a test takes raises the stamps of those items only.

@@ -64,6 +64,7 @@ mod target;
 mod tasks;
 mod frozen;
 pub mod shown;
+pub mod shown_held;
 mod chat_view;
 mod transcript;
 mod transcript_keys;

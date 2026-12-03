@@ -114,7 +114,7 @@ fn a_new_width_or_a_step_freezes_the_new_rows() {
 fn a_freeze_copies_no_rows() {
     use crate::core::app::shown::{ItemRows, Part, items_made, rows_copied};
     use std::rc::Rc;
-    let item = |text: String| Rc::new(Part::later(1, move || ItemRows { lines: vec![Line::raw(text)], ..Default::default() }));
+    let item = |text: String| Rc::new(Part::later(1, move || ItemRows { lines: vec![Line::raw(text.clone())], ..Default::default() }));
     let live = |n: usize, last: &str| {
         let mut parts: Vec<Rc<Part>> = (0..n - 1).map(|i| item(format!("message {i}"))).collect();
         parts.push(item(last.to_string()));

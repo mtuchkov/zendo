@@ -185,11 +185,14 @@ pub(super) fn words_from(src: &[(String, Mark)], width: usize, at: &Parse) -> (u
 }
 
 /// The rows of `src` as `render` gives them, with no colors of code: the count of the rows of a
-/// message of the chat that no draw shows yet (VIEW-6, BUDGET-1).
+/// message of the chat that no draw shows yet (VIEW-6, BUDGET-1). The front matter wraps by its
+/// pieces, as in the render.
 pub fn count_rows(src: &[(String, Mark)], width: usize) -> usize {
     let at = Parse::start(false);
     let t = &crate::core::ui::theme::THEMES[0];
-    render_logicals(&join(src, at.front, false), src, (width, t), &at, (None, false), HashMap::new()).0.lines.len()
+    let logicals = join(src, at.front, false);
+    let front = front_pieces(&logicals);
+    render_logicals(&logicals, src, (width, t), &at, (None, false), front).0.lines.len()
 }
 
 /// The words of `src` from the state `at`, as `render_from` counts them, and the state at its end,

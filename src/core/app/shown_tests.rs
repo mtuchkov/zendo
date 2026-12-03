@@ -4,7 +4,7 @@ use crate::core::app::Transcript;
 
 /// An item whose rows are `rows`, made when a draw or the cursor needs them.
 fn later(rows: Vec<String>) -> Rc<Part> {
-    Rc::new(Part::later(rows.len(), move || ItemRows { lines: rows.into_iter().map(Line::raw).collect(), ..Default::default() }))
+    Rc::new(Part::later(rows.len(), move || ItemRows { lines: rows.iter().cloned().map(Line::raw).collect(), ..Default::default() }))
 }
 
 /// The rows of items, each with the empty row after it, then the rows `after`.
@@ -55,12 +55,13 @@ fn a_window_renders_only_its_items_and_copies_only_its_rows() {
 #[test]
 fn the_places_of_a_window_are_in_rows_of_the_transcript() {
     let item = |i: usize| {
-        Rc::new(Part::made(ItemRows {
+        let rows = ItemRows {
             lines: (0..4).map(|k| Line::raw(format!("{i}.{k}"))).collect(),
             blocks: vec![(1, 3, format!("make {i}"))],
             steps: vec![(2, Some(i))],
             chips: vec![(0, 3, 4, format!("chip {i}"))],
-        }))
+        };
+        Rc::new(Part::made(move || rows.clone()))
     };
     let rows = shown((0..6).map(item).collect(), &[]);
     let window = rows.window(10..20);
@@ -69,7 +70,7 @@ fn the_places_of_a_window_are_in_rows_of_the_transcript() {
     assert_eq!(window.chips, vec![(10, 3, 4, "chip 2".to_string()), (15, 3, 4, "chip 3".to_string())]);
     assert_eq!(rows.step_at(22), Some((4, Some(4))), "the step of item 4");
     assert_eq!(rows.step_at(23), None);
-    assert_eq!(rows.block_at(27), Some("make 5"));
+    assert_eq!(rows.block_at(27).as_deref(), Some("make 5"));
     assert_eq!(rows.block_at(29), None, "the empty row after an item");
     assert_eq!(rows.blocks_in(0..30).len(), 6);
 }
@@ -123,4 +124,39 @@ fn a_selection_in_a_table_of_an_item_keeps_to_the_column() {
     assert_eq!(x.marked(t.as_ref(), 8), None, "the border is not selected");
     assert_eq!(x.marked(t.as_ref(), 0), None, "a row of another item");
     assert_eq!(x.marked(t.as_ref(), 12), None);
+}
+
+// VIEW-4, BUDGET-1: `prepare` renders the items of the screen and of a screen above and below it,
+// so that a page up or down finds them made, and no other item.
+#[test]
+fn prepare_renders_the_screen_and_a_screen_around_it() {
+    let rows = numbered(100, 10);
+    let (_, made, _) = work(|| rows.prepare(500, 20));
+    assert_eq!(made, 7, "items 43 to 49: rows 480 to 539");
+    let (_, made, _) = work(|| rows.window(480..540));
+    assert_eq!(made, 0, "the screens above and below are made");
+    let (_, made, _) = work(|| rows.window(470..551));
+    assert_eq!(made, 2, "items 42 and 50 were not");
+}
+
+// CLAUDE-29, PANES-42: the selection keys move the cursor on out of the item of the anchor, row by
+// row; also from an item with a table, through the table and into the next item.
+#[test]
+fn the_selection_keys_cross_the_items() {
+    let now = std::time::Instant::now();
+    let mut x = Transcript::default();
+    x.show_rows(numbered(10, 3));
+    x.place(1, 0);
+    (0..8).for_each(|_| assert!(x.key("select_down", 10, now)));
+    assert_eq!(x.cursor(), (9, 0), "eight rows down, through item 1 into item 2");
+    assert!(x.text().ends_with("item 1 row 2\n\nitem 2 row 0\ni"), "{}", x.text());
+    let table = ["Here:", "┌──────┬──────────┐", "│ a    │ first    │", "└──────┴──────────┘", "Done."];
+    let rows = shown(vec![later(table.map(String::from).to_vec()), later(vec!["next one".into(), "next two".into()])], &[]);
+    let mut x = Transcript::default();
+    x.show_rows(rows);
+    x.place(0, 0);
+    for i in 0..7 {
+        x.key("select_down", 10, now + std::time::Duration::from_millis(100 * i));
+    }
+    assert_eq!(x.cursor().0, 7, "through the table into the last row of the next item");
 }

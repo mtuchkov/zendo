@@ -54,7 +54,7 @@ fn a_thread_stays_pinned_until_the_unpin() {
     assert_eq!(t.pinned(), Some("(all notes)"));
     t.update(Msg::Unpin);
     assert_eq!(t.pinned(), None);
-    assert!(!t.details() && !t.shown());
+    assert!(!t.shown());
     t.update(Msg::Show);
     assert!(t.shown());
     t.update(Msg::Hide);

@@ -107,13 +107,13 @@ fn step_body(u: &crate::core::app::ToolUse, dim: Style, w: usize) -> Vec<Line<'s
 }
 
 /// The lines of a run of tool calls, and the rows of its steps. A failed step shows always, with
-/// the first line of its error (ACT-8); each step shows with the details or when it is open, and an
-/// open step shows its body (INTER-2).
-pub(super) fn tool_lines(details: bool, uses: &[crate::core::app::ToolUse], took: std::time::Duration, dim: Style, w: usize) -> (Vec<Line<'static>>, Vec<(usize, Option<usize>)>) {
+/// the first line of its error (ACT-8); each step shows when it is open, and an open step shows its
+/// body (INTER-2).
+pub(super) fn tool_lines(uses: &[crate::core::app::ToolUse], took: std::time::Duration, dim: Style, w: usize) -> (Vec<Line<'static>>, Vec<(usize, Option<usize>)>) {
     let mut out = vec![Line::styled(summary(uses, took), dim)];
     let mut rows = vec![(0, None)];
     for (j, u) in uses.iter().enumerate() {
-        if !(details || u.open || u.state == ToolState::Failed) {
+        if !(u.open || u.state == ToolState::Failed) {
             continue;
         }
         rows.push((out.len(), Some(j)));

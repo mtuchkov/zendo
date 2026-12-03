@@ -407,7 +407,10 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   open question, counts for `background` and `names`, no insert at the front (an offset), so an
   event costs in its item.
   (W4.5) The open with a replay: the chunks of a replay join one item each; with (W4.2) a draw
-  during the replay costs the window.
+  during the replay costs the window. Also: the first draw and the first visit to a width count
+  and style every item (about 390-555 ms on 5,000 items, W42-2); a count that differs from the
+  render is padded or cut in release (W42-1 fallback); the copy of each item for a render again is
+  bounded by items, not bytes.
   Open question for the user (review W4 part 1, W41-5; the default holds until the user
   answers): VIEW-6 says that the view keeps each result under the hash of its input, but the rows
   of an item are keyed by a stamp that the model raises on each change of the item, so no text is

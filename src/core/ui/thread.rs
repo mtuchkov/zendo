@@ -42,9 +42,8 @@ pub(crate) fn panel_tail(app: &App, t: &Theme, w: usize, now: crate::core::app::
 fn with_items<R>(app: &App, t: &Theme, w: usize, now: crate::core::app::At, read: impl FnOnce(&crate::core::app::Thread, super::thread_rows::ThreadRows) -> R) -> Option<R> {
     let key = crate::core::app::info::key(app);
     let th = app.agent.threads.get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some())?;
-    let details = app.agent.view.details();
-    let of = super::thread_rows::Of { app: app.identity, thread: &key, width: w, theme: t, details, now };
-    Some(super::thread_rows::with_rows(&of, &th.items, |it| item_rows(it, t, w, details, now), |rows| read(th, rows)))
+    let of = super::thread_rows::Of { app: app.identity, thread: &key, width: w, theme: t, now };
+    Some(super::thread_rows::with_rows(&of, &th.items, |it, last| item_rows(it, t, w, now, last), |rows| read(th, rows)))
 }
 
 /// What the chat says with no item: what it does, and the state of the Claude Code session.
@@ -54,26 +53,48 @@ fn no_items(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Li
     out
 }
 
-/// The rows of one item. A message of the agent counts its rows and renders them when a draw or the
-/// cursor needs them: a draw renders only the items of its window (VIEW-4, VIEW-6).
-fn item_rows(it: &Item, t: &Theme, w: usize, details: bool, now: crate::core::app::At) -> Part {
+/// The rows of one item, with a copy of the item to render them again after the limit of memory
+/// took them. A message of the agent before the last item counts its rows and renders them when a
+/// draw or the cursor needs them: a draw renders only the items of its window (VIEW-4, VIEW-6); the
+/// last item, which the stream changes, renders at once, once.
+fn item_rows(it: &Item, t: &Theme, w: usize, now: crate::core::app::At, last: bool) -> Part {
+    let t = *t;
+    match it {
+        Item::Agent(s) if !last => {
+            let src = s.clone();
+            Part::later(markdown::count_rows(&markdown::plain(s.trim_end()), w), move || agent_rows(&src, &t, w))
+        }
+        it => {
+            let (it, took) = (it.clone(), ran(it, now));
+            Part::made(move || plain_rows(&it, took, &t, w))
+        }
+    }
+}
+
+/// The time that a run of tools took, or runs until `now`; zero for the other items.
+fn ran(it: &Item, now: crate::core::app::At) -> std::time::Duration {
+    let Item::Tools { started, took, .. } = it else { return std::time::Duration::ZERO };
+    took.unwrap_or_else(|| now.since(*started))
+}
+
+fn agent_rows(s: &str, t: &Theme, w: usize) -> ItemRows {
+    let (lines, blocks) = agent_blocks(s, t, w);
+    ItemRows { lines, blocks, ..Default::default() }
+}
+
+/// The rows of an item; a run of tools shows the time `took`.
+fn plain_rows(it: &Item, took: std::time::Duration, t: &Theme, w: usize) -> ItemRows {
     let dim = Style::new().fg(t.dim);
-    let lines = |lines| Part::made(ItemRows { lines, ..Default::default() });
+    let lines = |lines| ItemRows { lines, ..Default::default() };
     match it {
         Item::User(s) => {
             let (lines, chips) = user_lines_chips(question_of(s), t, w);
-            Part::made(ItemRows { lines, chips, ..Default::default() })
+            ItemRows { lines, chips, ..Default::default() }
         }
-        Item::Agent(s) => {
-            let (src, t) = (s.clone(), *t);
-            Part::later(markdown::count_rows(&markdown::plain(s.trim_end()), w), move || {
-                let (lines, blocks) = agent_blocks(&src, &t, w);
-                ItemRows { lines, blocks, ..Default::default() }
-            })
-        }
-        Item::Tools { uses, started, took } => {
-            let (lines, steps) = super::steps::tool_lines(details, uses, took.unwrap_or_else(|| now.since(*started)), dim, w);
-            Part::made(ItemRows { lines, steps, ..Default::default() })
+        Item::Agent(s) => agent_rows(s, t, w),
+        Item::Tools { uses, .. } => {
+            let (lines, steps) = super::steps::tool_lines(uses, took, dim, w);
+            ItemRows { lines, steps, ..Default::default() }
         }
         Item::Blocked(s) => lines(markdown::wrap(vec![Span::styled(format!("blocked a shell command: {s}"), dim)], w, "", "")),
         Item::Info(s) => lines(vec![Line::styled(s.clone(), dim.add_modifier(Modifier::ITALIC))]),
