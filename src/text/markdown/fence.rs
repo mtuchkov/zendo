@@ -84,9 +84,14 @@ impl Fence {
         )
     }
 
+    /// The fence of a whole code file in the language `lang`, where every language is on (DOC-8).
+    pub(super) fn file(lang: &str) -> Fence {
+        Fence::new(lang.to_string(), true, crate::text::highlight::start(lang, true))
+    }
+
     /// The pieces of the lines `body` of one block of this fence, and the fence after them: from
     /// the cache when the same lines came from the same state before.
-    fn piece(&self, body: &[String]) -> (Option<Rows>, Fence) {
+    pub(super) fn piece(&self, body: &[String]) -> (Option<Rows>, Fence) {
         let Some(carry) = &self.carry else { return (None, self.clone()) };
         let key = (self.hash, crate::core::ui::stamp(body));
         let cache = CACHE.get_or_init(|| Mutex::new((HashMap::new(), 0)));

@@ -79,7 +79,8 @@ impl Iterator for Splits<'_> {
 
 /// The state of the parse at the start of a block (DOC-16): whether `---` opens the front matter
 /// here, whether the title is to skip, whether it is skipped already with the blank after it, and
-/// the code fence that is open here.
+/// the code fence that is open here. In a code file, the state of the highlight is the fence of the
+/// whole file (DOC-8).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Parse {
     pub(super) front: bool,
@@ -87,12 +88,24 @@ pub struct Parse {
     pub(super) title_skipped: bool,
     pub(super) skip_blank: bool,
     pub(super) fence: Option<Arc<Fence>>,
+    /// A code file: its lines have no markup.
+    pub(super) code: bool,
 }
 
 impl Parse {
     /// The start of a document.
     pub fn start(skip_title: bool) -> Self {
-        Parse { front: true, skip_title, title_skipped: !skip_title, skip_blank: false, fence: None }
+        Parse { front: true, skip_title, title_skipped: !skip_title, skip_blank: false, fence: None, code: false }
+    }
+
+    /// The start of a code file in the language `lang` (DOC-8).
+    pub fn code_file(lang: &str) -> Self {
+        Parse { front: false, skip_title: false, title_skipped: true, skip_blank: false, fence: Some(Arc::new(Fence::file(lang))), code: true }
+    }
+
+    /// Whether the block is of a code file, whose rows start in its source with no indent.
+    pub fn is_code(&self) -> bool {
+        self.code
     }
 }
 
@@ -144,6 +157,9 @@ pub fn render_blocks(src: &[(String, Mark)], width: usize, t: &Theme, skip_title
 /// The render of `src` from the state of the parse at its start, and the state at its end
 /// (DOC-16): a block renders as it does in the whole document.
 pub(super) fn render_from(src: &[(String, Mark)], width: usize, t: &Theme, at: Parse, raw_line: Option<usize>, live: bool) -> (Rendered, Parse) {
+    if at.code {
+        return code_lines(src, width, t, at);
+    }
     let logicals = join(src, at.front, at.fence.is_some());
     let (code, fence) = code_pieces(&logicals, at.fence.as_deref());
     let firsts: Vec<usize> = logicals.iter().scan(0, |n, l| Some(std::mem::replace(n, *n + l.n))).collect();
@@ -201,7 +217,7 @@ pub(super) fn render_from(src: &[(String, Mark)], width: usize, t: &Theme, at: P
     starts.resize(out.len(), None);
     let mut code = vec![false; out.len()];
     r.code_rows.iter().for_each(|(row, _)| code[*row] = true);
-    let end = Parse { front: false, skip_title: at.skip_title, title_skipped: r.title_skipped, skip_blank: r.skip_blank, fence };
+    let end = Parse { front: false, skip_title: at.skip_title, title_skipped: r.title_skipped, skip_blank: r.skip_blank, fence, code: false };
     (Rendered { lines: out, rows, words, starts, code }, end)
 }
 

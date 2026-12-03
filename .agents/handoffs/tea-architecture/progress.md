@@ -1997,3 +1997,17 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   skipped with "act at once" (accepted by the critic).
 - 2026-12-02 tree review completed: T-1..T-8, T-10, T-11, T-13 fixed; T-9 and T-12 skipped (open
   question W3 for the user).
+- 2026-12-02 review part 18 (6.3e2): 5 findings. D18-1 high: raw and stale blocks show after a paste
+  longer than the margin and after a width change, not only after a jump; D18-2 high: the word
+  count and the red area count raw and stale blocks; D18-3 medium: the recap stamp per call; D18-4,
+  D18-5 low: tests. Fix planned after 6.3(e4) (same files): the synchronous render of DOC-25 moves
+  into it (the window renders its stale and raw blocks before a draw), a width change keeps stale
+  blocks, the words by a cheap pass of the state over the source, the recap stamp in the model.
+- 2026-12-02 6.3(e4): a code file is a block per line whose `at` (`Parse::code_file(lang)`, a
+  `Fence::file` with the syntect state) carries the highlight state at its start; lines render
+  through the cache of pieces; the walk, the limit, stale and spare apply (DOC-15..18, DOC-26); both
+  views draw the window of a code file from the model; the open builds the blocks in the runtime.
+  The spare store keeps each equal block apart (a repeated `}` was found once). 307 KB rust in
+  release: a typed key 1.8-3.2 s → 3.3-5.6 ms, the first draw 1.54 s → 3.7 ms, the open in the
+  runtime 38 ms → 1.32 s (until 6.3d renders the first screen only). Half of a key is `tags_in`
+  over the whole text for a new version (e5).

@@ -1,6 +1,7 @@
 //! The rows of write mode: the head of the note as in read mode, then the text. The note pane takes
-//! the rows of the window from the blocks of the model (DOC-10, BUDGET-1); the float, a code file,
-//! and a model that does not hold the text of the editor yet, render the whole text.
+//! the rows of the window from the blocks of the model, also of a code file (DOC-8, DOC-10,
+//! BUDGET-1); the float, and a model that does not hold the text of the editor yet, render the
+//! whole text.
 use super::write_window::{Window, WindowOf, window};
 use super::*;
 use crate::core::app::write_rows::{self, RowSpan};
@@ -65,7 +66,7 @@ pub(super) fn write_shown(app: &App, t: &Theme, col: Rect, word_limit: usize) ->
     let (w, editor) = (col.width as usize, app.docs.writer.editor());
     let lang = app.docs.writer.file().filter(|p| code::is_code(p)).map(code::lang_of);
     let (head, title) = write_head(app, t, w);
-    let model = app.docs.writer.document().filter(|d| lang.is_none() && app.docs.writer.float().is_none() && d.key() == write_key(app, w));
+    let model = app.docs.writer.document().filter(|d| app.docs.writer.float().is_none() && d.key() == write_key(app, w));
     let (scroll, height) = (app.docs.writer.view().scroll(), usize::from(col.height));
     let blocks = model.map(|d| (d.key(), d.kept().block_count(), d.kept().stale(), scroll, height));
     let key = memo::stamp((app.identity, app.docs.writer.float_number(), app.docs.writer.path(), editor.version(), &head, title, editor.row, &lang, w, t, word_limit, blocks));

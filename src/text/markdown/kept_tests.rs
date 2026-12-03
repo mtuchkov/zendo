@@ -393,7 +393,7 @@ fn whole_code(text: &str, lang: &str, width: usize) -> (Vec<String>, Vec<usize>,
 #[test]
 fn an_edit_of_code_renders_only_its_line() {
     let file = "fn main() {\n\tlet x = 1;\n}\n";
-    let mut k = Kept::code();
+    let mut k = Kept::code("rs");
     k.update(&src(file), 20, None);
     assert_eq!(k.renders(), 3, "each line is a block");
     assert_eq!(kept(&k), whole_code(file, "rs", 20), "the colors of the language change no row");
@@ -472,7 +472,7 @@ proptest! {
     // the whole file.
     #[test]
     fn the_kept_lines_of_code_follow_each_edit(edits in prop::collection::vec(prop::collection::vec(line(), 0..20), 1..6), width in 12usize..50) {
-        let mut k = Kept::code();
+        let mut k = Kept::code("");
         for lines in edits {
             let text = lines.join("\n").replace("code", "\tcode");
             k.update(&src(&text), width, None);

@@ -57,8 +57,8 @@ pub struct ReadPlan {
     /// The rows of the window: the screen and a screen above and below it. None: the document has
     /// no version to show.
     pub shown: Option<std::rc::Rc<ReadShown>>,
-    /// The rows of the whole document, when the window is cut from them: a code file, or a note
-    /// whose rows the model does not hold.
+    /// The rows of the whole document, when the window is cut from them: a document whose rows
+    /// the model does not hold.
     pub(crate) whole: Option<std::rc::Rc<ReadRows>>,
     pub word_limit: usize,
     pub word_count: usize,
@@ -142,7 +142,7 @@ fn read_shown(app: &App, note: &Note, col: Rect, word_limit: usize) -> (std::rc:
     let (key, _) = read_key(app, note, width);
     let (scroll, height) = (app.docs.writer.view().scroll(), usize::from(col.height));
     let weight = |shown: &ReadShown| shown.text.iter().map(|row| row.len() + 1).sum::<usize>();
-    let model = app.docs.writer.document().filter(|d| !shows_code(&note.path) && d.key() == key);
+    let model = app.docs.writer.document().filter(|d| d.key() == key);
     if let Some(d) = model {
         let kept = d.kept();
         let stamp = memo::stamp((key, d.renders(), kept.block_count(), kept.stale(), t, scroll, height, word_limit));

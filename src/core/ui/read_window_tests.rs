@@ -18,6 +18,15 @@ fn line() -> impl Strategy<Value = String> {
     .prop_map(str::to_string)
 }
 
+/// A code file: rust or python with comments and strings that span lines, or lines of a language
+/// that zendo does not know, with lines that wrap.
+pub(crate) fn code_file() -> impl Strategy<Value = (&'static str, Vec<String>)> {
+    let rust = ["fn main() {", "}", "/* a comment", "the end */ let y = 2;", "let s = \"a string", "that ends\";", "", "\tlet x = 1; // a note", "let v = vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; // a long line"];
+    let python = ["def f(x):", "    return x", "\"\"\"a doc", "that ends\"\"\"", "# a comment", "", "s = 'text' * 40 + 'more text that wraps'"];
+    let lines = |pick: Vec<&'static str>| prop::collection::vec(prop::sample::select(pick).prop_map(str::to_string), 1..60);
+    prop_oneof![lines(rust.to_vec()).prop_map(|l| ("rs", l)), lines(python.to_vec()).prop_map(|l| ("py", l)), lines(rust.to_vec()).prop_map(|l| ("no-such-language", l))]
+}
+
 /// The rows of the head: `n` rows of text.
 fn head_of(n: usize) -> Vec<Line<'static>> {
     (0..n).map(|k| Line::styled(format!("head row {k}"), Style::new().fg(THEMES[0].dim))).collect()
@@ -106,20 +115,26 @@ proptest! {
         }
     }
 
-    // DOC-8, BUDGET-1: the window of a code file, cut from its whole render, has its rows, its
-    // line numbers and the line of the cursor in the gutter.
+    // DOC-8, DOC-16, BUDGET-1: the window of a code file from the lines of the model, each styled
+    // from the state of the highlight at its start, has the rows and the colors of the render of
+    // the whole file, its line numbers and the line of the cursor in the gutter, over rust and
+    // python with comments and strings that span lines, a language that zendo does not know, long
+    // lines, scrolls and widths.
     #[test]
-    fn the_window_of_a_code_file_has_its_rows_and_line_numbers(lens in prop::collection::vec(0usize..90, 1..60), scroll in 0usize..80, height in 1usize..16, width in 12usize..50, cursor in 0usize..16) {
-        let lines: Vec<String> = lens.iter().map(|n| "x = 1; ".repeat(*n / 7 + 1)[..*n].to_string()).collect();
-        let body = crate::text::code::render(&lines, "", width, &THEMES[0]);
+    fn the_window_of_a_code_file_has_its_rows_and_line_numbers((lang, lines) in code_file(), scroll in 0usize..80, height in 1usize..16, width in 12usize..50, cursor in 0usize..16) {
+        let body = crate::text::code::render(&lines, lang, width, &THEMES[0]);
         let head = head_of(2);
         let code = std::iter::repeat_n(false, 2).chain(body.code.iter().copied()).collect();
-        let (all, rows, words) = super::super::read::with_head(head, 2, body);
+        let (all, rows, words) = super::super::read::with_head(head.clone(), 2, body);
         let text = all.iter().map(plain_of).collect();
         let all = ReadRows { lines: all, text, rows, words, code };
-        let w = cut(&all, scroll, height, 10);
+        let mut kept = Kept::code(lang);
+        kept.update(&lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
+        let mut store = BlockStore::default();
+        let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, width, word_limit: 10 }, &mut store, &THEMES[0]);
         let end = w.first + w.lines.len();
-        prop_assert_eq!(&w.lines[..], &all.lines[w.first..end]);
+        prop_assert_eq!(w.total, all.lines.len());
+        prop_assert_eq!(&w.lines[..], &all.lines[w.first..end], "the rows and their colors");
         prop_assert!(w.first <= scroll.saturating_sub(height).min(w.total) && end >= (scroll + 2 * height).min(w.total));
         let cursor = Some(scroll + cursor % height);
         let gutter = |rows: (usize, &[usize])| crate::core::ui::code_pane::gutter_rows(rows, scroll, height, cursor);

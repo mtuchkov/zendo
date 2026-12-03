@@ -29,12 +29,17 @@ pub fn gutter(n: usize) -> u16 {
 /// The rows of a file: each line wrapped at `width`, in pieces of a kind. `rows` has the first row of
 /// each line, and `starts` the line and the char where each row starts.
 pub fn render(lines: &[String], lang: &str, width: usize, t: &Theme) -> Rendered {
-    let pieces = highlight::file_pieces(lang, lines);
+    render_rows(lines, highlight::file_pieces(lang, lines).as_ref(), width, t)
+}
+
+/// The rows of the lines `lines` with their pieces of a kind `pieces`, as `render` makes them: a
+/// part of a file renders as in the whole file with the pieces that the whole file gives it.
+pub fn render_rows(lines: &[String], pieces: Option<&highlight::Rows>, width: usize, t: &Theme) -> Rendered {
     let mut out = Rendered { lines: Vec::new(), rows: Vec::new(), words: Vec::new(), starts: Vec::new(), code: Vec::new() };
     for (i, line) in lines.iter().enumerate() {
         out.rows.push(out.lines.len());
         let chars: Vec<char> = line.chars().collect();
-        let kinds = kinds_of(pieces.as_ref().and_then(|p| p.get(i)), chars.len());
+        let kinds = kinds_of(pieces.and_then(|p| p.get(i)), chars.len());
         for (a, b) in wrap_line(line, width) {
             out.starts.push(Some((i, a)));
             out.lines.push(Line::from(spans(&chars[a..b], &kinds[a..b], t)));

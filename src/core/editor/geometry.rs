@@ -43,7 +43,7 @@ impl Document {
     /// of the document of before stay where they are the same.
     pub(crate) fn update(before: Option<Document>, change: Change) -> Document {
         let Change { key, path, src, width, head, limit } = change;
-        let fresh = || if crate::text::code::is_code(&path) { Kept::code() } else { Kept::new(true) };
+        let fresh = || if crate::text::code::is_code(&path) { Kept::code(&crate::text::code::lang_of(&path)) } else { Kept::new(true) };
         let made = before.as_ref().map_or(0, Document::geometries);
         let mut kept = before.filter(|d| d.path == path).map_or_else(fresh, |d| d.kept);
         kept.update(&src, width, limit.map(|l| l.saturating_sub(head.len())));

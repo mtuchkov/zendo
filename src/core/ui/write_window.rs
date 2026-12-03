@@ -3,7 +3,8 @@
 //! below it, are styled, each through the store of blocks; the block of the cursor line renders
 //! live with that line as source, and the rows after it move by the rows that it gains or loses.
 //! A block that is not current shows its rows of the model as plain text. The words come from the
-//! sums of the blocks.
+//! sums of the blocks. In a code file a block is a line, styled from the state of the highlight at
+//! its start (DOC-8, DOC-16), and a wrapped row starts with no indent.
 use super::*;
 use crate::text::markdown::{BlockState, BlockStore, BlockView, Kept, Parse, Rendered};
 use std::ops::Range;
@@ -125,16 +126,16 @@ pub(crate) fn window(w: &WindowOf, store: &mut BlockStore, t: &Theme) -> Option<
     let blocks = if model.start == 0 { 0 } else { found.start.min(bc) }..found.end.max(bc + 1);
     let (rows, words) = kept.totals();
     let mut out = Window { total: (w.head + rows).saturating_add_signed(live.gain()), ..Window::default() };
-    let mut started = false;
+    let (mut started, code) = (false, kept.is_code());
     for (i, v) in blocks.filter_map(|i| Some((i, kept.view(i)?))) {
         for part in parts(&v, i == bc, &live, &model) {
             if !std::mem::replace(&mut started, true) {
                 (out.first, out.line0) = part.start(&v, &live, w.head);
             }
             match part {
-                Part::Live => push_rendered(&mut out, &live.block.0, live.line),
-                Part::Styled => push_rendered(&mut out, &store.block(v.src, v.at, None, w.width, t).0, v.line),
-                Part::Plain(from, to) => push_plain(&mut out, &v, (from, to), t),
+                Part::Live => push_rendered(&mut out, &live.block.0, live.line, code),
+                Part::Styled => push_rendered(&mut out, &store.block(v.src, v.at, None, w.width, t).0, v.line, code),
+                Part::Plain(from, to) => push_plain(&mut out, &v, (from, to), t, code),
             }
         }
     }
@@ -156,18 +157,21 @@ fn model_rows(w: &WindowOf, live: &Live) -> Range<usize> {
     a.saturating_sub(w.head)..end
 }
 
-/// The spaces at the start of a row.
-fn indent_of(line: &Line) -> usize {
+/// The spaces at the start of a row; none in a code file, whose spaces are its text.
+fn indent_of(line: &Line, code: bool) -> usize {
+    if code {
+        return 0;
+    }
     line.spans.iter().flat_map(|s| s.content.chars()).take_while(|c| *c == ' ').count()
 }
 
 /// The rows of a render of the block from the source line `line` at the end of the window.
-fn push_rendered(out: &mut Window, r: &Rendered, line: usize) {
+fn push_rendered(out: &mut Window, r: &Rendered, line: usize, code: bool) {
     let row0 = out.first + out.body.len();
     out.line_rows.extend(r.rows.iter().map(|row| row0 + row));
     for (k, start) in r.starts.iter().enumerate() {
         let Some((l, c)) = *start else { continue };
-        let indent = if c > 0 { indent_of(&r.lines[k]) } else { 0 };
+        let indent = if c > 0 { indent_of(&r.lines[k], code) } else { 0 };
         out.starts.push((row0 + k, (line + l, c), indent));
     }
     out.body.extend(r.lines.iter().cloned());
@@ -175,14 +179,14 @@ fn push_rendered(out: &mut Window, r: &Rendered, line: usize) {
 
 /// The rows `from..to` of the block `v` of the model as plain text: the whole block, or the lines
 /// of a block that is not rendered, a row each.
-fn push_plain(out: &mut Window, v: &BlockView, (from, to): (usize, usize), t: &Theme) {
+fn push_plain(out: &mut Window, v: &BlockView, (from, to): (usize, usize), t: &Theme, code: bool) {
     let row0 = out.first + out.body.len();
     let lines = if v.state == BlockState::Raw { from..to } else { 0..v.lines };
     out.line_rows.extend(lines.map(|l| (row0 + v.line_rows[l]).saturating_sub(from)));
     let rows: Vec<Line<'static>> = v.text[from..to].iter().map(|s| Line::styled(s.clone(), Style::new().fg(t.fg))).collect();
     for (k, start) in v.starts[from..to].iter().enumerate() {
         let Some((l, c)) = *start else { continue };
-        let indent = if c > 0 { indent_of(&rows[k]) } else { 0 };
+        let indent = if c > 0 { indent_of(&rows[k], code) } else { 0 };
         out.starts.push((row0 + k, (v.line + l, c), indent));
     }
     out.body.extend(rows);

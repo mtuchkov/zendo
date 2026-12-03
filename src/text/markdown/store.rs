@@ -49,6 +49,8 @@ impl BlockStore {
     /// The block `part` with the state `at` at its start and its line `raw` as source: from the
     /// store, else rendered and kept.
     pub fn block(&mut self, part: &[(String, Mark)], at: &Parse, raw: Option<usize>, width: usize, t: &Theme) -> Rc<(Rendered, Parse)> {
+        // A line of code shows its source on each row: the line of the cursor renders the same.
+        let raw = raw.filter(|_| !at.is_code());
         let key = crate::core::ui::stamp((part, at, raw, width, t));
         if let Some((block, used)) = self.blocks.get_mut(&key) {
             if *used != self.now {

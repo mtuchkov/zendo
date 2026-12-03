@@ -2,8 +2,8 @@
 //! DOC-26, BUDGET-1): only the rows of the window, the screen with a margin of a screen above it
 //! and below it, are copied, and only the blocks of the window are styled, each through the store
 //! of blocks from the state of the parse at its start. A block that is not current shows its rows
-//! of the model as plain text. The words come from the sums of the blocks. A code file cuts its
-//! window from the render of the whole file.
+//! of the model as plain text. The words come from the sums of the blocks. In a code file a block
+//! is a line, styled from the state of the highlight at its start (DOC-8, DOC-16).
 use super::*;
 use crate::text::markdown::{BlockState, BlockStore, BlockView, Kept};
 use std::ops::Range;
@@ -144,8 +144,8 @@ pub(crate) fn say_row(kept: &Kept, head: usize, (line, col): (usize, usize)) -> 
     head + v.row + row
 }
 
-/// The window of read mode cut from the rows of the whole note `all`: a code file, or a note whose
-/// rows the model does not hold.
+/// The window of read mode cut from the rows of the whole note `all`: a note whose rows the model
+/// does not hold.
 pub(crate) fn cut(all: &ReadRows, scroll: usize, height: usize, word_limit: usize) -> ReadShown {
     let view = window_rows(scroll, height, all.lines.len());
     // From the first line of the row at the top of the window.
@@ -168,4 +168,4 @@ pub(crate) fn cut(all: &ReadRows, scroll: usize, height: usize, word_limit: usiz
 
 #[cfg(test)]
 #[path = "read_window_tests.rs"]
-mod tests;
+pub(super) mod tests;

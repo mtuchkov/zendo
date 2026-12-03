@@ -711,12 +711,45 @@ async fn an_open_wraps_each_block_once() {
             a.open_file(root.join(file));
             a.tick();
             assert_eq!(a.docs.files.current(), Some(&root.join(file)));
-            let mut fresh = if is_code { zendo::text::markdown::Kept::code() } else { zendo::text::markdown::Kept::new(true) };
+            let mut fresh = if is_code { zendo::text::markdown::Kept::code("rs") } else { zendo::text::markdown::Kept::new(true) };
             fresh.update(&zendo::text::markdown::plain(&text), 40, None);
             assert_eq!(a.docs.writer.renders(), fresh.renders(), "{file} at {width}: each block once");
             let _ = std::fs::remove_dir_all(&root);
         }
     }
+}
+
+// DOC-8, DOC-9, DOC-16, BUDGET-1: the views of a code file draw their window from the lines of
+// the model, each styled from the state of the highlight at its start: the first draw renders no
+// whole file, write mode styles the lines of the window only, and a typed key renders its line
+// and no other.
+#[tokio::test]
+async fn a_key_in_a_code_file_renders_only_its_line() {
+    let code: String = (0..500).map(|i| format!("fn f{i}() {{\n    let s = \"/* {i}\"; // a note\n}}\n")).collect();
+    let root = repo("doc-text-code-key", &[(A, "# A\n\nthe first note\n"), ("src/x.rs", &code)]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 120, height: 50 });
+    a.open_file(root.join(A));
+    a.tick();
+    a.open_file(root.join("src/x.rs"));
+    a.tick();
+    let rows = zendo::core::ui::made("read-rows");
+    let screen = draw(&mut a, 120, 50);
+    assert!(screen.iter().any(|r| r.contains("fn f1() {")), "{screen:#?}");
+    assert_eq!(zendo::core::ui::made("read-rows"), rows, "read mode renders no whole file");
+    a.focus_on(Focus::Note);
+    let made = zendo::core::ui::write_blocks_made();
+    key(&mut a, KeyCode::Char('i'));
+    key(&mut a, KeyCode::Down);
+    draw(&mut a, 120, 50);
+    let window = zendo::core::ui::write_blocks_made() - made;
+    assert!(window <= 160, "write mode styles the lines of the window at most, read mode styled them already: {window}");
+    let (renders, made) = (a.docs.writer.renders(), zendo::core::ui::write_blocks_made());
+    typ(&mut a, "x");
+    draw(&mut a, 120, 50);
+    assert_eq!(a.docs.writer.renders() - renders, 1, "the model renders the changed line only");
+    assert_eq!(zendo::core::ui::write_blocks_made() - made, 1, "the view styles the changed line only");
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 // DOC-9, BUDGET-1: an open at a line of the file puts the cursor there from the rows of the

@@ -43,7 +43,7 @@ impl Kept {
     /// blocks of earlier texts, with no render, and the walk stops at the first part that would
     /// need a render (DOC-10, DOC-17, DOC-26).
     pub(super) fn walk(&mut self, src: &[(String, Mark)], change: &Change, out: &mut Vec<Block>, tail: Vec<Block>, limit: Option<usize>) -> Stop {
-        let (at, fenced) = out.last().map_or((Parse::start(self.skip_title), false), |b| (b.end.clone(), b.fenced_end));
+        let (at, fenced) = out.last().map_or((self.first.clone(), false), |b| (b.end.clone(), b.fenced_end));
         let line = out.iter().map(|b| b.src.len()).sum();
         let mut w = Walk { line, at, fenced, rows: rows_of(out) };
         let mut old = Old { blocks: tail.into_iter().peekable(), line };
@@ -113,7 +113,7 @@ impl Kept {
 
     /// The source lines of the block that starts at `line`, and whether a fence is open after it.
     fn part(&self, src: &[(String, Mark)], line: usize, fenced: bool) -> (Range<usize>, bool) {
-        if self.code {
+        if self.is_code() {
             return (line..line + 1, false);
         }
         let mut splits = Splits::new(src, line, fenced);

@@ -2,7 +2,7 @@
 //! again from the block that it changed, and stops at the first block that is the same as before
 //! (DOC-15, DOC-16, DOC-18), or at the end of the screen and the margin, after which the blocks
 //! are not current (DOC-10, DOC-17); a resize wraps each block again, up to the limit. In a code
-//! file a block is a line (DOC-8).
+//! file a block is a line, with the state of the highlight at its start (DOC-8, DOC-16).
 use super::change::Change;
 use super::spare::{Spare, Spared, hash_of};
 use super::split::{Parse, render_from};
@@ -60,7 +60,7 @@ impl Block {
         let starts = (0..n).map(|i| Some((i, 0))).collect();
         let words: Vec<usize> = src.iter().map(|(l, _)| count_words(l)).collect();
         let word_sum = words.iter().sum();
-        Block { src: src.to_vec(), at: at.clone(), end: at.clone(), fenced: false, fenced_end: false, raw: true, width, text, rows: (0..n).collect(), words, word_sum, starts, code: vec![false; n] }
+        Block { src: src.to_vec(), at: at.clone(), end: at.clone(), fenced: false, fenced_end: false, raw: true, width, text, rows: (0..n).collect(), words, word_sum, starts, code: vec![at.is_code(); n] }
     }
 
     /// The hash of its identity: its text, its state at its start and its width (DOC-16).
@@ -83,9 +83,9 @@ impl Spared for Block {
 /// The blocks of a document at a width.
 #[derive(Clone, Debug)]
 pub struct Kept {
-    skip_title: bool,
-    /// A code file: each line is a block, wrapped with no markup.
-    code: bool,
+    /// The state of the parse at the start of the document. In a code file, each line is a block,
+    /// wrapped with no markup, with the state of the highlight at its start (DOC-8).
+    first: Parse,
     width: usize,
     blocks: Vec<Block>,
     /// The source line, the row and the words before each block, and the ends of the last one.
@@ -99,12 +99,18 @@ pub struct Kept {
 
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
-        Kept { skip_title, code: false, width: 0, blocks: Vec::new(), offsets: vec![(0, 0, 0)], renders: 0, stale: None, spare: Spare::default() }
+        Kept { first: Parse::start(skip_title), width: 0, blocks: Vec::new(), offsets: vec![(0, 0, 0)], renders: 0, stale: None, spare: Spare::default() }
     }
 
-    /// The lines of a code file (DOC-8).
-    pub fn code() -> Self {
-        Kept { code: true, ..Kept::new(false) }
+    /// The lines of a code file in the language `lang`, the extension of the file or its name
+    /// (DOC-8).
+    pub fn code(lang: &str) -> Self {
+        Kept { first: Parse::code_file(lang), ..Kept::new(false) }
+    }
+
+    /// Whether the document is a code file.
+    pub fn is_code(&self) -> bool {
+        self.first.is_code()
     }
 
     /// The document `src` at `width`, rendered from the first block that changed up to the first
@@ -186,13 +192,7 @@ impl Kept {
     fn render(&mut self, part: &[(String, Mark)], at: Parse) -> Block {
         self.renders += 1;
         let t = &crate::core::ui::theme::THEMES[0];
-        let (r, end) = if self.code {
-            // The rows of code need no colors: a file with no language has none to find.
-            let lines: Vec<String> = part.iter().map(|(l, _)| l.clone()).collect();
-            (crate::text::code::render(&lines, "", self.width, t), at.clone())
-        } else {
-            render_from(part, self.width, t, at.clone(), None, true)
-        };
+        let (r, end) = render_from(part, self.width, t, at.clone(), None, true);
         let text = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
         let word_sum = r.words.iter().sum();
         Block { src: part.to_vec(), at, end, fenced: false, fenced_end: false, raw: false, width: self.width, text, rows: r.rows, words: r.words, word_sum, starts: r.starts, code: r.code }
@@ -249,3 +249,7 @@ impl Kept {
 #[cfg(test)]
 #[path = "kept_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "kept_code_tests.rs"]
+mod code_tests;

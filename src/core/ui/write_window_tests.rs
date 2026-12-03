@@ -135,6 +135,39 @@ proptest! {
     }
 }
 
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 128,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
+
+    // DOC-8, DOC-16, NOTE-31, BUDGET-1: the window of write mode of a code file from the lines of
+    // the model, each styled from the state of the highlight at its start, has the rows and the
+    // colors of the render of the whole file, the row of each line, and the row and the column of
+    // the cursor, over random files, cursor places, scrolls and widths.
+    #[test]
+    fn the_window_of_a_code_file_is_the_whole_file((lang, lines) in crate::core::ui::read_window::tests::code_file(), cursor in any::<prop::sample::Index>(), scroll in 0usize..80, height in 1usize..16, width in 12usize..50, head in 0usize..4) {
+        let row = cursor.index(lines.len());
+        let at = (row, cursor.index(lines[row].chars().count() + 1));
+        let mut kept = Kept::code(lang);
+        kept.update(&lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
+        let of = WindowOf { kept: &kept, cursor: row, title: None, head, scroll, height, width, word_limit: 0 };
+        let w = window(&of, &mut BlockStore::default(), &THEMES[0]).expect("a window");
+        let all = crate::text::code::render(&lines, lang, width, &THEMES[0]);
+        prop_assert_eq!(w.total, head + all.lines.len());
+        prop_assert_eq!(&w.body[..], &all.lines[w.first - head..w.first - head + w.body.len()], "the rows and their colors");
+        let line_rows: Vec<usize> = all.rows[w.line0..w.line0 + w.line_rows.len()].iter().map(|r| head + r).collect();
+        prop_assert_eq!(&w.line_rows, &line_rows, "the row of each line");
+        let starts: Vec<(usize, (usize, usize), usize)> = all.starts.iter().enumerate().filter_map(|(k, s)| s.map(|s| (head + k, s, 0))).collect();
+        let spans = write_rows::spans(&lines, 0, &starts, &all.rows.iter().map(|r| head + r).collect::<Vec<_>>());
+        let n = w.line_rows.len();
+        let near = spans_of(&lines[w.line0..w.line0 + n], &w, None, row, width);
+        prop_assert_eq!(cursor_of(&near, at), cursor_of(&spans, at), "the row and the column of the cursor");
+    }
+}
+
 // DOC-10, NOTE-31: the cursor on the blank line under the title, which the model does not show,
 // shows it as a row of source: the rows after it move by that row, and so does the row of the
 // word after the limit.
