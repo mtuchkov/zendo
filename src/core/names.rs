@@ -5,7 +5,7 @@
 //! and does not change while that session lasts (NAMES-3, NAMES-17). The component decides when a
 //! question is due and which word names the session; the parent asks the agent or its API, and
 //! keeps the names in the state of the repository (COMP-7).
-use crate::core::shared::Item;
+use crate::core::shared::{Item, Items};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -89,10 +89,9 @@ impl Names {
 
 /// The size of the conversation in characters, when it has a question of the user and a complete
 /// agent message: one that a later item follows, or any one after the turn (NAMES-1).
-pub fn told(items: &[Item], busy: bool) -> Option<usize> {
-    let asked = items.iter().any(|i| matches!(i, Item::User(_)));
-    let complete = |(k, i): (usize, &Item)| matches!(i, Item::Agent(s) if !s.trim().is_empty()) && (!busy || k + 1 < items.len());
-    (asked && items.iter().enumerate().any(complete)).then(|| items.iter().filter_map(content).map(|(_, s)| s.chars().count()).sum())
+pub fn told(items: &Items, busy: bool) -> Option<usize> {
+    let told = items.told(busy);
+    (told.asked && told.complete).then_some(told.size)
 }
 
 /// True when the next question for a name is due: the first one at once, the next ones after more
@@ -114,11 +113,15 @@ fn content(i: &Item) -> Option<(&'static str, String)> {
     }
 }
 
-/// The first message of the conversation and the last ones, for the question for a name.
-pub fn conversation(items: &[Item]) -> String {
-    let all: Vec<String> = items.iter().filter_map(content).map(|(k, s)| format!("{k}: {}", s.chars().take(MESSAGE_CHARS).collect::<String>())).collect();
-    let last = all.len().saturating_sub(MESSAGES - 1).max(1);
-    all.iter().take(1).chain(all.iter().skip(last)).cloned().collect::<Vec<_>>().join("\n\n")
+/// The first message of the conversation and the last ones, for the question for a name: a walk of
+/// the first items to the first message, and of the last items to the last messages.
+pub fn conversation(items: &Items) -> String {
+    let from = items.name_from();
+    let Some(first) = items.iter_from(from).position(|i| content(i).is_some()).map(|k| from + k) else { return String::new() };
+    let tail: Vec<_> = items.iter().enumerate().rev().take_while(|(k, _)| *k > first).filter_map(|(_, i)| content(i)).take(MESSAGES - 1).collect();
+    let mut all: Vec<(&str, String)> = content(&items[first]).into_iter().chain(tail.into_iter().rev()).collect();
+    all.iter_mut().for_each(|(_, s)| *s = s.chars().take(MESSAGE_CHARS).collect());
+    all.iter().map(|(k, s)| format!("{k}: {s}")).collect::<Vec<_>>().join("\n\n")
 }
 
 /// The first word of the last line of the answer that can be a name and is free (NAMES-2).

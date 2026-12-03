@@ -3,9 +3,10 @@
 //! the items find the item of a row by a binary search. The view of the chat, its frozen rows and
 //! the cursor of the transcript share the items: a draw copies only the rows of its window.
 use super::Rows;
-use super::shown_held::{Held, keep, use_rows};
+use super::shown_held::{Held, count_copied, count_made, keep, use_rows};
+pub use super::shown_held::{items_made, rows_copied};
 use ratatui::text::Line;
-use std::cell::Cell;
+use std::collections::VecDeque;
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -81,15 +82,16 @@ impl Part {
 /// after it, then the rows after the items (the state of the turn, the queue, the agent).
 #[derive(Clone)]
 pub struct Shown {
-    parts: Rc<Vec<Rc<Part>>>,
-    /// The rows before each item, and the rows of all items at the end.
-    sums: Rc<Vec<usize>>,
+    parts: Rc<VecDeque<Rc<Part>>>,
+    /// The sums of the rows before each item, and of all items at the end, from the sum of the
+    /// first item: an item that goes before the first one adds a sum below it, and the others stay.
+    sums: Rc<VecDeque<isize>>,
     after: Rc<Vec<Line<'static>>>,
 }
 
 impl Default for Shown {
     fn default() -> Self {
-        Shown::new(Rc::default(), Rc::new(vec![0]), Vec::new())
+        Shown::new(Rc::default(), Rc::new(VecDeque::from([0])), Vec::new())
     }
 }
 
@@ -121,7 +123,7 @@ impl Local {
 }
 
 impl Shown {
-    pub fn new(parts: Rc<Vec<Rc<Part>>>, sums: Rc<Vec<usize>>, after: Vec<Line<'static>>) -> Shown {
+    pub fn new(parts: Rc<VecDeque<Rc<Part>>>, sums: Rc<VecDeque<isize>>, after: Vec<Line<'static>>) -> Shown {
         Shown { parts, sums, after: Rc::new(after) }
     }
 
@@ -144,18 +146,29 @@ impl Shown {
     }
 
     fn items_len(&self) -> usize {
-        self.sums.last().copied().unwrap_or(0)
+        self.sums.len().checked_sub(1).map_or(0, |i| self.first(i))
+    }
+
+    /// The first row of item `i`; of the rows after the items for the number of items.
+    fn first(&self, i: usize) -> usize {
+        (self.sums[i] - self.sums[0]) as usize
+    }
+
+    /// The items, with the rows after them, whose first row `is` takes: a binary search.
+    fn items_while(&self, is: impl Fn(usize) -> bool) -> usize {
+        let base = self.sums.front().copied().unwrap_or(0);
+        self.sums.partition_point(|&s| is((s - base) as usize))
     }
 
     /// The item of row `row`; none for a row after the items.
     fn item_of(&self, row: usize) -> Option<usize> {
-        (row < self.items_len()).then(|| self.sums.partition_point(|&s| s <= row) - 1)
+        (row < self.items_len()).then(|| self.items_while(|s| s <= row) - 1)
     }
 
     /// `read` of row `row`.
     fn with_line<R>(&self, row: usize, read: impl FnOnce(&Line<'static>) -> R) -> Option<R> {
         let Some(i) = self.item_of(row) else { return self.after.get(row - self.items_len()).map(read) };
-        let (part, at) = (&self.parts[i], row - self.sums[i]);
+        let (part, at) = (&self.parts[i], row - self.first(i));
         Some(if at < part.count { read(&part.rows().lines[at]) } else { read(&Line::default()) })
     }
 
@@ -182,10 +195,10 @@ impl Shown {
     fn items_in(&self, rows: Range<usize>) -> impl Iterator<Item = (usize, usize)> + '_ {
         let end = rows.end.min(self.items_len());
         let items = match (rows.start < end).then(|| self.item_of(rows.start)).flatten() {
-            Some(first) => first..self.sums.partition_point(|&s| s < end),
+            Some(first) => first..self.items_while(|s| s < end),
             None => 0..0,
         };
-        items.map(|i| (i, self.sums[i]))
+        items.map(|i| (i, self.first(i)))
     }
 
     /// The items with a row in the view of `h` rows from the row `start`, or in a screen above or
@@ -220,7 +233,7 @@ impl Shown {
 
     /// The part of item `i`, when the row `row` is in it, with its first row.
     fn part_at(&self, row: usize) -> Option<(usize, &Part, usize)> {
-        self.item_of(row).map(|i| (i, &*self.parts[i], self.sums[i]))
+        self.item_of(row).map(|i| (i, &*self.parts[i], self.first(i)))
     }
 
     /// The shell blocks that start in the rows `rows`.
@@ -247,7 +260,7 @@ impl Shown {
         if let Some(k) = self.after.iter().rposition(text) {
             return self.items_len() + k;
         }
-        (0..self.parts.len()).rev().find_map(|i| self.parts[i].rows().lines.iter().rposition(text).map(|k| self.sums[i] + k)).unwrap_or(0)
+        (0..self.parts.len()).rev().find_map(|i| self.parts[i].rows().lines.iter().rposition(text).map(|k| self.first(i) + k)).unwrap_or(0)
     }
 
     /// The rows of the item of row `row` as text, or the rows after the items.
@@ -261,32 +274,6 @@ impl Shown {
         rows.push(String::new());
         Local { first, rows }
     }
-}
-
-thread_local! {
-    /// The items whose rows the view rendered on this thread.
-    static MADE: Cell<usize> = const { Cell::new(0) };
-    /// The rows that windows copied on this thread.
-    static COPIED: Cell<usize> = const { Cell::new(0) };
-}
-
-fn count_made() {
-    MADE.set(MADE.get() + 1);
-}
-
-fn count_copied(rows: usize) {
-    COPIED.set(COPIED.get() + rows);
-}
-
-/// The items whose rows the view rendered: a test counts the work of an event of the agent and of
-/// a draw (BUDGET-1).
-pub fn items_made() -> usize {
-    MADE.get()
-}
-
-/// The rows that the windows of the transcript copied, for the same tests.
-pub fn rows_copied() -> usize {
-    COPIED.get()
 }
 
 #[cfg(test)]

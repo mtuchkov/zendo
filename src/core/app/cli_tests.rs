@@ -29,7 +29,7 @@ fn a_clear_and_its_text_in_one_tick_name_the_new_conversation() {
     told(&mut app, vec![(0, Message::Session { id: "s2".into(), clear: true }), (0, Message::Text("the parser".into()))], vec![]);
     super::cli_tick(&mut app, &mut cmds);
     let t = app.agent.threads.get(&session_key(0)).expect("the thread");
-    assert_eq!((t.name_from, t.items.len()), (1, 2), "the text comes after the start of the conversation");
+    assert_eq!((t.items.name_from(), t.items.len()), (1, 2), "the text comes after the start of the conversation");
 }
 
 // SESSIONS-13: a Claude session starts and its Claude Code session ends in one tick: the thread

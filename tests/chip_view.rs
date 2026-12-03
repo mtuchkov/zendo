@@ -75,7 +75,7 @@ async fn ask(a: &mut App, q: &str) -> String {
 fn last_answer(a: &App) -> String {
     let items = &a.agent.threads[CHAT_KEY].items;
     let from = items.iter().rposition(|i| matches!(i, Item::User(_))).unwrap_or(0);
-    items[from..].iter().filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect()
+    items.iter_from(from).filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect()
 }
 
 // CLAUDE-57: a question with the chip of a gone file goes, with its label and without the file.

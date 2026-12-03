@@ -7,7 +7,8 @@ use crate::agent::Question;
 impl Thread {
     /// The question of the agent that waits for the user in this thread.
     pub fn asking(&self) -> Option<&Ask> {
-        self.items.iter().rev().find_map(|it| if let Item::Question(a) = it { Some(a.as_ref()) } else { None }).filter(|a| !a.done)
+        let at = self.items.last_question()?;
+        if let Item::Question(a) = &self.items[at] { Some(a.as_ref()).filter(|a| !a.done) } else { None }
     }
 
 }

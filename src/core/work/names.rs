@@ -96,7 +96,7 @@ pub(super) fn name_tick(app: &mut App, cmds: &mut crate::core::app::Commands) ->
     }
     let check = |n: usize| {
         let (id, t) = (claude_session(app, n)?, app.agent.threads.get(&session_key(n))?);
-        let size = told(t.items.get(t.name_from..)?, t.busy.is_some())?;
+        let size = told(&t.items, t.busy.is_some())?;
         Some(NamesMsg::Check { n, id, size, busy: t.busy, now: app.now.instant })
     };
     let checks: Vec<NamesMsg> = (0..SESSIONS).filter(|n| session_name(app, *n).is_none()).filter_map(check).collect();
@@ -107,7 +107,7 @@ pub(super) fn name_tick(app: &mut App, cmds: &mut crate::core::app::Commands) ->
 /// session (NAMES-15, NAMES-16).
 fn ask_name(app: &mut App, cmds: &mut crate::core::app::Commands, n: usize, id: String) {
     let Some(t) = app.agent.threads.get(&session_key(n)) else { return };
-    let messages = conversation(t.items.get(t.name_from..).unwrap_or_default());
+    let messages = conversation(&t.items);
     let prompt = NAME_PROMPT.replace("{{TAKEN}}", &taken_names(app, n).join(", ")).replace("{{MESSAGES}}", &messages);
     if app.agent.link.api().is_some() {
         return crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::AskApi { question: Question::Name { n, id }, prompt, image: None }));

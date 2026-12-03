@@ -113,15 +113,15 @@ pub fn update(threads: &mut Threads, msg: Msg) -> Vec<Out> {
         Msg::Text { key, text, now } => {
             let t = threads.entry(&key);
             t.thinking = false;
-            match t.items.last_mut_if(|it| matches!(it, Item::Agent(_))) {
-                Some(Item::Agent(s)) => s.push_str(&text),
-                _ => t.push(Item::Agent(text.trim_start().to_string()), now),
+            let last = t.items.len().saturating_sub(1);
+            if !t.items.append(last, |it| matches!(it, Item::Agent(_)), &text) {
+                t.push(Item::Agent(text.trim_start().to_string()), now);
             }
         }
         Msg::Thought { key } => threads.entry(&key).thinking = true,
         Msg::Replay { key, user, text } => replay(threads, &key, user, text),
         Msg::Session { key, id, resumed } => return session(threads, key, id, resumed).into_iter().collect(),
-        Msg::Tool { key, tool, now } => return tool_call(threads, &key, tool, now).into_iter().collect(),
+        Msg::Tool { key, tool, now } => return tools::tool_call(threads, &key, tool, now).into_iter().collect(),
         Msg::Item { key, item, now } => threads.entry(&key).push(item, now),
         Msg::TurnEnd { key, stop, held, now } => return turn_end(threads, key, stop, held, now),
         Msg::Ask { key, out } => {
@@ -172,7 +172,7 @@ fn life(threads: &mut Threads, msg: Msg) -> Vec<Out> {
             let t = threads.entry(&key);
             t.session = Some(id);
             if clear {
-                t.name_from = t.items.len();
+                t.items.new_conversation();
             }
         }
         Msg::Late { key, now } => {
@@ -222,50 +222,12 @@ fn session(threads: &mut Threads, key: String, id: String, resumed: bool) -> Opt
 /// Earlier messages go before the question that is waiting now, if there is one.
 fn replay(threads: &mut Threads, key: &str, user: bool, text: String) {
     let t = threads.entry(key);
-    let waiting = t.busy.and_then(|_| t.items.iter().rposition(|i| matches!(i, Item::User(_))));
+    let waiting = t.busy.and_then(|_| t.items.last_user());
     let at = waiting.unwrap_or(t.items.len());
     let joins = |it: &Item| matches!((it, user), (Item::Agent(_), false) | (Item::User(_), true));
-    let prev = at.checked_sub(1).and_then(|i| t.items.get_mut_if(i, joins));
-    match (prev, user) {
-        (Some(Item::Agent(s)), false) => s.push_str(&text),
-        (Some(Item::User(s)), true) if at > 0 => s.push_str(&text),
-        _ => t.items.insert(at, if user { Item::User(text) } else { Item::Agent(text) }),
+    if !at.checked_sub(1).is_some_and(|i| t.items.append(i, joins, &text)) {
+        t.items.insert(at, if user { Item::User(text) } else { Item::Agent(text) });
     }
-}
-
-/// A new tool call joins the run of tools at the end; an update changes the known call, and a
-/// call only goes forward.
-fn tool_call(threads: &mut Threads, key: &str, mut new: ToolUse, now: Instant) -> Option<Out> {
-    let done = new.state == ToolState::Done;
-    new.started = Some(now);
-    let t = threads.entry(key);
-    let has = |it: &Item| matches!(it, Item::Tools { uses, .. } if uses.iter().any(|u| u.id == new.id));
-    let known = t.items.iter().rposition(has).and_then(|i| t.items.get_mut(i)).and_then(|it| match it {
-        Item::Tools { uses, .. } => uses.iter_mut().find(|u| u.id == new.id),
-        _ => None,
-    });
-    match known {
-        Some(u) => {
-            if !new.title.is_empty() {
-                u.title = new.title;
-            }
-            if !new.kind.is_empty() {
-                u.kind = new.kind;
-            }
-            // An update without a status keeps the state.
-            if new.state != ToolState::Pending {
-                u.state = new.state;
-            }
-            u.info.merge(new.info);
-        }
-        // An update for a call we never saw (e.g. the edit behind a proposal).
-        None if new.title.is_empty() => {}
-        None => match t.items.last_mut_if(|it| matches!(it, Item::Tools { .. })) {
-            Some(Item::Tools { uses, .. }) => uses.push(new),
-            _ => t.push(Item::Tools { uses: vec![new], started: now, took: None }, now),
-        },
-    }
-    done.then_some(Out::Reload)
 }
 
 /// The turn ends: the runs of tools get their time, a stop says so; a held turn ends its hold,
@@ -274,7 +236,9 @@ fn turn_end(threads: &mut Threads, key: String, stop: String, held: bool, now: A
     let t = threads.entry(&key);
     (t.busy, t.thinking) = (None, false);
     let running = |it: &Item| matches!(it, Item::Tools { took: None, .. });
-    t.items.change_each(running, |it| if let Item::Tools { took, started, .. } = it { *took = Some(now.since(*started)) });
+    for i in t.items.open_tools() {
+        t.items.change(i, running, |it| if let Item::Tools { took, started, .. } = it { *took = Some(now.since(*started)) });
+    }
     if stop == "cancelled" {
         t.push(Item::Info("stopped".into()), now.instant);
     }
@@ -286,6 +250,9 @@ fn turn_end(threads: &mut Threads, key: String, stop: String, held: bool, now: A
     let next = (!t.queue.is_empty()).then(|| t.queue.remove(0));
     vec![Out::Ended { key, stop, follows, next }]
 }
+
+#[path = "transcript_tools.rs"]
+mod tools;
 
 #[path = "transcript_cli.rs"]
 mod cli;

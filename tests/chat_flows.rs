@@ -18,7 +18,7 @@ fn files() -> Vec<(&'static str, &'static str)> {
 fn last_answer(a: &App) -> String {
     let items = &a.agent.threads[CHAT_KEY].items;
     let from = items.iter().rposition(|i| matches!(i, Item::User(_))).unwrap_or(0);
-    items[from..].iter().filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect()
+    items.iter_from(from).filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect()
 }
 
 /// Ask in the chat and wait until the turn ends; the edit of the mock agent goes in at once.

@@ -21,7 +21,13 @@ pub enum Choice {
 
 /// The question that waits in the thread `key` takes `choice`.
 pub(super) fn choose(threads: &mut Threads, key: &str, choice: Choice) -> Option<Out> {
-    let a = asking_mut(threads, key)?;
+    let items = &mut threads.get_mut(key)?.items;
+    let waits = |it: &Item| matches!(it, Item::Question(a) if !a.done);
+    items.change(items.last_question()?, waits, |it| if let Item::Question(a) = it { choose_in(a, choice) } else { None }).flatten()
+}
+
+/// The question `a` takes `choice`.
+fn choose_in(a: &mut Ask, choice: Choice) -> Option<Out> {
     let n = a.current().map_or(0, |q| q.choices.len()).max(1);
     match choice {
         Choice::Up => a.cursor = (a.cursor + n - 1) % n,
@@ -39,21 +45,16 @@ pub(super) fn choose(threads: &mut Threads, key: &str, choice: Choice) -> Option
 /// `o` or a click on a step of the item `item` of the thread `key`: open or close step `step`; on
 /// the line of a run, all of its steps (INTER-2).
 pub(super) fn toggle_step(threads: &mut Threads, key: &str, item: usize, step: Option<usize>) {
-    let Some(Item::Tools { uses, .. }) = threads.entry(key).items.get_mut_if(item, |it| matches!(it, Item::Tools { .. })) else { return };
-    match step {
-        Some(j) => uses.iter_mut().skip(j).take(1).for_each(|u| u.open = !u.open),
-        None => {
-            let open = !uses.iter().any(|u| u.open);
-            uses.iter_mut().for_each(|u| u.open = open);
+    threads.entry(key).items.change(item, |it| matches!(it, Item::Tools { .. }), |it| {
+        let Item::Tools { uses, .. } = it else { return };
+        match step {
+            Some(j) => uses.iter_mut().skip(j).take(1).for_each(|u| u.open = !u.open),
+            None => {
+                let open = !uses.iter().any(|u| u.open);
+                uses.iter_mut().for_each(|u| u.open = open);
+            }
         }
-    }
-}
-
-fn asking_mut<'a>(threads: &'a mut Threads, key: &str) -> Option<&'a mut Ask> {
-    let items = &mut threads.get_mut(key)?.items;
-    let at = items.iter().rposition(|it| matches!(it, Item::Question(_)))?;
-    let waits = |it: &Item| matches!(it, Item::Question(a) if !a.done);
-    if let Some(Item::Question(a)) = items.get_mut_if(at, waits) { Some(a.as_mut()) } else { None }
+    });
 }
 
 /// The choice under the cursor goes in or out, in a question with many answers.

@@ -2,9 +2,19 @@
 //! the view keeps the rows of an item under its stamp, and a log of the last changes tells it the
 //! first item that changed since the stamp that it saw, so a draw finds the changes with no walk of
 //! all items. The stamps of one list of items rise with each change; the number of the list tells a
-//! new thread of a key from the one before it.
+//! new thread of a key from the one before it. An item that goes before the first one keeps the
+//! places of the others: the view puts it before its rows and keeps theirs. An index of the items
+//! answers the reads of the transcript, so that an event of the agent costs in its item.
 use super::Item;
 use std::collections::VecDeque;
+use std::time::Instant;
+
+#[path = "items_index.rs"]
+mod index;
+use index::{Facts, Index, walked};
+pub use index::told_size;
+#[cfg(test)]
+pub use index::items_walked;
 
 /// The changes that the log keeps; a stamp older than them gets all items as changed.
 pub(crate) const CHANGES: usize = 1024;
@@ -13,14 +23,29 @@ pub(crate) const CHANGES: usize = 1024;
 pub struct Items {
     /// The number of the list among the lists of the threads of the app.
     number: u64,
-    list: Vec<Item>,
-    stamps: Vec<u64>,
+    list: VecDeque<Item>,
+    stamps: VecDeque<u64>,
+    /// The characters of each item in the conversation for a name.
+    sizes: VecDeque<usize>,
+    /// The items that went before the first item: the place of the item `i` is `i - fronts`.
+    fronts: usize,
     /// The stamp of the last change.
     last: u64,
-    /// The last changes, the oldest first: the stamp of each and the first item that it changed.
-    log: VecDeque<(u64, usize)>,
+    /// The last changes, the oldest first: the stamp of each and the place of the first item that
+    /// it changed.
+    log: VecDeque<(u64, i64)>,
     /// The stamp of the newest change that left the log.
     dropped: u64,
+    index: Index,
+}
+
+/// What the conversation from its first item tells the names (NAMES-1): a question of the user, a
+/// complete message of the agent, and its size in characters.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Told {
+    pub asked: bool,
+    pub complete: bool,
+    pub size: usize,
 }
 
 impl Items {
@@ -34,6 +59,50 @@ impl Items {
         self.number
     }
 
+    pub fn len(&self) -> usize {
+        self.list.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.list.is_empty()
+    }
+
+    pub fn get(&self, i: usize) -> Option<&Item> {
+        self.list.get(i)
+    }
+
+    pub fn last(&self) -> Option<&Item> {
+        self.list.back()
+    }
+
+    /// The items, the first first: a walk, which a test counts (BUDGET-1).
+    pub fn iter(&self) -> impl DoubleEndedIterator<Item = &Item> + ExactSizeIterator {
+        self.list.iter().inspect(|_| walked(1))
+    }
+
+    /// The items from the item `from`.
+    pub fn iter_from(&self, from: usize) -> impl Iterator<Item = &Item> {
+        self.list.range(from.min(self.list.len())..).inspect(|_| walked(1))
+    }
+
+    /// A copy of the items, for a test.
+    pub fn to_vec(&self) -> Vec<Item> {
+        self.iter().cloned().collect()
+    }
+
+    /// The items that went before the first item since the list began.
+    pub fn fronts(&self) -> usize {
+        self.fronts
+    }
+
+    fn place(&self, i: usize) -> i64 {
+        i as i64 - self.fronts as i64
+    }
+
+    fn at(&self, place: i64) -> usize {
+        (place + self.fronts as i64).max(0) as usize
+    }
+
     /// The stamp of a change of the item `i`, or of the places of the items from it.
     fn changed(&mut self, i: usize) -> u64 {
         self.last += 1;
@@ -43,54 +112,80 @@ impl Items {
         {
             self.dropped = old;
         }
-        self.log.push_back((stamp, i));
+        self.log.push_back((stamp, self.place(i)));
         stamp
     }
 
     pub fn push(&mut self, it: Item) {
-        let stamp = self.changed(self.list.len());
-        self.list.push(it);
-        self.stamps.push(stamp);
+        let i = self.list.len();
+        let stamp = self.changed(i);
+        let facts = Facts::of(&it, None);
+        self.index.set(self.place(i), &facts, true);
+        self.list.push_back(it);
+        self.stamps.push_back(stamp);
+        self.sizes.push_back(facts.size);
     }
 
-    /// `it` goes before the item `i`: the items from `i` move one place.
+    /// `it` goes before the item `i`: the items from `i` move one place. Before the first item, it
+    /// takes the place before it, and the others keep their places and stamps.
     pub fn insert(&mut self, i: usize, it: Item) {
-        let stamp = self.changed(i);
+        if i >= self.list.len() {
+            return self.push(it);
+        }
+        let facts = Facts::of(&it, None);
+        if i == 0 {
+            self.fronts += 1;
+            self.last += 1;
+            self.index.set(self.place(0), &facts, true);
+            self.list.push_front(it);
+            self.stamps.push_front(self.last);
+            return self.sizes.push_front(facts.size);
+        }
+        let (place, stamp) = (self.place(i), self.changed(i));
+        walked(self.list.len() - i);
+        for k in (i..self.list.len()).rev() {
+            self.index.moved(self.place(k), &Facts::of(&self.list[k], Some(self.sizes[k])));
+        }
+        self.index.inserted(place);
+        self.index.set(place, &facts, true);
         self.list.insert(i, it);
         self.stamps.insert(i, stamp);
+        self.sizes.insert(i, facts.size);
     }
 
-    /// The item `i`, to change: its stamp rises.
-    pub fn get_mut(&mut self, i: usize) -> Option<&mut Item> {
-        self.get_mut_if(i, |_| true)
+    /// `change` of the item `i` when `is` holds for it: then its stamp rises.
+    pub fn change<R>(&mut self, i: usize, is: impl FnOnce(&Item) -> bool, change: impl FnOnce(&mut Item) -> R) -> Option<R> {
+        self.change_sized(i, is, change, |_, it| told_size(it))
     }
 
-    /// The item `i`, to change, when `is` holds for it: then its stamp rises.
-    pub fn get_mut_if(&mut self, i: usize, is: impl FnOnce(&Item) -> bool) -> Option<&mut Item> {
+    /// `change` of the item `i` when `is` holds for it; `size` tells the new size of the item from
+    /// its old size.
+    fn change_sized<R>(&mut self, i: usize, is: impl FnOnce(&Item) -> bool, change: impl FnOnce(&mut Item) -> R, size: impl FnOnce(usize, &Item) -> usize) -> Option<R> {
         if !self.list.get(i).is_some_and(is) {
             return None;
         }
+        let place = self.place(i);
         self.stamps[i] = self.changed(i);
-        self.list.get_mut(i)
+        self.index.set(place, &Facts::of(&self.list[i], Some(self.sizes[i])), false);
+        let out = change(&mut self.list[i]);
+        let facts = Facts::of(&self.list[i], Some(size(self.sizes[i], &self.list[i])));
+        self.index.set(place, &facts, true);
+        self.sizes[i] = facts.size;
+        Some(out)
     }
 
-    /// Each item for which `is` holds, changed by `change`: its stamp rises.
-    pub fn change_each(&mut self, is: impl Fn(&Item) -> bool, mut change: impl FnMut(&mut Item)) {
-        let found: Vec<usize> = self.list.iter().enumerate().filter(|(_, it)| is(it)).map(|(i, _)| i).collect();
-        for i in found {
-            self.get_mut(i).into_iter().for_each(&mut change);
-        }
-    }
-
-    /// The last item, to change: its stamp rises.
-    pub fn last_mut(&mut self) -> Option<&mut Item> {
-        self.last_mut_if(|_| true)
-    }
-
-    /// The last item, to change, when `is` holds for it: then its stamp rises.
-    pub fn last_mut_if(&mut self, is: impl FnOnce(&Item) -> bool) -> Option<&mut Item> {
+    /// `change` of the last item when `is` holds for it.
+    pub fn change_last<R>(&mut self, is: impl FnOnce(&Item) -> bool, change: impl FnOnce(&mut Item) -> R) -> Option<R> {
         let last = self.list.len().checked_sub(1)?;
-        self.get_mut_if(last, is)
+        self.change(last, is, change)
+    }
+
+    /// `text` goes at the end of the message of the user or of the agent `i`, when `is` holds for
+    /// it: the cost of the text, not of the message. True when it went.
+    pub fn append(&mut self, i: usize, is: impl FnOnce(&Item) -> bool, text: &str) -> bool {
+        let message = |it: &Item| matches!(it, Item::User(_) | Item::Agent(_)) && is(it);
+        let add = |it: &mut Item| if let Item::User(s) | Item::Agent(s) = it { s.push_str(text) };
+        self.change_sized(i, message, add, |size, _| size + text.chars().count()).is_some()
     }
 
     /// The stamp of the item `i`: the stamp of its last change.
@@ -98,8 +193,9 @@ impl Items {
         self.stamps.get(i).copied().unwrap_or(0)
     }
 
-    pub fn stamps(&self) -> &[u64] {
-        &self.stamps
+    /// The stamps of the items, for a test.
+    pub fn stamps(&self) -> Vec<u64> {
+        self.stamps.iter().copied().collect()
     }
 
     /// The stamp of the last change; 0 before the first one.
@@ -108,21 +204,77 @@ impl Items {
     }
 
     /// The first item that the changes after the stamp `seen` changed; none when no change came
-    /// after it. A stamp older than the log gets all items as changed.
+    /// after it. A stamp older than the log gets all items as changed. An item that went before the
+    /// first one is no change here: `fronts` tells it.
     pub fn changed_since(&self, seen: u64) -> Option<usize> {
         if seen < self.dropped {
             return Some(0);
         }
         let from = self.log.partition_point(|(stamp, _)| *stamp <= seen);
-        self.log.range(from..).map(|(_, i)| *i).min()
+        self.log.range(from..).map(|(_, place)| *place).min().map(|place| self.at(place))
     }
 }
 
-impl std::ops::Deref for Items {
-    type Target = [Item];
+/// What the transcript asks of its items: answers of the index, with no walk.
+impl Items {
+    /// The last item with the tool call `id`.
+    pub fn tool(&self, id: &str) -> Option<usize> {
+        self.index.tool(id).map(|p| self.at(p))
+    }
 
-    fn deref(&self) -> &[Item] {
-        &self.list
+    /// The runs of tools that run: they have no time yet.
+    pub fn open_tools(&self) -> Vec<usize> {
+        self.index.open().map(|p| self.at(p)).collect()
+    }
+
+    /// The last question of the agent, answered or not (ACT-4).
+    pub fn last_question(&self) -> Option<usize> {
+        self.index.question().map(|p| self.at(p))
+    }
+
+    /// The last question of the user.
+    pub fn last_user(&self) -> Option<usize> {
+        self.index.user().map(|p| self.at(p))
+    }
+
+    /// The start of the newest step that runs commands and started at `at` or before; `running`:
+    /// only of the steps that have not ended (BG-1).
+    pub fn command_before(&self, at: Instant, running: bool) -> Option<Instant> {
+        self.index.command_before(at, running)
+    }
+
+    /// The first item of the conversation of the Claude session now (NAMES-4).
+    pub fn name_from(&self) -> usize {
+        self.index.marked().map_or(0, |m| self.at(m))
+    }
+
+    /// A new conversation starts after the last item (NAMES-4).
+    pub fn new_conversation(&mut self) {
+        self.index.mark(self.place(self.list.len()));
+    }
+
+    /// The conversation from its first item; `busy`: its last message may still stream (NAMES-1).
+    pub fn told(&self, busy: bool) -> Told {
+        let from = self.index.marked().unwrap_or(i64::MIN);
+        let last = self.place(self.list.len()) - 1;
+        let complete = self.index.agents(from, 2).any(|p| !busy || p != last);
+        Told { asked: self.index.asked(from), complete, size: self.index.size() }
+    }
+}
+
+impl std::ops::Index<usize> for Items {
+    type Output = Item;
+
+    fn index(&self, i: usize) -> &Item {
+        &self.list[i]
+    }
+}
+
+impl FromIterator<Item> for Items {
+    fn from_iter<I: IntoIterator<Item = Item>>(items: I) -> Self {
+        let mut list = Items::default();
+        items.into_iter().for_each(|it| list.push(it));
+        list
     }
 }
 

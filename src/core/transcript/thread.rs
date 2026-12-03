@@ -35,8 +35,6 @@ pub struct Thread {
     pub turn: Option<usize>,
     /// Questions that the chat sent to Claude Code: the hook does not show them again (CLIMSG-4).
     pub sent_to_cli: Vec<String>,
-    /// The first item of the Claude session now, after a `/clear` in Claude Code (NAMES-4).
-    pub name_from: usize,
     /// The chat ended a stopped turn that the agent did not end: the late messages of that turn do
     /// not show (HANDOFF-6).
     pub dropped: bool,
@@ -82,9 +80,7 @@ impl Thread {
     /// Adds an item to the thread. The time of the run of tools before it stops: the agent moved on.
     pub fn push(&mut self, it: Item, now: Instant) {
         let running = |it: &Item| matches!(it, Item::Tools { took: None, .. });
-        if let Some(Item::Tools { started, took: took @ None, .. }) = self.items.last_mut_if(running) {
-            *took = Some(now.saturating_duration_since(*started));
-        }
+        self.items.change_last(running, |it| if let Item::Tools { started, took, .. } = it { *took = Some(now.saturating_duration_since(*started)) });
         self.items.push(it);
     }
 }

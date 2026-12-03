@@ -417,3 +417,48 @@ fn a_draw_renders_only_the_items_of_its_window() {
     let screen: String = term.backend().buffer().content().iter().map(|c| c.symbol()).collect();
     assert!(screen.contains("offset; // step 11"), "the end of the last message shows");
 }
+
+// BUDGET-1, VIEW-6, CLAUDE-6, ACT-1: in a long thread, a tool call, its result, the end of the turn,
+// a resumed session that goes before the first item, and a replay before the question that waits
+// each visit and render only their items in the cache of the view; the rows are the rows of a walk.
+#[test]
+fn an_event_of_the_agent_visits_only_its_items() {
+    let (mut app, at) = long_app(300);
+    let (t, k) = (theme(), key(&app));
+    let tool = |state| ToolUse { id: "x".into(), title: "Run tests".into(), kind: "execute".into(), state, ..Default::default() };
+    let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), sent: None, command: false, n: 0, fresh: false };
+    let events = [
+        ("a tool call", Msg::Tool { key: k.clone(), tool: tool(crate::agent::ToolState::Running), now: at.instant }),
+        ("its result", Msg::Tool { key: k.clone(), tool: tool(crate::agent::ToolState::Done), now: at.instant }),
+        ("the end of the turn", Msg::TurnEnd { key: k.clone(), stop: "end_turn".into(), held: false, now: at }),
+        ("a resumed session", Msg::Session { key: k.clone(), id: "s".into(), resumed: true }),
+        ("a question of the user", Msg::Send { key: k.clone(), out, known: None, now: at.instant }),
+        ("a replay before it", Msg::Replay { key: k.clone(), user: false, text: "earlier".into() }),
+    ];
+    panel_lines(&app, &t, 100, at);
+    for (what, msg) in events {
+        crate::core::transcript::update(&mut app.agent.threads, msg);
+        let (visited, walked) = (super::thread_rows::slots_visited(), crate::core::shared::items::items_walked());
+        let (rows, items, _) = work(|| panel_lines(&app, &t, 100, at));
+        let (visited, walked) = (super::thread_rows::slots_visited() - visited, crate::core::shared::items::items_walked() - walked);
+        assert!(visited <= 2 && walked <= 2 && items <= 2, "{what}: {visited} slots visited, {walked} items walked, {items} items rendered");
+        assert_same(&rows, &reference(&app, &t, 100, at), what);
+    }
+}
+
+// ACT-1, CLAUDE-6, BUDGET-1: the time of a run of tools that runs still renders again when its
+// seconds change after a resumed session went before the first item, and only that item.
+#[test]
+fn a_running_step_keeps_its_time_after_a_resumed_session() {
+    let (mut app, at) = long_app(20);
+    let (t, k) = (theme(), key(&app));
+    let tool = ToolUse { id: "x".into(), title: "Read a.md".into(), kind: "read".into(), state: crate::agent::ToolState::Running, ..Default::default() };
+    crate::core::transcript::update(&mut app.agent.threads, Msg::Tool { key: k.clone(), tool, now: at.instant });
+    panel_lines(&app, &t, 90, at);
+    crate::core::transcript::update(&mut app.agent.threads, Msg::Session { key: k, id: "s".into(), resumed: true });
+    panel_lines(&app, &t, 90, at);
+    let later = At { instant: at.instant + std::time::Duration::from_millis(2600), ..at };
+    let (rows, items, _) = work(|| panel_lines(&app, &t, 90, later));
+    assert_eq!(items, 1, "only the run that runs");
+    assert_same(&rows, &reference(&app, &t, 90, later), "later");
+}

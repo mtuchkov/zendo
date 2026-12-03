@@ -9,7 +9,7 @@
 use super::*;
 use crate::core::app::{At, Part, Shown};
 use crate::core::shared::Items;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
 /// The items of the other threads and widths that the cache keeps beyond the thread of the last
@@ -47,15 +47,18 @@ struct Kept {
     /// The number of the list of items and the theme of the rows.
     list: u64,
     theme: u64,
-    slots: Vec<Slot>,
+    slots: VecDeque<Slot>,
     /// The rows of the items, shared with the views that show them: a change copies the list
     /// only while a frozen view holds it (the transcript lets the rows of the last fit go before
     /// the next fit, `ChatView::release_rows`).
-    parts: Rc<Vec<Rc<Part>>>,
-    /// The rows before each item, with the empty row after each, and the rows of all items.
-    sums: Rc<Vec<usize>>,
+    parts: Rc<VecDeque<Rc<Part>>>,
+    /// The sums of the rows before each item, with the empty row after each, and of all items,
+    /// from the sum of the first item (`Shown`).
+    sums: Rc<VecDeque<isize>>,
     /// The stamp of the last change of the items that the slots show.
     seen: u64,
+    /// The items that went before the first item, that the slots show.
+    fronts: usize,
     /// The items whose rows show a time that runs.
     clocked: Vec<usize>,
     /// The draw that used the rows last.
@@ -68,14 +71,37 @@ impl Kept {
     /// items.
     fn follow(&mut self, items: &Items, of: &Of, theme: u64, make: &mut impl FnMut(&Item, bool) -> Part) {
         if (self.list, self.theme) != (items.number(), theme) || self.sums.is_empty() {
-            *self = Kept { list: items.number(), theme, sums: Rc::new(vec![0]), ..Kept::default() };
+            *self = Kept { list: items.number(), theme, sums: Rc::new(VecDeque::from([0])), fronts: items.fronts(), ..Kept::default() };
         }
+        self.render_fronts(items, of, make);
         let clocks = self.clocked.iter().copied().filter(|&i| items.get(i).is_none_or(|it| shows(it, of) != self.slots[i].shows));
         let from = [items.changed_since(self.seen), clocks.min()].into_iter().flatten().min();
         if let Some(from) = from.map(|f| f.min(self.slots.len())) {
             self.render_from(from, items, of, make);
         }
         self.seen = items.last_change();
+    }
+
+    /// The items that went before the first item since the last draw render and go before the
+    /// slots: the others keep their rows and their sums (BUDGET-1).
+    fn render_fronts(&mut self, items: &Items, of: &Of, make: &mut impl FnMut(&Item, bool) -> Part) {
+        let new = items.fronts().saturating_sub(self.fronts);
+        if new == 0 {
+            return;
+        }
+        LISTS_COPIED.with(|c| add(c, if Rc::strong_count(&self.parts) > 1 { self.parts.len() } else { 0 }));
+        SLOTS_VISITED.with(|c| add(c, new));
+        let (parts, sums) = (Rc::make_mut(&mut self.parts), Rc::make_mut(&mut self.sums));
+        for (i, it) in (0..new).rev().map(|i| (i, &items[i])) {
+            ITEMS_MADE.with(|c| add(c, 1));
+            let part = make(it, i + 1 == items.len());
+            sums.push_front(sums[0] - (part.count() + 1) as isize);
+            parts.push_front(Rc::new(part));
+            self.slots.push_front(Slot { stamp: items.stamp(i), shows: shows(it, of) });
+        }
+        self.clocked.iter_mut().for_each(|i| *i += new);
+        self.clocked.extend((0..new).filter(|&i| self.slots[i].shows.is_some()));
+        self.fronts = items.fronts();
     }
 
     /// The slots from the item `from`: a slot of the same stamp that shows the same keeps its
@@ -85,20 +111,20 @@ impl Kept {
         SLOTS_VISITED.with(|c| add(c, items.len().saturating_sub(from)));
         let parts = Rc::make_mut(&mut self.parts);
         let mut old: HashMap<u64, (Slot, Rc<Part>)> = self.slots.drain(from..).zip(parts.drain(from..)).map(|(s, p)| (s.stamp, (s, p))).collect();
-        for (i, it) in items.iter().enumerate().skip(from) {
+        for (i, it) in items.iter_from(from).enumerate().map(|(k, it)| (from + k, it)) {
             let (stamp, shown) = (items.stamp(i), shows(it, of));
             let (slot, part) = old.remove(&stamp).filter(|(s, _)| s.shows == shown).unwrap_or_else(|| {
                 ITEMS_MADE.with(|c| add(c, 1));
                 (Slot { stamp, shows: shown }, Rc::new(make(it, i + 1 == items.len())))
             });
-            self.slots.push(slot);
-            parts.push(part);
+            self.slots.push_back(slot);
+            parts.push_back(part);
         }
         let sums = Rc::make_mut(&mut self.sums);
         sums.truncate(from + 1);
         let mut at = sums[from];
-        sums.extend(parts[from..].iter().map(|p| {
-            at += p.count() + 1;
+        sums.extend(parts.range(from..).map(|p| {
+            at += (p.count() + 1) as isize;
             at
         }));
         self.clocked.retain(|&i| i < from);

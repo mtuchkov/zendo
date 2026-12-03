@@ -7,13 +7,14 @@ fn later(rows: Vec<String>) -> Rc<Part> {
     Rc::new(Part::later(rows.len(), move || ItemRows { lines: rows.iter().cloned().map(Line::raw).collect(), ..Default::default() }))
 }
 
-/// The rows of items, each with the empty row after it, then the rows `after`.
+/// The rows of items, each with the empty row after it, then the rows `after`. The sums start
+/// below zero, as after items that went before the first one: the rows count from the first item.
 fn shown(items: Vec<Rc<Part>>, after: &[&str]) -> Shown {
-    let mut sums = vec![0];
+    let mut sums = std::collections::VecDeque::from([-5isize]);
     for p in &items {
-        sums.push(sums.last().copied().unwrap_or(0) + p.count() + 1);
+        sums.push_back(sums.back().copied().unwrap_or(0) + p.count() as isize + 1);
     }
-    Shown::new(Rc::new(items), Rc::new(sums), after.iter().map(|s| Line::raw(s.to_string())).collect())
+    Shown::new(Rc::new(items.into()), Rc::new(sums), after.iter().map(|s| Line::raw(s.to_string())).collect())
 }
 
 /// `n` items of `rows` rows each: `item i row k`.

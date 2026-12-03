@@ -27,11 +27,11 @@ fn tools(titles: &[&str]) -> Item {
 fn told_needs_a_question_and_a_complete_agent_message() {
     let q = Item::User("fix the parser".into());
     let m = Item::Agent("I look at the lexer.".into());
-    assert_eq!(told(std::slice::from_ref(&q), true), None, "no agent message");
-    assert_eq!(told(std::slice::from_ref(&m), false), None, "no question");
-    assert_eq!(told(&[q.clone(), m.clone()], true), None, "the message still streams");
-    assert_eq!(told(&[q.clone(), m.clone()], false), Some(34), "the turn ended");
-    assert_eq!(told(&[q.clone(), m.clone(), tools(&["Read a.rs"])], true), Some(43), "a tool call ends the message; its title counts");
+    assert_eq!(told(&Items::from_iter([q.clone()]), true), None, "no agent message");
+    assert_eq!(told(&Items::from_iter([m.clone()]), false), None, "no question");
+    assert_eq!(told(&Items::from_iter([q.clone(), m.clone()]), true), None, "the message still streams");
+    assert_eq!(told(&Items::from_iter([q.clone(), m.clone()]), false), Some(34), "the turn ended");
+    assert_eq!(told(&Items::from_iter([q.clone(), m.clone(), tools(&["Read a.rs"])]), true), Some(43), "a tool call ends the message; its title counts");
 }
 
 // NAMES-1, NAMES-10: the first question comes at once; the next one after 200 more characters or
@@ -56,7 +56,7 @@ fn the_conversation_has_the_first_and_the_last_messages() {
     let mut items = vec![Item::User("first".into())];
     items.extend((0..20).map(|i| Item::Agent(format!("a{i}"))));
     items.push(tools(&["Read a.rs", "Edit b.rs"]));
-    let text = conversation(&items);
+    let text = conversation(&items.into_iter().collect());
     assert!(text.starts_with("user: first\n\n"), "{text}");
     assert!(!text.contains("agent: a13\n") && text.contains("agent: a14\n") && text.ends_with("tools: Read a.rs; Edit b.rs"), "{text}");
     assert_eq!(text.matches("\n\n").count(), MESSAGES - 1);
@@ -84,4 +84,42 @@ fn an_answer_names_the_session_while_it_is_open() {
     let answer = |open| Msg::Answer { id: "s".into(), open, taken: taken(&["parser"]), answer: "parser lexer".into() };
     assert_eq!(names.update(answer(true)), [Out::Named { id: "s".into(), name: "lexer".into() }]);
     assert_eq!(names.update(answer(false)), [], "the session changed or has a name");
+}
+
+/// The conversation as a walk of all its items gives it: the first message and the last ones.
+fn walked_conversation(items: &[Item]) -> String {
+    let all: Vec<String> = items.iter().filter_map(content).map(|(k, s)| format!("{k}: {}", s.chars().take(MESSAGE_CHARS).collect::<String>())).collect();
+    let last = all.len().saturating_sub(MESSAGES - 1).max(1);
+    all.iter().take(1).chain(all.iter().skip(last)).cloned().collect::<Vec<_>>().join("\n\n")
+}
+
+// NAMES-1, NAMES-4, BUDGET-1: the conversation for a name, from a walk of its first and its last
+// items, is the one of a walk of all items of the Claude session now, for short and long threads
+// with items that are no messages; it does not walk the middle of a long thread.
+#[test]
+fn the_conversation_is_the_one_of_a_walk_of_all_items() {
+    let item = |i: usize| match i % 5 {
+        0 => Item::User(format!("q{i}")),
+        1 => Item::Info(format!("i{i}")),
+        2 => tools(&["Read a.rs", "Edit b.rs"]),
+        3 => Item::Error(format!("e{i}")),
+        _ => Item::Agent("ü".repeat(i * 40)),
+    };
+    for n in 0..30 {
+        for clear in [None, Some(n / 2)] {
+            let mut items = Items::default();
+            (0..n).for_each(|i| {
+                if clear == Some(i) {
+                    items.new_conversation();
+                }
+                items.push(item(i));
+            });
+            let from = items.name_from();
+            assert_eq!(conversation(&items), walked_conversation(&items.to_vec()[from..]), "{n} items, the conversation from {from}");
+        }
+    }
+    let items: Items = (0..4000).map(item).collect();
+    let before = crate::core::shared::items::items_walked();
+    conversation(&items);
+    assert!(crate::core::shared::items::items_walked() - before < 40, "the first and the last items only");
 }

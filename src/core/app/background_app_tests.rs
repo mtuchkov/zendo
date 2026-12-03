@@ -15,9 +15,7 @@ fn a_running_step_holds_its_command() {
     let u = ToolUse { id: "b".into(), kind: "execute".into(), state: crate::agent::ToolState::Running, started: Some(now), ..Default::default() };
     t.push(Item::Tools { uses: vec![u], started: now, took: None }, now);
     assert_eq!(exec_step(&t, now + Duration::from_secs(1), true), Some(now));
-    if let Some(Item::Tools { uses, .. }) = t.items.last_mut() {
-        uses[0].state = crate::agent::ToolState::Done;
-    }
+    t.items.change_last(|_| true, |it| if let Item::Tools { uses, .. } = it { uses[0].state = crate::agent::ToolState::Done });
     assert_eq!(exec_step(&t, now + Duration::from_secs(1), true), None);
     assert_eq!(exec_step(&t, now + Duration::from_secs(1), false), Some(now), "the owner still finds the step");
 }
@@ -35,8 +33,6 @@ fn the_tree_is_read_only_around_commands() {
     t.push(Item::Tools { uses: vec![u], started: now, took: None }, now);
     assert!(scan_wanted([&t], true, now + Duration::from_secs(1)), "just after a command");
     assert!(!scan_wanted([&t], true, now + SCAN_AFTER + Duration::from_secs(1)), "long after it");
-    if let Some(Item::Tools { uses, .. }) = t.items.last_mut() {
-        uses[0].state = crate::agent::ToolState::Running;
-    }
+    t.items.change_last(|_| true, |it| if let Item::Tools { uses, .. } = it { uses[0].state = crate::agent::ToolState::Running });
     assert!(scan_wanted([&t], true, now + SCAN_AFTER + Duration::from_secs(60)), "a command that runs");
 }

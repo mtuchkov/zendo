@@ -75,7 +75,7 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
 /// The agent session with the lowest id that never got a question, has no session ID, no
 /// Claude Code session, and an empty chat input (SPEC-9).
 fn free_session(app: &App) -> Option<usize> {
-    let asked = |n: usize| app.agent.threads.get(&session_key(n)).is_some_and(|t| t.busy.is_some() || t.items.iter().any(|i| matches!(i, Item::User(_))));
+    let asked = |n: usize| app.agent.threads.get(&session_key(n)).is_some_and(|t| t.busy.is_some() || t.items.last_user().is_some());
     let kept = |n: usize| app.state.session(&app.cfg.threads_key(), &session_key(n)).is_some();
     (0..SESSIONS).find(|&n| !kept(n) && !asked(n) && !app.agent.cli.running(n) && app.agent.chat.composer(n).is_blank())
 }

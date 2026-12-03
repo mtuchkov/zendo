@@ -2113,3 +2113,18 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   removed; tests for the tail, the stamp log, the visits, the soft stop and the prepare. Release,
   5,000 items: a width that comes back 380 → 0.5 ms, rows held for the drawn thread 7.3 MB →
   27 KB. Left (plan W4.5): the first visit to a width 390 ms.
+- 2026-12-03 fix review of D21-1 and D22 (8b79cfc9): D21-1 accepted, the part 21 report completed;
+  D22-2..5 accepted; D22-1 rejected: page up in write mode after a jump still differs from the
+  whole render (5 of 41 screens; the check before a page move counts the 3 head rows as rows of
+  the model, `fit_model.rs:134`, and the move stops at the first row of the plan).
+- 2026-12-03 fix review of W41/W42 (58203574): all accepted, W41-5 an open question; the part 1
+  report completed. New in part 2, all low: W42-7 (an item over the spare limit renders again on
+  each fit and draw, 32 ms a key on a 20,000-row message), W42-8, W42-9 (test gaps of `next_draw`
+  and `release_rows`).
+- 2026-12-03 W4.4: the items of a thread are a deque with places (an insert at the front keeps
+  the places and the stamps of the others); `items_index.rs` answers the lookups (a tool by id,
+  the open tools, the questions, the last user message, the command steps, the conversation)
+  as each item changes; the end of a turn, `asking`, `background`, `names` and `told` walk no
+  items; the view puts a front item before its rows. Release, 5,000 items: a resumed session with
+  its draw 0.92 → 0.32 ms, a tool call 0.51 → 0.35 ms; each event walks only its item. Note: after
+  `/clear`, a resumed line that goes in front is no longer part of the conversation for names.

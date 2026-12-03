@@ -21,10 +21,9 @@ pub(super) fn cli_message(threads: &mut Threads, key: String, message: crate::se
         }
         Message::Text(a) => t.push(Item::Agent(a), now),
         // Its transcript tells no state of a tool call: it counts as done.
-        Message::Tool { id, title, kind } => match t.items.last_mut_if(|it| matches!(it, Item::Tools { .. })) {
-            Some(Item::Tools { uses, .. }) => uses.push(tool(id, title, kind)),
-            _ => t.push(Item::Tools { uses: vec![tool(id, title, kind)], started: now, took: None }, now),
-        },
+        Message::Tool { id, title, kind } => {
+            super::tools::join_tool(t, tool(id, title, kind), now);
+        }
         Message::Session { .. } => {}
     }
     None

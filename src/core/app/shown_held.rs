@@ -96,3 +96,29 @@ pub fn rows_held() -> (usize, usize) {
 pub fn set_spare_rows(rows: usize) {
     MEMORY.with_borrow_mut(|m| m.spare = rows);
 }
+
+thread_local! {
+    /// The items whose rows the view rendered on this thread.
+    static MADE: Cell<usize> = const { Cell::new(0) };
+    /// The rows that windows copied on this thread.
+    static COPIED: Cell<usize> = const { Cell::new(0) };
+}
+
+pub(super) fn count_made() {
+    MADE.set(MADE.get() + 1);
+}
+
+pub(super) fn count_copied(rows: usize) {
+    COPIED.set(COPIED.get() + rows);
+}
+
+/// The items whose rows the view rendered: a test counts the work of an event of the agent and of
+/// a draw (BUDGET-1).
+pub fn items_made() -> usize {
+    MADE.get()
+}
+
+/// The rows that the windows of the transcript copied, for the same tests.
+pub fn rows_copied() -> usize {
+    COPIED.get()
+}

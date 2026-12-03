@@ -24,14 +24,7 @@ fn scan_wanted<'a>(threads: impl IntoIterator<Item = &'a Thread>, empty: bool, n
 /// The start of the newest step of `t` that runs commands and started before `at` (with slack);
 /// `running` keeps only the steps that have not ended.
 fn exec_step(t: &Thread, at: Instant, running: bool) -> Option<Instant> {
-    t.items
-        .iter()
-        .filter_map(|it| if let Item::Tools { uses, .. } = it { Some(uses) } else { None })
-        .flatten()
-        .filter(|u| u.kind == "execute" && !(running && u.state.ended()))
-        .filter_map(|u| u.started)
-        .filter(|s| *s <= at + SLACK)
-        .max()
+    t.items.command_before(at + SLACK, running)
 }
 
 /// The runtime scans the process tree once a second, only while a command can have gone to

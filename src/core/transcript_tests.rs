@@ -21,7 +21,7 @@ fn the_answer_and_the_tool_calls_go_into_the_thread() {
     assert!(th.get("k").unwrap().thinking);
     update(&mut th, Msg::Text { key: key(), text: "  Be".into(), now: t0 });
     update(&mut th, Msg::Text { key: key(), text: "cause".into(), now: t0 });
-    assert!(matches!(&th.get("k").unwrap().items[..], [Item::User(_), Item::Agent(s)] if s == "Because"));
+    assert!(matches!(&th.get("k").unwrap().items.to_vec()[..], [Item::User(_), Item::Agent(s)] if s == "Because"));
     assert!(update(&mut th, Msg::Tool { key: key(), tool: tool("1", "Read a.rs", ToolState::Pending), now: t0 }).is_empty());
     let done = update(&mut th, Msg::Tool { key: key(), tool: tool("1", "", ToolState::Done), now: t0 });
     assert!(matches!(done[..], [Out::Reload]));
@@ -46,7 +46,7 @@ fn the_end_of_a_turn_gives_the_next_message() {
     assert!(matches!(&out[..], [Out::Ended { next: Some(o), follows: true, .. }] if o.text == "next"));
     let t = th.get("k").unwrap();
     assert!(t.busy.is_none() && t.queue.is_empty());
-    assert!(matches!(&t.items[..], [Item::Info(r), Item::Tools { took: Some(d), .. }, Item::Info(s)] if r.starts_with("resumed") && *d == Duration::from_secs(2) && s == "stopped"), "{:?}", t.items);
+    assert!(matches!(&t.items.to_vec()[..], [Item::Info(r), Item::Tools { took: Some(d), .. }, Item::Info(s)] if r.starts_with("resumed") && *d == Duration::from_secs(2) && s == "stopped"), "{:?}", t.items);
     let held = update(&mut th, Msg::TurnEnd { key: "k".into(), stop: "end_turn".into(), held: true, now: at });
     assert!(matches!(&held[..], [Out::Held(k)] if k == "k"));
 }
@@ -59,7 +59,7 @@ fn a_question_waits_or_goes_to_the_agent() {
     assert!(matches!(&update(&mut th, Msg::Ask { key: "k".into(), out: outgoing("one") })[..], [Out::Dispatch { out, .. }] if out.text == "one"));
     assert!(matches!(&update(&mut th, Msg::Send { key: "k".into(), out: outgoing("one"), known: None, now: t0 })[..], [Out::Prompt { text, .. }] if text == "one"), "no session to keep yet");
     let t = th.get("k").unwrap();
-    assert!(t.busy == Some(t0) && t.turn == Some(1) && t.primed && matches!(&t.items[..], [Item::User(q)] if q == "one"));
+    assert!(t.busy == Some(t0) && t.turn == Some(1) && t.primed && matches!(&t.items.to_vec()[..], [Item::User(q)] if q == "one"));
     assert!(update(&mut th, Msg::Ask { key: "k".into(), out: outgoing("two") }).is_empty(), "the turn runs");
     assert_eq!(th.get("k").unwrap().queue.len(), 1);
     th.entry("k").session = Some("s1".into());
@@ -82,7 +82,7 @@ fn the_messages_of_claude_code_go_into_the_thread() {
     }
     assert!(matches!(&update(&mut th, cli(Message::Answer("done".into())))[..], [Out::CliAnswered(k)] if k == "k"));
     let items = &th.get("k").unwrap().items;
-    assert!(matches!(&items[..], [Item::User(_), Item::Info(_), Item::User(t), Item::Tools { uses, .. }, Item::Agent(a)] if t == "typed there" && uses.len() == 2 && a == "done"), "{items:?}");
+    assert!(matches!(&items.to_vec()[..], [Item::User(_), Item::Info(_), Item::User(t), Item::Tools { uses, .. }, Item::Agent(a)] if t == "typed there" && uses.len() == 2 && a == "done"), "{items:?}");
 }
 
 // COMP-4, HISTORY-2, HISTORY-10, HANDOFF-6, CLAUDE-47: a new thread keeps the queue when it is
@@ -157,4 +157,77 @@ fn each_question_gets_its_own_number_when_it_comes() {
     update(&mut th, Msg::Send { key: "j".into(), out: unnumbered("at once"), known: None, now: t0 });
     assert_eq!(th.get("j").unwrap().turn, Some(first + 3), "a question sent at once gets one too");
     assert!(first > 0);
+}
+
+/// A thread `k` of `n` items: questions of the user, runs of commands that ended, answered
+/// questions of the agent and messages of the agent.
+fn long_thread(n: usize, t0: Instant) -> Threads {
+    let mut th = Threads::default();
+    let ask = || {
+        let q = crate::agent::Question { field: "f".into(), text: "Which?".into(), choices: vec![("a".into(), "A".into())], many: false, other: None };
+        let mut a = crate::core::shared::Ask::new(1, vec![q]);
+        a.done = true;
+        Item::Question(Box::new(a))
+    };
+    let run = |i: usize| ToolUse { id: format!("t{i}"), title: format!("Run {i}"), kind: "execute".into(), state: ToolState::Done, started: Some(t0), ..Default::default() };
+    let t = th.entry("k");
+    for i in 0..n {
+        let it = match i % 4 {
+            0 => Item::User(format!("q{i}")),
+            1 => Item::Tools { uses: vec![run(i)], started: t0, took: Some(Duration::from_secs(1)) },
+            2 => ask(),
+            _ => Item::Agent(format!("a{i}")),
+        };
+        t.push(it, t0);
+    }
+    th
+}
+
+/// The items that `f` walked.
+fn walks<R>(f: impl FnOnce() -> R) -> usize {
+    let before = crate::core::shared::items::items_walked();
+    std::hint::black_box(f());
+    crate::core::shared::items::items_walked() - before
+}
+
+/// The items that each event of a turn, a question and a resume walks in a thread of `n` items,
+/// and the items that the reads of the thread walk after them.
+fn walks_of_events(n: usize) -> Vec<(&'static str, usize)> {
+    let t0 = Instant::now();
+    let at = At { instant: t0 + Duration::from_secs(2), local: chrono::Local::now() };
+    let mut th = long_thread(n, t0);
+    let key = || "k".to_string();
+    let run = |state| ToolUse { kind: "execute".into(), ..tool("x", "Run tests", state) };
+    let ask = crate::agent::Question { field: "f".into(), text: "Which?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many: false, other: None };
+    let events = [
+        ("a tool call", Msg::Tool { key: key(), tool: run(ToolState::Running), now: t0 }),
+        ("a result of a call", Msg::Tool { key: key(), tool: tool("x", "", ToolState::Done), now: t0 }),
+        ("an update of an early call", Msg::Tool { key: key(), tool: tool("t1", "", ToolState::Failed), now: t0 }),
+        ("a chunk", Msg::Text { key: key(), text: "more".into(), now: t0 }),
+        ("a question of the agent", Msg::Item { key: key(), item: Item::Question(Box::new(crate::core::shared::Ask::new(2, vec![ask]))), now: t0 }),
+        ("a choice", Msg::Choose { key: key(), choice: Choice::Down }),
+        ("an answer", Msg::Choose { key: key(), choice: Choice::Answer(String::new()) }),
+        ("the end of a turn", Msg::TurnEnd { key: key(), stop: "end_turn".into(), held: false, now: at }),
+        ("a question of the user", Msg::Send { key: key(), out: outgoing("next"), known: None, now: t0 }),
+        ("a replay", Msg::Replay { key: key(), user: false, text: "earlier".into() }),
+        ("a replay that joins", Msg::Replay { key: key(), user: false, text: " answer".into() }),
+        ("a resumed session", Msg::Session { key: key(), id: "s".into(), resumed: true }),
+    ];
+    let mut out: Vec<(&str, usize)> = events.into_iter().map(|(what, msg)| (what, walks(|| update(&mut th, msg)))).collect();
+    let t = th.get("k").expect("the thread");
+    out.push(("the question that waits", walks(|| t.asking().is_some())));
+    out.push(("the last command", walks(|| t.items.command_before(at.instant, false))));
+    out.push(("the size of the conversation", walks(|| crate::core::names::told(&t.items, true))));
+    out
+}
+
+// BUDGET-1, ACT-1, ACT-4, BG-1, CLAUDE-6, NAMES-1: an event of the agent changes its item and walks
+// no other items: a tool call, a result, a chunk, a question and its answer, the end of a turn, a
+// replay and a resumed session, and the reads of the question that waits, the last command and the
+// size of the conversation; a thread of 4,000 items costs what a thread of 40 costs.
+#[test]
+fn an_event_of_the_agent_walks_a_bounded_number_of_items() {
+    let (short, long) = (walks_of_events(40), walks_of_events(4000));
+    assert_eq!(short, long, "the walks do not grow with the thread");
+    assert!(long.iter().all(|(_, n)| *n <= 2), "{long:?}");
 }

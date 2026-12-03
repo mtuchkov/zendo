@@ -69,7 +69,8 @@ pub(super) fn long_app(n: usize) -> (App, At) {
 }
 
 /// The work of one action: its time, the items that the cache of the view made new, of them the
-/// items whose rows it styled, the rows that windows copied, and the bytes that the cache hashed.
+/// items whose rows it styled, the rows that windows copied, the bytes that the cache hashed, and
+/// the items that the model walked.
 #[derive(Debug)]
 pub(super) struct Work {
     pub ms: f64,
@@ -77,15 +78,17 @@ pub(super) struct Work {
     pub styled: usize,
     pub copied: usize,
     pub bytes: usize,
+    pub walked: usize,
 }
 
 pub(super) fn measure(f: impl FnOnce()) -> Work {
     use crate::core::app::shown::{items_made, rows_copied};
     let (items, styled, copied, bytes) = (super::thread_rows::items_made(), items_made(), rows_copied(), crate::core::ui::bytes_hashed());
+    let walked = crate::core::shared::items::items_walked();
     let t0 = Instant::now();
     f();
     let ms = t0.elapsed().as_secs_f64() * 1000.0;
-    Work { ms, items: super::thread_rows::items_made() - items, styled: items_made() - styled, copied: rows_copied() - copied, bytes: crate::core::ui::bytes_hashed() - bytes }
+    Work { ms, items: super::thread_rows::items_made() - items, styled: items_made() - styled, copied: rows_copied() - copied, bytes: crate::core::ui::bytes_hashed() - bytes, walked: crate::core::shared::items::items_walked() - walked }
 }
 
 pub(super) fn draw(term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, app: &App, at: At) {
@@ -135,6 +138,27 @@ fn replay(n: usize) -> Work {
     })
 }
 
+/// An event of the agent in the thread `k`, with its draw.
+fn event(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, e: crate::agent::Event, at: At) -> Work {
+    measure(|| {
+        crate::core::app::step::update(app, Msg::Agent(e), at);
+        draw(term, app, at);
+    })
+}
+
+/// The events of a turn and of a resume on the long transcript of `app`, each with its draw: a tool
+/// call, its result, the end of the turn, and a resumed session.
+fn agent_events(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, at: At) -> Vec<(&'static str, Work)> {
+    use crate::agent::{Event, ToolInfo, ToolState};
+    let key = crate::core::app::info::key(app);
+    let tool = |state: ToolState, title: &str| Event::Tool { key: key.clone(), id: "probe-1".into(), title: title.into(), kind: "execute".into(), state, info: ToolInfo::default() };
+    let call = event(app, term, tool(ToolState::Running, "Run cargo test"), at);
+    let result = event(app, term, tool(ToolState::Done, ""), at);
+    let end = event(app, term, Event::TurnEnd { key: key.clone(), stop: "end_turn".into() }, at);
+    let resumed = event(app, term, Event::Session { key: key.clone(), id: "earlier".into(), resumed: true }, at);
+    vec![("tool call + draw", call), ("tool result + draw", result), ("end of a turn + draw", end), ("resumed session + draw", resumed)]
+}
+
 // BUDGET-1, VIEW-4, VIEW-6: the probe of W4.0, in release. It prints the work of a streamed chunk
 // with its draw, of a key in the chat input with its fit and draw, of a page up in the transcript,
 // and of the open of a chat with a replay of 5,000 items.
@@ -170,6 +194,7 @@ fn thread_probe_of_a_long_transcript() {
         draw(&mut term, &app, at);
     });
     let held_back = held(&app);
+    let events = agent_events(&mut app, &mut term, at);
     let t = *crate::core::app::info::theme(&app);
     let mut rows = 0;
     super::panel_lines(&app, &t, 150, at);
@@ -181,7 +206,7 @@ fn thread_probe_of_a_long_transcript() {
     let (a, b) = (held_now, held_back);
     println!("rows held by the drawn thread: {} rows, {} KB ({} rows by all); after a width that comes back: {} rows, {} KB ({} rows by all)", a.0, a.1 / 1024, a.2, b.0, b.1 / 1024, b.2);
     let steps = [("first draw", first), ("second draw", second), ("streamed chunk + draw", chunk), ("key + fit + draw", typed), ("page up + draw", page), ("new width + fit + draw", narrow), ("width back + fit + draw", back)];
-    for (name, w) in steps.into_iter().chain([("rows of the thread alone", walk), ("replay of 5,000 in chunks of 256", replayed), ("10 chunks into 110 KB + draws", streamed)]) {
-        println!("{name:34} {:9.2} ms  items made {:5}  styled {:5}  rows copied {:6}  bytes hashed {:8}", w.ms, w.items, w.styled, w.copied, w.bytes);
+    for (name, w) in steps.into_iter().chain(events).chain([("rows of the thread alone", walk), ("replay of 5,000 in chunks of 256", replayed), ("10 chunks into 110 KB + draws", streamed)]) {
+        println!("{name:34} {:9.2} ms  items made {:5}  styled {:5}  rows copied {:6}  bytes hashed {:8}  walked {:6}", w.ms, w.items, w.styled, w.copied, w.bytes, w.walked);
     }
 }
