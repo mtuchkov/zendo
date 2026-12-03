@@ -1,5 +1,5 @@
 //! A chat thread and its items.
-use crate::core::shared::{Item, Outgoing};
+use crate::core::shared::{Item, Items, Outgoing};
 use std::time::Instant;
 
 /// The key of the first chat thread.
@@ -17,7 +17,7 @@ pub const ATTACH_EVERY: usize = 20;
 
 #[derive(Default)]
 pub struct Thread {
-    pub items: Vec<Item>,
+    pub items: Items,
     pub busy: Option<Instant>,
     /// The time of the last event of the agent in this turn (ACT-2).
     pub news: Option<Instant>,
@@ -81,14 +81,13 @@ impl Thread {
 impl Thread {
     /// Adds an item to the thread. The time of the run of tools before it stops: the agent moved on.
     pub fn push(&mut self, it: Item, now: Instant) {
-        if let Some(Item::Tools { started, took: took @ None, .. }) = self.items.last_mut() {
+        let running = |it: &Item| matches!(it, Item::Tools { took: None, .. });
+        if let Some(Item::Tools { started, took: took @ None, .. }) = self.items.last_mut_if(running) {
             *took = Some(now.saturating_duration_since(*started));
         }
         self.items.push(it);
     }
 }
-
-
 
 #[cfg(test)]
 #[path = "thread_tests.rs"]

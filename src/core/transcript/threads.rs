@@ -9,6 +9,8 @@ pub struct Threads {
     map: HashMap<String, Thread>,
     /// The last number of a question (`Outgoing::n`).
     asked: usize,
+    /// The last number of a list of items: each new thread gets a new one (VIEW-6).
+    lists: u64,
 }
 
 impl Threads {
@@ -26,9 +28,13 @@ impl Threads {
         self.map.get_mut(key)
     }
 
-    /// The thread of `key`; a new one when there is none.
+    /// The thread of `key`; a new one when there is none, with a new number of its list of items.
     pub fn entry(&mut self, key: &str) -> &mut Thread {
-        self.map.entry(key.to_string()).or_default()
+        let lists = &mut self.lists;
+        self.map.entry(key.to_string()).or_insert_with(|| {
+            *lists += 1;
+            Thread { items: crate::core::shared::Items::new(*lists), ..Thread::default() }
+        })
     }
 
     pub(in crate::core::transcript) fn remove(&mut self, key: &str) -> Option<Thread> {

@@ -4,10 +4,6 @@
 use super::*;
 use crate::agent::ToolState;
 
-/// For each row of a step in the transcript: the row, the item of the thread, and the step in the
-/// item; no step for the line of the whole run.
-pub(crate) type Steps = Vec<(usize, usize, Option<usize>)>;
-
 /// After this long without an event of the agent, the status line says so (ACT-2).
 const NO_NEWS: std::time::Duration = std::time::Duration::from_secs(60);
 
@@ -65,8 +61,13 @@ fn summary(uses: &[crate::core::app::ToolUse], took: std::time::Duration) -> Str
         }
     }
     let mut s: Vec<String> = counts.iter().map(|(k, n)| if *n == 1 { k.clone() } else { format!("{k} {n}") }).collect();
-    s.push(format!("{:.0} s", took.as_secs_f32()));
+    s.push(shown_time(took));
     s.join(" · ")
+}
+
+/// The time of a run of tools as its line shows it.
+pub(super) fn shown_time(took: std::time::Duration) -> String {
+    format!("{:.0} s", took.as_secs_f32())
 }
 
 /// The line of one step: its mark, its title, its exit code, and the error of a failed step.
@@ -108,11 +109,11 @@ fn step_body(u: &crate::core::app::ToolUse, dim: Style, w: usize) -> Vec<Line<'s
 /// The lines of a run of tool calls, and the rows of its steps. A failed step shows always, with
 /// the first line of its error (ACT-8); each step shows with the details or when it is open, and an
 /// open step shows its body (INTER-2).
-pub(super) fn tool_lines(app: &App, uses: &[crate::core::app::ToolUse], took: std::time::Duration, dim: Style, w: usize) -> (Vec<Line<'static>>, Vec<(usize, Option<usize>)>) {
+pub(super) fn tool_lines(details: bool, uses: &[crate::core::app::ToolUse], took: std::time::Duration, dim: Style, w: usize) -> (Vec<Line<'static>>, Vec<(usize, Option<usize>)>) {
     let mut out = vec![Line::styled(summary(uses, took), dim)];
     let mut rows = vec![(0, None)];
     for (j, u) in uses.iter().enumerate() {
-        if !(app.agent.view.details() || u.open || u.state == ToolState::Failed) {
+        if !(details || u.open || u.state == ToolState::Failed) {
             continue;
         }
         rows.push((out.len(), Some(j)));

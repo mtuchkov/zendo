@@ -44,7 +44,7 @@ fn leave(a: &mut App) {
 }
 
 fn items(a: &App) -> Vec<Item> {
-    a.agent.threads.get(&session_key(0)).map(|t| t.items.clone()).unwrap_or_default()
+    a.agent.threads.get(&session_key(0)).map(|t| t.items.to_vec()).unwrap_or_default()
 }
 
 fn users(a: &App, text: &str) -> usize {

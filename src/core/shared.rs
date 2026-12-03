@@ -14,6 +14,8 @@ pub const CHAT_MARK: char = '↩';
 /// The question about the changes of the work, when the user asks none.
 pub const DELTA_QUESTION: &str = "What do these changes break or leave open?";
 
+pub mod items;
+pub use items::Items;
 pub mod latest;
 pub use latest::{Latest, Ticket};
 

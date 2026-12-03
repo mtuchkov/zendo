@@ -2069,3 +2069,13 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   render, `kept_render.rs` split out, `kept_lines.rs` keeps the lines once (D21-2), an edge check
   of the edit range in every build (D21-1), tests of the tags key and the version (D21-3, D21-4).
   `G` after an open 40 → 4.6 ms; a 329 KB open 43 ms in the runtime; heap of 1.2 MB 7.7 → 5.9 MB.
+- 2026-12-02 W4 surveyed and designed (plan: W4.0..W4.5). Every draw and fit walks and stamps the
+  whole transcript and clones all its rows; the memo thrashes past ~512 KB; one key costs up to
+  three walks; the model walks all items on a tool call and at the end of a turn.
+- 2026-12-03 W4.0, W4.1: a probe of 5,000 items / 5.3 MB (`thread_probe_tests.rs`, ignored); each
+  item has a stamp raised by its change (`core::shared::items::Items`, a bounded log of changes;
+  the list numbered by `Threads::entry`); the view keeps the styled rows of each item and prefix
+  sums per (app, thread, width) (`ui::thread_rows`), with 16,384 spare rows; no stamp of message
+  text on a draw. Release: a streamed chunk with its draw 846 → 203 ms, a key in the chat input
+  2,704 → 499 ms, a second draw 890 → 206 ms (the join of all rows is left for W4.2); the first
+  draw still renders all items (about 8 s, mostly code highlight).

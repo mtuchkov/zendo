@@ -77,14 +77,14 @@ pub struct TranscriptPlan {
 
 /// The rows of the thread as they are now, at the width `w`.
 pub fn transcript_live(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> crate::core::app::Rows {
-    let (mut lines, blocks, steps, chips) = panel_lines(app, t, w, now);
+    let mut rows = panel_lines(app, t, w, now);
     let dim = Style::new().fg(t.dim);
     if let Some(down) = app.agent.link.down() {
-        lines.extend(markdown::wrap(vec![Span::styled(format!("{down}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"), Style::new().fg(t.del))], w, "", ""));
+        rows.lines.extend(markdown::wrap(vec![Span::styled(format!("{down}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"), Style::new().fg(t.del))], w, "", ""));
     } else if !app.agent.link.ready() && app.agent.link.running() {
-        lines.push(Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.docs.writer.idle(now.instant).as_millis() / 300) as usize % 4]), dim));
+        rows.lines.push(Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.docs.writer.idle(now.instant).as_millis() / 300) as usize % 4]), dim));
     }
-    crate::core::app::Rows { lines, blocks, steps, chips }
+    rows
 }
 
 /// The transcript has the keys: its rows stay, and new output waits below (PANES-51).

@@ -1,0 +1,144 @@
+//! A probe of the work of the chat pane with a long transcript: 5,000 items, about 5 MB (BUDGET-1,
+//! VIEW-4, VIEW-6). The timing test is ignored; run it in release:
+//! `cargo test --release --lib thread_probe -- --ignored --nocapture`.
+use crate::core::app::{App, At, Item, Msg, ToolUse};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::time::Instant;
+
+/// A message of the agent of about 1.9 KB: a heading, a paragraph, a list, a code fence, a table.
+pub(super) fn agent_text(i: usize) -> String {
+    let words = "The parser keeps each block of the text with its rows, so a change renders only its block. ";
+    let mut s = format!("## Part {i}\n\n{}\n\n", words.repeat(5));
+    s.push_str(&(1..=6).map(|k| format!("- item {k} of part {i}: {}\n", &words[..60])).collect::<String>());
+    s.push_str("\n```rust\n");
+    s.push_str(&(0..12).map(|k| format!("let value_{k} = compute({i}, {k}) + offset; // step {k}\n")).collect::<String>());
+    s.push_str("```\n\n| name | rows | bytes |\n| ---- | ---- | ----- |\n");
+    s.push_str(&(0..6).map(|k| format!("| block {k} | {} | {} |\n", k * 3 + i % 7, k * 512)).collect::<String>());
+    s.push_str(&format!("\n{}\n", &words[..80]));
+    s
+}
+
+/// A question of the user of about 300 bytes.
+pub(super) fn user_text(i: usize) -> String {
+    format!("Question {i}: why does the transcript draw all of its rows on each key? {}", "Look at the view and the cache of the rows. ".repeat(5))
+}
+
+/// A run of three tool calls.
+pub(super) fn tools(i: usize, now: Instant) -> Item {
+    let tool = |k: usize, kind: &str| ToolUse {
+        id: format!("t{i}-{k}"),
+        title: format!("Read src/core/part_{i}_{k}.rs"),
+        kind: kind.into(),
+        state: crate::agent::ToolState::Done,
+        info: crate::agent::ToolInfo { place: Some(format!("src/core/part_{i}_{k}.rs")), input: Some("cargo test".into()), output: vec!["ok".into(); 4], ..Default::default() },
+        ..Default::default()
+    };
+    Item::Tools { uses: vec![tool(0, "read"), tool(1, "search"), tool(2, "execute")], started: now, took: Some(std::time::Duration::from_secs(3)) }
+}
+
+/// The item `i` of a long transcript: a question, a run of tools, and two messages of the agent.
+pub(super) fn item(i: usize, now: Instant) -> Item {
+    match i % 4 {
+        0 => Item::User(user_text(i)),
+        1 => tools(i, now),
+        _ => Item::Agent(agent_text(i)),
+    }
+}
+
+/// A model of 160 × 48 with the chat open and its input focused.
+pub(super) fn chat_app() -> (App, At) {
+    let mut app = crate::core::app::new::tests::app();
+    let at = crate::runtime::clock::now();
+    crate::core::app::step::update(&mut app, Msg::Resize { width: 160, height: 48 }, at);
+    crate::core::app::step::run(&mut app, crate::core::app::chat::toggle_chat);
+    app.focus = crate::core::app::Focus::Claude;
+    (app, at)
+}
+
+/// The same with a thread of `n` items, the last a message of the agent, and a question of the
+/// agent before it.
+pub(super) fn long_app(n: usize) -> (App, At) {
+    let (mut app, at) = chat_app();
+    let key = crate::core::app::info::key(&app);
+    let th = app.agent.threads.entry(&key);
+    (0..n.saturating_sub(2)).for_each(|i| th.push(item(i, at.instant), at.instant));
+    let q = crate::agent::Question { field: "f".into(), text: "Which one?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many: false, other: None };
+    th.push(Item::Question(Box::new(crate::core::app::Ask::new(1, vec![q]))), at.instant);
+    th.push(Item::Agent(agent_text(n)), at.instant);
+    (app, at)
+}
+
+/// The work of one action: its time, the items that the view rendered, the bytes that the cache
+/// hashed.
+#[derive(Debug)]
+pub(super) struct Work {
+    pub ms: f64,
+    pub items: usize,
+    pub bytes: usize,
+}
+
+pub(super) fn measure(f: impl FnOnce()) -> Work {
+    let (items, bytes, t0) = (super::thread_rows::items_made(), crate::core::ui::bytes_hashed(), Instant::now());
+    f();
+    Work { ms: t0.elapsed().as_secs_f64() * 1000.0, items: super::thread_rows::items_made() - items, bytes: crate::core::ui::bytes_hashed() - bytes }
+}
+
+pub(super) fn draw(term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, app: &App, at: At) {
+    term.draw(|f| drop(crate::core::ui::draw(f, app, at))).expect("a draw");
+}
+
+fn key(app: &mut App, code: KeyCode, at: At) {
+    crate::core::app::step::update(app, Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), at);
+}
+
+/// The replay of `n` items at the open of a chat, with a draw after each batch of 256 messages.
+fn replay(n: usize) -> Work {
+    let (mut app, at) = chat_app();
+    let key = crate::core::app::info::key(&app);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    measure(|| {
+        for i in 0..n {
+            let (user, text) = if i % 2 == 0 { (true, user_text(i)) } else { (false, agent_text(i)) };
+            crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Replay { key: key.clone(), user, text }), at);
+            if i % 256 == 255 || i + 1 == n {
+                draw(&mut term, &app, at);
+            }
+        }
+    })
+}
+
+// BUDGET-1, VIEW-4, VIEW-6: the probe of W4.0, in release. It prints the work of a streamed chunk
+// with its draw, of a key in the chat input with its fit and draw, of a page up in the transcript,
+// and of the open of a chat with a replay of 5,000 items.
+#[test]
+#[ignore = "a timing probe: run it in release"]
+fn thread_probe_of_a_long_transcript() {
+    let (mut app, at) = long_app(5000);
+    let k = crate::core::app::info::key(&app);
+    let bytes: usize = app.agent.threads.get(&k).map_or(0, |t| t.items.iter().map(|i| if let Item::Agent(s) | Item::User(s) = i { s.len() } else { 300 }).sum());
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    let first = measure(|| draw(&mut term, &app, at));
+    let second = measure(|| draw(&mut term, &app, at));
+    let chunk = measure(|| {
+        crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Text { key: k.clone(), text: " more words".into() }), at);
+        draw(&mut term, &app, at);
+    });
+    let typed = measure(|| {
+        key(&mut app, KeyCode::Char('x'), at);
+        draw(&mut term, &app, at);
+    });
+    let page = measure(|| {
+        key(&mut app, KeyCode::PageUp, at);
+        draw(&mut term, &app, at);
+    });
+    let t = *crate::core::app::info::theme(&app);
+    let mut rows = 0;
+    super::panel_lines(&app, &t, 150, at);
+    let walk = measure(|| rows = super::panel_lines(&app, &t, 150, at).lines.len());
+    let replayed = replay(5000);
+    println!("rows at 150 columns: {rows}");
+    println!("transcript: {} items, {} KB", app.agent.threads.get(&k).map_or(0, |t| t.items.len()), bytes / 1024);
+    for (name, w) in [("first draw", first), ("second draw", second), ("streamed chunk + draw", chunk), ("key + fit + draw", typed), ("page up + draw", page), ("rows of the thread alone", walk), ("replay of 5,000 in chunks of 256", replayed)] {
+        println!("{name:34} {:9.2} ms  items rendered {:6}  bytes hashed {:9}", w.ms, w.items, w.bytes);
+    }
+}

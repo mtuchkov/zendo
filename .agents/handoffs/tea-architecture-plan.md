@@ -374,6 +374,40 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   in parts with a review each; (W4c...) the parts. A requirement that the transcript renders only
   the visible part may be missing: propose its text in the plan as an open question, with the
   default to go on (the user said to follow the plan without interruptions).
+  Survey (W4a, 2026-12-02): the model changes one item per streamed chunk, but every draw and
+  every fit runs `panel_lines` (src/core/ui/thread.rs), which walks all items, stamps the whole text
+  of each message (memo keys "user-message"/"agent-message"), clones each memoised item into one
+  `Vec<Line>`, and rebuilds tool, blocked, error and question items with no memo; the memo holds
+  ~512 KB or ~4096 entries over two generations, so a long transcript thrashes and re-renders its
+  markdown on each walk. `fit_panes`, `Freeze::view`/`peek` clone all rows and turn them into
+  `String`s; selection, `under`, `marked`, `table`, `text`, `to_last_text`, `step_at` work on all
+  rows; one key in the chat input costs up to three full walks. The model walks all items on a
+  tool call (the id lookup), at the end of a turn, in `asking()`, in `background` and `names`;
+  `session(resumed)` and `replay` insert at the front. At the open of a chat the agent replays the
+  whole history as text chunks, and each batch of 256 draws the whole transcript. BUDGET-1 (8 ms
+  per cycle) covers the transcript; no requirement names its visible part (DOC-9/10/25 do it for
+  the document). Default: the work goes on under BUDGET-1, VIEW-4, VIEW-6 and PANES-51..58; a
+  requirement in the style of DOC-10/DOC-25 for the transcript is an open question for the user.
+  Design (W4b), in parts, each with a review:
+  (W4.0) A probe and counters: a transcript of 5,000 items and 5 MB (agent markdown, user text,
+  tool steps, questions); measure a streamed chunk, a key in the chat input, a page up, the open
+  with a replay; counters of items rendered and bytes hashed per draw.
+  (W4.1) Rows per item: each item has a version (raised by its change); the view keeps, per
+  thread (keyed by the app identity and the thread key), the styled rows of each item keyed by
+  (item index, item version, width, theme) and prefix sums of the rows; a change re-renders its
+  item and updates the sums from it; no stamp of a whole message on a draw; the cache keeps the
+  items of the thread within a limit of memory (DOC-26 style).
+  (W4.2) The chat pane draws the window (the screen and a margin) from the sums by a binary
+  search; the blocks, the chips and the step targets of the window only; the scroll from the end
+  and the pin need only the total.
+  (W4.3) Selection, the cursor of the transcript, `marked`, `table`, `text`, `to_last_text`,
+  `step_at`, `Freeze` (no clone of all rows: an `Rc` of the item rows and the sums) work on the
+  window and the sums.
+  (W4.4) The model: a map from the tool id to its item, the index of the open tools and of the
+  open question, counts for `background` and `names`, no insert at the front (an offset), so an
+  event costs in its item.
+  (W4.5) The open with a replay: the chunks of a replay join one item each; with (W4.2) a draw
+  during the replay costs the window.
 
 ## Stage 6: the document (DOC-1 to DOC-24)
 

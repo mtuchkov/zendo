@@ -52,9 +52,8 @@ pub(crate) fn draw_hold(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: cr
     let [screen, bar] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
     f.render_widget(Block::new().style(Style::new().bg(t.bg).fg(t.fg)), area);
     let inner = Rect { x: screen.x + 2, width: screen.width.saturating_sub(4), ..screen };
-    let (lines, ..) = crate::core::ui::thread::panel_lines(app, t, inner.width as usize, now);
-    let tail = lines.len().saturating_sub(inner.height as usize);
-    f.render_widget(Paragraph::new(lines[tail..].to_vec()), inner);
+    let lines = crate::core::ui::thread::panel_tail(app, t, inner.width as usize, now, inner.height as usize);
+    f.render_widget(Paragraph::new(lines), inner);
     let mut spans = vec![
         Span::raw(" "),
         Span::styled(" CLAUDE CODE ", Style::new().bg(t.acc).fg(t.bg).add_modifier(Modifier::BOLD)),

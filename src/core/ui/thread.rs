@@ -1,5 +1,6 @@
 //! The lines of a chat thread: messages, tool uses, proposals.
 use super::*;
+use super::thread_chips::{chip_places, message_spans, with_labels};
 
 pub(crate) fn kind_verb(kind: &str) -> &str {
     match kind {
@@ -21,55 +22,82 @@ pub(crate) type Blocks = Vec<(usize, usize, String)>;
 /// the marks of the chip (CLAUDE-63).
 pub(crate) type MessageChips = Vec<(usize, u16, u16, String)>;
 
-pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> (Vec<Line<'static>>, Blocks, super::steps::Steps, MessageChips) {
+/// The rows of the thread of the chat at the width `w`: the rows of its items from the cache of the
+/// view, then the status of the turn, the queue and the state of the Claude Code session.
+pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> crate::core::app::Rows {
+    let mut out = crate::core::app::Rows::default();
+    let after = with_items(app, t, w, now, |th, rows| {
+        rows.append_all(&mut out);
+        after_items(app, th, t, w, now)
+    });
+    out.lines.extend(after.unwrap_or_else(|| no_items(app, t, w, now)));
+    out
+}
+
+/// The last `n` rows of the thread of the chat at the width `w`, as `panel_lines` ends.
+pub(crate) fn panel_tail(app: &App, t: &Theme, w: usize, now: crate::core::app::At, n: usize) -> Vec<Line<'static>> {
+    let lines = with_items(app, t, w, now, |th, rows| {
+        let after = after_items(app, th, t, w, now);
+        let mut lines = rows.tail(n.saturating_sub(after.len()));
+        lines.extend(after);
+        lines
+    });
+    let lines = lines.unwrap_or_else(|| no_items(app, t, w, now));
+    lines[lines.len().saturating_sub(n)..].to_vec()
+}
+
+/// `read` of the thread of the chat and the rows of its items; none while it has no item and no
+/// turn.
+fn with_items<R>(app: &App, t: &Theme, w: usize, now: crate::core::app::At, read: impl FnOnce(&crate::core::app::Thread, super::thread_rows::ThreadRows) -> R) -> Option<R> {
     let key = crate::core::app::info::key(app);
+    let th = app.agent.threads.get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some())?;
+    let details = app.agent.view.details();
+    let of = super::thread_rows::Of { app: app.identity, thread: &key, width: w, theme: t, details, now };
+    Some(super::thread_rows::with_rows(&of, &th.items, |it| item_rows(it, t, w, details, now), |rows| read(th, rows)))
+}
+
+/// What the chat says with no item: what it does, and the state of the Claude Code session.
+fn no_items(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Line<'static>> {
+    let mut out = empty_thread(app, &crate::core::app::info::scope(app), Style::new().fg(t.dim), w);
+    out.extend(cli_line(app, t, now));
+    out
+}
+
+/// The rows of one item. A message keeps its rows in the cache of the view under the stamp of its
+/// last change, so the transcript renders it once for `update` and for the draw (VIEW-6).
+fn item_rows(it: &Item, t: &Theme, w: usize, details: bool, now: crate::core::app::At) -> super::thread_rows::ItemRows {
     let dim = Style::new().fg(t.dim);
-    let Some(th) = app.agent.threads.get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()) else {
-        let mut out = empty_thread(app, &crate::core::app::info::scope(app), dim, w);
-        out.extend(cli_line(app, t, now));
-        return (out, Vec::new(), Vec::new(), Vec::new());
-    };
-    let mut out: Vec<Line<'static>> = Vec::new();
-    let mut blocks = Blocks::new();
-    let mut steps = super::steps::Steps::new();
-    let mut chips = MessageChips::new();
-    for (i, it) in th.items.iter().enumerate() {
-        match it {
-            // A message is rendered one time: its rows are in the cache of the view under the
-            // hash of its text, and the transcript is built for `update` and for the draw (VIEW-6).
-            Item::User(s) => {
-                let question = question_of(s);
-                let made = memo::memo("user-message", memo::stamp((question, w, t)), question.len(), || user_lines_chips(question, t, w));
-                let base = out.len();
-                chips.extend(made.1.iter().cloned().map(|(r, x, w, c)| (r + base, x, w, c)));
-                out.extend(made.0.iter().cloned());
-            }
-            Item::Agent(s) => {
-                let made = memo::memo("agent-message", memo::stamp((s, w, t)), s.len(), || agent_blocks(s, t, w));
-                let base = out.len();
-                blocks.extend(made.1.iter().cloned().map(|(a, z, c)| (a + base, z + base, c)));
-                out.extend(made.0.iter().cloned());
-            }
-            Item::Tools { uses, started, took } => {
-                let (lines, rows) = super::steps::tool_lines(app, uses, took.unwrap_or_else(|| now.since(*started)), dim, w);
-                steps.extend(rows.into_iter().map(|(r, u)| (r + out.len(), i, u)));
-                out.extend(lines);
-            }
-            Item::Blocked(s) => out.extend(markdown::wrap(vec![Span::styled(format!("blocked a shell command: {s}"), dim)], w, "", "")),
-            Item::Info(s) => out.push(Line::styled(s.clone(), dim.add_modifier(Modifier::ITALIC))),
-            Item::Error(s) => out.extend(markdown::wrap(vec![Span::styled(s.clone(), Style::new().fg(t.del))], w, "", "")),
-            Item::Question(a) => out.extend(super::questions::lines(a, t, w)),
+    let lines = |lines| super::thread_rows::ItemRows { lines, ..Default::default() };
+    match it {
+        Item::User(s) => {
+            let (lines, chips) = user_lines_chips(question_of(s), t, w);
+            super::thread_rows::ItemRows { lines, chips, ..Default::default() }
         }
-        out.push(Line::raw(""));
+        Item::Agent(s) => {
+            let (lines, blocks) = agent_blocks(s, t, w);
+            super::thread_rows::ItemRows { lines, blocks, ..Default::default() }
+        }
+        Item::Tools { uses, started, took } => {
+            let (lines, steps) = super::steps::tool_lines(details, uses, took.unwrap_or_else(|| now.since(*started)), dim, w);
+            super::thread_rows::ItemRows { lines, steps, ..Default::default() }
+        }
+        Item::Blocked(s) => lines(markdown::wrap(vec![Span::styled(format!("blocked a shell command: {s}"), dim)], w, "", "")),
+        Item::Info(s) => lines(vec![Line::styled(s.clone(), dim.add_modifier(Modifier::ITALIC))]),
+        Item::Error(s) => lines(markdown::wrap(vec![Span::styled(s.clone(), Style::new().fg(t.del))], w, "", "")),
+        Item::Question(a) => lines(super::questions::lines(a, t, w)),
     }
-    if let Some(start) = th.busy {
-        out.push(Line::styled(super::steps::status_line(th, start, now), dim));
-    }
+}
+
+/// The rows after the items: the status of the turn, the queue, the state of the Claude Code
+/// session.
+fn after_items(app: &App, th: &crate::core::app::Thread, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Line<'static>> {
+    let dim = Style::new().fg(t.dim);
+    let mut out: Vec<Line<'static>> = th.busy.map(|start| Line::styled(super::steps::status_line(th, start, now), dim)).into_iter().collect();
     for q in &th.queue {
         out.extend(markdown::wrap(vec![Span::styled(format!("queued › {}", with_labels(question_of(&q.question))), dim)], w, "", "         "));
     }
     out.extend(cli_line(app, t, now));
-    (out, blocks, steps, chips)
+    out
 }
 
 /// The play button of a shell block: green, at the right end of its first row (TERM-8).
@@ -146,62 +174,6 @@ fn user_lines_chips(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, Messag
     (lines, places)
 }
 
-/// The spans of a message with its chips, and the text in the marks of each chip. A label keeps
-/// its words together, so that the wrap does not cut a chip between words.
-fn message_spans(text: &str, base: Style, chip: [Style; 3]) -> (Vec<Span<'static>>, Vec<String>) {
-    let chars: Vec<char> = text.chars().collect();
-    let (mut out, mut contents, mut at) = (Vec::new(), Vec::new(), 0);
-    for (a, b) in crate::core::app::chips::chip_ranges(text) {
-        if a > at {
-            out.push(Span::styled(chars[at..a].iter().collect::<String>(), base));
-        }
-        let content: String = chars[a + 1..b - 1].iter().collect();
-        let label = crate::core::app::chips::label_of(&content);
-        let style = if label.starts_with(crate::core::app::CHAT_MARK) { chip[1] } else { chip[0] };
-        out.push(Span::styled(format!(" {} ", label.replace(' ', "\u{a0}")), style));
-        contents.push(content);
-        at = b;
-    }
-    if at < chars.len() {
-        out.push(Span::styled(chars[at..].iter().collect::<String>(), base));
-    }
-    (out, contents)
-}
-
-/// The places of the chips in the wrapped lines of a message: a chip starts with its span of one
-/// space, and each of its spans is a place of it.
-fn chip_places(lines: &[Line<'static>], t: &Theme, contents: &[String]) -> MessageChips {
-    let is_chip = |s: &Span| s.style.fg == Some(t.bg) && (s.style.bg == Some(t.acc2) || s.style.bg == Some(t.add));
-    let mut k: Option<usize> = None;
-    let mut out = MessageChips::new();
-    for (row, l) in lines.iter().enumerate() {
-        let mut x = 0u16;
-        for s in &l.spans {
-            let w = s.content.width() as u16;
-            if is_chip(s) {
-                if s.content == " " {
-                    k = Some(k.map_or(0, |k| k + 1));
-                }
-                out.extend(k.and_then(|k| contents.get(k)).map(|c| (row, x, w, c.clone())));
-            }
-            x += w;
-        }
-    }
-    out
-}
-
-/// A question with each chip as its label in marks, for one line of text.
-fn with_labels(text: &str) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    let (mut out, at) = crate::core::app::chips::chip_ranges(text).into_iter().fold((String::new(), 0), |(mut out, at), (a, b)| {
-        out.extend(&chars[at..a]);
-        out.push_str(&format!("[{}]", crate::core::app::chips::label_of(&chars[a + 1..b - 1].iter().collect::<String>())));
-        (out, b)
-    });
-    out.extend(&chars[at..]);
-    out
-}
-
 /// A message of the agent: markdown on the panel. Inline code and code blocks take the color of
 /// the note, so they stand out from the panel.
 pub fn agent_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
@@ -224,40 +196,6 @@ fn empty_thread(app: &App, key: &str, dim: Style, w: usize) -> Vec<Line<'static>
         "Shell commands are blocked.".to_string(),
     ] {
         out.extend(markdown::wrap(vec![Span::styled(s, dim)], w, "", ""));
-    }
-    out
-}
-
-/// The styles of a chip: a selection or a file, text from the chat, and a chip whose file is gone
-/// (CLAUDE-46).
-pub fn chip_styles(t: &Theme) -> [Style; 3] {
-    [Style::new().fg(t.bg).bg(t.acc2), Style::new().fg(t.bg).bg(t.add), Style::new().fg(t.bg).bg(t.del)]
-}
-
-/// The same for a piece of a line that starts at char `offset`; the chip at `hot` gets the accent,
-/// and the chips with a label in `gone` are red.
-pub fn chip_spans_at(text: &str, offset: usize, base: Style, chip: [Style; 3], hot: Option<(usize, usize, Style)>, gone: &[String]) -> Vec<Span<'static>> {
-    let chars: Vec<char> = text.chars().collect();
-    let mut out = Vec::new();
-    let mut at = 0;
-    for (a, b) in crate::core::app::chips::chip_ranges(text) {
-        if a > at {
-            out.push(Span::styled(chars[at..a].iter().collect::<String>(), base));
-        }
-        let label: String = chars[a + 1..b - 1].iter().collect();
-        let style = match hot {
-            Some((ha, hb, s)) if ha == a + offset && hb == b + offset => s,
-            _ if gone.iter().any(|g| *g == format!("{}{label}{}", crate::core::app::chips::OPEN, crate::core::app::chips::CLOSE)) => chip[2],
-            _ if label.starts_with(crate::core::app::CHAT_MARK) => chip[1],
-            _ => chip[0],
-        };
-        out.push(Span::styled(format!(" {label} "), style));
-        at = b;
-    }
-    // A chip cut by the wrap: its marks show as spaces.
-    let rest: String = chars[at..].iter().map(|c| if *c == crate::core::app::chips::OPEN || *c == crate::core::app::chips::CLOSE { ' ' } else { *c }).collect();
-    if !rest.is_empty() {
-        out.push(Span::styled(rest, base));
     }
     out
 }
@@ -291,3 +229,11 @@ pub(super) fn draw_transcript(f: &mut Frame, app: &App, fr: &mut Cache, t: &Them
         f.set_cursor_position((body.x + (x as u16).min(body.width.saturating_sub(1)), body.y + (row - start) as u16));
     }
 }
+
+#[cfg(test)]
+#[path = "thread_probe_tests.rs"]
+mod probe;
+
+#[cfg(test)]
+#[path = "thread_tests.rs"]
+mod tests;
