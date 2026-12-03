@@ -1991,3 +1991,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   find preview cut the window from the whole render. 327 KB in release: the first draw after the
   open 28-40 → 1.9 ms, a draw 1.3 → 0.9 ms. Notes: the raw word count, the confusing rows at the
   top edge untested, `read_key` still on each draw.
+- 2026-12-02 tree review of 5842ad84: T-3/T-8, T-5, T-10 fixed, T-11 fixed but caused T-13 (the
+  clear ran on each fit while the filter was on and stopped the wheel). Fix: the clear runs once
+  for each new open document (`shown_for`). T-9 stays an open question of the user (W3); T-12
+  skipped with "act at once" (accepted by the critic).

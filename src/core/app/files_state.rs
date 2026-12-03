@@ -42,6 +42,8 @@ pub struct Files {
     wheeled: Option<usize>,
     /// The rows of the tree on the screen at the last fit.
     tree_h: usize,
+    /// The open document that last showed the selection of the tree again (FILES-90).
+    shown_for: Option<PathBuf>,
     /// `alt-/`: the find panel and the recent files (FIND-1).
     pub(super) find: Find,
     /// `delete`, `f2` or `m` on a file: the question in the status bar.

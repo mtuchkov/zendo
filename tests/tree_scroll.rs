@@ -247,3 +247,19 @@ fn an_open_document_shows_the_selection_while_filtering() {
     assert!(on_screen(&a, a.docs.files.tree().sel), "the selection shows");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FILES-89, FILES-90: after a document opened while the filter is on, the wheel scrolls again.
+#[test]
+fn the_wheel_scrolls_after_an_open_while_filtering() {
+    let (root, mut a) = long_tree("tree-scroll-filter-wheel");
+    key(&mut a, KeyCode::Char('`'));
+    typ(&mut a, "note");
+    draw(&mut a, W, H);
+    a.open_file(root.join("docs/f00/a/note-0.md"));
+    draw(&mut a, W, H);
+    key(&mut a, KeyCode::Home);
+    draw(&mut a, W, H);
+    (0..10).for_each(|_| wheel(&mut a, true));
+    assert!(a.docs.files.tree().scroll > 0, "the wheel scrolls the rows");
+    let _ = std::fs::remove_dir_all(&root);
+}

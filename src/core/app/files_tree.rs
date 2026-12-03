@@ -218,8 +218,10 @@ impl Files {
     /// tree opens its folders and selects it (FILES-58). Not before the first scan, nor while the
     /// name filter is on.
     pub fn follow_current(&mut self) {
-        // An open document shows the selection again, also while the filter is on (FILES-90).
-        if self.followed != self.current {
+        // A new open document shows the selection again, once, also while the filter is on
+        // (FILES-90); the wheel scrolls again after it (FILES-89).
+        if self.shown_for != self.current {
+            self.shown_for = self.current.clone();
             self.wheeled = None;
         }
         if self.tree.scanned.is_none() || self.tree.find.is_some() || self.followed == self.current {
