@@ -32,6 +32,24 @@ fn an_edit_renders_only_its_block() {
     assert_eq!(kept(&k), whole(&edited, 40));
 }
 
+// DOC-1, DOC-2 (D21-1): the lines that an editor names as changed are checked at their edges in
+// each build: a range that leaves out a changed line next to it compares all lines, and the rows
+// are the ones of the new text.
+#[test]
+fn a_wrong_range_of_the_editor_compares_all_lines() {
+    let lines = |text: &str| -> Vec<String> { src(text).into_iter().map(|(l, _)| l).collect() };
+    let mut k = Kept::new(true);
+    k.update(&src(DOC), 40, None);
+    let edited = DOC.replace("The first paragraph.", "The first paragraph, changed.").replace("- an item", "- an item, changed");
+    let changed = lines(&edited).iter().position(|l| l.contains("item")).expect("the item");
+    // The editor names only the item; the line of the first paragraph changed too, right above
+    // the lines that it names the same at the start.
+    let first = lines(&edited).iter().position(|l| l.contains("first")).expect("the paragraph");
+    let named = (first + 1, lines(&edited).len() - changed - 1);
+    k.update_lines(&lines(&edited), Some((named.0, named.1)), 40, None);
+    assert_eq!(kept(&k), whole(&edited, 40), "the rows of the new text");
+}
+
 // DOC-16: a block is the same only with the same text and the same state at its start: when the
 // title goes, the blank after it shows, and each block after it renders again.
 #[test]
@@ -329,6 +347,8 @@ fn check_views(k: &Kept, (a, b): (usize, usize)) -> Result<(), TestCaseError> {
     let views = views(k);
     prop_assert_eq!(&views, &sums(k), "the offsets are the sums of the blocks");
     prop_assert!(k.view(k.block_count()).is_none(), "no view after the last block");
+    // D21-2: the source holds the lines once; no block of the document keeps a copy of them.
+    prop_assert!(k.blocks.iter().all(|b| matches!(b.src, Lines::At(_))), "a block keeps a copy of its lines");
     let (rows, lines) = views.last().map_or((0, 0), |v| (v.2 + v.3, v.0 + v.1));
     let from = a % (rows + 2);
     let to = from + b % (rows + 2);
@@ -350,6 +370,22 @@ fn check_views(k: &Kept, (a, b): (usize, usize)) -> Result<(), TestCaseError> {
     for n in [0, a % (total + 2), total] {
         let walk = (0..words.len()).find(|&i| before[i] + words[i] > n);
         prop_assert_eq!(k.block_of_word(n), walk, "the block of the word after {}", n);
+    }
+    Ok(())
+}
+
+/// Each block of `k` before the first one whose state is not current starts at the line and in the
+/// state of a block of a new parse of `text` at `width`, with its lines, and a current block has
+/// its rows (DOC-16, DOC-17, D16-8).
+fn check_chain(k: &Kept, text: &str, width: usize) -> Result<(), TestCaseError> {
+    let whole = fresh(text, width);
+    for i in 0..k.stale.unwrap_or(k.block_count()) {
+        let v = k.view(i).expect("a view");
+        let w = whole.view(whole.block_of_line(v.line).expect("a block")).expect("a view");
+        prop_assert_eq!((v.line, v.lines, v.at), (w.line, w.lines, w.at), "the state of the block {}", i);
+        if v.state == BlockState::Current {
+            prop_assert_eq!(v.text, w.text, "the rows of the block {}", i);
+        }
     }
     Ok(())
 }
@@ -472,8 +508,12 @@ proptest! {
             if let Some(scroll) = scroll {
                 k.extend(0..scroll);
                 prop_assert!(k.stale().is_none_or(|s| s >= scroll), "a scroll renders up to {}: {:?}", scroll, k.stale());
+                // A jump to rows further down skims the blocks above them (D16-8).
+                let far = scroll + window.0 % 60;
+                k.extend(far..far + window.1 % 30);
             }
             check_views(&k, window)?;
+            check_chain(&k, &text, w)?;
             let whole = all(&fresh(&text, w));
             prop_assert_eq!(k.totals().1, whole.2.iter().sum::<usize>(), "the words of a new parse");
             prop_assert_eq!(k.words().iter().sum::<usize>(), whole.2.iter().sum::<usize>(), "the words of the rows");

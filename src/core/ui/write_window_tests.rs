@@ -94,8 +94,18 @@ pub(crate) fn fit(kept: &mut Kept, cursor: usize, scroll: usize, height: usize) 
     }
 }
 
+/// The rows of the view of the run of current blocks around the block `i` of the cursor: the rows
+/// after the block of the cursor move by its `gain`.
+fn current_run(kept: &Kept, i: usize, head: usize, gain: isize) -> std::ops::Range<usize> {
+    let current = |j: &usize| kept.view(*j).is_some_and(|v| v.state == BlockState::Current);
+    let first = (0..i).rev().find(|j| !current(j)).map_or(0, |j| j + 1);
+    let start = head + kept.view(first).expect("a view").row;
+    let end = (i..kept.block_count()).find(|j| !current(j)).map_or(usize::MAX, |j| (head + kept.view(j).expect("a view").row).saturating_add_signed(gain));
+    start..end
+}
+
 /// The window of `lines` after `before` in the model, with its rows of the whole: the rows that
-/// the view draws, up to the first block that is not current, which the fit keeps below the
+/// the view draws in the run of current blocks around the cursor, which the fit keeps over the
 /// screen and half of the margin; the words, the cursor and the spans in each case.
 fn check(store: &mut BlockStore, (before, lines, at, scroll, height, width, head, word_limit, limit): Case) -> Result<(), TestCaseError> {
     let src: Vec<(String, Mark)> = lines.iter().map(|l| (l.clone(), Mark::None)).collect();
@@ -112,34 +122,42 @@ fn check(store: &mut BlockStore, (before, lines, at, scroll, height, width, head
     let w = window(&of, store, &THEMES[0]).expect("a window");
     store.trim();
     let all = whole(&lines, cursor, (head, title), width, word_limit);
-    // The rows of the view that are current: up to the first block that is not current, which is
-    // after the block of the cursor and moves by its gain.
+    // The rows of the view that are current: the run of current blocks around the block of the
+    // cursor, whose end moves by its gain. Above it are the blocks that a jump skimmed, below it
+    // the blocks after the limit, which the fit keeps below the screen and half of the margin.
     let gain = w.total as isize - (head + kept.totals().0) as isize;
-    let cursor_block = kept.view(kept.block_of_line(cursor).expect("a block")).expect("a view");
+    let i = kept.block_of_line(cursor).expect("a block");
+    let cursor_block = kept.view(i).expect("a view");
     prop_assert_eq!(cursor_block.state, BlockState::Current, "the fit renders the block of the cursor");
-    let current = kept.stale().map_or(usize::MAX, |s| (head + s).saturating_add_signed(gain));
+    let run = current_run(&kept, i, head, gain);
     if cursor_block.row + head < scroll + height && cursor_block.row + cursor_block.rows + head > scroll {
-        prop_assert!(current >= scroll + height, "the screen of the cursor is current: {} < {}", current, scroll + height);
+        prop_assert!(run.end >= scroll + height, "the screen of the cursor is current: {} < {}", run.end, scroll + height);
     }
-    let end = (w.first + w.body.len()).min(current);
-    for row in w.first..end {
-        prop_assert_eq!(&w.body[row - w.first], &all.lines[row - head], "the row {} of the window", row);
+    // The rows above the run that are not rendered count as their source lines (D16-8): the rows of
+    // the run are the rows of the whole, moved by the same rows.
+    let shift = if title == Some(cursor) { 0 } else { w.line_rows[cursor - w.line0] as isize - all.line_rows[cursor] as isize };
+    let moved = |row: usize| row.saturating_add_signed(shift);
+    let (lo, end) = (run.start.max(w.first), (w.first + w.body.len()).min(run.end));
+    for row in lo..end {
+        prop_assert_eq!(&w.body[row - w.first], &all.lines[row.saturating_add_signed(-shift) - head], "the row {} of the window", row);
     }
     let n = w.line_rows.len();
-    for (k, row) in w.line_rows.iter().enumerate().filter(|(_, row)| **row < end) {
-        prop_assert_eq!(*row, all.line_rows[w.line0 + k], "the row of the line {}", w.line0 + k);
+    for (k, row) in w.line_rows.iter().enumerate().filter(|(_, row)| (lo..end).contains(*row)) {
+        prop_assert_eq!(*row, moved(all.line_rows[w.line0 + k]), "the row of the line {}", w.line0 + k);
     }
     let spans = spans_of(&lines[w.line0..w.line0 + n], &w, title, cursor, width);
+    let all_spans: Vec<RowSpan> = all.spans.iter().map(|s| RowSpan { row: moved(s.row), ..s.clone() }).collect();
     // The spans of the lines of the window on its current rows; the title is in the head, and the
     // whole puts a title below the rows of the window into the row before it.
-    let titled: Vec<usize> = all.spans.iter().filter(|s| title.is_some_and(|i| s.end.0 == i || s.chars.iter().any(|c| c.0.0 == i))).map(|s| s.row).collect();
-    let shown = |s: &&RowSpan| (w.first..end).contains(&s.row) && s.chars.first().map_or(s.end, |c| c.0).0 >= w.line0 && !titled.contains(&s.row);
-    prop_assert_eq!(spans.iter().filter(shown).collect::<Vec<_>>(), all.spans.iter().filter(shown).collect::<Vec<_>>(), "the spans of the current rows");
-    prop_assert_eq!(cursor_of(&spans, at), cursor_of(&all.spans, at), "the row and the column of the cursor");
+    let titled: Vec<usize> = all_spans.iter().filter(|s| title.is_some_and(|i| s.end.0 == i || s.chars.iter().any(|c| c.0.0 == i))).map(|s| s.row).collect();
+    let shown = |s: &&RowSpan| (lo..end).contains(&s.row) && s.chars.first().map_or(s.end, |c| c.0).0 >= w.line0 && !titled.contains(&s.row);
+    prop_assert_eq!(spans.iter().filter(shown).collect::<Vec<_>>(), all_spans.iter().filter(shown).collect::<Vec<_>>(), "the spans of the current rows");
+    prop_assert_eq!(cursor_of(&spans, at), cursor_of(&all_spans, at), "the row and the column of the cursor");
     prop_assert_eq!(w.words, all.words, "the words of the whole");
-    match all.over {
-        Some(row) if row < current => prop_assert_eq!(w.over_limit, Some(row), "the row of the word after the limit"),
-        Some(_) => prop_assert!(w.over_limit.is_some_and(|row| row >= current), "the word after the limit is not on the screen: {:?}", w.over_limit),
+    match all.over.map(moved) {
+        Some(row) if run.contains(&row) => prop_assert_eq!(w.over_limit, Some(row), "the row of the word after the limit"),
+        Some(row) if row < run.start => prop_assert!(w.over_limit.is_some_and(|row| row < run.start), "the word after the limit is above the run: {:?}", w.over_limit),
+        Some(_) => prop_assert!(w.over_limit.is_some_and(|row| row >= run.end), "the word after the limit is not on the screen: {:?}", w.over_limit),
         None => prop_assert_eq!(w.over_limit, None, "no word after the limit"),
     }
     if kept.stale().is_none() {

@@ -21,8 +21,9 @@ pub enum Cmd {
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
     /// Open the document `path` (DOC-9): read it, or take `text` that the library has, and parse
-    /// and wrap its body as `wrap` says in one command, for a document of each size.
-    OpenDocument { ticket: u64, path: PathBuf, text: Option<String>, wrap: Wrap },
+    /// and wrap as `wrap` says the part of its body that `visible` names, in one command, for a
+    /// document of each size.
+    OpenDocument { ticket: u64, path: PathBuf, text: Option<String>, wrap: Wrap, visible: Visible },
     /// Read the saved state of zendo and the undo history of the repository `root`.
     LoadState { root: PathBuf },
     /// Find the light models on the machine: the one that names sessions and images, and the
@@ -190,6 +191,16 @@ pub enum Setting {
 pub enum Wrap {
     Prose(usize),
     Code { columns: u16, width: u16 },
+}
+
+/// The part of a document that its open renders (DOC-9): the screen of `height` rows and the
+/// margin, around the source line `line` where the open goes, the top for 0, with `lead` rows of
+/// the screen above it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Visible {
+    pub line: usize,
+    pub lead: usize,
+    pub height: usize,
 }
 
 impl Wrap {

@@ -184,6 +184,38 @@ pub(super) fn words_from(src: &[(String, Mark)], width: usize, at: &Parse) -> (u
     (r.words.iter().sum(), Parse { fence: open.then(|| Arc::new(Fence::plain())), ..end })
 }
 
+/// The words of `src` from the state `at`, as `render_from` counts them, and the state at its end,
+/// with no rows kept and no style (D16-8): `known` gives the words and the state with no colors at
+/// its end when a count under the same state gave them. The colors of a fence and of a code file go
+/// on through their lines, from the cache of the pieces.
+pub(super) fn skim_from(src: &[(String, Mark)], width: usize, at: &Parse, known: Option<(usize, Parse)>) -> (usize, Parse) {
+    if at.code {
+        let lines: Vec<String> = src.iter().map(|(l, _)| l.clone()).collect();
+        let fence = at.fence.as_deref().map(|f| Arc::new(f.piece(&lines).1));
+        return (0, Parse { fence, ..at.clone() });
+    }
+    let (words, end) = known.unwrap_or_else(|| words_from(src, width, &at.light()));
+    (words, Parse { fence: fence_after(src, at), ..end })
+}
+
+/// The fence that is open after `src` from the state `at`, with the state of its colors, as
+/// `render_from` gives it: only the lines of a fence that is still open at the end are highlighted.
+fn fence_after(src: &[(String, Mark)], at: &Parse) -> Option<Arc<Fence>> {
+    if at.front {
+        return code_pieces(&join(src, at.front, at.fence.is_some()), at.fence.as_deref()).1;
+    }
+    let is_fence = |l: &(String, Mark)| l.0.trim_start().starts_with("```");
+    let last = src.iter().rposition(is_fence);
+    let open = at.fence.is_some() != (src.iter().filter(|l| is_fence(l)).count() % 2 == 1);
+    let body = |from: usize| src[from..].iter().map(|(l, _)| l.clone()).collect::<Vec<_>>();
+    match (open, last, at.fence.as_deref()) {
+        (false, ..) => None,
+        (true, Some(k), _) => Some(Arc::new(Fence::opened(&src[k].0).go_on(&body(k + 1)).1)),
+        (true, None, Some(f)) if f.colored() => Some(Arc::new(f.go_on(&body(0)).1)),
+        (true, None, _) => at.fence.clone(),
+    }
+}
+
 /// The rows of the logical lines `logicals` of `src` from the state `at`, with the colors `code` of
 /// their code; the state at their end with no fence, and whether a fence is open there.
 fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], (width, t): (usize, &Theme), at: &Parse, (raw_line, live): (Option<usize>, bool), code: Pieces) -> (Rendered, Parse, bool) {

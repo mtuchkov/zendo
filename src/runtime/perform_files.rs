@@ -64,13 +64,17 @@ pub(super) fn file_op(op: &FileOp) -> Result<Option<String>, Refusal> {
 }
 
 /// The read, the parse and the wrap of an open, away from the loop of the UI (DOC-9): the text
-/// that the library has, else the note of the file with its time.
-pub(super) fn open_document(ticket: u64, path: PathBuf, text: Option<String>, wrap: crate::core::app::Wrap) -> Msg {
+/// that the library has, else the note of the file with its time. Only the blocks of the screen and
+/// the margin at the place of the open render; in a code file each line gets the state of its
+/// highlight too, so that a jump renders only its window.
+pub(super) fn open_document(ticket: u64, path: PathBuf, text: Option<String>, (wrap, visible): (crate::core::app::Wrap, crate::core::app::Visible)) -> Msg {
     let read = text.is_none().then(|| notes::load(&path).ok()).flatten();
     let body = text.as_deref().or(read.as_ref().map(|n| n.body()));
     let kept = body.map(|body| {
         let mut kept = if wrap.code() { crate::text::markdown::Kept::code(&crate::text::code::lang_of(&path)) } else { crate::text::markdown::Kept::new(true) };
-        kept.update(&crate::text::markdown::plain(body), wrap.width(body), None);
+        let (height, lead) = (visible.height, visible.lead.min(visible.height));
+        let below = height + crate::core::app::fit::margin(height) - lead;
+        kept.open(&crate::text::markdown::plain(body), wrap.width(body), visible.line, (height + lead, below));
         Box::new(kept)
     });
     Msg::DocumentOpened { ticket, path, read: read.map(Box::new), kept }

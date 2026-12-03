@@ -19,6 +19,16 @@ pub(super) struct Light {
 }
 
 impl Block {
+    /// Its words, and the state with no colors at its end, under the state `at` and the split
+    /// state `fenced` at its start, when it counted them under the same state (D16-8).
+    pub(super) fn words_under(&self, at: &Parse, fenced: bool) -> Option<(usize, Parse)> {
+        let at = at.light();
+        if let Some(l) = self.light.as_ref().filter(|l| l.aligned && l.fenced == fenced && l.at == at) {
+            return Some((l.words, l.end.clone()));
+        }
+        (self.known() && self.fenced == fenced && self.at.light() == at).then(|| (self.word_sum, self.end.light()))
+    }
+
     /// The words that the sums count for the block while it is not current: of its source under
     /// the state before it, once counted; else of its rows.
     pub(super) fn count(&self) -> usize {
@@ -59,7 +69,7 @@ impl Kept {
     /// rendered from: its source splits and renders the same, so its words are the ones of its
     /// rows, also of an old width, where only a word longer than a row counts otherwise.
     fn own(b: &Block, place: &Place) -> Option<Light> {
-        let same = !b.raw && b.fenced == place.fenced && b.at.light() == place.at;
+        let same = b.known() && b.fenced == place.fenced && b.at.light() == place.at;
         same.then(|| Light { at: place.at.clone(), fenced: place.fenced, words: b.word_sum, end: b.end.light(), fenced_end: b.fenced_end, aligned: true })
     }
 

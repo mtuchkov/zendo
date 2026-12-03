@@ -2,11 +2,43 @@
 //! document stays on the screen until its answer comes.
 use super::*;
 
-/// Ask for the open `ticket` of `path`, at the width of the read view of the note pane.
+/// Ask for the open `ticket` of `path`, at the width of the read view of the note pane, with the
+/// rows of its screen at the place of the open.
 pub(crate) fn open_document(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, text: Option<String>) {
-    let wrap = wrap_of(app, &path);
+    let (wrap, visible) = (wrap_of(app, &path), visible_of(app));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Asked { ticket, wrap }));
-    cmds.files.push(Cmd::OpenDocument { ticket, path, text, wrap });
+    cmds.files.push(Cmd::OpenDocument { ticket, path, text, wrap, visible });
+}
+
+/// The reader goes to `place` when the document that opens comes: its open renders the screen
+/// there, also when it was asked for already (DOC-9).
+pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: crate::core::app::Place) {
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WhenOpen(place)));
+    let (now, opening) = (visible_of(app), app.docs.files.opening().cloned());
+    for cmd in &mut cmds.files {
+        if let Cmd::OpenDocument { path, visible, .. } = cmd
+            && Some(&*path) == opening.as_ref()
+        {
+            *visible = now;
+        }
+    }
+}
+
+/// The screen of the read view of the note pane, at the source line of the place of the open: the
+/// text of a place, else its row, which stands for a line of a document that opens; with the rows
+/// of the screen above it, as the place puts the view.
+fn visible_of(app: &App) -> crate::core::app::Visible {
+    use crate::core::app::Place;
+    let lay = crate::core::ui::layout(app);
+    let area = lay.note_area().unwrap_or_else(|| lay.main());
+    let height = usize::from(crate::core::ui::read_area(app, area).1.height);
+    let lead = crate::core::editor::JUMP_LEAD;
+    let (line, lead) = match app.docs.files.place {
+        Some(Place::Line(line) | Place::Row(line)) => (line, lead),
+        Some(Place::At { scroll, row, text, .. }) => (text.map_or(row, |(line, _)| line), row.saturating_sub(scroll)),
+        None => (0, 0),
+    };
+    crate::core::app::Visible { line, lead, height }
 }
 
 /// The width of the read view changed while a document opens: its open goes again at the new
@@ -46,9 +78,14 @@ pub(crate) fn document_opened(app: &mut App, cmds: &mut Commands, ticket: u64, p
     if let Some(kept) = kept {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Blocks { path, kept }));
     }
-    // The rows of the model come from the blocks before the place of the open needs them: the
-    // loop of the UI renders none (DOC-9).
-    crate::core::app::fit::fit(app, cmds);
+    // The rows of the model come from the blocks before the place of the open needs them, at the
+    // top of the view and with no render of a window: the screen at the place of the open is the
+    // one that the open rendered, and the loop of the UI renders no block (DOC-9).
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::ToTop));
+    if app.docs.writer.mode() != Mode::Write {
+        crate::core::app::fit::hold_document(app, cmds);
+    }
+    crate::core::app::fit::read_model(app, cmds);
     after_open(app, cmds);
     if write {
         crate::core::app::files::start_write(app, cmds, false);

@@ -29,31 +29,37 @@ impl Kept {
         let src = std::mem::take(&mut self.src);
         let mut out = std::mem::take(&mut self.blocks);
         self.begin(out.len(), false);
+        // The blocks that are not current above the rows are skimmed (D16-8).
+        self.skim_to(first);
         self.changed = usize::MAX;
         // The walk keeps the blocks whose state is the same, also of another width: they wrap
         // again after it.
-        while self.rewrap(&mut out, first, rows.end) < rows.end && self.stale.is_some_and(|s| s < out.len()) {
+        let mut end = rows.end;
+        while self.rewrap(&src, &mut out, first, end) < end && self.stale.is_some_and(|s| s < out.len()) {
             self.render_stale(&src, &mut out, Some(rows.end));
+            (first, end) = (self.pass.window.unwrap_or(first), self.limit_now(Some(rows.end)).unwrap_or(end));
         }
         self.finish(&src, out);
         self.src = src;
     }
 
-    /// The blocks of another width from the block `first`, before the first block whose state is
-    /// not current, wrapped again up to the row `end`; the row where the blocks wrapped end.
-    pub(super) fn rewrap(&mut self, out: &mut [Block], first: usize, end: usize) -> usize {
+    /// The blocks of another width or skimmed from the block `first`, before the first block whose
+    /// state is not current, wrapped again up to the row `end`; the row where the blocks wrapped
+    /// end.
+    pub(super) fn rewrap(&mut self, src: &[(String, Mark)], out: &mut [Block], first: usize, end: usize) -> usize {
         let chain = self.stale.unwrap_or(out.len()).min(out.len());
-        let mut row = self.prefix(out, first.min(chain)).1;
+        let (mut line, mut row) = self.prefix(out, first.min(chain));
         for (i, slot) in out.iter_mut().enumerate().take(chain).skip(first) {
             if row >= end {
                 break;
             }
-            if slot.width != self.width {
+            let current = slot.width == self.width && !slot.skimmed;
+            if !current {
                 self.changed = self.changed.min(i);
                 self.touch(i);
             }
-            let same = slot.width == self.width || self.wrap(slot);
-            row += slot.text.len();
+            let same = current || self.wrap(slot, (src, line));
+            (line, row) = (line + slot.src.len(), row + slot.text.len());
             if !same {
                 self.stale = Some(i + 1);
                 break;
@@ -62,20 +68,21 @@ impl Kept {
         row
     }
 
-    /// The block `slot` wrapped again at the width of the document, from the state at its start:
+    /// The block `slot` wrapped again at the width of the document, or rendered when it was skimmed,
+    /// from the state at its start:
     /// false when its state at its end is not the one of before, which a width does not change.
-    fn wrap(&mut self, slot: &mut Block) -> bool {
-        let mut block = self.block(&slot.src, slot.at.clone());
+    fn wrap(&mut self, slot: &mut Block, (src, line): (&[(String, Mark)], usize)) -> bool {
+        let mut block = self.block(slot.lines(src, line), slot.at.clone());
         (block.fenced, block.fenced_end) = (slot.fenced, slot.fenced_end);
         let old = std::mem::replace(slot, block);
         let same = old.end == slot.end;
-        self.put_spare(old);
+        self.put_spare(old, src, line);
         same
     }
 
     /// A block whose state is not current above the limit renders, with the blocks after it.
     pub(super) fn render_stale(&mut self, src: &[(String, Mark)], out: &mut Vec<Block>, limit: Option<usize>) {
-        while let Some(s) = self.stale.filter(|&s| limit.is_none_or(|l| self.prefix(out, s).1 < l)) {
+        while let Some(s) = self.stale.filter(|&s| self.limit_now(limit).is_none_or(|l| self.prefix(out, s).1 < l)) {
             self.stale = self.resume(src, &Change::none(), out, s, limit);
         }
     }

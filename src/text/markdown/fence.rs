@@ -90,6 +90,11 @@ impl Fence {
         )
     }
 
+    /// Whether its lines have colors: then the state at their end depends on them.
+    pub(super) fn colored(&self) -> bool {
+        self.carry.is_some()
+    }
+
     /// A fence with no colors: the state of a fence for the words, which code has none of.
     pub(super) fn plain() -> Fence {
         Fence::new(String::new(), false, None)

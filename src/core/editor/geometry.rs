@@ -78,6 +78,8 @@ impl Document {
                 n + 1
             }
             (rows, _) => {
+                // The rows above the screen that are not current are skimmed (D16-8).
+                rows.iter().for_each(|r| kept.skim_above(r.start));
                 let limit = rows.map(|r| r.end);
                 match text {
                     Text::Lines(src) => kept.update(src, width, limit),

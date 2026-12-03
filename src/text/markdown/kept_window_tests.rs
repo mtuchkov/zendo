@@ -29,8 +29,9 @@ fn states(k: &Kept) -> Vec<BlockState> {
     (0..k.block_count()).filter_map(|i| k.view(i)).map(|v| v.state).collect()
 }
 
-// DOC-25: a scroll that reaches the blocks that are not current renders on from the first of
-// them up to its limit, and no further: the rows up to the limit are the ones of a new parse.
+// DOC-25 (D16-8): a scroll that reaches the blocks that are not current renders the blocks of its
+// rows from the state of a new parse, and no further: the blocks above its rows are skimmed with
+// no render, and the rows of its window are the ones of a new parse.
 #[test]
 fn a_scroll_renders_the_blocks_up_to_its_limit() {
     let text = paragraphs(2000);
@@ -42,13 +43,13 @@ fn a_scroll_renders_the_blocks_up_to_its_limit() {
     k.extend(0..stale - 10);
     assert_eq!((k.renders(), k.stale()), (base, Some(stale)), "a limit above the first block that is not current renders nothing");
     k.extend(200..300);
-    let now = k.stale().expect("the tail after the limit is not current");
-    assert!((300..310).contains(&now), "the first row that is not current: {now}");
+    assert_eq!(k.stale(), Some(stale), "the blocks above the rows are skimmed, not rendered");
+    let now = k.stale.map(|s| k.view(s).expect("a view").row).expect("the tail after the limit is not current");
+    assert!((300..310).contains(&now), "the first row whose state is not current: {now}");
     let made = k.renders() - base;
-    assert!(made <= (310 - stale) / 2 + 2, "the blocks between the rows {stale} and 300: {made}");
-    let whole = fresh(&open, 40);
-    assert_eq!(k.text()[..now], whole.text()[..now], "the rows up to the limit are the new ones");
-    assert_eq!(k.code_rows()[..now], whole.code_rows()[..now], "the rows are code");
+    assert!(made <= (310 - 200) / 2 + 2, "the blocks of the rows 200 to 300: {made}");
+    window_is_whole(&k, &open, 200..300);
+    assert!(k.code_rows()[200..now].iter().all(|c| *c), "the rows are code");
 }
 
 // DOC-17, DOC-25 (D18-1, part 19): a resize renders no block: each block keeps the state at its
@@ -119,4 +120,78 @@ fn the_words_of_the_tail_are_counted_once() {
     k.update(&src(&edited), 40, Some(100));
     assert!(k.counted() - counted <= 2, "an edit on the screen: {}", k.counted() - counted);
     assert_eq!(k.totals().1, fresh(&edited, 40).totals().1);
+}
+
+/// The blocks of `k` whose rows meet the rows `rows` and are current are the blocks of a new parse
+/// of `text` at the same lines, and each block before the first one that is not current starts in
+/// the state of a new parse (DOC-16, DOC-17, D16-8).
+fn window_is_whole(k: &Kept, text: &str, rows: std::ops::Range<usize>) {
+    let whole = fresh(text, 40);
+    for i in 0..k.stale.unwrap_or(k.block_count()) {
+        let v = k.view(i).expect("a view");
+        let j = whole.block_of_line(v.line).expect("the block of a new parse");
+        let w = whole.view(j).expect("a view");
+        assert_eq!((v.line, v.lines, v.at), (w.line, w.lines, w.at), "the block {i} starts in the state of a new parse");
+        if rows.contains(&v.row) {
+            assert_eq!(v.state, BlockState::Current, "the block {i} of the window is current");
+            assert_eq!(v.text, w.text, "the rows of the block {i}");
+        }
+    }
+    assert_eq!(k.totals().1, whole.totals().1, "the words of a new parse");
+}
+
+// DOC-25, BUDGET-1 (D16-8): a jump far below the first block that is not current renders only the
+// blocks of its window: the blocks of the gap above it get the state of a new parse and their words
+// with no render, and a scroll up renders the blocks that it reaches from their states.
+#[test]
+fn a_jump_past_a_gap_renders_only_its_window() {
+    let text = paragraphs(2000);
+    let mut k = fresh(&text, 40);
+    let open = opened(&text, "```");
+    k.update(&src(&open), 40, Some(100));
+    let (base, counted) = (k.renders(), k.counted());
+    let far = 3000..3100;
+    k.extend(far.clone());
+    let made = k.renders() - base;
+    assert!(made <= 60, "the blocks of the window, not of the gap: {made}");
+    assert!(k.counted() - counted <= 2, "the words of the gap are not counted again: {}", k.counted() - counted);
+    window_is_whole(&k, &open, far.clone());
+    let base = k.renders();
+    let up = far.start - 100..far.start;
+    k.extend(up.clone());
+    assert!(k.renders() - base <= 60, "a scroll up renders its window: {}", k.renders() - base);
+    window_is_whole(&k, &open, up);
+}
+
+// DOC-9: an open renders only the blocks of the window of its place, the first screen or the
+// screen at a line far down; the other blocks keep their source as rows, and the words are the
+// ones of a new parse.
+#[test]
+fn an_open_renders_only_the_window_of_its_place() {
+    let text = paragraphs(2000);
+    for line in [0, 3000] {
+        let mut k = Kept::new(true);
+        k.open(&src(&text), 40, line, (50, 60));
+        assert!(k.renders() <= 60, "at the line {line}: the blocks of the window: {}", k.renders());
+        let row = k.row_of_line(line);
+        window_is_whole(&k, &text, row.saturating_sub(50)..row + 60);
+        assert_eq!(k.view(k.block_of_line(line).expect("a block")).expect("a view").state, BlockState::Current, "the block of the line {line} is rendered");
+    }
+}
+
+// DOC-10, BUDGET-1 (D16-8): an edit far below the first block that is not current renders only
+// the blocks of its window: the gap above it is skimmed with no render.
+#[test]
+fn an_edit_far_below_a_gap_renders_only_its_window() {
+    let text = paragraphs(2000);
+    let mut k = fresh(&text, 40);
+    let open = opened(&text, "```");
+    k.update(&src(&open), 40, Some(100));
+    let base = k.renders();
+    let edited = open.replacen("paragraph 1520 has", "paragraph 1520 now has", 1);
+    k.skim_above(3000);
+    k.update(&src(&edited), 40, Some(3100));
+    let made = k.renders() - base;
+    assert!(made <= 60, "the blocks of the window, not of the gap: {made}");
+    window_is_whole(&k, &edited, 3000..3100);
 }

@@ -8,6 +8,8 @@ pub use super::reader_place::TextPlace;
 /// A position in the rendered rows: (row, col in chars).
 pub type Pos = (usize, usize);
 
+/// The rows of the view above the cursor after a jump to a row.
+pub const JUMP_LEAD: usize = 3;
 
 #[derive(Default)]
 pub struct Reader {
@@ -64,10 +66,10 @@ impl Reader {
         (self.row, self.col, self.want) = (row, col, col);
     }
 
-    /// The cursor on a row, three rows under the top of the view.
+    /// The cursor on a row, `JUMP_LEAD` rows under the top of the view.
     pub fn jump(&mut self, row: usize) {
         self.row = row;
-        self.scroll = row.saturating_sub(3);
+        self.scroll = row.saturating_sub(JUMP_LEAD);
     }
 
     /// Back in a document: the view and the cursor where the user left them, without a selection.

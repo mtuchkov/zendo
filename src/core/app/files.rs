@@ -19,7 +19,7 @@ pub(crate) fn notes_loaded(app: &mut App, cmds: &mut Commands, ticket: Ticket, n
 /// Put the reader where `place` says, now or when the text of the open document comes: a
 /// file from outside the notes is read first (DOC-9).
 pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: Place) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WhenOpen(place)));
+    crate::core::app::files_open::when_open(app, cmds, place);
     place_when_open(app, cmds);
 }
 

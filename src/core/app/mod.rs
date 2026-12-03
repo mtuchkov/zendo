@@ -99,7 +99,7 @@ pub use background::{Background, Bg, ran};
 pub use crate::core::shared::Ask;
 pub use effect::Effect;
 pub use commands::Commands;
-pub use cmd::{Cmd, FileOp, FindCmd, Own, PasteInto, Refusal, Setting, Why, Wrap};
+pub use cmd::{Cmd, FileOp, FindCmd, Own, PasteInto, Refusal, Setting, Visible, Why, Wrap};
 pub use sub::Sub;
 pub use target::{Pointed, Target, Under};
 pub use crate::core::terms_io::{TermCmd, Terminals};

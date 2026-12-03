@@ -598,6 +598,15 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   key that opens or closes a fence (18-21 ms on 326 KB, 121 ms on 1.3 MB, against the budget of
   8 ms). A count that comes a moment later (after the cycle), or a count only up to the word
   limit, would keep the key fast; the status bar would show the old count for that moment.
+  6.3(d) done (2026-12-02): the open renders the window (`Visible` with `lead`, `Kept::open`), a
+  skim gives the state and the words of the blocks above a jump with no render (`kept_skim.rs`,
+  D16-8), `G` after an open 40 → 4.6 ms. Left over the budget: the open of a 300 KB rust file
+  (1.3 s in the runtime: the highlight of the whole file; a cheaper or background highlight), the
+  word pass at an open (35 of 43 ms), long pasted paragraphs (`join` wraps a paragraph as one
+  line: a split would change the rows). Rows above a jump are approximate until they render (one
+  row a skimmed line). A seeded failure of `the_read_window_is_read_mode_of_the_whole`
+  (`PROPTEST_SEED` 11 and 13: the say row is off by one for a table after 71 blank lines at width
+  13) is older than 6.3(d).
   Order (2026-12-02): (6.3e) before (6.3d): the lazy model helps the user only once the views
   draw the visible part from it; the read view still renders all (D16-2).
   (6.3d) DOC-25: a scroll or a cursor move that brings the bottom of the screen within half of the

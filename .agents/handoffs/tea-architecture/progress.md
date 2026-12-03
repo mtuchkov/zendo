@@ -2064,3 +2064,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (`tea-architecture.md`) is brought up to date for a new session: where the work is, the work in
   flight (6.3(d) implementer, the part 21 critic), the rules as the user set them, the order of
   the next steps, how the work is run. `cargo clean` freed 490 GB (target was 465 GB).
+- 2026-12-02 6.3(d) and the fixes of part 21: the open renders the window (`Cmd::OpenDocument`
+  carries `Visible`, `Kept::open`), `kept_skim.rs` gives the state and words above a jump with no
+  render, `kept_render.rs` split out, `kept_lines.rs` keeps the lines once (D21-2), an edge check
+  of the edit range in every build (D21-1), tests of the tags key and the version (D21-3, D21-4).
+  `G` after an open 40 → 4.6 ms; a 329 KB open 43 ms in the runtime; heap of 1.2 MB 7.7 → 5.9 MB.

@@ -259,7 +259,7 @@ fn place_of(shown: &crate::core::editor::Geometry, src: &[&str], doc: std::path:
 
 /// The note pane holds the open document, when it holds another one: a load that changes the open
 /// document reaches the held text as a change of the library (`Docs::loaded`).
-fn hold_document(app: &mut App, cmds: &mut Commands) {
+pub(crate) fn hold_document(app: &mut App, cmds: &mut Commands) {
     // The document of the library, not the version that the user peeks at (FILES-45).
     let Some(path) = app.docs.files.current().cloned() else { return };
     if app.docs.writer.held().is_some_and(|(held, _)| held == path) {

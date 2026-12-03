@@ -29,9 +29,13 @@ fn opened(name: &str, write: bool) -> (std::path::PathBuf, zendo::runtime::Drive
     (root, a)
 }
 
-/// Page down to the end: each paragraph shows on the way, by its first or its last row, and the
-/// scroll moves by at most a screen.
+/// Page down to the end, or page up to the top: each paragraph shows on the way, by its first or
+/// its last row, and the scroll moves by at most a screen.
 fn every_line_shows(a: &mut zendo::runtime::Driver, when: &str) {
+    every_line_shows_by(a, when, KeyCode::PageDown);
+}
+
+fn every_line_shows_by(a: &mut zendo::runtime::Driver, when: &str, page: KeyCode) {
     let mut seen = vec![false; 300];
     let mut scroll = a.docs.writer.view().scroll();
     for _ in 0..80 {
@@ -45,10 +49,10 @@ fn every_line_shows(a: &mut zendo::runtime::Driver, when: &str) {
                 }
             }
         }
-        key(a, KeyCode::PageDown);
+        key(a, page);
         draw(a, 120, 30);
         let (now, screen) = (a.docs.writer.view().scroll(), usize::from(zendo::core::ui::layout(a).main().height));
-        assert!(now <= scroll + screen, "{when}: the scroll moves by a screen of {screen} rows at most: {scroll} → {now}");
+        assert!(now.abs_diff(scroll) <= screen, "{when}: the scroll moves by a screen of {screen} rows at most: {scroll} → {now}");
         scroll = now;
     }
     let missing: Vec<usize> = (0..300).filter(|n| !seen[*n]).collect();
@@ -73,6 +77,29 @@ async fn page_down_in_write_mode_shows_every_line() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// DOC-25 (D16-8): page up from the end after `G` in read mode, whose blocks between the screens
+// are skimmed and not rendered, shows every paragraph.
+#[tokio::test]
+async fn page_up_from_the_end_shows_every_line() {
+    let (root, mut a) = opened("pages-up", false);
+    key(&mut a, KeyCode::Char('G'));
+    draw(&mut a, 120, 30);
+    every_line_shows_by(&mut a, "page up", KeyCode::PageUp);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Page downs from the top to the end render every block of the note of `a`: unlike a jump, which
+/// skims the blocks between, they leave no gap (DOC-25, D16-8).
+fn render_all(a: &mut zendo::runtime::Driver, (width, height): (u16, u16)) {
+    for _ in 0..200 {
+        if a.docs.writer.document().is_some_and(|d| d.kept().stale().is_none()) {
+            return;
+        }
+        key(a, KeyCode::PageDown);
+        draw(a, width, height);
+    }
+}
+
 /// The line of the cursor after eight page downs and eight page ups in write mode, from the line
 /// `row`, in the note `body`: with a fence typed at the top of it when `fence`, else with every
 /// block rendered first.
@@ -88,9 +115,8 @@ fn round_trip(name: &str, body: &str, fence: bool, row: usize) -> (usize, Vec<us
         a.editor(EditorMsg::Cursor { row: 3, col: 0 });
         typ(&mut a, "```");
     } else {
-        // The whole render: a jump to the end and back renders every block.
-        a.editor(EditorMsg::Cursor { row: a.docs.writer.editor().lines.len() - 1, col: 0 });
-        draw(&mut a, 120, 30);
+        // The whole render: page downs to the end render every block.
+        render_all(&mut a, (120, 30));
         assert_eq!(a.docs.writer.document().and_then(|d| d.kept().stale()), None, "every block is current");
     }
     a.editor(EditorMsg::Cursor { row, col: 0 });
@@ -129,8 +155,7 @@ fn read_pages(name: &str, whole: bool, down: usize) -> (Vec<(usize, usize)>, boo
     a.tick();
     a.focus_on(Focus::Note);
     if whole {
-        key(&mut a, KeyCode::Char('G'));
-        draw(&mut a, 100, 40);
+        render_all(&mut a, (100, 40));
         assert_eq!(a.docs.writer.document().and_then(|d| d.kept().stale()), None, "every block is current");
         a.reader(zendo::core::editor::read::Msg::ToTop);
     }
@@ -218,8 +243,7 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
     a.open_file(root.join(NOTE));
     a.tick();
     a.focus_on(Focus::Note);
-    key(&mut a, KeyCode::Char('G'));
-    draw(&mut a, 60, 40);
+    render_all(&mut a, (60, 40));
     a.reader(zendo::core::editor::read::Msg::ToTop);
     draw(&mut a, 60, 40);
     // Wide: the blocks of the top window and of a large window in the middle wrap wide, and their

@@ -627,6 +627,14 @@ fn place(a: &App) -> (usize, usize) {
     (a.docs.writer.view().scroll(), a.docs.writer.view().row())
 }
 
+/// The place of the read cursor as the user sees it: its row on the screen and the text of its
+/// row. An open at a place renders only the screen there, so the rows above it can be more or
+/// fewer than the rows of the whole render (DOC-9).
+fn seen(a: &App) -> (usize, String) {
+    let (scroll, row) = place(a);
+    (row - scroll, zendo::core::app::fit::shown(a).text[row].clone())
+}
+
 /// Down in read mode `n` times, with a frame before and after, as the user does.
 fn scroll_down(a: &mut App, n: usize) {
     a.focus_on(Focus::Note);
@@ -648,8 +656,8 @@ async fn a_session_goes_back_to_the_place_in_its_last_document() {
     a.settle_tree();
     open_in(&mut a, &root, ".worktrees/1/long.md");
     scroll_down(&mut a, 80);
-    let left = place(&a);
-    assert!(left.0 > 0, "the view scrolled: {left:?}");
+    assert!(place(&a).0 > 0, "the view scrolled: {:?}", place(&a));
+    let left = seen(&a);
     a.switch_session(2);
     a.settle_tree();
     open_in(&mut a, &root, "b.md");
@@ -657,7 +665,7 @@ async fn a_session_goes_back_to_the_place_in_its_last_document() {
     a.switch_session(1);
     a.settle_tree();
     screen(&mut a);
-    assert_eq!(place(&a), left, "back where the user left it");
+    assert_eq!(seen(&a), left, "back where the user left it");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -674,7 +682,7 @@ async fn zendo_starts_on_the_last_document_of_the_active_session() {
     a.settle_tree();
     open_in(&mut a, &root, ".worktrees/1/long.md");
     scroll_down(&mut a, 80);
-    let left = place(&a);
+    let left = seen(&a);
     a.quit();
     assert!(a.settle_quit());
     drop(a);
@@ -682,7 +690,7 @@ async fn zendo_starts_on_the_last_document_of_the_active_session() {
     assert_eq!(current(&a, &root), ".worktrees/1/long.md");
     a.focus_on(Focus::Note);
     screen(&mut a);
-    assert_eq!(place(&a), left);
+    assert_eq!(seen(&a), left);
     let _ = std::fs::remove_dir_all(&root);
 }
 

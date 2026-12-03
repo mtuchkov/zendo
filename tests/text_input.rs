@@ -241,7 +241,7 @@ fn a_click_on_a_task_box_checks_it() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// TEXT-14: in write mode a click on the box changes the task in the text.
+// TEXT-14, DOC-1: in write mode a click on the box changes the task in the text and on the screen.
 #[test]
 fn a_click_on_a_task_box_in_write_mode() {
     let root = repo("text-task-write", &[(TASKS, "# Tasks\n\nintro\n\n- [ ] milk\n"), ("docs/zendo/zendo.md", "# Zendo\n")]);
@@ -255,6 +255,12 @@ fn a_click_on_a_task_box_in_write_mode() {
     let (x, y) = find_on(&screen, '☐');
     click(&mut a, x, y);
     assert!(a.docs.writer.editor().lines.iter().any(|l| l == "- [x] milk"), "{:?}", a.docs.writer.editor().lines);
+    // The drawn row shows the new line too, also with the cursor on another line, whose rows come
+    // from the model (DOC-1, D21-1): the model takes the lines that changed.
+    key(&mut a, KeyCode::Up);
+    key(&mut a, KeyCode::Up);
+    let screen = draw(&mut a, 120, 30);
+    assert!(screen.iter().any(|r| r.contains("☑ milk")) && !screen.iter().any(|r| r.contains('☐')), "{screen:#?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -22,12 +22,19 @@ pub(super) struct Pass {
     resized: bool,
     /// The first block that is not current whose count of words changed.
     counted: Option<usize>,
+    /// The walks skim the parts that start above the source line `skim`, the old row `skim_row`
+    /// (D16-8); the block after the last skimmed one, and the rows that the skim added to the rows
+    /// above it.
+    pub(super) skim: usize,
+    pub(super) skim_row: usize,
+    pub(super) window: Option<usize>,
+    pub(super) shift: isize,
 }
 
 impl Kept {
     /// An update or a render of a window of the blocks `blocks` starts.
     pub(super) fn begin(&mut self, blocks: usize, resized: bool) {
-        self.pass = Pass { dirty: blocks, walked: false, kept: None, wrapped: self.wrapped, stale: self.stale, resized, counted: None };
+        self.pass = Pass { dirty: blocks, wrapped: self.wrapped, stale: self.stale, resized, ..Pass::default() };
     }
 
     /// The source line and the row where the block `i` of `out` starts: from the sums of the blocks
@@ -80,8 +87,9 @@ impl Kept {
     }
 
     /// The sums of the blocks `out` from the first block that changed; the first block of another
-    /// width before the first one that is not current.
-    pub(super) fn sums(&mut self, out: &[Block]) {
+    /// width before the first one that is not current. The blocks that changed, with the first block
+    /// that stayed after them.
+    pub(super) fn sums(&mut self, out: &[Block]) -> std::ops::Range<usize> {
         let kept = self.pass.kept.filter(|&k| self.shifts(k));
         let p = &self.pass;
         // Else the words of the blocks that are not current, before and now, are counted again.
@@ -112,6 +120,8 @@ impl Kept {
             }
         }
         self.wrapped = self.wrapped_in(out);
+        let to = (end + 1).min(out.len());
+        from.min(to)..to
     }
 
     /// The place now of the block `i` of before: shifted when the blocks from it are the ones of
@@ -123,12 +133,12 @@ impl Kept {
         }
     }
 
-    /// The first block of another width before the first block that is not current: looked for
+    /// The first block of another width or skimmed before the first block that is not current: looked for
     /// only from a block that changed, or from one that was of another width or not current.
     fn wrapped_in(&self, out: &[Block]) -> Option<usize> {
         let p = &self.pass;
         let start = [p.resized.then_some(0), p.wrapped.map(|w| self.now(w)), p.stale.map(|s| self.now(s))].into_iter().flatten().min()?;
         let chain = self.stale.unwrap_or(out.len()).min(out.len());
-        (start.min(chain)..chain).find(|&i| out[i].width != self.width)
+        (start.min(chain)..chain).find(|&i| out[i].width != self.width || out[i].skimmed)
     }
 }

@@ -57,7 +57,7 @@ impl Kept {
             _ if b.width != self.width => BlockState::Stale,
             _ => BlockState::Current,
         };
-        let (src, text, line_rows, row_words, starts, code) = (&b.src[..], &b.text[..], &b.rows[..], &b.words[..], &b.starts[..], &b.code[..]);
+        let (src, text, line_rows, row_words, starts, code) = (b.lines(&self.src, line), &b.text[..], &b.rows[..], &b.words[..], &b.starts[..], &b.code[..]);
         Some(BlockView { line, lines: end - line, row, rows: last - row, words_before, words: words - words_before, at: &b.at, state, src, text, line_rows, row_words, starts, code })
     }
 

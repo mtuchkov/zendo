@@ -136,3 +136,24 @@ fn a_comment_opened_and_closed_renders_no_line_of_the_tail() {
     assert_eq!(k.text()[6..], before[5..], "the rows of before");
 }
 
+
+// DOC-8, DOC-9 (D16-8): the open of a code file renders the lines of its window, and gives each
+// other line the state of the highlight at its start, so that a jump to the end renders only its
+// window, in the colors of the whole file.
+#[test]
+fn an_open_of_code_gives_each_line_its_state() {
+    let file: String = (0..600).map(|i| if i == 5 { "/* a comment that goes on\n".to_string() } else { format!("let x{i} = {i};\n") }).collect();
+    let mut k = Kept::code("rs");
+    k.open(&plain(&file), 40, 0, (50, 60));
+    assert!(k.renders() <= 60, "the lines of the window: {}", k.renders());
+    let base = k.renders();
+    k.extend(550..650);
+    assert!(k.renders() - base <= 60, "a jump renders its window: {}", k.renders() - base);
+    let mut whole = Kept::code("rs");
+    whole.update(&plain(&file), 40, None);
+    for i in k.blocks_in(550..600) {
+        let v = k.view(i).expect("a view");
+        let w = whole.view(i).expect("a view");
+        assert_eq!((v.at, v.text, v.state), (w.at, w.text, BlockState::Current), "the line {}", v.line);
+    }
+}

@@ -93,7 +93,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::NotesLoaded { ticket, notes, gone }]
         }
         Cmd::Read { why, source } => vec![Msg::WasRead { why, text: disk::read(&source) }],
-        Cmd::OpenDocument { ticket, path, text, wrap } => vec![files::open_document(ticket, path, text, wrap)],
+        Cmd::OpenDocument { ticket, path, text, wrap, visible } => vec![files::open_document(ticket, path, text, (wrap, visible))],
         Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
         Cmd::FindPreview { ticket, path } => vec![Msg::FindPreview { ticket, note: crate::docs::notes::load(&path).ok().map(Box::new) }],
         Cmd::LoadTips { config, profile } => vec![Msg::TipsLoaded(config::layers::load(&config, profile.as_deref()).cfg.tips != Some(false))],

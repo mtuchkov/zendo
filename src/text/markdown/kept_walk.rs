@@ -34,18 +34,19 @@ impl Block {
     /// The place of a block that a walk took away, until the blocks close over it.
     fn taken() -> Block {
         let at = Parse::start(false);
-        Block { src: Vec::new(), at: at.clone(), end: at, fenced: false, fenced_end: false, raw: true, width: 0, text: Vec::new(), rows: Vec::new(), words: Vec::new(), word_sum: 0, starts: Vec::new(), code: Vec::new(), light: None, tags: None }
+        Block { src: Lines::At(0), at: at.clone(), end: at, fenced: false, fenced_end: false, raw: true, skimmed: false, width: 0, text: Vec::new(), rows: Vec::new(), words: Vec::new(), word_sum: 0, starts: Vec::new(), code: Vec::new(), light: None, tags: None }
     }
 }
 
 impl Old {
-    /// The next old block, taken out of the blocks `out`.
-    fn take(&mut self, out: &mut [Block]) -> Option<Block> {
+    /// The next old block, taken out of the blocks `out`, and the old line where it starts.
+    fn take(&mut self, out: &mut [Block]) -> Option<(Block, usize)> {
         let block = std::mem::replace(out.get_mut(self.next)?, Block::taken());
+        let line = self.line;
         self.next += 1;
         self.line += block.src.len();
         self.tags.extend(block.tags.as_deref().cloned());
-        Some(block)
+        Some((block, line))
     }
 }
 
@@ -67,11 +68,12 @@ impl Kept {
             // The old blocks before the place of the part do not come again; in the change, the
             // tail at the limit can still keep them.
             while target.is_some_and(|t| old.line < t)
-                && let Some(b) = old.take(out)
+                && let Some((b, line)) = old.take(out)
             {
-                self.put_spare(b);
+                self.put_spare(b, src, change.shifted(line).unwrap_or(0));
             }
-            let same = target == Some(old.line) && out.get(old.next).is_some_and(|b| b.same(part, &w.at, w.fenced));
+            // An old block at the place of the part is at the line of the part in the new text.
+            let same = target == Some(old.line) && out.get(old.next).is_some_and(|b| b.same((src, w.line), part, &w.at, w.fenced));
             let mut block = if same {
                 if w.line >= change.new_end {
                     let (k, before) = (from + made.len(), old.next);
@@ -79,8 +81,12 @@ impl Kept {
                     out.splice(from..before, made).for_each(drop);
                     return Stop::Same(k, before);
                 }
-                old.take(out).expect("the old block is there")
-            } else if limit.is_some_and(|l| w.rows >= l) {
+                old.take(out).expect("the old block is there").0
+            } else if self.skims(w.line) {
+                // Above the rows that must be current: no render (D16-8).
+                let kept = (target == Some(old.line) && out.get(old.next).is_some_and(|b| b.lines(src, w.line) == part)).then(|| old.take(out)).flatten().map(|(b, _)| b);
+                self.skim_part(part, (&w.at, w.fenced), (from + made.len(), w.rows), kept)
+            } else if self.limit_now(limit).is_some_and(|l| w.rows >= l) {
                 let Some(b) = self.spared(part, &w.at) else {
                     let k = from + made.len();
                     self.tags_moved(&old.tags, &made);
@@ -97,8 +103,8 @@ impl Kept {
             (w.line, w.rows, w.at, w.fenced) = (range.end, w.rows + block.text.len(), block.end.clone(), fenced_end);
             made.push(block);
         }
-        while let Some(b) = old.take(out) {
-            self.put_spare(b);
+        while let Some((b, line)) = old.take(out) {
+            self.put_spare(b, src, change.shifted(line).unwrap_or(0));
         }
         self.tags_moved(&old.tags, &made);
         out.truncate(from);
@@ -111,16 +117,17 @@ impl Kept {
     /// lines at its shifted place stays with its rows; the lines that no such block holds are
     /// blocks that are not rendered (DOC-10, DOC-17).
     fn keep_tail(&mut self, src: &[(String, Mark)], change: &Change, (made, out): (&mut Vec<Block>, &mut [Block]), mut old: Old, w: &Walk) {
-        let (mut line, mut from, mut fenced) = (w.line, old.line, w.fenced);
-        while let Some(b) = old.take(out) {
+        let (mut line, mut fenced) = (w.line, w.fenced);
+        while let Some((b, from)) = old.take(out) {
             let len = b.src.len();
-            let after = out.get(old.next).map(|n| &n.src[0]);
-            let same = |p: usize| change.unchanged(from, len + 1) || (src.get(p..p + len) == Some(&b.src[..]) && src.get(p + len) == after);
+            // A block out of the change is at its shifted place; one in it keeps a copy of its lines.
+            let next = change.shifted(from + len).unwrap_or(0);
+            let after = out.get(old.next).and_then(|n| n.lines(src, next).first());
+            let same = |p: usize| change.unchanged(from, len + 1) || (src.get(p..p + len) == Some(b.lines(src, p)) && src.get(p + len) == after);
             let place = change.shifted(from).filter(|&p| p >= line && same(p));
-            from += len;
             let Some(p) = place else {
                 self.note_tags(&b);
-                self.put_spare(b);
+                self.put_spare(b, src, change.shifted(from).unwrap_or(0));
                 continue;
             };
             self.push_raw(src, line..p, (&w.at, fenced), made);

@@ -13,7 +13,7 @@ mod reader_place;
 mod writer;
 pub use float::Float;
 pub use kinds::{Mode, Say};
-pub use reader::{Pos, Reader, TextPlace};
+pub use reader::{JUMP_LEAD, Pos, Reader, TextPlace};
 pub use writer::{Draft, Writer};
 use crate::text::editor::{DateFormat, Editor};
 
