@@ -418,7 +418,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   change of its input, or record it as a decision? Default: the stamp key stays, and VIEW-6 is
   unchanged until the user answers.
 
-- [ ] R1 Review milestone (the user, 2026-12-03: "include into the plan a review milestone
+- [x] R1 Review milestone (closed 2026-12-03 at 617f14c8: the reports of part 21, part 22,
+  W4 part 1, part 2 and part 3 are completed; the concerns below stay for the user)
+  R1 Review milestone (the user, 2026-12-03: "include into the plan a review milestone
   starting now. it should work on findings until closure. work autonomously. if any concerns
   arise - record them"). Starts now, before W4.5 and 6.4: no new feature work until it is closed.
   Scope: every review of the branch that is not `completed`, and every commit with no review.

@@ -2149,3 +2149,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   sort of `Memory::trim`) and W44-5 (the last running step of the status line), closed by tests.
   A width that comes back costs 10 ms once; the bound of memory is the limit plus the items of
   the last three reads (plan R1, C7).
+- 2026-12-03 Review milestone R1 closed at 617f14c8: W42-10 and W44-5 accepted; the reports of W4
+  part 2 (W42-1..10) and part 3 (W44-1..5) completed; every review of the branch is completed.
+  Open for the user (plan): W41-5 (the text of VIEW-6), the concerns C1..C8 of R1. Next: W4.5.
