@@ -8,7 +8,7 @@ use std::sync::Arc;
 pub const FILE_FENCE: &str = "file";
 
 /// The highlighted pieces of each logical line.
-type Pieces = HashMap<usize, Vec<(Kind, String)>>;
+pub(super) type Pieces = HashMap<usize, Vec<(Kind, String)>>;
 
 /// The highlighted pieces of each line of code: the fenced blocks, and the front matter as YAML;
 /// with the fence `open` at the start of the lines, and the fence that is open at their end.

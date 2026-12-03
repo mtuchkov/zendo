@@ -33,6 +33,8 @@ pub struct Document {
     kept: Kept,
     key: u64,
     head: Vec<String>,
+    /// The renders of the blocks that were not current since the key came (DOC-25).
+    extended: usize,
     geometry: OnceCell<Rc<Geometry>>,
     /// The geometries made so far: a test counts the work of a change.
     made: Cell<usize>,
@@ -40,21 +42,32 @@ pub struct Document {
 
 impl Document {
     /// The document `path` with the body `src` at `width`, under the head rows `head`: the blocks
-    /// of the document of before stay where they are the same.
+    /// of the document of before stay where they are the same. The same key with a limit renders
+    /// on from the first block that is not current up to the limit (DOC-25).
     pub(crate) fn update(before: Option<Document>, change: Change) -> Document {
         let Change { key, path, src, width, head, limit } = change;
         let fresh = || if crate::text::code::is_code(&path) { Kept::code(&crate::text::code::lang_of(&path)) } else { Kept::new(true) };
         let made = before.as_ref().map_or(0, Document::geometries);
+        let same = before.as_ref().filter(|d| d.key == key && d.path == path).map(|d| d.extended);
         let mut kept = before.filter(|d| d.path == path).map_or_else(fresh, |d| d.kept);
-        kept.update(&src, width, limit.map(|l| l.saturating_sub(head.len())));
-        Document { path, kept, key, head, geometry: OnceCell::new(), made: Cell::new(made) }
+        let extended = match (limit.map(|l| l.saturating_sub(head.len())), same) {
+            (Some(limit), Some(n)) => {
+                kept.extend(&src, limit);
+                n + 1
+            }
+            (limit, _) => {
+                kept.update(&src, width, limit);
+                0
+            }
+        };
+        Document { path, kept, key, head, extended, geometry: OnceCell::new(), made: Cell::new(made) }
     }
 
     /// The document `path` with the blocks that its open made: its geometry comes with the first
     /// change, which finds the blocks the same (DOC-9).
     pub(crate) fn of(path: std::path::PathBuf, kept: Kept) -> Document {
         let geometry = OnceCell::from(Rc::new(Geometry::default()));
-        Document { path, kept, key: Geometry::default().key, head: Vec::new(), geometry, made: Cell::new(0) }
+        Document { path, kept, key: Geometry::default().key, head: Vec::new(), extended: 0, geometry, made: Cell::new(0) }
     }
 
     /// The key of the rows: what they are of, with no geometry made.
@@ -78,7 +91,10 @@ impl Document {
         let words = std::iter::repeat_n(0, first).chain(kept.words()).collect();
         let starts = std::iter::repeat_n(None, first).chain(kept.starts()).collect();
         let code = std::iter::repeat_n(false, first).chain(kept.code_rows()).collect();
-        Geometry { key: self.key, text, rows, words, head: first, starts, code }
+        // The rows of one key change when the blocks that are not current render (DOC-25): the
+        // place of the cursor in the text goes on to the new rows.
+        let key = if self.extended == 0 { self.key } else { crate::core::ui::stamp((self.key, self.extended)) };
+        Geometry { key, text, rows, words, head: first, starts, code }
     }
 
     /// The blocks of the body, for a view that reads them block by block (DOC-10). Their rows are

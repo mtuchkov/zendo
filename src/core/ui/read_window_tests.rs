@@ -23,8 +23,11 @@ fn line() -> impl Strategy<Value = String> {
 pub(crate) fn code_file() -> impl Strategy<Value = (&'static str, Vec<String>)> {
     let rust = ["fn main() {", "}", "/* a comment", "the end */ let y = 2;", "let s = \"a string", "that ends\";", "", "\tlet x = 1; // a note", "let v = vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; // a long line"];
     let python = ["def f(x):", "    return x", "\"\"\"a doc", "that ends\"\"\"", "# a comment", "", "s = 'text' * 40 + 'more text that wraps'"];
+    // A language that is off in the fences of a note, and a run of spaces longer than a row, which
+    // a wrapped row of code keeps as its text, with no indent (D20-5).
+    let toml = ["[section]", "key = \"value\"", "# a comment", "list = [1, 2,", "  3]", "", "spaced = 1                                                        # x"];
     let lines = |pick: Vec<&'static str>| prop::collection::vec(prop::sample::select(pick).prop_map(str::to_string), 1..60);
-    prop_oneof![lines(rust.to_vec()).prop_map(|l| ("rs", l)), lines(python.to_vec()).prop_map(|l| ("py", l)), lines(rust.to_vec()).prop_map(|l| ("no-such-language", l))]
+    prop_oneof![lines(rust.to_vec()).prop_map(|l| ("rs", l)), lines(python.to_vec()).prop_map(|l| ("py", l)), lines(toml.to_vec()).prop_map(|l| ("toml", l)), lines(rust.to_vec()).prop_map(|l| ("no-such-language", l))]
 }
 
 /// The rows of the head: `n` rows of text.
@@ -115,11 +118,11 @@ proptest! {
         }
     }
 
-    // DOC-8, DOC-16, BUDGET-1: the window of a code file from the lines of the model, each styled
-    // from the state of the highlight at its start, has the rows and the colors of the render of
-    // the whole file, its line numbers and the line of the cursor in the gutter, over rust and
-    // python with comments and strings that span lines, a language that zendo does not know, long
-    // lines, scrolls and widths.
+    // DOC-8, DOC-16, FILES-22, BUDGET-1: the window of a code file from the lines of the model, each
+    // styled from the state of the highlight at its start, has the rows and the colors of the
+    // render of the whole file, its line numbers and the line of the cursor in the gutter, over
+    // rust, python and toml with comments and strings that span lines, a language that zendo does
+    // not know, long lines, scrolls and widths.
     #[test]
     fn the_window_of_a_code_file_has_its_rows_and_line_numbers((lang, lines) in code_file(), scroll in 0usize..80, height in 1usize..16, width in 12usize..50, cursor in 0usize..16) {
         let body = crate::text::code::render(&lines, lang, width, &THEMES[0]);

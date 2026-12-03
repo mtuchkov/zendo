@@ -567,6 +567,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   offsets of `Kept` are rebuilt from block 0 on each update; they go on from the first changed
   block. And a test gap of part 17: the two-app test gives each text its own tag, so the key of
   the tags of the head is pinned.
+  After the fixes of parts 18-20 (2026-12-02): DOC-25 (the window renders its stale blocks before a
+  draw) is done, read mode takes the limit, the margin is a quarter screen. Over the 8 ms budget:
+  a `{` in a 300 KB rust file (16 ms: syntect 0.21 ms a line, one screen 10 ms: a cheaper highlight
+  or an asynchronous render of the colors), `G` in read mode after an edit at the top (40 ms: the
+  model keeps one stale index and walks the whole gap), the first key that opens a fence (12 ms:
+  the word pass of the tail, once).
   Order (2026-12-02): (6.3e) before (6.3d): the lazy model helps the user only once the views
   draw the visible part from it; the read view still renders all (D16-2).
   (6.3d) DOC-25: a scroll or a cursor move that brings the bottom of the screen within half of the

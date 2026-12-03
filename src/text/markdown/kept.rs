@@ -8,10 +8,14 @@ use super::spare::{Spare, Spared, hash_of};
 use super::split::{Parse, render_from};
 use super::*;
 use walk::Stop;
+use words::Light;
 pub use view::{BlockState, BlockView};
 
 #[path = "kept_walk.rs"]
 mod walk;
+
+#[path = "kept_words.rs"]
+mod words;
 
 #[path = "kept_view.rs"]
 mod view;
@@ -37,19 +41,22 @@ struct Block {
     starts: Vec<Option<(usize, usize)>>,
     /// Whether each row is code.
     code: Vec<bool>,
+    /// The words of its source under the state of the parse that comes before it, while it is not
+    /// current (DOC-17).
+    light: Option<Light>,
 }
 
 impl Block {
-    /// Whether the block is current after `before`: both are rendered, and its state at its start
-    /// is the one at the end of `before` (DOC-17).
+    /// Whether the block is current after `before`: both are rendered at the same width, and its
+    /// state at its start is the one at the end of `before` (DOC-17).
     fn follows(&self, before: &Block) -> bool {
-        !self.raw && !before.raw && self.at == before.end && self.fenced == before.fenced_end
+        !self.raw && !before.raw && self.width == before.width && self.at == before.end && self.fenced == before.fenced_end
     }
 
     /// Whether the block is the part `part` with the state `at` and the split state `fenced` at its
-    /// start (DOC-16).
-    fn same(&self, part: &[(String, Mark)], at: &Parse, fenced: bool) -> bool {
-        !self.raw && self.src == part && self.at == *at && self.fenced == fenced
+    /// start, rendered at `width` (DOC-16).
+    fn same(&self, part: &[(String, Mark)], at: &Parse, fenced: bool, width: usize) -> bool {
+        !self.raw && self.width == width && self.src == part && self.at == *at && self.fenced == fenced
     }
 
     /// The lines `src` not rendered: a row for each line, its text, with no style, and the words of
@@ -60,7 +67,7 @@ impl Block {
         let starts = (0..n).map(|i| Some((i, 0))).collect();
         let words: Vec<usize> = src.iter().map(|(l, _)| count_words(l)).collect();
         let word_sum = words.iter().sum();
-        Block { src: src.to_vec(), at: at.clone(), end: at.clone(), fenced: false, fenced_end: false, raw: true, width, text, rows: (0..n).collect(), words, word_sum, starts, code: vec![at.is_code(); n] }
+        Block { src: src.to_vec(), at: at.clone(), end: at.clone(), fenced: false, fenced_end: false, raw: true, width, text, rows: (0..n).collect(), words, word_sum, starts, code: vec![at.is_code(); n], light: None }
     }
 
     /// The hash of its identity: its text, its state at its start and its width (DOC-16).
@@ -91,6 +98,8 @@ pub struct Kept {
     /// The source line, the row and the words before each block, and the ends of the last one.
     offsets: Vec<(usize, usize, usize)>,
     renders: usize,
+    /// The blocks that are not current whose words were counted so far: a test counts the work.
+    counted: usize,
     /// The first block that is not current (DOC-17).
     stale: Option<usize>,
     /// The blocks of earlier texts (DOC-26).
@@ -99,7 +108,7 @@ pub struct Kept {
 
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
-        Kept { first: Parse::start(skip_title), width: 0, blocks: Vec::new(), offsets: vec![(0, 0, 0)], renders: 0, stale: None, spare: Spare::default() }
+        Kept { first: Parse::start(skip_title), width: 0, blocks: Vec::new(), offsets: vec![(0, 0, 0)], renders: 0, counted: 0, stale: None, spare: Spare::default() }
     }
 
     /// The lines of a code file in the language `lang`, the extension of the file or its name
@@ -117,11 +126,10 @@ impl Kept {
     /// block that is the same as before; with a `limit` of rows from the top, the walk stops there
     /// too, and the blocks after it are not current: the old blocks keep their rows, and the other
     /// lines are not rendered (DOC-10, DOC-15 to DOC-18). A resize renders each block again, up to
-    /// the limit.
+    /// the limit; the blocks after it keep their rows of the old width, not current (DOC-17).
     pub fn update(&mut self, src: &[(String, Mark)], width: usize, limit: Option<usize>) {
         if width != self.width {
-            std::mem::take(&mut self.blocks).into_iter().for_each(|b| self.put_spare(b));
-            (self.width, self.stale) = (width, None);
+            (self.width, self.stale) = (width, (!self.blocks.is_empty()).then_some(0));
         }
         let mut out = std::mem::take(&mut self.blocks);
         let change = Change::of(out.iter().map(|b| &b.src[..]), src);
@@ -134,12 +142,32 @@ impl Kept {
             }
             None => self.resume(src, &change, &mut out, first, limit),
         };
-        // A block that is not current above the limit renders too, with the blocks after it.
+        self.render_stale(src, &mut out, limit);
+        self.finish(src, out);
+    }
+
+    /// The same text `src`, rendered from the first block that is not current up to the `limit` of
+    /// rows: the screen and the margin that a scroll or a move reached (DOC-25). The blocks between
+    /// are rendered too: the state at the start of the screen comes from them.
+    pub fn extend(&mut self, src: &[(String, Mark)], limit: usize) {
+        let mut out = std::mem::take(&mut self.blocks);
+        self.render_stale(src, &mut out, Some(limit));
+        self.finish(src, out);
+    }
+
+    /// A block that is not current above the limit renders, with the blocks after it.
+    fn render_stale(&mut self, src: &[(String, Mark)], out: &mut Vec<Block>, limit: Option<usize>) {
         while let Some(s) = self.stale.filter(|&s| limit.is_none_or(|l| rows_of(&out[..s]) < l)) {
-            self.stale = self.resume(src, &Change::none(), &mut out, s, limit);
+            self.stale = self.resume(src, &Change::none(), out, s, limit);
         }
+    }
+
+    /// The blocks `out` are the blocks of the document now: the words of the blocks that are not
+    /// current are counted, and the sums are made (DOC-17).
+    fn finish(&mut self, src: &[(String, Mark)], mut out: Vec<Block>) {
+        self.count_tail(src, &mut out);
         self.spare.trim(rows_of(&out));
-        self.offsets = Self::offsets_of(&out);
+        self.offsets = Self::offsets_of(&out, self.stale);
         self.blocks = out;
     }
 
@@ -195,7 +223,7 @@ impl Kept {
         let (r, end) = render_from(part, self.width, t, at.clone(), None, true);
         let text = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
         let word_sum = r.words.iter().sum();
-        Block { src: part.to_vec(), at, end, fenced: false, fenced_end: false, raw: false, width: self.width, text, rows: r.rows, words: r.words, word_sum, starts: r.starts, code: r.code }
+        Block { src: part.to_vec(), at, end, fenced: false, fenced_end: false, raw: false, width: self.width, text, rows: r.rows, words: r.words, word_sum, starts: r.starts, code: r.code, light: None }
     }
 
     /// The blocks rendered so far: a test counts the work of an edit.
@@ -239,11 +267,6 @@ impl Kept {
     pub fn code_rows(&self) -> Vec<bool> {
         self.blocks.iter().flat_map(|b| b.code.iter().copied()).collect()
     }
-
-    /// The words of each row.
-    pub fn words(&self) -> Vec<usize> {
-        self.blocks.iter().flat_map(|b| b.words.iter().copied()).collect()
-    }
 }
 
 #[cfg(test)]
@@ -253,3 +276,7 @@ mod tests;
 #[cfg(test)]
 #[path = "kept_code_tests.rs"]
 mod code_tests;
+
+#[cfg(test)]
+#[path = "kept_window_tests.rs"]
+mod window_tests;

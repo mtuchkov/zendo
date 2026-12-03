@@ -58,7 +58,7 @@ impl Kept {
             {
                 self.put_spare(b);
             }
-            let same = target == Some(old.line) && old.blocks.peek().is_some_and(|b| b.same(part, &w.at, w.fenced));
+            let same = target == Some(old.line) && old.blocks.peek().is_some_and(|b| b.same(part, &w.at, w.fenced, self.width));
             let mut block = if same {
                 if w.line >= change.new_end {
                     let k = out.len();
@@ -89,7 +89,7 @@ impl Kept {
     /// stays with its rows; the lines that no such block holds are blocks that are not rendered
     /// (DOC-10, DOC-17).
     fn keep_tail(&mut self, src: &[(String, Mark)], change: &Change, out: &mut Vec<Block>, mut old: Old, w: &Walk) {
-        let (mut line, mut from) = (w.line, old.line);
+        let (mut line, mut from, mut fenced) = (w.line, old.line, w.fenced);
         while let Some(b) = old.blocks.next() {
             let len = b.src.len();
             let after = old.blocks.peek().map(|n| &n.src[0]);
@@ -100,19 +100,28 @@ impl Kept {
                 self.put_spare(b);
                 continue;
             };
-            if p > line {
-                out.push(Block::raw(&src[line..p], &w.at, self.width));
-            }
-            line = p + len;
+            self.push_raw(src, line..p, (&w.at, fenced), out);
+            (line, fenced) = (p + len, b.fenced_end);
             out.push(b);
         }
-        if line < src.len() {
-            out.push(Block::raw(&src[line..], &w.at, self.width));
+        self.push_raw(src, line..src.len(), (&w.at, fenced), out);
+    }
+
+    /// The lines `lines` of `src` not rendered, a block for each part that a parse with the split
+    /// state `fenced` at their start finds, so that a walk that renders some of them, and the count
+    /// of their words, keep the others (DOC-17).
+    fn push_raw(&self, src: &[(String, Mark)], lines: Range<usize>, (at, fenced): (&Parse, bool), out: &mut Vec<Block>) {
+        let mut splits = Splits::new(src, lines.start, fenced);
+        let mut start = lines.start;
+        while start < lines.end {
+            let end = splits.next().map_or(lines.end, |part| part.end.min(lines.end));
+            out.push(Block::raw(&src[start..end], at, self.width));
+            start = end;
         }
     }
 
     /// The source lines of the block that starts at `line`, and whether a fence is open after it.
-    fn part(&self, src: &[(String, Mark)], line: usize, fenced: bool) -> (Range<usize>, bool) {
+    pub(super) fn part(&self, src: &[(String, Mark)], line: usize, fenced: bool) -> (Range<usize>, bool) {
         if self.is_code() {
             return (line..line + 1, false);
         }

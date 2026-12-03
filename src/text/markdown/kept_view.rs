@@ -43,12 +43,15 @@ pub struct BlockView<'a> {
 
 impl Kept {
     /// The source line, the row and the words where each block starts, and the ends of the last
-    /// block: made again after each update, in a step for each block.
-    pub(super) fn offsets_of(blocks: &[Block]) -> Vec<(usize, usize, usize)> {
+    /// block: made again after each update, in a step for each block. The blocks from `stale` on
+    /// count the words of their source under the state before them (DOC-17).
+    pub(super) fn offsets_of(blocks: &[Block], stale: Option<usize>) -> Vec<(usize, usize, usize)> {
+        let stale = stale.unwrap_or(blocks.len());
         let mut out = Vec::with_capacity(blocks.len() + 1);
         out.push((0, 0, 0));
-        out.extend(blocks.iter().scan((0, 0, 0), |(line, row, words), b| {
-            (*line, *row, *words) = (*line + b.src.len(), *row + b.text.len(), *words + b.word_sum);
+        out.extend(blocks.iter().enumerate().scan((0, 0, 0), |(line, row, words), (i, b)| {
+            let n = if i < stale { b.word_sum } else { b.count() };
+            (*line, *row, *words) = (*line + b.src.len(), *row + b.text.len(), *words + n);
             Some((*line, *row, *words))
         }));
         out

@@ -885,7 +885,8 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
     key(&mut a, KeyCode::Down);
     assert_eq!(a.docs.files.current(), Some(&root.join(A)), "the answer of the old wrap does not open it");
     assert_eq!(a.docs.writer.view().row(), row + 1, "the cursor moves on the rows that show");
-    assert!(shown.iter().all(|r| r.chars().count() <= narrow + 4), "the rows that show have the new width");
+    let scroll = a.docs.writer.view().scroll();
+    assert!(shown[scroll..(scroll + 20).min(shown.len())].iter().all(|r| r.chars().count() <= narrow + 4), "the rows that show have the new width");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -1051,10 +1052,15 @@ async fn read_mode_after_an_open_fence_keeps_the_rows_that_it_draws() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// A note of 10,000 lines of short paragraphs in read mode on a screen of 50 rows.
-fn long_note_in_read_mode(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
+/// A note of 10,000 lines of short paragraphs in read mode on a screen of 50 rows, with a recap
+/// in its head or not.
+fn long_note_with_recap(name: &str, recap: bool) -> (std::path::PathBuf, zendo::runtime::Driver) {
     let paragraphs: String = (0..5000).map(|i| format!("paragraph {i}\n\n")).collect();
     let root = repo(name, &[(A, &format!("# A\n\n{paragraphs}"))]);
+    if recap {
+        let recap = zendo::setup::state::Recap { text: "- Decides: the hall.".into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
+        saved(&root, |s| s.file(A).recap = Some(recap));
+    }
     let mut a = app(&root);
     a.send(Msg::Resize { width: 80, height: 50 });
     a.open_file(root.join(A));
@@ -1066,10 +1072,10 @@ fn long_note_in_read_mode(name: &str) -> (std::path::PathBuf, zendo::runtime::Dr
 // DOC-10, BUDGET-1: write mode of a note of 10,000 lines styles only the blocks of the window, the
 // screen and a screen above and below it: the start of write mode renders the blocks of about three
 // screens, not the 5,000 of the note; a typed key with its draw renders the block of the cursor,
-// and reads and hashes no line outside the window.
+// and reads and hashes no line outside the window, also with a recap in the head (D18-3).
 #[tokio::test]
 async fn write_mode_renders_and_reads_only_the_window() {
-    let (root, mut a) = long_note_in_read_mode("doc-text-write-window");
+    let (root, mut a) = long_note_with_recap("doc-text-write-window", true);
     let made = zendo::core::ui::write_blocks_made();
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 80, 50);
@@ -1078,12 +1084,22 @@ async fn write_mode_renders_and_reads_only_the_window() {
     for _ in 0..5 {
         key(&mut a, KeyCode::Down);
     }
+    if a.docs.writer.editor().lines[a.docs.writer.editor().row].is_empty() {
+        key(&mut a, KeyCode::Down);
+    }
     draw(&mut a, 80, 50);
     let size = a.docs.writer.editor().text().len();
     let (made, read, bytes) = (zendo::core::ui::write_blocks_made(), zendo::core::ui::write_lines_read(), zendo::core::ui::bytes_hashed());
     typ(&mut a, "x");
-    let screen = draw(&mut a, 80, 50).join("\n");
-    assert!(screen.contains("paragraph 1x") || screen.contains("x"), "the typed char shows: {screen}");
+    let screen = draw(&mut a, 80, 50);
+    assert!(screen.iter().any(|row| row.contains("RECAP")), "the head has the recap: {screen:#?}");
+    let row = a.docs.writer.editor().row;
+    let line = a.docs.writer.editor().lines[row].clone();
+    assert!(line.starts_with("xparagraph "), "the char typed at the start of a paragraph: {line}");
+    let area = zendo::core::ui::layout(&a).editor_area().expect("write mode shows");
+    let plan = zendo::core::ui::write_plan(&a, area);
+    let y = usize::from(plan.col.y) + plan.vrow - a.docs.writer.view().scroll();
+    assert!(screen[y].contains(&line), "the typed text on the row of the cursor {y}: {screen:#?}");
     let made = zendo::core::ui::write_blocks_made() - made;
     assert!(made <= 2, "the block of the cursor line: {made}");
     let read = zendo::core::ui::write_lines_read() - read;
@@ -1096,10 +1112,11 @@ async fn write_mode_renders_and_reads_only_the_window() {
 // DOC-10, BUDGET-1: read mode of a note of 10,000 lines draws the window from the blocks of the
 // model: the first draw styles the blocks of about three screens, not the 5,000 of the note, puts no
 // render of the whole note together, and copies no row outside the window; a move of the cursor
-// with its draw styles no block, and a page down styles only the blocks that come into the window.
+// with its draw styles no block and hashes no text in the size of the note, also with a recap in
+// the head (D19-3), and a page down styles only the blocks that come into the window.
 #[tokio::test]
 async fn read_mode_draws_only_the_window() {
-    let (root, mut a) = long_note_in_read_mode("doc-text-read-window");
+    let (root, mut a) = long_note_with_recap("doc-text-read-window", true);
     let (made, whole) = (zendo::core::ui::write_blocks_made(), zendo::core::ui::asked("read-rows"));
     let screen = draw(&mut a, 80, 50).join("\n");
     assert!(screen.contains("paragraph 1"), "the note shows: {screen}");
@@ -1111,10 +1128,13 @@ async fn read_mode_draws_only_the_window() {
     let shown = plan.shown.expect("the read view shows the note");
     assert!(shown.lines.len() <= 3 * usize::from(plan.col.height), "the rows of the window: {}", shown.lines.len());
     read_view_is(&a, &kept(&a).text, "the window has the rows of the model");
-    let made = zendo::core::ui::write_blocks_made();
+    assert!(screen.contains("RECAP"), "the head has the recap: {screen}");
+    let (made, bytes, size) = (zendo::core::ui::write_blocks_made(), zendo::core::ui::bytes_hashed(), a.docs.writer.editor().text().len());
     key(&mut a, KeyCode::Down);
     draw(&mut a, 80, 50);
     assert_eq!(zendo::core::ui::write_blocks_made(), made, "a move of the cursor styles no block");
+    let bytes = zendo::core::ui::bytes_hashed() - bytes;
+    assert!(bytes < size / 8, "a move and its draw hash no text in the size of the note: {bytes} of {size}");
     for _ in 0..3 {
         let (made, scroll) = (zendo::core::ui::write_blocks_made(), a.docs.writer.view().scroll());
         key(&mut a, KeyCode::PageDown);
@@ -1129,18 +1149,24 @@ async fn read_mode_draws_only_the_window() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// DOC-7, DOC-10: a move of the cursor to another line in the window renders at most two blocks:
-// the block that it leaves and the block that it enters.
+// DOC-7, DOC-10, BUDGET-1: a move of the cursor to another line in the window renders at most two
+// blocks, the block that it leaves and the block that it enters, and reads and hashes only the
+// lines of the window, not the 10,000 of the note (D18-4).
 #[tokio::test]
 async fn a_move_in_the_window_renders_at_most_two_blocks() {
     let (root, mut a) = long_note_in_write_mode("doc-text-window-moves");
     draw(&mut a, 80, 50);
+    let size = a.docs.writer.editor().text().len();
     for _ in 0..12 {
-        let before = zendo::core::ui::write_blocks_made();
+        let (before, read, bytes) = (zendo::core::ui::write_blocks_made(), zendo::core::ui::write_lines_read(), zendo::core::ui::bytes_hashed());
         key(&mut a, KeyCode::Down);
         draw(&mut a, 80, 50);
         let made = zendo::core::ui::write_blocks_made() - before;
         assert!(made <= 2, "a move renders two blocks at most: {made}");
+        let read = zendo::core::ui::write_lines_read() - read;
+        assert!(read <= 4 * 50, "a move reads the lines of the window: {read}");
+        let bytes = zendo::core::ui::bytes_hashed() - bytes;
+        assert!(bytes < size / 8, "a move hashes the window, not the note: {bytes} of {size}");
     }
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -1164,5 +1190,175 @@ async fn a_fence_opened_and_closed_again_finds_its_styled_blocks() {
     assert_eq!(a.docs.writer.editor().lines[row - 1..=row + 1], ["```", "", "```"], "the fence is closed");
     let made = zendo::core::ui::write_blocks_made() - before;
     assert!(made <= 3, "the blocks of the fence, no block of the screen after it: {made}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Write mode of the whole text of the editor at the width of the column, rendered block by block
+/// from the start as the view rendered it before the window: the rows of the text as plain text,
+/// and the words of each row.
+fn whole_write(a: &zendo::runtime::Driver, width: usize) -> (Vec<String>, Vec<usize>) {
+    use zendo::text::markdown::{Mark, render_block, render_live_blocks};
+    let e = a.docs.writer.editor();
+    let src: Vec<(String, Mark)> = e.lines.iter().map(|l| (l.clone(), Mark::None)).collect();
+    let t = &zendo::core::ui::theme::THEMES[0];
+    let r = render_live_blocks(&src, Some(e.row), |part, at, raw| std::rc::Rc::new(render_block(part, width, t, at, raw)));
+    (r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect(), r.words)
+}
+
+/// The screen of write mode has the rows of write mode of the whole text, styled and wrapped, and
+/// the words and the row of the word after the limit of the whole (DOC-10, DOC-17, DOC-25).
+fn write_screen_is_whole(a: &mut zendo::runtime::Driver, when: &str) {
+    let screen = draw(a, a.screen.width, 50);
+    let area = zendo::core::ui::layout(a).editor_area().expect("write mode shows");
+    let plan = zendo::core::ui::write_plan(a, area);
+    let (rows, words) = whole_write(a, usize::from(plan.col.width));
+    let (head, scroll, height) = (plan.shown.head.len(), a.docs.writer.view().scroll(), usize::from(plan.col.height));
+    for i in scroll.max(head)..(scroll + height).min(head + rows.len()) {
+        let row: String = plan.shown.row(i).spans.iter().map(|s| s.content.as_ref()).collect();
+        assert_eq!(row, rows[i - head], "{when}: the row {i} is the row of the whole: {screen:#?}");
+    }
+    assert_eq!(plan.word_count, words.iter().sum::<usize>(), "{when}: the words of the whole");
+    let mut sum = 0;
+    let over = words.iter().position(|n| {
+        sum += n;
+        sum > plan.word_limit
+    });
+    match over.map(|row| row + head) {
+        Some(row) if row < scroll + height => assert_eq!(plan.over_limit, Some(row), "{when}: the row of the word after the limit"),
+        Some(_) => assert!(plan.over_limit.is_none_or(|row| row >= scroll + height), "{when}: no red row on the screen: {:?}", plan.over_limit),
+        None => assert_eq!(plan.over_limit, None, "{when}: no word after the limit"),
+    }
+}
+
+/// A note `body` in write mode on a screen of 80 by 50, with the cursor on the line `row`.
+fn write_mode_on(name: &str, body: &str, row: usize) -> (std::path::PathBuf, zendo::runtime::Driver) {
+    let root = repo(name, &[(A, body)]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 50 });
+    a.open_file(root.join(A));
+    a.tick();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(EditorMsg::Cursor { row, col: 0 });
+    draw(&mut a, 80, 50);
+    (root, a)
+}
+
+// DOC-10, DOC-17, DOC-25 (D18-1, D18-2): a paste longer than the margin shows styled, wrapped rows
+// right after it, and the word count and the row of the word limit of the whole; a paste of code
+// into a fence counts no word of it.
+#[tokio::test]
+async fn a_long_paste_shows_styled_rows_and_the_words() {
+    let paragraphs: String = (0..200).map(|i| format!("paragraph {i}\n\n")).collect();
+    let (root, mut a) = write_mode_on("doc-text-long-paste", &format!("# A\n\n{paragraphs}"), 7);
+    let pasted: String = (0..200).map(|k| format!("## Pasted {k}\nA long pasted line {k} with **bold** words that wraps over the width of the column, and more words.\n")).collect();
+    a.send(Msg::Paste(pasted));
+    write_screen_is_whole(&mut a, "after the paste");
+    let screen = draw(&mut a, 80, 50);
+    assert!(!screen.iter().any(|row| row.contains("## Pasted") || row.contains("**bold**")), "no row of source: {screen:#?}");
+    let _ = std::fs::remove_dir_all(&root);
+    let (root, mut a) = write_mode_on("doc-text-paste-in-fence", "# A\n\n```\nstart\n```\n\nthe end\n", 3);
+    let code: String = (0..400).map(|k| format!("let x{k} = some words of code {k};\n")).collect();
+    a.send(Msg::Paste(code));
+    write_screen_is_whole(&mut a, "after the paste into the fence");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-17, DOC-25 (D18-1, D18-2): a resize from 80 to 70 columns keeps the blocks after the margin
+// with their rows; six page downs show styled rows of the new width, and the words and the row of
+// the word limit stay the ones of the whole.
+#[tokio::test]
+async fn a_resize_and_page_downs_show_styled_rows() {
+    let pairs: String = (0..400).map(|k| format!("## Head {k}\n\nA paragraph {k} with **bold** words that wraps over the width of a narrow column.\n\n")).collect();
+    let (root, mut a) = write_mode_on("doc-text-resize-pages", &format!("# A\n\n{pairs}"), 4);
+    a.send(Msg::Resize { width: 70, height: 50 });
+    write_screen_is_whole(&mut a, "after the resize");
+    for k in 0..6 {
+        key(&mut a, KeyCode::PageDown);
+        write_screen_is_whole(&mut a, &format!("page down {k}"));
+        let screen = draw(&mut a, 70, 50);
+        assert!(screen.iter().filter(|row| row.contains("## Head")).count() <= 1, "page down {k}: no row of source but the cursor line: {screen:#?}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-17 (D18-2): a fence typed at the top of a note of 10,000 words makes the rest code: the word
+// count and the row of the word limit are the ones of the whole.
+#[tokio::test]
+async fn a_fence_at_the_top_gives_the_words_of_the_whole() {
+    let paragraphs: String = (0..2000).map(|i| format!("paragraph {i} has five words\n\n")).collect();
+    let (root, mut a) = write_mode_on("doc-text-fence-words", &format!("# A\n\n{paragraphs}"), 2);
+    write_screen_is_whole(&mut a, "before the fence");
+    typ(&mut a, "```");
+    write_screen_is_whole(&mut a, "after the fence");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-25 (D18-1, D16-8): a jump to the end of a note after a fence opened at the top renders the
+// rows of the screen before the draw: they are code, as in the whole.
+#[tokio::test]
+async fn a_jump_after_a_fence_at_the_top_shows_the_rows_of_the_whole() {
+    let paragraphs: String = (0..2000).map(|i| format!("paragraph {i} has five words\n\n")).collect();
+    let (root, mut a) = write_mode_on("doc-text-fence-jump", &format!("# A\n\n{paragraphs}"), 2);
+    typ(&mut a, "```");
+    draw(&mut a, 80, 50);
+    let last = a.docs.writer.editor().lines.len() - 1;
+    a.editor(EditorMsg::Cursor { row: last, col: 0 });
+    write_screen_is_whole(&mut a, "after the jump");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-8, DOC-10, BUDGET-1 (D20-1): `esc` after an edit of a rust file of 10,000 lines, also after a
+// key that changes the state of the highlight of the lines after it, renders at most the screen
+// and the margin, and no render of the whole file.
+#[tokio::test]
+async fn esc_after_an_edit_of_a_long_code_file_renders_the_window() {
+    const CODE: &str = "src/x.rs";
+    let code: String = (0..2500).map(|i| format!("fn f{i}() -> u8 {{\n    let s = \"a\"; // a note\n    1\n}}\n")).collect();
+    let root = repo("doc-text-code-esc", &[(CODE, &code)]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 50 });
+    a.open_file(root.join(CODE));
+    until(&mut a, |a| a.docs.writer.document().is_some_and(|d| d.kept().block_count() > 1)).await;
+    a.focus_on(Focus::Note);
+    draw(&mut a, 80, 50);
+    for typed in ["x", "{"] {
+        key(&mut a, KeyCode::Char('i'));
+        a.editor(EditorMsg::Cursor { row: 2, col: 0 });
+        typ(&mut a, typed);
+        draw(&mut a, 80, 50);
+        let (whole, renders) = (zendo::core::ui::asked("read-rows"), a.docs.writer.renders());
+        key(&mut a, KeyCode::Esc);
+        let screen = draw(&mut a, 80, 50);
+        assert!(screen.iter().any(|row| row.contains("fn f0()")), "read mode shows the file: {screen:#?}");
+        assert_eq!(zendo::core::ui::asked("read-rows"), whole, "after {typed}: no render of the whole file");
+        let renders = a.docs.writer.renders() - renders;
+        assert!(renders <= 100, "after {typed}: the lines of the screen and the margin: {renders}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-10, DOC-25, BUDGET-1 (D19-2): read mode of a note of 10,000 lines renders the screen and
+// the margin: `esc` after an edit, and a resize, render no block of the rest; a jump to the end
+// renders the blocks that it reaches, and the screen there is the one of the whole.
+#[tokio::test]
+async fn read_mode_renders_the_window_after_esc_and_a_resize() {
+    let (root, mut a) = long_note_in_write_mode("doc-text-read-limit");
+    typ(&mut a, "x");
+    draw(&mut a, 80, 50);
+    let renders = a.docs.writer.renders();
+    key(&mut a, KeyCode::Esc);
+    draw(&mut a, 80, 50);
+    let made = a.docs.writer.renders() - renders;
+    assert!(made <= 60, "esc renders the screen and the margin: {made}");
+    let renders = a.docs.writer.renders();
+    a.send(Msg::Resize { width: 60, height: 50 });
+    draw(&mut a, 60, 50);
+    let made = a.docs.writer.renders() - renders;
+    assert!(made <= 60, "a resize renders the screen and the margin: {made}");
+    key(&mut a, KeyCode::Char('G'));
+    let screen = draw(&mut a, 60, 50);
+    assert!(screen.iter().any(|row| row.contains("paragraph 4999")), "the end of the note shows: {screen:#?}");
+    read_view_is(&a, &kept(&a).text, "the window at the end");
     let _ = std::fs::remove_dir_all(&root);
 }

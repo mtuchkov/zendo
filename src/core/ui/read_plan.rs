@@ -104,7 +104,7 @@ pub fn read_key(app: &App, note: &Note, width: usize) -> (u64, Vec<String>) {
     let t = crate::core::app::info::theme(app);
     let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
     let text: Vec<String> = head.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-    let body = held_editor(app, note).map_or_else(|| memo::stamp(&note.body), |editor| app.docs.writer.held_hash().unwrap_or_else(|| memo::stamp_lines(&editor.lines)));
+    let body = held_editor(app, note).map_or_else(|| memo::stamp(note.text_hash()), |editor| app.docs.writer.held_hash().unwrap_or_else(|| memo::stamp_lines(&editor.lines)));
     (memo::stamp((&text, &note.path, body, width)), text)
 }
 

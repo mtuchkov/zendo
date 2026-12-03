@@ -14,6 +14,9 @@ pub struct Note {
     pub created: Option<NaiveDate>,
     pub modified: DateTime<Local>,
     pub body: String,
+    /// The hash of `body`, made on the first ask: a new text comes in a new note, so a draw of the
+    /// note reads its text once (BUDGET-1).
+    pub hash: std::sync::OnceLock<String>,
 }
 
 impl Note {
@@ -27,6 +30,11 @@ impl Note {
     /// The link name: the file stem without its date prefix.
     pub fn link_name(&self) -> String {
         strip_date(&self.stem()).to_string()
+    }
+
+    /// The hash of the text, as the recap keeps it of the text that it read.
+    pub fn text_hash(&self) -> &str {
+        self.hash.get_or_init(|| crate::setup::state::hash(&self.body))
     }
 
     pub fn tags(&self) -> Vec<String> {
@@ -114,7 +122,7 @@ impl Note {
     let is_md = path.extension().is_some_and(|e| e == "md");
     let title = if is_md { title_of(&body) } else { None }
         .unwrap_or_else(|| if is_md { strip_date(&stem).replace('-', " ") } else { path.file_name().unwrap_or_default().to_string_lossy().into_owned() });
-    Note { path: path.to_path_buf(), title, created, modified, body }
+    Note { path: path.to_path_buf(), title, created, modified, body, hash: Default::default() }
     }
 }
 

@@ -338,8 +338,10 @@ fn check_views(k: &Kept, (a, b): (usize, usize)) -> Result<(), TestCaseError> {
         let walk = (0..views.len()).find(|&i| views[i].0 <= line && line < views[i].0 + views[i].1);
         prop_assert_eq!(k.block_of_line(line), walk, "the block of the line {}", line);
     }
-    // The words before each block and in it are the sums of the words of its rows.
-    let words: Vec<usize> = k.blocks.iter().map(|b| b.words.iter().sum()).collect();
+    // The words before each block and in it are the sums of the words of its rows; of its source
+    // under the state before it, while it is not current.
+    let stale = k.stale.unwrap_or(usize::MAX);
+    let words: Vec<usize> = k.blocks.iter().enumerate().map(|(i, b)| if i >= stale { b.count() } else { b.words.iter().sum() }).collect();
     let before: Vec<usize> = words.iter().scan(0, |sum, w| Some(std::mem::replace(sum, *sum + w))).collect();
     let seen: Vec<(usize, usize)> = (0..k.block_count()).filter_map(|i| k.view(i)).map(|v| (v.words_before, v.words)).collect();
     prop_assert_eq!(seen, before.iter().copied().zip(words.iter().copied()).collect::<Vec<_>>());
@@ -369,12 +371,13 @@ fn the_blocks_of_a_row_window() {
 }
 
 /// One update: one or two changes at places of the lines, each the number of lines it deletes and
-/// the lines it inserts, and the limit of rows.
-type Edit = (Vec<(prop::sample::Index, usize, Vec<String>)>, Option<usize>);
+/// the lines it inserts, the limit of rows, whether the width changes, and the limit of a scroll
+/// after it.
+type Edit = (Vec<(prop::sample::Index, usize, Vec<String>)>, Option<usize>, bool, Option<usize>);
 
 fn edit() -> impl Strategy<Value = Edit> {
     let change = (any::<prop::sample::Index>(), 0usize..4, prop::collection::vec(line(), 0..4));
-    (prop::collection::vec(change, 1..3), prop::option::of(0usize..40))
+    (prop::collection::vec(change, 1..3), prop::option::of(0usize..40), prop::bool::weighted(0.2), prop::option::weighted(0.3, 0usize..80))
 }
 
 fn line() -> impl Strategy<Value = String> {
@@ -427,25 +430,34 @@ proptest! {
         }
     }
 
-    // DOC-10, DOC-15 to DOC-18: after each edit, the blocks up to the first one that is not current
-    // are the ones of a new parse, and each source line has a row; with no limit, and after an
-    // update with no limit, all of them are. The offsets of the blocks are their sums, and the
-    // lookups of a row window and of a line find the blocks.
+    // DOC-10, DOC-15 to DOC-18, DOC-25: after each edit, resize and scroll, the blocks up to the
+    // first one that is not current are the ones of a new parse, and each source line has a row;
+    // with no limit, and after an update with no limit, all of them are. A scroll renders up to its
+    // limit. The words are the ones of a new parse. The offsets of the blocks are their sums, and
+    // the lookups of a row window and of a line find the blocks.
     #[test]
     fn an_edit_with_a_limit_keeps_the_rest(base in prop::collection::vec(line(), 0..60), edits in prop::collection::vec(edit(), 1..8), width in 12usize..50, window in (0usize..400, 0usize..400)) {
         let mut lines = base;
         let mut k = Kept::new(true);
+        let mut w = width;
         k.update(&src(&lines.join("\n")), width, None);
-        for (changes, limit) in edits {
+        for (changes, limit, resize, scroll) in edits {
             for (at, delete, insert) in changes {
                 let at = at.index(lines.len() + 1);
                 let end = (at + delete).min(lines.len());
                 lines.splice(at..end, insert);
             }
             let text = lines.join("\n");
-            k.update(&src(&text), width, limit);
+            w = if resize && w == width { width + 7 } else if resize { width } else { w };
+            k.update(&src(&text), w, limit);
+            if let Some(scroll) = scroll {
+                k.extend(&src(&text), scroll);
+                prop_assert!(k.stale().is_none_or(|s| s >= scroll), "a scroll renders up to {}: {:?}", scroll, k.stale());
+            }
             check_views(&k, window)?;
-            let whole = all(&fresh(&text, width));
+            let whole = all(&fresh(&text, w));
+            prop_assert_eq!(k.totals().1, whole.2.iter().sum::<usize>(), "the words of a new parse");
+            prop_assert_eq!(k.words().iter().sum::<usize>(), whole.2.iter().sum::<usize>(), "the words of the rows");
             prop_assert_eq!(k.rows().len(), src(&text).len(), "a row for each source line");
             prop_assert_eq!(k.starts().len(), k.text().len(), "a start for each row");
             let current = k.stale().unwrap_or(whole.0.len());
@@ -460,12 +472,12 @@ proptest! {
             }
             if k.stale().is_none() {
                 prop_assert_eq!(all(&k), whole);
-                prop_assert_eq!(views(&k), views(&fresh(&text, width)), "the blocks of a new parse");
+                prop_assert_eq!(views(&k), views(&fresh(&text, w)), "the blocks of a new parse");
             }
         }
         let text = lines.join("\n");
-        k.update(&src(&text), width, None);
-        prop_assert_eq!(all(&k), all(&fresh(&text, width)));
+        k.update(&src(&text), w, None);
+        prop_assert_eq!(all(&k), all(&fresh(&text, w)));
     }
 
     // DOC-8: after each edit of a code file, the lines that the model keeps are the geometry of

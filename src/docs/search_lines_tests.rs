@@ -9,6 +9,7 @@ fn note(body: &str) -> Note {
         created: None,
         modified: Local::now(),
         body: body.into(),
+        hash: Default::default(),
     }
 }
 

@@ -24,13 +24,19 @@ fn python_line() -> impl Strategy<Value = String> {
     prop::sample::select(vec!["def f(x):", "    return x + 1", "\"\"\"a doc", "that ends\"\"\"", "# a comment", "", "s = 'text'", "class A:", "    '''single", "    end'''", "x = [1,", "     2]"]).prop_map(str::to_string)
 }
 
-/// A file: rust, python, a language that zendo does not know, or rust of one long line.
+/// The lines of toml, a language that is off in the fences of a note and on in a code file (D20-5).
+fn toml_line() -> impl Strategy<Value = String> {
+    prop::sample::select(vec!["[section]", "key = \"value\"", "# a comment", "list = [1, 2,", "  3]", "", "text = \"\"\"a long", "string\"\"\""]).prop_map(str::to_string)
+}
+
+/// A file: rust, python, toml, a language that zendo does not know, or rust of one long line.
 fn file() -> impl Strategy<Value = (&'static str, Vec<Vec<String>>)> {
     let texts = |line: BoxedStrategy<String>| prop::collection::vec(prop::collection::vec(line, 0..40), 1..5);
     let long = (1usize..400).prop_map(|n| vec![vec!["let s = \"x\"; /* y */ ".repeat(n / 20 + 1)[..n].to_string()]]);
     prop_oneof![
         texts(rust_line().boxed()).prop_map(|t| ("rs", t)),
         texts(python_line().boxed()).prop_map(|t| ("py", t)),
+        texts(toml_line().boxed()).prop_map(|t| ("toml", t)),
         texts(rust_line().boxed()).prop_map(|t| ("no-such-language", t)),
         long.prop_map(|t| ("rs", t)),
     ]
@@ -129,3 +135,4 @@ fn a_comment_opened_and_closed_renders_no_line_of_the_tail() {
     assert_eq!(k.text()[..5], before[..5]);
     assert_eq!(k.text()[6..], before[5..], "the rows of before");
 }
+

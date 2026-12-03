@@ -166,7 +166,7 @@ pub(crate) fn peeked(app: &mut App, other: Other, ticket: Ticket, text: Option<S
     let doc = app.docs.files.current().and_then(|p| doc_rel(app, p)).filter(|_| app.docs.files.peek.on == Some(other));
     let note = doc.zip(text).map(|(doc, body)| {
         let title = notes::title_of(&body).unwrap_or_else(|| doc.clone());
-        Note { path: app.cfg.root.join(&doc), title, created: None, modified: app.now.local, body }
+        Note { path: app.cfg.root.join(&doc), title, created: None, modified: app.now.local, body, hash: Default::default() }
     });
     app.docs.files.peek.note.resolve(ticket, note);
 }

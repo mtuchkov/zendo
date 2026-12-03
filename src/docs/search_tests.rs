@@ -3,7 +3,7 @@ use chrono::Local;
 use std::path::PathBuf;
 
 fn note(body: &str) -> Note {
-    Note { path: PathBuf::from("x.md"), title: "x".into(), created: None, modified: Local::now(), body: body.into() }
+    Note { path: PathBuf::from("x.md"), title: "x".into(), created: None, modified: Local::now(), body: body.into(), hash: Default::default() }
 }
 
 #[test]

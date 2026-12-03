@@ -2011,3 +2011,20 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   release: a typed key 1.8-3.2 s → 3.3-5.6 ms, the first draw 1.54 s → 3.7 ms, the open in the
   runtime 38 ms → 1.32 s (until 6.3d renders the first screen only). Half of a key is `tags_in`
   over the whole text for a new version (e5).
+- 2026-12-02 review part 19 (6.3e3): read mode shows the same as before (8,300 rows compared); first
+  draw 38 → 0.8 ms. D19-1 medium: the window offsets have no failing test under five mutations;
+  D19-2 low: a stale comment in fit.rs and update O(n) on a resize (33-42 ms) and Esc (52 ms);
+  D19-3 low: the recap hashes the body on each read draw. Given to the fix of part 18 (same files).
+- 2026-12-02 review part 20 (6.3e4): D20-1 high: Esc after an edit of a 307 KB rust file blocks 1.5-3 s
+  (the read fallback renders and highlights the whole file); D20-2 medium: a key that changes the
+  state highlights to the limit (16-21 ms); D20-3 medium: stale code lines past the margin show
+  plain; D20-4 medium: the piece cache holds ~160 MB; D20-5 low: tests. Given to the fix of parts
+  18 and 19 (one change: the window renders its stale blocks before a draw, read mode takes the
+  limit, the edit walk stops at the screen plus a small margin).
+- 2026-12-02 fixes of parts 18, 19, 20 (one change): `Kept::extend` and `fit_model` render the stale
+  blocks of the window before a draw in both modes (DOC-25); a width change keeps stale blocks; the
+  words of the tail by a pass with no colors (`kept_words`), once per state; `Note::text_hash` for
+  the recap, the tags and `read_key`; read mode takes the limit; `cursor_to_read` takes the model
+  (Esc on 300 KB rust 1.5-3 s → 21 ms); the margin a quarter screen; the piece cache shares states
+  and holds 32 MB; tests for the window offsets, the words, the oracle. Over budget: `{` in rust
+  16 ms, read `G` after an edit at the top 40 ms, the first fence key 12 ms (noted in the plan).

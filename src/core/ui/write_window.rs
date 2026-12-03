@@ -215,9 +215,13 @@ fn over_limit_row(w: &WindowOf, live: &Live, live_words: usize) -> Option<usize>
 }
 
 /// The row of the view of the word after the first `limit` words of the model, outside the live
-/// part.
+/// part. A block that is not current counts the words of its source, which its rows do not have:
+/// its first row, below the screen and half of the margin (DOC-25).
 fn model_word_row(w: &WindowOf, live: &Live, limit: usize) -> Option<usize> {
     let v = w.kept.view(w.kept.block_of_word(limit)?)?;
+    if v.state != BlockState::Current {
+        return Some(live.view_row(w.head, v.row, v.line));
+    }
     let mut sum = v.words_before;
     let k = v.row_words.iter().position(|n| {
         sum += n;

@@ -4,13 +4,18 @@ use super::is_separator;
 use crate::text::highlight::{Carry, Rows};
 use std::collections::HashMap;
 use std::ops::Range;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// The lines of a fence since the start of a block, at most.
 pub(super) const FENCE_RUN: usize = 32;
 
-/// The lines that the cache of the pieces holds at most: then it starts again.
-const CACHE_LINES: usize = 100_000;
+/// The bytes that the cache of the pieces holds at most, by an estimate: then it starts again
+/// (DOC-26).
+pub(super) const CACHE_BYTES: usize = 32 << 20;
+
+/// The bytes that a state of the highlight takes, by an estimate: its stack of contexts and of
+/// scopes.
+const STATE_BYTES: usize = 1024;
 
 /// A code fence that is open at the start of a block: its language, and the state of its
 /// highlight there. Two fences are the same with the same language and the same state (DOC-16):
@@ -21,8 +26,9 @@ pub struct Fence {
     lang: String,
     /// `file`: the fence of a whole file in the note pane, where every language is on.
     file: bool,
-    /// None: the fence has no colors.
-    carry: Option<Carry>,
+    /// None: the fence has no colors. The fences of a block, of the next block and of the cache
+    /// share one state.
+    carry: Option<Arc<Carry>>,
     /// The hash of the language, the flag and the whole state, made once: the stores of blocks
     /// key a block by a hash of its state.
     hash: u64,
@@ -51,7 +57,7 @@ impl Fence {
     fn new(lang: String, file: bool, carry: Option<Carry>) -> Fence {
         // The text of the state names each of its parts: equal states have equal texts.
         let hash = crate::core::ui::stamp((&lang, file, carry.as_ref().map(|c| format!("{c:?}"))));
-        Fence { lang, file, carry, hash }
+        Fence { lang, file, carry: carry.map(Arc::new), hash }
     }
 
     /// The fence that the line `head` opens, before its first line of code.
@@ -84,6 +90,11 @@ impl Fence {
         )
     }
 
+    /// A fence with no colors: the state of a fence for the words, which code has none of.
+    pub(super) fn plain() -> Fence {
+        Fence::new(String::new(), false, None)
+    }
+
     /// The fence of a whole code file in the language `lang`, where every language is on (DOC-8).
     pub(super) fn file(lang: &str) -> Fence {
         Fence::new(lang.to_string(), true, crate::text::highlight::start(lang, true))
@@ -104,14 +115,21 @@ impl Fence {
         };
         let next = Fence::new(self.lang.clone(), self.file, Some(carry));
         if let Ok(mut c) = cache.lock() {
-            if c.1 + body.len() > CACHE_LINES {
-                *c = (HashMap::new(), 0);
-            }
-            c.1 += body.len();
-            c.0.insert(key, (self.clone(), rows.clone(), next.clone()));
+            put(&mut c, key, (self.clone(), rows.clone(), next.clone()));
         }
         (Some(rows), next)
     }
+}
+
+/// The piece `piece` under `key` in the cache `c`, with the bytes that it holds: the cache starts
+/// again when it would hold more than its limit (DOC-26).
+fn put(c: &mut (Cache, usize), key: (u64, u64), piece: Piece) {
+    let weight = STATE_BYTES + piece.1.iter().flatten().map(|(_, text)| text.len() + 32).sum::<usize>();
+    if c.1 + weight > CACHE_BYTES {
+        *c = (HashMap::new(), 0);
+    }
+    c.1 += weight;
+    c.0.insert(key, piece);
 }
 
 /// The ranges of the lines of the body of a fence that the blocks of the fence hold.
@@ -145,3 +163,7 @@ impl Cuts {
         cut
     }
 }
+
+#[cfg(test)]
+#[path = "fence_tests.rs"]
+mod tests;

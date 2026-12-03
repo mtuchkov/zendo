@@ -103,6 +103,11 @@ impl Parse {
         Parse { front: false, skip_title: false, title_skipped: true, skip_blank: false, fence: Some(Arc::new(Fence::file(lang))), code: true }
     }
 
+    /// The state with no colors of code: what the words of a block depend on (DOC-17).
+    pub(super) fn light(&self) -> Parse {
+        Parse { fence: self.fence.as_ref().map(|_| Arc::new(Fence::plain())), ..self.clone() }
+    }
+
     /// Whether the block is of a code file, whose rows start in its source with no indent.
     pub fn is_code(&self) -> bool {
         self.code
@@ -162,6 +167,26 @@ pub(super) fn render_from(src: &[(String, Mark)], width: usize, t: &Theme, at: P
     }
     let logicals = join(src, at.front, at.fence.is_some());
     let (code, fence) = code_pieces(&logicals, at.fence.as_deref());
+    let (r, end, _) = render_logicals(&logicals, src, (width, t), &at, (raw_line, live), code);
+    (r, Parse { fence, ..end })
+}
+
+/// The words of the rows of `src` from the state `at`, as `render_from` counts them, with no
+/// colors of code; and the state at its end, whose fence has no colors either (DOC-17): the words of
+/// a block that is not current, under a new state.
+pub(super) fn words_from(src: &[(String, Mark)], width: usize, at: &Parse) -> (usize, Parse) {
+    if at.code {
+        return (0, at.clone());
+    }
+    let logicals = join(src, at.front, at.fence.is_some());
+    let t = &crate::core::ui::theme::THEMES[0];
+    let (r, end, open) = render_logicals(&logicals, src, (width, t), at, (None, false), HashMap::new());
+    (r.words.iter().sum(), Parse { fence: open.then(|| Arc::new(Fence::plain())), ..end })
+}
+
+/// The rows of the logical lines `logicals` of `src` from the state `at`, with the colors `code` of
+/// their code; the state at their end with no fence, and whether a fence is open there.
+fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], (width, t): (usize, &Theme), at: &Parse, (raw_line, live): (Option<usize>, bool), code: Pieces) -> (Rendered, Parse, bool) {
     let firsts: Vec<usize> = logicals.iter().scan(0, |n, l| Some(std::mem::replace(n, *n + l.n))).collect();
     let mut starts = Vec::new();
     // The cursor line in write mode, as an index of the logical lines.
@@ -187,7 +212,7 @@ pub(super) fn render_from(src: &[(String, Mark)], width: usize, t: &Theme, at: P
         }
         let raw = &logical.text;
         open = Some(!logical.verbatim && !r.fence && !raw.trim_start().starts_with("```") && !is_rule(raw.trim()));
-        if let Some((end, table)) = table_at(&logicals, i, r.width, t, raw_line) {
+        if let Some((end, table)) = table_at(logicals, i, r.width, t, raw_line) {
             for (k, start) in table.rows.into_iter().enumerate() {
                 starts.resize(r.out.len() + start, None);
                 starts.push(Some((firsts[i + k], 0)));
@@ -217,8 +242,8 @@ pub(super) fn render_from(src: &[(String, Mark)], width: usize, t: &Theme, at: P
     starts.resize(out.len(), None);
     let mut code = vec![false; out.len()];
     r.code_rows.iter().for_each(|(row, _)| code[*row] = true);
-    let end = Parse { front: false, skip_title: at.skip_title, title_skipped: r.title_skipped, skip_blank: r.skip_blank, fence, code: false };
-    (Rendered { lines: out, rows, words, starts, code }, end)
+    let end = Parse { front: false, skip_title: at.skip_title, title_skipped: r.title_skipped, skip_blank: r.skip_blank, fence: None, code: false };
+    (Rendered { lines: out, rows, words, starts, code }, end, r.fence)
 }
 
 #[cfg(test)]

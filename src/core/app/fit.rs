@@ -66,6 +66,20 @@ pub(crate) fn written(app: &App) -> crate::core::ui::WritePlan {
     crate::core::ui::write_plan(app, lay.editor_area().unwrap_or_else(|| lay.main()))
 }
 
+#[path = "fit_model.rs"]
+mod model;
+
+/// The margin after the screen of `height` rows that an edit renders, the open point of DOC-10: a
+/// quarter of a screen, so that a key that changes the state of all the lines after it renders
+/// little more than the screen (BUDGET-1); a scroll renders on with DOC-25.
+pub(crate) fn margin(height: usize) -> usize {
+    height / 4
+}
+
+/// The renders of the window that the fit does at most before a draw: each follows the cursor to
+/// the rows that the one before rendered (DOC-25).
+pub(crate) const FITS: usize = 8;
+
 /// The column of write mode as the screen has it now, with no rows made.
 fn written_column(app: &App) -> Rect {
     let lay = crate::core::ui::layout(app);
@@ -92,35 +106,20 @@ pub(crate) fn words(app: &App) -> (usize, usize, Option<usize>) {
     (words.iter().sum(), limit, crate::core::ui::over_limit(&words, limit))
 }
 
+/// The rows of the read view of the open document in the model, made now for the text, the head
+/// and the width of read mode up to the screen and the margin (DOC-10): a switch from write mode
+/// renders no whole document. The rows of `shown` while the note pane does not show.
+pub(crate) fn read_model(app: &mut App, cmds: &mut Commands) -> std::rc::Rc<crate::core::editor::Geometry> {
+    let area = crate::core::ui::layout(app).note_area().filter(|_| app.sized);
+    area.and_then(|area| model::fit_document(app, cmds, area)).unwrap_or_else(|| shown(app))
+}
+
 /// The read view of the open document as the screen has it now: its rows for the keys and
 /// the mouse. While the note pane does not show, the rows are the ones of the main area.
 pub fn shown(app: &App) -> std::rc::Rc<crate::core::editor::Geometry> {
     let lay = crate::core::ui::layout(app);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
     crate::core::ui::read_geometry(app, area).unwrap_or_default()
-}
-
-/// The rows of the read view in the note pane, which the model keeps: they follow the text of the
-/// document, its head and the width, and only the blocks that changed render again (DOC-2, DOC-7,
-/// DOC-8). The read view draws a render of the whole document, so the model renders all its rows
-/// too, with no limit, until the view draws from the model.
-fn fit_document(app: &mut App, cmds: &mut Commands, area: Rect) -> Option<std::rc::Rc<crate::core::editor::Geometry>> {
-    let Some(note) = crate::core::app::info::note(app) else {
-        // A peek that waits for its version keeps the blocks: a key that ends it fits first.
-        if app.docs.writer.document().is_some() && app.docs.files.peek().on.is_none() {
-            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NoDocument));
-        }
-        return None;
-    };
-    let read = crate::core::ui::read_area(app, area).1;
-    let width = usize::from(read.width);
-    let (key, head) = crate::core::ui::read_key(app, note, width);
-    if app.docs.writer.document().is_none_or(|d| d.key() != key) {
-        let src = crate::core::ui::doc_lines(app, note).iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
-        let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: None };
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(change)));
-    }
-    app.docs.writer.document().map(|d| std::rc::Rc::clone(d.geometry()))
 }
 
 fn fit_screen(app: &mut App, cmds: &mut Commands) {
@@ -148,45 +147,33 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
         hold_document(app, cmds);
     }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
+    // The blocks of the window that the view follows to are current before the draw (DOC-25).
     if let Some(area) = lay.note_area().filter(|_| app.sized && app.docs.writer.mode() != Mode::Write)
-        && let Some(shown) = fit_document(app, cmds, area)
+        && let Some(mut shown) = model::fit_document(app, cmds, area)
     {
-        keep_text_place(app, cmds, &shown);
         let height = crate::core::ui::read_area(app, area).1.height;
-        app.docs.writer.view_mut().fit(&shown.text, usize::from(height));
+        for _ in 0..FITS {
+            keep_text_place(app, cmds, &shown);
+            app.docs.writer.view_mut().fit(&shown.text, usize::from(height));
+            match model::fit_read_window(app, cmds, area) {
+                Some(more) => shown = more,
+                None => break,
+            }
+        }
     }
-    // The model takes the text of the editor first: the view of write mode draws from it.
+    // The model takes the text of the editor first: the view of write mode draws from it. The
+    // blocks of the window that the view follows to are current before the draw (DOC-25).
     if app.docs.writer.mode() == Mode::Write {
-        fit_written(app, cmds);
+        model::fit_written(app, cmds);
         fit_editor(app, &lay);
+        for _ in 0..FITS {
+            if !model::fit_window(app, cmds) {
+                break;
+            }
+            fit_editor(app, &lay);
+        }
     }
     fit_panes(app, &lay);
-}
-
-/// Write mode of the note pane: the model keeps the rows of the text of the editor, keyed by its
-/// version and the width, and only the blocks that changed render again, up to the screen and the
-/// margin (DOC-2, DOC-7, DOC-10).
-/// The view of write mode styles the blocks of its window from them (DOC-10).
-fn fit_written(app: &mut App, cmds: &mut Commands) {
-    if app.docs.writer.float().is_some() || !app.sized {
-        return;
-    }
-    let col = written_column(app);
-    let width = usize::from(col.width);
-    let path = app.docs.writer.path().cloned().unwrap_or_default();
-    let key = crate::core::ui::write_key(app, width);
-    if app.docs.writer.document().is_some_and(|d| d.key() == key) {
-        return;
-    }
-    let src = app.docs.writer.editor().lines.iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
-    let change = crate::core::editor::DocumentChange { key, path, src, width, head: vec![], limit: Some(limit_of(app, col.height)) };
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(change)));
-}
-
-/// The rows of the document that an edit renders at most: to the end of the screen of `height`
-/// rows, and a margin of one more screen (DOC-10).
-fn limit_of(app: &App, height: u16) -> usize {
-    app.docs.writer.view().scroll() + 2 * usize::from(height)
 }
 
 /// The read cursor is a place in the text (DOC-4): new rows of the same document, of another
