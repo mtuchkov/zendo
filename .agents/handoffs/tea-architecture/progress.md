@@ -1973,3 +1973,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   selection stays on its row, also off the screen, and a key of the tree shows it again; the user
   approved FILES-88 (each row reachable by the keys and the wheel) and FILES-89 (the wheel and the
   selection) in files-views.md.
+- 2026-12-02 tree re-fix 703f972b (T-1..T-5): only the wheel marks the selection to stay off the
+  screen. T-6/T-7 (the text of FILES-89; Enter on an unseen row) are an open question for the user,
+  put in the plan as W3 at the user's word ("first include it to the plan, then follow the plan
+  without interruptions and autonomously").
