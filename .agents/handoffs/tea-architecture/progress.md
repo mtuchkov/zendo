@@ -2051,3 +2051,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   mapped through the text after a render below it). Fix: `Kept::changed()` and `Geometry::kept`:
   `keep_text_place` keeps the row and the char when the cursor and the selection are above the
   first changed row; a test of the memo key by `generation()`.
+- 2026-12-02 review part 19 completed: D19-1, D19-2 (with D19-2a), D19-3, D19-4 fixed (d9ff0c8a,
+  553802bb, 55d668b3).

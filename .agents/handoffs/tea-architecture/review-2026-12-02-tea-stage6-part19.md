@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "completed"
 date: "2026-12-02"
 scope: "branch tea-architecture, stage 6 part 19 (plan 6.3e3): 9e30cd2a"
 reviewer: "a critic with a new context that did not write the code"
@@ -98,9 +98,10 @@ Probes and checks that found no defect:
 
 | ID     | Severity | Location | Finding | Requirement | Outcome |
 | ------ | -------- | -------- | ------- | ----------- | ------- |
-| D19-1  | medium   | `src/core/ui/read.rs:120`, `:131`, `:149`, `:240`, `:247` | The offsets of the window that `draw_read` hands to the confusing rows, the gutter and the table selection have no test that fails when they are wrong. | WORK-13, FILES-22, PANES-34, PANES-35 | |
-| D19-2  | low      | `src/core/app/fit.rs:105` | The comment of `fit_document` says that the model renders with no limit until the view draws from the model, which it now does; `update` still renders every block and builds the whole geometry, 33 to 52 ms per resize or return from write mode. | DOC-10, BUDGET-1 | |
-| D19-3  | low      | `src/core/ui/read.rs:80`, `src/core/ui/read_plan.rs:142` | With a recap, each cycle of read mode still hashes the whole note four times through `read_key`, so a draw stays O(n). | BUDGET-1 | |
+| D19-1  | medium   | `src/core/ui/read.rs:120`, `:131`, `:149`, `:240`, `:247` | The offsets of the window that `draw_read` hands to the confusing rows, the gutter and the table selection have no test that fails when they are wrong. | WORK-13, FILES-22, PANES-34, PANES-35 | fixed |
+| D19-2  | low      | `src/core/app/fit.rs:105` | The comment of `fit_document` says that the model renders with no limit until the view draws from the model, which it now does; `update` still renders every block and builds the whole geometry, 33 to 52 ms per resize or return from write mode. | DOC-10, BUDGET-1 | fixed |
+| D19-3  | low      | `src/core/ui/read.rs:80`, `src/core/ui/read_plan.rs:142` | With a recap, each cycle of read mode still hashes the whole note four times through `read_key`, so a draw stays O(n). | BUDGET-1 | fixed |
+| D19-4  | low      | `src/core/app/fit.rs:178` (the loop of `keep_text_place` and `fit_read_window`) | Found in the review of 553802bb. A page down that renders the window puts the read cursor back through the text map. A cursor on the label row of a fence (` rust`) moves to the first code row at char 12, so later pages land one or two rows off the whole render. | DOC-4, DOC-25 | fixed |
 
 ### D19-1: the offsets of the window are not pinned by a test
 
@@ -174,8 +175,129 @@ the numbers above.
 
 ## Fix review
 
+Reviewed: d9ff0c8a, the fix of D19-1 to D19-3, which also fixes parts 18 and 20. The review used
+a new copy of the repository and compared it with d9ff0c8a^ (6b92f108). It reran the mutations and
+probes of the first review and the differential dump, and added probes for page downs through a
+long note, for a resize near the bottom of a note, and for the split hint at the top of a long
+note.
+
 | Finding | Fix | Critic | Verdict | Note |
 | ------- | --- | ------ | ------- | ---- |
+| D19-1 | d9ff0c8a | a critic with a new context that did not write the fix | accepted | `tests/read_window_marks.rs` covers the gutter, a confusing line, a table selection 40 rows into a 150-row table, and a plain selection. All four tests are far down a note. Each of M1, M2, M4, M5 and M7 fails exactly one of them, and the unmutated code passes all four. The probes of the first review also pass. |
+| D19-2 | d9ff0c8a | same | rejected | The comment is corrected. Read mode now has a limit: `Esc` after an edit went from 48.6 to 13.2 ms, and a resize at the top from 43.4 to 2.7 ms (release, 327 KB, a width not seen before). The limit, though, makes page downs skip rows (D19-2a). Two costs remain or moved. A resize far down still takes 42.6 ms (old: 40.0 ms): a width change marks block 0 stale, and the walk renders from there to the screen. `G` after an edit at the top went from 0.05 to 41.4 ms, which the plan records. The resize far down is not in the plan. |
+| D19-3 | d9ff0c8a | same | accepted | `probe_bytes_hashed_per_draw` with a recap: a `j` hashes 354 bytes, and its draw (with the fit) 1,308 bytes, against 350,077 and 1,400,377 before. Putting the `note-hash` stamp back fails `read_mode_draws_only_the_window`. One gap: putting `stamp(&note.body)` back into `read_key` fails no test. That branch runs only when the note pane does not hold the note (a peek). Notes: `Note::hash` caches the hash of a `pub body`. No code changes `body` in place today (one `mem::take` builds a new `Note`), but nothing enforces that. |
+
+### D19-2a: a page down in read mode skips rows that were never shown
+
+With the limit, the rows below the screen and the margin (a quarter screen) are stale or raw: one
+row for each source line. A page down moves the cursor by a screen of those rows. The fit then
+renders the blocks there and puts the cursor back on its place in the text, and the wrapped rows
+of that place lie further down. The view follows the cursor, so the scroll moves by more than a
+screen, and the rows in between are never on the screen.
+
+Probe `probe_page_down_shows_every_line`: a note of 300 paragraphs that wrap to two rows, at
+120x30, paged down 80 times. It collects the paragraphs that each screen shows. At d9ff0c8a, 36
+paragraphs are never shown (104, 114, 123, 124, 133, 134, and so on). The scroll goes 162, 187,
+217, 246, 276 on a screen of 23 rows. At d9ff0c8a^ every paragraph shows, and the scroll goes by
+23 rows. The differential dump shows the same thing. In the rich note, the page downs move 38,
+39, 38, 41 and 37 rows instead of 33. The 327 KB note needs 251 page downs from top to bottom
+instead of 297. Up to the first page down that reaches stale rows, the dumps of d9ff0c8a^ and
+d9ff0c8a match cell for cell, and so do those of the code file. The page down breaks the reader
+keys, which move by screen rows (LAYOUT-3), and DOC-25. DOC-25 asks that the blocks a move
+brings near the screen be rendered so the view shows them. The view should not jump over them.
+
+Suggested fix: render the blocks that a jump reaches before the cursor moves, then move in the
+rendered rows. For example, before a page down, extend the model to the scroll plus two screens
+and the margin. Another way: keep the scroll moving by one screen and place the cursor on the
+rows that the render made. Add the probe as a test. Check `ctrl-d`/`ctrl-u`, if read mode has
+them, and the wheel. For the cost: let a width change keep the blocks above the screen stale
+and walk from the block of the scroll line, or record the 42 ms resize far down in the plan
+with the `G` gap walk (D16-8).
+
+Regression checks in read mode at d9ff0c8a, all without a failure:
+
+- A peek (FILES-45, FILES-47), a missing document (FILES-40) and a document that loads (DOC-12):
+  the suite passes (1,779 tests). `fit_document` sends the peek text with the limit, and a key
+  change still renders from the first changed block. A note that is missing still reaches
+  `draw_no_version`.
+- The find preview still renders the whole note through `read_lines`, unchanged.
+- Table selection near `REACH`: `probe_table_far_down` (a click on row 40 of a 150-row table)
+  and `probe_table_top_of_long_table` (row 3 of a 95-row table, whose bottom border is beyond
+  the limit) pass. A table is one block, so its rows render whole once any of them is in the
+  limit.
+- The split hint of the status bar at the top of a 3,900-word note shows (`over_limit` is found
+  in the stale tail).
+- Gutter, confusing rows and a code file: the probes pass, and the dumps of the code file match.
+
+### Second round: 553802bb
+
+Reviewed: 553802bb, the fix of D19-2a and of the notes of the first round. `fit::reach` renders
+the rows that a move reaches before the move. A block is current only at the current width. A
+resize keeps each block with its state and wraps again only the rows of a window
+(`Kept::extend(src, rows)`). The view caches key on `Document::generation()`. `Note::body` is now
+private. The review used a new copy and compared it with d9ff0c8a and with 9e30cd2a, the last
+commit that renders the whole note in read mode.
+
+| Finding | Fix | Critic | Verdict | Note |
+| ------- | --- | ------ | ------- | ---- |
+| D19-2 (D19-2a) | 553802bb | a critic with a new context that did not write the fix | accepted | `probe_page_down_shows_every_line` passes: all 300 paragraphs show. The 327 KB note takes 298 page downs (297 at 9e30cd2a, 251 at d9ff0c8a), at 1.98 ms on average and 4.24 ms at most for key + draw. A resize to a new width far down takes 2.4 ms (d9ff0c8a: 44.0 ms). At the top it takes 2.6 ms. `Esc` after an edit takes 9.4 ms. After a resize far down, `k`, page up and the wheel go up to the top through rows of the old width. Every paragraph shows, and the top paragraph never moves by more than one per `k` or wheel step. A row of the screen is never wider than the column. A click after `G`, and after a resize far down and 20 page ups, puts the cursor on the clicked paragraph. Mutations: without `reach` in `read.rs`, `page_down_in_read_mode_shows_every_line` fails. Without it in `write.rs`, `page_down_in_write_mode_shows_every_line` and the round-trip test fail. With `extend` wrapping from block 0, `a_resize_wraps_only_the_blocks_of_a_window` fails. The fix also brings a new defect, D19-4. |
+| D19-3 (the `read_key` gap) | 553802bb | same | accepted | With `memo::stamp(note.body())` back in `read_key`, `a_peek_with_a_recap_hashes_no_text_on_a_draw` fails. `body` is private behind `body()` and `Note::new`, so the cached hash cannot go stale. |
+
+Notes of the second round:
+
+- The `G` cost is broader than the plan says. The plan records "`G` in read mode after an edit at
+  the top (40 ms)". The first `G` after opening a 327 KB note also takes 39.6 ms (43.3 ms at
+  d9ff0c8a, 0.04 ms at 9e30cd2a). The gap walk renders every block between the screen and the
+  end. The plan should name the first `G` after an open, which 6.3d ("`G` renders the last
+  screen") is to fix.
+- `d.generation()` in the key of "read-window" is untested. Removing it fails no test (1,791
+  passed). A width change rewraps from the spare without a render, so `renders` alone may not
+  tell two states apart. A test for this would need a resize to a new width and back.
+
+### D19-4: a page down that renders the window moves the cursor off a fence label
+
+After the render that a page down causes, the fit loop runs `keep_text_place` on the new
+geometry. The new geometry has a new key, so the cursor goes back through its text place. On rows
+where the map from row to text and back is not the identity, the cursor moves. Probe
+`probe_page_cursor_drift` (the rich note of the differential, 100x40, five `j` and then page
+downs) shows it:
+
+| Page down | 9e30cd2a (whole render) | 553802bb |
+| --------- | ----------------------- | -------- |
+| 12 | row 401, char 0, ` rust` (the label of the fence) | row 402, char 12, `  fn main() { println!("15"); }` |
+| 13 | row 434, char 0 | row 435, char 0 |
+| 15 | row 500, char 0 | row 502, char 12, the code row of the next fence |
+
+From that page on, every page differs from the whole render by one to four rows. The differential
+dump shows this from page down 11, and the cursor jumps right by 12 chars into the code. No
+row is skipped: the step stays within a screen. The words note, whose rows are all prose, matches
+9e30cd2a cell for cell. The map of the code rows is the open point D10-10. Before this fix, it was
+used only on a resize or a new text. Now it runs on the page downs that render.
+
+Suggested fix: when a render of the window leaves the rows of the cursor's block and of every
+block before it unchanged, keep the row and the column instead of putting them back through the
+text. Or put back only when rows above the cursor changed. Add the probe as a test: page downs
+through a note with fences, compared with the rows and places of the whole render.
+
+### Third round: 55d668b3
+
+Reviewed: 55d668b3, the fix of D19-4 and of the untested `generation()` key. `Kept::changed()`
+records the first row that the last update or window render changed. `Geometry::kept` holds the
+key of the rows before that render and that row. When the cursor and the other end of the
+selection are above it, `keep_text_place` keeps their row and char and takes the new key. In all
+other cases it maps through the text as before. The review used a new copy and compared it with
+9e30cd2a, the whole render.
+
+| Finding | Fix | Critic | Verdict | Note |
+| ------- | --- | ------ | ------- | ---- |
+| D19-4 | 55d668b3 | a critic with a new context that did not write the fix | accepted | `probe_page_cursor_drift`, the case of the second round, now matches 9e30cd2a over 30 page downs: the same scroll, row, char and row text on every page, including the fence label ` rust` at page 12, which stays at char 0. The full differential dump also matches 9e30cd2a cell for cell on every screen of the rich note and of the words note. The rich note covers the page downs, `G`, page ups, a plain and a table selection past `REACH`, a click, a drag, "say it here" (which opens the chat and narrows the column), and page ups and downs after a resize to 76 columns. After the chat opens, the row numbers of the model differ from the whole render, by 21 rows, because rows of the old width are kept above the screen. The screens are the same. Mutation: without the new `kept` arm in `keep_text_place`, `a_render_below_keeps_the_place_of_the_cursor` fails. `page_downs_through_fences_land_on_the_places_of_the_whole` passes without that arm, so it does not pin the fix. The synthetic test does. A regression test of the page-down sequence above would pin the case that the user sees. |
+| `generation()` in the key of "read-window" (note of the second round) | 55d668b3 | same | accepted | Without `d.generation()` in the key, `a_window_rendered_from_the_spare_store_draws_its_new_rows` fails. |
+
+The plan now names the first `G` after an open, as the second round asked. At 55d668b3,
+`cargo nextest run` passes (1,786 tests, 3 skipped).
+
+With this round, every finding of part 19 (D19-1, D19-2 with D19-2a, D19-3 and D19-4) has a fix
+that a critic accepted.
 
 ## Checks run
 
@@ -186,6 +308,18 @@ against the full `cargo nextest run`: all passed. M3 (`say_row` with no head) fa
 `the_window_of_a_code_file_has_its_rows_and_line_numbers`. The probes of D19-1 ran against M1, M2,
 M4 and M7: each fails with its mutation. Timings were taken with `cargo test --release` at
 9e30cd2a^ and 9e30cd2a on the same machine.
+
+At d9ff0c8a in a new copy: `cargo nextest run` (1,779 passed, 3 skipped). Mutations M1, M2, M4,
+M5 and M7 ran against `tests/read_window_marks.rs`: each fails one test. The `note-hash`
+mutation fails `read_mode_draws_only_the_window`, and the `read_key` stamp mutation passes it.
+The differential dump and the timings (release) were taken at d9ff0c8a^ and d9ff0c8a.
+
+At 553802bb in a new copy: `cargo nextest run` (1,791 passed, 3 skipped, with the probes of the
+review in the copy). Mutations of the second round ran against the full suite: `reach` removed
+from read mode and from write mode, `extend` from block 0, the body stamp in `read_key`, and
+`generation()` removed from the key. All of them fail a test except the last. The differential
+dump was taken at 9e30cd2a and 553802bb, and the timings (release) at 9e30cd2a, d9ff0c8a and
+553802bb.
 
 ## Follow-up
 
