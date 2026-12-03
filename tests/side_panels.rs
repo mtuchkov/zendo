@@ -3,6 +3,7 @@
 
 mod common;
 use common::*;
+use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
 use zendo::core::app::{Focus, Msg};
 use zendo::runtime::Driver as App;
@@ -112,6 +113,63 @@ async fn the_widths_of_the_user_only_lower_the_number_of_side_panels() {
     a.arrange(|app| app.state.widths.insert("chat".into(), 20));
     a.send(Msg::Resize { width: 100, height: 40 });
     assert_eq!(screen(&mut a).0.len(), 2, "a narrow screen shows one side panel, whatever the widths");
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The panes of the screen with their widths, left to right.
+fn widths(a: &mut App) -> Vec<(Focus, u16)> {
+    let Base::Rows(rows) = layout(a).base else { panic!("not the rows") };
+    let Body::Panes(panes) = rows.body;
+    panes.into_iter().map(|(pane, area)| (pane, area.width)).collect()
+}
+
+// SIDE-2, SIDE-8: a window too narrow for the least width of the note and of the side panel:
+// the side panel that the user opens shows, the focus is in it, and the note has what is left.
+#[tokio::test]
+async fn a_side_panel_shows_in_a_window_too_narrow_for_it_and_the_note() {
+    let (root, mut a) = opened("side-narrow-chat", 80);
+    a.open_panel();
+    assert_eq!(widths(&mut a), [(Focus::Note, 40), (Focus::Claude, 40)], "the chat in 80 columns");
+    assert_eq!(a.focus, Focus::Claude, "the focus stays in the chat that opened");
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+    let (root, mut a) = opened("side-narrow-delta", 100);
+    delta(&mut a);
+    assert_eq!(widths(&mut a), [(Focus::Note, 44), (Focus::Delta, 56)], "the delta in 100 columns");
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+    let (root, mut a) = opened("side-narrow-tree", 70);
+    a.toggle_tree();
+    assert_eq!(widths(&mut a), [(Focus::Tree, 28), (Focus::Note, 42)], "the file tree in 70 columns");
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// SIDE-2, SIDE-10: the widths of the user hide the side panels that opened first, never the one
+// that opened last: it shows with its width, and the note gives its place when the side panel
+// is as wide as the window; the note is back when the side panel closes.
+#[tokio::test]
+async fn the_side_panel_that_opened_last_shows_with_each_width_of_the_user() {
+    let (root, mut a) = opened("side-last-stays", 200);
+    a.open_panel();
+    // The user makes the chat 120 columns wide in a wide window; then the window gets narrow.
+    draw(&mut a, 200, 40);
+    let edge = a.screen().pane_rects().iter().find(|(pane, _)| *pane == Focus::Claude).map(|(_, area)| area.x).expect("the chat");
+    let mouse = |kind, column| MouseEvent { kind, column, row: 5, modifiers: KeyModifiers::NONE };
+    a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), edge));
+    a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), 80));
+    a.on_mouse(mouse(MouseEventKind::Up(MouseButton::Left), 80));
+    a.send(Msg::Resize { width: 170, height: 40 });
+    assert_eq!(widths(&mut a), [(Focus::Note, 50), (Focus::Claude, 120)]);
+    a.send(Msg::Resize { width: 150, height: 40 });
+    assert_eq!(widths(&mut a), [(Focus::Note, 30), (Focus::Claude, 120)], "the note has what is left");
+    a.send(Msg::Resize { width: 100, height: 40 });
+    assert_eq!(widths(&mut a), [(Focus::Claude, 100)], "the note gives its place");
+    assert_eq!(a.focus, Focus::Claude);
+    a.step(zendo::core::app::chat::toggle_chat);
+    a.settle();
+    assert_eq!(screen(&mut a).0, [Focus::Note], "the chat closed: the note is back");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

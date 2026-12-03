@@ -2175,3 +2175,15 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-03 fix of R2B-1, R2B-2: the draw counts and settles nothing while the model holds the
   rows of the last fit; a click freezes the rows of the last frame before the fit; the tail of
   the session view settles a copy. Tests in `tests/transcript_frames.rs`. Concern C15 in the plan.
+- 2026-12-03 fix review of 8e8732a6: R2B-1, R2B-2 accepted. Review of the runtime, the text model
+  and the tests (`2026-12-03-tea-r2-runtime`): R2C-1..4 high (a whole render in `update` for a
+  document opened behind a full-screen terminal, 1.45 s; the find preview renders the whole
+  file, 2.1 s; the loop writes to the PTY and a large paste into a busy shell hangs; a panic in a
+  command gives no message and kills the ordered lane), R2C-5..9 medium, R2C-10..17 low. Triage
+  in the plan (C18). Session 1 relayed: merge `main` c3caf61c (C17).
+- 2026-12-03 fixes of R2A-1..9: the side panel that opened last always shows (`layout.rs`); the
+  loop alone writes OSC 52, escapes and the bell (`src/tui/effects.rs`); `Msg::NotesFailed` keeps
+  the list of notes; `Cmd::ScanTree` goes through the source of the tree; the exit has a limit
+  of 2 s, skips waiting reads and loses no write (`src/runtime/lane.rs`), also when the executor
+  is dropped; tests for the tick of the services, a program that does not start, a refused stop,
+  a failed write shown once, the ignore file. Open questions C19 in the plan.

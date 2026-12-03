@@ -106,3 +106,53 @@ fn a_new_note_gets_its_title_in_the_template() {
     assert!(!path.exists());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_notes_folder_that_cannot_be_read_gives_its_reason() {
+    // FAIL-1: a notes folder that cannot be read is a failure with its reason, not an empty
+    // list; a folder that is not there has no notes.
+    let dir = folder("load-notes");
+    let ticket = crate::core::shared::Latest::new(()).start().0;
+    let load = |notes: PathBuf| one(Cmd::LoadNotes { ticket, dir: notes, extra: Vec::new() });
+    assert!(matches!(load(dir.join("none")), Msg::NotesLoaded { notes, .. } if notes.is_empty()), "no folder: no notes");
+    std::fs::write(dir.join("a.md"), "# A\n").unwrap();
+    assert!(matches!(load(dir.clone()), Msg::NotesLoaded { notes, .. } if notes.len() == 1));
+    // A file in the place of the folder cannot be read as a folder.
+    let answer = load(dir.join("a.md"));
+    assert!(matches!(&answer, Msg::NotesFailed { error, .. } if error.contains("cannot read") && error.contains("a.md")), "{answer:?}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_group_that_zendo_may_not_stop_gets_no_signal() {
+    // BG-3: the groups 0 and 1 are never a background process: no signal goes out, the core
+    // hears the refusal, and the log of the agent has it.
+    let dir = folder("stop-refused");
+    let context = Context::new(dir.clone());
+    let answers = perform(Cmd::StopGroup { pgid: 1, force: false, label: "npm run dev".into() }, &context);
+    assert!(matches!(&answers[..], [Msg::StopRefused { pgid: 1, label }] if label == "npm run dev"), "{answers:?}");
+    let log = std::fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
+    assert!(log.contains("refused SIGTERM to the group 1 (npm run dev)"), "{log}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_write_of_the_state_keeps_the_ignore_file_of_its_folder() {
+    // The write of a file of zendo keeps `.zendo/.gitignore`: it names the files of zendo, and
+    // the lines of the user stay.
+    use crate::core::app::Own;
+    let dir = folder("write-ignore");
+    let context = Context::new(dir.clone());
+    let write = || perform(Cmd::Write { file: Own::State, text: "{}".into() }, &context);
+    assert!(matches!(&write()[..], [Msg::Wrote { file: Own::State, failure: None }]));
+    let ignore = dir.join(".zendo/.gitignore");
+    let first = std::fs::read_to_string(&ignore).expect("the write made the ignore file");
+    assert!(first.lines().any(|line| line.contains("db.json")), "the ignore file names the state: {first}");
+    // The file of the user, with a line of its own and without the names of zendo.
+    std::fs::write(&ignore, "mine.txt\n").unwrap();
+    assert!(matches!(&write()[..], [Msg::Wrote { failure: None, .. }]));
+    let second = std::fs::read_to_string(&ignore).unwrap();
+    assert!(second.lines().any(|line| line == "mine.txt") && second.lines().any(|line| line.contains("db.json")), "the line of the user stays, and the state is named again: {second}");
+    assert_eq!(std::fs::read_to_string(dir.join(".zendo/db.json")).unwrap(), "{}");
+    std::fs::remove_dir_all(dir).unwrap();
+}

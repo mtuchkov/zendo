@@ -88,10 +88,10 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let (state, logs) = (crate::setup::state::State::load(&root), crate::setup::logs::Logs::load(&root));
             vec![Msg::StateLoaded(crate::core::app::Saved { state: Box::new(state), logs: Box::new(logs) })]
         }
-        Cmd::LoadNotes { ticket, dir, extra } => {
-            let (notes, gone) = load_notes(&dir, &extra);
-            vec![Msg::NotesLoaded { ticket, notes, gone }]
-        }
+        Cmd::LoadNotes { ticket, dir, extra } => match load_notes(&dir, &extra) {
+            Ok((notes, gone)) => vec![Msg::NotesLoaded { ticket, notes, gone }],
+            Err(error) => vec![Msg::NotesFailed { ticket, error }],
+        },
         Cmd::Read { why, source } => vec![Msg::WasRead { why, text: disk::read(&source) }],
         Cmd::OpenDocument { ticket, path, text, wrap, visible } => vec![files::open_document(ticket, path, text, (wrap, visible))],
         Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
@@ -128,12 +128,9 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     Ok(match command {
         Cmd::Find(_) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::Record(_) | Cmd::Music(_) => Vec::new(),
+        // The loop wrote the sequence of the copy to the terminal; the tool of the system is left.
         Cmd::Copy(text) => {
-            crate::text::select::copy(&text);
-            Vec::new()
-        }
-        Cmd::Ring => {
-            crate::tui::ring();
+            crate::text::select::copy_outside(&text);
             Vec::new()
         }
         Cmd::ReadClipboard { into } => {
@@ -157,9 +154,8 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let result = set_font(&recipes, &terminal, &family);
             vec![Msg::FontSet { family, name, result }]
         }
-        // The loop writes an escape sequence itself, between two frames.
-        // The loop does these itself: it has the terminal and its last frame.
-        Cmd::Escape(_) | Cmd::ReadScreen(_) => Vec::new(),
+        // The loop does these itself, between two frames: it has the terminal and its last frame.
+        Cmd::Escape(_) | Cmd::Ring | Cmd::ReadScreen(_) => Vec::new(),
         Cmd::FindApi { kind, names, hints, env } => {
             use crate::agent::api::Api;
             let find = |model| Api::find(kind, model, &crate::agent::api::on_path).map(|api| Api { env: env.clone(), ..api });
@@ -196,14 +192,15 @@ fn keys_now(config: &Path, profile: Option<&str>, path: PathBuf) -> KeysNow {
 }
 
 /// The notes of `dir` and the files `extra` that can be read, the newest first, and the files of
-/// `extra` that are there no more.
-fn load_notes(dir: &Path, extra: &[PathBuf]) -> (Vec<Note>, Vec<PathBuf>) {
+/// `extra` that are there no more. A folder that cannot be read gives its reason, not an empty
+/// list (FAIL-1).
+fn load_notes(dir: &Path, extra: &[PathBuf]) -> Result<(Vec<Note>, Vec<PathBuf>), String> {
     let store = notes::Store::new(PathBuf::new(), dir.to_path_buf());
-    let mut all = store.load_all().unwrap_or_default();
+    let mut all = store.load_all().map_err(|error| format!("{error:#}"))?;
     let more: Vec<Note> = extra.iter().filter(|path| !all.iter().any(|note| &note.path == *path)).filter_map(|path| notes::load(path).ok()).collect();
     all.extend(more);
     all.sort_by_key(|note| std::cmp::Reverse(note.modified));
-    (all, extra.iter().filter(|path| !path.exists()).cloned().collect())
+    Ok((all, extra.iter().filter(|path| !path.exists()).cloned().collect()))
 }
 
 /// Do what the model asks of the journal of the message board, in its order, and read the

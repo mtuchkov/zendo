@@ -13,6 +13,9 @@ fn slow(command: Cmd, _: &Context) -> Vec<Msg> {
     vec![Msg::Wrote { file, failure: Some(text) }]
 }
 
+/// The limit of the exit in a test where each command ends long before it.
+const LIMIT: Duration = Duration::from_secs(30);
+
 fn write(millis: u64) -> Cmd {
     Cmd::Write { file: Own::State, text: millis.to_string() }
 }
@@ -34,7 +37,7 @@ async fn a_command_does_not_hold_its_caller() {
     assert!(asked.elapsed() < Duration::from_millis(100), "the caller waited for the command");
     assert!(answers.try_recv().is_err(), "the command ended at once");
     assert_eq!(text(answers.recv().await), "300");
-    executor.finish();
+    executor.finish(LIMIT);
 }
 
 #[tokio::test]
@@ -45,7 +48,7 @@ async fn writes_end_in_the_order_of_their_requests() {
     [200, 50, 0].into_iter().for_each(|millis| executor.run(write(millis)));
     let order = [text(answers.recv().await), text(answers.recv().await), text(answers.recv().await)];
     assert_eq!(order, ["200", "50", "0"]);
-    executor.finish();
+    executor.finish(LIMIT);
 }
 
 #[test]
@@ -55,7 +58,7 @@ fn the_exit_waits_for_the_writes() {
     let mut executor = Executor::start_with(slow, Context::default(), results);
     executor.run(write(150));
     executor.run(write(0));
-    executor.finish();
+    executor.finish(LIMIT);
     assert_eq!([text(answers.try_recv().ok()), text(answers.try_recv().ok())], ["150", "0"]);
 }
 
@@ -93,7 +96,120 @@ async fn a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence() {
     std::fs::remove_file(root.join("docs/b.md")).unwrap();
     let told = next_look(&mut answers, Duration::from_millis(2500)).await;
     executor.subscribe(&[]);
-    executor.finish();
+    executor.finish(LIMIT);
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(told.map(|seen| seen.notes.0), Some(1), "the source tells that the note is gone");
+}
+
+/// A read of the clipboard that hangs for six seconds, as a tool of the system that gives no
+/// answer; a write as `slow`; each other command answers with its name.
+fn hangs(command: Cmd, context: &Context) -> Vec<Msg> {
+    match command {
+        Cmd::ReadClipboard { .. } => {
+            std::thread::sleep(Duration::from_secs(6));
+            Vec::new()
+        }
+        Cmd::Write { .. } => slow(command, context),
+        other => vec![Msg::Wrote { file: Own::State, failure: Some(format!("{other:?}")) }],
+    }
+}
+
+fn read_clipboard() -> Cmd {
+    Cmd::ReadClipboard { into: crate::core::app::PasteInto::Chat }
+}
+
+/// The texts of the answers of the writes that are there now.
+fn answered(answers: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>) -> Vec<String> {
+    std::iter::from_fn(|| answers.try_recv().ok()).map(|msg| text(Some(msg))).collect()
+}
+
+#[test]
+fn the_exit_has_a_time_limit_and_loses_no_write() {
+    // WRITE-7: a command that only gives an answer hangs in front of two writes. The exit ends
+    // within its limit, and the writes are done.
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(hangs, Context::default(), results);
+    executor.run(read_clipboard());
+    executor.run(write(50));
+    executor.run(write(0));
+    std::thread::sleep(Duration::from_millis(100));
+    let asked = Instant::now();
+    assert_eq!(executor.finish(Duration::from_millis(300)), None);
+    assert!(asked.elapsed() < Duration::from_secs(3), "the exit waited {:?} for a read", asked.elapsed());
+    assert_eq!(answered(&mut answers), ["50", "0"], "the writes behind the read are done, in their order");
+}
+
+#[test]
+fn the_exit_does_not_start_a_read_whose_answer_nobody_takes() {
+    // WRITE-7: at the exit, a read that waits behind a write is not done; the write is.
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(hangs, Context::default(), results);
+    executor.run(write(200));
+    executor.run(read_clipboard());
+    executor.run(write(0));
+    let asked = Instant::now();
+    assert_eq!(executor.finish(LIMIT), None);
+    assert!(asked.elapsed() < Duration::from_secs(3), "the exit waited {:?} for a read", asked.elapsed());
+    assert_eq!(answered(&mut answers), ["200", "0"]);
+}
+
+#[test]
+fn the_exit_does_not_give_up_a_write_that_runs() {
+    // WRITE-7: a write that still runs after the limit is not lost: the exit names it, so that
+    // the screen can say it, and `wait` returns when the writes are done.
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(hangs, Context::default(), results);
+    executor.run(write(800));
+    executor.run(write(0));
+    let asked = Instant::now();
+    assert_eq!(executor.finish(Duration::from_millis(100)), Some("the write of the state of zendo"));
+    assert!(asked.elapsed() < Duration::from_millis(700), "the limit is over after {:?}", asked.elapsed());
+    assert!(answered(&mut answers).is_empty(), "the write still runs");
+    executor.wait();
+    assert_eq!(answered(&mut answers), ["800", "0"]);
+}
+
+#[test]
+fn an_executor_that_is_dropped_does_its_writes() {
+    // WRITE-7: a way out of the loop with no `finish`, as an error of the draw, loses no write.
+    let (results, mut answers) = unbounded_channel();
+    let executor = Executor::start_with(slow, Context::default(), results);
+    executor.run(write(300));
+    executor.run(write(0));
+    drop(executor);
+    assert_eq!(answered(&mut answers), ["300", "0"]);
+}
+
+#[tokio::test]
+async fn a_scan_of_the_tree_goes_to_the_source_of_the_tree() {
+    // SUB-3, TICKET-1: the executor gives a scan of the tree that the core asked for to the
+    // sources, which keep one sequence of the facts of the tree; no thread of a command does it.
+    use crate::docs::tree::{Scan, Want};
+    let root = std::env::temp_dir().join(format!("zendo-executor-scan-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
+    let scan = Scan { root: root.clone(), want: Want::Under { under: root.clone(), text: false }, notes: None, named: Vec::new() };
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(hangs, Context::new(root.clone()), results);
+    executor.run(Cmd::ScanTree(scan));
+    let answer = tokio::time::timeout(Duration::from_secs(10), answers.recv()).await;
+    executor.finish(LIMIT);
+    let _ = std::fs::remove_dir_all(&root);
+    let Ok(Some(Msg::TreeScanned(found))) = answer else { panic!("not the answer of the sources: {answer:?}") };
+    assert_eq!(found.files, vec![std::path::PathBuf::from("docs/a.md")]);
+}
+
+#[tokio::test]
+async fn the_tick_of_the_loop_asks_the_services_for_their_news() {
+    // LOFI-3, TELEM-8: the loop ticks the services through `term_news`: the core hears that the
+    // output of the music opened.
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(hangs, Context::default(), results);
+    executor.run(Cmd::Music(crate::music::Ask::Start(crate::music::Output::Test)));
+    assert!(answers.try_recv().is_err(), "the player tells nothing by itself");
+    let _ = executor.term_news();
+    let told = answers.try_recv().ok();
+    executor.finish(LIMIT);
+    assert!(matches!(told, Some(Msg::MusicOutput(true))), "{told:?}");
 }

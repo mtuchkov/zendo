@@ -54,7 +54,7 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
     let watched: Watched<Scan> = Arc::new(Mutex::new(Some(scan)));
     let theirs = Arc::clone(&watched);
-    std::thread::spawn(move || watch_tree_each(Duration::from_millis(100), theirs, sink));
+    std::thread::spawn(move || watch_tree(Duration::from_millis(100), theirs, sink, &ToldTree::default()));
     let Some(Msg::TreeScanned(first)) = next(&mut inbox, Duration::from_secs(5)) else { panic!("the first scan tells what is there") };
     assert_eq!(first.files, vec![std::path::PathBuf::from("docs/a.md")]);
     assert!(next(&mut inbox, Duration::from_millis(600)).is_none(), "nothing changed: no message");
@@ -65,6 +65,35 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     std::fs::write(root.join("docs/c.md"), "# C\n").unwrap();
     assert!(next(&mut inbox, Duration::from_millis(600)).is_none(), "the subscription is gone: its source is quiet");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+// SUB-3, TICKET-1: a scan that the core asked for and the source of the tree tell one sequence.
+// The source tells one file; a file comes, and a scan of the core tells two; the file goes: the
+// source tells one file again, because it compares the tree with the last fact that the core
+// got, also from a scan of the core.
+#[test]
+fn a_scan_of_the_core_and_the_source_of_the_tree_tell_one_sequence() {
+    use crate::docs::tree::{Scan, Want};
+    let root = std::env::temp_dir().join(format!("zendo-sources-tree-sequence-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
+    let scan = Scan { root: root.clone(), want: Want::Under { under: root.clone(), text: false }, notes: None, named: Vec::new() };
+    let files = |msg: Option<Msg>| if let Some(Msg::TreeScanned(found)) = msg { Some(found.files.len()) } else { None };
+    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut sources = Sources::new(sink);
+    // The scans of the source are two seconds apart: the steps below fit between two of them.
+    sources.tree_every = Duration::from_secs(2);
+    sources.sync(&[Sub::Tree(scan.clone())], &mut Record::default());
+    assert_eq!(files(next(&mut inbox, Duration::from_secs(10))), Some(1), "the first scan of the source");
+    std::fs::write(root.join("docs/b.md"), "# B\n").unwrap();
+    sources.scan_now(scan);
+    assert_eq!(files(next(&mut inbox, Duration::from_millis(1500))), Some(2), "the scan of the core");
+    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    let told = files(next(&mut inbox, Duration::from_secs(10)));
+    sources.sync(&[], &mut Record::default());
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(told, Some(1), "the source tells that the file is gone");
 }
 
 /// A fake service of the screens: it records each start and each stop of a source.

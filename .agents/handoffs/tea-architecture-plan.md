@@ -507,8 +507,53 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     rows. The rule "the draw changes nothing that `update` reads" rests on a flag, not on the
     types. The replay's worst batch measured 8.3-19.2 ms at load 74-92 (5.4 ms before, at load
     35), and the counts need 344 cycles (170): to measure again on a quiet machine.
+    The critic accepted the fix (R2B-1, R2B-2) and names what no test covers: the fix rests on
+    the rule "the items of a thread change only with a fit after them or `release_rows` before
+    them", and `release_rows` does nothing while the transcript has the keys and is not frozen;
+    if that state can hold with the focus outside the chat, a quiet draw shows no stream until
+    the next fit (not produced, not disproved); the two guards have no failing test; a drag, a
+    selection and a second chat pane were read, not probed. To the fix round of R2B-3..8.
   - C16 (2026-12-03, R2) `a_quote_with_a_long_url_renders_its_starts_near_the_read_time` failed
     once in ten runs of a critic under load: a test with a limit of time.
+  - C17 (2026-12-03) Session 1 relayed a task of the user: merge `main` (c3caf61c, 0.136.1,
+    PR #64: `/model`, `/effort`, `/models` in `src/agent/settings.rs`, the mock agent, changes of
+    `tests/acp_mock.rs` and `tests/chat_flows.rs`) into the branch. Accepted; it is done when the
+    implementer of R2A leaves the checkout and its work is committed, not into a dirty tree. The
+    merged code of `main` then needs a look in R2 (the chat settings against the core rules).
+  - C18 (2026-12-03, R2) The review of the runtime, the text model and the tests
+    (`2026-12-03-tea-r2-runtime`, R2C-1..17) found defects that belong to stages not yet done.
+    Triage, default until the user says otherwise. Fix now, in R2: R2C-1 (a document opened
+    while its pane is hidden renders whole in `update`, 1.45 s), R2C-2 (the find preview renders
+    the whole file in the draw, 2.1 s), R2C-4 (a panic in a command gives no message; a panic in
+    the ordered lane loses every later write, silently), R2C-5 (the real TUI has no panic hook of
+    its own, FAIL-8), R2C-8 in part (tests for the wakes of `next_wake`), R2C-12, R2C-13,
+    R2C-14, R2C-15 (`#[serial]` has no effect under nextest; two tests failed in a full run),
+    R2C-17 (dead branches, stale comments). Skipped to a stage, with the finding named in its
+    entry: R2C-3 (the UI loop writes to the PTY; a paste of 480 KB into a busy shell hangs zendo;
+    older than the branch) and R2C-6, R2C-7 (one lane for writes, clipboard, board and fonts;
+    threads with no bound) to stage 7 with the writer; R2C-8 rest (`tui::run` has no test) to
+    8.1; R2C-10, R2C-11 (the diff of the delta in the view; the open of a code file highlights
+    the whole file, 25 s on 100,000 lines) to 6.4 with 4.4; R2C-16 (TICKET-6/7/8/10, SUB-6,
+    WRITE-2 are in no stage of the plan) to stages 7 and 8, to be placed. R2C-9: test folders
+    are named by PID and not removed, 126,366 `zendo-*` folders in `/tmp`; the user deferred the
+    move of tests off system folders earlier ("skip it"); the cleanup of what exists is the
+    user's (the delete is refused to the agent); default: tests remove their folder at the end,
+    in R2.
+  - C19 (2026-12-03, R2) Open questions for the user from the fixes of R2A-1..9 (defaults hold):
+    (1) SIDE-10: a lone side panel whose width leaves the note under 50 columns now shows, and
+    the note takes what is left (chat 40 + note 40 in 80 columns); SIDE-10 read by the letter
+    hides the panel, which was the reported defect. Tree and delta at default widths in 120-133
+    columns now both show (SIDE-3). Proposed text: "While the terminal window is narrower than
+    the minimum width of the note plus the width of the one side panel that shows, the system
+    shall show that side panel and give the note the columns that are left; if no column is
+    left, then the system shall show the side panel without the note." Default: as committed.
+    (2) New behavior with no requirement, proposed texts: "The system shall write to the
+    terminal only from the UI loop, between two frames."; "If the time limit of the exit ends
+    while a write still runs, then the system shall show what it waits for and shall wait for
+    that write."; "When the user exits, the system shall not start a waiting command that only
+    reads." Default: the behavior stays, the texts wait for the user. (3) The exit can take up
+    to 4 s (2 s for the answers of documents, 2 s for the lane), and a write that hangs holds
+    the exit with a notice and no limit: no user data is lost. Default: as committed.
 
 - [ ] R2 Review of the whole branch (the user, 2026-12-03: "yes" to "wait for the implementer of
   W4.5, then review the whole branch, not at stage 8"). Starts when W4.5 is committed; it takes

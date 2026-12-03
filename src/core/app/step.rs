@@ -118,6 +118,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::NoteOutside { path, disk } => crate::core::app::files::note_outside(app, cmds, path, disk),
         Msg::NotePlaced { asked, at } => crate::core::app::files_apply::note_placed(app, cmds, &asked, &at),
         Msg::NotesLoaded { ticket, notes, gone } => crate::core::app::files::notes_loaded(app, cmds, ticket, notes, &gone),
+        Msg::NotesFailed { ticket, error } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::LoadFailed { ticket, error })),
         Msg::WasRead { why: Why::Peek(other, ticket), text } => crate::core::app::version::peeked(app, other, ticket, text),
         Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::HeadRead { ticket, rel, text })),
         Msg::DocumentOpened { ticket, path, read, kept } => crate::core::app::files_open::document_opened(app, cmds, ticket, path, read, kept),

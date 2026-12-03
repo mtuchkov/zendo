@@ -83,6 +83,8 @@ fn pane_rects(app: &App, main: Rect) -> (Vec<(Focus, Rect)>, Option<Rect>) {
     let mut themes = None;
     for (item, area) in items.into_iter().zip(areas.iter().copied()) {
         match item {
+            // A side panel as wide as the window leaves the note no column: no note pane.
+            None if area.width == 0 => {}
             None => panes.push((Focus::Note, area)),
             Some(Side::Tree) => panes.push((Focus::Tree, area)),
             Some(Side::Chat) => panes.push((Focus::Claude, area)),

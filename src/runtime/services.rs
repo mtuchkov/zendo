@@ -90,9 +90,10 @@ impl Services {
         }
     }
 
-    /// Each tick of the loop: the log of the actions goes to its writer when it is due (TELEM-8).
-    pub fn tick(&mut self) {
-        self.telemetry.tick(std::time::Instant::now());
+    /// Each tick of the loop, at the time `now`: the log of the actions goes to its writer when
+    /// it is due (TELEM-8), and the core hears when the output of the music changed (LOFI-3).
+    pub fn tick(&mut self, now: std::time::Instant) {
+        self.telemetry.tick(now);
         if let Some(open) = self.player.news() {
             let _ = self.sink.send(Msg::MusicOutput(open));
         }

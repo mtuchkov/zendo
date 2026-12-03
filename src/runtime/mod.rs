@@ -5,6 +5,7 @@ mod driver;
 mod driver_msgs;
 mod driver_screen;
 mod executor;
+mod lane;
 pub mod perform;
 pub mod pointer;
 mod perform_files;
@@ -12,7 +13,7 @@ pub mod services;
 pub mod sources;
 
 pub use driver::Driver;
-pub use executor::Executor;
+pub use executor::{EXIT_LIMIT, Executor};
 
 /// A new identity of an app of this process, for `app::new::init`: no two apps get the same one.
 /// The cache of the view is shared by the apps of a thread, and keeps the results of each apart

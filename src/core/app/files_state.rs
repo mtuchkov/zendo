@@ -54,6 +54,8 @@ pub struct Files {
     pub(super) worktree: WorktreeUi,
     /// Why `project-structure.toml` does not parse, if it does not.
     structure_error: Option<String>,
+    /// The last load of the documents failed, and the user saw it (FAIL-1).
+    load_failed: bool,
     structure_seen: Option<SystemTime>,
     /// The root is a git repository, as the last look at the disk found it.
     repo: bool,
@@ -223,6 +225,7 @@ impl Files {
         if !self.notes.resolve(ticket, loaded) {
             return false;
         }
+        self.load_failed = false;
         // The open document stays, also while it has no version in the session (FILES-40).
         let open = self.current.clone();
         self.extra.retain(|p| !gone.contains(p) || open.as_ref() == Some(p));
@@ -234,6 +237,18 @@ impl Files {
             self.current = self.notes().first().map(|n| n.path.clone());
         }
         true
+    }
+
+    /// The answer to `reload` when the notes folder cannot be read: the documents stay as they
+    /// are, and the failure shows once, until a load passes (FAIL-1, FAIL-4).
+    pub fn load_failed(&mut self, ticket: Ticket, error: &str) -> Vec<Effect> {
+        let kept = self.notes().to_vec();
+        if !self.notes.resolve(ticket, kept) {
+            return Vec::new();
+        }
+        let news = !std::mem::replace(&mut self.load_failed, true);
+        let said = news.then(|| Effect::flash(format!("the notes stay as they were: {error}"))).flatten();
+        [Some(Effect::Loaded), said].into_iter().flatten().collect()
     }
 
     pub fn show_note(&mut self, i: usize) {

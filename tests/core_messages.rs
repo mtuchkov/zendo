@@ -500,3 +500,81 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
 fn agent(core: &mut zendo::core::app::App, msg: zendo::core::agent::Msg) {
     zendo::core::app::step::run(core, |app, cmds| zendo::core::app::events::agent_msg(app, cmds, msg));
 }
+
+/// The message of the status bar, or no text.
+fn flash(core: &zendo::core::app::App) -> String {
+    core.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default()
+}
+
+// FAIL-1, FAIL-4: a notes folder that the runtime cannot read keeps the documents of the model;
+// the failure shows once, until a load passes.
+#[test]
+fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
+    use zendo::core::app::Cmd;
+    let (mut core, at, root) = bare("notes-failed");
+    let reload = |core: &mut zendo::core::app::App| {
+        let commands = zendo::core::app::step::run(core, zendo::core::app::files::reload).1;
+        commands.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load")
+    };
+    let ticket = reload(&mut core);
+    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new() }, at);
+    let ticket = reload(&mut core);
+    zendo::core::app::step::update(&mut core, Msg::NotesFailed { ticket, error: "cannot read docs/notes: Permission denied".into() }, at);
+    assert_eq!(core.docs.files.notes().len(), 1, "the note stays");
+    assert_eq!(flash(&core), "the notes stay as they were: cannot read docs/notes: Permission denied");
+    let at = later(at, 10_000);
+    zendo::core::app::step::update(&mut core, Msg::Tick, at);
+    let ticket = reload(&mut core);
+    zendo::core::app::step::update(&mut core, Msg::NotesFailed { ticket, error: "cannot read docs/notes: Permission denied".into() }, at);
+    assert_eq!((core.docs.files.notes().len(), flash(&core)), (1, String::new()), "the same failure shows once");
+    let ticket = reload(&mut core);
+    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new() }, at);
+    let ticket = reload(&mut core);
+    zendo::core::app::step::update(&mut core, Msg::NotesFailed { ticket, error: "gone".into() }, at);
+    assert_eq!(flash(&core), "the notes stay as they were: gone", "a load passed: the next failure shows");
+}
+
+// FAIL-1, FAIL-4: a write of a file of zendo that fails shows once, until a write passes.
+#[test]
+fn a_failed_write_of_a_file_of_zendo_shows_once() {
+    use zendo::core::app::Own;
+    let (mut core, at, _) = bare("write-failed");
+    let wrote = |core: &mut zendo::core::app::App, failure: Option<&str>, at| {
+        zendo::core::app::step::update(core, Msg::Wrote { file: Own::State, failure: failure.map(str::to_string) }, at);
+    };
+    wrote(&mut core, Some("disk full"), at);
+    assert_eq!(flash(&core), "the state of zendo is not saved: disk full");
+    let at = later(at, 10_000);
+    zendo::core::app::step::update(&mut core, Msg::Tick, at);
+    assert_eq!(flash(&core), "", "the message is gone after its time");
+    wrote(&mut core, Some("disk full"), at);
+    assert_eq!(flash(&core), "", "the second failure in a row does not show again");
+    wrote(&mut core, None, at);
+    wrote(&mut core, Some("disk full"), at);
+    assert_eq!(flash(&core), "the state of zendo is not saved: disk full", "a write passed: the next failure shows");
+    zendo::core::app::step::update(&mut core, Msg::Wrote { file: Own::Logs, failure: Some("no space".into()) }, at);
+    assert_eq!(flash(&core), "the undo history is not saved: no space", "each file has its own failure");
+}
+
+// COMMAND-2, FAIL-1: the program of a terminal did not start: the model has no terminal in its
+// slot, and the status bar says why.
+#[test]
+fn a_program_that_did_not_start_leaves_no_terminal() {
+    use zendo::core::terms_io::Msg as Io;
+    let (mut core, at, root) = bare("term-failed");
+    let slot = zendo::session::shell(0);
+    zendo::core::app::step::run(&mut core, |app, cmds| zendo::core::app::events::agent_msg(app, cmds, zendo::core::agent::Msg::TermIo(Io::OpenShell { i: 0, root: root.clone() })));
+    assert!(core.agent.cli.running(slot), "the model waits for the shell");
+    zendo::core::app::step::update(&mut core, Msg::TermFailed { n: slot, error: "No such file or directory".into() }, at);
+    assert!(!core.agent.cli.running(slot), "no terminal in the slot");
+    assert_eq!(flash(&core), "could not start the shell: No such file or directory");
+}
+
+// BG-3: the runtime did not signal a group that is not a background process: the status bar
+// says so.
+#[test]
+fn a_refused_stop_shows_in_the_status_bar() {
+    let (mut core, at, _) = bare("stop-refused");
+    zendo::core::app::step::update(&mut core, Msg::StopRefused { pgid: 1, label: "npm run dev".into() }, at);
+    assert_eq!(flash(&core), "zendo did not stop npm run dev: its group 1 is not a background process");
+}

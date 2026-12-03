@@ -24,3 +24,45 @@ fn a_find_command_goes_to_the_find_service() {
     assert_eq!(hits.len(), 1);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn event() -> crate::telemetry::Event {
+    crate::telemetry::Event { at: chrono::Utc::now(), pane: crate::keys::Pane::Global, action: "quit", trigger: crate::telemetry::Trigger::Key, wait: None }
+}
+
+// TELEM-8: an event that the core recorded goes to the log when the tick of the loop comes 15
+// seconds after the last write, and not before.
+#[test]
+fn the_tick_writes_the_recorded_events_at_their_interval() {
+    use crate::telemetry::{EVERY, Telemetry};
+    let data = std::env::temp_dir().join(format!("zendo-services-telemetry-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    let (sink, _inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut services = Services::new(sink);
+    services.telemetry = Telemetry::start(&data, 7);
+    let start = std::time::Instant::now();
+    assert!(services.take(Cmd::Record(event())).is_none(), "the telemetry takes the event");
+    services.tick(start);
+    assert_eq!(services.telemetry.waiting().len(), 1, "the interval is not over");
+    services.tick(start + EVERY + Duration::from_secs(1));
+    assert!(services.telemetry.waiting().is_empty(), "the event went to the writer");
+    services.finish();
+    let written = crate::telemetry::read(&data);
+    let _ = std::fs::remove_dir_all(&data);
+    assert_eq!(written.len(), 1, "{written:?}");
+}
+
+// COMMAND-2, FAIL-1: a program of a terminal that does not start gives a message with the slot
+// and the reason.
+#[tokio::test]
+async fn a_program_that_does_not_start_says_so() {
+    let root = std::env::temp_dir().join(format!("zendo-services-term-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut services = Services::new(sink);
+    let open = TermCmd::OpenShell { i: 0, root: root.clone(), shell: Some("/zendo-no-such-shell".into()), env: Default::default(), home: None, size: (24, 80) };
+    assert!(services.take(Cmd::Term(open)).is_none(), "the terminals take the command");
+    let told = inbox.try_recv().ok();
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(matches!(&told, Some(Msg::TermFailed { n, error }) if *n == crate::session::shell(0) && !error.is_empty()), "{told:?}");
+}

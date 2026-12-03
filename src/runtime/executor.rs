@@ -1,29 +1,33 @@
 //! The executor of the UI loop (chapter 11 of the zendo book): each command runs away from the
 //! loop, and its result comes back as a message (ASYNC-1, ASYNC-5).
 use std::sync::Arc;
-use std::sync::mpsc::{Sender, channel};
-use std::thread::JoinHandle;
+use std::time::Duration;
 
 use tokio::sync::mpsc::UnboundedSender;
 
+use super::lane::Lane;
 use super::perform::{Context, perform};
 use super::services::Services;
 use crate::core::app::{Cmd, Msg};
 
 /// Does one command; the executor of the program uses `perform`, a test a function of its own.
-type Perform = fn(Cmd, &Context) -> Vec<Msg>;
+pub(crate) type Perform = fn(Cmd, &Context) -> Vec<Msg>;
+
+/// The time that the exit gives to the commands in order that wait (WRITE-7).
+pub const EXIT_LIMIT: Duration = Duration::from_secs(2);
 
 pub struct Executor {
     perform: Perform,
     context: Arc<Context>,
     results: UnboundedSender<Msg>,
     /// The commands whose order counts go to one thread, which does them one by one.
-    ordered: Option<Sender<Cmd>>,
-    worker: Option<JoinHandle<()>>,
+    lane: Lane,
     /// The workers that live as long as the program; only the loop uses them.
     services: std::cell::RefCell<Services>,
     /// The sources of the subscriptions of the core.
     sources: std::cell::RefCell<super::sources::Sources>,
+    /// `finish` ended the services.
+    finished: bool,
 }
 
 impl Executor {
@@ -31,33 +35,27 @@ impl Executor {
         Self::start_with(perform, context, results)
     }
 
-    fn start_with(perform: Perform, context: Context, results: UnboundedSender<Msg>) -> Self {
+    pub(crate) fn start_with(perform: Perform, context: Context, results: UnboundedSender<Msg>) -> Self {
         let context = Arc::new(context);
-        let (ordered, commands) = channel::<Cmd>();
         let (cx, out) = (Arc::clone(&context), results.clone());
-        let worker = std::thread::Builder::new().name("zendo-ordered".into()).spawn(move || {
-            for command in commands {
-                send(&out, perform(command, &cx));
-            }
-        });
+        let lane = Lane::start(move |command| send(&out, perform(command, &cx)));
         let services = std::cell::RefCell::new(Services::new(results.clone()));
         let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
-        Self { perform, context, results, ordered: Some(ordered), worker: worker.ok(), services, sources }
+        Self { perform, context, results, lane, services, sources, finished: false }
     }
 
     /// Starts one command and returns at once (COMMAND-6).
     pub fn run(&self, command: Cmd) {
         let Some(command) = self.services.borrow_mut().take(command) else { return };
         // A look of the core is in the sequence of the facts of the source of the disk (SUB-3).
+        // So is a scan of the tree in the sequence of the source of the tree.
         let command = match command {
             Cmd::LookAtDisk(look) => return self.sources.borrow().look_now(look),
+            Cmd::ScanTree(scan) => return self.sources.borrow().scan_now(scan),
             other => other,
         };
         if command.in_order() {
-            if let Some(ordered) = &self.ordered {
-                let _ = ordered.send(command);
-            }
-            return;
+            return self.lane.push(command);
         }
         // A thread of its own, which the end of the program does not wait for: a question to the
         // light model or a walk of a large repository can run long after the quit (ASYNC-3).
@@ -90,7 +88,7 @@ impl Executor {
     /// intervals do so.
     pub fn term_news(&self) -> Option<Msg> {
         let mut services = self.services.borrow_mut();
-        services.tick();
+        services.tick(std::time::Instant::now());
         services.term_news()
     }
 
@@ -109,12 +107,29 @@ impl Executor {
         self.services.borrow_mut().poll()
     }
 
-    /// At the exit: the commands in order that still wait are done before this returns.
-    pub fn finish(&mut self) {
-        self.services.borrow_mut().finish();
-        self.ordered = None;
-        if let Some(worker) = self.worker.take() {
-            let _ = worker.join();
+    /// At the exit: the log of the actions is written, and the commands in order that still wait
+    /// are done, within `limit` (WRITE-7, TELEM-9). No command that changes something is lost for
+    /// the limit: when one still runs after it, its name comes back; the caller tells the user
+    /// and calls `wait`.
+    pub fn finish(&mut self, limit: Duration) -> Option<&'static str> {
+        if !std::mem::replace(&mut self.finished, true) {
+            self.services.borrow_mut().finish();
+        }
+        self.lane.close(limit)
+    }
+
+    /// After `finish` named a command that still runs: wait for it with no limit.
+    pub fn wait(&mut self) {
+        self.lane.wait();
+    }
+}
+
+/// Each way out of the loop ends the executor: also an error of the draw and a panic leave no
+/// write undone and no event of the log unwritten (WRITE-7, TELEM-9).
+impl Drop for Executor {
+    fn drop(&mut self) {
+        if self.finish(EXIT_LIMIT).is_some() {
+            self.wait();
         }
     }
 }

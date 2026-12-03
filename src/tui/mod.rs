@@ -2,16 +2,18 @@
 //! Claude Code sessions, and the terminal modes.
 
 mod caret;
+mod effects;
 mod frame;
 mod modes;
 mod sound;
 
 pub use modes::{kitty, terminal_off, terminal_on};
+use effects::run as executor_run;
 use frame::{Redraw, draw, shown};
 
 use crate::core::app::{App, Msg};
 use crate::runtime::perform::Context;
-use crate::runtime::{Executor, clock};
+use crate::runtime::{EXIT_LIMIT, Executor, clock};
 use anyhow::Result;
 use ratatui::crossterm::event::{self, Event};
 use std::time::{Duration, Instant};
@@ -42,11 +44,6 @@ pub fn spawn_input(tx: mpsc::UnboundedSender<Input>) {
             }
         }
     });
-}
-
-/// Ring the bell of the terminal.
-pub fn ring() {
-    sound::ring();
 }
 
 /// What the start of the program hands to the loop.
@@ -97,7 +94,7 @@ pub async fn run(
             frame_at = crate::core::app::wake::frame_wait(app).map(|wait| tokio::time::Instant::now() + wait);
         }
         if leaves(app, &mut executor, &mut results).await {
-            return Ok(());
+            return end(term, app, &mut executor);
         }
         if dirty {
             continue;
@@ -236,12 +233,9 @@ fn send(app: &mut App, executor: &Executor, msg: Msg) {
 /// The most results that the loop takes before it draws again.
 const RESULTS_AT_ONCE: usize = 256;
 
-/// The time that the exit gives to the writes that wait (WRITE-7).
-const EXIT_LIMIT: Duration = Duration::from_secs(2);
-
 /// The commands that the steps of the loop outside `update` left go to the executor. At the
 /// exit, the loop takes the answers of the writes of documents until none waits, within the
-/// limit, and the commands in order are done before the loop ends (WRITE-7).
+/// limit; `end` then ends the commands in order (WRITE-7).
 async fn leaves(app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>) -> bool {
     executor_run(executor, crate::core::app::step::finish(app, crate::core::app::Commands::default()));
     if !app.quit {
@@ -259,26 +253,18 @@ async fn leaves(app: &mut App, executor: &mut Executor, results: &mut mpsc::Unbo
             _ => break,
         }
     }
-    executor.finish();
     true
 }
 
-/// The commands of one message go to the executor, and the loop goes on (COMMAND-6, ASYNC-1).
-fn executor_run(executor: &Executor, commands: Vec<crate::core::app::Cmd>) {
-    use std::io::Write;
-    for command in commands {
-        match command {
-            // An escape sequence goes to the terminal here, between two frames.
-            crate::core::app::Cmd::Escape(text) => {
-                let mut out = std::io::stdout();
-                let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
-            }
-            // The text of a mouse selection is in the cells of the last frame (MOUSE-2).
-            crate::core::app::Cmd::ReadScreen(selection) => {
-                let shown = shown();
-                executor.tell(crate::runtime::pointer::screen_text(shown.frame.as_ref(), &shown.mouse, &selection));
-            }
-            other => executor.run(other),
-        }
+/// The end of the loop: the commands in order that wait have the limit of the exit. A command
+/// that changes something and still runs is not given up: the screen says what zendo waits
+/// for, and the exit waits for it (WRITE-7).
+fn end(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &mut Executor) -> Result<()> {
+    if let Some(change) = executor.finish(EXIT_LIMIT) {
+        // The commands of this step have no executor to go to: it ends.
+        let ((), _late) = crate::core::app::step::run(app, |app, _| crate::core::app::info::flash(app, format!("zendo waits for {change} before it ends")));
+        draw(term, app, executor, Redraw::Messages)?;
+        executor.wait();
     }
+    Ok(())
 }

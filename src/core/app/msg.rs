@@ -38,6 +38,8 @@ pub enum Msg {
     /// The documents as they are on the disk, the newest first; `gone` are the files from outside
     /// the notes folder that are there no more.
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
+    /// The load of the documents failed: the notes folder cannot be read (FAIL-1).
+    NotesFailed { ticket: Ticket, error: String },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
     /// The answer of the open `ticket` of `path`: the note of its file, when the open read it, and
@@ -148,6 +150,7 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::NotePlaced { .. } => "NotePlaced",
             Msg::NotesLoaded { .. } => "NotesLoaded",
+            Msg::NotesFailed { .. } => "NotesFailed",
             Msg::WasRead { .. } => "WasRead",
             Msg::DocumentOpened { .. } => "DocumentOpened",
             Msg::StateLoaded(_) => "StateLoaded",

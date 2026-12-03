@@ -50,6 +50,12 @@ pub fn side_widths(app: &App, sides: &[Side], total: u16) -> Vec<u16> {
         let give = excess.min(w.saturating_sub(side_min(*side)));
         (*w, excess) = (*w - give, excess - give);
     }
+    // A side panel is never wider than the screen: the note then gives its place.
+    let mut left = total;
+    for w in widths.iter_mut().rev() {
+        *w = (*w).min(left);
+        left -= *w;
+    }
     widths
 }
 
@@ -66,8 +72,10 @@ fn side_width(app: &App, side: Side, total: u16) -> u16 {
 /// The side panels that show, left to right: the class of the screen chooses them by the order
 /// of their opening (SIDE-2 to SIDE-5); with the widths that the user gave them, the panel opened
 /// first hides while the note has less than its least width, so the widths only lower their
-/// number (SIDE-10, SIDE-11). The file tree and the chat stand next to the note; the delta and
-/// the theme picker beyond the chat, in the order of their opening (SIDE-1, SIDE-4).
+/// number (SIDE-10, SIDE-11). The side panel that opened last always shows: in a window too
+/// narrow for it and the least width of the note, the note has what is left (SIDE-2, SIDE-8).
+/// The file tree and the chat stand next to the note; the delta and the theme picker beyond the
+/// chat, in the order of their opening (SIDE-1, SIDE-4).
 pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
     let shows = |side: Side| match side {
         Side::Tree => app.state.tree,
@@ -79,7 +87,8 @@ pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
     let class = if app.sized { crate::core::side::class(width) } else { crate::core::side::Class::Ultrawide };
     let mut shown = app.side.shown(class, shows);
     let need = |side: &Side| user_width(app, *side).unwrap_or_else(|| side_min(*side));
-    while app.sized && !shown.is_empty() && shown.iter().map(need).sum::<u16>() + NOTE_MIN > width {
+    let by_user = |shown: &[Side]| shown.iter().any(|side| user_width(app, *side).is_some());
+    while app.sized && shown.len() > 1 && by_user(&shown) && shown.iter().map(need).sum::<u16>() + NOTE_MIN > width {
         shown.remove(0);
     }
     shown.sort_by_key(|side| match side {

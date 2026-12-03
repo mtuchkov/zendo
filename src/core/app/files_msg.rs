@@ -36,6 +36,8 @@ pub enum Msg {
     /// The documents of load `ticket` came, and the paths that are gone; `waiting`: the documents
     /// whose writes wait, which keep the text of the model (the docs group gives them).
     Loaded { ticket: crate::core::app::Ticket, notes: Vec<crate::core::app::Note>, gone: Vec<PathBuf>, waiting: Vec<PathBuf> },
+    /// The load of the documents failed, with the reason.
+    LoadFailed { ticket: crate::core::app::Ticket, error: String },
     /// The date of today.
     Today(chrono::NaiveDate),
     /// The document `path` is on disk with `body` since `at`.
@@ -75,6 +77,7 @@ impl Files {
             Msg::Structure { now, saved, all } => self.structure_loaded(*now, &saved, all),
             Msg::Done { op, result, at } => self.done(op, result, at),
             Msg::Loaded { ticket, notes, gone, waiting } => self.loaded(ticket, notes, &gone, |path| waiting.iter().any(|w| w == path)).then_some(Effect::Loaded),
+            Msg::LoadFailed { ticket, error } => return self.load_failed(ticket, &error),
             Msg::NextLook => Some(Effect::Look(self.next_look())),
             Msg::Watch(paths) => self.watch(&paths).then_some(Effect::Watched),
             Msg::Seen { seen, session } => {

@@ -21,19 +21,14 @@ pub(super) fn play(player: Option<Player>) -> bool {
     child.map(|mut c| std::thread::spawn(move || c.wait())).is_ok()
 }
 
-/// The sound of a turn that ended: the player of this system, else the terminal bell.
-pub(super) fn ring() {
-    let ssh = std::env::var_os("SSH_CONNECTION").is_some() || std::env::var_os("SSH_TTY").is_some();
-    if !play(player(std::env::consts::OS, ssh)) {
-        bell();
-    }
-}
-
 /// The terminal bell: the terminal decides what the user hears.
-fn bell() {
-    use std::io::Write;
-    let mut out = std::io::stdout();
-    let _ = out.write_all(b"\x07").and_then(|_| out.flush());
+pub(super) const BELL: &[u8] = b"\x07";
+
+/// The sound of a turn that ended, from the player of this system. False when no player plays:
+/// the loop then writes the terminal bell, between two frames.
+pub(super) fn ring() -> bool {
+    let ssh = std::env::var_os("SSH_CONNECTION").is_some() || std::env::var_os("SSH_TTY").is_some();
+    play(player(std::env::consts::OS, ssh))
 }
 
 #[cfg(test)]

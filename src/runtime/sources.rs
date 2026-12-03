@@ -48,6 +48,10 @@ impl PtySubs {
 /// lock, so the order of the facts in the queue is the order of the stores.
 type Told = Arc<Mutex<Option<Seen>>>;
 
+/// The last fact of the tree that went to the core, from the source or from a scan of the core,
+/// as `Told` for the disk.
+type ToldTree = Arc<Mutex<Option<Scanned>>>;
+
 pub struct Sources {
     sink: UnboundedSender<Msg>,
     ptys: PtySubs,
@@ -56,11 +60,14 @@ pub struct Sources {
     procs: Option<Watched<Vec<u32>>>,
     board: Option<Watched<BoardWatch>>,
     tree: Option<Watched<Scan>>,
+    told_tree: ToldTree,
+    /// The source of the tree scans this often.
+    tree_every: Duration,
 }
 
 impl Sources {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), procs: None, board: None, tree: None }
+        Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), procs: None, board: None, tree: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY }
     }
 
     /// A look at the disk that the core asked for: its fact is in the sequence of the source of
@@ -68,6 +75,14 @@ impl Sources {
     pub fn look_now(&self, look: Look) {
         let (told, sink) = (Arc::clone(&self.told), self.sink.clone());
         std::thread::spawn(move || tell_disk(&told, &sink, &look, true));
+    }
+
+    /// A scan of the tree that the core asked for: its fact is in the sequence of the source of
+    /// the tree, so an older scan never comes after a newer fact (SUB-3, TICKET-1). It runs on a
+    /// thread of its own.
+    pub fn scan_now(&self, scan: Scan) {
+        let (told, sink) = (Arc::clone(&self.told_tree), self.sink.clone());
+        std::thread::spawn(move || tell_tree(&told, &sink, scan, true));
     }
 
     /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens.
@@ -81,7 +96,8 @@ impl Sources {
         follow(&mut self.procs, groups, &self.sink, watch_procs);
         follow(&mut self.board, board, &self.sink, watch_board);
         let tree = wanted.iter().find_map(|sub| if let Sub::Tree(scan) = sub { Some(scan.clone()) } else { None });
-        follow(&mut self.tree, tree, &self.sink, watch_tree);
+        let (told, every) = (Arc::clone(&self.told_tree), self.tree_every);
+        follow(&mut self.tree, tree, &self.sink, move |scan, sink| watch_tree(every, scan, sink, &told));
     }
 }
 
@@ -139,21 +155,23 @@ fn tell_disk(told: &Told, sink: &UnboundedSender<Msg>, look: &Look, always: bool
 pub const TREE_EVERY: Duration = Duration::from_secs(5);
 
 /// The files of the open tree: a scan each five seconds, and a message when its result is
-/// different from the last message (FILES-9).
-fn watch_tree(scan: Watched<Scan>, sink: UnboundedSender<Msg>) {
-    watch_tree_each(TREE_EVERY, scan, sink);
-}
-
-fn watch_tree_each(every: Duration, scan: Watched<Scan>, sink: UnboundedSender<Msg>) {
-    let mut told: Option<Scanned> = None;
+/// different from the last fact that went to the core (FILES-9).
+fn watch_tree(every: Duration, scan: Watched<Scan>, sink: UnboundedSender<Msg>, told: &ToldTree) {
     loop {
         std::thread::sleep(every);
         let Some(scan) = watched(&scan).filter(|_| !sink.is_closed()) else { return };
-        let found = crate::docs::tree::perform(scan);
-        if told.as_ref() != Some(&found) {
-            told = Some(found.clone());
-            let _ = sink.send(Msg::TreeScanned(Box::new(found)));
-        }
+        tell_tree(told, &sink, scan, false);
+    }
+}
+
+/// One scan: its fact goes to the core when `always`, else when it is new. The scan runs under
+/// the lock, so the order of the facts in the queue is the order of the scans.
+fn tell_tree(told: &ToldTree, sink: &UnboundedSender<Msg>, scan: Scan, always: bool) {
+    let mut last = told.lock().unwrap_or_else(|e| e.into_inner());
+    let found = crate::docs::tree::perform(scan);
+    if always || last.as_ref() != Some(&found) {
+        *last = Some(found.clone());
+        let _ = sink.send(Msg::TreeScanned(Box::new(found)));
     }
 }
 
