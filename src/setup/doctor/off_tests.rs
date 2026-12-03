@@ -74,7 +74,7 @@ fn a_broken_profile_dirs_stops_the_agents_without_a_profile() {
 // once, with the file and the line; a strict setting is named only as off.
 #[test]
 fn doctor_names_the_problems_of_the_profile_file() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/off-problems-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/off-problems-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("profiles")).unwrap();
     std::fs::write(dir.join("config.toml"), "").unwrap();

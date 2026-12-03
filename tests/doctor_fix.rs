@@ -14,7 +14,7 @@ fn make_repo(dir: &Path) {
 }
 
 fn repo(name: &str) -> (PathBuf, PathBuf) {
-    let base = std::env::temp_dir().join(format!("zendo-fix-{name}-{}", std::process::id()));
+    let base = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-fix-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&base);
     let root = base.join("repo");
     std::fs::create_dir_all(root.join("docs")).unwrap();

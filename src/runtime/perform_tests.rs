@@ -4,13 +4,9 @@ use std::path::PathBuf;
 use super::{Context, perform};
 use crate::core::app::{Cmd, FileOp, Msg, Refusal};
 
-/// A clean folder for the test `name`. Its name holds no process id, so this setup step removes
-/// what an interrupted earlier run left behind; it holds a number of the checkout, so the same
-/// test in a second checkout has a folder of its own.
+/// A clean folder for the test `name`.
 fn folder(name: &str) -> PathBuf {
-    use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
-    let checkout = BuildHasherDefault::<DefaultHasher>::default().hash_one(env!("CARGO_MANIFEST_DIR"));
-    let dir = std::env::temp_dir().join(format!("zendo-perform-{name}-{checkout:016x}"));
+    let dir = crate::runtime::test_folder::temp(&format!("zendo-perform-{name}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

@@ -26,7 +26,7 @@ fn write(p: PathBuf, text: &str) {
 /// A repository on `main` with `a.md`, `b.md` and `c.md`, and the worktree `.worktrees/1` on its own
 /// branch. The folder of the test is its own, and a run that stopped before leaves nothing behind.
 fn repo(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-worktree-{name}-{}", std::process::id()));
+    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-worktree-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", "main"]);
@@ -49,7 +49,7 @@ fn tree_in(root: &Path, view: View) -> App {
     // As a click on its letter: `v` would show the hint over the tree (FILES-73, FILES-74).
     a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, view));
     // FILES-79: the text views walk the files on a thread.
-    a.settle_tree();
+    a.settle();
     a
 }
 
@@ -142,7 +142,7 @@ fn the_changed_view_selects_the_open_file_when_git_answers() {
     let mut a = tree_in(&root, View::Worktree);
     a.open_file(root.join(".worktrees/1/c.md"));
     key(&mut a, KeyCode::Char('v'));
-    a.settle_tree();
+    a.settle();
     assert_eq!(a.docs.files.tree().view, View::WorktreeChanged);
     settle(&mut a);
     let t = a.docs.files.tree();
@@ -188,17 +188,17 @@ async fn the_worktree_views_follow_the_agent_session() {
     let mut a = tree_in(&root, View::Worktree);
     assert_eq!(a.docs.files.tree().worktree.as_deref(), Some(Path::new(".worktrees/1")));
     a.switch_session(2);
-    a.settle_tree();
+    a.settle();
     assert_eq!(a.docs.files.tree().worktree, None, "agent session 3 has no worktree");
     assert!(a.docs.files.tree().files.is_empty(), "{:?}", a.docs.files.tree().files);
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains("has no") && screen.contains("worktree yet"), "{screen}");
     a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Text));
     key(&mut a, KeyCode::Char('v'));
-    a.settle_tree();
+    a.settle();
     assert!(!a.docs.files.tree().view.is_worktree(), "v skips the worktree views: {:?}", a.docs.files.tree().view);
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     assert_eq!(a.docs.files.tree().worktree.as_deref(), Some(Path::new(".worktrees/1")));
 }
 
@@ -335,10 +335,10 @@ async fn a_question_names_the_document_of_its_session() {
     let root = two_worktrees("ask");
     let mut a = app(&root);
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     a.open_file(root.join(".worktrees/1/a.md"));
     a.switch_session(2);
-    a.settle_tree();
+    a.settle();
     ask(&mut a).await;
     assert_eq!(attached(&a, 2).as_deref(), Some(".worktrees/2/a.md"));
     let _ = std::fs::remove_dir_all(&root);
@@ -350,16 +350,16 @@ async fn choosing_a_session_shows_its_version_of_the_document() {
     let root = two_worktrees("choose");
     let mut a = app(&root);
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     a.open_file(root.join("a.md"));
     assert_eq!(a.docs.files.current_path(), Some(root.join(".worktrees/1/a.md").as_path()), "a file opens in the version of the session");
     a.focus_on(Focus::Note);
     assert!(screen(&mut a).contains("body one"));
     a.switch_session(2);
-    a.settle_tree();
+    a.settle();
     assert!(screen(&mut a).contains("body two"));
     a.switch_session(3);
-    a.settle_tree();
+    a.settle();
     assert!(screen(&mut a).contains("body main"), "no worktree: the main checkout");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -371,20 +371,20 @@ async fn a_missing_document_says_so_and_comes_back() {
     write(root.join(".worktrees/1/new.md"), "# new\n\nonly in one\n");
     let mut a = app(&root);
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     a.open_file(root.join(".worktrees/1/new.md"));
     a.switch_session(2);
-    a.settle_tree();
+    a.settle();
     a.focus_on(Focus::Note);
     let s = screen(&mut a);
     assert!(s.contains("This document does not exist in this session.") && !s.contains("only in one"), "{s}");
     ask(&mut a).await;
     assert_eq!(attached(&a, 2), None, "a question without a note file");
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     assert!(screen(&mut a).contains("only in one"), "back in its session");
     a.switch_session(2);
-    a.settle_tree();
+    a.settle();
     write(root.join(".worktrees/2/new.md"), "# new\n\nnow in two\n");
     a.look();
     assert!(screen(&mut a).contains("now in two"), "it shows as soon as it exists");
@@ -397,7 +397,7 @@ async fn choosing_a_terminal_keeps_the_document() {
     let root = two_worktrees("terminal");
     let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.switch_session(2);
-    a.settle_tree();
+    a.settle();
     a.open_file(root.join("a.md"));
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
@@ -416,7 +416,7 @@ async fn holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up() {
     write(root.join(".worktrees/1/new.md"), "# new\n\nonly in one\n");
     let mut a = app(&root);
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     a.open_file(root.join("a.md"));
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('m'));
@@ -427,8 +427,15 @@ async fn holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up() {
     key(&mut a, KeyCode::Char('u'));
     let s = screen(&mut a);
     assert!(s.contains("body on disk") && s.contains("disk · a.md"), "u: the main checkout on disk\n{s}");
-    a.arrange(|app| app.docs.files.peek_mut().last = Some(Instant::now() - Duration::from_secs(5)));
-    a.tick();
+    // VIEW-11: no auto-repeat of the key comes: the model asks for a wake, and the wake ends it.
+    let peek = |a: &App| zendo::core::app::wake::timers(a).into_iter().find(|(name, _)| *name == "peek").and_then(|(_, at)| at);
+    let ends = peek(&a).expect("the held key has an end");
+    for _ in 0..20 {
+        let Some(wake) = zendo::core::app::wake::next_wake(&a).filter(|_| peek(&a).is_some()) else { break };
+        assert!(wake <= ends, "a wake comes at the end of the held key at the latest");
+        let now = a.now.instant;
+        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(wake.max(now)));
+    }
     assert!(screen(&mut a).contains("body one"), "the auto-repeat stopped: the key is up");
     a.open_file(root.join(".worktrees/1/new.md"));
     key(&mut a, KeyCode::Char('m'));
@@ -445,7 +452,7 @@ async fn a_late_answer_for_a_held_key_is_dropped() {
     let root = two_worktrees("peek-late");
     let mut a = app(&root);
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     a.open_file(root.join("a.md"));
     a.focus_on(Focus::Note);
     let at = zendo::runtime::clock::now();
@@ -475,7 +482,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     let root = two_worktrees("new-note");
     let mut a = app(&root);
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
     for c in "idea\n\nwritten in one".chars() {
         key(&mut a, if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) });
@@ -487,7 +494,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     a.editor(zendo::core::editor::Msg::Mode(zendo::core::app::Mode::Read));
     assert!(screen(&mut a).contains("written in one"));
     a.switch_session(3);
-    a.settle_tree();
+    a.settle();
     a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
     for c in "other".chars() {
         key(&mut a, KeyCode::Char(c));
@@ -502,7 +509,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
 #[tokio::test]
 async fn a_new_note_of_a_notes_repo_stays_in_the_notes_repo() {
     let root = two_worktrees("notes-repo");
-    let notes = std::env::temp_dir().join(format!("zendo-worktree-notes-repo-dir-{}", std::process::id()));
+    let notes = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-worktree-notes-repo-dir-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&notes);
     std::fs::create_dir_all(&notes).unwrap();
     let mut a = App::new(zendo::core::app::Config {
@@ -518,7 +525,7 @@ async fn a_new_note_of_a_notes_repo_stays_in_the_notes_repo() {
     })
     .unwrap();
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
     for c in "kept".chars() {
         key(&mut a, KeyCode::Char(c));
@@ -548,25 +555,25 @@ async fn a_session_opens_its_last_document_again() {
     let root = two_worktrees("last-doc");
     let mut a = app(&root);
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     open_in(&mut a, &root, "a.md");
     a.switch_session(2);
-    a.settle_tree();
+    a.settle();
     open_in(&mut a, &root, "b.md");
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     assert_eq!(current(&a, &root), ".worktrees/1/a.md", "back in session 2: its last document");
     a.focus_on(Focus::Note);
     assert!(screen(&mut a).contains("body one"));
     a.switch_session(2);
-    a.settle_tree();
+    a.settle();
     assert_eq!(current(&a, &root), ".worktrees/2/b.md", "back in session 3: its last document");
     a.switch_session(3);
-    a.settle_tree();
+    a.settle();
     assert_eq!(current(&a, &root), "b.md", "no last document: the open document stays");
     std::fs::remove_file(root.join(".worktrees/1/a.md")).unwrap();
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     assert_eq!(current(&a, &root), ".worktrees/1/b.md", "the last document is gone: the open document stays");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -577,15 +584,15 @@ async fn the_last_document_of_a_session_stays_after_a_restart() {
     let root = two_worktrees("last-doc-restart");
     let mut a = app(&root);
     a.switch_session(2);
-    a.settle_tree();
+    a.settle();
     open_in(&mut a, &root, "c.md");
     a.switch_session(3);
-    a.settle_tree();
+    a.settle();
     open_in(&mut a, &root, "b.md");
     drop(a);
     let mut a = app(&root);
     a.switch_session(2);
-    a.settle_tree();
+    a.settle();
     assert_eq!(current(&a, &root), ".worktrees/2/c.md");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -596,10 +603,10 @@ async fn the_last_document_of_a_session_follows_a_rename() {
     let root = two_worktrees("last-doc-rename");
     let mut a = app(&root);
     a.switch_session(3);
-    a.settle_tree();
+    a.settle();
     open_in(&mut a, &root, "b.md");
     a.switch_session(4);
-    a.settle_tree();
+    a.settle();
     open_in(&mut a, &root, "c.md");
     a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(PathBuf::from("b.md")), 'r'), works: false });
     for _ in 0.."b.md".len() {
@@ -611,7 +618,7 @@ async fn the_last_document_of_a_session_follows_a_rename() {
     key(&mut a, KeyCode::Enter);
     assert!(root.join("beta.md").exists());
     a.switch_session(3);
-    a.settle_tree();
+    a.settle();
     assert_eq!(current(&a, &root), "beta.md");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -653,17 +660,17 @@ async fn a_session_goes_back_to_the_place_in_its_last_document() {
     long_doc(&root);
     let mut a = app(&root);
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     open_in(&mut a, &root, ".worktrees/1/long.md");
     scroll_down(&mut a, 80);
     assert!(place(&a).0 > 0, "the view scrolled: {:?}", place(&a));
     let left = seen(&a);
     a.switch_session(2);
-    a.settle_tree();
+    a.settle();
     open_in(&mut a, &root, "b.md");
     assert_eq!(place(&a), (0, 0), "another document starts at the top");
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     screen(&mut a);
     assert_eq!(seen(&a), left, "back where the user left it");
     let _ = std::fs::remove_dir_all(&root);
@@ -679,7 +686,7 @@ async fn a_session_document_opens_again_with_only_its_place_rendered() {
     write(root.join(".worktrees/1/long.md"), &format!("# long\n\n{body}"));
     let mut a = app(&root);
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     open_in(&mut a, &root, ".worktrees/1/long.md");
     a.focus_on(Focus::Note);
     screen(&mut a);
@@ -688,10 +695,10 @@ async fn a_session_document_opens_again_with_only_its_place_rendered() {
     a.tick();
     let left = seen(&a);
     a.switch_session(2);
-    a.settle_tree();
+    a.settle();
     open_in(&mut a, &root, "b.md");
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     let shown = screen(&mut a);
     assert_eq!(seen(&a), left, "back where the user left it: {shown}");
     let made = a.docs.writer.renders();
@@ -706,10 +713,10 @@ async fn zendo_starts_on_the_last_document_of_the_active_session() {
     long_doc(&root);
     let mut a = app(&root);
     a.switch_session(2);
-    a.settle_tree();
+    a.settle();
     open_in(&mut a, &root, "c.md");
     a.switch_session(1);
-    a.settle_tree();
+    a.settle();
     open_in(&mut a, &root, ".worktrees/1/long.md");
     scroll_down(&mut a, 80);
     let left = seen(&a);

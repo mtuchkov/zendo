@@ -2198,3 +2198,12 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (a new `Laid` starts with the fronts), W45-7 (tests for nine mutations); a stream shows while
   the transcript has the keys (`release_rows` releases whenever the rows are not frozen). W45-6
   (50,002 items) not fixed. Concern C20 in the plan.
+- 2026-12-03 fix reviews: W45-1..5, W45-7 accepted, W45-6 skipped (acceptable), new W45-8 low (the
+  counts move the rows under a cursor of a transcript with the keys and the focus elsewhere);
+  R2A-1..9 accepted (83,720 layouts checked), new R2A-10, R2A-11 low (test gaps).
+- 2026-12-03 fixes of the runtime and core reviews: a document under a full-screen terminal and
+  the find preview render a window (1.52 s → 3.3 ms; 2.69 s → 2.4 ms); a panic of a command comes
+  back as its failure and the lane goes on (`src/runtime/guard.rs`, `Msg::CommandFailed`); the
+  TUI has its panic hook (`src/tui/panic.rs`); wake tests for 11 of 15 timers; each test removes
+  its folder (`runtime::test_folder`, 83 sites); the key names of the screen come from the
+  keymap (8 of 9); the source checks can fail again; tests for six requirements. Concern C21.

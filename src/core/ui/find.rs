@@ -12,6 +12,26 @@ pub(super) fn find_rect(main: Rect) -> Rect {
     Rect { x: main.x + (main.width - w) / 2, width: w, ..main }
 }
 
+/// The width of the list beside the preview, in a panel of `w` columns.
+fn list_width(w: u16) -> u16 {
+    (w * 9 / 20).max(40)
+}
+
+/// The text column of the preview in its area.
+fn preview_column(app: &App, area: Rect) -> Rect {
+    Rect { x: area.x + 2, width: area.width.saturating_sub(4).min(crate::core::app::info::column_width(app)), ..area }
+}
+
+/// The width of the text of the preview, and the most rows that it has, from the model alone:
+/// the command of the preview renders the rows of that screen (LAYOUT-2, BUDGET-1).
+pub(crate) fn find_preview_size(app: &App) -> (usize, usize) {
+    let lay = layout(app);
+    let col = lay.layers.iter().find(|layer| layer.overlay == crate::core::app::overlays::Overlay::Find).map_or_else(|| find_rect(lay.main()), |layer| layer.area);
+    let width = if col.width >= SIDE_BY_SIDE { col.width.saturating_sub(list_width(col.width) + 2) } else { col.width };
+    let text = preview_column(app, Rect { width, height: col.height.saturating_sub(5), ..col });
+    (usize::from(text.width), usize::from(text.height))
+}
+
 /// The panel in the area `col` of its layer.
 pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) {
     let w = col.width;
@@ -21,7 +41,7 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
     let q = app.docs.files.find().query.clone();
     let hint = match q.chars().next() {
         None => "recent files".to_string(),
-        Some('?') if app.docs.files.find().mode == FindMode::Notes => format!("enter asks {}", crate::core::app::info::names(app).agent),
+        Some('?') if app.docs.files.find().mode == FindMode::Notes => format!("{}asks {}", app.keys.hint(crate::keys::Pane::List, "open", " "), crate::core::app::info::names(app).agent),
         Some('?') => format!("? asks {} in Notes", crate::core::app::info::names(app).agent),
         Some(_) => String::new(),
     };
@@ -31,7 +51,7 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
     fr.find_regex = Some(draw_regex_button(f, app.docs.files.find().regex, app.docs.files.find().bad_regex, t, row));
     let body = Rect { y: col.y + 5, height: col.height.saturating_sub(5), ..col };
     let (list, preview) = if w >= SIDE_BY_SIDE {
-        let lw = (w * 9 / 20).max(40);
+        let lw = list_width(w);
         (Rect { width: lw, ..body }, Rect { x: body.x + lw + 2, width: w.saturating_sub(lw + 2), ..body })
     } else {
         // A low screen gives the list at least its first row (LAYOUT-1).
@@ -142,23 +162,34 @@ fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::core::
 }
 
 /// The selected file as read mode shows it; a match in the text near the top, marked (FIND-3,
-/// FIND-10).
+/// FIND-10). The rows come from the blocks that the command of the preview rendered around the
+/// match: the view styles the blocks of its window and renders no file (BUDGET-1).
 fn draw_preview(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
-    let Some(note) = app.docs.files.find().preview() else { return };
-    let inner = Rect { x: area.x + 2, width: area.width.saturating_sub(4).min(crate::core::app::info::column_width(app)), ..area };
-    let (mut lines, rows, _) = read_lines(app, note, inner.width as usize, t);
-    let line = app.docs.files.find().items.get(app.docs.files.find().sel).and_then(|i| i.snippets.first()).map(|s| s.line);
-    let row = line.and_then(|l| rows.get(l).copied());
-    if let Some(r) = row.filter(|r| *r < lines.len()) {
+    let find = app.docs.files.find();
+    let (Some(note), Some((kept, around))) = (find.preview(), find.preview_rows()) else { return };
+    let (inner, width) = (preview_column(app, area), kept.width());
+    let height = usize::from(inner.height);
+    let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
+    let line = find.items.get(find.sel).and_then(|i| i.snippets.first()).map(|s| s.line);
+    let row = line.filter(|l| *l < kept.line_count()).map(|l| head.len() + kept.row_of_line(l));
+    // The match near the top, when it is not on the screen from the top of the file.
+    let top = row.filter(|r| r + 3 > height).map_or(0, |r| r.saturating_sub(2));
+    let stamp = memo::stamp((head.iter().map(plain_of).collect::<Vec<_>>(), &note.path, note.text_hash(), (width, around), t, (top, height)));
+    let shown = memo::memo_weighed("find-preview", stamp, || {
+        let of = ReadOf { kept, head: &head, scroll: top, height, width, word_limit: 0 };
+        let shown = read_window::window(&of, &mut markdown::BlockStore::default(), t);
+        let weight = shown.text.iter().map(|row| row.len() + 1).sum::<usize>();
+        (shown, weight)
+    });
+    let mut lines: Vec<Line<'static>> = shown.lines.iter().skip(top.saturating_sub(shown.first)).take(height).cloned().collect();
+    if let Some(r) = row.and_then(|r| r.checked_sub(top)).filter(|r| *r < lines.len()) {
         let mark = delta::mix(t.bg, t.acc2, 0.42);
-        lines[r] = match match_cols(&lines[r], app.docs.files.find().mark.as_ref()) {
+        lines[r] = match match_cols(&lines[r], find.mark.as_ref()) {
             Some((a, b)) => paint(lines[r].clone(), a, b, mark),
-            None => tint(lines[r].clone(), cursor_line(t), inner.width as usize),
+            None => tint(lines[r].clone(), cursor_line(t), usize::from(inner.width)),
         };
     }
-    // The match near the top, when it is not on the screen from the top of the file.
-    let top = row.filter(|r| r + 3 > inner.height as usize).map_or(0, |r| r.saturating_sub(2));
-    f.render_widget(Paragraph::new(lines.into_iter().skip(top).collect::<Vec<_>>()), inner);
+    f.render_widget(Paragraph::new(lines), inner);
 }
 
 /// The columns of the first match in a row, without regard to letter case.

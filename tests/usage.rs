@@ -17,7 +17,7 @@ const NOTE: &str = "docs/notes/2026-11-14-a.md";
 /// An app that records into a data folder of this test; what an earlier run left there is removed.
 fn counting(name: &str) -> (PathBuf, PathBuf, App) {
     let root = repo(name, &[(NOTE, "# A\n\nBefore the table there is text.\n\nMore text here.\n")]);
-    let data = std::env::temp_dir().join(format!("zendo-usage-data-{name}-{}", std::process::id()));
+    let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-usage-data-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&data);
     let mut a = app(&root);
     a.set_telemetry(Telemetry::start(&data, std::process::id()));

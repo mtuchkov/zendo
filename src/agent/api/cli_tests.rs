@@ -4,7 +4,7 @@ use std::path::PathBuf;
 /// A mock `claude` in a folder of its own: `auth status` prints `status`; `-p` with the flags of
 /// `args` prints the stream-json lines of an answer `answer`, or fails when the input has no `ask`.
 fn mock_claude(name: &str, status: &str, answer: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("zendo-claude-{name}-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-claude-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("claude");

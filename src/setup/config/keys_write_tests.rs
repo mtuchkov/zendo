@@ -3,7 +3,7 @@ use crate::keys::KeyConfig;
 
 /// A clean folder of the test: what an interrupted run left goes first.
 fn dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-keys-write-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-keys-write-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).expect("a test folder");
     d
@@ -95,7 +95,7 @@ fn a_failed_write_says_why() {
 
 /// A clean folder of the test in the folder of the project, not of the system.
 fn own_dir(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/keys-write-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/keys-write-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(d.join("profiles")).expect("a test folder");
     d

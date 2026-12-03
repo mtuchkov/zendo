@@ -143,7 +143,7 @@ fn tree_head(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, head: Rect) {
     let w = head.width as usize;
     if let Some(q) = app.docs.files.tree().find.clone() {
         let n = app.docs.files.tree().rows().len();
-        let count = if q.trim().is_empty() { "enter open · esc".to_string() } else { format!("{n} · esc") };
+        let count = if q.trim().is_empty() { format!("{}esc", app.keys.hint(crate::keys::Pane::List, "open", " open · ")) } else { format!("{n} · esc") };
         let room = (w.saturating_sub(9 + count.width())).max(1);
         // A long filter shows its end; the cursor stays in the field.
         let (text, x) = if q.width() > room {

@@ -3,7 +3,7 @@ use super::*;
 
 /// A repository of its own for a test, without what an earlier run left.
 fn repo(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("zendo-disk-{name}-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-disk-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
     git(&root, &["init", "-q", "-b", "main"]);

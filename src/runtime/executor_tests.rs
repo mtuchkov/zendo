@@ -79,7 +79,7 @@ async fn a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence() {
     // SUB-3, TICKET-1: the source of the disk looks first; then a note comes, and a look that the
     // core asked for tells two notes. The note goes: the source tells it, because it compares the
     // disk with the last fact that the core got, also from a look of the core.
-    let root = std::env::temp_dir().join(format!("zendo-executor-looks-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-executor-looks-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
     std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
@@ -185,7 +185,7 @@ async fn a_scan_of_the_tree_goes_to_the_source_of_the_tree() {
     // SUB-3, TICKET-1: the executor gives a scan of the tree that the core asked for to the
     // sources, which keep one sequence of the facts of the tree; no thread of a command does it.
     use crate::docs::tree::{Scan, Want};
-    let root = std::env::temp_dir().join(format!("zendo-executor-scan-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-executor-scan-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
     std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
@@ -212,4 +212,40 @@ async fn the_tick_of_the_loop_asks_the_services_for_their_news() {
     let told = answers.try_recv().ok();
     executor.finish(LIMIT);
     assert!(matches!(told, Some(Msg::MusicOutput(true))), "{told:?}");
+}
+
+/// As `slow`; a write of the text "boom" panics, as a defect in a command does.
+fn bomb(command: Cmd, cx: &Context) -> Vec<Msg> {
+    assert!(!matches!(&command, Cmd::Write { text, .. } if text == "boom"), "a defect in a command");
+    slow(command, cx)
+}
+
+#[tokio::test]
+async fn a_panic_in_an_ordered_command_keeps_the_lane() {
+    // COMMAND-2, FAIL-1, WRITE-1: the write that panicked answers with its failure, and the
+    // lane does the write behind it.
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(bomb, Context::default(), results);
+    executor.run(Cmd::Write { file: Own::State, text: "boom".into() });
+    executor.run(write(0));
+    let wait = Duration::from_secs(5);
+    let first = tokio::time::timeout(wait, answers.recv()).await.ok().flatten();
+    let second = tokio::time::timeout(wait, answers.recv()).await.ok().flatten();
+    executor.finish(LIMIT);
+    assert!(text(first).contains("a defect in a command"), "the failure of the write that panicked");
+    assert_eq!(text(second), "0", "the write after it");
+}
+
+#[tokio::test]
+async fn a_panic_in_a_plain_command_gives_an_answer() {
+    // COMMAND-2, FAIL-1: a command on a thread of its own that panics sends its failure.
+    fn plain(_: Cmd, _: &Context) -> Vec<Msg> {
+        panic!("a defect in a read");
+    }
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(plain, Context::default(), results);
+    executor.run(Cmd::LoadTips { config: Default::default(), profile: None });
+    let got = tokio::time::timeout(Duration::from_secs(5), answers.recv()).await;
+    executor.finish(LIMIT);
+    assert!(matches!(&got, Ok(Some(Msg::CommandFailed { command, error })) if command == "LoadTips" && error.contains("a defect in a read")), "{got:?}");
 }

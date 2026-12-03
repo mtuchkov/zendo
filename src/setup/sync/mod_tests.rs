@@ -23,7 +23,7 @@ fn location_is_machine_then_path_from_home() {
 #[cfg(unix)]
 #[test]
 fn a_home_behind_a_symlink_is_still_the_home() {
-    let base = std::env::temp_dir().join(format!("zendo-sync-link-{}", std::process::id()));
+    let base = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-sync-link-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(base.join("real/src/proj")).unwrap();
     std::os::unix::fs::symlink(base.join("real"), base.join("home")).unwrap();
@@ -40,7 +40,7 @@ fn sh(dir: &Path, args: &[&str]) {
 
 /// A bare remote and two clones: the notes repo on two machines.
 fn two_machines(name: &str) -> (PathBuf, PathBuf, PathBuf) {
-    let base = std::env::temp_dir().join(format!("zendo-sync-{name}-{}", std::process::id()));
+    let base = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-sync-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
     sh(&base, &["init", "-q", "--bare", "-b", "main", "remote.git"]);
@@ -205,7 +205,7 @@ fn exit_with_a_busy_lock_says_who_syncs() {
 // at once, not after the time limit as an error.
 #[test]
 fn a_large_output_does_not_hang_git() {
-    let base = std::env::temp_dir().join(format!("zendo-sync-large-{}", std::process::id()));
+    let base = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-sync-large-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
     sh(&base, &["init", "-q"]);

@@ -41,7 +41,7 @@ fn alt_in_10_ms(a: &mut App, c: char, t: Instant) {
 #[tokio::test]
 async fn every_action_gets_a_time() {
     let root = repo("responsiveness-time", &[(NOTE, "# A\n\nBefore the table there is text.\n")]);
-    let data = std::env::temp_dir().join(format!("zendo-responsiveness-data-time-{}", std::process::id()));
+    let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-responsiveness-data-time-{}", zendo::runtime::test_folder::tag())));
     let mut a = timing(&root, &data);
     draw(&mut a, 140, 30);
     let t0 = Instant::now();
@@ -62,7 +62,7 @@ async fn every_action_gets_a_time() {
 #[tokio::test]
 async fn an_action_waits_for_the_work_that_it_started() {
     let root = repo("responsiveness-wait", &[(NOTE, "# A\n\nSome text.\n")]);
-    let data = std::env::temp_dir().join(format!("zendo-responsiveness-data-wait-{}", std::process::id()));
+    let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-responsiveness-data-wait-{}", zendo::runtime::test_folder::tag())));
     let mut a = timing(&root, &data);
     draw(&mut a, 140, 30);
     let t0 = Instant::now();
@@ -143,7 +143,7 @@ fn actions_hold_no_measurement_code() {
 #[tokio::test]
 async fn the_time_starts_at_the_read_of_the_event() {
     let root = repo("responsiveness-read", &[(NOTE, "# A\n\nSome text.\n")]);
-    let data = std::env::temp_dir().join(format!("zendo-responsiveness-data-read-{}", std::process::id()));
+    let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-responsiveness-data-read-{}", zendo::runtime::test_folder::tag())));
     let mut a = timing(&root, &data);
     draw(&mut a, 140, 30);
     let read = Instant::now();

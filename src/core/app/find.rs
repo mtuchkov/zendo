@@ -33,8 +33,13 @@ pub struct Find {
     /// The file of the selected row, read for the preview; the last one shows while the next
     /// one comes.
     pub preview: Latest<Option<Note>>,
-    /// The file whose preview the model asked for last.
-    previewed: Option<PathBuf>,
+    /// The blocks of the body of the preview, with the rows around the match rendered: the view
+    /// styles its window from them and renders no file (BUDGET-1).
+    rows: Option<Box<crate::text::markdown::Kept>>,
+    /// The file and the source line of the match whose preview the model asked for last.
+    previewed: Option<(PathBuf, usize)>,
+    /// The width and the height of the preview on the screen; none before the first fit.
+    size: Option<(usize, usize)>,
     /// The file that zendo saw last in the note pane.
     pub(crate) seen: Option<PathBuf>,
     pub mode: FindMode,
@@ -77,6 +82,16 @@ impl Find {
     /// The file of the preview.
     pub fn preview(&self) -> Option<&Note> {
         self.preview.value().as_ref()
+    }
+
+    /// The blocks of the preview, and the source line that they were rendered around.
+    pub fn preview_rows(&self) -> Option<(&crate::text::markdown::Kept, usize)> {
+        self.rows.as_deref().zip(self.previewed.as_ref().map(|(_, line)| *line))
+    }
+
+    /// The size of the preview on the screen that the panel knows.
+    pub(crate) fn preview_size(&self) -> Option<(usize, usize)> {
+        self.size
     }
 
     /// The walk of the files of an open panel has not ended.
@@ -160,13 +175,25 @@ pub(crate) fn rename_recent(app: &mut App, cmds: &mut Commands, old: &str, new: 
     crate::core::app::cmd::save_state(app, cmds);
 }
 
+/// The open panel knows the size of its preview on the screen, and asks for the preview again
+/// when the size is another one (LAYOUT-3).
+pub(crate) fn fit_preview(app: &mut App, cmds: &mut Commands) {
+    if !app.overlays.has(Overlay::Find) {
+        return;
+    }
+    let (width, height) = crate::core::ui::find_preview_size(app);
+    if app.docs.files.find().preview_size() != Some((width, height)) {
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Fit { width, height }));
+    }
+}
+
 /// What the find panel tells the root: commands for the worker, the list and the preview, the
 /// screen under it, the most recent file.
 pub(crate) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
     match out {
         FindOut::Cmd(cmd) => cmds.push(Cmd::Find(cmd)),
         FindOut::List => crate::core::app::find::find_list::make_find_list(app, cmds),
-        FindOut::Preview { ticket, path } => cmds.push(Cmd::FindPreview { ticket, path }),
+        FindOut::Preview { ticket, path, line, size: (width, height) } => cmds.push(Cmd::FindPreview { ticket, path, line, width, height }),
         FindOut::Titles(paths) => cmds.push(Cmd::FindMeta { paths }),
         FindOut::Back => {
             let (focus, view) = app.find_back.take().unwrap_or((app.focus, None));

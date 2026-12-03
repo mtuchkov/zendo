@@ -36,7 +36,7 @@ fn the_check_counts_for_main_and_for_a_pull_request_to_main() {
 
 #[test]
 fn a_folder_with_only_its_keep_file_has_no_handoff() {
-    let dir = std::env::temp_dir().join(format!("zendo-handoffs-{}", std::process::id()));
+    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-handoffs-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     assert!(handoffs(&dir).is_empty(), "no folder: no handoff");
     std::fs::create_dir_all(&dir).unwrap();

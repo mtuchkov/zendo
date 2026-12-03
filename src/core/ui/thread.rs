@@ -204,7 +204,8 @@ fn question_of(s: &str) -> &str {
 }
 
 /// A message of the user: a block of the selection color, with `›` in the accent color.
-pub fn user_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
+#[cfg(test)]
+pub(crate) fn user_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
     user_lines_chips(s, t, w).0
 }
 
@@ -223,7 +224,8 @@ fn user_lines_chips(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, Messag
 
 /// A message of the agent: markdown on the panel. Inline code and code blocks take the color of
 /// the note, so they stand out from the panel.
-pub fn agent_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
+#[cfg(test)]
+pub(crate) fn agent_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
     let on_panel = Theme { panel: t.bg, ..*t };
     markdown::render(&markdown::plain(s.trim_end()), w, &on_panel, false).lines
 }

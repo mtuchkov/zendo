@@ -1,7 +1,7 @@
 use super::*;
 
 fn dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-telemetry-log-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-telemetry-log-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     d
 }

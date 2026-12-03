@@ -2,7 +2,7 @@ use super::*;
 use crate::text::ot::Op;
 
 fn dir(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-logs-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-logs-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d

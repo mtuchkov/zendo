@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use tokio::sync::mpsc::UnboundedSender;
 
+use super::guard::guarded;
 use super::lane::Lane;
 use super::perform::{Context, perform};
 use super::services::Services;
@@ -38,7 +39,8 @@ impl Executor {
     pub(crate) fn start_with(perform: Perform, context: Context, results: UnboundedSender<Msg>) -> Self {
         let context = Arc::new(context);
         let (cx, out) = (Arc::clone(&context), results.clone());
-        let lane = Lane::start(move |command| send(&out, perform(command, &cx)));
+        // A command that panics gives its failure, and the lane does the next one (FAIL-1).
+        let lane = Lane::start(move |command| send(&out, guarded(perform, command, &cx)));
         let services = std::cell::RefCell::new(Services::new(results.clone()));
         let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
         Self { perform, context, results, lane, services, sources, finished: false }
@@ -60,7 +62,7 @@ impl Executor {
         // A thread of its own, which the end of the program does not wait for: a question to the
         // light model or a walk of a large repository can run long after the quit (ASYNC-3).
         let (perform, cx, out) = (self.perform, Arc::clone(&self.context), self.results.clone());
-        std::thread::spawn(move || send(&out, perform(command, &cx)));
+        std::thread::spawn(move || send(&out, guarded(perform, command, &cx)));
     }
 
     /// After a step of the core: its subscriptions; the sources follow them (SUB-2).

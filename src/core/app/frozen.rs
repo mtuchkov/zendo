@@ -29,7 +29,7 @@ pub enum Refreeze {
 #[derive(Default)]
 pub(super) struct Freeze {
     rows: Option<Shown>,
-    /// The thread and the width of the last draw.
+    /// The thread and the width of the last fit.
     last: Option<(String, usize)>,
     again: Option<Refreeze>,
 }
@@ -39,7 +39,7 @@ impl Freeze {
         self.again = Some(why);
     }
 
-    /// The thread and the width of the last draw are not `key` and `width`.
+    /// The thread and the width of the last fit are not `key` and `width`.
     pub(super) fn moved(&self, key: &str, width: usize) -> bool {
         self.last.as_ref().is_some_and(|(k, w)| k != key || *w != width)
     }

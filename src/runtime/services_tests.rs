@@ -6,7 +6,7 @@ use crate::docs::grep::{Ask, Out};
 // answers later with messages; a command of no service comes back for the executor.
 #[test]
 fn a_find_command_goes_to_the_find_service() {
-    let root = std::env::temp_dir().join(format!("zendo-services-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-services-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
     std::fs::write(root.join("docs/a.md"), "# A\n\nneedle\n").unwrap();
@@ -34,7 +34,7 @@ fn event() -> crate::telemetry::Event {
 #[test]
 fn the_tick_writes_the_recorded_events_at_their_interval() {
     use crate::telemetry::{EVERY, Telemetry};
-    let data = std::env::temp_dir().join(format!("zendo-services-telemetry-{}", std::process::id()));
+    let data = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-services-telemetry-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&data);
     let (sink, _inbox) = tokio::sync::mpsc::unbounded_channel();
     let mut services = Services::new(sink);
@@ -55,7 +55,7 @@ fn the_tick_writes_the_recorded_events_at_their_interval() {
 // and the reason.
 #[tokio::test]
 async fn a_program_that_does_not_start_says_so() {
-    let root = std::env::temp_dir().join(format!("zendo-services-term-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-services-term-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();

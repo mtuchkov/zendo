@@ -4,11 +4,16 @@
 # down. Each number is 0 at the end of the move. The checks of stage 1 and stage 2 (IO, clock,
 # handles) have no number: they are strict in tests/core_source.rs.
 
-# Lines of src/core/ui where a function takes `&mut App` (VIEW-1). Stage 4.
-view_takes_mut_app = 0
+# Lines of src/core/ui where a function takes `&mut App`, and draw functions of the rest of the
+# core that take it (VIEW-1). Stage 4 made the view take `&App`; the one that is left is the
+# wrapper of the view, `fit::draw`, which takes the float out of the model for the screen behind
+# it. S13b.
+view_takes_mut_app = 1
 
-# Lines of src/core/app and src/core/work that read the last frame (MOUSE-2). Stage 4.
-frame_reads = 0
+# Lines of src/core/app and src/core/work that name the frame of the view, its places or the
+# cache of a draw (MOUSE-2). Stage 4 took the frame out of the model; the three that are left are
+# the wrapper of the view, `fit::draw`, which gives the places of the frame to the runtime.
+frame_reads = 3
 
 # Lines with a key code other than `esc` (KEYMAP-5). Stage 5.
 key_literals = 0
@@ -22,7 +27,7 @@ component_neighbors = 0
 # Lines of tests that write into the model with `Driver::arrange`: the world of a test that no
 # message makes yet, such as a mock program or a saved session (MODEL-3). Stage 5, S12 step 3; a
 # write goes when a message or the config of the test gives it.
-test_arrange = 47
+test_arrange = 46
 
 # Functions with any `pub` that get a `&mut` to the model of a component, other than its
 # `update`, and fields of a model that are not private (MODEL-3). Stage 5, S12 step 5.

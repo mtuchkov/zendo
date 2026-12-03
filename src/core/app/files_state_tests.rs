@@ -15,7 +15,7 @@ fn action_of<A: crate::keys::PaneAct>(k: KeyEvent) -> Option<A> {
 
 /// A repository with two notes in `docs/`; an earlier run of the test leaves nothing.
 fn repo(name: &str) -> (PathBuf, Files) {
-    let root = std::env::temp_dir().join(format!("zendo-files-{name}-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-files-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
     crate::repo::tests::make_repo(&root);

@@ -16,7 +16,7 @@ const NOTE: &str = "docs/notes/2026-11-19-a.md";
 #[tokio::test]
 async fn an_action_becomes_one_event() {
     let root = repo("telemetry-event", &[(NOTE, "# A\n\nBefore the table there is text.\n")]);
-    let data = std::env::temp_dir().join(format!("zendo-telemetry-data-event-{}", std::process::id()));
+    let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-telemetry-data-event-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&data);
     let mut a = app(&root);
     a.set_telemetry(Telemetry::start(&data, std::process::id()));

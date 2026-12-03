@@ -22,7 +22,7 @@ pub fn make_repo(dir: &Path) {
 
 /// A repository with the given files.
 pub fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-ui-{name}-{}", std::process::id()));
+    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-ui-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     make_repo(&d);
     for (path, text) in files {

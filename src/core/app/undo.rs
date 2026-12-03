@@ -6,8 +6,12 @@
 use super::writes::AfterWrite;
 use super::*;
 
-/// The question before the undo of an external change (UNDO-12).
-pub const EXTERNAL_QUESTION: &str = "The next undo takes back a change of the file from outside zendo: the agent, git or another editor. Undo it? n keeps it and undoes your change before it; esc does nothing.";
+/// The question before the undo of an external change (UNDO-12); it names the key of `no` from
+/// the keymap (KEYMAP-11).
+pub fn external_question(app: &App) -> String {
+    let no = app.keys.key(crate::keys::Pane::Question, "no").map_or("The other answer".to_string(), |key| key.clone());
+    format!("The next undo takes back a change of the file from outside zendo: the agent, git or another editor. Undo it? {no} keeps it and undoes your change before it; esc does nothing.")
+}
 
 pub(crate) fn on_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     // A key right after the question of the quit (BG-4): `ok` stops them, `esc` leaves them.

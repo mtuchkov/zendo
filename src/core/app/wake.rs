@@ -6,7 +6,6 @@ use super::*;
 /// While messages come, the steps that follow the state run at most this often; a timer runs
 /// them after the last message of a burst.
 pub const SETTLE_EVERY: Duration = Duration::from_millis(250);
-/// A message of the status bar shows this long.
 /// The editor saves this long after the last change of the text.
 const AUTOSAVE: Duration = Duration::from_millis(1500);
 /// A drag at the edge of the transcript scrolls one row in this time (PANES-52).
@@ -55,6 +54,12 @@ pub(crate) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
 /// The time of the next change of the model that no other message brings; none: the model
 /// waits for no time. The runtime sends `Msg::Tick` at that time.
 pub fn next_wake(app: &App) -> Option<Instant> {
+    timers(app).into_iter().filter_map(|(_, at)| at).min()
+}
+
+/// Each timed change of the model by its name, with its time while the model waits for it. A
+/// change that is not in this list gets no timer message (VIEW-11).
+pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 15] {
     let now = app.now.instant;
     let w = &app.wakes;
     let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
@@ -63,13 +68,27 @@ pub fn next_wake(app: &App) -> Option<Instant> {
     let unsaved = app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty && w.autosaved != Some(app.docs.writer.last_edit());
     let autosave = unsaved.then(|| app.docs.writer.last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
     let hold = app.agent.hold.and_then(|h| h.stopped()).map(|at| at + crate::core::app::HOLD_AGAIN + MOMENT);
-    let late = crate::core::app::info::agent_late_at(app);
     // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
     let hint = app.docs.files.view_hint_ends_at(now).map(|at| at + MOMENT);
     // A new width while a document loads asks for its wrap once it stays (DOC-14).
     let rewrap = app.docs.files.rewrap_at().map(|at| at + MOMENT);
-    let timed = [rewrap, trailing, edge, flash, autosave, app.agent.chat.due_at(), hold, crate::core::app::version::peek_ends_at(app), crate::core::app::tree::tree_stale_at(app), crate::core::app::worktree::worktree_recap_at(app), crate::core::work::recap_at(app), crate::core::work::name_at(app), late, app.held.until(), hint];
-    timed.into_iter().flatten().min()
+    [
+        ("rewrap", rewrap),
+        ("settle", trailing),
+        ("edge", edge),
+        ("flash", flash),
+        ("autosave", autosave),
+        ("drafts", app.agent.chat.due_at()),
+        ("hold", hold),
+        ("peek", crate::core::app::version::peek_ends_at(app)),
+        ("tree", crate::core::app::tree::tree_stale_at(app)),
+        ("worktree recap", crate::core::app::worktree::worktree_recap_at(app)),
+        ("recap", crate::core::work::recap_at(app)),
+        ("name", crate::core::work::name_at(app)),
+        ("agent late", crate::core::app::info::agent_late_at(app)),
+        ("held input", app.held.until()),
+        ("tree hint", hint),
+    ]
 }
 
 /// The editor saves after a pause; the message of the status bar goes after its time.

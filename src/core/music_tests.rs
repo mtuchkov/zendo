@@ -17,7 +17,7 @@ fn the_music_runs_alone() {
     music.update(Msg::Output(true));
     assert!(music.asking, "the output plays: the question opens");
     let out = told(music.update(Msg::Answer(false)));
-    assert_eq!(out, [Out::Save { on: false, word: "music off; alt-m or [music] plays it".into() }]);
+    assert_eq!(out, [Out::Save { on: false, word: "music off".into(), how: true }], "the parent names the key that plays it (KEYMAP-11)");
     assert!(!music.asking && music.asked && !music.on);
 }
 
@@ -40,5 +40,5 @@ fn the_button_needs_an_output() {
     assert_eq!(told(music.update(Msg::Toggle)), [Out::Flash("music: no audio output".into())]);
     music.update(Msg::Start(Output::Test));
     let on = music.on;
-    assert_eq!(told(music.update(Msg::Toggle)), [Out::Save { on: !on, word: (if on { "music off" } else { "music on" }).into() }]);
+    assert_eq!(told(music.update(Msg::Toggle)), [Out::Save { on: !on, word: (if on { "music off" } else { "music on" }).into(), how: false }]);
 }

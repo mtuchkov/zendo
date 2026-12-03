@@ -41,11 +41,6 @@ fn read_rows_of(app: &App, note: &Note, (width, key): (usize, u64), t: &Theme) -
     })
 }
 
-pub(crate) fn read_lines(app: &App, note: &Note, width: usize, t: &Theme) -> (Vec<Line<'static>>, Vec<usize>, Vec<usize>) {
-    let shown = read_rows(app, note, width, t);
-    (shown.lines.clone(), shown.rows.clone(), shown.words.clone())
-}
-
 /// Where the read view of the open document is in `area`, and what it shows: the same for
 /// `update`, which keeps the cursor in it, and for the draw (LAYOUT-2).
 pub struct ReadPlan {

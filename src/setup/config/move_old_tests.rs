@@ -4,7 +4,7 @@ use crate::setup::config::layers::load;
 /// A clean folder of the test `name` with a config file `config` and profile files `profiles`.
 fn files(name: &str, config: &str, profiles: &[(&str, &str)]) -> std::path::PathBuf {
     // A folder of the project, not of the system (the test writes no file outside the project).
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/move-old-{name}-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/move-old-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("profiles")).unwrap();
     std::fs::write(dir.join("config.toml"), config).unwrap();

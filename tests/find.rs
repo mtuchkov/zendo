@@ -59,15 +59,15 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     // One step alone, without the runtime: the selection moves, and the model asks for a file.
     let at = zendo::runtime::clock::now();
     let down = Msg::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
-    let asked = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::FindPreview { ticket, path } = c { Some((ticket, path)) } else { None });
+    let asked = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::FindPreview { ticket, path, .. } = c { Some((ticket, path)) } else { None });
     let (old, _) = asked(a.commands_of(down, at)).expect("a move asks for the preview");
     assert_eq!(a.docs.files.find().preview().map(|n| n.title.clone()), Some(first), "the last preview shows");
     let up = Msg::Key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
     let (new, path) = asked(a.commands_of(up, at)).expect("the move back asks again");
     let note = |title: &str| Some(Box::new(zendo::docs::notes::Note::of(&path, format!("# {title}\n"), chrono::Local::now())));
-    a.commands_of(Msg::FindPreview { ticket: old, note: note("Late") }, at);
+    a.commands_of(Msg::FindPreview { ticket: old, note: note("Late"), kept: None }, at);
     assert_ne!(a.docs.files.find().preview().map(|n| n.title.as_str()), Some("Late"), "the answer for the row that the selection left");
-    a.commands_of(Msg::FindPreview { ticket: new, note: note("Now") }, at);
+    a.commands_of(Msg::FindPreview { ticket: new, note: note("Now"), kept: None }, at);
     assert_eq!(a.docs.files.find().preview().map(|n| n.title.as_str()), Some("Now"));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -337,7 +337,7 @@ async fn a_note_from_the_float_is_recent() {
 #[tokio::test]
 async fn a_query_finds_the_notes_of_the_notes_repo() {
     let root = repo("find-notes-repo", &files());
-    let notes = std::env::temp_dir().join(format!("zendo-ui-find-notes-repo-notes-{}", std::process::id()));
+    let notes = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-ui-find-notes-repo-notes-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&notes);
     std::fs::create_dir_all(&notes).unwrap();
     std::fs::write(notes.join("2026-11-13-spotify.md"), "# Spotify\n\nChoose the playlist.\n").unwrap();
@@ -401,4 +401,81 @@ async fn esc_gives_the_focus_back() {
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.focus, zendo::core::app::Focus::Tree, "the focus of the pane under the panel comes back");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A code file of 5,000 lines, which a whole render highlights in more than a second.
+fn large_code(root: &Path, rel: &str) {
+    let code: String = (0..5_000).map(|i| format!("    let value_{i} = compute(\"text {i}\", {i} + 1); // note {i}\n")).collect();
+    std::fs::create_dir_all(root.join(rel).parent().unwrap()).unwrap();
+    std::fs::write(root.join(rel), code).unwrap();
+}
+
+/// The whole renders of a document that the cache of the view made so far.
+fn whole_renders() -> [usize; 2] {
+    ["read-rows", "read-geometry"].map(zendo::core::ui::made)
+}
+
+// DOC-9, DOC-25, BUDGET-1: a document that opens while the note pane does not show (a terminal on
+// the full screen) renders at most a window in `update`, as an open in a pane that shows; the
+// pane that shows again renders a window too.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_open_under_a_full_screen_terminal_renders_a_window() {
+    use zendo::core::app::{Cmd, Msg};
+    let root = repo("find-open-hidden", &files());
+    large_code(&root, "src/large.rs");
+    let mut a = App::new(zendo::core::app::Config { programs: zendo::core::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
+    open(&mut a, &root, A);
+    draw(&mut a, 160, 40);
+    a.open_panel();
+    a.on_key(KeyEvent::new(KeyCode::F(5), KeyModifiers::NONE));
+    draw(&mut a, 160, 40);
+    a.on_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL));
+    draw(&mut a, 160, 40);
+    let hidden = zendo::core::ui::layout(&a).note_area().is_none();
+    a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join("src/large.rs")));
+    let asked = a.waiting().iter().find_map(|c| match c {
+        Cmd::OpenDocument { ticket, path, text, wrap, visible } => Some(Cmd::OpenDocument { ticket: *ticket, path: path.clone(), text: text.clone(), wrap: *wrap, visible: *visible }),
+        _ => None,
+    });
+    let answers = zendo::runtime::perform::perform(asked.expect("the open is a command"), &zendo::runtime::perform::Context::new(root.clone()));
+    let answer = answers.into_iter().find(|m| matches!(m, Msg::DocumentOpened { .. })).expect("the answer of the open");
+    let (whole, at) = (whole_renders(), std::time::Instant::now());
+    a.commands_of(answer, zendo::runtime::clock::now());
+    let update = at.elapsed();
+    let in_update = whole_renders();
+    draw(&mut a, 160, 40);
+    // The find panel takes the terminal from the full screen: the note pane shows under it.
+    alt(&mut a, '/');
+    draw(&mut a, 160, 40);
+    let (shows, after) = (zendo::core::ui::layout(&a).note_area().is_some(), whole_renders());
+    let rendered = a.docs.writer.renders();
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+    eprintln!("R2C-1: the `update` of the answer of an open under a hidden note pane took {update:?}");
+    assert!(hidden && shows, "the note pane does not show at the open ({hidden}) and shows after it ({shows})");
+    assert_eq!(in_update, whole, "the `update` of the answer renders no whole document");
+    assert_eq!(after, whole, "no draw and no key after it renders the whole document");
+    assert!(rendered < 1_000, "the model rendered {rendered} of 5,000 lines");
+}
+
+// FIND-3, BUDGET-1: the preview of a large file renders the rows of its window only, and the
+// view renders no whole file; the preview shows the file as read mode shows it.
+#[tokio::test]
+async fn the_preview_of_a_large_file_renders_its_window() {
+    let (root, mut a) = find_app("find-preview-large");
+    large_code(&root, "src/large.py");
+    a.look();
+    draw(&mut a, 160, 40);
+    alt(&mut a, '/');
+    key(&mut a, KeyCode::Tab);
+    typ(&mut a, "large");
+    a.settle_find();
+    assert_eq!(a.docs.files.find().preview().map(|n| n.path.clone()), Some(root.join("src/large.py")), "the preview is the large file: {:?}", listed(&a, &root));
+    let (whole, at) = (whole_renders(), std::time::Instant::now());
+    let screen = draw(&mut a, 160, 40);
+    let took = at.elapsed();
+    let _ = std::fs::remove_dir_all(&root);
+    eprintln!("R2C-2: the first draw of the preview of a code file of 5,000 lines took {took:?}");
+    assert_eq!(whole_renders(), whole, "the draw renders no whole file");
+    assert!(screen.iter().any(|l| l.contains("let value_0 = compute")), "the preview shows the top of the file:\n{}", screen.join("\n"));
 }

@@ -54,11 +54,6 @@ impl Driver {
         Ok(driver)
     }
 
-    /// The scans of the file tree are done: the driver does each command before a call returns.
-    pub fn settle_tree(&mut self) {
-        self.settle();
-    }
-
     /// A test opens files with `opener`, not in the program of the system.
     pub fn set_opener(&mut self, opener: fn(&std::path::Path) -> std::io::Result<()>) {
         self.context.opener = opener;

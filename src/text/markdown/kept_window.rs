@@ -19,7 +19,10 @@ impl Kept {
     /// The same text, with the blocks of the rows `rows` current: a block of another width wraps
     /// again from the state at its start, and the walk goes on from the first block whose state is
     /// not current up to the end of the rows; the blocks between are rendered too, since the state
-    /// at the start of the rows comes from them (DOC-25).
+    /// at the start of the rows comes from them (DOC-25). The rows are the ones before the call:
+    /// the skim of the blocks above them takes rows away, and the blocks that were at the rows
+    /// are current after it, at their new rows; the caller finds them by their place in the
+    /// text, and asks again for the rows that it shows then (D22-4).
     pub fn extend(&mut self, rows: Range<usize>) {
         // The blocks of no rows just before the rows, as the title, wrap too.
         let mut first = self.blocks_in(rows.clone()).start;

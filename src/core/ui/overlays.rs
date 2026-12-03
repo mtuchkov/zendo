@@ -231,13 +231,13 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             Overlay::WorktreeConfirm => draw_confirm(f, app, &theme, r),
             // The status bar draws the question of a file action in its line.
             Overlay::FilePrompt => {}
-            Overlay::MusicQuestion => fr.music_answers = question(f, &theme, r, " lofi music ", MUSIC_QUESTION, ("[ keep on · y ]", "[ turn off · n ]")),
+            Overlay::MusicQuestion => fr.music_answers = question(f, &theme, r, " lofi music ", &music_question(app), answers(app, "keep on", "turn off")),
             Overlay::Tips => super::tips::draw_tips(f, app, fr, &theme, r),
             Overlay::KeyFloat => super::rekey::draw_key_float(f, app, fr, &theme, r),
             // The question about the text of the float has the colors of the float.
             Overlay::ExternalQuestion => {
                 let t = on_float(app.docs.writer.float().is_some());
-                fr.external_answers = question(f, &t, r, " external change ", crate::core::app::EXTERNAL_QUESTION, ("[ undo it · y ]", "[ keep it · n ]"));
+                fr.external_answers = question(f, &t, r, " external change ", &crate::core::app::external_question(app), answers(app, "undo it", "keep it"));
             }
         }
         fr.layers.push((overlay, r));
@@ -246,7 +246,17 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
 
 /// The question of the first start, over the screen while the music plays: keep the lofi music on
 /// at each start, or turn it off (LOFI-12). Its two answers take a click.
-pub(super) const MUSIC_QUESTION: &str = "zendo plays calm lofi music that it makes itself. Keep it on at each start? The [music] button and alt-m stop and start it any time.";
+/// It names the key of the music from the keymap (KEYMAP-11).
+pub(super) fn music_question(app: &App) -> String {
+    let stops = app.keys.key(crate::keys::Pane::Global, "music").map_or("The [music] button stops and starts".to_string(), |key| format!("The [music] button and {key} stop and start"));
+    format!("zendo plays calm lofi music that it makes itself. Keep it on at each start? {stops} it any time.")
+}
+
+/// The two answers of a question, each with its key of the keymap (KEYMAP-11).
+fn answers(app: &App, yes: &str, no: &str) -> (String, String) {
+    let answer = |text: &str, action| format!("[ {text}{} ]", app.keys.key(crate::keys::Pane::Question, action).map(|key| format!(" · {key}")).unwrap_or_default());
+    (answer(yes, "yes"), answer(no, "no"))
+}
 
 /// The lines of a question with two answers, `width` wide.
 fn question_lines(t: &Theme, width: u16, text: &str, (yes, no): (&str, &str)) -> Vec<Line<'static>> {
@@ -265,7 +275,8 @@ pub(super) fn question_rect(t: &Theme, area: Rect, text: &str) -> Rect {
 
 /// A question with two answers in the area `r` of its layer; the rects of the answers, when the
 /// whole float fits.
-fn question(f: &mut Frame, t: &Theme, r: Rect, title: &str, text: &str, (yes, no): (&str, &str)) -> Option<(Rect, Rect)> {
+fn question(f: &mut Frame, t: &Theme, r: Rect, title: &str, text: &str, (yes, no): (String, String)) -> Option<(Rect, Rect)> {
+    let (yes, no) = (yes.as_str(), no.as_str());
     let lines = question_lines(t, r.width, text, (yes, no));
     let (w, h, rows) = (r.width, r.height, lines.len() as u16);
     f.render_widget(Clear, r);

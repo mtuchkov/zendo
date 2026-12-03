@@ -13,7 +13,7 @@ use zendo::board::tools::{Ctx, call};
 
 /// The folder of the board of a test: an interrupted earlier run leaves nothing behind.
 fn board_dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-board-it-{name}-{}", std::process::id()));
+    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-board-it-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     d
 }

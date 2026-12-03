@@ -236,3 +236,50 @@ fn a_row_has_a_place_that_a_render_above_keeps() {
     assert_eq!(k.text()[now], text, "the place keeps its row of text");
     assert_ne!(now, row, "the rows above the place changed");
 }
+
+// DOC-25 (D22-4): after a resize, `extend` makes the blocks that were at its rows current. The
+// skim of the blocks above takes rows away, so the same rows can then be of other blocks: a
+// second call for the rows makes those current, as the fit of the model does before a draw
+// (`fit::FITS`), and the rows are then the ones of a whole render.
+#[test]
+fn a_second_extend_after_a_resize_makes_its_rows_current() {
+    for code in [true, false] {
+        let mut lines: Vec<String> = vec![String::new(); 73];
+        for (i, l) in [(6, "  - [ ] nested task"), (7, "  - [ ] nested task"), (10, "  - [ ] nested task"), (26, "1. numbered **bold**"), (27, "prose that wraps at a narrow width of the column"), (36, "prose that wraps at a narrow width of the column"), (70, "prose that wraps at a narrow width of the column"), (72, "# Title")] {
+            lines[i] = l.to_string();
+        }
+        let new = || if code { Kept::code("rs") } else { Kept::new(true) };
+        let mut k = new();
+        k.open(&src(&lines.join("\n")), 12, 0, (0, 1));
+        lines.insert(lines.len() / 2, String::new());
+        k.update(&src(&lines.join("\n")), 12, None);
+        lines.insert(lines.len() / 3, String::new());
+        k.update(&src(&lines.join("\n")), 12, Some(0));
+        k.update(&src(&lines.join("\n")), 19, Some(0));
+        let mut calls = 0;
+        while !k.current_in(50..51) {
+            k.extend(50..51);
+            calls += 1;
+            assert!(calls <= 2, "code {code}: the rows are not current after two calls");
+        }
+        let mut whole = new();
+        whole.update(&src(&lines.join("\n")), 19, None);
+        k.update(&src(&lines.join("\n")), 19, None);
+        assert_eq!(k.text(), whole.text(), "code {code}: the rows of a whole render");
+    }
+}
+
+// DOC-8, DOC-17: a code file has no words, also in its blocks that are not current: a whole
+// render of it counts none.
+#[test]
+fn the_blocks_of_a_code_file_that_are_not_current_have_no_words() {
+    let text: String = (0..200).map(|i| format!("let value_{i} = compute(\"text {i}\"); // a note of some words\n")).collect();
+    let mut k = Kept::code("rs");
+    k.open(&src(&text), 40, 0, (2, 4));
+    assert!(!k.current_in(150..151), "the rows far below the window are not current");
+    assert_eq!(k.totals().1, 0, "the words of a code file after its open");
+    let edited = text.replacen("value_150", "value_150 /* more words here */", 1);
+    k.update(&src(&edited), 40, Some(8));
+    assert_eq!(k.totals().1, 0, "the words of a code file after an edit below the window");
+    assert!(k.words().iter().all(|n| *n == 0));
+}

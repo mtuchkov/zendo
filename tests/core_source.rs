@@ -234,22 +234,49 @@ fn the_core_does_not_name_the_runtime() {
 
 #[test]
 fn the_draw_functions_that_change_state_are_the_baseline() {
-    // VIEW-1: a function of the view takes the app only to read it.
-    check("view_takes_mut_app", &lines_with(&code(&["src/core/ui"]), &["&mut App"]));
+    // VIEW-1: a function of the view takes the app only to read it. The wrapper of the view in
+    // `src/core/app` is a draw function too: a draw function of the core, in any of its folders,
+    // that takes `&mut App` counts.
+    let draws = regex::Regex::new(r"fn draw(_\w+)?\(.*&mut App").unwrap();
+    let mut found = lines_with(&code(&["src/core/ui"]), &["&mut App"]);
+    let outside: Vec<(PathBuf, String)> = code(&CORE).into_iter().filter(|(path, _)| !path.starts_with("src/core/ui")).collect();
+    found.extend(outside.iter().map(|(path, text)| (path.display().to_string(), text.lines().filter(|line| draws.is_match(line)).count())).filter(|(_, n)| *n > 0));
+    check("view_takes_mut_app", &found);
 }
 
 #[test]
 fn the_reads_of_the_last_frame_are_the_baseline() {
-    // MOUSE-2, LAYOUT-2: the code of the state takes no geometry from the last draw.
-    check("frame_reads", &lines_with(&code(&["src/core/app", "src/core/work"]), &["self.frame.", ".frame."]));
+    // MOUSE-2, LAYOUT-2: the code of the state takes no geometry from the last draw. The model
+    // has no field `frame` any more; what a draw leaves is the frame of the view (`ui::Frame`)
+    // and its places (`hits`), which only the wrapper of the draw names: it gives them to the
+    // runtime. A line of the state that names the frame, its places or the cache of a draw counts.
+    let marks = ["self.frame.", ".frame.", "ui::Frame", "ratatui::Frame", ".hits()", "ui::Cache", "&mut Cache", "&Cache"];
+    check("frame_reads", &lines_with(&code(&["src/core/app", "src/core/work"]), &marks));
 }
 
 #[test]
 fn the_keys_in_the_code_are_the_baseline() {
     // KEYMAP-5: the single key that the core may name is `esc`.
-    let files = code(&["src/core/app", "src/core/work"]);
+    // The whole core: the components are files and folders of `src/core` since stage 5.
+    let files = code(&CORE);
     let keys: Vec<(PathBuf, String)> = files.into_iter().map(|(path, text)| (path, text.replace("KeyCode::Esc", ""))).collect();
     check("key_literals", &lines_with(&keys, &["KeyCode::"]));
+}
+
+#[test]
+fn a_message_and_a_command_hold_data_only() {
+    // MSG-6, COMMAND-4: a message and a command hold data only: their enums name no function,
+    // no handle and no channel, and each is a value that goes to another thread and prints.
+    // COMMAND-3: the commands are one enum, the one that `update` returns.
+    let files: Vec<(PathBuf, String)> = code(&["src/core/app"]).into_iter().filter(|(path, _)| path.ends_with("msg.rs") || path.ends_with("cmd.rs")).collect();
+    assert_eq!(files.len(), 2, "the message and the command of the core");
+    let marks = ["fn(", "Fn(", "FnOnce(", "FnMut(", "dyn ", "Sender", "Receiver", "JoinHandle", "Arc<", "Rc<", "Mutex", "RefCell", "Notify", "Child", "File>"];
+    let found = lines_with(&files, &marks);
+    assert!(found.is_empty(), "a message or a command holds more than data: {found:?}");
+    fn data<T: Send + std::fmt::Debug + 'static>() {}
+    data::<zendo::core::app::Msg>();
+    data::<zendo::core::app::Cmd>();
+    let _: fn(&mut zendo::core::app::App, zendo::core::app::Msg, zendo::core::app::At) -> Vec<zendo::core::app::Cmd> = zendo::core::app::step::update;
 }
 
 #[test]

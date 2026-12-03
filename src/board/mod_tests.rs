@@ -2,7 +2,7 @@ use super::*;
 
 /// A journal and a context of session `s` in a folder of the test; repository `/r`.
 pub(crate) fn ctx(name: &str, s: usize) -> tools::Ctx {
-    let dir = std::env::temp_dir().join(format!("zendo-board-{name}-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-board-{name}-{}", crate::runtime::test_folder::tag())));
     tools::Ctx { journal: Journal::at(dir), repo: "/r".into(), session: s, exe: "zendo".into(), choose_for: std::time::Duration::from_millis(400) }
 }
 
@@ -35,11 +35,11 @@ fn this_process_is_alive_with_its_start_time() {
 // ADR 0021: a folder outside git names itself.
 #[test]
 fn a_folder_outside_git_is_its_own_repository() {
-    let d = std::env::temp_dir().join(format!("zendo-board-nogit-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-board-nogit-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     let name = repo_of(&d);
-    assert!(name.ends_with(&format!("zendo-board-nogit-{}", std::process::id())), "{name}");
+    assert!(name.ends_with(&d.file_name().unwrap().to_string_lossy().into_owned()), "{name}");
     let _ = std::fs::remove_dir_all(&d);
 }
 

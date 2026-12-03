@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn a_missing_notes_folder_is_not_created_on_load() {
-    let root = std::env::temp_dir().join(format!("zendo-notes-missing-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-notes-missing-{}", crate::runtime::test_folder::tag())));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
     let store = Store::new(root.clone(), root.join("docs/notes"));

@@ -515,6 +515,10 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     selection and a second chat pane were read, not probed. To the fix round of R2B-3..8.
   - C16 (2026-12-03, R2) `a_quote_with_a_long_url_renders_its_starts_near_the_read_time` failed
     once in ten runs of a critic under load: a test with a limit of time.
+    Two more failed once under load in the fix review of 788a1f83:
+    `many_open_lists_with_quotes_read_and_write_fast` and
+    `worktree::a_session_opens_its_last_document_again`. Tests with a limit of wall time are
+    not stable on a loaded machine: to the fix round of R2 (count work, not time).
   - C17 (2026-12-03) Session 1 relayed a task of the user: merge `main` (c3caf61c, 0.136.1,
     PR #64: `/model`, `/effort`, `/models` in `src/agent/settings.rs`, the mock agent, changes of
     `tests/acp_mock.rs` and `tests/chat_flows.rs`) into the branch. Accepted; it is done when the
@@ -563,6 +567,33 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     5,000): a settle in the core cannot reach an item to make its part late. Default: skipped,
     with the reason; the user may ask for it. The stream that did not show while the transcript
     had the keys and the focus was elsewhere (C15) was a real defect and is fixed.
+    Answer of the critic (f5ed35e0): W45-1..5, W45-7 accepted; W45-6 skipped is acceptable (35-39
+    ms and 56 ms at 50,002 items; the sums could hold a maker, no simple change). The worst
+    settle measured: 69 rounds in 0.17 ms, 36 rounds in 0.80 ms with rendering; counting cycles
+    1.6-1.8 ms median, 3.8 ms slowest; the 11.6 ms cycle did not come again. The counting takes
+    356 cycles for 5,002 items. New W45-8 low: with the keys in the transcript and the focus on
+    another pane, the counts move the live rows under the cursor and the selection (PANES-51).
+  - C21 (2026-12-03, R2) The fixes of R2C-1, 2, 4, 5, 8 (wakes), 9, 13, 15, 17 and R2B-4, 5, 6,
+    8 (119 files). For the critic and the user: (1) `src/tui/panic.rs` reads the environment
+    variable `ZENDO_TEST_PANIC` in the product, so that a test can make the loop or a thread
+    panic: a test seam in the binary of the user. Default: kept until the critic judges it.
+    (2) `zendo::runtime::test_folder` is test support in the product crate (83 test sites use
+    it). (3) The new test `the_preview_of_a_large_file_renders_its_window` takes 32 s.
+    (4) `many_open_lists_with_quotes_read_and_write_fast` failed once in the full run at load 54
+    and passed alone and in the next full run (C16). (5) Left by the implementer: the wakes of
+    hold, worktree recap, recap, name (R2C-8); R2C-12 not changed (old rows by design, D22-4),
+    R2C-14 does not apply, `a_busy_lock_skips_the_interval_without_an_error` cause not found
+    (R2C-15); "enter sends" of the question rows (R2B-4); `worktree_mut`, `set_branch` (R2B-8);
+    12 of the 18 requirements of R2B-7 have no test (VIEW-7, DOC-5, KEYMAP-7, 8, 10, MODEL-1, 4,
+    6, CORE-2, CORE-5, OVERLAY-4, COMP-10). (6) Proposed requirement texts, waiting for the
+    user: "If a command ends by a panic, then the runtime shall send the failure of that command
+    to the core as a message, and shall do the next command of its lane."; "If a thread other
+    than the UI loop panics, then the system shall leave the terminal to the loop, and shall
+    print the failure after it gave the terminal back."; "While the note pane does not show, the
+    model shall keep the rows of the open document for the main area, up to the screen and the
+    margin."; "When the selected row of the find panel changes, the system shall render the
+    preview away from the UI loop, and the view shall style only the rows of its window."
+    (7) The 126,366 old `zendo-*` folders in `/tmp` stay: the delete is the user's.
 
 - [ ] R2 Review of the whole branch (the user, 2026-12-03: "yes" to "wait for the implementer of
   W4.5, then review the whole branch, not at stage 8"). Starts when W4.5 is committed; it takes

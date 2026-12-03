@@ -72,6 +72,31 @@ fn a_selection_in_the_transcript_reaches_rows_out_of_view() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// PANES-52, VIEW-11: while a drag is held at the edge of the pane, the model asks for a wake for
+// each row, and the wakes scroll the transcript with no other message.
+#[test]
+fn a_drag_at_the_edge_scrolls_at_its_wakes() {
+    use zendo::core::app::wake::{next_wake, timers};
+    let (root, mut a) = chat_with_rows("transcript-edge-wakes", 50);
+    let screen = draw(&mut a, 140, 30);
+    let b = body(&a);
+    let first = first_number(&shown(&screen, b));
+    let (x, y) = at(&screen, "row 45");
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x + 5, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x, b.y);
+    let edge = |a: &App| timers(a).into_iter().find(|(name, _)| *name == "edge").expect("the timer of the edge").1;
+    assert!(edge(&a).is_some(), "the drag at the edge waits for its next row");
+    for _ in 0..10 {
+        let wake = next_wake(&a).expect("a wake while the drag is at the edge");
+        assert!(edge(&a).is_some_and(|at| wake <= at), "the wake comes with the next row at the latest");
+        let now = a.now.instant;
+        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(edge(&a).unwrap_or(wake).max(now)));
+    }
+    let top = first_number(&shown(&draw(&mut a, 140, 30), b));
+    assert!(top + 3 <= first, "the wakes scrolled the view: row {top} after row {first}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // PANES-51: while a selection is in the transcript, its rows stay, and new output waits below.
 // PANES-53: the last row of the pane counts the new rows. PANES-54: `End` takes them in.
 // PANES-58: the rows in view do not move.

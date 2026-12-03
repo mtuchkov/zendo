@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 /// A fake `/proc` in a folder of its own for `name`, with the leftovers of an earlier run removed.
 fn fake_proc(name: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!("zendo-procs-linux-{name}-{}", std::process::id()));
+    let base = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-procs-linux-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = fs::remove_dir_all(&base);
     fs::write(mk(&base, "uptime"), "1000.50 4000.00\n").unwrap();
     base

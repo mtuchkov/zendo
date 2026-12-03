@@ -23,7 +23,7 @@ fn write(p: PathBuf, text: &str) {
 /// A git repository in its own folder on `branch`, with `a.md`. A run that stopped before leaves
 /// nothing behind.
 fn git_repo(name: &str, branch: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-branch-{name}-{}", std::process::id()));
+    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-branch-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", branch]);
@@ -148,7 +148,8 @@ async fn holding_m_and_u_names_their_branch() {
     assert!(names(&mut a, "agent"), "{}", top(&mut a));
     key(&mut a, KeyCode::Char('m'));
     assert!(names(&mut a, "main") && !names(&mut a, "agent"), "m: main\n{}", top(&mut a));
-    a.arrange(|app| app.docs.files.peek_mut().on = None);
+    // The key goes up: the held version ends (FILES-46).
+    a.on_key(ratatui::crossterm::event::KeyEvent::new_with_kind(KeyCode::Char('m'), ratatui::crossterm::event::KeyModifiers::NONE, ratatui::crossterm::event::KeyEventKind::Release));
     key(&mut a, KeyCode::Char('u'));
     assert!(names(&mut a, "trunk") && !names(&mut a, "agent"), "u: the main checkout\n{}", top(&mut a));
     a.stop_all();

@@ -14,8 +14,10 @@ pub fn music_msg(app: &mut App, cmds: &mut Commands, msg: MusicMsg) {
                 app.attention.update(crate::core::attention::Msg::Rang);
                 cmds.push(Cmd::Ring);
             }
-            MusicOut::Save { on, word } => {
-                let setting = Setting::Music { on, word };
+            MusicOut::Save { on, word, how } => {
+                // The key that plays the music again comes from the keymap (KEYMAP-11).
+                let again = how.then(|| format!("; {}[music] plays it", app.keys.hint(crate::keys::Pane::Global, "music", " or ")));
+                let setting = Setting::Music { on, word: word + again.as_deref().unwrap_or_default() };
                 cmds.push(Cmd::SetConfig { config: app.music.config.clone(), profile: app.cfg.agent_env.profile.clone(), setting });
             }
             MusicOut::Ask(ask) => cmds.music.push(Cmd::Music(ask)),

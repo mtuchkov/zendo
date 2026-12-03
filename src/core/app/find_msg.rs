@@ -34,8 +34,11 @@ pub enum Msg {
     /// The lists of the query, made by the parent: the counts of every mode, the rows of this one,
     /// and the files whose titles the rows lack.
     Listed { counts: [usize; 4], items: Vec<FindItem>, wanted: Vec<PathBuf> },
-    /// The file of a preview came.
-    PreviewRead { ticket: Ticket, note: Option<Note> },
+    /// The file of a preview came, with the blocks of its body.
+    PreviewRead { ticket: Ticket, note: Option<Note>, kept: Option<Box<crate::text::markdown::Kept>> },
+    /// The preview has this width and height on the screen: a preview of another width, or of
+    /// a lower screen, is asked for again.
+    Fit { width: usize, height: usize },
 }
 
 /// What the find panel tells its parent.
@@ -45,8 +48,8 @@ pub enum Out {
     Cmd(FindCmd),
     /// Make the list of the mode again.
     List,
-    /// Read the file of the preview.
-    Preview { ticket: Ticket, path: PathBuf },
+    /// Read the file of the preview, and render the rows of a screen of `size` around `line`.
+    Preview { ticket: Ticket, path: PathBuf, line: usize, size: (usize, usize) },
     /// Read the titles of these files.
     Titles(Vec<PathBuf>),
     /// The screen under the panel comes back (FIND-12).
@@ -111,9 +114,18 @@ impl Find {
                 open.then_some(Out::List).into_iter().collect()
             }
             Msg::Listed { counts, items, wanted } => self.listed(counts, items, wanted),
-            Msg::PreviewRead { ticket, note } => {
-                self.preview.resolve(ticket, note);
+            Msg::PreviewRead { ticket, note, kept } => {
+                if self.preview.resolve(ticket, note) {
+                    self.rows = kept;
+                }
                 Vec::new()
+            }
+            Msg::Fit { width, height } => {
+                let grew = self.size.is_none_or(|(w, h)| w != width || h < height);
+                self.size = Some((width, height));
+                // The preview of the selected row is asked for again at the new size.
+                self.previewed = self.previewed.take().filter(|_| !grew);
+                self.preview_next()
             }
         }
     }
@@ -130,16 +142,19 @@ impl Find {
     /// The preview follows the selected row: the file is read, and the last preview shows until
     /// it comes. No row: no preview.
     fn preview_next(&mut self) -> Vec<Out> {
-        let path = self.items.get(self.sel).map(|item| item.path.clone());
-        if path == self.previewed {
+        // The size of the preview comes with the first fit of the screen: the read waits for it.
+        let Some(size) = self.size else { return Vec::new() };
+        let wanted = self.items.get(self.sel).map(|item| (item.path.clone(), item.snippets.first().map_or(0, |s| s.line)));
+        if wanted == self.previewed {
             return Vec::new();
         }
-        self.previewed = path.clone();
+        self.previewed = wanted.clone();
         let (ticket, _) = self.preview.start();
-        match path {
-            Some(path) => vec![Out::Preview { ticket, path }],
+        match wanted {
+            Some((path, line)) => vec![Out::Preview { ticket, path, line, size }],
             None => {
                 self.preview.resolve(ticket, None);
+                self.rows = None;
                 Vec::new()
             }
         }

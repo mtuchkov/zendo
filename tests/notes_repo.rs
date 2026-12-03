@@ -19,7 +19,7 @@ struct World {
 /// A home with a project repo (origin github.com/o/proj, two notes in docs/notes), a notes repo with a
 /// bare remote, and a zendo config that turns the notes repo on for machine "m1".
 fn world(name: &str) -> World {
-    let base = std::env::temp_dir().join(format!("zendo-notes-{name}-{}", std::process::id()));
+    let base = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-notes-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&base);
     let home = base.join("home");
     let root = home.join("src/proj");

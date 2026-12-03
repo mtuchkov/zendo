@@ -15,7 +15,7 @@ const NOTE: &str = "docs/notes/2026-11-20-a.md";
 /// A folder of its own for the test, with a repository and the folders of the user; what an
 /// earlier run left is gone.
 fn place(name: &str) -> (PathBuf, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("zendo-program-{name}-{}", std::process::id()));
+    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-program-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     let root = dir.join("repo");
     std::fs::create_dir_all(root.join("docs/notes")).unwrap();
@@ -38,6 +38,8 @@ struct Program {
     child: Box<dyn portable_pty::Child + Send + Sync>,
     keys: Box<dyn Write + Send>,
     screen: Arc<Mutex<vt100::Parser>>,
+    /// Each byte that the program wrote to its terminal.
+    wrote: Arc<Mutex<Vec<u8>>>,
 }
 
 /// zendo without an agent in a terminal of 120 by 40, in `root`.
@@ -47,6 +49,11 @@ fn start(dir: &Path, root: &Path) -> Program {
 
 /// As `start`, with `path` as the `PATH` of the program.
 fn start_with(dir: &Path, root: &Path, path: Option<String>) -> Program {
+    start_env(dir, root, path.map(|path| ("PATH", path)))
+}
+
+/// As `start`, with one more variable of the environment.
+fn start_env(dir: &Path, root: &Path, variable: Option<(&str, String)>) -> Program {
     let pair = native_pty_system().openpty(PtySize { rows: 40, cols: 120, pixel_width: 0, pixel_height: 0 }).unwrap();
     let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_zendo"));
     command.arg("--offline");
@@ -60,23 +67,25 @@ fn start_with(dir: &Path, root: &Path, path: Option<String>) -> Program {
     command.env("XDG_CACHE_HOME", dir.join("cache"));
     command.env("ZENDO_NO_UPDATE_CHECK", "1");
     command.env("TERM", "xterm-256color");
-    if let Some(path) = path {
-        command.env("PATH", path);
+    if let Some((name, value)) = variable {
+        command.env(name, value);
     }
     let child = pair.slave.spawn_command(command).unwrap();
     drop(pair.slave);
     let screen = Arc::new(Mutex::new(vt100::Parser::new(40.try_into().unwrap(), 120.try_into().unwrap(), 0)));
-    let (mut reader, seen) = (pair.master.try_clone_reader().unwrap(), screen.clone());
+    let wrote = Arc::new(Mutex::new(Vec::new()));
+    let (mut reader, seen, all) = (pair.master.try_clone_reader().unwrap(), screen.clone(), wrote.clone());
     std::thread::spawn(move || {
         let mut bytes = [0u8; 4096];
         while let Ok(n @ 1..) = reader.read(&mut bytes) {
             seen.lock().unwrap().process(&bytes[..n]);
+            all.lock().unwrap().extend_from_slice(&bytes[..n]);
         }
     });
     let writer = pair.master.take_writer().unwrap();
     // The terminal lives as long as the test: the child reads from it.
     std::mem::forget(pair.master);
-    Program { child, keys: writer, screen }
+    Program { child, keys: writer, screen, wrote }
 }
 
 /// Wait at most 20 s until `done` holds; the timeout shows the screen.
@@ -94,7 +103,7 @@ fn until(what: &str, screen: &Mutex<vt100::Parser>, mut done: impl FnMut() -> bo
 #[test]
 fn the_program_opens_a_note_writes_it_and_quits() {
     let (dir, root) = place("write");
-    let Program { mut child, mut keys, screen } = start(&dir, &root);
+    let Program { mut child, mut keys, screen, .. } = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
     until("the note of the start shows", &screen, || shows("first line"));
     // Write mode, two chars at the cursor, and back to read mode: the text is saved.
@@ -117,7 +126,7 @@ fn the_program_opens_a_note_writes_it_and_quits() {
 #[test]
 fn the_program_saves_after_a_pause_with_no_key() {
     let (dir, root) = place("pause");
-    let Program { mut child, mut keys, screen } = start(&dir, &root);
+    let Program { mut child, mut keys, screen, .. } = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
     until("the note of the start shows", &screen, || shows("first line"));
     keys.write_all(b"iyy").unwrap();
@@ -136,7 +145,7 @@ fn the_program_saves_after_a_pause_with_no_key() {
 #[test]
 fn keys_change_the_screen_while_a_terminal_floods() {
     let (dir, root) = place("flood");
-    let Program { mut child, mut keys, screen } = start(&dir, &root);
+    let Program { mut child, mut keys, screen, .. } = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
     until("the note of the start shows", &screen, || shows("first line"));
     // `F5`: the terminal, on the full screen without an agent. Then a command that never stops
@@ -181,7 +190,7 @@ fn slow_claude(dir: &Path, secs: u32) -> String {
 fn the_quit_does_not_wait_for_a_slow_command() {
     let (dir, root) = place("slow-quit");
     let path = slow_claude(&dir, 12);
-    let Program { mut child, mut keys, screen } = start_with(&dir, &root, Some(path));
+    let Program { mut child, mut keys, screen, .. } = start_with(&dir, &root, Some(path));
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
     until("the note of the start shows", &screen, || shows("first line"));
     until("the check of the login runs", &screen, || dir.join("claude-ran").exists());
@@ -200,11 +209,60 @@ fn the_program_starts_on_the_newest_note_when_the_last_document_is_gone() {
     let (dir, root) = place("last-gone");
     std::fs::create_dir_all(root.join(".zendo")).unwrap();
     std::fs::write(root.join(".zendo/db.json"), r#"{"session": 0, "session_docs": {"0": {"path": "docs/notes/2026-11-19-b.md", "scroll": 0, "row": 0, "col": 0}}}"#).unwrap();
-    let Program { mut child, mut keys, screen } = start(&dir, &root);
+    let Program { mut child, mut keys, screen, .. } = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
     until("the newest note shows", &screen, || shows("first line"));
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// What the terminal gets when a program leaves the alternate screen, lets the mouse go, and
+/// ends the bracketed paste and the focus events.
+const LEAVE_SCREEN: &str = "\x1b[?1049l";
+const MODES_OFF: [&str; 3] = ["\x1b[?1000l", "\x1b[?2004l", "\x1b[?1004l"];
+
+// FAIL-8: a panic of the loop gives the terminal back as zendo got it, the modes of the mouse,
+// the paste and the focus too, before the failure is printed.
+#[test]
+fn the_terminal_goes_back_after_a_panic_of_the_loop() {
+    let (dir, root) = place("panic-loop");
+    let Program { mut child, screen, wrote, .. } = start_env(&dir, &root, Some(("ZENDO_TEST_PANIC", "loop".into())));
+    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    let said = "a panic of the loop for the test of the terminal";
+    until("the failure is printed", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said));
+    let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
+    assert!(!child.wait().unwrap().success(), "the panic did not end the program with a failure");
+    let entered = output.find("\x1b[?1049h").expect("the program took the alternate screen");
+    let left = entered + output[entered..].find(LEAVE_SCREEN).expect("the program did not leave the alternate screen");
+    let message = output.rfind(said).expect("the panic was not printed");
+    assert!(message > left, "the failure was printed on the screen that the program left: {output:?}");
+    for off in MODES_OFF {
+        assert!(output[entered..message].contains(off), "the mode {off:?} stayed on before the failure: {output:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// FAIL-8: a panic of another thread does not end the loop, so it leaves the screen to it: the
+// program stays on the alternate screen and draws, and the failure is printed after the quit,
+// on the screen of the shell.
+#[test]
+fn a_panic_of_another_thread_leaves_the_screen_to_the_loop() {
+    let (dir, root) = place("panic-thread");
+    let Program { mut child, mut keys, screen, wrote } = start_env(&dir, &root, Some(("ZENDO_TEST_PANIC", "thread".into())));
+    let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
+    until("the note of the start shows", &screen, || shows("first line"));
+    let said = "a panic of a thread for the test of the terminal";
+    let drawn = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
+    assert!(!drawn.contains(LEAVE_SCREEN) && !drawn.contains(said), "the panic of the thread took the screen from the loop: {drawn:?}");
+    keys.write_all(b"\x11").unwrap();
+    keys.flush().unwrap();
+    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    until("the failure is printed", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said));
+    let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
+    assert!(child.wait().unwrap().success(), "the program ended with a failure: {output:?}");
+    let left = output.rfind(LEAVE_SCREEN).expect("the program left the alternate screen at its end");
+    assert!(output.rfind(said).is_some_and(|message| message > left), "the failure of the thread is printed after the screen went back: {output:?}");
+    let _ = std::fs::remove_dir_all(&dir);
 }

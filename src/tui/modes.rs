@@ -23,7 +23,12 @@ pub fn terminal_off() {
         let _ = execute!(std::io::stdout(), PopKeyboardEnhancementFlags);
     }
     let _ = execute!(std::io::stdout(), DisableBracketedPaste, DisableMouseCapture, DisableFocusChange, SetCursorStyle::DefaultUserShape, ratatui::crossterm::style::Print(caret::RESET_COLOR));
-    *SHAPE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    // A panic of the loop inside `cursor_shape` holds the lock: the hook of the panic does not wait.
+    match SHAPE.try_lock() {
+        Ok(mut shape) => *shape = None,
+        Err(std::sync::TryLockError::Poisoned(shape)) => *shape.into_inner() = None,
+        Err(std::sync::TryLockError::WouldBlock) => {}
+    }
 }
 
 /// The terminal has the kitty keyboard protocol: ctrl-shift-s is not ctrl-s.

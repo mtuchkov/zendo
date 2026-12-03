@@ -150,7 +150,7 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
         return false;
     }
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::QuitDecided));
-    if !crate::core::app::background::background_msg(app, cmds, crate::core::background::Msg::Quit { at: app.now.instant }) {
+    if !crate::core::app::background::background_msg(app, cmds, crate::core::background::Msg::Quit { at: app.now.instant, ok: app.keys.key(crate::keys::Pane::Question, "ok") }) {
         return false;
     }
     if !app.agent.cli.any_running() {

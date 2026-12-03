@@ -42,7 +42,8 @@ pub enum Msg {
     /// The runtime did not signal the group: it is not a background process (BG-3).
     Refused { pgid: u32, label: String },
     /// The quit: the first one asks while processes run (BG-4).
-    Quit { at: Instant },
+    /// `ok`: the key of `ok` in the keymap, which the question names (KEYMAP-11).
+    Quit { at: Instant, ok: Option<String> },
     /// A key right after the question: `ok` stops them, `esc` leaves them running (BG-4).
     Answer { ok: bool, esc: bool, at: Instant },
     /// `⏵` and `⏷`: the list opens and closes (BG-11).
@@ -111,7 +112,7 @@ impl Background {
                 self.list.retain(|b| b.pgid != pgid);
                 vec![Out::Flash(format!("zendo did not stop {label}: its group {pgid} is not a background process"))]
             }
-            Msg::Quit { at } => self.quit(at),
+            Msg::Quit { at, ok } => self.quit(at, ok),
             Msg::Answer { ok, esc, at } => self.answer(ok, esc, at),
             Msg::ToggleList => {
                 self.open = !self.open;
@@ -134,7 +135,7 @@ impl Background {
     }
 
     /// While background processes run, the first quit asks; a second quit stops them (BG-4).
-    fn quit(&mut self, at: Instant) -> Vec<Out> {
+    fn quit(&mut self, at: Instant, ok: Option<String>) -> Vec<Out> {
         if self.list.is_empty() || self.quit_asked.is_some_and(|t| since(at, t) < crate::session::QUIT_AGAIN) {
             let stops = self.list.iter().map(|b| Out::Signal { pgid: b.pgid, force: false, label: b.label.clone() });
             return stops.chain([Out::MayQuit(true)]).collect();
@@ -142,7 +143,8 @@ impl Background {
         (self.quit_asked, self.quit_open) = (Some(at), true);
         let n = self.list.len();
         let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("es", "run", "them") };
-        vec![Out::Flash(format!("{n} background process{s} {run}: quit again or enter stops {them}, esc leaves {them} running")), Out::MayQuit(false)]
+        let ok = ok.map(|key| format!(" or {key}")).unwrap_or_default();
+        vec![Out::Flash(format!("{n} background process{s} {run}: quit again{ok} stops {them}, esc leaves {them} running")), Out::MayQuit(false)]
     }
 
     /// `ok` or `esc` right after the question: quit, and with `esc` leave them running. Another

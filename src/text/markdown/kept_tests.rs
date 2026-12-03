@@ -575,3 +575,55 @@ fn the_spare_blocks_stay_within_a_limit() {
     assert!(k.spare.rows() <= max, "{} rows", k.spare.rows());
 }
 
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 500,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
+
+    // DOC-9, DOC-17, DOC-25: the property `an_edit_with_a_limit_keeps_the_rest` from the state
+    // that the app has: a document, prose or code, after `open` at a line, with a skim above the
+    // window before an update. The words are the ones of a new parse, none for code (DOC-8), and
+    // each current block has the rows of a whole render.
+    #[test]
+    fn edits_after_an_open_keep_the_rest(base in prop::collection::vec(line(), 0..120), at in any::<prop::sample::Index>(), around in (0usize..12, 1usize..20), edits in prop::collection::vec((edit(), prop::option::of(0usize..120)), 1..8), width in 12usize..50, window in (0usize..400, 0usize..400), code in prop::bool::weighted(0.3)) {
+        let mut lines = base;
+        let new = || if code { Kept::code("rs") } else { Kept::new(true) };
+        let fresh_of = |text: &str, w: usize| { let mut k = new(); k.update(&src(text), w, None); k };
+        let (mut k, mut w) = (new(), width);
+        k.open(&src(&lines.join("\n")), width, at.index(lines.len() + 1), around);
+        check_views(&k, window)?;
+        for ((changes, limit, resize, scroll, known), skim) in edits {
+            let before = src(&lines.join("\n"));
+            for (at, delete, insert) in changes {
+                let at = at.index(lines.len() + 1);
+                let end = (at + delete).min(lines.len());
+                lines.splice(at..end, insert);
+            }
+            let text = lines.join("\n");
+            w = if resize && w == width { width + 7 } else if resize { width } else { w };
+            let limit = match (skim, limit) {
+                (Some(top), Some(l)) => { k.skim_above(top); Some(top + l) }
+                (_, l) => l,
+            };
+            update(&mut k, &before, &text, (w, limit), known);
+            if let Some(scroll) = scroll {
+                k.extend(scroll + window.0 % 60..scroll + window.0 % 60 + window.1 % 30 + 1);
+            }
+            check_views(&k, window)?;
+            let whole = fresh_of(&text, w);
+            prop_assert_eq!(k.totals().1, all(&whole).2.iter().sum::<usize>(), "the words of a new parse");
+            prop_assert_eq!(k.rows().len(), src(&text).len(), "a row for each source line");
+            for v in (0..k.block_count()).filter_map(|i| k.view(i)).filter(|v| v.state == BlockState::Current && v.lines > 0) {
+                let b = whole.block_of_line(v.line).and_then(|j| whole.view(j));
+                let same = b.as_ref().is_some_and(|b| b.line == v.line && b.lines == v.lines && b.text == v.text);
+                prop_assert!(same, "the current block at the line {} has other rows than a new parse: {:?} / {:?}", v.line, v.text, b.map(|b| b.text.to_vec()));
+            }
+        }
+        let text = lines.join("\n");
+        k.update(&src(&text), w, None);
+        prop_assert_eq!(all(&k), all(&fresh_of(&text, w)));
+    }
+}

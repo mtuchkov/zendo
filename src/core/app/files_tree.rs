@@ -108,7 +108,9 @@ impl Files {
         self.tree.scanned = None;
     }
 
-    pub fn set_view(&mut self, view: View) {
+    /// The view of the tree, for a test of the files alone: the app changes it with a message.
+    #[cfg(test)]
+    pub(crate) fn set_view(&mut self, view: View) {
         self.wheeled = None;
         self.tree.view = view;
     }

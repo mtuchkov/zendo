@@ -99,7 +99,8 @@ fn spec_into_input(app: &mut App, cmds: &mut Commands, path: &Path, rel: &str) {
         return crate::core::app::info::flash(app, "the task is in the chat input");
     }
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::PutFirst { text: format!("/new {question}"), label: SPEC_CHIP.to_string(), context: spec_task(rel) } });
-    crate::core::app::info::flash(app, "no free agent session: enter starts a new thread with the task; delete /new to ask in this one");
+    let starts = app.keys.key(crate::keys::Pane::Chat, "send").map_or("the task waits in the chat input, for a new thread".to_string(), |key| format!("{key} starts a new thread with the task"));
+    crate::core::app::info::flash(app, format!("no free agent session: {starts}; delete /new to ask in this one"));
 }
 
 /// `[ → spec ]` in the float: save the note, close the float, open the note in the note pane,

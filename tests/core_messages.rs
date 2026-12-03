@@ -163,7 +163,7 @@ async fn the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer() {
 #[test]
 fn the_first_frame_does_not_wait() {
     use zendo::core::app::{App as Core, Cmd, Config};
-    let root = std::env::temp_dir().join(format!("zendo-no-such-repository-{}", std::process::id()));
+    let root = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-no-such-repository-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     let config = Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Config::default() };
     let at = clock::now();
@@ -203,7 +203,7 @@ fn the_first_frame_does_not_wait() {
 
 /// A core that no runtime serves, for a repository that is not on the disk, and its first time.
 fn bare(name: &str) -> (zendo::core::app::App, zendo::core::app::At, std::path::PathBuf) {
-    let root = std::env::temp_dir().join(format!("zendo-bare-{name}-{}", std::process::id()));
+    let root = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-bare-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     let config = zendo::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Default::default() };
     let at = clock::now();
@@ -456,7 +456,7 @@ fn next_in(inbox: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, wait: Duration
 #[test]
 fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     use zendo::core::app::{Cmd, Config};
-    let root = std::env::temp_dir().join(format!("zendo-core-look-{}", std::process::id()));
+    let root = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-core-look-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs/notes")).unwrap();
     std::fs::write(root.join("docs/notes/2026-11-20-a.md"), "# A\n").unwrap();
@@ -577,4 +577,33 @@ fn a_refused_stop_shows_in_the_status_bar() {
     let (mut core, at, _) = bare("stop-refused");
     zendo::core::app::step::update(&mut core, Msg::StopRefused { pgid: 1, label: "npm run dev".into() }, at);
     assert_eq!(flash(&core), "zendo did not stop npm run dev: its group 1 is not a background process");
+}
+
+// FAIL-1, COMMAND-2, COMMAND-5: a command that ended by a defect of zendo shows its failure
+// once, and the model goes on with the next message: the failure is a message, and `update`
+// alone decides what the user sees of it.
+#[test]
+fn a_command_that_failed_shows_its_failure() {
+    let (mut core, at, _root) = bare("command-failed");
+    zendo::core::app::step::update(&mut core, Msg::CommandFailed { command: "LoadTips".into(), error: "a defect in zendo: no file".into() }, at);
+    let shown = core.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    assert!(shown.contains("LoadTips") && shown.contains("a defect in zendo: no file"), "the status bar: {shown:?}");
+    zendo::core::app::step::update(&mut core, Msg::Tick, later(at, 100));
+    assert!(core.status.flash().is_some(), "the model goes on");
+}
+
+// MSG-1: each event of the terminal becomes a message, a value that says what occurred.
+#[test]
+fn each_event_of_the_terminal_becomes_a_message() {
+    use ratatui::crossterm::event::{Event, MouseButton, MouseEvent, MouseEventKind};
+    let mut mouse = zendo::runtime::pointer::Mouse::default();
+    let mut message = |event| zendo::tui::message(event, &mut mouse);
+    let key = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE);
+    assert!(matches!(message(Event::Key(key)), Msg::Key(k) if k == key));
+    assert!(matches!(message(Event::Paste("text".into())), Msg::Paste(text) if text == "text"));
+    assert!(matches!(message(Event::FocusGained), Msg::Focus(true)));
+    assert!(matches!(message(Event::FocusLost), Msg::Focus(false)));
+    assert!(matches!(message(Event::Resize(120, 40)), Msg::Resize { width: 120, height: 40 }));
+    let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 3, row: 4, modifiers: KeyModifiers::NONE };
+    assert!(matches!(message(Event::Mouse(click)), Msg::Pointer(p) if p.kind == click.kind));
 }

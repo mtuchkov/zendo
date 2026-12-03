@@ -4,7 +4,7 @@ use std::sync::mpsc;
 
 /// A data folder of one test, empty: what an interrupted earlier run left is removed.
 fn data(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-telemetry-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-telemetry-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     d
 }

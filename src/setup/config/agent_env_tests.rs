@@ -2,7 +2,7 @@ use super::*;
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("zendo-agent-env-{name}-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-agent-env-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::canonicalize(&dir).unwrap()

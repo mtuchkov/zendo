@@ -1,7 +1,9 @@
 //! The background processes of the agent and of the Claude Code sessions (docs/zendo/background.md).
 //! The tests start real `sleep` processes in process groups of their own, as Claude Code does.
-//! They run one at a time: zendo finds the processes under the process of the test, and the mock
-//! agents of the tests of this file are all under it (`#[serial]`).
+//! zendo finds only the processes under its own process (`procs::list`), so a test shares nothing
+//! with a test of another process, as under nextest, or of another checkout. In one process, as
+//! under `cargo test`, the mock agents of the tests of this file are all under it: there the
+//! tests run one at a time (`#[serial]`).
 
 mod common;
 use common::*;
@@ -11,7 +13,8 @@ use zendo::core::app::{Focus, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::Command;
 
-/// Stop the `sleep` processes that an interrupted run of a test left behind.
+/// Stop the `sleep` processes under this process that a test of this file left behind: an
+/// earlier test of the same process that failed.
 fn clean(secs: &[&str]) {
     for p in zendo::procs::list().iter().filter(|p| secs.iter().any(|s| p.args == format!("sleep {s}"))) {
         zendo::procs::stop(p.pgid, true);

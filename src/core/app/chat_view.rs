@@ -12,7 +12,7 @@ pub struct ChatView {
     pinned: Option<String>,
     /// The rows between the end of the thread and the bottom of the view.
     scroll: usize,
-    /// The rows of the thread at the last draw.
+    /// The rows of the thread at the last fit.
     total: Option<usize>,
     /// The first row of the view at the last fit, and its place: the view stays on it when the
     /// counts of the items above it arrive.

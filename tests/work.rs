@@ -6,7 +6,7 @@ use zendo::docs::delta;
 use std::time::{Duration, Instant};
 
 fn repo(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-work-{name}-{}", std::process::id()));
+    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-work-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(d.join("docs/notes")).unwrap();
     std::fs::write(d.join("docs/notes/2026-11-11-log.md"), "# Event log\n\n- a\n").unwrap();

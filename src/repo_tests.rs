@@ -3,7 +3,7 @@ use std::ffi::OsStr;
 
 /// A folder of the test `name`, empty: what an interrupted earlier run left is removed.
 fn scratch(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-repo-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-repo-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d.canonicalize().unwrap()

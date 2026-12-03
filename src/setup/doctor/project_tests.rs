@@ -1,7 +1,7 @@
 use super::*;
 
 fn repo(name: &str, dirs: &[&str], files: &[&str]) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-doctor-project-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-doctor-project-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     crate::repo::tests::make_repo(&d);
     for x in dirs {

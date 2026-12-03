@@ -2,7 +2,7 @@ use super::*;
 use std::io::Write;
 
 fn inbox(name: &str) -> (std::path::PathBuf, Inbox) {
-    let path = std::env::temp_dir().join(format!("zendo-inbox-{name}-{}.messages", std::process::id()));
+    let path = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-inbox-{name}-{}.messages", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_file(&path);
     (path.clone(), Inbox::new(path))
 }
@@ -60,7 +60,7 @@ fn a_session_start_gives_the_session_id() {
 
 /// A transcript file of Claude Code beside the inbox `name`, with `history` in it.
 fn transcript(name: &str, history: &str) -> std::path::PathBuf {
-    let path = std::env::temp_dir().join(format!("zendo-inbox-{name}-{}.jsonl", std::process::id()));
+    let path = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-inbox-{name}-{}.jsonl", crate::runtime::test_folder::tag())));
     std::fs::write(&path, history).unwrap();
     path
 }

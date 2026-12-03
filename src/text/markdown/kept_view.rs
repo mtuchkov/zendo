@@ -42,6 +42,15 @@ pub struct BlockView<'a> {
 }
 
 impl Kept {
+    /// The width of its rows, and the number of its source lines.
+    pub fn width(&self) -> usize {
+        self.width
+    }
+
+    pub fn line_count(&self) -> usize {
+        self.src.len()
+    }
+
     /// The blocks of the document.
     pub fn block_count(&self) -> usize {
         self.blocks.len()

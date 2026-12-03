@@ -114,6 +114,7 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
 fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
     match msg {
         Msg::Wrote { file, failure } => wrote(app, file, failure),
+        Msg::CommandFailed { command, error } => crate::core::app::info::flash(app, format!("zendo: {command} failed: {error}")),
         Msg::NoteWritten { path, result } => crate::core::app::files::note_written(app, cmds, path, result),
         Msg::NoteOutside { path, disk } => crate::core::app::files::note_outside(app, cmds, path, disk),
         Msg::NotePlaced { asked, at } => crate::core::app::files_apply::note_placed(app, cmds, &asked, &at),
@@ -154,7 +155,7 @@ fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
     match msg {
         Msg::Found(out) => crate::core::app::find::find_list::found(app, cmds, out),
         Msg::FindMeta(metas) => crate::core::app::find::find_list::find_meta_read(app, cmds, metas),
-        Msg::FindPreview { ticket, note } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(crate::core::app::FindMsg::PreviewRead { ticket, note: note.map(|note| *note) })),
+        Msg::FindPreview { ticket, note, kept } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(crate::core::app::FindMsg::PreviewRead { ticket, note: note.map(|note| *note), kept })),
         // CMD-11: the message names no commit and no key; the top line has the button.
         Msg::UpdateFound(found) => crate::core::app::upgrade::version_msg(app, cmds, crate::core::version::Msg::Found(found)),
         Msg::SyncLabel(label) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Sync(label))),

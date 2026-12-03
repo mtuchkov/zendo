@@ -91,7 +91,8 @@ impl Block {
         let n = src.len();
         let text = src.iter().map(|(l, _)| l.clone()).collect();
         let starts = (0..n).map(|i| Some((i, 0))).collect();
-        let words: Vec<usize> = src.iter().map(|(l, _)| count_words(l)).collect();
+        // A code file has no words (DOC-8).
+        let words: Vec<usize> = src.iter().map(|(l, _)| if at.is_code() { 0 } else { count_words(l) }).collect();
         let word_sum = words.iter().sum();
         let tags = BlockTags::of(src);
         Block { src: Lines::At(n), at: at.clone(), end: at.clone(), fenced: false, fenced_end: false, raw: true, skimmed: false, width, text, rows: (0..n).collect(), words, word_sum, starts, code: vec![at.is_code(); n], light: None, tags }

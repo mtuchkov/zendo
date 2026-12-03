@@ -1,7 +1,7 @@
 use super::*;
 
 fn repo(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-tree-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     for f in [
         "README.md",
@@ -196,7 +196,7 @@ fn an_entry_with_more_paths_shows_its_files_as_one_flat_list() {
 
 /// A notes folder outside the repository, as in a notes repo, with one note.
 fn notes_folder(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-tree-notes-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-notes-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     std::fs::write(d.join("2026-11-13-idea.md"), "# Idea\n").unwrap();
@@ -276,7 +276,7 @@ fn a_worktree_path_names_its_worktree() {
 // takes the files when the answer comes, and only for the view that still shows.
 #[test]
 fn the_text_view_walks_off_the_ui_thread() {
-    let root = std::env::temp_dir().join(format!("zendo-tree-text-walk-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-text-walk-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(root.join("src/a.rs"), "fn a() {}\n").unwrap();
@@ -303,7 +303,7 @@ fn the_text_view_walks_off_the_ui_thread() {
 // SESSIONS-23: agent session 0 has no worktree; agent session 1 has `.worktrees/1`.
 #[test]
 fn session_0_has_no_worktree() {
-    let root = std::env::temp_dir().join(format!("zendo-tree-session-1-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-session-1-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     crate::repo::tests::make_repo(&root);
     for (n, git_dir) in [(1, "../../.git"), (2, "../../.git"), (3, "nowhere")] {

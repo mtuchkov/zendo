@@ -95,7 +95,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Read { why, source } => vec![Msg::WasRead { why, text: disk::read(&source) }],
         Cmd::OpenDocument { ticket, path, text, wrap, visible } => vec![files::open_document(ticket, path, text, (wrap, visible))],
         Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
-        Cmd::FindPreview { ticket, path } => vec![Msg::FindPreview { ticket, note: crate::docs::notes::load(&path).ok().map(Box::new) }],
+        Cmd::FindPreview { ticket, path, line, width, height } => vec![files::find_preview(ticket, &path, line, (width, height))],
         Cmd::LoadTips { config, profile } => vec![Msg::TipsLoaded(config::layers::load(&config, profile.as_deref()).cfg.tips != Some(false))],
         Cmd::WorktreeDiff { root, wt } => {
             let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX);
@@ -114,6 +114,8 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let input = disk::recap_input(&root, &candidates, auto, crate::setup::state::hash);
             vec![Msg::RecapInput { auto, input: input.map(Box::new) }]
         }
+        // The program gives a look and a scan to their sources (`Executor::run`); the driver of the
+        // tests, which has no source thread, does them here.
         Cmd::LookAtDisk(look) => vec![Msg::DiskSeen(Box::new(disk::look(&look)))],
         Cmd::LoadStructure { root } => vec![Msg::StructureLoaded(Box::new(disk::load_structure(&root)))],
         Cmd::HashFiles { root, known } => vec![Msg::FilesMarked(disk::changed_files(&root, &known))],
@@ -154,8 +156,6 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let result = set_font(&recipes, &terminal, &family);
             vec![Msg::FontSet { family, name, result }]
         }
-        // The loop does these itself, between two frames: it has the terminal and its last frame.
-        Cmd::Escape(_) | Cmd::Ring | Cmd::ReadScreen(_) => Vec::new(),
         Cmd::FindApi { kind, names, hints, env } => {
             use crate::agent::api::Api;
             let find = |model| Api::find(kind, model, &crate::agent::api::on_path).map(|api| Api { env: env.clone(), ..api });

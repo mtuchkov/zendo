@@ -26,7 +26,7 @@ fn the_default_languages_are_on() {
 
 #[test]
 fn a_language_is_on_by_config_or_by_plugin_file() {
-    let dir = std::env::temp_dir().join(format!("zendo-syntax-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-syntax-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(

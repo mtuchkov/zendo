@@ -280,7 +280,6 @@ pub(crate) fn settle(app: &mut App, cmds: &mut Commands) {
     crate::core::app::wake::settle_times(app, cmds);
 }
 
-/// Leave, build the newest zendo, and start again (see main.rs).
 /// Open any file of the repo, in the version of the active agent session (FILES-42).
 pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     if app.docs.writer.mode() == Mode::Write {

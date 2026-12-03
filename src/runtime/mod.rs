@@ -5,12 +5,14 @@ mod driver;
 mod driver_msgs;
 mod driver_screen;
 mod executor;
+mod guard;
 mod lane;
 pub mod perform;
 pub mod pointer;
 mod perform_files;
 pub mod services;
 pub mod sources;
+pub mod test_folder;
 
 pub use driver::Driver;
 pub use executor::{EXIT_LIMIT, Executor};

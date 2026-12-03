@@ -41,6 +41,7 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     // The button of a key follows the focus and the mode of the screen in front, also with a
     // float open (REKEY-30).
     app.rekey.follow((app.focus, app.docs.writer.mode(), app.overlays.top()));
+    crate::core::app::find::fit_preview(app, cmds);
     crate::core::app::files_open::rewrap(app, cmds);
 }
 
@@ -68,6 +69,7 @@ pub(crate) fn written(app: &App) -> crate::core::ui::WritePlan {
 
 #[path = "fit_model.rs"]
 mod model;
+pub(crate) use model::hold_document;
 
 /// Before a move of the cursor by `by` rows, the rows that it reaches are current, with half of the
 /// margin around them, so that the move counts the rows of the whole render; the model makes them
@@ -131,9 +133,11 @@ pub(crate) fn words(app: &App) -> (usize, usize, Option<usize>) {
 
 /// The rows of the read view of the open document in the model, made now for the text, the head
 /// and the width of read mode up to the screen and the margin (DOC-10): a switch from write mode
-/// renders no whole document. The rows of `shown` while the note pane does not show.
+/// renders no whole document. While the note pane does not show, they are made for the main area,
+/// the size that `shown` reads (DOC-9, BUDGET-1).
 pub(crate) fn read_model(app: &mut App, cmds: &mut Commands) -> std::rc::Rc<crate::core::editor::Geometry> {
-    let area = crate::core::ui::layout(app).note_area().filter(|_| app.sized);
+    let lay = crate::core::ui::layout(app);
+    let area = app.sized.then(|| lay.note_area().unwrap_or_else(|| lay.main()));
     area.and_then(|area| model::fit_document(app, cmds, area)).unwrap_or_else(|| shown(app))
 }
 
@@ -168,6 +172,10 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
     // Read mode: the note pane holds the open document (DOC-1).
     if app.docs.writer.mode() != Mode::Write {
         hold_document(app, cmds);
+    }
+    // A note pane that does not show keeps the rows of its window: no reader renders them whole.
+    if lay.note_area().is_none() && app.sized && app.docs.writer.mode() != Mode::Write {
+        model::fit_document(app, cmds, lay.main());
     }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
     // The blocks of the window that the view follows to are current before the draw (DOC-25).
@@ -257,19 +265,6 @@ fn place_of(shown: &crate::core::editor::Geometry, src: &[&str], doc: std::path:
     let lead = (lead(cursor, text), anchor.zip(anchor_text).map_or(0, |(a, t)| lead(a, t)));
     let in_head = (cursor.0 < shown.head, anchor.is_some_and(|a| a.0 < shown.head));
     crate::core::editor::TextPlace { doc, key: shown.key, cursor: text, anchor: anchor_text, in_head, lead }
-}
-
-/// The note pane holds the open document, when it holds another one: a load that changes the open
-/// document reaches the held text as a change of the library (`Docs::loaded`).
-pub(crate) fn hold_document(app: &mut App, cmds: &mut Commands) {
-    // The document of the library, not the version that the user peeks at (FILES-45).
-    let Some(path) = app.docs.files.current().cloned() else { return };
-    if app.docs.writer.held().is_some_and(|(held, _)| held == path) {
-        return;
-    }
-    let Some(text) = app.docs.files.text_of(&path) else { return };
-    let text = text.trim_end_matches('\n').to_string();
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Hold { path, text }));
 }
 
 /// The tree keeps its selection in its rows and in its view, the delta keeps its scroll in

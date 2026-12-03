@@ -3,7 +3,7 @@ use std::time::Duration;
 
 /// A folder of its own for each test, with the given files.
 fn dir(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-grep-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-grep-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     for (p, text) in files {
         let p = d.join(p);

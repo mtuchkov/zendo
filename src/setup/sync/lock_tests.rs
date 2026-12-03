@@ -1,7 +1,7 @@
 use super::*;
 
 fn fresh(name: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!("zendo-lock-{name}-{}", std::process::id()));
+    let base = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-lock-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
     base

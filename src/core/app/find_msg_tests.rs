@@ -41,10 +41,16 @@ fn the_find_panel_takes_the_answers_and_the_list() {
     let old = Msg::Found { out: grep::Out::Hits { seq: 0, hits: vec![] }, open: true };
     assert!(f.update(old).is_empty(), "an older query");
     let item = |p: &str| FindItem { path: p.into(), title: String::new(), at: None, snippets: vec![] };
+    assert!(f.update(Msg::Fit { width: 60, height: 30 }).is_empty(), "no row: no preview to ask for");
     let out = f.update(Msg::Listed { counts: [2, 0, 0, 0], items: vec![item("/r/a.md"), item("/r/b.md")], wanted: vec!["/r/a.md".into()] });
     assert!(matches!(&out[..], [Out::Titles(paths), Out::Preview { path, .. }] if paths.len() == 1 && path.ends_with("a.md")), "{out:?}");
     assert!(matches!(&f.update(Msg::Move { down: true })[..], [Out::Preview { path, .. }] if path.ends_with("b.md")));
     assert!(f.update(Msg::Listed { counts: [1, 0, 0, 0], items: vec![item("/r/b.md")], wanted: vec!["/r/a.md".into()] }).is_empty(), "asked once; the same row");
+    // BUDGET-1: the preview is rendered for its size on the screen: a wider or a higher preview
+    // is asked for again, a lower one has its rows already.
+    assert!(f.update(Msg::Fit { width: 60, height: 20 }).is_empty(), "a lower preview");
+    assert!(matches!(&f.update(Msg::Fit { width: 80, height: 20 })[..], [Out::Preview { path, size: (80, 20), .. }] if path.ends_with("b.md")), "another width");
+    assert!(matches!(&f.update(Msg::Fit { width: 80, height: 40 })[..], [Out::Preview { size: (80, 40), .. }]), "a higher preview");
 }
 
 // COMP-4, FIND-36, FIND-39: the files of a walk count only while the panel is open, and titles

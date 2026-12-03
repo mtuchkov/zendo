@@ -20,6 +20,12 @@ fn long_document(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
     a.send(Msg::Resize { width: 140, height: 30 });
     a.toggle_tree();
     a.open_panel();
+    // A thread that came back in one burst: the counts of the rows of most items are guesses,
+    // which a count of the view would correct in the rows that the model holds.
+    let (thread, at) = (zendo::core::app::info::key(&a), zendo::runtime::clock::now());
+    let text = |i: usize| (0..3 + i % 7).map(|k| format!("item {i} paragraph {k} {}", "word ".repeat(10 + (i * 7 + k * 3) % 60))).collect::<Vec<_>>().join("\n\n");
+    (0..600).for_each(|i| a.send_at(Msg::Agent(zendo::agent::Event::Replay { key: thread.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { text(i) } }), at));
+    a.send_at(Msg::Tick, at);
     a.focus_on(Focus::Note);
     (0..40).for_each(|_| key(&mut a, KeyCode::Down));
     (root, a)
@@ -33,9 +39,14 @@ fn frame(terminal: &mut Terminal<TestBackend>, app: &zendo::core::app::App) -> V
     buffer.content().chunks(width).map(|row| row.iter().map(|cell| cell.symbol()).collect()).collect()
 }
 
+/// The number of the rows of the transcript that the model holds, and its cursor.
+type InTranscript = (usize, (usize, usize));
+
 /// What the keys and the mouse changed in the model, and a draw must not change.
-fn places(app: &zendo::core::app::App) -> (usize, usize, usize, usize, usize, Focus) {
-    (app.docs.writer.view().scroll(), app.docs.writer.view().row(), app.docs.writer.view().col(), app.docs.files.tree().sel, app.docs.files.tree().scroll, app.focus)
+fn places(app: &zendo::core::app::App) -> (usize, usize, usize, usize, usize, Focus, InTranscript) {
+    // The rows of the transcript that the model holds, and its cursor: the view reads them.
+    let transcript = app.agent.view.transcript();
+    (app.docs.writer.view().scroll(), app.docs.writer.view().row(), app.docs.writer.view().col(), app.docs.files.tree().sel, app.docs.files.tree().scroll, app.focus, (transcript.rows().len(), transcript.cursor()))
 }
 
 // VIEW-1: the view takes the model by shared reference, so the compiler checks that it changes
@@ -46,6 +57,7 @@ async fn the_view_does_not_change_the_model() {
     let (root, mut a) = long_document("view-pure");
     let before = places(&a);
     assert!(before.0 > 0, "the reader is scrolled: {before:?}");
+    assert!(before.6.0 > 600, "the transcript has the rows of its thread: {before:?}");
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
     let first = frame(&mut terminal, &a);
     let second = frame(&mut terminal, &a);

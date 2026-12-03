@@ -144,7 +144,7 @@ fn notes_repo_off_in_a_profile_is_false() {
 // save fixed is not named.
 #[test]
 fn setup_checks_the_settings_that_it_saved() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/setup-saved-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/setup-saved-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("profiles")).unwrap();
     let config = dir.join("config.toml");

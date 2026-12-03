@@ -21,7 +21,7 @@ fn next(inbox: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, wait: Duration) -
 // watches changes and is quiet while nothing changes; a subscription that is gone stops it.
 #[test]
 fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
-    let root = std::env::temp_dir().join(format!("zendo-sources-disk-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-sources-disk-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
     let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
@@ -46,7 +46,7 @@ fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
 #[test]
 fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     use crate::docs::tree::{Scan, Want};
-    let root = std::env::temp_dir().join(format!("zendo-sources-tree-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-sources-tree-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
     std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
@@ -74,7 +74,7 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
 #[test]
 fn a_scan_of_the_core_and_the_source_of_the_tree_tell_one_sequence() {
     use crate::docs::tree::{Scan, Want};
-    let root = std::env::temp_dir().join(format!("zendo-sources-tree-sequence-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-sources-tree-sequence-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
     std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();

@@ -6,12 +6,13 @@ use std::time::Instant;
 
 pub use crate::core::shared::CHAT_MARK;
 
-/// The cursor in the transcript, over the rows of the last frame.
+/// The cursor in the transcript, over the rows of the last fit.
 #[derive(Clone, Default)]
 pub struct Transcript {
     /// The transcript has the keys of the chat pane, not the input.
     on: bool,
-    /// The rows of the last frame, shared with the view: the cursor reads the rows that it needs.
+    /// The rows of the last fit, shared with the view, which reads them and counts none of their
+    /// items in a draw: the cursor reads the rows that it needs.
     rows: Shown,
     row: usize,
     col: usize,

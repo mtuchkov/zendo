@@ -25,8 +25,9 @@ pub enum Msg {
 pub enum Out {
     /// A line for the status bar.
     Flash(String),
-    /// Write the setting `music` into the config, and say `word` (CMD-19).
-    Save { on: bool, word: String },
+    /// Write the setting `music` into the config, and say `word` (CMD-19); with `how`, the parent
+    /// adds how the music starts again, with the key of the keymap (KEYMAP-11).
+    Save { on: bool, word: String, how: bool },
     /// The music does not sound: the call needs the bell (LOFI-13).
     Ring,
     /// What the player of the runtime has to do.
@@ -62,7 +63,7 @@ impl Music {
             Msg::Answer(keep) => {
                 (self.asking, self.asked) = (false, true);
                 self.set(keep, asks);
-                return vec![self.save(if keep { "music on at each start" } else { "music off; alt-m or [music] plays it" })];
+                return vec![Out::Save { on: self.on, word: if keep { "music on at each start" } else { "music off" }.to_string(), how: !keep }];
             }
         }
         // The question of the first start opens once the output plays (LOFI-12).
@@ -73,7 +74,7 @@ impl Music {
     }
 
     fn save(&self, word: &str) -> Out {
-        Out::Save { on: self.on, word: word.to_string() }
+        Out::Save { on: self.on, word: word.to_string(), how: false }
     }
 }
 

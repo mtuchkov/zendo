@@ -24,7 +24,7 @@ fn the_profile_names_the_agent_in_the_ui() {
 // The JSON config of before 0.11.1 becomes the TOML config once.
 #[test]
 fn the_json_config_becomes_toml_once() {
-    let base = std::env::temp_dir().join(format!("zendo-move-{}", std::process::id()));
+    let base = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-move-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&base);
     let (legacy, config) = (base.join(".config/zendo"), base.join(".zendo/config.toml"));
     std::fs::create_dir_all(&legacy).unwrap();
@@ -43,7 +43,7 @@ fn sound_goes_into_the_config_and_back() {
     let c: UserConfig = toml::from_str("sound = false").unwrap();
     assert_eq!(c.sound, Some(false));
     assert_eq!(UserConfig::default().sound, None, "no setting: the default");
-    let path = std::env::temp_dir().join(format!("zendo-sound-{}/config.toml", std::process::id()));
+    let path = crate::runtime::test_folder::temp("zendo-sound").join("config.toml");
     let c = UserConfig { sound: Some(true), ..Default::default() };
     c.save_to(&path).unwrap();
     assert!(std::fs::read_to_string(&path).unwrap().contains("sound = true"));
@@ -71,7 +71,7 @@ fn the_name_model_comes_from_the_config_with_defaults() {
 #[cfg(unix)]
 #[test]
 fn a_saved_setting_keeps_a_linked_config_a_link() {
-    let base = std::env::temp_dir().join(format!("zendo-config-link-{}", std::process::id()));
+    let base = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-config-link-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(base.join("dotfiles")).unwrap();
     std::fs::write(base.join("dotfiles/config.toml"), "# my settings\nsound = true\n").unwrap();

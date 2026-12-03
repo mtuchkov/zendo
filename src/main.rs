@@ -176,7 +176,10 @@ async fn main() -> Result<()> {
     }
 
     let mut term = ratatui::init();
+    // FAIL-8: each way out of the loop, also a panic, gives the terminal back.
+    let restore = zendo::tui::Restore::arm();
     zendo::tui::terminal_on();
+    zendo::tui::panic_seam();
     // The terminal told its keyboard protocol when its modes went on.
     app.keys.legacy = !zendo::tui::kitty();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
@@ -184,8 +187,7 @@ async fn main() -> Result<()> {
 
     let result = zendo::tui::run(&mut term, &mut app, &mut keys, &mut start).await;
 
-    zendo::tui::terminal_off();
-    ratatui::restore();
+    drop(restore);
     if let Some(s) = start.syncer.take()
         && let Some(label) = s.finish().label() {
             eprintln!("zendo: {label}");

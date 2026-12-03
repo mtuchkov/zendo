@@ -159,10 +159,6 @@ impl Files {
         &self.peek
     }
 
-    pub fn peek_mut(&mut self) -> &mut Peek {
-        &mut self.peek
-    }
-
     pub fn branch(&self) -> Option<&str> {
         self.branch.as_deref()
     }

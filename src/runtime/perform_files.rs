@@ -79,3 +79,17 @@ pub(super) fn open_document(ticket: u64, path: PathBuf, text: Option<String>, (w
     });
     Msg::DocumentOpened { ticket, path, read: read.map(Box::new), kept }
 }
+
+/// The read of the preview of the find panel, away from the loop of the UI: the file, and the
+/// blocks of its body at the width `size.0`, with only the rows of a screen of `size.1` rows
+/// around the source line `line` rendered (FIND-3, BUDGET-1).
+pub(super) fn find_preview(ticket: crate::core::app::Ticket, path: &Path, line: usize, (width, height): (usize, usize)) -> Msg {
+    use crate::text::markdown::Kept;
+    let note = notes::load(path).ok();
+    let kept = note.as_ref().map(|note| {
+        let mut kept = if crate::text::code::is_code(path) { Kept::code(&crate::text::code::lang_of(path)) } else { Kept::new(true) };
+        kept.open(&crate::text::markdown::plain(note.body()), width, line, (height, height));
+        Box::new(kept)
+    });
+    Msg::FindPreview { ticket, note: note.map(Box::new), kept }
+}

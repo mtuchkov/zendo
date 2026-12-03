@@ -21,14 +21,18 @@ pub enum Msg {
     Found(crate::docs::grep::Out),
     /// The titles of files, and whether each is text, for the rows of the find panel.
     FindMeta(Vec<(PathBuf, String, bool)>),
-    /// The file of the selected row of the find panel; none: it does not read.
-    FindPreview { ticket: Ticket, note: Option<Box<Note>> },
+    /// The file of the selected row of the find panel, and the blocks of its body with the rows
+    /// around the match rendered; none: it does not read.
+    FindPreview { ticket: Ticket, note: Option<Box<Note>>, kept: Option<Box<crate::text::markdown::Kept>> },
     /// The short timer of a drag at the edge of the transcript.
     Pulse,
     /// The draw of the screen ended at the time of this message (RESP-1).
     Drawn,
     /// The write of a file of zendo ended; the failure, if it failed (COMMAND-2).
     Wrote { file: Own, failure: Option<String> },
+    /// A command of the kind `command` ended by a defect of zendo, with `error`; the answer of
+    /// the command, when it has one, comes beside this message (COMMAND-2, FAIL-1).
+    CommandFailed { command: String, error: String },
     /// The write of a document ended: the text that the file holds now, or the failure.
     NoteWritten { path: PathBuf, result: Result<String, String> },
     /// A document was not written: its file holds `disk`, a change from outside zendo.
@@ -138,6 +142,7 @@ impl Msg {
             Msg::Pointer(_) => "Pointer",
             Msg::Focus(_) => "Focus",
             Msg::Resize { .. } => "Resize",
+            Msg::CommandFailed { .. } => "CommandFailed",
             Msg::Agent(_) => "Agent",
             Msg::Tick => "Tick",
             Msg::Found(_) => "Found",

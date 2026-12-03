@@ -217,3 +217,48 @@ fn alt(c: char) -> ratatui::crossterm::event::KeyEvent {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT)
 }
+
+/// Other keys than the defaults for the actions that the questions and the lists name.
+const SCREEN_KEYS: &str = r#"
+[global]
+music = ["f7"]
+[question]
+yes = ["Y"]
+no = ["N"]
+ok = ["f9"]
+[list]
+open = ["f8"]
+"#;
+
+// KEYMAP-11: each name of a key on the screen comes from the keymap. With other keys for the
+// music, the answers of a question and the open of a list, no question, answer or hint names a
+// default key.
+#[tokio::test]
+async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let root = repo("hints-screen-keys", &[("docs/notes/2026-11-13-a.md", "# A\n\nText.\n")]);
+    let mut a = common::app_with_keys(&root, SCREEN_KEYS);
+    assert!(a.key_help.problems().is_empty(), "{:?}", a.key_help.problems());
+    // The question of the first start of the music, its two answers, and what its answer says.
+    a.music_msg(zendo::core::music::Msg::Start(zendo::music::Output::Test));
+    assert!(a.music.asking, "the question of the music is open");
+    let asks = screen(&mut a);
+    assert!(asks.contains("[ keep on · Y ]") && asks.contains("[ turn off · N ]"), "the answers name their keys:\n{asks}");
+    assert!(asks.contains("f7") && !asks.contains("alt-m"), "the question names the key of the music:\n{asks}");
+    a.music_msg(zendo::core::music::Msg::Answer(false));
+    assert!(flash(&a).contains("music off; f7 or [music] plays it"), "{}", flash(&a));
+    // The question before the undo of a change from outside.
+    let external = zendo::core::app::external_question(&a);
+    assert!(external.contains("N keeps it") && !external.contains(" n keeps it"), "{external}");
+    // The find panel in Notes mode: the key that asks the agent.
+    a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
+    for _ in 0..4 {
+        if a.docs.files.find().mode != zendo::core::app::FindMode::Notes {
+            key(&mut a, KeyCode::Tab);
+        }
+    }
+    typ(&mut a, "?");
+    let find = screen(&mut a);
+    assert!(find.contains("f8 asks") && !find.contains("enter asks"), "the find panel names the key of `open`:\n{find}");
+    let _ = std::fs::remove_dir_all(&root);
+}

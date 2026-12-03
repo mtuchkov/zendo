@@ -24,7 +24,7 @@ fn write(p: PathBuf, text: &str) {
 /// A repository on `main` with `a.md` and `b.md`, and the worktree `.worktrees/1` on its own branch.
 /// The folder of the test is its own, and a run that stopped before leaves nothing behind.
 fn repo(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-worktree-moves-{name}-{}", std::process::id()));
+    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-worktree-moves-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     git(&d, &["init", "-q", "-b", "main"]);
@@ -108,7 +108,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
     assert_eq!(selected(&a), old, "the way back selects the old place");
     // The other views show no letters.
     a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Worktree));
-    a.settle_tree();
+    a.settle();
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(!screen.contains(" M  a.md") && !screen.contains("[→]"), "{screen}");
     a.stop_all();

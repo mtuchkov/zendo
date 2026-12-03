@@ -77,8 +77,9 @@ pub enum Cmd {
     /// Read the title of each file of `paths`, and whether it is text, for the rows of the find
     /// panel.
     FindMeta { paths: Vec<PathBuf> },
-    /// Read the file of the selected row of the find panel, for its preview.
-    FindPreview { ticket: Ticket, path: PathBuf },
+    /// Read the file of the selected row of the find panel, for its preview: parse and wrap, at
+    /// `width`, the rows of a screen of `height` rows around the source line `line` (BUDGET-1).
+    FindPreview { ticket: Ticket, path: PathBuf, line: usize, width: usize, height: usize },
     /// Read the text of a mouse selection from the cells of the last frame: the user selected
     /// what the screen showed (MOUSE-2).
     ReadScreen(crate::text::select::Selection),
