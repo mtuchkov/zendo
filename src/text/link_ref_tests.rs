@@ -116,7 +116,19 @@ fn an_angle_word_is_no_link() {
 }
 
 #[test]
-fn a_link_to_a_heading_of_the_same_document_is_no_link() {
-    // LINK-5: no path to open.
-    assert!(links_at("[x](#heading)", 1).is_empty());
+fn a_link_to_a_heading_names_the_heading() {
+    // JUMP-3: the heading of the same document, or of another one.
+    let heading = |p: &str, s: &str| Target::Heading { path: p.into(), slug: s.into() };
+    assert_eq!(at("[x](#the-plan)", 1)[0], heading("", "the-plan"));
+    assert_eq!(at("[x](docs/b.md#intro)", 1)[0], heading("docs/b.md", "intro"));
+    assert_eq!(at("[x](docs/b.md#L4)", 1)[0], path("docs/b.md", Some(4), None), "a line is no heading");
+    assert!(links_at("[x](#)", 1).is_empty());
+}
+
+#[test]
+fn a_heading_has_the_slug_of_github() {
+    // JUMP-3
+    assert_eq!(slug("Assignment."), "assignment");
+    assert_eq!(slug("The plan: step 2 (draft)"), "the-plan-step-2-draft");
+    assert_eq!(slug("Über  große_Dinge"), "über--große_dinge");
 }

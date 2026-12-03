@@ -14,6 +14,9 @@ pub enum Target {
     Note(String),
     /// A path as the text has it, with the line and the column of its reference.
     Path { path: String, line: Option<u32>, col: Option<u32> },
+    /// A heading by its slug, `#slug`: of the document of the text where the path is empty
+    /// (JUMP-3).
+    Heading { path: String, slug: String },
 }
 
 /// A candidate link: its span in chars, end exclusive, and its target.
@@ -138,19 +141,37 @@ fn forms(word: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// The target of a markdown link: a web address, or a path with its line reference; none for a
-/// heading of the same document, `#heading`.
+/// The target of a markdown link: a web address, a path with its line reference, or a heading,
+/// `path#heading` or `#heading` of the same document (JUMP-3).
 fn target(t: &str) -> Option<Target> {
     if t.starts_with("http://") || t.starts_with("https://") || t.starts_with("mailto:") {
         return Some(Target::Url(t.to_string()));
     }
     let t = t.strip_prefix("file://").unwrap_or(t);
-    let (p, (line, col)) = match TARGET.captures(t) {
-        Some(c) if c.get(2).is_some() => (c.get(1).map_or("", |m| m.as_str()), line_ref(&c[2])),
-        // A fragment that is no line reference, such as `#heading`, names no line.
-        _ => (t.split('#').next().unwrap_or(t), (None, None)),
-    };
-    (!p.is_empty()).then(|| path(p, line, col))
+    if let Some(c) = TARGET.captures(t).filter(|c| c.get(2).is_some()) {
+        let (line, col) = line_ref(&c[2]);
+        return Some(path(&c[1], line, col));
+    }
+    match t.split_once('#') {
+        Some((p, s)) if !s.is_empty() => Some(Target::Heading { path: p.to_string(), slug: s.to_lowercase() }),
+        Some((p, _)) => (!p.is_empty()).then(|| path(p, None, None)),
+        None => (!t.is_empty()).then(|| path(t, None, None)),
+    }
+}
+
+/// The slug of a heading, as GitHub makes it: lower case, a space is `-`, and only letters,
+/// digits, `-` and `_` stay (JUMP-3).
+pub fn slug(heading: &str) -> String {
+    heading
+        .trim()
+        .to_lowercase()
+        .chars()
+        .filter_map(|c| match c {
+            ' ' => Some('-'),
+            c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The line and the column of a reference: `:12:5`, `#L12C5` and `(12,5)` have a column;

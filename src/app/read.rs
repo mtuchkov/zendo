@@ -36,6 +36,9 @@ impl App {
             // `enter` opens the link under the cursor; elsewhere it starts write mode (LINK-8).
             "open_link" if self.open_link_at_reader() => {}
             "open_link" => self.start_write(false),
+            "jump_back" => {
+                self.jump_back();
+            }
             "new" => self.open_float(),
             "notes" => self.open_notes(),
             "chat" => self.toggle_chat(),

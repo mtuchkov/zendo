@@ -3,6 +3,7 @@
 //! (FILES-50): the tick writes the open document into it.
 use super::state::LastDoc;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Tabs {
@@ -10,6 +11,18 @@ pub struct Tabs {
     pub docs: Vec<LastDoc>,
     #[serde(default)]
     pub active: usize,
+    /// The jumps inside each document, the last at the end; they do not stay after zendo quits
+    /// (JUMP-4, JUMP-5).
+    #[serde(skip)]
+    jumps: BTreeMap<String, Vec<Jump>>,
+}
+
+/// A jump inside a document: the place to go back to, and the line, from 1, where it landed
+/// (JUMP-1, JUMP-2).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Jump {
+    pub back: LastDoc,
+    pub line: u32,
 }
 
 impl Tabs {
@@ -62,6 +75,21 @@ impl Tabs {
         self.docs.remove(i);
         self.active = i.min(self.docs.len() - 1);
         true
+    }
+
+    /// A jump inside the document `back.path` (JUMP-1).
+    pub fn push_jump(&mut self, jump: Jump) {
+        self.jumps.entry(jump.back.path.clone()).or_default().push(jump);
+    }
+
+    /// The last jump inside `path`: its back button shows (JUMP-1).
+    pub fn last_jump(&self, path: &str) -> Option<&Jump> {
+        self.jumps.get(path)?.last()
+    }
+
+    /// Back from the last jump inside `path` (JUMP-2, JUMP-4).
+    pub fn pop_jump(&mut self, path: &str) -> Option<Jump> {
+        self.jumps.get_mut(path)?.pop()
     }
 
     /// A rename or a move in zendo (TABS-14).

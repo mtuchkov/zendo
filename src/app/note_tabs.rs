@@ -10,7 +10,7 @@ impl App {
         self.state.session_tabs.get(&self.state.session)
     }
 
-    fn tabs_mut(&mut self) -> &mut Tabs {
+    pub(crate) fn tabs_mut(&mut self) -> &mut Tabs {
         self.state.session_tabs.entry(self.state.session).or_default()
     }
 
@@ -70,7 +70,7 @@ impl App {
 
     /// In write mode the document saves before the tab changes; false when the save failed: the
     /// tab and the text stay, and the flash line says so (TABS-11, TABS-15).
-    fn saved_for_tab(&mut self) -> bool {
+    pub(crate) fn saved_for_tab(&mut self) -> bool {
         if self.mode != Mode::Write {
             return true;
         }

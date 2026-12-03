@@ -111,7 +111,7 @@ impl App {
         if self.mode == Mode::Theme && self.frame.font_button().is_some_and(|r| hit(&r)) {
             return self.open_font_list();
         }
-        if self.click_key(x, y) || self.click_tab_at(x, y) {
+        if self.click_key(x, y) || self.click_tab_at(x, y) || self.click_back_at(x, y) {
             return;
         }
         self.focus_pane_at(x, y);

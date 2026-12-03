@@ -48,6 +48,7 @@ pub mod tips;
 mod say;
 mod spec;
 mod selection;
+mod jumps;
 mod link_open;
 mod note_tabs;
 mod tab;

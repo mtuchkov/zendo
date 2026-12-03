@@ -16,16 +16,41 @@ pub(crate) enum Opening {
     Missing(String),
 }
 
-/// The first candidate whose target exists: a path in the first of `bases` that has it, a note of
-/// `notes`, a web address. Where none exists, the target of the first explicit link is missing
-/// (LINK-3, LINK-7, LINK-11).
-pub(crate) fn resolve(found: &[Found], bases: &[PathBuf], notes: &Path, home: Option<&Path>) -> Option<Opening> {
+/// Where the targets of a text are: the folders of a relative path in order, the notes, the home
+/// folder, and the document of the text (LINK-7).
+pub(crate) struct Bases<'a> {
+    pub dirs: &'a [PathBuf],
+    pub notes: &'a Path,
+    pub home: Option<&'a Path>,
+    pub doc: Option<&'a Path>,
+}
+
+/// The first candidate whose target exists: a path in the first folder that has it, a note, a
+/// heading, a web address. Where none exists, the target of the first explicit link is missing
+/// (LINK-3, LINK-7, LINK-11, JUMP-3).
+pub(crate) fn resolve(found: &[Found], b: &Bases) -> Option<Opening> {
     let hit = found.iter().find_map(|f| match &f.target {
         Target::Url(u) => Some(Opening::Url(u.clone())),
-        Target::Note(n) => note_file(notes, n).map(|p| Opening::File(p, None)),
-        Target::Path { path, line, .. } => find_file(path, bases, home).map(|p| Opening::File(p, *line)),
+        Target::Note(n) => note_file(b.notes, n).map(|p| Opening::File(p, None)),
+        Target::Path { path, line, .. } => find_file(path, b.dirs, b.home).map(|p| Opening::File(p, *line)),
+        Target::Heading { path, slug } => {
+            let p = if path.is_empty() { b.doc.map(Path::to_path_buf) } else { find_file(path, b.dirs, b.home) }?;
+            heading_line(&p, slug).map(|l| Opening::File(p, Some(l)))
+        }
     });
     hit.or_else(|| found.iter().find(|f| f.explicit).map(|f| Opening::Missing(label(&f.target))))
+}
+
+/// The line, from 1, of the heading of `file` with the slug; a `#` line in a code block is none.
+fn heading_line(file: &Path, slug: &str) -> Option<u32> {
+    let text = std::fs::read_to_string(file).ok()?;
+    let mut fenced = false;
+    let line = text.lines().position(|l| {
+        fenced ^= l.trim_start().starts_with("```");
+        let h = l.trim_start_matches('#');
+        !fenced && h.len() < l.len() && h.starts_with(' ') && crate::text::link_ref::slug(h) == slug
+    })?;
+    Some(line as u32 + 1)
 }
 
 /// The file of a path: from home, absolute, or in the first base that has it.
@@ -50,6 +75,7 @@ fn label(t: &Target) -> String {
         Target::Url(u) => u.clone(),
         Target::Note(n) => format!("[[{n}]]"),
         Target::Path { path, .. } => path.clone(),
+        Target::Heading { path, slug } => format!("{path}#{slug}"),
     }
 }
 
@@ -69,8 +95,10 @@ impl App {
         // A note link counts in markdown and in the transcript, not in code: `[[bin]]` of TOML.
         let notes_ok = doc.is_none_or(|d| d.extension().is_some_and(|e| e == "md"));
         let found = |t: &str, col| links_at(t, col).into_iter().filter(|f| notes_ok || !matches!(f.target, Target::Note(_))).collect::<Vec<_>>();
-        let Some(o) = texts.iter().find_map(|(t, col)| resolve(&found(t, *col), &bases, &notes, home.as_deref())) else { return false };
+        let b = Bases { dirs: &bases, notes: &notes, home: home.as_deref(), doc };
+        let Some(o) = texts.iter().find_map(|(t, col)| resolve(&found(t, *col), &b)) else { return false };
         match o {
+            Opening::File(p, Some(line)) if self.shows(&p) => self.jump_in_doc(line),
             Opening::File(p, line) => self.open_in_tab(p, line),
             Opening::Url(u) => {
                 if let Err(e) = (self.opener)(Path::new(&u)) {

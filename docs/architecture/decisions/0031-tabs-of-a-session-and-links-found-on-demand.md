@@ -5,7 +5,8 @@ note: "Draft from the request of the user on 2026-12-03 in chat: document tabs i
 sources:
   - "The user, 2026-12-03: tabs belong to one agent session; a ctrl-click opens a link, a plain click places the cursor; enter opens the link under the cursor, ctrl-enter in write mode; external URLs open through a program of the system; the most common line references count, a path only when its file is found."
   - "The user, 2026-12-03: the change goes on top of main and stays easy to merge into the branch of the TEA architecture."
-  - "../../zendo/panes/tabs.md, ../../zendo/panes/links.md"
+  - "../../zendo/panes/tabs.md, ../../zendo/panes/links.md, ../../zendo/panes/jumps.md"
+  - "The user, 2026-12-03: a link to a place inside the open document moves there, and a button at the left of the read view leads back."
   - "../../zendo/files/files-session-doc.md (FILES-50 to FILES-55)"
   - "ADR 0026, ADR 0028"
 ---
@@ -54,6 +55,8 @@ zendo takes options 2 and 3.
 - A web address goes to the opener that the app has for a link of a chip (`open` or `xdg-open`,
   already a known program).
 - A ctrl-click is a click with ctrl and no drag. A drag with ctrl stays a free selection.
+- A link to a place of the open document is a jump, not a tab: the tabs keep a stack of jumps for
+  each document in memory only, and the back button is drawn from the last one (jumps.md).
 
 ## Consequences
 

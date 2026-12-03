@@ -55,6 +55,7 @@ pub const ACTIONS: &[Action] = &[
     a(Read, Selection, "copy", "copy the selection"),
     a(Read, Editing, "write", "write here"),
     a(Read, Editing, "open_link", "open the link under the cursor; elsewhere write here"),
+    a(Read, Editing, "jump_back", "back to the place before the last jump in the document"),
     a(Read, Editing, "new", "new note"),
     a(Read, Features, "ask", "ask {agent} about the selection"),
     a(Read, Features, "add_to_chat", "add the selection to the chat"),

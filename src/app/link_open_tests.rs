@@ -8,12 +8,14 @@ fn scratch(name: &str) -> PathBuf {
     std::fs::create_dir_all(d.join("src")).unwrap();
     std::fs::create_dir_all(d.join("notes")).unwrap();
     std::fs::write(d.join("src/a.rs"), "fn a() {}\n").unwrap();
+    std::fs::write(d.join("src/doc.md"), "# Doc\n\n## The plan: step 2\n\n```\n# Not a heading\n```\n\n## Not a heading\n").unwrap();
     std::fs::write(d.join("notes/2026-12-01-my-note.md"), "# My note\n").unwrap();
     d
 }
 
 fn open(d: &Path, text: &str, col: usize) -> Option<Opening> {
-    resolve(&links_at(text, col), &[d.to_path_buf()], &d.join("notes"), Some(&d.join("home")))
+    let doc = d.join("src/doc.md");
+    resolve(&links_at(text, col), &Bases { dirs: &[d.to_path_buf()], notes: &d.join("notes"), home: Some(&d.join("home")), doc: Some(&doc) })
 }
 
 #[test]
@@ -38,7 +40,7 @@ fn a_relative_path_is_looked_for_in_each_base_in_order() {
     let d = scratch("bases");
     let doc_dir = d.join("src");
     let found = links_at("a.rs:2", 1);
-    let got = resolve(&found, &[doc_dir.clone(), d.clone()], &d.join("notes"), None);
+    let got = resolve(&found, &Bases { dirs: &[doc_dir.clone(), d.clone()], notes: &d.join("notes"), home: None, doc: None });
     assert_eq!(got, Some(Opening::File(doc_dir.join("a.rs"), Some(2))));
 }
 
@@ -78,4 +80,13 @@ fn a_folder_is_no_link() {
     // LINK-3: a link opens a file.
     let d = scratch("folder");
     assert_eq!(open(&d, "src/", 1), None);
+}
+
+#[test]
+fn a_heading_link_gives_the_line_of_the_heading() {
+    // JUMP-3: in the same document and in another one; a `#` line in a code block is no heading.
+    let d = scratch("heading");
+    assert_eq!(open(&d, "[x](#the-plan-step-2)", 1), Some(Opening::File(d.join("src/doc.md"), Some(3))));
+    assert_eq!(open(&d, "[x](src/doc.md#not-a-heading)", 1), Some(Opening::File(d.join("src/doc.md"), Some(9))));
+    assert_eq!(open(&d, "[x](#nothing)", 1), Some(Opening::Missing("#nothing".into())));
 }

@@ -77,6 +77,7 @@ copy = ["y", "ctrl-c"]  # copy the selection
 # editing
 write = ["i"]  # write here
 open_link = ["enter"]  # open the link under the cursor; elsewhere write here
+jump_back = ["alt-left"]  # back to the place before the last jump in the document
 new = ["n"]  # new note
 
 # features

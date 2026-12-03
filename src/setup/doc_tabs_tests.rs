@@ -9,7 +9,7 @@ fn paths(t: &Tabs) -> Vec<&str> {
 }
 
 fn tabs(ps: &[&str], active: usize) -> Tabs {
-    Tabs { docs: ps.iter().map(|p| doc(p)).collect(), active }
+    Tabs { docs: ps.iter().map(|p| doc(p)).collect(), active, ..Tabs::default() }
 }
 
 #[test]
@@ -79,4 +79,19 @@ fn an_active_index_past_the_end_is_the_last_tab() {
     assert_eq!(t.active().map(|d| d.path.as_str()), Some("b"));
     t.sync(&doc("c"));
     assert_eq!(paths(&t), vec!["a", "c"]);
+}
+
+#[test]
+fn jumps_go_back_one_at_a_time_and_do_not_stay() {
+    // JUMP-2, JUMP-4, JUMP-5
+    let mut t = tabs(&["a"], 0);
+    let jump = |row, line| Jump { back: LastDoc { path: "a".into(), row, ..LastDoc::default() }, line };
+    t.push_jump(jump(1, 10));
+    t.push_jump(jump(9, 20));
+    assert_eq!(t.last_jump("a").map(|j| j.line), Some(20));
+    assert_eq!(t.pop_jump("a").map(|j| j.back.row), Some(9));
+    assert_eq!(t.last_jump("a").map(|j| j.line), Some(10));
+    assert!(t.last_jump("b").is_none());
+    let kept: Tabs = serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();
+    assert!(kept.last_jump("a").is_none(), "no jump after a restart");
 }

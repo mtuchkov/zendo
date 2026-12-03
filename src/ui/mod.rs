@@ -21,6 +21,7 @@ mod review;
 mod rekey;
 mod status;
 mod tab_row;
+mod back_button;
 mod tips;
 mod thread;
 mod tree;
@@ -123,6 +124,7 @@ fn draw_into(f: &mut Frame, app: &mut App, fr: &mut Cache) {
         Mode::Read | Mode::Write | Mode::Help => {
             draw_panes(f, app, fr, &t, main);
             tab_row::draw_tabs(f, app, fr, &t, tab_row);
+            back_button::draw_back(f, app, fr, &t);
             draw_chip_view(f, app, fr, &t);
             if app.mode == Mode::Help {
                 // Over the panes and the top line, not over the status bar.
