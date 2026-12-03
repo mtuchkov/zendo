@@ -342,15 +342,12 @@ The tests keep `Driver`: an old method becomes a step of `Driver` that sends the
 action (the `settled!` table of `driver_steps.rs`); a field that moves gets a read accessor with
 its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_on(X)`).
 
-- [ ] W3 The scroll of the file tree (the user, 2026-12-02: "make sure tree view can scroll thru
-  all expanded items"). Done: the wheel scrolls the rows alone and the selection stays on its row
-  (FILES-88, FILES-89, approved; 77449d7d, bd2d75c3, 703f972b); the review of the fix runs.
-  Open question for the user (asked once, then the user said to put it in the plan and go on):
-  after a scroll by the wheel the selection can be off the screen; should Enter (open), `l` and
-  `a` (to the chat) on it first scroll to it and act on a second press, or act at once? The text
-  of FILES-89 then names what shows the selection again (any key of the tree or of the filter, a
-  reveal of the open document, a switch of the view). Until the user answers: they act at once,
-  as FILES-89 allows today.
+- [x] W3 The scroll of the file tree (the user, 2026-12-02: "make sure tree view can scroll thru
+  all expanded items"). The wheel scrolls the rows alone and the selection stays on its row
+  (FILES-88, FILES-89); a key of the tree or of the filter, an open document, a view switch shows
+  it again, and a key that acts on it (open, preview, to the chat) first only shows it: the user,
+  2026-12-02, "first show the line" (FILES-90). Commits 77449d7d, bd2d75c3, 703f972b and the one
+  of FILES-90; reviewed as `2026-12-02-tea-tree-scroll`.
 
 ## Stage 6: the document (DOC-1 to DOC-24)
 

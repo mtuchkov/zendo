@@ -1977,3 +1977,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   screen. T-6/T-7 (the text of FILES-89; Enter on an unseen row) are an open question for the user,
   put in the plan as W3 at the user's word ("first include it to the plan, then follow the plan
   without interruptions and autonomously").
+- 2026-12-02 User answered W3: "first show the line". FILES-89 now states the wheel alone, FILES-90
+  what shows the selection again and that open, preview and add to the chat first only show a row
+  that the wheel scrolled off the screen (`Files::selection_hidden`, `tree_h`).

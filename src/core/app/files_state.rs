@@ -38,8 +38,10 @@ pub struct Files {
     extra: Vec<PathBuf>,
     tree: Tree,
     /// The selected row when the wheel scrolled the tree last: the fit leaves the selection off the
-    /// screen until the selection changes, or a key or a reveal of the tree comes (FILES-89).
+    /// screen until the selection changes, or a key or a reveal of the tree comes (FILES-90).
     wheeled: Option<usize>,
+    /// The rows of the tree on the screen at the last fit.
+    tree_h: usize,
     /// `alt-/`: the find panel and the recent files (FIND-1).
     pub(super) find: Find,
     /// `delete`, `f2` or `m` on a file: the question in the status bar.

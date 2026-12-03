@@ -106,7 +106,7 @@ fn wheel_away(a: &mut App) {
     }
 }
 
-// FILES-89: a key of the tree that does not move the selection shows it again after the wheel.
+// FILES-90: a key of the tree that does not move the selection shows it again after the wheel.
 #[test]
 fn a_key_that_keeps_the_selection_shows_it_again() {
     let (root, mut a) = long_tree("tree-scroll-key");
@@ -131,7 +131,7 @@ fn a_lower_tree_keeps_the_selection_of_the_keys() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FILES-58, FILES-89: the tree hidden and shown again shows the row of the open document, also when
+// FILES-58, FILES-90: the tree hidden and shown again shows the row of the open document, also when
 // the wheel scrolled it away.
 #[test]
 fn a_tree_shown_again_shows_the_open_document() {
@@ -149,7 +149,7 @@ fn a_tree_shown_again_shows_the_open_document() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FILES-89: a key of the name filter shows the selection after the wheel.
+// FILES-90: a key of the name filter shows the selection after the wheel.
 #[test]
 fn a_filter_key_shows_the_selection() {
     let (root, mut a) = long_tree("tree-scroll-filter");
@@ -164,5 +164,28 @@ fn a_filter_key_shows_the_selection() {
     key(&mut a, KeyCode::Up);
     draw(&mut a, W, H);
     assert!(on_screen(&a, a.docs.files.tree().sel), "a key of the filter shows the match again");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-90: Enter on a selection that the wheel scrolled off the screen only shows it; the next
+// Enter opens it.
+#[test]
+fn enter_on_a_hidden_selection_shows_it_first() {
+    let (root, mut a) = long_tree("tree-scroll-enter");
+    key(&mut a, KeyCode::Home);
+    while a.docs.files.tree_file().is_none_or(|f| f.extension().is_none_or(|x| x != "md")) {
+        key(&mut a, KeyCode::Down);
+    }
+    draw(&mut a, W, H);
+    let (sel, before) = (a.docs.files.tree().sel, a.docs.files.current().cloned());
+    let file = a.docs.files.tree_file().expect("a note row");
+    wheel_away(&mut a);
+    key(&mut a, KeyCode::Enter);
+    draw(&mut a, W, H);
+    assert_eq!((a.docs.files.tree().sel, a.docs.files.current().cloned()), (sel, before), "the first Enter only shows the row");
+    assert!(on_screen(&a, sel), "the row shows");
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert_eq!(a.docs.files.current(), Some(&root.join(file)), "the second Enter opens it");
     let _ = std::fs::remove_dir_all(&root);
 }

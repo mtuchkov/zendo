@@ -183,6 +183,12 @@ impl Files {
         self.tree.find = None;
     }
 
+    /// The wheel scrolled the selected row of the tree off the screen (FILES-90).
+    pub(crate) fn selection_hidden(&self) -> bool {
+        let t = &self.tree;
+        self.wheeled == Some(t.sel) && !(t.scroll..t.scroll + self.tree_h).contains(&t.sel)
+    }
+
     /// The tree opens the folders above `rel`, and selects its row.
     pub fn reveal(&mut self, rel: &Path) {
         self.wheeled = None;
@@ -237,12 +243,13 @@ impl Files {
 
     /// The draw of the tree: the selection stays in the `rows` rows, and in the view of `h` rows,
     /// but after a scroll by the wheel, until the selection changes or a key or a reveal of the tree
-    /// comes (FILES-89).
+    /// comes (FILES-90).
     pub fn fit_tree(&mut self, rows: usize, h: usize) {
         let t = &mut self.tree;
         t.sel = t.sel.min(rows.saturating_sub(1));
         // The view goes to the selection when it moved or a key of the tree came; the wheel
-        // scrolls the rows alone (FILES-89).
+        // scrolls the rows alone (FILES-90).
+        self.tree_h = h;
         let follow = self.wheeled != Some(t.sel);
         if follow {
             self.wheeled = None;
