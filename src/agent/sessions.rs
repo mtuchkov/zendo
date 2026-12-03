@@ -17,14 +17,17 @@ pub(super) async fn open_session(
         let r = cx.send_request(LoadSessionRequest::new(id.clone(), cwd.to_path_buf()).mcp_servers(crate::mcp::acp_servers(key))).block_task().await;
         *shared.loading.lock().unwrap() = None;
         match r {
-            Ok(_) => {
+            Ok(r) => {
+                shared.options(&id, &r.config_options.unwrap_or_default());
                 shared.emit(Event::Session { key: key.to_string(), id: known, resumed: true });
                 return Ok(id);
             }
             Err(_) => shared.emit(Event::Error { key: Some(key.to_string()), text: "could not resume the earlier thread, so this is a new one (details in .zendo/agent.log)".into() }),
         }
     }
-    new_session(cx, shared, key, cwd).await.map(|(id, _)| id)
+    let (id, options) = new_session(cx, shared, key, cwd).await?;
+    shared.options(&id, &options);
+    Ok(id)
 }
 
 /// A new session for `key`, and the config options of the agent for it.

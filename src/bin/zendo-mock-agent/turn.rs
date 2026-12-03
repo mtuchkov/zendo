@@ -19,6 +19,11 @@ pub(super) async fn turn(cx: Cx, p: PromptRequest) -> Result<StopReason> {
         stream(&cx, &sid, if image { "Red Button" } else { "no image" }).await?;
         return Ok(StopReason::EndTurn);
     }
+    if question == "which settings" {
+        let (model, effort) = (model_of(&sid.0).unwrap_or_else(|| "default".into()), setting_of(&sid.0, "reasoning_effort").unwrap_or_else(|| "medium".into()));
+        stream(&cx, &sid, &format!("model {model}, effort {effort}")).await?;
+        return Ok(StopReason::EndTurn);
+    }
     if let Some(stop) = scripted(&cx, &sid, &text).await? {
         return Ok(stop);
     }
