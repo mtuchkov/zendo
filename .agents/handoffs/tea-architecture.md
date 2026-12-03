@@ -1,6 +1,6 @@
 ---
 status: "draft"
-date: "2026-12-02"
+date: "2026-12-03"
 branch: "tea-architecture"
 level: "the state of unfinished work for the next agent: what is done, what is next, what to watch"
 ---
@@ -49,19 +49,25 @@ ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the sta
 | Remote | `origin` = `github.com/mtuchkov/zendo` (public). `origin/tea-architecture` is at `e385989c`, about 500 commits behind: the user pushes, not the agent (section 3) |
 | Working tree | see "Work in flight" below: run `git status` first |
 
-**Work in flight when this note was written (2026-12-02).** Two agents of the old session were
-running. They belong to that session and end with it:
+**Work in flight when this note was written (2026-12-03, about 00:30).** Three agents of the old
+session were running. They belong to that session and end with it (a restart of a session stops
+them with no notice):
 
-- An implementer of plan step 6.3(d) (the open renders only the window, a cheap pass of the
-  state for `G` and for an edit far below a stale block, long paragraphs split). It works in the
-  main checkout and commits nothing. If `git status` shows changes in `src/text/markdown/kept*`,
-  `src/runtime/perform_files.rs`, `src/core/app/files_open.rs`, `src/core/app/fit*.rs` or new
-  tests, they are its unfinished or finished work: run the checks of section 4; if they pass,
-  read the diff against the 6.3(d) entry of the plan, finish it, commit it as 6.3(d) and send it
-  to a critic; if they fail, finish them. Do not throw them away with git (section 3).
-- A critic of 6.3(e5) (commit `d05a6196`), writing
-  `.agents/code-reviews/2026-12-02-tea-stage6-part21.md`. If the file is there and complete, take
-  its findings; if not, spawn a new critic for `d05a6196` with the same request (see section 8).
+- An implementer of W4.2 and W4.3 (the chat pane draws only the window of the transcript; its
+  cursor, selection and `Freeze` work on the window). It works in the main checkout and commits
+  nothing. If `git status` shows changes in `src/core/ui/thread*.rs`, `chat_plan.rs`,
+  `src/core/app/transcript*.rs`, `chat_view.rs`, `frozen.rs`, `fit.rs` or new tests, they are its
+  work: run the checks of section 4; if they pass, read the diff against W4.2/W4.3 of the plan,
+  finish it, commit it and send it to a critic; if they fail, finish them. Do not throw them away
+  with git (section 3).
+- A critic of W4.0/W4.1 (commit `e6fa13df`), writing `.agents/code-reviews/2026-12-03-tea-w4-part1.md`.
+- A critic of 6.3(d) and of the fixes of part 21 (commit `4b984960`), writing
+  `.agents/code-reviews/2026-12-02-tea-stage6-part22.md` and a "Fix review" section in
+  `2026-12-02-tea-stage6-part21.md`; its clone is `/data0/tmp/critic-s0-63d`.
+
+If a report is there and complete, take its findings; if not, spawn a new critic for the same
+commit with the request of section 8. Delete a leftover `/data0/tmp/critic-s0-*` clone of this
+session (63d, w41, 63e5) when no critic uses it.
 
 zendo runs each agent session with a session number. Session 0 is the session of the main
 checkout; another session changes code only in `.worktrees/<number>`. The worktrees of the other
@@ -235,11 +241,11 @@ notes before S1 name the old paths `src/app`, `src/ui`, `src/agent/work`; the mo
 | ----- | ------- | ------ |
 | 0-4 | The net, messages and time, commands, subscriptions, layout | done; reviews completed |
 | 5 | Components, overlays, keymap, `src/core` | done except S13b (the doors of `App`, large, deferred), the rest of the S13a `arrange` lines, the `model_changers` residue, and the stage review |
-| 6 | The document (DOC-1 to DOC-26) | 6.1 done; 6.2 done (the open as one command, the shimmer, the new width while loading); 6.3 done but (d), see section 7; 6.4 (decoration from the cache, annotations) not started |
+| 6 | The document (DOC-1 to DOC-26) | 6.1, 6.2, 6.3 done (6.3(d) `4b984960` under review, part 22); 6.4 (decoration from the cache, annotations) not started |
 | W1 | Moves of zendo's worktree | done |
 | W2 | The text of a step whose line is gone (ACT-14, INTER-15) | not started; texts approved (plan) |
 | W3 | The scroll of the file tree (FILES-88..90) | done; open questions T-9, T-12 of the user |
-| W4 | The transcript draws only the visible part | not started; next after 6.3 |
+| W4 | The transcript draws only the visible part | W4.0, W4.1 done (`e6fa13df`, under review); W4.2, W4.3 in flight; W4.4, W4.5 left |
 | 7 | File writes in place with a backup (ADR 0029) | not started |
 | 8 | Frame writer, budget, the end | not started |
 
@@ -257,23 +263,34 @@ open of a 300 KB rust file (1.3 s in the runtime; 6.3(d) part 1).
 
 ## 7. What to do next, in this order
 
-1. **Settle the work in flight** (section 2): the 6.3(d) changes in the working tree, and the
-   review of `d05a6196` (part 21). Fix the findings of part 21 (TDD), commit, and send each fix
-   to a critic until every finding has an outcome that a critic accepted.
-2. **Finish 6.3(d)** if the old session did not: the plan entry 6.3 lists its parts (DOC-9: the
-   open renders only the window; a cheap pass of the state for `G` and an edit far below a stale
-   block, D16-8; long paragraphs). Then a review, then mark 6.3 done in the plan.
-3. **W4, the transcript** (plan W4): the user found zendo not responsive with a long chat. Same
-   pattern as 6.3(e): items with rendered rows, prefix sums, the chat pane draws only the window,
-   an event of the agent changes only its item. Start with the survey and a measurement with a
-   transcript of a long session, then a design in parts with a review each.
-4. **6.4**, the decoration from the cache and the annotations (DOC-3, DOC-6, DOC-19 to DOC-24),
-   with the over-budget notes above.
-5. **W2** (ACT-14, INTER-15: the text of a step whose line is gone; approved texts in the plan).
-6. **Stage 5 remainders** (S13b, S13a, `model_changers`) and the stage 5 review.
-7. **Stages 7 and 8** (plan; notes below).
-8. Then, by the user only: the push, the experiment with a real Claude Code (section 11), the
+1. **Settle the work in flight** (section 2): the W4.2/W4.3 changes in the working tree, the
+   reviews of `e6fa13df` (W4 part 1) and of `4b984960` (part 22 and the fix review of part 21).
+   Fix their findings (TDD), commit, and send each fix to a critic until every finding has an
+   outcome that a critic accepted; then set the outcomes, copy the reports here, commit.
+2. **W4, the transcript** (plan W4, the design W4.0..W4.5): after W4.2/W4.3, W4.4 (the model:
+   a map from the tool id to its item, the indexes of the open tools and the open question,
+   counts for `background` and `names`, no insert at the front) and W4.5 (the chunks of a replay
+   join one item each). Measure with the ignored probe
+   (`cargo test --release --lib thread_probe -- --ignored --nocapture`): the goal is 8 ms a cycle
+   on 5,000 items / 5 MB. Numbers so far (release): a streamed chunk with its draw 846 → 203 ms
+   after W4.1, a key in the chat input 2,704 → 499 ms; the first draw renders all items (8 s).
+3. **6.4**, the decoration from the cache and the annotations (DOC-3, DOC-6, DOC-19 to DOC-24),
+   with the over-budget notes of section 6.
+4. **W2** (ACT-14, INTER-15: the text of a step whose line is gone; approved texts in the plan).
+5. **Stage 5 remainders** (S13b, S13a, `model_changers`) and the stage 5 review.
+6. **Stages 7 and 8** (plan; notes below).
+7. Then, by the user only: the push, the experiment with a real Claude Code (section 11), the
    squash and the version.
+
+**Open questions of the user** (in the plan, with the defaults that hold): W3 T-9 (the form of
+FILES-90) and T-12 (`-`, `+`, `h` on a hidden tree row act at once); 6.3 D18-7 (the word count of
+the tail is exact at once); W4 (a requirement that the transcript renders only its visible part;
+the work goes on under BUDGET-1).
+
+**Watch the agents.** When you wait for background agents, arm a Monitor that fires when no file
+of `src`, `tests`, `.agents/code-reviews` or the critic's clone changed for 20 minutes and no
+`cargo|rustc|nextest` runs. Their output files are not updated while they work: do not watch
+those. A restart of the session stops them with no notice.
 
 **How the work was run (worked well; keep it).** The main session plans, writes the plan
 entries and the journal, commits, and keeps the reviews. Each part goes to an implementer agent
@@ -313,7 +330,9 @@ their copies are in `tea-architecture/review-*.md`. The last ones of stage 6:
 | 15, 16 | 6.3 a, b, c | 29b76910 .. c080e66f | completed; D15-3, D16-8, D17-5 skipped to 6.3 e5/d |
 | 17 | 6.3 e1 | 507639db, b807acc5 | completed |
 | 18, 19, 20 | 6.3 e2, e3, e4 | 309f897e .. 55d668b3 | completed; D18-7 open question; D20-2 skipped (over budget) |
-| 21 | 6.3 e5 | d05a6196 | in flight (section 2) |
+| 21 | 6.3 e5 | d05a6196 | findings D21-1..4 fixed in 4b984960; the fix review in flight |
+| 22 | 6.3 d | 4b984960 | in flight |
+| W4 part 1 | W4.0, W4.1 | e6fa13df | in flight |
 | tree | W3 | 77449d7d .. e6ae85c4 | completed; T-9, T-12 open questions |
 
 Expect each re-check to find a defect near the fix: most parts needed two or three rounds. Ask

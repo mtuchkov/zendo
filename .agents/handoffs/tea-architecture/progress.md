@@ -2079,3 +2079,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   text on a draw. Release: a streamed chunk with its draw 846 → 203 ms, a key in the chat input
   2,704 → 499 ms, a second draw 890 → 206 ms (the join of all rows is left for W4.2); the first
   draw still renders all items (about 8 s, mostly code highlight).
+- 2026-12-03 Handoff updated for a new session (the user: "maybe its time to handoff?"): the work
+  in flight (the W4.2/W4.3 implementer, the critics of e6fa13df and of 4b984960), the next steps,
+  the open questions, the stall watch of agents.
