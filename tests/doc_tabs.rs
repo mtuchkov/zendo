@@ -242,3 +242,66 @@ async fn an_empty_new_note_does_not_hold_the_tab() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// A long document: 80 lines of words.
+fn long(name: &str) -> String {
+    (1..=80).map(|i| format!("{name} line {i} with words\n\n")).collect()
+}
+
+/// Put the read cursor on the char `at` of the last row on the screen with `text`, with a plain
+/// click.
+fn place(a: &mut App, text: &str, at: usize) {
+    let rows = draw(a, 120, 30);
+    let y = rows.iter().rposition(|r| r.contains(text)).unwrap_or_else(|| panic!("{text}: {rows:#?}"));
+    let x = rows[y][..rows[y].find(text).unwrap()].chars().count() + at;
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x as u16, row: y as u16, modifiers: KeyModifiers::NONE });
+    }
+    a.tick();
+}
+
+/// The text of the read cursor row and its char.
+fn at_cursor(a: &mut App) -> (String, usize) {
+    draw(a, 120, 30);
+    (a.frame.read_text()[a.reader.row()].trim().to_string(), a.reader.col())
+}
+
+// TABS-8, TABS-16: each tab keeps its document, its first row on the screen and its cursor, also
+// when the user leaves it in write mode.
+#[tokio::test]
+async fn each_tab_keeps_its_place() {
+    let d = scratch("places");
+    let root = d.join("repo");
+    std::fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
+    std::fs::write(root.join("docs/a.md"), format!("# A\n\nsee docs/b.md\n\n{}", long("ant"))).unwrap();
+    let mut a = on_a(&root);
+    ctrl_click(&mut a, "docs/b.md", 2);
+    for _ in 0..40 {
+        key(&mut a, KeyCode::Char('j'));
+    }
+    place(&mut a, "bee line ", 4);
+    let (b_place, b_scroll) = (at_cursor(&mut a), a.reader.scroll());
+    alt(&mut a, ',');
+    for _ in 0..20 {
+        key(&mut a, KeyCode::Char('j'));
+    }
+    place(&mut a, "ant line ", 2);
+    let a_place = at_cursor(&mut a);
+    alt(&mut a, '.');
+    assert!(current(&a).ends_with("docs/b.md"));
+    assert_eq!((at_cursor(&mut a), a.reader.scroll()), (b_place.clone(), b_scroll), "b keeps its place");
+    alt(&mut a, ',');
+    assert_eq!(at_cursor(&mut a), a_place, "a keeps its place");
+    // Write mode: the cursor of the editor is the place that the tab keeps.
+    alt(&mut a, '.');
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(a.mode, Mode::Write);
+    key(&mut a, KeyCode::Down);
+    key(&mut a, KeyCode::Down);
+    alt(&mut a, ',');
+    alt(&mut a, '.');
+    let n: usize = b_place.0.split_whitespace().nth(2).unwrap().parse().unwrap();
+    let (text, _) = at_cursor(&mut a);
+    assert!(text.starts_with(&format!("bee line {} ", n + 1)), "the place of write mode: {text}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+

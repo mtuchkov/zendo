@@ -14,9 +14,8 @@ note: "Draft from the request of the user on 2026-12-03 in chat: document tabs i
 Parent: [Panes and layouts](panes.md). Next: [Links](links.md). The decision is
 [ADR 0031](../../architecture/decisions/0031-tabs-of-a-session-and-links-found-on-demand.md).
 
-The note pane shows one document at a time and keeps a row of *tabs* at its top: one tab for
-each document that the user opened from a [link](links.md). A tab holds the path of its document
-and the place in it: the first row on the screen and the cursor.
+The note pane keeps a row of *tabs* at its top: one for each document that a [link](links.md)
+opened. A tab holds its document and the place in it: the first row on the screen and the cursor.
 
 **Open.** A link opens its document in a new tab right of the active tab, or makes the tab that
 shows it active. The file tree, find and the notes list change the document of the active tab.
@@ -25,9 +24,8 @@ shows it active. The file tree, find and the notes list change the document of t
 of a file outside the repository in the *danger* color (TABS-5, TABS-6, TABS-12). A click on a tab
 makes it active.
 
-**Keys.** `alt-.` and `alt-,` (the actions `global.next_tab` and `global.prev_tab`) show the next
-and the previous tab, in read mode and in write mode. `alt-w` (`global.close_tab`) closes the active
-tab, but not the last one.
+**Keys.** `alt-.` and `alt-,` show the next and the previous tab; `alt-w` closes the active tab,
+but not the last one (TABS-8 to TABS-10). A tab shows again at the place where the user left it.
 
 **Sessions.** Each agent session (`F6` to `F10`) has its own tabs, in the version of its checkout.
 The active tab is the last document of the session
@@ -75,14 +73,10 @@ The tests are in `tests/doc_tabs.rs`.
 | TABS-13 | Ubiquitous | The system shall keep the tabs of each agent session, with their places, in the local state of the repository, so that they stay after zendo quits. | Design; FILES-52 |
 | TABS-14 | Event      | When the user renames or moves a file in zendo, the system shall change the path of each tab that had the file. | Design; FILES-53 |
 | TABS-15 | Unwanted   | If the save of TABS-11 fails, then the system shall keep the active tab and the text in write mode, and say that the document is not saved. | Design; FAIL-2 |
+| TABS-16 | Event      | When the active tab changes, the system shall keep the place of the tab that the user leaves, also the cursor of write mode, and show the new active tab at its own place. | User, 2026-12-03 |
 
-Tests that verify detailed requirements, in `tests/doc_tabs.rs`: `the_keys_and_a_click_change_the_tabs`
-(TABS-4, TABS-8, TABS-9, TABS-10), `a_link_opens_a_tab_and_a_second_open_shows_it` (TABS-5),
-`a_tab_outside_the_repository_has_the_danger_color` (TABS-6), `a_change_of_the_tab_saves_the_document`
-(TABS-11), `a_failed_save_keeps_the_tab` and `an_empty_new_note_does_not_hold_the_tab` (TABS-15), `a_click_on_the_help_changes_no_tab` (TABS-8), `the_tabs_stay_after_a_restart` (TABS-13); in `src/ui/theme_tests.rs`:
-`each_theme_has_a_danger_color_of_its_own` (TABS-7); in `src/ui/tab_row_tests.rs`:
-`the_tabs_around_the_active_one_show_when_they_do_not_fit` (TABS-12); in
-`src/setup/doc_tabs_tests.rs`: `a_rename_changes_each_tab_of_the_file` (TABS-14).
+Tests that verify detailed requirements are in `tests/doc_tabs.rs`, `src/ui/theme_tests.rs`,
+`src/ui/tab_row_tests.rs` and `src/setup/doc_tabs_tests.rs`; each test names its requirements.
 
 ## Open points
 

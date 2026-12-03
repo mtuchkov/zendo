@@ -78,7 +78,13 @@ impl App {
         // A new note with no text has nothing to save, as `write_note` says.
         let text = self.writer.editor().text();
         let empty = self.writer.path().is_none() && (text.trim().is_empty() || text.trim() == "#");
-        empty || !self.writer.editor().dirty
+        let saved = empty || !self.writer.editor().dirty;
+        if saved {
+            // The tab keeps the place of the editor cursor, as read mode shows it (TABS-16).
+            self.cursor_to_read();
+            self.mode = Mode::Read;
+        }
+        saved
     }
 
     /// The document of the active tab at its place, in the version of the session; the state
