@@ -4,10 +4,6 @@
 use super::frozen::Freeze;
 use super::{Refreeze, RowPlace, Shown, Transcript};
 
-/// The times that a fit settles the items of its window: a count that arrives moves the window,
-/// and the items that it then reaches settle in the next round.
-const SETTLES: usize = 3;
-
 #[derive(Default)]
 pub struct ChatView {
     /// The cursor in the chat transcript.
@@ -148,7 +144,7 @@ impl ChatView {
         let above = self.came_above(&rows);
         self.total = self.total.map(|t| t.saturating_add_signed(above));
         let mut start = self.fit(rows.len(), h, on);
-        for _ in 0..SETTLES {
+        for _ in 0..super::shown::settles(h) {
             let (top, pinned) = (rows.place_of(start), self.scroll == 0);
             if !self.transcript.settle(super::shown::around(start, h)) {
                 break;
@@ -222,12 +218,12 @@ impl ChatView {
         self.freeze.view((key, width), hold, live, &mut self.transcript)
     }
 
-    /// The transcript lets the rows of the last fit go, unless they are frozen or it has the keys:
+    /// The transcript lets the rows of the last fit go, unless they are frozen:
     /// the next rows of the thread then change its list of items in place, with no copy
     /// (BUDGET-1). The next fit (`view_rows`) gives it the rows again; each key, paste and pointer
     /// event comes with a fit first.
     pub fn release_rows(&mut self) {
-        if !self.freeze.holds() && !self.transcript.on() {
+        if !self.freeze.holds() {
             self.transcript.release_rows();
         }
     }
@@ -243,12 +239,12 @@ impl ChatView {
     /// the keys since the last fit (`hold`), freezes them as they are: the fit counts rows of the
     /// thread, and the cursor is a row of the rows that the last frame showed (PANES-46, PANES-51).
     pub fn before_fit(&mut self, hold: bool) {
-        self.release_rows();
         if hold && !self.freeze.holds() && self.transcript.rows().shared() {
             let rows = self.transcript.rows().frozen();
             self.freeze.keep(rows.clone());
             self.transcript.show_rows(rows);
         }
+        self.release_rows();
     }
 
     /// The rows of the last fit are the rows of the thread that the cache of the view follows:

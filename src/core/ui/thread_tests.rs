@@ -572,3 +572,38 @@ fn the_status_line_names_the_last_step_that_runs() {
     crate::core::transcript::update(&mut app.agent.threads, tool("2", "", crate::agent::ToolState::Done));
     assert!(status(&app).contains("reading Read a.md"), "the step before it: {}", status(&app));
 }
+
+// VIEW-1, ACT-1 (the review of the fix of R2B-2): while the model holds the sums of the rows, a
+// draw shows the new time of a step that runs only in the rows that the step has: a render with
+// another count of rows waits for the next read of `update`, and the sums stay.
+#[test]
+fn a_quiet_draw_shows_the_time_of_a_step_only_in_its_rows() {
+    use crate::core::app::{ItemRows, Part};
+    let now = crate::runtime::clock::now();
+    let later = At { instant: now.instant + std::time::Duration::from_secs(5), ..now };
+    let mut items = crate::core::shared::Items::new(77);
+    items.push(Item::Agent("before".into()));
+    items.push(Item::Tools { uses: vec![ToolUse { id: "t".into(), title: "Run".into(), kind: "execute".into(), ..Default::default() }], started: now.instant, took: None });
+    items.push(Item::Agent("after".into()));
+    let t = theme();
+    let rows = std::rc::Rc::new(std::cell::Cell::new(2usize));
+    let read = |at: At, quiet: bool| {
+        let of = super::thread_rows::Of { app: 4_500_001, thread: "clock", width: 60, theme: &t, now: at, quiet };
+        let n = rows.clone();
+        let make = move |it: &std::rc::Rc<Item>, _: bool| {
+            let (n, text) = (n.get(), format!("{} at {:?}", if matches!(**it, Item::Tools { .. }) { "run" } else { "text" }, at.since(now.instant).as_secs()));
+            Part::made(move || ItemRows { lines: vec![Line::raw(text.clone()); n], ..Default::default() })
+        };
+        super::thread_rows::with_rows(&of, &items, make, |r| r.shown(Vec::new()))
+    };
+    let shown = read(now, false);
+    assert_eq!((shown.len(), shown.text(3).as_deref()), (9, Some("run at 0")));
+    let quiet = read(later, true);
+    assert_eq!((quiet.len(), quiet.text(3).as_deref()), (9, Some("run at 5")), "the same rows show the time of now");
+    rows.set(3);
+    let later = At { instant: later.instant + std::time::Duration::from_secs(5), ..later };
+    let quiet = read(later, true);
+    assert_eq!((quiet.len(), quiet.text(3).as_deref()), (9, Some("run at 5")), "a render of another count waits: the sums stay");
+    let loud = read(later, false);
+    assert_eq!((loud.len(), loud.text(3).as_deref()), (10, Some("run at 10")), "the next read of `update` shows it");
+}

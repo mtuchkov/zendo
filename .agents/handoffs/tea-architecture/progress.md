@@ -2187,3 +2187,14 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   of 2 s, skips waiting reads and loses no write (`src/runtime/lane.rs`), also when the executor
   is dropped; tests for the tick of the services, a program that does not start, a refused stop,
   a failed write shown once, the ignore file. Open questions C19 in the plan.
+- 2026-12-03 `main` (c3caf61c, 0.136.1, the chat settings of PR #64) merged: 06591813; 1,906 tests.
+- 2026-12-03 review of W4.5 (`2026-12-03-tea-w4-part4`, fc32bbb1): W45-1 high (the fit counts
+  before it freezes: `tab` and clicks land on other rows while counts are guesses), W45-2 (= R2B-2),
+  W45-3 (`o`, `bottom` keep old row numbers), W45-4 (blank rows for replayed questions after a
+  skipped fit), W45-5..7 low (50,002 items: first draw 31-44 ms). Final screens equal the parent.
+- 2026-12-03 fixes of the W4.5 review: W45-1, W45-2 were closed by 8e8732a6; W45-3 (a refreeze
+  carries the cursor, the anchor and the press as places, `transcript_places.rs`), W45-4 (fit and
+  draw settle until the window stops, at most 3h + 3 rounds; a guess for a user message), W45-5
+  (a new `Laid` starts with the fronts), W45-7 (tests for nine mutations); a stream shows while
+  the transcript has the keys (`release_rows` releases whenever the rows are not frozen). W45-6
+  (50,002 items) not fixed. Concern C20 in the plan.

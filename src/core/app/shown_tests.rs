@@ -309,3 +309,54 @@ fn the_rows_over_the_limit_go_in_parts() {
     let held = rows_held().0;
     assert!(held > 100 + 2 * DROP_ROWS && held <= 100 + 2 * DROP_ROWS + 4 * DROP_ROWS, "the rows that wait are within the limit: {held} rows held");
 }
+
+// PANES-46, PANES-50 (review W45-7): the press of the mouse keeps its row through a count that
+// arrives above it: a drag after it starts the selection on the row that was pressed.
+#[test]
+fn the_press_keeps_its_row_through_a_count() {
+    let mut x = Transcript::default();
+    x.show_rows(shown(vec![later(named("a", 2)), lazy(1, false, named("b", 6)), later(named("c", 4))], &[]));
+    x.enter_at(6, 2);
+    assert_eq!(x.row_text(6), "c 1");
+    assert!(x.settle(3..4), "item b has six rows, not one");
+    assert_eq!((x.cursor(), x.row_text(11).as_str()), ((11, 2), "c 1"), "the cursor follows its row");
+    x.drag_to(12, 1);
+    assert_eq!(x.selection(), Some(((11, 2), (12, 1))), "the selection starts at the press");
+    assert_eq!(x.text(), "1\nc");
+}
+
+// VIEW-4 (review W45-7): a place in the rows of an item that has fewer rows than its guess is the
+// empty row after the item, not a row of the next item.
+#[test]
+fn a_place_past_the_rows_of_its_item_is_the_row_after_it() {
+    let rows = shown(vec![later(named("a", 1)), lazy(9, true, named("b", 2)), later(named("c", 3))], &[]);
+    let (deep, next) = (rows.place_of(2 + 7), rows.place_of(12));
+    assert!(rows.settle(2..3));
+    assert_eq!((rows.row_of(deep), rows.text(rows.row_of(deep)).as_deref()), (4, Some("")), "the empty row after item b");
+    assert_eq!(rows.text(rows.row_of(next)).as_deref(), Some("c 0"));
+}
+
+// BUDGET-1, VIEW-6 (review W45-7): an item that waits for its drop and that a read uses again
+// keeps its rows: the trims drop the others.
+#[test]
+fn an_item_that_a_read_uses_again_keeps_its_rows() {
+    use crate::core::app::shown_held::{DROP_ROWS, next_draw, rows_held, set_spare_rows, trim};
+    set_spare_rows(4 * DROP_ROWS);
+    let parts: Vec<Rc<Part>> = (0..60).map(|i| later(named(&format!("item {i}"), 100))).collect();
+    next_draw();
+    parts.iter().for_each(|p| drop(p.rows()));
+    (0..3).for_each(|_| {
+        next_draw();
+        parts[59].rows();
+    });
+    trim();
+    assert!(parts[30].held().is_some() && parts[0].held().is_none(), "item 30 waits for its drop");
+    let made = items_made();
+    for _ in 0..8 {
+        next_draw();
+        parts[30].rows();
+        trim();
+    }
+    assert_eq!(items_made() - made, 0, "the item that the reads use keeps its rows");
+    assert!(parts[29].held().is_none() && parts[31].held().is_none() && rows_held().0 <= 200 + 2 * DROP_ROWS, "the others went: {} rows", rows_held().0);
+}

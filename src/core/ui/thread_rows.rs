@@ -84,7 +84,8 @@ impl Kept {
     /// items.
     fn follow(&mut self, items: &Items, of: &Of, theme: u64, make: &mut impl FnMut(&Rc<Item>, bool) -> Part) {
         if (self.list, self.theme) != (items.number(), theme) {
-            *self = Kept { list: items.number(), theme, fronts: items.fronts(), ..Kept::default() };
+            let laid = Rc::new(RefCell::new(Laid::after_fronts(items.fronts())));
+            *self = Kept { list: items.number(), theme, fronts: items.fronts(), laid, ..Kept::default() };
         }
         self.render_fronts(items, of, make);
         let late = |kept: &Kept, i: usize| items.get(i).is_none_or(|it| shows(it, of) != kept.slots[i].shows);
@@ -154,7 +155,6 @@ impl Kept {
         SLOTS_VISITED.with(|c| add(c, items.len().saturating_sub(from)));
         let mut laid = self.laid.borrow_mut();
         let mut old: HashMap<u64, (Slot, Rc<Part>)> = self.slots.drain(from..).zip(laid.drain(from)).map(|(s, p)| (s.stamp, (s, p))).collect();
-        self.sure = self.sure.min(from);
         for (i, it) in items.iter_from(from).enumerate().map(|(k, it)| (from + k, it)) {
             let (stamp, shown) = (items.stamp(i), shows(it, of));
             let (slot, part) = old.remove(&stamp).filter(|(s, _)| s.shows == shown).unwrap_or_else(|| {

@@ -133,26 +133,6 @@ impl Transcript {
         }
     }
 
-    /// The items with a row in `rows` get the counts of their render (`Shown::settle`); the cursor
-    /// and the selection stay on their text. True when a row moved.
-    pub fn settle(&mut self, rows: std::ops::Range<usize>) -> bool {
-        let place = |(r, c): (usize, usize)| (self.rows.place_of(r), c);
-        let held = (place((self.row, 0)).0, self.anchor.map(place), self.press.map(place));
-        if !self.rows.settle(rows) {
-            return false;
-        }
-        let row = |(p, c)| (self.rows.row_of(p), c);
-        (self.row, self.anchor, self.press) = (self.rows.row_of(held.0), held.1.map(row), held.2.map(row));
-        true
-    }
-
-    /// The rows of the selection get the counts of their render before a read of all of them.
-    pub fn settle_selection(&mut self) {
-        while let Some(((a, _), (b, _))) = self.selection()
-            && self.settle(a..b + 1)
-        {}
-    }
-
     /// The rows go until the next draw gives new ones; the cursor and the selection stay.
     pub fn release_rows(&mut self) {
         self.rows = Shown::default();
@@ -292,6 +272,9 @@ impl Transcript {
         rows.map(|r| r.trim_start_matches(" › ").to_string()).collect::<Vec<_>>().join("\n").trim().to_string()
     }
 }
+
+#[path = "transcript_places.rs"]
+mod places;
 
 #[cfg(test)]
 #[path = "transcript_tests.rs"]

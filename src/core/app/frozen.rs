@@ -71,6 +71,9 @@ impl Freeze {
         let moved = self.last.as_ref().is_some_and(|(k, w)| k != key || *w != width);
         self.last = Some((key.to_string(), width));
         let again = self.again.take();
+        // The rows freeze again from the thread: the cursor and the selection keep their places,
+        // which the sums of the old frozen rows and of the new ones both have.
+        let same = !moved && again.is_some() && self.rows.is_some();
         let (rows, new) = match self.rows.take() {
             Some(old) if hold && !moved && again.is_none() => {
                 let new = live.new_below(&old);
@@ -83,7 +86,11 @@ impl Freeze {
         if hold {
             self.rows = Some(rows.clone());
         }
-        tr.show_rows(rows.clone());
+        if same {
+            tr.show_same(rows.clone());
+        } else {
+            tr.show_rows(rows.clone());
+        }
         match (moved, again) {
             (true, _) => tr.to_end(),
             (false, Some(Refreeze::End)) => tr.to_last_text(),

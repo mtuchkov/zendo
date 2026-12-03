@@ -520,6 +520,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     `tests/acp_mock.rs` and `tests/chat_flows.rs`) into the branch. Accepted; it is done when the
     implementer of R2A leaves the checkout and its work is committed, not into a dirty tree. The
     merged code of `main` then needs a look in R2 (the chat settings against the core rules).
+    Done: 06591813 (0.139.307); one test of `main` reads the composer through `core::app::info`.
   - C18 (2026-12-03, R2) The review of the runtime, the text model and the tests
     (`2026-12-03-tea-r2-runtime`, R2C-1..17) found defects that belong to stages not yet done.
     Triage, default until the user says otherwise. Fix now, in R2: R2C-1 (a document opened
@@ -554,6 +555,14 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     reads." Default: the behavior stays, the texts wait for the user. (3) The exit can take up
     to 4 s (2 s for the answers of documents, 2 s for the lane), and a write that hangs holds
     the exit with a notice and no limit: no user data is lost. Default: as committed.
+  - C20 (2026-12-03, R2) The fixes of W45-3..5, W45-7: fit and draw now settle until the window
+    stops moving, at most `3h + 3` rounds (3 and 2 before): the cost of the worst case is not
+    measured; one counting cycle took 11.6 ms in one of two runs at load 120 (BUDGET-1 is 8 ms);
+    a window of items with no rows could need more rounds. W45-6 is not fixed: the first draw
+    and a new width make a part per item (31-44 ms and 51-55 ms at 50,002 items; under 8 ms at
+    5,000): a settle in the core cannot reach an item to make its part late. Default: skipped,
+    with the reason; the user may ask for it. The stream that did not show while the transcript
+    had the keys and the focus was elsewhere (C15) was a real defect and is fixed.
 
 - [ ] R2 Review of the whole branch (the user, 2026-12-03: "yes" to "wait for the implementer of
   W4.5, then review the whole branch, not at stage 8"). Starts when W4.5 is committed; it takes

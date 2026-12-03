@@ -42,6 +42,12 @@ impl FromIterator<Rc<Part>> for Laid {
 }
 
 impl Laid {
+    /// No items yet, of a list that had `fronts` items go before its first one: a place means the
+    /// same item in each of the sums of the list.
+    pub fn after_fronts(fronts: usize) -> Laid {
+        Laid { fronts, ..Laid::default() }
+    }
+
     /// The number of items.
     pub fn len(&self) -> usize {
         self.parts.len()

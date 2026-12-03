@@ -149,3 +149,40 @@ fn a_frame_leaves_the_rows_of_the_transcript_of_the_model() {
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(before, after_one, "the rows of the transcript in the model before and after one frame");
 }
+
+// PANES-50, PANES-46, VIEW-1, MSG-4 (the review of the fix of R2B-2): a drag in the transcript
+// after events of the agent that skipped the fit, and a frame after them, selects the rows that
+// the frame showed, while the counts of the rows of the thread are guesses; the release copies
+// their text.
+#[test]
+fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
+    let (root, mut a) = chat("frames-drag", 600);
+    let _ = draw(&mut a, 140, 40);
+    let _ = draw(&mut a, W2, 40);
+    a.agent_msg(zendo::core::agent::Msg::View(ViewMsg::Scroll { up: true, n: 3000 }));
+    let key = zendo::core::app::info::key(&a);
+    let mut wrong = Vec::new();
+    for round in 0..6 {
+        let _ = draw(&mut a, W2, 40);
+        let at = zendo::runtime::clock::now();
+        (0..3).for_each(|i| a.send_at(Msg::Agent(Event::Text { key: key.clone(), text: format!("\n\nstreamed {round} {i} {}", "more ".repeat(30)) }), at));
+        let b = body_of(&a);
+        let rows = body_rows(&loop_draw(&mut a, at, W2, 40), b);
+        let k = rows.iter().position(|r| r.contains("paragraph")).expect("a row with text");
+        let mouse = |a: &mut App, kind: MouseEventKind, row: usize, column: u16| a.on_mouse(MouseEvent { kind, column, row: b.y + row as u16, modifiers: KeyModifiers::NONE });
+        mouse(&mut a, MouseEventKind::Down(MouseButton::Left), k, b.x);
+        mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), k + 2, b.x + 9);
+        let selected = a.agent.view.transcript().selection().map(|((r1, _), (r2, _))| (r1..=r2).map(|r| a.agent.view.transcript().row_text(r).trim_end().to_string()).collect::<Vec<_>>());
+        mouse(&mut a, MouseEventKind::Up(MouseButton::Left), k + 2, b.x + 9);
+        let copied: Vec<String> = a.take_clip().unwrap_or_default().lines().map(String::from).collect();
+        let want = rows[k..k + 3].to_vec();
+        let first_words = |row: &str| row.chars().take(10).collect::<String>().trim_end().to_string();
+        if selected.as_ref() != Some(&want) || copied.len() != 3 || copied[0] != want[0] || copied[2] != first_words(&want[2]) {
+            wrong.push(format!("round {round}: dragged over {want:?}, selected {selected:?}, copied {copied:?}"));
+        }
+        let key = *a.keys.keys_of(Pane::Transcript, "input").first().unwrap();
+        a.on_key(KeyEvent::new(key.code, rekey::mods(key)));
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(wrong.is_empty(), "{} of 6 drags:\n{}", wrong.len(), wrong.join("\n"));
+}

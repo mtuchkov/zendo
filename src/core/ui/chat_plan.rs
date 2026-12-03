@@ -109,7 +109,7 @@ pub fn transcript_plan(app: &App, t: &Theme, w: usize, h: usize, now: crate::cor
     let mut start = app.agent.view.start_rows(&rows, h, hold);
     // An event of the agent can skip the fit, and the model then holds no rows of the thread: the
     // items of the window get their counts here. Frozen rows get them only in `update`.
-    for _ in 0..2 {
+    for _ in 0..crate::core::app::shown::settles(h) {
         if hold || quiet || !rows.settle(crate::core::app::shown::around(start, h)) {
             break;
         }

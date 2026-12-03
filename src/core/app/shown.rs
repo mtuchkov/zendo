@@ -232,6 +232,13 @@ impl Shown {
     }
 }
 
+/// The rounds that settle the items of a window of `h` rows at most. A count that arrives moves
+/// the window, and the items that it then reaches settle in the next round, until none moves: an
+/// item has a row at least, so the rounds that the rows of the window and its margin allow.
+pub fn settles(h: usize) -> usize {
+    3 * h + 3
+}
+
 /// The rows of a view of `h` rows from the row `start`, with a screen above and below it: what a
 /// page up or down reaches (VIEW-4).
 pub fn around(start: usize, h: usize) -> Range<usize> {

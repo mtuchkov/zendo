@@ -89,7 +89,9 @@ fn item_rows(it: &std::rc::Rc<Item>, t: &Theme, w: usize, at: crate::core::app::
 /// read of the text: a row of text has about 64 bytes, or the width when that is less.
 fn guess_rows(it: &Item, w: usize) -> (usize, usize) {
     let size = match it {
-        Item::User(s) | Item::Agent(s) | Item::Blocked(s) | Item::Info(s) | Item::Error(s) => s.len(),
+        // A replayed message shows its question, not the context before it.
+        Item::User(s) => question_of(s).len(),
+        Item::Agent(s) | Item::Blocked(s) | Item::Info(s) | Item::Error(s) => s.len(),
         Item::Tools { uses, .. } => uses.len() * 256,
         Item::Question(_) => 1024,
     };
