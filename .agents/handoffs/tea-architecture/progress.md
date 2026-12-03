@@ -2059,3 +2059,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   the first changed block (`kept_sums.rs`, D17-5); the tags come from the blocks (`kept_tags.rs`).
   A typed key in release: 326 KB 1.85 → 0.19 ms, 1.3 MB 7.27 → 0.20 ms, 300 KB rust 3.08 → 1.09 ms.
   Left: the word pass of a stale tail (D18-7), `Kept` holds the source twice, the tags key test gap.
+- 2026-12-02 User: the chat of zendo stopped answering because this session is huge; the transcript
+  needs the same as read mode. Plan W4 added (next after 6.3). The handoff
+  (`tea-architecture.md`) is brought up to date for a new session: where the work is, the work in
+  flight (6.3(d) implementer, the part 21 critic), the rules as the user set them, the order of
+  the next steps, how the work is run. `cargo clean` freed 490 GB (target was 465 GB).

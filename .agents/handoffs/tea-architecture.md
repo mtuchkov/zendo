@@ -1,17 +1,16 @@
 ---
 status: "draft"
-date: "2026-11-30"
+date: "2026-12-02"
 branch: "tea-architecture"
 level: "the state of unfinished work for the next agent: what is done, what is next, what to watch"
 ---
 
 # Handoff: the move of zendo to the core and the runtime (TEA)
 
-The branch `tea-architecture` was rebased on `main` (`3fc64d7`, version `0.132.0`) on 2026-11-30:
-the commit hashes in the notes are the ones after the rebase. The last commit of stage 4 is
-`4c23e17`; the commits after it add this handoff, its check, and the fit of the tests of `main`
-to the core and the runtime. This file is a working note of the branch, not project
-documentation: the last commit of the work deletes it (AGENTS.md, "Handoffs").
+This file is a working note of the branch, not project documentation: the last commit of the work
+deletes it (AGENTS.md, "Handoffs"). It was brought up to date on 2026-12-02 for a new session: the
+session before it grew so long that the chat of zendo, which shows its transcript, stopped
+answering (plan W4).
 
 Read this file first. Then read the plan, [tea-architecture-plan.md](tea-architecture-plan.md).
 
@@ -44,106 +43,104 @@ ADR 0028, ADR 0029 and all specifications in `docs/zendo/internals` have the sta
 
 | Item | Value |
 | ---- | ----- |
-| Checkout | the main checkout of the repository, on the branch `tea-architecture` (decision of the user, 2026-11-30) |
-| Branch | `tea-architecture`, on top of `main` at `3fc64d7`, with `main` at `24b2f21` merged |
-| Version | `0.139.2` in `Cargo.toml` |
-| Working tree | clean |
-| Remote | `origin` = `github.com/mtuchkov/zendo` (public). The branch tracks `origin/tea-architecture`. No pull request. |
-| Before the rebase | the local tag `tea-architecture-before-rebase` (`e385989`), on the machine of the rebase only |
+| Checkout | the main checkout of the repository, on the branch `tea-architecture` (decision of the user, 2026-11-30); zendo session 0 |
+| Branch | `tea-architecture`; `main` merged last by `693cbacd` (2026-12-01) |
+| Version | `0.139.290` and up in `Cargo.toml` (each commit raises the patch) |
+| Remote | `origin` = `github.com/mtuchkov/zendo` (public). `origin/tea-architecture` is at `e385989c`, about 500 commits behind: the user pushes, not the agent (section 3) |
+| Working tree | see "Work in flight" below: run `git status` first |
+
+**Work in flight when this note was written (2026-12-02).** Two agents of the old session were
+running. They belong to that session and end with it:
+
+- An implementer of plan step 6.3(d) (the open renders only the window, a cheap pass of the
+  state for `G` and for an edit far below a stale block, long paragraphs split). It works in the
+  main checkout and commits nothing. If `git status` shows changes in `src/text/markdown/kept*`,
+  `src/runtime/perform_files.rs`, `src/core/app/files_open.rs`, `src/core/app/fit*.rs` or new
+  tests, they are its unfinished or finished work: run the checks of section 4; if they pass,
+  read the diff against the 6.3(d) entry of the plan, finish it, commit it as 6.3(d) and send it
+  to a critic; if they fail, finish them. Do not throw them away with git (section 3).
+- A critic of 6.3(e5) (commit `d05a6196`), writing
+  `.agents/code-reviews/2026-12-02-tea-stage6-part21.md`. If the file is there and complete, take
+  its findings; if not, spawn a new critic for `d05a6196` with the same request (see section 8).
 
 zendo runs each agent session with a session number. Session 0 is the session of the main
-checkout; another session changes code only in `.worktrees/<number>`. The worktrees of the
-other sessions hold other branches: do not touch them.
+checkout; another session changes code only in `.worktrees/<number>`. The worktrees of the other
+sessions hold other branches: do not touch them, nor their `/data0/tmp/critic-*` folders.
 
-WHEN `main` moves, rebase the branch on it again, or merge `main` into it, before more work:
-the code of `main` that came after the start of the move still has the old patterns. What the
-rebase of 2026-11-30 had to fit is in the journal.
+WHEN `main` moves, merge `main` into the branch before more work (the last merge: `693cbacd`).
 
 The notes of the work are in git beside this file:
 
-- [tea-architecture-plan.md](tea-architecture-plan.md): the stages 0 to 8 and their tasks.
+- [tea-architecture-plan.md](tea-architecture-plan.md): the stages 0 to 8, the side items W1 to
+  W4, the design of each step, and the open questions of the user with their defaults.
 - [tea-architecture/progress.md](tea-architecture/progress.md): the journal, one entry for each
-  finished piece, with the names of the new types and functions. Add an entry for each piece
-  that you finish.
-- [map-state-events.md](tea-architecture/map-state-events.md),
-  [map-io.md](tea-architecture/map-io.md) and
-  [map-view-input-tests.md](tea-architecture/map-view-input-tests.md): maps of the code before
-  the move, at commit `50457bd`.
-- [review-2026-11-29-tea-stage1.md](tea-architecture/review-2026-11-29-tea-stage1.md) and
-  [review-2026-11-29-tea-stage2.md](tea-architecture/review-2026-11-29-tea-stage2.md): copies of
-  the review reports. The folder of the reports, `.agents/code-reviews`, is not in git: on a
-  new checkout copy the two files there without the prefix `review-`, go on in that folder, and
-  copy a report back here when you change it.
+  finished piece. Its tail is the newest state. Add an entry for each piece that you finish.
+- `tea-architecture/review-*.md`: copies of the completed review reports. The folder of the
+  reports, `.agents/code-reviews`, is not in git (`.gitignore` covers `.agents/*`): copy a report
+  here when it is completed, and add it with the commit.
+- `map-*.md`, `float-swap-audit.md`: maps of the code before the move (old).
 
 ## 3. Rules that bind you
 
-Read `AGENTS.md` at the root of the repository. The rules that matter most here:
+Read `AGENTS.md` at the root of the repository, and the memory of the user's preferences that
+your tool loads. The rules that matter most here, as the user set them by 2026-12-02:
 
-- **Push to the branch, no pull request.** After each commit run
-  `git push origin tea-architecture`. Open no pull request before the user asks. Merge into
-  `main` only after the user approves. A push of this branch starts no workflow: the workflows
-  run for `main` only.
+- **Autonomous, no interruptions.** The user's last words on it (2026-12-02): "first include it
+  to the plan. then just follow the plan without interruptions and autonomously". Do not stop
+  to report or to ask. A question that only the user can answer goes into the plan as an open
+  question, with the default that holds until the user answers, and you go on. Status lines
+  between steps are fine.
+- **Push only by the user.** Do not push. The push of the branch, the experiment with a real
+  Claude Code (section 11) and the version of the last commit come after everything else; the
+  end result is one squashed commit on `main`, which only the user approves.
 - **Zero AI attribution.** No commit message, document, comment or code names an AI agent, a
-  model or an AI tool. No `Co-Authored-By` line. This project rule is stronger than any default
-  of your tool.
-- **Language.** Talk to the user in Russian. Write documents, code and commit messages in
-  English: standard technical English, and EARS for requirements.
-- **Answers.** Keep answers short and concrete. Ask one question when something is unclear.
-  Explain ideas with their context, not code mechanics. After the user approves, finish without
-  more questions.
-- **Requirements.** You write requirement text yourself. A new requirement gets the next free ID
-  in its specification (this work added NOTE-35 and TEXT-18). Only edits of the book
-  (`docs/book`) need the permission and the review of the user.
-- **Code.** A source file has at most 300 lines, a function at most 70. Unit tests are in
-  `*_tests.rs` beside the code. Tests name the requirement IDs that they verify. Use test-driven
-  development: first a test that fails.
-- **Tests.** Each test runs in parallel with the others, keeps its files in a folder of its own,
-  and starts with a step that removes what an earlier run left.
-- **Commits.** Follow `.skills/git-commit/SKILL.md`. Check each message with
-  `sh .githooks/commit-msg <file>`. Each commit raises the version in `Cargo.toml` (patch) and
-  runs `cargo update --package zendo`. Commit only on the branch.
+  model or an AI tool. No `Co-Authored-By` line, also when your tool asks for one.
+- **Language.** Talk to the user in Russian. Documents, code and commit messages in English:
+  standard technical English, EARS for requirements.
+- **Requirements.** A new requirement ID, or a change of the text of a requirement, needs the
+  approval of the user (put the proposed text in the plan as an open question). A change of a
+  reference only (a test name, a link) needs none.
+- **Code.** A source file has at most 300 lines, a function at most 70 (clippy checks length
+  and cognitive complexity). Unit tests in `*_tests.rs` beside the code. Tests name the
+  requirement IDs. Test-driven: a test that fails first. No new dependency, no new external
+  program without the user.
+- **Commits.** Follow `.skills/git-commit/SKILL.md`; headers at most 72 characters; check each
+  message with `.githooks/commit-msg <file>`. Each commit raises the patch version in
+  `Cargo.toml` and runs `cargo update --package zendo -q` (the pre-commit hook checks that
+  `Cargo.lock` follows). Give a commit hash to anyone only after you saw it in the output of
+  the commit: a hash written before the commit was wrong three times.
+- **Git safety.** In the main checkout never run `git stash`, `git restore`, `git reset`,
+  `git checkout -- <file>`, nor restore a file with `git show <rev>:<file> > <file>`. To try an
+  old version of a file, copy the current one to `/tmp` first and copy it back after.
 - **Project structure.** Do not change top-level folders, the folders of `docs/`, or
   `project-structure.toml` unless the user asks.
-- **Reviews.** A stage ends with a review by a critic: an agent with a new context that did not
-  write the code. Each finding gets an outcome in a report in `.agents/code-reviews/`. The
-  outcome `fixed` needs a critic review of the fix.
-- **Git safety.** Never use bare `git stash` or `git stash pop`. Do not run `git stash`,
-  `git checkout -- <file>`, `git restore` or `git reset` in the main checkout.
+- **Processes.** Never `pkill -f` with a pattern that also appears in your own command line (it
+  kills your shell).
+- **Disk.** Check `df -h /data0` before a long build. The `target` folder grew to 465 GB in one
+  day; run `cargo clean` at 85% use or when less than 150 GB is free (the user allowed it). An
+  agent that builds at that moment builds again.
 
 ## 4. How to verify
 
 ```sh
 cargo clippy --all-targets -- -D warnings
-cargo nextest run --no-fail-fast   # `cargo test --no-fail-fast` where nextest is not installed
+cargo nextest run --no-fail-fast
 cargo test --doc
 ```
 
-- The full suite takes 10 to 15 minutes. Run it in the background and do not build while it
-  runs: a build replaces the test binaries.
-- Before a run of the `background` tests, remove processes that an old run left:
-  `pkill -f '^sleep 6[0-9][0-9][0-9]$'`.
-- The full suite passed with no failure after the rebase: 1,349 tests with nextest, on Linux.
-- A folder is a repository only as git takes it (ZENDO-8, `src/repo.rs`): a test makes one with
-  `make_repo` of `tests/common`, and a worktree of a test has a `.git` file that names a valid
-  git folder, such as `gitdir: ../../.git`.
-- Known tests that fail by chance, not from this work: the `setup::sync` tests under
-  `cargo test` (the tests are threads of one process, and a child of another test inherits the
-  lock file), and `session::output::tests::a_c_mark_without_d_ends_when_the_terminal_is_quiet`
-  when the machine is loaded.
-- `tests/core_source.rs` holds the source checks. Four are strict (no IO, no clock, no handle in
-  the model, the core does not name the runtime). Four are ratchets with exact numbers in
-  `tests/core-baseline.toml`. When you remove an old pattern, lower its number in the same
-  commit.
-
-  | Ratchet | Now | Goes to 0 in |
-  | ------- | --- | ------------ |
-  | `view_takes_mut_app` | 0 | done |
-  | `frame_reads` | 0 | done |
-  | `key_literals` | 52 | stage 5 |
-  | `app_methods` | 511 | stage 5 |
-
-- `tests/code_size.rs`, `tests/traceability.rs`, `tests/doc_limits.rs` and
-  `tests/user_data_writes.rs` also run in `cargo test`.
+- The full suite: about 1,790 tests, 30 to 50 seconds with nextest on a quiet machine after the
+  build; the build itself takes minutes after a `cargo clean`. Run long runs in the background
+  and wait for their notice; do not build in another shell while they run.
+- `tests/core_source.rs` holds the source checks of the core (no IO, no clock, no handle such as
+  an atomic in `src/core`, the core does not name the runtime); its ratchets have their numbers
+  in `tests/core-baseline.toml`: lower a number in the commit that removes an old pattern.
+- `tests/code_size.rs`, `tests/traceability.rs`, `tests/doc_limits.rs` (a document of
+  `docs/zendo` has at most 1,000 words) and `tests/user_data_writes.rs` also run in the suite.
+- A check of a test: break the code that the test is about (copy the file to `/tmp`, change it,
+  run the test, copy it back) and see the test fail. The critics do this for each new test.
+- Timing: release builds (`cargo test --release` with a temporary test), the median of many
+  keys; the machine is often loaded (load average up to 90), so compare before and after in the
+  same run.
 
 ## 5. The architecture as it is now
 
@@ -236,165 +233,92 @@ notes before S1 name the old paths `src/app`, `src/ui`, `src/agent/work`; the mo
 
 | Stage | Content | Status |
 | ----- | ------- | ------ |
-| 0 | The net: source checks, baselines | done |
-| 1 | Messages and time | done; critic accepted |
-| 2 | Commands, all IO out of the core, `init`, services | done; critic rejected it, the fixes passed three re-checks |
-| 3 | Subscriptions, deadlines, no tick | done; critic rejected it, each fix passed the re-check; the poll of the services goes in stage 8 (task 8.5) |
-| 4 | Layout, pure view, hit map | mostly done (see 7.2); critic rejected it, each fix passed the re-checks; S4-4 waits for stage 5 |
-| 5 | Components, overlays, keymap, `src/core` | in progress: S1 to S9 and S14 done (S4b folded into S9, 7d moved to 6.1); S10 half done (board, terminals, chat input, chip window, waiting view); S11, S12, S13 left; `app_methods` 349, `key_literals` 0 |
-| 6 | The document (DOC-1 to DOC-24) | not started |
+| 0-4 | The net, messages and time, commands, subscriptions, layout | done; reviews completed |
+| 5 | Components, overlays, keymap, `src/core` | done except S13b (the doors of `App`, large, deferred), the rest of the S13a `arrange` lines, the `model_changers` residue, and the stage review |
+| 6 | The document (DOC-1 to DOC-26) | 6.1 done; 6.2 done (the open as one command, the shimmer, the new width while loading); 6.3 done but (d), see section 7; 6.4 (decoration from the cache, annotations) not started |
+| W1 | Moves of zendo's worktree | done |
+| W2 | The text of a step whose line is gone (ACT-14, INTER-15) | not started; texts approved (plan) |
+| W3 | The scroll of the file tree (FILES-88..90) | done; open questions T-9, T-12 of the user |
+| W4 | The transcript draws only the visible part | not started; next after 6.3 |
 | 7 | File writes in place with a backup (ADR 0029) | not started |
 | 8 | Frame writer, budget, the end | not started |
 
+What the user gets from stage 6 so far: a key in write mode costs 0.2 ms on a note of 326 KB
+and of 1.3 MB alike (it was 7-20 ms), a typed key with its draw about 1 ms; read mode draws the
+window of the model (the first draw of a large note 1-2 ms, was 28-40 ms); a code file keeps a
+highlight state per line (a key on 300 KB of rust about 1-4 ms, was seconds); the open is one
+command off the loop with a shimmer.
+
+Over the budget of 8 ms, recorded in the plan (6.3, "After the fixes of parts 18-20"): a `{` in
+a 300 KB rust file (about 13 ms: syntect parses one screen of lines), `G` in read mode on a
+327 KB note after the open or after an edit at the top (40 ms: the gap walk; 6.3(d) part 2), the
+first key that opens a fence (12 ms: the word pass of the tail; open question D18-7), and the
+open of a 300 KB rust file (1.3 s in the runtime; 6.3(d) part 1).
+
 ## 7. What to do next, in this order
 
-### 7.1 The critic review of stages 3 and 4 (done)
+1. **Settle the work in flight** (section 2): the 6.3(d) changes in the working tree, and the
+   review of `d05a6196` (part 21). Fix the findings of part 21 (TDD), commit, and send each fix
+   to a critic until every finding has an outcome that a critic accepted.
+2. **Finish 6.3(d)** if the old session did not: the plan entry 6.3 lists its parts (DOC-9: the
+   open renders only the window; a cheap pass of the state for `G` and an edit far below a stale
+   block, D16-8; long paragraphs). Then a review, then mark 6.3 done in the plan.
+3. **W4, the transcript** (plan W4): the user found zendo not responsive with a long chat. Same
+   pattern as 6.3(e): items with rendered rows, prefix sums, the chat pane draws only the window,
+   an event of the agent changes only its item. Start with the survey and a measurement with a
+   transcript of a long session, then a design in parts with a review each.
+4. **6.4**, the decoration from the cache and the annotations (DOC-3, DOC-6, DOC-19 to DOC-24),
+   with the over-budget notes above.
+5. **W2** (ACT-14, INTER-15: the text of a step whose line is gone; approved texts in the plan).
+6. **Stage 5 remainders** (S13b, S13a, `model_changers`) and the stage 5 review.
+7. **Stages 7 and 8** (plan; notes below).
+8. Then, by the user only: the push, the experiment with a real Claude Code (section 11), the
+   squash and the version.
 
-Both reviews are `completed`: `tea-architecture/review-2026-11-30-tea-stage3.md` and
-`review-2026-11-30-tea-stage4.md`. What the critics asked for before the reviews:
+**How the work was run (worked well; keep it).** The main session plans, writes the plan
+entries and the journal, commits, and keeps the reviews. Each part goes to an implementer agent
+with a brief: the goal, the plan entry and the requirement IDs to read, the commits to read with
+`git show`, the facts of a survey, the rules (no commit, TDD, the full checks, no questions:
+keep today's behavior where a choice is the user's), and a report of at most 600 words with
+measurements. Then the main session runs the checks itself, bumps the version, commits, and
+spawns a critic with a new context (a clone under `/data0/tmp/critic-s0-<name>` with its own
+`CARGO_TARGET_DIR`, deleted after; the commit and the places to look at, not your conclusions;
+"reproduce each defect with a failing probe"; the report in `.agents/code-reviews/`). The fixes
+of a review go back to an implementer (the same one, with `SendMessage`, keeps its context), and
+each fix goes back to the same critic until it accepts. Two implementers never work in the main
+checkout at once on overlapping files; a critic in its clone does not disturb them. A survey of
+code that you do not know goes to an Explore agent first.
 
-Spawn a critic with a new context. Give it the commit range and the places to look at, not your
-conclusions. Ask it to work in a copy outside the repository and to prove each defect with an
-experiment.
+Notes for stages 7 and 8 (unchanged): stage 7 copies `src/tea_demo/runtime/safe_file.rs` and
+`saver.rs` (today `Cmd::WriteNote { path, body, base, new }`, a change from outside comes back as
+`Msg::NoteOutside`); stage 8 replaces the 250 ms poll of the services with pushed events (S3-2 of
+the stage 3 review) and copies `src/tea_demo/runtime/frames.rs`. Set a specification to
+`implemented` only when its acceptance tests exist; `docs/milestones/tea-architecture.md` is a
+draft for the user.
 
-- Stage 3: `38f9855..bc90ac6` and `2dfe622`.
-- Stage 4: `07bdf0f..4c23e17`, without the fix commits of the stage 2 review.
-- Also give it commit `cc38b27`. It holds two fixes that have no critic review: the editor and
-  the visit follow a renamed document (R-15 and R-16 of the stage 2 report).
-
-Things that I am least sure of, to name in the request:
-
-- `fit` is skipped for agent events. A late agent event that changes what a pane needs, without
-  a change of the layout, is corrected only at the next other message.
-- `Frame::hits()` builds the order of the elements from fields, not from the draw order. The
-  core finds an element anywhere in the stack, so the order matters little, but a stale or a
-  hidden element could still be named.
-- With a float open, the buttons of the screen behind it that lie under the float are still
-  named. The old code had the same gap.
-- A drag of a selection uses the anchor of the press plus the way from the press. A resize or a
-  scroll during the drag is not tested.
-- The cache of the view is thread-local and has no test under two widths in turn.
-- The float still swaps state: `App::fit` and `App::draw` swap the state of the float with the
-  state of the screen behind it. `float.rect` is still kept in the model.
-
-### 7.2 Finish stage 4
-
-- **The cache as the specification wants it (VIEW-4 to VIEW-7, ASYNC-4).** Today the heavy
-  renders run in `update` and in the view, with the cache. The specification says that the view
-  calculates nothing heavy: a command calculates the result, and the view shows the old result
-  or a placeholder until it comes. Tests to write: `the_view_calls_no_renderer`,
-  `a_heavy_calculation_is_a_command`. This meets LAYOUT-3: `update` needs the rows to place the
-  cursor. Decide it together with stage 6, where the document gets its own model of rows.
-- **Layers (LAYOUT-5, LAYOUT-6, MOUSE-5).** `ScreenLayout` has the float but no stack of
-  overlays. The help, the find panel, the questions, the tips and the key float calculate their
-  areas in the draw. Stage 5 makes the overlays one stack; give the layout its layers then.
-- **Remark of the stage 2 critic that is left:** a late `Beat` can follow `Unbeat` at the exit of
-  the board (R-14). R-13 is fixed (the first frame says "Reading the notes…"), and its fix
-  waits for a critic.
-
-### 7.3 Stages 5 to 8
-
-The plan has the tasks. Notes from the work so far:
-
-- **Stage 5, as it stands (2026-12-02, b8cb34e).** S10 and S11 are done. The agent group
-  (`src/core/agent.rs`) and the docs group (`src/core/docs.rs`) hold their children and wrap
-  their messages; `App::agent_msg`/`agent_step`/`agent_said` and `App::docs_msg` with the helpers
-  of `src/core/app/docs_calls.rs` (`files`, `writes`) and `chat::input`/`input_of`, `tree::tree`
-  do the outs that need the root. The children with messages: link, transcript (+cli, +ask),
-  hold, board, terms (+terms_io), names, titles, view (chat pane), chat inputs (`ComposerMsg`),
-  jobs (recaps, reviews, meta), library (`FilesMsg`, out `Effect`), tree (`TreeMsg`), find
-  (`FindMsg`), editor (write mode, the float, the history), reader (read view), work (delta,
-  visit), writes, logs. `fit` keeps the direct correction calls before the draw (LAYOUT-3).
-  Reviews: parts 4–14, the merge of main and stage 6 part 1 completed; W1 at its sixth check
-  (W1-10). S12, W1, S13 done; S13a down to 47 `arrange` lines (the rest in stage 8); S13b (the
-  doors of `App`) and the stage review of stage 5 open. Stage 6: 6.1 (a) done, (b) undone and
-  planned again with the conditions of review part 1, (c) designed (plan).
-  The keymap lacks `options.*` (ASK-8), `chat.agent_mode`, `chat.take_suggestion`,
-  `chat.steer_now`.
-- **Disk.** The `target` folder of the main checkout grows to about 550 GB in a day of this work
-  (many test binaries, incremental builds); `cargo clean` when `/data0` is near full. The user
-  allowed it.
-- **Stage 5** is the largest. S4-4 of the stage 4 review: the time is a parameter of the view
-  since S2 (`ui::draw(f, &App, at)`, `Cache.now`); the swap of the float goes in S6. The float is the first component to make: an editor component that
-  exists two times (the note pane and the float) removes the state swap and `float.rect`. The
-  outbox (`App.out`) goes when each component returns its commands. The gates of `mouse_in` and
-  the fixed order of `key_to_view` become the overlay stack. `key_literals` (52) and
-  `app_methods` (510) go to 0. `impl Default for At` in `src/runtime/clock.rs` goes when
-  `App::default()` is gone.
-- **Stage 6**: the document model replaces `ReadRows` and `WriteRows` as the owner of the rows.
-- **Stage 7**: copy `src/tea_demo/runtime/safe_file.rs` and `saver.rs`. Today a document is
-  written by `Cmd::WriteNote { path, body, base, new }` with a base text, not a hash; a change
-  from outside comes back as `Msg::NoteOutside` and is merged.
-- **Stage 8**: the loop still asks its services for news each 250 ms (S3-2 of the stage 3
-  review): the end of a program, the hook state and messages of Claude Code, the busy state of a
-  shell, the music output, the telemetry flush and the sync label have to come as pushed events,
-  and `POLL` goes. Copy `src/tea_demo/runtime/frames.rs`. The loop then builds the frame in memory,
-  and the size check before each draw in `src/tui/mod.rs` can go. Set the specifications to
-  `implemented` only when their acceptance tests exist; `docs/milestones/tea-architecture.md`
-  has the status `draft` and needs the user.
-
-### 7.4 Acceptance tests of the specifications
-
-The specifications of `docs/zendo/internals` name 64 acceptance tests. 16 exist. The 48 that do
-not exist, by specification:
-
-- `active-panel-and-overlays.md`: `the_mode_belongs_to_its_panel`,
-  `the_top_overlay_gets_the_keys_and_is_drawn_on_top`, `a_closed_overlay_gives_the_keys_back`
-- `async-io.md`: `a_key_is_handled_while_a_command_runs`, `a_burst_of_messages_gives_one_frame`,
-  `a_blocking_call_does_not_hold_the_executor`, `a_heavy_calculation_is_a_command`
-- `commands.md`: `a_decision_is_a_command`, `the_result_of_a_command_comes_back_as_a_message`
-- `components.md`: `a_component_runs_alone`, `the_parent_routes_an_out_message`
-- `core-and-runtime.md`: `a_key_gives_a_new_model_and_an_order`,
-  `the_runtime_does_only_what_the_core_asks`
-- `document/annotations.md`: `an_annotation_has_rows_in_the_geometry`,
-  `a_reserved_annotation_moves_nothing`, `an_annotation_above_the_screen_moves_nothing`
-- `document/document-edits.md`: `a_document_of_each_size_opens_through_one_command`,
-  `an_open_fence_parses_only_the_visible_part`, `an_old_answer_of_a_parse_is_discarded`
-- `document/document.md`: `an_edit_changes_the_text_and_its_version`,
-  `update_moves_the_cursor_by_screen_rows`, `the_highlight_moves_nothing`,
-  `the_cursor_stays_on_its_symbol_after_a_resize`
-- `file-writes/file-writes.md`: `writes_to_one_path_run_one_at_a_time`,
-  `a_failed_write_keeps_the_text_as_not_saved`, `a_write_keeps_the_identity_of_the_file`,
-  `a_failed_write_restores_the_file`
-- `file-writes/other-writers.md`: `a_write_over_a_changed_file_does_not_happen`,
-  `a_change_from_outside_reloads_a_saved_document`
-- `file-writes/write-conflicts.md`: `a_change_from_outside_merges_with_no_question`,
-  `a_conflict_keeps_both_versions`, `no_write_while_a_backup_waits`
-- `frame-and-budget.md`: `a_blocked_terminal_does_not_stop_the_loop`,
-  `the_writer_writes_only_the_newest_frame`, `keys_change_the_screen_while_services_are_slow`,
-  `a_slow_terminal_is_not_in_the_budget`, `a_slow_cycle_gets_a_record`
-- `keymap.md`: `a_changed_key_changes_no_component`,
-  `a_key_goes_to_the_active_panel_or_to_the_global_keymap`, `a_global_action_works_everywhere`,
-  `a_printable_global_key_needs_ctrl_or_alt_where_text_goes`
-- `messages.md`: `each_event_becomes_one_message`, `the_time_comes_in_the_message`
-- `model.md`: `a_copy_of_the_model_gives_the_same_screen`, `only_update_changes_the_model`
-- `tickets-and-cancellations.md`: `a_field_takes_only_the_latest_answer`,
-  `an_answer_after_a_cancellation_is_discarded`
-- `view.md`: `the_view_calls_no_renderer`
-
-Some have a test with a different name that covers them: `core_messages.rs` has
-`the_time_of_the_core_is_the_time_of_its_messages`, `the_same_messages_give_the_same_screen`,
-`nothing_runs_while_nothing_changes`. `tests/traceability.rs` checks the exact names for a
-specification with the status `implemented`, so write the named test or rename before stage 8.
+The acceptance tests that the specifications of `docs/zendo/internals` name and that do not exist
+yet: run `cargo test --test traceability -- --nocapture` for the list. Of
+`document/document-edits.md` (revision 2): `a_document_of_each_size_opens_through_one_command`,
+`an_open_fence_parses_only_the_visible_part` and `a_closed_fence_keeps_the_rows_of_the_tail` are
+in `tests/document_text.rs` (the second half of the second, DOC-25, with 6.3(d)).
 
 ## 8. The reviews
 
-- Stage 1 (`tea-architecture/review-2026-11-29-tea-stage1.md`): completed.
-- Stage 2 (`tea-architecture/review-2026-11-29-tea-stage2.md`): completed. R-14 is `skipped` (a
-  late `Beat` after `Unbeat` at the exit of the board).
-- Stage 3 (`tea-architecture/review-2026-11-30-tea-stage3.md`): completed. S3-2 (the 250 ms poll
-  of the services) is `skipped` to plan task 8.5.
-- Stage 4 (`tea-architecture/review-2026-11-30-tea-stage4.md`): completed. S4-4 (the draw writes
-  the time and swaps the float) is `skipped` to stage 5.
-- Stage 5 part 1, S1 to S7 (`review-2026-11-30-tea-stage5-part1.md`): completed.
-- Stage 5 part 2, S8 (`review-2026-12-01-tea-stage5-part2.md`): completed; S8-6 skipped.
-- Stage 5 part 3, S9 (`review-2026-12-01-tea-stage5-part3.md`): completed.
-- Stage 5 part 4, half of S10 (`.agents/code-reviews/2026-12-01-tea-stage5-part4.md`): the fixes
-  of 214cad4 wait for the re-check of the critic.
-- The critic agents of a session belong to it and are gone with it. Spawn a new one for each
-  stage, with the commit range and the places to look at, not your conclusions; let it work in a
-  clone outside the repository and prove each defect with an experiment. Expect each re-check to
-  find a defect near the fix: three of the four reviews needed two or more re-checks.
+All reviews up to stage 6 part 20, W3 (`tree-scroll`) and the merge of `main` are `completed`;
+their copies are in `tea-architecture/review-*.md`. The last ones of stage 6:
+
+| Part | Plan step | Commits | Outcome |
+| ---- | --------- | ------- | ------- |
+| 13, 14 | 6.2 a, b, c | 91d75606 .. daa0c6e7 | completed |
+| 15, 16 | 6.3 a, b, c | 29b76910 .. c080e66f | completed; D15-3, D16-8, D17-5 skipped to 6.3 e5/d |
+| 17 | 6.3 e1 | 507639db, b807acc5 | completed |
+| 18, 19, 20 | 6.3 e2, e3, e4 | 309f897e .. 55d668b3 | completed; D18-7 open question; D20-2 skipped (over budget) |
+| 21 | 6.3 e5 | d05a6196 | in flight (section 2) |
+| tree | W3 | 77449d7d .. e6ae85c4 | completed; T-9, T-12 open questions |
+
+Expect each re-check to find a defect near the fix: most parts needed two or three rounds. Ask
+the critic to say at the end whether every finding has an accepted outcome; then set the
+outcomes and the status `completed`, copy the report here, and commit.
 
 ## 9. Lessons from the work
 
@@ -421,18 +345,36 @@ specification with the status `implemented`, so write the named test or rename b
   `&*x`, `chunks_exact` with a constant, and `drop` of a reference.
 - **The machine can be loaded.** Builds and tests ran five times slower when other programs used
   the CPU. A slow test is not a regression by itself; time one test alone before you conclude.
+- **The views draw from the model now.** `Kept` (src/text/markdown/kept*.rs) holds the blocks of
+  a document with the state at each block start; a block is current only when its state chain
+  is current and it was wrapped at the current width; past a limit the blocks are stale (old
+  rows) or raw (one row a source line). `fit_model` renders the stale blocks of the window
+  before a draw (DOC-25) and `fit::reach` renders the rows a move reaches before it moves; the
+  write and read windows (`ui::write_window`, `ui::read_window`) style blocks through
+  `BlockStore` (thread-local, one for the pane, one for the float). A bug in this area usually
+  shows as rows that are never shown, a cursor that lands on another line, or a word count that
+  differs from the whole render: the critics compare screens with the commit before the windows.
+- **Keys of a cache must name one text.** The memo of the view is thread-local and tests run
+  several apps in one thread: a key of the version alone collided (part 17). Keys use the app's
+  identity (`App.identity`, from `runtime::app_identity`), the float number, the path and the
+  version.
+- **An interruption of the user stops the background agents** of the session; they cannot be
+  resumed. Spawn them again with the same brief.
 
 ## 10. Files to read first
 
 1. `AGENTS.md`
-2. `docs/zendo/internals/internals.md` and the child for the stage that you work on
-3. `docs/architecture/decisions/0028-a-core-that-decides-and-a-runtime-that-does.md`
-4. `tea-architecture-plan.md` beside this file, then the tail of `tea-architecture/progress.md`
-5. `src/app/step.rs`, `src/app/fit.rs`, `src/app/msg.rs`, `src/app/cmd.rs`, `src/app/target.rs`
-6. `src/ui/screen.rs`, `src/ui/memo.rs`, `src/ui/mod.rs`
-7. `src/tui/mod.rs`, `src/runtime/driver.rs`, `src/runtime/pointer.rs`
-8. `tests/core_source.rs`, `tests/core_messages.rs`, `tests/layout.rs`, `tests/view.rs`
-9. `src/tea_demo` for the pattern of the stage that you work on
+2. `tea-architecture-plan.md` beside this file (the entry of the step you work on and the open
+   questions), then the tail of `tea-architecture/progress.md`
+3. `docs/zendo/internals/internals.md` and the child for your step; for stage 6
+   `docs/zendo/internals/document/document-edits.md` (revision 2)
+4. `docs/architecture/decisions/0028-a-core-that-decides-and-a-runtime-that-does.md`
+5. The core: `src/core/app/step.rs`, `fit.rs`, `fit_model.rs`, `msg.rs`, `cmd.rs`; the document:
+   `src/core/editor/geometry.rs`, `src/text/markdown/kept.rs` and its siblings; the views:
+   `src/core/ui/write_window.rs`, `read_window.rs`, `read_plan.rs`, `write_shown.rs`
+6. The runtime: `src/runtime/perform.rs`, `perform_files.rs`, `driver*.rs`
+7. Tests: `tests/core_source.rs`, `tests/document_text.rs`, `tests/page_moves.rs`
+8. `src/tea_demo` for the pattern of the stage that you work on
 
 ## 11. Open bug: a message from the chat did not reach a Claude Code session in a terminal
 

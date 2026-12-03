@@ -355,6 +355,26 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   folds the whole tree: should they first only show the row, like open? Default: they act at
   once.
 
+- [ ] W4 The transcript of the chat draws only the visible part (the user, 2026-12-02: "it seems
+  this chat is huge so this zendo becomes not responsive at all. probably transcript needs
+  similar improvements as document read mode. add to current plan"). Priority: next after 6.3
+  (before 6.4). The same pattern as 6.3e for the document: the transcript keeps its items with
+  rendered rows per item (keyed by the content of the item, the width and the theme), prefix
+  sums of the rows of the items, and a lookup of the items of a row window; the chat pane draws
+  only the window (the screen plus a margin) from them; an event of the agent (a streamed chunk,
+  a tool call, a step) changes only its item and the sums from it; nothing per event, per key or
+  per draw walks all items or hashes the whole transcript; the cache of styled items keeps
+  earlier items within a limit of memory. Parts: (W4a) a survey: src/core/transcript*.rs,
+  src/core/thread.rs, src/core/ui/chat*.rs, src/core/ui/thread.rs, src/core/ui/steps.rs, the
+  memo of the rows of the chat, how a streamed delta re-renders, the search and the selection
+  in the transcript, the "step at cursor" lookups, the fold of steps (INTER-*), the scroll and
+  the pin (`ViewMsg::Pin`/`Unpin`/`ToEnd`); then a measurement with a transcript of the size of
+  a long session (thousands of items, several MB: a probe can build one; the user's own session
+  at /home/mtuchkov/.claude/projects/-data0-src-zendo/*.jsonl is about that size); (W4b) a design
+  in parts with a review each; (W4c...) the parts. A requirement that the transcript renders only
+  the visible part may be missing: propose its text in the plan as an open question, with the
+  default to go on (the user said to follow the plan without interruptions).
+
 ## Stage 6: the document (DOC-1 to DOC-24)
 
 - [x] 6.1 Text, version, blocks and wrapped lines in the model of the document; the cursor is a
