@@ -1,6 +1,7 @@
 //! The lines of a chat thread: messages, tool uses, proposals.
 use super::*;
 use super::thread_chips::{chip_places, message_spans, with_labels};
+use crate::core::app::{ItemRows, Part, Shown};
 
 pub(crate) fn kind_verb(kind: &str) -> &str {
     match kind {
@@ -23,27 +24,17 @@ pub(crate) type Blocks = Vec<(usize, usize, String)>;
 pub(crate) type MessageChips = Vec<(usize, u16, u16, String)>;
 
 /// The rows of the thread of the chat at the width `w`: the rows of its items from the cache of the
-/// view, then the status of the turn, the queue and the state of the Claude Code session.
-pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> crate::core::app::Rows {
-    let mut out = crate::core::app::Rows::default();
-    let after = with_items(app, t, w, now, |th, rows| {
-        rows.append_all(&mut out);
-        after_items(app, th, t, w, now)
-    });
-    out.lines.extend(after.unwrap_or_else(|| no_items(app, t, w, now)));
-    out
+/// view, shared and not copied, then the status of the turn, the queue and the state of the Claude
+/// Code session.
+pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> Shown {
+    let shown = with_items(app, t, w, now, |th, rows| rows.shown(after_items(app, th, t, w, now)));
+    shown.unwrap_or_else(|| Shown::from_lines(no_items(app, t, w, now)))
 }
 
 /// The last `n` rows of the thread of the chat at the width `w`, as `panel_lines` ends.
 pub(crate) fn panel_tail(app: &App, t: &Theme, w: usize, now: crate::core::app::At, n: usize) -> Vec<Line<'static>> {
-    let lines = with_items(app, t, w, now, |th, rows| {
-        let after = after_items(app, th, t, w, now);
-        let mut lines = rows.tail(n.saturating_sub(after.len()));
-        lines.extend(after);
-        lines
-    });
-    let lines = lines.unwrap_or_else(|| no_items(app, t, w, now));
-    lines[lines.len().saturating_sub(n)..].to_vec()
+    let shown = panel_lines(app, t, w, now);
+    shown.window(shown.len().saturating_sub(n)..shown.len()).lines
 }
 
 /// `read` of the thread of the chat and the rows of its items; none while it has no item and no
@@ -63,23 +54,26 @@ fn no_items(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Li
     out
 }
 
-/// The rows of one item. A message keeps its rows in the cache of the view under the stamp of its
-/// last change, so the transcript renders it once for `update` and for the draw (VIEW-6).
-fn item_rows(it: &Item, t: &Theme, w: usize, details: bool, now: crate::core::app::At) -> super::thread_rows::ItemRows {
+/// The rows of one item. A message of the agent counts its rows and renders them when a draw or the
+/// cursor needs them: a draw renders only the items of its window (VIEW-4, VIEW-6).
+fn item_rows(it: &Item, t: &Theme, w: usize, details: bool, now: crate::core::app::At) -> Part {
     let dim = Style::new().fg(t.dim);
-    let lines = |lines| super::thread_rows::ItemRows { lines, ..Default::default() };
+    let lines = |lines| Part::made(ItemRows { lines, ..Default::default() });
     match it {
         Item::User(s) => {
             let (lines, chips) = user_lines_chips(question_of(s), t, w);
-            super::thread_rows::ItemRows { lines, chips, ..Default::default() }
+            Part::made(ItemRows { lines, chips, ..Default::default() })
         }
         Item::Agent(s) => {
-            let (lines, blocks) = agent_blocks(s, t, w);
-            super::thread_rows::ItemRows { lines, blocks, ..Default::default() }
+            let (src, t) = (s.clone(), *t);
+            Part::later(markdown::count_rows(&markdown::plain(s.trim_end()), w), move || {
+                let (lines, blocks) = agent_blocks(&src, &t, w);
+                ItemRows { lines, blocks, ..Default::default() }
+            })
         }
         Item::Tools { uses, started, took } => {
             let (lines, steps) = super::steps::tool_lines(details, uses, took.unwrap_or_else(|| now.since(*started)), dim, w);
-            super::thread_rows::ItemRows { lines, steps, ..Default::default() }
+            Part::made(ItemRows { lines, steps, ..Default::default() })
         }
         Item::Blocked(s) => lines(markdown::wrap(vec![Span::styled(format!("blocked a shell command: {s}"), dim)], w, "", "")),
         Item::Info(s) => lines(vec![Line::styled(s.clone(), dim.add_modifier(Modifier::ITALIC))]),
@@ -200,20 +194,17 @@ fn empty_thread(app: &App, key: &str, dim: Style, w: usize) -> Vec<Line<'static>
     out
 }
 
-/// The thread, from the bottom up. While the transcript has the keys, the view follows its cursor,
-/// and the cursor row and the selection show.
-pub(super) fn draw_transcript(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, body: Rect, lines: Vec<Line<'static>>, (w, start): (usize, usize)) {
+/// The window of the thread from its row `start`. While the transcript has the keys, the view
+/// follows its cursor, and the cursor row and the selection show.
+pub(super) fn draw_transcript(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, body: Rect, window: crate::core::app::Rows, (w, start): (usize, usize)) {
     let h = body.height as usize;
     let on = app.agent.view.transcript().on() && app.focus == Focus::Claude;
     let tr = app.agent.view.transcript();
     let (row, col) = tr.cursor();
     let sel = delta::mix(t.bg, t.acc2, 0.42);
     let table = if on { tr.table() } else { None };
-    let view: Vec<Line> = lines
-        .into_iter()
-        .enumerate()
-        .skip(start)
-        .take(h)
+    let view: Vec<Line> = (start..)
+        .zip(window.lines)
         .map(|(i, l)| match tr.marked(table.as_ref(), i) {
             Some((a, b)) if on => paint(l, a, b, sel),
             _ if on && i == row => tint_keep(l, cursor_line(t), w),
@@ -221,11 +212,10 @@ pub(super) fn draw_transcript(f: &mut Frame, app: &App, fr: &mut Cache, t: &Them
         })
         .collect();
     f.render_widget(Paragraph::new(view), body);
-    let shown = |(a, ..): &&(usize, usize, String)| *a >= start && *a < start + h;
-    let play = app.agent.view.transcript().blocks().iter().filter(shown).map(|(a, _, c)| (Rect { x: body.x + (w as u16).saturating_sub(2), y: body.y + (a - start) as u16, width: 2, height: 1 }, c.clone())).collect::<Vec<_>>();
+    let play = window.blocks.iter().map(|(a, _, c)| (Rect { x: body.x + (w as u16).saturating_sub(2), y: body.y + (a - start) as u16, width: 2, height: 1 }, c.clone())).collect::<Vec<_>>();
     fr.play_buttons = play;
     if on && row >= start && row < start + h {
-        let x: usize = tr.rows()[row].chars().take(col).map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)).sum();
+        let x: usize = tr.row_text(row).chars().take(col).map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)).sum();
         f.set_cursor_position((body.x + (x as u16).min(body.width.saturating_sub(1)), body.y + (row - start) as u16));
     }
 }

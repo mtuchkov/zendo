@@ -41,7 +41,7 @@ fn a_click_puts_the_cursor_of_the_transcript_under_the_pointer() {
     assert_eq!(t.fit(100, 20, true), 50, "the view stays");
     t.click(19, 20, 50);
     assert_eq!(t.transcript().cursor(), (69, 5), "the cursor stays in the row");
-    t.transcript_mut().show_rows(vec!["one".into(), "two".into()]);
+    t.transcript_mut().show_rows(["one", "two"].map(String::from).into_iter().collect());
     t.click(10, 20, 0);
     assert_eq!(t.transcript().cursor(), (1, 0), "a click below a short thread goes to its last row");
 }
@@ -100,7 +100,7 @@ fn the_view_changes_by_its_messages() {
 fn a_free_drag_in_a_table_selects_chars() {
     for free in [false, true] {
         let mut t = ChatView::default();
-        t.transcript_mut().show_rows(vec!["┌────┬────┐".into(), "│ a  │ b  │".into(), "└────┴────┘".into()]);
+        t.transcript_mut().show_rows(["┌────┬────┐", "│ a  │ b  │", "└────┴────┘"].map(String::from).into_iter().collect());
         t.update(Msg::Click { y: 1, h: 3, x: 2 });
         t.update(Msg::Drag { y: 1, h: 3, x: 7, free });
         assert_eq!(t.transcript().table().is_some(), !free, "free: {free}");

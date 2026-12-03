@@ -77,7 +77,7 @@ fn step_file_at(app: &App, row: usize, col: usize) -> Option<(String, Option<u32
     let (item, Some(j)) = app.agent.view.transcript().step_at(row)? else { return None };
     let u = step(app, item, j)?;
     let place = u.info.place.clone().filter(|p| !p.is_empty())?;
-    let text = app.agent.view.transcript().rows().get(row)?;
+    let text = app.agent.view.transcript().rows().text(row)?;
     let start = text[..text.find(&place)?].chars().count();
     (start..start + place.chars().count()).contains(&col).then_some((place, u.info.line))
 }

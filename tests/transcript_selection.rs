@@ -102,7 +102,7 @@ async fn new_output_waits_below_a_selection() {
     key(&mut a, KeyCode::End);
     draw(&mut a, 140, 30);
     let tr = a.agent.view.transcript();
-    let end = tr.rows().iter().rposition(|r| !r.trim().is_empty()).expect("rows with text");
+    let end = tr.rows().texts().iter().rposition(|r| !r.trim().is_empty()).expect("rows with text");
     assert!(tr.rows().len() > frozen, "the new rows are in the transcript");
     assert_eq!(tr.cursor(), (end, 0), "the cursor is on the last row with text");
     assert!(tr.text().starts_with("row 35"), "the selection keeps its start");

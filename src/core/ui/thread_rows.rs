@@ -5,7 +5,7 @@
 //! the first of them. The cache keeps the threads of the last draw and, of the others, a limit of
 //! rows, the ones used longest ago out first.
 use super::*;
-use crate::core::app::At;
+use crate::core::app::{At, Part, Shown};
 use crate::core::shared::Items;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -13,17 +13,6 @@ use std::rc::Rc;
 /// The rows of the other threads that the cache keeps beyond the thread of the last draw: a few
 /// hundred screens, as the store of the blocks of a document keeps (DOC-26).
 pub(crate) const SPARE_ROWS: usize = 16_384;
-
-/// The rows of one item, without the empty row after it; the places in them count from its first
-/// row.
-#[derive(Default)]
-pub(crate) struct ItemRows {
-    pub lines: Vec<Line<'static>>,
-    pub blocks: Blocks,
-    /// The rows of the steps of a run of tools, and the step of each.
-    pub steps: Vec<(usize, Option<usize>)>,
-    pub chips: MessageChips,
-}
 
 /// What the rows of a thread are made for: the identity of the app, the key of the thread, the
 /// width, the theme, the details of the steps, and the time of a draw.
@@ -36,12 +25,11 @@ pub(crate) struct Of<'a> {
     pub now: At,
 }
 
-/// The rows of an item, with the time of a run of tools that runs, which they show besides the
-/// item.
+/// The stamp of the rows of an item, with the time of a run of tools that runs, which they show
+/// besides the item.
 struct Slot {
     stamp: u64,
     shows: Shows,
-    rows: Rc<ItemRows>,
 }
 
 /// The time of a run of tools that runs; none for the other items.
@@ -60,8 +48,11 @@ struct Kept {
     theme: u64,
     details: bool,
     slots: Vec<Slot>,
+    /// The rows of the items, shared with the views that show them: a change copies the list
+    /// only while a frozen view holds it.
+    parts: Rc<Vec<Rc<Part>>>,
     /// The rows before each item, with the empty row after each, and the rows of all items.
-    sums: Vec<usize>,
+    sums: Rc<Vec<usize>>,
     /// The stamp of the last change of the items that the slots show.
     seen: u64,
     /// The items whose rows show a time that runs.
@@ -74,9 +65,9 @@ impl Kept {
     /// The rows of `items` as they are now: the items that changed since the last draw, or whose
     /// time changed, render again; the others keep their rows. Another list, theme or details of
     /// the steps render all items.
-    fn follow(&mut self, items: &Items, of: &Of, theme: u64, make: &mut impl FnMut(&Item) -> ItemRows) {
+    fn follow(&mut self, items: &Items, of: &Of, theme: u64, make: &mut impl FnMut(&Item) -> Part) {
         if (self.list, self.theme, self.details) != (items.number(), theme, of.details) || self.sums.is_empty() {
-            *self = Kept { list: items.number(), theme, details: of.details, sums: vec![0], ..Kept::default() };
+            *self = Kept { list: items.number(), theme, details: of.details, sums: Rc::new(vec![0]), ..Kept::default() };
         }
         let clocks = self.clocked.iter().copied().filter(|&i| items.get(i).is_none_or(|it| shows(it, of) != self.slots[i].shows));
         let from = [items.changed_since(self.seen), clocks.min()].into_iter().flatten().min();
@@ -88,20 +79,23 @@ impl Kept {
 
     /// The slots from the item `from`: a slot of the same stamp that shows the same keeps its
     /// rows, the others render; the sums follow.
-    fn render_from(&mut self, from: usize, items: &Items, of: &Of, make: &mut impl FnMut(&Item) -> ItemRows) {
-        let mut old: HashMap<u64, Slot> = self.slots.drain(from..).map(|s| (s.stamp, s)).collect();
+    fn render_from(&mut self, from: usize, items: &Items, of: &Of, make: &mut impl FnMut(&Item) -> Part) {
+        let parts = Rc::make_mut(&mut self.parts);
+        let mut old: HashMap<u64, (Slot, Rc<Part>)> = self.slots.drain(from..).zip(parts.drain(from..)).map(|(s, p)| (s.stamp, (s, p))).collect();
         for (i, it) in items.iter().enumerate().skip(from) {
             let (stamp, shown) = (items.stamp(i), shows(it, of));
-            let slot = old.remove(&stamp).filter(|s| s.shows == shown).unwrap_or_else(|| {
+            let (slot, part) = old.remove(&stamp).filter(|(s, _)| s.shows == shown).unwrap_or_else(|| {
                 count_item();
-                Slot { stamp, shows: shown, rows: Rc::new(make(it)) }
+                (Slot { stamp, shows: shown }, Rc::new(make(it)))
             });
             self.slots.push(slot);
+            parts.push(part);
         }
-        self.sums.truncate(from + 1);
-        let mut at = self.sums[from];
-        self.sums.extend(self.slots[from..].iter().map(|s| {
-            at += s.rows.lines.len() + 1;
+        let sums = Rc::make_mut(&mut self.sums);
+        sums.truncate(from + 1);
+        let mut at = sums[from];
+        sums.extend(parts[from..].iter().map(|p| {
+            at += p.count() + 1;
             at
         }));
         self.clocked.retain(|&i| i < from);
@@ -115,32 +109,14 @@ impl Kept {
 
 /// The rows of the items of a thread, from the cache.
 pub(crate) struct ThreadRows<'a> {
-    slots: &'a [Slot],
-    sums: &'a [usize],
+    kept: &'a Kept,
 }
 
 impl ThreadRows<'_> {
-    /// The rows of all items, each with the empty row after it, at the end of `out`: the places
-    /// of the items move to their rows; a step names its item.
-    pub(crate) fn append_all(&self, out: &mut crate::core::app::Rows) {
-        let base = out.lines.len();
-        for (i, s) in self.slots.iter().enumerate() {
-            let (r, at) = (&s.rows, base + self.sums[i]);
-            out.lines.extend(r.lines.iter().cloned());
-            out.lines.push(Line::raw(""));
-            out.blocks.extend(r.blocks.iter().map(|(a, z, c)| (a + at, z + at, c.clone())));
-            out.steps.extend(r.steps.iter().map(|(row, u)| (row + at, i, *u)));
-            out.chips.extend(r.chips.iter().map(|(row, x, w, c)| (row + at, *x, *w, c.clone())));
-        }
-    }
-
-    /// The last `n` rows of the items, each with the empty row after it.
-    pub(crate) fn tail(&self, n: usize) -> Vec<Line<'static>> {
-        let total = self.sums.last().copied().unwrap_or(0);
-        let first = total.saturating_sub(n);
-        let from = self.sums.partition_point(|&s| s <= first).saturating_sub(1);
-        let rows = self.slots[from..].iter().flat_map(|s| s.rows.lines.iter().cloned().chain([Line::raw("")]));
-        rows.skip(first - self.sums[from]).collect()
+    /// The rows of all items, each with the empty row after it, and the rows `after` them: the
+    /// items are shared, not copied.
+    pub(crate) fn shown(&self, after: Vec<Line<'static>>) -> Shown {
+        Shown::new(self.kept.parts.clone(), self.kept.sums.clone(), after)
     }
 }
 
@@ -159,7 +135,7 @@ thread_local! {
 
 /// The rows of the items `items` of the thread of `of`, for `read`: `make` renders an item that
 /// changed. `make` shall not ask the rows of a thread itself.
-pub(crate) fn with_rows<R>(of: &Of, items: &Items, mut make: impl FnMut(&Item) -> ItemRows, read: impl FnOnce(ThreadRows) -> R) -> R {
+pub(crate) fn with_rows<R>(of: &Of, items: &Items, mut make: impl FnMut(&Item) -> Part, read: impl FnOnce(ThreadRows) -> R) -> R {
     let theme = stamp(of.theme);
     STORE.with_borrow_mut(|store| {
         store.draws += 1;
@@ -170,7 +146,7 @@ pub(crate) fn with_rows<R>(of: &Of, items: &Items, mut make: impl FnMut(&Item) -
         kept.used = draws;
         trim(&mut store.threads, draws, spare);
         let kept = &store.threads[&key];
-        read(ThreadRows { slots: &kept.slots, sums: &kept.sums })
+        read(ThreadRows { kept })
     })
 }
 

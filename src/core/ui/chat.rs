@@ -40,12 +40,16 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     fr.regions.push((crate::text::select::Region::Panel, body));
     // `update` froze the rows while the transcript has the keys, and fitted its scroll; the
     // draw takes the same rows and the same first row, and changes nothing (LAYOUT-3, VIEW-1).
+    // The draw copies only the rows of the screen; `update` made the items of the screen and of a
+    // margin around it, and the draw makes them when an event of the agent skipped the fit (VIEW-6).
     let plan = transcript_plan(app, t, w, body.height as usize, fr.now());
-    let total = plan.rows.lines.len();
-    super::thread::draw_transcript(f, app, fr, t, body, plan.rows.lines, (w, plan.start));
+    let (h, start) = (body.height as usize, plan.start.min(plan.rows.len()));
+    plan.rows.prepare(start, h);
+    let window = plan.rows.window(start..start + h);
+    fr.transcript_chips = transcript_chip_rects(&window.chips, body, start);
+    super::thread::draw_transcript(f, app, fr, t, body, window, (w, start));
     draw_new_rows(f, t, body, plan.new);
     super::background::draw(f, app, fr, t, bg);
-    fr.transcript_chips = transcript_chip_rects(&plan.rows.chips, body, plan.start.min(total));
     draw_input(f, app, fr, t, input, (in_h, in_w));
 }
 

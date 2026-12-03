@@ -285,7 +285,8 @@ fn fit_panes(app: &mut App, lay: &crate::core::ui::ScreenLayout) {
         let (w, hold) = (usize::from(body.width), crate::core::ui::transcript_holds(app));
         let live = crate::core::ui::transcript_live(app, crate::core::app::info::theme(app), w, app.now);
         let (rows, _) = app.agent.view.view_rows(&crate::core::app::info::key(app), w, hold, live);
-        app.agent.view.fit(rows.lines.len(), usize::from(body.height), hold);
+        let h = usize::from(body.height);
+        rows.prepare(app.agent.view.fit(rows.len(), h, hold), h);
     }
 }
 

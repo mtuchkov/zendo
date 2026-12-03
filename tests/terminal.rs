@@ -26,7 +26,7 @@ fn answer(a: &mut App, command: &str) {
     draw(a, 120, 40);
     key(a, KeyCode::End);
     draw(a, 120, 40);
-    let row = a.agent.view.transcript().blocks().last().expect("a shell block").0 + 1;
+    let row = a.agent.view.transcript().rows().blocks_in(0..usize::MAX).last().expect("a shell block").0 + 1;
     a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Place { row, col: 0 }));
 }
 

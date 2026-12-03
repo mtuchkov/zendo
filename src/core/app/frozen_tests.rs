@@ -3,16 +3,16 @@ use super::*;
 use crate::core::app::ChatView;
 use ratatui::text::Line;
 
-fn rows(texts: &[&str]) -> Rows {
-    Rows { lines: texts.iter().map(|t| Line::raw(t.to_string())).collect(), ..Default::default() }
+fn rows(texts: &[&str]) -> Shown {
+    Shown::from_lines(texts.iter().map(|t| Line::raw(t.to_string())).collect())
 }
 
 fn numbered(n: usize) -> Vec<String> {
     (0..n).map(|i| format!("row {i}")).collect()
 }
 
-fn texts(r: &Rows) -> Vec<String> {
-    r.lines.iter().map(|l| l.to_string()).collect()
+fn texts(r: &Shown) -> Vec<String> {
+    r.texts()
 }
 
 /// The transcript has the keys, with the cursor on its last row.
@@ -59,10 +59,10 @@ fn bottom_takes_the_new_rows_and_keeps_the_selection() {
     t.transcript_mut().place(1, 0);
     t.transcript_mut().key("select", 1, std::time::Instant::now());
     let (shown, new) = t.view_rows("a", 80, true, rows(&["one", "two", "three", "four", "five", ""]));
-    assert_eq!((shown.lines.len(), new), (3, 3));
+    assert_eq!((shown.len(), new), (3, 3));
     t.update(crate::core::app::ViewMsg::Refreeze(Refreeze::End));
     let (shown, new) = t.view_rows("a", 80, true, rows(&["one", "two", "three", "four", "five", ""]));
-    assert_eq!((shown.lines.len(), new), (6, 0), "the new rows are in the transcript");
+    assert_eq!((shown.len(), new), (6, 0), "the new rows are in the transcript");
     assert_eq!(t.transcript().cursor(), (4, 0), "the last row with text");
     assert_eq!(t.transcript().text(), "two\nthree\nfour\nf", "the selection grows from its start");
 }
@@ -79,7 +79,7 @@ fn a_shorter_thread_starts_the_transcript_over() {
     t.transcript_mut().key("select", 1, std::time::Instant::now());
     t.transcript_mut().place(16, 3);
     let (shown, new) = t.view_rows("b", 80, true, rows(&["one", "two", "three", "", "five", ""]));
-    assert_eq!((shown.lines.len(), new), (6, 0), "the rows of the other thread");
+    assert_eq!((shown.len(), new), (6, 0), "the rows of the other thread");
     assert_eq!(t.transcript().cursor(), (4, 0), "the last row with text");
     assert!(!t.transcript().selecting(), "no text is selected");
     assert_eq!(t.fit(6, 20, true), 0);
@@ -95,14 +95,37 @@ fn a_new_width_or_a_step_freezes_the_new_rows() {
     t.transcript_mut().place(0, 0);
     t.transcript_mut().key("select", 1, std::time::Instant::now());
     let (shown, _) = t.view_rows("a", 60, true, rows(&["one", "two", "thr", "ee", ""]));
-    assert_eq!(shown.lines.len(), 5, "the rows of the new width");
+    assert_eq!(shown.len(), 5, "the rows of the new width");
     assert_eq!(t.transcript().cursor(), (3, 0));
     assert!(!t.transcript().selecting());
     t.transcript_mut().place(1, 1);
     t.transcript_mut().key("select", 1, std::time::Instant::now());
     t.update(crate::core::app::ViewMsg::Refreeze(Refreeze::Step));
     let (shown, _) = t.view_rows("a", 60, true, rows(&["one", "two", "  step", "thr", "ee", ""]));
-    assert_eq!(shown.lines.len(), 6, "the step is open");
+    assert_eq!(shown.len(), 6, "the step is open");
     assert_eq!(t.transcript().cursor(), (1, 1), "the cursor stays on the step");
     assert!(!t.transcript().selecting());
+}
+
+// PANES-51, PANES-57, VIEW-6, BUDGET-1: a freeze shares the rows of the items with the view: it
+// renders and copies no row, also of a transcript of 5,000 items, and the frozen rows stay those of
+// the items when they froze.
+#[test]
+fn a_freeze_copies_no_rows() {
+    use crate::core::app::shown::{ItemRows, Part, items_made, rows_copied};
+    use std::rc::Rc;
+    let item = |text: String| Rc::new(Part::later(1, move || ItemRows { lines: vec![Line::raw(text)], ..Default::default() }));
+    let live = |n: usize, last: &str| {
+        let mut parts: Vec<Rc<Part>> = (0..n - 1).map(|i| item(format!("message {i}"))).collect();
+        parts.push(item(last.to_string()));
+        Shown::new(Rc::new(parts), Rc::new((0..=n).map(|i| 2 * i).collect()), Vec::new())
+    };
+    let mut t = ChatView::default();
+    t.view_rows("a", 80, true, live(5000, "the last one"));
+    let (made, copied) = (items_made(), rows_copied());
+    let (shown, new) = t.view_rows("a", 80, true, live(5001, "the last one, longer"));
+    assert_eq!((items_made() - made, rows_copied() - copied), (0, 0), "no row rendered or copied");
+    assert_eq!((shown.len(), new), (10_000, 2), "the frozen rows and the rows that wait");
+    assert_eq!(shown.text(9998).as_deref(), Some("the last one"), "the frozen rows of the last message");
+    assert_eq!(t.transcript().row_text(9998), "the last one", "the cursor reads the frozen rows");
 }

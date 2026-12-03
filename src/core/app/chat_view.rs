@@ -2,7 +2,7 @@
 //! scroll and the frozen rows (ADR 0008, PANES-46, PANES-50 to PANES-58). The view does not see
 //! the app.
 use super::frozen::Freeze;
-use super::{Refreeze, Rows, Transcript};
+use super::{Refreeze, Shown, Transcript};
 
 #[derive(Default)]
 pub struct ChatView {
@@ -166,17 +166,17 @@ impl ChatView {
     fn under(&self, y: usize, h: usize, x: usize) -> (usize, usize) {
         let rows = self.transcript.rows();
         let row = (self.view_start(rows.len(), h) + y).min(rows.len().saturating_sub(1));
-        (row, rows.get(row).map_or(0, |r| crate::text::select::col_at(r, x)))
+        (row, rows.text(row).map_or(0, |r| crate::text::select::col_at(&r, x)))
     }
 
     /// The rows to draw of the thread `key` at `width`, and the number of new rows below them.
     /// While `hold`, the rows stay as they were (PANES-51); the transcript gets them.
-    pub fn view_rows(&mut self, key: &str, width: usize, hold: bool, live: Rows) -> (Rows, usize) {
+    pub fn view_rows(&mut self, key: &str, width: usize, hold: bool, live: Shown) -> (Shown, usize) {
         self.freeze.view((key, width), hold, live, &mut self.transcript)
     }
 
     /// What `view_rows` gives for the same input, with no change of the state.
-    pub fn peek_rows(&self, key: &str, width: usize, hold: bool, live: Rows) -> (Rows, usize) {
+    pub fn peek_rows(&self, key: &str, width: usize, hold: bool, live: Shown) -> (Shown, usize) {
         self.freeze.peek((key, width), hold, live)
     }
 }

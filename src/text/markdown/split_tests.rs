@@ -351,3 +351,32 @@ proptest! {
         }
     }
 }
+
+/// The lines of a message of the chat: the lines of a document and of long fences, and code with
+/// tabs, wide chars and lines longer than the pane.
+fn chat_line() -> impl Strategy<Value = String> {
+    let more = prop::sample::select(vec![
+        "\tlet tab = 1;\t// a tab", "let a_long_name_that_overflows_the_pane = compute(alpha, beta, gamma, delta, epsilon, zeta);",
+        "let 世界 = \"漢字の行が長く続いてペインの幅を超える\";", "    \tmixed indent", "fn f() { /* 😀 wide */ }",
+    ])
+    .prop_map(str::to_string);
+    prop_oneof![line(), fence_line(), more]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 500,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
+
+    // VIEW-6, BUDGET-1: the count of the rows of a message of the chat with no colors of code is the
+    // count of the rows of its render, at each width and theme: the sums of the transcript stay true
+    // for a message that no draw rendered yet.
+    #[test]
+    fn the_count_of_the_rows_is_the_count_of_the_render(lines in prop::collection::vec(chat_line(), 0..60), width in 4usize..120, theme in 0usize..2) {
+        let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
+        prop_assert_eq!(count_rows(&src, width), super::render(&src, width, &THEMES[theme], false).lines.len());
+    }
+}

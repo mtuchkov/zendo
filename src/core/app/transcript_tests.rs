@@ -85,7 +85,7 @@ fn the_cursor_stays_in_the_rows_when_they_get_fewer() {
     let mut x = t(&["a"; 17]);
     x.place(16, 9);
     x.anchor = Some((12, 0));
-    x.show_rows(["one", "two", "three", "", "five", "six"].map(String::from).to_vec());
+    x.show_rows(["one", "two", "three", "", "five", "six"].map(String::from).into_iter().collect());
     assert_eq!(x.cursor(), (5, 2), "the last row, at most its last char");
     assert_eq!(x.selection(), None, "the anchor is not in the rows");
     x.move_word(false);
@@ -98,6 +98,6 @@ fn the_cursor_stays_put_when_its_row_stays() {
     let mut x = t(&["one", "two", "three"]);
     x.place(1, 2);
     x.anchor = Some((0, 1));
-    x.show_rows(vec!["one".into(), "two".into(), "three".into(), "four".into()]);
+    x.show_rows(["one", "two", "three", "four"].map(String::from).into_iter().collect());
     assert_eq!((x.cursor(), x.anchor), ((1, 2), Some((0, 1))));
 }

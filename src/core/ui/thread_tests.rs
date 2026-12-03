@@ -43,7 +43,8 @@ fn reference(app: &App, t: &Theme, w: usize, now: At) -> Rows {
     out
 }
 
-fn assert_same(got: &Rows, want: &Rows, what: &str) {
+fn assert_same(got: &crate::core::app::Shown, want: &Rows, what: &str) {
+    let got = got.window(0..got.len());
     assert_eq!(got.lines, want.lines, "the lines, {what}");
     assert_eq!(got.blocks, want.blocks, "the blocks, {what}");
     assert_eq!(got.steps, want.steps, "the steps, {what}");
@@ -91,7 +92,7 @@ fn a_fold_of_a_step_renders_only_its_item() {
     crate::core::transcript::update(&mut app.agent.threads, Msg::Step { key: k, item: 5, step: Some(1) });
     let (rows, items, _) = work(|| panel_lines(&app, &t, 90, at));
     assert_eq!(items, 1, "only the run of tools");
-    assert!(rows.lines.iter().any(|l| l.spans.iter().any(|s| s.content.contains("▾"))), "the step is open");
+    assert!(rows.texts().iter().any(|l| l.contains("▾")), "the step is open");
     assert_same(&rows, &reference(&app, &t, 90, at), "after the fold");
 }
 
@@ -142,7 +143,7 @@ fn a_new_thread_of_a_key_shows_its_own_rows() {
     crate::core::transcript::update(&mut app.agent.threads, text("the new thread"));
     let rows = panel_lines(&app, &t, 80, at);
     assert_same(&rows, &reference(&app, &t, 80, at), "the new thread");
-    assert!(rows.lines.iter().any(|l| l.to_string().contains("the new thread")));
+    assert!(rows.texts().iter().any(|l| l.contains("the new thread")));
 }
 
 // VIEW-6: the cache keeps the rows of the thread that it draws, and of the others only a limit of
@@ -269,4 +270,22 @@ proptest! {
             assert_same(&panel_lines(&app, t, w, now), &reference(&app, t, w, now), &format!("{ops:?}"));
         }
     }
+}
+
+// VIEW-4, VIEW-6, BUDGET-1: a draw of a long thread renders only the messages of the screen and of
+// its margin, and copies only the rows of the screen; the first draw too.
+#[test]
+fn a_draw_renders_only_the_items_of_its_window() {
+    let (mut app, at) = chat_app();
+    let k = key(&app);
+    let th = app.agent.threads.entry(&k);
+    (0..1000).for_each(|i| th.push(Item::Agent(agent_text(i)), at.instant));
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    let (made, copied) = (crate::core::app::shown::items_made(), crate::core::app::shown::rows_copied());
+    super::probe::draw(&mut term, &app, at);
+    let (made, copied) = (crate::core::app::shown::items_made() - made, crate::core::app::shown::rows_copied() - copied);
+    assert!(made <= 6, "the messages of three screens at most: {made}");
+    assert!(copied <= 48, "the rows of the screen: {copied}");
+    let screen: String = term.backend().buffer().content().iter().map(|c| c.symbol()).collect();
+    assert!(screen.contains("offset; // step 11"), "the end of the last message shows");
 }

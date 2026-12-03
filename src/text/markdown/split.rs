@@ -184,6 +184,14 @@ pub(super) fn words_from(src: &[(String, Mark)], width: usize, at: &Parse) -> (u
     (r.words.iter().sum(), Parse { fence: open.then(|| Arc::new(Fence::plain())), ..end })
 }
 
+/// The rows of `src` as `render` gives them, with no colors of code: the count of the rows of a
+/// message of the chat that no draw shows yet (VIEW-6, BUDGET-1).
+pub fn count_rows(src: &[(String, Mark)], width: usize) -> usize {
+    let at = Parse::start(false);
+    let t = &crate::core::ui::theme::THEMES[0];
+    render_logicals(&join(src, at.front, false), src, (width, t), &at, (None, false), HashMap::new()).0.lines.len()
+}
+
 /// The words of `src` from the state `at`, as `render_from` counts them, and the state at its end,
 /// with no rows kept and no style (D16-8): `known` gives the words and the state with no colors at
 /// its end when a count under the same state gave them. The colors of a fence and of a code file go

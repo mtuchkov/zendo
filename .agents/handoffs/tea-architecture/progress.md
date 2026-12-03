@@ -2082,3 +2082,13 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-03 Handoff updated for a new session (the user: "maybe its time to handoff?"): the work
   in flight (the W4.2/W4.3 implementer, the critics of e6fa13df and of 4b984960), the next steps,
   the open questions, the stall watch of agents.
+- 2026-12-03 W4.2, W4.3: the chat pane draws the window of the transcript (`core::app::shown`: each
+  item keeps its rows, or only their count until a draw or the cursor needs them; the sums share
+  through `Rc`); the cursor, the selection, `table`, `text`, `to_last_text`, `step_at` and `Freeze`
+  work on the shared rows (a freeze copies no row); `fit` prepares the screen and one screen around
+  it. Release, 5,000 items, load ~100: first draw 11.8 s → 555 ms, a streamed chunk with its draw
+  216 → 0.72 ms, a key with fit and draw 496 → 0.43 ms, page up 257 → 0.38 ms, the replay
+  5.6 → 0.5 s. Left: the first draw counts every agent message and renders the other items (W4.5),
+  W4.4. New session started: the old critic of e6fa13df left no report and runs again; the report
+  of part 22 (D22-1..5) and the fix review of part 21 (D21-1 rejected, D21-2..4 accepted) wait for
+  their fixes after this commit.

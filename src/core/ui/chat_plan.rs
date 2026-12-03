@@ -69,20 +69,21 @@ fn chat_rows(app: &App, inner: Rect) -> ChatRows {
 
 /// The rows of the transcript that the screen shows, and the first row of the view.
 pub struct TranscriptPlan {
-    pub rows: crate::core::app::Rows,
+    /// The rows of the thread, shared with the cache of the view: the draw copies its window.
+    pub rows: crate::core::app::Shown,
     /// The rows that wait below the frozen rows (PANES-53).
     pub new: usize,
     pub start: usize,
 }
 
 /// The rows of the thread as they are now, at the width `w`.
-pub fn transcript_live(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> crate::core::app::Rows {
+pub fn transcript_live(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> crate::core::app::Shown {
     let mut rows = panel_lines(app, t, w, now);
     let dim = Style::new().fg(t.dim);
     if let Some(down) = app.agent.link.down() {
-        rows.lines.extend(markdown::wrap(vec![Span::styled(format!("{down}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"), Style::new().fg(t.del))], w, "", ""));
+        rows.push_after(markdown::wrap(vec![Span::styled(format!("{down}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"), Style::new().fg(t.del))], w, "", ""));
     } else if !app.agent.link.ready() && app.agent.link.running() {
-        rows.lines.push(Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.docs.writer.idle(now.instant).as_millis() / 300) as usize % 4]), dim));
+        rows.push_after([Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.docs.writer.idle(now.instant).as_millis() / 300) as usize % 4]), dim)]);
     }
     rows
 }
@@ -97,6 +98,6 @@ pub fn transcript_holds(app: &App) -> bool {
 pub fn transcript_plan(app: &App, t: &Theme, w: usize, h: usize, now: crate::core::app::At) -> TranscriptPlan {
     let hold = transcript_holds(app);
     let (rows, new) = app.agent.view.peek_rows(&crate::core::app::info::key(app), w, hold, transcript_live(app, t, w, now));
-    let start = app.agent.view.start(rows.lines.len(), h, hold);
+    let start = app.agent.view.start(rows.len(), h, hold);
     TranscriptPlan { rows, new, start }
 }

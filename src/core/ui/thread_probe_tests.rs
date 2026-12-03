@@ -68,19 +68,24 @@ pub(super) fn long_app(n: usize) -> (App, At) {
     (app, at)
 }
 
-/// The work of one action: its time, the items that the view rendered, the bytes that the cache
-/// hashed.
+/// The work of one action: its time, the items that the cache of the view made new, of them the
+/// items whose rows it styled, the rows that windows copied, and the bytes that the cache hashed.
 #[derive(Debug)]
 pub(super) struct Work {
     pub ms: f64,
     pub items: usize,
+    pub styled: usize,
+    pub copied: usize,
     pub bytes: usize,
 }
 
 pub(super) fn measure(f: impl FnOnce()) -> Work {
-    let (items, bytes, t0) = (super::thread_rows::items_made(), crate::core::ui::bytes_hashed(), Instant::now());
+    use crate::core::app::shown::{items_made, rows_copied};
+    let (items, styled, copied, bytes) = (super::thread_rows::items_made(), items_made(), rows_copied(), crate::core::ui::bytes_hashed());
+    let t0 = Instant::now();
     f();
-    Work { ms: t0.elapsed().as_secs_f64() * 1000.0, items: super::thread_rows::items_made() - items, bytes: crate::core::ui::bytes_hashed() - bytes }
+    let ms = t0.elapsed().as_secs_f64() * 1000.0;
+    Work { ms, items: super::thread_rows::items_made() - items, styled: items_made() - styled, copied: rows_copied() - copied, bytes: crate::core::ui::bytes_hashed() - bytes }
 }
 
 pub(super) fn draw(term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, app: &App, at: At) {
@@ -134,11 +139,11 @@ fn thread_probe_of_a_long_transcript() {
     let t = *crate::core::app::info::theme(&app);
     let mut rows = 0;
     super::panel_lines(&app, &t, 150, at);
-    let walk = measure(|| rows = super::panel_lines(&app, &t, 150, at).lines.len());
+    let walk = measure(|| rows = super::panel_lines(&app, &t, 150, at).len());
     let replayed = replay(5000);
     println!("rows at 150 columns: {rows}");
     println!("transcript: {} items, {} KB", app.agent.threads.get(&k).map_or(0, |t| t.items.len()), bytes / 1024);
     for (name, w) in [("first draw", first), ("second draw", second), ("streamed chunk + draw", chunk), ("key + fit + draw", typed), ("page up + draw", page), ("rows of the thread alone", walk), ("replay of 5,000 in chunks of 256", replayed)] {
-        println!("{name:34} {:9.2} ms  items rendered {:6}  bytes hashed {:9}", w.ms, w.items, w.bytes);
+        println!("{name:34} {:9.2} ms  items made {:5}  styled {:5}  rows copied {:6}  bytes hashed {:8}", w.ms, w.items, w.styled, w.copied, w.bytes);
     }
 }
