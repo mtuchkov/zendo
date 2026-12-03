@@ -1,7 +1,8 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-03"
 date: "2026-12-03"
-note: "Draft from the request of the user on 2026-12-03 in chat: change the model and the effort with Codex as with Claude. Not reviewed by the user."
+note: "From the request of the user on 2026-12-03 in chat: change the model and the effort with Codex as with Claude. Approved by the user on 2026-12-03."
 sources:
   - "../../zendo/chat-settings.md (AGENTSET-1, AGENTSET-2)"
   - "../../zendo/chat.md (CLAUDE-28): zendo passes the slash commands of the agent through"

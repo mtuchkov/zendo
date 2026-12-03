@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-12-03"
 revision: "1"
 date: "2026-12-03"
 parent: "zendo.md"
 prev: "chat.md"
 next: "chat-chips.md"
 level: "the model and the reasoning effort of the agent session, set from the chat input"
-note: "Draft from the request of the user on 2026-12-03 in chat: `/model` works with Claude, and the user wants the model and the effort to change with Codex too. AGENTSET-6 (`/models`) comes from the request of the user on 2026-12-03 in chat. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. The decision is ADR 0030."
+note: "Draft from the request of the user on 2026-12-03 in chat: `/model` works with Claude, and the user wants the model and the effort to change with Codex too. AGENTSET-6 (`/models`) comes from the request of the user on 2026-12-03 in chat. Approved by the user on 2026-12-03, with the answer no to both open points: a new thread starts with the default of the agent, and no key of the keymap lists the values. The decision is ADR 0030."
 ---
 
 # The model and the effort of the session
@@ -82,10 +83,3 @@ AGENTSET-1, AGENTSET-3, AGENTSET-4, AGENTSET-6) in `tests/chat_flows.rs`
 | AGENTSET-5 | Ubiquitous | The system shall take a value by its ID or by its name, with no difference between capital and small letters. | Design |
 
 Test of AGENTSET-5: `a_value_matches_by_id_or_name_in_any_case` in `src/agent/settings_tests.rs`.
-
-## Open points
-
-| Open question | Affects | Answered by |
-| ------------- | ------- | ----------- |
-| Should a new thread keep the model and the effort that the user set, instead of the default of the agent? Until the user answers: no. | AGENTSET-1 | User |
-| Should a key of the keymap open a list of the values, besides the commands? Until the user answers: no. | AGENTSET-1 | User |
