@@ -1955,3 +1955,14 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   (D17-2); counters `lines_hashed`/`bytes_hashed` and a test of hits and moves (D17-3);
   `Document::head_rows` (D17-4). A `write_plan` hit on 326 KB: 72 → 2.6 µs, a move key 175 → 30 µs.
   The recap stamp of the saved text goes to e2; D17-5 to e5.
+- 2026-12-02 review part 17 completed: D17-1..D17-4 fixed (b807acc5), D17-5 skipped to e5 (named in
+  the plan with the test gap of the tags key).
+- 2026-12-02 6.3(e2): the write view of the note pane draws the window (a screen above the scroll
+  to a screen below the screen) from the blocks of the model (`ui::write_window`,
+  `ui::write_shown`): current blocks styled through `BlockStore` from their `at`, the cursor block
+  live (the rows after it move by its gain), stale blocks with their model rows plain, raw blocks a
+  row per line; the cursor, the selection, the confusing rows, the say arrow and the gutter on the
+  window; the words and the over-limit row from per-block sums. `BlockStore` keeps the blocks of
+  the last render and up to 16,384 rows of earlier blocks (DOC-26). The float and code files keep
+  the whole render. 326 KB in release: a typed key with fit and draw 13.9 → 2.05 ms, Down 12.4 →
+  1.0 ms. A jump into a stale tail shows plain old rows until 6.3d.

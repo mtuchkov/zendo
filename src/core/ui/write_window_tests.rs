@@ -1,0 +1,168 @@
+//! The window of write mode from the blocks of the model is write mode of the whole text for the
+//! rows that it has (DOC-7, DOC-10, DOC-17, NOTE-31, BUDGET-1).
+use super::super::write_shown::spans_of;
+use super::*;
+use crate::core::app::write_rows::{self, RowSpan};
+use crate::core::ui::theme::THEMES;
+use crate::text::markdown::{Mark, render_block, render_live_blocks};
+use proptest::prelude::*;
+
+/// The lines that a note is made of: each kind that markdown reads in its own way.
+fn line() -> impl Strategy<Value = String> {
+    prop::sample::select(vec![
+        "", "", "", "", "# Title", "## Section", "A paragraph of prose that is long enough to wrap at a narrow width.",
+        "and the next line of it", "- an item", "  - a sub item", "1. a numbered item", "> a quote", "```", "```rust",
+        "fn main() {}", "| a | b |", "|---|---|", "| 1 | 2 |", "---", "key: value", "Text with **bold**, `code` and a [link](http://x.y).",
+        "  - [ ] an indented task", "    indented code", "words words words words words words words words words",
+        "**a** **b** **c** **d** **e** **f** **g** **h** **i** **j** **k** **l**", "[x](http://a.very.long.url/path/to/some/where) and [y](http://b.c/d/e/f/g)",
+    ])
+    .prop_map(str::to_string)
+}
+
+/// Write mode of the whole text, as the view made it before the window: the rows, the row of each
+/// source line, the spans of the rows with the head of `head` rows, the words and the row of the
+/// word after `limit`.
+struct Whole {
+    lines: Vec<Line<'static>>,
+    line_rows: Vec<usize>,
+    spans: Vec<RowSpan>,
+    words: usize,
+    over: Option<usize>,
+}
+
+fn whole(lines: &[String], cursor: usize, (head, title): (usize, Option<usize>), width: usize, limit: usize) -> Whole {
+    let (t, src): (&Theme, Vec<(String, Mark)>) = (&THEMES[0], lines.iter().map(|l| (l.clone(), Mark::None)).collect());
+    let raw = (title != Some(cursor)).then_some(cursor);
+    let r = render_live_blocks(&src, raw, |part, at, raw| std::rc::Rc::new(render_block(part, width, t, at, raw)));
+    let shown = |k: usize| -> String { r.lines[k].spans.iter().map(|s| s.content.as_ref()).collect() };
+    let mut starts: Vec<(usize, (usize, usize), usize)> = match title {
+        Some(i) if i == cursor => crate::text::editor::wrap_line(&lines[i], width).into_iter().enumerate().map(|(k, (a, _))| (k, (i, a), 0)).collect(),
+        Some(i) => vec![(0, (i, 0), 0)],
+        None => Vec::new(),
+    };
+    for (k, start) in r.starts.iter().enumerate() {
+        let Some((l, c)) = *start else { continue };
+        let indent = if c > 0 { shown(k).chars().take_while(|ch| *ch == ' ').count() } else { 0 };
+        starts.push((head + k, (l, c), indent));
+    }
+    let line_rows: Vec<usize> = (0..lines.len()).map(|l| head + r.rows[l]).collect();
+    let titled: Vec<usize> = (0..lines.len()).map(|l| if title == Some(l) { 0 } else { line_rows[l] }).collect();
+    let spans = write_rows::spans(lines, 0, &starts, &titled);
+    let over = over_limit(&r.words, limit).map(|row| row + head);
+    Whole { lines: r.lines, line_rows, spans, words: r.words.iter().sum(), over }
+}
+
+/// The row and the column of the cursor at `at` on the spans.
+fn cursor_of(spans: &[RowSpan], at: (usize, usize)) -> (usize, usize) {
+    let cur = write_rows::cursor_span(spans, at).unwrap_or(0);
+    spans.get(cur).map_or((0, 0), |s| (s.row, s.x_of(at)))
+}
+
+/// One case: the text before, the text, the place of the cursor, the scroll, the height of the
+/// screen, the width, the rows of the head, the word limit, and the limit of rows of the model.
+type Case = (Vec<String>, Vec<String>, (usize, usize), usize, usize, usize, usize, usize, Option<usize>);
+
+fn case() -> impl Strategy<Value = Case> {
+    let texts = (prop::collection::vec(line(), 0..40), prop::collection::vec(line(), 1..80));
+    let cursor = (any::<prop::sample::Index>(), any::<prop::sample::Index>());
+    (texts, cursor, 0usize..120, 1usize..16, 12usize..50, 0usize..4, 0usize..80, prop::option::weighted(0.3, 0usize..60)).prop_map(|((before, lines), (row, col), scroll, height, width, head, words, limit)| {
+        let row = row.index(lines.len());
+        let at = (row, col.index(lines[row].chars().count() + 1));
+        (before, lines, at, scroll, height, width, head, words, limit)
+    })
+}
+
+/// The window of `lines` after `before` in the model, with its rows of the whole.
+fn check(store: &mut BlockStore, (before, lines, at, scroll, height, width, head, word_limit, limit): Case) -> Result<(), TestCaseError> {
+    let src: Vec<(String, Mark)> = lines.iter().map(|l| (l.clone(), Mark::None)).collect();
+    let mut kept = Kept::new(true);
+    kept.update(&before.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
+    kept.update(&src, width, limit);
+    let cursor = at.0;
+    let title = super::super::write_shown::title_line(&lines);
+    let of = WindowOf { kept: &kept, cursor, title, head, scroll, height, width, word_limit };
+    store.start();
+    let w = window(&of, store, &THEMES[0]).expect("a window");
+    store.trim();
+    let all = whole(&lines, cursor, (head, title), width, word_limit);
+    // The rows of the model that are current: all of them, or the ones before the first block
+    // that is not current, while the cursor is above it.
+    let gain = w.total as isize - (head + kept.totals().0) as isize;
+    let cursor_block = kept.view(kept.block_of_line(cursor).expect("a block")).expect("a view");
+    let current = match kept.stale() {
+        None => usize::MAX,
+        Some(_) if cursor_block.state != BlockState::Current => (head + cursor_block.row).min(w.first + w.body.len()),
+        Some(s) => (head + s).saturating_add_signed(gain),
+    };
+    let end = (w.first + w.body.len()).min(current);
+    for row in w.first..end {
+        prop_assert_eq!(&w.body[row - w.first], &all.lines[row - head], "the row {} of the window", row);
+    }
+    let n = w.line_rows.len();
+    for (k, row) in w.line_rows.iter().enumerate().filter(|(_, row)| **row < end) {
+        prop_assert_eq!(*row, all.line_rows[w.line0 + k], "the row of the line {}", w.line0 + k);
+    }
+    if kept.stale().is_some() {
+        return Ok(());
+    }
+    prop_assert_eq!(w.total, head + all.lines.len(), "the rows of the view");
+    prop_assert!(w.first == head || w.first <= scroll.saturating_sub(height) || w.first <= head + cursor_block.row, "the window starts a screen above");
+    let spans = spans_of(&lines[w.line0..w.line0 + n], &w, title, cursor, width);
+    prop_assert_eq!(cursor_of(&spans, at), cursor_of(&all.spans, at), "the row and the column of the cursor");
+    prop_assert_eq!((w.words, w.over_limit), (all.words, all.over), "the words and the row of the word after the limit");
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 256,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
+
+    // DOC-7, DOC-10, NOTE-31, BUDGET-1: the window of write mode from the blocks of the model, over
+    // random notes, cursor places and scrolls, has the rows of write mode of the whole text, the
+    // row of each source line, the row and the column of the cursor, the words and the row of the
+    // word after the limit; with a limit of rows in the model, the rows above the first block that
+    // is not current (DOC-17).
+    #[test]
+    fn the_window_is_write_mode_of_the_whole(cases in prop::collection::vec(case(), 1..4)) {
+        let mut store = BlockStore::default();
+        for c in cases {
+            check(&mut store, c)?;
+        }
+    }
+}
+
+// DOC-10, NOTE-31: the cursor on the blank line under the title, which the model does not show,
+// shows it as a row of source: the rows after it move by that row, and so does the row of the
+// word after the limit.
+#[test]
+fn the_rows_after_the_cursor_block_move_by_its_gain() {
+    let lines: Vec<String> = ["# T", "", "one two three four five six seven eight nine ten eleven twelve", "", "and more words here"].map(str::to_string).to_vec();
+    let (all, model) = (whole(&lines, 1, (2, Some(0)), 12, 1), whole(&lines, 0, (2, Some(0)), 12, 1));
+    assert_eq!(all.lines.len(), model.lines.len() + 1, "the blank line shows");
+    let mut store = BlockStore::default();
+    for limit in 0..all.words + 1 {
+        check(&mut store, (Vec::new(), lines.clone(), (1, 0), 0, 6, 12, 2, limit, None)).map_err(|e| format!("the limit {limit}: {e}")).expect("the rows of the whole");
+    }
+}
+
+// DOC-10, BUDGET-1: the window of a long note has the screen and a screen above and below it, and
+// styles only the blocks of those rows; the cursor far from the screen takes the rows around it.
+#[test]
+fn the_window_styles_only_the_blocks_of_the_screen_and_the_margin() {
+    let lines: Vec<String> = (0..10_000).map(|k| if k % 2 == 0 { format!("paragraph {k}") } else { String::new() }).collect();
+    let src: Vec<(String, Mark)> = lines.iter().map(|l| (l.clone(), Mark::None)).collect();
+    let mut kept = Kept::new(true);
+    kept.update(&src, 40, None);
+    let mut store = BlockStore::default();
+    let of = WindowOf { kept: &kept, cursor: 1_000, title: None, head: 2, scroll: 990, height: 20, width: 40, word_limit: 100 };
+    let w = window(&of, &mut store, &THEMES[0]).expect("a window");
+    assert!(w.first <= 970 && w.first + w.body.len() >= 1030, "a screen above and below: {}..{}", w.first, w.first + w.body.len());
+    assert!(store.made() <= 32, "the blocks of three screens, two rows each: {}", store.made());
+    assert_eq!(w.total, 2 + 10_000);
+    let far = window(&WindowOf { cursor: 9_000, ..of }, &mut store, &THEMES[0]).expect("a window");
+    assert!(far.first <= 9_002 && far.first + far.body.len() > 9_002 && far.body.len() <= 60, "the rows around the cursor: {}", far.first);
+}

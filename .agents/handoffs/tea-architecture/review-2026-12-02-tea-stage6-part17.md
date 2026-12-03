@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "completed"
 date: "2026-12-02"
 scope: "branch tea-architecture, stage 6 part 17 (plan 6.3e1): 507639db"
 reviewer: "a critic with a new context that did not write the code"
@@ -67,11 +67,11 @@ Probes that found no defect:
 
 | ID     | Severity | Location | Finding | Requirement | Outcome |
 | ------ | -------- | -------- | ------- | ----------- | ------- |
-| D17-1  | medium   | `src/core/ui/write.rs:161` | The key of the rows of write mode names the editor only by its slot and version, so two models in one thread, or two floats opened at the same time, get the rows of another text. | VIEW-6, DOC-2 | |
-| D17-2  | medium   | `src/core/ui/read.rs:28` | Every `write_plan` call on a note still stamps every line, through the tags in the head, and each edit joins and scans the whole text for the tags. | BUDGET-1, DOC-7 | |
-| D17-3  | low      | `tests/document_text.rs:568`, `src/core/ui/write.rs:147` | `the_rows_of_write_mode_are_found_with_no_read_of_the_lines` counts only the lines read on a miss, so it passes when every line is stamped in the key. | BUDGET-1 | |
-| D17-4  | low      | `src/core/editor/geometry.rs:85` | `Document::kept()` gives rows that start at the body, while the `Geometry` rows start after the head, and the head count is only available from the full geometry. | DOC-2, DOC-10 | |
-| D17-5  | low      | `src/text/markdown/kept.rs:131` | `update` rebuilds all prefix sums from block 0 on each key, which adds one more pass in the size of the note that e5 must remove. | BUDGET-1 | |
+| D17-1  | medium   | `src/core/ui/write.rs:161` | The key of the rows of write mode names the editor only by its slot and version, so two models in one thread, or two floats opened at the same time, get the rows of another text. | VIEW-6, DOC-2 | fixed |
+| D17-2  | medium   | `src/core/ui/read.rs:28` | Every `write_plan` call on a note still stamps every line, through the tags in the head, and each edit joins and scans the whole text for the tags. | BUDGET-1, DOC-7 | fixed |
+| D17-3  | low      | `tests/document_text.rs:568`, `src/core/ui/write.rs:147` | `the_rows_of_write_mode_are_found_with_no_read_of_the_lines` counts only the lines read on a miss, so it passes when every line is stamped in the key. | BUDGET-1 | fixed |
+| D17-4  | low      | `src/core/editor/geometry.rs:85` | `Document::kept()` gives rows that start at the body, while the `Geometry` rows start after the head, and the head count is only available from the full geometry. | DOC-2, DOC-10 | fixed |
+| D17-5  | low      | `src/text/markdown/kept.rs:131` | `update` rebuilds all prefix sums from block 0 on each key, which adds one more pass in the size of the note that e5 must remove. | BUDGET-1 | skipped |
 
 ### D17-1: the rows of write mode are keyed by identity, not by input
 
@@ -170,6 +170,35 @@ Suggested fix: keep the sums up to the first block that the walk changed, and re
 (the tail after a `Stop::Same` only shifts by a constant). Or record this as a known residual in
 e5.
 
+## Fix review
+
+Reviewed: b807acc5, the fix of D17-1 to D17-4. D17-5 is deferred to plan part e5. The review
+used a new copy of the repository. It reran the probes of the first review, added probes for a
+float closed and opened again and for a rename in write mode, and checked each fix with a
+mutation against its new test.
+
+| Finding | Fix | Critic | Verdict | Note |
+| ------- | --- | ------ | ------- | ---- |
+| D17-1 | b807acc5 | a critic with a new context that did not write the fix | accepted | The key of `write_shown` is (app identity, float number or pane, path, version, ...). `runtime::app_identity` is an `AtomicU64` in `src/runtime`. The core gets a plain `u64` through `init`, so the HANDLES rule of `tests/core_source.rs` holds, and that test passes. The compiler makes every caller of `init` pass the identity (`main.rs`, `Driver::new`, `new_tests`, `core_messages.rs`, `user_config.rs`). The identity is used only in two keys of the view cache (`write.rs:161`, `read.rs:30`). No state that a run or a test compares holds it, so two runs give the same model and the same screens. `Writer::open_float` counts the floats. `fit` and `draw` put the same float back with `set_float`, which keeps its number, as it should. `probe_two_apps_share_the_rows` now passes. A new probe passes: three floats opened, typed and closed in one app, each showing only its own text. Without the identity in the key, `two_apps_in_write_mode_draw_their_own_rows` fails. With the float keyed by its time again, `two_floats_opened_at_one_time_show_their_own_text` fails. One gap: the tags key in `note_head` also needs the identity, and no test fails when it is removed. The cause is that the texts of the two-app test have no tags. Adding a different tag to each text would cover it. |
+| D17-2 | b807acc5 | same | accepted | In write mode the tags key on (app, path, version), so a hit reads no line. In release, 326 KB, no recap: a `write_plan` hit takes 2.8 to 3.1 µs (was 72 µs), a cursor-move key 36 to 39 µs (was 175 µs), and a draw 0.88 ms (was 1.31 ms). On 1.3 MB: a hit takes 3.0 µs, a move key 114 µs (was 716 µs), and a draw 0.93 ms (was 2.85 ms). Each edit still scans the tags of the whole text, as the finding expected, and a typed key still takes about 12 ms (e2, e5). A residual remains: a note with a recap stamps the whole saved text (`note-hash`, `read.rs:80`) on each `write_plan`. It is the same kind of cost, and the plan records it for e2 (55 µs a hit). The test of D17-3 does not see it, because its note has no recap. |
+| D17-3 | b807acc5 | same | accepted | `write_mode_hashes_no_line_of_the_editor_on_a_hit_or_a_move` checks `bytes_hashed`, the bytes that every `stamp` reads. That count also sees a stamp of the lines made through plain `stamp`. Mutations: `&editor.lines` back in the key of `write_shown`, and `stamp(&editor.lines)` back as the tags key. Both fail the test. `lines_hashed` alone would miss the second. The test checks bytes only on the hit and on the moves in the line. It checks only `lines_hashed` on `Down` and `Up`. |
+| D17-4 | b807acc5 | same | accepted | `Document::head_rows()` gives the head with no geometry, and the doc of `kept()` says that its rows are body rows. `the_head_rows_come_with_no_geometry` fails when `head_rows` returns 0, and it checks the document of an open too. |
+
+D17-5 (deferred to e5): accepted as a skip. The pass over the blocks costs a few microseconds per
+key on 4,300 blocks, against about 12 ms for the walk of `BlockStore` and the copy of the lines,
+which e2 and e5 remove. It belongs with the incremental `Change` of e5. The plan should name it
+there, so that e5 does not close with this pass left.
+
+Regression checks, all without a failure:
+
+- `probe_rename_in_write_mode`: in write mode, `AAAA` is typed, then `Moved` from A to B, then
+  ` #two` is typed. Each draw shows the current text and the new tag. The path in the key only
+  causes a miss, and the identity and version already name the text.
+- `probe_float_reopen_and_rename`: three floats opened with `alt-n`, typed, and closed with `esc`.
+  Each one shows its own text and none of the others, including the float whose path changes on
+  its first save.
+- `probe_two_apps_share_the_rows` (the probe of D17-1) passes.
+
 ## Checks run
 
 On a clean copy of 507639db, with the probes added:
@@ -187,3 +216,18 @@ On a clean copy of 507639db, with the probes added:
   1.3 MB. The numbers are in D17-2. Each run was repeated, and the spread was below 0.5 ms for a
   key.
 - Mutations: see "Probes that found no defect" and D17-3.
+
+On a clean copy of b807acc5 (fix review), with the probes added:
+
+- `cargo clippy --all-targets -- -D warnings`: no warning.
+- `cargo nextest run`: 1,740 tests run, all pass, 3 skipped. This includes `core_source`,
+  `code_size`, `traceability` and the four probes.
+- Mutations, each against its new test: no identity in the key of `write_shown`, a float keyed
+  by its time, `&editor.lines` in the key, `stamp(&editor.lines)` as the tags key, and
+  `head_rows` returning 0. Each fails its test. Removing the identity from the tags key fails no
+  test (see D17-1 above).
+- `probe_bench_write_key` in release at 326 KB (two runs) and 1.3 MB. The numbers are in D17-2
+  above.
+
+
+D17-5 skipped to plan part e5, named there with the test gap of the tags key (accepted by the critic).

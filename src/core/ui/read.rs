@@ -120,7 +120,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     }
     // The cursor and the selection show only where the keys go.
     let active = crate::core::app::info::reads(app) && app.focus == Focus::Note;
-    let marks = confusing_rows(app, &crate::core::app::info::rel(app, &note.path), &fr.read_rows, shown.lines.len());
+    let marks = confusing_rows(app, &crate::core::app::info::rel(app, &note.path), (0, &fr.read_rows), shown.lines.len());
     let w = col.width as usize;
     // The frame of this draw, not the stored one: the app has none while `ui` draws.
     let table = if active { app.docs.writer.view().table(&fr.read_text) } else { None };

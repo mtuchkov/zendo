@@ -550,7 +550,10 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   (e4) A code file is a block per line whose `at` carries the highlight state (as a fence piece,
   6.3b), so the view highlights the lines of the window (DOC-16 for code files).
   (e5) The rest of D15-3: no copy of all lines on a key (`fit_written` passes the lines that
-  changed, from the version of the editor), `Change::of` from that range.
+  changed, from the version of the editor), `Change::of` from that range. With it D17-5: the
+  offsets of `Kept` are rebuilt from block 0 on each update; they go on from the first changed
+  block. And a test gap of part 17: the two-app test gives each text its own tag, so the key of
+  the tags of the head is pinned.
   Order (2026-12-02): (6.3e) before (6.3d): the lazy model helps the user only once the views
   draw the visible part from it; the read view still renders all (D16-2).
   (6.3d) DOC-25: a scroll or a cursor move that brings the bottom of the screen within half of the

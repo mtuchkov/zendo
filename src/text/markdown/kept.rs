@@ -31,6 +31,8 @@ struct Block {
     text: Vec<String>,
     rows: Vec<usize>,
     words: Vec<usize>,
+    /// The words of all its rows.
+    word_sum: usize,
     /// The source line in the block and the char where each row starts, for write mode.
     starts: Vec<Option<(usize, usize)>>,
     /// Whether each row is code.
@@ -50,12 +52,15 @@ impl Block {
         !self.raw && self.src == part && self.at == *at && self.fenced == fenced
     }
 
-    /// The lines `src` not rendered: a row for each line, its text, with no style (DOC-17).
+    /// The lines `src` not rendered: a row for each line, its text, with no style, and the words of
+    /// its text (DOC-17).
     fn raw(src: &[(String, Mark)], at: &Parse, width: usize) -> Block {
         let n = src.len();
         let text = src.iter().map(|(l, _)| l.clone()).collect();
         let starts = (0..n).map(|i| Some((i, 0))).collect();
-        Block { src: src.to_vec(), at: at.clone(), end: at.clone(), fenced: false, fenced_end: false, raw: true, width, text, rows: (0..n).collect(), words: vec![0; n], starts, code: vec![false; n] }
+        let words: Vec<usize> = src.iter().map(|(l, _)| count_words(l)).collect();
+        let word_sum = words.iter().sum();
+        Block { src: src.to_vec(), at: at.clone(), end: at.clone(), fenced: false, fenced_end: false, raw: true, width, text, rows: (0..n).collect(), words, word_sum, starts, code: vec![false; n] }
     }
 
     /// The hash of its identity: its text, its state at its start and its width (DOC-16).
@@ -83,8 +88,8 @@ pub struct Kept {
     code: bool,
     width: usize,
     blocks: Vec<Block>,
-    /// The source line and the row where each block starts, and the ends of the last one.
-    offsets: Vec<(usize, usize)>,
+    /// The source line, the row and the words before each block, and the ends of the last one.
+    offsets: Vec<(usize, usize, usize)>,
     renders: usize,
     /// The first block that is not current (DOC-17).
     stale: Option<usize>,
@@ -94,7 +99,7 @@ pub struct Kept {
 
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
-        Kept { skip_title, code: false, width: 0, blocks: Vec::new(), offsets: vec![(0, 0)], renders: 0, stale: None, spare: Spare::default() }
+        Kept { skip_title, code: false, width: 0, blocks: Vec::new(), offsets: vec![(0, 0, 0)], renders: 0, stale: None, spare: Spare::default() }
     }
 
     /// The lines of a code file (DOC-8).
@@ -189,7 +194,8 @@ impl Kept {
             render_from(part, self.width, t, at.clone(), None, true)
         };
         let text = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-        Block { src: part.to_vec(), at, end, fenced: false, fenced_end: false, raw: false, width: self.width, text, rows: r.rows, words: r.words, starts: r.starts, code: r.code }
+        let word_sum = r.words.iter().sum();
+        Block { src: part.to_vec(), at, end, fenced: false, fenced_end: false, raw: false, width: self.width, text, rows: r.rows, words: r.words, word_sum, starts: r.starts, code: r.code }
     }
 
     /// The blocks rendered so far: a test counts the work of an edit.

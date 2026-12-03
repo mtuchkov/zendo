@@ -66,12 +66,18 @@ pub(crate) fn written(app: &App) -> crate::core::ui::WritePlan {
     crate::core::ui::write_plan(app, lay.editor_area().unwrap_or_else(|| lay.main()))
 }
 
+/// The column of write mode as the screen has it now, with no rows made.
+fn written_column(app: &App) -> Rect {
+    let lay = crate::core::ui::layout(app);
+    crate::core::ui::write_columns(app, lay.editor_area().unwrap_or_else(|| lay.main())).1
+}
+
 /// The width of the text column of the document on the screen.
 pub fn text_width(app: &App) -> usize {
     let lay = crate::core::ui::layout(app);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
     let read = app.docs.writer.mode() != Mode::Write && app.docs.writer.float().is_none();
-    usize::from(if read { crate::core::ui::read_area(app, area).1.width } else { written(app).col.width })
+    usize::from(if read { crate::core::ui::read_area(app, area).1.width } else { written_column(app).width })
 }
 
 /// The words of the document on the screen, its word limit, and the row of the word after
@@ -149,9 +155,10 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
         let height = crate::core::ui::read_area(app, area).1.height;
         app.docs.writer.view_mut().fit(&shown.text, usize::from(height));
     }
+    // The model takes the text of the editor first: the view of write mode draws from it.
     if app.docs.writer.mode() == Mode::Write {
-        fit_editor(app, &lay);
         fit_written(app, cmds);
+        fit_editor(app, &lay);
     }
     fit_panes(app, &lay);
 }
@@ -159,15 +166,15 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
 /// Write mode of the note pane: the model keeps the rows of the text of the editor, keyed by its
 /// version and the width, and only the blocks that changed render again, up to the screen and the
 /// margin (DOC-2, DOC-7, DOC-10).
-/// The view of write mode renders its own styled rows.
+/// The view of write mode styles the blocks of its window from them (DOC-10).
 fn fit_written(app: &mut App, cmds: &mut Commands) {
     if app.docs.writer.float().is_some() || !app.sized {
         return;
     }
-    let col = written(app).col;
+    let col = written_column(app);
     let width = usize::from(col.width);
     let path = app.docs.writer.path().cloned().unwrap_or_default();
-    let key = crate::core::ui::stamp((&path, app.docs.writer.editor().version(), width));
+    let key = crate::core::ui::write_key(app, width);
     if app.docs.writer.document().is_some_and(|d| d.key() == key) {
         return;
     }
@@ -271,5 +278,5 @@ fn fit_panes(app: &mut App, lay: &crate::core::ui::ScreenLayout) {
 fn fit_editor(app: &mut App, lay: &crate::core::ui::ScreenLayout) {
     let Some(area) = lay.editor_area().filter(|_| app.sized) else { return };
     let plan = crate::core::ui::write_plan(app, area);
-    app.docs.writer.view_mut().follow(plan.vrow, usize::from(plan.col.height), plan.shown.r.lines.len());
+    app.docs.writer.view_mut().follow(plan.vrow, usize::from(plan.col.height), plan.shown.total);
 }

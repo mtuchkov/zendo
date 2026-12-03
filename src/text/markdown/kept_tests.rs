@@ -338,6 +338,17 @@ fn check_views(k: &Kept, (a, b): (usize, usize)) -> Result<(), TestCaseError> {
         let walk = (0..views.len()).find(|&i| views[i].0 <= line && line < views[i].0 + views[i].1);
         prop_assert_eq!(k.block_of_line(line), walk, "the block of the line {}", line);
     }
+    // The words before each block and in it are the sums of the words of its rows.
+    let words: Vec<usize> = k.blocks.iter().map(|b| b.words.iter().sum()).collect();
+    let before: Vec<usize> = words.iter().scan(0, |sum, w| Some(std::mem::replace(sum, *sum + w))).collect();
+    let seen: Vec<(usize, usize)> = (0..k.block_count()).filter_map(|i| k.view(i)).map(|v| (v.words_before, v.words)).collect();
+    prop_assert_eq!(seen, before.iter().copied().zip(words.iter().copied()).collect::<Vec<_>>());
+    let total: usize = words.iter().sum();
+    prop_assert_eq!(k.totals(), (rows, total));
+    for n in [0, a % (total + 2), total] {
+        let walk = (0..words.len()).find(|&i| before[i] + words[i] > n);
+        prop_assert_eq!(k.block_of_word(n), walk, "the block of the word after {}", n);
+    }
     Ok(())
 }
 

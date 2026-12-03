@@ -17,22 +17,25 @@ pub struct RowSpan {
 }
 
 /// The spans of the rows that have a start: from the start of each row to the start of the next
-/// one, but never into a line that starts on a later row (a hidden line, the next block).
-pub fn spans(lines: &[String], starts: &[(usize, (usize, usize), usize)], line_rows: &[usize]) -> Vec<RowSpan> {
+/// one, but never into a line that starts on a later row (a hidden line, the next block). `lines`
+/// are the source lines from the line `from` on, and `line_rows` the row of each of them: the
+/// spans of a window of rows read only its lines.
+pub fn spans(lines: &[String], from: usize, starts: &[(usize, (usize, usize), usize)], line_rows: &[usize]) -> Vec<RowSpan> {
     // The chars of each line once, not for each row or char of it (BUDGET-1).
     let line_chars: Vec<Vec<char>> = lines.iter().map(|line| line.chars().collect()).collect();
+    let end = from + lines.len();
     starts
         .iter()
         .enumerate()
         .map(|(k, &(row, start, indent))| {
-            let next = starts.get(k + 1).map_or((lines.len(), 0), |s| s.1);
+            let next = starts.get(k + 1).map_or((end, 0), |s| s.1);
             let (mut chars, (mut l, mut c)) = (Vec::new(), start);
-            while (l, c) < next && l < lines.len() {
-                let line = &line_chars[l];
+            while (l, c) < next && (from..end).contains(&l) {
+                let line = &line_chars[l - from];
                 if c < line.len() {
                     chars.push(((l, c), line[c]));
                     c += 1;
-                } else if l + 1 < lines.len() && line_rows.get(l + 1).is_some_and(|r| *r <= row) {
+                } else if l + 1 < end && line_rows.get(l + 1 - from).is_some_and(|r| *r <= row) {
                     chars.push(((l, c), ' '));
                     (l, c) = (l + 1, 0);
                 } else {

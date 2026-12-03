@@ -45,10 +45,10 @@ proptest! {
         prop_assert_eq!(&parts.code, &whole.code);
     }
 
-    // DOC-7, NOTE-31, D11-4: through one store, a run of edits, moves of the cursor line, widths and
-    // themes gives each time the write mode of the whole: the styled rows, their words, the row of
-    // each source line, the starts and the marks of code; the store keeps only the blocks of the
-    // last render.
+    // DOC-7, NOTE-31, D11-4, DOC-26: through one store, a run of edits, moves of the cursor line,
+    // widths and themes gives each time the write mode of the whole: the styled rows, their words,
+    // the row of each source line, the starts and the marks of code; the store keeps the blocks of
+    // the last render and, of earlier renders, at most `SPARE_ROWS` rows.
     #[test]
     fn a_store_of_blocks_follows_edits_moves_widths_and_themes(steps in prop::collection::vec((prop::collection::vec(line(), 1..20), any::<prop::sample::Index>(), 12usize..40, 0usize..2), 1..6)) {
         let mut store = BlockStore::default();
@@ -63,7 +63,9 @@ proptest! {
             prop_assert_eq!(&parts.rows, &whole.rows);
             prop_assert_eq!(&parts.starts, &whole.starts);
             prop_assert_eq!(&parts.code, &whole.code);
-            prop_assert!(store.len() <= blocks(&src).len(), "the store keeps the blocks of the last render");
+            let (rows, used) = store.rows();
+            prop_assert!(used <= parts.lines.len() + blocks(&src).len(), "a block of the last render counts its rows, one at least");
+            prop_assert!(rows <= used + super::super::store::SPARE_ROWS, "the store keeps at most the spare rows of earlier renders");
         }
     }
 
@@ -125,6 +127,32 @@ fn a_store_renders_only_the_blocks_that_change() {
         assert!(store.made() > before, "a move to line {raw} makes a block");
         assert_eq!(text(&moved), text(&render_text(&src, 40, t, true, Some(raw), true)), "line {raw}");
     }
+}
+
+// DOC-26: the store keeps the blocks of earlier texts: a fence opened and closed again finds the
+// blocks after it with no render; past the limit of rows, the blocks used longest ago go first,
+// and the blocks of the last render stay.
+#[test]
+fn a_store_keeps_the_blocks_of_earlier_texts_within_a_limit() {
+    let t = &THEMES[0];
+    let src = |lines: &[String]| -> Vec<(String, Mark)> { lines.iter().map(|l| (l.clone(), Mark::None)).collect() };
+    let mut lines: Vec<String> = (0..40).map(|k| if k % 2 == 0 { format!("paragraph {k}") } else { String::new() }).collect();
+    let mut store = BlockStore::default();
+    store.render(&src(&lines), Some(1), 40, t);
+    lines[1] = "```".into();
+    store.render(&src(&lines), Some(1), 40, t);
+    lines[1] = String::new();
+    let before = store.made();
+    store.render(&src(&lines), Some(1), 40, t);
+    assert!(store.made() - before <= 1, "only the block of the cursor line renders: {}", store.made() - before);
+    let big: Vec<String> = (0..super::super::store::SPARE_ROWS * 2).map(|k| if k % 2 == 0 { format!("other {k}") } else { String::new() }).collect();
+    store.render(&src(&big), None, 40, t);
+    let (rows, used) = store.rows();
+    assert!(used >= super::super::store::SPARE_ROWS, "the last render keeps its blocks: {used}");
+    assert!(rows <= used + super::super::store::SPARE_ROWS, "{rows} rows, {used} of the last render");
+    let before = store.made();
+    store.render(&src(&big), None, 40, t);
+    assert_eq!(store.made(), before, "the blocks of the last render stay");
 }
 
 // DOC-7, DOC-16: a block is the same only with the same state of the parse and the same theme: the

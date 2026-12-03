@@ -10,7 +10,7 @@ fn a_row_spans_two_source_lines() {
     let src = lines("aaa bbb\nccc **ddd**\neee\n\n#tag");
     let starts = [(0, (0, 0), 0), (1, (1, 4), 0), (2, (3, 0), 0)];
     let rows = [0, 0, 0, 2, 3];
-    let s = spans(&src, &starts, &rows);
+    let s = spans(&src, 0, &starts, &rows);
     assert_eq!(s[0].text(), "aaa bbb ccc");
     assert_eq!(s[1].text(), "**ddd** eee", "not into the blank line");
     assert_eq!(s[1].end, (2, 3));
@@ -31,7 +31,7 @@ fn the_spans_of_a_long_line_take_linear_time() {
     let line = "word ".repeat(40_000);
     let starts: Vec<(usize, (usize, usize), usize)> = (0..2_500).map(|k| (k, (0, k * 80), 0)).collect();
     let started = std::time::Instant::now();
-    let spans = spans(&[line], &starts, &[0]);
+    let spans = spans(&[line], 0, &starts, &[0]);
     assert_eq!(spans.len(), 2_500);
     assert!(started.elapsed() < std::time::Duration::from_secs(2), "{:?}", started.elapsed());
 }

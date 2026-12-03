@@ -1022,3 +1022,83 @@ async fn read_mode_after_an_open_fence_keeps_the_rows_that_it_draws() {
     assert_eq!(model, drawn, "the rows that the read view draws");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A note of 10,000 lines of short paragraphs in read mode on a screen of 50 rows.
+fn long_note_in_read_mode(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
+    let paragraphs: String = (0..5000).map(|i| format!("paragraph {i}\n\n")).collect();
+    let root = repo(name, &[(A, &format!("# A\n\n{paragraphs}"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 50 });
+    a.open_file(root.join(A));
+    a.tick();
+    a.focus_on(Focus::Note);
+    (root, a)
+}
+
+// DOC-10, BUDGET-1: write mode of a note of 10,000 lines styles only the blocks of the window, the
+// screen and a screen above and below it: the start of write mode renders the blocks of about three
+// screens, not the 5,000 of the note; a typed key with its draw renders the block of the cursor,
+// and reads and hashes no line outside the window.
+#[tokio::test]
+async fn write_mode_renders_and_reads_only_the_window() {
+    let (root, mut a) = long_note_in_read_mode("doc-text-write-window");
+    let made = zendo::core::ui::write_blocks_made();
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 80, 50);
+    let opened = zendo::core::ui::write_blocks_made() - made;
+    assert!(opened <= 80, "the blocks of three screens of 50 rows, two rows each: {opened}");
+    for _ in 0..5 {
+        key(&mut a, KeyCode::Down);
+    }
+    draw(&mut a, 80, 50);
+    let size = a.docs.writer.editor().text().len();
+    let (made, read, bytes) = (zendo::core::ui::write_blocks_made(), zendo::core::ui::write_lines_read(), zendo::core::ui::bytes_hashed());
+    typ(&mut a, "x");
+    let screen = draw(&mut a, 80, 50).join("\n");
+    assert!(screen.contains("paragraph 1x") || screen.contains("x"), "the typed char shows: {screen}");
+    let made = zendo::core::ui::write_blocks_made() - made;
+    assert!(made <= 2, "the block of the cursor line: {made}");
+    let read = zendo::core::ui::write_lines_read() - read;
+    assert!(read <= 4 * 50, "the lines of the window, not the 10,000 of the note: {read}");
+    let bytes = zendo::core::ui::bytes_hashed() - bytes;
+    assert!(bytes < size / 8, "the hashes read the window, not the note: {bytes} of {size}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-7, DOC-10: a move of the cursor to another line in the window renders at most two blocks:
+// the block that it leaves and the block that it enters.
+#[tokio::test]
+async fn a_move_in_the_window_renders_at_most_two_blocks() {
+    let (root, mut a) = long_note_in_write_mode("doc-text-window-moves");
+    draw(&mut a, 80, 50);
+    for _ in 0..12 {
+        let before = zendo::core::ui::write_blocks_made();
+        key(&mut a, KeyCode::Down);
+        draw(&mut a, 80, 50);
+        let made = zendo::core::ui::write_blocks_made() - before;
+        assert!(made <= 2, "a move renders two blocks at most: {made}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-26: a code fence opened in write mode, and closed again by the enter after it (TEXT-7),
+// renders no styled block of the screen the second time: the blocks after the fence come back
+// from the store of the view.
+#[tokio::test]
+async fn a_fence_opened_and_closed_again_finds_its_styled_blocks() {
+    let (root, mut a) = long_note_in_write_mode("doc-text-fence-store");
+    draw(&mut a, 80, 50);
+    let before = zendo::core::ui::write_blocks_made();
+    typ(&mut a, "```");
+    draw(&mut a, 80, 50);
+    let opened = zendo::core::ui::write_blocks_made() - before;
+    assert!(opened > 20, "the open fence styles the screen as code: {opened}");
+    let before = zendo::core::ui::write_blocks_made();
+    key(&mut a, KeyCode::Enter);
+    draw(&mut a, 80, 50);
+    let row = a.docs.writer.editor().row;
+    assert_eq!(a.docs.writer.editor().lines[row - 1..=row + 1], ["```", "", "```"], "the fence is closed");
+    let made = zendo::core::ui::write_blocks_made() - before;
+    assert!(made <= 3, "the blocks of the fence, no block of the screen after it: {made}");
+    let _ = std::fs::remove_dir_all(&root);
+}
