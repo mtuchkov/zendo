@@ -79,7 +79,7 @@ The tests are in `tests/doc_tabs.rs`.
 Tests that verify detailed requirements, in `tests/doc_tabs.rs`: `the_keys_and_a_click_change_the_tabs`
 (TABS-4, TABS-8, TABS-9, TABS-10), `a_link_opens_a_tab_and_a_second_open_shows_it` (TABS-5),
 `a_tab_outside_the_repository_has_the_danger_color` (TABS-6), `a_change_of_the_tab_saves_the_document`
-(TABS-11), `a_failed_save_keeps_the_tab` (TABS-15), `a_click_on_the_help_changes_no_tab` (TABS-8), `the_tabs_stay_after_a_restart` (TABS-13); in `src/ui/theme_tests.rs`:
+(TABS-11), `a_failed_save_keeps_the_tab` and `an_empty_new_note_does_not_hold_the_tab` (TABS-15), `a_click_on_the_help_changes_no_tab` (TABS-8), `the_tabs_stay_after_a_restart` (TABS-13); in `src/ui/theme_tests.rs`:
 `each_theme_has_a_danger_color_of_its_own` (TABS-7); in `src/ui/tab_row_tests.rs`:
 `the_tabs_around_the_active_one_show_when_they_do_not_fit` (TABS-12); in
 `src/setup/doc_tabs_tests.rs`: `a_rename_changes_each_tab_of_the_file` (TABS-14).

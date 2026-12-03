@@ -75,7 +75,10 @@ impl App {
             return true;
         }
         self.save();
-        !self.writer.editor().dirty
+        // A new note with no text has nothing to save, as `write_note` says.
+        let text = self.writer.editor().text();
+        let empty = self.writer.path().is_none() && (text.trim().is_empty() || text.trim() == "#");
+        empty || !self.writer.editor().dirty
     }
 
     /// The document of the active tab at its place, in the version of the session; the state

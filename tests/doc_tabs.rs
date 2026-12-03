@@ -192,6 +192,11 @@ async fn a_failed_save_keeps_the_tab() {
     typ(&mut a, "zz");
     let docs = root.join("docs");
     std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o555)).unwrap();
+    if std::fs::write(docs.join("probe"), "x").is_ok() {
+        // root writes into a read-only folder: the save cannot fail here.
+        std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o755)).unwrap();
+        return eprintln!("skipped: a read-only folder does not stop this user");
+    }
     alt(&mut a, ',');
     std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(a.mode, Mode::Write, "the text stays in write mode");
@@ -217,6 +222,23 @@ async fn a_click_on_the_help_changes_no_tab() {
         a.on_mouse(MouseEvent { kind, column: x as u16, row: 1, modifiers: KeyModifiers::NONE });
     }
     assert_eq!(tabs(&a).1, 1);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-11, TABS-15: a new note with no text has nothing to save: the tab changes.
+#[tokio::test]
+async fn an_empty_new_note_does_not_hold_the_tab() {
+    let d = scratch("empty-new");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    ctrl_click(&mut a, "docs/b.md", 2);
+    a.writer.start_new();
+    a.mode = Mode::Write;
+    typ(&mut a, "x");
+    key(&mut a, KeyCode::Backspace);
+    alt(&mut a, ',');
+    assert_eq!(tabs(&a).1, 0, "the tab changes");
+    assert!(current(&a).ends_with("docs/a.md"));
     let _ = std::fs::remove_dir_all(&d);
 }
 
