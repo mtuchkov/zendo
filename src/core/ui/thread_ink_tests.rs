@@ -66,20 +66,21 @@ fn item() -> impl Strategy<Value = (Item, Duration)> {
     (it, took)
 }
 
-/// The places of the chips as the render found them before the inks: by the colors of the theme.
+/// The places of the chips by the colors of the theme: each chip takes as many cells in the chip
+/// colors as its label with a space on each side, whatever rows the wrap gives it.
 fn places_by_colors(lines: &[Line<'static>], t: &Theme, contents: &[String]) -> MessageChips {
     let is_chip = |s: &Span| s.style.fg == Some(t.bg) && (s.style.bg == Some(t.acc2) || s.style.bg == Some(t.add));
-    let mut k: Option<usize> = None;
+    let mut left: Vec<(usize, &String)> = contents.iter().map(|c| (crate::core::app::chips::label_of(c).width() + 2, c)).collect();
+    left.reverse();
     let mut out = MessageChips::new();
     for (row, l) in lines.iter().enumerate() {
         let mut x = 0u16;
         for s in &l.spans {
             let w = s.content.width() as u16;
-            if is_chip(s) {
-                if s.content == " " {
-                    k = Some(k.map_or(0, |k| k + 1));
-                }
-                out.extend(k.and_then(|k| contents.get(k)).map(|c| (row, x, w, c.clone())));
+            if let Some((cells, c)) = left.last_mut().filter(|_| is_chip(s)) {
+                out.push((row, x, w, c.to_string()));
+                *cells = cells.saturating_sub(w as usize);
+                left.pop_if(|(cells, _)| *cells == 0);
             }
             x += w;
         }
@@ -114,8 +115,8 @@ proptest! {
         }
     }
 
-    // MODEL-7, CLAUDE-63: the chips of a message of the user are found by their inks, at the
-    // places where the colors of each theme show them.
+    // MODEL-7, CLAUDE-63: the chips of a message of the user are where the laying marked them,
+    // at the places where the colors of each theme show them.
     #[test]
     fn the_chips_are_where_their_colors_are(s in text(), w in 8usize..100) {
         let (rows, chips) = user_inked(s.as_str(), w);

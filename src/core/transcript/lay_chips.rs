@@ -16,7 +16,7 @@ pub(crate) fn message_pieces(text: &str, base: Ink, chip: [Ink; 3]) -> (Vec<Piec
         let content: String = chars[a + 1..b - 1].iter().collect();
         let label = crate::core::shared::chip_text::label_of(&content);
         let ink = if label.starts_with(crate::core::shared::CHAT_MARK) { chip[1] } else { chip[0] };
-        out.push(piece(format!(" {} ", label.replace(' ', "\u{a0}")), ink.chip()));
+        out.push(piece(format!(" {} ", label.replace(' ', "\u{a0}")), ink.chip(contents.len() as u32)));
         contents.push(content);
         at = b;
     }
@@ -26,22 +26,16 @@ pub(crate) fn message_pieces(text: &str, base: Ink, chip: [Ink; 3]) -> (Vec<Piec
     (out, contents)
 }
 
-/// The places of the chips in the wrapped rows of a message: a chip starts with its piece of one
-/// space, and each of its pieces is a place of it. `message_pieces` marks the pieces of a chip
-/// when it lays them: no color and no look tells a chip (MODEL-7).
+/// The places of the chips in the wrapped rows of a message: each piece that `message_pieces`
+/// marked with the number of a chip is a place of that chip. No color, no look and no text tells
+/// a chip (MODEL-7).
 pub(crate) fn chip_places(rows: &[Row], contents: &[String]) -> MessageChips {
-    let mut k: Option<usize> = None;
     let mut out = MessageChips::new();
     for (row, l) in rows.iter().enumerate() {
         let mut x = 0u16;
         for (text, tone) in l.pieces() {
             let w = text.width() as u16;
-            if tone.ink.chip {
-                if text == " " {
-                    k = Some(k.map_or(0, |k| k + 1));
-                }
-                out.extend(k.and_then(|k| contents.get(k)).map(|c| (row, x, w, c.clone())));
-            }
+            out.extend(tone.ink.chip.and_then(|k| contents.get(k as usize)).map(|c| (row, x, w, c.clone())));
             x += w;
         }
     }
@@ -53,3 +47,7 @@ pub(crate) fn chip_places(rows: &[Row], contents: &[String]) -> MessageChips {
 pub(crate) fn chip_inks() -> [Ink; 3] {
     [Ink::of(Hue::Bg).bg(Hue::Acc2), Ink::of(Hue::Bg).bg(Hue::Add), Ink::of(Hue::Bg).bg(Hue::Del)]
 }
+
+#[cfg(test)]
+#[path = "lay_chips_tests.rs"]
+mod tests;

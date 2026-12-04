@@ -2,7 +2,10 @@
 //! styled by the theme.
 use super::*;
 use crate::core::ui::theme::Theme;
-use ratatui::text::Span;
+use ratatui::text::{Line, Span};
+
+/// A row of a render in the colors of a theme.
+pub type StyledLine = Line<'static>;
 
 impl Inked {
     /// The render in the colors of the theme `t`.

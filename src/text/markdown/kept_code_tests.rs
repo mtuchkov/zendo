@@ -4,6 +4,7 @@
 use super::*;
 use crate::core::ui::theme::THEMES;
 use proptest::prelude::*;
+use ratatui::text::Line;
 
 fn src(lines: &[String]) -> Vec<(String, Mark)> {
     lines.iter().map(|l| (l.clone(), Mark::None)).collect()

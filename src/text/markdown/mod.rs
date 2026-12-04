@@ -33,7 +33,6 @@ pub use wrap::*;
 
 use crate::text::highlight::Kind;
 use crate::text::ink::{Hue, Ink, Piece, Row, Tone, piece, width_of};
-use ratatui::text::Line;
 use std::collections::HashMap;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
@@ -44,9 +43,10 @@ pub enum Mark {
     Removed,
 }
 
-/// A render of a text: its rows as lines in the colors of a theme, or with no theme (`Inked`).
+/// A render of a text: its rows as lines in the colors of a theme (`StyledLine`), or with no theme
+/// (`Inked`).
 #[derive(Clone)]
-pub struct Rendered<L = Line<'static>> {
+pub struct Rendered<L = StyledLine> {
     pub lines: Vec<L>,
     /// For each source line, the first rendered row.
     pub rows: Vec<usize>,

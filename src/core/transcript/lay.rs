@@ -146,3 +146,7 @@ pub(crate) mod chips;
 pub(crate) mod questions;
 #[path = "lay_steps.rs"]
 pub(crate) mod steps;
+
+#[cfg(test)]
+#[path = "lay_look_tests.rs"]
+mod look_tests;

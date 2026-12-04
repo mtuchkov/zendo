@@ -1,6 +1,7 @@
 use super::*;
 use crate::core::ui::theme::THEMES;
 use ratatui::style::Modifier;
+use ratatui::text::Line;
 
 fn text(l: &Line) -> String {
     l.spans.iter().map(|s| s.content.as_ref()).collect()

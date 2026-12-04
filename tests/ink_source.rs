@@ -1,86 +1,133 @@
 //! MODEL-7: the layout of the transcript and of markdown reads no theme. The files of the layout
 //! name no type that holds a color, and in a file that also holds the styled form of a render,
-//! the functions of the layout name none: a new theme styles the same rows and wraps nothing again.
+//! only the styled functions name one: a new theme styles the same rows and wraps nothing again.
 
 use std::path::Path;
 use syn::visit::Visit;
 
-/// The names that bring a color of a theme into code.
-const COLORS: [&str; 6] = ["Theme", "THEMES", "Style", "Color", "Modifier", "Span"];
+/// The names that bring a color of a theme into code: the theme and its module, the types of
+/// ratatui that hold a style, and `Stylize`, whose methods (`.red()`, `.bold()` of a `Line`) color
+/// text with no other of these names. The methods of an `Ink` have the same names as some of
+/// `Stylize`, so the check names the trait, which no such call can go without.
+const COLORS: [&str; 10] = ["Theme", "THEMES", "theme", "Style", "Color", "Modifier", "Span", "Line", "Stylize", "ratatui"];
 
-/// The files of the layout: the rows with no theme, the layout of markdown, and the layout of the
-/// items of a chat thread.
-const LAYOUT: [&str; 14] = [
-    "src/text/ink.rs",
-    "src/text/markdown/mod.rs",
-    "src/text/markdown/blocks.rs",
-    "src/text/markdown/code.rs",
-    "src/text/markdown/fence.rs",
-    "src/text/markdown/inline.rs",
-    "src/text/markdown/split.rs",
-    "src/text/markdown/starts.rs",
-    "src/text/markdown/table.rs",
-    "src/text/markdown/wrap.rs",
-    "src/core/transcript/lay.rs",
-    "src/core/transcript/lay_chips.rs",
-    "src/core/transcript/lay_questions.rs",
-    "src/core/transcript/lay_steps.rs",
+/// The folders of the layout: each file in them that is no test is a file of the layout, but for
+/// the styled form of markdown and the files of `MIXED`.
+const LAYOUT_DIRS: [&str; 2] = ["src/text/markdown", "src/core/transcript"];
+
+/// The other files of the layout: the rows with no theme.
+const LAYOUT_FILES: [&str; 1] = ["src/text/ink.rs"];
+
+/// The files of the layout of the transcript in `src/core/transcript` start with this name; the
+/// other files there hold the model of the threads.
+const TRANSCRIPT_LAYOUT: &str = "lay";
+
+/// The styled form of markdown: the wrappers that give the rows of the layout a theme.
+const STYLED: &str = "src/text/markdown/themed.rs";
+
+/// The files that hold a layout and its styled form, and their styled functions: each other
+/// function and item of the file names no color.
+const MIXED: [(&str, &[&str]); 3] = [
+    ("src/text/markdown/store.rs", &["render", "block"]),
+    ("src/text/code.rs", &["render"]),
+    ("src/core/ui/thread_chips.rs", &["chip_styles", "chip_spans_at"]),
 ];
 
-/// The functions of the layout in the files that also hold a styled form.
-const LAYOUT_FNS: [(&str, &[&str]); 2] = [
-    ("src/core/ui/thread_chips.rs", &["with_labels"]),
-    ("src/text/code.rs", &["inked", "rows", "kinds_of", "spans"]),
-];
-
-/// The names of colors in the code lines of `text`: no comment line counts.
+/// The names of colors in the code of `text`: no comment counts, and neither does the slot of a
+/// theme for lines, `Hue::Line`, nor that variant of `Hue`.
 fn colors(text: &str) -> Vec<String> {
-    let code = text.lines().filter(|line| !line.trim_start().starts_with("//"));
-    let words = code.flat_map(|line| line.split(|c: char| !c.is_alphanumeric() && c != '_'));
-    words.filter(|word| COLORS.contains(word)).map(str::to_string).collect()
+    let code = text.lines().map(|line| line.split("//").next().unwrap_or_default()).filter(|line| line.trim() != "Line,").map(|line| line.replace("Hue::Line", "Hue::"));
+    let words: Vec<String> = code.flat_map(|line| line.split(|c: char| !c.is_alphanumeric() && c != '_').map(str::to_string).collect::<Vec<_>>()).collect();
+    words.into_iter().filter(|word| COLORS.contains(&word.as_str())).collect()
 }
 
-/// The lines of each function of a file, by its name.
-#[derive(Default)]
-struct Fns(Vec<(String, usize, usize)>);
+/// The files of the layout.
+fn layout() -> Vec<String> {
+    let in_dir = |dir: &str| {
+        let files = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path().to_string_lossy().replace('\\', "/"));
+        files.filter(|f| f.ends_with(".rs") && !f.ends_with("_tests.rs")).collect::<Vec<_>>()
+    };
+    let transcript = |f: &String| !f.starts_with("src/core/transcript/") || f.starts_with(&format!("src/core/transcript/{TRANSCRIPT_LAYOUT}"));
+    let found = LAYOUT_DIRS.iter().flat_map(|dir| in_dir(dir)).filter(transcript);
+    let mut files: Vec<String> = found.chain(LAYOUT_FILES.map(str::to_string)).filter(|f| f != STYLED && !MIXED.iter().any(|m| m.0 == f)).collect();
+    files.sort();
+    files
+}
 
-impl Fns {
-    fn add(&mut self, sig: &syn::Signature, block: &syn::Block) {
-        use syn::spanned::Spanned;
-        self.0.push((sig.ident.to_string(), sig.span().start().line, block.span().end().line));
+/// The lines of the styled functions of a file and of its `use` items: the lines that may name a
+/// color.
+#[derive(Default)]
+struct Styled {
+    names: Vec<&'static str>,
+    found: Vec<String>,
+    lines: Vec<(usize, usize)>,
+}
+
+impl Styled {
+    fn add(&mut self, name: &syn::Ident, item: &impl syn::spanned::Spanned) {
+        if let Some(name) = self.names.iter().find(|n| name == *n) {
+            self.found.push(name.to_string());
+            self.lines.push((item.span().start().line, item.span().end().line));
+        }
     }
 }
 
-impl<'ast> Visit<'ast> for Fns {
+impl<'ast> Visit<'ast> for Styled {
     fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
-        self.add(&f.sig, &f.block);
+        self.add(&f.sig.ident, f);
     }
 
     fn visit_impl_item_fn(&mut self, f: &'ast syn::ImplItemFn) {
-        self.add(&f.sig, &f.block);
+        self.add(&f.sig.ident, f);
+    }
+
+    fn visit_item_use(&mut self, u: &'ast syn::ItemUse) {
+        use syn::spanned::Spanned;
+        self.lines.push((u.span().start().line, u.span().end().line));
     }
 }
 
-// MODEL-7: a file of the layout names no theme, no style and no color.
+/// The names of colors in `text` outside the functions `styled` and the `use` items.
+fn colors_outside(file: &str, text: &str, styled: &'static [&'static str]) -> Vec<String> {
+    let mut seen = Styled { names: styled.to_vec(), ..Styled::default() };
+    seen.visit_file(&syn::parse_file(text).unwrap());
+    let missing: Vec<&&str> = styled.iter().filter(|n| !seen.found.iter().any(|f| f == *n)).collect();
+    assert!(missing.is_empty(), "{file}: no function {missing:?}");
+    let outside = |i: &usize| !seen.lines.iter().any(|(a, b)| (*a..=*b).contains(&(i + 1)));
+    let rest: Vec<&str> = text.lines().enumerate().filter(|(i, _)| outside(i)).map(|(_, line)| line).collect();
+    colors(&rest.join("\n"))
+}
+
+// MODEL-7: a file of the layout names no theme, no style and no color. A new file in a folder of
+// the layout is a file of the layout.
 #[test]
 fn the_files_of_the_layout_name_no_theme() {
-    let found: Vec<String> = LAYOUT.iter().map(|file| (file, colors(&std::fs::read_to_string(Path::new(file)).unwrap()))).filter(|(_, names)| !names.is_empty()).map(|(file, names)| format!("{file}: {names:?}")).collect();
+    let files = layout();
+    for known in ["src/text/markdown/kept_render.rs", "src/text/markdown/mod.rs", "src/core/transcript/lay_chips.rs", "src/text/ink.rs"] {
+        assert!(files.iter().any(|f| f == known), "{known} is a file of the layout: {files:?}");
+    }
+    assert!(!files.iter().any(|f| f.ends_with("_tests.rs") || f == STYLED || f == "src/core/transcript/thread.rs"), "{files:?}");
+    let found: Vec<String> = files.iter().map(|file| (file, colors(&std::fs::read_to_string(Path::new(file)).unwrap()))).filter(|(_, names)| !names.is_empty()).map(|(file, names)| format!("{file}: {names:?}")).collect();
     assert!(found.is_empty(), "the layout reads no theme: {found:#?}");
 }
 
-// MODEL-7: beside the styled form of a render, each function of the layout names no theme, no
-// style and no color.
+// MODEL-7: in a file that holds a layout and its styled form, only the styled functions and the
+// `use` items name a theme, a style or a color: a new function is a function of the layout.
 #[test]
 fn the_functions_of_the_layout_name_no_theme() {
-    for (file, names) in LAYOUT_FNS {
-        let text = std::fs::read_to_string(Path::new(file)).unwrap();
-        let mut fns = Fns::default();
-        fns.visit_file(&syn::parse_file(&text).unwrap());
-        let lines: Vec<&str> = text.lines().collect();
-        for name in names {
-            let (_, start, end) = fns.0.iter().find(|f| f.0 == *name).unwrap_or_else(|| panic!("{file}: no function {name}"));
-            let found = colors(&lines[start - 1..*end].join("\n"));
-            assert!(found.is_empty(), "{file}: fn {name} reads no theme: {found:?}");
-        }
+    for (file, styled) in MIXED {
+        let found = colors_outside(file, &std::fs::read_to_string(Path::new(file)).unwrap(), styled);
+        assert!(found.is_empty(), "{file}: only {styled:?} read a theme: {found:?}");
     }
+}
+
+// MODEL-7: the check sees a theme in a function of the layout, a color of `Stylize` and the slot
+// `Hue::Line` for what they are.
+#[test]
+fn the_check_sees_a_theme_in_each_form() {
+    assert_eq!(colors("fn f() -> Line<'static> { use ratatui::style::Stylize; Line::raw(\"x\").red() }"), ["Line", "ratatui", "Stylize", "Line"]);
+    assert_eq!(colors("let k = &crate::core::ui::theme::THEMES[0];"), ["theme", "THEMES"]);
+    assert!(colors("    Line,\nlet i = Ink::of(Hue::Line).bold(); // a Theme\n/// a Style").is_empty());
+    let text = "use crate::core::ui::theme::Theme;\nfn render(t: &Theme) {}\nfn rows() {}\nfn new(t: &Theme) {}\n";
+    assert_eq!(colors_outside("a.rs", text, &["render"]), ["Theme"]);
 }

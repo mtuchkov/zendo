@@ -1,0 +1,37 @@
+//! The places of the chips come from the laying of the chips, not from their look (MODEL-7,
+//! CLAUDE-63).
+use super::*;
+
+/// The texts of the chips at the places, in order.
+fn texts(places: &MessageChips) -> Vec<&str> {
+    places.iter().map(|p| p.3.as_str()).collect()
+}
+
+// MODEL-7, CLAUDE-63 (review W51X-6): two chips of the same look next to each other are two
+// chips; a piece in the ink of a chip that the laying did not mark is no chip, and a piece of one
+// space that goes on a chip is a place of that chip, not the start of the next one.
+#[test]
+fn a_chip_is_told_by_its_mark_not_by_its_look() {
+    let [file, ..] = chip_inks();
+    let contents = vec!["a".to_string(), "b".to_string()];
+    let rows = vec![
+        Row::of(vec![piece(" ", file.chip(0)), piece("a ", file.chip(0)), piece(" ", file.chip(1)), piece("b", file.chip(1))]),
+        Row::of(vec![piece(" ", file.chip(1)), piece(" x ", file), piece(" ", file)]),
+    ];
+    let places = chip_places(&rows, &contents);
+    assert_eq!(places.iter().map(|p| (p.0, p.1, p.2)).collect::<Vec<_>>(), vec![(0, 0, 1), (0, 1, 2), (0, 3, 1), (0, 4, 1), (1, 0, 1)]);
+    assert_eq!(texts(&places), ["a", "a", "b", "b", "b"]);
+}
+
+// MODEL-7, CLAUDE-63 (review W51X-6): in a message of the user, chips of one look side by side
+// keep their texts, a text that looks like a chip is none, and a chip whose last space wraps to a
+// row of its own does not shift the chips after it.
+#[test]
+fn the_chips_of_a_message_are_where_they_were_laid() {
+    let (_, places) = crate::core::transcript::lay::user_inked("⟦x⟧⟦y⟧ [ x ] ⟦x⟧", 40);
+    assert_eq!(texts(&places), ["x", "x", "y", "y", "x", "x"]);
+    let (_, places) = crate::core::transcript::lay::user_inked("⟦abcdefghijklmnopq⟧ ⟦x⟧", 12);
+    let long = "abcdefghijklmnopq".to_string();
+    let want = [(0, 3, 1, &long), (1, 3, 8, &long), (2, 3, 8, &long), (3, 3, 1, &long), (3, 5, 1, &"x".to_string()), (3, 6, 2, &"x".to_string())];
+    assert_eq!(places, want.map(|(r, x, w, t)| (r, x, w, t.clone())), "the last space of the long chip is on a row of its own");
+}

@@ -42,14 +42,15 @@ pub struct Ink {
     pub italic: bool,
     pub underline: bool,
     pub crossed: bool,
-    /// The piece is of a chip: a kind of its range, which no color tells.
-    pub chip: bool,
+    /// The piece is of the chip with this number in its message: a kind of its range, which no
+    /// color tells.
+    pub chip: Option<u32>,
 }
 
 impl Ink {
     /// Text in the slot `fg`.
     pub const fn of(fg: Hue) -> Ink {
-        Ink { fg, bg: Hue::None, bold: false, italic: false, underline: false, crossed: false, chip: false }
+        Ink { fg, bg: Hue::None, bold: false, italic: false, underline: false, crossed: false, chip: None }
     }
 
     pub const fn fg(mut self, hue: Hue) -> Ink {
@@ -82,8 +83,8 @@ impl Ink {
         self
     }
 
-    pub const fn chip(mut self) -> Ink {
-        self.chip = true;
+    pub const fn chip(mut self, number: u32) -> Ink {
+        self.chip = Some(number);
         self
     }
 
