@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-12-03"
 revision: "1"
 date: "2026-12-03"
 parent: "panes.md"
 prev: "key-hints.md"
 next: "links.md"
 level: "the tabs of the note pane: what a tab holds, when a tab opens and closes, the tabs of each agent session"
-note: "Draft from the request of the user on 2026-12-03 in chat: document tabs in the main view; a link opens its document in a tab; tabs belong to one agent session; a repeated open shows the tab that is open; a tab of a file outside the repository has a danger color, a new color of the theme. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the request of the user on 2026-12-03 in chat: document tabs in the main view; a link opens its document in a tab; tabs belong to one agent session; a repeated open shows the tab that is open; a tab of a file outside the repository has a danger color, a new color of the theme. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3."
 ---
 
 # Tabs of the note pane

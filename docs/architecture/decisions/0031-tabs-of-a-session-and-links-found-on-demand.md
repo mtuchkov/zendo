@@ -1,7 +1,8 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-12-03"
 date: "2026-12-03"
-note: "Draft from the request of the user on 2026-12-03 in chat: document tabs in the note pane and links that open in them. Waits for the review of the user."
+note: "From the request of the user on 2026-12-03 in chat: document tabs in the note pane and links that open in them. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3."
 sources:
   - "The user, 2026-12-03: tabs belong to one agent session; a ctrl-click opens a link, a plain click places the cursor; enter opens the link under the cursor, ctrl-enter in write mode; external URLs open through a program of the system; the most common line references count, a path only when its file is found."
   - "The user, 2026-12-03: the change goes on top of main and stays easy to merge into the branch of the TEA architecture."

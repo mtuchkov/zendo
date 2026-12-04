@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-12-03"
 revision: "1"
 date: "2026-12-03"
 parent: "panes.md"
 prev: "tabs.md"
 next: "jumps.md"
 level: "links in the note pane and in the transcript: what counts as a link, how the user opens it, where it opens"
-note: "Draft from the request of the user on 2026-12-03 in chat: a ctrl-click on a link opens the document or the note in a tab, at its line when the link has one; a plain click keeps placing the cursor; enter opens the link under the cursor in read mode, ctrl-enter in write mode; external URLs open in the program of the system (approved by the user); the most common forms of line references count, a path only when its file is found. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the request of the user on 2026-12-03 in chat: a ctrl-click on a link opens the document or the note in a tab, at its line when the link has one; a plain click keeps placing the cursor; enter opens the link under the cursor in read mode, ctrl-enter in write mode; external URLs open in the program of the system (approved by the user); the most common forms of line references count, a path only when its file is found. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3."
 ---
 
 # Links
