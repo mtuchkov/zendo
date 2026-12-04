@@ -121,6 +121,9 @@ impl App {
         if read {
             (last.scroll, last.row, last.col) = (scroll, row, col);
         }
+        // The active tab is the last document (TABS-4).
+        let last = last.clone();
+        self.state.session_tabs.entry(self.state.session).or_default().sync(&last);
         if new {
             self.state.save(&self.cfg.root);
         }
@@ -130,11 +133,12 @@ impl App {
     pub(crate) fn rename_session_docs(&mut self, old: &Path, new: &Path) {
         let (old, new) = (self.doc_key(old), self.doc_key(new));
         self.state.session_docs.values_mut().filter(|d| d.path == old).for_each(|d| d.path = new.clone());
+        self.state.session_tabs.values_mut().for_each(|t| t.rename(&old, &new));
     }
 
     /// The key of a document in the state: its path in the repo without the worktree, else its
     /// whole path.
-    fn doc_key(&self, p: &Path) -> String {
+    pub(crate) fn doc_key(&self, p: &Path) -> String {
         let p = self.cfg.root.join(p);
         self.doc_rel(&p).unwrap_or_else(|| p.display().to_string())
     }

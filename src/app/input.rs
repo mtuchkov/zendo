@@ -187,6 +187,7 @@ impl App {
             "narrower" => self.change_width(-4),
             "help" => self.open_help(pane),
             "next_pane" => self.tab(pane),
+            t @ ("next_tab" | "prev_tab" | "close_tab") => return self.tab_action(t),
             e @ ("edge_left" | "edge_right") if matches!(self.focus, Focus::Tree | Focus::Claude | Focus::Delta) => {
                 let left = e == "edge_left";
                 // The edge between this pane and the note moves; the tree's edge is on its right.

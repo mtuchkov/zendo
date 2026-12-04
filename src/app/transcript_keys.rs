@@ -11,6 +11,8 @@ impl App {
         if act == "bottom" {
             return self.threads.refreeze(Refreeze::End);
         }
+        // `enter` opens the link under the cursor; elsewhere it goes back to the input (LINK-8).
+        let act = if act == "open_link" && !self.open_link_at_transcript() { "input" } else { act };
         if self.threads.transcript_mut().key(act, page, Instant::now()) {
             return;
         }

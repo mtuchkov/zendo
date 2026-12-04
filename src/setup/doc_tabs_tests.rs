@@ -1,0 +1,106 @@
+use super::*;
+
+fn doc(p: &str) -> LastDoc {
+    LastDoc { path: p.into(), ..LastDoc::default() }
+}
+
+fn paths(t: &Tabs) -> Vec<&str> {
+    t.docs.iter().map(|d| d.path.as_str()).collect()
+}
+
+fn tabs(ps: &[&str], active: usize) -> Tabs {
+    Tabs { docs: ps.iter().map(|p| doc(p)).collect(), active, ..Tabs::default() }
+}
+
+#[test]
+fn the_open_document_is_the_active_tab() {
+    // TABS-4: the tree, find and the notes list change the document of the active tab.
+    let mut t = Tabs::default();
+    t.sync(&doc("a.md"));
+    assert_eq!((paths(&t), t.active), (vec!["a.md"], 0));
+    t.sync(&LastDoc { path: "b.md".into(), scroll: 3, row: 5, col: 1 });
+    assert_eq!(paths(&t), vec!["b.md"]);
+    assert_eq!(t.active().map(|d| d.row), Some(5));
+}
+
+#[test]
+fn a_link_opens_a_tab_right_of_the_active_one() {
+    // TABS-1
+    let mut t = tabs(&["a.md", "c.md"], 0);
+    assert!(t.open("b.md"));
+    assert_eq!((paths(&t), t.active), (vec!["a.md", "b.md", "c.md"], 1));
+}
+
+#[test]
+fn a_second_open_shows_the_tab_that_is_open() {
+    // TABS-2
+    let mut t = tabs(&["a.md", "b.md", "c.md"], 2);
+    assert!(!t.open("a.md"));
+    assert_eq!((paths(&t).len(), t.active), (3, 0));
+}
+
+#[test]
+fn next_and_previous_go_around() {
+    // TABS-8
+    let mut t = tabs(&["a", "b", "c"], 2);
+    t.step(1);
+    assert_eq!(t.active, 0);
+    t.step(-1);
+    assert_eq!(t.active, 2);
+    let mut empty = Tabs::default();
+    empty.step(1);
+    assert_eq!(empty.active, 0);
+}
+
+#[test]
+fn close_shows_the_neighbour_and_keeps_the_last_tab() {
+    // TABS-9
+    let mut t = tabs(&["a", "b", "c"], 1);
+    assert!(t.close());
+    assert_eq!((paths(&t), t.active), (vec!["a", "c"], 1));
+    assert!(t.close());
+    assert_eq!((paths(&t), t.active), (vec!["a"], 0));
+    assert!(!t.close(), "the last tab does not close");
+    assert_eq!(paths(&t), vec!["a"]);
+}
+
+#[test]
+fn a_rename_changes_each_tab_of_the_file() {
+    // TABS-14
+    let mut t = tabs(&["a", "b", "a"], 0);
+    t.rename("a", "z");
+    assert_eq!(paths(&t), vec!["z", "b", "z"]);
+}
+
+#[test]
+fn an_active_index_past_the_end_is_the_last_tab() {
+    // TABS-13: a state file that an older zendo or a hand edit left.
+    let mut t = tabs(&["a", "b"], 7);
+    assert_eq!(t.active().map(|d| d.path.as_str()), Some("b"));
+    t.sync(&doc("c"));
+    assert_eq!(paths(&t), vec!["a", "c"]);
+}
+
+#[test]
+fn jumps_go_back_one_at_a_time_and_do_not_stay() {
+    // JUMP-2, JUMP-4, JUMP-5
+    let mut t = tabs(&["a"], 0);
+    let jump = |row, line| Jump { back: LastDoc { path: "a".into(), row, ..LastDoc::default() }, line };
+    t.push_jump(jump(1, 10));
+    t.push_jump(jump(9, 20));
+    assert_eq!(t.last_jump("a").map(|j| j.line), Some(20));
+    assert_eq!(t.pop_jump("a").map(|j| j.back.row), Some(9));
+    assert_eq!(t.last_jump("a").map(|j| j.line), Some(10));
+    assert!(t.last_jump("b").is_none());
+    let kept: Tabs = serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();
+    assert!(kept.last_jump("a").is_none(), "no jump after a restart");
+}
+
+#[test]
+fn a_rename_keeps_the_jumps() {
+    // JUMP-5, TABS-14
+    let mut t = tabs(&["a"], 0);
+    t.push_jump(Jump { back: LastDoc { path: "a".into(), ..LastDoc::default() }, line: 4 });
+    t.rename("a", "z");
+    assert_eq!(t.last_jump("z").map(|j| (j.line, j.back.path.as_str())), Some((4, "z")));
+}

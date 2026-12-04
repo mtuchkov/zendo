@@ -86,3 +86,13 @@ fn the_float_of_a_dark_theme_is_light_sand() {
         assert_eq!(t.float, Color::Rgb(0xEE, 0xEA, 0xE0), "{}", t.name);
     }
 }
+
+// TABS-6, TABS-7: the danger color of a tab outside the repository is a color of its own, and its
+// name reads on the background.
+#[test]
+fn each_theme_has_a_danger_color_of_its_own() {
+    for t in THEMES.into_iter().chain(THEMES.iter().map(Theme::on_float)) {
+        assert!(![t.acc, t.acc2, t.acc3, t.fg, t.dim, t.del].contains(&t.danger), "{}", t.name);
+        assert!(contrast(t.danger, t.bg) >= 3.0, "{}: the name of the tab reads", t.name);
+    }
+}

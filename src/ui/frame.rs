@@ -17,6 +17,9 @@ pub struct Frame {
     /// The letters of the view strip of the tree, or the names of its hint (FILES-73).
     pub(super) view_buttons: Vec<(Rect, crate::docs::tree::View)>,
     pub(super) session_buttons: Vec<(Rect, usize)>,
+    /// The tabs of the note pane, by index (TABS-8), and the back button of a jump (JUMP-1).
+    pub(super) tab_buttons: Vec<(Rect, usize)>,
+    pub(super) back_button: Option<Rect>,
     pub(super) play_buttons: Vec<(Rect, String)>,
     /// The names and the `×` of the background line, and their process groups (BG-3, BG-8).
     pub(super) bg_buttons: Vec<(Rect, u32, bool)>,
@@ -170,6 +173,8 @@ impl Frame {
         (self.input_rect, self.doc_line, self.chip_view_rect) = (None, None, None);
         self.chip_rects.clear();
         self.transcript_chips.clear();
+        self.tab_buttons.clear();
+        self.back_button = None;
     }
 
     /// The chips of the messages in the transcript on the screen, with the text in their marks.

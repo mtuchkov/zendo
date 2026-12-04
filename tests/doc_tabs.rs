@@ -1,0 +1,319 @@
+//! The tabs of the note pane (docs/zendo/panes/tabs.md): a link opens a tab, a second open shows
+//! it, each agent session has its own tabs, and the keys and a click change the active tab.
+mod common;
+use common::*;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use std::path::{Path, PathBuf};
+use zendo::app::{App, Focus, Mode};
+
+/// A repository of this test in the folder of the tests, without what an earlier run left: `a.md`
+/// links to `b.md` and to `outside`, a file out of the repository.
+fn scratch(name: &str) -> PathBuf {
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("doc-tabs-{name}"));
+    let _ = std::fs::remove_dir_all(&d);
+    make_repo(&d.join("repo"));
+    std::fs::write(d.join("outside.md"), "# Outside\n").unwrap();
+    let a = format!("# A\n\nsee docs/b.md and {}\n", d.join("outside.md").display());
+    for (p, text) in [("docs/a.md", a.as_str()), ("docs/b.md", "# B\n\nbee\n"), ("docs/c.md", "# C\n")] {
+        std::fs::create_dir_all(d.join("repo").join(p).parent().unwrap()).unwrap();
+        std::fs::write(d.join("repo").join(p), text).unwrap();
+    }
+    d
+}
+
+fn on_a(root: &Path) -> App {
+    let mut a = app(root);
+    a.open_file(root.join("docs/a.md"));
+    a.focus = Focus::Note;
+    a.tick();
+    draw(&mut a, 120, 30);
+    a
+}
+
+/// A ctrl-click on the char `at` of `text` on the screen.
+fn ctrl_click(a: &mut App, text: &str, at: usize) {
+    let rows = draw(a, 120, 30);
+    let y = rows.iter().position(|r| r.contains(text)).unwrap_or_else(|| panic!("{text}: {rows:#?}"));
+    let x = rows[y][..rows[y].find(text).unwrap()].chars().count() + at;
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x as u16, row: y as u16, modifiers: KeyModifiers::CONTROL });
+    }
+    a.tick();
+}
+
+fn alt(a: &mut App, c: char) {
+    a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));
+    a.tick();
+}
+
+fn tabs(a: &App) -> (Vec<String>, usize) {
+    let t = a.tabs().cloned().unwrap_or_default();
+    (t.docs.iter().map(|d| d.path.clone()).collect(), t.active)
+}
+
+fn current(a: &App) -> String {
+    a.files.current().map(|p| p.display().to_string()).unwrap_or_default()
+}
+
+// TABS-1, TABS-2, TABS-5: a link opens a tab right of the active one; a second open shows it; the
+// tab row shows the file names.
+#[tokio::test]
+async fn a_link_opens_a_tab_and_a_second_open_shows_it() {
+    let d = scratch("open");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    ctrl_click(&mut a, "docs/b.md", 2);
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
+    let rows = draw(&mut a, 120, 30);
+    assert!(rows[1].contains(" a.md ") && rows[1].contains(" b.md "), "{}", rows[1]);
+    alt(&mut a, ',');
+    assert!(current(&a).ends_with("docs/a.md"));
+    ctrl_click(&mut a, "docs/b.md", 2);
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1), "no new tab");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-3: each agent session has its own tabs.
+#[tokio::test]
+async fn each_session_has_its_own_tabs() {
+    let d = scratch("sessions");
+    let root = d.join("repo");
+    let _ = std::fs::remove_dir_all(root.join(".git"));
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(&root).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "docs"]);
+    git(&["worktree", "add", "-q", ".worktrees/1", "-b", "agent1"]);
+    let mut a = on_a(&root);
+    a.switch_session(1);
+    a.settle_tree();
+    a.tick();
+    assert!(current(&a).contains(".worktrees/1/docs/a.md"), "{}", current(&a));
+    ctrl_click(&mut a, "docs/b.md", 2);
+    assert!(current(&a).contains(".worktrees/1/docs/b.md"), "the version of the session: {}", current(&a));
+    assert_eq!(tabs(&a).0.len(), 2);
+    a.switch_session(2);
+    a.settle_tree();
+    a.tick();
+    assert_eq!(tabs(&a).0, ["docs/b.md"], "session 2 has the open document only");
+    a.switch_session(1);
+    a.settle_tree();
+    a.tick();
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
+    assert!(current(&a).contains(".worktrees/1/docs/b.md"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-4, TABS-8, TABS-9, TABS-10: the file tree changes the active tab; `alt-.`, `alt-,`, `alt-w`
+// and a click change the tabs; the last tab does not close.
+#[tokio::test]
+async fn the_keys_and_a_click_change_the_tabs() {
+    let d = scratch("keys");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    ctrl_click(&mut a, "docs/b.md", 2);
+    a.open_file(root.join("docs/c.md"));
+    a.tick();
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/c.md".into()], 1), "the open changes the active tab");
+    alt(&mut a, '.');
+    assert!(current(&a).ends_with("docs/a.md"), "around the end");
+    let rows = draw(&mut a, 120, 30);
+    let x = rows[1].find(" c.md ").map(|i| rows[1][..i].chars().count() + 2).expect("the tab of c.md");
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x as u16, row: 1, modifiers: KeyModifiers::NONE });
+    }
+    assert!(current(&a).ends_with("docs/c.md"), "the click");
+    alt(&mut a, 'w');
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into()], 0));
+    alt(&mut a, 'w');
+    assert_eq!(tabs(&a).0.len(), 1, "the last tab stays");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-6: a tab of a file outside the repository has the danger color of the theme.
+#[tokio::test]
+async fn a_tab_outside_the_repository_has_the_danger_color() {
+    let d = scratch("outside");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    ctrl_click(&mut a, "outside.md", 2);
+    assert!(current(&a).ends_with("outside.md"));
+    let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+    let last = std::mem::take(&mut a.frame);
+    t.draw(|f| a.frame = zendo::ui::draw(f, &mut a, last)).unwrap();
+    let buf = t.backend().buffer().clone();
+    let x = (0..120).find(|&x| buf[(x, 1)].symbol() == "o" && buf[(x + 1, 1)].symbol() == "u").expect("the tab");
+    assert_eq!(buf[(x, 1)].bg, a.theme().danger, "the active tab outside");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-11: a change of the tab in write mode saves the document.
+#[tokio::test]
+async fn a_change_of_the_tab_saves_the_document() {
+    let d = scratch("save");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    ctrl_click(&mut a, "docs/b.md", 2);
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(a.mode, Mode::Write);
+    typ(&mut a, "zz");
+    alt(&mut a, ',');
+    assert!(std::fs::read_to_string(root.join("docs/b.md")).unwrap().contains("zz"));
+    assert!(current(&a).ends_with("docs/a.md"));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-13: the tabs stay after zendo quits.
+#[tokio::test]
+async fn the_tabs_stay_after_a_restart() {
+    let d = scratch("restart");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    ctrl_click(&mut a, "docs/b.md", 2);
+    drop(a);
+    let a = app(&root);
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-15: a tab change that cannot save keeps the tab and the text in write mode.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_failed_save_keeps_the_tab() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = scratch("save-fails");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    ctrl_click(&mut a, "docs/b.md", 2);
+    key(&mut a, KeyCode::Char('i'));
+    typ(&mut a, "zz");
+    let docs = root.join("docs");
+    std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o555)).unwrap();
+    if std::fs::write(docs.join("probe"), "x").is_ok() {
+        // root writes into a read-only folder: the save cannot fail here.
+        std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o755)).unwrap();
+        return eprintln!("skipped: a read-only folder does not stop this user");
+    }
+    alt(&mut a, ',');
+    std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(a.mode, Mode::Write, "the text stays in write mode");
+    assert!(a.writer.editor().text().contains("zz"));
+    assert_eq!(tabs(&a).1, 1, "the tab stays");
+    assert!(a.flash.as_ref().is_some_and(|f| f.0.contains("not saved")));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-8, PANES-47: a click on the help over the tab row changes no tab.
+#[tokio::test]
+async fn a_click_on_the_help_changes_no_tab() {
+    let d = scratch("help");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    ctrl_click(&mut a, "docs/b.md", 2);
+    let rows = draw(&mut a, 120, 30);
+    let x = rows[1].find(" a.md ").map(|i| rows[1][..i].chars().count() + 2).expect("the tab of a.md");
+    a.on_key(KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE));
+    draw(&mut a, 120, 30);
+    assert_eq!(a.mode, Mode::Help);
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x as u16, row: 1, modifiers: KeyModifiers::NONE });
+    }
+    assert_eq!(tabs(&a).1, 1);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-11, TABS-15: a new note with no text has nothing to save: the tab changes.
+#[tokio::test]
+async fn an_empty_new_note_does_not_hold_the_tab() {
+    let d = scratch("empty-new");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    ctrl_click(&mut a, "docs/b.md", 2);
+    a.writer.start_new();
+    a.mode = Mode::Write;
+    typ(&mut a, "x");
+    key(&mut a, KeyCode::Backspace);
+    alt(&mut a, ',');
+    assert_eq!(tabs(&a).1, 0, "the tab changes");
+    assert!(current(&a).ends_with("docs/a.md"));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// A long document: 80 lines of words.
+fn long(name: &str) -> String {
+    (1..=80).map(|i| format!("{name} line {i} with words\n\n")).collect()
+}
+
+/// Put the read cursor on the char `at` of the last row on the screen with `text`, with a plain
+/// click.
+fn place(a: &mut App, text: &str, at: usize) {
+    let rows = draw(a, 120, 30);
+    let y = rows.iter().rposition(|r| r.contains(text)).unwrap_or_else(|| panic!("{text}: {rows:#?}"));
+    let x = rows[y][..rows[y].find(text).unwrap()].chars().count() + at;
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x as u16, row: y as u16, modifiers: KeyModifiers::NONE });
+    }
+    a.tick();
+}
+
+/// The text of the read cursor row and its char.
+fn at_cursor(a: &mut App) -> (String, usize) {
+    draw(a, 120, 30);
+    (a.frame.read_text()[a.reader.row()].trim().to_string(), a.reader.col())
+}
+
+// TABS-8, TABS-16: each tab keeps its document, its first row on the screen and its cursor, also
+// when the user leaves it in write mode.
+#[tokio::test]
+async fn each_tab_keeps_its_place() {
+    let d = scratch("places");
+    let root = d.join("repo");
+    std::fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
+    std::fs::write(root.join("docs/a.md"), format!("# A\n\nsee docs/b.md\n\n{}", long("ant"))).unwrap();
+    let mut a = on_a(&root);
+    ctrl_click(&mut a, "docs/b.md", 2);
+    for _ in 0..40 {
+        key(&mut a, KeyCode::Char('j'));
+    }
+    place(&mut a, "bee line ", 4);
+    let (b_place, b_scroll) = (at_cursor(&mut a), a.reader.scroll());
+    alt(&mut a, ',');
+    for _ in 0..20 {
+        key(&mut a, KeyCode::Char('j'));
+    }
+    place(&mut a, "ant line ", 2);
+    let a_place = at_cursor(&mut a);
+    alt(&mut a, '.');
+    assert!(current(&a).ends_with("docs/b.md"));
+    assert_eq!((at_cursor(&mut a), a.reader.scroll()), (b_place.clone(), b_scroll), "b keeps its place");
+    alt(&mut a, ',');
+    assert_eq!(at_cursor(&mut a), a_place, "a keeps its place");
+    // Write mode: the cursor of the editor is the place that the tab keeps.
+    alt(&mut a, '.');
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(a.mode, Mode::Write);
+    key(&mut a, KeyCode::Down);
+    key(&mut a, KeyCode::Down);
+    alt(&mut a, ',');
+    alt(&mut a, '.');
+    let n: usize = b_place.0.split_whitespace().nth(2).unwrap().parse().unwrap();
+    let (text, _) = at_cursor(&mut a);
+    assert!(text.starts_with(&format!("bee line {} ", n + 1)), "the place of write mode: {text}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+
+// TABS-8, TABS-11: a tab key that changes no tab keeps write mode.
+#[tokio::test]
+async fn a_tab_key_with_one_tab_keeps_write_mode() {
+    let d = scratch("one-tab-write");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    key(&mut a, KeyCode::Char('i'));
+    alt(&mut a, '.');
+    assert_eq!(a.mode, Mode::Write);
+    let _ = std::fs::remove_dir_all(&d);
+}
