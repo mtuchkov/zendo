@@ -20,12 +20,6 @@ impl App {
     /// (TABS-4).
     pub(crate) fn sync_active_tab(&mut self) {
         let Some(path) = self.shown_tab() else { return };
-        // The tab that holds the document already shows it at its place (TABS-4, TABS-16).
-        let other = |t: &&Tabs| t.active().is_none_or(|d| d.path != path);
-        let held = self.tabs().filter(other).and_then(|t| t.docs.iter().position(|d| d.path == path));
-        if let Some(i) = held {
-            return self.show_held_tab(i);
-        }
         // A tab whose document is missing only in the checkout of this session stays: the document
         // goes into a tab of its own (FILES-51, TABS-19). A deleted document leaves its tab.
         if self.tabs().and_then(Tabs::active).is_some_and(|d| d.path != path && self.missing_here(&d.path)) {
@@ -39,14 +33,15 @@ impl App {
         self.tabs_mut().sync(&doc);
     }
 
-    /// The tab `i` holds the document on the screen: it becomes active, at its place, unless the
-    /// opener put the cursor on a line, as find and the file of a step do.
-    fn show_held_tab(&mut self, i: usize) {
-        let Some(d) = self.tabs().and_then(|t| t.docs.get(i)).cloned() else { return };
+    /// A document opens: where another tab holds it, that tab becomes active, at its place. The
+    /// opener moves the cursor to its line after this, as find and the file of a step do (TABS-4,
+    /// TABS-16).
+    pub(crate) fn show_tab_of_open(&mut self) {
+        let Some(path) = self.files.current().map(|p| self.doc_key(p)) else { return };
+        let other = |t: &&Tabs| t.active().is_none_or(|d| d.path != path);
+        let Some((i, d)) = self.tabs().filter(other).and_then(|t| t.docs.iter().enumerate().find(|(_, d)| d.path == path)).map(|(i, d)| (i, d.clone())) else { return };
         self.tabs_mut().show(i);
-        if self.mode == Mode::Read && (self.reader.scroll(), self.reader.row()) == (0, 0) {
-            self.reader.set_place(d.scroll, d.row, d.col);
-        }
+        self.reader.set_place(d.scroll, d.row, d.col);
     }
 
     /// The document `path` is missing in the checkout of the session, but the main checkout has it.

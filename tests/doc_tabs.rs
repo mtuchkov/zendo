@@ -522,6 +522,12 @@ async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
     a.tick();
     assert_eq!(tabs(&a).1, 1);
     assert_eq!(a.reader.row(), 60, "the line of find");
+    // A result on the first line.
+    alt(&mut a, ',');
+    a.open_file(root.join("docs/b.md"));
+    a.reader.jump(0);
+    a.tick();
+    assert_eq!((tabs(&a).1, a.reader.row()), (1, 0), "the first line of find");
     let _ = std::fs::remove_dir_all(&d);
 }
 
