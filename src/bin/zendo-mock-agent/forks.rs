@@ -47,6 +47,10 @@ pub(crate) fn fork(req: ForkSessionRequest) -> Result<ForkSessionResponse> {
     if !can_fork() {
         return Err(agent_client_protocol::Error::method_not_found());
     }
+    // With `ZENDO_MOCK_FAIL_FORK` a fork fails once in a while, as a busy agent may: here, each time.
+    if std::env::var_os("ZENDO_MOCK_FAIL_FORK").is_some() {
+        return Err(agent_client_protocol::Error::internal_error());
+    }
     let id = format!("mock-{}", std::process::id() as u64 * 1000 + NEXT.fetch_add(1, Ordering::Relaxed));
     remember(&id, &req.cwd);
     let servers = serde_json::to_value(&req.mcp_servers).unwrap_or_default();

@@ -1,0 +1,207 @@
+//! The side chats of the app: open one, fork its thread at its first question, show and close it
+//! (ASIDE-1 to ASIDE-22, ADR 0032).
+use super::sides::{BOUNDARY, is_side};
+use super::*;
+
+impl App {
+    /// Why the chat has no agent: an error of `env` or `agent`, in red (PROFILE-14), else `--offline`.
+    pub(crate) fn say_offline(&mut self) {
+        match self.agents_off() {
+            Some(why) => self.flash_red([why]),
+            None => self.flash(format!("offline: start zendo without --offline to use {}", self.names().agent)),
+        }
+    }
+
+    /// Why no agent starts in this run: the error of `env`, `agent` or `[profile_dirs]` (PROFILE-14).
+    pub(crate) fn agents_off(&self) -> Option<String> {
+        self.cfg.agent_env.agents_error().map(|(_, m)| m.clone())
+    }
+
+    /// The agent session whose side chats and inputs the app shows.
+    fn side_session(&self) -> usize {
+        self.state.session.min(SESSIONS - 1)
+    }
+
+    /// The input of the thread `key`: of its side chat, or of its agent session (ASIDE-12, CLAUDE-47).
+    pub(crate) fn composer_of(&mut self, key: &str) -> &mut Composer {
+        let n = (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(self.state.session);
+        match self.sides.get_mut(key) {
+            Some(side) => &mut side.composer,
+            None => self.chat.composer_mut(n),
+        }
+    }
+
+    /// Open a side chat of the active agent session for `q`, `/side <question>` as the user sent it,
+    /// or nothing; the question goes to the side chat (ASIDE-6, ASIDE-7, ASIDE-8, ASIDE-22).
+    pub(crate) fn open_side(&mut self, q: Question, scope: String) {
+        self.ensure_agent();
+        let typed = q.shown.as_str();
+        let thread = session_key(self.side_session());
+        if self.link.can_fork() == Some(false) {
+            self.keep_typed(typed);
+            return self.thread(&thread).push(Item::Error("this agent cannot copy a session, so it has no side chats".into()));
+        }
+        // The files and images of the question go with it into the side chat.
+        let attach = self.composer_mut().take_attach();
+        if self.sides.open(self.side_session()).is_none() {
+            self.composer_mut().give_attach(attach);
+            self.keep_typed(typed);
+            return self.flash(format!("this agent session has {} side chats: close one first", super::sides::MOST));
+        }
+        self.composer_mut().give_attach(attach);
+        self.threads.show();
+        self.focus = Focus::Claude;
+        let strip = |s: &str| super::sides::strip_side(s).unwrap_or_default().to_string();
+        let (shown, text) = (strip(&q.shown), strip(&q.text));
+        if !text.is_empty() {
+            self.ask_question(Question { shown, text, doc: q.doc }, scope);
+        }
+    }
+
+    /// A side chat that does not open leaves what the user sent in the input that shows.
+    fn keep_typed(&mut self, typed: &str) {
+        if !typed.is_empty() {
+            self.composer_mut().put_back(typed);
+        }
+    }
+
+    /// Close the side chat that shows; the thread shows again (ASIDE-4, ASIDE-19).
+    pub(crate) fn close_side(&mut self) {
+        let Some(key) = self.sides.shown(self.side_session()).map(str::to_string) else { return };
+        self.close_side_key(&key);
+    }
+
+    /// Close the side chat `key` and end its fork.
+    pub(crate) fn close_side_key(&mut self, key: &str) {
+        self.link.send(Cmd::Forget { key: key.to_string() });
+        self.threads.remove(key);
+        self.sides.close(key);
+    }
+
+    /// The first question of a side chat: the fork of its thread first (ASIDE-1). A thread without
+    /// a session has nothing to fork, and the question goes back into the input.
+    pub(crate) fn fork_side(&mut self, key: String, out: Outgoing) {
+        let Some(s) = self.sides.session_of(&key) else { return };
+        let parent = session_key(s);
+        let from = self.threads.get(&parent).and_then(|t| t.session.clone()).or_else(|| self.state.session(&self.cfg.threads_key(), &parent));
+        let Some(from) = from else {
+            self.composer_of(&key).put_back(&out.question);
+            return self.thread(&key).push(Item::Error("the thread has no messages yet, so a side chat has nothing to ask about".into()));
+        };
+        let t = self.thread(&key);
+        t.push(Item::User(out.question.clone()));
+        t.busy = Some(Instant::now());
+        t.turn = Some(out.n);
+        t.news = t.busy;
+        if let Some(side) = self.sides.get_mut(&key) {
+            side.name_by(&out.question);
+            side.pending = Some(out);
+        }
+        self.link.send(Cmd::Fork { key, from, servers_of: parent, read_only: true });
+    }
+
+    /// The fork of a side chat is there: its first question goes with the boundary (ASIDE-3).
+    pub(crate) fn side_forked(&mut self, key: &str) {
+        let Some(out) = self.sides.get_mut(key).and_then(|s| s.pending.take()) else { return };
+        let t = self.thread(key);
+        t.files.push(out.sent);
+        t.primed |= !out.command;
+        let text = self.bounded(key, out.text);
+        self.link.send(Cmd::Prompt { key: key.to_string(), known: None, text, attach: out.attach });
+    }
+
+    /// The text of a question to the side chat `key`, with the boundary when it is the first one
+    /// that its fork gets (ASIDE-3); the text of any other thread as it is.
+    pub(crate) fn bounded(&mut self, key: &str, text: String) -> String {
+        match self.sides.get_mut(key).filter(|s| !s.bounded) {
+            Some(side) => {
+                side.bounded = true;
+                format!("{BOUNDARY}\n\n{text}")
+            }
+            None => text,
+        }
+    }
+
+    /// The first question of a side chat leaves the thread of the side chat: it waits no more. Its
+    /// text, then the questions that waited behind it, in the order of the user; none when the fork
+    /// was not being made.
+    fn unsend_side(&mut self, key: &str) -> Option<String> {
+        let out = self.sides.get_mut(key).and_then(|s| s.pending.take())?;
+        let t = self.thread(key);
+        t.busy = None;
+        t.turn = None;
+        t.items.retain(|i| !matches!(i, Item::User(q) if *q == out.question));
+        let rest: Vec<String> = t.queue.drain(..).map(|o| o.question).collect();
+        Some(std::iter::once(out.question).chain(rest).collect::<Vec<_>>().join("\n"))
+    }
+
+    /// The fork of a side chat failed: its questions go back into its input (ASIDE-18).
+    pub(crate) fn side_failed(&mut self, key: &str) {
+        if let Some(text) = self.unsend_side(key) {
+            self.composer_of(key).put_back(&text);
+        }
+    }
+
+    /// The agent cannot fork at all: the side chat closes, its questions go back into the input of
+    /// the thread, and the thread says why (ASIDE-6).
+    pub(crate) fn side_refused(&mut self, key: &str, text: String) {
+        let Some(thread) = self.sides.session_of(key).map(session_key) else { return };
+        self.save_side_input(key, &thread);
+        self.close_side_key(key);
+        self.thread(&thread).push(Item::Error(text));
+    }
+
+    /// `esc` while the fork of a side chat is made: the question does not go (ASIDE-18).
+    pub(crate) fn side_cancel(&mut self, key: &str) -> bool {
+        let Some(text) = self.unsend_side(key) else { return false };
+        self.composer_of(key).put_back(&text);
+        true
+    }
+
+    /// The agent stopped, and the forks with it: every side chat closes, so that none comes back as
+    /// a session that can edit (ASIDE-2).
+    pub(crate) fn drop_sides(&mut self) {
+        let all: Vec<(String, String)> = (0..SESSIONS).flat_map(|s| self.sides.of(s).iter().map(move |x| (x.key.clone(), session_key(s)))).collect();
+        for (key, thread) in all {
+            self.save_side_input(&key, &thread);
+        }
+        for key in self.sides.clear() {
+            self.threads.remove(&key);
+        }
+    }
+
+    /// What the user wrote in the side chat `key` goes into the input of the thread `thread`: its
+    /// first question while the fork is made, the questions that wait, and its draft.
+    fn save_side_input(&mut self, key: &str, thread: &str) {
+        let sent = self.unsend_side(key);
+        let waiting: Vec<String> = self.threads.get_mut(key).map(|t| t.queue.drain(..).map(|o| o.question).collect()).unwrap_or_default();
+        // The draft keeps its chips: their contexts and files go with their labels.
+        let draft = self.sides.get_mut(key).map(|s| s.composer.take_message()).map(|(q, chips)| super::chips::inline(&q, &chips, super::composer::shown_chip)).unwrap_or_default();
+        let text: Vec<String> = sent.into_iter().chain(waiting).chain(std::iter::once(draft)).filter(|t| !t.trim().is_empty()).collect();
+        if !text.is_empty() {
+            self.composer_of(thread).put_back(&text.join("\n"));
+        }
+    }
+
+    /// A click on a tab of the second row: show its chat, or close the side chat with `×` (ASIDE-4,
+    /// ASIDE-11).
+    pub(crate) fn click_side_tab(&mut self, key: Option<String>, close: bool) {
+        match (key, close) {
+            (Some(key), true) => self.close_side_key(&key),
+            (key, _) => self.sides.show(self.side_session(), key),
+        }
+        self.focus = Focus::Claude;
+    }
+
+    /// A side chat shows: an action of the thread that it does not have says so (ASIDE-15).
+    pub(crate) fn side_refuses(&mut self, action: &str) -> bool {
+        if !self.sides.shown(self.side_session()).is_some_and(is_side) {
+            return false;
+        }
+        match action {
+            "handoff" => self.flash("a side chat stays in zendo: it has no terminal"),
+            _ => self.flash("a side chat has no new thread: close it"),
+        }
+        true
+    }
+}

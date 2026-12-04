@@ -18,7 +18,7 @@ pub(super) struct Shared {
     pub(super) settings: Mutex<HashMap<String, Vec<super::settings::Setting>>>,
     /// The settings of the last session that the agent opened: zendo lists commands for them.
     pub(super) listed: Mutex<Vec<super::settings::Setting>>,
-    /// The sessions of read-only forks: zendo answers no to each of their permissions (ASIDE-2).
+    /// The read-only forks, also closed ones: zendo answers no to each of their permissions (ASIDE-2).
     pub(super) read_only: Mutex<std::collections::HashSet<String>>,
     /// The thread keys of forks: a fork that is gone never comes back as a new session (ASIDE-2).
     pub(super) forks: Mutex<std::collections::HashSet<String>>,
@@ -241,7 +241,7 @@ async fn serve(cx: agent_client_protocol::v1::ConnectionTo<Agent>, shared: Arc<S
             _ = cx.terminated() => return Ok(()),
         };
         match cmd {
-            Cmd::Prompt { ref key, .. } | Cmd::Open { ref key, .. } | Cmd::Model { ref key, .. } if !sessions.contains_key(key) && shared.forks.lock().unwrap().contains(key) => super::fork::gone(&shared, key),
+            Cmd::Prompt { ref key, .. } | Cmd::Open { ref key, .. } | Cmd::Model { ref key, .. } if super::fork::refuses(&shared, &sessions, &cmd) => super::fork::gone(&shared, key),
             Cmd::Prompt { key, known, text, attach } => {
                 let id = match sessions.get(&key) {
                     Some(id) => id.clone(),

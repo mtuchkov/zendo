@@ -24,8 +24,12 @@ impl App {
                 }
                 self.focus = Focus::Note;
             }
+            Some(a @ ("new_thread" | "handoff")) if self.side_refuses(a) => {}
             Some("new_thread") => self.new_thread(key),
             Some("handoff") => self.open_cli(),
+            Some("side_open") => self.open_side(Question { shown: String::new(), text: String::new(), doc: None }, self.scope()),
+            Some("side_close") => self.close_side(),
+            Some(a @ ("side_next" | "side_prev")) => self.sides.step(self.state.session, a == "side_prev"),
             Some("insert_output") => self.insert_output(),
             Some("scroll_up") => self.threads.scroll_by(true, self.frame.view_height() / 2),
             Some("scroll_down") => self.threads.scroll_by(false, self.frame.view_height() / 2),
@@ -37,7 +41,7 @@ impl App {
             }
             // In a code block, and after the fence that opens it, Enter is a new line (TEXT-10).
             Some("send") if self.composer().in_code() => self.composer_mut().input_mut().enter(true),
-            Some("send" | "send_now") if self.cli.running(self.state.session.min(SESSIONS - 1)) => self.send_to_claude_code(),
+            Some("send" | "send_now") if self.cli.running(self.state.session.min(SESSIONS - 1)) && !sides::is_side(&key) => self.send_to_claude_code(),
             Some("send" | "send_now") => {
                 self.remember_input();
                 self.send_input();
@@ -53,6 +57,11 @@ impl App {
     /// A command of zendo does not go: zendo cannot start a new thread there, keeps the command
     /// in the input and says why (CLAUDE-28, HISTORY-11).
     fn send_to_claude_code(&mut self) {
+        // `/side` and `/btw` open a side chat in zendo, also while Claude Code runs (ASIDE-16).
+        if sides::strip_side(self.composer().input().text().trim_start()).is_some() {
+            self.remember_input();
+            return self.send_input();
+        }
         if fresh::strip_new(self.composer().input().text().trim_start()).is_some() {
             self.cli_blocks();
             return;
@@ -64,6 +73,9 @@ impl App {
     /// `esc` while the agent answers: stop it, and put the queued questions back into the input
     /// (CLAUDE-34).
     fn stop_answer(&mut self, key: String) {
+        if self.side_cancel(&key) {
+            return;
+        }
         self.cancel_question(&key);
         self.link.send(Cmd::Cancel { key: key.clone() });
         self.queue_to_input(&key);
@@ -74,8 +86,7 @@ impl App {
         let Some(t) = self.threads.get_mut(key).filter(|t| !t.queue.is_empty()) else { return };
         let parts: Vec<String> = t.queue.drain(..).map(|o| o.question).collect();
         // The input of the session of the thread, also while another one is active (CLAUDE-47).
-        let n = (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(self.state.session);
-        self.chat.composer_mut(n).put_back(&parts.join("\n"));
+        self.composer_of(key).put_back(&parts.join("\n"));
     }
 
     fn new_thread(&mut self, key: String) {

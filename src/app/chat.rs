@@ -12,19 +12,6 @@ impl App {
         self.link.connect(h, rx);
     }
 
-    /// Why the chat has no agent: an error of `env` or `agent`, in red (PROFILE-14), else `--offline`.
-    fn say_offline(&mut self) {
-        match self.agents_off() {
-            Some(why) => self.flash_red([why]),
-            None => self.flash(format!("offline: start zendo without --offline to use {}", self.names().agent)),
-        }
-    }
-
-    /// Why no agent starts in this run: the error of `env`, `agent` or `[profile_dirs]` (PROFILE-14).
-    pub(crate) fn agents_off(&self) -> Option<String> {
-        self.cfg.agent_env.agents_error().map(|(_, m)| m.clone())
-    }
-
     pub fn open_panel(&mut self) {
         if self.cfg.offline {
             return self.say_offline();
@@ -63,10 +50,11 @@ impl App {
     /// Open the session of the chat before the first question: the last session shows its
     /// messages, and the agent sends its slash commands.
     pub(crate) fn open_session(&mut self) {
-        let key = self.key();
+        let key = self.thread_key();
         let known = self.state.session(&self.cfg.threads_key(), &key);
         let t = self.thread(&key);
-        if t.opened || t.session.is_some() {
+        // A side chat gets its session from a fork at its first question (ASIDE-1).
+        if t.opened || t.session.is_some() || sides::is_side(&key) {
             return;
         }
         t.opened = true;
@@ -94,8 +82,14 @@ impl App {
         let (shown, question) = (q.shown.trim().to_string(), q.text.trim().to_string());
         // `/new` is a command of zendo: a new thread, then the text (HISTORY-8, ADR 0027). The
         // queue keeps the command as the user typed it; the new thread shows the text (CLAUDE-34).
+        if sides::strip_side(&question).is_some() {
+            return self.open_side(Question { shown, text: question, doc: q.doc }, scope);
+        }
         let text_of_new = fresh::strip_new(&question).map(str::to_string);
         let is_new = text_of_new.is_some();
+        if is_new && self.side_refuses("new_thread") {
+            return;
+        }
         let question = text_of_new.unwrap_or(question);
         if (question.is_empty() && !is_new) || self.cli_blocks() {
             return;
@@ -130,6 +124,9 @@ impl App {
         if out.fresh {
             return self.dispatch_fresh(key, out);
         }
+        if sides::is_side(&key) && self.threads.get(&key).is_none_or(|t| t.session.is_none()) {
+            return self.fork_side(key, out);
+        }
         let known = self.state.session(&self.cfg.threads_key(), &key);
         let t = self.thread(&key);
         t.push(Item::User(out.question));
@@ -140,7 +137,8 @@ impl App {
         t.primed |= !out.command;
         t.files.push(out.sent);
         self.keep_session(&key);
-        self.link.send(Cmd::Prompt { key, known, text: out.text, attach: out.attach });
+        let text = self.bounded(&key, out.text);
+        self.link.send(Cmd::Prompt { key, known, text, attach: out.attach });
     }
 
     /// The text of a question with its context, and the file to attach: the file on screen when

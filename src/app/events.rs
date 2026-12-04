@@ -14,13 +14,23 @@ impl App {
         if event_key(&e).is_some_and(|k| self.threads.get(&k).is_some_and(|t| t.dropped)) {
             return self.on_dropped(e);
         }
+        // A side chat that the user closed: its late messages do not show, and it may not edit.
+        if event_key(&e).is_some_and(|k| sides::is_side(&k) && self.sides.session_of(&k).is_none()) {
+            match e {
+                Event::Permission { request, .. } => self.link.send(Cmd::Answer { request, option: None }),
+                Event::Question { request, .. } => self.link.send(Cmd::Reply { request, picks: None }),
+                _ => {}
+            }
+            return;
+        }
         if event_key(&e).as_deref().is_some_and(|k| k.starts_with(crate::agent::work::IMAGE_PREFIX)) {
             return self.on_image_event(e);
         }
         match e {
-            Event::Ready { agent, can_image, .. } => {
+            Event::Ready { agent, can_image, can_fork, .. } => {
                 self.link.set_name(agent);
                 self.link.set_images(can_image);
+                self.link.set_fork(can_fork);
             }
             Event::Session { key, id, resumed } => self.on_session(key, id, resumed),
             Event::Replay { key, user, text } => self.on_replay(key, user, text),
@@ -52,18 +62,27 @@ impl App {
             }
             Event::Blocked { key, title } => self.thread(&key).push(Item::Blocked(title)),
             Event::TurnEnd { key, stop } => self.on_turn_end(key, stop),
-            Event::Error { key, text } => {
-                let key = key.unwrap_or_else(|| self.key());
-                let text = match self.profile() {
-                    Some(p) if text.contains("Authentication required") => format!("{} is not logged in. Run `{}` once in a terminal and log in, then ask again.", p.name, p.cli),
-                    _ => text,
-                };
-                self.thread(&key).push(Item::Error(text));
-            }
+            Event::Refused { key, text } => self.side_refused(&key, text),
+            Event::Error { key, text } => self.on_error(key, text),
             Event::Exited { text } => self.on_exited(text),
             Event::Commands { list } => {
                 self.chat.set_commands(list);
             }
+        }
+    }
+
+    /// An error of the agent, in its thread or in the thread of the session. Only an error of a side
+    /// chat itself fails its fork (ASIDE-18).
+    fn on_error(&mut self, key: Option<String>, text: String) {
+        let side = key.clone().filter(|k| sides::is_side(k));
+        let key = key.unwrap_or_else(|| self.thread_key());
+        let text = match self.profile() {
+            Some(p) if text.contains("Authentication required") => format!("{} is not logged in. Run `{}` once in a terminal and log in, then ask again.", p.name, p.cli),
+            _ => text,
+        };
+        self.thread(&key).push(Item::Error(text));
+        if let Some(side) = side {
+            self.side_failed(&side);
         }
     }
 
@@ -99,10 +118,15 @@ impl App {
         if asked {
             self.keep_session(&key);
         }
+        self.side_forked(&key);
     }
 
     /// Keep the session ID of the thread `key` in the repository (CLAUDE-5).
     pub(crate) fn keep_session(&mut self, key: &str) {
+        // A side chat is not kept (ASIDE-13).
+        if sides::is_side(key) {
+            return;
+        }
         let Some(id) = self.threads.get(key).and_then(|t| t.session.clone()) else { return };
         if self.state.session(&self.cfg.threads_key(), key).as_ref() != Some(&id) {
             self.state.set_session(&self.cfg.threads_key(), key, id);
@@ -216,7 +240,9 @@ impl App {
             t.opened = false;
         }
         self.link.disconnect(text);
-        let key = self.key();
+        // The forks went with the agent: a side chat must not come back as a session that edits.
+        self.drop_sides();
+        let key = self.thread_key();
         if self.holds(&key) {
             return self.hold_turn_ended(&key);
         }
@@ -237,6 +263,7 @@ fn event_key(e: &Event) -> Option<String> {
         | Event::Question { key, .. }
         | Event::Blocked { key, .. }
         | Event::TurnEnd { key, .. } => Some(key.clone()),
+        Event::Refused { key, .. } => Some(key.clone()),
         Event::Error { key, .. } => key.clone(),
         _ => None,
     }

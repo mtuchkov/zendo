@@ -134,7 +134,6 @@ impl Shared {
     /// Forget the settings of a session that zendo closed.
     pub(super) fn forget(&self, id: &SessionId) {
         self.settings.lock().unwrap().remove(id.0.as_ref());
-        self.read_only.lock().unwrap().remove(id.0.as_ref());
     }
 
     /// The commands of the agent and of zendo. Before the agent lists its commands, zendo cannot

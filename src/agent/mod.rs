@@ -185,6 +185,9 @@ pub enum Event {
     Blocked { key: String, title: String },
     TurnEnd { key: String, stop: String },
     Error { key: Option<String>, text: String },
+    /// The agent cannot make the fork of `key` at all: it does not fork, or it has no read-only mode
+    /// for a read-only fork (ASIDE-6).
+    Refused { key: String, text: String },
     Exited { text: String },
     /// The slash commands of the agent: name, description, and the hint of its input.
     Commands { list: Vec<Command> },

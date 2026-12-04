@@ -14,7 +14,7 @@ const MIN_NAME: usize = 8;
 
 /// The rows of the background area: the line, and the list while it is open.
 pub(crate) fn height(app: &App) -> u16 {
-    match app.bg.of(&app.key()).count() {
+    match app.bg.of(&app.thread_key()).count() {
         0 => 0,
         n if app.bg.open => 1 + n.min(LIST_ROWS) as u16,
         _ => 1,
@@ -42,7 +42,7 @@ fn head(app: &App, n: usize) -> String {
 /// The text of the line and the places of its processes; the processes without room show as `+N`
 /// at the end (BG-1, BG-12). While the list is open, the line shows only its head.
 pub(crate) fn line(app: &App, w: usize) -> Option<(String, Spots)> {
-    let key = app.key();
+    let key = app.thread_key();
     let list: Vec<&Bg> = app.bg.of(&key).collect();
     if list.is_empty() {
         return None;
@@ -77,7 +77,7 @@ pub(crate) fn line(app: &App, w: usize) -> Option<(String, Spots)> {
 
 /// The rows of the open list: for each process its whole command, its time and `×` (BG-11).
 pub(crate) fn rows(app: &App, w: usize) -> Vec<(String, Spots)> {
-    let key = app.key();
+    let key = app.thread_key();
     app.bg
         .of(&key)
         .take(LIST_ROWS)
@@ -99,7 +99,7 @@ pub(super) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Re
     }
     let w = area.width as usize;
     let Some(first) = line(app, w) else { return };
-    let n = app.bg.of(&app.key()).count();
+    let n = app.bg.of(&app.thread_key()).count();
     fr.bg_toggle = Some(Rect { width: head(app, n).chars().count() as u16, height: 1, ..area });
     let all = std::iter::once(first).chain(if app.bg.open { rows(app, w) } else { Vec::new() });
     for (y, (text, spots)) in all.enumerate().take(area.height as usize) {

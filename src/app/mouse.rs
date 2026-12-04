@@ -173,6 +173,8 @@ impl App {
         if let Some(n) = self.frame.session_buttons().iter().find(|(r, _)| hit(r)).map(|(_, n)| *n) {
             self.count_session_button(n);
             if n < SESSIONS { self.switch_session(n) } else { self.open_terminal(n - SESSIONS) }
+        } else if let Some((_, key, close)) = self.frame.side_tabs.iter().find(|(r, ..)| hit(r)).cloned() {
+            self.click_side_tab(key, close);
         } else if self.frame.new_terminal_button().is_some_and(|r| hit(&r)) {
             self.new_terminal();
         } else if self.frame.bg_toggle().is_some_and(|r| hit(&r)) {

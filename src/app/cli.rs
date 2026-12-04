@@ -173,7 +173,8 @@ impl App {
     /// Other questions of the chat of an agent session whose Claude Code session runs, such as a
     /// split or a question about the delta, do not go (SESSIONS-4). True when it says so.
     pub(crate) fn cli_blocks(&mut self) -> bool {
-        if !self.cli.running(self.active()) {
+        // A side chat asks its fork through ACP, also while the thread runs in a terminal (ASIDE-16).
+        if !self.cli.running(self.active()) || sides::is_side(&self.key()) {
             return false;
         }
         let shows = self.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();

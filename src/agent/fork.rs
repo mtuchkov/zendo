@@ -35,8 +35,9 @@ pub(super) fn read_only_mode(modes: Option<&SessionModeState>) -> Option<&'stati
 /// thread of the fork.
 pub(super) async fn fork(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: &Arc<Shared>, can: Can<'_>, f: Fork) -> Option<SessionId> {
     let fail = |text: String| shared.emit(Event::Error { key: Some(f.key.clone()), text });
+    let refuse = |text: &str| shared.emit(Event::Refused { key: f.key.clone(), text: text.into() });
     if !can.fork {
-        fail("this agent cannot copy a session, so it has no side chats or forks".into());
+        refuse("this agent cannot copy a session, so it has no side chats or forks");
         return None;
     }
     let req = ForkSessionRequest::new(SessionId::new(f.from.clone()), can.cwd.to_path_buf()).mcp_servers(crate::mcp::acp_servers(&f.servers_of));
@@ -50,10 +51,10 @@ pub(super) async fn fork(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, sh
     let id = r.session_id;
     // The key first: what the agent sends while the mode changes belongs to the fork.
     shared.keys.lock().unwrap().insert(id.0.to_string(), f.key.clone());
-    if f.read_only && !read_only(cx, shared, &id, r.modes.as_ref()).await {
+    if f.read_only && let Err(why) = read_only(cx, shared, &id, r.modes.as_ref()).await {
         close_session(cx, id.clone(), can.close).await;
         shared.keys.lock().unwrap().remove(&*id.0);
-        fail("this agent has no read-only mode, so it has no side chats".into());
+        refuse(why);
         return None;
     }
     shared.forks.lock().unwrap().insert(f.key.clone());
@@ -73,21 +74,29 @@ pub(super) async fn adopt(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, s
     }
 }
 
-/// A command for a fork that is gone: it does not open a new session, which could change files.
-pub(super) fn gone(shared: &Shared, key: &str) {
-    shared.emit(Event::Error { key: Some(key.to_string()), text: "this side chat or fork is closed; open a new one".into() });
+/// A command that would give a fork key a new session, which could change files: any command for a
+/// fork that is gone, and a model change of a fork.
+pub(super) fn refuses(shared: &Shared, sessions: &HashMap<String, SessionId>, cmd: &Cmd) -> bool {
+    let (Cmd::Prompt { key, .. } | Cmd::Open { key, .. } | Cmd::Model { key, .. }) = cmd else { return false };
+    shared.forks.lock().unwrap().contains(key) && (!sessions.contains_key(key) || matches!(cmd, Cmd::Model { .. }))
 }
 
-/// Put the fork `id` into the read-only mode of the agent; false when the agent has none or refuses
-/// it. While it is read-only, zendo answers no to each of its permission requests (ASIDE-2).
-async fn read_only(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: &Shared, id: &SessionId, modes: Option<&SessionModeState>) -> bool {
-    let Some(mode) = read_only_mode(modes) else { return false };
+/// A command for a fork that is gone: it does not open a new session, which could change files.
+pub(super) fn gone(shared: &Shared, key: &str) {
+    shared.emit(Event::Error { key: Some(key.to_string()), text: "a side chat or a fork keeps the session of its fork; open a new one".into() });
+}
+
+/// Put the fork `id` into the read-only mode of the agent; why not, when the agent has none or
+/// refuses it. While it is read-only, zendo answers no to each of its permission requests
+/// (ASIDE-2).
+async fn read_only(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: &Shared, id: &SessionId, modes: Option<&SessionModeState>) -> Result<(), &'static str> {
+    let Some(mode) = read_only_mode(modes) else { return Err("this agent has no read-only mode, so it has no side chats") };
+    // Marked first: a permission that comes while the mode changes gets no.
     shared.read_only.lock().unwrap().insert(id.0.to_string());
-    let set = cx.send_request(SetSessionModeRequest::new(id.clone(), mode)).block_task().await.is_ok();
-    if !set {
-        shared.read_only.lock().unwrap().remove(&*id.0);
+    match cx.send_request(SetSessionModeRequest::new(id.clone(), mode)).block_task().await {
+        Ok(_) => Ok(()),
+        Err(_) => Err("this agent refused its read-only mode, so it has no side chats"),
     }
-    set
 }
 
 #[cfg(test)]

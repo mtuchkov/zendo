@@ -108,10 +108,12 @@ pub(crate) fn titled(app: &App, n: usize) -> String {
 /// user does not see it (CLAUDE-32, NAMES-6, SESSIONS-14, BG-6).
 pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
     let key = name(app, n);
-    let mut mark = if app.cli.state(n) == Some(crate::session::State::Waits) { "!" } else { "" }.to_string();
+    // A question of the agent of one of its side chats also waits for the user (ASIDE-20).
+    let side_asks = n < crate::app::SESSIONS && app.sides.of(n).iter().any(|s| app.threads.get(&s.key).is_some_and(|t| t.asking().is_some()));
+    let mut mark = if app.cli.state(n) == Some(crate::session::State::Waits) || side_asks { "!" } else { "" }.to_string();
     let key_n = crate::app::session_key(n);
     let bg = app.bg.of(&key_n).count();
-    if bg > 0 && key_n != app.key() {
+    if bg > 0 && n != app.state.session {
         mark.push_str(&format!(" ⏵{bg}"));
     }
     if name_part.is_empty() { format!("{key}{mark}") } else { format!("{key} {name_part}{mark}") }

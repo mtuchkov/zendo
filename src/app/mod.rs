@@ -55,6 +55,8 @@ mod tab;
 mod tasks;
 mod text_edit;
 mod thread;
+mod side_chat;
+pub mod sides;
 mod frozen;
 mod threads;
 mod transcript;
@@ -198,6 +200,8 @@ pub struct App {
     pub opener: fn(&Path) -> std::io::Result<()>,
     /// The chat threads, the transcript cursor, the pinned thread, and the scroll of the chat pane.
     pub threads: Threads,
+    /// The side chats of each agent session, and the one that shows (ASIDE, ADR 0032).
+    pub sides: sides::Sides,
     /// The keymap of every pane, and what is wrong in `[keys]` of the config.
     pub keys: crate::keys::Keymap,
 

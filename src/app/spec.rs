@@ -66,6 +66,8 @@ impl App {
         }
         // The task names this file: a title that comes later does not rename it (SPEC-7).
         self.writer.keep_name_of(path);
+        // The task writes files: it goes to the thread, not to a read-only side chat.
+        self.sides.show(self.state.session, None);
         self.composer_mut().set_context(spec_task(&rel));
         let scope = self.scope();
         self.ask_about(spec_question(&rel), scope, path.to_path_buf());
