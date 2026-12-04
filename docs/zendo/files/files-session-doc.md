@@ -1,13 +1,13 @@
 ---
 status: "implemented"
 approved: "2026-11-17"
-revision: "2"
+revision: "3"
 date: "2026-11-17"
 parent: "files.md"
 prev: "files-worktree-note.md"
 next: "files-branch.md"
 level: "the last document of each agent session: zendo keeps it, with the place in it, and opens it again when the user goes back to the session and at start"
-note: "Draft from the request of the user on 2026-11-17: remember the last opened document of a session and open it when the user switches back. The user approved FILES-50 to FILES-55 on 2026-11-17. Implemented in zendo 0.76.0. Revision 2: the user answered both open points with yes on 2026-11-17: FILES-54 (the place) and FILES-55 (the start), in zendo 0.77.0."
+note: "Draft from the request of the user on 2026-11-17: remember the last opened document of a session and open it when the user switches back. The user approved FILES-50 to FILES-55 on 2026-11-17. Implemented in zendo 0.76.0. Revision 2: the user answered both open points with yes on 2026-11-17: FILES-54 (the place) and FILES-55 (the start), in zendo 0.77.0. Revision 3: the user chose on 2026-12-03 that the last document is the active tab, also when a preview of the tree filled it (TABS-4)."
 ---
 
 # File tree: the last document of a session
@@ -27,9 +27,10 @@ says.
 **Start.** zendo starts on the last document of the active session, at its place. Where there is none,
 zendo starts on the newest note, as before.
 
-**What counts.** The note pane counts as it does for the recent files (FIND-6): a preview in the
-tree, the float, and a session on the full screen do not change the last document. A document that
-does not exist in the checkout of the session (FILES-40) does not change it either.
+**What counts.** The last document is the active [tab](../panes/tabs.md) of the session: what the
+note pane shows, also a preview of the tree (TABS-4). The float and a session on the full screen do
+not change it. A document that does not exist in the checkout of the session (FILES-40) does not
+change it either.
 
 **Kept.** zendo keeps the last documents and their places in `.zendo/db.json`, with the active
 session (CLAUDE-5), so they stay after zendo quits. zendo writes a place when the user leaves the
