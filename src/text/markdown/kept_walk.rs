@@ -86,7 +86,7 @@ impl Kept {
             } else if self.skims(w.line) {
                 // Above the rows that must be current: no render (D16-8).
                 let kept = (target == Some(old.line) && out.get(old.next).is_some_and(|b| b.lines(src, w.line) == part)).then(|| old.take(out)).flatten().map(|(b, _)| b);
-                self.skim_part(part, (&w.at, w.fenced), (from + made.len(), w.rows), kept)
+                self.skim_part(part, (&w.at, w.fenced), (from + made.len(), w.rows + self.notes_of(w.line, part.len())), kept)
             } else if self.limit_now(limit).is_some_and(|l| w.rows >= l) {
                 let Some(b) = self.spared(part, &w.at) else {
                     let k = from + made.len();
@@ -102,7 +102,8 @@ impl Kept {
                 self.block(part, w.at.clone())
             };
             (block.fenced, block.fenced_end) = (w.fenced, fenced_end);
-            (w.line, w.rows, w.at, w.fenced) = (range.end, w.rows + block.height(), block.end.clone(), fenced_end);
+            let rows = w.rows + block.height() + self.notes_of(w.line, range.len());
+            (w.line, w.rows, w.at, w.fenced) = (range.end, rows, block.end.clone(), fenced_end);
             made.push(block);
         }
         while let Some((b, line)) = old.take(out) {

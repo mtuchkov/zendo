@@ -1125,6 +1125,16 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   fallbacks leave the view, C5 (`fit::reach` for Top/Bottom makes the first/last screen current
   first); (6.4.6) annotations (DOC-19..24) as rows with no source in the geometry, with a fake
   source in tests. About 1,500-2,000 lines.
+  6.4.6 done (under review): annotations are rows of `Kept` (`kept_notes.rs`), counted by every
+  row sum; `note` flags in the geometry; `Document::ask_annotations` reserves rows at once with a
+  `Latest` ticket and the text version, `annotated` applies only a current answer; the writer holds
+  the top row; `off_notes` keeps the cursor off them; a click gives `Cmd::Annotation`; no real
+  source yet (a fake in `tests/annotations.rs`). Open questions with defaults (A1-A6): (A1) the
+  three acceptance tests are integration tests, not unit tests; (A2) the message of a click is a
+  `u64` of the source, passed on as `Cmd::Annotation`; (A3) in a note an annotation shows above
+  the whole block of its line; (A4) write mode shows no annotations; (A5) an answer merges, a
+  reserved place keeps its size, annotations move with their lines; (A6) default to change: a
+  copied selection shall not take the text of an annotation (DOC-19: it is not text).
   Open question for the user (review part 23, D23-1, D23-2; the default holds until the user
   answers): `document.md` names "the colors of inline styles" decoration, and DOC-3 puts the
   decoration in the cache of the view; since 6.4.1 the model keeps the inks of inline styles and

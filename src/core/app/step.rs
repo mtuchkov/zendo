@@ -137,6 +137,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::WasRead { why: Why::Peek(other, ticket), text } => crate::core::app::version::peeked(app, cmds, other, ticket, text),
         Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::HeadRead { ticket, rel, text })),
         Msg::DocumentOpened { ticket, path, read, kept } => crate::core::app::files_open::document_opened(app, cmds, ticket, path, read, kept),
+        Msg::Annotated(answer) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Annotated(answer))),
         Msg::LinkFound { ticket, or, opening } => crate::core::app::link_open::link_found(app, cmds, ticket, or, opening),
         Msg::OpenedOutside { target, failure } => crate::core::app::link_open::opened_outside(app, &target, failure),
         Msg::WasRead { why: Why::Tab(path), text } => crate::core::app::note_tabs::tab_read(app, cmds, &path, text.is_some()),

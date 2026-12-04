@@ -17,28 +17,32 @@ pub(super) fn geometry(base: Option<Rc<Geometry>>, kept: &Kept, head: &[String],
     let first = head.len();
     // The rows of before are of the blocks of the update before, under the same head.
     let base = base.filter(|b| b.blocks == Some(remade.number.wrapping_sub(1)) && b.head == first && b.text.get(..first) == Some(head));
-    let (text, rows, code) = match base {
+    let (text, rows, code, note) = match base {
         Some(base) => patched(base, kept, first, remade),
         None => whole(kept, head),
     };
     let kept_rows = before.map(|k| (k, first + kept.changed()));
-    Geometry { key, text, rows, head: first, code, kept: kept_rows, blocks: Some(remade.number) }
+    Geometry { key, text, rows, head: first, code, note, kept: kept_rows, blocks: Some(remade.number) }
 }
 
-/// The rows, the row of each source line and whether each row is code, of each block under `head`.
-fn whole(kept: &Kept, head: &[String]) -> (Vec<String>, Vec<usize>, Vec<bool>) {
+/// The rows, the row of each source line, and whether each row is code and an annotation.
+type Rows = (Vec<String>, Vec<usize>, Vec<bool>, Vec<bool>);
+
+/// The rows of each block under `head`.
+fn whole(kept: &Kept, head: &[String]) -> Rows {
     let (first, all) = (head.len(), 0..kept.block_count());
     let text = head.iter().chain(kept.text_rows()).cloned().collect();
     let rows = kept.rows_in(all.clone()).map(|r| r + first).collect();
-    let code = std::iter::repeat_n(false, first).chain(kept.code_rows_in(all)).collect();
-    (text, rows, code)
+    let code = std::iter::repeat_n(false, first).chain(kept.code_rows_in(all.clone())).collect();
+    let note = std::iter::repeat_n(false, first).chain(kept.note_rows_in(all)).collect();
+    (text, rows, code, note)
 }
 
 /// The rows of `base` with the rows of the blocks of `kept` that the change `remade` touched put in
 /// again, up to the blocks at the end whose rows are the rows at the end of `base`: those stay, and
 /// the row of each of their source lines moves by the rows that the blocks before them gained or
 /// lost.
-fn patched(base: Rc<Geometry>, kept: &Kept, first: usize, remade: Remade) -> (Vec<String>, Vec<usize>, Vec<bool>) {
+fn patched(base: Rc<Geometry>, kept: &Kept, first: usize, remade: Remade) -> Rows {
     let mut g = Rc::try_unwrap(base).unwrap_or_else(|b| (*b).clone());
     let from = remade.from;
     let (line0, row0) = kept.start_of(from);
@@ -49,12 +53,13 @@ fn patched(base: Rc<Geometry>, kept: &Kept, first: usize, remade: Remade) -> (Ve
     let (old, now) = (old_rows, first + row1);
     g.text.splice(first + row0..old_rows, kept.text_rows_in(from..to).cloned());
     g.code.splice(first + row0..old_rows, kept.code_rows_in(from..to));
+    g.note.splice(first + row0..old_rows, kept.note_rows_in(from..to));
     g.rows.splice(line0..old_lines, kept.rows_in(from..to).map(|r| r + first));
     let lines = g.rows.len();
     if old != now {
         g.rows[lines - tail_lines..].iter_mut().for_each(|r| *r = *r - old + now);
     }
-    (g.text, g.rows, g.code)
+    (g.text, g.rows, g.code, g.note)
 }
 
 /// The first block of `kept` from which each block has the rows, the code rows and the rows of its
@@ -83,10 +88,11 @@ fn block_same(g: &Geometry, kept: &Kept, i: usize, (tail_rows, tail_lines): (usi
     let rows: Range<usize> = at..at + (end_row - row);
     let line_at = g.rows.len() - tail_lines;
     let text = kept.text_rows_in(block.clone()).eq(g.text[rows.clone()].iter());
-    let code = kept.code_rows_in(block.clone()).eq(g.code[rows].iter().copied());
+    let code = kept.code_rows_in(block.clone()).eq(g.code[rows.clone()].iter().copied());
+    let note = kept.note_rows_in(block.clone()).eq(g.note[rows].iter().copied());
     // The rows of its lines, from its first row.
     let old = g.rows[line_at..line_at + (end_line - line)].iter().map(|r| r.wrapping_sub(at));
-    text && code && kept.rows_in(block).map(|r| r - row).eq(old)
+    text && code && note && kept.rows_in(block).map(|r| r - row).eq(old)
 }
 
 #[cfg(test)]

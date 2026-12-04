@@ -19,7 +19,8 @@ fn fence_line() -> BoxedStrategy<String> {
 }
 
 /// A change of the document: a new text, an edit, an insert or a delete of one line, a window of
-/// rows of the same text, a width, a head.
+/// rows of the same text, a width, a head, annotations of lines with their rows: an ask with
+/// reserved places, and an answer for other lines too (DOC-19, DOC-20).
 #[derive(Clone, Debug)]
 enum Step {
     Text(Vec<String>),
@@ -29,6 +30,7 @@ enum Step {
     Window(usize),
     Width(usize),
     Head(usize),
+    Annotate(Vec<(usize, usize)>),
 }
 
 /// A step with lines of `line`.
@@ -41,6 +43,7 @@ fn step(line: fn() -> BoxedStrategy<String>) -> impl Strategy<Value = Step> {
         (0usize..400).prop_map(Step::Window),
         (12usize..60).prop_map(Step::Width),
         (0usize..4).prop_map(Step::Head),
+        prop::collection::vec((0usize..120, 0usize..3), 0..6).prop_map(Step::Annotate),
     ]
 }
 
@@ -90,14 +93,35 @@ fn walk(path: &str, lines: Vec<String>, steps: Vec<(Step, Option<usize>)>) -> Re
                 limit.map(|row| row..row + 40)
             }
         };
+        if let Step::Annotate(places) = &step {
+            annotate(&mut doc, places);
+            is_whole(&doc, head, &step, &None)?;
+        }
         doc = Document::update(Some(doc), change(&src, width, head, key, limit.clone()));
-        let g = doc.geometry();
-        let heads: Vec<String> = (0..head).map(|i| format!("head {i}")).collect();
-        let (text, rows, code) = whole(doc.kept(), &heads);
-        prop_assert_eq!(&g.text, &text, "the rows after {:?} up to {:?}", step, limit);
-        prop_assert_eq!(&g.rows, &rows, "the row of each line after {:?} up to {:?}", step, limit);
-        prop_assert_eq!(&g.code, &code, "the code rows after {:?} up to {:?}", step, limit);
+        is_whole(&doc, head, &step, &limit)?;
     }
+    Ok(())
+}
+
+/// The core asks for annotations with the places `places` reserved, and the answer fills them and
+/// adds one more row above the line after each (DOC-19, DOC-20).
+fn annotate(doc: &mut Document, places: &[(usize, usize)]) {
+    doc.ask_annotations(places);
+    let (ticket, version) = doc.annotations_asked().expect("an ask");
+    let row = |line: usize| crate::text::markdown::Annotation { line, rows: vec![crate::text::ink::Row::whole(&format!("note {line}"), crate::text::ink::Ink::default())], click: line as u64 };
+    let annotations = places.iter().flat_map(|(line, _)| [row(*line), row(line + 1)]).collect();
+    doc.annotated(super::super::Annotated { path: doc.path().to_path_buf(), ticket, version, annotations });
+}
+
+/// The geometry of `doc` is the geometry of its whole document under `head` rows of the head.
+fn is_whole(doc: &Document, head: usize, step: &Step, limit: &Option<std::ops::Range<usize>>) -> Result<(), TestCaseError> {
+    let g = doc.geometry();
+    let heads: Vec<String> = (0..head).map(|i| format!("head {i}")).collect();
+    let (text, rows, code, note) = whole(doc.kept(), &heads);
+    prop_assert_eq!(&g.text, &text, "the rows after {:?} up to {:?}", step, limit);
+    prop_assert_eq!(&g.rows, &rows, "the row of each line after {:?} up to {:?}", step, limit);
+    prop_assert_eq!(&g.code, &code, "the code rows after {:?} up to {:?}", step, limit);
+    prop_assert_eq!(&g.note, &note, "the rows of annotations after {:?} up to {:?}", step, limit);
     Ok(())
 }
 
@@ -109,8 +133,8 @@ proptest! {
         ..ProptestConfig::default()
     })]
 
-    // DOC-2, DOC-7, BUDGET-1: after each new text, edit, insert and delete of one line, window, width
-    // and head, with no limit, at the top and far down, the geometry that a change makes from the
+    // DOC-2, DOC-7, DOC-19, BUDGET-1: after each new text, edit, insert and delete of one line,
+    // window, width, head and annotations, with no limit, at the top and far down, the geometry that a change makes from the
     // one of before is the geometry of the whole document, of a note and of a code file.
     #[test]
     fn the_geometry_of_a_change_is_the_geometry_of_the_whole(lines in prop::collection::vec(line(), 0..120), steps in prop::collection::vec((step(line), limit()), 1..12), code in any::<bool>()) {
@@ -155,5 +179,5 @@ fn the_rows_of_an_older_update_are_made_again() {
     k.update(&crate::text::markdown::plain(&edited), 30, None);
     k.extend(0..10);
     let g = geometry(Some(before), &k, &head, 2, None);
-    assert_eq!((g.text, g.rows, g.code), whole(&k, &head), "the rows of the whole document");
+    assert_eq!((g.text, g.rows, g.code, g.note), whole(&k, &head), "the rows of the whole document");
 }

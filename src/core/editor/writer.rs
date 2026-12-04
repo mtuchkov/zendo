@@ -278,6 +278,8 @@ impl Writer {
 
 #[path = "writer_active.rs"]
 mod active;
+#[path = "writer_notes.rs"]
+mod notes;
 #[path = "pass.rs"]
 mod pass;
 pub use pass::{Pass, Seen};

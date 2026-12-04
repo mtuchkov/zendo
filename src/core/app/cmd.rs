@@ -25,6 +25,9 @@ pub enum Cmd {
     FindLink { ticket: Ticket, or: NoLink, ask: Box<LinkAsk> },
     /// Give a web address to the program of the system that opens it (LINK-4).
     OpenOutside(String),
+    /// The user clicked an annotation of the document `path`: its source takes the message of the
+    /// annotation (DOC-23). No source of annotations runs yet.
+    Annotation { path: PathBuf, click: u64 },
     /// Open the document `path` (DOC-9): read it, or take `text` that the library has, and parse
     /// and wrap as `wrap` says the part of its body that `visible` names, in one command, for a
     /// document of each size.
@@ -261,7 +264,7 @@ impl Cmd {
             // A read comes after the writes that were asked for before it.
             // The target of a link is looked for after the write of its document (JUMP-3).
             Cmd::FindLink { .. } => true,
-            Cmd::OpenOutside(_) => false,
+            Cmd::OpenOutside(_) | Cmd::Annotation { .. } => false,
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,

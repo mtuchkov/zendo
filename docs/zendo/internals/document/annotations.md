@@ -51,7 +51,7 @@ text.
 
 ### Acceptance tests
 
-**`an_annotation_has_rows_in_the_geometry`** (unit test, not written yet; verifies DOC-19)
+**`an_annotation_has_rows_in_the_geometry`** (integration test in `tests/annotations.rs`; verifies DOC-19)
 
 - Given a model with a code file of three methods and the author row of each method.
 - When the key `j` moves the cursor from the last row of a method to the next method, with no frame
@@ -59,14 +59,14 @@ text.
 - Then the cursor is on the first text row of the next method, and `layout` counts the author row
   between them.
 
-**`a_reserved_annotation_moves_nothing`** (unit test, not written yet; verifies DOC-20)
+**`a_reserved_annotation_moves_nothing`** (integration test in `tests/annotations.rs`; verifies DOC-20)
 
 - Given the same model before the answer of git: each author row is there and empty.
 - When the answer with the authors comes.
 - Then each text row, the cursor and the scroll are where they were, and the author rows have
   their text.
 
-**`an_annotation_above_the_screen_moves_nothing`** (unit test, not written yet; verifies DOC-21)
+**`an_annotation_above_the_screen_moves_nothing`** (integration test in `tests/annotations.rs`; verifies DOC-21)
 
 - Given a model with a code file, scrolled so that row 200 of the text is the top visible row, and
   no reserved space.

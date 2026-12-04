@@ -48,6 +48,13 @@ impl Block {
 }
 
 impl Kept {
+    /// Whether the old line before the change `c` and the old line after it are the lines of
+    /// `lines` at their places: a change that an editor names leaves out no changed line next to it.
+    pub(super) fn edges_same(&self, c: &Change, lines: &[String]) -> bool {
+        let before = c.same().checked_sub(1).is_none_or(|i| self.src[i].0 == lines[i]);
+        before && self.src.get(c.old_end).zip(lines.get(c.new_end)).is_none_or(|((a, _), b)| a == b)
+    }
+
     /// Before the change `change` replaces the lines of the source: each block with a line in it,
     /// or with the line before it or after it, keeps a copy of its lines.
     pub(super) fn own_changed(&mut self, change: &Change) {

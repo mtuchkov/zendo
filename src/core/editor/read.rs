@@ -76,7 +76,9 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
     let keeps = matches!(msg, Msg::Remember(_) | Msg::PutBack { .. } | Msg::KeepScreenRow);
     let selection = matches!(msg, Msg::Select | Msg::Unselect | Msg::ToggleSelect);
     let places = matches!(msg, Msg::Place { .. } | Msg::Jump(_) | Msg::SetPlace { .. } | Msg::ToTop | Msg::ToStart);
+    let up = matches!(msg, Msg::MoveRows { by } if by < 0) || matches!(msg, Msg::MoveCol { right: false } | Msg::MoveWord { right: false } | Msg::Wheel { up: true, .. });
     let out = apply(v, &rows.text, msg);
+    v.off_notes(&rows.text, &rows.note, !up);
     if selection {
         v.anchor_changed();
     } else if places || (!keeps && v.cursor() != before) {
@@ -89,7 +91,10 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
 /// the cursor in the text stays. Another message comes back.
 fn corrected(v: &mut super::Reader, msg: Msg) -> Option<Msg> {
     match msg {
-        Msg::Fit { rows, height } => v.fit(&rows.text, height),
+        Msg::Fit { rows, height } => {
+            v.off_notes(&rows.text, &rows.note, true);
+            v.fit(&rows.text, height);
+        }
         Msg::Follow { vrow, height, total } => v.follow(vrow, height, total),
         Msg::RowsMoved { scroll, row, anchor } => v.rows_moved(scroll, row, anchor),
         other => return Some(other),

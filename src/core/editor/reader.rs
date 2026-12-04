@@ -108,6 +108,19 @@ impl Reader {
         self.col = self.want.min(len_of(text, self.row).saturating_sub(1));
     }
 
+    /// The cursor goes over the rows of annotations `note` and never into them (DOC-22): from such
+    /// a row it goes on to the next row of text in the direction of its move, else back.
+    pub fn off_notes(&mut self, text: &[String], note: &[bool], down: bool) {
+        if note.get(self.row) != Some(&true) {
+            return;
+        }
+        let (below, above) = ((self.row..note.len()).find(|&r| !note[r]), (0..self.row).rev().find(|&r| !note[r]));
+        if let Some(row) = if down { below.or(above) } else { above.or(below) } {
+            self.row = row;
+            self.col = self.want.min(len_of(text, row).saturating_sub(1));
+        }
+    }
+
     /// Move the cursor by one char, across rows.
     pub fn move_col(&mut self, text: &[String], right: bool) {
         let len = len_of(text, self.row);

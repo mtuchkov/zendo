@@ -123,6 +123,6 @@ impl Kept {
     pub fn row_of_line(&self, line: usize) -> usize {
         let line = line.min(self.src.len().saturating_sub(1));
         let Some(v) = self.block_of_line(line).and_then(|i| self.view(i)) else { return 0 };
-        v.row + if v.state == BlockState::Raw { line - v.line } else { 0 }
+        v.row + v.above + if v.state == BlockState::Raw { line - v.line } else { 0 }
     }
 }

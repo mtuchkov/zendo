@@ -2308,3 +2308,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 13:00 fix review of b7796b79: D26-10, D26-11 accepted, D26-5 gap closed; new D26-12 (medium, two windows of one run still livelock) and D26-13 (low, 5 surviving mutants); queued to s650-impl after D27
 - 13:10 D27-1..6 committed as 0.140.34 (implementer's checks green, 2188); D26-12/13 next
 - 13:22 D26-12/13 committed as 0.140.35 (checks green, 2196)
+- 13:52 6.4.6 annotations implemented (s653-impl: 2211 tests, 15 mutants); open questions A1-A6 in the plan
+- 13:54 6.4.6 committed as 0.140.36 (checks green, 2211)

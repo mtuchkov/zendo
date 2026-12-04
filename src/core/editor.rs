@@ -5,7 +5,8 @@
 //! the document, and copies to the clipboard (COMP-7).
 mod float;
 mod geometry;
-pub use geometry::{Change as DocumentChange, Document, Geometry};
+pub use geometry::{Annotated, Change as DocumentChange, Document, Geometry, Moved};
+pub use crate::text::markdown::Annotation;
 mod kinds;
 pub mod read;
 mod reader;
@@ -57,6 +58,11 @@ pub enum Msg {
     Written(Box<geometry::Change>),
     /// Write mode: the live block follows the cursor line, which shows as source or not (DOC-7).
     Live((usize, bool)),
+    /// The core asks a source for the annotations of the document of the note pane, with the
+    /// places of the structure, a source line and its rows, reserved at once (DOC-20).
+    AskAnnotations(Vec<(usize, usize)>),
+    /// The answer of a source of annotations (DOC-19, DOC-24).
+    Annotated(Box<Annotated>),
     /// No document shows: the model keeps no rows (DOC-2).
     NoDocument,
     /// The blocks of the document `path` that its open made (DOC-9): the rows of the model take
@@ -224,6 +230,8 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::Written(change) => writer.write_document(*change),
         Msg::Live(at) => writer.live_document(at),
         Msg::NoDocument => writer.drop_document(),
+        Msg::AskAnnotations(reserve) => writer.ask_annotations(&reserve),
+        Msg::Annotated(answer) => writer.annotated(*answer),
         Msg::Blocks { path, kept } => writer.take_blocks(path, *kept),
         Msg::Hold { path, text } => writer.hold(&text, path),
         Msg::Rebase { path, text } => writer.rebase(&text, &path),

@@ -51,6 +51,10 @@ mod live;
 #[path = "kept_code.rs"]
 mod code;
 
+#[path = "kept_notes.rs"]
+mod notes;
+pub use notes::Annotation;
+
 /// One block with its rows: the geometry, with no style of the theme (DOC-3).
 #[derive(Clone, Debug)]
 struct Block {
@@ -158,12 +162,15 @@ pub struct Kept {
     /// The tags of the document, and whether a block with tags or a fence came or went since.
     tags: Vec<String>,
     tags_stale: bool,
+    /// The annotations above the blocks, and the changes of the lines so far (DOC-19, DOC-24).
+    notes: notes::Notes,
+    edits: u64,
 }
 
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
         let first = Parse::start(skip_title).light();
-        Kept { first, lang: String::new(), hashes: Vec::new(), id: 0, width: 0, blocks: Vec::new(), src: Vec::new(), offsets: vec![(0, 0, 0)], pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false }
+        Kept { first, lang: String::new(), hashes: Vec::new(), id: 0, width: 0, blocks: Vec::new(), src: Vec::new(), offsets: vec![(0, 0, 0)], pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false, notes: notes::Notes::default(), edits: 0 }
     }
 
     /// The document `src` at `width`, rendered from the first block that changed up to the first
@@ -200,17 +207,11 @@ impl Kept {
         self.apply(change, new, width, limit);
     }
 
-    /// Whether the old line before the change `c` and the old line after it are the lines of
-    /// `lines` at their places: a change that an editor names leaves out no changed line next to it.
-    fn edges_same(&self, c: &Change, lines: &[String]) -> bool {
-        let before = c.same().checked_sub(1).is_none_or(|i| self.src[i].0 == lines[i]);
-        before && self.src.get(c.old_end).zip(lines.get(c.new_end)).is_none_or(|((a, _), b)| a == b)
-    }
-
     /// The change `change` with its new lines `lines`, at `width` up to `limit`.
     fn apply(&mut self, change: Change, lines: Vec<(String, Mark)>, width: usize, limit: Option<usize>) {
         change::read(lines.len());
         self.own_changed(&change);
+        self.shift_notes(&change);
         self.src.splice(change.same()..change.old_end, lines);
         self.rehash(&change);
         let src = std::mem::take(&mut self.src);
@@ -278,12 +279,6 @@ impl Kept {
             Some(s) if s < first && limit.is_none_or(|l| self.offsets[s].1 < l) => s,
             _ => first,
         }
-    }
-
-    /// The first row of the first block that is not current: of another width, or with a state
-    /// at its start that is not current (DOC-17).
-    pub fn stale(&self) -> Option<usize> {
-        self.wrapped.or(self.stale).map(|s| self.offsets[s].1)
     }
 }
 

@@ -35,6 +35,14 @@ impl Reader {
         self.at = Some(at);
     }
 
+    /// New rows of the same text with the same places: a place on the rows of the key `from` is
+    /// the place on the rows of the key `to` (DOC-21).
+    pub fn rekey(&mut self, from: u64, to: u64) {
+        if let Some(at) = self.at.as_mut().filter(|at| at.key == from) {
+            at.key = to;
+        }
+    }
+
     /// The cursor was placed or moved: its place in the text is made again from the rows.
     pub fn forget_place(&mut self) {
         self.at = None;

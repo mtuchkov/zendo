@@ -20,6 +20,8 @@ pub struct Geometry {
     pub head: usize,
     /// Whether each row is code, whose spaces and bars are text; the head is not (NOTE-28).
     pub code: Vec<bool>,
+    /// Whether each row is a row of an annotation, which the cursor goes over (DOC-19, DOC-22).
+    pub note: Vec<bool>,
     /// After a render of a window under the same text: the key of the rows before it, and the
     /// first row that it changed; the rows above it are the same (DOC-25).
     pub kept: Option<(u64, usize)>,
@@ -46,6 +48,8 @@ pub struct Document {
     /// live blocks rendered so far, which a test counts.
     live: Option<Live>,
     lives: usize,
+    /// The ask of annotations that waits (DOC-24).
+    asks: notes::Asks,
 }
 
 impl Document {
@@ -73,9 +77,12 @@ impl Document {
         let (made, lives) = before.as_ref().map_or((0, 0), |d| (d.geometries(), d.lives));
         let same = before.as_ref().filter(|d| d.key == key && d.path == path).map(|d| d.extended);
         let mut before = before.filter(|d| d.path == path);
+        let asks = before.as_mut().map(|d| std::mem::take(&mut d.asks)).unwrap_or_default();
         let since = before.as_ref().and_then(|d| d.version);
         let base = before.as_mut().map(|d| std::mem::take(&mut d.geometry));
         let mut kept = before.map_or_else(fresh, |d| d.kept);
+        // Write mode shows no annotation (DOC-19).
+        kept.show_annotations(matches!(text, Text::Lines(_)));
         let body = |rows: std::ops::Range<usize>| rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
         let extended = match (limit.map(body), same) {
             (Some(rows), Some(n)) => {
@@ -103,7 +110,7 @@ impl Document {
             Text::Editor(_) => Rc::default(),
         };
         let made = made + usize::from(matches!(text, Text::Lines(_)));
-        let mut d = Document { path, kept, key, version, head, extended, geometry, made, live: None, lives };
+        let mut d = Document { path, kept, key, version, head, extended, geometry, made, live: None, lives, asks };
         d.relive(live);
         d
     }
@@ -135,7 +142,7 @@ impl Document {
     /// The document `path` with the blocks that its open made: its geometry comes with the first
     /// change, which finds the blocks the same (DOC-9).
     pub(crate) fn of(path: std::path::PathBuf, kept: Kept) -> Document {
-        Document { path, kept, key: Geometry::default().key, version: None, head: Vec::new(), extended: 0, geometry: Rc::default(), made: 0, live: None, lives: 0 }
+        Document { path, kept, key: Geometry::default().key, version: None, head: Vec::new(), extended: 0, geometry: Rc::default(), made: 0, live: None, lives: 0, asks: Default::default() }
     }
 
     /// The file of the document.
@@ -198,6 +205,10 @@ mod tests;
 
 #[path = "geometry_make.rs"]
 mod make;
+
+#[path = "geometry_notes.rs"]
+mod notes;
+pub use notes::{Annotated, Moved};
 
 /// The key of the rows of the text of `key` after `extended` renders of a window: the rows of one
 /// text change when the blocks that are not current render (DOC-25), and the place of the cursor
