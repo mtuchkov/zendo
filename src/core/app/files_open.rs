@@ -75,10 +75,8 @@ pub(crate) fn document_opened(app: &mut App, cmds: &mut Commands, ticket: u64, p
     if app.docs.files().current() != Some(&path) || app.docs.files().opening().is_some() {
         return;
     }
-    match kept {
-        Some(kept) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Blocks { path, kept })),
-        // The file of a tab could not be read: the open tells, no look before it (TABS-4).
-        None => crate::core::app::note_tabs::not_here(app, &path),
+    if let Some(kept) = kept {
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Blocks { path, kept }));
     }
     // The rows of the model come from the blocks before the place of the open needs them, at the
     // top of the view and with no render of a window: the screen at the place of the open is the

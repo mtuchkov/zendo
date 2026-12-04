@@ -149,6 +149,8 @@ pub enum Why {
     DeltaHead(String, Ticket),
     /// A click on the file of a step in the transcript: the file opens at its line (INTER-9).
     Step { place: String, line: Option<u32> },
+    /// A tab of the note pane shows this file: the runtime tells whether it is there (TABS-4).
+    Tab(PathBuf),
 }
 
 /// An operation on a file of the repository, from the file tree or the notes list.

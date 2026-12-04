@@ -2259,3 +2259,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   the session key keeps the tabs of each session (MRG-1); a tab change in write mode holds the
   input, with a limit (MRG-2); `FindLink`/`LinkFound` carry a ticket (MRG-3); the way back of a
   jump is a text place (MRG-5); tests in `tests/tab_waits.rs`; 2,074 tests. Concern M7.
+- 2026-12-03 fix review of 8594af29: MRG-1..3, 5..12 accepted; MRG-4 rejected with new MRG-13 medium (no tab says "is not here" any more), MRG-14 (three behaviors with no requirement: the user), MRG-15 (a test gap).
+- 2026-12-03 MRG-13, MRG-15: a shown tab asks the runtime whether its file exists (`Why::Tab`) and says "is not here" or reloads; a test of the `follows()` guard of the last document; the look of the disk source ends a wait that the look of the key lost.

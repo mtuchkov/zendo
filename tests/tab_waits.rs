@@ -332,3 +332,62 @@ async fn a_late_write_keeps_the_tab() {
     assert_eq!((a.docs.writer().mode(), tabs(&a).1), (Mode::Write, 1), "the late answer changes no tab");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The tab of `b.md` behind the tab of `a.md`, and `b.md` deleted; with `looked`, a look found
+/// it missing. Then the user shows the tab of `b.md`.
+fn shows_the_tab_of_a_deleted_file(name: &str, looked: bool) -> (PathBuf, App) {
+    let root = scratch(name);
+    let mut a = on_a(&root);
+    click(&mut a, "docs/b.md", 2, KeyModifiers::CONTROL);
+    alt(&mut a, ',');
+    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    if looked {
+        a.look();
+        a.look();
+        a.tick();
+    }
+    alt(&mut a, '.');
+    (root, a)
+}
+
+// TABS-4, TABS-8: a tab whose file was deleted a moment ago, before any look, says that the file
+// is not here when the user shows it.
+#[tokio::test]
+async fn a_tab_of_a_deleted_file_says_it_is_not_here() {
+    let (root, a) = shows_the_tab_of_a_deleted_file("gone", false);
+    assert!(flash(&a).contains("docs/b.md is not here"), "{}", flash(&a));
+    assert_eq!(tabs(&a).1, 1, "the tab stays the active one");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// TABS-4, TABS-8: a tab whose file a look found missing says that the file is not here when the
+// user shows it.
+#[tokio::test]
+async fn a_tab_of_a_file_that_a_look_found_gone_says_it_is_not_here() {
+    let (root, a) = shows_the_tab_of_a_deleted_file("gone-looked", true);
+    assert!(flash(&a).contains("docs/b.md is not here"), "{}", flash(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-50, TABS-3: between the key of a session and the answer of its look, the document of the
+// session that the user left is not the last document of the new session.
+#[tokio::test]
+async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
+    let root = scratch("last-doc");
+    let mut a = on_a(&root);
+    std::thread::sleep(Duration::from_millis(300));
+    let at = Instant::now();
+    a.commands_of(Msg::Key(KeyEvent::new(KeyCode::F(8), KeyModifiers::NONE)), clock::at(at));
+    a.commands_of(Msg::Tick, clock::at(at + Duration::from_millis(400)));
+    assert_eq!(a.state.session, 2);
+    assert!(a.docs.files().follows(), "the screen has not followed the session yet");
+    assert!(!a.state.session_docs.contains_key(&2), "session 2 has no last document yet");
+    assert!(a.docs.tabs(2).is_none_or(|t| t.docs().is_empty()), "and no tab");
+    // FAIL-1: the look of the key got no answer; the next look of the disk source, which looks
+    // each second, ends the wait, and the session gets the document on the screen.
+    a.look();
+    a.tick();
+    assert!(!a.docs.files().follows(), "the look of the source ends the wait");
+    assert_eq!(tabs(&a).0, ["docs/a.md"]);
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -213,30 +213,35 @@ fn do_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
 }
 
 /// The document of the active tab at its place, in the version of the session; the state
-/// keeps the new tabs (TABS-8, TABS-13). A file that is not there says so when its open answers.
+/// keeps the new tabs (TABS-8, TABS-13). A file that is not there says so when the runtime
+/// answers.
 fn show_active_tab(app: &mut App, cmds: &mut Commands) {
     let Some(doc) = tabs(app).and_then(Tabs::active).cloned() else { return };
     let p = crate::core::app::version::session_path(app, &app.cfg.root.join(&doc.path));
-    let missing = !app.docs.files().is_there(&p);
     if app.docs.files().current() != Some(&p) || app.docs.files().opening().is_some() {
-        crate::core::app::files::open_file(app, cmds, p);
+        crate::core::app::files::open_file(app, cmds, p.clone());
     }
-    // A file that the last look found missing can be there again: the documents are read again,
-    // so the tab shows the file as it is at this moment (TABS-4).
-    if missing {
-        crate::core::app::files::reload(app, cmds);
-    }
+    // The runtime tells whether the file is there at this moment: the facts of the last look
+    // can be old (TABS-4).
+    cmds.push(Cmd::Read { why: Why::Tab(p.clone()), source: crate::docs::disk::Source::File(p) });
     if app.docs.writer().mode() == Mode::Read {
         crate::core::app::files::when_open(app, cmds, Place::At { scroll: doc.scroll, row: doc.row, col: doc.col, text: doc.text });
     }
     crate::core::app::cmd::save_state(app, cmds);
 }
 
-/// The open of the document of the active tab answered with no text: the file is not here.
-pub(super) fn not_here(app: &mut App, path: &Path) {
+/// The runtime looked for the file of the tab that the user chose. A file that is not there
+/// says so, while its tab is still the active one. A file that is there, and that the last
+/// look found missing, is read again: the tab shows it as it is now (TABS-4).
+pub(super) fn tab_read(app: &mut App, cmds: &mut Commands, path: &Path, there: bool) {
     let key = crate::core::app::version::doc_key(app, path);
-    if tabs(app).and_then(Tabs::active).is_some_and(|doc| doc.path == key) {
+    if tabs(app).and_then(Tabs::active).is_none_or(|doc| doc.path != key) {
+        return;
+    }
+    if !there {
         crate::core::app::info::flash(app, format!("{key} is not here"));
+    } else if !app.docs.files().is_there(path) {
+        crate::core::app::files::reload(app, cmds);
     }
 }
 
