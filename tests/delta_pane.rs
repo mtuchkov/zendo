@@ -191,3 +191,146 @@ fn one_diff_is_asked_for_at_a_time() {
     a.perform_now(next);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The asks for the diff of the delta pane among the commands `cmds`.
+fn diff_asks(cmds: &[Cmd]) -> Vec<&zendo::text::decor::DiffAsk> {
+    cmds.iter().filter_map(|c| if let Cmd::Diff(ask) = c { Some(&**ask) } else { None }).collect()
+}
+
+/// The commands of a key and of the frame after it.
+fn key_and_frame(a: &mut App, code: KeyCode) -> Vec<Cmd> {
+    let now = zendo::runtime::clock::now();
+    let mut cmds = a.commands_of(press(code), now);
+    cmds.extend(a.commands_of(Msg::Frame, now));
+    cmds
+}
+
+// FAIL-1, COMMAND-2, VIEW-7 (D26-1): a diff that fails keeps the diff that the pane shows and is
+// not asked again for the same text; the next change of the text asks again.
+#[test]
+fn a_diff_that_fails_lets_the_next_change_ask_again() {
+    let (root, mut a) = opened("delta-failed", &base(40), &changed(40));
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, W, H);
+    let shown = text(&cells(&a), pane(&a));
+    let cmds = key_and_frame(&mut a, KeyCode::Char('P'));
+    let asked = diff_asks(&cmds).first().map(|ask| ask.key).expect("the key asks for its diff");
+    a.send(Msg::DiffFailed(asked));
+    assert_eq!(text(&cells(&a), pane(&a)), shown, "the old diff stays");
+    assert!(diff_asks(&a.commands_of(Msg::Frame, zendo::runtime::clock::now())).is_empty(), "the same text is not asked again");
+    let cmds = key_and_frame(&mut a, KeyCode::Char('Q'));
+    assert_eq!(diff_asks(&cmds).len(), 1, "the next change asks again");
+    a.perform_now(cmds);
+    assert!(text(&cells(&a), pane(&a)).iter().any(|row| row.contains("PQLine 0")), "its diff shows");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// VIEW-6, WORK-5 (D26-2): the text of git HEAD that comes under the same label as before it (the
+// note against itself) asks for a new diff, which shows the changes.
+#[test]
+fn the_text_of_git_head_asks_a_new_diff() {
+    let root = repo("delta-head", &[(NOTE, &changed(40))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: W, height: H });
+    a.open_file(root.join(NOTE));
+    a.tick();
+    a.focus_on(Focus::Note);
+    // The runtime of the test reads no git: the read of HEAD is kept, and answered below.
+    let head = |c: &Cmd| matches!(c, Cmd::Read { why: zendo::core::app::Why::DeltaHead(..), .. });
+    let mut cmds = key_and_frame(&mut a, KeyCode::Char('d'));
+    let why = cmds.iter().find_map(|c| if let Cmd::Read { why, .. } = c { head(c).then(|| why.clone()) } else { None }).expect("the read of git HEAD");
+    cmds.retain(|c| !head(c));
+    assert_eq!(diff_asks(&cmds).len(), 1, "the note against itself while HEAD is read");
+    a.perform_now(cmds);
+    let before = text(&cells(&a), pane(&a));
+    assert!(before.iter().any(|row| row.contains("No changes vs git HEAD")), "{before:#?}");
+    a.send(Msg::WasRead { why, text: Some(base(40)) });
+    let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
+    assert_eq!(diff_asks(&frame).len(), 1, "the text of HEAD asks for its diff");
+    a.perform_now(frame);
+    let after = text(&cells(&a), pane(&a));
+    assert!(after.iter().any(|row| row.contains(" + ")) && after[1].contains("vs git HEAD"), "{after:#?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// VIEW-6, WORK-4 (D26-2): a new visit kept in the same minute, with another text, asks for a new
+// diff: its label is the same.
+#[test]
+fn a_new_visit_with_the_same_label_asks_a_new_diff() {
+    let (root, mut a) = opened("delta-visit", &base(40), &changed(40));
+    let label = text(&cells(&a), pane(&a))[1].clone();
+    let mut state = zendo::setup::state::State::load(&root);
+    let seen = state.file(NOTE).seen.as_mut().expect("the saved visit");
+    (seen.text, seen.hash) = (changed(40), zendo::setup::state::hash(&changed(40)));
+    a.send(Msg::StateLoaded(zendo::core::app::Saved { state: Box::new(state), logs: Box::default() }));
+    let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
+    assert_eq!(diff_asks(&frame).len(), 1, "the new visit asks for its diff");
+    a.perform_now(frame);
+    let after = text(&cells(&a), pane(&a));
+    assert!(after[1].starts_with(label.split('·').next().unwrap()) && after.iter().any(|row| row.contains("No changes")), "{after:#?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// VIEW-6 (D26-2): a wider pane asks for the diff at its width.
+#[test]
+fn a_wider_pane_asks_a_new_diff() {
+    let (root, mut a) = opened("delta-width", &base(40), &changed(40));
+    let narrow = pane(&a).width;
+    a.send(Msg::Resize { width: 240, height: H });
+    assert!(pane(&a).width > narrow, "the pane is wider");
+    let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
+    assert_eq!(diff_asks(&frame).len(), 1, "the new width asks for its diff");
+    a.perform_now(frame);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// VIEW-7, BUDGET-1 (D26-3, D26-5): another document shows no row of the diff of the one before
+// until its own diff comes; back on the first document, its diff shows at once from the cache,
+// with no new diff.
+#[test]
+fn a_switch_of_documents_shows_the_diff_of_each() {
+    const OTHER: &str = "docs/notes/2026-11-21-other.md";
+    let root = repo("delta-switch", &[(NOTE, &changed(40)), (OTHER, "Another note.\nWith two lines.\n")]);
+    saved(&root, |s| {
+        let at = chrono::TimeZone::with_ymd_and_hms(&chrono::Local, 2026, 11, 20, 10, 30, 0).unwrap();
+        s.file(NOTE).seen = Some(zendo::setup::state::Snapshot { hash: zendo::setup::state::hash(&base(40)), text: base(40), at });
+        s.file(OTHER).seen = Some(zendo::setup::state::Snapshot { hash: zendo::setup::state::hash("Another note.\n"), text: "Another note.\n".into(), at });
+    });
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: W, height: H });
+    a.open_file(root.join(NOTE));
+    a.tick();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('d'));
+    draw(&mut a, W, H);
+    let first = text(&cells(&a), pane(&a));
+    assert!(first.iter().any(|row| row.contains("play")), "{first:#?}");
+    a.open_file(root.join(OTHER));
+    let waiting = text(&cells(&a), pane(&a));
+    assert!(!waiting.iter().any(|row| row.contains("Line ")), "no row of the first document: {waiting:#?}");
+    a.tick();
+    draw(&mut a, W, H);
+    assert!(text(&cells(&a), pane(&a)).iter().any(|row| row.contains("With two lines")), "the diff of the other document");
+    a.open_file(root.join(NOTE));
+    assert_eq!(text(&cells(&a), pane(&a)), first, "the diff of the first document at once");
+    let computed = delta::computed();
+    a.tick();
+    draw(&mut a, W, H);
+    assert_eq!(delta::computed(), computed, "no new diff");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// ASYNC-4, WORK-8 (D26-8): the ask about the changes makes its diff in a command: the key asks the
+// runtime, and the chat gets the changes with the answer.
+#[tokio::test]
+async fn the_ask_about_the_changes_diffs_in_a_command() {
+    let (root, mut a) = opened("delta-ask", &base(40), &changed(40));
+    a.focus_on(Focus::Delta);
+    let cmds = a.commands_of(press(KeyCode::Char('a')), zendo::runtime::clock::now());
+    assert!(cmds.iter().any(|c| matches!(c, Cmd::DeltaText(_))), "the key asks for the text of the changes: {cmds:?}");
+    assert!(!a.agent.view().shown(), "the chat waits for the answer");
+    a.perform_now(cmds);
+    assert!(a.agent.view().shown(), "the chat opens with the changes");
+    let _ = std::fs::remove_dir_all(&root);
+}

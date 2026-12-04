@@ -1,6 +1,6 @@
 //! One parse for each run of code at a time (TICKET-10): a new window of a run whose parse runs
-//! joins it, and the parse goes on to it after its ask; a parse that no window of the last frame
-//! wants stops before its next chunk. The real executor and the driver of the tests start the
+//! joins it, and the parse goes on to it before its next chunk; a parse that no window of the last
+//! frame wants, or only windows that the cache has, stops before its next chunk. The real executor and the driver of the tests start the
 //! parses the same way, and the end of a parse, also by a panic, frees its run.
 use super::*;
 use fill::fill_while;
@@ -42,15 +42,12 @@ impl Decor {
                 continue;
             }
             let (id, covered) = (run_id(ask), self.covers(ask));
-            match self.runs.get_mut(&id) {
-                Some(runner) => {
-                    runner.frame = self.frame;
-                    if !covered {
-                        runner.ask = ask.clone();
-                    }
-                }
-                None if covered => {}
-                None => {
+            // Only a window that the cache does not have keeps the parse of its run wanted, and the
+            // parse goes on to it (D25-8).
+            match (self.runs.get_mut(&id), covered) {
+                (_, true) => {}
+                (Some(runner), false) => (runner.frame, runner.ask) = (self.frame, ask.clone()),
+                (None, false) => {
                     self.runs.insert(id, Runner { frame: self.frame, ask: ask.clone() });
                     out.push((id, ask.clone()));
                 }
@@ -100,12 +97,15 @@ pub fn run(decor: &Mutex<Decor>, id: u64, mut ask: Ask) -> Filled {
     let lock = || decor.lock().unwrap_or_else(PoisonError::into_inner);
     let mut new = false;
     loop {
-        // A parse that stopped goes on when a window wants the run again since.
+        // A parse stops before its next chunk when no window wants the run, or when a newer window
+        // asks: it goes on to the newer one at once, which gets its answer when its chunks are done
+        // (D25-8); a parse that stopped goes on when a window wants the run again since.
         let mut stopped = false;
         let filled = fill_while(decor, &ask, &mut || {
-            let wanted = lock().wanted(id);
-            stopped |= !wanted;
-            wanted
+            let d = lock();
+            let go = d.wanted(id) && d.runs.get(&id).is_some_and(|r| r.ask == ask);
+            stopped |= !go;
+            go
         });
         let mut d = lock();
         match (filled, d.runs.get(&id).map(|r| r.ask.clone())) {

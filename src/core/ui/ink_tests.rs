@@ -74,3 +74,16 @@ fn a_row_is_a_line_of_the_theme() {
     assert_eq!(row.line(t), want);
     assert_cells(&[row, Row::default()], &[want, Line::raw("")], t, "a row of code");
 }
+
+// WORK-5: the backgrounds of the added and removed lines of the delta and of their changed words
+// are the mixes of the background of each theme with its color of added and of removed text.
+#[test]
+fn the_hues_of_the_delta_mix_the_colors_of_the_theme() {
+    use crate::docs::delta::{ADD_BG, ADD_EM, DEL_BG, DEL_EM, mix};
+    for t in THEMES.iter() {
+        let want = [(Hue::AddBg, mix(t.bg, t.add, ADD_BG)), (Hue::AddEm, mix(t.bg, t.add, ADD_EM)), (Hue::DelBg, mix(t.bg, t.del, DEL_BG)), (Hue::DelEm, mix(t.bg, t.del, DEL_EM))];
+        for (hue, color) in want {
+            assert_eq!(hue.color(t), Some(color), "{} {hue:?}", t.name);
+        }
+    }
+}

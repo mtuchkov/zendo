@@ -28,7 +28,9 @@ pub enum Msg {
     HeadRead { ticket: Ticket, rel: String, text: Option<String> },
     /// The model asked for the diff of the input with this key; the diff came into the cache.
     AskedDiff(u64),
-    Diffed(Diffed),
+    /// A diff came; the cache of the view keeps the diffs with these keys. A diff failed.
+    Diffed(Diffed, Vec<u64>),
+    DiffFailed(u64),
     /// Scrolls and clicks on the document; an edit.
     Interact(u32),
     Edited,
@@ -90,8 +92,12 @@ impl Work {
                 self.diff_ask(key);
                 None
             }
-            Msg::Diffed(diffed) => {
-                self.diff_came(diffed);
+            Msg::Diffed(diffed, kept) => {
+                self.diff_came(diffed, &kept);
+                None
+            }
+            Msg::DiffFailed(key) => {
+                self.diff_failed(key);
                 None
             }
             Msg::Interact(n) => {

@@ -180,11 +180,12 @@ fn commented(n: usize) -> String {
     (0..n).map(|i| if i % 2 == 0 { format!("// a comment {i}\n") } else { format!("let x{i} = {i};\n") }).collect()
 }
 
-// VIEW-7, DOC-6 (D24-4): the last kinds of a line are of its document: another code file of the
-// same language, before its own kinds come, shows no kind of the file before it.
+// VIEW-7, DOC-6 (D24-4, D25-9): the last kinds of a line are of its document: another code file
+// of the same language, before its own kinds come, shows no kind of the file before it, also on
+// the lines that the two files share (here inside a raw string, there comments).
 #[test]
 fn another_file_shows_no_kinds_of_the_file_before() {
-    let plain: String = (0..300).map(|i| format!("let y{i} = {i};\n")).collect();
+    let plain = format!("let s = r#\"\n{}\"#;\n", commented(300));
     let root = repo("decor-other-file", &[(CODE, &commented(300)), ("src/b.rs", &plain)]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 100, height: 50 });

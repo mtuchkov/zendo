@@ -42,7 +42,8 @@ thread_local! {
 }
 
 /// The diffs that `compute` made on this thread so far: a test sees that the loop of the UI makes
-/// none (ASYNC-4).
+/// none (ASYNC-4). Only tests read it; the tests of `tests/` link the library with no `cfg(test)`.
+#[doc(hidden)]
 pub fn computed() -> usize {
     COMPUTED.get()
 }

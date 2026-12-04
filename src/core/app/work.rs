@@ -17,10 +17,15 @@ pub struct Work {
     head_reads: u64,
     /// The key of the input of the diff that the runtime makes now: one at a time (ASYNC-4).
     diff_asked: Option<u64>,
-    /// The last diff that came into the cache of the view: the pane shows it until the next one
-    /// comes (VIEW-7).
-    diffed: Option<Diffed>,
+    /// The last diffs that came into the cache of the view and that it keeps, the newest last: the
+    /// pane shows the newest of its document until the next one comes (VIEW-7).
+    diffs: Vec<Diffed>,
+    /// The key of the input whose diff failed: it is not asked for again (FAIL-1).
+    diff_failed: Option<u64>,
 }
+
+/// The diffs that the model names: the last one of the document that shows, and of the one before.
+const DIFFS: usize = 2;
 
 /// A diff of the delta pane that the cache of the view has: the key of its input, its document,
 /// and its rows; none: no change.
@@ -78,14 +83,15 @@ impl Work {
         self.head_reads
     }
 
-    /// Whether the runtime makes a diff of the pane now.
-    pub fn diff_asked(&self) -> bool {
-        self.diff_asked.is_some()
+    /// Whether the diff of the input with the key `key` needs no ask: an ask runs, or the diff
+    /// of that input failed.
+    pub fn diff_waits(&self, key: u64) -> bool {
+        self.diff_asked.is_some() || self.diff_failed == Some(key)
     }
 
-    /// The last diff that came, when it is of the document `path`.
+    /// The last diff of the document `path` that came.
     pub fn diffed(&self, path: &std::path::Path) -> Option<&Diffed> {
-        self.diffed.as_ref().filter(|d| d.path == path)
+        self.diffs.iter().rev().find(|d| d.path == path)
     }
 
     /// The diff with the key `key` was asked for, and is the last one asked.
@@ -93,10 +99,19 @@ impl Work {
         self.diff_asked = Some(key);
     }
 
-    /// A diff came: the pane shows it, and the next one can be asked for.
-    fn diff_came(&mut self, diffed: Diffed) {
-        self.diff_asked = None;
-        self.diffed = Some(diffed);
+    /// A diff came, and the cache keeps the diffs with the keys `kept`: the pane shows it, and the
+    /// next one can be asked for.
+    fn diff_came(&mut self, diffed: Diffed, kept: &[u64]) {
+        (self.diff_asked, self.diff_failed) = (None, None);
+        self.diffs.retain(|d| d.key != diffed.key && kept.contains(&d.key));
+        self.diffs.push(diffed);
+        let over = self.diffs.len().saturating_sub(DIFFS);
+        self.diffs.drain(..over);
+    }
+
+    /// The diff of the input with the key `key` failed: the pane keeps what it shows.
+    fn diff_failed(&mut self, key: u64) {
+        (self.diff_asked, self.diff_failed) = (None, Some(key));
     }
 
     pub fn base(&self) -> Base {

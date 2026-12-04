@@ -36,7 +36,11 @@ pub enum Msg {
     HighlightLines { prefix: u64, at: usize },
     /// The cache of the view has the diff of the delta pane for an input: the model takes its rows
     /// (VIEW-7).
-    Diffed(Box<crate::core::app::Diffed>),
+    Diffed(Box<crate::core::app::Diffed>, Vec<u64>),
+    /// The diff of the input with this key failed: the pane keeps the diff that it shows (FAIL-1).
+    DiffFailed(u64),
+    /// The text of the changes of the note for a question about them, with its label (WORK-8).
+    DeltaTold { label: String, diff: String },
     /// The draw of the screen ended at the time of this message (RESP-1).
     Drawn,
     /// The runtime draws the screen after messages: the thread that the chat shows lays the items
@@ -172,7 +176,9 @@ impl Msg {
             Msg::Pulse => "Pulse",
             Msg::Highlighted => "Highlighted",
             Msg::HighlightLines { .. } => "HighlightLines",
-            Msg::Diffed(_) => "Diffed",
+            Msg::Diffed(..) => "Diffed",
+            Msg::DiffFailed(_) => "DiffFailed",
+            Msg::DeltaTold { .. } => "DeltaTold",
             Msg::Drawn => "Drawn",
             Msg::Frame => "Frame",
             Msg::Wrote { .. } => "Wrote",

@@ -24,7 +24,7 @@ mod delta;
 mod store;
 #[path = "decor_run.rs"]
 mod run;
-pub use delta::{Diff, DiffAsk};
+pub use delta::{DeltaText, Diff, DiffAsk};
 pub use fill::{Filled, fill};
 pub use paint::{BlockRows, Lit};
 pub use run::{Highlight, Running, run};
@@ -183,7 +183,9 @@ impl Decor {
     }
 
     /// Whether the cache has each chunk that the ask asks for, with the kinds of the chunks that it
-    /// shows; the chunks of the chain are used now, so that the bounds keep them.
+    /// shows; the chain of the chunks and the kinds of the window are used now, so that the bounds
+    /// keep them. The kinds of the chunks above the window are not: they go before the kinds of
+    /// another window that shows (D25-9).
     fn covers(&mut self, ask: &Ask) -> bool {
         let mut at = Some(start(&ask.lang, ask.every));
         for (c, h) in ask.hashes.iter().enumerate() {
@@ -191,7 +193,9 @@ impl Decor {
             let Some(end) = self.ends.get(key).copied() else { return false };
             self.ends.touch(key);
             self.carries.touch(key);
-            self.kinds.touch(key);
+            if c >= ask.want {
+                self.kinds.touch(key);
+            }
             if c >= ask.want && end.is_some() && !self.kinds.contains(key) {
                 return false;
             }

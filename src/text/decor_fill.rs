@@ -57,7 +57,7 @@ pub(super) fn fill_while(decor: &Mutex<Decor>, ask: &Ask, wanted: &mut dyn FnMut
             Known::Missing => {}
         }
         if !wanted() {
-            return Filled::Nothing;
+            return if new { Filled::New } else { Filled::Nothing };
         }
         // A checkpoint that another parse dropped since: the parse goes on from the start.
         let carry = base.checkpoint.and_then(|k| lock().carries.get(k).cloned());

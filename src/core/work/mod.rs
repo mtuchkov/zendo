@@ -125,7 +125,13 @@ pub fn ask_about_delta(app: &mut App, cmds: &mut crate::core::app::Commands) {
     let Some(new) = note_text(app, crate::core::app::Pass::Front) else { return };
     let (label, old) = delta_base(app, crate::core::app::Pass::Front);
     let rel = app.docs.files().current().map(|p| crate::core::app::info::rel(app, p)).unwrap_or_default();
-    let d = delta::unified(&old, &new, &rel);
+    // The diff is a command (ASYNC-4): the chat gets the changes with its answer.
+    cmds.push(crate::core::app::Cmd::DeltaText(Box::new(crate::text::decor::DeltaText { label, rel, old, new })));
+}
+
+/// The text `d` of the changes of the note, against `label`, came: the chat opens with them and
+/// the default question about them (WORK-8).
+pub(crate) fn delta_told(app: &mut App, cmds: &mut crate::core::app::Commands, label: &str, d: &str) {
     if d.trim().is_empty() {
         crate::core::app::info::flash(app, "no changes to ask about");
         return;

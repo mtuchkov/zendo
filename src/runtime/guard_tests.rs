@@ -137,3 +137,12 @@ fn the_choice_of_the_user_goes_again_after_a_board_command_that_panics() {
     b.update(Link::Tick { sessions: Vec::new(), offline: false });
     assert!(sent(&mut b).is_some_and(|command| matches!(&command.asks[..], [BoardAsk::Poll])), "the link asks on");
 }
+
+// COMMAND-2, FAIL-1, VIEW-7 (D26-1): a diff of the delta pane that panics answers that it failed,
+// with the key of its input: the model can ask again and keeps the diff it shows.
+#[test]
+fn a_diff_that_panics_answers_that_it_failed() {
+    let ask = crate::text::decor::DiffAsk { key: 7, path: "/r/a.md".into(), label: String::new(), old: String::new(), new: String::new(), width: 40 };
+    let answers = failed(Cmd::Diff(Box::new(ask)));
+    assert!(matches!(&answers[..], [Msg::DiffFailed(7), Msg::CommandFailed { .. }]), "{answers:?}");
+}

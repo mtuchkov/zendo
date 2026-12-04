@@ -194,6 +194,8 @@ proptest::proptest! {
     fn one_cache_across_edits_gives_the_colors_of_the_whole(start in proptest::collection::vec(rust_line(), 100..300), edits in proptest::collection::vec((0usize..3, proptest::prelude::any::<proptest::sample::Index>(), rust_line(), proptest::prelude::any::<proptest::sample::Index>()), 1..12)) {
         let decor = Mutex::new(Decor::default());
         let mut lines = start;
+        // One model across the edits: the hashes of its chunks follow each edit (D25-9).
+        let mut k = Kept::code("rs");
         for (kind, at, line, window) in edits {
             let i = at.index(lines.len());
             match kind {
@@ -202,7 +204,7 @@ proptest::proptest! {
                 _ if lines.len() > 1 => drop(lines.remove(i)),
                 _ => {}
             }
-            let k = kept(&lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>());
+            k.update(&lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), 80, None);
             let row = window.index(k.totals().0);
             settle(&decor, &k, row..row + 40);
             proptest::prop_assert_eq!(window_is_whole(&decor.lock().unwrap(), &k, row..row + 40), Ok(()));
@@ -224,4 +226,80 @@ fn a_store_drops_the_entries_used_the_longest_time_ago() {
     assert!(lru.get(0).is_some(), "the entry that each frame uses stays");
     assert!(lru.get(19).is_some() && lru.get(1).is_none(), "the newest stay, the oldest go");
     assert!((1..20).filter(|k| lru.get(*k).is_some()).count() < 8, "within the bound");
+}
+
+// TICKET-10, DOC-3 (D25-8): a window that joins a running parse gets its answer when its chunks
+// are done: the parse goes on to the newest ask at once, and parses no chunk past it that no
+// window wants.
+#[test]
+fn a_joined_window_gets_its_answer_when_its_chunks_are_done() {
+    let decor = Mutex::new(Decor::default());
+    let k = kept(&rust(40 * CHUNK));
+    let (end, middle) = (ask_at(&k, 39 * CHUNK, Some(0)), ask_at(&k, 20 * CHUNK, Some(0)));
+    let (id, first) = decor.lock().unwrap().begin(&Highlight::Frame(vec![end])).pop().expect("a parse");
+    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![middle.clone()])).is_empty(), "the window joins the parse");
+    let parsed = crate::text::highlight::parsed();
+    assert_eq!(run(&decor, id, first), Filled::New, "the answer of the joined window");
+    assert!(crate::text::highlight::parsed() - parsed <= 22 * CHUNK, "no chunk past the window: {}", crate::text::highlight::parsed() - parsed);
+    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![middle])).is_empty(), "the cache has the joined window");
+}
+
+// TICKET-10 (D25-8): a window that the cache has does not keep a parse of its run alive: back at
+// the top of a file during a jump to its end, the parse to the end stops.
+#[test]
+fn a_covered_window_stops_the_parse_of_its_run() {
+    let decor = Mutex::new(Decor::default());
+    let k = kept(&rust(40 * CHUNK));
+    settle(&decor, &k, 0..50);
+    let (id, end) = decor.lock().unwrap().begin(&Highlight::Frame(vec![ask_at(&k, 39 * CHUNK, Some(0))])).pop().expect("a parse");
+    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![ask_at(&k, 0, None)])).is_empty(), "the top is in the cache");
+    let parsed = crate::text::highlight::parsed();
+    assert_eq!(run(&decor, id, end), Filled::Nothing, "no window wants the end");
+    assert_eq!(crate::text::highlight::parsed(), parsed, "no line parsed");
+    assert_eq!(decor.lock().unwrap().parses(), 0);
+}
+
+// DOC-3, TICKET-9 (D25-9): one model of a code file across edits that insert and delete lines
+// above a chunk, with the number of chunks the same, gives the window below them the colors of a
+// whole render: the hashes of the chunks that the model keeps follow the shift of the lines.
+#[test]
+fn the_hashes_of_the_model_follow_a_shift_of_lines() {
+    let decor = Mutex::new(Decor::default());
+    // Comments and code in turn: a line that took the kinds of its neighbor shows them wrong.
+    let mut src = plain(&(0..3 * CHUNK + 10).map(|i| if i % 2 == 0 { format!("// c{i}\n") } else { format!("let x{i} = {i};\n") }).collect::<String>());
+    let mut k = kept(&src);
+    let rows = 2 * CHUNK..3 * CHUNK;
+    settle(&decor, &k, rows.clone());
+    for (at, line) in [(10, Some("let inserted = 1; /* a")), (12, None), (40, Some("*/ let z = 2;"))] {
+        match line {
+            Some(line) => src.insert(at, (line.to_string(), Mark::None)),
+            None => drop(src.remove(at)),
+        }
+        k.update(&src, 80, None);
+        settle(&decor, &k, rows.clone());
+        assert_eq!(window_is_whole(&decor.lock().unwrap(), &k, rows.clone()), Ok(()), "after the edit at {at}");
+    }
+}
+
+// DOC-26, VIEW-6 (D25-9): the chunks of a window that each frame asks for stay in a bounded cache
+// while the parses of another file fill it: each frame uses them.
+#[test]
+fn the_window_of_each_frame_stays_in_a_bounded_cache() {
+    let decor = Mutex::new(Decor::bounded(1 << 20, 1 << 14, 50_000));
+    let (w, x) = (kept(&rust(2 * CHUNK)), kept(&plain(&(0..12 * CHUNK).map(|i| format!("fn f{i}() {{ \"t\" }} // c\n")).collect::<String>())));
+    settle(&decor, &w, 0..50);
+    for c in 0..12 {
+        let rows = c * CHUNK..c * CHUNK + 20;
+        let mut highlight = Highlight::Frame([asks(&w, 0..50, None), asks(&x, rows.clone(), None)].concat());
+        for _ in 0..4 {
+            let runs = decor.lock().unwrap().begin(&highlight);
+            let again = runs.into_iter().filter_map(|(id, a)| if let Filled::Lines { prefix, at } = run(&decor, id, a) { Some((prefix, at)) } else { None }).last();
+            let Some(from) = again else { break };
+            highlight = Highlight::Lines(asks(&x, rows.clone(), Some(from)));
+        }
+        let ask = asks(&w, 0..50, None).pop().expect("the ask of the window");
+        let d = decor.lock().unwrap();
+        let chunks = d.chunks(&ask.lang, ask.every, &ask.hashes);
+        assert!(chunks.len() == ask.hashes.len() && chunks.iter().all(Option::is_some), "the window keeps its kinds after the chunk {c} of the other file");
+    }
 }

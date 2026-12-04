@@ -26,7 +26,7 @@ pub(crate) fn ask(app: &mut App, cmds: &mut Commands) {
     let key = key(app, pass, width);
     let path = app.docs.files().current().cloned().unwrap_or_default();
     let work = app.docs.work();
-    if work.diff_asked() || work.diffed(&path).is_some_and(|d| d.key == key) {
+    if work.diff_waits(key) || work.diffed(&path).is_some_and(|d| d.key == key) {
         return;
     }
     let (label, old) = crate::core::work::delta_base(app, pass);

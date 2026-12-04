@@ -101,6 +101,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::FindPreview { ticket, path, line, width, height } => vec![files::find_preview(ticket, &path, line, (width, height))],
         Cmd::Highlight(highlight) => files::highlight(context, *highlight),
         Cmd::Diff(ask) => files::diff(context, *ask),
+        Cmd::DeltaText(ask) => vec![Msg::DeltaTold { diff: crate::docs::delta::unified(&ask.old, &ask.new, &ask.rel), label: ask.label }],
         Cmd::LoadTips { config, profile } => vec![Msg::TipsLoaded(config::layers::load(&config, profile.as_deref()).cfg.tips != Some(false))],
         Cmd::WorktreeDiff { root, wt } => {
             let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX);
