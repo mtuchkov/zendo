@@ -126,8 +126,11 @@ pub struct Kept {
     /// The state of the parse at the start of the document. In a code file, each line is a block,
     /// wrapped with no markup (DOC-8).
     first: Parse,
-    /// The language of a code file, for the highlight that the view takes from its cache (DOC-3).
+    /// The language of a code file and the hash of each chunk of its lines, made again for the
+    /// chunks that a change touched, and the identity of the document, for the highlight (DOC-3).
     lang: String,
+    hashes: Vec<u64>,
+    id: u64,
     width: usize,
     blocks: Vec<Block>,
     /// The lines of the document, once: a block in it keeps only their count (D21-2).
@@ -159,7 +162,7 @@ pub struct Kept {
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
         let first = Parse::start(skip_title).light();
-        Kept { first, lang: String::new(), width: 0, blocks: Vec::new(), src: Vec::new(), offsets: vec![(0, 0, 0)], pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false }
+        Kept { first, lang: String::new(), hashes: Vec::new(), id: 0, width: 0, blocks: Vec::new(), src: Vec::new(), offsets: vec![(0, 0, 0)], pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false }
     }
 
     /// The document `src` at `width`, rendered from the first block that changed up to the first
@@ -208,6 +211,7 @@ impl Kept {
         change::read(lines.len());
         self.own_changed(&change);
         self.src.splice(change.same()..change.old_end, lines);
+        self.rehash(&change);
         let src = std::mem::take(&mut self.src);
         let mut out = std::mem::take(&mut self.blocks);
         self.begin(out.len(), width != self.width);

@@ -72,7 +72,7 @@ pub(super) fn open_document(ticket: u64, path: PathBuf, text: Option<String>, (w
     let read = text.is_none().then(|| notes::load(&path).ok()).flatten();
     let body = text.as_deref().or(read.as_ref().map(|n| n.body()));
     let kept = body.map(|body| {
-        let mut kept = if wrap.code() { crate::text::markdown::Kept::code(&crate::text::code::lang_of(&path)) } else { crate::text::markdown::Kept::new(true) };
+        let mut kept = (if wrap.code() { crate::text::markdown::Kept::code(&crate::text::code::lang_of(&path)) } else { crate::text::markdown::Kept::new(true) }).named(&path);
         let (height, lead) = (visible.height, visible.lead.min(visible.height));
         let below = height + crate::core::app::fit::margin(height) - lead;
         kept.open(&crate::text::markdown::plain(body), wrap.width(body), visible.line, (height + lead, below));
@@ -88,7 +88,7 @@ pub(super) fn find_preview(ticket: crate::core::app::Ticket, path: &Path, line: 
     use crate::text::markdown::Kept;
     let note = notes::load(path).ok();
     let kept = note.as_ref().map(|note| {
-        let mut kept = if crate::text::code::is_code(path) { Kept::code(&crate::text::code::lang_of(path)) } else { Kept::new(true) };
+        let mut kept = (if crate::text::code::is_code(path) { Kept::code(&crate::text::code::lang_of(path)) } else { Kept::new(true) }).named(path);
         kept.open(&crate::text::markdown::plain(note.body()), width, line, (height, height));
         Box::new(kept)
     });
@@ -104,15 +104,21 @@ pub(super) fn find_link(ask: &crate::core::app::LinkAsk) -> Option<crate::docs::
 }
 
 /// The highlight of the code of a window into the cache of the view, away from the loop (DOC-3,
-/// ASYNC-4): a message asks for a draw when the cache got something new.
-pub(super) fn highlight(context: &Context, ask: &crate::text::decor::Ask) -> Vec<Msg> {
-    let filled = crate::text::decor::fill(&context.decor, ask);
-    context.decor.lock().unwrap_or_else(|e| e.into_inner()).end(ask);
-    match filled {
-        crate::text::decor::Filled::Nothing => Vec::new(),
-        crate::text::decor::Filled::New => vec![Msg::Highlighted],
-        crate::text::decor::Filled::Lines { prefix, at } => vec![Msg::HighlightLines { prefix, at }],
-    }
+/// ASYNC-4): the parse of a run, or the asks of a frame, whose parses start and run here, one after
+/// the other, as the executor starts them (the driver of the tests). A message asks for a draw when
+/// the cache got something new.
+pub(super) fn highlight(context: &Context, highlight: crate::text::decor::Highlight) -> Vec<Msg> {
+    use crate::text::decor::{Filled, Highlight, run};
+    let runs = match highlight {
+        Highlight::Run(id, ask) => vec![(id, ask)],
+        asks => context.decor.lock().unwrap_or_else(|e| e.into_inner()).begin(&asks),
+    };
+    let answer = |filled| match filled {
+        Filled::Nothing => None,
+        Filled::New => Some(Msg::Highlighted),
+        Filled::Lines { prefix, at } => Some(Msg::HighlightLines { prefix, at }),
+    };
+    runs.into_iter().filter_map(|(id, ask)| answer(run(&context.decor, id, ask))).collect()
 }
 
 /// The diff of the delta pane into the cache of the view, away from the loop (ASYNC-4, VIEW-4): the

@@ -26,5 +26,12 @@ pub(crate) fn ask(app: &App, cmds: &mut Commands, from: Option<(u64, usize)>) {
     if let Some((kept, line)) = app.docs.files().find().preview_rows() {
         out.extend(asks(kept, near(kept.row_of_line(line)), from));
     }
-    out.into_iter().for_each(|ask| cmds.push(Cmd::Highlight(Box::new(ask))));
+    // The asks of a frame name each run that a window wants, also none: a parse of a run that no
+    // window wants stops (TICKET-10).
+    let highlight = match from {
+        None => crate::text::decor::Highlight::Frame(out),
+        Some(_) if out.is_empty() => return,
+        Some(_) => crate::text::decor::Highlight::Lines(out),
+    };
+    cmds.push(Cmd::Highlight(Box::new(highlight)));
 }

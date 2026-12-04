@@ -87,7 +87,7 @@ pub enum Cmd {
     FindPreview { ticket: Ticket, path: PathBuf, line: usize, width: usize, height: usize },
     /// Highlight the code of a window of a document into the cache of the view, away from the
     /// loop (DOC-3, ASYNC-4); a result needs no ticket: its key is the hash of its input (TICKET-9).
-    Highlight(Box<crate::text::decor::Ask>),
+    Highlight(Box<crate::text::decor::Highlight>),
     /// Make the diff of the delta pane into the cache of the view, away from the loop (ASYNC-4,
     /// VIEW-4); its key is the key of its input (TICKET-9).
     Diff(Box<crate::text::decor::DiffAsk>),

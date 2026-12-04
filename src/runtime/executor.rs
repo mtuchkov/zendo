@@ -59,11 +59,13 @@ impl Executor {
         if command.in_order() {
             return self.lane.push(command);
         }
-        // A highlight that the cache has, or that runs, needs no thread (DOC-3).
-        if let Cmd::Highlight(ask) = &command
-            && !self.context.decor.lock().unwrap_or_else(|e| e.into_inner()).begin(ask)
+        // The asks of a highlight start a thread for each run that has no parse and whose window
+        // the cache has not; the others need none (DOC-3, TICKET-10).
+        if let Cmd::Highlight(highlight) = &command
+            && !matches!(**highlight, crate::text::decor::Highlight::Run(..))
         {
-            return;
+            let runs = self.context.decor.lock().unwrap_or_else(|e| e.into_inner()).begin(highlight);
+            return runs.into_iter().for_each(|(id, ask)| self.run(Cmd::Highlight(Box::new(crate::text::decor::Highlight::Run(id, ask)))));
         }
         // A thread of its own, which the end of the program does not wait for: a question to the
         // light model or a walk of a large repository can run long after the quit (ASYNC-3).

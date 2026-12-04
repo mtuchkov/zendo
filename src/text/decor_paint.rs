@@ -23,11 +23,14 @@ impl<'a> Lit<'a> {
     /// The kinds that `decor` has of the lines of code of the rows `rows` of `kept`.
     pub fn of(kept: &Kept, decor: &'a Decor, rows: Range<usize>) -> Lit<'a> {
         let mut lines = BTreeMap::new();
-        for run in kept.code_runs(rows) {
-            let hashes = hashes(&kept.source()[run.first..run.first + run.len], run.want.end - 1);
+        for run in kept.code_runs(rows).into_iter().filter(|run| !decor.off(&run.lang, run.every)) {
+            let hashes = kept.run_hashes(&run, run.want.end - 1);
             let chunks = decor.chunks(&run.lang, run.every, &hashes);
-            let chunk = |c: usize| chunks.get(c).map(|chunk| (*chunk, true)).or_else(|| decor.last(&run.lang, run.every, run.first, c).map(|chunk| (chunk, false)));
-            let line = |i: usize| chunk(i / CHUNK).and_then(|(c, now)| Some((run.first + i, (c.lines.get(i % CHUNK)?, now))));
+            // A line whose chunk the cache has not has the last kinds of the same line of the
+            // document, if it had any (VIEW-7, DOC-6).
+            let now = |i: usize| chunks.get(i / CHUNK).copied().flatten().and_then(|chunk| chunk.get(i % CHUNK)).map(|k| (k, true));
+            let last = |i: usize| decor.last(&run.lang, run.every, kept.id(), &kept.source()[run.first + i].0).map(|k| (k, false));
+            let line = |i: usize| now(i).or_else(|| last(i)).map(|k| (run.first + i, k));
             lines.extend(run.want.clone().filter_map(line));
         }
         Lit { code: kept.is_code(), lines }

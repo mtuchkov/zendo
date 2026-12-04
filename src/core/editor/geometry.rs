@@ -73,7 +73,7 @@ impl Document {
         let Change { key, path, width, head, limit, live, .. } = change;
         // A new note, with no file yet, is a note (FLOAT-17).
         let code = !path.as_os_str().is_empty() && crate::text::code::is_code(&path);
-        let fresh = || if code { Kept::code(&crate::text::code::lang_of(&path)) } else { Kept::new(true) };
+        let fresh = || (if code { Kept::code(&crate::text::code::lang_of(&path)) } else { Kept::new(true) }).named(&path);
         let (made, lives) = before.as_ref().map_or((0, 0), |d| (d.geometries(), d.lives));
         let same = before.as_ref().filter(|d| d.key == key && d.path == path).map(|d| d.extended);
         let mut before = before.filter(|d| d.path == path);

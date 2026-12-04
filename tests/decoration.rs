@@ -174,3 +174,55 @@ fn a_key_in_code_keeps_the_kinds_of_its_chunk_until_the_new_ones_come() {
     assert_eq!(text(&lit), is, "the same rows after the answer");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A rust file of `n` lines with a comment on every other line.
+fn commented(n: usize) -> String {
+    (0..n).map(|i| if i % 2 == 0 { format!("// a comment {i}\n") } else { format!("let x{i} = {i};\n") }).collect()
+}
+
+// VIEW-7, DOC-6 (D24-4): the last kinds of a line are of its document: another code file of the
+// same language, before its own kinds come, shows no kind of the file before it.
+#[test]
+fn another_file_shows_no_kinds_of_the_file_before() {
+    let plain: String = (0..300).map(|i| format!("let y{i} = {i};\n")).collect();
+    let root = repo("decor-other-file", &[(CODE, &commented(300)), ("src/b.rs", &plain)]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 100, height: 50 });
+    a.open_file(root.join(CODE));
+    a.tick();
+    draw(&mut a, 100, 50);
+    let italic = |buf: &Buffer| buf.content().iter().filter(|c| c.modifier.contains(ratatui::style::Modifier::ITALIC)).count();
+    assert!(italic(&cells(&a, &a.decor().lock().unwrap())) > 20, "the comments of the first file have their color");
+    a.open_file(root.join("src/b.rs"));
+    a.tick();
+    assert_eq!(italic(&cells(&a, &a.decor().lock().unwrap())), 0, "the second file shows no comment of the first before its answer");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// VIEW-7 (D24-6): a line inserted in code moves the lines below it, and each of them keeps its own
+// colors until the new kinds come, not the ones of the line that was at its place.
+#[test]
+fn an_inserted_line_keeps_the_colors_of_each_line_below() {
+    let (root, mut a) = opened("decor-inserted-line", CODE, &commented(600));
+    key_drawn(&mut a, KeyCode::Char('i'));
+    for _ in 0..10 {
+        key(&mut a, KeyCode::Down);
+    }
+    draw(&mut a, 100, 50);
+    let before = cells(&a, &a.decor().lock().unwrap());
+    let now = zendo::runtime::clock::now();
+    let mut cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), now);
+    cmds.extend(a.commands_of(Msg::Frame, now));
+    let after = cells(&a, &a.decor().lock().unwrap());
+    let (was, is) = (text(&before), text(&after));
+    // The text of a row after its line number.
+    let tail = |row: &str| row.chars().skip(6).collect::<String>();
+    let styles = |buf: &Buffer, y: usize| (6..buf.area.width).map(|x| buf[(x, y as u16)].style()).collect::<Vec<_>>();
+    let moved: Vec<usize> = (12..45).filter(|y| tail(&was[*y]).contains("let x") || tail(&was[*y]).contains("comment")).filter(|y| tail(&was[*y]) == tail(&is[y + 1])).collect();
+    assert!(moved.len() > 20, "the lines below moved down a row: {}", moved.len());
+    for y in moved {
+        assert_eq!(styles(&after, y + 1), styles(&before, y), "the line of the row {y} keeps its colors on its new row");
+    }
+    a.perform_now(cmds);
+    let _ = std::fs::remove_dir_all(&root);
+}

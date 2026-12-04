@@ -2,7 +2,8 @@
 //! code of the fences of a note, with their language. The blocks hold no highlight: the view takes
 //! it from its cache.
 use super::*;
-use crate::text::decor::Run;
+use super::change::Change;
+use crate::text::decor::{CHUNK, Run, chunk_hash, hashes};
 use std::ops::Range;
 
 impl Kept {
@@ -10,6 +11,18 @@ impl Kept {
     /// (DOC-8).
     pub fn code(lang: &str) -> Self {
         Kept { first: Parse::code_file(), lang: lang.to_string(), ..Kept::new(false) }
+    }
+
+    /// The document of the file `path`: its identity names the last kinds of its lines in the
+    /// cache of the view (VIEW-7).
+    pub fn named(mut self, path: &std::path::Path) -> Self {
+        self.id = crate::core::ui::stamp(path);
+        self
+    }
+
+    /// The identity of the document.
+    pub fn id(&self) -> u64 {
+        self.id
     }
 
     /// Whether the document is a code file.
@@ -20,6 +33,32 @@ impl Kept {
     /// The lines of the document.
     pub fn source(&self) -> &[(String, Mark)] {
         &self.src
+    }
+
+    /// The hash of each chunk of the lines of the run `run` up to the chunk of its line `upto`: of
+    /// a code file, as the model keeps them (D25-6); of a fence, made now.
+    pub fn run_hashes(&self, run: &Run, upto: usize) -> std::borrow::Cow<'_, [u64]> {
+        let n = upto.min(run.len.saturating_sub(1)) / CHUNK + 1;
+        match self.is_code() && self.hashes.len() >= n {
+            true => std::borrow::Cow::Borrowed(&self.hashes[..n]),
+            false => std::borrow::Cow::Owned(hashes(&self.src[run.first..run.first + run.len], upto)),
+        }
+    }
+
+    /// The hashes of the chunks of a code file after the change `change` of its lines: the chunks
+    /// that it touched, and all after them when it moved lines (D25-6).
+    pub(super) fn rehash(&mut self, change: &Change) {
+        if !self.is_code() {
+            return;
+        }
+        let n = self.src.len().div_ceil(CHUNK);
+        let moved = change.old_end - change.same() != change.new_end - change.same() || self.hashes.len() != n;
+        let first = change.same() / CHUNK;
+        let end = if moved { n } else { change.new_end.div_ceil(CHUNK).clamp(first + 1, n.max(first + 1)).min(n) };
+        self.hashes.resize(n, 0);
+        for c in first.min(n)..end {
+            self.hashes[c] = chunk_hash(&self.src[c * CHUNK..((c + 1) * CHUNK).min(self.src.len())]);
+        }
     }
 
     /// The runs of code whose lines meet the blocks of the rows `rows`, with the lines of each that

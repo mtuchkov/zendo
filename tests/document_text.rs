@@ -1734,3 +1734,22 @@ async fn the_recap_is_laid_once_for_its_text_and_width() {
     assert!(zendo::core::ui::made("recap") > laid, "a new width lays it again");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-10, BUDGET-1 (D24-2, D24-5): the view that takes the blocks around the cursor line before
+// the fit renders only them, as an open does: the lines far from the cursor keep a row each, so
+// the rows of the view are fewer than the ones of the whole render.
+#[tokio::test]
+async fn the_blocks_around_the_cursor_line_render_only_near_it() {
+    let words = "words that wrap ".repeat(14);
+    let body = format!("# A\n\n{}", (0..1_000).map(|i| format!("paragraph {i} {words}\n\n")).collect::<String>());
+    let (root, mut a) = write_mode_on("doc-text-around", &body, 2);
+    let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows");
+    let _ = a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(EditorMsg::Cursor { row: 1_000, col: 0 })));
+    let made = zendo::core::ui::made("write-whole");
+    let plan = zendo::core::ui::write_plan(&a, zendo::core::editor::Pass::Front, area);
+    assert!(zendo::core::ui::made("write-whole") > made, "the view takes the blocks around the cursor line");
+    let mut whole = zendo::text::markdown::Kept::new(true);
+    whole.update(&zendo::text::markdown::plain(&body), usize::from(plan.col.width), None);
+    assert!(plan.shown.total < whole.totals().0, "only the blocks near the cursor render: {} of {}", plan.shown.total, whole.totals().0);
+    let _ = std::fs::remove_dir_all(&root);
+}

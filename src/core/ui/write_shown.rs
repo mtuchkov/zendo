@@ -96,7 +96,7 @@ fn around(app: &App, pass: Pass, (w, height): (usize, usize), at: (usize, bool))
     let (editor, lang) = (seen.editor(), seen.file().filter(|p| code::is_code(p)).map(code::lang_of));
     let key = memo::stamp((crate::core::app::info::identity(app), seen.float_number(), seen.path(), editor.version(), at, &lang, (w, height)));
     memo::memo_weighed("write-whole", key, || {
-        let mut kept = lang.as_deref().map_or_else(|| Kept::new(true), Kept::code);
+        let mut kept = lang.as_deref().map_or_else(|| Kept::new(true), Kept::code).named(seen.path().map_or(std::path::Path::new(""), |p| p.as_path()));
         let src: Vec<(String, markdown::Mark)> = editor.lines.iter().map(|l| (l.clone(), markdown::Mark::None)).collect();
         kept.open(&src, w, at.0, (height, 2 * height));
         let weight = src.iter().map(|(l, _)| l.len() + 1).sum::<usize>() + 4 * height.max(1) * std::mem::size_of::<crate::text::ink::Row>();
