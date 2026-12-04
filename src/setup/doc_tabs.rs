@@ -43,9 +43,14 @@ impl Tabs {
         self.active.min(self.docs.len().saturating_sub(1))
     }
 
-    /// The open document and its place go into the active tab (TABS-4).
+    /// The open document and its place go into the active tab, or into the tab that holds it
+    /// already: no two tabs hold the same document (TABS-2, TABS-4).
     pub fn sync(&mut self, doc: &LastDoc) {
         self.active = self.index();
+        if let Some(i) = self.docs.iter().position(|d| d.path == doc.path).filter(|i| *i != self.active) {
+            self.active = i;
+            self.touch();
+        }
         match self.docs.get_mut(self.active) {
             Some(d) => *d = doc.clone(),
             None => {
@@ -89,7 +94,8 @@ impl Tabs {
         self.used.insert(at, 0);
         self.active = at;
         self.touch();
-        if self.docs.len() > MAX_TABS {
+        // A state file of an older zendo can hold more tabs.
+        while self.docs.len() > MAX_TABS {
             self.evict();
         }
         true

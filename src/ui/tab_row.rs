@@ -45,7 +45,9 @@ pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row
     let (paths, active) = tab_paths(app);
     let Some(note) = note.filter(|_| !paths.is_empty()) else { return };
     let area = Rect { x: note.x, width: note.width, ..row };
-    let names: Vec<String> = paths.iter().map(|p| format!(" {} ", name(p))).collect();
+    // A name wider than the pane is cut, so that the marks of both ends fit (TABS-12).
+    let most = (area.width as usize).saturating_sub(2 * MARK as usize + 3).max(1);
+    let names: Vec<String> = paths.iter().map(|p| format!(" {} ", cut(name(p), most))).collect();
     let widths: Vec<u16> = names.iter().map(|s| s.width() as u16 + 1).collect();
     let (from, to) = window(&widths, active, area.width);
     let mut spans = vec![Span::styled(if from > 0 { "‹ " } else { "" }, Style::new().fg(t.acc))];
@@ -74,6 +76,14 @@ impl Cache {
     pub fn tab_buttons(&self) -> &[(Rect, usize)] {
         &self.tab_buttons
     }
+}
+
+/// The name, cut to `most` chars with `…` at its end.
+fn cut(name: &str, most: usize) -> String {
+    if name.chars().count() <= most {
+        return name.to_string();
+    }
+    name.chars().take(most.saturating_sub(1)).chain(['…']).collect()
 }
 
 /// The file name of a tab.

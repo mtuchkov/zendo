@@ -145,3 +145,21 @@ fn show_makes_a_tab_active() {
     assert!(!t.show(1), "already active");
     assert!(!t.show(5), "no such tab");
 }
+
+#[test]
+fn an_old_state_with_more_than_twelve_tabs_gets_twelve() {
+    // TABS-17: a state file of an older zendo can hold more tabs.
+    let names: Vec<String> = (0..15).map(|i| format!("d{i}")).collect();
+    let mut t = tabs(&names.iter().map(String::as_str).collect::<Vec<_>>(), 14);
+    t.open("new");
+    assert_eq!(t.docs.len(), 12);
+    assert_eq!(t.active().map(|d| d.path.as_str()), Some("new"));
+}
+
+#[test]
+fn a_document_that_another_tab_holds_makes_that_tab_active() {
+    // TABS-2, TABS-4: no two tabs hold the same document.
+    let mut t = tabs(&["a", "b", "c"], 0);
+    t.sync(&doc("c"));
+    assert_eq!((paths(&t), t.active), (vec!["a", "b", "c"], 2));
+}

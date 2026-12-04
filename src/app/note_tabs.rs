@@ -20,6 +20,12 @@ impl App {
     /// (TABS-4).
     pub(crate) fn sync_active_tab(&mut self) {
         let Some(path) = self.shown_tab() else { return };
+        // A tab whose document is missing in this checkout stays: the document goes into a tab of
+        // its own (FILES-51).
+        let missing = self.tabs().and_then(Tabs::active).is_some_and(|d| d.path != path && !self.session_path(&self.cfg.root.join(&d.path)).exists());
+        if missing {
+            self.tabs_mut().open(&path);
+        }
         let kept = self.tabs().and_then(Tabs::active).filter(|d| d.path == path).cloned();
         let mut doc = kept.unwrap_or(LastDoc { path, ..LastDoc::default() });
         if self.mode == Mode::Read {

@@ -375,13 +375,25 @@ async fn a_click_on_a_mark_shows_the_hidden_tab() {
     for i in 0..8 {
         a.open_in_tab(root.join(format!("docs/long-name-{i}.md")), None);
     }
-    let left = tabs(&a).1;
-    let at = mark_at(&mut a, '‹').expect("hidden tabs on the left");
-    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-        a.on_mouse(MouseEvent { kind, column: at.0, row: at.1, modifiers: KeyModifiers::NONE });
-    }
-    assert!(tabs(&a).1 < left, "a tab left of the window is active: {} -> {}", left, tabs(&a).1);
-    assert!(draw(&mut a, 60, 30)[1].contains('›'), "now tabs are hidden on the right");
+    let press = |a: &mut App, (x, y): (u16, u16)| {
+        for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+            a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE });
+        }
+    };
+    // The nearest hidden tab on a side: the first tab from the active one that the row does not show.
+    let shown = |row: &str, path: &str| row.contains(&format!(" {} ", path.rsplit('/').next().unwrap()));
+    let row = draw(&mut a, 60, 30)[1].clone();
+    let (paths, active) = tabs(&a);
+    let nearest = (0..active).rev().find(|i| !shown(&row, &paths[*i])).expect("a hidden tab on the left");
+    let at = mark_at(&mut a, '‹').expect("the mark on the left");
+    press(&mut a, at);
+    assert_eq!(tabs(&a).1, nearest, "the nearest hidden tab on the left");
+    let row = draw(&mut a, 60, 30)[1].clone();
+    let (paths, active) = tabs(&a);
+    let nearest = (active + 1..paths.len()).find(|i| !shown(&row, &paths[*i])).expect("a hidden tab on the right");
+    let at = mark_at(&mut a, '›').expect("the mark on the right");
+    press(&mut a, at);
+    assert_eq!(tabs(&a).1, nearest, "the nearest hidden tab on the right");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -400,5 +412,38 @@ async fn at_most_twelve_tabs_open() {
     assert_eq!(tabs(&a).0.len(), 12);
     assert!(!tabs(&a).0.contains(&"docs/a.md".to_string()), "a.md was unused the longest");
     assert!(current(&a).ends_with("docs/n12.md"));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-12, TABS-18: a tab wider than the pane leaves room for both marks.
+#[tokio::test]
+async fn a_wide_tab_leaves_room_for_the_marks() {
+    let d = scratch("wide");
+    let root = d.join("repo");
+    let long = format!("docs/{}.md", "w".repeat(80));
+    std::fs::write(root.join(&long), "# x\n").unwrap();
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.open_in_tab(root.join(&long), None);
+    a.open_in_tab(root.join("docs/c.md"), None);
+    alt(&mut a, ',');
+    let row = draw(&mut a, 60, 30)[1].clone();
+    assert!(row.contains('‹') && row.contains('›'), "{row}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// FILES-51, TABS-3: a tab whose document is missing in the checkout of a session stays.
+#[tokio::test]
+async fn a_tab_of_a_missing_document_stays() {
+    let d = scratch("missing");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    a.switch_session(2);
+    a.tick();
+    a.switch_session(0);
+    a.tick();
+    assert!(tabs(&a).0.contains(&"docs/b.md".to_string()), "{:?}", tabs(&a).0);
     let _ = std::fs::remove_dir_all(&d);
 }
