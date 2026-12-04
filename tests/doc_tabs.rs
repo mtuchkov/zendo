@@ -655,13 +655,16 @@ async fn a_click_on_the_float_closes_no_tab() {
     a.open_in_tab(root.join("docs/b.md"), None);
     a.open_in_tab(root.join("docs/c.md"), None);
     let rows = draw(&mut a, 120, 30);
-    let at = rows[1].find(" b.md ×").unwrap();
-    let x = rows[1][..at].chars().count() + "b.md".len() + 2;
+    let at = rows[1].find(" c.md ×").unwrap();
+    let x = (rows[1][..at].chars().count() + "c.md".len() + 2) as u16;
     a.open_float();
     draw(&mut a, 120, 30);
+    let float = a.writer.float().map(|f| f.rect).expect("the float");
+    assert!(float.x <= x && x < float.right() && float.y <= 1, "the cross is under the float: {x}, {float:?}");
     for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-        a.on_mouse(MouseEvent { kind, column: x as u16, row: 1, modifiers: KeyModifiers::NONE });
+        a.on_mouse(MouseEvent { kind, column: x, row: 1, modifiers: KeyModifiers::NONE });
     }
+    assert!(a.writer.float().is_some(), "the float stays");
     assert_eq!(tabs(&a).0.len(), 3, "no tab closed");
     let _ = std::fs::remove_dir_all(&d);
 }

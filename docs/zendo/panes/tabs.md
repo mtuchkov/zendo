@@ -58,7 +58,7 @@ The tests are in `tests/doc_tabs.rs`.
 | ------ | ---------- | ----------- | ------ |
 | TABS-4 | Event      | When the user opens a document from the file tree, also in its preview, from find or from the notes list, the system shall put it into the active tab, or make the tab that holds it active, and show its name in the tab row at once. | User, 2026-12-03 |
 | TABS-5 | Ubiquitous | The system shall show a row of tabs at the top of the note pane, also with one tab, with the file name of each tab, the active tab on the accent color and the other tabs on the second accent, as the buttons of the agent sessions that the chat does not show. | User, 2026-12-03 |
-| TABS-6 | Ubiquitous | The system shall show a tab of a file outside the checkout of the session and outside the notes folder in the danger color of the theme. | User, 2026-12-03 |
+| TABS-6 | Ubiquitous | The system shall show a tab of a file outside the checkout of the session and outside the notes folder in the danger color of the theme: as its background while the tab is active, as its ink while it is not. | User, 2026-12-03 |
 | TABS-7 | Ubiquitous | The system shall define a danger color in each theme. | User, 2026-12-03 |
 | TABS-8 | Event      | When the user runs the action `global.next_tab` or `global.prev_tab`, or clicks a tab, the system shall make that tab active and show its document at its place. | User, 2026-12-03 |
 | TABS-9 | Event      | When the user runs the action `global.close_tab`, the system shall close the active tab and make its neighbour active, unless it is the last tab of the session. | Design |
