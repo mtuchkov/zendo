@@ -2307,3 +2307,4 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12:40 D26-10/11 fixes committed as 0.140.33; part27 (6.4.5) report done: D27-1..6, C28 not reproduced in 800 runs (RAM); fence rows no defect
 - 13:00 fix review of b7796b79: D26-10, D26-11 accepted, D26-5 gap closed; new D26-12 (medium, two windows of one run still livelock) and D26-13 (low, 5 surviving mutants); queued to s650-impl after D27
 - 13:10 D27-1..6 committed as 0.140.34 (implementer's checks green, 2188); D26-12/13 next
+- 13:22 D26-12/13 committed as 0.140.35 (checks green, 2196)

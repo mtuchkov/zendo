@@ -1,6 +1,8 @@
 //! One parse for each run of code at a time (TICKET-10): a new window of a run whose parse runs
-//! joins it, and the parse goes on to it before its next chunk; an ask of the same window with
-//! fewer lines, as the frame after an ask again with the lines, leaves the parse as it is (D26-10).
+//! joins it, and the parse goes on to it before its next chunk. The lines go with the run, not with
+//! the window: a newer ask of the same text takes the lines that the run was given before its own,
+//! so an ask with fewer lines, as the frame after an ask again with the lines, of the same window
+//! or of another window of the run, does not take them from the parse (D26-10, D26-12).
 //! A parse that no window of the last frame wants, or only windows that the cache has, stops before
 //! its next chunk. The real executor and the driver of the tests start the parses the same way,
 //! and the end of a parse, also by a panic, frees its run.
@@ -19,25 +21,56 @@ pub enum Highlight {
 }
 
 /// The parse that runs for a run: the number of the last frame that wanted it, its newest ask,
-/// and the number of the asks that it took.
+/// the number of the asks that it took, and the ask with the most lines that the run was given of
+/// the text of its newest asks.
 #[derive(Debug)]
 pub(super) struct Runner {
     frame: u64,
     ask: Ask,
     asked: u64,
+    lines: Ask,
 }
 
 impl Runner {
-    /// The ask `ask` of the frame `frame` for the run of the parse: it takes the place of the ask of
-    /// the parse when it asks for another window, or for the same window with more lines; an ask
-    /// of the same window with fewer lines, as the one of a frame, does not stop the parse (D26-10).
+    fn new(frame: u64, ask: &Ask) -> Self {
+        Runner { frame, ask: ask.clone(), asked: 0, lines: ask.clone() }
+    }
+
+    /// The ask `ask` of the frame `frame` for the run of the parse, with the lines that the run has
+    /// before its own: it takes the place of the ask of the parse when it asks for another window,
+    /// another text, or from another chunk; an ask of the same window with fewer lines, as the one
+    /// of a frame, does not stop the parse (D26-10, D26-12).
     fn take(&mut self, frame: u64, ask: &Ask) {
         self.frame = frame;
-        let same = (ask.doc, ask.want, &ask.hashes) == (self.ask.doc, self.ask.want, &self.ask.hashes);
-        if !same || ask.from < self.ask.from {
-            (self.ask, self.asked) = (ask.clone(), self.asked + 1);
+        if !same_text(&self.lines, ask) || ask.from < self.lines.from {
+            self.lines = ask.clone();
+        }
+        let from = lines_from(&self.lines, ask);
+        let same = (ask.doc, ask.want, &ask.hashes, from) == (self.ask.doc, self.ask.want, &self.ask.hashes, self.ask.from);
+        if !same {
+            (self.ask, self.asked) = (with_lines(ask, &self.lines, from), self.asked + 1);
         }
     }
+}
+
+/// Whether the asks `a` and `b` are of one text: of one document and language, and with the same
+/// hashes of the chunks that both name.
+fn same_text(a: &Ask, b: &Ask) -> bool {
+    let n = a.hashes.len().min(b.hashes.len());
+    (a.doc, &a.lang, a.every) == (b.doc, &b.lang, b.every) && a.hashes[..n] == b.hashes[..n]
+}
+
+/// The first chunk from which the lines of `lines`, of the text of `ask`, and the lines of `ask`
+/// after them have each line up to the ones of `ask`.
+fn lines_from(lines: &Ask, ask: &Ask) -> usize {
+    let joins = lines.from < ask.from && lines.lines.len() >= (ask.from - lines.from) * CHUNK;
+    if joins { lines.from } else { ask.from }
+}
+
+/// The ask `ask` with the lines of `lines` from the chunk `from` before its own.
+fn with_lines(ask: &Ask, lines: &Ask, from: usize) -> Ask {
+    let before = &lines.lines[..(ask.from - from) * CHUNK];
+    Ask { from, lines: before.iter().chain(&ask.lines).cloned().collect(), ..ask.clone() }
 }
 
 impl Decor {
@@ -66,7 +99,7 @@ impl Decor {
                 (_, true) => {}
                 (Some(runner), false) => runner.take(self.frame, ask),
                 (None, false) => {
-                    self.runs.insert(id, Runner { frame: self.frame, ask: ask.clone(), asked: 0 });
+                    self.runs.insert(id, Runner::new(self.frame, ask));
                     out.push((id, ask.clone()));
                 }
             }
@@ -110,7 +143,12 @@ impl Drop for Running<'_> {
 
 /// The parse of the run `id` from the ask `ask`, then from each newer ask that a window gave the
 /// run while it ran, until it has each of them or no window wants it (TICKET-10).
-pub fn run(decor: &Mutex<Decor>, id: u64, mut ask: Ask) -> Filled {
+pub fn run(decor: &Mutex<Decor>, id: u64, ask: Ask) -> Filled {
+    run_with(decor, id, ask, fill_while)
+}
+
+/// `run` with the fill `fill` of each ask, which asks before each parse whether to go on.
+pub(super) fn run_with(decor: &Mutex<Decor>, id: u64, mut ask: Ask, fill: impl Fn(&Mutex<Decor>, &Ask, &mut dyn FnMut() -> bool) -> Filled) -> Filled {
     let mut running = Running::new(decor, id);
     let lock = || decor.lock().unwrap_or_else(PoisonError::into_inner);
     // The ask that `begin` gave the parse is the first one that the run took.
@@ -120,7 +158,7 @@ pub fn run(decor: &Mutex<Decor>, id: u64, mut ask: Ask) -> Filled {
         // newer ask: it goes on to the newer one at once, which gets its answer when its chunks are
         // done (D25-8); a parse that stopped goes on when a window wants the run again since.
         let mut stopped = false;
-        let filled = fill_while(decor, &ask, &mut || {
+        let filled = fill(decor, &ask, &mut || {
             let d = lock();
             let go = d.wanted(id) && d.runs.get(&id).is_some_and(|r| r.asked == asked);
             stopped |= !go;

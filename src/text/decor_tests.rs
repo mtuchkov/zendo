@@ -347,3 +347,136 @@ fn the_window_of_each_frame_stays_in_a_bounded_cache() {
         assert!(chunks.len() == ask.hashes.len() && chunks.iter().all(Option::is_some), "the window keeps its kinds after the chunk {c} of the other file");
     }
 }
+
+// TICKET-10, DOC-3, BUDGET-1 (D26-12): two windows of one run in a frame, as the preview of the
+// find panel and the note pane on one file, do not take the lines away from the parse: after the
+// ask again with the lines of both windows, the frame's asks of the two windows go on with the
+// lines that the run has, and the parse gives its window the colors with no other ask.
+#[test]
+fn two_windows_of_one_run_keep_the_lines_of_the_parse() {
+    let decor = Mutex::new(Decor::default());
+    let k = kept(&rust(20 * CHUNK));
+    let (la, lb) = (ask_at(&k, 19 * CHUNK, Some(0)), ask_at(&k, 10 * CHUNK, Some(0)));
+    let (fa, fb) = (ask_at(&k, 19 * CHUNK, None), ask_at(&k, 10 * CHUNK, None));
+    let (id, first) = decor.lock().unwrap().begin(&Highlight::Lines(vec![la, lb])).pop().expect("a parse");
+    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![fa, fb.clone()])).is_empty(), "the frame joins the parse");
+    assert_eq!(run(&decor, id, first), Filled::New, "the parse goes on with the lines");
+    assert!(decor.lock().unwrap().covers(&fb), "the window of the newest ask has its colors");
+}
+
+/// The parse of the ask `first` of a run, and after it the ask `then` of the same run, which comes
+/// before the parse runs: what the parse answers, and the cache after it.
+fn taken(first: &Ask, then: &Ask) -> (Filled, Mutex<Decor>) {
+    let decor = Mutex::new(Decor::default());
+    let (id, ask) = decor.lock().unwrap().begin(&Highlight::Lines(vec![first.clone()])).pop().expect("a parse");
+    assert!(decor.lock().unwrap().begin(&Highlight::Lines(vec![then.clone()])).is_empty(), "the second ask joins the parse");
+    (run(&decor, id, ask), decor)
+}
+
+// TICKET-10, DOC-3 (D26-13): an ask of the same window, with the same lines, of a text that an edit
+// changed replaces the ask of the parse: the parse colors the new text.
+#[test]
+fn an_edit_that_keeps_the_window_replaces_the_ask() {
+    let mut src = rust(10 * CHUNK);
+    let before = ask_at(&kept(&src), 9 * CHUNK, Some(0));
+    src[3 * CHUNK].0 = "let edited = 1;".into();
+    let edited = ask_at(&kept(&src), 9 * CHUNK, Some(0));
+    assert_eq!((edited.want, edited.from), (before.want, before.from), "the same window and lines");
+    let (filled, decor) = taken(&before, &edited);
+    assert_eq!(filled, Filled::New);
+    assert!(decor.lock().unwrap().covers(&edited), "the window of the new text has its colors");
+}
+
+// TICKET-10, VIEW-7 (D26-13): a window that starts a chunk above the window of the parse, in the
+// same chunks, replaces its ask: the lines of that chunk get their last kinds too.
+#[test]
+fn a_window_that_starts_above_replaces_the_ask() {
+    let k = kept(&rust(10 * CHUNK));
+    let (low, high) = (ask_at(&k, 9 * CHUNK + 5, Some(0)), ask_at(&k, 9 * CHUNK - 30, Some(0)));
+    assert_eq!((low.hashes.len(), low.want, high.want), (high.hashes.len(), 9, 8), "the same chunks, another first chunk");
+    let (filled, decor) = taken(&low, &high);
+    assert_eq!(filled, Filled::New);
+    let line = &k.source()[8 * CHUNK + 1].0;
+    assert!(decor.lock().unwrap().last(&high.lang, high.every, high.doc, line).is_some(), "the line {line} has its last kinds");
+}
+
+// TICKET-10, VIEW-7 (D26-13): an ask of another document with the same text replaces the ask of
+// the parse: the lines of that document get their last kinds, which are of their document.
+#[test]
+fn an_ask_of_another_document_replaces_the_ask() {
+    let src = rust(10 * CHUNK);
+    let named = |path: &str| {
+        let mut k = Kept::code("rs").named(std::path::Path::new(path));
+        k.update(&src, 80, None);
+        k
+    };
+    let (a, b) = (ask_at(&named("/r/a.rs"), 9 * CHUNK, Some(0)), ask_at(&named("/r/b.rs"), 9 * CHUNK, Some(0)));
+    assert_ne!(a.doc, b.doc, "two documents");
+    let (filled, decor) = taken(&a, &b);
+    assert_eq!(filled, Filled::New);
+    assert!(decor.lock().unwrap().last(&b.lang, b.every, b.doc, &src[9 * CHUNK + 1].0).is_some(), "the lines of the second document have their last kinds");
+}
+
+// TICKET-10, DOC-3 (D26-13): a newer ask that comes after the last check of a fill, here a fill
+// that finds each chunk and checks nothing, gets its parse: the parse goes on to it.
+#[test]
+fn an_ask_after_the_last_check_of_a_fill_gets_its_parse() {
+    let decor = Mutex::new(Decor::default());
+    let k = kept(&rust(10 * CHUNK));
+    let (near, far) = (ask_at(&k, 3 * CHUNK, Some(0)), ask_at(&k, 9 * CHUNK, Some(0)));
+    let (id, ask) = decor.lock().unwrap().begin(&Highlight::Frame(vec![near.clone()])).pop().expect("a parse");
+    assert_eq!(fill(&decor, &near), Filled::New, "the chunks of the first ask are in the cache");
+    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![far.clone()])).is_empty(), "the newer ask joins the parse");
+    assert_eq!(run(&decor, id, ask), Filled::New, "the parse goes on to the newer ask");
+    assert!(decor.lock().unwrap().covers(&far), "the newer window has its colors");
+}
+
+// TICKET-10, DOC-3 (D26-13): a parse that went on to a newer ask whose chunks the cache has since
+// still answers New for the chunks that it parsed before: the window of its first ask gets its
+// colors. The fill here parses, takes the newer ask after its check, and finds nothing for it.
+#[test]
+fn a_parse_that_goes_on_to_a_window_in_the_cache_answers_new() {
+    let decor = Mutex::new(Decor::default());
+    let k = kept(&rust(10 * CHUNK));
+    let (first, newer) = (ask_at(&k, 9 * CHUNK, Some(0)), ask_at(&k, 0, None));
+    let (id, ask) = decor.lock().unwrap().begin(&Highlight::Frame(vec![first.clone()])).pop().expect("a parse");
+    let fills = std::cell::Cell::new(0);
+    let filled = super::run::run_with(&decor, id, ask, |decor, ask, wanted| {
+        fills.set(fills.get() + 1);
+        if *ask == first {
+            assert!(wanted(), "the first ask is wanted");
+            assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![newer.clone()])).is_empty(), "the newer ask joins the parse");
+            Filled::New
+        } else {
+            Filled::Nothing
+        }
+    });
+    assert_eq!((filled, fills.get()), (Filled::New, 2), "the parse went on to the newer ask and answers New");
+}
+
+// TICKET-10, DOC-3 (D26-12): the lines that a run has go to a newer ask only when they are of its
+// text: after an edit, the frame of the new text takes no lines of the old one, and the parse asks
+// for the lines of the new text.
+#[test]
+fn a_newer_ask_takes_no_lines_of_another_text() {
+    let mut src = rust(10 * CHUNK);
+    let old = ask_at(&kept(&src), 9 * CHUNK, Some(0));
+    src[3 * CHUNK].0 = "let edited = 1;".into();
+    let frame = ask_at(&kept(&src), 9 * CHUNK, None);
+    let (filled, _) = taken(&old, &frame);
+    assert!(matches!(filled, Filled::Lines { at: 0, .. }), "the parse asks for the lines of the new text: {filled:?}");
+}
+
+// TICKET-10, DOC-3 (D26-10, D26-12): the lines of an ask again stay with the run after a frame of
+// the same window that came before them: the frame after them leaves the parse with the lines.
+#[test]
+fn the_frame_after_the_lines_keeps_them_with_the_run() {
+    let decor = Mutex::new(Decor::default());
+    let k = kept(&rust(10 * CHUNK));
+    let (frame, lines) = (ask_at(&k, 9 * CHUNK, None), ask_at(&k, 9 * CHUNK, Some(0)));
+    let (id, first) = decor.lock().unwrap().begin(&Highlight::Frame(vec![frame.clone()])).pop().expect("a parse");
+    for highlight in [Highlight::Lines(vec![lines]), Highlight::Frame(vec![frame])] {
+        assert!(decor.lock().unwrap().begin(&highlight).is_empty(), "the ask joins the parse");
+    }
+    assert_eq!(run(&decor, id, first), Filled::New, "the window has its colors");
+}
