@@ -9,7 +9,7 @@ use crate::session::shell;
 /// TERM-4, TERM-11, TERM-21).
 pub(crate) fn terminal_key(app: &mut App, cmds: &mut Commands, run: bool) {
     let on_block = app.agent.view().shown() && app.focus == Focus::Claude && app.agent.cli().pane().is_none() && app.agent.view().transcript().on();
-    match app.agent.view().transcript().block().filter(|_| on_block) {
+    match app.agent.view().transcript().block(&app.agent.view().rows(app.agent.threads())).filter(|_| on_block) {
         Some(command) => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::Put { command, run })),
         None => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::Next)),
     }

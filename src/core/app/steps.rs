@@ -61,7 +61,7 @@ pub(crate) fn step_to_chat(app: &mut App, cmds: &mut Commands) -> bool {
 /// The item and the step at the row of the transcript cursor; no step for the line of a run.
 fn step_at_cursor(app: &App) -> Option<(usize, Option<usize>)> {
     let tr = app.agent.view().transcript();
-    tr.step_at(tr.cursor().0)
+    tr.step_at(tr.cursor().0, &app.agent.view().rows(app.agent.threads()))
 }
 
 /// The step `j` of the item `item` of the thread on screen.
@@ -74,10 +74,11 @@ fn step(app: &App, item: usize, j: usize) -> Option<&ToolUse> {
 
 /// The file of the step at `row` and its line, when `col` is on the file in that row.
 fn step_file_at(app: &App, row: usize, col: usize) -> Option<(String, Option<u32>)> {
-    let (item, Some(j)) = app.agent.view().transcript().step_at(row)? else { return None };
+    let rows = app.agent.view().rows(app.agent.threads());
+    let (item, Some(j)) = app.agent.view().transcript().step_at(row, &rows)? else { return None };
     let u = step(app, item, j)?;
     let place = u.info.place.clone().filter(|p| !p.is_empty())?;
-    let text = app.agent.view().transcript().rows().text(row)?;
+    let text = rows.text(row)?;
     let start = text[..text.find(&place)?].chars().count();
     (start..start + place.chars().count()).contains(&col).then_some((place, u.info.line))
 }

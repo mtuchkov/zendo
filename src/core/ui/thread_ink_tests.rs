@@ -2,6 +2,7 @@
 //! theme, in the colors of each theme, are its render in that theme.
 use super::*;
 use crate::core::app::{Ask, ToolUse};
+use crate::core::transcript::lay::item_inked;
 use crate::core::ui::ink::tests::assert_cells;
 use proptest::prelude::*;
 use std::time::Duration;
@@ -105,12 +106,9 @@ proptest! {
         for w in [widths.0, widths.1] {
             let inked = item_inked(&it, w);
             prop_assert_eq!(inked.rows.iter().filter(|r| r.clock.is_some()).count(), usize::from(matches!(it, Item::Tools { .. })));
+            let rows: Vec<_> = inked.rows.iter().cloned().map(|r| r.with_clock(&crate::core::transcript::lay::steps::shown_time(took))).collect();
             for t in &THEMES {
-                let want = plain_rows(&it, took, t, w);
-                let rows: Vec<_> = inked.rows.iter().cloned().map(|r| r.with_clock(&super::super::steps::shown_time(took))).collect();
-                assert_cells(&rows, &want.lines, t, "an item");
-                prop_assert_eq!((&inked.blocks, &inked.steps, &inked.chips), (&want.blocks, &want.steps, &want.chips));
-                prop_assert_eq!(inked.clone().themed(took, t).lines, want.lines);
+                assert_cells(&rows, &crate::core::ui::ink::lines(&rows, t), t, "an item");
             }
         }
     }

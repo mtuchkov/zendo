@@ -31,6 +31,10 @@ pub enum Msg {
     Pulse,
     /// The draw of the screen ended at the time of this message (RESP-1).
     Drawn,
+    /// The runtime draws the screen after messages: the thread that the chat shows lays the items
+    /// of its window that the events since the last fit changed (MODEL-7). An event lays nothing:
+    /// a burst of events before one draw costs one layout.
+    Frame,
     /// The write of a file of zendo ended; the failure, if it failed (COMMAND-2).
     Wrote { file: Own, failure: Option<String> },
     /// A command of the kind `command` ended by a defect of zendo, with `error`; the answer of
@@ -159,6 +163,7 @@ impl Msg {
             Msg::FindPreview { .. } => "FindPreview",
             Msg::Pulse => "Pulse",
             Msg::Drawn => "Drawn",
+            Msg::Frame => "Frame",
             Msg::Wrote { .. } => "Wrote",
             Msg::NoteWritten { .. } => "NoteWritten",
             Msg::NoteOutside { .. } => "NoteOutside",

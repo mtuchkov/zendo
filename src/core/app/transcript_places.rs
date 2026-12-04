@@ -13,41 +13,15 @@ pub struct Places {
 }
 
 impl Transcript {
-    /// The places of the rows that the transcript holds, in its rows.
-    pub fn places(&self) -> Places {
-        let place = |(r, c): (usize, usize)| (self.rows.place_of(r), c);
-        Places { row: self.rows.place_of(self.row), anchor: self.anchor.map(place), press: self.press.map(place) }
+    /// The places of the rows of the cursor in `rows`.
+    pub fn places(&self, rows: &Shown) -> Places {
+        let place = |(r, c): (usize, usize)| (rows.place_of(r), c);
+        Places { row: rows.place_of(self.row), anchor: self.anchor.map(place), press: self.press.map(place) }
     }
 
-    /// The rows of `places` in the rows of now.
-    pub(in crate::core::app::chat_view) fn put(&mut self, places: Places) {
-        let row = |(p, c)| (self.rows.row_of(p), c);
-        (self.row, self.anchor, self.press) = (self.rows.row_of(places.row), places.anchor.map(row), places.press.map(row));
-    }
-
-    /// `rows` are the rows of the same thread with other sums: the cursor and the selection stay
-    /// on their text (PANES-54, PANES-56).
-    pub(in crate::core::app::chat_view) fn show_same(&mut self, rows: Shown) {
-        let places = self.places();
-        self.show_rows(rows);
-        self.put(places);
-    }
-
-    /// The items with a row in `rows` get the counts of their render (`Shown::settle`); the cursor
-    /// and the selection stay on their text. True when a row moved.
-    pub(in crate::core::app::chat_view) fn settle(&mut self, rows: std::ops::Range<usize>) -> bool {
-        let places = self.places();
-        let moved = self.rows.settle(rows);
-        if moved {
-            self.put(places);
-        }
-        moved
-    }
-
-    /// The rows of the selection get the counts of their render before a read of all of them.
-    pub(in crate::core::app::chat_view) fn settle_selection(&mut self) {
-        while let Some(((a, _), (b, _))) = self.selection()
-            && self.settle(a..b + 1)
-        {}
+    /// The rows of `places` in the rows `rows` of now.
+    pub(in crate::core::app::chat_view) fn put(&mut self, places: Places, rows: &Shown) {
+        let row = |(p, c)| (rows.row_of(p), c);
+        (self.row, self.anchor, self.press) = (rows.row_of(places.row), places.anchor.map(row), places.press.map(row));
     }
 }

@@ -4,8 +4,10 @@
 //! keeps the session IDs and starts the next message of the queue (COMP-7).
 use crate::agent::ToolState;
 use crate::core::shared::{At, Item, Outgoing, ToolUse};
+mod frozen;
 pub mod laid;
 pub(crate) mod lay;
+pub use frozen::Frozen;
 mod thread;
 mod threads;
 pub use thread::{ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key};
@@ -77,6 +79,9 @@ pub enum Msg {
     /// The items of the thread `key` with a row in `rows` are laid, and the sums of the rows
     /// follow their counts (MODEL-7, VIEW-4).
     Settle { key: String, rows: std::ops::Range<usize> },
+    /// The bytes of the items that a cycle of the thread `key` counts, for a test.
+    #[cfg(test)]
+    Budget { key: String, bytes: usize },
 }
 
 /// What the transcript tells its parent.
@@ -108,19 +113,9 @@ pub enum Out {
 /// The transcript after the event: the laid rows of a thread follow its items (MODEL-7).
 pub fn update(threads: &mut Threads, msg: Msg) -> Vec<Out> {
     let out = match msg {
-        Msg::Fit { key, width } => {
-            threads.set_width(width);
-            if let Some(t) = threads.get_mut(&key) {
-                t.fit(width);
-            }
-            vec![]
-        }
-        Msg::Settle { key, rows } => {
-            if let Some(t) = threads.get_mut(&key) {
-                t.settle(rows);
-            }
-            vec![]
-        }
+        Msg::Fit { .. } | Msg::Settle { .. } => threads.cycle(msg),
+        #[cfg(test)]
+        Msg::Budget { .. } => threads.cycle(msg),
         msg => event(threads, msg),
     };
     threads.follow();

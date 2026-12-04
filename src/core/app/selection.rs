@@ -48,7 +48,7 @@ pub(crate) fn drag_selection(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 /// selection get the counts of their render first.
 pub(crate) fn transcript_text(app: &mut App) -> String {
     app.agent.update(crate::core::agent::Msg::View(ViewMsg::SettleSelection), app.now.instant);
-    app.agent.view().transcript().text()
+    app.agent.view().transcript().text(&app.agent.view().rows(app.agent.threads()))
 }
 
 /// The button is up: the selection is final and goes to the clipboard, or with alt to the chat;

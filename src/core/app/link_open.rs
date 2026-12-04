@@ -155,7 +155,7 @@ pub(crate) fn open_link_at_editor(app: &mut App, cmds: &mut Commands) {
 /// when no link is there.
 pub(crate) fn open_link_at_transcript(app: &mut App, cmds: &mut Commands, or: NoLink) -> bool {
     let transcript = app.agent.view().transcript();
-    let ((row, col), rows) = (transcript.cursor(), transcript.rows());
+    let ((row, col), rows) = (transcript.cursor(), app.agent.view().rows(app.agent.threads()));
     let Some(here) = rows.text(row) else { return false };
     let mut texts = vec![(here.clone(), col)];
     if let Some(next) = rows.text(row + 1) {

@@ -150,14 +150,14 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     assert!(a.agent.view().transcript().on() && a.focus == Focus::Claude, "tab: the transcript");
     let bar = draw(&mut a, 160, 30).into_iter().rev().find(|r| r.contains("TRANSCRIPT")).unwrap_or_default();
     assert!(bar.contains("y copy") && bar.contains("a to chat"), "{bar}");
-    while !a.agent.view().transcript().row_text(a.agent.view().transcript().cursor().0).trim_start().starts_with("› what is in it") {
+    while !a.agent.view().transcript().row_text(a.agent.view().transcript().cursor().0, &a.agent.view().rows(a.agent.threads())).trim_start().starts_with("› what is in it") {
         key(&mut a, KeyCode::Char('k'));
     }
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(a.clip(), Some("what is in it"), "no selection: the message");
     a.take_clip();
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
-    let row = a.agent.view().transcript().row_text(a.agent.view().transcript().cursor().0);
+    let row = a.agent.view().transcript().row_text(a.agent.view().transcript().cursor().0, &a.agent.view().rows(a.agent.threads()));
     let at = a.agent.view().transcript().cursor().0;
     a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Place { row: at, col: row[..row.find("what").unwrap()].chars().count() }));
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
@@ -253,7 +253,7 @@ async fn edit_is_applied_without_a_question() {
     let text = std::fs::read_to_string(root.join(A)).unwrap();
     assert!(text.contains("- WHEN the mock agent"), "the edit is in the file: {text}");
     draw(&mut a, 160, 50);
-    let chat = a.agent.view().transcript().rows().texts().join("\n");
+    let chat = a.agent.view().rows(a.agent.threads()).texts().join("\n");
     assert!(!chat.contains("WHEN the mock agent") && !chat.contains("discard"), "no diff and no question in the chat:\n{chat}");
     let _ = std::fs::remove_dir_all(&root);
 }

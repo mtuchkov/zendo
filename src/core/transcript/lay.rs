@@ -115,24 +115,6 @@ pub(crate) fn agent_inked(s: &str, w: usize) -> (Vec<Row>, Blocks) {
     (rows, blocks)
 }
 
-/// The bytes of the text of an item, roughly, and a guess of its rows at the width `w` with no
-/// read of the text: a row of text has about 64 bytes, or the width when that is less.
-pub(crate) fn guess_rows(it: &Item, w: usize) -> (usize, usize) {
-    let size = match it {
-        // A replayed message shows its question, not the context before it.
-        Item::User(s) => question_of(s).len(),
-        Item::Agent(s) | Item::Blocked(s) | Item::Info(s) | Item::Error(s) => s.len(),
-        Item::Tools { uses, .. } => uses.len() * 256,
-        Item::Question(_) => 1024,
-    };
-    let rows = match it {
-        Item::Tools { uses, .. } => uses.len() + 1,
-        Item::Info(_) => 1,
-        _ => 1 + size / w.clamp(1, 64),
-    };
-    (size, rows)
-}
-
 /// The count of the rows of an item with no layout of them, when it has such a count: a message
 /// of the agent.
 pub(crate) fn count_rows(it: &Item, w: usize) -> Option<usize> {

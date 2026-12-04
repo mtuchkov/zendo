@@ -48,7 +48,7 @@ type InTranscript = (usize, (usize, usize));
 fn places(app: &zendo::core::app::App) -> (usize, usize, usize, usize, usize, Focus, InTranscript) {
     // The rows of the transcript that the model holds, and its cursor: the view reads them.
     let transcript = app.agent.view().transcript();
-    (app.docs.writer().view().scroll(), app.docs.writer().view().row(), app.docs.writer().view().col(), app.docs.files().tree().sel, app.docs.files().tree().scroll, app.focus, (transcript.rows().len(), transcript.cursor()))
+    (app.docs.writer().view().scroll(), app.docs.writer().view().row(), app.docs.writer().view().col(), app.docs.files().tree().sel, app.docs.files().tree().scroll, app.focus, (app.agent.view().rows(app.agent.threads()).len(), transcript.cursor()))
 }
 
 // VIEW-1: the view takes the model by shared reference, so the compiler checks that it changes

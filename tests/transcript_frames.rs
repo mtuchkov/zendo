@@ -68,7 +68,7 @@ fn a_click_in_a_long_thread_takes_the_row_under_the_pointer() {
         let b = body_of(&a);
         let rows = body_rows(&screen, b);
         let k = rows.iter().position(|r| r.contains("paragraph")).expect("a row with text");
-        let guesses_before = a.agent.view().transcript().rows().len();
+        let guesses_before = a.agent.view().rows(a.agent.threads()).len();
         {
             // The loop draws again with no message (VIEW-10): a frame of an animation.
             let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
@@ -77,7 +77,7 @@ fn a_click_in_a_long_thread_takes_the_row_under_the_pointer() {
         }
         a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: b.x + 2, row: b.y + k as u16, modifiers: KeyModifiers::NONE });
         let (row, _) = a.agent.view().transcript().cursor();
-        let text = a.agent.view().transcript().row_text(row);
+        let text = a.agent.view().transcript().row_text(row, &a.agent.view().rows(a.agent.threads()));
         let moved = body_rows(&draw(&mut a, 140, 40), b) != rows;
         if text.trim() != rows[k].trim() || moved {
             wrong.push(format!("round {round}: the view moved: {moved}"));
@@ -109,7 +109,7 @@ fn a_click_after_a_new_width_takes_the_row_under_the_pointer() {
         let b = body_of(&a);
         let rows = body_rows(&screen, b);
         let k = rows.iter().position(|r| r.contains("paragraph")).expect("a row with text");
-        let guesses_before = a.agent.view().transcript().rows().len();
+        let guesses_before = a.agent.view().rows(a.agent.threads()).len();
         {
             // The loop draws again with no message (VIEW-10): a frame of an animation.
             let mut term = Terminal::new(TestBackend::new(W2, 40)).unwrap();
@@ -118,7 +118,7 @@ fn a_click_after_a_new_width_takes_the_row_under_the_pointer() {
         }
         a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: b.x + 2, row: b.y + k as u16, modifiers: KeyModifiers::NONE });
         let (row, _) = a.agent.view().transcript().cursor();
-        let text = a.agent.view().transcript().row_text(row);
+        let text = a.agent.view().transcript().row_text(row, &a.agent.view().rows(a.agent.threads()));
         let moved = body_rows(&draw(&mut a, W2, 40), b) != rows;
         if text.trim() != rows[k].trim() || moved {
             wrong.push(format!("round {round}: the view moved: {moved}"));
@@ -143,9 +143,9 @@ fn a_frame_leaves_the_rows_of_the_transcript_of_the_model() {
     let at = zendo::runtime::clock::now();
     (0..1200).for_each(|i| a.send_at(Msg::Agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { long_text(i) } }), at));
     a.send_at(Msg::Tick, at);
-    let before = a.agent.view().transcript().rows().len();
+    let before = a.agent.view().rows(a.agent.threads()).len();
     let _ = loop_draw(&mut a, at, 140, 40);
-    let after_one = a.agent.view().transcript().rows().len();
+    let after_one = a.agent.view().rows(a.agent.threads()).len();
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(before, after_one, "the rows of the transcript in the model before and after one frame");
 }
@@ -172,7 +172,7 @@ fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
         let mouse = |a: &mut App, kind: MouseEventKind, row: usize, column: u16| a.on_mouse(MouseEvent { kind, column, row: b.y + row as u16, modifiers: KeyModifiers::NONE });
         mouse(&mut a, MouseEventKind::Down(MouseButton::Left), k, b.x);
         mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), k + 2, b.x + 9);
-        let selected = a.agent.view().transcript().selection().map(|((r1, _), (r2, _))| (r1..=r2).map(|r| a.agent.view().transcript().row_text(r).trim_end().to_string()).collect::<Vec<_>>());
+        let selected = a.agent.view().transcript().selection().map(|((r1, _), (r2, _))| (r1..=r2).map(|r| a.agent.view().transcript().row_text(r, &a.agent.view().rows(a.agent.threads())).trim_end().to_string()).collect::<Vec<_>>());
         mouse(&mut a, MouseEventKind::Up(MouseButton::Left), k + 2, b.x + 9);
         let copied: Vec<String> = a.take_clip().unwrap_or_default().lines().map(String::from).collect();
         let want = rows[k..k + 3].to_vec();
@@ -211,9 +211,12 @@ async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
     (0..8).for_each(|_| act(&mut a, Pane::Transcript, "page_up"));
     act(&mut a, Pane::Transcript, "select");
     (0..3).for_each(|_| act(&mut a, Pane::Transcript, "up"));
-    let cursor = |a: &App| { let t = a.agent.view().transcript(); format!("{}|{}", t.row_text(t.cursor().0), t.row_text(t.cursor().0 + 1)) };
+    let cursor = |a: &App| {
+        let (t, rows) = (a.agent.view().transcript(), a.agent.view().rows(a.agent.threads()));
+        format!("{}|{}", t.row_text(t.cursor().0, &rows), t.row_text(t.cursor().0 + 1, &rows))
+    };
     let before = cursor(&a);
-    let len = a.agent.view().transcript().rows().len();
+    let len = a.agent.view().rows(a.agent.threads()).len();
     act(&mut a, Pane::Global, "toggle_tree");
     assert!(a.agent.view().transcript().on() && a.focus == zendo::core::app::Focus::Tree);
     let mut moved = Vec::new();
@@ -227,7 +230,7 @@ async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
             moved.push(format!("cycle {cycle}: {:?}", cursor(&a)));
         }
     }
-    let now = a.agent.view().transcript().rows().len();
+    let now = a.agent.view().rows(a.agent.threads()).len();
     let _ = std::fs::remove_dir_all(&root);
     assert!(len != now, "the counts arrived: {len} rows, then {now}");
     assert!(moved.is_empty(), "the cursor was on {before:?}\n{}", moved.iter().take(3).cloned().collect::<Vec<_>>().join("\n"));

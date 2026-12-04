@@ -22,9 +22,29 @@ impl Threads {
         self.asked
     }
 
-    /// The chat pane is `width` wide.
-    pub(in crate::core::transcript) fn set_width(&mut self, width: usize) {
-        self.width = width;
+    /// A cycle of a thread: `Fit` at the width of the chat pane, `Settle` of a window (MODEL-7).
+    pub(in crate::core::transcript) fn cycle(&mut self, msg: super::Msg) -> Vec<super::Out> {
+        match msg {
+            super::Msg::Fit { key, width } => {
+                self.width = width;
+                if let Some(t) = self.map.get_mut(&key) {
+                    t.fit(width);
+                }
+            }
+            super::Msg::Settle { key, rows } => {
+                if let Some(t) = self.map.get_mut(&key) {
+                    t.settle(rows);
+                }
+            }
+            #[cfg(test)]
+            super::Msg::Budget { key, bytes } => {
+                if let Some(t) = self.map.get_mut(&key) {
+                    t.laid.set_budget(bytes);
+                }
+            }
+            _ => {}
+        }
+        Vec::new()
     }
 
     /// The laid rows of each thread whose items changed follow them (MODEL-7): a thread with no

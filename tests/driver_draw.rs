@@ -1,7 +1,7 @@
 //! The driver of the tests draws as the loop of the program draws (LAYOUT-3). `Driver::draw_at`
 //! runs the fit of the model before each draw, because a test can change the model with no
-//! message; the loop draws what `update` left, and `update` skips the fit for an event of the
-//! agent that leaves the layout equal. Each script here plays in two apps, one drawn as the
+//! message; the loop draws what `update` left after the message of the frame, and `update` skips
+//! the fit for an event of the agent that leaves the layout equal. Each script here plays in two apps, one drawn as the
 //! loop draws and one as the driver draws, and each frame of the two is the same screen.
 
 mod common;
@@ -19,8 +19,10 @@ fn rows(buf: &ratatui::buffer::Buffer, w: u16, h: u16) -> Vec<String> {
     (0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>()).collect()
 }
 
-/// A frame as the loop draws it: no fit before the draw.
+/// A frame as the loop draws it after messages: no fit before the draw, the message of the frame
+/// (MODEL-7).
 fn loop_draw(a: &mut App, at: At, w: u16, h: u16) -> Vec<String> {
+    a.send_at(Msg::Frame, at);
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| drop(a.draw_alone(f, at))).unwrap();
     rows(term.backend().buffer(), w, h)

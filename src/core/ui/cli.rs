@@ -45,13 +45,20 @@ pub(crate) fn draw_cli(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, n: u
     draw_cli_bar(f, app, t, (n, fr.now()), bar);
 }
 
+/// The rows of the answer in the session view that waits, on a screen `area`: the fit lays the
+/// end of the thread at their width (MODEL-7).
+pub(crate) fn hold_rows(area: Rect) -> Rect {
+    let [screen, _] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
+    Rect { x: screen.x + 2, width: screen.width.saturating_sub(4), ..screen }
+}
+
 /// The session view that waits for the end of a turn: the answer of the chat as it streams, and
 /// a bottom line that says when Claude Code starts and how to stop the turn (HANDOFF-1, HANDOFF-7,
 /// HANDOFF-8).
 pub(crate) fn draw_hold(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect, now: crate::core::app::At) {
-    let [screen, bar] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
+    let [_, bar] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
     f.render_widget(Block::new().style(Style::new().bg(t.bg).fg(t.fg)), area);
-    let inner = Rect { x: screen.x + 2, width: screen.width.saturating_sub(4), ..screen };
+    let inner = hold_rows(area);
     let lines = crate::core::ui::thread::panel_tail(app, pass, t, inner.width as usize, now, inner.height as usize);
     f.render_widget(Paragraph::new(lines), inner);
     let mut spans = vec![

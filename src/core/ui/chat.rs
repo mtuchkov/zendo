@@ -39,17 +39,18 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     f.render_widget(Paragraph::new(Line::from(vec![Span::styled(left, dim.add_modifier(Modifier::BOLD)), Span::raw(" ".repeat(pad)), Span::styled(scope, dim)])), head);
 
     fr.regions.push((crate::text::select::Region::Panel, body));
-    // `update` froze the rows while the transcript has the keys, and fitted its scroll; the
-    // draw takes the same rows and the same first row, and changes nothing (LAYOUT-3, VIEW-1).
-    // The draw copies only the rows of the screen; `update` made the items of the screen and of a
-    // margin around it, and the draw makes them when an event of the agent skipped the fit (VIEW-6).
-    let plan = transcript_plan(app, pass, t, w, body.height as usize, fr.now());
-    let (h, start) = (body.height as usize, plan.start.min(plan.rows.len()));
-    plan.rows.prepare(start, h);
-    let window = plan.rows.window(start..start + h);
+    // `update` laid the rows of the window in the model of the thread, froze them while the
+    // transcript has the keys, and fitted its scroll; the draw takes the same rows and the same
+    // first row, colors the rows of the screen, and changes nothing (MODEL-7, LAYOUT-3, VIEW-1).
+    let (now, hold, h) = (fr.now(), transcript_holds(app), body.height as usize);
+    let after = transcript_after(app, pass, t, w, now);
+    let key = crate::core::app::info::key(app);
+    let (rows, new) = app.agent.view().drawn((&key, w), hold, app.agent.threads(), (&after, now));
+    let start = app.agent.view().start_rows(&rows, h, hold).min(rows.len());
+    let window = rows.window(start..start + h, |row| row.line(t));
     fr.transcript_chips = transcript_chip_rects(&window.chips, body, start);
-    super::thread::draw_transcript(f, app, fr, t, body, window, (w, start));
-    draw_new_rows(f, t, body, plan.new);
+    super::thread::draw_transcript(f, app, fr, t, body, (window, &rows), (w, start));
+    draw_new_rows(f, t, body, new);
     super::background::draw(f, app, fr, t, bg);
     draw_input(f, app, fr, t, input, (in_h, in_w));
 }

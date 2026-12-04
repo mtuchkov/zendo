@@ -1,6 +1,7 @@
 //! The chat transcript as text to read: `tab` from the chat input moves the keys here. The cursor
-//! and the selection keys of read mode work on the rows of the thread; `y` copies, and `a` adds
-//! the text to the chat input as a chip of its own color.
+//! and the selection keys of read mode work on the rows of the thread, which the model of the
+//! thread holds and each read gets (MODEL-7); `y` copies, and `a` adds the text to the chat input
+//! as a chip of its own color.
 use crate::core::app::shown::{Local, Shown};
 use std::time::Instant;
 
@@ -11,9 +12,6 @@ pub use crate::core::shared::CHAT_MARK;
 pub struct Transcript {
     /// The transcript has the keys of the chat pane, not the input.
     on: bool,
-    /// The rows of the last fit, shared with the view, which reads them and counts none of their
-    /// items in a draw: the cursor reads the rows that it needs.
-    rows: Shown,
     row: usize,
     col: usize,
     want: usize,
@@ -39,20 +37,16 @@ impl Transcript {
     }
 
     /// The keys go to the transcript, with the cursor at its end, or back to the input.
-    pub(super) fn focus(&mut self, on: bool) {
+    pub(super) fn focus(&mut self, on: bool, rows: &Shown) {
         self.on = on;
         if on {
-            self.go_to_end();
+            self.go_to_end(rows);
         }
     }
 
-    pub fn rows(&self) -> &Shown {
-        &self.rows
-    }
-
-    /// The text of row `r`; empty past the last row.
-    pub fn row_text(&self, r: usize) -> String {
-        self.rows.text(r).unwrap_or_default()
+    /// The text of row `r` of `rows`; empty past the last row.
+    pub fn row_text(&self, r: usize, rows: &Shown) -> String {
+        rows.text(r).unwrap_or_default()
     }
 
     /// The row and the char of the cursor.
@@ -91,52 +85,46 @@ impl Transcript {
 
     /// A key that moves the cursor, changes the selection or leaves the transcript. False: the
     /// action is not one of the transcript alone.
-    pub(super) fn key(&mut self, act: &str, page: isize, now: Instant) -> bool {
+    pub(super) fn key(&mut self, act: &str, page: isize, now: Instant, rows: &Shown) -> bool {
         if act.starts_with("select_") && self.anchor.is_none() {
             self.anchor = Some((self.row, self.col));
         }
         let before = (self.row, self.col);
         match act {
-            "down" | "select_down" => self.move_rows(1),
-            "up" | "select_up" => self.move_rows(-1),
-            "left" | "select_left" => self.move_col(-1),
-            "right" | "select_right" => self.move_col(1),
-            "select_word_left" => self.move_word(false),
-            "select_word_right" => self.move_word(true),
-            "page_down" => self.move_rows(page),
-            "page_up" => self.move_rows(-page),
-            "top" => self.move_rows(-(isize::MAX / 4)),
-            "bottom" => self.move_rows(isize::MAX / 4),
+            "down" | "select_down" => self.move_rows(1, rows),
+            "up" | "select_up" => self.move_rows(-1, rows),
+            "left" | "select_left" => self.move_col(-1, rows),
+            "right" | "select_right" => self.move_col(1, rows),
+            "select_word_left" => self.move_word(false, rows),
+            "select_word_right" => self.move_word(true, rows),
+            "page_down" => self.move_rows(page, rows),
+            "page_up" => self.move_rows(-page, rows),
+            "top" => self.move_rows(-(isize::MAX / 4), rows),
+            "bottom" => self.move_rows(isize::MAX / 4, rows),
             "select" => self.anchor = if self.anchor.is_some() { None } else { Some((self.row, self.col)) },
             "back" if self.anchor.is_some() => self.anchor = None,
             "back" | "input" => self.on = false,
             _ => return false,
         }
-        self.soft_stop(act, before, now);
+        self.soft_stop(act, before, now, rows);
         true
     }
 
-    fn len(&self, r: usize) -> usize {
-        self.rows.text(r).map_or(0, |l| l.trim_end().chars().count())
+    fn len(r: usize, rows: &Shown) -> usize {
+        rows.text(r).map_or(0, |l| l.trim_end().chars().count())
     }
 
-    /// The draw: the rows of the thread, with their shell blocks and steps. When they end above
-    /// the cursor (another thread, a shorter transcript), the cursor goes to the last row, and a
-    /// selection that started below them ends.
-    pub(super) fn show_rows(&mut self, rows: Shown) {
-        self.rows = rows;
-        if self.anchor.is_some_and(|(r, _)| r >= self.rows.len()) {
+    /// The fit: the rows of the thread. When they end above the cursor (another thread, a shorter
+    /// transcript), the cursor goes to the last row, and a selection that started below them
+    /// ends.
+    pub(super) fn show_rows(&mut self, rows: &Shown) {
+        if self.anchor.is_some_and(|(r, _)| r >= rows.len()) {
             self.anchor = None;
         }
-        if self.row >= self.rows.len() {
-            self.row = self.rows.len().saturating_sub(1);
-            self.col = self.col.min(self.len(self.row).saturating_sub(1));
+        if self.row >= rows.len() {
+            self.row = rows.len().saturating_sub(1);
+            self.col = self.col.min(Self::len(self.row, rows).saturating_sub(1));
         }
-    }
-
-    /// The rows go until the next draw gives new ones; the cursor and the selection stay.
-    pub(super) fn release_rows(&mut self) {
-        self.rows = Shown::default();
     }
 
     /// A selection is under way.
@@ -144,71 +132,72 @@ impl Transcript {
         self.anchor.is_some()
     }
 
-    /// The item and the step at `row`, when a step is there; none for a whole run (INTER-2).
-    pub fn step_at(&self, row: usize) -> Option<(usize, Option<usize>)> {
-        self.rows.step_at(row)
+    /// The item and the step at `row` of `rows`, when a step is there; none for a whole run
+    /// (INTER-2).
+    pub fn step_at(&self, row: usize, rows: &Shown) -> Option<(usize, Option<usize>)> {
+        rows.step_at(row)
     }
 
     /// The cursor on the last row with text, without a selection.
-    pub(super) fn go_to_end(&mut self) {
-        self.go_to_last_text();
+    pub(super) fn go_to_end(&mut self, rows: &Shown) {
+        self.go_to_last_text(rows);
         (self.anchor, self.press, self.free) = (None, None, false);
     }
 
     /// The cursor on the last row with text; a selection keeps its start (PANES-54).
-    pub(super) fn go_to_last_text(&mut self) {
-        self.row = self.rows.last_text();
+    pub(super) fn go_to_last_text(&mut self, rows: &Shown) {
+        self.row = rows.last_text();
         self.col = 0;
         self.want = 0;
     }
 
-    pub(super) fn move_rows(&mut self, by: isize) {
-        let last = self.rows.len().saturating_sub(1) as isize;
+    pub(super) fn move_rows(&mut self, by: isize, rows: &Shown) {
+        let last = rows.len().saturating_sub(1) as isize;
         self.row = (self.row as isize + by).clamp(0, last.max(0)) as usize;
-        self.col = self.want.min(self.len(self.row).saturating_sub(1));
+        self.col = self.want.min(Self::len(self.row, rows).saturating_sub(1));
     }
 
     /// By chars, across rows.
-    pub(super) fn move_col(&mut self, by: isize) {
-        let len = self.len(self.row);
+    pub(super) fn move_col(&mut self, by: isize, rows: &Shown) {
+        let len = Self::len(self.row, rows);
         match by < 0 {
             true if self.col > 0 => self.col = self.col.min(len).saturating_sub(1),
             true if self.row > 0 => {
                 self.row -= 1;
-                self.col = self.len(self.row).saturating_sub(1);
+                self.col = Self::len(self.row, rows).saturating_sub(1);
             }
             false if self.col + 1 < len => self.col += 1,
-            false if self.row + 1 < self.rows.len() => (self.row, self.col) = (self.row + 1, 0),
+            false if self.row + 1 < rows.len() => (self.row, self.col) = (self.row + 1, 0),
             _ => {}
         }
         self.want = self.col;
     }
 
-    fn space(&self) -> bool {
-        self.rows.text(self.row).and_then(|r| r.chars().nth(self.col)).is_none_or(char::is_whitespace)
+    fn space(&self, rows: &Shown) -> bool {
+        rows.text(self.row).and_then(|r| r.chars().nth(self.col)).is_none_or(char::is_whitespace)
     }
 
     /// To the start of the next word, or of this or the previous word.
-    pub(super) fn move_word(&mut self, right: bool) {
+    pub(super) fn move_word(&mut self, right: bool, rows: &Shown) {
         let step = |t: &mut Self| {
             let before = (t.row, t.col);
-            t.move_col(if right { 1 } else { -1 });
+            t.move_col(if right { 1 } else { -1 }, rows);
             (t.row, t.col) != before
         };
         if right {
-            while !self.space() && step(self) {}
-            while self.space() && step(self) {}
+            while !self.space(rows) && step(self) {}
+            while self.space(rows) && step(self) {}
             return;
         }
-        while step(self) && self.space() {}
-        while self.col > 0 && !self.row_text(self.row).chars().nth(self.col - 1).is_none_or(char::is_whitespace) {
-            self.move_col(-1);
+        while step(self) && self.space(rows) {}
+        while self.col > 0 && !self.row_text(self.row, rows).chars().nth(self.col - 1).is_none_or(char::is_whitespace) {
+            self.move_col(-1, rows);
         }
     }
 
-    /// The command of the shell block under the cursor.
-    pub fn block(&self) -> Option<String> {
-        self.rows.block_at(self.row)
+    /// The command of the shell block under the cursor in `rows`.
+    pub fn block(&self, rows: &Shown) -> Option<String> {
+        rows.block_at(self.row)
     }
 
     /// The selection, start before end, both ends in it.
@@ -220,18 +209,18 @@ impl Transcript {
 
     /// The selection, when it starts in a cell of a table with box borders (PANES-34): a table is
     /// in the rows of one item.
-    pub fn table(&self) -> Option<Table> {
+    pub fn table(&self, rows: &Shown) -> Option<Table> {
         let anchor = self.anchor.filter(|_| !self.free)?;
-        let local = self.rows.around(anchor.0);
+        let local = rows.around(anchor.0);
         let range = crate::text::boxtable::in_table(&local.rows, local.inside(anchor), local.inside((self.row, self.col)))?;
         Some(Table { local, range })
     }
 
     /// A selection in a table: the cursor stops at the edge of its cell, and two quick presses go
     /// on to the next cell (PANES-42).
-    pub(super) fn soft_stop(&mut self, act: &str, before: (usize, usize), now: Instant) {
+    pub(super) fn soft_stop(&mut self, act: &str, before: (usize, usize), now: Instant, rows: &Shown) {
         let (Some(dir), Some(anchor)) = (crate::text::softstop::Dir::of(act), self.anchor) else { return };
-        let local = self.rows.around(anchor.0);
+        let local = rows.around(anchor.0);
         let target = local.inside((self.row, self.col));
         let to = self.stop.step(&local.rows, local.inside(anchor), local.inside(before), target, dir, now);
         if to != target {
@@ -243,34 +232,34 @@ impl Transcript {
     }
 
     /// The selected chars of row `i`, end exclusive; `table` is the selection in a table.
-    pub fn marked(&self, table: Option<&Table>, i: usize) -> Option<(usize, usize)> {
+    pub fn marked(&self, table: Option<&Table>, i: usize, rows: &Shown) -> Option<(usize, usize)> {
         if let Some(t) = table {
             return t.range.chars(&t.local.rows, t.local.inside((i, 0)).0);
         }
         let ((r1, c1), (r2, c2)) = self.selection().filter(|((r1, _), (r2, _))| (*r1..=*r2).contains(&i))?;
-        let n = self.len(i);
+        let n = Self::len(i, rows);
         Some((if i == r1 { c1 } else { 0 }, if i == r2 { c2 + 1 } else { n.max(1) }))
     }
 
     /// The selected text; without a selection, the message under the cursor (the rows between
     /// blank rows).
-    pub fn text(&self) -> String {
-        if let Some(t) = self.table() {
+    pub fn text(&self, rows: &Shown) -> String {
+        if let Some(t) = self.table(rows) {
             return t.range.text(&t.local.rows).trim().to_string();
         }
         let ((r1, c1), (r2, c2)) = self.selection().unwrap_or_else(|| {
-            let blank = |i: usize| self.rows.text(i).is_none_or(|l| l.trim().is_empty());
+            let blank = |i: usize| rows.text(i).is_none_or(|l| l.trim().is_empty());
             let a = (0..=self.row).rev().take_while(|i| !blank(*i)).last().unwrap_or(self.row);
-            let b = (self.row..self.rows.len()).take_while(|i| !blank(*i)).last().unwrap_or(self.row);
+            let b = (self.row..rows.len()).take_while(|i| !blank(*i)).last().unwrap_or(self.row);
             ((a, 0), (b, usize::MAX - 1))
         });
-        let rows = (r1..=r2.min(self.rows.len().saturating_sub(1))).map(|r| {
-            let chars: Vec<char> = self.row_text(r).trim_end().chars().collect();
+        let texts = (r1..=r2.min(rows.len().saturating_sub(1))).map(|r| {
+            let chars: Vec<char> = self.row_text(r, rows).trim_end().chars().collect();
             let from = if r == r1 { c1.min(chars.len()) } else { 0 };
             let to = if r == r2 { (c2 + 1).min(chars.len()) } else { chars.len() };
             chars[from..to.max(from)].iter().collect::<String>()
         });
-        rows.map(|r| r.trim_start_matches(" › ").to_string()).collect::<Vec<_>>().join("\n").trim().to_string()
+        texts.map(|r| r.trim_start_matches(" › ").to_string()).collect::<Vec<_>>().join("\n").trim().to_string()
     }
 }
 

@@ -34,11 +34,12 @@ test_arrange = 38
 # (`src/core/app`, `src/core/work`: each type with a function of its own that takes `&mut self`)
 # count too, since S13b (R2B-3); the true number was 196 then. Only the name `update` exempts a
 # function (S13B-2), and the file of a model of the root holds no function that takes `&mut App`
-# (S13B-3, `a_file_of_a_model_of_the_root_holds_no_root_function`). Left: the six functions of `Laid`
-# and `Shown::push_after`, with which the cache of the view builds the rows of a thread (plan
-# 6.4 with 4.4); and three ways of tests into a time or a turn that no message makes yet
-# (`Threads::entry`, `BoardLink.turns`, `TabRun.at`; plan S13a, step 3).
-model_changers = 10
+# (S13B-3, `a_file_of_a_model_of_the_root_holds_no_root_function`). The six functions of `Laid`
+# and `Shown::push_after`, with which the cache of the view built the rows of a thread, went with
+# the layout of the transcript in the model (plan W5.3). Left: three ways of tests into a time or a
+# turn that no message makes yet (`Threads::entry`, `BoardLink.turns`, `TabRun.at`; plan S13a,
+# step 3).
+model_changers = 3
 
 # The fields of the parents of the core (the root `App`, agent, docs, jobs, the chat pane) that are
 # not private, and their functions that are not private and give a `&mut` or take `&mut self`,
@@ -54,11 +55,10 @@ parent_doors = 27
 # change through `&self`, where the counters of `&mut` do not see it, also in a draw (MODEL-3,
 # S13B-4), and a lock or an atomic is a handle (MODEL-2). Counted since the second part of S13b;
 # the wider scan (S13C-3) found no lock, no atomic and no cell in a variant: the number stayed.
-# The row cache of the transcript, which goes with the layout of the transcript in the model (plan
-# W5): `Shown.laid`; `HeldRows.rows` and `HeldRows.used`; `Part.count`, `Part.sure` and
-# `Part.counted`; the statics `MEMORY`, `MADE`, `COPIED`, `COUNTED` and `FROZEN` of
-# `shown_held.rs`. The geometry of the document, made at its first read: `Document.geometry`,
-# `Document.base` and `Document.made` (`editor/geometry.rs`). A counter of a test: the static
-# `WALKED` (`shared/items_index.rs`). No model: `Wanted` (`find_list.rs`), the paths that one
-# build of the find list asks the runtime for.
-model_cells = 16
+# The row cache of the transcript (`Shown.laid`, `HeldRows`, `Part` and the statics of
+# `shown_held.rs`) went with the layout of the transcript in the model (plan W5.3). Left: the
+# geometry of the document, made at its first read: `Document.geometry`, `Document.base` and
+# `Document.made` (`editor/geometry.rs`). A counter of a test: the static `WALKED`
+# (`shared/items_index.rs`). No model: `Wanted` (`find_list.rs`), the paths that one build of the
+# find list asks the runtime for.
+model_cells = 5

@@ -67,28 +67,15 @@ fn chat_rows(app: &App, inner: Rect) -> ChatRows {
     ChatRows { head, body, bg, doc, input, picks, in_w, in_h }
 }
 
-/// The rows of the transcript that the screen shows, and the first row of the view.
-pub struct TranscriptPlan {
-    /// The rows of the thread, shared with the cache of the view: the draw copies its window.
-    pub rows: crate::core::app::Shown,
-    /// The rows that wait below the frozen rows (PANES-53).
-    pub new: usize,
-    pub start: usize,
-}
-
-/// The rows of the thread as they are now, at the width `w`.
-pub fn transcript_live(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At) -> crate::core::app::Shown {
-    live_rows(app, pass, t, w, now, false)
-}
-
-/// The same; `quiet`: for a draw while the model holds the sums of these rows (VIEW-1).
-fn live_rows(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At, quiet: bool) -> crate::core::app::Shown {
-    let mut rows = super::thread::panel_rows(app, pass, t, w, now, quiet);
+/// The rows after the items of the thread of the chat at the width `w`, as the transcript shows
+/// them: those of the thread, and what the link to the agent tells.
+pub fn transcript_after(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Line<'static>> {
+    let mut rows = super::thread::thread_after(app, pass, t, w, now);
     let dim = Style::new().fg(t.dim);
     if let Some(down) = app.agent.link().down() {
-        rows.push_after(markdown::wrap(vec![Span::styled(format!("{down}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"), Style::new().fg(t.del))], w, "", ""));
+        rows.extend(markdown::wrap(vec![Span::styled(format!("{down}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"), Style::new().fg(t.del))], w, "", ""));
     } else if !app.agent.link().ready() && app.agent.link().running() {
-        rows.push_after([Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.docs.writer().seen(pass).idle(now.instant).as_millis() / 300) as usize % 4]), dim)]);
+        rows.push(Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.docs.writer().seen(pass).idle(now.instant).as_millis() / 300) as usize % 4]), dim));
     }
     rows
 }
@@ -96,24 +83,4 @@ fn live_rows(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::
 /// The transcript has the keys: its rows stay, and new output waits below (PANES-51).
 pub fn transcript_holds(app: &App) -> bool {
     app.agent.view().transcript().on() && app.focus == Focus::Claude
-}
-
-/// The rows and the first row of the transcript in a view of `h` rows, with no change of the
-/// state: what `update` set at its last correction, and what the agent sent since.
-pub fn transcript_plan(app: &App, pass: Pass, t: &Theme, w: usize, h: usize, now: crate::core::app::At) -> TranscriptPlan {
-    let hold = transcript_holds(app);
-    // The rows that `update` fitted are the model's: this draw counts and settles none of them
-    // (VIEW-1, MSG-4), and a pointer message finds the rows that the frame showed.
-    let quiet = app.agent.view().shares_rows();
-    let (rows, new) = app.agent.view().peek_rows(&crate::core::app::info::key(app), w, hold, live_rows(app, pass, t, w, now, quiet));
-    let mut start = app.agent.view().start_rows(&rows, h, hold);
-    // An event of the agent can skip the fit, and the model then holds no rows of the thread: the
-    // items of the window get their counts here. Frozen rows get them only in `update`.
-    for _ in 0..crate::core::app::shown::settles(h) {
-        if hold || quiet || !rows.settle(crate::core::app::shown::around(start, h)) {
-            break;
-        }
-        start = app.agent.view().start_rows(&rows, h, hold);
-    }
-    TranscriptPlan { rows, new, start }
 }

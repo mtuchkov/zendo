@@ -28,6 +28,11 @@ pub(super) fn draw(term: &mut ratatui::DefaultTerminal, app: &mut App, executor:
     if let Some(size) = term.size().ok().filter(|size| *size != app.screen) {
         send(app, executor, Msg::Resize { width: size.width, height: size.height });
     }
+    // After messages, the thread that the chat shows lays its window for this frame; a frame of
+    // an animation sends no message (VIEW-10).
+    if why == Redraw::Messages {
+        send(app, executor, Msg::Frame);
+    }
     let mut hits = Vec::new();
     let frame = term.draw(|f| hits = crate::core::app::fit::draw(app, f, clock::now()))?.buffer.clone();
     let mut shown = shown();

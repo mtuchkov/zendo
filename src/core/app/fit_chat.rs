@@ -1,0 +1,122 @@
+//! The fit of the chat transcript (MODEL-7, VIEW-4, PANES-51): the laid rows of the thread of the
+//! chat follow the width of the pane, a part of its guessed items is counted, and the view of the
+//! pane lays the items of its window and of a screen around it, keeps its cursor on its text and
+//! freezes its rows while it has the keys. The session view that waits for a turn shows the end of
+//! the same thread at its own width (HANDOFF-1).
+use super::*;
+use crate::core::transcript::Msg as TranscriptMsg;
+
+/// What the chat of the screen shows: the transcript in the chat pane, `width` by `height`, or the
+/// end of the thread in the session view that waits, `height` rows of `width`.
+enum Shows {
+    Pane { width: usize, height: usize },
+    Tail { width: usize, height: usize },
+}
+
+fn shows(app: &App, lay: &crate::core::ui::ScreenLayout) -> Option<Shows> {
+    if let Some(body) = lay.pane(Focus::Claude).and_then(|area| crate::core::ui::chat_places(app, area).rows.map(|rows| rows.body)) {
+        return Some(Shows::Pane { width: usize::from(body.width), height: usize::from(body.height) });
+    }
+    let tail = crate::core::ui::cli::hold_rows(lay.area);
+    matches!(lay.base, crate::core::ui::Base::Hold).then(|| Shows::Tail { width: usize::from(tail.width), height: usize::from(tail.height) })
+}
+
+fn transcript(app: &mut App, msg: TranscriptMsg) {
+    app.agent.update(crate::core::agent::Msg::Transcript(msg), app.now.instant);
+}
+
+fn view(app: &mut App, msg: ViewMsg) {
+    app.agent.update(crate::core::agent::Msg::View(msg), app.now.instant);
+}
+
+/// The fit of the transcript of the screen `lay`: a cycle of its thread at the width of the pane,
+/// which counts a part of its guesses, and the fit of the view.
+pub(super) fn fit_chat(app: &mut App, pass: Pass, lay: &crate::core::ui::ScreenLayout) {
+    let key = crate::core::app::info::key(app);
+    match shows(app, lay) {
+        Some(Shows::Pane { width, height }) => {
+            let hold = crate::core::ui::transcript_holds(app);
+            view(app, ViewMsg::BeforeFit { hold });
+            transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
+            fit_view(app, pass, &key, (width, height), hold);
+        }
+        Some(Shows::Tail { width, height }) => {
+            transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
+            settle_tail(app, &key, height);
+        }
+        None => {}
+    }
+}
+
+/// The view of the chat pane follows the rows of the thread `key`, `w` wide, in a view of `h`
+/// rows: it lays the items of its window.
+fn fit_view(app: &mut App, pass: Pass, key: &str, (w, h): (usize, usize), hold: bool) {
+    let after = crate::core::ui::transcript_after(app, pass, crate::core::app::info::theme(app), w, app.now);
+    let after = crate::core::app::chat_view::msg::After(after);
+    view(app, ViewMsg::Fit { key: key.to_string(), width: w, height: h, hold, after, now: app.now });
+}
+
+/// The items of the last `h` rows of the thread `key` are laid, until no row moves.
+fn settle_tail(app: &mut App, key: &str, h: usize) {
+    for _ in 0..crate::core::transcript::laid::settles(h) {
+        let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else { return };
+        let (moves, n) = (laid.moves(), laid.rows());
+        transcript(app, TranscriptMsg::Settle { key: key.to_string(), rows: n.saturating_sub(h)..n });
+        if app.agent.threads().get(key).is_none_or(|t| t.laid().moves() == moves) {
+            return;
+        }
+    }
+}
+
+/// The items of the window of the thread `key`, `w` wide, in a view of `h` rows, and of a screen
+/// around it are laid, and the sums follow their counts, until no row moves. The view keeps its
+/// state: the next fit corrects it (PANES-58).
+fn settle_window(app: &mut App, key: &str, (w, h): (usize, usize)) {
+    let after = crate::core::ui::transcript_after(app, Pass::Front, crate::core::app::info::theme(app), w, app.now).len();
+    for _ in 0..crate::core::transcript::laid::settles(h) {
+        let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else { return };
+        let (moves, start) = (laid.moves(), app.agent.view().start(laid.rows() + after, h, false));
+        transcript(app, TranscriptMsg::Settle { key: key.to_string(), rows: crate::core::transcript::laid::around(start, h) });
+        if app.agent.threads().get(key).is_none_or(|t| t.laid().moves() == moves) {
+            return;
+        }
+    }
+}
+
+/// The thread `key` has rows at the width `width`, or has none: a thread that the message made, or
+/// that showed at no width yet, gets its rows with a fit.
+fn laid_at(app: &App, key: &str, width: usize) -> bool {
+    app.agent.threads().get(key).is_none_or(|t| t.laid().width() == width)
+}
+
+/// The cycle of the thread that the chat shows before a draw after events that left the layout as
+/// it was and so skipped the fit (MODEL-7, review W52X-9): the items of its window that the
+/// events changed or added are laid, with no count of the guesses, so that a burst of events
+/// costs one layout of its window and no count. Below frozen rows, and in a thread with no rows at the width of the pane, the thread
+/// lays its last item and counts a part of its guesses, as a fit does: the rows that wait below
+/// frozen rows show their number (PANES-53).
+pub(crate) fn fit_shown(app: &mut App) {
+    if !app.sized {
+        return;
+    }
+    let lay = crate::core::ui::layout(app, Pass::Front);
+    let key = crate::core::app::info::key(app);
+    match shows(app, &lay) {
+        Some(Shows::Pane { width, height }) => {
+            let hold = crate::core::ui::transcript_holds(app);
+            if hold || !laid_at(app, &key, width) {
+                transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
+            }
+            if !hold {
+                settle_window(app, &key, (width, height));
+            }
+        }
+        Some(Shows::Tail { width, height }) => {
+            if !laid_at(app, &key, width) {
+                transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
+            }
+            settle_tail(app, &key, height);
+        }
+        None => {}
+    }
+}

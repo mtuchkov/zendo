@@ -191,7 +191,7 @@ async fn enter_in_the_transcript_opens_the_link() {
     a.tick();
     draw(&mut a, 160, 40);
     a.focus_on(Focus::Claude);
-    let rows = a.agent.view().transcript().rows().texts();
+    let rows = a.agent.view().rows(a.agent.threads()).texts();
     let row = |t: &str| rows.iter().position(|r| r.contains(t)).expect("the row");
     let (plain, link) = (row("first words"), row("src/a.rs:30"));
     let col = rows[link].find("src/a.rs").unwrap() + 2;

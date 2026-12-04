@@ -38,7 +38,12 @@ fn guess(it: &Item, w: usize) -> (usize, usize) {
         Item::Tools { uses, .. } => (uses.len() * 256, uses.len() + 1),
         Item::Info(s) => (s.len(), 1),
         Item::Question(_) => (1024, 1 + 1024 / w.clamp(1, 64)),
-        Item::User(s) | Item::Agent(s) | Item::Blocked(s) | Item::Error(s) => (s.len(), 1 + s.len() / w.clamp(1, 64)),
+        // A replayed question shows its question, not the context before it (review W45-4).
+        Item::User(s) => {
+            let q = lay::question_of(s);
+            (q.len(), 1 + q.len() / w.clamp(1, 64))
+        }
+        Item::Agent(s) | Item::Blocked(s) | Item::Error(s) => (s.len(), 1 + s.len() / w.clamp(1, 64)),
     }
 }
 

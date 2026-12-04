@@ -1,283 +1,125 @@
-//! The rows of the transcript as the rows of its items (VIEW-4, VIEW-6, BUDGET-1).
+//! The rows of the transcript from the laid rows of the model (MODEL-7, VIEW-1, VIEW-4).
 use super::*;
-use std::cell::RefCell;
+use crate::core::shared::ToolUse;
+use crate::core::transcript::Frozen;
+use std::time::{Duration, Instant};
 
-/// An item whose rows are `rows`, made when a draw or the cursor needs them.
-pub(crate) fn later(rows: Vec<String>) -> Rc<Part> {
-    Rc::new(Part::later(rows.len(), move || ItemRows { lines: rows.iter().cloned().map(Line::raw).collect(), ..Default::default() }))
+/// The width of the rows of the tests.
+pub(crate) const W: usize = 10;
+
+/// An item of `n` rows at the width `W`: words of ten chars, `....a00000` to `....a0000<n-1>`.
+pub(crate) fn block(name: &str, n: usize) -> Item {
+    Item::Error((0..n).map(|k| format!("{name:.>5}{k:0>5}")).collect::<Vec<_>>().join(" "))
 }
 
-/// The rows of items, each with the empty row after it, then the rows `after`. The sums start
-/// below zero, as after items that went before the first one: the rows count from the first item.
-pub(crate) fn shown(mut items: Vec<Rc<Part>>, after: &[&str]) -> Shown {
-    let first = (!items.is_empty()).then(|| items.remove(0));
-    let mut laid: Laid = items.into_iter().collect();
-    first.into_iter().for_each(|p| laid.push_front(p));
-    Shown::new(Rc::new(RefCell::new(laid)), after.iter().map(|s| Line::raw(s.to_string())).collect())
+/// The rows of `items` at the width `W`, all of them counted.
+pub(crate) fn laid(items: Vec<Item>) -> Frozen {
+    Frozen::laid_by(items.into_iter().collect(), W, usize::MAX / 2)
 }
 
-/// `n` items of `rows` rows each: `item i row k`.
-pub(crate) fn numbered(n: usize, rows: usize) -> Shown {
-    shown((0..n).map(|i| later((0..rows).map(|k| format!("item {i} row {k}")).collect())).collect(), &["the end"])
+/// `n` items of `rows` rows each, named `i<k>`.
+pub(crate) fn numbered(n: usize, rows: usize) -> Frozen {
+    laid((0..n).map(|i| block(&format!("i{i}"), rows)).collect())
 }
 
-/// The items that rendered and the rows that windows copied during `f`.
-pub(crate) fn work<R>(f: impl FnOnce() -> R) -> (R, usize, usize) {
-    let (made, copied) = (items_made(), rows_copied());
-    let r = f();
-    (r, items_made() - made, rows_copied() - copied)
+fn after(texts: &[&str]) -> Vec<Line<'static>> {
+    texts.iter().map(|t| Line::raw(t.to_string())).collect()
 }
 
-// VIEW-4, VIEW-6, BUDGET-1: a window renders only the items with a row in it and copies only its
-// rows; the rows of the transcript stay those of all items with an empty row after each.
+fn texts(rows: &Rows) -> Vec<String> {
+    rows.lines.iter().map(|l| l.to_string().trim_end().to_string()).collect()
+}
+
+// VIEW-4, MODEL-7: a window has the rows of its items, an empty row after each, and the rows after
+// the items; a row is the row of its item.
 #[test]
-fn a_window_renders_only_its_items_and_copies_only_its_rows() {
-    let rows = numbered(100, 10);
+fn a_window_has_the_rows_of_its_items() {
+    let (f, end) = (numbered(100, 10), after(&["the end"]));
+    let rows = Shown::new(f.laid(), f.items(), &end, None);
     assert_eq!(rows.len(), 100 * 11 + 1, "the rows of the items, an empty row after each, and the end");
-    let (window, made, copied) = work(|| rows.window(500..520));
-    assert_eq!((made, copied), (3, 20), "items 45, 46 and 47; the 20 rows of the window");
-    let texts: Vec<String> = window.lines.iter().map(|l| l.to_string()).collect();
-    assert_eq!(texts[0], "item 45 row 5");
-    assert_eq!(texts[5], "", "the empty row after item 45");
-    assert_eq!(texts[6], "item 46 row 0");
-    assert_eq!(texts[19], "item 47 row 2");
-    let (_, made, _) = work(|| rows.window(500..520));
-    assert_eq!(made, 0, "the items keep their rows");
-    let (end, made, _) = work(|| rows.window(1095..2000));
-    assert_eq!(made, 1, "only the last item");
-    assert_eq!(end.lines.last().map(|l| l.to_string()).as_deref(), Some("the end"), "the rows after the items");
-    let (text, made, _) = work(|| rows.text(733));
-    assert_eq!((text.as_deref(), made), (Some("item 66 row 7"), 1), "a row renders only its item");
+    let window = texts(&rows.window(500..520, |row| Line::raw(row.text.clone())));
+    assert_eq!(window.len(), 20);
+    assert_eq!((window[0].as_str(), window[5].as_str(), window[6].as_str(), window[19].as_str()), ("..i4500005", "", "..i4600000", "..i4700002"), "item 45 row 5, the row after it, items 46 and 47");
+    let end = texts(&rows.window(1095..2000, |row| Line::raw(row.text.clone())));
+    assert_eq!(end.last().map(String::as_str), Some("the end"), "the rows after the items");
+    assert_eq!(rows.text(733).as_deref().map(str::trim_end), Some("..i6600007"));
+    assert_eq!(rows.text(1100).as_deref(), Some("the end"));
+    assert_eq!(rows.text(1101), None);
 }
 
-// INTER-2, VIEW-6: the shell blocks, the steps and the chips of a window are in rows of the
-// transcript, and a step names its item; a row finds its step and its block by its item.
+// INTER-2, VIEW-6, CLAUDE-63: the shell blocks, the steps and the chips of a window are in rows of
+// the transcript, and a step names its item; a row finds its step and its block by its item.
 #[test]
 fn the_places_of_a_window_are_in_rows_of_the_transcript() {
-    let item = |i: usize| {
-        let rows = ItemRows {
-            lines: (0..4).map(|k| Line::raw(format!("{i}.{k}"))).collect(),
-            blocks: vec![(1, 3, format!("make {i}"))],
-            steps: vec![(2, Some(i))],
-            chips: vec![(0, 3, 4, format!("chip {i}"))],
-        };
-        Rc::new(Part::made(move || rows.clone()))
-    };
-    let rows = shown((0..6).map(item).collect(), &[]);
-    let window = rows.window(10..20);
-    assert_eq!(window.blocks, vec![(11, 13, "make 2".to_string()), (16, 18, "make 3".to_string())], "blocks that start in the window");
-    assert_eq!(window.steps, vec![(12, 2, Some(2)), (17, 3, Some(3))]);
-    assert_eq!(window.chips, vec![(10, 3, 4, "chip 2".to_string()), (15, 3, 4, "chip 3".to_string())]);
-    assert_eq!(rows.step_at(22), Some((4, Some(4))), "the step of item 4");
-    assert_eq!(rows.step_at(23), None);
-    assert_eq!(rows.block_at(27).as_deref(), Some("make 5"));
-    assert_eq!(rows.block_at(29), None, "the empty row after an item");
-    assert_eq!(rows.blocks_in(0..30).len(), 6);
+    let step = ToolUse { id: "t".into(), title: "Read a.md".into(), kind: "read".into(), open: true, ..Default::default() };
+    let tools = Item::Tools { uses: vec![step], started: Instant::now(), took: Some(Duration::from_secs(2)) };
+    let items = vec![block("a", 2), Item::Agent("Run it:\n\n```sh\nmake all\n```".into()), tools, Item::User("see ⟦src/a.rs⟧".into())];
+    let f = Frozen::laid_by(items.into_iter().collect(), 40, usize::MAX / 2);
+    let rows = Shown::new(f.laid(), f.items(), &[], None);
+    let window = rows.window(0..rows.len(), |row| Line::raw(row.text.clone()));
+    let (agent, tools, user) = (f.laid().first(1), f.laid().first(2), f.laid().first(3));
+    assert_eq!(window.blocks.len(), 1, "the block of the message");
+    let (a, _, command) = &window.blocks[0];
+    assert!(*a > agent && command == "make all", "{:?}", window.blocks);
+    assert_eq!(rows.block_at(*a).as_deref(), Some("make all"));
+    assert_eq!(window.steps, vec![(tools, 2, None), (tools + 1, 2, Some(0))], "the line of the run and its step");
+    assert_eq!(rows.step_at(tools + 1), Some((2, Some(0))));
+    assert!(!window.chips.is_empty() && window.chips.iter().all(|c| c.0 == user), "the chip of the question: {:?}", window.chips);
+    let part = rows.window(tools + 1..rows.len(), |row| Line::raw(row.text.clone()));
+    assert_eq!(part.steps, vec![(tools + 1, 2, Some(0))], "a window has the places that start in it");
+    assert!(part.blocks.is_empty());
 }
 
-// PANES-54, BUDGET-1: the last row with text renders the last items only.
+// PANES-54, VIEW-4: the last row with text is in the rows after the items, or else in the last item
+// with text.
 #[test]
-fn the_last_row_with_text_renders_only_the_last_item() {
-    let rows = shown((0..50).map(|i| later(vec![format!("item {i}"), String::new()])).collect(), &[]);
-    let (last, made, _) = work(|| rows.last_text());
-    assert_eq!((last, made), (49 * 3, 1));
-    let blank = shown(vec![later(vec!["text".into()]), later(vec![String::new()])], &[""]);
-    assert_eq!(blank.last_text(), 0, "the rows below have no text");
+fn the_last_row_with_text() {
+    let (f, end) = (numbered(3, 2), after(&["the end", ""]));
+    assert_eq!(Shown::new(f.laid(), f.items(), &end, None).last_text(), 9);
+    assert_eq!(Shown::new(f.laid(), f.items(), &after(&["", ""]), None).last_text(), 7, "the last row of the last item");
+    assert_eq!(Shown::lines(&after(&["", ""])).last_text(), 0);
 }
 
-// VIEW-4, BUDGET-1: `prepare` renders the items of the screen and of a screen above and below it,
-// so that a page up or down finds them made, and no other item.
+// MODEL-7, VIEW-1, BUDGET-1: a read of an item whose rows the model does not hold lays it for the
+// read alone: the model stays as it was, and the text is that of the layout of the item.
 #[test]
-fn prepare_renders_the_screen_and_a_screen_around_it() {
-    let rows = numbered(100, 10);
-    let (_, made, _) = work(|| rows.prepare(500, 20));
-    assert_eq!(made, 7, "items 43 to 49: rows 480 to 539");
-    let (_, made, _) = work(|| rows.window(480..540));
-    assert_eq!(made, 0, "the screens above and below are made");
-    let (_, made, _) = work(|| rows.window(470..551));
-    assert_eq!(made, 2, "items 42 and 50 were not");
+fn a_read_lays_an_item_with_no_rows_for_itself() {
+    let f = Frozen::laid_by((0..30).map(|i| block(&format!("i{i}"), 3)).collect(), W, 0);
+    let (laid, rows) = (f.laid(), Shown::new(f.laid(), f.items(), &[], None));
+    assert!(laid.rows_of(10).is_none(), "item 10 waits for its count");
+    let (work, first) = (laid.work(), laid.first(10));
+    assert_eq!(rows.text(first + 1).as_deref().map(str::trim_end), Some("..i1000001"));
+    let window = texts(&rows.window(first..first + 3, |row| Line::raw(row.text.clone())));
+    assert_eq!(window, ["..i1000000", "..i1000001", "..i1000002"]);
+    assert_eq!((laid.work(), laid.rows_of(10).is_none()), (work, true), "the model lays nothing");
 }
 
-// BUDGET-1, VIEW-6: over the limit, the rows used longest ago go first, whatever the order in which
-// the items rendered: an item that rendered first and that the last reads used keeps its rows.
+// ACT-1, MODEL-7: the time of a run of tools goes into the place of its clock at the read: the
+// time that it took, or the time since it started; the model holds no time.
 #[test]
-fn the_limit_drops_the_rows_used_longest_ago_first() {
-    use crate::core::app::shown_held::{next_draw, set_spare_rows, trim};
-    set_spare_rows(10);
-    let part = |name: &str| later((0..8).map(|k| format!("{name} {k}")).collect());
-    let (first, second, third) = (part("first"), part("second"), part("third"));
-    for p in [&first, &second, &third, &first, &first, &first] {
-        next_draw();
-        p.rows();
-    }
-    let made = items_made();
-    trim();
-    first.rows();
-    assert_eq!(items_made() - made, 0, "the item of the last reads kept its rows");
-    second.rows();
-    third.rows();
-    assert_eq!(items_made() - made, 2, "the items used longest ago gave theirs");
-}
-
-/// An item of about `guess` rows whose render has the rows `rows`; `counted`: a count of its rows
-/// with no render.
-pub(crate) fn lazy(guess: usize, counted: bool, rows: Vec<String>) -> Rc<Part> {
-    let n = rows.len();
-    let counter: Option<Counter> = counted.then(|| Box::new(move || n) as Counter);
-    Rc::new(Part::lazy(64, guess, counter, move || ItemRows { lines: rows.iter().cloned().map(Line::raw).collect(), ..Default::default() }))
-}
-
-pub(crate) fn named(name: &str, n: usize) -> Vec<String> {
-    (0..n).map(|k| format!("{name} {k}")).collect()
-}
-
-// VIEW-4, BUDGET-1 (plan W4.5): the count of the rows of an item is a guess until a window settles
-// it: the sums then follow the render, the rows above the item stay, the rows below it move, and a
-// place keeps its row of its item. Only the items of the window render.
-#[test]
-fn a_window_settles_the_guesses_of_its_items() {
-    let rows = shown(vec![later(named("a", 2)), lazy(3, false, named("b", 6)), lazy(9, true, named("c", 4)), later(named("d", 2))], &["end"]);
-    assert_eq!((rows.len(), rows.guesses()), (3 + 4 + 10 + 3 + 1, 2), "the rows of the guesses");
-    let (d, a) = (rows.place_of(18), rows.place_of(1));
-    let made = items_made();
-    assert!(rows.settle(3..5), "the count of item b differed from its guess");
-    assert_eq!((items_made() - made, rows.guesses()), (1, 1), "only item b rendered");
-    assert_eq!((rows.len(), rows.row_of(d), rows.row_of(a)), (24, 21, 1), "the rows below moved by three, the rows above stayed");
-    assert!(!rows.settle(3..5), "the sums have the count");
-    assert_eq!(rows.text(8).as_deref(), Some("b 5"), "the last row of item b");
-    assert!(rows.settle(10..12), "item c has four rows, not nine");
-    assert_eq!(rows.texts(), [named("a", 2), vec![String::new()], named("b", 6), vec![String::new()], named("c", 4), vec![String::new()], named("d", 2), vec![String::new(), "end".into()]].concat());
-    assert_eq!(rows.row_of(d), 16, "the place of the row of item d");
-}
-
-// VIEW-4, VIEW-6 (plan W4.5, review W42-1): a count of the rows of an item that differs from its
-// render is corrected by the render: no row is cut and no row is added, here for a count that is
-// too small and one that is too large.
-#[test]
-fn a_count_that_differs_from_the_render_follows_the_render() {
-    let wrong = |count: usize, name: &str, n: usize| {
-        let rows = named(name, n);
-        Rc::new(Part::later(count, move || ItemRows { lines: rows.iter().cloned().map(Line::raw).collect(), ..Default::default() }))
-    };
-    let rows = shown(vec![wrong(2, "short", 5), wrong(7, "long", 3), later(named("next", 1))], &[]);
-    assert!(rows.settle(0..rows.len()));
-    let want = [named("short", 5), vec![String::new()], named("long", 3), vec![String::new()], named("next", 1), vec![String::new()]].concat();
-    let window: Vec<String> = rows.window(0..rows.len()).lines.iter().map(|l| l.to_string()).collect();
-    assert_eq!((rows.len(), window), (want.len(), want), "each row of the renders, and no other row");
-}
-
-// CLAUDE-6, VIEW-4: a place keeps its row when an item goes before the first one, and frozen rows
-// keep their sums when the rows that they came from change.
-#[test]
-fn a_place_follows_an_item_that_goes_in_front_and_frozen_rows_stay() {
-    let laid: Laid = [later(named("a", 2)), lazy(1, false, named("b", 3))].into_iter().collect();
-    let laid = Rc::new(RefCell::new(laid));
-    let rows = Shown::new(laid.clone(), Vec::new());
-    let frozen = rows.frozen();
-    let b = rows.place_of(3);
-    laid.borrow_mut().push_front(later(named("front", 4)));
-    assert_eq!((rows.row_of(b), frozen.row_of(b)), (8, 3), "five rows went before the shared rows, none before the frozen ones");
-    assert!(rows.settle(8..9));
-    assert_eq!((rows.len(), frozen.len()), (5 + 3 + 4, 3 + 2), "the frozen rows keep the guess until they settle it");
-    assert!(frozen.settle(3..4), "the frozen rows follow the count of the render");
-    assert_eq!(frozen.texts(), [named("a", 2), vec![String::new()], named("b", 3), vec![String::new()]].concat());
+fn the_clock_of_a_run_shows_at_the_read() {
+    let started = Instant::now();
+    let run = |took| Item::Tools { uses: vec![ToolUse { id: "t".into(), kind: "read".into(), ..Default::default() }], started, took };
+    let f = Frozen::laid_by([run(None), run(Some(Duration::from_secs(7)))].into_iter().collect(), 40, usize::MAX / 2);
+    let now = crate::runtime::clock::at(started + Duration::from_secs(3));
+    let rows = Shown::new(f.laid(), f.items(), &[], Some(now));
+    assert_eq!((rows.text(0).as_deref(), rows.text(2).as_deref()), (Some("read · 3 s"), Some("read · 7 s")));
+    let later = Shown::new(f.laid(), f.items(), &[], Some(crate::runtime::clock::at(started + Duration::from_secs(5))));
+    assert_eq!(later.window(0..1, |row| Line::raw(row.text.clone())).lines[0].to_string(), "read · 5 s");
+    assert_eq!(f.laid().rows_of(0).map(|r| r.rows[0].text.as_str()), Some("read · "), "the model holds the place of the clock");
 }
 
 // PANES-53, VIEW-4: the rows that wait below frozen rows are the rows from their last item on: a
 // count that arrived for an earlier item of the thread is no new row.
 #[test]
 fn the_rows_that_wait_do_not_count_the_counts_that_arrive() {
-    let live = Shown::new(Rc::new(RefCell::new([lazy(1, true, named("a", 30)), later(named("b", 2))].into_iter().collect())), vec![Line::raw("end")]);
-    let frozen = live.frozen();
-    assert_eq!(live.new_below(&frozen), 0);
-    live.laid.borrow().part(0).settle();
-    live.laid.borrow_mut().reconcile(0..1);
-    assert_eq!((live.len() - frozen.len(), live.new_below(&frozen)), (29, 0), "the count of item a is no new row");
-    live.laid.borrow_mut().push(later(named("c", 4)));
-    live.laid.borrow_mut().resum(2);
-    assert_eq!(live.new_below(&frozen), 5, "the rows of item c and the empty row after it");
-}
-
-// BUDGET-1, VIEW-6 (plan W4.5, concern C7): the rows over the limit go in parts: one trim drops
-// about `DROP_ROWS` rows, so that no cycle pays for all of them, and the next trims the rest; the
-// rows that wait for their drop stay within the limit, so the memory has a bound.
-#[test]
-fn the_rows_over_the_limit_go_in_parts() {
-    use crate::core::app::shown_held::{DROP_ROWS, next_draw, rows_held, set_spare_rows, trim};
-    set_spare_rows(4 * DROP_ROWS);
-    let parts: Vec<Rc<Part>> = (0..60).map(|i| later(named(&format!("item {i}"), 100))).collect();
-    next_draw();
-    parts.iter().for_each(|p| drop(p.rows()));
-    assert_eq!(rows_held().0, 6000);
-    (0..3).for_each(|_| {
-        next_draw();
-        parts[59].rows();
-    });
-    trim();
-    let held = rows_held().0;
-    assert!((6000 - DROP_ROWS - 100..6000).contains(&held), "one trim drops a part: {held} rows stay");
-    let mut trims = 1;
-    while rows_held().0 > 100 + 2 * DROP_ROWS {
-        let before = rows_held().0;
-        trim();
-        trims += 1;
-        assert!((1..=DROP_ROWS + 100).contains(&(before - rows_held().0)), "trim {trims} drops a part");
-    }
-    assert!((3..=5).contains(&trims), "the rows over half of the limit went in {trims} trims");
-    assert!(parts[59].held().is_some() && parts[0].held().is_none(), "the rows of the last reads stay, the oldest went first");
-    // More rows than the limit come while rows wait for their drop: a trim drops the ones that
-    // waited and the new ones over the limit at once.
-    next_draw();
-    parts.iter().for_each(|p| drop(p.rows()));
-    (0..3).for_each(|_| {
-        next_draw();
-        parts[59].rows();
-    });
-    trim();
-    assert!(rows_held().0 > 100 + 2 * DROP_ROWS + DROP_ROWS, "rows wait for their drop: {} rows held", rows_held().0);
-    let more: Vec<Rc<Part>> = (0..100).map(|i| later(named(&format!("more {i}"), 100))).collect();
-    more.iter().for_each(|p| drop(p.rows()));
-    (0..3).for_each(|_| {
-        next_draw();
-        parts[59].rows();
-    });
-    trim();
-    let held = rows_held().0;
-    assert!(held > 100 + 2 * DROP_ROWS && held <= 100 + 2 * DROP_ROWS + 4 * DROP_ROWS, "the rows that wait are within the limit: {held} rows held");
-}
-
-// VIEW-4 (review W45-7): a place in the rows of an item that has fewer rows than its guess is the
-// empty row after the item, not a row of the next item.
-#[test]
-fn a_place_past_the_rows_of_its_item_is_the_row_after_it() {
-    let rows = shown(vec![later(named("a", 1)), lazy(9, true, named("b", 2)), later(named("c", 3))], &[]);
-    let (deep, next) = (rows.place_of(2 + 7), rows.place_of(12));
-    assert!(rows.settle(2..3));
-    assert_eq!((rows.row_of(deep), rows.text(rows.row_of(deep)).as_deref()), (4, Some("")), "the empty row after item b");
-    assert_eq!(rows.text(rows.row_of(next)).as_deref(), Some("c 0"));
-}
-
-// BUDGET-1, VIEW-6 (review W45-7): an item that waits for its drop and that a read uses again
-// keeps its rows: the trims drop the others.
-#[test]
-fn an_item_that_a_read_uses_again_keeps_its_rows() {
-    use crate::core::app::shown_held::{DROP_ROWS, next_draw, rows_held, set_spare_rows, trim};
-    set_spare_rows(4 * DROP_ROWS);
-    let parts: Vec<Rc<Part>> = (0..60).map(|i| later(named(&format!("item {i}"), 100))).collect();
-    next_draw();
-    parts.iter().for_each(|p| drop(p.rows()));
-    (0..3).for_each(|_| {
-        next_draw();
-        parts[59].rows();
-    });
-    trim();
-    assert!(parts[30].held().is_some() && parts[0].held().is_none(), "item 30 waits for its drop");
-    let made = items_made();
-    for _ in 0..8 {
-        next_draw();
-        parts[30].rows();
-        trim();
-    }
-    assert_eq!(items_made() - made, 0, "the item that the reads use keeps its rows");
-    assert!(parts[29].held().is_none() && parts[31].held().is_none() && rows_held().0 <= 200 + 2 * DROP_ROWS, "the others went: {} rows", rows_held().0);
+    let items: Vec<Item> = (0..20).map(|i| block(&format!("i{i}"), 3)).collect();
+    let old = Frozen::laid_by(items.iter().cloned().collect(), W, 0);
+    let mut more = items;
+    more.push(block("new", 2));
+    let mut live = Frozen::laid_by(more.into_iter().collect(), W, 0);
+    live.update(0..usize::MAX);
+    let (old, live) = (Shown::new(old.laid(), old.items(), &[], None), Shown::new(live.laid(), live.items(), &[], None));
+    assert_ne!(old.len() + 3, live.len(), "the guesses of the frozen rows are no counts of the live ones");
+    assert_eq!(live.new_below(&old), 3, "the two rows of the new item and the empty row after it");
 }

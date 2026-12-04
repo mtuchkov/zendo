@@ -29,7 +29,7 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     let open = overlays::open_now(app);
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
     app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
-    let (timer, drawn) = (matches!(msg, Msg::Tick), matches!(msg, Msg::Drawn));
+    let (timer, drawn, frame) = (matches!(msg, Msg::Tick), matches!(msg, Msg::Drawn), matches!(msg, Msg::Frame));
     // The events of the agent come in bursts. One that changes no geometry needs no
     // correction: the transcript keeps its view by itself (PANES-58). The input of the user
     // gets a model that is corrected for all of them.
@@ -37,10 +37,6 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
         crate::core::app::fit::fit(app, cmds);
     }
     let before = matches!(msg, Msg::Agent(_)).then(|| crate::core::ui::layout(app, Pass::Front));
-    // The next draw changes the rows of the items in place; the next fit gives them back.
-    if before.is_some() {
-        app.agent.update(crate::core::agent::Msg::View(ViewMsg::Release), app.now.instant);
-    }
     // Each group takes its messages and gives the others back.
     let rest = on_input(app, cmds, msg).and_then(|msg| on_disk(app, cmds, msg)).and_then(|msg| on_service(app, cmds, msg));
     debug_assert!(rest.is_none(), "a message without a handler: {rest:?}");
@@ -48,8 +44,13 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     let open = overlays::open_now(app);
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
     app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
+    // Before a draw after events that skipped the fit, the thread that shows lays its window
+    // (MODEL-7, review W52X-9); the fit waits for the next input.
+    if frame && app.unfit {
+        crate::core::app::fit::fit_shown(app);
+    }
     // The end of a draw changes no state that the steps after a message follow.
-    if !drawn {
+    if !drawn && !frame {
         crate::core::app::wake::after(app, cmds, timer);
         // The model is correct for its screen before the draw (LAYOUT-3).
         app.unfit = before.is_some_and(|before| before == crate::core::ui::layout(app, Pass::Front));
@@ -88,6 +89,8 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
     }
     match msg {
         Msg::Drawn => crate::core::app::count::drawn(app, cmds),
+        // `step` lays the window of the thread that shows.
+        Msg::Frame => {}
         Msg::Key(key) => crate::core::app::undo::on_key(app, cmds, key),
         Msg::Paste(text) => crate::core::app::undo::on_paste(app, cmds, text),
         Msg::Pointer(pointed) => crate::core::app::undo::on_mouse(app, cmds, pointed),

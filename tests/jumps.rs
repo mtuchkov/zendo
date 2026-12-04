@@ -236,7 +236,7 @@ async fn a_link_to_the_open_document_from_the_transcript_focuses_the_note() {
     a.tick();
     draw(&mut a, 120, 30);
     a.focus_on(Focus::Claude);
-    let rows = a.agent.view().transcript().rows().texts();
+    let rows = a.agent.view().rows(a.agent.threads()).texts();
     let row = rows.iter().position(|r| r.contains("docs/a.md please")).unwrap();
     let col = rows[row].find("docs/a.md").unwrap() + 2;
     a.agent_msg(AgentMsg::View(ViewMsg::Focus(true)));

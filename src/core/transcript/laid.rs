@@ -143,6 +143,21 @@ impl Laid {
         self.work
     }
 
+    /// The items `items` laid at the width `w` by one cycle that counts `budget` bytes: the rows
+    /// of a thread for the tests of their readers.
+    #[cfg(test)]
+    pub(crate) fn cycled(items: &crate::core::shared::Items, w: usize, budget: usize) -> Laid {
+        let mut laid = Laid { budget, ..Laid::default() };
+        laid.fit(w, items);
+        laid
+    }
+
+    /// The bytes of the items that one cycle counts, for a test.
+    #[cfg(test)]
+    pub(in crate::core::transcript) fn set_budget(&mut self, bytes: usize) {
+        self.budget = bytes;
+    }
+
     /// The items, with the rows after them, whose first row `is` takes: a binary search.
     fn items_while(&self, is: impl Fn(usize) -> bool) -> usize {
         let base = self.sums[0];

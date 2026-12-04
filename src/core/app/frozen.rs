@@ -1,8 +1,9 @@
 //! The rows of the transcript, frozen while it has the keys or a selection (PANES-51, ADR 0026):
-//! the cursor and the selection are row numbers, and frozen rows do not move under them. The frozen
-//! rows share the rows of the items of the view: a freeze copies no row (VIEW-6).
-use super::Transcript;
-use crate::core::app::Shown;
+//! the cursor and the selection are row numbers, and frozen rows do not move under them. A freeze
+//! is a copy of the laid rows of the thread in its model, with its items: the rows of the items
+//! are shared, not copied (VIEW-6), and the items that come meanwhile wait below them.
+use crate::core::app::{At, Shown, Thread};
+use crate::core::transcript::Frozen;
 use ratatui::text::Line;
 
 /// The rows of a window of the transcript as the draw makes them, from its first row, with what
@@ -27,9 +28,39 @@ pub enum Refreeze {
     Step,
 }
 
+/// The rows after the items of a fit, and the time of the clocks of its runs of tools.
+#[derive(Clone, Default)]
+pub(super) struct Live {
+    pub(super) after: Vec<Line<'static>>,
+    pub(super) at: Option<At>,
+}
+
+/// Frozen rows: the copy of the thread, and the rows after its items as they were.
+#[derive(Clone)]
+pub(super) struct Kept {
+    copy: Frozen,
+    live: Live,
+}
+
+impl Kept {
+    /// The rows of `thread`, and the rows `live` after them, as they are now.
+    pub(super) fn of(thread: Option<&Thread>, live: &Live) -> Kept {
+        Kept { copy: thread.map(Frozen::of).unwrap_or_default(), live: live.clone() }
+    }
+
+    pub(super) fn shown(&self) -> Shown<'_> {
+        Shown::new(self.copy.laid(), self.copy.items(), &self.live.after, self.live.at)
+    }
+
+    /// The items with a row in `rows` are laid: true when a row moved.
+    pub(super) fn settle(&mut self, rows: std::ops::Range<usize>) -> bool {
+        self.copy.update(rows)
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Freeze {
-    rows: Option<Shown>,
+    pub(super) rows: Option<Kept>,
     /// The thread and the width of the last fit.
     last: Option<(String, usize)>,
     again: Option<Refreeze>,
@@ -45,9 +76,9 @@ impl Freeze {
         self.last.as_ref().is_some_and(|(k, w)| k != key || *w != width)
     }
 
-    /// `rows` are the frozen rows.
-    pub(super) fn keep(&mut self, rows: Shown) {
-        self.rows = Some(rows);
+    /// The thread of the last fit.
+    pub(super) fn key(&self) -> Option<&str> {
+        self.last.as_ref().map(|(k, _)| k.as_str())
     }
 
     /// The next rows freeze again: the cursor moves with them (`view`).
@@ -60,50 +91,20 @@ impl Freeze {
         self.rows.is_some()
     }
 
-    /// What `view` gives for the same input, with no change of the state: the view of the
-    /// screen draws these rows (VIEW-1).
-    pub(super) fn peek(&self, (key, width): (&str, usize), hold: bool, live: Shown) -> (Shown, usize) {
-        let moved = self.last.as_ref().is_some_and(|(k, w)| k != key || *w != width);
-        match &self.rows {
-            Some(old) if hold && !moved && self.again.is_none() => (old.clone(), live.new_below(old)),
-            _ => (live, 0),
-        }
+    /// The fit of the thread `key` at `width`: the frozen rows that were, and why they freeze
+    /// again. The fit is the last one now.
+    pub(super) fn take(&mut self, key: &str, width: usize) -> (Option<Kept>, Option<Refreeze>) {
+        self.last = Some((key.to_string(), width));
+        (self.rows.take(), self.again.take())
     }
 
-    /// The rows to draw of the thread `key` at `width`, and the number of new rows below them.
-    /// `hold`: the transcript has the keys or a selection.
-    pub(super) fn view(&mut self, (key, width): (&str, usize), hold: bool, live: Shown, tr: &mut Transcript) -> (Shown, usize) {
-        // Another thread or a new width: the rows and their numbers are new (PANES-55, PANES-56).
-        let moved = self.last.as_ref().is_some_and(|(k, w)| k != key || *w != width);
-        self.last = Some((key.to_string(), width));
-        let again = self.again.take();
-        // The rows freeze again from the thread: the cursor and the selection keep their places,
-        // which the sums of the old frozen rows and of the new ones both have.
-        let same = !moved && again.is_some() && self.rows.is_some();
-        let (rows, new) = match self.rows.take() {
-            Some(old) if hold && !moved && again.is_none() => {
-                let new = live.new_below(&old);
-                (old, new)
-            }
-            // Frozen rows have sums of their own: the rows that the thread gets do not move them.
-            _ if hold => (live.frozen(), 0),
+    /// What the view of the fit of `key` at `width` gives with no change of the state: the frozen
+    /// rows while `hold`, and the number of the rows of `live` below them; else `live` (VIEW-1).
+    pub(super) fn peek<'a>(&'a self, (key, width): (&str, usize), hold: bool, live: Shown<'a>) -> (Shown<'a>, usize) {
+        match &self.rows {
+            Some(old) if hold && !self.moved(key, width) && self.again.is_none() => (old.shown(), live.new_below(&old.shown())),
             _ => (live, 0),
-        };
-        if hold {
-            self.rows = Some(rows.clone());
         }
-        if same {
-            tr.show_same(rows.clone());
-        } else {
-            tr.show_rows(rows.clone());
-        }
-        match (moved, again) {
-            (true, _) => tr.go_to_end(),
-            (false, Some(Refreeze::End)) => tr.go_to_last_text(),
-            (false, Some(Refreeze::Step)) => tr.unselect(),
-            (false, None) => {}
-        }
-        (rows, new)
     }
 }
 

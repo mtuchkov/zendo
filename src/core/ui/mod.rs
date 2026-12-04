@@ -37,8 +37,6 @@ mod thread;
 mod thread_chips;
 mod thread_ink;
 pub use thread_chips::{chip_spans_at, chip_styles};
-mod thread_rows;
-pub use thread_rows::items_made;
 mod tree;
 mod tree_strip;
 mod write;

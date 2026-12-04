@@ -809,6 +809,26 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   100 KB: 0.56 s → 33.4 s; a replay of 5,000: 0.92 s → 70.8 s) — a regression that is on the
   branch until its fix; W52X-2 high, a thread with no cycle drops no rows; W52X-3..8. Rule for
   W5.3 from it: an event lays nothing; the cycle of the thread that shows lays its window.
+  Fix of W52X-1..8 (d22a0ebc), accepted: an event lays nothing; a stream of 1,000 chunks with a
+  draw each 100: 0.59 s before W5.2, 33.4 s at W5.2, 0.58 s now; a replay of 5,000: 0.95 → 70.8 →
+  0.46 s. Left: W52X-9 medium (after an agent event that changes no layout the fit is skipped,
+  so the shown thread gets no cycle and its window holds changed items with no rows until the
+  next tick or key; hidden by the old path, visible once W5.3 draws from the model): the first
+  part of W5.3. 20 keys with draws while counts are left: about 235 ms before W5.2, 370 ms now
+  (both paths run): to measure again after W5.3 removes the old path.
+  Review of W5.1 completed (a538d776): screens equal to before W5 in all themes, also chips that
+  wrap at the edge; 25 of 25 mutations caught. A flaky test seen once:
+  `session::output::tests::without_marks_a_free_quiet_terminal_ends_the_command` (C16).
+  W5.3 done (under review): the view draws the transcript from the model (`Shown<'a>` is a
+  read-only view over `Laid`); the old path is gone (`thread_rows.rs`, `shown_part.rs`,
+  `shown_laid.rs`, `shown_held.rs`, the quiet draw, `release_rows`); a freeze is
+  `transcript::Frozen`; `model_changers` 10 → 3, `model_cells` 16 → 5. W52X-9 is fixed by a new
+  `Msg::Frame` that the runtime sends before a draw that follows messages (the window is laid
+  once per frame; laying it after each update made a replay 107 ms → 6.9 s). Release, against
+  the commit before: every step as fast or faster (a key with fit and draw 5.3 → 2.7 ms, a
+  streamed chunk 1.6 → 0.55 ms, an agent event 1.45 → 0.34 ms). Concerns: `Msg::Frame` is a new
+  message that no specification names (MSG); the test `a_draw_leaves_the_model_of_the_chat_as_it_was`
+  took 78 s in the suite. Left for W5.4: the rows after the items are still themed lines.
   Requirement: C14 asked for one in the style of DOC-25; with W5 it is needed. Proposed text,
   waiting for the user: "The model of a thread shall hold the wrapped rows of each item and the
   ranges of their kinds at the width of the chat pane, and the view shall draw the rows of its

@@ -131,7 +131,14 @@ impl Agent {
     fn route(&mut self, msg: Msg, now: std::time::Instant, out: &mut Vec<Out>) {
         match msg {
             Msg::Link(msg) => self.link.update(msg).into_iter().for_each(|o| self.link_said(o, now, out)),
-            Msg::Transcript(msg) => crate::core::transcript::update(&mut self.threads, msg).into_iter().for_each(|o| self.transcript_said(o, now, out)),
+            Msg::Transcript(msg) => {
+                // An event can move the rows under the cursor of the view: it keeps their places
+                // first (PANES-51). A fit and its settles keep them themselves.
+                if !matches!(msg, crate::core::transcript::Msg::Fit { .. } | crate::core::transcript::Msg::Settle { .. }) {
+                    self.view.update(crate::core::app::ViewMsg::Keep, &mut self.threads);
+                }
+                crate::core::transcript::update(&mut self.threads, msg).into_iter().for_each(|o| self.transcript_said(o, now, out));
+            }
             Msg::Hold(msg) => {
                 let outs = crate::core::hold::update(&mut self.hold, msg);
                 self.hold_said(outs, now, out);
@@ -141,7 +148,7 @@ impl Agent {
             Msg::Terms(msg) => out.extend(self.cli.choose(msg).into_iter().map(terms_said)),
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
-            Msg::View(msg) => out.extend(self.view.update(msg).into_iter().map(Out::View)),
+            Msg::View(msg) => out.extend(self.view.update(msg, &mut self.threads).into_iter().map(Out::View)),
             Msg::Commands(list) => self.chat_msg(0, ChatMsg::Commands(list), out),
             Msg::Edit { session, msg } => self.chat_msg(session, ChatMsg::Edit { session, msg }, out),
             Msg::Window { session, msg } => self.chat_msg(session, ChatMsg::Window { session, msg }, out),

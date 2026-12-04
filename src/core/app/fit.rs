@@ -69,6 +69,9 @@ pub(crate) fn written(app: &App, pass: Pass) -> crate::core::ui::WritePlan {
 mod model;
 #[path = "fit_place.rs"]
 mod place;
+#[path = "fit_chat.rs"]
+mod chat;
+pub(crate) use chat::fit_shown;
 use place::keep_text_place;
 pub(crate) use model::hold_document;
 
@@ -220,31 +223,7 @@ fn fit_panes(app: &mut App, pass: Pass, lay: &crate::core::ui::ScreenLayout) {
     if let Some(plan) = lay.pane(Focus::Delta).map(|area| crate::core::ui::delta_plan(app, pass, area)).filter(|plan| plan.shown.lines.is_some()) {
         app.docs.update(crate::core::docs::Msg::Work(WorkMsg::Fit(plan.max())));
     }
-    let chat = lay.pane(Focus::Claude).map(|area| crate::core::ui::chat_places(app, area));
-    if let Some(body) = chat.and_then(|places| places.rows.map(|rows| rows.body)) {
-        let (w, h, hold) = (usize::from(body.width), usize::from(body.height), crate::core::ui::transcript_holds(app));
-        app.agent.update(crate::core::agent::Msg::View(ViewMsg::BeforeFit { hold }), app.now.instant);
-        let live = crate::core::app::chat_view::msg::Live(crate::core::ui::transcript_live(app, pass, crate::core::app::info::theme(app), w, app.now));
-        app.agent.update(crate::core::agent::Msg::View(ViewMsg::Fit { key: crate::core::app::info::key(app), width: w, height: h, hold, live }), app.now.instant);
-        fit_laid(app, &crate::core::app::info::key(app), (w, h), hold);
-    }
-}
-
-/// The laid rows of the thread of the chat in its model follow the width of the pane, a part of
-/// its guessed items is counted, and the items of the window and of a screen around it are laid
-/// (MODEL-7). The view does not draw from them yet.
-fn fit_laid(app: &mut App, key: &str, (w, h): (usize, usize), hold: bool) {
-    use crate::core::transcript::{Msg, laid};
-    let send = |app: &mut App, msg| drop(app.agent.update(crate::core::agent::Msg::Transcript(msg), app.now.instant));
-    send(app, Msg::Fit { key: key.to_string(), width: w });
-    for _ in 0..laid::settles(h) {
-        let Some(rows) = app.agent.threads().get(key).map(|t| t.laid()) else { return };
-        let (moves, start) = (rows.moves(), app.agent.view().start(rows.rows(), h, hold));
-        send(app, Msg::Settle { key: key.to_string(), rows: laid::around(start, h) });
-        if app.agent.threads().get(key).is_none_or(|t| t.laid().moves() == moves) {
-            return;
-        }
-    }
+    chat::fit_chat(app, pass, lay);
 }
 
 /// A correction of the read view of the pass: it tells nothing.

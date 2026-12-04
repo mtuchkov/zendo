@@ -2,9 +2,6 @@
 //! tool calls, the failed steps, and the open steps with their input and output
 //! (docs/zendo/activity.md: ACT-1, ACT-2, ACT-6, ACT-8; docs/zendo/interactivity.md: INTER-2).
 use super::*;
-pub(crate) use crate::core::transcript::lay::steps::shown_time;
-#[cfg(test)]
-pub(crate) use crate::core::transcript::lay::steps::tool_rows;
 
 /// After this long without an event of the agent, the status line says so (ACT-2).
 const NO_NEWS: std::time::Duration = std::time::Duration::from_secs(60);
