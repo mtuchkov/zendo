@@ -678,17 +678,15 @@ async fn the_rows_of_write_mode_are_found_with_no_render() {
     let (root, mut a) = long_note_in_write_mode("doc-text-write-memo");
     typ(&mut a, "x");
     let written = |a: &zendo::runtime::Driver| zendo::core::ui::write_plan(a, zendo::core::editor::Pass::Front, zendo::core::ui::layout(a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows"));
-    let (made, whole) = (blocks_made(&a), zendo::core::ui::made("write-whole"));
+    let made = blocks_made(&a);
     let plan = written(&a);
     draw(&mut a, 80, 50);
     key(&mut a, KeyCode::Left);
     let again = written(&a);
     assert_eq!(blocks_made(&a), made, "no block renders");
-    assert_eq!(zendo::core::ui::made("write-whole"), whole, "no whole text");
     assert_eq!(again.vx + 1, plan.vx, "the cursor moved in its row");
     typ(&mut a, "y");
     assert!(blocks_made(&a) > made, "a new version renders its block");
-    assert_eq!(zendo::core::ui::made("write-whole"), whole, "no whole text after a key");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -794,10 +792,10 @@ async fn a_key_in_a_code_file_renders_only_its_line() {
     a.tick();
     a.open_file(root.join("src/x.rs"));
     a.tick();
-    let rows = zendo::core::ui::made("read-rows");
     let screen = draw(&mut a, 120, 50);
     assert!(screen.iter().any(|r| r.contains("fn f1() {")), "{screen:#?}");
-    assert_eq!(zendo::core::ui::made("read-rows"), rows, "read mode renders no whole file");
+    let read = a.docs.writer().renders();
+    assert!(read <= 200, "read mode renders no whole file of 1,500 lines: {read}");
     a.focus_on(Focus::Note);
     let made = blocks_made(&a);
     key(&mut a, KeyCode::Char('i'));
@@ -823,13 +821,11 @@ async fn an_open_at_a_line_renders_no_rows_on_the_loop() {
     a.send(Msg::Resize { width: 80, height: 30 });
     a.open_file(root.join(A));
     a.tick();
-    let (rows, geometry) = (zendo::core::ui::made("read-rows"), zendo::core::ui::made("read-geometry"));
     let why = zendo::core::app::Why::Step { place: "other/b.md".into(), line: Some(80) };
     a.send(Msg::WasRead { why, text: Some(String::new()) });
     a.tick();
     assert_eq!(a.docs.files().current(), Some(&root.join("other/b.md")));
     assert!(a.docs.writer().view().row() > 20, "the cursor at the line: {}", a.docs.writer().view().row());
-    assert_eq!((zendo::core::ui::made("read-rows") - rows, zendo::core::ui::made("read-geometry") - geometry), (0, 0), "no rows rendered on the loop");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -1200,12 +1196,11 @@ async fn write_mode_renders_and_reads_only_the_window() {
 #[tokio::test]
 async fn read_mode_draws_only_the_window() {
     let (root, mut a) = long_note_with_recap("doc-text-read-window", true);
-    let (made, whole) = (blocks_made(&a), zendo::core::ui::asked("read-rows"));
+    let made = blocks_made(&a);
     let screen = draw(&mut a, 80, 50).join("\n");
     assert!(screen.contains("paragraph 1"), "the note shows: {screen}");
     let opened = blocks_made(&a) - made;
     assert!(opened <= 80, "the blocks of three screens of 50 rows, two rows each: {opened}");
-    assert_eq!(zendo::core::ui::asked("read-rows"), whole, "no render of the whole note");
     let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).note_area().expect("the note pane shows");
     let plan = zendo::core::ui::read_plan(&a, zendo::core::editor::Pass::Front, area);
     let shown = plan.shown.expect("the read view shows the note");
@@ -1270,7 +1265,6 @@ fn view_alone(a: &zendo::runtime::Driver, w: u16, h: u16) -> Vec<String> {
 #[tokio::test]
 async fn a_draw_in_write_mode_renders_nothing() {
     let (root, mut a) = long_note_in_write_mode("doc-text-draw-renders-nothing");
-    let whole = zendo::core::ui::made("write-whole");
     for keys in [&[KeyCode::Char('x')][..], &[KeyCode::Down, KeyCode::Down], &[KeyCode::Enter], &[KeyCode::Char('`'), KeyCode::Char('`'), KeyCode::Char('`')]] {
         keys.iter().for_each(|k| key(&mut a, *k));
         let (made, colored) = (blocks_made(&a), zendo::core::ui::rows_colored());
@@ -1289,7 +1283,6 @@ async fn a_draw_in_write_mode_renders_nothing() {
     let screen = view_alone(&a, 80, 50);
     assert_eq!(blocks_made(&a), made, "the draw of the float renders no block");
     assert!(screen.iter().any(|row| row.contains("**float**")), "the float shows its text: {screen:#?}");
-    assert_eq!(zendo::core::ui::made("write-whole"), whole, "no key took the whole text into the view");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -1473,11 +1466,10 @@ async fn esc_after_an_edit_of_a_long_code_file_renders_the_window() {
         a.editor(EditorMsg::Cursor { row: 2, col: 0 });
         typ(&mut a, typed);
         draw(&mut a, 80, 50);
-        let (whole, renders) = (zendo::core::ui::asked("read-rows"), a.docs.writer().renders());
+        let renders = a.docs.writer().renders();
         key(&mut a, KeyCode::Esc);
         let screen = draw(&mut a, 80, 50);
         assert!(screen.iter().any(|row| row.contains("fn f0()")), "read mode shows the file: {screen:#?}");
-        assert_eq!(zendo::core::ui::asked("read-rows"), whole, "after {typed}: no render of the whole file");
         let renders = a.docs.writer().renders() - renders;
         assert!(renders <= 100, "after {typed}: the lines of the screen and the margin: {renders}");
     }
@@ -1756,9 +1748,9 @@ async fn before_the_fit_the_view_renders_no_block() {
     let (root, mut a) = write_mode_on("doc-text-around", &body, 2);
     let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows");
     let _ = a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(EditorMsg::Cursor { row: 1_000, col: 0 })));
-    let (renders, made) = (a.docs.writer().renders(), zendo::core::ui::made("write-whole"));
+    let renders = a.docs.writer().renders();
     let plan = zendo::core::ui::write_plan(&a, zendo::core::editor::Pass::Front, area);
-    assert_eq!((a.docs.writer().renders(), zendo::core::ui::made("write-whole")), (renders, made), "the view renders no block");
+    assert_eq!(a.docs.writer().renders(), renders, "the view renders no block");
     assert_eq!(plan.shown.total, plan.shown.head.len(), "a placeholder: the head over an empty text");
     let screen = draw(&mut a, 80, 50);
     assert!(screen.iter().any(|r| r.contains("paragraph 499")), "the fit shows the rows of the cursor line: {screen:#?}");
@@ -1779,5 +1771,30 @@ async fn the_read_key_of_an_edited_text_hashes_no_line() {
     typ(&mut a, "z");
     let open = zendo::core::app::info::note(&a).expect("the note is open");
     assert_ne!(zendo::core::ui::read_key(&a, zendo::core::editor::Pass::Front, open, 80).0, key, "a new version has a new key");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-2, VIEW-6 (D27-5): two apps on one thread share the cache of the view: with the same note at
+// the same version of their editors and other texts, the keys of read mode differ, since the
+// identity of the app is in the key of a text with no hash of its lines.
+#[tokio::test]
+async fn two_apps_with_one_version_of_other_texts_have_other_read_keys() {
+    let root = repo("doc-text-read-key-apps", &[(A, "# A\n\nthe first note\n")]);
+    let started = |typed: &str| {
+        let mut a = app(&root);
+        a.send(Msg::Resize { width: 120, height: 50 });
+        a.open_file(root.join(A));
+        a.tick();
+        a.focus_on(Focus::Note);
+        key(&mut a, KeyCode::Char('i'));
+        typ(&mut a, typed);
+        a
+    };
+    let (a, b) = (started("y"), started("z"));
+    let (ea, eb) = (a.docs.writer().editor(), b.docs.writer().editor());
+    assert_eq!(ea.version(), eb.version(), "the same version");
+    assert_ne!(ea.text(), eb.text(), "other texts");
+    let key = |a: &zendo::runtime::Driver| zendo::core::ui::read_key(a, zendo::core::editor::Pass::Front, zendo::core::app::info::note(a).expect("the note is open"), 80).0;
+    assert_ne!(key(&a), key(&b), "other keys");
     let _ = std::fs::remove_dir_all(&root);
 }

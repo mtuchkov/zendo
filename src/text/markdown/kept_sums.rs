@@ -9,11 +9,13 @@ pub(super) type Sums = (usize, usize, usize);
 
 /// What the last update or render of a window changed, for a reader that keeps the rows of the
 /// blocks of before (DOC-7, BUDGET-1): the number of the update or render, and the first block that
-/// it changed; the blocks before it are the ones of before, at their places.
+/// it changed; the blocks before it are the ones of before, at their places. The blocks from `to`
+/// are the blocks at the end of before, with no change.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Remade {
     pub number: usize,
     pub from: usize,
+    pub to: usize,
 }
 
 /// What one update or one render of a window changed so far in the blocks.
@@ -25,6 +27,8 @@ pub(super) struct Pass {
     walked: bool,
     /// The first block, and the block of before, from which the blocks are the ones of before.
     kept: Option<(usize, usize)>,
+    /// The blocks at the end that no walk and no wrap changed: the blocks at the end of before.
+    tail: usize,
     /// The first block of another width and the first block that is not current, before.
     wrapped: Option<usize>,
     stale: Option<usize>,
@@ -45,7 +49,7 @@ pub(super) struct Pass {
 impl Kept {
     /// An update or a render of a window of the blocks `blocks` starts.
     pub(super) fn begin(&mut self, blocks: usize, resized: bool) {
-        self.pass = Pass { dirty: blocks, wrapped: self.wrapped, stale: self.stale, resized, remade: self.pass.remade, ..Pass::default() };
+        self.pass = Pass { dirty: blocks, tail: blocks, wrapped: self.wrapped, stale: self.stale, resized, remade: self.pass.remade, ..Pass::default() };
     }
 
     /// The source line and the row where the block `i` of `out` starts: from the sums of the blocks
@@ -60,9 +64,10 @@ impl Kept {
         out[v..i].iter().fold((line, row), |(l, r), b| (l + b.src.len(), r + b.height()))
     }
 
-    /// The block `i` changed, with no change of the place of the others.
-    pub(super) fn touch(&mut self, i: usize) {
+    /// The block `i` of `count` blocks changed, with no change of the place of the others.
+    pub(super) fn touch(&mut self, i: usize, count: usize) {
         self.pass.dirty = self.pass.dirty.min(i);
+        self.kept_tail(count.saturating_sub(i + 1));
         if self.pass.kept.is_some_and(|(k, _)| i >= k) {
             self.pass.kept = None;
         }
@@ -73,6 +78,11 @@ impl Kept {
         self.pass.dirty = self.pass.dirty.min(from);
         self.pass.kept = None;
         !std::mem::replace(&mut self.pass.walked, true)
+    }
+
+    /// A walk or a wrap kept no more than the last `blocks` blocks as they were (`Remade::to`).
+    pub(super) fn kept_tail(&mut self, blocks: usize) {
+        self.pass.tail = self.pass.tail.min(blocks);
     }
 
     /// The first walk stopped at the block `k`, which is the block `old` of before, as each block
@@ -131,7 +141,8 @@ impl Kept {
             }
         }
         self.wrapped = self.wrapped_in(out);
-        self.pass.remade = Remade { number: self.pass.remade.number + 1, from: from.min(end) };
+        let first = from.min(end);
+        self.pass.remade = Remade { number: self.pass.remade.number + 1, from: first, to: out.len().saturating_sub(self.pass.tail).max(first) };
         let to = (end + 1).min(out.len());
         from.min(to)..to
     }

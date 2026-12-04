@@ -79,6 +79,7 @@ impl Kept {
                     let (k, before) = (from + made.len(), old.next);
                     self.tags_moved(&old.tags, &made);
                     out.splice(from..before, made).for_each(drop);
+                    self.kept_tail(out.len() - k);
                     return Stop::Same(k, before);
                 }
                 old.take(out).expect("the old block is there").0
@@ -90,7 +91,8 @@ impl Kept {
                 let Some(b) = self.spared(part, &w.at) else {
                     let k = from + made.len();
                     self.tags_moved(&old.tags, &made);
-                    self.keep_tail(src, change, (&mut made, &mut out[..]), old, &w);
+                    let tail = self.keep_tail(src, change, (&mut made, &mut out[..]), old, &w);
+                    self.kept_tail(tail);
                     out.truncate(from);
                     out.append(&mut made);
                     return Stop::Limit(k);
@@ -107,6 +109,7 @@ impl Kept {
             self.put_spare(b, src, change.shifted(line).unwrap_or(0));
         }
         self.tags_moved(&old.tags, &made);
+        self.kept_tail(0);
         out.truncate(from);
         out.append(&mut made);
         Stop::End
@@ -115,9 +118,10 @@ impl Kept {
     /// The rest of the text from the place of the walk `w`, where it stopped at the limit, into
     /// `made`: each old block of `out` whose text, and the line after it that ends it, are the new
     /// lines at its shifted place stays with its rows; the lines that no such block holds are
-    /// blocks that are not rendered (DOC-10, DOC-17).
-    fn keep_tail(&mut self, src: &[(String, Mark)], change: &Change, (made, out): (&mut Vec<Block>, &mut [Block]), mut old: Old, w: &Walk) {
-        let (mut line, mut fenced) = (w.line, w.fenced);
+    /// blocks that are not rendered (DOC-10, DOC-17). The old blocks at the end that stay, with no
+    /// block put in or taken away after them: the blocks at the end of before.
+    fn keep_tail(&mut self, src: &[(String, Mark)], change: &Change, (made, out): (&mut Vec<Block>, &mut [Block]), mut old: Old, w: &Walk) -> usize {
+        let (mut line, mut fenced, mut kept) = (w.line, w.fenced, 0);
         while let Some((b, from)) = old.take(out) {
             let len = b.src.len();
             // A block out of the change is at its shifted place; one in it keeps a copy of its lines.
@@ -128,13 +132,18 @@ impl Kept {
             let Some(p) = place else {
                 self.note_tags(&b);
                 self.put_spare(b, src, change.shifted(from).unwrap_or(0));
+                kept = 0;
                 continue;
             };
+            let count = made.len();
             self.push_raw(src, line..p, (&w.at, fenced), made);
+            kept = if made.len() > count { 1 } else { kept + 1 };
             (line, fenced) = (p + len, b.fenced_end);
             made.push(b);
         }
+        let count = made.len();
         self.push_raw(src, line..src.len(), (&w.at, fenced), made);
+        if made.len() > count { 0 } else { kept }
     }
 
     /// The lines `lines` of `src` not rendered, a block for each part that a parse with the split

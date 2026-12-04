@@ -413,11 +413,6 @@ fn large_code(root: &Path, rel: &str) {
     std::fs::write(root.join(rel), code).unwrap();
 }
 
-/// The whole renders of a document that the cache of the view made so far.
-fn whole_renders() -> [usize; 2] {
-    ["read-rows", "read-geometry"].map(zendo::core::ui::made)
-}
-
 /// An app of `root` with the note `A` open, and a terminal on the full screen: the note pane
 /// does not show.
 fn under_a_terminal(root: &Path) -> App {
@@ -449,21 +444,19 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     });
     let answers = zendo::runtime::perform::perform(asked.expect("the open is a command"), &zendo::runtime::perform::Context::new(root.clone()));
     let answer = answers.into_iter().find(|m| matches!(m, Msg::DocumentOpened { .. })).expect("the answer of the open");
-    let whole = whole_renders();
     a.commands_of(answer, zendo::runtime::clock::now());
-    let in_update = whole_renders();
+    let in_update = a.docs.writer().renders();
     draw(&mut a, 160, 40);
     // The find panel takes the terminal from the full screen: the note pane shows under it.
     alt(&mut a, '/');
     draw(&mut a, 160, 40);
-    let (shows, after) = (zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).note_area().is_some(), whole_renders());
+    let shows = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).note_area().is_some();
     let rendered = a.docs.writer().renders();
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
     assert!(shows, "the note pane shows after the open");
-    assert_eq!(in_update, whole, "the `update` of the answer renders no whole document");
-    assert_eq!(after, whole, "no draw and no key after it renders the whole document");
-    assert!(rendered < LINES / 2, "the model rendered {rendered} of {LINES} lines");
+    assert!(in_update < LINES / 2, "the `update` of the answer renders a window: {in_update} of {LINES} lines");
+    assert!(rendered < LINES / 2, "no draw and no key after it renders the whole document: {rendered} of {LINES} lines");
 }
 
 // DOC-25, BUDGET-1: while the note pane does not show, the model keeps the rows of the open
@@ -477,15 +470,14 @@ async fn a_new_width_under_a_full_screen_terminal_renders_a_window() {
     all[0] = (A, Box::leak(format!("# Alpha\n\n{note}").into_boxed_str()));
     let root = repo("find-resize-hidden", &all);
     let mut a = under_a_terminal(&root);
-    let (whole, wide) = (whole_renders(), zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone());
+    let wide = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone();
     a.send(Msg::Resize { width: 44, height: 30 });
     let narrow = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone();
-    let (after, rendered) = (whole_renders(), a.docs.writer().renders());
+    let rendered = a.docs.writer().renders();
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
     assert!(wide.iter().take(30).any(|row| row.chars().count() > 44), "the rows of the wide screen: {:?}", &wide[..8]);
     assert!(narrow.iter().take(30).all(|row| row.chars().count() <= 44), "the rows of the model have the new width: {:?}", &narrow[..8]);
-    assert_eq!(after, whole, "the rows of the new width come from the model, with no whole render");
     assert!(rendered < LINES / 2, "the model rendered a window at the new width: {rendered} of {LINES} blocks");
 }
 
@@ -504,10 +496,10 @@ async fn the_preview_of_a_large_file_renders_its_window() {
     a.settle_find();
     assert_eq!(a.docs.files().find().preview().map(|n| n.path.clone()), Some(root.join("src/large.py")), "the preview is the large file: {:?}", listed(&a, &root));
     let in_command = a.docs.files().find().preview_rows().map(|(kept, _)| (kept.renders(), kept.line_count()));
-    let whole = whole_renders();
     let screen = draw(&mut a, 160, 40);
+    let after = a.docs.files().find().preview_rows().map(|(kept, _)| kept.renders());
     let _ = std::fs::remove_dir_all(&root);
-    assert_eq!(whole_renders(), whole, "the draw renders no whole file");
+    assert_eq!(after, in_command.map(|(rendered, _)| rendered), "the draw renders no block of the file");
     assert!(in_command.is_some_and(|(rendered, lines)| lines == LINES && rendered > 0 && rendered < LINES / 2), "the command renders a window of the file (rendered, lines): {in_command:?}");
     assert!(screen.iter().any(|l| l.contains("let value_0 = compute")), "the preview shows the top of the file:\n{}", screen.join("\n"));
 }

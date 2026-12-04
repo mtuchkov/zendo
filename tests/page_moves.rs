@@ -526,3 +526,49 @@ async fn g_after_an_open_lands_where_g_after_page_downs_lands() {
         }
     }
 }
+
+/// The places of `g` in the note `documents_note`, in read mode and after `i` in write mode, after
+/// a step to the line `line` far down: right after the step, or after page ups to the top when
+/// `paged`; and the geometries that the key `g` made.
+fn top(name: &str, line: u32, paged: bool) -> (Vec<Landed>, usize) {
+    let root = repo(name, &[(NOTE, &documents_note()), ("docs/notes/2026-11-20-b.md", "# B\n\nother\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 120, height: 30 });
+    a.open_file(root.join("docs/notes/2026-11-20-b.md"));
+    a.tick();
+    let why = zendo::core::app::Why::Step { place: NOTE.into(), line: Some(line) };
+    a.send(Msg::WasRead { why, text: Some(String::new()) });
+    a.tick();
+    a.focus_on(Focus::Note);
+    draw(&mut a, 120, 30);
+    if paged {
+        let mut before = usize::MAX;
+        while a.docs.writer().view().row() != before {
+            before = a.docs.writer().view().row();
+            key(&mut a, KeyCode::PageUp);
+            draw(&mut a, 120, 30);
+        }
+    }
+    let made = a.docs.writer().geometries();
+    key(&mut a, KeyCode::Char('g'));
+    let made = a.docs.writer().geometries() - made;
+    let read = landed(&mut a);
+    key(&mut a, KeyCode::Char('i'));
+    let write = landed(&mut a);
+    let _ = std::fs::remove_dir_all(&root);
+    (vec![read, write], made)
+}
+
+// DOC-4, DOC-25, BUDGET-1 (C5, D27-5): `g` right after a step to a line far down makes the first
+// screen current in one render of a window, before the move, and lands on the line and the row of
+// `g` after page ups to the top, in read mode and after `i` in write mode.
+#[tokio::test]
+async fn g_after_a_step_far_down_lands_where_g_after_page_ups_lands() {
+    let (step, made) = top("pages-g-top-step", 2000, false);
+    let (paged, _) = top("pages-g-top-paged", 2000, true);
+    assert_eq!(made, 1, "`g` renders the first screen in one window");
+    assert!(step[0].0.len() > 10, "the screen shows: {:?}", step[0].0);
+    for (k, (s, p)) in step.iter().zip(&paged).enumerate() {
+        assert_eq!(s, p, "`g` after the step and after page ups, {}", ["read mode", "write mode"][k]);
+    }
+}

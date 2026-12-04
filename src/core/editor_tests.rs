@@ -142,3 +142,22 @@ fn the_end_of_write_mode_holds_the_saved_text() {
     update(&mut w, Msg::Mode(Mode::Read));
     assert!(w.held_hash().is_some(), "also when the text is the same");
 }
+
+// DOC-2, BUDGET-1 (D27-4): a start on a text other than the held one, as after a change outside
+// that read mode has not held yet, takes no hash of the held text: the key of read mode is not the
+// key of the text of before, so the read view shows the rows of the new lines; the same text keeps
+// its hash.
+#[test]
+fn a_start_on_another_text_keeps_no_hash_of_the_held_one() {
+    let mut w = Writer::default();
+    update(&mut w, Msg::Mode(Mode::Write));
+    update(&mut w, Msg::StartOn { text: "# A\n\none".into(), path: "/r/a.md".into() });
+    update(&mut w, Msg::Mode(Mode::Read));
+    let held = w.held_hash().expect("the key of the held text");
+    update(&mut w, Msg::StartOn { text: "# A\n\none".into(), path: "/r/a.md".into() });
+    assert_eq!(w.held_hash(), Some(held), "the same text keeps its hash");
+    update(&mut w, Msg::StartOn { text: "# A\n\ntwo".into(), path: "/r/a.md".into() });
+    let now = w.held_hash();
+    assert!(now.is_none_or(|h| h == crate::core::ui::stamp_lines(&w.editor().lines)), "no hash, or the hash of the new lines");
+    assert_ne!(now, Some(held), "not the hash of the text of before");
+}

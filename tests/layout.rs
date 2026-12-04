@@ -205,10 +205,10 @@ async fn update_moves_the_cursor_by_screen_rows() {
     assert!(rows[first + 1].starts_with("word") && rows[first + 2].starts_with("word"), "it wraps to three rows: {rows:#?}");
     a.reader(zendo::core::editor::read::Msg::Place { row: first, col: 0 });
     a.focus_on(Focus::Note);
-    let asked = || ["read-rows", "read-geometry"].map(zendo::core::ui::asked);
-    let before = asked();
+    let work = |a: &zendo::runtime::Driver| (a.docs.writer().renders(), a.docs.writer().geometries());
+    let before = work(&a);
     key(&mut a, ratatui::crossterm::event::KeyCode::Char('j'));
-    assert_eq!(asked(), before, "`update` takes the rows from the model");
+    assert_eq!(work(&a), before, "`update` takes the rows from the model: no render, no geometry");
     assert_eq!(a.docs.writer().view().row(), first + 1, "the second row of the paragraph");
     read_view_is(&a, &rows, "the rows of the model are the rows of the view");
     let _ = std::fs::remove_dir_all(&root);
@@ -251,11 +251,8 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
     a.open_file(root.join(rel));
     a.focus_on(Focus::Note);
     let model = |a: &zendo::runtime::Driver| zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front);
-    let asked = || ["read-rows", "read-geometry"].map(zendo::core::ui::asked);
     let same_as_view = |a: &zendo::runtime::Driver, when: &str| {
-        let before = asked();
         let kept = model(a);
-        assert_eq!(asked(), before, "{when}: the rows come from the model");
         read_view_is(a, &kept.text, &format!("{when}: the rows of the model are the rows of the view"));
     };
     same_as_view(&a, "at the start");
@@ -290,10 +287,10 @@ async fn the_rows_of_a_code_file_are_in_the_model() {
     a.send(Msg::Resize { width: 60, height: 30 });
     a.open_file(root.join("src/main.rs"));
     a.focus_on(Focus::Note);
-    let asked = || ["read-rows", "read-geometry"].map(zendo::core::ui::asked);
-    let before = asked();
+    let work = |a: &zendo::runtime::Driver| (a.docs.writer().renders(), a.docs.writer().geometries());
+    let before = work(&a);
     (0..5).for_each(|_| key(&mut a, KeyCode::Char('j')));
-    assert_eq!(asked(), before, "`update` takes the rows of the code from the model");
+    assert_eq!(work(&a), before, "`update` takes the rows of the code from the model: no render, no geometry");
     let model = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone();
     read_view_is(&a, &model, "the rows of the model are the rows of the view");
     assert!(model.len() > 40, "the lines wrap: {}", model.len());

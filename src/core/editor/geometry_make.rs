@@ -1,10 +1,11 @@
 //! The geometry of a change of read mode (DOC-2, DOC-7, BUDGET-1): the rows of the blocks that the
 //! change did not touch are taken from the geometry of before, moved when no reader holds it; only
 //! the rows of the blocks between are put together again. The blocks before the first block that
-//! changed are the ones of before (`Remade`); the blocks at the end whose rows are the rows at the
-//! end of before are found from the end, and stop at the first block that differs.
+//! changed are the ones of before (`Remade`), and so are the blocks from `Remade::to`; the blocks
+//! between whose rows are the rows of before are found from `to` back, and stop at the first block
+//! that differs: the work follows the blocks that the change touched, not the length (BUDGET-1).
 use super::Geometry;
-use crate::text::markdown::Kept;
+use crate::text::markdown::{Kept, Remade};
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -17,7 +18,7 @@ pub(super) fn geometry(base: Option<Rc<Geometry>>, kept: &Kept, head: &[String],
     // The rows of before are of the blocks of the update before, under the same head.
     let base = base.filter(|b| b.blocks == Some(remade.number.wrapping_sub(1)) && b.head == first && b.text.get(..first) == Some(head));
     let (text, rows, code) = match base {
-        Some(base) => patched(base, kept, first, remade.from),
+        Some(base) => patched(base, kept, first, remade),
         None => whole(kept, head),
     };
     let kept_rows = before.map(|k| (k, first + kept.changed()));
@@ -33,13 +34,15 @@ fn whole(kept: &Kept, head: &[String]) -> (Vec<String>, Vec<usize>, Vec<bool>) {
     (text, rows, code)
 }
 
-/// The rows of `base` with the rows of the blocks of `kept` from the block `from` put in again, up
-/// to the blocks at the end whose rows are the rows at the end of `base`: those stay, and the row of
-/// each of their source lines moves by the rows that the blocks before them gained or lost.
-fn patched(base: Rc<Geometry>, kept: &Kept, first: usize, from: usize) -> (Vec<String>, Vec<usize>, Vec<bool>) {
+/// The rows of `base` with the rows of the blocks of `kept` that the change `remade` touched put in
+/// again, up to the blocks at the end whose rows are the rows at the end of `base`: those stay, and
+/// the row of each of their source lines moves by the rows that the blocks before them gained or
+/// lost.
+fn patched(base: Rc<Geometry>, kept: &Kept, first: usize, remade: Remade) -> (Vec<String>, Vec<usize>, Vec<bool>) {
     let mut g = Rc::try_unwrap(base).unwrap_or_else(|b| (*b).clone());
+    let from = remade.from;
     let (line0, row0) = kept.start_of(from);
-    let to = same_end(&g, kept, first, from);
+    let to = same_end(&g, kept, first, from..remade.to);
     let (line1, row1) = kept.start_of(to);
     let (tail_rows, tail_lines) = (kept.totals().0 - row1, kept.line_count() - line1);
     let (old_rows, old_lines) = (g.text.len() - tail_rows, g.rows.len() - tail_lines);
@@ -48,27 +51,26 @@ fn patched(base: Rc<Geometry>, kept: &Kept, first: usize, from: usize) -> (Vec<S
     g.code.splice(first + row0..old_rows, kept.code_rows_in(from..to));
     g.rows.splice(line0..old_lines, kept.rows_in(from..to).map(|r| r + first));
     let lines = g.rows.len();
-    g.rows[lines - tail_lines..].iter_mut().for_each(|r| *r = *r - old + now);
+    if old != now {
+        g.rows[lines - tail_lines..].iter_mut().for_each(|r| *r = *r - old + now);
+    }
     (g.text, g.rows, g.code)
 }
 
 /// The first block of `kept` from which each block has the rows, the code rows and the rows of its
-/// source lines that the end of `g` has, not before the block `from`: the blocks from it stay.
-fn same_end(g: &Geometry, kept: &Kept, first: usize, from: usize) -> usize {
+/// source lines that the end of `g` has, in the blocks `touched`: the blocks from it stay. The
+/// blocks after `touched` are the blocks at the end of before (`Remade::to`), with no compare.
+fn same_end(g: &Geometry, kept: &Kept, first: usize, touched: Range<usize>) -> usize {
     let (rows, lines) = (kept.totals().0, kept.line_count());
     // The rows of before past the prefix that the change kept: the end can take no more.
-    let (line0, row0) = kept.start_of(from);
+    let (line0, row0) = kept.start_of(touched.start);
     let (room_rows, room_lines) = ((g.text.len() - first).saturating_sub(row0), g.rows.len().saturating_sub(line0));
-    let mut to = kept.block_count();
-    while to > from {
-        let (line, row) = kept.start_of(to - 1);
-        let (tail_rows, tail_lines) = (rows - row, lines - line);
-        if tail_rows > room_rows || tail_lines > room_lines || !block_same(g, kept, to - 1, (tail_rows, tail_lines)) {
-            break;
-        }
-        to -= 1;
-    }
-    to
+    let differs = |&i: &usize| {
+        let (line, row) = kept.start_of(i);
+        let tail = (rows - row, lines - line);
+        tail.0 > room_rows || tail.1 > room_lines || !block_same(g, kept, i, tail)
+    };
+    touched.clone().rev().find(differs).map_or(touched.start, |i| i + 1)
 }
 
 /// Whether the block `i` of `kept`, the last `tail_rows` rows and `tail_lines` source lines from

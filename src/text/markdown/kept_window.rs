@@ -50,7 +50,7 @@ impl Kept {
     /// state is not current, wrapped again up to the row `end`; the row where the blocks wrapped
     /// end.
     pub(super) fn rewrap(&mut self, src: &[(String, Mark)], out: &mut [Block], first: usize, end: usize) -> usize {
-        let chain = self.stale.unwrap_or(out.len()).min(out.len());
+        let (chain, count) = (self.stale.unwrap_or(out.len()).min(out.len()), out.len());
         let (mut line, mut row) = self.prefix(out, first.min(chain));
         for (i, slot) in out.iter_mut().enumerate().take(chain).skip(first) {
             if row >= end {
@@ -59,7 +59,7 @@ impl Kept {
             let current = slot.width == self.width && !slot.skimmed;
             if !current {
                 self.changed = self.changed.min(i);
-                self.touch(i);
+                self.touch(i, count);
             }
             let same = current || self.wrap(slot, (src, line));
             (line, row) = (line + slot.src.len(), row + slot.height());

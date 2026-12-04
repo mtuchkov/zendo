@@ -40,3 +40,35 @@ fn each_test_has_a_number_of_its_own() {
     assert_eq!(of("one"), of("one"));
     assert_ne!(of("one"), of("two"));
 }
+
+// AGENTS.md, Tests (D27-6): a second run of the same test, as in another process, waits for the
+// first one to end before it takes the folder: the start of the second run removes nothing that
+// the first one still uses.
+#[test]
+fn a_second_run_of_a_test_waits_for_the_first() {
+    use std::sync::mpsc::{RecvTimeoutError, channel};
+    use std::time::Duration;
+    let name = "a test of the lock";
+    let (held, end) = (channel(), channel::<()>());
+    let first = std::thread::Builder::new().name(name.into()).spawn(move || {
+        let dir = temp("zendo-test-lock");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("in use"), "").unwrap();
+        held.0.send(dir).unwrap();
+        end.1.recv().unwrap();
+    });
+    let dir = held.1.recv().unwrap();
+    // A run in another process: the folder is not taken there.
+    TAKEN.lock().unwrap().as_mut().unwrap().remove(&dir);
+    let got = channel();
+    let second = std::thread::Builder::new().name(name.into()).spawn(move || {
+        let dir = temp("zendo-test-lock");
+        got.0.send(dir.join("in use").exists()).unwrap();
+    });
+    assert_eq!(got.1.recv_timeout(Duration::from_millis(300)), Err(RecvTimeoutError::Timeout), "the second run waits");
+    assert!(dir.join("in use").exists(), "the files of the first run stay while it runs");
+    end.0.send(()).unwrap();
+    first.unwrap().join().unwrap();
+    assert_eq!(got.1.recv_timeout(Duration::from_secs(30)), Ok(false), "the second run goes on after the first, in a clean folder");
+    second.unwrap().join().unwrap();
+}

@@ -283,3 +283,70 @@ fn the_blocks_of_a_code_file_that_are_not_current_have_no_words() {
     assert_eq!(k.totals().1, 0, "the words of a code file after an edit below the window");
     assert!(k.words().iter().all(|n| *n == 0));
 }
+
+/// The change `change` of `k`, which keeps the blocks at the end from `Remade::to`: they have the
+/// rows and the code rows at the end of before, and `to` is not after the block `most`: the blocks
+/// after the ones that the change touched (DOC-7, BUDGET-1).
+fn keeps_the_end(k: &mut Kept, most: usize, what: &str, change: impl FnOnce(&mut Kept)) {
+    let (text, code) = (k.text(), k.code_rows());
+    change(k);
+    let r = k.remade();
+    let count = k.block_count();
+    assert!(r.from <= r.to && r.to <= count, "{what}: the blocks {}..{} of {count}", r.from, r.to);
+    assert!(r.to <= most, "{what}: the blocks {}..{} of {count}", r.from, r.to);
+    let start = k.start_of(r.to).1;
+    let tail = k.totals().0 - start;
+    assert!(tail <= text.len(), "{what}: the rows at the end are rows of before");
+    assert_eq!(k.text()[start..], text[text.len() - tail..], "{what}: the rows at the end");
+    assert_eq!(k.code_rows()[start..], code[code.len() - tail..], "{what}: the code rows at the end");
+}
+
+// DOC-7, BUDGET-1 (D27-1): an update or a render of a window names the blocks at the end that it
+// did not change: an edit, a walk that stops at the limit, a window, a skim of the rest of a code
+// file, and an update with no limit; a reader of the rows of before takes the rows of those blocks
+// with no compare.
+#[test]
+fn a_change_names_the_blocks_that_it_kept_at_the_end() {
+    let text = paragraphs(2000);
+    let mut k = fresh(&text, 40);
+    let edited = text.replacen("paragraph 1000 has", "paragraph 1000 now has", 1);
+    keeps_the_end(&mut k, 1001, "an edit", |k| k.update(&src(&edited), 40, None));
+    let open = opened(&edited, "```");
+    keeps_the_end(&mut k, 60, "a fence at the top, up to the limit", |k| k.update(&src(&open), 40, Some(100)));
+    keeps_the_end(&mut k, 160, "a window", |k| k.extend(200..300));
+    keeps_the_end(&mut k, 1560, "a window far down", |k| k.extend(3000..3100));
+    keeps_the_end(&mut k, usize::MAX, "no limit", |k| k.update(&src(&open), 40, None));
+    let lines: String = (0..5000).map(|i| format!("let value_{i} = compute({i});\n")).collect();
+    let mut k = Kept::code("rs");
+    keeps_the_end(&mut k, usize::MAX, "an open", |k| k.open(&src(&lines), 120, 0, (40, 80)));
+    keeps_the_end(&mut k, 170, "a page down", |k| k.extend(80..160));
+    keeps_the_end(&mut k, 210, "the next page down", |k| k.extend(120..200));
+    let edited = lines.replacen("value_2500 ", "value_2500_more ", 1);
+    keeps_the_end(&mut k, 2501, "an edit of a line", |k| k.update(&src(&edited), 120, Some(2600)));
+}
+
+// DOC-7, BUDGET-1 (D27-1): a change that the editor names wider than the lines that changed keeps
+// an old block before new lines that are not rendered, or before an old block that it takes away:
+// the blocks at the end that the update names as kept start after those lines and that block.
+#[test]
+fn a_wide_change_names_only_the_blocks_after_it_as_kept() {
+    let lines: Vec<String> = (0..300).map(|i| format!("let value_{i} = {i};")).collect();
+    let open = |lines: &[String]| {
+        let mut k = Kept::code("rs");
+        k.update_lines(lines, None, 120, None);
+        k
+    };
+    // The line 201 again and a new line after the line 200; the editor names the old line 201 as
+    // changed into the three lines.
+    let mut put = lines.clone();
+    put.splice(201..201, [lines[201].clone(), "let new = 0;".to_string()]);
+    let mut k = open(&lines);
+    keeps_the_end(&mut k, usize::MAX, "new lines", |k| k.update_lines(&put, Some((201, 98)), 120, Some(10)));
+    // The line 201 is the line 202; the editor names the old line 201 as taken away.
+    let mut twice = lines.clone();
+    twice[201] = lines[202].clone();
+    let mut gone = twice.clone();
+    gone.remove(201);
+    let mut k = open(&twice);
+    keeps_the_end(&mut k, usize::MAX, "a line taken away", |k| k.update_lines(&gone, Some((201, 98)), 120, Some(10)));
+}

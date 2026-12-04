@@ -13,6 +13,9 @@ const MOUSE_OFF: &str = "\x1b[?1000l";
 #[test]
 fn the_terminal_goes_back_after_a_panic() {
     let dir = std::env::temp_dir().join(format!("zendo-tea-demo-terminal-{:016x}", fxhash(env!("CARGO_MANIFEST_DIR"))));
+    // A second run of this test, in another process, waits for this one before it cleans the folder.
+    let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.with_extension("lock")).unwrap();
+    lock.lock().unwrap();
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
 
