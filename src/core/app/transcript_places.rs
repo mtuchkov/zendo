@@ -20,14 +20,14 @@ impl Transcript {
     }
 
     /// The rows of `places` in the rows of now.
-    pub fn put(&mut self, places: Places) {
+    pub(in crate::core::app::chat_view) fn put(&mut self, places: Places) {
         let row = |(p, c)| (self.rows.row_of(p), c);
         (self.row, self.anchor, self.press) = (self.rows.row_of(places.row), places.anchor.map(row), places.press.map(row));
     }
 
     /// `rows` are the rows of the same thread with other sums: the cursor and the selection stay
     /// on their text (PANES-54, PANES-56).
-    pub fn show_same(&mut self, rows: Shown) {
+    pub(in crate::core::app::chat_view) fn show_same(&mut self, rows: Shown) {
         let places = self.places();
         self.show_rows(rows);
         self.put(places);
@@ -35,7 +35,7 @@ impl Transcript {
 
     /// The items with a row in `rows` get the counts of their render (`Shown::settle`); the cursor
     /// and the selection stay on their text. True when a row moved.
-    pub fn settle(&mut self, rows: std::ops::Range<usize>) -> bool {
+    pub(in crate::core::app::chat_view) fn settle(&mut self, rows: std::ops::Range<usize>) -> bool {
         let places = self.places();
         let moved = self.rows.settle(rows);
         if moved {
@@ -45,7 +45,7 @@ impl Transcript {
     }
 
     /// The rows of the selection get the counts of their render before a read of all of them.
-    pub fn settle_selection(&mut self) {
+    pub(in crate::core::app::chat_view) fn settle_selection(&mut self) {
         while let Some(((a, _), (b, _))) = self.selection()
             && self.settle(a..b + 1)
         {}

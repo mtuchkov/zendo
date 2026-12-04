@@ -14,7 +14,7 @@ impl Files {
     }
 
     /// Ask about a file: `d` delete, `r` rename, `m` move.
-    pub fn ask_file(&mut self, rel: Option<PathBuf>, what: char) -> Option<Effect> {
+    pub(super) fn ask_file(&mut self, rel: Option<PathBuf>, what: char) -> Option<Effect> {
         let Some(rel) = rel else { return Effect::flash("select a file first") };
         let name = rel.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let dir = rel.parent().map(|p| p.display().to_string()).unwrap_or_default();
@@ -29,7 +29,7 @@ impl Files {
     /// The keys while a question is open: `y` or not for a delete; `tab`, `enter` and `esc` for a
     /// name or a folder. `root` is the repository. The app gives the other keys to the field.
     /// `act` is the action of the key in `[question]`; `esc` is fixed (PANES-48).
-    pub fn key_prompt(&mut self, k: KeyEvent, act: Option<crate::keys::QuestionAct>, root: &Path) -> Option<Effect> {
+    pub(super) fn key_prompt(&mut self, k: KeyEvent, act: Option<crate::keys::QuestionAct>, root: &Path) -> Option<Effect> {
         let mut prompt = self.prompt.take()?;
         let Some(text) = prompt.field_mut() else {
             return match (&prompt, act) {
@@ -66,7 +66,7 @@ impl Files {
     }
 
     /// The runtime deleted `path`: the lists have it no more. Gives the key of its thread.
-    pub fn deleted(&mut self, path: &Path) -> String {
+    pub(super) fn deleted(&mut self, path: &Path) -> String {
         let key = self.rel(path);
         if self.current.as_deref() == Some(path) {
             self.current = None;
@@ -109,14 +109,14 @@ impl Files {
     }
 
     /// A file that zendo moved: its two places pair in the worktree changed view (FILES-87).
-    pub(in crate::core::app) fn record_move(&mut self, old: &Path, target: &Path) {
+    pub(super) fn record_move(&mut self, old: &Path, target: &Path) {
         if let (Ok(o), Ok(t)) = (old.strip_prefix(&self.store.root), target.strip_prefix(&self.store.root)) {
             self.tree.moved_here(o.to_path_buf(), t.to_path_buf());
         }
     }
 
     /// The file `old` is `target` now: the open document and the lists follow it, with no read.
-    pub fn moved(&mut self, old: &Path, target: &Path) {
+    pub(super) fn moved(&mut self, old: &Path, target: &Path) {
         if self.current.as_deref() == Some(old) {
             self.current = Some(target.to_path_buf());
         }
@@ -181,7 +181,7 @@ impl Files {
     /// The folder of the typed path of the open question, when the model does not know its
     /// folders and has not asked: it counts as asked. Without a question the folders are
     /// forgotten: the next question reads them again.
-    pub(crate) fn folders_wanted(&mut self) -> Option<String> {
+    pub(super) fn folders_wanted(&mut self) -> Option<String> {
         let Some(text) = self.prompt.as_ref().and_then(FilePrompt::field) else {
             self.folders.clear();
             return None;
@@ -193,7 +193,7 @@ impl Files {
         })
     }
 
-    pub(crate) fn folders_listed(&mut self, parent: String, names: Vec<PathBuf>) {
+    pub(super) fn folders_listed(&mut self, parent: String, names: Vec<PathBuf>) {
         if self.prompt.is_some() {
             self.folders.insert(parent, Some(names));
         }

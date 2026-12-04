@@ -86,7 +86,7 @@ async fn recaps_on_request_and_when_idle() {
     git(&root, &["commit", "-q", "-m", "add the event log"]);
     let mut a = app(&root);
     a.step(zendo::core::app::chat::ensure_agent);
-    until(&mut a, |a| a.agent.link.ready()).await;
+    until(&mut a, |a| a.agent.link().ready()).await;
 
     // On request.
     a.step(zendo::core::work::recap::recap_now);
@@ -97,7 +97,7 @@ async fn recaps_on_request_and_when_idle() {
     assert!(r.text.contains("Last commit: add the event log"), "no changes: the last commit: {}", r.text);
     assert!(!r.text.contains("Open"), "{}", r.text);
     // Recaps never show up as chat threads.
-    assert!(a.agent.threads.values().all(|t| t.items.is_empty()));
+    assert!(a.agent.threads().values().all(|t| t.items.is_empty()));
 
     // Work on the note, change it, then go idle: Claude writes a new recap by itself.
     a.step(|app, cmds| zendo::core::work::interact(app, cmds, ENGAGED));
@@ -114,7 +114,7 @@ async fn recaps_on_request_and_when_idle() {
         a.tick();
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
-    assert!(a.agent.jobs.free());
+    assert!(a.agent.jobs().free());
     assert_eq!(a.state.files[REL].recap.as_ref().unwrap().at, at);
 }
 
@@ -123,14 +123,14 @@ async fn no_auto_recap_while_the_user_is_active() {
     let root = repo("active");
     let mut a = app(&root);
     a.step(zendo::core::app::chat::ensure_agent);
-    until(&mut a, |a| a.agent.link.ready()).await;
+    until(&mut a, |a| a.agent.link().ready()).await;
     a.step(|app, cmds| zendo::core::work::interact(app, cmds, ENGAGED));
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now()))));
     for _ in 0..10 {
         a.tick();
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
-    assert!(a.agent.jobs.free());
+    assert!(a.agent.jobs().free());
 }
 
 // WORK-13: ctrl-r twice asks for a review; the summary shows at the top and the confusing line is
@@ -144,13 +144,13 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     a.reload();
     a.open_file(root.join(REL));
     a.step(zendo::core::app::chat::ensure_agent);
-    until(&mut a, |a| a.agent.link.ready()).await;
+    until(&mut a, |a| a.agent.link().ready()).await;
     let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
     a.on_key(ctrl_r);
-    assert!(!a.agent.jobs.reviews().waits(REL), "one ctrl-r waits for the second");
+    assert!(!a.agent.jobs().reviews().waits(REL), "one ctrl-r waits for the second");
     a.on_key(ctrl_r);
-    until(&mut a, |a| a.agent.jobs.reviews().shown().as_ref().is_some()).await;
-    let r = a.agent.jobs.reviews().shown().as_ref().cloned().unwrap();
+    until(&mut a, |a| a.agent.jobs().reviews().shown().as_ref().is_some()).await;
+    let r = a.agent.jobs().reviews().shown().as_ref().cloned().unwrap();
     assert_eq!(r.lines, vec![(3, "\"soon\" says no time.".to_string())]);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
@@ -165,7 +165,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     std::fs::write(&other, "# Other\n").unwrap();
     a.open_file(other);
     term.draw(|f| a.draw(f)).unwrap();
-    assert!(a.agent.jobs.reviews().shown().as_ref().is_none(), "the review goes when another file opens");
+    assert!(a.agent.jobs().reviews().shown().as_ref().is_none(), "the review goes when another file opens");
     a.open_file(root.join(REL));
     term.draw(|f| a.draw(f)).unwrap();
     let rows: Vec<String> = (0..30).map(|y| (0..120).map(|x| term.backend().buffer()[(x, y)].symbol().to_string()).collect()).collect();

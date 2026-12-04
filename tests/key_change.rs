@@ -28,7 +28,7 @@ fn a_click_makes_a_button_and_a_second_click_opens_the_float() {
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     let buf = open_float(&mut a);
     let f = a.rekey.float().expect("the float");
-    assert_eq!((f.target.pane, f.target.action, f.target.key), (Pane::Global, "toggle_tree", key("alt-b")));
+    assert_eq!((f.target().pane, f.target().action, f.target().key), (Pane::Global, "toggle_tree", key("alt-b")));
     let s = screen(&buf);
     assert!(s.contains("toggle_tree") && s.contains("ctrl-shift-b") || s.contains("^⇧b"), "{s}");
     // REKEY-26: the float says which key the hints show.
@@ -138,5 +138,5 @@ fn a_key_in_the_help_opens_the_float() {
     click(&mut a, at);
     frame(&mut a);
     let f = a.rekey.float().expect("the float");
-    assert_eq!((f.target.pane, f.target.action), (Pane::Global, "toggle_tree"));
+    assert_eq!((f.target().pane, f.target().action), (Pane::Global, "toggle_tree"));
 }

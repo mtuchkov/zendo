@@ -9,18 +9,18 @@ use std::ops::Range;
 pub(super) fn fit_document(app: &mut App, cmds: &mut Commands, area: Rect) -> Option<std::rc::Rc<crate::core::editor::Geometry>> {
     let Some(note) = crate::core::app::info::note(app) else {
         // A peek that waits for its version keeps the blocks: a key that ends it fits first.
-        if app.docs.writer.document().is_some() && app.docs.files.peek().on.is_none() {
+        if app.docs.writer().document().is_some() && app.docs.files().peek().on().is_none() {
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NoDocument));
         }
         return None;
     };
     let read = crate::core::ui::read_area(app, area).1;
     let (key, head) = crate::core::ui::read_key(app, note, usize::from(read.width));
-    if app.docs.writer.document().is_none_or(|d| d.key() != key) {
+    if app.docs.writer().document().is_none_or(|d| d.key() != key) {
         let rows = window_of(app, usize::from(read.height));
         send_read(app, cmds, (key, head), read, rows);
     }
-    app.docs.writer.document().map(|d| std::rc::Rc::clone(d.geometry()))
+    app.docs.writer().document().map(|d| std::rc::Rc::clone(d.geometry()))
 }
 
 /// A note pane that does not show: the model keeps the rows of the read view for `area`, the main
@@ -36,7 +36,7 @@ pub(super) fn fit_hidden(app: &mut App, cmds: &mut Commands, area: Rect) {
 /// (DOC-25); its new rows, none when it did not.
 pub(super) fn fit_read_window(app: &mut App, cmds: &mut Commands, area: Rect) -> Option<std::rc::Rc<crate::core::editor::Geometry>> {
     let height = usize::from(crate::core::ui::read_area(app, area).1.height);
-    let near = app.docs.writer.view().scroll() + height + margin(height) / 2;
+    let near = app.docs.writer().view().scroll() + height + margin(height) / 2;
     read_rows_current(app, cmds, area, window_of(app, height).start..near, window_of(app, height))
 }
 
@@ -47,13 +47,13 @@ pub(super) fn read_rows_current(app: &mut App, cmds: &mut Commands, area: Rect, 
     let read = crate::core::ui::read_area(app, area).1;
     let (key, head) = crate::core::ui::read_key(app, note, usize::from(read.width));
     let body = |r: Range<usize>| r.start.saturating_sub(head.len())..r.end.saturating_sub(head.len());
-    let current = app.docs.writer.document().filter(|d| d.key() == key).map(|d| d.kept().current_in(body(check)))?;
+    let current = app.docs.writer().document().filter(|d| d.key() == key).map(|d| d.kept().current_in(body(check)))?;
     if current {
         return None;
     }
     let (rows_of_head, places) = (head.len(), read_places(app, head.len()));
     send_read(app, cmds, (key, head), read, rows);
-    let shown = app.docs.writer.document().map(|d| std::rc::Rc::clone(d.geometry()))?;
+    let shown = app.docs.writer().document().map(|d| std::rc::Rc::clone(d.geometry()))?;
     places.into_iter().for_each(|places| keep_read_places(app, cmds, places, (&shown, rows_of_head)));
     Some(shown)
 }
@@ -65,9 +65,9 @@ type ReadPlaces = (usize, (usize, isize), Option<(usize, isize)>);
 /// The places of the read cursor and of the other end of the selection, when both are on rows of
 /// blocks that are current, which a render of other blocks keeps (D22-2).
 fn read_places(app: &App, head: usize) -> Option<ReadPlaces> {
-    let kept = app.docs.writer.document()?.kept();
+    let kept = app.docs.writer().document()?.kept();
     let place = |row: usize| row.checked_sub(head).filter(|&r| kept.current_in(r..r + 1)).and_then(|r| kept.place_of_row(r));
-    let v = app.docs.writer.view();
+    let v = app.docs.writer().view();
     let anchor = match v.anchor() {
         Some(a) => Some(place(a.0)?),
         None => None,
@@ -80,13 +80,12 @@ fn read_places(app: &App, head: usize) -> Option<ReadPlaces> {
 /// map from a row to the text and back, which is not the same on each row of a table (DOC-4,
 /// D22-2). Their place in the text is the one of the new rows.
 fn keep_read_places(app: &mut App, cmds: &mut Commands, (row, cursor, anchor): ReadPlaces, (shown, head): (&crate::core::editor::Geometry, usize)) {
-    let Some(kept) = app.docs.writer.document().map(|d| d.kept()) else { return };
+    let Some(kept) = app.docs.writer().document().map(|d| d.kept()) else { return };
     let Some(now) = kept.row_of_place(cursor).map(|r| head + r) else { return };
     let anchor = anchor.and_then(|a| kept.row_of_place(a)).map(|r| head + r);
-    let v = app.docs.writer.view_mut();
-    let scroll = (v.scroll() + now).saturating_sub(row);
-    v.rows_moved(scroll, now, anchor);
-    if let Some(at) = app.docs.writer.view().at().filter(|at| at.key != shown.key) {
+    let scroll = (app.docs.writer().view().scroll() + now).saturating_sub(row);
+    super::reader(app, crate::core::editor::read::Msg::RowsMoved { scroll, row: now, anchor });
+    if let Some(at) = app.docs.writer().view().at().filter(|at| at.key != shown.key) {
         let at = crate::core::editor::TextPlace { key: shown.key, ..at.clone() };
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Remember(at)));
     }
@@ -97,7 +96,7 @@ fn keep_read_places(app: &mut App, cmds: &mut Commands, (row, cursor, anchor): R
 /// A render of a window under the same key copies no line: the model has the text (D22-3).
 fn send_read(app: &mut App, cmds: &mut Commands, (key, head): (u64, Vec<String>), read: Rect, rows: Range<usize>) {
     let Some(note) = crate::core::app::info::note(app) else { return };
-    let same = app.docs.writer.document().is_some_and(|d| d.key() == key && d.path() == note.path);
+    let same = app.docs.writer().document().is_some_and(|d| d.key() == key && d.path() == note.path);
     let lines = |app| crate::core::ui::doc_lines(app, note).iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
     let src = if same { Vec::new() } else { lines(app) };
     let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, width: usize::from(read.width), head, limit: Some(rows) };
@@ -109,12 +108,12 @@ fn send_read(app: &mut App, cmds: &mut Commands, (key, head): (u64, Vec<String>)
 /// margin (DOC-2, DOC-7, DOC-10).
 /// The view of write mode styles the blocks of its window from them (DOC-10).
 pub(super) fn fit_written(app: &mut App, cmds: &mut Commands) {
-    if app.docs.writer.float().is_some() || !app.sized {
+    if app.docs.writer().float().is_some() || !app.sized {
         return;
     }
     let col = written_column(app);
     let key = crate::core::ui::write_key(app, usize::from(col.width));
-    if app.docs.writer.document().is_some_and(|d| d.key() == key) {
+    if app.docs.writer().document().is_some_and(|d| d.key() == key) {
         return;
     }
     let rows = window_of(app, usize::from(col.height));
@@ -126,7 +125,7 @@ pub(super) fn fit_written(app: &mut App, cmds: &mut Commands) {
 /// screen and the margin current (DOC-25). True when it did.
 pub(super) fn fit_window(app: &mut App, cmds: &mut Commands) -> bool {
     let height = usize::from(written_column(app).height);
-    let near = app.docs.writer.view().scroll() + height + margin(height) / 2;
+    let near = app.docs.writer().view().scroll() + height + margin(height) / 2;
     written_rows_current(app, cmds, window_of(app, height).start..near, window_of(app, height))
 }
 
@@ -134,12 +133,12 @@ pub(super) fn fit_window(app: &mut App, cmds: &mut Commands) -> bool {
 /// the blocks of the rows `rows` of the view current (DOC-25). The rows of the model are the rows of
 /// the view under the head (D22-1). True when it did.
 pub(super) fn written_rows_current(app: &mut App, cmds: &mut Commands, check: Range<usize>, rows: Range<usize>) -> bool {
-    if app.docs.writer.float().is_some() || !app.sized {
+    if app.docs.writer().float().is_some() || !app.sized {
         return false;
     }
     let col = written_column(app);
     let key = crate::core::ui::write_key(app, usize::from(col.width));
-    let Some(kept) = app.docs.writer.document().filter(|d| d.key() == key).map(|d| d.kept()) else { return false };
+    let Some(kept) = app.docs.writer().document().filter(|d| d.key() == key).map(|d| d.kept()) else { return false };
     // The head is shorter than a screen: rows that are current wherever it ends ask for no plan
     // (BUDGET-1).
     if kept.current_in(check.start.saturating_sub(usize::from(col.height))..check.end) {
@@ -155,12 +154,12 @@ pub(super) fn written_rows_current(app: &mut App, cmds: &mut Commands, check: Ra
     send(app, cmds, (key, col), body(rows));
     // The text on the screen stays where it was: the scroll moves by the rows that the blocks
     // above the cursor, or above the screen, gained or lost (D22-1).
-    let now = top.and_then(|(row, place)| Some((row, app.docs.writer.document()?.kept().row_of_place(place)?)));
+    let now = top.and_then(|(row, place)| Some((row, app.docs.writer().document()?.kept().row_of_place(place)?)));
     if let Some((row, now)) = now {
-        let v = app.docs.writer.view_mut();
+        let v = app.docs.writer().view();
         let scroll = v.scroll().saturating_add(now).saturating_sub(row);
         let (row, anchor) = (v.row(), v.anchor().map(|a| a.0));
-        v.rows_moved(scroll, row, anchor);
+        super::reader(app, crate::core::editor::read::Msg::RowsMoved { scroll, row, anchor });
     }
     true
 }
@@ -170,9 +169,9 @@ pub(super) fn written_rows_current(app: &mut App, cmds: &mut Commands, check: Ra
 /// screen as the view put it, else the top row of the screen; none while the screen starts in the
 /// head (D22-1).
 fn written_anchor(app: &App, head: usize, (vrow, height): (usize, usize)) -> Option<(usize, (usize, isize))> {
-    let (kept, scroll) = (app.docs.writer.document()?.kept(), app.docs.writer.view().scroll());
+    let (kept, scroll) = (app.docs.writer().document()?.kept(), app.docs.writer().view().scroll());
     if (scroll..scroll + height).contains(&vrow) {
-        let place = (app.docs.writer.editor().row, 0);
+        let place = (app.docs.writer().editor().row, 0);
         return Some((kept.row_of_place(place)?, place));
     }
     let row = scroll.checked_sub(head)?;
@@ -183,7 +182,7 @@ fn written_anchor(app: &App, head: usize, (vrow, height): (usize, usize)) -> Opt
 /// the model renders from the first block that changed, which the editor names, or with the same
 /// key, makes the blocks of the rows current; no line is copied into the message (DOC-7).
 fn send(app: &mut App, cmds: &mut Commands, (key, col): (u64, Rect), rows: Range<usize>) {
-    let path = app.docs.writer.path().cloned().unwrap_or_default();
+    let path = app.docs.writer().path().cloned().unwrap_or_default();
     let change = crate::core::editor::DocumentChange { key, path, src: Vec::new(), width: usize::from(col.width), head: vec![], limit: Some(rows) };
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Written(change)));
 }
@@ -191,7 +190,7 @@ fn send(app: &mut App, cmds: &mut Commands, (key, col): (u64, Rect), rows: Range
 /// The rows of the view that must be current for a screen of `height` rows: the screen, the margin
 /// after it, and a screen above it, which holds the head (DOC-10, DOC-25).
 fn window_of(app: &App, height: usize) -> Range<usize> {
-    let scroll = app.docs.writer.view().scroll();
+    let scroll = app.docs.writer().view().scroll();
     scroll.saturating_sub(height)..scroll + height + margin(height)
 }
 
@@ -199,11 +198,11 @@ fn window_of(app: &App, height: usize) -> Range<usize> {
 /// document reaches the held text as a change of the library (`Docs::loaded`).
 pub(crate) fn hold_document(app: &mut App, cmds: &mut Commands) {
     // The document of the library, not the version that the user peeks at (FILES-45).
-    let Some(path) = app.docs.files.current().cloned() else { return };
-    if app.docs.writer.held().is_some_and(|(held, _)| held == path) {
+    let Some(path) = app.docs.files().current().cloned() else { return };
+    if app.docs.writer().held().is_some_and(|(held, _)| held == path) {
         return;
     }
-    let Some(text) = app.docs.files.text_of(&path) else { return };
+    let Some(text) = app.docs.files().text_of(&path) else { return };
     let text = text.trim_end_matches('\n').to_string();
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Hold { path, text }));
 }

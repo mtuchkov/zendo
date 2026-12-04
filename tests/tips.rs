@@ -118,7 +118,7 @@ fn the_status_bar_is_one_line_in_every_pane() {
     }
     a.focus_on(Focus::Tree);
     a.tree(zendo::core::app::TreeMsg::ExpandAll);
-    let row = a.docs.files.tree().rows().iter().position(|r| r.rel.ends_with("2026-11-18-a.md")).expect("the note in the tree");
+    let row = a.docs.files().tree().rows().iter().position(|r| r.rel.ends_with("2026-11-18-a.md")).expect("the note in the tree");
     a.tree(zendo::core::app::TreeMsg::SelectRow(row));
     key(&mut a, KeyCode::Char('m'));
     let rows = draw(&mut a, 100, 30);

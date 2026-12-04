@@ -71,7 +71,7 @@ async fn the_busy_chat_names_its_keys() {
     let (root, mut a) = with_notes("hints-busy");
     a.open_panel();
     a.focus_on(Focus::Claude);
-    a.arrange(|app| app.agent.threads.entry(&session_key(0)).busy = Some(Instant::now()));
+    a.arrange(|app| app.agent.threads_mut().entry(&session_key(0)).busy = Some(Instant::now()));
     let s = draw(&mut a, 400, 30).join("\n");
     assert!(s.contains("^s queues the next question · ^g stops"), "{s}");
     assert!(!s.contains("enter queues") && !s.contains("esc stops"), "{s}");
@@ -253,7 +253,7 @@ async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
     // The find panel in Notes mode: the key that asks the agent.
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     for _ in 0..4 {
-        if a.docs.files.find().mode != zendo::core::app::FindMode::Notes {
+        if a.docs.files().find().mode() != zendo::core::app::FindMode::Notes {
             key(&mut a, KeyCode::Tab);
         }
     }

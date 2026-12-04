@@ -21,7 +21,7 @@ fn app_with(name: &str, music: Option<bool>, output: Output) -> (std::path::Path
     UserConfig { music, ..Default::default() }.save_to(&config).unwrap();
     let mut a = App::new(zendo::core::app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
     a.music_msg(zendo::core::music::Msg::Start(output));
-    a.arrange(|app| app.docs.files.set_branch(Some("main".into())));
+    on_branch(&mut a, "main");
     (root, a)
 }
 

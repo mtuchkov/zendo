@@ -64,7 +64,7 @@ type ButtonRow = (usize, Vec<(u16, u16, FloatButton)>);
 /// The lines of the key float, and the buttons of each row that has some. The row of a message
 /// is there from the start, so that the float does not grow when the hint comes (`late`).
 fn key_float_lines(app: &App, t: &Theme, kf: &crate::core::app::rekey::KeyFloat, late: bool) -> (Vec<Line<'static>>, Vec<ButtonRow>) {
-    let tg = kf.target;
+    let tg = kf.target();
     let dim = Style::new().fg(t.dim);
     let help = crate::core::app::info::names(app).fill(crate::keys::ACTIONS.iter().find(|a| a.pane == tg.pane && a.name == tg.action).map_or("", |a| a.help));
     let mut keys = vec![Span::raw("  keys: ")];
@@ -72,11 +72,11 @@ fn key_float_lines(app: &App, t: &Theme, kf: &crate::core::app::rekey::KeyFloat,
         let style = if k == tg.key { Style::new().fg(t.bg).bg(t.acc2) } else { Style::new().fg(t.fg) };
         keys.extend([Span::styled(k.label(), style), Span::raw("  ")]);
     }
-    let ask = match kf.choice {
+    let ask = match kf.choice() {
         Choice::Replace => format!("press the new key for {}", tg.key.label()),
         Choice::Add => "press the key to add".to_string(),
     };
-    let (choice_line, choice_buttons) = buttons(t, "  ", choices(kf.choice));
+    let (choice_line, choice_buttons) = buttons(t, "  ", choices(kf.choice()));
     let mut lines = vec![
         Line::from(vec![Span::styled(format!("  {}", tg.action), Style::new().fg(t.acc).add_modifier(Modifier::BOLD)), Span::styled(format!(" · {} · {help}", tg.pane.name()), dim)]),
         Line::from(keys),
@@ -95,7 +95,7 @@ fn key_float_lines(app: &App, t: &Theme, kf: &crate::core::app::rekey::KeyFloat,
     if !kf.suggestions().is_empty() {
         let tries = kf.suggestions().iter().map(|k| (format!("[{}]", k.label()), FloatButton::Suggestion(*k), false)).collect();
         let (mut l, b) = buttons(t, "  try: ", tries);
-        l.spans.push(Span::styled(if kf.from_model { "from the model" } else { "" }, dim));
+        l.spans.push(Span::styled(if kf.from_model() { "from the model" } else { "" }, dim));
         lines.push(Line::raw(""));
         rows.push((lines.len(), b));
         lines.push(l);
@@ -108,7 +108,7 @@ fn key_float_lines(app: &App, t: &Theme, kf: &crate::core::app::rekey::KeyFloat,
 /// REKEY-29).
 pub(crate) fn draw_key_float(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
     let Some(kf) = app.rekey.float() else { return };
-    let (lines, rows) = key_float_lines(app, t, kf, fr.now().since(kf.opened) > NO_KEY);
+    let (lines, rows) = key_float_lines(app, t, kf, fr.now().since(kf.opened()) > NO_KEY);
     let h = r.height;
     // Only the rows inside the float take a click.
     for (i, list) in rows.into_iter().filter(|(i, _)| (*i as u16) + 2 < h) {

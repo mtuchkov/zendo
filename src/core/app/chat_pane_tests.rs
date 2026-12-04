@@ -48,13 +48,15 @@ fn background_changes_go_to_the_input_of_their_session() {
     let mut a = crate::core::app::new::tests::app();
     let mut cmds = crate::core::app::Commands::default();
     let img = PathBuf::from("/tmp/zendo-test-paste.png");
-    a.agent.chat.composer_mut(0).update(crate::core::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(img.clone())), at_end: false });
-    a.agent.threads.entry(&session_key(0)).queue.push(Outgoing { question: "queued".into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false });
+    a.agent.update(crate::core::agent::Msg::Input { session: 0, msg: crate::core::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(img.clone())), at_end: false } }, a.now.instant);
+    // A turn runs, so the next question waits in the queue.
+    crate::core::transcript::update(a.agent.threads_mut(), crate::core::transcript::Msg::Send { key: session_key(0), out: Outgoing { question: "first".into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false }, known: None, now: a.now.instant });
+    crate::core::transcript::update(a.agent.threads_mut(), crate::core::transcript::Msg::Ask { key: session_key(0), out: Outgoing { question: "queued".into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false } });
     a.state.session = 1;
     crate::core::app::chat_keys::queue_to_input(&mut a, &mut cmds, &session_key(0));
     crate::core::app::events::agent_msg(&mut a, &mut cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Images(crate::core::images::Msg::Answer { path: img.clone(), answer: "red car".into() })));
     assert_eq!(crate::core::app::info::composer(&a).input().text(), "", "the active session does not change");
-    let first = a.agent.chat.composer(0).input().text();
+    let first = a.agent.chat().composer(0).input().text();
     assert!(first.contains("queued") && first.contains("⟦Image: red car⟧"), "{first}");
 }
 

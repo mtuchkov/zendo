@@ -32,16 +32,33 @@ pub enum FloatButton {
 
 /// The open key float.
 pub struct KeyFloat {
-    pub target: KeyTarget,
-    pub choice: Choice,
+    target: KeyTarget,
+    choice: Choice,
     message: Option<String>,
     suggestions: Vec<Key>,
     /// The suggestions came from the model (REKEY-11).
-    pub from_model: bool,
-    pub opened: Instant,
+    from_model: bool,
+    opened: Instant,
 }
 
 impl KeyFloat {
+    pub fn target(&self) -> KeyTarget {
+        self.target
+    }
+
+    pub fn choice(&self) -> Choice {
+        self.choice
+    }
+
+    /// The suggestions came from the model (REKEY-11).
+    pub fn from_model(&self) -> bool {
+        self.from_model
+    }
+
+    pub fn opened(&self) -> Instant {
+        self.opened
+    }
+
     /// The clash or the error of the last key (REKEY-3, REKEY-27, REKEY-31).
     pub fn message(&self) -> Option<&str> {
         self.message.as_deref()
@@ -50,14 +67,6 @@ impl KeyFloat {
     /// The suggested keys: of the rules first, then of the model (REKEY-11).
     pub fn suggestions(&self) -> &[Key] {
         &self.suggestions
-    }
-
-    /// The model gives its checked keys; they take the place of the keys of the rules.
-    pub fn set_suggestions(&mut self, keys: Vec<Key>) {
-        if !keys.is_empty() {
-            self.suggestions = keys;
-            self.from_model = true;
-        }
     }
 }
 
@@ -72,16 +81,73 @@ pub struct Rekey {
     button: Option<(KeyTarget, Active)>,
     float: Option<KeyFloat>,
     /// The number of the open question to the model; an answer of an older one goes (REKEY-5).
-    pub generation: u64,
+    generation: u64,
     /// The config file; `App::new` names it (`Config::user_config`).
-    pub config: PathBuf,
+    config: PathBuf,
     /// The API of the light model of the hints, with low effort (REKEY-6, ADR 0013).
-    pub api: Option<crate::agent::api::Api>,
+    api: Option<crate::agent::api::Api>,
     /// The keymap in effect, as text, for the model; it comes when the float opens (REKEY-10).
-    pub(super) keymap_text: String,
+    keymap_text: String,
+}
+
+/// A message of the change of a key.
+pub enum Msg {
+    /// The config file where the keys go; the API of the light model of the hints.
+    Config(PathBuf),
+    Api(Option<crate::agent::api::Api>),
+    /// A click made the key a button, in this active panel; none: the button is text again.
+    Button(Option<(KeyTarget, Active)>),
+    /// The active panel is this now: when it changed, the button is text again (REKEY-30).
+    Follow(Active),
+    /// The float opens for `target` at `at`, with the keymap in effect as text (REKEY-10).
+    Open { target: KeyTarget, at: Instant, keymap: String },
+    /// The float closes; the open question to the model is cancelled (REKEY-5, REKEY-14).
+    Close,
+    /// A click on a choice of the float.
+    Choice(Choice),
+    /// The clash or the error of the last key; with the suggestions of the rules, when a
+    /// question to the model follows.
+    Message { text: String, suggestions: Option<Vec<Key>> },
+    /// The checked keys of the model for the question `generation`; they take the place of the
+    /// keys of the rules.
+    Suggested { generation: u64, keys: Vec<Key> },
 }
 
 impl Rekey {
+    pub fn update(&mut self, msg: Msg) {
+        match msg {
+            Msg::Config(config) => self.config = config,
+            Msg::Api(api) => self.api = api,
+            Msg::Button(button) => self.button = button,
+            Msg::Follow(active) => self.button = self.button.filter(|(_, then)| *then == active),
+            Msg::Open { target, at, keymap } => {
+                self.generation += 1;
+                self.float = Some(KeyFloat { target, choice: Choice::Replace, message: None, suggestions: Vec::new(), from_model: false, opened: at });
+                self.keymap_text = keymap;
+            }
+            Msg::Close => {
+                self.float = None;
+                self.generation += 1;
+            }
+            Msg::Choice(choice) => self.float.iter_mut().for_each(|f| f.choice = choice),
+            Msg::Message { text, suggestions } => self.message(text, suggestions),
+            Msg::Suggested { generation, keys } if generation == self.generation && !keys.is_empty() => {
+                self.float.iter_mut().for_each(|f| (f.suggestions, f.from_model) = (keys.clone(), true));
+            }
+            Msg::Suggested { .. } => {}
+        }
+    }
+
+    /// The float shows the message; suggestions of the rules start a new question to the model.
+    fn message(&mut self, text: String, suggestions: Option<Vec<Key>>) {
+        let Some(f) = self.float.as_mut() else { return };
+        f.message = Some(text);
+        if let Some(keys) = suggestions {
+            (f.suggestions, f.from_model) = (keys, false);
+            self.generation += 1;
+        }
+    }
+
     pub fn button(&self) -> Option<KeyTarget> {
         self.button.map(|(t, _)| t)
     }
@@ -90,21 +156,14 @@ impl Rekey {
         self.float.as_ref()
     }
 
-    pub fn float_mut(&mut self) -> Option<&mut KeyFloat> {
-        self.float.as_mut()
+    /// The config file where the keys go.
+    pub fn config(&self) -> &Path {
+        &self.config
     }
 
-    /// The draw: when the active panel changed, the button is text again (REKEY-30).
-    pub fn follow(&mut self, active: Active) {
-        if self.button.is_some_and(|(_, then)| then != active) {
-            self.button = None;
-        }
-    }
-
-    /// Close the float; the open question to the model is cancelled (REKEY-5, REKEY-14).
-    fn close(&mut self) {
-        self.float = None;
-        self.generation += 1;
+    /// The number of the open question to the model, its API, and the keymap that it reads.
+    pub(super) fn question(&self) -> (u64, Option<&crate::agent::api::Api>, &str) {
+        (self.generation, self.api.as_ref(), &self.keymap_text)
     }
 }
 
@@ -112,29 +171,27 @@ impl Rekey {
 /// (REKEY-1). True when the click was on a key.
 pub(super) fn click_key(app: &mut App, p: &Pointed) -> bool {
     let Some(target) = p.find(|t| if let Target::Key(target) = t { Some(*target) } else { None }) else {
-        app.rekey.button = None;
+        app.rekey.update(Msg::Button(None));
         return false;
     };
     if app.rekey.button() == Some(target) {
-        app.rekey.button = None;
+        app.rekey.update(Msg::Button(None));
         open_key_float(app, target);
     } else {
-        app.rekey.button = Some((target, (app.focus, app.docs.writer.mode(), app.overlays.top())));
+        app.rekey.update(Msg::Button(Some((target, (app.focus, app.docs.writer().mode(), app.overlays.top())))));
     }
     true
 }
 
 pub(super) fn open_key_float(app: &mut App, target: KeyTarget) {
-    app.rekey.generation += 1;
-    app.rekey.float = Some(KeyFloat { target, choice: Choice::Replace, message: None, suggestions: Vec::new(), from_model: false, opened: app.now.instant });
-    crate::core::app::key_hints::hints_open(app);
+    app.rekey.update(Msg::Open { target, at: app.now.instant, keymap: crate::core::app::key_hints::keymap_text(&app.keys) });
 }
 
 /// A click while the float is open: on a choice, on `[remove]` or on a suggested key.
 pub(super) fn click_key_float(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     let Some(b) = p.find(|t| if let Target::KeyFloat(button) = t { Some(*button) } else { None }) else { return };
     match b {
-        FloatButton::Choice(c) => app.rekey.float.iter_mut().for_each(|f| f.choice = c),
+        FloatButton::Choice(c) => app.rekey.update(Msg::Choice(c)),
         FloatButton::Remove => remove_key(app, cmds),
         FloatButton::Suggestion(k) => take_key(app, cmds, k),
     }
@@ -144,7 +201,7 @@ pub(super) fn click_key_float(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 /// REKEY-3, REKEY-14).
 pub(super) fn key_key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     if k.code == KeyCode::Esc {
-        return app.rekey.close();
+        return app.rekey.update(Msg::Close);
     }
     take_key(app, cmds, Key::from_event(&k));
 }
@@ -158,20 +215,20 @@ pub(crate) fn keys_written(app: &mut App, word: String, result: Result<Box<KeysN
             keys.legacy = app.keys.legacy;
             app.keys = keys;
             app.key_help.update(crate::core::help::Msg::Keymap { problems, file });
-            app.rekey.close();
+            app.rekey.update(Msg::Close);
             crate::core::app::info::flash(app, format!("{word}, saved in {}", path.display()));
         }
-        Err(e) => app.rekey.float.iter_mut().for_each(|f| f.message = Some(e.clone())),
+        Err(e) => app.rekey.update(Msg::Message { text: e, suggestions: None }),
     }
 }
 
 /// The new key: a free one goes to the keymap, one that clashes stays out, with the reason and
 /// suggestions.
 fn take_key(app: &mut App, cmds: &mut Commands, key: Key) {
-    let Some(f) = app.rekey.float.as_ref() else { return };
+    let Some(f) = app.rekey.float() else { return };
     let (t, choice) = (f.target, f.choice);
     if choice == Choice::Replace && key == t.key {
-        return app.rekey.close();
+        return app.rekey.update(Msg::Close);
     }
     if let Some(c) = crate::keys::clash(&app.keys, t.pane, t.action, key) {
         return clash(app, cmds, key, c);
@@ -190,23 +247,23 @@ fn take_key(app: &mut App, cmds: &mut Commands, key: Key) {
 }
 
 fn clash(app: &mut App, cmds: &mut Commands, key: Key, c: Clash) {
-    let Some(f) = app.rekey.float.as_mut() else { return };
-    f.message = Some(c.text(key));
-    if c != Clash::Esc {
-        f.suggestions = crate::keys::suggest(&app.keys, f.target.pane, f.target.action, &[f.target.key, key], 3);
-        f.from_model = false;
+    let Some(t) = app.rekey.float().map(KeyFloat::target) else { return };
+    let suggestions = (c != Clash::Esc).then(|| crate::keys::suggest(&app.keys, t.pane, t.action, &[t.key, key], 3));
+    let asks = suggestions.is_some();
+    app.rekey.update(Msg::Message { text: c.text(key), suggestions });
+    if asks {
         crate::core::app::key_hints::hints_ask(app, cmds, key);
     }
 }
 
 /// `[remove]`: the key goes, but not the last key of a frequent action (REKEY-29, REKEY-31).
 fn remove_key(app: &mut App, cmds: &mut Commands) {
-    let Some(t) = app.rekey.float.as_ref().map(|f| f.target) else { return };
+    let Some(t) = app.rekey.float().map(KeyFloat::target) else { return };
     let mut keys = app.keys.keys_of(t.pane, t.action);
     keys.retain(|k| *k != t.key);
     if keys.is_empty() && crate::keys::frequent(t.pane, t.action) {
         let msg = format!("{} is the last key of {}: a frequent action keeps a key", t.key.label(), t.action);
-        return app.rekey.float.iter_mut().for_each(|f| f.message = Some(msg.clone()));
+        return app.rekey.update(Msg::Message { text: msg, suggestions: None });
     }
     save_keys(app, cmds, t, &keys, &format!("{}: {} removed", t.action, t.key.label()));
 }
@@ -214,5 +271,5 @@ fn remove_key(app: &mut App, cmds: &mut Commands) {
 /// Write the keys, apply the keymap at once and say what changed; a failed write keeps the
 /// float open with the error (REKEY-2, REKEY-16, REKEY-27).
 fn save_keys(app: &mut App, cmds: &mut Commands, t: KeyTarget, keys: &[Key], word: &str) {
-    cmds.push(Cmd::WriteKeys { config: app.rekey.config.clone(), profile: app.cfg.agent_env.profile.clone(), target: t, keys: keys.to_vec(), word: word.to_string() });
+    cmds.push(Cmd::WriteKeys { config: app.rekey.config().to_path_buf(), profile: app.cfg.agent_env.profile.clone(), target: t, keys: keys.to_vec(), word: word.to_string() });
 }

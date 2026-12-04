@@ -39,7 +39,7 @@ pub(crate) fn draw_cli(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, n: u
     let [screen, bar] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
     fr.regions.push((Region::Panel, screen));
     f.render_widget(Block::new().style(Style::reset()), screen);
-    if let Some(Some(pos)) = app.agent.cli.with_screen(n, |s| paint(s, f.buffer_mut(), screen)) {
+    if let Some(Some(pos)) = app.agent.cli().with_screen(n, |s| paint(s, f.buffer_mut(), screen)) {
         f.set_cursor_position(pos);
     }
     draw_cli_bar(f, app, t, (n, fr.now()), bar);
@@ -71,7 +71,7 @@ pub(crate) fn draw_pane_terminal(f: &mut Frame, app: &App, fr: &mut Cache, t: &T
     let line = vec![Span::styled(name(app, n), dim.add_modifier(Modifier::BOLD)), Span::styled(keys.iter().filter(|h| !h.is_empty()).map(|h| format!("  {h}")).collect::<String>(), dim)];
     f.render_widget(Paragraph::new(Line::from(line)), head);
     f.render_widget(Block::new().style(Style::reset()), body);
-    let pos = app.agent.cli.with_screen(n, |s| paint(s, f.buffer_mut(), body)).flatten();
+    let pos = app.agent.cli().with_screen(n, |s| paint(s, f.buffer_mut(), body)).flatten();
     if let Some(pos) = pos.filter(|_| app.focus == Focus::Claude) {
         f.set_cursor_position(pos);
     }
@@ -107,7 +107,7 @@ pub(crate) fn titled(app: &App, n: usize) -> String {
 /// user does not see it (CLAUDE-32, NAMES-6, SESSIONS-14, BG-6).
 pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
     let key = name(app, n);
-    let mut mark = if app.agent.cli.state(n) == Some(crate::session::State::Waits) { "!" } else { "" }.to_string();
+    let mut mark = if app.agent.cli().state(n) == Some(crate::session::State::Waits) { "!" } else { "" }.to_string();
     let key_n = crate::core::app::session_key(n);
     let bg = app.bg.of(&key_n).count();
     if bg > 0 && key_n != crate::core::app::info::key(app) {
@@ -120,7 +120,7 @@ pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
 /// `[>]` terminals that run.
 fn shown(app: &App) -> impl Iterator<Item = usize> + '_ {
     let all = crate::core::app::SESSIONS + crate::session::TERMINALS;
-    (0..all).filter(|n| *n <= crate::core::app::SESSIONS || app.agent.cli.running(*n))
+    (0..all).filter(|n| *n <= crate::core::app::SESSIONS || app.agent.cli().running(*n))
 }
 
 /// The bottom line: the badge, the sessions with their states, and the keys of zendo.
@@ -129,7 +129,7 @@ fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, crate::co
     let mut spans = vec![Span::raw(" "), Span::styled(badge, Style::new().bg(t.acc).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  ")];
     for m in shown(app) {
         let key = titled(app, m);
-        let (text, style) = match app.agent.cli.state(m) {
+        let (text, style) = match app.agent.cli().state(m) {
             Some(s) if m == n => (format!(" {key} {} ", s.word()), Style::new().bg(t.acc2).fg(t.bg).add_modifier(Modifier::BOLD)),
             Some(s) => (format!(" {key} {} ", s.word()), Style::new().fg(if s == crate::session::State::Waits { t.acc } else { t.fg })),
             None => (format!(" {key} "), Style::new().fg(t.dim)),
@@ -161,7 +161,7 @@ fn key_spans(app: &App, t: &Theme, action: &str, text: &str) -> Vec<Span<'static
 /// user (SESSIONS-14). A session that works or is idle, and a terminal, have only the name.
 pub(crate) fn button_label(app: &App, n: usize) -> String {
     let key = name(app, n);
-    match app.agent.cli.state(n) {
+    match app.agent.cli().state(n) {
         Some(crate::session::State::Waits) if n < crate::core::app::SESSIONS => format!("{key}!"),
         _ => key,
     }

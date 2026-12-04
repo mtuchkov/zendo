@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 use syn::ext::IdentExt;
 use syn::visit::Visit;
 
+#[path = "core_update/root.rs"]
+mod root;
+
 /// The files of the core that are no component: the parents and the shared types.
 const NOT_COMPONENTS: [&str; 5] = ["mod", "agent", "docs", "jobs", "shared"];
 
@@ -138,8 +141,8 @@ struct Changers<'m> {
     in_an_impl: bool,
     /// The file is in the folder of its component: its parent module is in the component.
     in_folder: bool,
-    /// The name of the component.
-    component: String,
+    /// The module of the component: only code under it is inside the component.
+    home: Vec<String>,
     self_is_a_model: bool,
 }
 
@@ -168,7 +171,7 @@ impl Changers<'_> {
             // `pub(in crate::core::<component>)`: only the component sees it.
             syn::Visibility::Restricted(r) => {
                 let path: Vec<String> = r.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
-                !(path.len() >= 3 && path[0] == "crate" && path[1] == "core" && path[2] == self.component)
+                !path.starts_with(&self.home)
             }
             _ => true,
         }
@@ -225,25 +228,34 @@ impl<'ast> Visit<'ast> for Changers<'_> {
     }
 }
 
+/// The functions and the fields in `file` that let code outside its component change a model.
+fn changers_of(file: &Path, models: &[String], home: Vec<String>, in_folder: bool) -> Vec<String> {
+    let mut changers = Changers { models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder, home, self_is_a_model: false };
+    changers.visit_file(&parse(file));
+    changers.found
+}
+
 #[test]
 fn only_update_changes_the_model() {
-    let mut found: Vec<(String, usize)> = Vec::new();
+    let mut found: Vec<(String, Vec<String>)> = Vec::new();
+    let mut of_the_components: Vec<String> = Vec::new();
     for (component, files) in components() {
         let mut models = Models::default();
         files.iter().for_each(|file| models.visit_file(&parse(file)));
-        for file in &files {
-            let mut changers = Changers { models: &models.found, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: file != &Path::new("src/core").join(format!("{component}.rs")), component: component.clone(), self_is_a_model: false };
-            changers.visit_file(&parse(file));
-            if !changers.found.is_empty() {
-                found.push((file.display().to_string(), changers.found.len()));
-            }
-        }
+        let home = vec!["crate".to_string(), "core".to_string(), component.clone()];
+        found.extend(files.iter().map(|file| (file.display().to_string(), changers_of(file, &models.found, home.clone(), file != &Path::new("src/core").join(format!("{component}.rs"))))));
+        of_the_components.extend(models.found);
     }
+    // The models of the root (`src/core/app`, `src/core/work`) are no components of their own
+    // files: the root functions around them are the code outside.
+    let models: Vec<String> = root::models().into_iter().chain(of_the_components).collect();
+    found.extend(root::modules().into_iter().flat_map(|(home, files)| files.into_iter().enumerate().map(move |(n, file)| (home.clone(), n, file))).map(|(home, n, file)| (file.display().to_string(), changers_of(&file, &models, home, n > 0))));
+    found.retain(|(_, what)| !what.is_empty());
     let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
     let table: toml::Table = text.parse().unwrap();
     let baseline = usize::try_from(table["model_changers"].as_integer().unwrap()).unwrap();
-    let total: usize = found.iter().map(|(_, n)| n).sum();
-    let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
+    let total: usize = found.iter().map(|(_, what)| what.len()).sum();
+    let list: Vec<String> = found.iter().map(|(path, what)| format!("{:4} {path}: {}", what.len(), what.join(", "))).collect();
     assert_eq!(total, baseline, "`model_changers` in tests/core-baseline.toml is {baseline}, the code has {total}:\n{}", list.join("\n"));
 }
 
@@ -287,10 +299,12 @@ fn quote_mut(ty: &syn::Type) -> bool {
 
 #[test]
 fn the_parents_open_no_door_into_their_children() {
-    // COMP-11: a parent changes a child only with a message to its `update`. The fields of a parent
+    // COMP-11: a parent changes a child only with a message to its `update`. The root is a parent
+    // too: a field of `App` that is not private lets the view, the runtime and a test reach a
+    // child. The fields of a parent
     // that are not private and the functions that give a `&mut` to a child are the baseline
     // `parent_doors` of tests/core-baseline.toml; it only goes down.
-    let parents = [("src/core/agent.rs", "Agent"), ("src/core/docs.rs", "Docs"), ("src/core/jobs.rs", "Jobs"), ("src/core/app/chat_pane.rs", "ChatPane")];
+    let parents = [("src/core/app/mod.rs", "App"), ("src/core/agent.rs", "Agent"), ("src/core/docs.rs", "Docs"), ("src/core/jobs.rs", "Jobs"), ("src/core/app/chat_pane.rs", "ChatPane")];
     let mut found: Vec<String> = Vec::new();
     for (file, parent) in parents {
         let mut doors = Doors { parents: vec![parent], found: Vec::new() };

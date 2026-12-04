@@ -30,17 +30,61 @@ impl Default for ChatPane {
     }
 }
 
+/// A message of the chat pane.
+#[derive(Debug)]
+pub enum Msg {
+    /// The slash commands of the agent go to the input of every session.
+    Commands(Vec<Command>),
+    /// A message of the chat input of agent session `session`: its changes, its edits, its chip
+    /// window.
+    Input { session: usize, msg: ComposerMsg },
+    Edit { session: usize, msg: crate::core::chat_input::Msg },
+    Window { session: usize, msg: crate::core::chat_input::window::Msg },
+    /// The name of the image at `path` labels its chip (CLAUDE-38, CLAUDE-47).
+    LabelImage { path: std::path::PathBuf, name: String },
+    /// The inputs from the drafts of the state, at the start.
+    Load(BTreeMap<usize, InputDraft>),
+    /// The time is this: the pane looks whether its drafts changed, and whether they are due.
+    Tick(Instant),
+    /// The drafts went to the state.
+    Saved,
+}
+
+/// What the chat pane tells its parent.
+#[derive(Debug)]
+pub enum Out {
+    Input(crate::core::app::ComposerOut),
+    Edit(crate::core::chat_input::Out),
+    Window(crate::core::chat_input::window::Out),
+    /// The drafts changed and then stayed for `DRAFT_PAUSE`: time to save them.
+    Due,
+}
+
 impl ChatPane {
+    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+        match msg {
+            Msg::Commands(list) => self.set_commands(list),
+            Msg::Input { session, msg } => return self.composer_mut(session).update(msg).into_iter().map(Out::Input).collect(),
+            Msg::Edit { session, msg } => return self.composer_mut(session).edit(msg).into_iter().map(Out::Edit).collect(),
+            Msg::Window { session, msg } => return self.composer_mut(session).window(msg).into_iter().map(Out::Window).collect(),
+            Msg::LabelImage { path, name } => self.label_image(&path, &name),
+            Msg::Load(drafts) => self.load(&drafts),
+            Msg::Tick(now) => return self.due(now).then_some(Out::Due).into_iter().collect(),
+            Msg::Saved => self.mark_saved(),
+        }
+        Vec::new()
+    }
+
     pub fn composer(&self, n: usize) -> &Composer {
         &self.sessions[n.min(SESSIONS - 1)].composer
     }
 
-    pub fn composer_mut(&mut self, n: usize) -> &mut Composer {
+    fn composer_mut(&mut self, n: usize) -> &mut Composer {
         &mut self.sessions[n.min(SESSIONS - 1)].composer
     }
 
     /// The slash commands of the agent go to the input of every session.
-    pub fn set_commands(&mut self, list: Vec<Command>) {
+    fn set_commands(&mut self, list: Vec<Command>) {
         self.commands = list;
         for s in &mut self.sessions {
             s.composer.update(ComposerMsg::Commands(self.commands.clone()));
@@ -55,7 +99,7 @@ impl ChatPane {
 
     /// The name of the image at `path` labels its chip, in the input of the session where the
     /// user pasted it, while the chip is there (CLAUDE-38, CLAUDE-47).
-    pub fn label_image(&mut self, path: &std::path::Path, name: &str) {
+    fn label_image(&mut self, path: &std::path::Path, name: &str) {
         let has = |c: &Chip| matches!(&c.attach, Some(crate::agent::Attachment::Image(p)) if p == path);
         let Some(n) = self.session_with(has) else { return };
         let c = self.composer_mut(n);
@@ -70,7 +114,7 @@ impl ChatPane {
     }
 
     /// The inputs from the drafts of the state, at the start.
-    pub fn load(&mut self, drafts: &BTreeMap<usize, InputDraft>) {
+    fn load(&mut self, drafts: &BTreeMap<usize, InputDraft>) {
         for (n, d) in drafts.iter().filter(|(n, _)| **n < SESSIONS) {
             self.sessions[*n].composer.update(ComposerMsg::Load(d.clone()));
             self.sessions[*n].composer.update(ComposerMsg::Commands(self.commands.clone()));
@@ -85,7 +129,7 @@ impl ChatPane {
     }
 
     /// True when the drafts changed and then stayed for `DRAFT_PAUSE`: time to save them.
-    pub fn due(&mut self, now: Instant) -> bool {
+    fn due(&mut self, now: Instant) -> bool {
         let drafts = self.drafts();
         if drafts != self.seen {
             self.seen = drafts;
@@ -96,7 +140,7 @@ impl ChatPane {
     }
 
     /// The drafts went to the state.
-    pub fn mark_saved(&mut self) {
+    fn mark_saved(&mut self) {
         self.saved = self.drafts();
         self.seen = self.saved.clone();
         self.changed = None;

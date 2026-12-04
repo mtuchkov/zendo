@@ -16,7 +16,7 @@ async fn the_start_does_not_open_a_last_document_that_is_gone() {
     std::thread::sleep(std::time::Duration::from_millis(20));
     std::fs::write(root.join(A), "# A\n\nnewest\n").unwrap();
     let mut a = app(&root);
-    assert_eq!(a.docs.files.current(), Some(&root.join(A)), "the newest note at the first start");
+    assert_eq!(a.docs.files().current(), Some(&root.join(A)), "the newest note at the first start");
     a.open_file(root.join(B));
     a.tick();
     draw(&mut a, 120, 30);
@@ -28,7 +28,7 @@ async fn the_start_does_not_open_a_last_document_that_is_gone() {
     std::fs::remove_file(root.join(B)).unwrap();
     let mut a = app(&root);
     let screen = draw(&mut a, 120, 30).join("\n");
-    assert_eq!(a.docs.files.current(), Some(&root.join(A)), "the last document is gone: the newest note\n{screen}");
+    assert_eq!(a.docs.files().current(), Some(&root.join(A)), "the last document is gone: the newest note\n{screen}");
     assert!(screen.contains("newest"), "{screen}");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -49,7 +49,7 @@ async fn the_start_in_a_worktree_session_does_not_open_a_last_document_that_is_g
         a.tick();
     }
     let screen = draw(&mut a, 120, 30).join("\n");
-    assert_ne!(a.docs.files.current(), Some(&root.join(format!(".worktrees/1/{B}"))), "a document that the worktree does not have is open");
+    assert_ne!(a.docs.files().current(), Some(&root.join(format!(".worktrees/1/{B}"))), "a document that the worktree does not have is open");
     assert!(!screen.contains("does not exist in this session"), "{screen}");
     let _ = std::fs::remove_dir_all(&root);
 }

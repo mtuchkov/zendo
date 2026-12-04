@@ -7,7 +7,7 @@ use super::*;
 pub(crate) fn toggle_step(app: &mut App, cmds: &mut Commands) -> bool {
     let Some((item, step)) = step_at_cursor(app) else { return false };
     let key = crate::core::app::info::key(app);
-    if !matches!(app.agent.threads.get(&key).and_then(|t| t.items.get(item)), Some(Item::Tools { .. })) {
+    if !matches!(app.agent.threads().get(&key).and_then(|t| t.items.get(item)), Some(Item::Tools { .. })) {
         return false;
     }
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Step { key, item, step }));
@@ -19,7 +19,7 @@ pub(crate) fn toggle_step(app: &mut App, cmds: &mut Commands) -> bool {
 /// A click in the transcript: on the file of a step, the file opens at its line (INTER-9); on
 /// another part of a step, the step opens or closes (INTER-2).
 pub(crate) fn click_step(app: &mut App, cmds: &mut Commands) {
-    let (row, col) = app.agent.view.transcript().cursor();
+    let (row, col) = app.agent.view().transcript().cursor();
     let Some((place, line)) = step_file_at(app, row, col) else {
         toggle_step(app, cmds);
         return;
@@ -43,7 +43,7 @@ pub(crate) fn step_read(app: &mut App, cmds: &mut Commands, place: String, line:
 /// `a` on a step without a selection: its title, its input and its output go to the question
 /// as a chip (INTER-10). True when the cursor is on a step.
 pub(crate) fn step_to_chat(app: &mut App, cmds: &mut Commands) -> bool {
-    if app.agent.view.transcript().selecting() {
+    if app.agent.view().transcript().selecting() {
         return false;
     }
     let Some((item, Some(j))) = step_at_cursor(app) else { return false };
@@ -60,13 +60,13 @@ pub(crate) fn step_to_chat(app: &mut App, cmds: &mut Commands) -> bool {
 
 /// The item and the step at the row of the transcript cursor; no step for the line of a run.
 fn step_at_cursor(app: &App) -> Option<(usize, Option<usize>)> {
-    let tr = app.agent.view.transcript();
+    let tr = app.agent.view().transcript();
     tr.step_at(tr.cursor().0)
 }
 
 /// The step `j` of the item `item` of the thread on screen.
 fn step(app: &App, item: usize, j: usize) -> Option<&ToolUse> {
-    match app.agent.threads.get(&crate::core::app::info::key(app))?.items.get(item)? {
+    match app.agent.threads().get(&crate::core::app::info::key(app))?.items.get(item)? {
         Item::Tools { uses, .. } => uses.get(j),
         _ => None,
     }
@@ -74,10 +74,10 @@ fn step(app: &App, item: usize, j: usize) -> Option<&ToolUse> {
 
 /// The file of the step at `row` and its line, when `col` is on the file in that row.
 fn step_file_at(app: &App, row: usize, col: usize) -> Option<(String, Option<u32>)> {
-    let (item, Some(j)) = app.agent.view.transcript().step_at(row)? else { return None };
+    let (item, Some(j)) = app.agent.view().transcript().step_at(row)? else { return None };
     let u = step(app, item, j)?;
     let place = u.info.place.clone().filter(|p| !p.is_empty())?;
-    let text = app.agent.view.transcript().rows().text(row)?;
+    let text = app.agent.view().transcript().rows().text(row)?;
     let start = text[..text.find(&place)?].chars().count();
     (start..start + place.chars().count()).contains(&col).then_some((place, u.info.line))
 }

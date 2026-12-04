@@ -7,10 +7,10 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         return;
     }
     let key = crate::core::app::info::key(app);
-    let busy = app.agent.threads.get(&key).is_some_and(|t| t.busy.is_some());
+    let busy = app.agent.threads().get(&key).is_some_and(|t| t.busy.is_some());
     match act {
         Some(ChatAct::Back) if busy => stop_answer(app, cmds, key),
-        Some(ChatAct::Back) if app.docs.writer.say().is_some() => {
+        Some(ChatAct::Back) if app.docs.writer().say().is_some() => {
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
             super::chat::input(app, cmds, crate::core::app::ComposerMsg::TakeText);
             crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::DropContext });
@@ -89,13 +89,13 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::chat_inp
     for out in outs.collect::<Vec<_>>() {
         match out {
             Out::Paste => {
-                app.held.hold(app.now.instant);
+                app.held.update(held::Ask::Hold(app.now.instant));
                 cmds.push(Cmd::ReadClipboard { into: PasteInto::Chat });
             }
             Out::Templates => crate::core::app::at_keys::pick_template(app, cmds),
             Out::Copy(text) => cmds.copy(text),
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
-            Out::Send if app.agent.cli.running(app.state.session.min(SESSIONS - 1)) => send_to_claude_code(app, cmds),
+            Out::Send if app.agent.cli().running(app.state.session.min(SESSIONS - 1)) => send_to_claude_code(app, cmds),
             Out::Send => {
                 remember_input(app, cmds);
                 crate::core::app::chat::send_input(app, cmds);

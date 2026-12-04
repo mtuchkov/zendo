@@ -45,7 +45,7 @@ pub(super) fn cursor_shape(app: &App) {
     use crate::keys::Pane;
     use std::io::Write;
     let read = crate::core::app::input::key_pane(app) == Pane::Read && crate::core::app::info::reads(app);
-    let want = caret::look(read, app.docs.writer.float().is_some());
+    let want = caret::look(read, app.docs.writer().float().is_some());
     let mut last = SHAPE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if last.replace(want) != Some(want) {
         let mut out = std::io::stdout();

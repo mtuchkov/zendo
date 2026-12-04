@@ -67,7 +67,7 @@ async fn the_views_stand_in_a_strip() {
     assert_eq!(b[(x + 1, y)].symbol(), " ", "an empty column after the letters");
     let (_, x, y) = s[2];
     click(&mut a, x, y);
-    assert_eq!(a.docs.files.tree().view, View::Text);
+    assert_eq!(a.docs.files().tree().view, View::Text);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -104,13 +104,13 @@ async fn a_click_on_a_letter_keeps_the_view() {
     let (root, mut a) = tree_app("tree-strip-keep");
     let (_, x, y) = strip(&mut a)[1];
     click(&mut a, x, y);
-    assert_eq!(a.docs.files.tree().view, View::Docs);
+    assert_eq!(a.docs.files().tree().view, View::Docs);
     a.scan_tree();
     a.step(zendo::core::app::tree::apply_tree_view);
-    assert_eq!(a.docs.files.tree().view, View::Docs, "the view stays while zendo runs");
+    assert_eq!(a.docs.files().tree().view, View::Docs, "the view stays while zendo runs");
     let mut b = app(&root);
     b.toggle_tree();
-    assert_eq!(b.docs.files.tree().view, View::Structure, "a new start");
+    assert_eq!(b.docs.files().tree().view, View::Structure, "a new start");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -128,7 +128,7 @@ async fn v_shows_the_hint_for_2_5_seconds() {
     assert_eq!(width(&a), before, "the tree keeps its width");
     let r = a.screen().view_buttons().iter().find(|(_, v)| *v == View::Text).map(|(r, _)| *r).unwrap();
     click(&mut a, r.x + 3, r.y);
-    assert_eq!(a.docs.files.tree().view, View::Text, "a click on a name");
+    assert_eq!(a.docs.files().tree().view, View::Text, "a click on a name");
     assert!(rows(&screen(&mut a)).join("\n").contains("S structure"), "a click does not close the hint");
     std::thread::sleep(Duration::from_millis(2600));
     assert!(!rows(&screen(&mut a)).join("\n").contains("S structure"), "the hint closes after 2.5 s");
@@ -149,14 +149,14 @@ async fn the_end_of_the_view_hint_is_a_wake() {
     let mut rest = pressed;
     rest.instant += Duration::from_millis(300);
     a.send_at(Msg::Tick, rest);
-    assert!(a.docs.files.view_hint(rest.instant), "the hint shows 300 ms after `v`");
+    assert!(a.docs.files().view_hint(rest.instant), "the hint shows 300 ms after `v`");
     let end = pressed.instant + Duration::from_millis(2500);
     let wake = zendo::core::app::wake::next_wake(&a);
     assert!(wake.is_some_and(|at| at >= end && at <= end + Duration::from_millis(50)), "the next wake is the end of the hint: {:?}", wake.map(|at| at.saturating_duration_since(rest.instant)));
     let mut after = pressed;
     after.instant = wake.unwrap();
     a.send_at(Msg::Tick, after);
-    assert!(!a.docs.files.view_hint(after.instant) && zendo::core::app::wake::next_wake(&a).is_none_or(|at| at > after.instant), "no wake of the hint is left");
+    assert!(!a.docs.files().view_hint(after.instant) && zendo::core::app::wake::next_wake(&a).is_none_or(|at| at > after.instant), "no wake of the hint is left");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -174,7 +174,7 @@ async fn the_notes_view_lists_the_notes_by_age() {
     let (root, mut a) = tree_app("tree-notes");
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('o'));
-    assert_eq!((a.docs.files.tree().view, a.focus, a.docs.writer.mode()), (View::Notes, Focus::Tree, Mode::Read));
+    assert_eq!((a.docs.files().tree().view, a.focus, a.docs.writer().mode()), (View::Notes, Focus::Tree, Mode::Read));
     let b = screen(&mut a);
     let tree = a.screen().pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).unwrap();
     let text: String = (tree.y..tree.bottom()).map(|y| (tree.x..tree.right()).map(|x| b[(x, y)].symbol().to_string()).collect::<String>() + "\n").collect();
@@ -182,7 +182,7 @@ async fn the_notes_view_lists_the_notes_by_age() {
     let (t, o) = (text.find("Today note").unwrap(), text.find("Old note").unwrap());
     assert!(today < t && t < older && older < o, "{text}");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.docs.files.current().cloned(), Some(root.join("docs/notes/2026-11-18-today.md")));
+    assert_eq!(a.docs.files().current().cloned(), Some(root.join("docs/notes/2026-11-18-today.md")));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -193,7 +193,7 @@ async fn o_opens_the_notes_view() {
     let mut a = app(&root);
     assert!(!a.state.tree);
     key(&mut a, KeyCode::Char('o'));
-    assert!(a.state.tree && a.docs.files.tree().view == View::Notes && a.focus == Focus::Tree);
+    assert!(a.state.tree && a.docs.files().tree().view == View::Notes && a.focus == Focus::Tree);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -206,7 +206,7 @@ async fn the_notes_view_has_no_fold_buttons() {
     assert!(a.screen().tree_fold().is_empty());
     key(&mut a, KeyCode::Char('*'));
     key(&mut a, KeyCode::Char('n'));
-    assert!(a.docs.writer.float().is_some(), "n writes a new note");
+    assert!(a.docs.writer().float().is_some(), "n writes a new note");
     let _ = std::fs::remove_dir_all(&root);
 }
 

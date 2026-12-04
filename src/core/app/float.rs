@@ -7,10 +7,10 @@ use crate::keys::Pane;
 /// `alt-n`, `n`: a new note in a float over the screen; the open file in write mode is saved
 /// first (FLOAT-1, FLOAT-4, FLOAT-5). Nothing while a float is open (FLOAT-11).
 pub fn open_float(app: &mut App, cmds: &mut Commands) {
-    if app.docs.writer.float().is_some() {
+    if app.docs.writer().float().is_some() {
         return;
     }
-    if app.docs.writer.mode() == Mode::Write {
+    if app.docs.writer().mode() == Mode::Write {
         crate::core::app::files::save(app, cmds);
     }
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::OpenFloat { at: app.now.local, error: app.cfg.notes_off.clone() }));
@@ -25,11 +25,11 @@ pub fn close_float(app: &mut App, cmds: &mut Commands) {
         return crate::core::app::files::place_when_open(app, cmds);
     }
     crate::core::app::files::save(app, cmds);
-    let made = app.docs.writer.path().cloned();
+    let made = app.docs.writer().path().cloned();
     if let Some(p) = &made {
         crate::core::work::title_on_close(app, cmds, p.clone());
     }
-    if app.docs.writer.float().is_none() {
+    if app.docs.writer().float().is_none() {
         return;
     }
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
@@ -43,7 +43,7 @@ pub fn close_float(app: &mut App, cmds: &mut Commands) {
 
 /// The float is open with the notes off: it shows their error and keeps no text (PROFILE-16).
 pub(crate) fn notes_off(app: &App) -> bool {
-    app.docs.writer.float().is_some_and(|f| f.error.is_some())
+    app.docs.writer().float().is_some_and(|f| f.error.is_some())
 }
 
 /// A key in the float: the keys of write mode; the keys that open a pane or move the focus do

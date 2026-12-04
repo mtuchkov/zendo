@@ -38,11 +38,24 @@ impl Writer {
         self.float.as_ref().map_or(&self.view, |float| &float.view)
     }
 
-    pub fn view_mut(&mut self) -> &mut Reader {
+    pub(in crate::core::editor) fn view_mut(&mut self) -> &mut Reader {
         match &mut self.float {
             Some(float) => &mut float.view,
             None => &mut self.view,
         }
+    }
+
+    /// The float steps aside: the note pane is the active editor, as on the screen behind the
+    /// float (FLOAT-8).
+    pub(in crate::core::editor) fn float_aside(&mut self) {
+        self.aside = self.float.take().or(self.aside.take());
+    }
+
+    /// The float that stepped aside is back, over `rect` of the screen when one is given.
+    pub(in crate::core::editor) fn float_back(&mut self, rect: Option<ratatui::layout::Rect>) {
+        let Some(mut float) = self.aside.take() else { return };
+        float.rect = rect.unwrap_or(float.rect);
+        self.float = Some(float);
     }
 
     /// The drafts of the editors that write the document `path`: the float, and the note pane in

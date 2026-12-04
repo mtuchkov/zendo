@@ -49,7 +49,7 @@ fn place_on(a: &mut zendo::runtime::Driver, text: &str) {
 async fn the_line_numbers_of_a_code_file_far_down() {
     let code: String = (0..600).map(|i| format!("fn f{i}() {{}}\n")).collect();
     let (root, mut a) = open("marks-gutter", &[("src/x.rs", &code)], "src/x.rs");
-    until(&mut a, |a| a.docs.writer.document().is_some_and(|d| d.kept().block_count() > 1)).await;
+    until(&mut a, |a| a.docs.writer().document().is_some_and(|d| d.kept().block_count() > 1)).await;
     for _ in 0..10 {
         key(&mut a, KeyCode::PageDown);
     }

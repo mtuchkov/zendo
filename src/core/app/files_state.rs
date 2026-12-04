@@ -2,7 +2,7 @@
 //! the questions about a file (ADR 0008). The files do not see the app: a change in the chat, the
 //! sessions or the focus goes back as an `Effect`. The file actions are in `files_ops.rs` and
 //! `files_new.rs`, the tree in `files_tree.rs`, its keys in `tree_keys.rs`.
-use super::version::Peek;
+use super::peek::Peek;
 use super::{At, Effect, FilePrompt, Find, Latest, Ticket, WorktreeUi};
 use crate::docs::notes::{Note, Store};
 use crate::docs::tree::Tree;
@@ -28,7 +28,7 @@ pub struct Files {
     /// since then (TICKET-2, TICKET-12).
     notes: Latest<Vec<Note>>,
     /// Where the reader goes when the text of the open document comes.
-    pub(crate) place: Option<Place>,
+    place: Option<Place>,
     current: Option<PathBuf>,
     /// The document that opens, with the ticket of its open: the current one stays until the
     /// answer comes (DOC-9, DOC-12).
@@ -45,13 +45,13 @@ pub struct Files {
     /// The open document that last showed the selection of the tree again (FILES-90).
     shown_for: Option<PathBuf>,
     /// `alt-/`: the find panel and the recent files (FIND-1).
-    pub(super) find: Find,
+    find: Find,
     /// `delete`, `f2` or `m` on a file: the question in the status bar.
     prompt: Option<FilePrompt>,
     /// The folders that the path of the question can go on with, as the runtime listed them.
     folders: ops::Folders,
     /// The worktree views: the popup before a file action, the recap timer.
-    pub(super) worktree: WorktreeUi,
+    worktree: WorktreeUi,
     /// Why `project-structure.toml` does not parse, if it does not.
     structure_error: Option<String>,
     /// The last load of the documents failed, and the user saw it (FAIL-1).
@@ -83,15 +83,13 @@ pub struct Files {
     disk: (usize, Option<SystemTime>),
     /// The day of the message that `update` handles: the Notes view groups the notes by their
     /// age (FILES-69).
-    pub(crate) today: chrono::NaiveDate,
+    today: chrono::NaiveDate,
     /// When the head of git moved last, as the last look found it.
     git: Option<SystemTime>,
     /// No documents came yet: the newest note of the first ones is the open document.
     first: bool,
     /// `m` or `u` held in read mode: the version of `main` or of the disk (FILES-45, FILES-47).
-    pub(super) peek: Peek,
-    /// The git branch of the repository at the start.
-    branch: Option<String>,
+    peek: Peek,
     /// What the sync of the notes repository wants the user to know, as the runtime told last.
     sync: Option<String>,
     /// The open document that the tree showed last (FILES-58); none: the tree shows it again.
@@ -129,22 +127,24 @@ impl Files {
         &self.find
     }
 
-    pub fn find_mut(&mut self) -> &mut Find {
-        &mut self.find
-    }
-
     pub fn prompt(&self) -> Option<&FilePrompt> {
         self.prompt.as_ref()
     }
 
-    /// The text field of the open question, for the keys of the field.
-    pub(crate) fn prompt_field(&mut self) -> Option<&mut crate::text::field::Field> {
-        self.prompt.as_mut()?.field_mut()
+    /// Open a question about a file.
+    #[cfg(test)]
+    fn ask(&mut self, prompt: FilePrompt) {
+        self.prompt = Some(prompt);
     }
 
-    /// Open a question about a file.
-    pub fn ask(&mut self, prompt: FilePrompt) {
-        self.prompt = Some(prompt);
+    /// Where the reader goes when the text of the open document comes.
+    pub fn place(&self) -> Option<Place> {
+        self.place
+    }
+
+    /// The date of today, as the last message told it.
+    pub fn today(&self) -> chrono::NaiveDate {
+        self.today
     }
 
     pub fn worktree(&self) -> &WorktreeUi {
@@ -155,16 +155,8 @@ impl Files {
         &self.peek
     }
 
-    pub fn branch(&self) -> Option<&str> {
-        self.branch.as_deref()
-    }
-
-    pub fn set_branch(&mut self, branch: Option<String>) {
-        self.branch = branch;
-    }
-
     /// The runtime told what the notes sync wants the user to know, if anything.
-    pub fn set_sync(&mut self, label: Option<String>) {
+    fn set_sync(&mut self, label: Option<String>) {
         self.sync = label;
     }
 
@@ -184,8 +176,8 @@ impl Files {
 
     /// The document on the screen: the version that a held key shows, else the open one.
     pub fn note(&self) -> Option<&Note> {
-        if self.peek.on.is_some() {
-            return self.peek.note.value().as_ref();
+        if self.peek.on().is_some() {
+            return self.peek.note();
         }
         let p = self.current.as_ref()?;
         self.notes().iter().find(|n| &n.path == p)
@@ -201,7 +193,7 @@ impl Files {
     /// and the files opened from outside it. An answer to an older request is discarded
     /// (TICKET-1). The load goes to the parent.
     #[must_use]
-    pub fn reload(&mut self) -> Effect {
+    fn reload(&mut self) -> Effect {
         let (ticket, _) = self.notes.start();
         Effect::Load { ticket, dir: self.store.dir.clone(), extra: self.extra.clone() }
     }
@@ -209,7 +201,7 @@ impl Files {
     /// The answer to `reload`: `loaded` is sorted, the newest first, and `gone` are the files
     /// from outside the notes folder that are there no more. A document whose write waits keeps
     /// the text of the model: the disk has it later. False for an answer that is old.
-    pub fn loaded(&mut self, ticket: Ticket, mut loaded: Vec<Note>, gone: &[PathBuf], waits: impl Fn(&Path) -> bool) -> bool {
+    fn loaded(&mut self, ticket: Ticket, mut loaded: Vec<Note>, gone: &[PathBuf], waits: impl Fn(&Path) -> bool) -> bool {
         let mine: Vec<Note> = self.notes().iter().filter(|n| waits(&n.path)).cloned().collect();
         loaded.retain(|n| !mine.iter().any(|m| m.path == n.path));
         loaded.extend(mine);
@@ -233,7 +225,7 @@ impl Files {
 
     /// The answer to `reload` when the notes folder cannot be read: the documents stay as they
     /// are, and the failure shows once, until a load passes (FAIL-1, FAIL-4).
-    pub fn load_failed(&mut self, ticket: Ticket, error: &str) -> Vec<Effect> {
+    fn load_failed(&mut self, ticket: Ticket, error: &str) -> Vec<Effect> {
         let kept = self.notes().to_vec();
         if !self.notes.resolve(ticket, kept) {
             return Vec::new();
@@ -243,14 +235,14 @@ impl Files {
         [Some(Effect::Loaded), said].into_iter().flatten().collect()
     }
 
-    pub fn show_note(&mut self, i: usize) {
+    fn show_note(&mut self, i: usize) {
         self.as_is = self.as_is.take().filter(|p| *p == self.notes()[i].path);
         self.current = Some(self.notes()[i].path.clone());
         self.drop_open();
     }
 
     /// `path` shows as it is in each agent session, until another document opens (SPEC-11).
-    pub fn keep_as_is(&mut self, path: PathBuf) {
+    fn keep_as_is(&mut self, path: PathBuf) {
         self.as_is = Some(path);
     }
 
@@ -274,6 +266,14 @@ pub(crate) mod new;
 pub(crate) mod ops;
 #[path = "tree_keys.rs"]
 pub(crate) mod tree_keys;
+#[path = "files_msg.rs"]
+pub(crate) mod files_msg;
+#[path = "tree_msg.rs"]
+pub(crate) mod tree_msg;
+#[path = "files_field.rs"]
+pub(crate) mod field;
+#[path = "file_prompt.rs"]
+pub(crate) mod file_prompt;
 
 #[cfg(test)]
 #[path = "files_state_tests.rs"]

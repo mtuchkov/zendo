@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 impl Files {
     /// The document `path` has the text `body` since `at`: zendo asked for its write. The open
     /// document stays. A note in a worktree is not in the notes of the store (FILES-49).
-    pub fn has_text(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
+    pub(super) fn has_text(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
         if !path.starts_with(&self.store.dir) && !self.extra.contains(&path) {
             self.extra.push(path.clone());
         }
@@ -26,7 +26,7 @@ impl Files {
     }
 
     /// The editor saved the document `path` with the text `body`: it is the open document.
-    pub fn saved(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
+    pub(super) fn saved(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
         self.has_text(path.clone(), body, at);
         self.as_is = self.as_is.take().filter(|p| *p == path);
         self.current = Some(path);

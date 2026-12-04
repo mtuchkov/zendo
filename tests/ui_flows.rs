@@ -24,7 +24,7 @@ fn in_tree(root: &std::path::Path, rel: &str) -> zendo::runtime::Driver {
     draw(&mut a, 140, 30);
     a.focus_on(Focus::Tree);
     a.tree(zendo::core::app::TreeMsg::ExpandAll);
-    let at = a.docs.files.tree().rows().iter().position(|r| r.rel.ends_with(rel)).unwrap_or_else(|| panic!("{rel} in the tree"));
+    let at = a.docs.files().tree().rows().iter().position(|r| r.rel.ends_with(rel)).unwrap_or_else(|| panic!("{rel} in the tree"));
     a.tree(zendo::core::app::TreeMsg::SelectRow(at));
     a
 }
@@ -35,7 +35,7 @@ fn m_moves_a_file_to_a_folder() {
     let root = repo("flow-move", &files());
     let mut a = in_tree(&root, "zendo/notes.md");
     key(&mut a, KeyCode::Char('m'));
-    assert!(matches!(a.docs.files.prompt(), Some(FilePrompt::Move(..))));
+    assert!(matches!(a.docs.files().prompt(), Some(FilePrompt::Move(..))));
     let screen = draw(&mut a, 140, 30);
     assert!(screen[29].contains("MOVE") && screen[29].contains("docs/zendo"), "the last row: {}", screen[29]);
     (0..10).for_each(|_| key(&mut a, KeyCode::Backspace));
@@ -51,13 +51,13 @@ fn f4_starts_in_the_folder_of_the_selection_and_tab_completes() {
     let root = repo("flow-new", &files());
     let mut a = in_tree(&root, "zendo/notes.md");
     key(&mut a, KeyCode::F(4));
-    assert_eq!(a.docs.files.prompt().cloned(), Some(FilePrompt::NewFolder("docs/zendo/".into())));
+    assert_eq!(a.docs.files().prompt().cloned(), Some(FilePrompt::NewFolder("docs/zendo/".into())));
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::F(3));
     (0..11).for_each(|_| key(&mut a, KeyCode::Backspace));
     typ(&mut a, "docs/zen");
     key(&mut a, KeyCode::Tab);
-    assert_eq!(a.docs.files.prompt().cloned(), Some(FilePrompt::NewFile("docs/zendo/".into())));
+    assert_eq!(a.docs.files().prompt().cloned(), Some(FilePrompt::NewFile("docs/zendo/".into())));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -69,10 +69,10 @@ fn esc_in_the_filter_keeps_the_match_selected() {
     key(&mut a, KeyCode::Char('/'));
     typ(&mut a, "notes");
     key(&mut a, KeyCode::Down);
-    let picked = a.docs.files.tree().rows()[a.docs.files.tree().sel].rel.clone();
+    let picked = a.docs.files().tree().rows()[a.docs.files().tree().sel].rel.clone();
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.files.tree().find.is_none());
-    assert_eq!(a.docs.files.tree().rows()[a.docs.files.tree().sel].rel, picked);
+    assert!(a.docs.files().tree().find.is_none());
+    assert_eq!(a.docs.files().tree().rows()[a.docs.files().tree().sel].rel, picked);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -162,13 +162,13 @@ async fn say_marks_the_place_until_the_answer_ends() {
     let screen = draw(&mut a, 120, 30);
     let row = screen.iter().find(|r| r.contains("The first paragraph")).unwrap();
     assert!(row.find('→').unwrap() < row.find("The first").unwrap(), "the arrow is left of the line: {row}");
-    let key_of = a.docs.writer.say().unwrap().key.clone();
+    let key_of = a.docs.writer().say().unwrap().key.clone();
     a.on_agent(Event::TurnEnd { key: key_of, stop: "end_turn".into() });
-    assert!(a.docs.writer.say().is_none());
+    assert!(a.docs.writer().say().is_none());
     ctrl(&mut a, 'h');
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.writer.say().is_none(), "esc in the note");
+    assert!(a.docs.writer().say().is_none(), "esc in the note");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -183,21 +183,21 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     let col = "The second ".len();
     a.reader(zendo::core::editor::read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer.mode(), Mode::Write);
-    let line = &a.docs.writer.editor().lines[a.docs.writer.editor().row];
-    assert_eq!(&line[a.docs.writer.editor().col..a.docs.writer.editor().col + 4], "bold", "{line}");
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    let line = &a.docs.writer().editor().lines[a.docs.writer().editor().row];
+    assert_eq!(&line[a.docs.writer().editor().col..a.docs.writer().editor().col + 4], "bold", "{line}");
     let screen = draw(&mut a, 120, 30);
     assert!(screen.iter().any(|r| r.contains("The second **bold** paragraph.")), "the cursor line is source");
     assert!(screen.iter().any(|r| r.contains("│ one │ two │")), "the table keeps its borders");
-    let (row, col) = (a.docs.writer.editor().lines.iter().position(|l| l.starts_with("| one")).unwrap(), a.docs.writer.editor().col);
+    let (row, col) = (a.docs.writer().editor().lines.iter().position(|l| l.starts_with("| one")).unwrap(), a.docs.writer().editor().col);
     a.editor(zendo::core::editor::Msg::Cursor { row, col });
     let screen = draw(&mut a, 120, 30);
     assert!(screen.iter().any(|r| r.contains("| one | two |")) && screen.iter().any(|r| r.contains("│ A   │ B   │")), "only the row of the cursor is source");
-    let row = a.docs.writer.editor().lines.iter().position(|l| l.starts_with("The second")).unwrap();
+    let row = a.docs.writer().editor().lines.iter().position(|l| l.starts_with("The second")).unwrap();
     a.editor(zendo::core::editor::Msg::Cursor { row, col: "The second **".len() });
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 120, 30);
-    assert_eq!(&zendo::core::app::fit::shown(&a).text[a.docs.writer.view().row()][a.docs.writer.view().col()..a.docs.writer.view().col() + 4], "bold");
+    assert_eq!(&zendo::core::app::fit::shown(&a).text[a.docs.writer().view().row()][a.docs.writer().view().col()..a.docs.writer().view().col() + 4], "bold");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -211,7 +211,7 @@ fn typing_past_the_column_breaks_the_line() {
     a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    a.editor(zendo::core::editor::Msg::Cursor { row: a.docs.writer.editor().row, col: usize::MAX });
+    a.editor(zendo::core::editor::Msg::Cursor { row: a.docs.writer().editor().row, col: usize::MAX });
     typ(&mut a, " And it goes on with more words, so many that the line is longer than the text column.");
     key(&mut a, KeyCode::Esc);
     let text = std::fs::read_to_string(root.join(NOTE)).unwrap();
@@ -313,7 +313,7 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
-    assert_eq!(a.docs.writer.view().col(), "The first ".len(), "two words to the right");
+    assert_eq!(a.docs.writer().view().col(), "The first ".len(), "two words to the right");
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
     assert_eq!(a.clip(), Some("The first p"), "the selection ends on the cursor char");
     a.open_panel();
@@ -334,15 +334,15 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
     draw(&mut a, 140, 30);
     ctrl_shift(&mut a, 'c');
     let screen = draw(&mut a, 140, 30);
-    assert!(a.agent.view.shown(), "the chat is open");
+    assert!(a.agent.view().shown(), "the chat is open");
     assert_eq!(a.focus, Focus::Claude);
     assert!(screen.iter().any(|r| r.contains("The first paragraph")), "the text stays: {screen:#?}");
     assert!(screen.iter().rev().any(|r| r.contains("AGENT")), "the chat pane: {screen:#?}");
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.focus, Focus::Note, "esc goes back to the text");
-    assert_eq!(a.docs.writer.mode(), zendo::core::app::Mode::Write, "still writing");
-    assert!(!a.agent.view.shown(), "esc with an empty input closes the chat");
+    assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write, "still writing");
+    assert!(!a.agent.view().shown(), "esc with an empty input closes the chat");
     ctrl(&mut a, 'g');
-    assert!(a.agent.view.shown() && a.focus == Focus::Claude, "ctrl-g opens it in any terminal");
+    assert!(a.agent.view().shown() && a.focus == Focus::Claude, "ctrl-g opens it in any terminal");
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -6,8 +6,10 @@
 
 # Lines of src/core/ui where a function takes `&mut App`, and draw functions of the rest of the
 # core that take it (VIEW-1). Stage 4 made the view take `&App`; the one that is left is the
-# wrapper of the view, `fit::draw`, which takes the float out of the model for the screen behind
-# it. S13b.
+# wrapper of the view, `fit::draw`: with a float open it sends the editor and the pointer the
+# messages `FloatAside` and `Aside` before the screen behind the float, and `FloatBack` and
+# `Back` after it. The view and the root functions that it calls read the active editor of the
+# writer, so the screen behind needs a pass of its own through them before `draw` takes `&App`.
 view_takes_mut_app = 1
 
 # Lines of src/core/app and src/core/work that name the frame of the view, its places or the
@@ -27,13 +29,21 @@ component_neighbors = 0
 # Lines of tests that write into the model with `Driver::arrange`: the world of a test that no
 # message makes yet, such as a mock program or a saved session (MODEL-3). Stage 5, S12 step 3; a
 # write goes when a message or the config of the test gives it.
-test_arrange = 43
+test_arrange = 38
 
 # Functions with any `pub` that get a `&mut` to the model of a component, other than its
-# `update`, and fields of a model that are not private (MODEL-3). Stage 5, S12 step 5.
-model_changers = 5
+# `update`, and fields of a model that are not private (MODEL-3). The models of the root
+# (`src/core/app`, `src/core/work`: each type with a function of its own that takes `&mut self`)
+# count too, since S13b (R2B-3); the true number was 196 then. Left: the six functions of `Laid`
+# and `Shown::push_after`, with which the cache of the view builds the rows of a thread (plan
+# 6.4 with 4.4); and three ways of tests into a time or a turn that no message makes yet
+# (`Threads::entry`, `BoardLink.turns`, `TabRun.at`; plan S13a, step 3).
+model_changers = 10
 
-# The fields of the parents of the core (agent, docs, jobs, the chat pane) that are not private, and
-# their functions that give a `&mut` to a child: ways into a child past its messages (COMP-11).
-# Stage 5, the review of S12 step 5 (P14-4).
-parent_doors = 16
+# The fields of the parents of the core (the root `App`, agent, docs, jobs, the chat pane) that are
+# not private, and their functions that give a `&mut` to a child: ways into a child past its
+# messages (COMP-11). S13b counted `App` too: 47 then. Left: 25 fields of `App`, which the view,
+# the runtime and the tests read (`App` has no method, COMP-1: a private field needs a free
+# function for each reader), and `Agent::threads_mut` and `Agent::board_mut` for the world of a
+# test (plan S13a, step 3).
+parent_doors = 27

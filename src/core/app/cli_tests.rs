@@ -28,7 +28,7 @@ fn a_clear_and_its_text_in_one_tick_name_the_new_conversation() {
     let mut cmds = crate::core::app::Commands::default();
     told(&mut app, vec![(0, Message::Session { id: "s2".into(), clear: true }), (0, Message::Text("the parser".into()))], vec![]);
     super::cli_tick(&mut app, &mut cmds);
-    let t = app.agent.threads.get(&session_key(0)).expect("the thread");
+    let t = app.agent.threads().get(&session_key(0)).expect("the thread");
     assert_eq!((t.items.name_from(), t.items.len()), (1, 2), "the text comes after the start of the conversation");
 }
 
@@ -41,7 +41,7 @@ fn a_start_and_an_end_in_one_tick_open_the_session_again() {
     crate::core::app::events::agent_msg(&mut app, &mut cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Show));
     told(&mut app, vec![(0, Message::Session { id: "s3".into(), clear: false })], vec![0]);
     super::cli_tick(&mut app, &mut cmds);
-    let t = app.agent.threads.get(&session_key(0)).expect("a new thread");
+    let t = app.agent.threads().get(&session_key(0)).expect("a new thread");
     assert!(t.opened && t.session.is_none(), "opened: {}, session: {:?}", t.opened, t.session);
 }
 

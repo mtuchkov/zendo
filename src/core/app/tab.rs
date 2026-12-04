@@ -10,7 +10,8 @@ pub const TAB_PAUSE: Duration = Duration::from_secs(2);
 /// The run of `tab`s that goes on.
 #[derive(Clone, Debug, Default)]
 pub struct TabRun {
-    /// The time of the last `tab`, while no other key or click came after it.
+    /// The time of the last `tab`, while no other key or click came after it. A test of the
+    /// pause moves it back: no message tells a time in the past yet (plan S13a, step 3).
     pub at: Option<Instant>,
     /// The time of the `tab` before the key that comes now.
     last: Option<Instant>,
@@ -18,15 +19,29 @@ pub struct TabRun {
     from_transcript: bool,
 }
 
-impl TabRun {
+/// A message of the run of `tab`s.
+#[derive(Clone, Copy, Debug)]
+pub enum Msg {
     /// A key comes: only a `tab` keeps the run.
-    pub fn key(&mut self) {
-        self.last = self.at.take();
+    Key,
+    /// A click or a paste ends the run.
+    End,
+    /// A `tab` in `pane` at `now`: the run goes on, or a new one starts there.
+    Tab { pane: Pane, now: Instant },
+}
+
+impl TabRun {
+    pub fn update(&mut self, msg: Msg) {
+        match msg {
+            Msg::Key => self.last = self.at.take(),
+            Msg::End => (self.at, self.last) = (None, None),
+            Msg::Tab { pane, now } => drop(self.step(pane, now)),
+        }
     }
 
-    /// A click or a paste ends the run.
-    pub fn end(&mut self) {
-        (self.at, self.last) = (None, None);
+    /// The run started in the transcript.
+    pub fn from_transcript(&self) -> bool {
+        self.from_transcript
     }
 
     /// A `tab` in `pane`: continue the run, or start a new one there. True when the run started
@@ -42,7 +57,8 @@ impl TabRun {
 
 /// `tab` in `pane`.
 pub(crate) fn tab(app: &mut App, cmds: &mut Commands, pane: Pane) {
-    let from_transcript = app.tab_run.step(pane, app.now.instant);
+    app.tab_run.update(Msg::Tab { pane, now: app.now.instant });
+    let from_transcript = app.tab_run.from_transcript();
     let in_chat = matches!(pane, Pane::Chat | Pane::Transcript);
     // The pane of the pair where the run comes into the chat goes on to its sister.
     if in_chat && (pane == Pane::Transcript) == from_transcript {

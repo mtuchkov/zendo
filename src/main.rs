@@ -172,7 +172,8 @@ async fn main() -> Result<()> {
     let (mut app, mut start) = open_app(cfg).await?;
     // The message board between the sessions, in the folder of the user (ADR 0021).
     if let Some(dir) = zendo::board::default_dir() {
-        app.agent.board = zendo::core::app::BoardLink::open(dir, zendo::board::repo_of(&app.cfg.root));
+        let repo = zendo::board::repo_of(&app.cfg.root);
+        app.agent.update(zendo::core::agent::Msg::Board(zendo::core::board_link::Msg::Open { dir, repo }), std::time::Instant::now());
     }
 
     let mut term = ratatui::init();
@@ -235,7 +236,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
     let (mut app, first) = zendo::core::app::new::init(cfg, &user, zendo::runtime::clock::now(), zendo::runtime::app_identity(), connect);
     app.machine = zendo::runtime::machine();
     let fonts = (zendo::setup::fonts::search_dirs(), zendo::setup::fonts::recipe::path(), zendo::setup::fonts::recipe::current_terminal());
-    app.font_tip.place(fonts.0, fonts.1, fonts.2);
+    app.font_tip.update(zendo::core::app::FontMsg::Place { dirs: fonts.0, recipes: fonts.1, terminal: fonts.2 });
     let stats = zendo::setup::config::UserConfig::load().stats();
     let telemetry = zendo::telemetry::Telemetry::for_process(stats);
     app.responsiveness = zendo::responsiveness::Responsiveness::for_process(stats);

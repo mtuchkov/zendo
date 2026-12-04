@@ -14,7 +14,7 @@ const VIEW_HINT: std::time::Duration = std::time::Duration::from_millis(2500);
 
 impl Files {
     /// The moves that zendo made before this run, from the state (FILES-87).
-    pub(in crate::core::app) fn set_own_moves(&mut self, moves: Vec<(PathBuf, PathBuf)>) {
+    pub(super) fn set_own_moves(&mut self, moves: Vec<(PathBuf, PathBuf)>) {
         self.tree.set_own_moves(moves);
     }
 
@@ -28,7 +28,7 @@ impl Files {
 
     /// Fill the tree from the repository `root`. `notes` is a notes folder outside it (FILES-25),
     /// `worktree` the worktree of the active agent session (FILES-32). The scan to ask for.
-    pub fn scan(&mut self, root: &Path, notes: Option<PathBuf>, worktree: Option<PathBuf>) -> Option<Cmd> {
+    pub(super) fn scan(&mut self, root: &Path, notes: Option<PathBuf>, worktree: Option<PathBuf>) -> Option<Cmd> {
         self.tree.notes = notes;
         self.tree.worktree = worktree;
         let scan = self.tree.scan(root);
@@ -37,13 +37,13 @@ impl Files {
     }
 
     /// The active agent session works in the main checkout (SESSIONS-23).
-    pub fn set_main_checkout(&mut self, on: bool) {
+    pub(super) fn set_main_checkout(&mut self, on: bool) {
         self.tree.main_checkout = on;
     }
 
     /// Scan, and wait for the walk of the text files (FILES-79): for the unit tests.
     #[cfg(test)]
-    pub fn scan_wait(&mut self, root: &Path, notes: Option<PathBuf>, worktree: Option<PathBuf>) {
+    pub(super) fn scan_wait(&mut self, root: &Path, notes: Option<PathBuf>, worktree: Option<PathBuf>) {
         self.tree.notes = notes;
         self.tree.worktree = worktree;
         self.tree.scan_wait(root);
@@ -73,7 +73,7 @@ impl Files {
 
     /// Outside a repository: fill the tree with the files under `under` only. The scan to ask
     /// for.
-    pub fn scan_in(&mut self, root: &Path, under: &Path) -> Option<Cmd> {
+    pub(super) fn scan_in(&mut self, root: &Path, under: &Path) -> Option<Cmd> {
         self.tree.scan_in(root, under).map(Cmd::ScanTree)
     }
 
@@ -94,7 +94,7 @@ impl Files {
 
     /// The answer to a scan of the tree (ADR 0009). True when the rows changed. The first rows
     /// of the view select the open file.
-    pub fn tree_scanned(&mut self, answer: Scanned, now: Instant) -> bool {
+    pub(super) fn tree_scanned(&mut self, answer: Scanned, now: Instant) -> bool {
         let first = self.tree.files.is_empty();
         let changed = self.tree.scanned(answer, now);
         if changed && first {
@@ -104,20 +104,20 @@ impl Files {
     }
 
     /// The next tick fills the tree again.
-    pub fn scan_again(&mut self) {
+    pub(super) fn scan_again(&mut self) {
         self.tree.scanned = None;
     }
 
     /// The view of the tree, for a test of the files alone: the app changes it with a message.
     #[cfg(test)]
-    pub(crate) fn set_view(&mut self, view: View) {
+    pub(super) fn set_view(&mut self, view: View) {
         self.wheeled = None;
         self.tree.view = view;
     }
 
     /// `v`: the next view of the tree, from its first row, and the hint of the strip for 2.5 s
     /// (FILES-4, FILES-74). Gives the name that the state keeps.
-    pub fn next_view(&mut self, now: Instant) -> &'static str {
+    pub(super) fn next_view(&mut self, now: Instant) -> &'static str {
         self.wheeled = None;
         self.tree.next_view();
         self.tree.hint_until = Some(now + VIEW_HINT);
@@ -126,7 +126,7 @@ impl Files {
     }
 
     /// A click on a letter of the strip or a name of the hint (FILES-73).
-    pub fn pick_view(&mut self, view: View) -> &'static str {
+    pub(super) fn pick_view(&mut self, view: View) -> &'static str {
         self.wheeled = None;
         self.tree.view = view;
         (self.tree.sel, self.tree.scroll) = (0, 0);
@@ -145,7 +145,7 @@ impl Files {
     }
 
     /// After a change of the view: the selection is on a row that can have it.
-    pub fn first_view_row(&mut self) {
+    pub(super) fn first_view_row(&mut self) {
         self.first_selectable();
     }
 
@@ -158,19 +158,19 @@ impl Files {
     }
 
     /// The files that changed since the last visit that counted: they get a mark in the tree.
-    pub fn mark_changed(&mut self, changed: BTreeSet<PathBuf>) {
+    pub(super) fn mark_changed(&mut self, changed: BTreeSet<PathBuf>) {
         self.tree.changed = changed;
     }
 
     /// The selection goes to row `i` of the rows on screen.
-    pub fn select_row(&mut self, i: usize) {
+    pub(super) fn select_row(&mut self, i: usize) {
         self.wheeled = None;
         self.tree.sel = i;
     }
 
     /// The wheel: the rows of the tree scroll by `n`, and the selection stays on its row, also off
     /// the screen; the next fit keeps the scroll in the rows (FILES-88, FILES-89).
-    pub fn scroll_tree(&mut self, up: bool, n: usize) {
+    pub(super) fn scroll_tree(&mut self, up: bool, n: usize) {
         let t = &mut self.tree;
         t.scroll = if up { t.scroll.saturating_sub(n) } else { t.scroll + n };
         self.wheeled = Some(t.sel);
@@ -181,7 +181,7 @@ impl Files {
         self.tree.find.is_some()
     }
 
-    pub fn close_filter(&mut self) {
+    pub(super) fn close_filter(&mut self) {
         self.tree.find = None;
     }
 
@@ -192,13 +192,13 @@ impl Files {
     }
 
     /// The tree opens the folders above `rel`, and selects its row.
-    pub fn reveal(&mut self, rel: &Path) {
+    pub(super) fn reveal(&mut self, rel: &Path) {
         self.wheeled = None;
         self.tree.reveal(rel);
     }
 
     /// The tree shows the row of the open document.
-    pub fn reveal_current(&mut self) {
+    pub(super) fn reveal_current(&mut self) {
         if let Some(rel) = self.current_in_tree() {
             self.wheeled = None;
             self.tree.reveal(&rel);
@@ -219,7 +219,7 @@ impl Files {
     /// While the tree shows: when the open document changed since the tree showed it last, the
     /// tree opens its folders and selects it (FILES-58). Not before the first scan, nor while the
     /// name filter is on.
-    pub fn follow_current(&mut self) {
+    pub(super) fn follow_current(&mut self) {
         // A new open document shows the selection again, once, also while the filter is on
         // (FILES-90); the wheel scrolls again after it (FILES-89).
         if self.shown_for != self.current {
@@ -235,24 +235,24 @@ impl Files {
 
     /// The next `follow_current` shows the open document, also when it did not change: the pane
     /// opens, the session changes, a file opens (FILES-58).
-    pub fn follow_again(&mut self) {
+    pub(super) fn follow_again(&mut self) {
         self.followed = None;
     }
 
     /// `[+]` in the head of the tree (FILES-57).
-    pub fn expand_all(&mut self) {
+    pub(super) fn expand_all(&mut self) {
         self.tree.expand_all();
     }
 
     /// `[-]` in the head of the tree (FILES-57).
-    pub fn collapse_all(&mut self) {
+    pub(super) fn collapse_all(&mut self) {
         self.tree.collapse_all();
     }
 
     /// The draw of the tree: the selection stays in the `rows` rows, and in the view of `h` rows,
     /// but after a scroll by the wheel, until the selection changes or a key or a reveal of the tree
     /// comes (FILES-90).
-    pub fn fit_tree(&mut self, rows: usize, h: usize) {
+    pub(super) fn fit_tree(&mut self, rows: usize, h: usize) {
         let t = &mut self.tree;
         t.sel = t.sel.min(rows.saturating_sub(1));
         // The view goes to the selection when it moved or a key of the tree came; the wheel

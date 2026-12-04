@@ -31,7 +31,7 @@ pub enum FilterKey {
 
 impl Files {
     /// Enter on a tree row: the file to open, or open / close the folder.
-    pub fn activate(&mut self) -> Picked {
+    pub(super) fn activate(&mut self) -> Picked {
         let rows = self.tree.rows();
         let Some(row) = rows.get(self.tree.sel).cloned() else { return Picked::Nothing };
         match row.kind {
@@ -51,7 +51,7 @@ impl Files {
     }
 
     /// A key of the tree that only moves in it. False: the action is not one of them.
-    pub fn key_tree(&mut self, act: TreeKey) -> bool {
+    pub(super) fn key_tree(&mut self, act: TreeKey) -> bool {
         // A key of the tree shows the selection again after a scroll by the wheel; a key that acts
         // on the selected row only shows it then (FILES-90).
         let hidden = self.selection_hidden();
@@ -110,7 +110,7 @@ impl Files {
 
     /// Typing in the file name filter of the tree.
     /// `act` is the action of the key in `[list]`; `esc` is fixed (PANES-48).
-    pub fn key_filter(&mut self, k: KeyEvent, act: Option<crate::keys::ListAct>) -> FilterKey {
+    pub(super) fn key_filter(&mut self, k: KeyEvent, act: Option<crate::keys::ListAct>) -> FilterKey {
         let hidden = self.selection_hidden();
         self.wheeled = None;
         if hidden && matches!(act, Some(crate::keys::ListAct::Open)) {
@@ -152,26 +152,26 @@ impl Files {
     }
 
     /// `[.*]` or `alt-r` in the filter: the text is a regular expression, or words again (FILES-67).
-    pub fn toggle_filter_regex(&mut self) {
+    pub(super) fn toggle_filter_regex(&mut self) {
         self.wheeled = None;
         self.tree.find_regex = !self.tree.find_regex;
         self.tree.sel = 0;
     }
 
     /// The field of the filter, for the keys of the field.
-    pub(crate) fn filter_field(&mut self) -> Option<&mut Field> {
+    pub(super) fn filter_field(&mut self) -> Option<&mut Field> {
         self.tree.find.as_mut()
     }
 
     /// The text of the filter changed: the first match is selected.
-    pub(crate) fn filter_changed(&mut self) {
+    pub(super) fn filter_changed(&mut self) {
         self.wheeled = None;
         self.tree.sel = 0;
     }
 
     /// A file action from the tree. In a worktree view, while its agent answers (`works`), a popup
     /// asks first.
-    pub fn tree_act(&mut self, act: TreeAct, works: bool) -> Option<Effect> {
+    pub(super) fn tree_act(&mut self, act: TreeAct, works: bool) -> Option<Effect> {
         if self.tree.view.is_worktree() && works {
             self.worktree.confirm = Some(act);
             return None;
@@ -190,7 +190,7 @@ impl Files {
     }
 
     /// The popup is open: `y` goes on with the action; any other key drops it.
-    pub fn key_confirm(&mut self, yes: bool) -> Option<Effect> {
+    pub(super) fn key_confirm(&mut self, yes: bool) -> Option<Effect> {
         let act = self.worktree.confirm.take()?;
         if yes { self.run_tree_act(act) } else { None }
     }

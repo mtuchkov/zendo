@@ -22,8 +22,8 @@ fn a_clash_asks_the_model_with_low_effort_and_the_keymap() {
     a.send(zendo::core::app::Msg::ApiFound { names: None, hints: Some(cli.api("haiku")) });
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
-    assert!(!a.rekey.float().unwrap().from_model, "the rules first");
-    assert!(tick_until(&mut a, 10, |a| a.rekey.float().is_some_and(|f| f.from_model)), "the model answers");
+    assert!(!a.rekey.float().unwrap().from_model(), "the rules first");
+    assert!(tick_until(&mut a, 10, |a| a.rekey.float().is_some_and(|f| f.from_model())), "the model answers");
     assert_eq!(a.rekey.float().unwrap().suggestions(), &[key("alt-y"), key("alt-u")]);
     let asked = cli.asked();
     assert_eq!(asked.len(), 1);
@@ -59,7 +59,7 @@ fn a_late_answer_does_not_change_the_float() {
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     open_float(&mut a);
-    assert!(!tick_until(&mut a, 1, |a| a.rekey.float().is_some_and(|f| f.from_model)), "the old answer went");
+    assert!(!tick_until(&mut a, 1, |a| a.rekey.float().is_some_and(|f| f.from_model())), "the old answer went");
     assert!(a.rekey.float().unwrap().suggestions().is_empty());
 }
 
@@ -71,7 +71,7 @@ fn a_suggestion_that_clashes_is_not_shown() {
     a.send(zendo::core::app::Msg::ApiFound { names: None, hints: Some(cli.api("haiku")) });
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
-    assert!(tick_until(&mut a, 10, |a| a.rekey.float().is_some_and(|f| f.from_model)));
+    assert!(tick_until(&mut a, 10, |a| a.rekey.float().is_some_and(|f| f.from_model())));
     assert_eq!(a.rekey.float().unwrap().suggestions(), &[key("alt-y")]);
 }
 

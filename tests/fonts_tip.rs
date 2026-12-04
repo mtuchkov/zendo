@@ -30,11 +30,9 @@ fn app_with(name: &str, with: &[&str], recipe: Option<&str>) -> (PathBuf, App) {
 fn app_of(name: &str, with: &[&str], recipe: Option<&str>, offline: bool) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-18-a.md", "# A\n\n- one\n")]);
     let mut a = App::new(zendo::core::app::Config { offline, ..common::config(&root) }).unwrap();
-    a.arrange(|app| app.font_tip.dirs = fonts(&root, with));
-    a.arrange(|app| app.font_tip.recipes = root.join("terminal-fonts.toml"));
-    a.arrange(|app| app.font_tip.terminal = "test-term".into());
+    a.arrange(|app| app.font_tip.update(zendo::core::app::FontMsg::Place { dirs: fonts(&root, with), recipes: root.join("terminal-fonts.toml"), terminal: "test-term".into() }));
     if let Some(r) = recipe {
-        std::fs::write(&a.font_tip.recipes, format!("[test-term]\n{}\n", r.replace("$ROOT", &root.display().to_string()))).unwrap();
+        std::fs::write(a.font_tip.recipes(), format!("[test-term]\n{}\n", r.replace("$ROOT", &root.display().to_string()))).unwrap();
     }
     (root, a)
 }
@@ -49,7 +47,7 @@ fn picker(a: &mut App) -> String {
 }
 
 fn users(a: &App) -> usize {
-    a.agent.threads.get(CHAT_KEY).map_or(0, |t| t.items.iter().filter(|i| matches!(i, Item::User(_))).count())
+    a.agent.threads().get(CHAT_KEY).map_or(0, |t| t.items.iter().filter(|i| matches!(i, Item::User(_))).count())
 }
 
 /// The cell of the text on the screen.
@@ -79,7 +77,7 @@ fn the_font_list_sets_the_font_by_the_recipe() {
     assert_eq!(std::fs::read_to_string(root.join("term.conf")).unwrap(), "theme = dark\nfont = Iosevka Term\n");
     assert!(a.picker.open(), "the picker stays open");
     assert!(draw(&mut a, 160, 40).join("\n").contains("Font  [ Iosevka Term ▾ ]"));
-    assert!(std::fs::read_to_string(&a.font_tip.recipes).unwrap().contains("font = \"Iosevka Term\""), "the recipe keeps the font");
+    assert!(std::fs::read_to_string(a.font_tip.recipes()).unwrap().contains("font = \"Iosevka Term\""), "the recipe keeps the font");
     assert_eq!(users(&a), 0, "no request to the agent");
     key(&mut a, KeyCode::Esc);
     assert!(picker(&mut a).contains("Font  [ Iosevka Term ▾ ]"), "the font that zendo set last");
@@ -135,6 +133,6 @@ fn zendo_works_without_the_fonts() {
     let s = picker(&mut a);
     assert!(["Ink", "Daylight", "Moss", "Mono"].iter().all(|t| s.contains(t)) && s.contains("zendo setup fonts"), "{s}");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.docs.writer.mode(), Mode::Read);
+    assert_eq!(a.docs.writer().mode(), Mode::Read);
     let _ = std::fs::remove_dir_all(&root);
 }

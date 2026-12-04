@@ -13,7 +13,7 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
     if event_key(&e).as_deref().is_some_and(|k| k.starts_with(RECAP_PREFIX)) {
         return on_recap_event(app, cmds, e);
     }
-    if event_key(&e).is_some_and(|k| app.agent.threads.get(&k).is_some_and(|t| t.dropped)) {
+    if event_key(&e).is_some_and(|k| app.agent.threads().get(&k).is_some_and(|t| t.dropped)) {
         return on_dropped(app, cmds, e);
     }
     if event_key(&e).as_deref().is_some_and(|k| k.starts_with(crate::core::images::IMAGE_PREFIX)) {
@@ -41,7 +41,7 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
         }
         Event::Blocked { key, title } => TMsg::Item { key, item: Item::Blocked(title), now },
         Event::TurnEnd { key, stop } => {
-            if app.docs.writer.say().is_some_and(|s| s.key == key) {
+            if app.docs.writer().say().is_some_and(|s| s.key == key) {
                 crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
             }
             TMsg::TurnEnd { held: crate::core::app::hold::holds(app, &key), key, stop, now: app.now }
@@ -88,6 +88,7 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
         match out {
             AgentOut::Flash(text) => crate::core::app::info::flash(app, crate::core::app::info::names(app).fill(&text)),
             AgentOut::Reload => crate::core::app::files::reload(app, cmds),
+            AgentOut::DraftsDue => crate::core::app::chat::save_drafts(app, cmds),
             AgentOut::StartCli { n, stopped } => crate::core::app::cli::start_cli(app, cmds, n, stopped.then_some(CONTINUE)),
             AgentOut::Transcript(out) => from_transcript(app, cmds, out),
             AgentOut::Board(out) => super::board::board_said(app, cmds, out),
@@ -157,7 +158,7 @@ fn from_transcript(app: &mut App, cmds: &mut Commands, out: TOut) {
 
 /// Keep the session ID of the thread `key` in the repository (CLAUDE-5).
 fn keep_session(app: &mut App, cmds: &mut Commands, key: &str) {
-    let Some(id) = app.agent.threads.get(key).and_then(|t| t.session.clone()) else { return };
+    let Some(id) = app.agent.threads().get(key).and_then(|t| t.session.clone()) else { return };
     if app.state.session(&app.cfg.threads_key(), key).as_ref() != Some(&id) {
         app.state.set_session(&app.cfg.threads_key(), key, id);
         crate::core::app::cmd::save_state(app, cmds);

@@ -26,7 +26,7 @@ impl FilePrompt {
         }
     }
 
-    pub(crate) fn field_mut(&mut self) -> Option<&mut Field> {
+    pub(super) fn field_mut(&mut self) -> Option<&mut Field> {
         match self {
             FilePrompt::Delete(_) => None,
             FilePrompt::Rename(_, t) | FilePrompt::Move(_, t) | FilePrompt::NewFile(t) | FilePrompt::NewFolder(t) => Some(t),

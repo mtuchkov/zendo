@@ -5,35 +5,27 @@ use super::*;
 use crate::agent::api::Question;
 use crate::keys::{ACTIONS, Key, Keymap, Pane};
 
-/// The float opens: the hint channel takes the keymap in effect (REKEY-10).
-pub(super) fn hints_open(app: &mut App) {
-    app.rekey.keymap_text = keymap_text(&app.keys);
-}
-
 /// A key clashed: one question to the model, as a command; the float does not wait (REKEY-3,
-/// REKEY-4, REKEY-6).
+/// REKEY-4, REKEY-6). The clash started the question in the model (`rekey::Msg::Message`).
 pub(super) fn hints_ask(app: &mut App, cmds: &mut Commands, pressed: Key) {
-    app.rekey.generation += 1;
-    let (Some(api), Some(f)) = (app.rekey.api.as_ref(), app.rekey.float()) else { return };
-    let prompt = prompt(&app.rekey.keymap_text, f.target, pressed, f.message().unwrap_or_default(), &crate::core::app::info::names(app));
-    let question = Question::Keys(app.rekey.generation);
-    cmds.push(Cmd::AskApi { api: api.clone(), question, prompt, image: None });
+    let (generation, api, keymap) = app.rekey.question();
+    let (Some(api), Some(f)) = (api, app.rekey.float()) else { return };
+    let prompt = prompt(keymap, f.target(), pressed, f.message().unwrap_or_default(), &crate::core::app::info::names(app));
+    cmds.push(Cmd::AskApi { api: api.clone(), question: Question::Keys(generation), prompt, image: None });
 }
 
 /// The answer of the current question gives the checked keys of the model; an answer of an
 /// older question, or an error, changes nothing (REKEY-5, REKEY-7, REKEY-13).
 pub(crate) fn hints_answer(app: &mut App, generation: u64, text: Option<String>) {
-    let text = text.filter(|_| generation == app.rekey.generation);
-    let (Some(text), Some(t)) = (text, app.rekey.float().map(|f| f.target)) else { return };
+    let text = text.filter(|_| generation == app.rekey.question().0);
+    let (Some(text), Some(t)) = (text, app.rekey.float().map(|f| f.target())) else { return };
     let words: Vec<&str> = text.split(|c: char| c.is_whitespace() || c == ',').map(|w| w.trim_matches(|c| matches!(c, '`' | '"' | '\'' | '.'))).filter(|w| !w.is_empty()).collect();
     let keys = crate::keys::checked(&app.keys, t.pane, t.action, &words);
-    if let Some(f) = app.rekey.float_mut() {
-        f.set_suggestions(keys.into_iter().take(3).collect());
-    }
+    app.rekey.update(super::rekey::Msg::Suggested { generation, keys: keys.into_iter().take(3).collect() });
 }
 
 /// The keymap in effect as the keymap file writes it: `[pane]`, then `action = key, key`.
-fn keymap_text(map: &Keymap) -> String {
+pub(super) fn keymap_text(map: &Keymap) -> String {
     Pane::ALL
         .iter()
         .map(|p| {

@@ -17,8 +17,8 @@ pub fn top_branch(app: &App) -> Option<String> {
 /// The branch of the checkout of the active agent session: its worktree, or the main checkout
 /// while it has none (FILES-59).
 fn session_branch(app: &App) -> Option<String> {
-    match app.docs.files.worktree_of(app.state.session) {
-        Some(wt) => app.docs.files.branch_at(&app.cfg.root.join(wt)),
+    match app.docs.files().worktree_of(app.state.session) {
+        Some(wt) => app.docs.files().branch_at(&app.cfg.root.join(wt)),
         None => main_branch(app),
     }
 }
@@ -27,11 +27,11 @@ fn session_branch(app: &App) -> Option<String> {
 /// (FILES-63), the note in write mode, else the open document. A new note goes to the checkout of
 /// the session (FILES-49, FILES-62).
 pub fn doc_branch(app: &App) -> Option<String> {
-    let path = match (app.docs.files.peek().on, app.docs.writer.mode()) {
+    let path = match (app.docs.files().peek().on(), app.docs.writer().mode()) {
         (Some(Other::Main), _) => return Some("main".into()),
         (Some(Other::Disk), _) => return main_branch(app),
-        (None, Mode::Write) => app.docs.writer.path().map(PathBuf::as_path),
-        (None, _) => app.docs.files.current_path(),
+        (None, Mode::Write) => app.docs.writer().path().map(PathBuf::as_path),
+        (None, _) => app.docs.files().current_path(),
     };
     path.map_or_else(|| session_branch(app), |p| branch_at(app, p))
 }
@@ -42,7 +42,7 @@ pub(crate) fn named_paths(app: &App) -> Vec<PathBuf> {
     let root = &app.cfg.root;
     let chips = crate::core::app::info::composer(app).chips().iter().filter_map(|c| c.attach.as_ref()).map(|a| a.path().to_path_buf());
     let recent = app.state.recent.iter().map(|o| root.join(&o.path));
-    let docs = app.state.session_docs.iter().map(|(n, last)| root.join(app.docs.files.worktree_of(*n).unwrap_or_default()).join(&last.path));
+    let docs = app.state.session_docs.iter().map(|(n, last)| root.join(app.docs.files().worktree_of(*n).unwrap_or_default()).join(&last.path));
     let mut paths: Vec<PathBuf> = chips.chain(recent).chain(docs).collect();
     paths.sort();
     paths.dedup();
@@ -54,8 +54,8 @@ pub(crate) fn named_paths(app: &App) -> Vec<PathBuf> {
 pub(crate) fn branch_paths(app: &App) -> Vec<PathBuf> {
     let root = &app.cfg.root;
     let sessions = (1..SESSIONS).map(|n| root.join(worktree::rel(n)));
-    let view = app.docs.files.tree().worktree.as_ref().map(|wt| root.join(wt));
-    let docs = [app.docs.writer.path().cloned(), app.docs.files.current().cloned()];
+    let view = app.docs.files().tree().worktree.as_ref().map(|wt| root.join(wt));
+    let docs = [app.docs.writer().path().cloned(), app.docs.files().current().cloned()];
     let outside = |p: &PathBuf| p.strip_prefix(root).map_or(true, |rel| worktree::split(&rel.to_string_lossy()).is_some());
     std::iter::once(root.clone()).chain(sessions).chain(view).chain(docs.into_iter().flatten().filter(outside)).collect()
 }
@@ -63,9 +63,9 @@ pub(crate) fn branch_paths(app: &App) -> Vec<PathBuf> {
 /// The branch of the checkout that the view of the tree lists; none in a worktree view while
 /// the session has no worktree (FILES-61, FILES-64).
 fn view_branch(app: &App) -> Option<String> {
-    let tree = app.docs.files.tree();
+    let tree = app.docs.files().tree();
     match tree.view.is_worktree() {
-        true => tree.worktree.as_ref().and_then(|wt| app.docs.files.branch_at(&app.cfg.root.join(wt))),
+        true => tree.worktree.as_ref().and_then(|wt| app.docs.files().branch_at(&app.cfg.root.join(wt))),
         false => main_branch(app),
     }
 }
@@ -75,12 +75,11 @@ fn branch_at(app: &App, p: &Path) -> Option<String> {
     let rel = p.strip_prefix(&app.cfg.root).ok().map(|r| r.to_string_lossy().into_owned());
     match rel {
         Some(r) if worktree::split(&r).is_none() => main_branch(app),
-        _ => app.docs.files.branch_at(p),
+        _ => app.docs.files().branch_at(p),
     }
 }
 
-/// The branch of the main checkout, as the last look at the disk found it; the branch of the
-/// start where git does not say it (FILES-65).
+/// The branch of the main checkout, as the last look at the disk found it (FILES-65).
 fn main_branch(app: &App) -> Option<String> {
-    app.docs.files.branch_at(&app.cfg.root).or_else(|| app.docs.files.branch().filter(|b| !b.is_empty()).map(str::to_string))
+    app.docs.files().branch_at(&app.cfg.root)
 }

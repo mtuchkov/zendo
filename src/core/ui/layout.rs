@@ -79,16 +79,16 @@ fn side_width(app: &App, side: Side, total: u16) -> u16 {
 pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
     let shows = |side: Side| match side {
         Side::Tree => app.state.tree,
-        Side::Chat => app.agent.view.shown(),
-        Side::Delta => app.docs.work.delta_open() && app.docs.files.current().is_some() && app.agent.view.pinned().is_none(),
+        Side::Chat => app.agent.view().shown(),
+        Side::Delta => app.docs.work().delta_open() && app.docs.files().current().is_some() && app.agent.view().pinned().is_none(),
         Side::Theme => app.picker.open(),
     };
     // Before the first size of the screen comes, the open side panels are all there.
-    let class = if app.sized { crate::core::side::class(width) } else { crate::core::side::Class::Ultrawide };
-    let mut shown = app.side.shown(class, shows);
+    let class = if crate::core::app::info::sized(app) { crate::core::side::class(width) } else { crate::core::side::Class::Ultrawide };
+    let mut shown = crate::core::app::info::side(app).shown(class, shows);
     let need = |side: &Side| user_width(app, *side).unwrap_or_else(|| side_min(*side));
     let by_user = |shown: &[Side]| shown.iter().any(|side| user_width(app, *side).is_some());
-    while app.sized && shown.len() > 1 && by_user(&shown) && shown.iter().map(need).sum::<u16>() + NOTE_MIN > width {
+    while crate::core::app::info::sized(app) && shown.len() > 1 && by_user(&shown) && shown.iter().map(need).sum::<u16>() + NOTE_MIN > width {
         shown.remove(0);
     }
     shown.sort_by_key(|side| match side {
@@ -114,7 +114,7 @@ pub fn panes(app: &App, width: u16) -> Vec<Focus> {
 }
 
 pub(crate) fn draw_left(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    if app.docs.writer.mode() == Mode::Write {
+    if app.docs.writer().mode() == Mode::Write {
         draw_write(f, app, fr, t, area);
     } else {
         draw_read(f, app, fr, t, area);
@@ -127,21 +127,21 @@ pub(crate) fn column(area: Rect, width: u16) -> Rect {
 }
 
 pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    let left = match app.docs.writer.mode() {
-        Mode::Write => match app.docs.writer.path() {
+    let left = match app.docs.writer().mode() {
+        Mode::Write => match app.docs.writer().path() {
             Some(p) => crate::core::app::info::rel(app, p),
             None => {
-                let title = crate::docs::notes::title_of(&app.docs.writer.editor().text()).unwrap_or_default();
+                let title = crate::docs::notes::title_of(&app.docs.writer().editor().text()).unwrap_or_default();
                 let p = crate::core::app::version::new_note_path(app, if title.is_empty() { "note" } else { &title });
                 format!("new note → {}", crate::core::app::info::rel(app, &p))
             }
         },
-        _ => match app.agent.view.pinned() {
+        _ => match app.agent.view().pinned() {
             Some(ALL_KEY) => format!("{} · all notes", crate::core::app::info::rel(app, &app.cfg.notes_dir)),
             // FILES-45, FILES-47: a held key names the version that it shows.
-            _ if app.docs.files.peek().on.is_some() => {
-                let doc = app.docs.files.current().and_then(|p| crate::core::app::version::doc_rel(app, p)).unwrap_or_default();
-                format!("{} · {doc}", app.docs.files.peek().on.map_or("", |o| o.name()))
+            _ if app.docs.files().peek().on().is_some() => {
+                let doc = app.docs.files().current().and_then(|p| crate::core::app::version::doc_rel(app, p)).unwrap_or_default();
+                format!("{} · {doc}", app.docs.files().peek().on().map_or("", |o| o.name()))
             }
             // FILES-34: the path in the worktree; the head of the note names the worktree.
             _ => crate::core::app::info::note(app).map(|n| crate::docs::tree::worktree::in_worktree(&crate::core::app::info::rel(app, &n.path))).unwrap_or_else(|| crate::core::app::info::rel(app, &app.cfg.notes_dir)),

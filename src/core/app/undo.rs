@@ -50,7 +50,7 @@ pub(super) fn write_undo(app: &mut App, cmds: &mut Commands) -> Option<bool> {
 
 pub(crate) fn after_write(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
     match step {
-        AfterWrite::Undo if app.docs.writer.editor().external_next() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(true))),
+        AfterWrite::Undo if app.docs.writer().editor().external_next() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(true))),
         AfterWrite::Undo => undone(app, cmds, "undo"),
         AfterWrite::Redo => undone(app, cmds, "redo"),
     }
@@ -85,8 +85,8 @@ pub(super) fn click_external_question(app: &mut App, cmds: &mut Commands, p: &Po
 /// Write mode on a document: its stored loglet goes on. A change of the file since the last
 /// save is one external operation (UNDO-4, UNDO-6, UNDO-15).
 pub(crate) fn resume_log(app: &mut App, cmds: &mut Commands) {
-    let Some(path) = app.docs.writer.path().cloned() else { return };
-    let Some(d) = app.docs.logs.get(&crate::core::app::info::rel(app, &path)) else { return };
+    let Some(path) = app.docs.writer().path().cloned() else { return };
+    let Some(d) = app.docs.logs().get(&crate::core::app::info::rel(app, &path)) else { return };
     let (log, text) = (d.log.clone(), d.text.clone());
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Resume { log, text }));
 }
@@ -100,7 +100,7 @@ pub(crate) fn keep_log(app: &mut App, cmds: &mut Commands, path: &Path) {
 /// `step` goes on when the save before it is on disk: the save can meet a change of another
 /// writer, and the step must see it (UNDO-12).
 fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
-    let waits = app.docs.writer.path().cloned().is_some_and(|path| super::docs_calls::writes(app, cmds, crate::core::app::WritesMsg::Then { path, step }).iter().any(|o| matches!(o, crate::core::app::WritesOut::Waits)));
+    let waits = app.docs.writer().path().cloned().is_some_and(|path| super::docs_calls::writes(app, cmds, crate::core::app::WritesMsg::Then { path, step }).iter().any(|o| matches!(o, crate::core::app::WritesOut::Waits)));
     if !waits {
         after_write(app, cmds, step);
     }

@@ -14,7 +14,7 @@ fn chat(name: &str) -> (std::path::PathBuf, App) {
     let mut a = app(&root);
     a.open_panel();
     a.focus_on(Focus::Claude);
-    a.arrange(|app| app.agent.threads.entry(&session_key(0)).busy = Some(Instant::now()));
+    a.arrange(|app| app.agent.threads_mut().entry(&session_key(0)).busy = Some(Instant::now()));
     (root, a)
 }
 
@@ -29,7 +29,7 @@ fn screen(a: &mut App) -> String {
 /// Put the transcript cursor on the row that holds `text`.
 fn cursor_on(a: &mut App, text: &str) -> usize {
     screen(a);
-    let row = a.agent.view.transcript().rows().texts().iter().position(|r| r.contains(text)).expect("the row is on screen");
+    let row = a.agent.view().transcript().rows().texts().iter().position(|r| r.contains(text)).expect("the row is on screen");
     a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Focus(true)));
     a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Place { row, col: 0 }));
     row
@@ -90,8 +90,8 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
     let (x, y) = (x as u16, y as u16);
     a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
     a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
-    assert_eq!(a.docs.files.current().map(|p| p.ends_with("docs/a.md")), Some(true), "the file opened");
-    assert_eq!(a.docs.writer.view().row(), zendo::core::app::fit::shown(&a).rows[4], "at the row of its line 5");
+    assert_eq!(a.docs.files().current().map(|p| p.ends_with("docs/a.md")), Some(true), "the file opened");
+    assert_eq!(a.docs.writer().view().row(), zendo::core::app::fit::shown(&a).rows[4], "at the row of its line 5");
     let _ = std::fs::remove_dir_all(&root);
 }
 

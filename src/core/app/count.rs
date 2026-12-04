@@ -56,7 +56,7 @@ pub(crate) fn did_by_mouse(app: &mut App, cmds: &mut Commands, pane: Pane, act: 
 /// pane is the one whose keymap has that action for the text under the mouse.
 pub(crate) fn count_selection(app: &mut App, cmds: &mut Commands, region: Region, to_chat: bool) {
     let pane = match region {
-        Region::Note if app.docs.writer.mode() == Mode::Write => Pane::Write,
+        Region::Note if app.docs.writer().mode() == Mode::Write => Pane::Write,
         Region::Note => Pane::Read,
         Region::Panel => Pane::Transcript,
         Region::Delta => Pane::Delta,
@@ -86,10 +86,10 @@ fn record(app: &mut App, cmds: &mut Commands) {
 /// The work in the background that the user waits for: the walk and the search of the find
 /// panel, and the answer to each question of each thread.
 fn in_flight(app: &App) -> BTreeSet<Work> {
-    let f = &app.docs.files.find;
+    let f = &app.docs.files().find();
     let walk = f.walking(app.overlays.has(Overlay::Find)).then_some(Work::Walk);
     let search = f.searching().map(Work::Search);
-    let answers = app.agent.threads.values().flat_map(|t| t.waiting()).map(Work::Answer);
+    let answers = app.agent.threads().values().flat_map(|t| t.waiting()).map(Work::Answer);
     walk.into_iter().chain(search).chain(answers).collect()
 }
 

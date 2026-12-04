@@ -1,7 +1,7 @@
 //! One item of the shown transcript (VIEW-4, VIEW-6, BUDGET-1): the count of its rows, which is a
 //! guess until the item is counted or rendered, its rows while it holds them, and the render that
 //! makes them, again after the limit of memory took them (`shown_held`).
-use crate::core::app::shown_held::{Held, count_counted, count_made, keep, use_rows};
+use crate::core::app::shown_held::{HeldRows, count_counted, count_made, keep, use_rows};
 use ratatui::text::Line;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -33,7 +33,7 @@ pub struct Part {
     counted: Cell<bool>,
     /// The bytes of the source of the item, roughly: what a count of it costs.
     size: usize,
-    held: Rc<Held>,
+    held: Rc<HeldRows>,
     counter: Option<Counter>,
     make: Box<dyn Fn() -> ItemRows>,
 }

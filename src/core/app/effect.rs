@@ -33,6 +33,12 @@ pub enum Effect {
     Watched,
     /// What a look changed.
     Seen(super::files_state::disk::Changed),
+    /// The folders of `parent` are not known: ask the runtime for them.
+    WantFolders(String),
+    /// The paths whose branch no look has told yet.
+    Unknown(Vec<PathBuf>),
+    /// The read of the other version of the open document has this ticket.
+    Peek(super::Ticket),
     /// Put the reader at this place of the open document.
     Place(super::Place),
     /// Ask the runtime for the documents of load `ticket`: the notes of `dir` and the files

@@ -60,7 +60,7 @@ pub(super) fn chat_app() -> (App, At) {
 pub(super) fn long_app(n: usize) -> (App, At) {
     let (mut app, at) = chat_app();
     let key = crate::core::app::info::key(&app);
-    let th = app.agent.threads.entry(&key);
+    let th = app.agent.threads_mut().entry(&key);
     (0..n.saturating_sub(2)).for_each(|i| th.push(item(i, at.instant), at.instant));
     let q = crate::agent::Question { field: "f".into(), text: "Which one?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many: false, other: None };
     th.push(Item::Question(Box::new(crate::core::app::Ask::new(1, vec![q]))), at.instant);
@@ -102,7 +102,7 @@ fn key(app: &mut App, code: KeyCode, at: At) {
 /// The rows that the items of the thread of the last fit hold, their bytes, and the rows that the
 /// items of all threads and widths hold.
 fn held(app: &App) -> (usize, usize, usize) {
-    let (rows, bytes) = app.agent.view.transcript().rows().held();
+    let (rows, bytes) = app.agent.view().transcript().rows().held();
     (rows, bytes, crate::core::app::shown_held::rows_held().0)
 }
 
@@ -111,7 +111,7 @@ fn stream_into_a_long_message() -> Work {
     let (mut app, at) = long_app(100);
     let k = crate::core::app::info::key(&app);
     let big: String = (0..60).map(agent_text).collect::<Vec<_>>().join("\n");
-    app.agent.threads.entry(&k).push(Item::Agent(big), at.instant);
+    app.agent.threads_mut().entry(&k).push(Item::Agent(big), at.instant);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
     draw(&mut term, &app, at);
     measure(|| {
@@ -148,14 +148,14 @@ fn replay(n: usize) -> (Work, f64) {
 fn count_all(app: &mut App, term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, at: At, most: usize) -> (usize, f64, usize) {
     let (mut cycles, mut worst) = (0, 0f64);
     key(app, KeyCode::Char('x'), at);
-    while cycles < most && app.agent.view.transcript().rows().guesses() > 0 {
+    while cycles < most && app.agent.view().transcript().rows().guesses() > 0 {
         let w = measure(|| {
             key(app, KeyCode::Char('x'), at);
             draw(term, app, at);
         });
         (cycles, worst) = (cycles + 1, worst.max(w.ms));
     }
-    (cycles, worst, app.agent.view.transcript().rows().guesses())
+    (cycles, worst, app.agent.view().transcript().rows().guesses())
 }
 
 /// An event of the agent in the thread `k`, with its draw.
@@ -190,7 +190,7 @@ fn thread_probe_of_a_long_transcript() {
     draw(&mut ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal"), &warm, warm_at);
     let (mut app, at) = long_app(5000);
     let k = crate::core::app::info::key(&app);
-    let bytes: usize = app.agent.threads.get(&k).map_or(0, |t| t.items.iter().map(|i| if let Item::Agent(s) | Item::User(s) = i { s.len() } else { 300 }).sum());
+    let bytes: usize = app.agent.threads().get(&k).map_or(0, |t| t.items.iter().map(|i| if let Item::Agent(s) | Item::User(s) = i { s.len() } else { 300 }).sum());
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
     let first = measure(|| draw(&mut term, &app, at));
     let second = measure(|| draw(&mut term, &app, at));
@@ -235,7 +235,7 @@ fn thread_probe_of_a_long_transcript() {
     println!("keys until all rows are counted: {} cycles, the longest {:.2} ms, {} guesses stay; the longest batch of the replay with its draw: {replay_worst:.2} ms", counting.0, counting.1, counting.2);
     let streamed = stream_into_a_long_message();
     println!("rows at 150 columns: {rows}");
-    println!("transcript: {} items, {} KB", app.agent.threads.get(&k).map_or(0, |t| t.items.len()), bytes / 1024);
+    println!("transcript: {} items, {} KB", app.agent.threads().get(&k).map_or(0, |t| t.items.len()), bytes / 1024);
     let (a, b) = (held_now, held_back);
     println!("rows held by the drawn thread: {} rows, {} KB ({} rows by all); after a width that comes back: {} rows, {} KB ({} rows by all)", a.0, a.1 / 1024, a.2, b.0, b.1 / 1024, b.2);
     let steps = [("first draw", first), ("second draw", second), ("streamed chunk + draw", chunk), ("key + fit + draw", typed), ("page up + draw", page), ("new width + fit + draw", narrow), ("key after the new width", narrow_key), ("width back + fit + draw", back), ("key after the width back", back_key)];
@@ -252,8 +252,8 @@ fn thread_probe_of_an_item_over_the_limit() {
     let (mut app, at) = long_app(10);
     let k = crate::core::app::info::key(&app);
     let big = format!("Here:\n\n```rust\n{}```\n\nDone.", (0..20_000).map(|i| format!("let v{i} = f({i});\n")).collect::<String>());
-    app.agent.threads.entry(&k).push(Item::Agent(big), at.instant);
-    app.agent.threads.entry(&k).push(Item::Info("last".into()), at.instant);
+    app.agent.threads_mut().entry(&k).push(Item::Agent(big), at.instant);
+    app.agent.threads_mut().entry(&k).push(Item::Info("last".into()), at.instant);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
     key(&mut app, KeyCode::Char('x'), at);
     draw(&mut term, &app, at);
@@ -274,8 +274,8 @@ fn thread_probe_of_a_long_turn() {
     let (mut app, at) = chat_app();
     let k = crate::core::app::info::key(&app);
     let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), sent: None, command: false, n: 0, fresh: false };
-    crate::core::transcript::update(&mut app.agent.threads, crate::core::transcript::Msg::Send { key: k.clone(), out, known: None, now: at.instant });
-    let th = app.agent.threads.entry(&k);
+    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Send { key: k.clone(), out, known: None, now: at.instant });
+    let th = app.agent.threads_mut().entry(&k);
     (0..20_000).for_each(|i| th.push(if i % 2 == 0 { tools(i, at.instant) } else { Item::Agent(format!("a{i}")) }, at.instant));
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
     draw(&mut term, &app, at);

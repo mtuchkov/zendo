@@ -21,13 +21,13 @@ impl Work {
     }
 
     /// Open or close the delta, at its top. True when it is open.
-    pub fn toggle_delta(&mut self) -> bool {
+    fn toggle_delta(&mut self) -> bool {
         self.delta_open = !self.delta_open;
         self.delta_scroll = 0;
         self.delta_open
     }
 
-    pub fn close_delta(&mut self) {
+    fn close_delta(&mut self) {
         self.delta_open = false;
     }
 
@@ -38,7 +38,7 @@ impl Work {
     }
 
     /// A ticket to ask for the text of `rel` in git HEAD, when the model did not ask for it yet.
-    pub fn ask_head(&mut self, rel: &str) -> Option<Ticket> {
+    fn ask_head(&mut self, rel: &str) -> Option<Ticket> {
         if self.head_asked.as_deref() == Some(rel) {
             return None;
         }
@@ -47,11 +47,11 @@ impl Work {
     }
 
     /// The next step of the model asks for the head again: the file or git can be different.
-    pub fn head_again(&mut self) {
+    fn head_again(&mut self) {
         self.head_asked = None;
     }
 
-    pub(crate) fn head_read(&mut self, ticket: Ticket, rel: String, text: Option<String>) {
+    fn head_read(&mut self, ticket: Ticket, rel: String, text: Option<String>) {
         self.head.resolve(ticket, Some((rel, text)));
     }
 
@@ -60,7 +60,7 @@ impl Work {
     }
 
     /// The other base, from the top of the delta.
-    pub fn switch_base(&mut self) {
+    fn switch_base(&mut self) {
         self.delta_base = if self.delta_base == Base::LastVisit { Base::GitHead } else { Base::LastVisit };
         self.delta_scroll = 0;
     }
@@ -69,21 +69,21 @@ impl Work {
         self.delta_scroll
     }
 
-    pub fn delta_top(&mut self) {
+    fn delta_top(&mut self) {
         self.delta_scroll = 0;
     }
 
     /// The end of the delta: the draw fits it to the text.
-    pub fn delta_bottom(&mut self) {
+    fn delta_bottom(&mut self) {
         self.delta_scroll = usize::MAX / 2;
     }
 
-    pub fn scroll_delta(&mut self, up: bool, n: usize) {
+    fn scroll_delta(&mut self, up: bool, n: usize) {
         self.delta_scroll = if up { self.delta_scroll.saturating_sub(n) } else { self.delta_scroll + n };
     }
 
     /// The draw of the delta: the scroll stays in the text; `max` is its last first row.
-    pub fn fit_delta(&mut self, max: usize) -> usize {
+    fn fit_delta(&mut self, max: usize) -> usize {
         self.delta_scroll = self.delta_scroll.min(max);
         self.delta_scroll
     }
@@ -93,13 +93,13 @@ impl Work {
     }
 
     /// Scrolls and clicks on the note on screen.
-    pub fn interact(&mut self, n: u32) {
+    fn interact(&mut self, n: u32) {
         if let Some(v) = self.visit.as_mut() {
             v.interactions += n;
         }
     }
 
-    pub fn mark_edited(&mut self) {
+    fn mark_edited(&mut self) {
         if let Some(v) = self.visit.as_mut() {
             v.edited = true;
         }
@@ -112,21 +112,24 @@ impl Work {
 
     /// The visit that ends, for the app to keep when it counted.
     /// The document of the visit has a new path: the visit goes on under it.
-    pub fn visit_moved(&mut self, old: &std::path::Path, new: &std::path::Path) {
+    fn visit_moved(&mut self, old: &std::path::Path, new: &std::path::Path) {
         if let Some(visit) = self.visit.as_mut().filter(|visit| visit.path == old) {
             visit.path = new.to_path_buf();
         }
     }
 
-    pub fn take_visit(&mut self) -> Option<Visit> {
+    fn take_visit(&mut self) -> Option<Visit> {
         self.visit.take()
     }
 
     /// A new visit of the document on the screen, or none.
-    pub fn start_visit(&mut self, path: Option<PathBuf>) {
+    fn start_visit(&mut self, path: Option<PathBuf>) {
         self.visit = path.map(|path| Visit { path, interactions: 0, edited: false });
     }
 }
+
+#[path = "work_msg.rs"]
+pub(crate) mod work_msg;
 
 #[cfg(test)]
 #[path = "work_tests.rs"]

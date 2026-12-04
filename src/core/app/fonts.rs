@@ -6,76 +6,127 @@ use crate::setup::fonts::{self, Font};
 /// The state of the font list.
 pub struct FontTip {
     /// The folders where fonts are on the machine; a test sets its own.
-    pub dirs: Vec<PathBuf>,
+    dirs: Vec<PathBuf>,
     /// The file of the recipes; a test sets its own.
-    pub recipes: PathBuf,
+    recipes: PathBuf,
     /// The name of the current terminal (FONT-42).
-    pub terminal: String,
+    terminal: String,
     /// The recommended fonts on the machine; zendo looks when the picker opens.
-    pub installed: Vec<&'static Font<'static>>,
+    installed: Vec<&'static Font<'static>>,
     /// A recommended font is not on the machine.
-    pub missing: bool,
+    missing: bool,
     /// The recipe of the terminal is there and passes its check (FONT-34).
-    pub works: bool,
+    works: bool,
     /// The font that zendo set last, from the recipe.
-    pub current: Option<String>,
+    current: Option<String>,
     /// The open list, and its selected font (FONT-36).
-    pub list: Option<usize>,
+    list: Option<usize>,
 }
 
 impl Default for FontTip {
-    /// No folder and no terminal: the start of the program tells them (`FontTip::place`).
+    /// No folder and no terminal: the start of the program tells them (`Msg::Place`).
     fn default() -> Self {
         Self { dirs: Vec::new(), recipes: PathBuf::new(), terminal: String::new(), installed: Vec::new(), missing: false, works: false, current: None, list: None }
     }
 }
 
-impl FontTip {
+/// A message of the font list.
+#[derive(Clone, Debug)]
+pub enum Msg {
     /// Where the fonts and the recipes are on this machine, and the name of its terminal.
-    pub fn place(&mut self, dirs: Vec<PathBuf>, recipes: PathBuf, terminal: String) {
-        (self.dirs, self.recipes, self.terminal) = (dirs, recipes, terminal);
+    Place { dirs: Vec<PathBuf>, recipes: PathBuf, terminal: String },
+    /// What the runtime found: the names of the recommended fonts that are not on the machine,
+    /// whether the recipe of the terminal works, and the font that it set last (FONT-34).
+    Seen { missing: Vec<String>, works: bool, current: Option<String> },
+    /// The list opens at the current font (FONT-36); it closes.
+    Open,
+    Close,
+    /// The next or the previous font of the list.
+    Step { down: bool },
+    /// The recipe set the font `family`.
+    Set(String),
+}
+
+impl FontTip {
+    pub fn update(&mut self, msg: Msg) {
+        match msg {
+            Msg::Place { dirs, recipes, terminal } => (self.dirs, self.recipes, self.terminal) = (dirs, recipes, terminal),
+            Msg::Seen { missing, works, current } => {
+                self.missing = !missing.is_empty();
+                self.installed = fonts::FONTS.iter().filter(|f| !missing.iter().any(|name| name == f.name)).collect();
+                (self.works, self.current) = (works, current);
+            }
+            Msg::Open if self.shows_list() => {
+                let at = self.installed.iter().position(|f| Some(f.family) == self.current.as_deref());
+                self.list = Some(at.unwrap_or(0));
+            }
+            Msg::Open => {}
+            Msg::Close => self.list = None,
+            Msg::Step { down } => {
+                let n = self.installed.len().max(1);
+                self.list = self.list.map(|i| if down { (i + 1) % n } else { (i + n - 1) % n });
+            }
+            Msg::Set(family) => self.current = Some(family),
+        }
     }
 
     /// The font list shows: a working recipe and a recommended font on the machine (FONT-34).
     pub fn shows_list(&self) -> bool {
         self.works && !self.installed.is_empty()
     }
+
+    /// The file of the recipes.
+    pub fn recipes(&self) -> &Path {
+        &self.recipes
+    }
+
+    /// The recommended fonts on the machine.
+    pub fn installed(&self) -> &[&'static Font<'static>] {
+        &self.installed
+    }
+
+    /// A recommended font is not on the machine, or the recipe of the terminal does not work.
+    pub fn lacks(&self) -> bool {
+        self.missing || !self.works
+    }
+
+    /// The font that zendo set last.
+    pub fn current(&self) -> Option<&str> {
+        self.current.as_deref()
+    }
+
+    /// The selected font of the open list.
+    pub fn list(&self) -> Option<usize> {
+        self.list
+    }
 }
 
 /// The picker opens: the runtime looks at the fonts on the machine and at the recipe of the
 /// terminal; the list shows with its answer.
 pub(crate) fn look_at_fonts(app: &mut App, cmds: &mut Commands) {
-    let tip = &mut app.font_tip;
-    tip.list = None;
+    app.font_tip.update(Msg::Close);
+    let tip = &app.font_tip;
     cmds.push(Cmd::LookAtFonts { dirs: tip.dirs.clone(), recipes: tip.recipes.clone(), terminal: tip.terminal.clone() });
 }
 
 /// What the runtime found: the names of the recommended fonts that are not on the machine,
 /// whether the recipe of the terminal works, and the font that it set last (FONT-34).
 pub(crate) fn fonts_seen(app: &mut App, missing: &[String], works: bool, current: Option<String>) {
-    let tip = &mut app.font_tip;
-    tip.missing = !missing.is_empty();
-    tip.installed = fonts::FONTS.iter().filter(|f| !missing.iter().any(|name| name == f.name)).collect();
-    (tip.works, tip.current) = (works, current);
+    app.font_tip.update(Msg::Seen { missing: missing.to_vec(), works, current });
 }
 
 /// `f` or a click on the font list: the list opens at the current font (FONT-36).
 pub(super) fn open_font_list(app: &mut App) {
-    let tip = &mut app.font_tip;
-    if tip.shows_list() {
-        let at = tip.installed.iter().position(|f| Some(f.family) == tip.current.as_deref());
-        tip.list = Some(at.unwrap_or(0));
-    }
+    app.font_tip.update(Msg::Open);
 }
 
 /// A key while the font list is open: the keys of the theme picker move, keep and close it.
 pub(super) fn key_font_list(app: &mut App, cmds: &mut Commands, k: KeyEvent, i: usize) {
-    let n = app.font_tip.installed.len().max(1);
     match (k.code, app.keys.get::<crate::keys::ThemeAct>(&k)) {
-        (_, Some(crate::keys::ThemeAct::Down)) => app.font_tip.list = Some((i + 1) % n),
-        (_, Some(crate::keys::ThemeAct::Up)) => app.font_tip.list = Some((i + n - 1) % n),
+        (_, Some(crate::keys::ThemeAct::Down)) => app.font_tip.update(Msg::Step { down: true }),
+        (_, Some(crate::keys::ThemeAct::Up)) => app.font_tip.update(Msg::Step { down: false }),
         (_, Some(crate::keys::ThemeAct::Keep)) => set_font(app, cmds, i),
-        (KeyCode::Esc, _) | (_, Some(crate::keys::ThemeAct::Cancel)) | (_, Some(crate::keys::ThemeAct::Font)) => app.font_tip.list = None,
+        (KeyCode::Esc, _) | (_, Some(crate::keys::ThemeAct::Cancel)) | (_, Some(crate::keys::ThemeAct::Font)) => app.font_tip.update(Msg::Close),
         _ => {}
     }
 }
@@ -89,7 +140,7 @@ pub(super) fn click_font_list(app: &mut App, cmds: &mut Commands, p: &Pointed) -
 /// Ask the runtime to set the font in the terminal by the recipe, without the agent
 /// (FONT-35).
 pub fn set_font(app: &mut App, cmds: &mut Commands, i: usize) {
-    app.font_tip.list = None;
+    app.font_tip.update(Msg::Close);
     let Some(font) = app.font_tip.installed.get(i).copied() else { return };
     let tip = &app.font_tip;
     cmds.push(Cmd::SetFont { recipes: tip.recipes.clone(), terminal: tip.terminal.clone(), family: font.family.to_string(), name: font.name.to_string() });
@@ -100,7 +151,7 @@ pub fn set_font(app: &mut App, cmds: &mut Commands, i: usize) {
 pub(crate) fn font_set(app: &mut App, cmds: &mut Commands, family: String, name: &str, result: Result<Option<String>, String>) {
     match result {
         Ok(escape) => {
-            app.font_tip.current = Some(family);
+            app.font_tip.update(Msg::Set(family));
             crate::core::app::info::flash(app, format!("Font: {name}"));
             cmds.root.extend(escape.map(Cmd::Escape));
         }

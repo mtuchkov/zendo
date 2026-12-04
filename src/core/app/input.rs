@@ -21,7 +21,7 @@ pub(crate) fn focus_on(app: &mut App, cmds: &mut Commands, pane: Focus) {
 
 /// The quit key: the text of write mode is saved, and the loop ends.
 pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
-    if app.docs.writer.mode() == Mode::Write {
+    if app.docs.writer().mode() == Mode::Write {
         crate::core::app::files::save(app, cmds);
     }
     app.quit = true;
@@ -61,24 +61,24 @@ pub(super) fn global_key(app: &mut App, cmds: &mut Commands, act: GlobalAct, pan
 
 pub fn open_help(app: &mut App, pane: crate::keys::Pane) {
     app.key_help.update(crate::core::help::Msg::Show(pane));
-    app.overlays.open(Overlay::Help);
+    app.overlays.update(overlays::Msg::Open(Overlay::Help));
 }
 
 /// The pane that gets the keys.
 pub fn key_pane(app: &App) -> crate::keys::Pane {
     use crate::keys::Pane;
     // The float is an editor in write mode over the panes (ACTIVE-2).
-    if app.docs.writer.float().is_some() {
+    if app.docs.writer().float().is_some() {
         Pane::Write
-    } else if app.agent.view.shown() && app.focus == Focus::Claude && app.agent.view.transcript().on() {
+    } else if app.agent.view().shown() && app.focus == Focus::Claude && app.agent.view().transcript().on() {
         Pane::Transcript
-    } else if app.agent.view.shown() && app.focus == Focus::Claude {
+    } else if app.agent.view().shown() && app.focus == Focus::Claude {
         Pane::Chat
-    } else if app.docs.work.delta_open() && app.focus == Focus::Delta {
+    } else if app.docs.work().delta_open() && app.focus == Focus::Delta {
         Pane::Delta
     } else if app.state.tree && app.focus == Focus::Tree {
         Pane::Tree
-    } else if app.docs.writer.mode() == Mode::Write {
+    } else if app.docs.writer().mode() == Mode::Write {
         Pane::Write
     } else {
         Pane::Read
@@ -99,7 +99,7 @@ fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
         Overlay::Tips => super::tips::key_tips(app, cmds, &k),
         Overlay::KeyFloat => crate::core::app::rekey::key_key_float(app, cmds, k),
         Overlay::ExternalQuestion => crate::core::app::undo::key_external_question(app, cmds, k),
-        Overlay::Help => app.overlays.close(Overlay::Help),
+        Overlay::Help => app.overlays.update(overlays::Msg::Close(Overlay::Help)),
         Overlay::Float => crate::core::app::float::key_float(app, cmds, k),
         Overlay::ChipView => crate::core::app::chip_keys::key_chip_view(app, cmds, k),
         Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => key_question(app, cmds, top, k),
@@ -147,7 +147,7 @@ fn global_over(app: &mut App, cmds: &mut Commands, top: Overlay, k: &KeyEvent) -
     let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
     let Some(act) = global_of(app, k).filter(|_| modified && !own.iter().any(|pane| app.keys.act(*pane, k).is_some())) else { return false };
     if top == Overlay::Help {
-        app.overlays.close(Overlay::Help);
+        app.overlays.update(overlays::Msg::Close(Overlay::Help));
         // The key of the help closes it, as any key does (PANES-47).
         if act == GlobalAct::Help {
             return true;
@@ -165,13 +165,13 @@ fn key_comes(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
     }
     crate::core::app::find::track_recent(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(app.now.instant))));
-    app.tab_run.key();
+    app.tab_run.update(TabMsg::Key);
     // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
     if app.keys.get::<crate::keys::ChatAct>(k) != Some(crate::keys::ChatAct::InsertOutput) {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::DropPick });
     }
     // Any key ends a mouse selection; the text is already copied.
-    app.pointer.clear();
+    app.pointer.update(PointerMsg::Clear);
     false
 }
 
@@ -185,8 +185,8 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         global_key(app, cmds, act, Pane::Global);
         return;
     }
-    match (app.agent.cli.view(), crate::core::app::terminal::pane_terminal(app)) {
-        _ if app.agent.hold.is_some() => return super::hold::key_hold(app, cmds, k),
+    match (app.agent.cli().view(), crate::core::app::terminal::pane_terminal(app)) {
+        _ if app.agent.hold().is_some() => return super::hold::key_hold(app, cmds, k),
         (Some(n), _) => return crate::core::app::cli::key_cli(app, cmds, n, k),
         (None, Some(n)) => return crate::core::app::terminal::key_pane_terminal(app, cmds, n, k),
         (None, None) => {}
@@ -218,7 +218,7 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     if slash && super::chat::input(app, cmds, crate::core::app::ComposerMsg::KeySlash { key: k, act: chat, take }).iter().any(|o| matches!(o, crate::core::app::ComposerOut::Slash)) {
         return;
     }
-    if app.docs.files.filtering() && key_pane(app) == Pane::Tree {
+    if app.docs.files().filtering() && key_pane(app) == Pane::Tree {
         return crate::core::app::tree::key_tree_find(app, cmds, k);
     }
     let pane = key_pane(app);
@@ -255,10 +255,10 @@ fn global_of(app: &App, k: &KeyEvent) -> Option<GlobalAct> {
 fn slash_types(app: &App, k: &KeyEvent) -> bool {
     use crate::keys::Pane;
     let slash = crate::keys::typed(k) == Some('/') && !k.modifiers.contains(KeyModifiers::ALT);
-    let field = app.docs.files.prompt().is_some() || app.docs.files.worktree.confirm.is_some() || app.docs.writer.float().is_some() || app.agent.hold.is_some();
+    let field = app.docs.files().prompt().is_some() || app.docs.files().worktree().confirm.is_some() || app.docs.writer().float().is_some() || app.agent.hold().is_some();
     let pane = key_pane(app);
-    let typing = matches!(pane, Pane::Write | Pane::Chat) || app.docs.files.filtering() && pane == Pane::Tree;
-    slash && (field || typing || app.music.asking || app.agent.cli.view().is_some() || crate::core::app::terminal::pane_terminal(app).is_some())
+    let typing = matches!(pane, Pane::Write | Pane::Chat) || app.docs.files().filtering() && pane == Pane::Tree;
+    slash && (field || typing || app.music.asking || app.agent.cli().view().is_some() || crate::core::app::terminal::pane_terminal(app).is_some())
 }
 
 fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: crate::keys::Pane) -> bool {

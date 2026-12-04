@@ -32,10 +32,10 @@ fn held_input_goes_after_the_commands_before_it() {
     cmds.push(write("root before"));
     cmds.link.push(write("link before"));
     let now = app.now;
-    app.held.hold(now.instant);
+    app.held.update(crate::core::app::held::Ask::Hold(now.instant));
     let key = ratatui::crossterm::event::KeyEvent::new(ratatui::crossterm::event::KeyCode::Char('='), ratatui::crossterm::event::KeyModifiers::ALT);
-    assert!(app.held.back(Msg::Key(key), now).is_none(), "the key waits for the answer");
-    assert!(app.held.answered());
+    assert!(matches!(app.held.update(crate::core::app::held::Ask::Input(Box::new(Msg::Key(key)), now)), crate::core::app::held::Told::Nothing), "the key waits for the answer");
+    assert!(matches!(app.held.update(crate::core::app::held::Ask::Answered), crate::core::app::held::Told::Play));
     crate::core::app::held::play_held(&mut app, &mut cmds);
     cmds.push(write("later"));
     // The held `alt-=` makes the column wider and saves the state: that is the command of the

@@ -33,7 +33,7 @@ fn running(name: &str) -> (std::path::PathBuf, App) {
 fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
     let end = Instant::now() + Duration::from_secs(secs);
     while !done(a) {
-        assert!(Instant::now() < end, "timeout: {:?}", a.agent.threads.get(&session_key(0)).map(|t| &t.items));
+        assert!(Instant::now() < end, "timeout: {:?}", a.agent.threads().get(&session_key(0)).map(|t| &t.items));
         a.tick();
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -44,7 +44,7 @@ fn leave(a: &mut App) {
 }
 
 fn items(a: &App) -> Vec<Item> {
-    a.agent.threads.get(&session_key(0)).map(|t| t.items.to_vec()).unwrap_or_default()
+    a.agent.threads().get(&session_key(0)).map(|t| t.items.to_vec()).unwrap_or_default()
 }
 
 fn users(a: &App, text: &str) -> usize {
@@ -98,7 +98,7 @@ async fn the_end_of_the_session_replaces_the_messages() {
     leave(&mut a);
     wait(&mut a, 5, |a| answered(a, "answer: hello"));
     a.term_write(0, b"q");
-    wait(&mut a, 5, |a| !a.agent.cli.running(0));
+    wait(&mut a, 5, |a| !a.agent.cli().running(0));
     assert!(!answered(&a, "answer: hello"), "the messages go: {:?}", items(&a));
     done(&root, &mut a);
 }

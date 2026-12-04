@@ -59,6 +59,8 @@ pub struct Writer {
     mode: Mode,
     /// `alt-n`: the new note in a float; the screen behind waits in it (FLOAT-1).
     float: Option<Float>,
+    /// The float while the model is corrected for the screen behind it (FLOAT-8).
+    aside: Option<Float>,
     /// `ctrl-shift-s`: the arrow in the note, until the answer ends or `esc`.
     say: Option<Say>,
     /// The document of the read view, with its geometry (DOC-2).
@@ -69,7 +71,7 @@ pub struct Writer {
 
 impl Default for Writer {
     fn default() -> Self {
-        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None, document: None, floats: 0 }
+        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, aside: None, say: None, document: None, floats: 0 }
     }
 }
 
@@ -250,12 +252,8 @@ impl Writer {
         self.float.as_ref()
     }
 
-    pub fn take_float(&mut self) -> Option<Float> {
+    pub(in crate::core::editor) fn take_float(&mut self) -> Option<Float> {
         self.float.take()
-    }
-
-    pub fn set_float(&mut self, float: Float) {
-        self.float = Some(float);
     }
 
     /// A new float: its number is the count of the floats opened, with it.

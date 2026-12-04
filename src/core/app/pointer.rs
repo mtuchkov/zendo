@@ -20,21 +20,62 @@ pub struct Pointer {
     last_copy: Option<String>,
     /// The time of the last scroll event: a fast run of them is a trackpad.
     last_scroll: Option<Instant>,
+    /// The selection while the model shows the screen behind a float, which has none.
+    aside: Option<Selection>,
+}
+
+/// A message of the pointer.
+#[derive(Clone, Debug)]
+pub enum Msg {
+    /// A press starts a selection, or with none ends the one before.
+    Press(Option<Selection>),
+    /// The selection of the press is one of the rows of the chat transcript (PANES-50).
+    InRows,
+    /// The selection goes.
+    Clear,
+    /// The modifier keys of a mouse event count for the selection that it makes (PANES-43, PANES-44).
+    Hold(KeyModifiers),
+    /// A drag: the pointer is `moved` cells from the press.
+    Drag { moved: (i32, i32), mods: KeyModifiers },
+    /// The button is up: the selection is final; an empty one goes away.
+    Release(KeyModifiers),
+    /// A pane edge is in a drag; the drag ends.
+    Grab(Grab),
+    LetGo,
+    /// A scroll event came at this time.
+    Scrolled(Instant),
+    /// The text went to the system clipboard.
+    Copied(String),
+    /// The selection steps aside for the screen behind a float, and comes back.
+    Aside,
+    Back,
 }
 
 impl Pointer {
+    pub fn update(&mut self, msg: Msg) {
+        match msg {
+            Msg::Press(sel) => self.press(sel),
+            Msg::InRows => self.rows = true,
+            Msg::Clear => self.sel = None,
+            Msg::Hold(mods) => self.hold(mods),
+            Msg::Drag { moved, mods } => self.drag_by(moved, mods),
+            Msg::Release(mods) => drop(self.release(mods)),
+            Msg::Grab(grab) => self.grab = Some(grab),
+            Msg::LetGo => self.grab = None,
+            Msg::Scrolled(now) => self.last_scroll = Some(now),
+            Msg::Copied(text) => self.last_copy = Some(text),
+            Msg::Aside => self.aside = self.sel.take(),
+            Msg::Back => self.sel = self.aside.take(),
+        }
+    }
+
     pub fn sel(&self) -> Option<Selection> {
         self.sel
     }
 
     /// A press starts a selection, or with `None` ends the one before.
-    pub fn press(&mut self, sel: Option<Selection>) {
+    fn press(&mut self, sel: Option<Selection>) {
         (self.sel, self.rows) = (sel, false);
-    }
-
-    /// The selection of the press is one of the rows of the chat transcript (PANES-50).
-    pub fn in_rows(&mut self) {
-        self.rows = true;
     }
 
     pub fn rows(&self) -> bool {
@@ -52,20 +93,12 @@ impl Pointer {
         self.sel.is_some_and(|s| !s.done)
     }
 
-    pub fn clear(&mut self) {
-        self.sel = None;
-    }
-
-    pub fn take(&mut self) -> Option<Selection> {
-        self.sel.take()
-    }
-
     fn live(&mut self) -> Option<&mut Selection> {
         self.sel.as_mut().filter(|s| !s.done)
     }
 
     /// The modifier keys of a mouse event count for the selection that it makes (PANES-43, PANES-44).
-    pub fn hold(&mut self, m: KeyModifiers) {
+    fn hold(&mut self, m: KeyModifiers) {
         if let Some(s) = self.live() {
             s.hold(m);
         }
@@ -73,7 +106,7 @@ impl Pointer {
 
     /// A drag moves the end of the selection, until the button is up: the pointer is `moved`
     /// cells from the press.
-    pub fn drag_by(&mut self, moved: (i32, i32), m: KeyModifiers) {
+    fn drag_by(&mut self, moved: (i32, i32), m: KeyModifiers) {
         self.hold(m);
         let Some(s) = self.live() else { return };
         let at = (i32::from(s.anchor.0) + moved.0, i32::from(s.anchor.1) + moved.1);
@@ -83,7 +116,7 @@ impl Pointer {
 
     /// The button is up: the selection is final; an empty one goes away. The result is the
     /// region of the selection, and whether it goes to the chat.
-    pub fn release(&mut self, m: KeyModifiers) -> Option<(Region, bool)> {
+    fn release(&mut self, m: KeyModifiers) -> Option<(Region, bool)> {
         self.hold(m);
         let s = self.sel.as_mut()?;
         if s.is_empty() {
@@ -94,37 +127,20 @@ impl Pointer {
         Some((s.region, s.chat))
     }
 
-    /// The draw of the screen behind the float: without the selection, which comes back after it.
-    pub(crate) fn set_aside(&mut self) -> Option<Selection> {
-        self.sel.take()
-    }
-
-    pub(crate) fn bring_back(&mut self, aside: Option<Selection>) {
-        self.sel = aside;
-    }
-
     pub fn grabbed(&self) -> Option<Grab> {
         self.grab
     }
 
-    pub fn grab(&mut self, grab: Grab) {
-        self.grab = Some(grab);
+    /// The region of the final selection, and whether it goes to the chat.
+    pub fn released(&self) -> Option<(Region, bool)> {
+        self.sel.filter(|s| s.done).map(|s| (s.region, s.chat))
     }
 
-    pub fn let_go(&mut self) {
-        self.grab = None;
-    }
-
-    /// Lines for one scroll event: 3 for a wheel notch, 1 inside a fast run of events (a trackpad).
-    pub fn scroll_step(&mut self, now: Instant) -> usize {
+    /// Lines for a scroll event at `now`: 3 for a wheel notch, 1 inside a fast run of events (a
+    /// trackpad).
+    pub fn scroll_step(&self, now: Instant) -> usize {
         let fast = self.last_scroll.is_some_and(|t| now.duration_since(t) < Duration::from_millis(40));
-        self.last_scroll = Some(now);
         if fast { 1 } else { 3 }
-    }
-
-    /// The text went to the system clipboard.
-    pub fn copied(&mut self, text: String) {
-        self.last_copy = Some(text);
     }
 
     pub fn last_copy(&self) -> Option<String> {

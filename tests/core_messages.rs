@@ -84,10 +84,10 @@ async fn the_clipboard_comes_as_a_message() {
     let commands = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Editor })), "{commands:?}");
     app.send_at(pasted(PasteInto::Editor, "from the clipboard"), at);
-    assert!(app.docs.writer.editor().text().contains("from the clipboard"));
+    assert!(app.docs.writer().editor().text().contains("from the clipboard"));
     app.open_find();
     app.send_at(pasted(PasteInto::Field, "two\nlines"), at);
-    assert_eq!(app.docs.files.find().query.text(), "two lines", "each new line is a space in a field");
+    assert_eq!(app.docs.files().find().query().text(), "two lines", "each new line is a space in a field");
     app.send_at(Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)), at);
     app.open_panel();
     app.send_at(pasted(PasteInto::Chat, "a question"), at);
@@ -130,9 +130,9 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     app.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     let _ = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
     key(&mut app, KeyCode::Esc);
-    assert_eq!(app.docs.writer.mode(), Mode::Write, "esc waits for the paste");
+    assert_eq!(app.docs.writer().mode(), Mode::Write, "esc waits for the paste");
     app.send_at(Msg::Clipboard { into: PasteInto::Editor, image: None, text: Some("PASTED".into()), files: None }, at);
-    assert_eq!(app.docs.writer.mode(), Mode::Read);
+    assert_eq!(app.docs.writer().mode(), Mode::Read);
     app.tick();
     assert!(std::fs::read_to_string(root.join(A)).unwrap().contains("PASTED"), "the pasted text is in the file");
     let _ = std::fs::remove_dir_all(root);
@@ -226,7 +226,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
     let new = ticket(zendo::core::app::step::run(&mut core, zendo::core::app::files::reload).1).expect("the second load");
     zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket: new, notes: vec![note(&root, "2026-11-20-new.md", "# New\n", at)], gone: Vec::new() }, at);
     zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket: old, notes: vec![note(&root, "2026-11-19-old.md", "# Old\n", at)], gone: Vec::new() }, at);
-    let titles: Vec<&str> = core.docs.files.notes().iter().map(|n| n.title.as_str()).collect();
+    let titles: Vec<&str> = core.docs.files().notes().iter().map(|n| n.title.as_str()).collect();
     assert_eq!(titles, ["New"], "the answer of the older load is dropped");
 }
 
@@ -343,7 +343,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     assert!(scans(&commands).is_empty() && zendo::core::app::wake::next_wake(&core).is_none(), "no timed scan: {commands:?}");
     // The source found one more file.
     zendo::core::app::step::update(&mut core, Msg::TreeScanned(Box::new(found(&["docs/notes/a.md", "docs/notes/b.md"]))), later(at, 61_000));
-    assert_eq!(core.docs.files.tree().files.len(), 2, "the answer of the source shows");
+    assert_eq!(core.docs.files().tree().files.len(), 2, "the answer of the source shows");
     zendo::core::app::step::run(&mut core, zendo::core::app::tree::toggle_tree);
     assert!(!zendo::core::app::sub::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree closed: the source stops");
 }
@@ -421,11 +421,11 @@ fn a_source_pushes_its_events() {
         subs.sync(&zendo::core::app::sub::subscriptions(&core), &mut service);
     }
     assert_eq!(service.0, ["start 1"], "the quiet source got no call after its start");
-    assert_eq!(core.agent.cli.text(1), "", "the core got no message of the session");
+    assert_eq!(core.agent.cli().text(1), "", "the core got no message of the session");
     let mut printed = vt100::Parser::new(5.try_into().unwrap(), 40.try_into().unwrap(), 0);
     printed.process(b"one output");
     zendo::core::app::step::update(&mut core, Msg::Screens(vec![(1, zendo::session::Snap::of(printed.screen()))]), later(at, 1000));
-    assert_eq!(core.agent.cli.text(1), "one output");
+    assert_eq!(core.agent.cli().text(1), "one output");
 }
 
 /// A fake service of the screens: the test has no terminal.
@@ -520,13 +520,13 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new() }, at);
     let ticket = reload(&mut core);
     zendo::core::app::step::update(&mut core, Msg::NotesFailed { ticket, error: "cannot read docs/notes: Permission denied".into() }, at);
-    assert_eq!(core.docs.files.notes().len(), 1, "the note stays");
+    assert_eq!(core.docs.files().notes().len(), 1, "the note stays");
     assert_eq!(flash(&core), "the notes stay as they were: cannot read docs/notes: Permission denied");
     let at = later(at, 10_000);
     zendo::core::app::step::update(&mut core, Msg::Tick, at);
     let ticket = reload(&mut core);
     zendo::core::app::step::update(&mut core, Msg::NotesFailed { ticket, error: "cannot read docs/notes: Permission denied".into() }, at);
-    assert_eq!((core.docs.files.notes().len(), flash(&core)), (1, String::new()), "the same failure shows once");
+    assert_eq!((core.docs.files().notes().len(), flash(&core)), (1, String::new()), "the same failure shows once");
     let ticket = reload(&mut core);
     zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new() }, at);
     let ticket = reload(&mut core);
@@ -564,9 +564,9 @@ fn a_program_that_did_not_start_leaves_no_terminal() {
     let (mut core, at, root) = bare("term-failed");
     let slot = zendo::session::shell(0);
     zendo::core::app::step::run(&mut core, |app, cmds| zendo::core::app::events::agent_msg(app, cmds, zendo::core::agent::Msg::TermIo(Io::OpenShell { i: 0, root: root.clone() })));
-    assert!(core.agent.cli.running(slot), "the model waits for the shell");
+    assert!(core.agent.cli().running(slot), "the model waits for the shell");
     zendo::core::app::step::update(&mut core, Msg::TermFailed { n: slot, error: "No such file or directory".into() }, at);
-    assert!(!core.agent.cli.running(slot), "no terminal in the slot");
+    assert!(!core.agent.cli().running(slot), "no terminal in the slot");
     assert_eq!(flash(&core), "could not start the shell: No such file or directory");
 }
 

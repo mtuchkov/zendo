@@ -87,7 +87,7 @@ type Place = ((usize, usize), (usize, usize), Option<String>, Vec<String>);
 /// start of the sentence.
 pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
     let Some(path) = super::info::active_doc(app).cloned() else { return crate::core::app::info::flash(app, "open a note first") };
-    let (mark, range, picked, lines) = if app.docs.writer.mode() == Mode::Write { say_in_editor(app) } else { say_in_read(app) };
+    let (mark, range, picked, lines) = if app.docs.writer().mode() == Mode::Write { say_in_editor(app) } else { say_in_read(app) };
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
     let rel = crate::core::app::info::rel(app, &path);
     let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref()));
@@ -101,7 +101,7 @@ pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
     // The chip brings the place and the task; the user writes the idea after it.
     super::chat::label_of(super::chat::input(app, cmds, crate::core::app::ComposerMsg::AddChip { base: say_label(rewrite, mark.0), context: Some(format!("{ctx}\nThe idea of the user is the question.")), attach: None, at_end: false }));
     // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
-    if app.docs.writer.float().is_none() {
+    if app.docs.writer().float().is_none() {
         app.focus = Focus::Claude;
     }
 }
@@ -115,7 +115,7 @@ fn say_in_read(app: &App) -> Place {
     let (start, end) = match crate::core::app::selection::read_selection(app) {
         Some((a, b)) => (to_src(a), to_src(b)),
         None => {
-            let p = to_src(app.docs.writer.view().cursor());
+            let p = to_src(app.docs.writer().view().cursor());
             (p, p)
         }
     };
@@ -125,7 +125,7 @@ fn say_in_read(app: &App) -> Place {
 
 /// The same from the editor in write mode.
 fn say_in_editor(app: &App) -> Place {
-    let e = app.docs.writer.editor();
+    let e = app.docs.writer().editor();
     match e.selection() {
         Some((a, b)) => (a, (a.0, b.0), e.selected_text(), e.lines.clone()),
         None => ((e.row, e.col), (e.row, e.row), None, e.lines.clone()),

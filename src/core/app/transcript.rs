@@ -1,7 +1,7 @@
 //! The chat transcript as text to read: `tab` from the chat input moves the keys here. The cursor
 //! and the selection keys of read mode work on the rows of the thread; `y` copies, and `a` adds
 //! the text to the chat input as a chip of its own color.
-use super::shown::{Local, Shown};
+use crate::core::app::shown::{Local, Shown};
 use std::time::Instant;
 
 pub use crate::core::shared::CHAT_MARK;
@@ -39,10 +39,10 @@ impl Transcript {
     }
 
     /// The keys go to the transcript, with the cursor at its end, or back to the input.
-    pub fn focus(&mut self, on: bool) {
+    pub(super) fn focus(&mut self, on: bool) {
         self.on = on;
         if on {
-            self.to_end();
+            self.go_to_end();
         }
     }
 
@@ -60,12 +60,12 @@ impl Transcript {
         (self.row, self.col)
     }
 
-    pub fn place(&mut self, row: usize, col: usize) {
+    pub(super) fn place(&mut self, row: usize, col: usize) {
         (self.row, self.col, self.want) = (row, col, col);
     }
 
     /// A click: the keys go to the transcript, with the cursor at `row` and `col` (PANES-46).
-    pub fn enter_at(&mut self, row: usize, col: usize) {
+    pub(super) fn enter_at(&mut self, row: usize, col: usize) {
         self.on = true;
         self.anchor = None;
         (self.press, self.free) = (Some((row, col)), false);
@@ -73,7 +73,7 @@ impl Transcript {
     }
 
     /// A drag of the mouse: the selection goes from the press to `row` and `col` (PANES-50).
-    pub fn drag_to(&mut self, row: usize, col: usize) {
+    pub(super) fn drag_to(&mut self, row: usize, col: usize) {
         if self.anchor.is_none() {
             self.anchor = self.press;
         }
@@ -81,17 +81,17 @@ impl Transcript {
     }
 
     /// Ctrl or Shift in the drag: the selection takes whole lines, also in a table (PANES-43).
-    pub fn set_free(&mut self, free: bool) {
+    pub(super) fn set_free(&mut self, free: bool) {
         self.free = free;
     }
 
-    pub fn unselect(&mut self) {
+    pub(super) fn unselect(&mut self) {
         self.anchor = None;
     }
 
     /// A key that moves the cursor, changes the selection or leaves the transcript. False: the
     /// action is not one of the transcript alone.
-    pub fn key(&mut self, act: &str, page: isize, now: Instant) -> bool {
+    pub(super) fn key(&mut self, act: &str, page: isize, now: Instant) -> bool {
         if act.starts_with("select_") && self.anchor.is_none() {
             self.anchor = Some((self.row, self.col));
         }
@@ -123,7 +123,7 @@ impl Transcript {
     /// The draw: the rows of the thread, with their shell blocks and steps. When they end above
     /// the cursor (another thread, a shorter transcript), the cursor goes to the last row, and a
     /// selection that started below them ends.
-    pub fn show_rows(&mut self, rows: Shown) {
+    pub(super) fn show_rows(&mut self, rows: Shown) {
         self.rows = rows;
         if self.anchor.is_some_and(|(r, _)| r >= self.rows.len()) {
             self.anchor = None;
@@ -135,7 +135,7 @@ impl Transcript {
     }
 
     /// The rows go until the next draw gives new ones; the cursor and the selection stay.
-    pub fn release_rows(&mut self) {
+    pub(super) fn release_rows(&mut self) {
         self.rows = Shown::default();
     }
 
@@ -150,26 +150,26 @@ impl Transcript {
     }
 
     /// The cursor on the last row with text, without a selection.
-    pub fn to_end(&mut self) {
-        self.to_last_text();
+    pub(super) fn go_to_end(&mut self) {
+        self.go_to_last_text();
         (self.anchor, self.press, self.free) = (None, None, false);
     }
 
     /// The cursor on the last row with text; a selection keeps its start (PANES-54).
-    pub fn to_last_text(&mut self) {
+    pub(super) fn go_to_last_text(&mut self) {
         self.row = self.rows.last_text();
         self.col = 0;
         self.want = 0;
     }
 
-    pub fn move_rows(&mut self, by: isize) {
+    pub(super) fn move_rows(&mut self, by: isize) {
         let last = self.rows.len().saturating_sub(1) as isize;
         self.row = (self.row as isize + by).clamp(0, last.max(0)) as usize;
         self.col = self.want.min(self.len(self.row).saturating_sub(1));
     }
 
     /// By chars, across rows.
-    pub fn move_col(&mut self, by: isize) {
+    pub(super) fn move_col(&mut self, by: isize) {
         let len = self.len(self.row);
         match by < 0 {
             true if self.col > 0 => self.col = self.col.min(len).saturating_sub(1),
@@ -189,7 +189,7 @@ impl Transcript {
     }
 
     /// To the start of the next word, or of this or the previous word.
-    pub fn move_word(&mut self, right: bool) {
+    pub(super) fn move_word(&mut self, right: bool) {
         let step = |t: &mut Self| {
             let before = (t.row, t.col);
             t.move_col(if right { 1 } else { -1 });
@@ -229,7 +229,7 @@ impl Transcript {
 
     /// A selection in a table: the cursor stops at the edge of its cell, and two quick presses go
     /// on to the next cell (PANES-42).
-    pub fn soft_stop(&mut self, act: &str, before: (usize, usize), now: Instant) {
+    pub(super) fn soft_stop(&mut self, act: &str, before: (usize, usize), now: Instant) {
         let (Some(dir), Some(anchor)) = (crate::text::softstop::Dir::of(act), self.anchor) else { return };
         let local = self.rows.around(anchor.0);
         let target = local.inside((self.row, self.col));
@@ -281,3 +281,6 @@ pub use places::Places;
 #[cfg(test)]
 #[path = "transcript_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "transcript_rows_tests.rs"]
+mod rows_tests;

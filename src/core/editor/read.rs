@@ -34,6 +34,15 @@ pub enum Msg {
     Remember(super::reader::TextPlace),
     /// New rows of the document: the cursor and the other end of the selection on their rows.
     PutBack { cursor: Pos, anchor: Option<Pos> },
+    /// The screen shows `height` rows of `rows`: the cursor stays in the text, and the view
+    /// follows it (LAYOUT-3).
+    Fit { rows: Rc<super::Geometry>, height: usize },
+    /// Write mode: the view of `height` rows follows the row `vrow` of the cursor of the editor,
+    /// in `total` rows.
+    Follow { vrow: usize, height: usize, total: usize },
+    /// A render of other blocks moved the rows: the scroll, the row of the cursor and of the
+    /// other end of the selection are these now (DOC-4).
+    RowsMoved { scroll: usize, row: usize, anchor: Option<usize> },
 }
 
 impl std::fmt::Debug for Msg {
@@ -53,6 +62,7 @@ pub enum Out {
 /// cursor makes its place in the text new (DOC-4); a change of the selection keeps the place of
 /// the cursor, and the other end of the selection starts at it or ends.
 pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
+    let Some(msg) = corrected(writer.view_mut(), msg) else { return Vec::new() };
     let rows = writer.document().map(|d| Rc::clone(d.geometry())).unwrap_or_default();
     let v = writer.view_mut();
     let before = v.cursor();
@@ -66,6 +76,18 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
         v.forget_place();
     }
     out
+}
+
+/// The corrections of the view for the screen: they read no rows of the model, and the place of
+/// the cursor in the text stays. Another message comes back.
+fn corrected(v: &mut super::Reader, msg: Msg) -> Option<Msg> {
+    match msg {
+        Msg::Fit { rows, height } => v.fit(&rows.text, height),
+        Msg::Follow { vrow, height, total } => v.follow(vrow, height, total),
+        Msg::RowsMoved { scroll, row, anchor } => v.rows_moved(scroll, row, anchor),
+        other => return Some(other),
+    }
+    None
 }
 
 fn apply(v: &mut super::Reader, rows: &[String], msg: Msg) -> Vec<Out> {
@@ -86,6 +108,8 @@ fn apply(v: &mut super::Reader, rows: &[String], msg: Msg) -> Vec<Out> {
         Msg::KeepScreenRow => v.keep_screen_row(),
         Msg::Remember(at) => v.remember(at),
         Msg::PutBack { cursor, anchor } => v.put_back(cursor, anchor),
+        // `corrected` takes these.
+        Msg::Fit { .. } | Msg::Follow { .. } | Msg::RowsMoved { .. } => {}
     }
     Vec::new()
 }

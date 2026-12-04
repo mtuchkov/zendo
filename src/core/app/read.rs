@@ -21,17 +21,17 @@ pub(crate) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<ReadAct>)
     if act.name().starts_with("select_") {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Select));
     }
-    let before = app.docs.writer.view().cursor();
+    let before = app.docs.writer().view().cursor();
     read_action(app, cmds, act, page);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::SoftStop { act: act.name(), before, now: app.now.instant }));
 }
 
 fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
-    if app.docs.files.notes().is_empty() {
+    if app.docs.files().notes().is_empty() {
         return;
     }
     let i = crate::core::app::info::note_index(app).unwrap_or(0) as isize + d;
-    let i = i.clamp(0, app.docs.files.notes().len() as isize - 1) as usize;
+    let i = i.clamp(0, app.docs.files().notes().len() as isize - 1) as usize;
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::ShowNote(i)));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::ToStart));
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unpin));
@@ -46,10 +46,10 @@ pub(crate) fn move_word(app: &mut App, cmds: &mut Commands, right: bool) {
 
 fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
     match act {
-        ReadAct::Back if app.docs.writer.say().is_some() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay)),
-        ReadAct::Back if app.docs.writer.view().anchor().is_some() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect)),
-        ReadAct::Back if app.agent.view.shown() => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Hide)),
-        ReadAct::Back if app.docs.work.delta_open() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Close)),
+        ReadAct::Back if app.docs.writer().say().is_some() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay)),
+        ReadAct::Back if app.docs.writer().view().anchor().is_some() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect)),
+        ReadAct::Back if app.agent.view().shown() => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Hide)),
+        ReadAct::Back if app.docs.work().delta_open() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Close)),
         ReadAct::Quit => app.quit = true,
         ReadAct::Write => crate::core::app::files::start_write(app, cmds, false),
         ReadAct::New => crate::core::app::float::open_float(app, cmds),

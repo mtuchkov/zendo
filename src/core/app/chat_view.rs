@@ -1,8 +1,9 @@
 //! The view of the chat pane: whether it shows, the pinned thread, the transcript cursor, the
 //! scroll and the frozen rows (ADR 0008, PANES-46, PANES-50 to PANES-58). The view does not see
 //! the app.
-use super::frozen::Freeze;
-use super::{Refreeze, RowPlace, Shown, Transcript};
+use super::{RowPlace, Shown};
+use frozen::Freeze;
+pub use transcript::Transcript;
 
 #[derive(Default)]
 pub struct ChatView {
@@ -20,78 +21,14 @@ pub struct ChatView {
     /// The places of the cursor and the selection while the transcript has the keys and its rows
     /// are not frozen (the focus is on another pane): the rows of the thread get their counts
     /// meanwhile, and the next rows put the cursor back on its text (PANES-51).
-    kept: Option<super::transcript::Places>,
+    kept: Option<transcript::Places>,
     /// The rows of the transcript while it has the keys or a selection (PANES-51).
     freeze: Freeze,
     /// The chat pane is open.
     shown: bool,
 }
 
-/// A message of the view of the chat pane.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Msg {
-    /// The chat pane opens, or closes.
-    Show,
-    Hide,
-    /// The thread `key` shows regardless of the note, until the unpin.
-    Pin(String),
-    Unpin,
-    /// The view shows the end of the thread.
-    ToEnd,
-    /// Scroll by `n` rows: up is away from the end.
-    Scroll { up: bool, n: usize },
-    /// A click on row `y` and column `x` of a view of `h` rows (PANES-46).
-    Click { y: usize, h: usize, x: usize },
-    /// A drag to row `y` and column `x` of a view of `h` rows; `free`: a free selection (PANES-50).
-    Drag { y: usize, h: usize, x: usize, free: bool },
-    /// The edge scroll of a drag moves the selection by `by` rows (PANES-52).
-    EdgeScroll(isize),
-    /// The transcript gets the keys, or gives them back.
-    Focus(bool),
-    /// The selection of the transcript goes.
-    Unselect,
-    /// The cursor of the transcript goes to row `row`, char `col`.
-    Place { row: usize, col: usize },
-    /// The action `act` of the transcript, with `page` rows a page, at `now`.
-    Key { act: &'static str, page: isize, now: std::time::Instant },
-    /// The next draw freezes the rows again (PANES-54, PANES-56).
-    Refreeze(Refreeze),
-}
-
-/// What the view tells its parent.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Out {
-    /// The transcript did nothing with the key: the parent may.
-    Unused,
-}
-
 impl ChatView {
-    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
-        match msg {
-            Msg::Show => self.shown = true,
-            Msg::Hide => self.shown = false,
-            Msg::Pin(key) => self.pinned = Some(key),
-            Msg::Unpin => self.pinned = None,
-            Msg::ToEnd => self.scroll = 0,
-            Msg::Scroll { up, n } => self.scroll_by(up, n),
-            Msg::Click { y, h, x } => self.click(y, h, x),
-            Msg::Drag { y, h, x, free } => {
-                self.transcript.set_free(free);
-                self.drag(y, h, x);
-            }
-            Msg::EdgeScroll(by) => self.transcript.move_rows(by),
-            Msg::Focus(on) => {
-                self.kept = None;
-                self.transcript.focus(on);
-            }
-            Msg::Unselect => self.transcript.unselect(),
-            Msg::Place { row, col } => self.transcript.place(row, col),
-            Msg::Key { act, page, now } => return (!self.transcript.key(act, page, now)).then_some(Out::Unused).into_iter().collect(),
-            Msg::Refreeze(why) => self.freeze.refreeze(why),
-        }
-        vec![]
-    }
-
     /// The chat pane is open.
     pub fn shown(&self) -> bool {
         self.shown
@@ -103,7 +40,7 @@ impl ChatView {
 
     /// The transcript, for the tests of the view and of its rows.
     #[cfg(test)]
-    pub(crate) fn transcript_mut(&mut self) -> &mut Transcript {
+    fn transcript_mut(&mut self) -> &mut Transcript {
         &mut self.transcript
     }
 
@@ -118,7 +55,7 @@ impl ChatView {
 
     /// The draw of the chat pane: the first row of `total` rows in a view of `h` rows. While the
     /// transcript has the keys (`on`), the view follows its cursor.
-    pub fn fit(&mut self, total: usize, h: usize, on: bool) -> usize {
+    fn fit(&mut self, total: usize, h: usize, on: bool) -> usize {
         // A view away from the end keeps its rows when rows come or go below them (PANES-58).
         if let Some(before) = self.total.replace(total)
             && self.scroll > 0
@@ -146,7 +83,7 @@ impl ChatView {
     /// and of a screen above and below it get the counts of their render first (`Shown::settle`):
     /// the view, the cursor and the selection stay on their text while the counts arrive, and a
     /// view at the end stays at the end.
-    pub fn fit_rows(&mut self, h: usize, on: bool) -> usize {
+    fn fit_rows(&mut self, h: usize, on: bool) -> usize {
         let rows = self.transcript.rows().clone();
         let above = self.came_above(&rows);
         self.total = self.total.map(|t| t.saturating_add_signed(above));
@@ -217,7 +154,7 @@ impl ChatView {
 
     /// The rows to draw of the thread `key` at `width`, and the number of new rows below them.
     /// While `hold`, the rows stay as they were (PANES-51); the transcript gets them.
-    pub fn view_rows(&mut self, key: &str, width: usize, hold: bool, live: Shown) -> (Shown, usize) {
+    fn view_rows(&mut self, key: &str, width: usize, hold: bool, live: Shown) -> (Shown, usize) {
         // Another thread or width has other rows: the place of the first row is not of them.
         let other = self.freeze.moved(key, width) || self.freeze.again();
         if self.freeze.moved(key, width) {
@@ -236,7 +173,7 @@ impl ChatView {
     /// the next rows of the thread then change its list of items in place, with no copy
     /// (BUDGET-1). The next fit (`view_rows`) gives it the rows again; each key, paste and pointer
     /// event comes with a fit first.
-    pub fn release_rows(&mut self) {
+    fn release_rows(&mut self) {
         if !self.freeze.holds() {
             self.keep_places();
             self.transcript.release_rows();
@@ -251,17 +188,10 @@ impl ChatView {
         }
     }
 
-    /// The selected text of the transcript, or the message under its cursor: the rows of the
-    /// selection get the counts of their render first.
-    pub fn selected_text(&mut self) -> String {
-        self.transcript.settle_selection();
-        self.transcript.text()
-    }
-
     /// Before the rows of a fit: the transcript lets its rows go (`release_rows`), or, when it got
     /// the keys since the last fit (`hold`), freezes them as they are: the fit counts rows of the
     /// thread, and the cursor is a row of the rows that the last frame showed (PANES-46, PANES-51).
-    pub fn before_fit(&mut self, hold: bool) {
+    fn before_fit(&mut self, hold: bool) {
         if hold && !self.freeze.holds() && self.transcript.rows().shared() {
             let rows = self.transcript.rows().frozen();
             self.freeze.keep(rows.clone());
@@ -283,6 +213,14 @@ impl ChatView {
         self.freeze.peek((key, width), hold, live)
     }
 }
+
+#[path = "frozen.rs"]
+pub(crate) mod frozen;
+#[path = "chat_view_msg.rs"]
+pub(crate) mod msg;
+pub use msg::{Msg, Out};
+#[path = "transcript.rs"]
+pub(crate) mod transcript;
 
 #[cfg(test)]
 #[path = "chat_view_tests.rs"]

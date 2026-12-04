@@ -38,17 +38,17 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
     draw_modes(f, app, t, Rect { height: 1, ..col });
     let boxr = Rect { y: col.y + 1, height: 3, ..col };
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), boxr);
-    let q = app.docs.files.find().query.clone();
+    let q = app.docs.files().find().query().clone();
     let hint = match q.chars().next() {
         None => "recent files".to_string(),
-        Some('?') if app.docs.files.find().mode == FindMode::Notes => format!("{}asks {}", app.keys.hint(crate::keys::Pane::List, "open", " "), crate::core::app::info::names(app).agent),
+        Some('?') if app.docs.files().find().mode() == FindMode::Notes => format!("{}asks {}", app.keys.hint(crate::keys::Pane::List, "open", " "), crate::core::app::info::names(app).agent),
         Some('?') => format!("? asks {} in Notes", crate::core::app::info::names(app).agent),
         Some(_) => String::new(),
     };
     // The hint ends before `[.*]` at the end of the line.
     super::field::draw_query(f, t, Rect { width: boxr.width.saturating_sub(6), ..boxr }, &q, Span::styled(hint, Style::new().fg(t.dim)));
     let row = Rect { y: boxr.y + 1, height: 1, ..boxr };
-    fr.find_regex = Some(draw_regex_button(f, app.docs.files.find().regex, app.docs.files.find().bad_regex, t, row));
+    fr.find_regex = Some(draw_regex_button(f, app.docs.files().find().regex(), app.docs.files().find().bad_regex(), t, row));
     let body = Rect { y: col.y + 5, height: col.height.saturating_sub(5), ..col };
     let (list, preview) = if w >= SIDE_BY_SIDE {
         let lw = list_width(w);
@@ -75,17 +75,17 @@ pub(crate) fn draw_regex_button(f: &mut Frame, on: bool, bad: bool, t: &Theme, r
 /// The modes after the key hint `tab`, in the colors of the session buttons; the number of results
 /// of each mode, or `…` while the search runs (FIND-25, FIND-26, FIND-43).
 fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
-    let find = app.docs.files.find();
+    let find = app.docs.files().find();
     let mut spans = vec![Span::styled(format!("  {}  ", app.keys.first(crate::keys::Pane::List, "next_mode")), Style::new().fg(t.dim))];
     for (i, m) in FindMode::ALL.iter().enumerate() {
-        let tail = if find.query.trim().is_empty() || find.query.starts_with('?') {
+        let tail = if find.query().trim().is_empty() || find.query().starts_with('?') {
             String::new()
-        } else if find.running {
+        } else if find.running() {
             " …".into()
         } else {
-            format!(" {}", find.counts[i])
+            format!(" {}", find.counts()[i])
         };
-        let bg = if *m == find.mode { t.acc } else { t.acc2 };
+        let bg = if *m == find.mode() { t.acc } else { t.acc2 };
         spans.push(Span::styled(format!(" {}{tail} ", m.name()), Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD)));
         spans.push(Span::raw(" "));
     }
@@ -96,8 +96,8 @@ fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
 /// selection.
 fn list_lines(app: &App, t: &Theme, w: u16, now: crate::core::app::At) -> Vec<(Line<'static>, bool)> {
     let mut lines = Vec::new();
-    for (i, item) in app.docs.files.find().items.iter().enumerate() {
-        let sel = i == app.docs.files.find().sel;
+    for (i, item) in app.docs.files().find().items().iter().enumerate() {
+        let sel = i == app.docs.files().find().sel();
         lines.push((item_row(app, t, item, sel, w as usize, now), sel));
         for s in &item.snippets {
             lines.push((snippet_line(s, t), false));
@@ -152,7 +152,7 @@ fn when_label(at: chrono::DateTime<Local>, today: chrono::NaiveDate) -> String {
 fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::core::app::At) {
     let lines = list_lines(app, t, area.width, now);
     if lines.is_empty() {
-        let empty = if app.docs.files.find().query.is_empty() { "No recent files yet." } else { "Nothing found." };
+        let empty = if app.docs.files().find().query().is_empty() { "No recent files yet." } else { "Nothing found." };
         f.render_widget(Paragraph::new(Line::styled(format!("    {empty}"), Style::new().fg(t.dim))), area);
         return;
     }
@@ -165,12 +165,12 @@ fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::core::
 /// FIND-10). The rows come from the blocks that the command of the preview rendered around the
 /// match: the view styles the blocks of its window and renders no file (BUDGET-1).
 fn draw_preview(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
-    let find = app.docs.files.find();
+    let find = app.docs.files().find();
     let (Some(note), Some((kept, around))) = (find.preview(), find.preview_rows()) else { return };
     let (inner, width) = (preview_column(app, area), kept.width());
     let height = usize::from(inner.height);
     let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
-    let line = find.items.get(find.sel).and_then(|i| i.snippets.first()).map(|s| s.line);
+    let line = find.items().get(find.sel()).and_then(|i| i.snippets.first()).map(|s| s.line);
     let row = line.filter(|l| *l < kept.line_count()).map(|l| head.len() + kept.row_of_line(l));
     // The match near the top, when it is not on the screen from the top of the file.
     let top = row.filter(|r| r + 3 > height).map_or(0, |r| r.saturating_sub(2));
@@ -184,7 +184,7 @@ fn draw_preview(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     let mut lines: Vec<Line<'static>> = shown.lines.iter().skip(top.saturating_sub(shown.first)).take(height).cloned().collect();
     if let Some(r) = row.and_then(|r| r.checked_sub(top)).filter(|r| *r < lines.len()) {
         let mark = delta::mix(t.bg, t.acc2, 0.42);
-        lines[r] = match match_cols(&lines[r], find.mark.as_ref()) {
+        lines[r] = match match_cols(&lines[r], find.mark()) {
             Some((a, b)) => paint(lines[r].clone(), a, b, mark),
             None => tint(lines[r].clone(), cursor_line(t), usize::from(inner.width)),
         };

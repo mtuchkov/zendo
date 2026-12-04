@@ -2,31 +2,33 @@
 //! COMP-10): the link to the agent process, the chat threads, the terminals of Claude Code, the
 //! chat inputs, the message board, the waiting view, and the names and titles that the name model
 //! writes. They send each other out-messages, so they have one parent below the root.
-use crate::core::app::{AgentLink, BoardLink, ChatPane, ChatView, Hold, Terminals, Threads};
+mod reads;
+
+use crate::core::app::{AgentLink, BoardLink, ChatMsg, ChatPane, ChatView, Hold, Terminals, Threads};
 
 /// The models of the agent group.
 #[derive(Default)]
 pub struct Agent {
     /// The connection to the agent, and the questions for the names of sessions and images.
-    pub link: AgentLink,
+    link: AgentLink,
     /// The chat threads: their items, turns and queues.
-    pub threads: Threads,
+    threads: Threads,
     /// The view of the chat pane: shown, the pinned thread, the transcript cursor, the scroll.
-    pub view: ChatView,
+    view: ChatView,
     /// The Claude Code sessions of the agent sessions, in terminals that zendo owns.
-    pub cli: Terminals,
+    cli: Terminals,
     /// The chat input of each agent session: what goes into its next question (ADR 0011).
-    pub chat: ChatPane,
+    chat: ChatPane,
     /// The message board between the sessions (BOARD, ADR 0021); none without a folder.
-    pub board: BoardLink,
+    board: BoardLink,
     /// `ctrl-o` while the chat answers: the session view waits for the end of the turn (HANDOFF-1).
-    pub hold: Option<Hold>,
+    hold: Option<Hold>,
     /// The questions for the names of the agent sessions (NAMES-10).
-    pub names: crate::core::names::Names,
+    names: crate::core::names::Names,
     /// The closed floats and the questions for their titles (FLOAT-19).
-    pub titles: crate::core::titles::Titles,
+    titles: crate::core::titles::Titles,
     /// The job of the agent in the background, and the recaps, reviews and metadata that wait.
-    pub jobs: crate::core::jobs::Jobs,
+    jobs: crate::core::jobs::Jobs,
 }
 
 /// A message of the agent group: the message of one child (COMP-5).
@@ -44,6 +46,8 @@ pub enum Msg {
     /// The slash commands of the agent, for the chat inputs.
     Commands(Vec<crate::agent::Command>),
     Jobs(crate::core::jobs::Msg),
+    /// The drafts of the chat inputs: their load, the look at their changes, their save.
+    Chat(crate::core::app::ChatMsg),
     /// A message of the chat input of agent session `session`: its changes, its edits, its chip
     /// window.
     Input { session: usize, msg: crate::core::app::ComposerMsg },
@@ -74,6 +78,8 @@ pub enum Out {
     Input { session: usize, out: crate::core::app::ComposerOut },
     Edit { session: usize, out: crate::core::chat_input::Out },
     Window { session: usize, out: crate::core::chat_input::window::Out },
+    /// The drafts of the chat inputs are due for their save.
+    DraftsDue,
     /// A command of the link for the runtime: it goes after the asks of the library.
     LinkAsk(crate::core::app::Cmd),
     /// A command of the terminals for the runtime: it goes after those of the link.
@@ -97,6 +103,23 @@ fn term_io_said(o: crate::core::terms_io::Out) -> Out {
 }
 
 impl Agent {
+    /// The agent group of a run, with its link and its terminals.
+    pub fn of(link: AgentLink, cli: Terminals) -> Agent {
+        Agent { link, cli, ..Agent::default() }
+    }
+
+    /// The threads, for the world of a test that no message makes yet: a turn that runs since a
+    /// chosen time, a thread with chosen items (plan S13a, step 3).
+    pub fn threads_mut(&mut self) -> &mut Threads {
+        &mut self.threads
+    }
+
+    /// The board, for the world of a test that no message makes yet: the turns in a row that
+    /// the board started (plan S13a, step 3).
+    pub fn board_mut(&mut self) -> &mut BoardLink {
+        &mut self.board
+    }
+
     /// The message goes to its child; the out-messages that one child gives another stay in the
     /// group (COMP-7, COMP-8), the others go to the root. `now`: the time of the message.
     pub fn update(&mut self, msg: Msg, now: std::time::Instant) -> Vec<Out> {
@@ -119,15 +142,27 @@ impl Agent {
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => out.extend(self.view.update(msg).into_iter().map(Out::View)),
-            Msg::Commands(list) => self.chat.set_commands(list),
-            Msg::Edit { session, msg } => out.extend(self.chat.composer_mut(session).edit(msg).into_iter().map(|o| Out::Edit { session, out: o })),
-            Msg::Window { session, msg } => out.extend(self.chat.composer_mut(session).window(msg).into_iter().map(|o| Out::Window { session, out: o })),
-            Msg::Input { session, msg } => out.extend(self.chat.composer_mut(session).update(msg).into_iter().map(|o| Out::Input { session, out: o })),
+            Msg::Commands(list) => self.chat_msg(0, ChatMsg::Commands(list), out),
+            Msg::Edit { session, msg } => self.chat_msg(session, ChatMsg::Edit { session, msg }, out),
+            Msg::Window { session, msg } => self.chat_msg(session, ChatMsg::Window { session, msg }, out),
+            Msg::Input { session, msg } => self.chat_msg(session, ChatMsg::Input { session, msg }, out),
+            Msg::Chat(msg) => self.chat_msg(0, msg, out),
             Msg::Jobs(msg) => self.jobs.update(msg).into_iter().for_each(|o| self.job_said(o, now, out)),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
             Msg::TermIo(msg) => out.extend(crate::core::terms_io::update(&mut self.cli, msg).into_iter().map(term_io_said)),
         }
+    }
+
+    /// A message of the chat pane; what the input of `session` tells goes to the root.
+    fn chat_msg(&mut self, session: usize, msg: ChatMsg, out: &mut Vec<Out>) {
+        use crate::core::app::ChatOut;
+        out.extend(self.chat.update(msg).into_iter().map(|o| match o {
+            ChatOut::Input(o) => Out::Input { session, out: o },
+            ChatOut::Edit(o) => Out::Edit { session, out: o },
+            ChatOut::Window(o) => Out::Window { session, out: o },
+            ChatOut::Due => Out::DraftsDue,
+        }));
     }
 
     /// The throwaway session of a job that ended goes at the agent; the root routes its answer.
@@ -158,7 +193,7 @@ impl Agent {
                 self.route(send(Cmd::Prompt { key, known: None, text: IMAGE_PROMPT.into(), attach }), now, out);
             }
             LinkOut::Images(Images::Forget(key)) => self.route(send(Cmd::Forget { key }), now, out),
-            LinkOut::Images(Images::Named { path, name }) => self.chat.label_image(&path, &name),
+            LinkOut::Images(Images::Named { path, name }) => self.chat_msg(0, ChatMsg::LabelImage { path, name }, out),
         }
     }
 
@@ -178,7 +213,8 @@ impl Agent {
             // The questions of the queue go back into the input of the session of the thread,
             // also while another one is active (CLAUDE-47).
             T::Queued { key, parts } if session_of(&key) < crate::core::app::SESSIONS => {
-                self.chat.composer_mut(session_of(&key)).update(crate::core::app::ComposerMsg::PutBack(parts.join("\n")));
+                let session = session_of(&key);
+                self.chat.update(ChatMsg::Input { session, msg: crate::core::app::ComposerMsg::PutBack(parts.join("\n")) });
             }
             T::Held(key) => {
                 out.push(Out::Reload);

@@ -15,7 +15,7 @@ const TITLE_KEY: &str = "title";
 /// the question that it took had no float any more.
 pub(crate) fn titles_said(app: &mut App, cmds: &mut crate::core::app::Commands, out: TitlesOut) -> bool {
     match out {
-        TitlesOut::Waits if app.agent.link.api().is_none() => crate::core::app::chat::ensure_agent(app, cmds),
+        TitlesOut::Waits if app.agent.link().api().is_none() => crate::core::app::chat::ensure_agent(app, cmds),
         TitlesOut::Waits => {}
         TitlesOut::AskFloat(job) => return ask_for_float(app, cmds, job),
         TitlesOut::Ask { job, path } => return ask_for_file(app, cmds, job, &path),
@@ -29,43 +29,43 @@ pub(crate) fn titles_said(app: &mut App, cmds: &mut crate::core::app::Commands, 
 
 /// The float waits for a title, or a closed float does: the agent has to run.
 pub(super) fn wants_title(app: &App) -> bool {
-    app.agent.titles.waits() || app.docs.writer.float().is_some_and(|fl| app.agent.titles.live(fl.opened, &app.docs.writer.editor().text()))
+    app.agent.titles().waits() || app.docs.writer().float().is_some_and(|fl| app.agent.titles().live(fl.opened, &app.docs.writer().editor().text()))
 }
 
 /// Ask the name model for the title of the float, or of a closed float. True when it asked.
 pub(super) fn title_tick(app: &mut App, cmds: &mut crate::core::app::Commands) -> bool {
     // PROFILE-14: with the naming off, no title is asked.
-    if app.agent.link.naming_off() {
+    if app.agent.link().naming_off() {
         return false;
     }
-    let typed = app.docs.writer.float().map(|fl| TitlesMsg::Typed { opened: fl.opened, text: app.docs.writer.editor().text() });
+    let typed = app.docs.writer().float().map(|fl| TitlesMsg::Typed { opened: fl.opened, text: app.docs.writer().editor().text() });
     typed.is_some_and(|msg| crate::core::app::agent_step(app, cmds, crate::core::agent::Msg::Titles(msg))) || crate::core::app::agent_step(app, cmds, crate::core::agent::Msg::Titles(TitlesMsg::Next))
 }
 
 /// The float closes with its note in `path`: the titles decide whether a title is asked
 /// (FLOAT-19, FLOAT-21). A question that runs for this float puts its title into the file.
 pub(crate) fn title_on_close(app: &mut App, cmds: &mut crate::core::app::Commands, path: PathBuf) {
-    let Some(opened) = app.docs.writer.float().map(|fl| fl.opened) else { return };
+    let Some(opened) = app.docs.writer().float().map(|fl| fl.opened) else { return };
     let quiet = app.cfg.offline || title_runs(app, opened);
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(TitlesMsg::Closed { opened, path, text: app.docs.writer.editor().text(), quiet }));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(TitlesMsg::Closed { opened, path, text: app.docs.writer().editor().text(), quiet }));
 }
 
 /// The answer for a title: the title goes into the float, or into the file of the closed float.
 pub(crate) fn titled(app: &mut App, cmds: &mut crate::core::app::Commands, job: TitleJob, answer: &str, failed: Option<String>) {
-    let float = app.docs.writer.float().filter(|f| f.opened == job.opened).map(|_| app.docs.writer.editor().text());
+    let float = app.docs.writer().float().filter(|f| f.opened == job.opened).map(|_| app.docs.writer().editor().text());
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(TitlesMsg::Answer { job, title: crate::core::meta::parse_meta(answer).0, failed, float }));
 }
 
 /// The question for the title of the note of the open float (FLOAT-18).
 fn ask_for_float(app: &mut App, cmds: &mut crate::core::app::Commands, job: TitleJob) -> bool {
-    let rel = app.docs.writer.path().map_or_else(|| "new note".to_string(), |p| crate::core::app::info::rel(app, p));
-    let text = app.docs.writer.editor().text();
+    let rel = app.docs.writer().path().map_or_else(|| "new note".to_string(), |p| crate::core::app::info::rel(app, p));
+    let text = app.docs.writer().editor().text();
     send_title(app, cmds, job, rel, text)
 }
 
 /// The question for the title of the note of a closed float in `path`.
 fn ask_for_file(app: &mut App, cmds: &mut crate::core::app::Commands, job: TitleJob, path: &Path) -> bool {
-    let Some(text) = app.docs.files.body_of(path).map(str::to_string) else { return true };
+    let Some(text) = app.docs.files().body_of(path).map(str::to_string) else { return true };
     let rel = crate::core::app::info::rel(app, path);
     send_title(app, cmds, job, rel, text)
 }
@@ -74,13 +74,13 @@ fn ask_for_file(app: &mut App, cmds: &mut crate::core::app::Commands, job: Title
 /// name model (FLOAT-18, NAMES-15, NAMES-16).
 fn send_title(app: &mut App, cmds: &mut crate::core::app::Commands, job: TitleJob, rel: String, text: String) -> bool {
     let prompt = crate::core::meta::prompt("TITLE: <the title>\n", &app.now.local.format("%Y-%m-%d").to_string(), &rel, &text);
-    if app.agent.link.api().is_some() {
+    if app.agent.link().api().is_some() {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::AskApi { question: Question::Title { opened: job.opened, old: job.old }, prompt, image: None }));
         return true;
     }
     let key = format!("{RECAP_PREFIX}{TITLE_KEY}");
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash: state::hash(&text), text, title: Some(job), ..RecapJob::default() }))));
-    if let Some(model) = app.agent.link.name_model() {
+    if let Some(model) = app.agent.link().name_model() {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Model { key: key.clone(), model })));
     }
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] })));
@@ -89,8 +89,8 @@ fn send_title(app: &mut App, cmds: &mut crate::core::app::Commands, job: TitleJo
 
 /// A question for the title of the float that opened at `opened` runs.
 fn title_runs(app: &App, opened: DateTime<Local>) -> bool {
-    let in_api = app.agent.link.api_asks().iter().any(|q| matches!(q, Question::Title { opened: o, .. } if *o == opened));
-    in_api || app.agent.jobs.job().and_then(|j| j.title.as_ref()).is_some_and(|j| j.opened == opened)
+    let in_api = app.agent.link().api_asks().iter().any(|q| matches!(q, Question::Title { opened: o, .. } if *o == opened));
+    in_api || app.agent.jobs().job().and_then(|j| j.title.as_ref()).is_some_and(|j| j.opened == opened)
 }
 
 /// The title as the first line of the note in the float; the cursor stays on its char
@@ -99,7 +99,7 @@ fn title_into_float(app: &mut App, cmds: &mut crate::core::app::Commands, title:
     // The loglet stays: the title goes into the file with the next save (UNDO-16).
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Retitle(new.to_string())));
     crate::core::app::files::save(app, cmds);
-    if let Some(target) = app.docs.writer.path().cloned().and_then(|p| name_by_title(app, cmds, &p, title)) {
+    if let Some(target) = app.docs.writer().path().cloned().and_then(|p| name_by_title(app, cmds, &p, title)) {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: target, at: app.now.local }));
     }
 }
@@ -108,7 +108,7 @@ fn title_into_float(app: &mut App, cmds: &mut crate::core::app::Commands, title:
 /// keeps the name of its file, and nothing but the note changes: an editor that holds the note
 /// takes the title as a change from outside (SPEC-7).
 fn title_into_file(app: &mut App, cmds: &mut crate::core::app::Commands, path: &Path, title: &str, old: Option<&str>, rename: bool) {
-    let Some(now) = app.docs.files.body_of(path).map(str::to_string) else { return };
+    let Some(now) = app.docs.files().body_of(path).map(str::to_string) else { return };
     let Some(new) = with_title(&now, title, old) else { return };
     // The model has the text at once; a write that fails says so by itself (WRITE-3).
     crate::core::app::files::change_doc(app, cmds, path.to_path_buf(), new);
@@ -129,7 +129,7 @@ fn name_by_title(app: &mut App, cmds: &mut crate::core::app::Commands, path: &Pa
     if dir.join(format!("{}-{slug}.md", date.format("%Y-%m-%d"))) == path {
         return None;
     }
-    let target = app.docs.files.free_path(&dir, title, date, |path| crate::core::app::version::name_known(app, path));
+    let target = app.docs.files().free_path(&dir, title, date, |path| crate::core::app::version::name_known(app, path));
     crate::core::app::files_apply::move_file(app, cmds, path, &target);
     Some(target)
 }

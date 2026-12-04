@@ -655,6 +655,27 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   (7) Stage 8 with the rest of S13a, then 8.4 for the work after R2. (8) By the user only: the
   push, the experiment with a real Claude Code, the squash, the version.
 
+- S13b, first part, done on 2026-12-03 (under review). The counters now see the models of the
+  root: the true numbers were `model_changers` 196 (baseline 5) and `parent_doors` 47 (16); they
+  are 10 and 27 now; `test_arrange` 43 → 38. Left, with the reason:
+  - `fit::draw` takes `&mut App` (`view_takes_mut_app` 1): with a float open the draw puts the
+    float aside, draws the screen behind and puts it back; `&App` needs a parameter through
+    150-250 call sites of the view. Next part of S13b.
+  - `model_changers` 7: the functions of `Laid` and `Shown::push_after`, used by the cache of the
+    view to build the rows of a thread: with 6.4 and 4.4. 3 more (`Threads::entry`,
+    `BoardLink.turns`, `TabRun.at`) and `parent_doors` 2 (`Agent::threads_mut`, `board_mut`) are
+    test setup: S13a step 3, with 8.5.
+  - `parent_doors` 25: public fields of `App`. Open question for the user: `app_methods = 0`
+    forbids methods on `App`, so a private field needs a free function for each reader (`docs`
+    and `agent` have about 1,400). Allow `&self` read methods on `App`, or keep free functions?
+    Default: the fields stay public until the user answers; no more work on these 25.
+  - Concerns: (C25) `Files.branch` was never set in production and its fallback in
+    `branch::main_branch` was dead; removed, three tests now send a look with the branch: the
+    critic checks that no behavior of the user went with it. (C26) `main.rs` and the driver
+    still write `app.machine` directly, and `main.rs` sends two messages after `init` outside a
+    step. (C27) A root function in the same file as a model can reach its private fields; the
+    counter does not see that.
+
 ## Stage 6: the document (DOC-1 to DOC-24)
 
 - [x] 6.1 Text, version, blocks and wrapped lines in the model of the document; the cursor is a

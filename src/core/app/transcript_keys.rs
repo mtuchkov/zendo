@@ -30,7 +30,7 @@ pub(crate) fn key_transcript(app: &mut App, cmds: &mut Commands, act: Option<Tra
 }
 
 fn copy_transcript(app: &mut App, cmds: &mut Commands) {
-    let text = app.agent.view.selected_text();
+    let text = crate::core::app::selection::transcript_text(app);
     if !text.is_empty() {
         cmds.copy(text);
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unselect));
@@ -39,7 +39,7 @@ fn copy_transcript(app: &mut App, cmds: &mut Commands) {
 
 /// `a`: the selected text of the chat goes to the input as a chip of its own color.
 fn transcript_to_chat(app: &mut App, cmds: &mut Commands) {
-    let text = app.agent.view.selected_text();
+    let text = crate::core::app::selection::transcript_text(app);
     if text.is_empty() {
         return crate::core::app::info::flash(app, "nothing to add here");
     }

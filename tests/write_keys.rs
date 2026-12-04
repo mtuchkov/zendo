@@ -53,12 +53,12 @@ async fn the_save_keeps_the_empty_lines_at_the_end() {
     typ(&mut a, " New");
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
-    let before = (a.docs.writer.editor().text(), a.docs.writer.editor().row, a.docs.writer.editor().col);
+    let before = (a.docs.writer().editor().text(), a.docs.writer().editor().row, a.docs.writer().editor().col);
     a.editor(zendo::core::editor::Msg::Touch(Instant::now() - Duration::from_secs(2)));
     a.tick();
     assert!(std::fs::read_to_string(root.join(NOTE)).unwrap().contains(" New"), "saved");
     a.look();
-    let after = (a.docs.writer.editor().text(), a.docs.writer.editor().row, a.docs.writer.editor().col);
+    let after = (a.docs.writer().editor().text(), a.docs.writer().editor().row, a.docs.writer().editor().col);
     assert_eq!(after, before);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -77,21 +77,21 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
             key(&mut a, KeyCode::Char('i'));
             draw(&mut a, 120, 30);
         }
-        let mode = a.docs.writer.mode();
+        let mode = a.docs.writer().mode();
         alt(&mut a, 'a');
         assert!(zendo::core::app::info::composer(&a).chips().last().is_some_and(|c| c.label.contains("The first")), "alt-a, write {write}");
         a.composer(zendo::core::app::ComposerMsg::ClearChips);
         a.composer(zendo::core::app::ComposerMsg::TakeText);
         a.focus_on(Focus::Note);
         alt(&mut a, 's');
-        assert!(a.docs.writer.say().is_some() && zendo::core::app::info::composer(&a).input().text().starts_with("⟦write here :"), "alt-s, write {write}");
+        assert!(a.docs.writer().say().is_some() && zendo::core::app::info::composer(&a).input().text().starts_with("⟦write here :"), "alt-s, write {write}");
         a.editor(zendo::core::editor::Msg::EndSay);
         a.composer(zendo::core::app::ComposerMsg::TakeText);
         a.focus_on(Focus::Note);
         let tree = a.state.tree;
         alt(&mut a, 'b');
         assert_ne!(a.state.tree, tree, "alt-b, write {write}");
-        assert_eq!(a.docs.writer.mode(), if write { Mode::Write } else { mode });
+        assert_eq!(a.docs.writer().mode(), if write { Mode::Write } else { mode });
     }
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -116,13 +116,13 @@ async fn the_cursor_row_keeps_its_words() {
     let row = diff[0];
     assert!(write[row].contains("**architecture**"), "{}", write[row]);
     assert_eq!(write[row].replace("**", "").trim(), read[row].trim(), "the same words on the row");
-    let y = a.docs.writer.view().cursor_y();
+    let y = a.docs.writer().view().cursor_y();
     key(&mut a, KeyCode::Down);
     draw(&mut a, 100, 30);
-    assert_eq!(a.docs.writer.view().cursor_y(), y + 1, "down goes to the next row of the paragraph");
+    assert_eq!(a.docs.writer().view().cursor_y(), y + 1, "down goes to the next row of the paragraph");
     key(&mut a, KeyCode::Up);
     draw(&mut a, 100, 30);
-    assert_eq!(a.docs.writer.view().cursor_y(), y);
+    assert_eq!(a.docs.writer().view().cursor_y(), y);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -137,11 +137,11 @@ async fn select_up_starts_where_the_cursor_was() {
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     (0..10).for_each(|_| key(&mut a, KeyCode::Right));
-    let start = (a.docs.writer.editor().row, a.docs.writer.editor().col);
+    let start = (a.docs.writer().editor().row, a.docs.writer().editor().col);
     draw(&mut a, 120, 30);
     a.on_key(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
-    assert_eq!(a.docs.writer.editor().anchor, Some(start), "the selection starts where the cursor was");
-    assert_ne!((a.docs.writer.editor().row, a.docs.writer.editor().col), start, "the cursor moved up");
+    assert_eq!(a.docs.writer().editor().anchor, Some(start), "the selection starts where the cursor was");
+    assert_ne!((a.docs.writer().editor().row, a.docs.writer().editor().col), start, "the cursor moved up");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -156,11 +156,11 @@ async fn the_cursor_keeps_its_column_through_a_short_row() {
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     (0..10).for_each(|_| key(&mut a, KeyCode::Right));
-    let (row, col) = (a.docs.writer.editor().row, a.docs.writer.editor().col);
+    let (row, col) = (a.docs.writer().editor().row, a.docs.writer().editor().col);
     for _ in 0..4 {
         draw(&mut a, 120, 30);
         key(&mut a, KeyCode::Down);
     }
-    assert_eq!((a.docs.writer.editor().row, a.docs.writer.editor().col), (row + 4, col), "{:?}", a.docs.writer.editor().lines);
+    assert_eq!((a.docs.writer().editor().row, a.docs.writer().editor().col), (row + 4, col), "{:?}", a.docs.writer().editor().lines);
     let _ = std::fs::remove_dir_all(&root);
 }

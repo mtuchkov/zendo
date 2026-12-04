@@ -8,7 +8,7 @@ fn t(rows: &[&str]) -> Transcript {
 #[test]
 fn the_cursor_moves_and_selects_in_the_transcript() {
     let mut x = t(&[" › what is it", "", "It is a log of events.", "It keeps them a week."]);
-    x.to_end();
+    x.go_to_end();
     assert_eq!(x.cursor(), (3, 0));
     assert_eq!(x.text(), "It is a log of events.\nIt keeps them a week.", "no selection: the message");
     x.move_rows(-1);

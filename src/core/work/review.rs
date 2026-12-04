@@ -16,7 +16,7 @@ fn review_now(app: &mut App, cmds: &mut crate::core::app::Commands) {
     if app.cfg.offline {
         return crate::core::app::info::flash(app, format!("offline: start zendo without --offline to use {}", crate::core::app::info::names(app).agent));
     }
-    if app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty {
+    if app.docs.writer().mode() == Mode::Write && app.docs.writer().editor().dirty {
         crate::core::app::files::save(app, cmds);
     }
     let rel = crate::core::app::info::rel(app, &path);
@@ -26,12 +26,12 @@ fn review_now(app: &mut App, cmds: &mut crate::core::app::Commands) {
 
 /// The review of a file, while it is the open file.
 pub fn review_of<'a>(app: &'a App, rel: &str) -> Option<&'a Review> {
-    app.agent.jobs.reviews().shown().as_ref().filter(|r| r.rel == rel)
+    app.agent.jobs().reviews().shown().as_ref().filter(|r| r.rel == rel)
 }
 
 /// The user opened another file: the review goes.
 pub fn drop_old_review(app: &mut App, cmds: &mut crate::core::app::Commands) {
-    let here = app.docs.files.current_path().map(|p| crate::core::app::info::rel(app, p));
+    let here = app.docs.files().current_path().map(|p| crate::core::app::info::rel(app, p));
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Reviews(ReviewMsg::Here(here))));
 }
 
@@ -42,7 +42,7 @@ pub(crate) fn reviews_said(app: &mut App, cmds: &mut crate::core::app::Commands,
     match out {
         ReviewOut::Now => review_now(app, cmds),
         ReviewOut::Hint => {
-            let pane = if app.docs.writer.mode() == crate::core::app::Mode::Write { crate::keys::Pane::Write } else { crate::keys::Pane::Read };
+            let pane = if app.docs.writer().mode() == crate::core::app::Mode::Write { crate::keys::Pane::Write } else { crate::keys::Pane::Read };
             if let Some(k) = app.keys.key(pane, "review") {
                 crate::core::app::info::flash(app, format!("{k} again: {} marks the confusing lines", crate::core::app::info::names(app).agent));
             }
@@ -57,7 +57,7 @@ pub(crate) fn reviews_said(app: &mut App, cmds: &mut crate::core::app::Commands,
 /// is gone: the review does not wait.
 fn start_review(app: &mut App, cmds: &mut crate::core::app::Commands, rel: String) -> bool {
     // The text of the model: the review is of a document that was open in this run.
-    let Some(text) = app.docs.files.body_of(&app.cfg.root.join(&rel)).map(str::to_string) else { return true };
+    let Some(text) = app.docs.files().body_of(&app.cfg.root.join(&rel)).map(str::to_string) else { return true };
     let numbered: String = text.lines().enumerate().map(|(i, l)| format!("{:>4}| {l}\n", i + 1)).collect();
     let prompt = format!("{REVIEW_PROMPT}File: {rel}\n--- the file, with line numbers ---\n{numbered}");
     let key = format!("{RECAP_PREFIX}review {rel}");

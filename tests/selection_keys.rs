@@ -28,7 +28,7 @@ fn writing(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
     a.reader(zendo::core::editor::read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    assert_eq!(a.docs.writer.mode(), Mode::Write);
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
     (root, a)
 }
 
@@ -36,17 +36,17 @@ fn writing(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
 #[test]
 fn c_copies_and_x_cuts_the_selection_in_write_mode() {
     let (root, mut a) = writing("sel-write");
-    let line = a.docs.writer.editor().row;
+    let line = a.docs.writer().editor().row;
     shift_right(&mut a, 3);
     key(&mut a, KeyCode::Char('c'));
     assert_eq!(a.clip(), Some("The"));
-    assert_eq!(a.docs.writer.editor().lines[line], "The first paragraph.", "copy keeps the text");
-    assert!(a.docs.writer.editor().selection().is_none(), "copy ends the selection");
+    assert_eq!(a.docs.writer().editor().lines[line], "The first paragraph.", "copy keeps the text");
+    assert!(a.docs.writer().editor().selection().is_none(), "copy ends the selection");
     key(&mut a, KeyCode::Right);
     shift_right(&mut a, 6);
     key(&mut a, KeyCode::Char('x'));
     assert_eq!(a.clip(), Some("first "));
-    assert_eq!(a.docs.writer.editor().lines[line], "The paragraph.");
+    assert_eq!(a.docs.writer().editor().lines[line], "The paragraph.");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -54,9 +54,9 @@ fn c_copies_and_x_cuts_the_selection_in_write_mode() {
 #[test]
 fn without_a_selection_c_and_x_are_text() {
     let (root, mut a) = writing("sel-text");
-    let line = a.docs.writer.editor().row;
+    let line = a.docs.writer().editor().row;
     typ(&mut a, "cx");
-    assert_eq!(a.docs.writer.editor().lines[line], "cxThe first paragraph.");
+    assert_eq!(a.docs.writer().editor().lines[line], "cxThe first paragraph.");
     let _ = std::fs::remove_dir_all(&root);
 }
 

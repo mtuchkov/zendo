@@ -26,7 +26,7 @@ pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: Place) {
 pub(super) fn place_when_open(app: &mut App, cmds: &mut Commands) {
     // The place is in the open document: it waits while the float has the view, and while the
     // document opens (DOC-12).
-    if crate::core::app::info::note(app).is_none() || app.docs.writer.float().is_some() || app.docs.files.opening().is_some() {
+    if crate::core::app::info::note(app).is_none() || app.docs.writer().float().is_some() || app.docs.files().opening().is_some() {
         return;
     }
     let place = files(app, cmds, crate::core::app::FilesMsg::TakePlace).into_iter().find_map(|e| if let Effect::Place(p) = e { Some(p) } else { None });
@@ -86,11 +86,11 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
     if crate::core::app::float::notes_off(app) {
         return;
     }
-    let text = app.docs.writer.editor().text();
+    let text = app.docs.writer().editor().text();
     let body = format!("{}\n", text.trim_end());
     let empty = text.trim().is_empty() || text.trim() == "#";
-    let new = app.docs.writer.path().is_none();
-    let path = match app.docs.writer.path() {
+    let new = app.docs.writer().path().is_none();
+    let path = match app.docs.writer().path() {
         Some(p) => p.clone(),
         None if empty => return,
         None => {
@@ -112,7 +112,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
     }
     // The document of the editor is the open one; the note of a float is not, and the open
     // document of the screen behind stays.
-    if app.docs.writer.float().is_none() {
+    if app.docs.writer().float().is_none() {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Saved { path, body, at: app.now.local }));
     }
     crate::core::work::mark_edited(app, cmds);
@@ -182,15 +182,16 @@ pub(crate) fn look_now(app: &mut App, cmds: &mut Commands) {
 }
 
 pub(crate) fn look(app: &App, branches: Vec<PathBuf>) -> crate::docs::disk::Look {
-    let (notes, open) = app.docs.files.look_at();
-    crate::docs::disk::Look { root: app.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: crate::core::app::branch::named_paths(app), number: app.docs.files.last_look() }
+    let (notes, open) = app.docs.files().look_at();
+    crate::docs::disk::Look { root: app.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: crate::core::app::branch::named_paths(app), number: app.docs.files().last_look() }
 }
 
 /// A path came on the screen that no look has told about, or whose branch none has told:
 /// ask for it. The look has a number of its own, which the source of the disk takes too: the
 /// next look of the source is new to it, so a change after this look still comes (SUB-3).
 pub(crate) fn look_for_new_paths(app: &mut App, cmds: &mut Commands) {
-    let unknown = app.docs.files.unknown_branches(crate::core::app::branch::branch_paths(app));
+    let wanted = crate::core::app::branch::branch_paths(app);
+    let unknown = files(app, cmds, crate::core::app::FilesMsg::Branches(wanted)).into_iter().find_map(|e| if let Effect::Unknown(paths) = e { Some(paths) } else { None }).unwrap_or_default();
     let named = crate::core::app::branch::named_paths(app);
     let new = files(app, cmds, crate::core::app::FilesMsg::Watch(named)).iter().any(|e| matches!(e, Effect::Watched));
     if new || !unknown.is_empty() {
@@ -263,8 +264,8 @@ pub(crate) fn structure_loaded(app: &mut App, cmds: &mut Commands, now: crate::d
 /// The steps that follow the state and the time, after a message (`wake::after`).
 pub(crate) fn settle(app: &mut App, cmds: &mut Commands) {
     crate::core::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::MusicWaits(super::tips::music_waits(app)));
-    crate::core::app::version::peek_tick(app);
-    if app.state.tree && app.docs.files.tree_stale() {
+    crate::core::app::version::peek_tick(app, cmds);
+    if app.state.tree && app.docs.files().tree_stale() {
         crate::core::app::info::scan_tree(app, cmds);
         crate::core::work::mark_tree(app, cmds);
     }
@@ -282,7 +283,7 @@ pub(crate) fn settle(app: &mut App, cmds: &mut Commands) {
 
 /// Open any file of the repo, in the version of the active agent session (FILES-42).
 pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
-    if app.docs.writer.mode() == Mode::Write {
+    if app.docs.writer().mode() == Mode::Write {
         save(app, cmds);
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     }
@@ -292,7 +293,7 @@ pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     let path = crate::core::app::version::session_path(app, &path);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Open { path, at: app.now.instant }));
     // The current document again shows at its top now; another one when its open answers (DOC-9).
-    if app.docs.files.opening().is_none() {
+    if app.docs.files().opening().is_none() {
         crate::core::app::files_open::after_open(app, cmds);
     }
 }

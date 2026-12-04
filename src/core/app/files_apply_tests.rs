@@ -29,7 +29,7 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
     let load = commands.iter().position(|command| matches!(command, Cmd::LoadNotes { .. })).expect("a load after the move");
     assert!(moved < load, "the load runs after the move");
     crate::core::app::files::notes_loaded(&mut app, &mut cmds, flying, vec![note(&old)], &[]);
-    let paths: Vec<&PathBuf> = app.docs.files.notes().iter().map(|n| &n.path).collect();
+    let paths: Vec<&PathBuf> = app.docs.files().notes().iter().map(|n| &n.path).collect();
     assert_eq!(paths, vec![&new], "the answer from before the move changes nothing");
 }
 
@@ -77,9 +77,9 @@ fn the_parent_routes_an_out_message() {
     app.cfg.root = PathBuf::from("/r");
     let path = PathBuf::from("/r/notes/a.md");
     let key = crate::core::app::info::rel(&app, &path);
-    app.agent.threads.entry(&key);
+    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: key.clone(), item: crate::core::app::Item::Info("a line".into()), now: app.now.instant });
     super::file_done(&mut app, &mut cmds, FileOp::Delete { path }, Ok(None));
-    assert!(app.agent.threads.get(&key).is_none(), "the thread of the deleted file goes");
+    assert!(app.agent.threads().get(&key).is_none(), "the thread of the deleted file goes");
 }
 
 // FAIL-1, FILES-13: the runtime refuses a move that the model made at once: the library and the
@@ -97,11 +97,11 @@ fn a_refused_move_goes_back() {
     super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::StartVisit(Some(old.clone()))));
     crate::core::app::files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n\nmine\n".into());
     super::move_file(&mut app, &mut cmds, &old, &new);
-    assert!(app.docs.files.notes().iter().any(|n| n.path == new), "the model has the new name at once");
+    assert!(app.docs.files().notes().iter().any(|n| n.path == new), "the model has the new name at once");
     super::file_done(&mut app, &mut cmds, FileOp::Move { old: old.clone(), target: new.clone(), done: None }, Err(Refusal::Failed("disk full".into())));
-    assert!(app.docs.files.notes().iter().any(|n| n.path == old) && !app.docs.files.notes().iter().any(|n| n.path == new));
-    assert_eq!(app.docs.work.visit().map(|v| &v.path), Some(&old), "the visit has the old name");
-    assert!(app.docs.writes.waits(&old) && !app.docs.writes.waits(&new), "the write that waits keeps the old name");
+    assert!(app.docs.files().notes().iter().any(|n| n.path == old) && !app.docs.files().notes().iter().any(|n| n.path == new));
+    assert_eq!(app.docs.work().visit().map(|v| &v.path), Some(&old), "the visit has the old name");
+    assert!(app.docs.writes().waits(&old) && !app.docs.writes().waits(&new), "the write that waits keeps the old name");
     let flash = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
     assert!(flash.contains("disk full"), "{flash}");
 }
@@ -118,9 +118,9 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
     crate::core::app::files::write_doc(&mut app, &mut cmds, new.clone(), "# B\n".into());
     crate::core::app::files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n".into());
     super::move_file(&mut app, &mut cmds, &old, &new);
-    assert_eq!(app.docs.writer.path(), Some(&old), "the editor waits for the answer of the move");
-    assert!(app.docs.writes.waits(&old), "the write of the old name waits under it");
+    assert_eq!(app.docs.writer().path(), Some(&old), "the editor waits for the answer of the move");
+    assert!(app.docs.writes().waits(&old), "the write of the old name waits under it");
     super::file_done(&mut app, &mut cmds, FileOp::Move { old: old.clone(), target: new.clone(), done: None }, Err(Refusal::Exists));
-    assert!(app.docs.writes.waits(&new) && app.docs.writes.waits(&old), "each write keeps its file");
-    assert_eq!(app.docs.writer.path(), Some(&old));
+    assert!(app.docs.writes().waits(&new) && app.docs.writes().waits(&old), "each write keeps its file");
+    assert_eq!(app.docs.writer().path(), Some(&old));
 }

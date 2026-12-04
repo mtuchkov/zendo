@@ -3,8 +3,7 @@
 //! rename, comes back or fails; an external change merges with the text that waits; the history
 //! of a document is kept, goes with it, or follows its name. The parent sends the writes to the
 //! runtime and writes the history file (COMP-7).
-use super::Writes;
-use super::writes::AfterWrite;
+use super::{AfterWrite, Writes};
 use crate::setup::logs::Logs;
 use crate::text::loglet::Loglet;
 use std::path::PathBuf;
@@ -66,6 +65,17 @@ pub enum LogsMsg {
     /// The history of `rel` goes; the history of `old` is the history of `new` now.
     Remove(String),
     Rename { old: String, new: String },
+    /// The histories of the saved state came, at the start.
+    Loaded(SavedLogs),
+}
+
+/// The histories of the saved state.
+pub struct SavedLogs(pub Box<Logs>);
+
+impl std::fmt::Debug for SavedLogs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SavedLogs")
+    }
 }
 
 /// The history after the message; true when the history file has to be written again.
@@ -73,6 +83,10 @@ pub fn logs_update(logs: &mut Logs, msg: LogsMsg) -> bool {
     match msg {
         LogsMsg::Put { rel, log, text, at } => {
             logs.put(&rel, log, text, at);
+            false
+        }
+        LogsMsg::Loaded(saved) => {
+            *logs = *saved.0;
             false
         }
         LogsMsg::Remove(rel) => logs.remove(&rel),

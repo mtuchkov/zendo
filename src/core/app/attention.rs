@@ -6,10 +6,10 @@ use crate::core::attention::{Msg as AttentionMsg, Out as AttentionOut};
 /// The user sees session slot `n`: it is on the screen, or the chat of its agent session is, and
 /// the terminal has the focus (ATTN-11).
 pub(crate) fn sees(app: &App, n: usize) -> bool {
-    let chat = app.agent.view.shown() && !app.picker.open();
-    let shown = match app.agent.cli.view() {
+    let chat = app.agent.view().shown() && !app.picker.open();
+    let shown = match app.agent.cli().view() {
         Some(v) => v == n,
-        None => chat && app.agent.cli.pane().map_or(n == app.state.session, |p| p == n),
+        None => chat && app.agent.cli().pane().map_or(n == app.state.session, |p| p == n),
     };
     app.attention.focused() && shown
 }
@@ -62,7 +62,7 @@ pub(crate) fn attention_tick(app: &mut App, cmds: &mut Commands) {
 pub(crate) fn on_focus(app: &mut App, cmds: &mut Commands, focused: bool) {
     attention_msg(app, cmds, AttentionMsg::Focus(focused));
     crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Focus(focused));
-    if focused && app.docs.writer.mode() == Mode::Write {
+    if focused && app.docs.writer().mode() == Mode::Write {
         crate::core::app::files::reload(app, cmds);
     }
 }

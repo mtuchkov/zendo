@@ -21,7 +21,7 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn in_float(a: &App) -> bool {
-    a.docs.writer.float().is_some() && a.docs.writer.mode() == Mode::Write && a.docs.writer.editor().text() == "# \n\n" && a.docs.writer.path().is_none()
+    a.docs.writer().float().is_some() && a.docs.writer().mode() == Mode::Write && a.docs.writer().editor().text() == "# \n\n" && a.docs.writer().path().is_none()
 }
 
 /// The notes folder after the test: the files in it.
@@ -53,7 +53,7 @@ async fn alt_n_opens_a_float_from_every_pane() {
         draw(&mut a, 160, 40);
         alt(&mut a, 'n');
         assert!(in_float(&a), "{name}: a float with an empty note");
-        assert_eq!((a.docs.writer.editor().row, a.docs.writer.editor().col), (2, 0), "{name}: the cursor on the first line of the body");
+        assert_eq!((a.docs.writer().editor().row, a.docs.writer().editor().col), (2, 0), "{name}: the cursor on the first line of the body");
         a.stop_all();
     }
     let _ = std::fs::remove_dir_all(&root);
@@ -107,7 +107,7 @@ async fn esc_saves_the_float_and_restores_the_screen() {
     a.reader(zendo::core::editor::read::Msg::Place { row: 10, col: 0 });
     a.reader(zendo::core::editor::read::Msg::Select);
     a.reader(zendo::core::editor::read::Msg::Place { row: 12, col: 0 });
-    let scroll = a.docs.writer.view().scroll();
+    let scroll = a.docs.writer().view().scroll();
     alt(&mut a, 'n');
     typ(&mut a, "A line of text.");
     title(&mut a, "Tea");
@@ -115,14 +115,14 @@ async fn esc_saves_the_float_and_restores_the_screen() {
     let today = chrono::Local::now().format("%a %-d %b").to_string();
     assert!(screen.contains(&today), "the date under the title:\n{screen}");
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.writer.float().is_none(), "esc closes the float");
+    assert!(a.docs.writer().float().is_none(), "esc closes the float");
     let saved: Vec<String> = notes(&root).into_iter().filter(|n| n.ends_with("-tea.md")).collect();
     assert_eq!(saved.len(), 1, "{:?}", notes(&root));
     let text = std::fs::read_to_string(root.join("docs/notes").join(&saved[0])).unwrap();
     assert!(text.starts_with("# Tea\n") && text.contains("A line of text."), "{text}");
-    assert_eq!(a.docs.files.current_path(), Some(root.join(DESIGN).as_path()), "the same file");
-    assert_eq!((a.docs.writer.mode(), a.focus, a.docs.writer.view().row(), a.docs.writer.view().anchor(), a.docs.writer.view().scroll()), (Mode::Read, Focus::Note, 12, Some((10, 0)), scroll));
-    assert!(a.docs.files.notes().iter().any(|n| n.title == "Tea"), "the new note is in the notes list");
+    assert_eq!(a.docs.files().current_path(), Some(root.join(DESIGN).as_path()), "the same file");
+    assert_eq!((a.docs.writer().mode(), a.focus, a.docs.writer().view().row(), a.docs.writer().view().anchor(), a.docs.writer().view().scroll()), (Mode::Read, Focus::Note, 12, Some((10, 0)), scroll));
+    assert!(a.docs.files().notes().iter().any(|n| n.title == "Tea"), "the new note is in the notes list");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -140,7 +140,7 @@ async fn the_float_saves_the_open_file_first() {
     alt(&mut a, 'n');
     assert!(std::fs::read_to_string(root.join(NOTE)).unwrap().contains("Unsaved "), "saved before the float");
     key(&mut a, KeyCode::Esc);
-    assert_eq!((a.docs.writer.mode(), a.docs.writer.file()), (Mode::Write, Some(root.join(NOTE).as_path())), "write mode again");
+    assert_eq!((a.docs.writer().mode(), a.docs.writer().file()), (Mode::Write, Some(root.join(NOTE).as_path())), "write mode again");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -155,13 +155,13 @@ async fn n_opens_the_float() {
     assert!(in_float(&a), "n in read mode");
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Char('o'));
-    assert_eq!((a.docs.files.tree().view, a.focus), (zendo::docs::tree::View::Notes, zendo::core::app::Focus::Tree));
+    assert_eq!((a.docs.files().tree().view, a.focus), (zendo::docs::tree::View::Notes, zendo::core::app::Focus::Tree));
     key(&mut a, KeyCode::Char('n'));
     assert!(in_float(&a), "n in the Notes view");
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.focus, zendo::core::app::Focus::Tree, "back in the Notes view");
     key(&mut a, KeyCode::Enter);
-    assert!(a.docs.writer.float().is_none() && a.docs.writer.mode() == Mode::Read && a.docs.files.current().is_some(), "a note that is there opens in the note pane");
+    assert!(a.docs.writer().float().is_none() && a.docs.writer().mode() == Mode::Read && a.docs.files().current().is_some(), "a note that is there opens in the note pane");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -176,7 +176,7 @@ async fn the_top_line_shows_the_path_after_the_first_save() {
     let screen = draw(&mut a, 120, 40).join("\n");
     let date = chrono::Local::now().format("%Y-%m-%d").to_string();
     assert!(screen.contains(&format!("docs/notes/{date}-green-builds.md")), "{screen}");
-    assert!(a.docs.writer.float().is_some(), "the float stays open after a save");
+    assert!(a.docs.writer().float().is_some(), "the float stays open after a save");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -191,11 +191,11 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
     assert_eq!(zendo::core::app::info::scope(&a), zendo::core::app::NEW_KEY, "a new note before its first save");
     typ(&mut a, "Green builds");
     a.save();
-    let saved = a.docs.writer.path().cloned().expect("the float has a file");
-    assert_eq!(a.docs.files.current_path(), Some(root.join(DESIGN).as_path()), "the document behind stays open");
+    let saved = a.docs.writer().path().cloned().expect("the float has a file");
+    assert_eq!(a.docs.files().current_path(), Some(root.join(DESIGN).as_path()), "the document behind stays open");
     assert_eq!(zendo::core::app::info::scope(&a), saved.strip_prefix(&root).unwrap().to_string_lossy(), "the question is about the float note");
     key(&mut a, KeyCode::Esc);
-    assert_eq!(a.docs.files.current_path(), Some(root.join(DESIGN).as_path()));
+    assert_eq!(a.docs.files().current_path(), Some(root.join(DESIGN).as_path()));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -211,10 +211,10 @@ async fn the_float_leaves_the_focus_of_the_screen_behind() {
     typ(&mut a, "Typed");
     a.on_paste("pasted".to_string());
     assert_eq!(a.focus, Focus::Claude, "the focus of the screen behind stays");
-    assert!(a.docs.writer.editor().text().contains("Typedpasted"), "{:?}", a.docs.writer.editor().text());
+    assert!(a.docs.writer().editor().text().contains("Typedpasted"), "{:?}", a.docs.writer().editor().text());
     assert_eq!(zendo::core::app::input::key_pane(&a), zendo::keys::Pane::Write, "the keys of write mode in the float");
     key(&mut a, KeyCode::Esc);
-    assert_eq!((a.docs.writer.float().is_none(), a.focus), (true, Focus::Claude));
+    assert_eq!((a.docs.writer().float().is_none(), a.focus), (true, Focus::Claude));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -223,13 +223,13 @@ async fn the_float_leaves_the_focus_of_the_screen_behind() {
 async fn a_long_path_loses_its_head_to_fit_the_buttons() {
     let root = repo("float-long-path", &files());
     let mut a = app(&root);
-    a.arrange(|app| app.docs.files.set_branch(Some("main".into())));
+    on_branch(&mut a, "main");
     alt(&mut a, 'n');
     typ(&mut a, "Empty new note with a very long title that does not fit into the top line at all");
     a.save();
     let screen = draw(&mut a, 80, 30);
     let top = screen.iter().find(|l| l.contains("[ esc close ]")).unwrap_or_else(|| panic!("{}", screen.join("\n")));
-    let name = a.docs.writer.path().unwrap().file_name().unwrap().to_string_lossy().to_string();
+    let name = a.docs.writer().path().unwrap().file_name().unwrap().to_string_lossy().to_string();
     let tail: String = name.chars().rev().take(12).collect::<Vec<_>>().into_iter().rev().collect();
     assert!(top.contains('…') && top.contains(&format!("{tail}  main  [ esc close ]  │")), "{top}");
     let _ = std::fs::remove_dir_all(&root);
@@ -295,9 +295,9 @@ async fn pane_keys_do_nothing_in_the_float() {
     a.on_key(KeyEvent::new(KeyCode::F(5), KeyModifiers::NONE));
     alt(&mut a, ']');
     alt(&mut a, 'n');
-    assert!(a.docs.writer.float().is_some() && a.docs.writer.mode() == Mode::Write, "still in the float");
-    assert_eq!((a.agent.view.shown(), a.state.tree, a.docs.work.delta_open(), a.agent.cli.pane()), (false, false, false, None), "no pane opened");
-    assert_eq!(a.docs.writer.editor().text(), "# \n\nTea", "the same note");
+    assert!(a.docs.writer().float().is_some() && a.docs.writer().mode() == Mode::Write, "still in the float");
+    assert_eq!((a.agent.view().shown(), a.state.tree, a.docs.work().delta_open(), a.agent.cli().pane()), (false, false, false, None), "no pane opened");
+    assert_eq!(a.docs.writer().editor().text(), "# \n\nTea", "the same note");
     key(&mut a, KeyCode::Tab);
     assert_eq!(a.focus, Focus::Note, "tab does not move the focus");
     a.stop_all();
@@ -312,7 +312,7 @@ async fn an_empty_float_makes_no_file() {
     let before = notes(&root);
     alt(&mut a, 'n');
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.writer.float().is_none());
+    assert!(a.docs.writer().float().is_none());
     assert_eq!(notes(&root), before);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -330,7 +330,7 @@ async fn the_float_has_the_float_color_of_the_theme() {
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     let t = *zendo::core::app::info::theme(&a);
-    let r = a.docs.writer.float().unwrap().rect;
+    let r = a.docs.writer().float().unwrap().rect;
     let border = (r.left()..r.right()).flat_map(|x| [(x, r.top()), (x, r.bottom() - 1)]).chain((r.top()..r.bottom()).flat_map(|y| [(r.left(), y), (r.right() - 1, y)]));
     let empty = (r.left()..r.right()).map(|x| (x, r.bottom() - 2));
     assert!(border.chain(empty).all(|p| buf[p].bg == t.float), "the border and the empty rows of the float have the float color");
@@ -359,7 +359,7 @@ async fn the_rows_of_the_float_have_its_ink() {
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     let ink = zendo::core::app::info::theme(&a).on_float();
-    let r = a.docs.writer.float().unwrap().rect;
+    let r = a.docs.writer().float().unwrap().rect;
     let cells = |y: u16| (r.left()..r.right()).map(move |x| (x, y));
     let leaf = (r.top() + 2..r.bottom()).flat_map(cells).find(|&p| buf[p].symbol() == "L").unwrap();
     assert_eq!(buf[leaf].fg, ink.fg, "a row off the cursor has the ink of the float");
@@ -388,7 +388,7 @@ async fn the_float_shows_new_note_until_the_title() {
 
 /// Type a title into the title line of the float, from the body.
 fn title(a: &mut App, text: &str) {
-    while a.docs.writer.editor().row > 0 {
+    while a.docs.writer().editor().row > 0 {
         key(a, KeyCode::Up);
     }
     key(a, KeyCode::End);
@@ -419,14 +419,14 @@ async fn the_name_model_titles_the_note_after_three_lines() {
     alt(&mut a, 'n');
     lines(&mut a, &["Green tea.", "Black tea.", "White"]);
     a.save();
-    until(&mut a, |a| a.docs.writer.editor().lines[0].len() > 2).await;
-    assert_eq!(a.docs.writer.editor().lines[..2], ["# Mock title of 3 lines".to_string(), String::new()], "the title and an empty line");
-    assert_eq!((a.docs.writer.editor().row, a.docs.writer.editor().col), (4, 5), "the cursor on the same char");
+    until(&mut a, |a| a.docs.writer().editor().lines[0].len() > 2).await;
+    assert_eq!(a.docs.writer().editor().lines[..2], ["# Mock title of 3 lines".to_string(), String::new()], "the title and an empty line");
+    assert_eq!((a.docs.writer().editor().row, a.docs.writer().editor().col), (4, 5), "the cursor on the same char");
     typ(&mut a, " tea.");
     a.save();
     let date = chrono::Local::now().format("%Y-%m-%d").to_string();
     let named = root.join(format!("docs/notes/{date}-mock-title-of-3-lines.md"));
-    assert_eq!(a.docs.writer.path(), Some(&named), "the file has the name of the title: {:?}", notes(&root));
+    assert_eq!(a.docs.writer().path(), Some(&named), "the file has the name of the title: {:?}", notes(&root));
     assert!(std::fs::read_to_string(&named).unwrap().contains("White tea."));
     assert_eq!(notes(&root).len(), 2, "no file of the old name: {:?}", notes(&root));
     a.stop_all();
@@ -451,7 +451,7 @@ async fn closing_the_float_titles_or_updates_the_note() {
     alt(&mut a, 'n');
     lines(&mut a, &["Cups.", "Pots.", "Leaves."]);
     a.save();
-    until(&mut a, |a| a.docs.writer.editor().lines[0].len() > 2).await;
+    until(&mut a, |a| a.docs.writer().editor().lines[0].len() > 2).await;
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "Water.");
     key(&mut a, KeyCode::Esc);
@@ -472,7 +472,7 @@ async fn closing_the_float_starts_the_agent_for_its_title() {
     typ(&mut a, "Only one line.");
     a.agent_msg(zendo::core::agent::Msg::Link(zendo::core::app::LinkMsg::Down("gone".into())));
     key(&mut a, KeyCode::Esc);
-    assert!(a.agent.link.running(), "the agent starts for the title");
+    assert!(a.agent.link().running(), "the agent starts for the title");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -494,13 +494,13 @@ async fn the_api_titles_the_note_after_three_lines() {
     alt(&mut a, 'n');
     lines(&mut a, &["Green tea.", "Black tea.", "White"]);
     a.save();
-    until(&mut a, |a| a.docs.writer.editor().lines[0].len() > 2).await;
-    assert_eq!(a.docs.writer.editor().lines[0], "# Kinds of tea");
+    until(&mut a, |a| a.docs.writer().editor().lines[0].len() > 2).await;
+    assert_eq!(a.docs.writer().editor().lines[0], "# Kinds of tea");
     let asked = cli.asked();
     assert_eq!(asked.len(), 1, "{asked:#?}");
     let prompt = asked[0].prompt();
     assert!(prompt.contains("TITLE: <the title>") && prompt.contains("Black tea."), "{prompt}");
-    assert!(!a.agent.link.running(), "the agent does not start for a title");
+    assert!(!a.agent.link().running(), "the agent does not start for a title");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -519,7 +519,7 @@ async fn closing_the_float_titles_the_note_through_the_api() {
     until(&mut a, |_| note_with(&root, "single-sentence").is_some()).await;
     assert!(note_with(&root, "single-sentence").unwrap().starts_with("# Single sentence\n\nOnly one line."));
     assert_eq!(cli.asked().len(), 1);
-    assert!(!a.agent.link.running(), "the agent does not start for a title");
+    assert!(!a.agent.link().running(), "the agent does not start for a title");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -535,7 +535,7 @@ async fn a_click_on_a_key_of_the_help_in_the_float_makes_a_button() {
     a.open_file(root.join(NOTE));
     alt(&mut a, 'n');
     key(&mut a, KeyCode::F(1));
-    assert!(a.docs.writer.float().is_some() && a.overlays.has(zendo::core::app::overlays::Overlay::Help), "the help over the float: {:?}", a.docs.writer.mode());
+    assert!(a.docs.writer().float().is_some() && a.overlays.has(zendo::core::app::overlays::Overlay::Help), "the help over the float: {:?}", a.docs.writer().mode());
     draw(&mut a, 120, 40);
     let key_at = a.screen().key_targets().into_iter().rev().map(|(area, _)| area).find(|area| area.y > 2 && area.y < 37).expect("a key of the help");
     assert!(a.place_of(&Target::Float).is_some_and(|float| float.contains(key_at.as_position())), "the key is in the float");
@@ -606,12 +606,12 @@ async fn a_question_over_the_float_takes_an_answer_outside_it() {
     let (root, mut a) = float_right_of_a_wide_tree("float-music-wide");
     a.arrange(|app| app.music.asking = true);
     let at = click_on(&mut a, &Target::MusicAnswer(true));
-    assert!(!a.music.asking && a.docs.writer.float().is_some(), "the music answer at {at:?}: asking {}, float {}", a.music.asking, a.docs.writer.float().is_some());
+    assert!(!a.music.asking && a.docs.writer().float().is_some(), "the music answer at {at:?}: asking {}, float {}", a.music.asking, a.docs.writer().float().is_some());
     let _ = std::fs::remove_dir_all(&root);
     let (root, mut a) = float_right_of_a_wide_tree("float-external-wide");
     a.editor(zendo::core::editor::Msg::AsksExternal(true));
     let at = click_on(&mut a, &Target::ExternalAnswer(true));
-    assert!(!a.docs.writer.asks_external() && a.docs.writer.float().is_some(), "the external answer at {at:?}: asking {}, float {}", a.docs.writer.asks_external(), a.docs.writer.float().is_some());
+    assert!(!a.docs.writer().asks_external() && a.docs.writer().float().is_some(), "the external answer at {at:?}: asking {}, float {}", a.docs.writer().asks_external(), a.docs.writer().float().is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -626,13 +626,13 @@ async fn a_paste_goes_into_the_float_on_top() {
     a.open_find();
     alt(&mut a, 'n');
     a.on_paste("PASTED".to_string());
-    assert!(a.docs.writer.editor().text().contains("PASTED") && a.docs.files.find().query.text().is_empty(), "over the find panel");
+    assert!(a.docs.writer().editor().text().contains("PASTED") && a.docs.files().find().query().text().is_empty(), "over the find panel");
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Esc);
     a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(NOTE.into()), 'r'), works: false });
     alt(&mut a, 'n');
     a.on_paste("AGAIN".to_string());
-    assert!(a.docs.writer.editor().text().contains("AGAIN"), "over a file question: {:?}", a.docs.writer.editor().text());
+    assert!(a.docs.writer().editor().text().contains("AGAIN"), "over a file question: {:?}", a.docs.writer().editor().text());
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -670,7 +670,7 @@ async fn a_change_from_outside_reaches_the_note_pane_behind_the_float() {
     a.reload();
     a.settle();
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.writer.float().is_none());
+    assert!(a.docs.writer().float().is_none());
     a.save();
     a.settle();
     let saved = std::fs::read_to_string(root.join(NOTE)).unwrap();
@@ -697,14 +697,14 @@ async fn place_applies_at_close(off: Option<String>) {
         key(&mut a, KeyCode::PageDown);
     }
     draw(&mut a, 140, 40);
-    assert!(a.docs.writer.view().scroll() > 0, "the note pane scrolled first");
+    assert!(a.docs.writer().view().scroll() > 0, "the note pane scrolled first");
     alt(&mut a, 'n');
     a.send(zendo::core::app::Msg::WasRead { why: zendo::core::app::Why::Step { place: NOTE.into(), line: Some(1) }, text: Some("x".into()) });
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 140, 40);
-    assert_eq!(a.docs.files.current_path(), Some(root.join(NOTE).as_path()));
+    assert_eq!(a.docs.files().current_path(), Some(root.join(NOTE).as_path()));
     let line_1 = zendo::core::app::fit::shown(&a).rows[0];
-    assert_eq!((a.docs.writer.view().scroll(), a.docs.writer.view().cursor().0), (0, line_1), "the place of the step applied: the row of its line 1");
+    assert_eq!((a.docs.writer().view().scroll(), a.docs.writer().view().cursor().0), (0, line_1), "the place of the step applied: the row of its line 1");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -717,13 +717,13 @@ async fn the_float_shows_the_error_of_the_notes() {
     let mut a = App::new(zendo::core::app::Config { notes_off: Some("/h/.zendo/profiles/work.toml line 3: notes: missing field `machine`: notes are off".into()), ..config(&root) }).unwrap();
     draw(&mut a, 160, 40);
     alt(&mut a, 'n');
-    assert!(a.docs.writer.float().is_some(), "the float opens");
+    assert!(a.docs.writer().float().is_some(), "the float opens");
     let screen = draw(&mut a, 160, 40).join("\n");
     assert!(screen.contains("missing field `machine`") && screen.contains("are off"), "{screen}");
     key(&mut a, KeyCode::Char('x'));
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.writer.float().is_none(), "esc closes the float");
+    assert!(a.docs.writer().float().is_none(), "esc closes the float");
     assert_eq!(notes(&root), ["2026-11-12-idea.md"], "no note");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -738,7 +738,7 @@ async fn the_float_with_the_notes_off_saves_no_paste() {
     draw(&mut a, 160, 40);
     alt(&mut a, 'n');
     a.on_paste("Pasted text.".into());
-    assert!(!a.docs.writer.editor().text().contains("Pasted"), "the paste goes nowhere");
+    assert!(!a.docs.writer().editor().text().contains("Pasted"), "the paste goes nowhere");
     // Text that came into the float all the same: the save writes no note.
     a.editor(zendo::core::editor::Msg::TypeStr("Typed text.".into()));
     a.save();
@@ -781,7 +781,7 @@ async fn a_broken_strict_setting_names_no_note() {
         key(&mut a, KeyCode::Esc);
         idle(&mut a).await;
         assert!(cli.asked().is_empty(), "{off}: {:#?}", cli.asked());
-        assert!(!a.agent.link.running(), "{off}: no agent starts for a title");
+        assert!(!a.agent.link().running(), "{off}: no agent starts for a title");
         assert!(note_with(&root, "leaked").is_none(), "{off}");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -795,7 +795,7 @@ async fn a_broken_env_starts_no_session_of_claude_code() {
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    assert!(!a.agent.cli.running(0), "no Claude Code session");
+    assert!(!a.agent.cli().running(0), "no Claude Code session");
     assert!(a.red.iter().any(|m| m.contains("env: broken")), "{:?}", a.red);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -811,12 +811,12 @@ async fn a_second_float_shows_its_own_text() {
     alt(&mut a, 'n');
     typ(&mut a, "first float");
     assert!(draw(&mut a, 120, 40).join("\n").contains("first float"));
-    let version = a.docs.writer.editor().version();
+    let version = a.docs.writer().editor().version();
     key(&mut a, KeyCode::Esc);
     alt(&mut a, 'n');
     typ(&mut a, "second text");
     let screen = draw(&mut a, 120, 40).join("\n");
-    assert_eq!(a.docs.writer.editor().version(), version, "the same version as the first float");
+    assert_eq!(a.docs.writer().editor().version(), version, "the same version as the first float");
     assert!(screen.contains("second text") && !screen.contains("first float"), "{screen}");
     let _ = std::fs::remove_dir_all(&root);
 }

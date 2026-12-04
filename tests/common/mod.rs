@@ -77,6 +77,14 @@ pub fn app(root: &Path) -> App {
 }
 
 /// Draw one frame on a test terminal; the screen as text, one line for each row.
+/// A look at the disk that tells the branch `branch` of the main checkout: the repository of a
+/// test has no branch that git tells.
+pub fn on_branch(app: &mut App, branch: &str) {
+    let look = zendo::core::app::sub::subscriptions(app).into_iter().find_map(|sub| if let zendo::core::app::Sub::Disk(look) = sub { Some(look) } else { None }).expect("the look of the disk");
+    let branches = vec![(app.cfg.root.clone(), Some(branch.to_string()))];
+    app.send(zendo::core::app::Msg::DiskSeen(Box::new(zendo::docs::disk::Seen { branches, ..zendo::docs::disk::look(&look) })));
+}
+
 pub fn draw(app: &mut App, w: u16, h: u16) -> Vec<String> {
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| app.draw(f)).unwrap();

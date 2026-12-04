@@ -99,15 +99,15 @@ fn an_edit_changes_the_text_and_its_version() {
     let note = crate::core::docs::Msg::Editor(Msg::StartOn { text: "# A\n\nText.".into(), path: "/r/a.md".into() });
     crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, note);
     crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(Msg::Mode(Mode::Write)));
-    let before = app.docs.writer.editor().version();
+    let before = app.docs.writer().editor().version();
     crate::core::app::step::update(&mut app, crate::core::app::Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
-    let (text, version) = (app.docs.writer.editor().text(), app.docs.writer.editor().version());
+    let (text, version) = (app.docs.writer().editor().text(), app.docs.writer().editor().version());
     assert!(text.contains('x') && version > before, "{text:?} {before} {version}");
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
     for _ in 0..2 {
         term.draw(|f| drop(crate::core::ui::draw(f, &app, at))).unwrap();
     }
-    assert_eq!((app.docs.writer.editor().text(), app.docs.writer.editor().version()), (text, version), "the draws change nothing");
+    assert_eq!((app.docs.writer().editor().text(), app.docs.writer().editor().version()), (text, version), "the draws change nothing");
 }
 
 // DOC-1: a new text in the note pane goes on from the version of the one before, so a version names

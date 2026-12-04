@@ -23,7 +23,7 @@ fn shown(screen: &[String], text: &str) -> bool {
 /// The rows of the tree after a draw, with their indent; the note pane may show the same names.
 fn rows(a: &mut App) -> Vec<String> {
     draw(a, 140, 30);
-    a.docs.files.tree().rows().iter().map(|r| format!("{}{}", "  ".repeat(r.depth), r.name)).collect()
+    a.docs.files().tree().rows().iter().map(|r| format!("{}{}", "  ".repeat(r.depth), r.name)).collect()
 }
 
 // FILES-56, FILES-58: the tree opens with its folders closed, except the folders of the open
@@ -37,7 +37,7 @@ fn the_tree_opens_closed_at_the_open_document() {
     let screen = draw(&mut a, 140, 30);
     assert!(shown(&screen, "[-] adr/") && shown(&screen, "[+] guides/") && shown(&screen, "[+] notes/"), "{screen:#?}");
     assert_eq!(rows(&mut a), vec!["docs", "  adr", "    0001-x.md", "  guides", "  notes"], "other folders stay closed");
-    assert_eq!(a.docs.files.tree_file().as_deref(), Some(std::path::Path::new("docs/adr/0001-x.md")));
+    assert_eq!(a.docs.files().tree_file().as_deref(), Some(std::path::Path::new("docs/adr/0001-x.md")));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -73,7 +73,7 @@ fn the_tree_follows_each_file_that_opens() {
     draw(&mut a, 140, 30);
     a.open_file(root.join("docs/guides/howto.md"));
     assert!(rows(&mut a).contains(&"    howto.md".to_string()));
-    assert_eq!(a.docs.files.tree_file().as_deref(), Some(std::path::Path::new("docs/guides/howto.md")));
+    assert_eq!(a.docs.files().tree_file().as_deref(), Some(std::path::Path::new("docs/guides/howto.md")));
     click(&mut a, false);
     draw(&mut a, 140, 30);
     assert_eq!(rows(&mut a), vec!["docs"]);

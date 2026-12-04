@@ -12,19 +12,19 @@ fn open_in(cmds: &Commands) -> u64 {
 fn a_switch_while_a_file_opens_follows_the_chosen_file() {
     let mut app = crate::core::app::new::tests::app();
     app.cfg.root = PathBuf::from("/r");
-    let _ = app.docs.files.seen(crate::docs::disk::Seen { worktrees: [1, 2].into(), ..Default::default() }, 1);
+    let _ = app.docs.update(crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Seen { seen: Box::new(crate::docs::disk::Seen { worktrees: [1, 2].into(), ..Default::default() }), session: 1 }));
     app.state.session = 1;
     let (a, b) = (PathBuf::from("/r/.worktrees/1/a.md"), PathBuf::from("/r/.worktrees/1/b.md"));
     let mut cmds = Commands::default();
     crate::core::app::files::open_file(&mut app, &mut cmds, a.clone());
     let ticket = open_in(&cmds);
     crate::core::app::files_open::document_opened(&mut app, &mut cmds, ticket, a.clone(), Some(Box::new(Note::of(&a, "# a\n".into(), chrono::Local::now()))), None);
-    assert_eq!(app.docs.files.current(), Some(&a));
+    assert_eq!(app.docs.files().current(), Some(&a));
     let mut cmds = Commands::default();
     crate::core::app::files::open_file(&mut app, &mut cmds, b);
     app.state.session = 2;
     follow_session(&mut app, &mut cmds);
-    assert_eq!(app.docs.files.opening(), Some(&PathBuf::from("/r/.worktrees/2/b.md")), "the chosen file in the new session");
+    assert_eq!(app.docs.files().opening(), Some(&PathBuf::from("/r/.worktrees/2/b.md")), "the chosen file in the new session");
 }
 
 // FILES-50, DOC-12: a change to a session whose last document is the one that shows drops the
@@ -44,5 +44,5 @@ fn a_switch_to_the_document_of_the_session_drops_the_open() {
     app.state.session_docs.insert(2, LastDoc { path: "a.md".into(), ..LastDoc::default() });
     app.state.session = 2;
     follow_session(&mut app, &mut cmds);
-    assert_eq!((app.docs.files.current(), app.docs.files.opening()), (Some(&a), None), "the document of the session stays");
+    assert_eq!((app.docs.files().current(), app.docs.files().opening()), (Some(&a), None), "the document of the session stays");
 }

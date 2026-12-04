@@ -11,13 +11,13 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
     let shown = msgs.iter().map(|m| label(m, &crate::core::work::names::session_name(app, m.from).unwrap_or_default())).collect::<Vec<_>>().join("\n");
     let tags = msgs.iter().map(tagged).collect::<Vec<_>>().join("\n\n");
     let key = session_key(r);
-    if app.agent.cli.running(r) {
+    if app.agent.cli().running(r) {
         return board_send_cli(app, cmds, r, &shown, &tags);
     }
     crate::core::app::chat::ensure_agent(app, cmds);
     let mut text = String::new();
-    if !app.agent.threads.get(&key).is_some_and(|t| t.primed) {
-        text.push_str(app.docs.files.prompt_text());
+    if !app.agent.threads().get(&key).is_some_and(|t| t.primed) {
+        text.push_str(app.docs.files().prompt_text());
         text.push_str("\n\n");
     }
     text.push_str(&crate::core::app::board::board_posts_context(app, r));

@@ -14,7 +14,7 @@ async fn send(a: &mut App, q: &str) {
     a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
-    until(a, |a| a.agent.threads.values().all(|t| t.busy.is_none())).await;
+    until(a, |a| a.agent.threads().values().all(|t| t.busy.is_none())).await;
 }
 
 fn input(a: &App) -> String {
@@ -145,7 +145,7 @@ fn prompts(root: &std::path::Path) -> Vec<(String, String)> {
 
 /// The session ID of the thread of the active agent session.
 fn session_id(a: &App) -> Option<String> {
-    a.agent.threads.get(&zendo::core::app::info::key(a)).and_then(|t| t.session.clone())
+    a.agent.threads().get(&zendo::core::app::info::key(a)).and_then(|t| t.session.clone())
 }
 
 // HISTORY-8, HISTORY-9: `/new <text>` starts a new thread and sends the text to it with the context
@@ -183,9 +183,9 @@ async fn new_waits_for_the_turn_end() {
     answering(&mut a);
     typ(&mut a, "/new after the turn");
     key(&mut a, KeyCode::Enter);
-    let kept = a.agent.threads.get(&zendo::core::app::info::key(&a)).is_some_and(|t| t.busy.is_some() && t.queue.len() == 1 && t.items.iter().any(|i| matches!(i, Item::User(q) if q == "first question")));
+    let kept = a.agent.threads().get(&zendo::core::app::info::key(&a)).is_some_and(|t| t.busy.is_some() && t.queue.len() == 1 && t.items.iter().any(|i| matches!(i, Item::User(q) if q == "first question")));
     assert!(kept, "the turn keeps its thread, and `/new` waits");
-    until(&mut a, |a| a.agent.threads.values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
+    until(&mut a, |a| a.agent.threads().values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
     let p = prompts(&root);
     let (first, last) = (&p[0], p.last().unwrap());
     assert!(last.1.ends_with("Question: after the turn"), "{}", last.1);
@@ -201,7 +201,7 @@ fn answering(a: &mut App) {
     a.focus_on(Focus::Claude);
     typ(a, "first question");
     key(a, KeyCode::Enter);
-    assert!(a.agent.threads.get(&zendo::core::app::info::key(a)).is_some_and(|t| t.busy.is_some()), "the turn runs");
+    assert!(a.agent.threads().get(&zendo::core::app::info::key(a)).is_some_and(|t| t.busy.is_some()), "the turn runs");
 }
 
 // HISTORY-10: a question in the queue behind `/new` is the first question of the new thread: it
@@ -216,7 +216,7 @@ async fn a_question_behind_a_queued_new_is_the_first_of_the_new_thread() {
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "what next?");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads.values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
+    until(&mut a, |a| a.agent.threads().values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
     let p = prompts(&root);
     let (first, last) = (&p[0], p.last().unwrap());
     assert!(last.1.ends_with("Question: what next?"), "{}", last.1);
@@ -236,7 +236,7 @@ async fn a_queued_new_goes_back_into_the_input_as_new() {
     answering(&mut a);
     typ(&mut a, "/new after the turn");
     key(&mut a, KeyCode::Enter);
-    let queued: Vec<String> = a.agent.threads.get(&zendo::core::app::info::key(&a)).map_or(Vec::new(), |t| t.queue.iter().map(|o| o.question.clone()).collect());
+    let queued: Vec<String> = a.agent.threads().get(&zendo::core::app::info::key(&a)).map_or(Vec::new(), |t| t.queue.iter().map(|o| o.question.clone()).collect());
     assert_eq!(queued, ["/new after the turn"], "the queue shows the command");
     key(&mut a, KeyCode::Esc);
     assert_eq!(input(&a), "/new after the turn");
@@ -254,14 +254,14 @@ async fn new_does_not_go_to_claude_code() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    until(&mut a, |a| a.agent.cli.running(0)).await;
+    until(&mut a, |a| a.agent.cli().running(0)).await;
     a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(None)));
     a.focus_on(Focus::Claude);
     typ(&mut a, "/new a task");
     key(&mut a, KeyCode::Enter);
     assert_eq!(input(&a), "/new a task", "the command stays in the chat input");
     // CODEXCLI-4: the mock agent is another agent: the text names the program of its hand-off.
-    let said = a.agent.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli"))));
+    let said = a.agent.threads().get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli"))));
     assert!(said, "zendo says why");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);

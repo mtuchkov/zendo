@@ -49,7 +49,7 @@ fn the_settings_go_to_the_config_file_that_config_names() {
     let root = repo("user-config-write", &[]);
     let file = root.join("zendo-config.toml");
     let a = app_with_config(&root, file.clone());
-    assert_eq!([a.attention.config(), &a.music.config, a.tips.config(), &a.rekey.config], [&file; 4]);
+    assert_eq!([a.attention.config(), &a.music.config, a.tips.config(), &a.rekey.config().to_path_buf()], [&file; 4]);
     let mut a = a;
     a.attention_msg(zendo::core::attention::Msg::ToggleSound);
     let text = std::fs::read_to_string(&file).unwrap();
@@ -64,7 +64,7 @@ fn a_default_app_names_no_config_file() {
     let user = zendo::setup::config::UserConfig::default();
     let (a, _) = zendo::core::app::new::init(Config::default(), &user, zendo::runtime::clock::now(), zendo::runtime::app_identity(), false);
     let none = std::path::PathBuf::new();
-    assert_eq!([a.attention.config(), &a.music.config, a.tips.config(), &a.rekey.config], [&none; 4]);
+    assert_eq!([a.attention.config(), &a.music.config, a.tips.config(), &a.rekey.config().to_path_buf()], [&none; 4]);
     let saved = zendo::setup::config::UserConfig::update(&none, |u| u.sound = Some(false));
     assert!(saved.is_err(), "no file to save to");
 }

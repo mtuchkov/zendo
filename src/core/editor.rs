@@ -82,6 +82,10 @@ pub enum Msg {
     /// The float opens at `at`, or closes (FLOAT-1, FLOAT-3).
     OpenFloat { at: chrono::DateTime<chrono::Local>, error: Option<String> },
     CloseFloat,
+    /// The float steps aside, so that the note pane is the active editor of the screen behind it;
+    /// it comes back, over this area of the screen when one is given (FLOAT-8).
+    FloatAside,
+    FloatBack(Option<ratatui::layout::Rect>),
     /// The arrow of "say it here" starts, or ends.
     StartSay(Say),
     EndSay,
@@ -225,6 +229,8 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::KeepExternal => writer.editor_mut().keep_external(),
         Msg::OpenFloat { at, error } => writer.open_float(Float::new(at, error)),
         Msg::CloseFloat => drop(writer.take_float()),
+        Msg::FloatAside => writer.float_aside(),
+        Msg::FloatBack(rect) => writer.float_back(rect),
         Msg::StartSay(say) => writer.start_say(say),
         Msg::EndSay => writer.end_say(),
         Msg::Cursor { row, col } => {

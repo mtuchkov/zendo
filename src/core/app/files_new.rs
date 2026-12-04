@@ -19,7 +19,7 @@ impl Files {
     }
 
     /// `f3` or `f4` in the tree.
-    pub fn ask_new(&mut self, folder: bool) {
+    pub(super) fn ask_new(&mut self, folder: bool) {
         let at = self.suggested_folder();
         self.prompt = Some(if folder { FilePrompt::NewFolder(at.into()) } else { FilePrompt::NewFile(at.into()) });
     }
@@ -42,7 +42,7 @@ impl Files {
     }
 
     /// The runtime made the file `path` with the text `body`: the lists have it, with no read.
-    pub fn made(&mut self, path: &Path, body: &str, at: chrono::DateTime<chrono::Local>) {
+    pub(super) fn made(&mut self, path: &Path, body: &str, at: chrono::DateTime<chrono::Local>) {
         self.has_text(path.to_path_buf(), body, at);
         self.as_is = self.as_is.take().filter(|p| *p == path);
     }
@@ -58,7 +58,7 @@ impl Files {
 
     /// The runtime made a folder. A worktree view stays: its files show the new folder when a
     /// file is in it.
-    pub fn folder_made(&mut self) {
+    pub(super) fn folder_made(&mut self) {
         if !self.tree.view.is_worktree() {
             self.tree.view = View::Text;
         }

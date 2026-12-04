@@ -14,8 +14,8 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     draw_terminals(f, app, fr, t, side, !in_row);
     // A terminal shows in place of the thread and the input (TERM-37, TERM-40); `update` gave
     // it the size of its area (LAYOUT-3).
-    let (Some(rows), None) = (places.rows, app.agent.cli.pane()) else {
-        let n = app.agent.cli.pane().unwrap_or_default();
+    let (Some(rows), None) = (places.rows, app.agent.cli().pane()) else {
+        let n = app.agent.cli().pane().unwrap_or_default();
         return draw_pane_terminal(f, app, fr, t, n, Rect { height: 1, ..inner }, places.terminal);
     };
     let w = inner.width as usize;
@@ -69,7 +69,7 @@ fn draw_input(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, input: Rect, 
     let key = crate::core::app::info::key(app);
     f.render_widget(Block::new().style(Style::new().bg(t.bg)), input);
     let box_in = Rect { x: input.x + 1, y: input.y + 1, width: input.width.saturating_sub(2), height: in_h };
-    let focused = app.focus == Focus::Claude && !app.agent.view.transcript().on();
+    let focused = app.focus == Focus::Claude && !app.agent.view().transcript().on();
     let mark = Span::styled("› ", Style::new().fg(if focused { t.acc } else { t.dim }));
     let text_area = Rect { x: box_in.x + 2, width: box_in.width.saturating_sub(2), ..box_in };
     if crate::core::app::info::composer(app).input().is_empty() {
@@ -87,7 +87,7 @@ fn draw_input(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, input: Rect, 
     let top = vrow.saturating_sub(in_h as usize - 1);
     let chip = chip_styles(t);
     let hot = crate::core::app::info::composer(app).chip_in_focus();
-    let gone = crate::core::app::info::composer(app).gone(app.docs.files.absent());
+    let gone = crate::core::app::info::composer(app).gone(app.docs.files().absent());
     let lines: Vec<Line> = segs
         .iter()
         .skip(top)
@@ -108,8 +108,8 @@ fn draw_input(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, input: Rect, 
 }
 
 fn input_hint(app: &App, key: &str) -> String {
-    let busy = app.agent.threads.get(key).is_some_and(|th| th.busy.is_some());
-    if app.agent.cli.running(app.state.session.min(crate::core::app::SESSIONS - 1)) {
+    let busy = app.agent.threads().get(key).is_some_and(|th| th.busy.is_some());
+    if app.agent.cli().running(app.state.session.min(crate::core::app::SESSIONS - 1)) {
         format!("goes to {}, which queues it while it works", crate::core::app::info::names(app).cli)
     } else if busy {
         let send = app.keys.key(crate::keys::Pane::Chat, "send").map(|k| format!("{k} queues the next question"));
@@ -205,7 +205,7 @@ pub(super) fn agent_row(app: &App, room: usize) -> Option<Vec<String>> {
 /// The session that the chat pane shows: the terminal in the chat pane, else the active agent
 /// session (CLAUDE-32, TERM-15).
 fn shown_session(app: &App) -> usize {
-    app.agent.cli.pane().unwrap_or(app.state.session)
+    app.agent.cli().pane().unwrap_or(app.state.session)
 }
 
 /// The style of the button of agent session `n`: session 0 always in the third accent; of the
@@ -252,7 +252,7 @@ fn draw_terminals(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rec
         f.render_widget(Paragraph::new("─".repeat(w)).style(Style::new().fg(t.dim)), Rect { y: rule, height: 1, ..area });
     }
     let top = if under_agents { rule + 2 } else { area.y + 2 };
-    let terms: Vec<usize> = (0..crate::session::TERMINALS).filter(|i| *i == 0 || app.agent.cli.running(crate::session::shell(*i))).collect();
+    let terms: Vec<usize> = (0..crate::session::TERMINALS).filter(|i| *i == 0 || app.agent.cli().running(crate::session::shell(*i))).collect();
     let plus = top + 2 * terms.len() as u16;
     if terms.len() < crate::session::TERMINALS && plus < area.bottom() {
         let r = Rect { y: plus, height: 1, ..area };

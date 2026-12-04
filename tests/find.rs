@@ -35,7 +35,7 @@ fn open(a: &mut App, root: &Path, rel: &str) {
 
 /// The paths of the list, relative to the repository.
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    a.docs.files.find().items.iter().map(|i| i.path.strip_prefix(root).unwrap().display().to_string()).collect()
+    a.docs.files().find().items().iter().map(|i| i.path.strip_prefix(root).unwrap().display().to_string()).collect()
 }
 
 fn find_app(name: &str) -> (PathBuf, App) {
@@ -55,20 +55,20 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     open(&mut a, &root, C);
     alt(&mut a, '/');
     a.settle_find();
-    let first = a.docs.files.find().preview().map(|n| n.title.clone()).expect("the preview of the first row");
+    let first = a.docs.files().find().preview().map(|n| n.title.clone()).expect("the preview of the first row");
     // One step alone, without the runtime: the selection moves, and the model asks for a file.
     let at = zendo::runtime::clock::now();
     let down = Msg::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
     let asked = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::FindPreview { ticket, path, .. } = c { Some((ticket, path)) } else { None });
     let (old, _) = asked(a.commands_of(down, at)).expect("a move asks for the preview");
-    assert_eq!(a.docs.files.find().preview().map(|n| n.title.clone()), Some(first), "the last preview shows");
+    assert_eq!(a.docs.files().find().preview().map(|n| n.title.clone()), Some(first), "the last preview shows");
     let up = Msg::Key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
     let (new, path) = asked(a.commands_of(up, at)).expect("the move back asks again");
     let note = |title: &str| Some(Box::new(zendo::docs::notes::Note::of(&path, format!("# {title}\n"), chrono::Local::now())));
     a.commands_of(Msg::FindPreview { ticket: old, note: note("Late"), kept: None }, at);
-    assert_ne!(a.docs.files.find().preview().map(|n| n.title.as_str()), Some("Late"), "the answer for the row that the selection left");
+    assert_ne!(a.docs.files().find().preview().map(|n| n.title.as_str()), Some("Late"), "the answer for the row that the selection left");
     a.commands_of(Msg::FindPreview { ticket: new, note: note("Now"), kept: None }, at);
-    assert_eq!(a.docs.files.find().preview().map(|n| n.title.as_str()), Some("Now"));
+    assert_eq!(a.docs.files().find().preview().map(|n| n.title.as_str()), Some("Now"));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -95,7 +95,7 @@ async fn alt_slash_opens_find_from_every_pane() {
         } else {
             alt(&mut a, '/');
         }
-        assert_eq!((a.overlays.has(zendo::core::app::overlays::Overlay::Find), a.docs.files.find().query.text()), (true, ""), "{name}");
+        assert_eq!((a.overlays.has(zendo::core::app::overlays::Overlay::Find), a.docs.files().find().query().text()), (true, ""), "{name}");
         assert!(!std::fs::read_to_string(root.join(A)).unwrap().contains('/'), "{name}: no `/` typed");
         a.stop_all();
     }
@@ -112,9 +112,9 @@ async fn an_empty_query_lists_the_recent_files() {
     }
     alt(&mut a, '/');
     assert_eq!(listed(&a, &root), vec![B, A]);
-    assert_eq!(a.docs.files.find().sel, 0);
+    assert_eq!(a.docs.files().find().sel(), 0);
     key(&mut a, KeyCode::Enter);
-    assert_eq!((a.docs.writer.mode(), a.docs.files.current().cloned()), (Mode::Read, Some(root.join(B))), "alt-/ enter goes back to the file before");
+    assert_eq!((a.docs.writer().mode(), a.docs.files().current().cloned()), (Mode::Read, Some(root.join(B))), "alt-/ enter goes back to the file before");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -250,9 +250,9 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     let screen = draw(&mut a, 140, 40).join("\n");
     assert!(screen.contains("The coffee machine is eventually consistent."), "the line of the match:\n{screen}");
     key(&mut a, KeyCode::Enter);
-    assert_eq!((a.docs.writer.mode(), a.docs.files.current().cloned()), (Mode::Read, Some(root.join("docs/design.md"))));
+    assert_eq!((a.docs.writer().mode(), a.docs.files().current().cloned()), (Mode::Read, Some(root.join("docs/design.md"))));
     draw(&mut a, 140, 40);
-    assert!(zendo::core::app::fit::shown(&a).text[a.docs.writer.view().row()].contains("coffee"), "the cursor on the match: {}", zendo::core::app::fit::shown(&a).text[a.docs.writer.view().row()]);
+    assert!(zendo::core::app::fit::shown(&a).text[a.docs.writer().view().row()].contains("coffee"), "the cursor on the match: {}", zendo::core::app::fit::shown(&a).text[a.docs.writer().view().row()]);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -265,11 +265,11 @@ async fn esc_changes_nothing() {
     draw(&mut a, 140, 40);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 140, 40);
-    let cursor = (a.docs.writer.editor().row, a.docs.writer.editor().col);
+    let cursor = (a.docs.writer().editor().row, a.docs.writer().editor().col);
     alt(&mut a, '/');
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Esc);
-    assert_eq!((a.docs.writer.mode(), a.focus, a.docs.files.current().cloned(), (a.docs.writer.editor().row, a.docs.writer.editor().col)), (Mode::Write, Focus::Note, Some(root.join(B)), cursor));
+    assert_eq!((a.docs.writer().mode(), a.focus, a.docs.files().current().cloned(), (a.docs.writer().editor().row, a.docs.writer().editor().col)), (Mode::Write, Focus::Note, Some(root.join(B)), cursor));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -354,7 +354,7 @@ async fn a_query_finds_the_notes_of_the_notes_repo() {
         programs: Default::default(),
     })
     .unwrap();
-    let got = |a: &App| a.docs.files.find().items.iter().map(|i| i.path.clone()).collect::<Vec<_>>();
+    let got = |a: &App| a.docs.files().find().items().iter().map(|i| i.path.clone()).collect::<Vec<_>>();
     alt(&mut a, '/');
     a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
     typ(&mut a, "spotify");
@@ -457,7 +457,7 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     alt(&mut a, '/');
     draw(&mut a, 160, 40);
     let (shows, after) = (zendo::core::ui::layout(&a).note_area().is_some(), whole_renders());
-    let rendered = a.docs.writer.renders();
+    let rendered = a.docs.writer().renders();
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
     assert!(shows, "the note pane shows after the open");
@@ -480,7 +480,7 @@ async fn a_new_width_under_a_full_screen_terminal_renders_a_window() {
     let (whole, wide) = (whole_renders(), zendo::core::app::fit::shown(&a).text.clone());
     a.send(Msg::Resize { width: 44, height: 30 });
     let narrow = zendo::core::app::fit::shown(&a).text.clone();
-    let (after, rendered) = (whole_renders(), a.docs.writer.renders());
+    let (after, rendered) = (whole_renders(), a.docs.writer().renders());
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
     assert!(wide.iter().take(30).any(|row| row.chars().count() > 44), "the rows of the wide screen: {:?}", &wide[..8]);
@@ -502,8 +502,8 @@ async fn the_preview_of_a_large_file_renders_its_window() {
     key(&mut a, KeyCode::Tab);
     a.send(zendo::core::app::Msg::Paste("large".into()));
     a.settle_find();
-    assert_eq!(a.docs.files.find().preview().map(|n| n.path.clone()), Some(root.join("src/large.py")), "the preview is the large file: {:?}", listed(&a, &root));
-    let in_command = a.docs.files.find().preview_rows().map(|(kept, _)| (kept.renders(), kept.line_count()));
+    assert_eq!(a.docs.files().find().preview().map(|n| n.path.clone()), Some(root.join("src/large.py")), "the preview is the large file: {:?}", listed(&a, &root));
+    let in_command = a.docs.files().find().preview_rows().map(|(kept, _)| (kept.renders(), kept.line_count()));
     let whole = whole_renders();
     let screen = draw(&mut a, 160, 40);
     let _ = std::fs::remove_dir_all(&root);

@@ -61,15 +61,15 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
         press(&mut a, KeyCode::Char(c), KeyModifiers::NONE);
     }
     a.settle_find();
-    assert_eq!(a.docs.files.find().items.len(), 2, "a plain char types");
+    assert_eq!(a.docs.files().find().items().len(), 2, "a plain char types");
     press(&mut a, KeyCode::Down, KeyModifiers::NONE);
-    assert_eq!(a.docs.files.find().sel, 0, "down is not the key any more");
+    assert_eq!(a.docs.files().find().sel(), 0, "down is not the key any more");
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
-    assert_eq!(a.docs.files.find().sel, 1);
+    assert_eq!(a.docs.files().find().sel(), 1);
     press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
     assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find), "enter is not the key any more");
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert_eq!(a.docs.writer.mode(), Mode::Read);
+    assert_eq!(a.docs.writer().mode(), Mode::Read);
 }
 
 /// PANES-48: in the question of a file, the key of the keymap completes the folder.
@@ -77,7 +77,7 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
 fn the_question_of_a_file_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-question");
     a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some("docs/notes/2026-11-18-a.md".into()), 'm'), works: false });
-    let text = |a: &App| a.docs.files.prompt().and_then(|p| p.field().map(|f| f.text().to_string())).unwrap_or_default();
+    let text = |a: &App| a.docs.files().prompt().and_then(|p| p.field().map(|f| f.text().to_string())).unwrap_or_default();
     assert_eq!(text(&a), "docs/notes");
     for _ in 0..5 {
         press(&mut a, KeyCode::Backspace, KeyModifiers::NONE);

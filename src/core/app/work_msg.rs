@@ -2,7 +2,8 @@
 //! the pane opens, scrolls and switches its base, the text of the document in git HEAD comes, and
 //! a visit counts the scrolls, the clicks and the edits. The parent reads the file, keeps the
 //! visits in the state, and moves the focus (COMP-7).
-use super::{Ticket, Visit, Work};
+use super::Work;
+use crate::core::app::{Ticket, Visit};
 use std::path::PathBuf;
 
 /// A message of the delta and the visit.
@@ -15,6 +16,9 @@ pub enum Msg {
     Scroll { up: bool, n: usize },
     Top,
     Bottom,
+    /// The screen shows the delta: `max` is the last first row of its text, and the scroll stays
+    /// in the text.
+    Fit(usize),
     /// The other base: the last visit or git HEAD.
     SwitchBase,
     /// Ask for the text of `rel` in git HEAD, when it was not asked yet; ask again after a look.
@@ -52,6 +56,10 @@ impl Work {
             }
             Msg::Scroll { up, n } => {
                 self.scroll_delta(up, n);
+                None
+            }
+            Msg::Fit(max) => {
+                self.fit_delta(max);
                 None
             }
             Msg::Top => {

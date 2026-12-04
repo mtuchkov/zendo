@@ -24,15 +24,15 @@ const SPEC_CHIP: &str = "note to spec";
 
 /// The file is a note of the notes folder: only a note turns into a spec (SPEC-3).
 pub fn is_note(app: &App, path: &Path) -> bool {
-    path.starts_with(&app.docs.files.store().dir) && path.extension().is_some_and(|e| e == "md")
+    path.starts_with(&app.docs.files().store().dir) && path.extension().is_some_and(|e| e == "md")
 }
 
 /// `s` or a click on `[ → spec ]`: the open note, or the note of the float, goes to spec.
 pub(crate) fn note_to_spec(app: &mut App, cmds: &mut Commands) {
-    if app.docs.writer.float().is_some() {
+    if app.docs.writer().float().is_some() {
         return float_to_spec(app, cmds);
     }
-    let Some(path) = app.docs.files.current().cloned() else { return crate::core::app::info::flash(app, "open a note first") };
+    let Some(path) = app.docs.files().current().cloned() else { return crate::core::app::info::flash(app, "open a note first") };
     send_to_spec(app, cmds, &path);
 }
 
@@ -57,10 +57,10 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
     if crate::core::app::version::session_path(app, path) != path {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::KeepAsIs(path.to_path_buf())));
     }
-    if app.docs.files.current().map(PathBuf::as_path) != Some(path) {
+    if app.docs.files().current().map(PathBuf::as_path) != Some(path) {
         crate::core::app::files::open_file(app, cmds, path.to_path_buf());
     }
-    if !app.agent.view.shown() || app.cfg.offline {
+    if !app.agent.view().shown() || app.cfg.offline {
         return;
     }
     // The task names this file: a title that comes later does not rename it (SPEC-7).
@@ -75,9 +75,9 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
 /// The agent session with the lowest id that never got a question, has no session ID, no
 /// Claude Code session, and an empty chat input (SPEC-9).
 fn free_session(app: &App) -> Option<usize> {
-    let asked = |n: usize| app.agent.threads.get(&session_key(n)).is_some_and(|t| t.busy.is_some() || t.items.last_user().is_some());
+    let asked = |n: usize| app.agent.threads().get(&session_key(n)).is_some_and(|t| t.busy.is_some() || t.items.last_user().is_some());
     let kept = |n: usize| app.state.session(&app.cfg.threads_key(), &session_key(n)).is_some();
-    (0..SESSIONS).find(|&n| !kept(n) && !asked(n) && !app.agent.cli.running(n) && app.agent.chat.composer(n).is_blank())
+    (0..SESSIONS).find(|&n| !kept(n) && !asked(n) && !app.agent.cli().running(n) && app.agent.chat().composer(n).is_blank())
 }
 
 /// No free session: `/new` and the task at the start of the chat input of the active session,
@@ -86,7 +86,7 @@ fn free_session(app: &App) -> Option<usize> {
 /// it (SPEC-10, SPEC-12, SESSIONS-4).
 fn spec_into_input(app: &mut App, cmds: &mut Commands, path: &Path, rel: &str) {
     crate::core::app::chat::open_panel(app, cmds);
-    if !app.agent.view.shown() || crate::core::app::cli::cli_blocks(app, cmds) {
+    if !app.agent.view().shown() || crate::core::app::cli::cli_blocks(app, cmds) {
         return;
     }
     // The task in the input names this file: a title does not rename it (SPEC-7).
@@ -108,7 +108,7 @@ fn spec_into_input(app: &mut App, cmds: &mut Commands, path: &Path, rel: &str) {
 /// into the note and does not rename the file (SPEC-6, SPEC-7, SPEC-8).
 fn float_to_spec(app: &mut App, cmds: &mut Commands) {
     crate::core::app::files::save(app, cmds);
-    let Some(path) = app.docs.writer.path().cloned() else { return crate::core::app::info::flash(app, "the note has no text yet") };
+    let Some(path) = app.docs.writer().path().cloned() else { return crate::core::app::info::flash(app, "the note has no text yet") };
     crate::core::app::float::close_float(app, cmds);
     // A float over a session on the full screen: the note and the chat show (FLOAT-14).
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(None)));

@@ -80,7 +80,7 @@ async fn typed_text_is_not_counted() {
     let (root, data, mut a) = counting("text");
     draw(&mut a, 140, 30);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer.mode(), zendo::core::app::Mode::Write);
+    assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write);
     typ(&mut a, "some words");
     a.end_telemetry();
     let events = zendo::telemetry::read(&data);

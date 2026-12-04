@@ -34,7 +34,7 @@ impl Writes {
     /// The model asks for the write of `text` to `path`, and knows that the file holds `known`.
     /// Gives the base of the command: what the file holds when the command runs, if nothing
     /// changes it from outside. That is the text of the request before this one, while one waits.
-    pub fn ask(&mut self, path: &Path, text: &str, known: Option<&str>) -> Option<String> {
+    fn ask(&mut self, path: &Path, text: &str, known: Option<&str>) -> Option<String> {
         match self.waiting.get_mut(path) {
             Some(waiting) => Some(std::mem::replace(&mut waiting.latest, text.to_string())),
             None => {
@@ -45,7 +45,7 @@ impl Writes {
     }
 
     /// The file of the writes that wait for `old` is `new` now.
-    pub fn renamed(&mut self, old: &Path, new: &Path) {
+    fn renamed(&mut self, old: &Path, new: &Path) {
         if let Some(waiting) = self.waiting.remove(old) {
             self.waiting.insert(new.to_path_buf(), waiting);
         }
@@ -53,13 +53,13 @@ impl Writes {
 
     /// `step` goes on when the writes of `path` are done. False when none waits: the caller does
     /// the step at once.
-    pub fn then(&mut self, path: &Path, step: AfterWrite) -> bool {
+    fn then(&mut self, path: &Path, step: AfterWrite) -> bool {
         self.waiting.get_mut(path).map(|waiting| waiting.after.push(step)).is_some()
     }
 
     /// The runtime wrote: the file holds `disk`. Gives the steps that go on now, when that was
     /// the last request for the path.
-    pub fn written(&mut self, path: &Path, disk: &str) -> Vec<AfterWrite> {
+    fn written(&mut self, path: &Path, disk: &str) -> Vec<AfterWrite> {
         let Some(waiting) = self.waiting.get_mut(path) else { return Vec::new() };
         waiting.disk = Some(disk.to_string());
         if waiting.latest != disk {
@@ -71,7 +71,7 @@ impl Writes {
     /// The runtime did not write: the file holds `disk`, which no request of the model made.
     /// Gives the text to write over it: the last request with the change from outside merged in.
     /// None when the model knows this change already, from the answer to an earlier request.
-    pub fn outside(&mut self, path: &Path, disk: &str) -> Option<String> {
+    fn outside(&mut self, path: &Path, disk: &str) -> Option<String> {
         let waiting = self.waiting.get_mut(path)?;
         if waiting.disk.as_deref() == Some(disk) {
             return None;
@@ -83,7 +83,7 @@ impl Writes {
     }
 
     /// The write of `path` failed: its requests are gone, and so are the steps after them.
-    pub fn failed(&mut self, path: &Path) {
+    fn failed(&mut self, path: &Path) {
         self.waiting.remove(path);
     }
 
@@ -109,6 +109,9 @@ fn merge(base: &str, mine: &str, theirs: &str) -> String {
     let (_, over) = Op::transform(&ours, &outside);
     over.apply(mine).unwrap_or_else(|| mine.to_string())
 }
+
+#[path = "writes_msg.rs"]
+pub(crate) mod writes_msg;
 
 #[cfg(test)]
 #[path = "writes_tests.rs"]

@@ -8,7 +8,7 @@ pub use find_list::FindMode;
 pub(crate) mod find_list;
 
 #[path = "find_msg.rs"]
-mod find_msg;
+pub(crate) mod find_msg;
 pub use find_msg::{Msg as FindMsg, Out as FindOut};
 
 /// The most recent files that zendo keeps for a repository.
@@ -27,12 +27,12 @@ pub struct FindItem {
 
 #[derive(Default)]
 pub struct Find {
-    pub query: crate::text::field::Field,
-    pub items: Vec<FindItem>,
-    pub sel: usize,
+    query: crate::text::field::Field,
+    items: Vec<FindItem>,
+    sel: usize,
     /// The file of the selected row, read for the preview; the last one shows while the next
     /// one comes.
-    pub preview: Latest<Option<Note>>,
+    preview: Latest<Option<Note>>,
     /// The blocks of the body of the preview, with the rows around the match rendered: the view
     /// styles its window from them and renders no file (BUDGET-1).
     rows: Option<Box<crate::text::markdown::Kept>>,
@@ -41,18 +41,18 @@ pub struct Find {
     /// The width and the height of the preview on the screen; none before the first fit.
     size: Option<(usize, usize)>,
     /// The file that zendo saw last in the note pane.
-    pub(crate) seen: Option<PathBuf>,
-    pub mode: FindMode,
+    seen: Option<PathBuf>,
+    mode: FindMode,
     /// `[.*]`: the query is a regular expression (FIND-44); it stays from one open to the next.
-    pub regex: bool,
+    regex: bool,
     /// The regular expression does not compile (FIND-46).
-    pub bad_regex: bool,
+    bad_regex: bool,
     /// The search in the text of the query runs (FIND-43).
-    pub running: bool,
+    running: bool,
     /// The number of rows of each mode, in the order of `FindMode::ALL`.
-    pub counts: [usize; 4],
+    counts: [usize; 4],
     /// The marks of a match in a line, for the preview.
-    pub(crate) mark: Option<regex::Regex>,
+    mark: Option<regex::Regex>,
     /// The files of the repository, walked when the panel opened (FIND-39); None until they come.
     files: Option<Vec<PathBuf>>,
     /// The matches in the text of the query.
@@ -68,6 +68,43 @@ pub struct Find {
 }
 
 impl Find {
+    pub fn query(&self) -> &crate::text::field::Field {
+        &self.query
+    }
+
+    pub fn items(&self) -> &[FindItem] {
+        &self.items
+    }
+
+    pub fn sel(&self) -> usize {
+        self.sel
+    }
+
+    pub fn mode(&self) -> FindMode {
+        self.mode
+    }
+
+    /// `[.*]` is on; the regular expression does not compile; the search runs.
+    pub fn regex(&self) -> bool {
+        self.regex
+    }
+
+    pub fn bad_regex(&self) -> bool {
+        self.bad_regex
+    }
+
+    pub fn running(&self) -> bool {
+        self.running
+    }
+
+    pub fn counts(&self) -> [usize; 4] {
+        self.counts
+    }
+
+    pub fn mark(&self) -> Option<&regex::Regex> {
+        self.mark.as_ref()
+    }
+
     /// The panel opens or closes: the titles are read again the next time.
     fn forget_meta(&mut self) {
         self.meta.clear();
@@ -110,15 +147,15 @@ pub fn open_find(app: &mut App, cmds: &mut Commands) {
     // The recent files can be gone: the look tells, and the list follows its answer.
     crate::core::app::files::look_now(app, cmds);
     let seed = crate::core::app::selection::find_seed(app);
-    if app.docs.writer.mode() == Mode::Write {
+    if app.docs.writer().mode() == Mode::Write {
         crate::core::app::files::save(app, cmds);
     }
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Leave));
-    let view = app.agent.cli.view();
+    let view = app.agent.cli().view();
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(None)));
     let roots: Vec<PathBuf> = std::iter::once(app.cfg.root.clone()).chain(crate::core::app::info::repo_notes_outside(app)).collect();
     let patterns = id_patterns(app);
-    app.overlays.open(Overlay::Find);
+    app.overlays.update(overlays::Msg::Open(Overlay::Find));
     app.find_back = Some((app.focus, view));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Open { seed, patterns, roots }));
 }
@@ -152,8 +189,8 @@ pub fn toggle_find_regex(app: &mut App, cmds: &mut Commands) {
 /// After a key or a tick: the file in the note pane is the most recent file, unless the float,
 /// the preview of the tree or a session on the full screen shows (FIND-6).
 pub(crate) fn track_recent(app: &mut App, cmds: &mut Commands) {
-    let shows = !app.picker.open() && app.docs.writer.float().is_none() && app.focus != Focus::Tree && app.agent.cli.view().is_none();
-    let Some(path) = app.docs.files.current().cloned().filter(|_| shows) else { return };
+    let shows = !app.picker.open() && app.docs.writer().float().is_none() && app.focus != Focus::Tree && app.agent.cli().view().is_none();
+    let Some(path) = app.docs.files().current().cloned().filter(|_| shows) else { return };
     crate::core::app::version::track_session_doc(app, cmds, &path);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Seen(path)));
 }
@@ -182,7 +219,7 @@ pub(crate) fn fit_preview(app: &mut App, cmds: &mut Commands) {
         return;
     }
     let (width, height) = crate::core::ui::find_preview_size(app);
-    if app.docs.files.find().preview_size() != Some((width, height)) {
+    if app.docs.files().find().preview_size() != Some((width, height)) {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Fit { width, height }));
     }
 }
@@ -199,16 +236,18 @@ pub(crate) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
             let (focus, view) = app.find_back.take().unwrap_or((app.focus, None));
             app.focus = focus;
             crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(view)));
-            app.overlays.close(Overlay::Find);
+            app.overlays.update(overlays::Msg::Close(Overlay::Find));
         }
         FindOut::Recent(path) => add_recent(app, cmds, &path),
+        // The caller of the field reads it (`field_key`).
+        FindOut::Typed(_) => {}
     }
 }
 
 /// The forms of a requirement ID: the `tag_patterns` of `project-structure.toml` that compile,
 /// or the default when none is left (FIND-34, FIND-35).
 fn id_patterns(app: &App) -> Vec<regex::Regex> {
-    let set = app.docs.files.structure().and_then(|s| s.project.tag_patterns.clone());
+    let set = app.docs.files().structure().and_then(|s| s.project.tag_patterns.clone());
     let ok: Vec<regex::Regex> = set.into_iter().flatten().filter_map(|p| regex::Regex::new(&p).ok()).collect();
     if ok.is_empty() { find_msg::default_ids() } else { ok }
 }
@@ -216,8 +255,8 @@ fn id_patterns(app: &App) -> Vec<regex::Regex> {
 /// `enter`: open the selected file in the note pane at the line of the match (FIND-11); after
 /// `?` in Notes mode, ask the agent about all notes (FIND-41).
 fn find_enter(app: &mut App, cmds: &mut Commands) {
-    if let Some(q) = app.docs.files.find.query.strip_prefix('?').map(|q| q.trim().to_string()) {
-        if app.docs.files.find.mode != FindMode::Notes {
+    if let Some(q) = app.docs.files().find().query.strip_prefix('?').map(|q| q.trim().to_string()) {
+        if app.docs.files().find().mode != FindMode::Notes {
             return;
         }
         close_find(app, cmds);
@@ -227,7 +266,7 @@ fn find_enter(app: &mut App, cmds: &mut Commands) {
         crate::core::app::chat::open_panel(app, cmds);
         return crate::core::app::chat::ask(app, cmds, q, ALL_KEY.into());
     }
-    let Some(item) = app.docs.files.find.items.get(app.docs.files.find.sel).cloned() else { return };
+    let Some(item) = app.docs.files().find().items.get(app.docs.files().find().sel).cloned() else { return };
     close_find(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(None)));
     crate::core::app::files::open_file(app, cmds, item.path);

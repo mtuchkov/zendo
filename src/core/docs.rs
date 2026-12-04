@@ -9,16 +9,16 @@ use crate::core::app::{Files, Work, Writer};
 #[derive(Default)]
 pub struct Docs {
     /// The documents and the open one, the file tree, the find panel, the questions about a file.
-    pub files: Files,
+    files: Files,
     /// The note pane and the float: the draft in the editor and its view (the read cursor, the
     /// selection, the scroll), the float, the mark of "say it here".
-    pub writer: Writer,
+    writer: Writer,
     /// The writes of documents that the runtime has not confirmed (WRITE-13).
-    pub(crate) writes: crate::core::app::Writes,
+    writes: crate::core::app::Writes,
     /// The loglets of the documents, in `.zendo/db.log.json` (UNDO-4).
-    pub logs: crate::setup::logs::Logs,
+    logs: crate::setup::logs::Logs,
     /// The delta and the visit that counts.
-    pub work: Work,
+    work: Work,
 }
 
 /// A message of the docs group: the message of one child (COMP-5).
@@ -47,25 +47,7 @@ pub enum Msg {
     Moved { old: std::path::PathBuf, new: std::path::PathBuf, editors: bool },
 }
 
-/// The one-line fields of the docs group.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FieldAt {
-    /// The query of the find panel.
-    Find,
-    /// The name filter of the tree.
-    Filter,
-    /// The name or the folder of a question about a file.
-    Prompt,
-}
-
-/// What goes into a one-line field.
-#[derive(Clone, Debug)]
-pub enum FieldMsg {
-    /// A key, with its action of `[textbox]`, or none for typing.
-    Key { act: Option<&'static str>, key: ratatui::crossterm::event::KeyEvent },
-    /// A paste from the terminal.
-    Paste(String),
-}
+pub use crate::core::app::files_field::{FieldAt, FieldMsg};
 
 /// What the docs group tells the root.
 #[derive(Debug)]
@@ -106,6 +88,36 @@ fn tree_said(out: crate::core::app::TreeOut) -> Out {
 }
 
 impl Docs {
+    /// The docs group of a run, with the library of its documents.
+    pub fn of(files: Files) -> Docs {
+        Docs { files, ..Docs::default() }
+    }
+
+    /// The documents and the open one, the file tree, the find panel, the questions about a file.
+    pub fn files(&self) -> &Files {
+        &self.files
+    }
+
+    /// The note pane and the float.
+    pub fn writer(&self) -> &Writer {
+        &self.writer
+    }
+
+    /// The writes of documents that the runtime has not confirmed (WRITE-13).
+    pub(crate) fn writes(&self) -> &crate::core::app::Writes {
+        &self.writes
+    }
+
+    /// The loglets of the documents (UNDO-4).
+    pub fn logs(&self) -> &crate::setup::logs::Logs {
+        &self.logs
+    }
+
+    /// The delta and the visit that counts.
+    pub fn work(&self) -> &Work {
+        &self.work
+    }
+
     /// The newest load came: each editor that writes a document takes its change, the float and
     /// the note pane behind it (WRITE-12), but where a write waits.
     fn loaded(&mut self, effect: crate::core::app::Effect) -> crate::core::app::Effect {
@@ -197,24 +209,10 @@ impl Docs {
             }
             Msg::Writes(msg) => self.writes.update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => crate::core::app::logs_update(&mut self.logs, msg).then_some(Out::Logs).into_iter().collect(),
-            Msg::Field { at, msg } => {
-                let field = match at {
-                    FieldAt::Find => Some(&mut self.files.find_mut().query),
-                    FieldAt::Filter => self.files.filter_field(),
-                    FieldAt::Prompt => self.files.prompt_field(),
-                };
-                let typed = field.map(|f| match msg {
-                    FieldMsg::Key { act, key } => f.key(act, &key),
-                    FieldMsg::Paste(text) => {
-                        f.paste(&text);
-                        crate::text::field::Typed::Changed
-                    }
-                });
-                typed.map(Out::Typed).into_iter().collect()
-            }
+            Msg::Field { at, msg } => self.files.field_update(crate::core::app::files_field::Msg { at, what: msg }).map(Out::Typed).into_iter().collect(),
             Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
             Msg::Tree(msg) => self.files.tree_update(msg).into_iter().map(tree_said).collect(),
-            Msg::Find(msg) => self.files.find_mut().update(msg).into_iter().map(Out::Find).collect(),
+            Msg::Find(msg) => self.files.find_update(msg).into_iter().map(Out::Find).collect(),
             Msg::Reader(msg) => crate::core::editor::read::update(&mut self.writer, msg).into_iter().map(Out::Reader).collect(),
             Msg::Editor(msg) => crate::core::editor::update(&mut self.writer, msg).into_iter().map(Out::Editor).collect(),
         }

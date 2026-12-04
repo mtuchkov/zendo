@@ -32,7 +32,7 @@ impl Files {
     /// stays until its answer (DOC-9, DOC-12). The current document again drops the open that
     /// waits; the file that opens asks for nothing more (BUDGET-1). The place of an earlier open
     /// goes to no other document.
-    pub fn open(&mut self, path: PathBuf, at: Instant) -> Option<Effect> {
+    pub(super) fn open(&mut self, path: PathBuf, at: Instant) -> Option<Effect> {
         self.as_is = self.as_is.take().filter(|p| *p == path);
         if self.current.as_ref() == Some(&path) {
             self.drop_open();
@@ -50,7 +50,7 @@ impl Files {
     /// The answer of the open `ticket`: `path` is the current document, with the note `read` of
     /// its file in the library when it had none. An answer that is not of the open of now changes
     /// nothing.
-    pub fn opened(&mut self, ticket: u64, path: PathBuf, read: Option<Note>) -> Option<Effect> {
+    pub(super) fn opened(&mut self, ticket: u64, path: PathBuf, read: Option<Note>) -> Option<Effect> {
         let o = self.opening.as_mut().filter(|o| o.path == path)?;
         if !o.takes(ticket) {
             // The ask of a dropped answer is no ask any more: a way back to its wrap asks again.
@@ -83,7 +83,7 @@ impl Files {
     }
 
     /// The command `ticket` of the open asked for `wrap`.
-    pub fn asked(&mut self, ticket: u64, wrap: Wrap) {
+    pub(super) fn asked(&mut self, ticket: u64, wrap: Wrap) {
         if let Some(o) = &mut self.opening {
             o.wrap.get_or_insert(wrap);
             o.asks.push((ticket, wrap));
@@ -93,7 +93,7 @@ impl Files {
     /// The read view has the wrap `wrap` at `now`: a wrap that no command asked for asks for the
     /// open again with a new ticket once it stays for a while; the answer of an ask with the wrap
     /// of now is the one that counts (DOC-14).
-    pub fn wrap_open(&mut self, wrap: Wrap, now: Instant) -> Option<Effect> {
+    pub(super) fn wrap_open(&mut self, wrap: Wrap, now: Instant) -> Option<Effect> {
         let o = self.opening.as_mut().filter(|o| o.wrap.is_some())?;
         if o.wrap != Some(wrap) {
             o.wrap = Some(wrap);
@@ -113,7 +113,7 @@ impl Files {
     }
 
     /// Write mode starts on the document that opens, when it shows.
-    pub fn write_when_open(&mut self) {
+    pub(super) fn write_when_open(&mut self) {
         if let Some(o) = &mut self.opening {
             o.write = true;
         }
@@ -126,7 +126,7 @@ impl Files {
 
     /// The user chose the document that shows another way: the open that waits is dropped
     /// (DOC-12), and its place goes to no document. A caller sets its own place after the open.
-    pub fn drop_open(&mut self) {
+    pub(super) fn drop_open(&mut self) {
         self.opening = None;
         self.place = None;
     }

@@ -17,28 +17,28 @@ async fn the_mode_belongs_to_its_panel() {
     a.open_file(root.join(A));
     a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     typ(&mut a, "new ");
-    let text = a.docs.writer.editor().text();
+    let text = a.docs.writer().editor().text();
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
     a.focus_on(Focus::Tree);
     draw(&mut a, 160, 30);
-    let row = a.docs.files.tree().sel;
+    let row = a.docs.files().tree().sel;
     key(&mut a, KeyCode::Down);
-    assert_ne!(a.docs.files.tree().sel, row, "the tree handled the key");
-    assert_eq!((a.docs.writer.mode(), a.docs.writer.editor().text()), (Mode::Write, text.clone()), "the editor did not");
+    assert_ne!(a.docs.files().tree().sel, row, "the tree handled the key");
+    assert_eq!((a.docs.writer().mode(), a.docs.writer().editor().text()), (Mode::Write, text.clone()), "the editor did not");
     a.focus_on(Focus::Note);
-    assert_eq!((a.focus, a.docs.writer.mode(), a.docs.writer.editor().text()), (Focus::Note, Mode::Write, text));
+    assert_eq!((a.focus, a.docs.writer().mode(), a.docs.writer().editor().text()), (Focus::Note, Mode::Write, text));
     key(&mut a, KeyCode::Esc);
-    assert_eq!(a.docs.writer.mode(), Mode::Read, "done: the editor reads");
+    assert_eq!(a.docs.writer().mode(), Mode::Read, "done: the editor reads");
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
-    assert_eq!(a.docs.writer.mode(), Mode::Write, "the float is an editor in write mode");
+    assert_eq!(a.docs.writer().mode(), Mode::Write, "the float is an editor in write mode");
     key(&mut a, KeyCode::Esc);
-    assert_eq!((a.docs.writer.float().is_none(), a.docs.writer.mode()), (true, Mode::Read), "the note pane still reads");
+    assert_eq!((a.docs.writer().float().is_none(), a.docs.writer().mode()), (true, Mode::Read), "the note pane still reads");
     let _ = std::fs::remove_dir_all(&root);
 }
 
 /// What a key with no action must not change.
 fn state(a: &zendo::runtime::Driver) -> String {
-    format!("{:?} {:?} {:?} {:?} {:?} {:?}", a.focus, a.docs.writer.mode(), a.docs.writer.editor().text(), a.docs.writer.view().cursor(), a.docs.files.tree().sel, a.docs.files.current())
+    format!("{:?} {:?} {:?} {:?} {:?} {:?}", a.focus, a.docs.writer().mode(), a.docs.writer().editor().text(), a.docs.writer().view().cursor(), a.docs.files().tree().sel, a.docs.files().current())
 }
 
 // KEYMAP-2: a key goes to the active panel, for its mode, else to the global keymap: `y` confirms
@@ -55,7 +55,7 @@ async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
     a.open_file(root.join(A));
     a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     key(&mut a, KeyCode::Char('y'));
-    assert!(a.docs.writer.editor().text().contains('y'), "the editor added the letter");
+    assert!(a.docs.writer().editor().text().contains('y'), "the editor added the letter");
     key(&mut a, KeyCode::Esc);
     let before = state(&a);
     let cmds = a.commands_of(zendo::core::app::Msg::Key(KeyEvent::new(KeyCode::F(12), KeyModifiers::NONE)), zendo::runtime::clock::now());
@@ -75,10 +75,10 @@ async fn a_paste_goes_only_to_the_active_panel() {
     a.open_find();
     a.step(|app, _| zendo::core::app::input::open_help(app, zendo::keys::Pane::Global));
     a.on_paste("PASTED".to_string());
-    assert!(!a.docs.writer.editor().text().contains("PASTED") && a.docs.files.find().query.text().is_empty(), "nothing took the paste");
+    assert!(!a.docs.writer().editor().text().contains("PASTED") && a.docs.files().find().query().text().is_empty(), "nothing took the paste");
     key(&mut a, KeyCode::Esc);
     a.on_paste("QUERY".to_string());
-    assert_eq!(a.docs.files.find().query.text(), "QUERY", "the find panel took it");
+    assert_eq!(a.docs.files().find().query().text(), "QUERY", "the find panel took it");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -157,13 +157,13 @@ async fn a_key_with_a_modifier_and_no_action_does_what_the_plain_key_does() {
     a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     typ(&mut a, "Xy");
     press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
-    assert!(a.docs.writer.editor().text().contains('X') && !a.docs.writer.editor().text().contains("Xy"), "shift-backspace deletes");
-    let rows = a.docs.writer.editor().text().lines().count();
+    assert!(a.docs.writer().editor().text().contains('X') && !a.docs.writer().editor().text().contains("Xy"), "shift-backspace deletes");
+    let rows = a.docs.writer().editor().text().lines().count();
     press(&mut a, KeyCode::Enter, KeyModifiers::SHIFT);
-    assert_eq!(a.docs.writer.editor().text().lines().count(), rows + 1, "shift-enter breaks the line");
-    let row = a.docs.writer.editor().row;
+    assert_eq!(a.docs.writer().editor().text().lines().count(), rows + 1, "shift-enter breaks the line");
+    let row = a.docs.writer().editor().row;
     press(&mut a, KeyCode::Up, KeyModifiers::CONTROL);
-    assert_eq!(a.docs.writer.editor().row, row - 1, "ctrl-up moves up");
+    assert_eq!(a.docs.writer().editor().row, row - 1, "ctrl-up moves up");
     key(&mut a, KeyCode::Esc);
     a.step(zendo::core::app::chat::toggle_chat);
     a.focus_on(Focus::Claude);
@@ -194,7 +194,7 @@ async fn the_music_key_works_in_the_float() {
     let root = repo("active-panel-float-music", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
-    assert!(a.docs.writer.float().is_some());
+    assert!(a.docs.writer().float().is_some());
     let on = a.music.on;
     press(&mut a, KeyCode::Char('m'), KeyModifiers::ALT);
     let said = a.status.flash().as_ref().is_some_and(|(text, _)| text.contains("music"));
@@ -285,11 +285,11 @@ async fn the_note_behind_the_theme_picker_takes_no_click() {
     a.open_file(root.join(A));
     a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
     draw(&mut a, 140, 30);
-    let before = a.docs.writer.view().cursor();
+    let before = a.docs.writer().view().cursor();
     for kind in [ratatui::crossterm::event::MouseEventKind::Down(ratatui::crossterm::event::MouseButton::Left), ratatui::crossterm::event::MouseEventKind::Up(ratatui::crossterm::event::MouseButton::Left)] {
         a.on_mouse(ratatui::crossterm::event::MouseEvent { kind, column: 12, row: 6, modifiers: KeyModifiers::NONE });
     }
-    assert_eq!(a.docs.writer.view().cursor(), before, "the read cursor stays");
+    assert_eq!(a.docs.writer().view().cursor(), before, "the read cursor stays");
     let _ = std::fs::remove_dir_all(&root);
 }
 

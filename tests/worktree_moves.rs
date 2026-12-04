@@ -54,7 +54,7 @@ fn changed_view_with(root: &Path, before: impl FnOnce(&mut App)) -> App {
     }
     a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::WorktreeChanged));
     let end = Instant::now() + Duration::from_secs(20);
-    while a.docs.files.tree().scanning() {
+    while a.docs.files().tree().scanning() {
         assert!(Instant::now() < end, "timeout");
         std::thread::sleep(Duration::from_millis(10));
         a.tick();
@@ -74,7 +74,7 @@ fn click(a: &mut App, target: &Target, label: &str) {
 }
 
 fn selected(a: &App) -> PathBuf {
-    let tree = a.docs.files.tree();
+    let tree = a.docs.files().tree();
     tree.rows()[tree.sel].rel.clone()
 }
 
@@ -90,7 +90,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
     std::fs::remove_file(wt.join("c.md")).unwrap();
     let mut a = changed_view(&root);
     let (old, new) = (PathBuf::from(".worktrees/1/b.md"), PathBuf::from(".worktrees/1/docs/b.md"));
-    let tree = a.docs.files.tree();
+    let tree = a.docs.files().tree();
     assert_eq!(tree.change(Path::new(".worktrees/1/a.md")), Some(&ChangeKind::Modified));
     assert_eq!(tree.change(Path::new(".worktrees/1/n.txt")), Some(&ChangeKind::Added));
     assert_eq!(tree.change(&old), Some(&ChangeKind::MovedTo(new.clone())));
@@ -100,7 +100,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
     assert!(screen.contains(" R  b.md → docs/b.md") && screen.contains("[→]"), "{screen}");
     click(&mut a, &Target::TreeMove(new.clone()), "[→]");
     assert_eq!(selected(&a), new, "the new place is selected");
-    assert_eq!(a.docs.files.current_path(), Some(root.join(&new).as_path()), "and its file opens");
+    assert_eq!(a.docs.files().current_path(), Some(root.join(&new).as_path()), "and its file opens");
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains(" R  b.md") && screen.contains("[←]"), "the new place leads back: {screen}");
     assert!(screen.contains(" R• b.md"), "the open file keeps its dot after the letter: {screen}");
@@ -130,14 +130,14 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
     // FILES-87: the state keeps the move, so it pairs after a restart too.
     let mut a = changed_view(&root);
     let (old, new) = (PathBuf::from(".worktrees/1/b.md"), PathBuf::from(".worktrees/1/e.md"));
-    let tree = a.docs.files.tree();
+    let tree = a.docs.files().tree();
     assert_eq!(tree.change(&old), Some(&ChangeKind::MovedTo(new.clone())), "the move of zendo");
     assert_eq!(tree.change(Path::new(".worktrees/1/a.md")), Some(&ChangeKind::Deleted), "a move of the system stays two rows");
     assert_eq!(tree.change(Path::new(".worktrees/1/a2.md")), Some(&ChangeKind::Added));
     a.focus_on(zendo::core::app::Focus::Tree);
     a.tree(zendo::core::app::TreeMsg::Reveal(old.clone()));
     common::key(&mut a, ratatui::crossterm::event::KeyCode::Enter);
-    assert_eq!(a.docs.files.current_path(), Some(root.join(&new).as_path()), "enter follows the move");
+    assert_eq!(a.docs.files().current_path(), Some(root.join(&new).as_path()), "enter follows the move");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -171,7 +171,7 @@ async fn a_placed_note_and_a_refused_move_are_no_moves() {
     a.send(zendo::core::app::Msg::NotePlaced { asked: wt.join("b.md"), at: wt.join("b-2.md") });
     let refused = zendo::core::app::FileOp::Move { old: wt.join("a.md"), target: wt.join("z.md"), done: None };
     a.send(zendo::core::app::Msg::FileDone { op: refused, result: Err(zendo::core::app::Refusal::Exists) });
-    assert!(a.docs.files.tree().own_moves().is_empty(), "{:?}", a.docs.files.tree().own_moves());
+    assert!(a.docs.files().tree().own_moves().is_empty(), "{:?}", a.docs.files().tree().own_moves());
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

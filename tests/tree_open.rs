@@ -18,15 +18,15 @@ async fn file_from_the_tree_works_like_a_note() {
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
     a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(Path::new(DESIGN))));
-    assert_eq!(a.docs.files.tree_file().as_deref(), Some(Path::new(DESIGN)), "the row of the file");
+    assert_eq!(a.docs.files().tree_file().as_deref(), Some(Path::new(DESIGN)), "the row of the file");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.docs.files.current(), Some(&root.join(DESIGN)), "the file opens");
+    assert_eq!(a.docs.files().current(), Some(&root.join(DESIGN)), "the file opens");
 
     draw(&mut a, 120, 30);
     let row = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).expect("read mode shows the file");
     a.reader(zendo::core::editor::read::Msg::Place { row, col: 0 });
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer.mode(), Mode::Write, "write mode works on the file");
+    assert_eq!(a.docs.writer().mode(), Mode::Write, "write mode works on the file");
     typ(&mut a, "Added ");
     a.editor(zendo::core::editor::Msg::Touch(Instant::now() - Duration::from_secs(2)));
     a.tick();
@@ -37,8 +37,8 @@ async fn file_from_the_tree_works_like_a_note() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "what is in it");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads.get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
-    let items = &a.agent.threads[CHAT_KEY].items;
+    until(&mut a, |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
+    let items = &a.agent.threads()[CHAT_KEY].items;
     assert!(items.iter().any(|i| matches!(i, Item::User(q) if q.contains("what is in it"))), "the chat shows the question");
     let answer: String = items.iter().filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect();
     assert!(answer.contains("file link") && answer.contains("design.md"), "the file goes with the question: {answer}");

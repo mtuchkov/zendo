@@ -19,14 +19,14 @@ pub const DROP_ROWS: usize = 1024;
 
 /// The rows of one item while it holds them, and the draw that used them last.
 #[derive(Default)]
-pub(in crate::core::app) struct Held {
+pub(in crate::core::app) struct HeldRows {
     pub rows: RefCell<Option<Rc<ItemRows>>>,
     pub used: Cell<u64>,
 }
 
 /// The items that hold rows, with the count of their rows.
 struct Memory {
-    held: Vec<(Weak<Held>, usize)>,
+    held: Vec<(Weak<HeldRows>, usize)>,
     /// The rows of the items in `held`, at least: an item that went still counts until a trim.
     rows: usize,
     /// The number of the current read of the rows of a thread.
@@ -36,7 +36,7 @@ struct Memory {
     spare: usize,
     /// The items that the last choice took to drop, the ones used longest ago first, and their
     /// rows; `rows` at that choice.
-    doomed: VecDeque<(Weak<Held>, usize)>,
+    doomed: VecDeque<(Weak<HeldRows>, usize)>,
     waiting: usize,
     chosen: usize,
 }
@@ -57,7 +57,7 @@ pub fn next_draw() {
 }
 
 /// The rows of `held` are used now.
-pub(in crate::core::app) fn use_rows(held: &Held) {
+pub(in crate::core::app) fn use_rows(held: &HeldRows) {
     held.used.set(MEMORY.with_borrow_mut(|m| {
         m.read = true;
         m.now
@@ -65,7 +65,7 @@ pub(in crate::core::app) fn use_rows(held: &Held) {
 }
 
 /// `held` holds `rows` new rows.
-pub(in crate::core::app) fn keep(held: &Rc<Held>, rows: usize) {
+pub(in crate::core::app) fn keep(held: &Rc<HeldRows>, rows: usize) {
     use_rows(held);
     MEMORY.with_borrow_mut(|m| {
         m.held.push((Rc::downgrade(held), rows));
@@ -93,8 +93,8 @@ pub fn trim() {
 impl Memory {
     /// The items that go: of the items not of the last reads, the ones used longest ago.
     fn choose(&mut self) {
-        let last = |h: &Held| h.used.get() + LAST_READS >= self.now;
-        let mut live: Vec<(Rc<Held>, usize)> = self.held.drain(..).filter_map(|(h, n)| h.upgrade().filter(|h| h.rows.borrow().is_some()).map(|h| (h, n))).collect();
+        let last = |h: &HeldRows| h.used.get() + LAST_READS >= self.now;
+        let mut live: Vec<(Rc<HeldRows>, usize)> = self.held.drain(..).filter_map(|(h, n)| h.upgrade().filter(|h| h.rows.borrow().is_some()).map(|h| (h, n))).collect();
         live.sort_by_key(|(h, _)| h.used.get());
         let used: usize = live.iter().filter(|(h, _)| last(h)).map(|(_, n)| n).sum();
         let rows: usize = live.iter().map(|(_, n)| n).sum();

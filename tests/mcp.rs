@@ -103,7 +103,7 @@ async fn the_chat_opens_its_session_with_the_server() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads.get(&session_key(1)).is_some_and(|t| t.session.is_some())).await;
+    until(&mut a, |a| a.agent.threads().get(&session_key(1)).is_some_and(|t| t.session.is_some())).await;
     let got: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".zendo/mock-mcp.json")).unwrap()).unwrap();
     assert_eq!(got[0]["name"], "zendo");
     assert_eq!(got[0]["args"], json!(["mcp", "--session", "1"]));

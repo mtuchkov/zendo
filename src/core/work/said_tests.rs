@@ -72,5 +72,5 @@ fn the_root_does_what_the_docs_group_tells() {
     crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(crate::core::app::Mode::Write)));
     crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: path.clone(), at: chrono::Local::now() }));
     crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
-    assert!(app.docs.writer.editor().dirty, "the text is not saved");
+    assert!(app.docs.writer().editor().dirty, "the text is not saved");
 }

@@ -1,7 +1,8 @@
 //! The file tree of the library as messages (COMP-1, COMP-4; docs/zendo/files/files.md): its scan,
 //! its views, its keys, the name filter, and the row of the open document. The parent saves the
 //! view, opens the files and does the file actions (COMP-7).
-use super::{FilterKey, Files, Picked};
+use super::Files;
+use crate::core::app::{FilterKey, Picked};
 use crate::docs::tree::View;
 use ratatui::crossterm::event::KeyEvent;
 use std::path::PathBuf;
@@ -30,6 +31,9 @@ pub enum Msg {
     FollowAgain,
     FollowCurrent,
     FollowAtLook,
+    /// The screen shows `rows` rows of the tree in a view of `height` rows: the selection stays in
+    /// them (FILES-90).
+    Fit { rows: usize, height: usize },
     /// The row of the open document, or of `rel`, shows.
     RevealCurrent,
     Reveal(PathBuf),
@@ -111,6 +115,10 @@ impl Files {
                 self.reveal_current();
                 None
             }
+            Msg::Fit { rows, height } => {
+                self.fit_tree(rows, height);
+                None
+            }
             Msg::Reveal(rel) => {
                 self.reveal(&rel);
                 None
@@ -158,7 +166,7 @@ impl Files {
             }
             // `tree_update` takes these.
             Msg::Scan { .. } | Msg::ScanIn { .. } | Msg::ScanAgain | Msg::OwnMoves(_) | Msg::Scanned { .. } | Msg::ApplyView { .. } | Msg::FirstViewRow => None,
-            Msg::FollowAgain | Msg::FollowCurrent | Msg::FollowAtLook | Msg::RevealCurrent | Msg::Reveal(_) => None,
+            Msg::FollowAgain | Msg::FollowCurrent | Msg::FollowAtLook | Msg::RevealCurrent | Msg::Reveal(_) | Msg::Fit { .. } => None,
         };
         out.into_iter().collect()
     }

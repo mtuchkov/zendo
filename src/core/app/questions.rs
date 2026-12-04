@@ -29,7 +29,7 @@ pub(crate) fn question_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent, act
     let key = crate::core::app::info::key(app);
     let empty = crate::core::app::info::composer(app).input().is_empty();
     let toggle = app.keys.get::<crate::keys::QuestionAct>(k) == Some(crate::keys::QuestionAct::Toggle);
-    let Some(a) = app.agent.threads.get(&key).and_then(Thread::asking) else { return false };
+    let Some(a) = app.agent.threads().get(&key).and_then(Thread::asking) else { return false };
     let choice = match act {
         Some(ChatAct::Up) if empty => Choice::Up,
         Some(ChatAct::Down) if empty => Choice::Down,

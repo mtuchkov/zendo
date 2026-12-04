@@ -51,7 +51,7 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
         crate::core::app::write_rows::write_vertical(app, cmds, *delta);
         return Some(false);
     }
-    let prose = !app.docs.writer.file().is_some_and(crate::text::code::is_code);
+    let prose = !app.docs.writer().file().is_some_and(crate::text::code::is_code);
     let msg = match a {
         // Prose goes on with the list and closes a fence; code keeps the indent of the line.
         WriteAct::Newline => Edit::Newline { prose },
@@ -61,7 +61,7 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
         WriteAct::Right => Edit::Right,
         WriteAct::Paste => {
             // The text goes into the editor when the runtime has read the clipboard.
-            app.held.hold(app.now.instant);
+            app.held.update(held::Ask::Hold(app.now.instant));
             cmds.push(Cmd::ReadClipboard { into: PasteInto::Editor });
             return None;
         }
@@ -69,7 +69,7 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
         WriteAct::Undo => return crate::core::app::undo::write_undo(app, cmds),
         WriteAct::Redo => return crate::core::app::undo::write_redo(app, cmds),
         WriteAct::SelectUp | WriteAct::SelectDown => {
-            let e = app.docs.writer.editor();
+            let e = app.docs.writer().editor();
             let anchor = e.anchor.unwrap_or((e.row, e.col));
             let by = if a == WriteAct::SelectUp { -1 } else { 1 };
             crate::core::app::fit::reach(app, cmds, by);
@@ -86,7 +86,7 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
 fn write_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
     let Some(c) = crate::keys::typed(&k) else { return false };
     let width = crate::core::app::fit::text_width(app);
-    let prose = !app.docs.writer.file().is_some_and(crate::text::code::is_code);
+    let prose = !app.docs.writer().file().is_some_and(crate::text::code::is_code);
     let (today, dates) = (app.now.today(), app.machine.dates);
     edit(app, cmds, crate::core::editor::Msg::Type { c, prose, width, today, dates });
     true

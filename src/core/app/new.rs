@@ -39,18 +39,14 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, identity: u64, connect: bool
         identity,
         now: at,
         cfg,
-        docs: crate::core::docs::Docs { files, ..Default::default() },
+        docs: crate::core::docs::Docs::of(files),
         keys,
         key_help: KeyHelp::new(key_problems, user.keymap.clone()),
         width_default: user.width.unwrap_or(crate::core::ui::COLUMN).clamp(30, 300),
         attention: Attention::from_config(user).with_config(config_file.clone()),
         bg: Background::default(),
         music: crate::music::Music::from_config(user),
-        agent: crate::core::agent::Agent {
-            link: AgentLink::with_name_model(name_model.clone(), naming_off),
-            cli: terminals,
-            ..Default::default()
-        },
+        agent: crate::core::agent::Agent::of(AgentLink::with_name_model(name_model.clone(), naming_off), terminals),
         start_waits: NOTES | DISK,
         machine: Default::default(),
         screen: ratatui::layout::Size::new(80, 24),
@@ -77,9 +73,8 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, identity: u64, connect: bool
         write_failed: Vec::new(),
     };
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
-    for config in [&mut app.music.config, &mut app.rekey.config] {
-        config.clone_from(&app.cfg.user_config);
-    }
+    app.music.config.clone_from(&app.cfg.user_config);
+    app.rekey.update(rekey::Msg::Config(app.cfg.user_config.clone()));
     crate::core::app::events::agent_msg(&mut app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
     // TRUST-10: the records of the trust that zendo found, in the log of the repository.
     if !app.cfg.agent_env.trusted.is_empty() {
@@ -104,9 +99,10 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     state.tree_view.clear();
     state.tree_all = false;
     app.picker.update(crate::core::picker::Msg::Show(theme::index_of(&state.theme)));
-    (app.state, app.docs.logs) = (*state, *logs);
+    app.state = *state;
+    app.docs.update(crate::core::docs::Msg::Logs(LogsMsg::Loaded(crate::core::app::writes::writes_msg::SavedLogs(logs))));
     let drafts = app.state.drafts.clone();
-    app.agent.chat.load(&drafts);
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Chat(ChatMsg::Load(drafts)));
     super::tree::tree(app, cmds, crate::core::app::TreeMsg::FollowAtLook);
     let moves = app.state.moves.iter().map(|(old, new)| (PathBuf::from(old), PathBuf::from(new))).collect();
     super::tree::tree(app, cmds, crate::core::app::TreeMsg::OwnMoves(moves));
@@ -128,10 +124,10 @@ pub(crate) fn start_has_disk(app: &mut App, cmds: &mut Commands) {
 /// its check, the one of the key hints asks with low effort (REKEY-6).
 /// PROFILE-14: with `names` off nothing names, and with `hints` off no key hint comes.
 pub(crate) fn api_found(app: &mut App, cmds: &mut Commands, names: Option<Api>, hints: Option<Api>) {
-    let names = names.filter(|_| !app.agent.link.naming_off());
+    let names = names.filter(|_| !app.agent.link().naming_off());
     let hints = hints.filter(|_| !light_off(&app.cfg, "hint_models"));
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::StartApi(names)));
-    app.rekey.api = hints.map(|a| Api { effort: Some("low".into()), ..a });
+    app.rekey.update(rekey::Msg::Api(hints.map(|a| Api { effort: Some("low".into()), ..a })));
 }
 
 /// PROFILE-14: with an error in `env` or `agent` no agent starts, also no light model; with one
@@ -151,11 +147,11 @@ fn start_step(app: &mut App, cmds: &mut Commands, came: u8) {
     if app.start_waits != 0 {
         return;
     }
-    let seen = app.docs.files.current().cloned();
+    let seen = app.docs.files().current().cloned();
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(crate::core::app::FindMsg::Started(seen)));
     if app.state.tree {
         crate::core::app::info::scan_tree(app, cmds);
-        if app.docs.files.current().is_none() {
+        if app.docs.files().current().is_none() {
             app.focus = Focus::Tree;
         }
     }

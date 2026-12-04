@@ -20,6 +20,6 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
         let (mut app, _) = init(cfg, &UserConfig::default(), crate::runtime::clock::now(), crate::runtime::app_identity(), false);
         let cmds = crate::core::app::step::update(&mut app, Msg::ApiFound { names: Some(api.clone()), hints: Some(api.clone()) }, crate::runtime::clock::now());
         let checks = cmds.iter().any(|c| matches!(c, Cmd::CheckApi(_)));
-        assert_eq!((checks, app.rekey.api.is_some()), (names, hints), "{off}");
+        assert_eq!((checks, app.rekey.question().1.is_some()), (names, hints), "{off}");
     }
 }

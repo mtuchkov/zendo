@@ -88,7 +88,7 @@ pub(crate) fn write_vertical(app: &mut App, cmds: &mut Commands, delta: isize) {
     use crate::core::editor::Msg as Edit;
     let plan = crate::core::app::fit::written(app);
     let (spans, width) = (&plan.shown.spans, usize::from(plan.col.width));
-    let e = app.docs.writer.editor();
+    let e = app.docs.writer().editor();
     let msg = match cursor_span(spans, (e.row, e.col)) {
         None => Edit::Vertical { delta, width },
         Some(k) => {

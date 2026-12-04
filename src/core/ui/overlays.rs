@@ -38,7 +38,7 @@ fn font_tip(app: &App, fr: &mut Cache, t: &Theme, inner: Rect, lines: &mut Vec<L
     let tip = &app.font_tip;
     fr.font_items.clear();
     lines.push(Line::raw(""));
-    if tip.missing || !tip.works {
+    if tip.lacks() {
         let text = "Fonts: run `zendo setup fonts`.";
         lines.extend(markdown::wrap(vec![Span::styled(text, Style::new().fg(t.dim))], inner.width as usize, "", ""));
     }
@@ -50,11 +50,11 @@ fn font_tip(app: &App, fr: &mut Cache, t: &Theme, inner: Rect, lines: &mut Vec<L
         let y = inner.y + lines.len() as u16;
         (y < inner.bottom()).then_some(Rect { x: inner.x, y, width: (w as u16).min(inner.width), height: 1 })
     };
-    let button = format!("Font  [ {} ▾ ]", tip.current.as_deref().unwrap_or("choose"));
+    let button = format!("Font  [ {} ▾ ]", tip.current().unwrap_or("choose"));
     fr.font_button = row(lines, button.width());
     lines.push(Line::styled(button, Style::new().fg(t.acc)));
-    let Some(sel) = tip.list else { return };
-    for (i, font) in tip.installed.iter().enumerate() {
+    let Some(sel) = tip.list() else { return };
+    for (i, font) in tip.installed().iter().enumerate() {
         let text = format!("  {} {}", if i == sel { "›" } else { " " }, font.name);
         fr.font_items.extend(row(lines, text.width()));
         let style = if i == sel { Style::new().fg(t.fg).bg(t.sel) } else { Style::new().fg(t.dim) };
@@ -236,7 +236,7 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             Overlay::KeyFloat => super::rekey::draw_key_float(f, app, fr, &theme, r),
             // The question about the text of the float has the colors of the float.
             Overlay::ExternalQuestion => {
-                let t = on_float(app.docs.writer.float().is_some());
+                let t = on_float(app.docs.writer().float().is_some());
                 fr.external_answers = question(f, &t, r, " external change ", &crate::core::app::external_question(app), answers(app, "undo it", "keep it"));
             }
         }

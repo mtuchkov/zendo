@@ -12,9 +12,9 @@ pub const LAST_COMMIT: &str = "--- no changes against git HEAD; the last commit 
 /// The last commit goes to the agent up to this many chars.
 /// Recap the note on screen now.
 pub fn recap_now(app: &mut App, cmds: &mut crate::core::app::Commands) {
-    let Some(path) = app.docs.files.current().cloned() else { return };
+    let Some(path) = app.docs.files().current().cloned() else { return };
     let rel = crate::core::app::info::rel(app, &path);
-    let in_work = app.agent.jobs.job().is_some_and(|j| j.rel == rel);
+    let in_work = app.agent.jobs().job().is_some_and(|j| j.rel == rel);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Ask { rel, in_work, offline: app.cfg.offline })));
 }
 
@@ -40,7 +40,7 @@ pub(crate) fn recaps_said(app: &mut App, cmds: &mut crate::core::app::Commands, 
 }
 
 fn agent_idle(app: &App) -> bool {
-    agent_free(app) && app.agent.threads.values().all(|t| t.busy.is_none())
+    agent_free(app) && app.agent.threads().values().all(|t| t.busy.is_none())
 }
 
 /// The files for an automatic recap, the last one worked on first: worked on in the last
@@ -48,7 +48,7 @@ fn agent_idle(app: &App) -> bool {
 /// files opened from the tree (WORK-10).
 fn auto_candidates(app: &App) -> Vec<(String, Option<String>)> {
     let week = chrono::Duration::days(7);
-    let here = app.docs.work.visit().filter(|_| crate::core::work::visit_counts(app)).map(|v| crate::core::app::info::rel(app, &v.path));
+    let here = app.docs.work().visit().filter(|_| crate::core::work::visit_counts(app)).map(|v| crate::core::app::info::rel(app, &v.path));
     let known = app.state.files.keys().cloned();
     let rels = known.chain(here.clone().filter(|h| !app.state.files.contains_key(h)));
     let mut candidates: Vec<(chrono::DateTime<Local>, String, Option<String>)> = rels
@@ -70,7 +70,7 @@ pub(crate) fn recap_at(app: &App) -> Option<Instant> {
     let week = chrono::Duration::days(7);
     let worked = app.state.files.values().any(|f| f.worked_at.is_some_and(|t| app.now.local - t < week));
     let ready = !app.cfg.offline && agent_idle(app) && (worked || crate::core::work::visit_counts(app));
-    ready.then(|| app.agent.jobs.recaps().auto_at(app.now.instant))
+    ready.then(|| app.agent.jobs().recaps().auto_at(app.now.instant))
 }
 
 /// Called on every tick: start a requested recap, or an automatic one when all is idle. A
@@ -78,8 +78,8 @@ pub(crate) fn recap_at(app: &App) -> Option<Instant> {
 pub(crate) fn recap_tick(app: &mut App, cmds: &mut crate::core::app::Commands) {
     // A title does not wait for the user: the agent starts for it, where no API answers
     // (FLOAT-18, FLOAT-19, NAMES-16).
-    let no_api = app.agent.link.api().is_none() && !app.agent.link.api_pending();
-    if title::wants_title(app) && no_api && app.agent.link.down().is_none() {
+    let no_api = app.agent.link().api().is_none() && !app.agent.link().api_pending();
+    if title::wants_title(app) && no_api && app.agent.link().down().is_none() {
         crate::core::app::chat::ensure_agent(app, cmds);
     }
     if !agent_free(app) {
@@ -98,7 +98,7 @@ pub(crate) fn recap_tick(app: &mut App, cmds: &mut crate::core::app::Commands) {
 /// The input of a recap came: the recap starts, when the agent still has time for it.
 pub(crate) fn recap_input(app: &mut App, cmds: &mut crate::core::app::Commands, auto: bool, input: Option<RecapInput>) {
     // The input that comes ends the read: the agent is free when it runs and has no job.
-    let free = app.agent.link.running() && app.agent.link.ready() && app.agent.jobs.job().is_none();
+    let free = app.agent.link().running() && app.agent.link().ready() && app.agent.jobs().job().is_none();
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(RecapsMsg::Read { auto, input, free, now: app.now.instant })));
 }
 
@@ -114,7 +114,7 @@ fn start_recap(app: &mut App, cmds: &mut crate::core::app::Commands, input: Reca
 fn keep_recap(app: &mut App, cmds: &mut crate::core::app::Commands, rel: String, recap: Recap) {
     app.state.file(&rel).recap = Some(recap);
     crate::core::app::cmd::save_state(app, cmds);
-    let title = app.docs.files.notes().iter().find(|n| crate::core::app::info::rel(app, &n.path) == rel).map(|n| n.title.clone()).unwrap_or(rel);
+    let title = app.docs.files().notes().iter().find(|n| crate::core::app::info::rel(app, &n.path) == rel).map(|n| n.title.clone()).unwrap_or(rel);
     crate::core::app::info::flash(app, format!("recap ready: {title}"));
 }
 
@@ -156,5 +156,5 @@ fn recap_prompt(path: &std::path::Path, input: &RecapInput) -> String {
 
 /// The agent runs and has no job in the background.
 fn agent_free(app: &App) -> bool {
-    app.agent.link.running() && app.agent.link.ready() && app.agent.jobs.free()
+    app.agent.link().running() && app.agent.link().ready() && app.agent.jobs().free()
 }

@@ -32,7 +32,7 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
         assert_eq!((a.overlays.top(), a.key_help.pane()), (Some(zendo::core::app::overlays::Overlay::Help), pane), "{pane:?}");
         key(&mut a, KeyCode::Esc);
         assert!(!a.overlays.has(zendo::core::app::overlays::Overlay::Help), "any key closes the help");
-        if a.docs.writer.mode() == Mode::Write {
+        if a.docs.writer().mode() == Mode::Write {
             key(&mut a, KeyCode::Esc);
         }
     }

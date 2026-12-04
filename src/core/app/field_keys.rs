@@ -38,7 +38,7 @@ pub(crate) fn field_action(app: &mut App, cmds: &mut Commands, k: &KeyEvent, fie
         Typed::Paste => {
             // The text goes into the field when the runtime has read the clipboard.
             // The input that comes before the answer waits, so that it acts after the paste.
-            app.held.hold(app.now.instant);
+            app.held.update(held::Ask::Hold(app.now.instant));
             cmds.push(Cmd::ReadClipboard { into: PasteInto::Field });
             Some(false)
         }
@@ -71,7 +71,7 @@ pub(crate) fn clipboard(app: &mut App, cmds: &mut Commands, into: PasteInto, ima
         (PasteInto::Chat, None, Some(text)) => crate::core::app::chat::pasted_into_chat(app, cmds, &text, files),
         (PasteInto::Chat, None, None) => {}
         // After write mode ended, a paste has no text to go into (DOC-1).
-        (PasteInto::Editor, _, Some(_)) if app.docs.writer.mode() != Mode::Write && app.docs.writer.float().is_none() => {}
+        (PasteInto::Editor, _, Some(_)) if app.docs.writer().mode() != Mode::Write && app.docs.writer().float().is_none() => {}
         (PasteInto::Editor, _, Some(text)) => {
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::TypeStr(text.to_string())));
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
@@ -80,7 +80,7 @@ pub(crate) fn clipboard(app: &mut App, cmds: &mut Commands, into: PasteInto, ima
         (_, _, None) => crate::core::app::info::flash(app, "the clipboard is empty, or zendo cannot read it here"),
     }
     crate::core::app::undo::commit_edits(app, cmds);
-    if app.held.answered() {
+    if matches!(app.held.update(held::Ask::Answered), held::Told::Play) {
         crate::core::app::held::play_held(app, cmds);
     }
 }
@@ -92,7 +92,7 @@ fn field_now(app: &App) -> Option<FieldOf> {
     match super::overlays::active(app) {
         Panel::Overlay(Overlay::FilePrompt) => Some(FieldOf::Prompt),
         Panel::Overlay(Overlay::Find) => Some(FieldOf::Find),
-        Panel::Pane(_) if app.docs.files.filtering() && crate::core::app::input::key_pane(app) == crate::keys::Pane::Tree => Some(FieldOf::Filter),
+        Panel::Pane(_) if app.docs.files().filtering() && crate::core::app::input::key_pane(app) == crate::keys::Pane::Tree => Some(FieldOf::Filter),
         _ => None,
     }
 }

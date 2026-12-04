@@ -23,7 +23,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
     let first = load(&mut d);
     let out = d.update(Msg::Files(FilesMsg::Loaded { ticket: first, notes: vec![note("/r/docs/notes/a.md", "mine")], gone: vec![], waiting: vec![] }));
     assert!(matches!(&out[..], [Out::Files(Effect::Loaded)]));
-    d.writes.ask(&path, "mine", None);
+    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine".into(), known: None });
     let second = load(&mut d);
     let old = d.update(Msg::Files(FilesMsg::Loaded { ticket: first, notes: vec![], gone: vec![], waiting: vec![] }));
     assert!(old.is_empty(), "an older load");
@@ -61,5 +61,5 @@ fn the_date_of_today_reaches_the_library() {
     let mut d = Docs::default();
     let day = chrono::NaiveDate::from_ymd_opt(2030, 1, 2).expect("a date");
     d.update(Msg::Files(FilesMsg::Today(day)));
-    assert_eq!(d.files.today, day);
+    assert_eq!(d.files.today(), day);
 }

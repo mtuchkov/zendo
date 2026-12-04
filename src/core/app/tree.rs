@@ -33,7 +33,7 @@ pub fn apply_tree_view(app: &mut App, cmds: &mut Commands) {
 
 /// The time of the next scan of the open tree.
 pub(crate) fn tree_stale_at(app: &App) -> Option<Instant> {
-    app.docs.files.tree_stale_at(app.now.instant).filter(|_| app.state.tree)
+    app.docs.files().tree_stale_at(app.now.instant).filter(|_| app.state.tree)
 }
 
 /// Ask for `project-structure.toml` again.
@@ -72,7 +72,7 @@ pub fn tree_activate(app: &mut App, cmds: &mut Commands, focus_note: bool) {
 
 pub(crate) fn key_tree(app: &mut App, cmds: &mut Commands, act: Option<TreeKey>) {
     let Some(act) = act.filter(|a| tree(app, cmds, TreeMsg::Key(*a)).iter().any(|o| matches!(o, TreeOut::Unused))) else { return };
-    let file = |a: &App, what| TreeAct::File(a.docs.files.tree_file(), what);
+    let file = |a: &App, what| TreeAct::File(a.docs.files().tree_file(), what);
     match act {
         TreeKey::Close => toggle_tree(app, cmds),
         TreeKey::Open => tree_activate(app, cmds, true),
@@ -86,7 +86,7 @@ pub(crate) fn key_tree(app: &mut App, cmds: &mut Commands, act: Option<TreeKey>)
         TreeKey::NewFolder => crate::core::app::worktree::tree_act(app, cmds, TreeAct::New { folder: true }),
         TreeKey::AddToChat => attach_tree_file(app, cmds),
         // FILES-69: `n` writes a new note in the Notes view.
-        TreeKey::NewNote if app.docs.files.tree().view == crate::docs::tree::View::Notes => crate::core::app::float::open_float(app, cmds),
+        TreeKey::NewNote if app.docs.files().tree().view == crate::docs::tree::View::Notes => crate::core::app::float::open_float(app, cmds),
         TreeKey::Delta => crate::core::work::toggle_delta(app, cmds),
         TreeKey::Chat => crate::core::app::chat::toggle_chat(app, cmds),
         _ => {}
@@ -148,11 +148,11 @@ pub(crate) fn tree_said(app: &mut App, cmds: &mut Commands, out: &TreeOut) {
 
 /// `a` in the tree: the file goes to the chat as an attachment; the focus stays in the tree.
 fn attach_tree_file(app: &mut App, cmds: &mut Commands) {
-    let Some(rel) = app.docs.files.tree_file() else { return crate::core::app::info::flash(app, "select a file first") };
+    let Some(rel) = app.docs.files().tree_file() else { return crate::core::app::info::flash(app, "select a file first") };
     crate::core::app::chat::attach(app, cmds, Attachment::of(app.cfg.root.join(rel)));
     let back = app.focus;
     crate::core::app::chat::open_panel(app, cmds);
-    if app.agent.view.shown() {
+    if app.agent.view().shown() {
         app.focus = back;
     }
 }

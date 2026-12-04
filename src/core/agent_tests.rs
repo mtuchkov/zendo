@@ -10,10 +10,10 @@ use std::time::Instant;
 #[test]
 fn the_name_of_an_image_reaches_its_chip_in_the_group() {
     let (mut g, path) = (Agent::default(), std::path::PathBuf::from("/tmp/a.png"));
-    g.chat.composer_mut(0).update(crate::core::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(path.clone())), at_end: false });
+    g.chat.update(crate::core::app::ChatMsg::Input { session: 0, msg: crate::core::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(path.clone())), at_end: false } });
     let out = g.update(Msg::Link(crate::core::app::LinkMsg::Images(images::Msg::Answer { path, answer: "red car".into() })), Instant::now());
     assert!(out.is_empty(), "{out:?}");
-    assert_eq!(g.chat.composer_mut(0).chips()[0].label, "⟦Image: red car⟧");
+    assert_eq!(g.chat.composer(0).chips()[0].label, "⟦Image: red car⟧");
 }
 
 // COMP-7, COMP-8, HANDOFF-3, HANDOFF-6, HANDOFF-11: a held turn that ends ends the hold; a stopped
@@ -29,7 +29,7 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
     assert!(g.hold.is_none());
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
     hold::update(&mut g.hold, hold::Msg::Again(t0));
-    g.threads.entry(&key).busy = Some(t0);
+    crate::core::transcript::update(&mut g.threads, crate::core::transcript::Msg::Send { key: key.clone(), out: crate::core::app::Outgoing { question: "q".into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false }, known: None, now: t0 });
     let out = g.update(Msg::Hold(hold::Msg::Tick(t0 + std::time::Duration::from_secs(6))), t0);
     assert!(matches!(&out[..], [Out::StartCli { n: 0, stopped: true }, Out::Flash(_)]), "{out:?}");
     assert!(g.threads.get(&key).is_some_and(|t| t.busy.is_none() && t.dropped));

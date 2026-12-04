@@ -12,7 +12,7 @@ use proptest::prelude::*;
 pub(super) fn reference(app: &App, t: &Theme, w: usize, now: At) -> Rows {
     let key = crate::core::app::info::key(app);
     let dim = Style::new().fg(t.dim);
-    let th = app.agent.threads.get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()).expect("a thread");
+    let th = app.agent.threads().get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()).expect("a thread");
     let mut out = Rows::default();
     for (i, it) in th.items.iter().enumerate() {
         let base = out.lines.len();
@@ -81,7 +81,7 @@ fn a_streamed_chunk_renders_only_its_item() {
     let visited = super::thread_rows::slots_visited();
     panel_lines(&app, &t, 100, at);
     assert_eq!(super::thread_rows::slots_visited() - visited, 0, "a draw with no change visits no item");
-    crate::core::transcript::update(&mut app.agent.threads, Msg::Text { key: k.clone(), text: " more words".into(), now: at.instant });
+    crate::core::transcript::update(app.agent.threads_mut(), Msg::Text { key: k.clone(), text: " more words".into(), now: at.instant });
     let visited = super::thread_rows::slots_visited();
     let (rows, items, bytes) = work(|| panel_lines(&app, &t, 100, at));
     assert_eq!(super::thread_rows::slots_visited() - visited, 1, "a chunk visits only its item");
@@ -96,7 +96,7 @@ fn a_fold_of_a_step_renders_only_its_item() {
     let (mut app, at) = long_app(40);
     let (t, k) = (theme(), key(&app));
     panel_lines(&app, &t, 90, at);
-    crate::core::transcript::update(&mut app.agent.threads, Msg::Step { key: k, item: 5, step: Some(1) });
+    crate::core::transcript::update(app.agent.threads_mut(), Msg::Step { key: k, item: 5, step: Some(1) });
     let (rows, items, _) = work(|| panel_lines(&app, &t, 90, at));
     assert_eq!(items, 1, "only the run of tools");
     assert!(rows.texts().iter().any(|l| l.contains("▾")), "the step is open");
@@ -110,7 +110,7 @@ fn a_running_step_renders_again_when_its_time_changes() {
     let (mut app, at) = long_app(20);
     let (t, k) = (theme(), key(&app));
     let tool = ToolUse { id: "x".into(), title: "Read a.md".into(), kind: "read".into(), state: crate::agent::ToolState::Running, ..Default::default() };
-    crate::core::transcript::update(&mut app.agent.threads, Msg::Tool { key: k, tool, now: at.instant });
+    crate::core::transcript::update(app.agent.threads_mut(), Msg::Tool { key: k, tool, now: at.instant });
     panel_lines(&app, &t, 90, at);
     let later = At { instant: at.instant + std::time::Duration::from_millis(2600), ..at };
     let (rows, items, _) = work(|| panel_lines(&app, &t, 90, later));
@@ -127,7 +127,7 @@ fn two_apps_keep_their_own_rows() {
     let (a, at) = long_app(12);
     let (mut b, _) = chat_app();
     let k = key(&b);
-    crate::core::transcript::update(&mut b.agent.threads, Msg::Text { key: k, text: "other text".into(), now: at.instant });
+    crate::core::transcript::update(b.agent.threads_mut(), Msg::Text { key: k, text: "other text".into(), now: at.instant });
     let t = theme();
     for _ in 0..2 {
         assert_same(&panel_lines(&a, &t, 80, at), &reference(&a, &t, 80, at), "the first app");
@@ -144,10 +144,10 @@ fn a_new_thread_of_a_key_shows_its_own_rows() {
     let (mut app, at) = chat_app();
     let (t, k) = (theme(), key(&app));
     let text = |text: &str| Msg::Text { key: k.clone(), text: text.into(), now: at.instant };
-    crate::core::transcript::update(&mut app.agent.threads, text("the first thread"));
+    crate::core::transcript::update(app.agent.threads_mut(), text("the first thread"));
     panel_lines(&app, &t, 80, at);
-    crate::core::transcript::update(&mut app.agent.threads, Msg::Fresh { key: k.clone(), keep_queue: false });
-    crate::core::transcript::update(&mut app.agent.threads, text("the new thread"));
+    crate::core::transcript::update(app.agent.threads_mut(), Msg::Fresh { key: k.clone(), keep_queue: false });
+    crate::core::transcript::update(app.agent.threads_mut(), text("the new thread"));
     let rows = panel_lines(&app, &t, 80, at);
     assert_same(&rows, &reference(&app, &t, 80, at), "the new thread");
     assert!(rows.texts().iter().any(|l| l.contains("the new thread")));
@@ -181,7 +181,7 @@ fn count_all(app: &App, w: usize, at: At) {
 /// Keys with their fit until the rows of all items of the thread of the chat are counted.
 fn count_all_by_keys(app: &mut App, at: At) {
     press(app, ratatui::crossterm::event::KeyCode::Char('x'), at);
-    while app.agent.view.transcript().rows().guesses() > 0 {
+    while app.agent.view().transcript().rows().guesses() > 0 {
         press(app, ratatui::crossterm::event::KeyCode::Char('x'), at);
     }
 }
@@ -226,8 +226,8 @@ fn an_item_over_the_limit_keeps_its_rows_in_the_window() {
     let k = key(&app);
     crate::core::app::shown_held::set_spare_rows(300);
     let big = format!("Here:\n\n```rust\n{}```\n\nDone.", (0..700).map(|i| format!("let v{i} = f({i});\n")).collect::<String>());
-    app.agent.threads.entry(&k).push(Item::Agent(big), at.instant);
-    app.agent.threads.entry(&k).push(Item::Info("last".into()), at.instant);
+    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: k.clone(), item: Item::Agent(big), now: at.instant });
+    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: k.clone(), item: Item::Info("last".into()), now: at.instant });
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
     count_all_by_keys(&mut app, at);
     super::probe::draw(&mut term, &app, at);
@@ -248,17 +248,17 @@ fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
     use ratatui::crossterm::event::KeyCode;
     let (mut app, at) = long_app(12);
     let k = key(&app);
-    app.agent.threads.entry(&k).push(Item::Agent("Run:\n\n```sh\nls -la\n```\n\nDone.".into()), at.instant);
+    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: k.clone(), item: Item::Agent("Run:\n\n```sh\nls -la\n```\n\nDone.".into()), now: at.instant });
     press(&mut app, KeyCode::Tab, at);
-    assert!(app.agent.view.transcript().on(), "the transcript has the keys");
-    let row = app.agent.view.transcript().rows().texts().iter().rposition(|l| l.contains("ls -la")).expect("a shell block");
+    assert!(app.agent.view().transcript().on(), "the transcript has the keys");
+    let row = app.agent.view().transcript().rows().texts().iter().rposition(|l| l.contains("ls -la")).expect("a shell block");
     let place = crate::core::agent::Msg::View(crate::core::app::ViewMsg::Place { row, col: 4 });
     crate::core::app::step::run(&mut app, |a, c| crate::core::app::events::agent_msg(a, c, place));
     press(&mut app, KeyCode::Char('v'), at);
-    let before = (app.agent.view.transcript().rows().len(), app.agent.view.transcript().cursor(), app.agent.view.transcript().selection());
-    assert!(app.agent.view.transcript().block().is_some_and(|c| c.contains("ls -la")), "the cursor is in the block");
+    let before = (app.agent.view().transcript().rows().len(), app.agent.view().transcript().cursor(), app.agent.view().transcript().selection());
+    assert!(app.agent.view().transcript().block().is_some_and(|c| c.contains("ls -la")), "the cursor is in the block");
     crate::core::app::step::update(&mut app, crate::core::app::Msg::Agent(crate::agent::Event::Text { key: k, text: " more".into() }), at);
-    let tr = app.agent.view.transcript();
+    let tr = app.agent.view().transcript();
     assert_eq!((tr.rows().len(), tr.cursor(), tr.selection()), before, "the rows, the cursor and the selection stay");
     assert!(tr.block().is_some_and(|c| c.contains("ls -la")), "the block under the cursor stays");
     assert_eq!(tr.row_text(row), tr.rows().text(row).unwrap_or_default());
@@ -271,7 +271,7 @@ fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
 fn the_tail_is_the_end_of_the_rows() {
     let (mut app, at) = long_app(40);
     let k = key(&app);
-    app.agent.threads.entry(&k).busy = Some(at.instant);
+    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Send { key: k.clone(), out: crate::core::app::Outgoing { question: "q".into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false }, known: None, now: at.instant });
     let t = theme();
     count_all(&app, 70, at);
     let rows = panel_lines(&app, &t, 70, at);
@@ -292,9 +292,9 @@ fn a_stamp_older_than_the_log_renders_an_early_change() {
     let (mut app, at) = long_app(40);
     let (t, k) = (theme(), key(&app));
     panel_lines(&app, &t, 90, at);
-    crate::core::transcript::update(&mut app.agent.threads, Msg::Step { key: k.clone(), item: 1, step: Some(1) });
+    crate::core::transcript::update(app.agent.threads_mut(), Msg::Step { key: k.clone(), item: 1, step: Some(1) });
     for i in 0..crate::core::shared::items::CHANGES + 76 {
-        crate::core::transcript::update(&mut app.agent.threads, Msg::Item { key: k.clone(), item: Item::Info(format!("note {i}")), now: at.instant });
+        crate::core::transcript::update(app.agent.threads_mut(), Msg::Item { key: k.clone(), item: Item::Info(format!("note {i}")), now: at.instant });
     }
     assert_same(&panel_lines(&app, &t, 90, at), &reference(&app, &t, 90, at), "a change older than the log");
 }
@@ -306,8 +306,8 @@ fn a_message_with_front_matter_has_the_rows_of_its_render() {
     let (mut app, at) = chat_app();
     let k = key(&app);
     let text = "---\n¯\\_(ツ)_/¯ 2026-11-18 - longerwordthatwraps ¯\\_(ツ)_/¯ 2026-11-18 quoted `code` note: longerwordthatwraps a.b.c ¯\\_(ツ)_/¯ 'single' longerwordthatwraps status: (a)\n---\nText after.";
-    app.agent.threads.entry(&k).push(Item::Agent(text.into()), at.instant);
-    app.agent.threads.entry(&k).push(Item::Info("the last item".into()), at.instant);
+    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: k.clone(), item: Item::Agent(text.into()), now: at.instant });
+    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: k.clone(), item: Item::Info("the last item".into()), now: at.instant });
     let t = *crate::core::app::info::theme(&app);
     assert_same(&panel_lines(&app, &t, 84, at), &reference(&app, &t, 84, at), "a message with front matter");
 }
@@ -319,7 +319,7 @@ fn a_streamed_chunk_renders_its_message_once() {
     let k = key(&app);
     count_all(&app, 100, at);
     draw_end(&app, 100, at);
-    crate::core::transcript::update(&mut app.agent.threads, Msg::Text { key: k, text: " more words".into(), now: at.instant });
+    crate::core::transcript::update(app.agent.threads_mut(), Msg::Text { key: k, text: " more words".into(), now: at.instant });
     let styled = crate::core::app::shown::items_made();
     let rows = panel_lines(&app, &theme(), 100, at);
     assert_eq!(crate::core::app::shown::items_made() - styled, 1, "the message renders at its change");
@@ -346,7 +346,7 @@ fn an_event_of_the_agent_copies_no_list_of_items() {
     super::probe::draw(&mut term, &app, at);
     assert_eq!(crate::core::app::shown_held::items_frozen() - copied, 0, "no copy of the list of the items");
     press(&mut app, ratatui::crossterm::event::KeyCode::Char('y'), at);
-    assert!(!app.agent.view.transcript().rows().is_empty(), "the fit of the next key gives the rows back");
+    assert!(!app.agent.view().transcript().rows().is_empty(), "the fit of the next key gives the rows back");
 }
 
 // VIEW-4, BUDGET-1: `update` renders the items of the screen and of its margin before the draw: the
@@ -355,7 +355,7 @@ fn an_event_of_the_agent_copies_no_list_of_items() {
 fn update_renders_the_window_before_the_draw() {
     let (mut app, at) = chat_app();
     let k = key(&app);
-    let th = app.agent.threads.entry(&k);
+    let th = app.agent.threads_mut().entry(&k);
     (0..300).for_each(|i| th.push(Item::Agent(agent_text(i)), at.instant));
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
     for code in [ratatui::crossterm::event::KeyCode::Char('x'), ratatui::crossterm::event::KeyCode::PageUp, ratatui::crossterm::event::KeyCode::PageUp] {
@@ -455,16 +455,16 @@ proptest! {
         let k = key(&app);
         let (themes, mut shown) = (crate::core::ui::theme::THEMES, (70, 0));
         for op in &ops {
-            let len = app.agent.threads.get(&k).map_or(0, |t| t.items.len());
+            let len = app.agent.threads().get(&k).map_or(0, |t| t.items.len());
             if let Some(msg) = message(op, &k, now, len) {
-                crate::core::transcript::update(&mut app.agent.threads, msg);
+                crate::core::transcript::update(app.agent.threads_mut(), msg);
             }
             match *op {
                 Op::Later => now = At { instant: now.instant + std::time::Duration::from_millis(1700), ..now },
                 Op::Check(w, t) => shown = (w, t),
                 _ => {}
             }
-            if app.agent.threads.get(&k).is_none_or(|th| th.items.is_empty() && th.busy.is_none()) {
+            if app.agent.threads().get(&k).is_none_or(|th| th.items.is_empty() && th.busy.is_none()) {
                 continue;
             }
             let (w, t) = (shown.0, &themes[shown.1]);
@@ -479,7 +479,7 @@ proptest! {
 fn a_draw_renders_only_the_items_of_its_window() {
     let (mut app, at) = chat_app();
     let k = key(&app);
-    let th = app.agent.threads.entry(&k);
+    let th = app.agent.threads_mut().entry(&k);
     (0..1000).for_each(|i| th.push(Item::Agent(agent_text(i)), at.instant));
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
     let (made, copied) = (crate::core::app::shown::items_made(), crate::core::app::shown::rows_copied());
@@ -510,7 +510,7 @@ fn an_event_of_the_agent_visits_only_its_items() {
     ];
     panel_lines(&app, &t, 100, at);
     for (what, msg) in events {
-        crate::core::transcript::update(&mut app.agent.threads, msg);
+        crate::core::transcript::update(app.agent.threads_mut(), msg);
         let (visited, walked) = (super::thread_rows::slots_visited(), crate::core::shared::items::items_walked());
         let (rows, items, _) = work(|| panel_lines(&app, &t, 100, at));
         let (visited, walked) = (super::thread_rows::slots_visited() - visited, crate::core::shared::items::items_walked() - walked);
@@ -526,9 +526,9 @@ fn a_running_step_keeps_its_time_after_a_resumed_session() {
     let (mut app, at) = long_app(20);
     let (t, k) = (theme(), key(&app));
     let tool = ToolUse { id: "x".into(), title: "Read a.md".into(), kind: "read".into(), state: crate::agent::ToolState::Running, ..Default::default() };
-    crate::core::transcript::update(&mut app.agent.threads, Msg::Tool { key: k.clone(), tool, now: at.instant });
+    crate::core::transcript::update(app.agent.threads_mut(), Msg::Tool { key: k.clone(), tool, now: at.instant });
     panel_lines(&app, &t, 90, at);
-    crate::core::transcript::update(&mut app.agent.threads, Msg::Session { key: k, id: "s".into(), resumed: true });
+    crate::core::transcript::update(app.agent.threads_mut(), Msg::Session { key: k, id: "s".into(), resumed: true });
     panel_lines(&app, &t, 90, at);
     let later = At { instant: at.instant + std::time::Duration::from_millis(2600), ..at };
     let (rows, items, _) = work(|| panel_lines(&app, &t, 90, later));
@@ -543,10 +543,11 @@ fn the_status_line_of_a_long_turn_walks_no_items() {
     let (mut app, at) = chat_app();
     let k = key(&app);
     let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), sent: None, command: false, n: 0, fresh: false };
-    crate::core::transcript::update(&mut app.agent.threads, Msg::Send { key: k.clone(), out, known: None, now: at.instant });
+    crate::core::transcript::update(app.agent.threads_mut(), Msg::Send { key: k.clone(), out, known: None, now: at.instant });
     let tool = ToolUse { id: "x".into(), title: "Read a.md".into(), kind: "read".into(), state: crate::agent::ToolState::Running, ..Default::default() };
-    crate::core::transcript::update(&mut app.agent.threads, Msg::Tool { key: k, tool, now: at.instant });
-    let th = app.agent.threads.entry(&key(&app));
+    crate::core::transcript::update(app.agent.threads_mut(), Msg::Tool { key: k, tool, now: at.instant });
+    let k = key(&app);
+    let th = app.agent.threads_mut().entry(&k);
     (0..2000).for_each(|i| th.push(if i % 2 == 0 { super::probe::tools(i, at.instant) } else { Item::Agent(format!("a{i}")) }, at.instant));
     let t = theme();
     panel_lines(&app, &t, 100, at);
@@ -563,13 +564,13 @@ fn the_status_line_names_the_last_step_that_runs() {
     let (mut app, at) = chat_app();
     let k = key(&app);
     let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), sent: None, command: false, n: 0, fresh: false };
-    crate::core::transcript::update(&mut app.agent.threads, Msg::Send { key: k.clone(), out, known: None, now: at.instant });
+    crate::core::transcript::update(app.agent.threads_mut(), Msg::Send { key: k.clone(), out, known: None, now: at.instant });
     let tool = |id: &str, title: &str, state| Msg::Tool { key: k.clone(), tool: ToolUse { id: id.into(), title: title.into(), kind: "read".into(), state, ..Default::default() }, now: at.instant };
-    crate::core::transcript::update(&mut app.agent.threads, tool("1", "Read a.md", crate::agent::ToolState::Running));
-    crate::core::transcript::update(&mut app.agent.threads, tool("2", "Read b.md", crate::agent::ToolState::Running));
+    crate::core::transcript::update(app.agent.threads_mut(), tool("1", "Read a.md", crate::agent::ToolState::Running));
+    crate::core::transcript::update(app.agent.threads_mut(), tool("2", "Read b.md", crate::agent::ToolState::Running));
     let status = |app: &App| panel_lines(app, &theme(), 100, at).texts().into_iter().rfind(|l| l.contains("reading")).unwrap_or_default();
     assert!(status(&app).contains("reading Read b.md"), "the last step that runs: {}", status(&app));
-    crate::core::transcript::update(&mut app.agent.threads, tool("2", "", crate::agent::ToolState::Done));
+    crate::core::transcript::update(app.agent.threads_mut(), tool("2", "", crate::agent::ToolState::Done));
     assert!(status(&app).contains("reading Read a.md"), "the step before it: {}", status(&app));
 }
 

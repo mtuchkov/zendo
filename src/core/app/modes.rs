@@ -12,7 +12,7 @@ pub(crate) fn key_delta(app: &mut App, cmds: &mut Commands, act: Option<DeltaAct
         Some(DeltaAct::Base) => crate::core::app::input::switch_base(app, cmds),
         Some(DeltaAct::Ask) => crate::core::work::ask_about_delta(app, cmds),
         Some(DeltaAct::Recap) => crate::core::work::recap::recap_now(app, cmds),
-        Some(DeltaAct::Write) if app.docs.writer.mode() == Mode::Read => crate::core::app::files::start_write(app, cmds, false),
+        Some(DeltaAct::Write) if app.docs.writer().mode() == Mode::Read => crate::core::app::files::start_write(app, cmds, false),
         Some(DeltaAct::Down) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Scroll { up: false, n: 1 })),
         Some(DeltaAct::Up) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Scroll { up: true, n: 1 })),
         Some(DeltaAct::PageDown) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Scroll { up: false, n: page })),
@@ -52,7 +52,7 @@ pub fn picker_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::picker::
 
 /// A key in the theme list: the keys of `[theme]`; `esc` is fixed (PANES-48).
 pub(crate) fn key_theme(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
-    if let Some(i) = app.font_tip.list {
+    if let Some(i) = app.font_tip.list() {
         return crate::core::app::fonts::key_font_list(app, cmds, k, i);
     }
     use crate::core::picker::Msg as Picker;

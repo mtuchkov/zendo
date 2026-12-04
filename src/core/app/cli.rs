@@ -15,11 +15,11 @@ pub(crate) fn open_cli(app: &mut App, cmds: &mut Commands) {
         return crate::core::app::info::flash(app, format!("{} has no command line with a resume", crate::core::app::info::agent_label(app)));
     }
     let (n, key) = (active(app), crate::core::app::info::key(app));
-    if app.agent.cli.running(n) {
+    if app.agent.cli().running(n) {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(Some(n))));
         return;
     }
-    if app.agent.threads.get(&key).is_some_and(|t| t.busy.is_some()) {
+    if app.agent.threads().get(&key).is_some_and(|t| t.busy.is_some()) {
         return crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Start { n, at: app.now.instant }));
     }
     start_cli(app, cmds, n, None);
@@ -33,7 +33,7 @@ pub(crate) fn start_cli(app: &mut App, cmds: &mut Commands, n: usize, prompt: Op
     }
     let Some(cmd) = crate::core::app::info::handoff_cli(app) else { return };
     let key = session_key(n);
-    let id = app.agent.threads.get(&key).and_then(|t| t.session.clone()).or_else(|| app.state.session(&app.cfg.threads_key(), &key));
+    let id = app.agent.threads().get(&key).and_then(|t| t.session.clone()).or_else(|| app.state.session(&app.cfg.threads_key(), &key));
     let Some(id) = id else {
         return crate::core::app::info::flash(app, "no thread yet: ask something first");
     };
@@ -78,7 +78,7 @@ pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent)
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::Full(m)));
         return crate::core::app::chat::switch_session(app, cmds, m);
     }
-    let app_cursor = app.agent.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
+    let app_cursor = app.agent.cli().with_screen(n, |s| s.application_cursor()).unwrap_or(false);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: keys::encode(&k, app_cursor) }));
 }
 
@@ -101,7 +101,7 @@ pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
     let n = active(app);
     let message = super::chat::input(app, cmds, crate::core::app::ComposerMsg::TakeMessage).into_iter().find_map(|o| if let crate::core::app::ComposerOut::Message(q, chips) = o { Some((q, chips)) } else { None });
     let Some((q, chips)) = message else { return };
-    let (root, absent) = (app.cfg.root.clone(), app.docs.files.absent().clone());
+    let (root, absent) = (app.cfg.root.clone(), app.docs.files().absent().clone());
     let cli_chip = |c: &Chip| match (&c.context, &c.attach) {
         (Some(ctx), _) => format!("{}{ctx}{}", chips::OPEN, chips::CLOSE),
         (None, Some(a)) if !absent.contains(a.path()) => format!("@{}", a.path().strip_prefix(&root).unwrap_or(a.path()).display()),
@@ -125,7 +125,7 @@ pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
 /// Other questions of the chat of an agent session whose Claude Code session runs, such as a
 /// split or a question about the delta, do not go (SESSIONS-4). True when it says so.
 pub(crate) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
-    if !app.agent.cli.running(active(app)) {
+    if !app.agent.cli().running(active(app)) {
         return false;
     }
     let shows = app.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();
@@ -136,7 +136,7 @@ pub(crate) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
 
 /// No write of a document waits for its answer: the program can end.
 pub fn writes_done(app: &App) -> bool {
-    app.docs.writes.is_empty()
+    app.docs.writes().is_empty()
 }
 
 /// True when zendo can quit now. While Claude Code sessions run, the first quit asks, and a
@@ -153,16 +153,16 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     if !crate::core::app::background::background_msg(app, cmds, crate::core::background::Msg::Quit { at: app.now.instant, ok: app.keys.key(crate::keys::Pane::Question, "ok") }) {
         return false;
     }
-    if !app.agent.cli.any_running() {
+    if !app.agent.cli().any_running() {
         return quit_now(app, cmds);
     }
-    if app.agent.cli.quit_asked().is_some_and(|t| app.now.since(t) < QUIT_AGAIN) {
+    if app.agent.cli().quit_asked().is_some_and(|t| app.now.since(t) < QUIT_AGAIN) {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::StopAll));
         return quit_now(app, cmds);
     }
     app.quit = false;
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::QuitAsked(app.now.instant)));
-    let n = app.agent.cli.count();
+    let n = app.agent.cli().count();
     let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
     crate::core::app::info::flash(app, format!("{n} {} session{s} or terminal command{s} {run}: quit again to stop {them}", crate::core::app::info::names(app).cli));
     false
@@ -189,7 +189,7 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: crate::core::term
             let key = session_key(n);
             crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() })));
             crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key)));
-            if app.agent.view.shown() && active(app) == n {
+            if app.agent.view().shown() && active(app) == n {
                 crate::core::app::chat::open_session(app, cmds);
             }
             crate::core::app::info::flash(app, format!("{} session {} ended", crate::core::app::info::names(app).cli, n + 1));
@@ -205,7 +205,7 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: crate::core::term
 /// the state keeps the place in the last document of the session (FILES-54). The runtime
 /// does these writes before the program ends (WRITE-7).
 fn quit_now(app: &mut App, cmds: &mut Commands) -> bool {
-    if app.docs.writer.mode() == Mode::Write {
+    if app.docs.writer().mode() == Mode::Write {
         crate::core::app::files::save(app, cmds);
     }
     crate::core::work::end_visit(app, cmds);

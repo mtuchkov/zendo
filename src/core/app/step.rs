@@ -23,10 +23,11 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     app.now = at;
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Today(at.today())));
     // A key that comes while the model waits for the clipboard plays after the paste.
-    let Some(msg) = app.held.back(msg, at) else { return };
+    let held::Told::Back(msg) = app.held.update(held::Ask::Input(Box::new(msg), at)) else { return };
+    let msg = *msg;
     // The stack follows the overlays that a step without a message opened or closed.
     let open = overlays::open_now(app);
-    app.overlays.follow(&open);
+    app.overlays.update(overlays::Msg::Follow(open.to_vec()));
     app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
     let (timer, drawn) = (matches!(msg, Msg::Tick), matches!(msg, Msg::Drawn));
     // The events of the agent come in bursts. One that changes no geometry needs no
@@ -38,14 +39,14 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     let before = matches!(msg, Msg::Agent(_)).then(|| crate::core::ui::layout(app));
     // The next draw changes the rows of the items in place; the next fit gives them back.
     if before.is_some() {
-        app.agent.view.release_rows();
+        app.agent.update(crate::core::agent::Msg::View(ViewMsg::Release), app.now.instant);
     }
     // Each group takes its messages and gives the others back.
     let rest = on_input(app, cmds, msg).and_then(|msg| on_disk(app, cmds, msg)).and_then(|msg| on_service(app, cmds, msg));
     debug_assert!(rest.is_none(), "a message without a handler: {rest:?}");
     // An overlay that the message opened goes on top; one that it closed leaves (OVERLAY-3).
     let open = overlays::open_now(app);
-    app.overlays.follow(&open);
+    app.overlays.update(overlays::Msg::Follow(open.to_vec()));
     app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
     // The end of a draw changes no state that the steps after a message follow.
     if !drawn {
@@ -101,7 +102,7 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Dropped { text, files } => {
             crate::core::app::chat::pasted_into_chat(app, cmds, &text, files);
             crate::core::app::undo::commit_edits(app, cmds);
-            if app.held.answered() {
+            if matches!(app.held.update(held::Ask::Answered), held::Told::Play) {
                 crate::core::app::held::play_held(app, cmds);
             }
         }
@@ -120,7 +121,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::NotePlaced { asked, at } => crate::core::app::files_apply::note_placed(app, cmds, &asked, &at),
         Msg::NotesLoaded { ticket, notes, gone } => crate::core::app::files::notes_loaded(app, cmds, ticket, notes, &gone),
         Msg::NotesFailed { ticket, error } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::LoadFailed { ticket, error })),
-        Msg::WasRead { why: Why::Peek(other, ticket), text } => crate::core::app::version::peeked(app, other, ticket, text),
+        Msg::WasRead { why: Why::Peek(other, ticket), text } => crate::core::app::version::peeked(app, cmds, other, ticket, text),
         Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::HeadRead { ticket, rel, text })),
         Msg::DocumentOpened { ticket, path, read, kept } => crate::core::app::files_open::document_opened(app, cmds, ticket, path, read, kept),
         Msg::WasRead { why: Why::Step { place, line }, text } => crate::core::app::steps::step_read(app, cmds, place, line, text.is_some()),

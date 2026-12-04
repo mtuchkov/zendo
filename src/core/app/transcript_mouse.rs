@@ -6,7 +6,7 @@ use super::*;
 /// from here selects its rows (PANES-46, PANES-50).
 pub(crate) fn click_rows(app: &mut App, cmds: &mut Commands, y: usize, h: usize, x: usize) {
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Click { y, h, x }));
-    app.pointer.in_rows();
+    app.pointer.update(PointerMsg::InRows);
 }
 
 /// A drag that started in the transcript: the selection grows to the char under the pointer,

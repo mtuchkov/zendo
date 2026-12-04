@@ -1,7 +1,8 @@
 //! The messages of the library of documents (ADR 0008): the actions on files that the tree and
 //! the questions about a file ask for, and the structure file as the runtime read it. The answer is
 //! an `Effect`, the out-message of the library to its parent.
-use super::{Effect, Files, TreeAct};
+use super::{Effect, Files};
+use crate::core::app::TreeAct;
 use crate::docs::disk::StructureNow;
 use ratatui::crossterm::event::KeyEvent;
 use std::path::PathBuf;
@@ -64,6 +65,15 @@ pub enum Msg {
     Sync(Option<String>),
     /// The files that changed, for the marks of the tree.
     Marked(std::collections::BTreeSet<PathBuf>),
+    /// The folder of the typed path of the open question, when its folders are not known and not
+    /// asked for: it counts as asked.
+    WantFolders,
+    /// The paths whose branch the screen names: those that no look told count as asked.
+    Branches(Vec<PathBuf>),
+    /// zendo looked at `at` whether the recap of the worktree is out of date.
+    RecapChecked(std::time::Instant),
+    /// The key that shows another version of the open document, held in read mode.
+    Peek(crate::core::app::peek::Msg),
     /// The folders under `parent`, for a question about a file.
     Folders { parent: String, names: Vec<PathBuf> },
 }
@@ -85,7 +95,10 @@ impl Files {
                 let load = changed.came.then(|| self.reload());
                 return [Some(Effect::Seen(changed)), load].into_iter().flatten().collect();
             }
+            Msg::Peek(msg) => self.peek.update(msg).map(Effect::Peek),
             Msg::TakePlace => self.place.take().map(Effect::Place),
+            Msg::WantFolders => self.folders_wanted().map(Effect::WantFolders),
+            Msg::Branches(wanted) => Some(Effect::Unknown(self.unknown_branches(wanted))),
             other => self.change(other),
         };
         said.into_iter().collect()
@@ -138,6 +151,7 @@ impl Files {
             Msg::HasText { path, body, at } => self.has_text(path, &body, at),
             Msg::Today(date) => self.today = date,
             Msg::WhenOpen(place) => self.place = Some(place),
+            Msg::RecapChecked(at) => self.worktree.recap_check = Some(at),
             _ => {}
         }
         None

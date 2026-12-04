@@ -22,9 +22,9 @@ fn a_session_with_a_question_is_not_free() {
     let mut app = crate::core::app::new::tests::app();
     let now = app.now.instant;
     assert_eq!(free_session(&app), Some(0));
-    app.agent.threads.entry(&session_key(0)).push(Item::Info("a line".into()), now);
+    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: session_key(0), item: Item::Info("a line".into()), now });
     assert_eq!(free_session(&app), Some(0), "no question yet");
-    app.agent.threads.entry(&session_key(0)).push(Item::User("a question".into()), now);
-    app.agent.threads.entry(&session_key(0)).push(Item::Agent("an answer".into()), now);
+    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: session_key(0), item: Item::User("a question".into()), now });
+    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: session_key(0), item: Item::Agent("an answer".into()), now });
     assert_eq!(free_session(&app), Some(1), "session 0 got a question");
 }

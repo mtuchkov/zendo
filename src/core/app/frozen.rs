@@ -1,7 +1,8 @@
 //! The rows of the transcript, frozen while it has the keys or a selection (PANES-51, ADR 0026):
 //! the cursor and the selection are row numbers, and frozen rows do not move under them. The frozen
 //! rows share the rows of the items of the view: a freeze copies no row (VIEW-6).
-use super::{Shown, Transcript};
+use super::Transcript;
+use crate::core::app::Shown;
 use ratatui::text::Line;
 
 /// The rows of a window of the transcript as the draw makes them, from its first row, with what
@@ -97,8 +98,8 @@ impl Freeze {
             tr.show_rows(rows.clone());
         }
         match (moved, again) {
-            (true, _) => tr.to_end(),
-            (false, Some(Refreeze::End)) => tr.to_last_text(),
+            (true, _) => tr.go_to_end(),
+            (false, Some(Refreeze::End)) => tr.go_to_last_text(),
             (false, Some(Refreeze::Step)) => tr.unselect(),
             (false, None) => {}
         }

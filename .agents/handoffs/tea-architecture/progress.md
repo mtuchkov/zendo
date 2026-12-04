@@ -2235,3 +2235,9 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   reports of R2 and W4 part 4 are completed (55 findings: W45-1..8, R2A-1..11, R2B-1..9,
   R2C-1..22). 1,962 tests. Skipped with a stage: R2B-3 (S13b), R2C-3/6/7 (stage 7), R2C-10/11
   (6.4), R2C-8 rest (8.1), R2C-16 (stages 7, 8); W45-6. Concerns C9..C24 in the plan. Next: S13b.
+- 2026-12-03 S13b, first part: the counters see the models of the root (`tests/core_update/root.rs`);
+  true numbers `model_changers` 196, `parent_doors` 47; now 10 and 27. The mutators of Files, Work,
+  Writes, the reader, the float, the chat view, the pointer, the overlays and others are private
+  behind messages; all fields of `Docs` and `Agent` are private with read accessors (about 1,700
+  readers); `Files.branch` (never set in production) removed. Left: `fit::draw(&mut App)`, the
+  cache rows of `Laid`, the test setup doors, 25 public fields of `App` (open question).

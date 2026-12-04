@@ -14,8 +14,8 @@ fn busy_chat(name: &str) -> (std::path::PathBuf, App) {
     a.open_panel();
     a.focus_on(Focus::Claude);
     let now = Instant::now();
-    a.arrange(|app| app.agent.threads.entry(&session_key(0)).busy = Some(now));
-    a.arrange(|app| app.agent.threads.entry(&session_key(0)).news = Some(now));
+    a.arrange(|app| app.agent.threads_mut().entry(&session_key(0)).busy = Some(now));
+    a.arrange(|app| app.agent.threads_mut().entry(&session_key(0)).news = Some(now));
     (root, a)
 }
 
@@ -65,12 +65,12 @@ async fn a_step_without_a_file_names_its_title() {
 async fn a_quiet_turn_shows_the_time_since_the_last_update() {
     let (root, mut a) = busy_chat("act-quiet");
     let then = Instant::now().checked_sub(Duration::from_secs(61)).unwrap();
-    a.arrange(|app| app.agent.threads.entry(&session_key(0)).busy = Some(then));
-    a.arrange(|app| app.agent.threads.entry(&session_key(0)).news = Some(then));
+    a.arrange(|app| app.agent.threads_mut().entry(&session_key(0)).busy = Some(then));
+    a.arrange(|app| app.agent.threads_mut().entry(&session_key(0)).news = Some(then));
     let s = screen(&mut a);
     assert!(s.contains("thinking · 61 s · no news for 1 min"), "{s}");
 
-    a.arrange(|app| app.agent.threads.entry(&session_key(0)).news = Some(Instant::now().checked_sub(Duration::from_secs(150)).unwrap()));
+    a.arrange(|app| app.agent.threads_mut().entry(&session_key(0)).news = Some(Instant::now().checked_sub(Duration::from_secs(150)).unwrap()));
     assert!(screen(&mut a).contains("no news for 2 min"));
 
     a.on_agent(Event::Text { key: session_key(0), text: "Still here.".into() });
@@ -102,14 +102,14 @@ async fn a_question_waits_and_the_answer_goes_to_the_agent() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
+    until(&mut a, |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
     let s = screen(&mut a);
     assert!(s.contains("? Shall I go on?") && s.contains("● Yes") && s.contains("○ No"), "{s}");
     assert!(s.contains("waits for your answer"), "{s}");
     key(&mut a, KeyCode::Down);
     assert!(screen(&mut a).contains("● No"));
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
+    until(&mut a, |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
     let s = screen(&mut a);
     assert!(s.contains(r#"You answered: {"question_0":"no"}"#), "{s}");
     assert!(s.contains("→ No") && !s.contains("waits for your answer"), "{s}");
@@ -126,10 +126,10 @@ async fn an_own_answer_goes_to_the_agent() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
+    until(&mut a, |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
     typ(&mut a, "maybe later");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads.get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
+    until(&mut a, |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
     assert!(screen(&mut a).contains(r#"{"question_0_custom":"maybe later"}"#));
     let _ = std::fs::remove_dir_all(&root);
 }

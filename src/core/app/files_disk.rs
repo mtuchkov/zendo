@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 impl Files {
     /// The saved tree view, else the structure when the repo has one, else docs.
-    pub fn apply_tree_view(&mut self, saved: &str, all: bool) {
+    pub(super) fn apply_tree_view(&mut self, saved: &str, all: bool) {
         let has = self.tree.structure.as_ref().is_some_and(|s| s.main().next().is_some());
         self.tree.view = match View::from_name(saved) {
             Some(View::Structure) if !has => View::Docs,
@@ -21,7 +21,7 @@ impl Files {
 
     /// `project-structure.toml` as the runtime read it; the reason stays when it does not parse.
     /// `saved` and `all` are the tree view that the state keeps.
-    pub fn structure_loaded(&mut self, now: StructureNow, saved: &str, all: bool) -> Option<Effect> {
+    pub(super) fn structure_loaded(&mut self, now: StructureNow, saved: &str, all: bool) -> Option<Effect> {
         let mut said = None;
         match now.structure {
             Some(Ok(s)) => {
@@ -48,7 +48,7 @@ impl Files {
     /// What a look at the disk found: the facts that the screen shows from it, and what changed
     /// since the last look. Changes made outside zendo come this way: Claude Code, git pull,
     /// another editor. The notes do not count as changed at the first look.
-    pub(crate) fn seen(&mut self, seen: Seen, session: usize) -> Changed {
+    pub(super) fn seen(&mut self, seen: Seen, session: usize) -> Changed {
         // An answer that is older than one that the model has tells nothing (TICKET-1).
         if seen.number < self.looked {
             return Changed::default();
@@ -67,7 +67,7 @@ impl Files {
         let here = seen.open.filter(|(path, _)| self.current.as_ref() == Some(path));
         self.missing = here.as_ref().filter(|(_, there)| !there).map(|(path, _)| path.clone());
         // The open document came into being in the checkout of the session (FILES-44).
-        let came = here.is_some_and(|(_, there)| there) && self.peek.on.is_none() && self.note().is_none();
+        let came = here.is_some_and(|(_, there)| there) && self.peek.on().is_none() && self.note().is_none();
         let structure = seen.structure != self.structure_seen;
         self.structure_seen = seen.structure;
         let first = self.disk.1.is_none() && self.disk.0 == 0;
@@ -88,7 +88,7 @@ impl Files {
     }
 
     /// The paths of `wanted` whose branch no look has told yet; the model counts them as asked.
-    pub(crate) fn unknown_branches(&mut self, wanted: Vec<PathBuf>) -> Vec<PathBuf> {
+    pub(super) fn unknown_branches(&mut self, wanted: Vec<PathBuf>) -> Vec<PathBuf> {
         let unknown: Vec<PathBuf> = wanted.into_iter().filter(|path| !self.branches.contains_key(path)).collect();
         self.branches.extend(unknown.iter().map(|path| (path.clone(), None)));
         unknown
@@ -107,12 +107,12 @@ impl Files {
 
     /// The active agent session is a different one: the answer of the next look makes the screen
     /// follow it, with the checkouts and the files as they are now (FILES-38, FILES-51).
-    pub(crate) fn follow_at_look(&mut self) {
+    pub(super) fn follow_at_look(&mut self) {
         self.follow = Some(self.looks + 1);
     }
 
     /// The number of a new look that the model asks for now.
-    pub(crate) fn next_look(&mut self) -> u64 {
+    pub(super) fn next_look(&mut self) -> u64 {
         self.looks += 1;
         self.looks
     }
@@ -124,7 +124,7 @@ impl Files {
     }
 
     /// The looks ask about `paths` from now on. True when a path is new: a look has to go now.
-    pub(crate) fn watch(&mut self, paths: &[PathBuf]) -> bool {
+    pub(super) fn watch(&mut self, paths: &[PathBuf]) -> bool {
         let new = paths.iter().any(|path| !self.asked.contains(path));
         if new {
             self.asked = paths.iter().cloned().collect();

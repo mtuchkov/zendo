@@ -80,7 +80,7 @@ fn the_float_is_an_overlay_of_the_stack() {
     crate::core::app::step::update(&mut app, Msg::Tick, at);
     assert_eq!(app.overlays.bottom_up().collect::<Vec<_>>(), [Overlay::Find, Overlay::Float]);
     crate::core::app::step::update(&mut app, Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
-    assert!(app.docs.writer.editor().text().contains('x'), "the float on top took the key");
+    assert!(app.docs.writer().editor().text().contains('x'), "the float on top took the key");
     crate::core::app::input::open_help(&mut app, crate::keys::Pane::Write);
     assert!(app.overlays.over(Overlay::Help, Overlay::Float) && !app.overlays.over(Overlay::Find, Overlay::Float));
     press(&mut app, KeyCode::Esc, at);

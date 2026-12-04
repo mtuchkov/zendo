@@ -37,7 +37,7 @@ async fn a_rename_while_the_editor_holds_the_document() {
     a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
     typ(&mut a, "one ");
     a.save();
-    assert_eq!(a.docs.writer.mode(), Mode::Write);
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
     rename(&mut a, A, "2026-11-20-z.md");
     a.focus_on(Focus::Note);
     typ(&mut a, "two ");
@@ -125,7 +125,7 @@ async fn a_refused_rename_leaves_the_editor_on_the_old_name() {
     typ(&mut a, "one ");
     a.save();
     rename(&mut a, A, "2026-11-20-z.md");
-    assert_eq!((a.docs.writer.path(), a.docs.files.current()), (Some(&root.join(A)), Some(&root.join(A))), "the editor and the document stay");
+    assert_eq!((a.docs.writer().path(), a.docs.files().current()), (Some(&root.join(A)), Some(&root.join(A))), "the editor and the document stay");
     a.focus_on(Focus::Note);
     typ(&mut a, "two ");
     a.save();

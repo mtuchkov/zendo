@@ -8,7 +8,7 @@ const MARGIN: u16 = 4;
 
 /// The float over the screen behind it, which is drawn already with the state of that screen.
 pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
-    let Some(r) = app.docs.writer.float().map(|float| float.rect) else { return };
+    let Some(r) = app.docs.writer().float().map(|float| float.rect) else { return };
     let t = *crate::core::app::info::theme(app);
     let area = f.area();
     dim(f, &t, area);
@@ -23,7 +23,7 @@ pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
     draw_float_top(f, app, &t, Rect { height: 1, ..inner });
     f.render_widget(Paragraph::new("─".repeat(inner.width as usize)).style(Style::new().fg(t.line)), Rect { y: inner.y + 1, height: 1, ..inner });
     // PROFILE-16: with the notes off, the error in red in place of the note.
-    if let Some(error) = app.docs.writer.float().and_then(|fl| fl.error.clone()) {
+    if let Some(error) = app.docs.writer().float().and_then(|fl| fl.error.clone()) {
         let shown = Paragraph::new(error).wrap(ratatui::widgets::Wrap { trim: false }).style(Style::new().fg(t.del));
         f.render_widget(shown, text);
         return;
@@ -65,7 +65,7 @@ pub(crate) fn float_text_area(float: Rect) -> Option<Rect> {
 /// The top line of the float: the path of the note, or the notes folder and `new note` before the
 /// first save; the branch of the note (FILES-62) and the key that closes the float (FLOAT-6).
 fn draw_float_top(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
-    let path = match app.docs.writer.path() {
+    let path = match app.docs.writer().path() {
         Some(p) => crate::core::app::info::rel(app, p),
         None => format!("{}/new note", crate::core::app::info::rel(app, &app.cfg.notes_dir)),
     };
@@ -95,7 +95,7 @@ fn fit_head(text: &str, width: usize) -> String {
 
 /// The date and the time when the user opened the float, under the title (FLOAT-7).
 pub(crate) fn float_date(app: &App, t: &Theme) -> Vec<Line<'static>> {
-    let Some(fl) = app.docs.writer.float() else { return Vec::new() };
+    let Some(fl) = app.docs.writer().float() else { return Vec::new() };
     vec![Line::styled(float_date_label(fl.opened), Style::new().fg(t.dim)), Line::raw("")]
 }
 

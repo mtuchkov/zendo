@@ -63,16 +63,16 @@ impl WriteRows {
 /// (`Editor::after`), so a version names one text of the pane; each float starts its own versions
 /// under its own number.
 pub(super) fn write_shown(app: &App, t: &Theme, col: Rect, word_limit: usize) -> std::rc::Rc<WriteRows> {
-    let (w, editor) = (col.width as usize, app.docs.writer.editor());
-    let lang = app.docs.writer.file().filter(|p| code::is_code(p)).map(code::lang_of);
+    let (w, editor) = (col.width as usize, app.docs.writer().editor());
+    let lang = app.docs.writer().file().filter(|p| code::is_code(p)).map(code::lang_of);
     let (head, title) = write_head(app, t, w);
-    let model = app.docs.writer.document().filter(|d| app.docs.writer.float().is_none() && d.key() == write_key(app, w));
-    let (scroll, height) = (app.docs.writer.view().scroll(), usize::from(col.height));
+    let model = app.docs.writer().document().filter(|d| app.docs.writer().float().is_none() && d.key() == write_key(app, w));
+    let (scroll, height) = (app.docs.writer().view().scroll(), usize::from(col.height));
     let blocks = model.map(|d| (d.key(), d.generation(), d.kept().block_count(), d.kept().stale(), scroll, height));
-    let key = memo::stamp((app.identity, app.docs.writer.float_number(), app.docs.writer.path(), editor.version(), &head, title, editor.row, &lang, w, t, word_limit, blocks));
+    let key = memo::stamp((crate::core::app::info::identity(app), app.docs.writer().float_number(), app.docs.writer().path(), editor.version(), &head, title, editor.row, &lang, w, t, word_limit, blocks));
     memo::memo_weighed("write-rows", key, || {
         let of = model.map(|d| WindowOf { kept: d.kept(), cursor: editor.row, title, head: head.len(), scroll, height, width: w, word_limit });
-        let float = usize::from(app.docs.writer.float().is_some());
+        let float = usize::from(app.docs.writer().float().is_some());
         let shown = of.and_then(|of| {
             BLOCKS.with_borrow_mut(|stores| {
                 stores[0].start();
@@ -95,7 +95,7 @@ pub(super) fn write_shown(app: &App, t: &Theme, col: Rect, word_limit: usize) ->
 /// The rows of the whole text of the editor: a code file highlighted, else block by block from the
 /// store of the note pane or of the float, `store` (DOC-7).
 fn whole(app: &App, t: &Theme, (w, store): (usize, usize), word_limit: usize, (head, title): (usize, Option<usize>), lang: Option<&str>) -> Window {
-    let editor = app.docs.writer.editor();
+    let editor = app.docs.writer().editor();
     let r = match lang {
         Some(lang) => code::render(&editor.lines, lang, w, t),
         None => {
@@ -135,8 +135,8 @@ pub(super) fn spans_of(lines: &[String], shown: &Window, title: Option<usize>, c
 /// The head of write mode, and the source line of the title, which is in the head: as source
 /// while the cursor is on it. A code file has the head with its name.
 fn write_head(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>, Option<usize>) {
-    let lines = &app.docs.writer.editor().lines;
-    if let Some(p) = app.docs.writer.file().filter(|p| code::is_code(p)) {
+    let lines = &app.docs.writer().editor().lines;
+    if let Some(p) = app.docs.writer().file().filter(|p| code::is_code(p)) {
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let head = match crate::core::app::info::note(app).filter(|n| n.path == p) {
             Some(n) => note_head(app, n, w, t, title_rows(&n.title, w, t)),
@@ -145,17 +145,17 @@ fn write_head(app: &App, t: &Theme, w: usize) -> (Vec<Line<'static>>, Option<usi
         return (head, None);
     }
     let title = title_line(lines);
-    let on_title = title.is_some_and(|i| i == app.docs.writer.editor().row);
+    let on_title = title.is_some_and(|i| i == app.docs.writer().editor().row);
     let title_rows = match title {
         Some(i) if on_title => markdown::raw_rows(&lines[i], w, t),
         // The float with an empty title: `new note` in its place (FLOAT-22).
-        Some(i) if app.docs.writer.float().is_some() && lines[i].trim_start_matches('#').trim().is_empty() => vec![Line::styled("new note", Style::new().fg(t.dim))],
+        Some(i) if app.docs.writer().float().is_some() && lines[i].trim_start_matches('#').trim().is_empty() => vec![Line::styled("new note", Style::new().fg(t.dim))],
         Some(i) => title_rows(lines[i].trim_start_matches('#').trim(), w, t),
-        None if app.docs.writer.float().is_some() => vec![Line::styled("new note", Style::new().fg(t.dim))],
+        None if app.docs.writer().float().is_some() => vec![Line::styled("new note", Style::new().fg(t.dim))],
         None => Vec::new(),
     };
     // The float has its own head: the title, and the time when it opened (FLOAT-7).
-    let note = crate::core::app::info::note(app).filter(|n| app.docs.writer.float().is_none() && app.docs.writer.path() == Some(&n.path));
+    let note = crate::core::app::info::note(app).filter(|n| app.docs.writer().float().is_none() && app.docs.writer().path() == Some(&n.path));
     let mut out = match note {
         Some(n) => note_head(app, n, w, t, title_rows),
         None => title_rows,

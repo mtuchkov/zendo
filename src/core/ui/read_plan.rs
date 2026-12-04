@@ -76,10 +76,10 @@ pub fn read_area(app: &App, area: Rect) -> (Rect, Rect, bool) {
 /// user peeks at another version, the note is that version, and no editor holds it (FILES-45,
 /// FILES-47).
 pub fn held_editor<'a>(app: &'a App, note: &Note) -> Option<&'a crate::text::editor::Editor> {
-    if app.docs.files.peek().on.is_some() {
+    if app.docs.files().peek().on().is_some() {
         return None;
     }
-    app.docs.writer.held().filter(|(path, _)| *path == note.path).map(|(_, editor)| editor)
+    app.docs.writer().held().filter(|(path, _)| *path == note.path).map(|(_, editor)| editor)
 }
 
 /// The lines of `note` that read mode shows: the text that the note pane holds, else the text of
@@ -99,7 +99,7 @@ pub fn read_key(app: &App, note: &Note, width: usize) -> (u64, Vec<String>) {
     let t = crate::core::app::info::theme(app);
     let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
     let text: Vec<String> = head.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-    let body = held_editor(app, note).map_or_else(|| memo::stamp(note.text_hash()), |editor| app.docs.writer.held_hash().unwrap_or_else(|| memo::stamp_lines(&editor.lines)));
+    let body = held_editor(app, note).map_or_else(|| memo::stamp(note.text_hash()), |editor| app.docs.writer().held_hash().unwrap_or_else(|| memo::stamp_lines(&editor.lines)));
     (memo::stamp((&text, &note.path, body, width)), text)
 }
 
@@ -109,7 +109,7 @@ pub fn read_geometry(app: &App, area: Rect) -> Option<std::rc::Rc<crate::core::e
     let note = crate::core::app::info::note(app)?;
     let width = usize::from(read_area(app, area).1.width);
     let (key, head) = read_key(app, note, width);
-    if let Some(kept) = app.docs.writer.document().filter(|d| d.key() == key).map(|d| d.geometry()) {
+    if let Some(kept) = app.docs.writer().document().filter(|d| d.key() == key).map(|d| d.geometry()) {
         return Some(std::rc::Rc::clone(kept));
     }
     Some(memo::memo("read-geometry", key, note.body().len(), || {
@@ -135,9 +135,9 @@ fn read_shown(app: &App, note: &Note, col: Rect, word_limit: usize) -> (std::rc:
     let t = crate::core::app::info::theme(app);
     let width = usize::from(col.width);
     let (key, _) = read_key(app, note, width);
-    let (scroll, height) = (app.docs.writer.view().scroll(), usize::from(col.height));
+    let (scroll, height) = (app.docs.writer().view().scroll(), usize::from(col.height));
     let weight = |shown: &ReadShown| shown.text.iter().map(|row| row.len() + 1).sum::<usize>();
-    let model = app.docs.writer.document().filter(|d| d.key() == key);
+    let model = app.docs.writer().document().filter(|d| d.key() == key);
     if let Some(d) = model {
         let kept = d.kept();
         let stamp = memo::stamp((key, d.generation(), d.renders(), kept.block_count(), kept.stale(), t, scroll, height, word_limit));

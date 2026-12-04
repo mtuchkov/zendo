@@ -40,7 +40,7 @@ pub(crate) fn panel_rows(app: &App, t: &Theme, w: usize, now: crate::core::app::
 /// The last `n` rows of the thread of the chat at the width `w`, as `panel_lines` ends.
 pub(crate) fn panel_tail(app: &App, t: &Theme, w: usize, now: crate::core::app::At, n: usize) -> Vec<Line<'static>> {
     // The rows of the chat that the model holds stay: the tail then gets sums of its own.
-    let quiet = app.agent.view.shares_rows();
+    let quiet = app.agent.view().shares_rows();
     let shown = panel_rows(app, t, w, now, quiet);
     let shown = if quiet { shown.frozen() } else { shown };
     // The items of the tail get the counts of their render: a guess of one of them moves the rows.
@@ -56,8 +56,8 @@ pub(crate) fn panel_tail(app: &App, t: &Theme, w: usize, now: crate::core::app::
 /// turn.
 fn with_items<R>(app: &App, t: &Theme, w: usize, (now, quiet): (crate::core::app::At, bool), read: impl FnOnce(&crate::core::app::Thread, super::thread_rows::ThreadRows) -> R) -> Option<R> {
     let key = crate::core::app::info::key(app);
-    let th = app.agent.threads.get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some())?;
-    let of = super::thread_rows::Of { app: app.identity, thread: &key, width: w, theme: t, now, quiet };
+    let th = app.agent.threads().get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some())?;
+    let of = super::thread_rows::Of { app: crate::core::app::info::identity(app), thread: &key, width: w, theme: t, now, quiet };
     Some(super::thread_rows::with_rows(&of, &th.items, |it, at_once| item_rows(it, t, w, now, at_once), |rows| read(th, rows)))
 }
 
@@ -186,9 +186,9 @@ fn agent_blocks(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, Blocks) {
 /// The state of the Claude Code session of the agent session in the chat (SESSIONS-20).
 fn cli_line(app: &App, t: &Theme, now: crate::core::app::At) -> Option<Line<'static>> {
     use crate::session::State;
-    let state = app.agent.cli.state(app.state.session.min(crate::core::app::SESSIONS - 1))?;
+    let state = app.agent.cli().state(app.state.session.min(crate::core::app::SESSIONS - 1))?;
     let shows = app.keys.key(crate::keys::Pane::Chat, "handoff").map(|k| format!(" · {k} shows it")).unwrap_or_default();
-    let spin = SPIN[(app.agent.cli.since(now.instant).as_millis() / 300) as usize % 4];
+    let spin = SPIN[(app.agent.cli().since(now.instant).as_millis() / 300) as usize % 4];
     let cli = crate::core::app::info::names(app).cli;
     let (text, color) = match state {
         State::Works => (format!("{cli} works {spin}"), t.dim),
@@ -253,8 +253,8 @@ fn empty_thread(app: &App, key: &str, dim: Style, w: usize) -> Vec<Line<'static>
 /// follows its cursor, and the cursor row and the selection show.
 pub(super) fn draw_transcript(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, body: Rect, window: crate::core::app::Rows, (w, start): (usize, usize)) {
     let h = body.height as usize;
-    let on = app.agent.view.transcript().on() && app.focus == Focus::Claude;
-    let tr = app.agent.view.transcript();
+    let on = app.agent.view().transcript().on() && app.focus == Focus::Claude;
+    let tr = app.agent.view().transcript();
     let (row, col) = tr.cursor();
     let sel = delta::mix(t.bg, t.acc2, 0.42);
     let table = if on { tr.table() } else { None };

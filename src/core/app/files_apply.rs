@@ -15,7 +15,7 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::docs::Msg)
             crate::core::docs::Out::Find(out) => super::find::find_said(app, cmds, out),
             crate::core::docs::Out::Tree(out) => super::tree::tree_said(app, cmds, &out),
             crate::core::docs::Out::Work(out) => crate::core::work::work_said(app, cmds, out),
-            crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: app.docs.logs.text() }),
+            crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: app.docs.logs().text() }),
             // The callers of the writes and of the fields read them (`writes`, `field_key`).
             crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) => {}
             crate::core::docs::Out::Write { path, body, base } => cmds.push(Cmd::WriteNote { path, body, base, new: false }),
@@ -37,7 +37,7 @@ pub(crate) fn key_file_prompt(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
 
 /// The best folder for the last part of a typed path: `docs/zen` → `docs/zendo/`.
 pub fn complete_folder(app: &App, text: &str) -> Option<String> {
-    app.docs.files.complete_folder(text)
+    app.docs.files().complete_folder(text)
 }
 
 /// The runtime gave a new note the file `at`: a file with the name `asked` was there, of a
@@ -71,7 +71,7 @@ pub(crate) fn file_done(app: &mut App, cmds: &mut Commands, op: FileOp, result: 
     // FILES-87: the state keeps the moves of zendo for the next run.
     if moved {
         let text = |p: &PathBuf| p.display().to_string();
-        app.state.moves = app.docs.files.tree().own_moves().iter().map(|(old, new)| (text(old), text(new))).collect();
+        app.state.moves = app.docs.files().tree().own_moves().iter().map(|(old, new)| (text(old), text(new))).collect();
         crate::core::app::cmd::save_state(app, cmds);
     }
 }
@@ -106,7 +106,7 @@ fn file_made(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     crate::core::app::files::open_file(app, cmds, path);
     app.focus = Focus::Note;
     // The new file shows when its open answers; write mode starts on it then (DOC-12).
-    if app.docs.files.opening().is_some() {
+    if app.docs.files().opening().is_some() {
         return docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WriteWhenOpen));
     }
     crate::core::app::files::start_write(app, cmds, false);
@@ -185,7 +185,7 @@ fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
         Effect::Refused { op, refusal } => file_refused(app, cmds, op, refusal),
         Effect::Loaded => notes_came(app, cmds),
         // The callers of the looks and of the place read them (`files::files`).
-        Effect::Look(_) | Effect::Watched | Effect::Seen(_) | Effect::Place(_) => {}
+        Effect::Look(_) | Effect::Watched | Effect::Seen(_) | Effect::Place(_) | Effect::WantFolders(_) | Effect::Unknown(_) | Effect::Peek(_) => {}
         // The docs group gives a load as a command (`Out::Cmd`).
         Effect::Load { .. } => {}
         Effect::MadeFolder(path) => {

@@ -25,7 +25,7 @@ fn opened(name: &str, write: bool) -> (std::path::PathBuf, zendo::runtime::Drive
         key(&mut a, KeyCode::Char('i'));
     }
     draw(&mut a, 120, 30);
-    assert!(a.docs.writer.document().and_then(|d| d.kept().stale()).is_some(), "the rows past the margin are not current");
+    assert!(a.docs.writer().document().and_then(|d| d.kept().stale()).is_some(), "the rows past the margin are not current");
     (root, a)
 }
 
@@ -37,7 +37,7 @@ fn every_line_shows(a: &mut zendo::runtime::Driver, when: &str) {
 
 fn every_line_shows_by(a: &mut zendo::runtime::Driver, when: &str, page: KeyCode) {
     let mut seen = vec![false; 300];
-    let mut scroll = a.docs.writer.view().scroll();
+    let mut scroll = a.docs.writer().view().scroll();
     for _ in 0..80 {
         let screen = draw(a, 120, 30);
         for row in &screen {
@@ -51,7 +51,7 @@ fn every_line_shows_by(a: &mut zendo::runtime::Driver, when: &str, page: KeyCode
         }
         key(a, page);
         draw(a, 120, 30);
-        let (now, screen) = (a.docs.writer.view().scroll(), usize::from(zendo::core::ui::layout(a).main().height));
+        let (now, screen) = (a.docs.writer().view().scroll(), usize::from(zendo::core::ui::layout(a).main().height));
         assert!(now.abs_diff(scroll) <= screen, "{when}: the scroll moves by a screen of {screen} rows at most: {scroll} → {now}");
         scroll = now;
     }
@@ -92,7 +92,7 @@ async fn page_up_from_the_end_shows_every_line() {
 /// skims the blocks between, they leave no gap (DOC-25, D16-8).
 fn render_all(a: &mut zendo::runtime::Driver, (width, height): (u16, u16)) {
     for _ in 0..600 {
-        if a.docs.writer.document().is_some_and(|d| d.kept().stale().is_none()) {
+        if a.docs.writer().document().is_some_and(|d| d.kept().stale().is_none()) {
             return;
         }
         key(a, KeyCode::PageDown);
@@ -117,7 +117,7 @@ fn round_trip(name: &str, body: &str, fence: bool, row: usize) -> (usize, Vec<us
     } else {
         // The whole render: page downs to the end render every block.
         render_all(&mut a, (120, 30));
-        assert_eq!(a.docs.writer.document().and_then(|d| d.kept().stale()), None, "every block is current");
+        assert_eq!(a.docs.writer().document().and_then(|d| d.kept().stale()), None, "every block is current");
     }
     a.editor(EditorMsg::Cursor { row, col: 0 });
     draw(&mut a, 120, 30);
@@ -125,10 +125,10 @@ fn round_trip(name: &str, body: &str, fence: bool, row: usize) -> (usize, Vec<us
     for code in [KeyCode::PageDown; 8].into_iter().chain([KeyCode::PageUp; 8]) {
         key(&mut a, code);
         draw(&mut a, 120, 30);
-        lines.push(a.docs.writer.editor().row);
+        lines.push(a.docs.writer().editor().row);
     }
     let _ = std::fs::remove_dir_all(&root);
-    (a.docs.writer.editor().row, lines)
+    (a.docs.writer().editor().row, lines)
 }
 
 // DOC-25 (D19-2a): after a fence typed at the top, eight page downs and eight page ups land on
@@ -156,7 +156,7 @@ fn read_pages(name: &str, whole: bool, down: usize) -> (Vec<(usize, usize)>, boo
     a.focus_on(Focus::Note);
     if whole {
         render_all(&mut a, (100, 40));
-        assert_eq!(a.docs.writer.document().and_then(|d| d.kept().stale()), None, "every block is current");
+        assert_eq!(a.docs.writer().document().and_then(|d| d.kept().stale()), None, "every block is current");
         a.reader(zendo::core::editor::read::Msg::ToTop);
     }
     draw(&mut a, 100, 40);
@@ -165,7 +165,7 @@ fn read_pages(name: &str, whole: bool, down: usize) -> (Vec<(usize, usize)>, boo
     for _ in 0..40 {
         key(&mut a, KeyCode::PageDown);
         draw(&mut a, 100, 40);
-        let cursor = a.docs.writer.view().cursor();
+        let cursor = a.docs.writer().view().cursor();
         label |= zendo::core::app::fit::shown(&a).text[cursor.0].trim() == "rust";
         places.push(cursor);
     }
@@ -200,12 +200,12 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
     a.tick();
     a.focus_on(Focus::Note);
     draw(&mut a, 100, 40);
-    let stale = a.docs.writer.document().and_then(|d| d.kept().stale()).expect("rows past the margin are not current");
+    let stale = a.docs.writer().document().and_then(|d| d.kept().stale()).expect("rows past the margin are not current");
     let places = (0..30).flat_map(|row| [0, 4, 8].map(|col| (row, col)));
     for (k, (row, col)) in places.enumerate() {
         a.reader(zendo::core::editor::read::Msg::Place { row, col });
         draw(&mut a, 100, 40);
-        let before = a.docs.writer.view().cursor();
+        let before = a.docs.writer().view().cursor();
         // A render of rows below the screen with the same key, as a page down makes it.
         let note = zendo::core::app::info::note(&a).expect("the note").clone();
         let area = zendo::core::ui::layout(&a).note_area().expect("the note pane");
@@ -215,7 +215,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
         let rows = stale + 3 * k..stale + 3 * (k + 1);
         a.editor(zendo::core::editor::Msg::Document(zendo::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: Some(rows) }));
         draw(&mut a, 100, 40);
-        assert_eq!(a.docs.writer.view().cursor(), before, "the cursor keeps its place");
+        assert_eq!(a.docs.writer().view().cursor(), before, "the cursor keeps its place");
     }
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -252,19 +252,19 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
     draw(&mut a, 120, 40);
     a.reader(zendo::core::editor::read::Msg::Place { row: 600, col: 0 });
     draw(&mut a, 120, 40);
-    let scroll = a.docs.writer.view().scroll();
+    let scroll = a.docs.writer().view().scroll();
     render_rows(&mut a, scroll.saturating_sub(40)..scroll + 160);
     // Narrow again: the window wraps narrow from the store; the rows after it stay wide.
     a.send(Msg::Resize { width: 60, height: 40 });
     draw(&mut a, 60, 40);
-    let scroll = a.docs.writer.view().scroll();
-    let model = a.docs.writer.document().expect("the model");
+    let scroll = a.docs.writer().view().scroll();
+    let model = a.docs.writer().document().expect("the model");
     let (renders, stale) = (model.renders(), model.kept().stale());
     assert!(!model.kept().current_in(scroll + 50..scroll + 80), "rows of the window below the screen are wide");
     render_rows(&mut a, scroll.saturating_sub(40)..scroll + 120);
     draw(&mut a, 60, 40);
-    let model = a.docs.writer.document().expect("the model");
-    assert_eq!((model.renders(), model.kept().stale(), a.docs.writer.view().scroll()), (renders, stale, scroll), "no render, the same first row that is not current, the same scroll");
+    let model = a.docs.writer().document().expect("the model");
+    assert_eq!((model.renders(), model.kept().stale(), a.docs.writer().view().scroll()), (renders, stale, scroll), "no render, the same first row that is not current, the same scroll");
     assert!(model.kept().current_in(scroll + 50..scroll + 80), "the rows of the window are narrow now");
     read_view_is(&a, &zendo::core::app::fit::shown(&a).text, "the window has the new rows");
     let _ = std::fs::remove_dir_all(&root);
@@ -274,16 +274,16 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
 /// the cursor on the screen.
 fn text_on_screen(a: &mut zendo::runtime::Driver) -> (Vec<String>, usize) {
     draw(a, 120, 30);
-    let scroll = a.docs.writer.view().scroll();
+    let scroll = a.docs.writer().view().scroll();
     let lay = zendo::core::ui::layout(a);
-    if a.docs.writer.mode() == zendo::core::app::Mode::Write {
+    if a.docs.writer().mode() == zendo::core::app::Mode::Write {
         let plan = zendo::core::ui::write_plan(a, lay.editor_area().expect("write mode shows"));
         let rows = (scroll..scroll + usize::from(plan.col.height)).map(|i| plan.shown.row(i).spans.iter().map(|s| s.content.as_ref()).collect()).collect();
         return (rows, plan.vrow - scroll);
     }
     let height = usize::from(zendo::core::ui::read_area(a, lay.note_area().expect("the note pane")).1.height);
     let text = zendo::core::app::fit::shown(a).text.clone();
-    (text[scroll..(scroll + height).min(text.len())].to_vec(), a.docs.writer.view().row() - scroll)
+    (text[scroll..(scroll + height).min(text.len())].to_vec(), a.docs.writer().view().row() - scroll)
 }
 
 /// How far the text moved down from `before` to `after`, negative when it moved up: the smallest
@@ -365,12 +365,12 @@ fn write_pages_up(name: &str, whole: bool) -> Vec<(usize, Vec<String>)> {
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     if whole {
-        assert_eq!(a.docs.writer.document().and_then(|d| d.kept().stale()), None, "every block is current");
+        assert_eq!(a.docs.writer().document().and_then(|d| d.kept().stale()), None, "every block is current");
     }
-    let first = (a.docs.writer.editor().row, text_on_screen(&mut a).0);
+    let first = (a.docs.writer().editor().row, text_on_screen(&mut a).0);
     let pages = std::iter::once(first).chain((0..8).map(|_| {
         key(&mut a, KeyCode::PageUp);
-        (a.docs.writer.editor().row, text_on_screen(&mut a).0)
+        (a.docs.writer().editor().row, text_on_screen(&mut a).0)
     }));
     let pages = pages.collect();
     let _ = std::fs::remove_dir_all(&root);
@@ -421,7 +421,7 @@ fn documents_pages_up(name: &str, start: Start, whole: bool, write: bool, n: usi
     draw(&mut a, 120, 30);
     if whole {
         render_all(&mut a, (120, 30));
-        assert_eq!(a.docs.writer.document().and_then(|d| d.kept().stale()), None, "every block is current");
+        assert_eq!(a.docs.writer().document().and_then(|d| d.kept().stale()), None, "every block is current");
         a.reader(zendo::core::editor::read::Msg::ToTop);
         draw(&mut a, 120, 30);
     }
@@ -445,7 +445,7 @@ fn documents_pages_up(name: &str, start: Start, whole: bool, write: bool, n: usi
         key(&mut a, KeyCode::Char('i'));
         draw(&mut a, 120, 30);
     }
-    let line = |a: &zendo::runtime::Driver| if write { a.docs.writer.editor().row } else { a.docs.writer.view().row() };
+    let line = |a: &zendo::runtime::Driver| if write { a.docs.writer().editor().row } else { a.docs.writer().view().row() };
     let mut pages = Vec::new();
     for k in 0..=n {
         if k > 0 {

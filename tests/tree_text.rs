@@ -21,7 +21,7 @@ fn the_text_view_opens_a_code_file_with_its_colors() {
     draw(&mut a, 140, 30);
     a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(std::path::Path::new("src/main.rs"))));
     key(&mut a, KeyCode::Enter);
-    assert!(a.docs.files.current().is_some_and(|p| p.ends_with("src/main.rs")), "{:?}", a.docs.files.current());
+    assert!(a.docs.files().current().is_some_and(|p| p.ends_with("src/main.rs")), "{:?}", a.docs.files().current());
     let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();

@@ -41,7 +41,6 @@ mod link;
 pub mod fit;
 pub mod hold;
 mod held;
-mod file_prompt;
 pub mod info;
 pub mod input;
 pub mod modes;
@@ -49,6 +48,7 @@ pub(crate) mod mouse;
 pub(crate) mod music;
 mod fresh;
 pub mod new;
+mod peek;
 mod pointer;
 mod read;
 pub(crate) mod key_hints;
@@ -62,11 +62,9 @@ pub(crate) mod selection;
 mod tab;
 mod target;
 mod tasks;
-mod frozen;
 pub mod shown;
 pub mod shown_held;
 mod chat_view;
-mod transcript;
 mod transcript_keys;
 mod transcript_mouse;
 pub mod tree;
@@ -77,16 +75,13 @@ pub(crate) mod worktree;
 mod write;
 pub mod write_rows;
 mod writes;
-mod files_msg;
-mod tree_msg;
-mod work_msg;
-mod writes_msg;
 mod docs_calls;
 pub use crate::core::chat_input::{ComposerMsg, ComposerOut};
-pub use writes_msg::{LogsMsg, Msg as WritesMsg, Out as WritesOut, logs_update};
-pub use work_msg::{Msg as WorkMsg, Out as WorkOut};
-pub use tree_msg::{Msg as TreeMsg, Out as TreeOut};
-pub use files_msg::Msg as FilesMsg;
+pub use writes::writes_msg::{LogsMsg, Msg as WritesMsg, Out as WritesOut, logs_update};
+pub use work::work_msg::{Msg as WorkMsg, Out as WorkOut};
+pub use files_state::tree_msg::{Msg as TreeMsg, Out as TreeOut};
+pub use files_state::files_msg::Msg as FilesMsg;
+pub(crate) use files_state::field as files_field;
 pub(crate) use writes::Writes;
 pub mod version;
 
@@ -107,7 +102,7 @@ pub use target::{Pointed, Target, Under};
 pub use crate::core::terms_io::{TermCmd, Terminals};
 pub use crate::core::shared::{At, Programs};
 pub use msg::{KeysNow, Msg};
-pub use file_prompt::FilePrompt;
+pub use files_state::file_prompt::FilePrompt;
 pub use files_state::{Files, Place};
 pub use new::Saved;
 pub(crate) use new::NOTES as WAITS_FOR_NOTES;
@@ -115,8 +110,8 @@ pub use files_state::new::new_text;
 pub use files_state::tree_keys::{FilterKey, Picked};
 pub use find::{Find, FindItem, FindMode, FindMsg, FindOut};
 pub use crate::core::editor::Float;
-pub use fonts::FontTip;
-pub use chat_pane::ChatPane;
+pub use fonts::{FontTip, Msg as FontMsg};
+pub use chat_pane::{ChatPane, Msg as ChatMsg, Out as ChatOut};
 pub use jobs::*;
 pub use crate::core::help::KeyHelp;
 pub use crate::core::shared::{Latest, Ticket};
@@ -128,16 +123,16 @@ pub use say::SAY_HERE;
 pub use spec::{SPEC_BUTTON, spec_question, spec_task};
 pub use undo::external_question;
 pub use slash::Slash;
-pub use tab::{TAB_PAUSE, TabRun};
+pub use tab::{Msg as TabMsg, TAB_PAUSE, TabRun};
 pub use crate::core::shared::{Chip, Item, Outgoing, ToolUse};
 pub use crate::core::transcript::{ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key};
-pub use frozen::{Refreeze, Rows};
+pub use chat_view::frozen::{Refreeze, Rows};
 pub use shown::{Counter, ItemRows, Laid, Part, RowPlace, Shown};
 pub use crate::core::transcript::Threads;
 pub use chat_view::{ChatView, Msg as ViewMsg, Out as ViewOut};
-pub use transcript::{CHAT_MARK, Transcript};
+pub use chat_view::transcript::{CHAT_MARK, Transcript};
 pub use crate::core::editor::Mode;
-pub use pointer::Pointer;
+pub use pointer::{Msg as PointerMsg, Pointer};
 pub use crate::core::editor::{Pos, Reader};
 pub use work::Work;
 pub use crate::core::editor::{Draft, Writer};
@@ -219,18 +214,18 @@ impl Config {
 pub struct App {
     /// The identity of this app among the apps of the process, from the runtime: the key of a
     /// result of the cache of the view that names a text by its version has it (VIEW-6).
-    pub(crate) identity: u64,
+    identity: u64,
     pub cfg: Config,
     pub machine: Machine,
     /// The size of the terminal, as its last message told (LAYOUT-4).
     pub screen: ratatui::layout::Size,
     /// A message told the size of the terminal: before it, `screen` is a size to start with,
     /// and `update` corrects no scroll for it.
-    pub sized: bool,
+    sized: bool,
     /// Events of the agent came since the last correction of the model for its screen (`fit`).
     unfit: bool,
     /// The open side panels in the order of their opening (SIDE-6).
-    pub side: crate::core::side::SidePanels,
+    side: crate::core::side::SidePanels,
     /// The theme picker and the theme that shows (PANES-15).
     pub picker: crate::core::picker::ThemePicker,
     pub state: State,
@@ -252,7 +247,7 @@ pub struct App {
     /// The run of `tab`s (CLAUDE-36).
     pub tab_run: TabRun,
     /// The width of the text column from the config, when the repository sets none.
-    pub width_default: u16,
+    width_default: u16,
     /// The message of the status bar, and the ones that wait for it (ENV-7).
     pub status: crate::core::status::Status,
     /// The messages that show in red: the strict settings with an error (PROFILE-19).
@@ -276,13 +271,13 @@ pub struct App {
     /// The open overlays in the order of opening; the top one is the active panel (OVERLAY-1).
     pub overlays: overlays::Overlays,
     /// What the find panel stands over: the focus and a session on the full screen (FIND-12).
-    pub(crate) find_back: Option<(Focus, Option<usize>)>,
+    find_back: Option<(Focus, Option<usize>)>,
     /// The mouse: its selection, the pane edge in a drag, and the text that it copies.
     pub pointer: Pointer,
     /// The time of the message that `update` handles; the core reads no clock (MSG-3).
     pub now: At,
     /// What the start waits for: the first documents, the first look at the disk.
-    pub(crate) start_waits: u8,
+    start_waits: u8,
     /// The timed steps of the model.
     wakes: wake::Wakes,
     /// The input that waits for an answer of the runtime.

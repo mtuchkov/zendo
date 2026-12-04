@@ -27,7 +27,7 @@ fn a_new_file_starts_from_the_template_of_its_folder() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    let row = a.docs.files.tree().rows().iter().position(|r| r.rel.ends_with("docs/specs")).expect("the specs row");
+    let row = a.docs.files().tree().rows().iter().position(|r| r.rel.ends_with("docs/specs")).expect("the specs row");
     a.tree(zendo::core::app::TreeMsg::SelectRow(row));
     key(&mut a, KeyCode::F(3));
     typ(&mut a, "audit-log");
@@ -69,14 +69,14 @@ fn a_new_file_of_the_tree_opens_to_write_itself() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    let row = a.docs.files.tree().rows().iter().position(|r| r.rel.ends_with("docs/specs")).expect("the specs row");
+    let row = a.docs.files().tree().rows().iter().position(|r| r.rel.ends_with("docs/specs")).expect("the specs row");
     a.tree(zendo::core::app::TreeMsg::SelectRow(row));
     key(&mut a, KeyCode::F(3));
     typ(&mut a, "audit-log");
     key(&mut a, KeyCode::Enter);
     a.tick();
     let new = root.join("docs/specs/audit-log.md");
-    assert_eq!((a.docs.writer.mode(), a.docs.writer.path()), (zendo::core::editor::Mode::Write, Some(&new)), "write mode on the new file");
-    assert_eq!(a.docs.files.current(), Some(&new));
+    assert_eq!((a.docs.writer().mode(), a.docs.writer().path()), (zendo::core::editor::Mode::Write, Some(&new)), "write mode on the new file");
+    assert_eq!(a.docs.files().current(), Some(&new));
     let _ = std::fs::remove_dir_all(&root);
 }

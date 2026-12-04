@@ -252,4 +252,4 @@ mod part;
 
 #[cfg(test)]
 #[path = "shown_tests.rs"]
-mod tests;
+pub(crate) mod tests;

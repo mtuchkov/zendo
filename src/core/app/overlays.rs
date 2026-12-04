@@ -45,10 +45,29 @@ pub fn active(app: &App) -> Panel {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Overlays(Vec<Overlay>);
 
+/// A message of the stack of the overlays.
+#[derive(Clone, Debug)]
+pub enum Msg {
+    /// The parts that keep whether their overlay is open: the stack follows them.
+    Follow(Vec<(Overlay, bool)>),
+    /// The overlay opens on top of the others; it closes, and the one under it is active again
+    /// (OVERLAY-3).
+    Open(Overlay),
+    Close(Overlay),
+}
+
 impl Overlays {
+    pub fn update(&mut self, msg: Msg) {
+        match msg {
+            Msg::Follow(open) => self.follow(&open),
+            Msg::Open(overlay) => self.open(overlay),
+            Msg::Close(overlay) => self.close(overlay),
+        }
+    }
+
     /// Follow the parts that keep whether their overlay is open: one that closed leaves the
     /// stack, and one that opened goes on top. The other overlays stay as they are.
-    pub fn follow(&mut self, open: &[(Overlay, bool)]) {
+    fn follow(&mut self, open: &[(Overlay, bool)]) {
         let kept = |overlay: &Overlay| open.iter().all(|(each, on)| each != overlay || *on);
         self.0.retain(kept);
         let new: Vec<Overlay> = open.iter().filter(|(each, on)| *on && !self.0.contains(each)).map(|(each, _)| *each).collect();
@@ -56,13 +75,13 @@ impl Overlays {
     }
 
     /// Open `overlay` on top of the others.
-    pub fn open(&mut self, overlay: Overlay) {
+    fn open(&mut self, overlay: Overlay) {
         self.close(overlay);
         self.0.push(overlay);
     }
 
     /// Close `overlay`; the one under it is active again (OVERLAY-3).
-    pub fn close(&mut self, overlay: Overlay) {
+    fn close(&mut self, overlay: Overlay) {
         self.0.retain(|each| *each != overlay);
     }
 
@@ -92,20 +111,20 @@ impl Overlays {
 pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 8] {
     [
         (Overlay::ChipView, crate::core::app::info::composer(app).view().is_some()),
-        (Overlay::WorktreeConfirm, app.docs.files.worktree.confirm.is_some()),
-        (Overlay::FilePrompt, app.docs.files.prompt().is_some()),
-        (Overlay::Float, app.docs.writer.float().is_some()),
+        (Overlay::WorktreeConfirm, app.docs.files().worktree().confirm.is_some()),
+        (Overlay::FilePrompt, app.docs.files().prompt().is_some()),
+        (Overlay::Float, app.docs.writer().float().is_some()),
         (Overlay::MusicQuestion, app.music.asking),
         (Overlay::Tips, app.tips.open()),
         (Overlay::KeyFloat, app.rekey.float().is_some()),
-        (Overlay::ExternalQuestion, app.docs.writer.asks_external()),
+        (Overlay::ExternalQuestion, app.docs.writer().asks_external()),
     ]
 }
 
 /// Which side panels are open in `app` now; the side panels keep their order (SIDE-6).
 pub(crate) fn sides_now(app: &App) -> [(crate::core::side::Side, bool); 4] {
     use crate::core::side::Side;
-    [(Side::Tree, app.state.tree), (Side::Chat, app.agent.view.shown()), (Side::Delta, app.docs.work.delta_open()), (Side::Theme, app.picker.open())]
+    [(Side::Tree, app.state.tree), (Side::Chat, app.agent.view().shown()), (Side::Delta, app.docs.work().delta_open()), (Side::Theme, app.picker.open())]
 }
 
 #[cfg(test)]

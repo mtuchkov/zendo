@@ -43,9 +43,9 @@ fn the_selection_goes_aside_and_comes_back() {
     press(&mut p, 2, 3);
     p.drag_by((7, 0), KeyModifiers::NONE);
     p.release(KeyModifiers::NONE);
-    let aside = p.set_aside();
+    p.update(Msg::Aside);
     assert!(p.sel().is_none());
-    p.bring_back(aside);
+    p.update(Msg::Back);
     assert!(p.sel().is_some());
 }
 
@@ -54,7 +54,9 @@ fn the_selection_goes_aside_and_comes_back() {
 fn a_fast_run_of_scroll_events_moves_by_one_line() {
     let (mut p, t) = (Pointer::default(), Instant::now());
     assert_eq!(p.scroll_step(t), 3, "a wheel notch");
+    p.update(Msg::Scrolled(t));
     assert_eq!(p.scroll_step(t + Duration::from_millis(10)), 1);
+    p.update(Msg::Scrolled(t + Duration::from_millis(10)));
     assert_eq!(p.scroll_step(t + Duration::from_millis(200)), 3);
 }
 
@@ -63,7 +65,7 @@ fn a_fast_run_of_scroll_events_moves_by_one_line() {
 fn the_pointer_keeps_the_last_copy() {
     let mut p = Pointer::default();
     assert_eq!(p.last_copy(), None);
-    p.copied("one".into());
+    p.update(Msg::Copied("one".into()));
     assert_eq!(p.last_copy().as_deref(), Some("one"));
 }
 
@@ -71,8 +73,8 @@ fn the_pointer_keeps_the_last_copy() {
 #[test]
 fn a_pane_edge_stays_in_the_grab_until_the_release() {
     let mut p = Pointer::default();
-    p.grab((Focus::Claude, 100, false));
+    p.update(Msg::Grab((Focus::Claude, 100, false)));
     assert_eq!(p.grabbed(), Some((Focus::Claude, 100, false)));
-    p.let_go();
+    p.update(Msg::LetGo);
     assert_eq!(p.grabbed(), None);
 }

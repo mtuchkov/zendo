@@ -39,6 +39,8 @@ pub enum Msg {
     /// The preview has this width and height on the screen: a preview of another width, or of
     /// a lower screen, is asked for again.
     Fit { width: usize, height: usize },
+    /// A key or a paste in the query (TEXT-1, TEXT-3).
+    Field(crate::core::app::files_field::FieldMsg),
 }
 
 /// What the find panel tells its parent.
@@ -56,6 +58,8 @@ pub enum Out {
     Back,
     /// `path` is the most recent file (FIND-4).
     Recent(PathBuf),
+    /// What a key did in the query.
+    Typed(crate::text::field::Typed),
 }
 
 impl Find {
@@ -120,14 +124,18 @@ impl Find {
                 }
                 Vec::new()
             }
-            Msg::Fit { width, height } => {
-                let grew = self.size.is_none_or(|(w, h)| w != width || h < height);
-                self.size = Some((width, height));
-                // The preview of the selected row is asked for again at the new size.
-                self.previewed = self.previewed.take().filter(|_| !grew);
-                self.preview_next()
-            }
+            Msg::Fit { width, height } => self.fit(width, height),
+            Msg::Field(what) => vec![Out::Typed(crate::core::app::files_field::type_in(&mut self.query, what))],
         }
+    }
+
+    /// The preview has a new size on the screen: the preview of the selected row is asked for
+    /// again when it grew.
+    fn fit(&mut self, width: usize, height: usize) -> Vec<Out> {
+        let grew = self.size.is_none_or(|(w, h)| w != width || h < height);
+        self.size = Some((width, height));
+        self.previewed = self.previewed.take().filter(|_| !grew);
+        self.preview_next()
     }
 
     /// The rows of the mode; the titles that they lack are read, and the list is made again.

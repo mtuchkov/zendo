@@ -6,13 +6,13 @@ use crate::keys::Pane;
 
 /// The waiting view is on the thread `key`.
 pub(crate) fn holds(app: &App, key: &str) -> bool {
-    app.agent.hold.is_some_and(|h| session_key(h.n()) == key)
+    app.agent.hold().is_some_and(|h| session_key(h.n()) == key)
 }
 
 /// The text of the bottom line of the waiting view (HANDOFF-7, HANDOFF-8).
 pub fn hold_line(app: &App) -> String {
     let cli = crate::core::app::info::names(app).cli;
-    if app.agent.hold.is_some_and(|h| h.stopped().is_some()) {
+    if app.agent.hold().is_some_and(|h| h.stopped().is_some()) {
         return format!("stopping the turn… {cli} starts when it ends");
     }
     let again = app.keys.key(Pane::Chat, "handoff").map(|k| format!(" · {k} again: stop the turn and continue in {cli}"));

@@ -45,7 +45,7 @@ pub(crate) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
         return;
     }
     (app.wakes.settled, app.wakes.unsettled) = (Some(now), false);
-    if app.held.late(app.now) {
+    if matches!(app.held.update(held::Ask::Late(app.now)), held::Told::Play) {
         crate::core::app::held::play_held(app, cmds);
     }
     crate::core::app::files::settle(app, cmds);
@@ -65,20 +65,20 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 15] {
     let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
     let edge = crate::core::app::transcript_mouse::edge_drag(app).map(|_| w.edged.map_or(now, |at| at + EDGE));
     let flash = app.status.ends_at().map(|at| at + MOMENT);
-    let unsaved = app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty && w.autosaved != Some(app.docs.writer.last_edit());
-    let autosave = unsaved.then(|| app.docs.writer.last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
-    let hold = app.agent.hold.and_then(|h| h.stopped()).map(|at| at + crate::core::app::HOLD_AGAIN + MOMENT);
+    let unsaved = app.docs.writer().mode() == Mode::Write && app.docs.writer().editor().dirty && w.autosaved != Some(app.docs.writer().last_edit());
+    let autosave = unsaved.then(|| app.docs.writer().last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
+    let hold = app.agent.hold().and_then(|h| h.stopped()).map(|at| at + crate::core::app::HOLD_AGAIN + MOMENT);
     // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
-    let hint = app.docs.files.view_hint_ends_at(now).map(|at| at + MOMENT);
+    let hint = app.docs.files().view_hint_ends_at(now).map(|at| at + MOMENT);
     // A new width while a document loads asks for its wrap once it stays (DOC-14).
-    let rewrap = app.docs.files.rewrap_at().map(|at| at + MOMENT);
+    let rewrap = app.docs.files().rewrap_at().map(|at| at + MOMENT);
     [
         ("rewrap", rewrap),
         ("settle", trailing),
         ("edge", edge),
         ("flash", flash),
         ("autosave", autosave),
-        ("drafts", app.agent.chat.due_at()),
+        ("drafts", app.agent.chat().due_at()),
         ("hold", hold),
         ("peek", crate::core::app::version::peek_ends_at(app)),
         ("tree", crate::core::app::tree::tree_stale_at(app)),
@@ -93,11 +93,10 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 15] {
 
 /// The editor saves after a pause; the message of the status bar goes after its time.
 pub(crate) fn settle_times(app: &mut App, cmds: &mut Commands) {
-    if app.agent.chat.due(app.now.instant) {
-        crate::core::app::chat::save_drafts(app, cmds);
-    }
-    if app.docs.writer.mode() == Mode::Write && app.docs.writer.editor().dirty && app.docs.writer.idle(app.now.instant) > AUTOSAVE {
-        app.wakes.autosaved = Some(app.docs.writer.last_edit());
+    // Drafts that are due go to the state (`agent_said`).
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Chat(ChatMsg::Tick(app.now.instant)));
+    if app.docs.writer().mode() == Mode::Write && app.docs.writer().editor().dirty && app.docs.writer().idle(app.now.instant) > AUTOSAVE {
+        app.wakes.autosaved = Some(app.docs.writer().last_edit());
         crate::core::app::files::save(app, cmds);
     }
     // A message whose time is over goes; the next that waits shows (ENV-7).
@@ -111,15 +110,15 @@ pub fn frame_wait(app: &App) -> Option<Duration> {
     // The name of a document that loads shimmers after 100 ms: a frame each 60 ms while it loads.
     // The time of the model stays while frames come with no message, so the wait does not count
     // from it (DOC-13, VIEW-9).
-    if app.docs.files.opening().is_some() {
+    if app.docs.files().opening().is_some() {
         return Some(Duration::from_millis(60));
     }
     if app.attention.blinking() {
         return Some(Duration::from_millis(100));
     }
-    let works = (0..crate::session::SLOTS).any(|n| app.agent.cli.state(n) == Some(crate::session::State::Works));
-    let waits = app.agent.link.running() && !app.agent.link.ready();
-    let moves = works || waits || app.agent.hold.is_some() || !app.bg.list().is_empty() || app.rekey.float().is_some() || app.agent.threads.values().any(|t| t.busy.is_some());
+    let works = (0..crate::session::SLOTS).any(|n| app.agent.cli().state(n) == Some(crate::session::State::Works));
+    let waits = app.agent.link().running() && !app.agent.link().ready();
+    let moves = works || waits || app.agent.hold().is_some() || !app.bg.list().is_empty() || app.rekey.float().is_some() || app.agent.threads().values().any(|t| t.busy.is_some());
     moves.then_some(Duration::from_millis(250))
 }
 

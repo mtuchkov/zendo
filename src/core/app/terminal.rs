@@ -8,8 +8,8 @@ use crate::session::shell;
 /// terminal that does not run a command; without a block, the `F5` terminal shows (TERM-1,
 /// TERM-4, TERM-11, TERM-21).
 pub(crate) fn terminal_key(app: &mut App, cmds: &mut Commands, run: bool) {
-    let on_block = app.agent.view.shown() && app.focus == Focus::Claude && app.agent.cli.pane().is_none() && app.agent.view.transcript().on();
-    match app.agent.view.transcript().block().filter(|_| on_block) {
+    let on_block = app.agent.view().shown() && app.focus == Focus::Claude && app.agent.cli().pane().is_none() && app.agent.view().transcript().on();
+    match app.agent.view().transcript().block().filter(|_| on_block) {
         Some(command) => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::Put { command, run })),
         None => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::Next)),
     }
@@ -24,12 +24,12 @@ pub(crate) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usize) {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(Some(shell(i)))));
         return;
     }
-    if app.docs.writer.mode() != Mode::Write {
+    if app.docs.writer().mode() != Mode::Write {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     }
     // The chat takes the screen: the theme picker closes, its theme stays (PANES-15); behind
     // a float the screen stays as it is.
-    if app.docs.writer.float().is_none() {
+    if app.docs.writer().float().is_none() {
         crate::core::app::modes::picker_msg(app, cmds, crate::core::picker::Msg::Close);
     }
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Show));
@@ -41,13 +41,13 @@ pub(crate) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usize) {
 /// `alt-o` in the input of a chat: the result of the terminal viewed last goes into the input;
 /// `alt-o` again takes the next terminal instead (TERM-24, TERM-28, TERM-31).
 pub(crate) fn insert_output(app: &mut App, cmds: &mut Commands) {
-    let order = app.agent.cli.results();
+    let order = app.agent.cli().results();
     if order.is_empty() {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::DropPick });
         return crate::core::app::info::flash(app, "no terminal has the result of a command yet");
     }
     let next = super::chat::input(app, cmds, crate::core::app::ComposerMsg::NextPick(order.len())).into_iter().find_map(|o| if let crate::core::app::ComposerOut::Pick(v) = o { Some(v) } else { None }).unwrap_or(0);
-    let Some(o) = app.agent.cli.result(order[next]) else { return };
+    let Some(o) = app.agent.cli().result(order[next]) else { return };
     let name = crate::core::ui::cli::name(app, order[next]);
     let text = output_text(&name, &o);
     super::chat::input(app, cmds, crate::core::app::ComposerMsg::TypeStr(text));
@@ -55,8 +55,8 @@ pub(crate) fn insert_output(app: &mut App, cmds: &mut Commands) {
 
 /// The terminal in the chat pane has the keys: the chat pane is on the screen and has the focus.
 pub(crate) fn pane_terminal(app: &App) -> Option<usize> {
-    let shown = app.agent.view.shown() && app.focus == Focus::Claude && app.docs.writer.float().is_none() && !app.picker.open();
-    app.agent.cli.pane().filter(|_| shown && app.agent.cli.view().is_none())
+    let shown = app.agent.view().shown() && app.focus == Focus::Claude && app.docs.writer().float().is_none() && !app.picker.open();
+    app.agent.cli().pane().filter(|_| shown && app.agent.cli().view().is_none())
 }
 
 /// A key for the terminal in the chat pane: leave, the full screen, another session or
@@ -76,7 +76,7 @@ pub(crate) fn key_pane_terminal(app: &mut App, cmds: &mut Commands, n: usize, k:
     match app.keys.get::<crate::keys::GlobalAct>(&k) {
         Some(a) if count::session_action(a) => drop(crate::core::app::input::global_key(app, cmds, a, Pane::Chat)),
         _ => {
-            let app_cursor = app.agent.cli.with_screen(n, |s| s.application_cursor()).unwrap_or(false);
+            let app_cursor = app.agent.cli().with_screen(n, |s| s.application_cursor()).unwrap_or(false);
             crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: crate::session::keys::encode(&k, app_cursor) }));
         }
     }

@@ -13,12 +13,21 @@ pub fn draw(app: &mut App, f: &mut ratatui::Frame, at: At) -> Vec<(Rect, Target)
     }
     // The screen behind a float shows with its own editor, without the float and the mouse
     // selection of the float. The view itself changes nothing.
-    let Some(float) = app.docs.writer.take_float() else { return crate::core::ui::draw(f, app, at).hits() };
-    let aside = app.pointer.set_aside();
-    let behind = crate::core::ui::draw(f, app, at);
-    app.pointer.bring_back(aside);
-    app.docs.writer.set_float(float);
-    crate::core::ui::draw_over(f, app, behind).hits()
+    if app.docs.writer().float().is_none() {
+        return crate::core::ui::draw(f, app, at).hits();
+    }
+    behind(app, true);
+    let screen = crate::core::ui::draw(f, app, at);
+    behind(app, false);
+    crate::core::ui::draw_over(f, app, screen).hits()
+}
+
+/// The model shows the screen behind the float, or the float again: the float and the mouse
+/// selection step aside, and come back as they were.
+fn behind(app: &mut App, on: bool) {
+    let (float, pointer) = if on { (crate::core::editor::Msg::FloatAside, PointerMsg::Aside) } else { (crate::core::editor::Msg::FloatBack(None), PointerMsg::Back) };
+    app.docs.update(crate::core::docs::Msg::Editor(float));
+    app.pointer.update(pointer);
 }
 
 /// Correct the model for the screen as it is now. With a float open, the screen behind it
@@ -26,21 +35,21 @@ pub fn draw(app: &mut App, f: &mut ratatui::Frame, at: At) -> Vec<(Rect, Target)
 pub fn fit(app: &mut App, cmds: &mut Commands) {
     // A test changes the model with no message: the stack follows it before the draw.
     let open = overlays::open_now(app);
-    app.overlays.follow(&open);
+    app.overlays.update(overlays::Msg::Follow(open.to_vec()));
     app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
-    match app.docs.writer.take_float() {
-        Some(mut float) => {
-            fit_screen(app, cmds);
-            // The float stands over the note pane of the screen behind it (FLOAT-8).
-            float.rect = crate::core::ui::float_rect(app, &crate::core::ui::layout(app));
-            app.docs.writer.set_float(float);
-            fit_editor(app, &crate::core::ui::layout(app));
-        }
-        None => fit_screen(app, cmds),
+    if app.docs.writer().float().is_some() {
+        app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::FloatAside));
+        fit_screen(app, cmds);
+        // The float stands over the note pane of the screen behind it (FLOAT-8).
+        let rect = crate::core::ui::float_rect(app, &crate::core::ui::layout(app));
+        app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::FloatBack(Some(rect))));
+        fit_editor(app, &crate::core::ui::layout(app));
+    } else {
+        fit_screen(app, cmds);
     }
     // The button of a key follows the focus and the mode of the screen in front, also with a
     // float open (REKEY-30).
-    app.rekey.follow((app.focus, app.docs.writer.mode(), app.overlays.top()));
+    app.rekey.update(rekey::Msg::Follow((app.focus, app.docs.writer().mode(), app.overlays.top())));
     crate::core::app::find::fit_preview(app, cmds);
     crate::core::app::files_open::rewrap(app, cmds);
 }
@@ -69,6 +78,9 @@ pub(crate) fn written(app: &App) -> crate::core::ui::WritePlan {
 
 #[path = "fit_model.rs"]
 mod model;
+#[path = "fit_place.rs"]
+mod place;
+use place::keep_text_place;
 pub(crate) use model::hold_document;
 
 /// Before a move of the cursor by `by` rows, the rows that it reaches are current, with half of the
@@ -77,8 +89,8 @@ pub(crate) use model::hold_document;
 /// reaches are the screen moved by `by`.
 pub(crate) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
     let rows = |(lo, hi): (usize, usize), h: usize| (lo.saturating_sub(margin(h) / 2)..hi.saturating_add(margin(h) / 2), lo.saturating_sub(h)..hi.saturating_add(margin(h)));
-    let scroll = app.docs.writer.view().scroll();
-    if app.docs.writer.mode() == Mode::Write {
+    let scroll = app.docs.writer().view().scroll();
+    if app.docs.writer().mode() == Mode::Write {
         let h = usize::from(written_column(app).height);
         let (check, rows) = rows((scroll.saturating_add_signed(by), (scroll + h).saturating_add_signed(by)), h);
         model::written_rows_current(app, cmds, check, rows);
@@ -86,11 +98,11 @@ pub(crate) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
     }
     let Some(area) = crate::core::ui::layout(app).note_area().filter(|_| app.sized) else { return };
     let h = usize::from(crate::core::ui::read_area(app, area).1.height);
-    let to = app.docs.writer.view().row().saturating_add_signed(by);
+    let to = app.docs.writer().view().row().saturating_add_signed(by);
     let (check, rows) = rows((to, to + 1), h);
     if let Some(shown) = model::read_rows_current(app, cmds, area, check, rows) {
         keep_text_place(app, cmds, &shown);
-        app.docs.writer.view_mut().fit(&shown.text, h);
+        reader(app, crate::core::editor::read::Msg::Fit { rows: shown, height: h });
     }
 }
 
@@ -115,14 +127,14 @@ fn written_column(app: &App) -> Rect {
 pub fn text_width(app: &App) -> usize {
     let lay = crate::core::ui::layout(app);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
-    let read = app.docs.writer.mode() != Mode::Write && app.docs.writer.float().is_none();
+    let read = app.docs.writer().mode() != Mode::Write && app.docs.writer().float().is_none();
     usize::from(if read { crate::core::ui::read_area(app, area).1.width } else { written_column(app).width })
 }
 
 /// The words of the document on the screen, its word limit, and the row of the word after
 /// the limit.
 pub(crate) fn words(app: &App) -> (usize, usize, Option<usize>) {
-    if app.docs.writer.mode() == Mode::Write {
+    if app.docs.writer().mode() == Mode::Write {
         let plan = written(app);
         return (plan.word_count, plan.word_limit, plan.over_limit);
     }
@@ -152,7 +164,7 @@ pub fn shown(app: &App) -> std::rc::Rc<crate::core::editor::Geometry> {
 fn fit_screen(app: &mut App, cmds: &mut Commands) {
     // FILES-58: while the tree shows, it shows the open document, whatever changed it.
     if app.state.tree {
-        app.docs.files.follow_current();
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Tree(TreeMsg::FollowCurrent));
     }
     crate::core::work::review::drop_old_review(app, cmds);
     // The focus stays on a pane that is on the screen; the panes can depend on the focus.
@@ -170,24 +182,24 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
         pane.into_iter().for_each(|terminal| crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::ResizePane { rows: terminal.height, cols: terminal.width })));
     }
     // Read mode: the note pane holds the open document (DOC-1).
-    if app.docs.writer.mode() != Mode::Write {
+    if app.docs.writer().mode() != Mode::Write {
         hold_document(app, cmds);
     }
     // A note pane that does not show keeps the rows of its window: no reader renders them whole.
-    if lay.note_area().is_none() && app.sized && app.docs.writer.mode() != Mode::Write {
+    if lay.note_area().is_none() && app.sized && app.docs.writer().mode() != Mode::Write {
         model::fit_hidden(app, cmds, lay.main());
     }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
     // The blocks of the window that the view follows to are current before the draw (DOC-25).
-    if let Some(area) = lay.note_area().filter(|_| app.sized && app.docs.writer.mode() != Mode::Write)
+    if let Some(area) = lay.note_area().filter(|_| app.sized && app.docs.writer().mode() != Mode::Write)
         && let Some(mut shown) = model::fit_document(app, cmds, area)
     {
         let height = crate::core::ui::read_area(app, area).1.height;
         for _ in 0..FITS {
             keep_text_place(app, cmds, &shown);
-            app.docs.writer.view_mut().fit(&shown.text, usize::from(height));
-            // The next rows take the ones that stay from these, with no copy when none holds them.
-            drop(std::mem::take(&mut shown));
+            // The next rows take the ones that stay from these, with no copy when none holds them:
+            // the message takes them with it.
+            reader(app, crate::core::editor::read::Msg::Fit { rows: std::mem::take(&mut shown), height: usize::from(height) });
             match model::fit_read_window(app, cmds, area) {
                 Some(more) => shown = more,
                 None => break,
@@ -196,7 +208,7 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
     }
     // The model takes the text of the editor first: the view of write mode draws from it. The
     // blocks of the window that the view follows to are current before the draw (DOC-25).
-    if app.docs.writer.mode() == Mode::Write {
+    if app.docs.writer().mode() == Mode::Write {
         model::fit_written(app, cmds);
         fit_editor(app, &lay);
         for _ in 0..FITS {
@@ -209,87 +221,33 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
     fit_panes(app, &lay);
 }
 
-/// The read cursor is a place in the text (DOC-4): new rows of the same document, of another
-/// width or text, put the cursor and the selection back on their places; a message of the reader
-/// that moved the cursor in the update forgets its place, and the place follows the cursor.
-fn keep_text_place(app: &mut App, cmds: &mut Commands, shown: &crate::core::editor::Geometry) {
-    let Some(note) = crate::core::app::info::note(app) else { return };
-    let doc = note.path.clone();
-    let lines = crate::core::ui::doc_lines(app, note);
-    let src: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let view = app.docs.writer.view();
-    // A render of a window that left the rows of the cursor and of the other end as they were
-    // keeps their places: the map from a row to the text and back is not the same on each row.
-    let above = |row: usize| shown.kept.is_some_and(|(key, from)| view.at().is_some_and(|at| at.key == key) && row < from);
-    let kept = above(view.cursor().0) && view.anchor().is_none_or(|a| above(a.0));
-    let (msgs, at) = match view.at().filter(|at| at.doc == doc && at.key != shown.key) {
-        Some(at) if kept => (vec![], crate::core::editor::TextPlace { key: shown.key, ..at.clone() }),
-        Some(at) => put_back(shown, &src, at, (view.cursor(), view.anchor())),
-        None => (vec![], place_of(shown, &src, doc, (view.cursor(), view.anchor()))),
-    };
-    let msgs = msgs.into_iter().chain((view.at() != Some(&at)).then_some(crate::core::editor::read::Msg::Remember(at)));
-    for msg in msgs.collect::<Vec<_>>() {
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(msg));
-    }
-}
-
-/// The cursor and the other end on the new rows, each on its place in the text with its
-/// decoration; on the head they keep their rows.
-fn put_back(shown: &crate::core::editor::Geometry, src: &[&str], at: &crate::core::editor::TextPlace, now: (crate::core::editor::Pos, Option<crate::core::editor::Pos>)) -> (Vec<crate::core::editor::read::Msg>, crate::core::editor::TextPlace) {
-    let back = |p, lead| decorated(shown, crate::core::app::cursor_map::source_to_shown_in(&shown.text, &shown.rows, &shown.code, src, p), lead);
-    let cursor = if at.in_head.0 { now.0 } else { back(at.cursor, at.lead.0) };
-    let anchor = if at.in_head.1 { now.1 } else { at.anchor.map(|a| back(a, at.lead.1)) };
-    (vec![crate::core::editor::read::Msg::PutBack { cursor, anchor }], crate::core::editor::TextPlace { key: shown.key, ..at.clone() })
-}
-
-/// The place `(row, col)` moved back over `lead` chars of decoration, as far as the row has only
-/// decoration before it.
-fn decorated(shown: &crate::core::editor::Geometry, (row, col): crate::core::editor::Pos, lead: usize) -> crate::core::editor::Pos {
-    let text = shown.text.get(row).map_or("", String::as_str);
-    let before = text.chars().take(col).collect::<Vec<_>>();
-    let decoration = before.iter().rev().take_while(|c| !c.is_alphanumeric()).count();
-    let only = decoration == before.len();
-    (row, if only { col - lead.min(decoration) } else { col })
-}
-
-/// The place in the text of the cursor and of the other end, from the rows.
-fn place_of(shown: &crate::core::editor::Geometry, src: &[&str], doc: std::path::PathBuf, (cursor, anchor): (crate::core::editor::Pos, Option<crate::core::editor::Pos>)) -> crate::core::editor::TextPlace {
-    use crate::core::app::cursor_map::{shown_to_source_in, source_to_shown_in};
-    let to_text = |p| shown_to_source_in(&shown.text, &shown.rows, &shown.code, src, p);
-    // A place before the text of its row, on a bullet or a quote bar, keeps the chars between.
-    let lead = |p: crate::core::editor::Pos, text| {
-        let back = source_to_shown_in(&shown.text, &shown.rows, &shown.code, src, text);
-        if back.0 == p.0 { back.1.saturating_sub(p.1) } else { 0 }
-    };
-    let (text, anchor_text) = (to_text(cursor), anchor.map(to_text));
-    let lead = (lead(cursor, text), anchor.zip(anchor_text).map_or(0, |(a, t)| lead(a, t)));
-    let in_head = (cursor.0 < shown.head, anchor.is_some_and(|a| a.0 < shown.head));
-    crate::core::editor::TextPlace { doc, key: shown.key, cursor: text, anchor: anchor_text, in_head, lead }
-}
-
 /// The tree keeps its selection in its rows and in its view, the delta keeps its scroll in
 /// its rows, and the transcript freezes its rows while it has the keys and follows its
 /// cursor.
 fn fit_panes(app: &mut App, lay: &crate::core::ui::ScreenLayout) {
     if let Some(plan) = lay.pane(Focus::Tree).map(|area| crate::core::ui::tree_plan(app, area)).filter(|plan| !plan.rows.is_empty()) {
-        app.docs.files.fit_tree(plan.rows.len(), usize::from(plan.body.height));
+        app.docs.update(crate::core::docs::Msg::Tree(TreeMsg::Fit { rows: plan.rows.len(), height: usize::from(plan.body.height) }));
     }
     if let Some(plan) = lay.pane(Focus::Delta).map(|area| crate::core::ui::delta_plan(app, area)).filter(|plan| plan.shown.lines.is_some()) {
-        app.docs.work.fit_delta(plan.max());
+        app.docs.update(crate::core::docs::Msg::Work(WorkMsg::Fit(plan.max())));
     }
     let chat = lay.pane(Focus::Claude).map(|area| crate::core::ui::chat_places(app, area));
     if let Some(body) = chat.and_then(|places| places.rows.map(|rows| rows.body)) {
         let (w, h, hold) = (usize::from(body.width), usize::from(body.height), crate::core::ui::transcript_holds(app));
-        app.agent.view.before_fit(hold);
-        let live = crate::core::ui::transcript_live(app, crate::core::app::info::theme(app), w, app.now);
-        app.agent.view.view_rows(&crate::core::app::info::key(app), w, hold, live);
-        app.agent.view.fit_rows(h, hold);
+        app.agent.update(crate::core::agent::Msg::View(ViewMsg::BeforeFit { hold }), app.now.instant);
+        let live = crate::core::app::chat_view::msg::Live(crate::core::ui::transcript_live(app, crate::core::app::info::theme(app), w, app.now));
+        app.agent.update(crate::core::agent::Msg::View(ViewMsg::Fit { key: crate::core::app::info::key(app), width: w, height: h, hold, live }), app.now.instant);
     }
+}
+
+/// A correction of the active read view: it tells nothing.
+pub(super) fn reader(app: &mut App, msg: crate::core::editor::read::Msg) {
+    app.docs.update(crate::core::docs::Msg::Reader(msg));
 }
 
 /// The view of write mode follows the cursor of the editor.
 fn fit_editor(app: &mut App, lay: &crate::core::ui::ScreenLayout) {
     let Some(area) = lay.editor_area().filter(|_| app.sized) else { return };
     let plan = crate::core::ui::write_plan(app, area);
-    app.docs.writer.view_mut().follow(plan.vrow, usize::from(plan.col.height), plan.shown.total);
+    reader(app, crate::core::editor::read::Msg::Follow { vrow: plan.vrow, height: usize::from(plan.col.height), total: plan.shown.total });
 }

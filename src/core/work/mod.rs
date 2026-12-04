@@ -28,8 +28,8 @@ pub const RECAP_PREFIX: &str = "(recap) ";
 
 /// The text of the note on screen, with unsaved edits.
 pub fn note_text(app: &App) -> Option<String> {
-    if app.docs.writer.mode() == Mode::Write && app.docs.writer.path() == app.docs.files.current() {
-        return Some(format!("{}\n", app.docs.writer.editor().text().trim_end()));
+    if app.docs.writer().mode() == Mode::Write && app.docs.writer().path() == app.docs.files().current() {
+        return Some(format!("{}\n", app.docs.writer().editor().text().trim_end()));
     }
     crate::core::app::info::note(app).map(|n| n.body().to_string())
 }
@@ -48,7 +48,7 @@ pub fn mark_edited(app: &mut App, cmds: &mut crate::core::app::Commands) {
 }
 
 pub fn visit_counts(app: &App) -> bool {
-    app.docs.work.visit_counts()
+    app.docs.work().visit_counts()
 }
 
 /// Start a visit for the note on screen; end the visit of the note we left.
@@ -58,7 +58,7 @@ pub fn sync_visit(app: &mut App, cmds: &mut crate::core::app::Commands) {
     use crate::core::app::overlays::Overlay;
     let hidden = app.overlays.has(Overlay::Find) && !app.overlays.over(Overlay::Float, Overlay::Find);
     let here = crate::core::app::info::active_doc(app).cloned().filter(|_| !hidden);
-    if app.docs.work.visit().map(|v| &v.path) == here.as_ref() {
+    if app.docs.work().visit().map(|v| &v.path) == here.as_ref() {
         return;
     }
     end_visit(app, cmds);
@@ -80,14 +80,14 @@ pub fn mark_tree(app: &mut App, cmds: &mut crate::core::app::Commands) {
 
 /// The text the delta starts from, and a label for it.
 pub fn delta_base(app: &App) -> (String, String) {
-    let Some(path) = app.docs.files.current() else { return ("no note".into(), String::new()) };
+    let Some(path) = app.docs.files().current() else { return ("no note".into(), String::new()) };
     let rel = crate::core::app::info::rel(app, path);
-    if app.docs.work.base() == Base::LastVisit
+    if app.docs.work().base() == Base::LastVisit
         && let Some(s) = app.state.files.get(&rel).and_then(|f| f.seen.as_ref()) {
             return (format!("since your last visit · {}", s.at.format("%a %-d %b %H:%M")), s.text.clone());
         }
-    let label = if app.docs.work.base() == Base::LastVisit { "vs git HEAD (no visit saved yet)" } else { "vs git HEAD" };
-    match app.docs.work.head_of(&rel) {
+    let label = if app.docs.work().base() == Base::LastVisit { "vs git HEAD (no visit saved yet)" } else { "vs git HEAD" };
+    match app.docs.work().head_of(&rel) {
         Some(Some(text)) => (label.into(), text.clone()),
         Some(None) => (format!("{label} · new file"), String::new()),
         // The runtime reads git, and the text comes with a later message: until then the
@@ -99,10 +99,10 @@ pub fn delta_base(app: &App) -> (String, String) {
 /// While the delta pane shows, the model asks for the open document in git HEAD: once for a
 /// document, and again after each look at the disk.
 pub(crate) fn ask_delta_head(app: &mut App, cmds: &mut crate::core::app::Commands) {
-    if !app.docs.work.delta_open() {
+    if !app.docs.work().delta_open() {
         return;
     }
-    let Some(rel) = app.docs.files.current().map(|p| crate::core::app::info::rel(app, p)) else { return };
+    let Some(rel) = app.docs.files().current().map(|p| crate::core::app::info::rel(app, p)) else { return };
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::AskHead(rel)));
 }
 
@@ -114,7 +114,7 @@ pub fn toggle_delta(app: &mut App, cmds: &mut crate::core::app::Commands) {
 pub fn ask_about_delta(app: &mut App, cmds: &mut crate::core::app::Commands) {
     let Some(new) = note_text(app) else { return };
     let (label, old) = delta_base(app);
-    let rel = app.docs.files.current().map(|p| crate::core::app::info::rel(app, p)).unwrap_or_default();
+    let rel = app.docs.files().current().map(|p| crate::core::app::info::rel(app, p)).unwrap_or_default();
     let d = delta::unified(&old, &new, &rel);
     if d.trim().is_empty() {
         crate::core::app::info::flash(app, "no changes to ask about");
@@ -153,7 +153,7 @@ fn visit_ended(app: &mut App, cmds: &mut crate::core::app::Commands, v: crate::c
     let rel = crate::core::app::info::rel(app, &v.path);
     // The text of the document as the model has it: the file has it, or gets it with a
     // write that waits. A document that is gone, as after a delete, keeps no visit.
-    let Some(text) = app.docs.files.body_of(&v.path).map(str::to_string) else { return };
+    let Some(text) = app.docs.files().body_of(&v.path).map(str::to_string) else { return };
     let f = app.state.file(&rel);
     f.visits += 1;
     f.interactions += v.interactions;

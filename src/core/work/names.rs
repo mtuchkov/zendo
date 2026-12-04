@@ -14,7 +14,7 @@ pub fn session_name(app: &App, n: usize) -> Option<String> {
 /// Called on every tick: take the answers of the API, and ask it for a title or a name that is
 /// due. A question through the API waits neither for the agent nor for the recaps (ADR 0010).
 pub(crate) fn api_tick(app: &mut App, cmds: &mut crate::core::app::Commands) {
-    if app.agent.link.api().is_some() && !title::title_tick(app, cmds) {
+    if app.agent.link().api().is_some() && !title::title_tick(app, cmds) {
         name_tick(app, cmds);
     }
 }
@@ -84,18 +84,18 @@ pub(crate) fn names_said(app: &mut App, cmds: &mut crate::core::app::Commands, o
 /// The time at which a running turn is long enough for the next question for a name
 /// (NAMES-10); none when no turn of a session without a name runs, or the time is over.
 pub(crate) fn name_at(app: &App) -> Option<Instant> {
-    let at = |n: usize| app.agent.names.next_at(&claude_session(app, n)?, app.agent.threads.get(&session_key(n))?.busy?);
+    let at = |n: usize| app.agent.names().next_at(&claude_session(app, n)?, app.agent.threads().get(&session_key(n))?.busy?);
     (0..SESSIONS).filter(|n| session_name(app, *n).is_none()).filter_map(at).filter(|at| *at > app.now.instant).min()
 }
 
 /// Ask for the name of the first agent session that is due: it has none, and its conversation
 /// has a question and an agent message (NAMES-1, NAMES-10, NAMES-17). True when it asked.
 pub(super) fn name_tick(app: &mut App, cmds: &mut crate::core::app::Commands) -> bool {
-    if app.agent.link.api_pending() || app.agent.link.naming_off() {
+    if app.agent.link().api_pending() || app.agent.link().naming_off() {
         return false;
     }
     let check = |n: usize| {
-        let (id, t) = (claude_session(app, n)?, app.agent.threads.get(&session_key(n))?);
+        let (id, t) = (claude_session(app, n)?, app.agent.threads().get(&session_key(n))?);
         let size = told(&t.items, t.busy.is_some())?;
         Some(NamesMsg::Check { n, id, size, busy: t.busy, now: app.now.instant })
     };
@@ -106,15 +106,15 @@ pub(super) fn name_tick(app: &mut App, cmds: &mut crate::core::app::Commands) ->
 /// Ask for the name of agent session `n` now: through the API of the agent, else in a throwaway
 /// session (NAMES-15, NAMES-16).
 fn ask_name(app: &mut App, cmds: &mut crate::core::app::Commands, n: usize, id: String) {
-    let Some(t) = app.agent.threads.get(&session_key(n)) else { return };
+    let Some(t) = app.agent.threads().get(&session_key(n)) else { return };
     let messages = conversation(&t.items);
     let prompt = NAME_PROMPT.replace("{{TAKEN}}", &taken_names(app, n).join(", ")).replace("{{MESSAGES}}", &messages);
-    if app.agent.link.api().is_some() {
+    if app.agent.link().api().is_some() {
         return crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::AskApi { question: Question::Name { n, id }, prompt, image: None }));
     }
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { name: Some((n, id)), ..RecapJob::default() }))));
     let key = format!("{RECAP_PREFIX}name {}", n + 1);
-    if let Some(model) = app.agent.link.name_model() {
+    if let Some(model) = app.agent.link().name_model() {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Model { key: key.clone(), model })));
     }
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] })));

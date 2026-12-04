@@ -5,8 +5,8 @@ use crate::text::markdown::{task_box, toggle_task};
 
 /// A click at `dx`, `dy` of the note: true when it hit the box of a task and changed it.
 pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) -> bool {
-    let at = app.docs.writer.view().scroll() + dy;
-    if app.docs.writer.mode() == Mode::Write {
+    let at = app.docs.writer().view().scroll() + dy;
+    if app.docs.writer().mode() == Mode::Write {
         return click_task_in_write(app, cmds, at, dx);
     }
     let row = crate::core::app::fit::shown(app).text.get(at).cloned().unwrap_or_default();
@@ -32,7 +32,7 @@ fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize)
     let Some(k) = spans.iter().position(|s| s.row == at) else { return false };
     let line = spans[k].chars.first().map_or(spans[k].end.0, |c| c.0.0);
     let first = !spans[..k].iter().any(|s| s.chars.first().map_or(s.end.0, |c| c.0.0) == line);
-    let e = app.docs.writer.editor();
+    let e = app.docs.writer().editor();
     let Some(text) = e.lines.get(line).filter(|l| first && task_box(l).is_some()) else { return false };
     let indent = text.len() - text.trim_start().len();
     let shown = indent.min(8);
@@ -40,7 +40,7 @@ fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize)
     if !on_box {
         return false;
     }
-    let text = toggle_task(&app.docs.writer.editor().lines[line]).unwrap_or_default();
+    let text = toggle_task(&app.docs.writer().editor().lines[line]).unwrap_or_default();
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Line { row: line, text }));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Touch(app.now.instant)));
     true

@@ -27,10 +27,10 @@ pub(crate) fn note_head(app: &App, note: &Note, width: usize, t: &Theme, title: 
     // named by its hash while it is held, else by the app and its version, as the rows of write
     // mode, so a found result reads no line.
     let tags = match held_editor(app, note) {
-        Some(editor) => match app.docs.writer.document().filter(|d| d.version() == Some(editor.version()) && d.path() == note.path) {
+        Some(editor) => match app.docs.writer().document().filter(|d| d.version() == Some(editor.version()) && d.path() == note.path) {
             Some(doc) => std::rc::Rc::new(doc.kept().tags().to_vec()),
             None => {
-                let key = app.docs.writer.held_hash().unwrap_or_else(|| memo::stamp((app.identity, &note.path, editor.version())));
+                let key = app.docs.writer().held_hash().unwrap_or_else(|| memo::stamp((crate::core::app::info::identity(app), &note.path, editor.version())));
                 memo::memo("tags", key, 1, || crate::docs::notes::tags_in(&editor.text()))
             }
         },
@@ -74,7 +74,7 @@ fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'sta
     let rel = crate::core::app::info::rel(app, &note.path);
     let dim = Style::new().fg(t.dim);
     let mut out = Vec::new();
-    let writing = app.agent.jobs.job().is_some_and(|j| j.rel == rel);
+    let writing = app.agent.jobs().job().is_some_and(|j| j.rel == rel);
     let recap = app.state.files.get(&rel).and_then(|f| f.recap.as_ref());
     let bar = Span::styled("▎ ", Style::new().fg(t.acc));
     match recap {
@@ -113,7 +113,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     let (Some(shown), Some(note)) = (plan.shown.clone(), crate::core::app::info::note(app).cloned()) else { return draw_no_version(f, app, t, col) };
     fr.regions.push((crate::text::select::Region::Note, col));
     (fr.word_limit, fr.word_count, fr.over_limit) = (plan.word_limit, plan.word_count, plan.over_limit);
-    let (h, scroll, row) = (col.height as usize, app.docs.writer.view().scroll(), app.docs.writer.view().row());
+    let (h, scroll, row) = (col.height as usize, app.docs.writer().view().scroll(), app.docs.writer().view().row());
     // `update` kept the cursor in the text and the view on the cursor (LAYOUT-3).
     if let Some(r) = fr.over_limit {
         let y0 = col.y as i64 + r as i64 - scroll as i64;
@@ -141,7 +141,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     draw_spec_button(f, app, fr, t, col, &note, &head);
     // The block cursor on the current char; the terminal makes it blink.
     if active && row >= scroll && row < scroll + h {
-        let x: usize = shown.text_of(row).chars().take(app.docs.writer.view().col()).map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)).sum();
+        let x: usize = shown.text_of(row).chars().take(app.docs.writer().view().col()).map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)).sum();
         f.set_cursor_position((col.x + (x as u16).min(col.width.saturating_sub(1)), col.y + (row - scroll) as u16));
     }
 }
@@ -152,12 +152,12 @@ type InTable = (crate::text::boxtable::Range, usize, Vec<String>);
 
 fn table_of(app: &App, plan: &ReadPlan) -> Option<InTable> {
     use crate::text::boxtable::{REACH, in_table};
-    let view = app.docs.writer.view();
+    let view = app.docs.writer().view();
     let (anchor, cursor) = (view.anchor()?, view.cursor());
     let rows = anchor.0.min(cursor.0).saturating_sub(REACH)..anchor.0.max(cursor.0) + REACH + 1;
     let text = match &plan.whole {
         Some(all) => all.text.get(rows.start.min(all.text.len())..rows.end.min(all.text.len())).unwrap_or_default().to_vec(),
-        None => app.docs.writer.document().map(|d| model_text(d.head(), d.kept(), rows.clone())).unwrap_or_default(),
+        None => app.docs.writer().document().map(|d| model_text(d.head(), d.kept(), rows.clone())).unwrap_or_default(),
     };
     let first = rows.start;
     let range = in_table(&text, (anchor.0 - first, anchor.1), (cursor.0 - first, cursor.1))?;
@@ -178,7 +178,7 @@ pub(crate) fn draw_spec_button(f: &mut Frame, app: &App, fr: &mut Cache, t: &The
 /// `[ → spec ]` at the right end of the row of `rows` that starts with `date`, when it fits there.
 pub(crate) fn spec_button_on(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect, date: &str, rows: &[String]) {
     let Some(row) = rows.iter().position(|r| r.starts_with(date)) else { return };
-    let Some(y) = row.checked_sub(app.docs.writer.view().scroll()).filter(|y| *y < col.height as usize) else { return };
+    let Some(y) = row.checked_sub(app.docs.writer().view().scroll()).filter(|y| *y < col.height as usize) else { return };
     let used = rows[row].trim_end().width();
     let w = crate::core::app::SPEC_BUTTON.width();
     if used + 2 + w > col.width as usize {
@@ -212,7 +212,7 @@ fn no_notes_keys(app: &App) -> String {
 /// The read pane without a note: the open document has no version here (FILES-40, FILES-48), or
 /// there are no notes.
 fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
-    let msg = match app.docs.files.peek().on {
+    let msg = match app.docs.files().peek().on() {
         Some(o) => format!("This document does not exist in {}.", o.name()),
         None if crate::core::app::version::doc_missing(app) => "This document does not exist in this session.".to_string(),
         None => return draw_no_notes(f, app, t, col),
@@ -224,7 +224,7 @@ fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
 /// The read pane when there is no note, or while the first documents have not come (CORE-7).
 fn draw_no_notes(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
     let y = col.y + col.height / 3;
-    if app.start_waits & crate::core::app::WAITS_FOR_NOTES != 0 {
+    if crate::core::app::info::waits_for_notes(app) {
         let msg = Line::styled("Reading the notes…", Style::new().fg(t.dim));
         return f.render_widget(Paragraph::new(msg), Rect { y, height: 1.min(col.height), ..col });
     }
@@ -239,7 +239,7 @@ fn draw_no_notes(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
 
 /// The cursor line and the selection on one row; `table` is the selection in a table (PANES-34).
 fn mark_row(app: &App, shown: &ReadShown, t: &Theme, i: usize, l: Line<'static>, width: usize, table: Option<&InTable>) -> Line<'static> {
-    let l = if i == app.docs.writer.view().row() { tint(l, cursor_line(t), width) } else { l };
+    let l = if i == app.docs.writer().view().row() { tint(l, cursor_line(t), width) } else { l };
     if let Some((r, first, text)) = table {
         return match i.checked_sub(*first).and_then(|k| r.chars(text, k)) {
             Some((a, b)) => paint(l, a, b, delta::mix(t.bg, t.acc2, 0.42)),
@@ -260,9 +260,9 @@ fn mark_row(app: &App, shown: &ReadShown, t: &Theme, i: usize, l: Line<'static>,
 /// The row of the read view where the mark of "say it here" is, in this note: through the block of
 /// its line, or on the rows of the whole note when the window is cut from them.
 fn say_row_read(app: &App, plan: &ReadPlan, note: &Note) -> Option<usize> {
-    let say = app.docs.writer.say().filter(|s| s.path == note.path)?;
+    let say = app.docs.writer().say().filter(|s| s.path == note.path)?;
     let Some(all) = &plan.whole else {
-        let d = app.docs.writer.document()?;
+        let d = app.docs.writer().document()?;
         return Some(say_row(d.kept(), d.head_rows(), (say.line, say.col)));
     };
     let lines = doc_lines(app, note);
@@ -273,10 +273,10 @@ fn say_row_read(app: &App, plan: &ReadPlan, note: &Note) -> Option<usize> {
 /// The arrow of "say it here": in the empty space left of the marked row.
 pub(crate) fn say_arrow(f: &mut Frame, app: &App, t: &Theme, area: Rect, col: Rect, row: usize) {
     let h = col.height as usize;
-    if row < app.docs.writer.view().scroll() || row >= app.docs.writer.view().scroll() + h || col.x < area.x + 2 {
+    if row < app.docs.writer().view().scroll() || row >= app.docs.writer().view().scroll() + h || col.x < area.x + 2 {
         return;
     }
-    let y = col.y + (row - app.docs.writer.view().scroll()) as u16;
+    let y = col.y + (row - app.docs.writer().view().scroll()) as u16;
     let arrow = Span::styled("→", Style::new().fg(t.acc).add_modifier(Modifier::BOLD));
     f.render_widget(Paragraph::new(Line::from(arrow)), Rect { x: col.x - 2, y, width: 1, height: 1 });
 }
