@@ -1,19 +1,21 @@
 ---
 status: "draft"
-revision: "4"
+revision: "5"
 date: "2026-11-18"
 parent: "zendo.md"
-prev: "back-to-the-agent.md"
+prev: "side-chats-tabs.md"
 next: "board.md"
 level: "what a zendo session is, its id, and what zendo tells the agent of a session"
-note: "Draft, split from sessions.md on 2026-11-14 to keep it within two pages. The definition of the zendo session is new text. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Revision 2: zendo session 1 works in the main checkout and has no worktree (SESSIONS-23), on the request of the user on 2026-11-18. Revision 3: the ids count from 0; zendo session 0 works in the main checkout, and zendo session N in `.worktrees/N` (the user, 2026-11-18). Revision 4: the tools `command_result` and `end_watch` (terminal-watch.md, ADR 0018)."
+note: "Draft, split from sessions.md on 2026-11-14 to keep it within two pages. The definition of the zendo session is new text. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Revision 2: zendo session 1 works in the main checkout and has no worktree (SESSIONS-23), on the request of the user on 2026-11-18. Revision 3: the ids count from 0; zendo session 0 works in the main checkout, and zendo session N in `.worktrees/N` (the user, 2026-11-18). Revision 4: the tools `command_result` and `end_watch` (terminal-watch.md, ADR 0018). Revision 5 (request of the user on 2026-12-03): a fork is a zendo session too, with the id `<parent id>-<n>` (forks.md)."
 ---
 
 # zendo session
 
-A *zendo session* is one of the five agent sessions of a repository ([Threads](threads.md)),
+A *zendo session* is one of the five agent sessions of a repository ([Threads](threads.md)), or a
+[fork](forks.md) of one,
 with the Claude Code session that zendo runs for it ([Sessions](sessions.md)): one chat thread and
-at most one Claude Code process. Its *id* is the number of the agent session, 0 to 4. The chat and
+at most one Claude Code process. Its *id* is the number of the agent session, 0 to 4, or for a fork `<parent id>-<n>`, such as
+`0-1`; a fork works in `.worktrees/<id>` (FORK-1). The chat and
 the Claude Code session of one agent session have the same id.
 
 **Why the agent must know it.** Several zendo sessions can work in one repository at the same time.
