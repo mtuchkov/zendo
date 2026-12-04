@@ -89,8 +89,10 @@ fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'sta
                 head.push_str(" · writing a new one…");
             }
             out.push(Line::from(vec![bar.clone(), Span::styled(head, dim.add_modifier(Modifier::BOLD))]));
-            let body = markdown::render(&markdown::plain(&r.text), width.saturating_sub(2), t, false);
-            for l in body.lines {
+            // The rows of the recap are laid once for its text and the width, with no theme, in the
+            // cache of the view: `update` and each draw only color them (VIEW-4, VIEW-6, BUDGET-1).
+            let rows = memo::memo("recap", memo::stamp((&r.text, width)), r.text.len(), || markdown::inked(&markdown::plain(&r.text), width.saturating_sub(2), false).lines);
+            for l in super::ink::lines(&rows, t) {
                 let mut spans = vec![bar.clone()];
                 spans.extend(l.spans);
                 out.push(Line::from(spans));

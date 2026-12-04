@@ -3,7 +3,10 @@
 //! (ASYNC-4). A result is in the cache under the hash of its input, with no ticket: the language,
 //! the state of the highlight at the start of a chunk of lines, and the lines of the chunk. The
 //! state at the end of each chunk is a checkpoint: an ask goes on from the nearest one, so a jump
-//! into a long file parses from there. The geometry of the rows needs none of it (DOC-3).
+//! into a long file parses from there. The geometry of the rows needs none of it (DOC-3). The
+//! last kinds of each chunk of a place stay too: while the new kinds of an edited chunk are on
+//! their way, the view shows the old ones on the lines as they are now (VIEW-7); a chunk that never
+//! had kinds shows plain (DOC-6).
 use crate::text::highlight::{Carry, Kind};
 use crate::text::markdown::{Kept, Mark};
 use std::collections::{BTreeMap, BTreeSet};
@@ -55,6 +58,8 @@ pub struct Chunk {
 pub struct Ask {
     pub lang: String,
     pub every: bool,
+    /// The first source line of the run in its document: the place of its chunks.
+    pub first: usize,
     pub hashes: Vec<u64>,
     pub want: usize,
     pub from: usize,
@@ -67,12 +72,18 @@ pub struct Ask {
 #[derive(Debug, Default)]
 pub struct Decor {
     chunks: BTreeMap<u64, Arc<Chunk>>,
+    /// The last chunk of each place: the language, the first line of the run and the chunk.
+    last: BTreeMap<Place, Arc<Chunk>>,
     off: BTreeSet<(String, bool)>,
     running: BTreeSet<u64>,
 }
 
+/// The place of a chunk: the language of its run, the first source line of the run, and its
+/// number in the run.
+type Place = (String, bool, usize, usize);
+
 /// The cache with nothing in it: `update` and a test draw with it.
-static NONE: Decor = Decor { chunks: BTreeMap::new(), off: BTreeSet::new(), running: BTreeSet::new() };
+static NONE: Decor = Decor { chunks: BTreeMap::new(), last: BTreeMap::new(), off: BTreeSet::new(), running: BTreeSet::new() };
 
 /// The hash of the state of the highlight at the start of a run in `lang`.
 fn start(lang: &str, every: bool) -> u64 {
@@ -122,11 +133,27 @@ impl Decor {
         self.running.remove(&ask_key(ask));
     }
 
-    fn put(&mut self, key: u64, chunk: Chunk) {
+    /// The last kinds of the chunk `c` of the run in `lang` that starts at the source line
+    /// `first`: what the view shows until the new kinds come (VIEW-7).
+    pub fn last(&self, lang: &str, every: bool, first: usize, c: usize) -> Option<&Chunk> {
+        self.last.get(&(lang.to_string(), every, first, c)).map(|c| &**c)
+    }
+
+    fn put(&mut self, key: u64, chunk: Chunk) -> Arc<Chunk> {
         if self.chunks.len() >= LIMIT {
             self.chunks.clear();
         }
-        self.chunks.insert(key, Arc::new(chunk));
+        let chunk = Arc::new(chunk);
+        self.chunks.insert(key, Arc::clone(&chunk));
+        chunk
+    }
+
+    /// The chunk `chunk` is the last one of its place.
+    fn keep_last(&mut self, ask: &Ask, c: usize, chunk: Arc<Chunk>) {
+        if self.last.len() >= LIMIT {
+            self.last.clear();
+        }
+        self.last.insert((ask.lang.clone(), ask.every, ask.first, c), chunk);
     }
 }
 
@@ -151,7 +178,7 @@ pub fn ask(kept: &Kept, run: &Run, from: Option<usize>) -> Ask {
     let from = from.unwrap_or(want).min(want);
     let end = (hashes.len() * CHUNK).min(lines.len());
     let lines = lines[from * CHUNK..end].iter().map(|(l, _)| l.clone()).collect();
-    Ask { lang: run.lang.clone(), every: run.every, hashes, want, from, lines }
+    Ask { lang: run.lang.clone(), every: run.every, first: run.first, hashes, want, from, lines }
 }
 
 /// The asks for the runs of code of the rows `rows` of the document `kept`. With `from`, the

@@ -1683,3 +1683,54 @@ async fn an_edit_far_below_a_fence_renders_only_its_window() {
     write_screen_is_whole(&mut a, "after the edit far below");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// DOC-7, DOC-10 (D24-2, D24-3): before the fit of a move of the cursor, the view takes no live block
+// of another cursor line: the rows come from the blocks around the cursor line as it is now. A line
+// of only tags shows its source while the cursor is on it, and nothing else.
+#[tokio::test]
+async fn the_view_takes_no_live_block_of_another_cursor_line() {
+    let body = format!("# A\n\n#one\n\n#two\n\n{}", (0..2_000).map(|i| format!("paragraph {i}\n\n")).collect::<String>());
+    let (root, mut a) = write_mode_on("doc-text-other-live", &body, 2);
+    let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows");
+    let body_rows = |a: &zendo::runtime::Driver| {
+        let plan = zendo::core::ui::write_plan(a, zendo::core::editor::Pass::Front, area);
+        let head = plan.shown.head.len();
+        (head..head + 12).map(|i| plan.shown.row(i).spans.iter().map(|s| s.content.to_string()).collect::<String>()).collect::<Vec<_>>()
+    };
+    let shows = |rows: &[String], tag: &str| rows.iter().any(|r| r.trim() == tag);
+    let rows = body_rows(&a);
+    assert!(shows(&rows, "#one") && !shows(&rows, "#two"), "the cursor line shows its source: {rows:#?}");
+    let _ = a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(EditorMsg::Cursor { row: 4, col: 0 })));
+    let whole = zendo::core::ui::made("write-whole");
+    let rows = body_rows(&a);
+    assert!(shows(&rows, "#two") && !shows(&rows, "#one"), "before the fit, the new cursor line shows its source, the old one nothing: {rows:#?}");
+    assert!(zendo::core::ui::made("write-whole") > whole, "the view takes the blocks around the cursor line");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// VIEW-4, VIEW-6, BUDGET-1 (D24-1): the recap in the head of a note is laid once for its text and
+// the width; keys in read mode and in write mode, with their draws, only color its rows.
+#[tokio::test]
+async fn the_recap_is_laid_once_for_its_text_and_width() {
+    let root = repo("doc-text-recap-once", &[(A, "# A\n\nfirst paragraph\n\nsecond paragraph\n")]);
+    let text: String = (0..40).map(|i| format!("- Decides {i}: the **hall** and `code` with a [link](http://x.y).\n")).collect();
+    let recap = zendo::setup::state::Recap { text, of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
+    saved(&root, |s| s.file(A).recap = Some(recap));
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 50 });
+    a.open_file(root.join(A));
+    a.tick();
+    a.focus_on(Focus::Note);
+    let screen = draw(&mut a, 80, 50).join("\n");
+    assert!(screen.contains("RECAP") && screen.contains("Decides 0"), "the recap shows: {screen}");
+    let laid = zendo::core::ui::made("recap");
+    for code in [KeyCode::Down, KeyCode::Down, KeyCode::Char('i'), KeyCode::Down, KeyCode::Char('x')] {
+        key(&mut a, code);
+        draw(&mut a, 80, 50);
+    }
+    assert_eq!(zendo::core::ui::made("recap"), laid, "no key lays the recap again");
+    a.send(Msg::Resize { width: 50, height: 50 });
+    draw(&mut a, 50, 50);
+    assert!(zendo::core::ui::made("recap") > laid, "a new width lays it again");
+    let _ = std::fs::remove_dir_all(&root);
+}

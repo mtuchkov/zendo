@@ -1,6 +1,7 @@
 //! The view puts the kinds of code from its cache on the rows of the model (DOC-3, DOC-6, VIEW-7):
-//! a row of code whose line the cache has gets the kinds of its chars; the others stay plain. The
-//! rows keep their text and their wrap.
+//! a row of code whose line the cache has gets the kinds of its chars. A line whose chunk changed
+//! keeps the last kinds of its place until the new ones come, on its chars as they are now
+//! (VIEW-7); a line that the cache never had stays plain. The rows keep their text and their wrap.
 use super::*;
 use crate::text::editor::TAB_WIDTH;
 use crate::text::ink::Row;
@@ -13,7 +14,9 @@ pub type BlockRows<'r> = (&'r [Row], &'r [Option<(usize, usize)>], &'r [bool]);
 pub struct Lit<'a> {
     /// A code file: its rows have no indent, and a tab shows as spaces.
     code: bool,
-    lines: BTreeMap<usize, &'a Kinds>,
+    /// The kinds of each line, and whether they are of the lines as they are now, not the last
+    /// kinds of their place.
+    lines: BTreeMap<usize, (&'a Kinds, bool)>,
 }
 
 impl<'a> Lit<'a> {
@@ -23,7 +26,8 @@ impl<'a> Lit<'a> {
         for run in kept.code_runs(rows) {
             let hashes = hashes(&kept.source()[run.first..run.first + run.len], run.want.end - 1);
             let chunks = decor.chunks(&run.lang, run.every, &hashes);
-            let line = |i: usize| chunks.get(i / CHUNK).and_then(|c| c.lines.get(i % CHUNK)).map(|k| (run.first + i, k));
+            let chunk = |c: usize| chunks.get(c).map(|chunk| (*chunk, true)).or_else(|| decor.last(&run.lang, run.every, run.first, c).map(|chunk| (chunk, false)));
+            let line = |i: usize| chunk(i / CHUNK).and_then(|(c, now)| Some((run.first + i, (c.lines.get(i % CHUNK)?, now))));
             lines.extend(run.want.clone().filter_map(line));
         }
         Lit { code: kept.is_code(), lines }
@@ -32,12 +36,14 @@ impl<'a> Lit<'a> {
     /// The row `row` of the chars `from..to` of the source line `line`, `src`, with the kinds of
     /// its code; none when the cache has none for the line, or the line has a mark of a diff.
     pub fn paint(&self, row: &Row, (line, from, to): (usize, usize, usize), src: &(String, Mark)) -> Option<Row> {
-        let kinds = self.lines.get(&line).filter(|_| src.1 == Mark::None)?;
-        let each: Vec<Kind> = kinds.iter().flat_map(|(n, kind)| std::iter::repeat_n(*kind, *n)).collect();
+        let (kinds, now) = self.lines.get(&line).filter(|_| src.1 == Mark::None)?;
+        let mut each: Vec<Kind> = kinds.iter().flat_map(|(n, kind)| std::iter::repeat_n(*kind, *n)).collect();
         let chars: Vec<char> = src.0.chars().collect();
-        if each.len() != chars.len() {
+        if *now && each.len() != chars.len() {
             return None;
         }
+        // The last kinds of an edited line cover its chars as they are now, plain past their end.
+        each.resize(chars.len(), Kind::Plain);
         // The indent of the panel before the first row of a line of a fence is no char of it.
         let lead = if !self.code && from == 0 { 2 } else { 0 };
         let wide = |c: &char| if self.code && *c == '\t' { TAB_WIDTH } else { 1 };

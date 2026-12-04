@@ -31,6 +31,9 @@ pub fn fill(decor: &Mutex<Decor>, ask: &Ask) -> Filled {
         let key = key(&ask.lang, ask.every, at, *hash);
         let found = lock().chunks.get(&key).cloned();
         if let Some(chunk) = found {
+            if c >= ask.want {
+                lock().keep_last(ask, c, Arc::clone(&chunk));
+            }
             if chunk.carry.is_none() {
                 break;
             }
@@ -40,7 +43,10 @@ pub fn fill(decor: &Mutex<Decor>, ask: &Ask) -> Filled {
         let Some(lines) = lines_of(ask, c) else { return Filled::Lines { prefix: prefix(&ask.lang, ask.every, &ask.hashes[..c]), at: c } };
         let chunk = parse(carry.take().or_else(|| last.as_ref().and_then(|l| l.carry.clone())), lines);
         (at, carry, new) = (chunk.end, chunk.carry.clone(), true);
-        lock().put(key, chunk);
+        let mut decor = lock();
+        let chunk = decor.put(key, chunk);
+        decor.keep_last(ask, c, chunk);
+        drop(decor);
         if carry.is_none() {
             break;
         }

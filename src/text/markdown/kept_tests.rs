@@ -627,3 +627,21 @@ proptest! {
         prop_assert_eq!(all(&k), all(&fresh_of(&text, w)));
     }
 }
+
+// DOC-7, DOC-17 (D24-3): the live part of a line in a block that is not rendered is that line
+// alone: one row, at the row of the line, with the words of the line, whatever line of the block it
+// is.
+#[test]
+fn the_live_part_of_a_raw_block_is_its_line_alone() {
+    let text: String = (0..300).map(|i| format!("first line {i}\nsecond line has more words {i}\nthird {i}\n\n")).collect();
+    let mut k = Kept::new(false);
+    k.update(&src(&text), 40, Some(10));
+    let cursor = 801;
+    let v = k.view(k.block_of_line(cursor).expect("a block")).expect("a view");
+    assert!(v.state == BlockState::Raw && v.lines > 2 && cursor > v.line, "a line inside a block of lines that is not rendered: {:?}", (v.state, v.line, v.lines));
+    let row = v.row + (cursor - v.line);
+    let live = k.live(cursor, true).expect("a live part");
+    assert_eq!((live.line, live.row, live.rows), (cursor, row, 1), "the line alone");
+    assert_eq!(live.words, count_words(&src(&text)[cursor].0), "the words of the line");
+    assert_eq!(live.block.lines.len(), 1, "one row of source");
+}

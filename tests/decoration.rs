@@ -146,3 +146,31 @@ fn a_key_in_a_fence_highlights_its_chunk() {
     assert!((1..=zendo::text::decor::CHUNK).contains(&n), "the chunk of the line: {n}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// VIEW-7, DOC-6: a key in code shows the last kinds of its chunk until the new ones come: at the
+// draw after the key, before the answer of its command, each row of code that the key did not
+// change has the cells that it had, and no chunk shows plain.
+#[test]
+fn a_key_in_code_keeps_the_kinds_of_its_chunk_until_the_new_ones_come() {
+    let (root, mut a) = opened("decor-old-kinds", CODE, &long_rust(600));
+    key_drawn(&mut a, KeyCode::Char('i'));
+    key_drawn(&mut a, KeyCode::Down);
+    let before = cells(&a, &a.decor().lock().unwrap());
+    let now = zendo::runtime::clock::now();
+    let mut cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('{'), KeyModifiers::NONE)), now);
+    cmds.extend(a.commands_of(Msg::Frame, now));
+    assert!(cmds.iter().any(|c| matches!(c, Cmd::Highlight(_))), "the key asks for the new kinds");
+    let after = cells(&a, &a.decor().lock().unwrap());
+    let (was, is) = (text(&before), text(&after));
+    let same: Vec<u16> = (0..before.area.height).filter(|y| was[*y as usize] == is[*y as usize]).collect();
+    assert!(same.len() < was.len(), "the key changed a row");
+    assert!(same.len() > 30, "the other rows stay: {}", same.len());
+    let row = |buf: &Buffer, y: u16| (0..buf.area.width).map(|x| buf[(x, y)].clone()).collect::<Vec<_>>();
+    for y in same {
+        assert_eq!(row(&after, y), row(&before, y), "the row {y} keeps its colors before the answer");
+    }
+    a.perform_now(cmds);
+    let lit = cells(&a, &a.decor().lock().unwrap());
+    assert_eq!(text(&lit), is, "the same rows after the answer");
+    let _ = std::fs::remove_dir_all(&root);
+}
