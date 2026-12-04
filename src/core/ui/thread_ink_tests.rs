@@ -13,6 +13,13 @@ const LINES: [&str; 24] = [
     "why ⟦src/a.rs⟧ and ⟦↩ a chip from the chat⟧ here", "a ⟦a long chip label with words⟧ b ⟦x⟧⟦y⟧ and a long tail of words that wraps", "Question: what is it?", "```", "$ echo",
 ];
 
+/// A message of the agent as the chat rendered it before the rows with no theme: markdown in a
+/// theme whose panel is the page.
+fn agent_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
+    let on_panel = Theme { panel: t.bg, ..*t };
+    markdown::render(&markdown::plain(s.trim_end()), w, &on_panel, false).lines
+}
+
 fn text() -> impl Strategy<Value = String> {
     prop::collection::vec(prop::sample::select(LINES.to_vec()), 0..12).prop_map(|l| l.join("\n"))
 }

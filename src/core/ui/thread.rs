@@ -142,14 +142,6 @@ fn user_lines_chips(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, Messag
     (super::ink::lines(&rows, t), chips)
 }
 
-/// A message of the agent: markdown on the panel. Inline code and code blocks take the color of
-/// the note, so they stand out from the panel.
-#[cfg(test)]
-pub(crate) fn agent_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
-    let on_panel = Theme { panel: t.bg, ..*t };
-    markdown::render(&markdown::plain(s.trim_end()), w, &on_panel, false).lines
-}
-
 /// What the chat says before the first question.
 fn empty_thread(app: &App, key: &str, dim: Style, w: usize) -> Vec<Line<'static>> {
     let word = crate::core::app::info::file_word(app);

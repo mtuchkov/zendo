@@ -17,6 +17,12 @@ mod doors;
 #[path = "core_update/root.rs"]
 mod root;
 
+/// The models inside the model of a component that count as models of their own, though no
+/// `update` names them: the laid rows of a thread and the limit of their memory (review W52X-8).
+/// `Thread` is not in the list: the view and the tests read its 12 fields that are not private,
+/// and tests call its `push` (13 more changers; plan S13a, step 3).
+const INNER_MODELS: [&str; 2] = ["Laid", "Memory"];
+
 /// The files of the core that are no component: the parents and the shared types.
 const NOT_COMPONENTS: [&str; 5] = ["mod", "agent", "docs", "jobs", "shared"];
 
@@ -253,6 +259,8 @@ fn only_update_changes_the_model() {
     for (component, files) in components() {
         let mut models = Models::default();
         files.iter().for_each(|file| models.visit_file(&parse(file)));
+        let inner = root::changed_in(&files).into_iter().filter(|name| INNER_MODELS.contains(&name.as_str()) && !models.found.contains(name));
+        models.found.extend(inner.collect::<Vec<_>>());
         let home = vec!["crate".to_string(), "core".to_string(), component.clone()];
         found.extend(files.iter().map(|file| (file.display().to_string(), changers_of(file, &models.found, home.clone(), file != &Path::new("src/core").join(format!("{component}.rs"))))));
         of_the_components.extend(models.found);

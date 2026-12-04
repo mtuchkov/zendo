@@ -42,12 +42,14 @@ pub struct Ink {
     pub italic: bool,
     pub underline: bool,
     pub crossed: bool,
+    /// The piece is of a chip: a kind of its range, which no color tells.
+    pub chip: bool,
 }
 
 impl Ink {
     /// Text in the slot `fg`.
     pub const fn of(fg: Hue) -> Ink {
-        Ink { fg, bg: Hue::None, bold: false, italic: false, underline: false, crossed: false }
+        Ink { fg, bg: Hue::None, bold: false, italic: false, underline: false, crossed: false, chip: false }
     }
 
     pub const fn fg(mut self, hue: Hue) -> Ink {
@@ -77,6 +79,11 @@ impl Ink {
 
     pub const fn crossed(mut self) -> Ink {
         self.crossed = true;
+        self
+    }
+
+    pub const fn chip(mut self) -> Ink {
+        self.chip = true;
         self
     }
 
@@ -174,7 +181,8 @@ impl Row {
         self
     }
 
-    /// The row with `time` at the place of its clock, in the ink of the piece that ends there.
+    /// The row with `time` at the place of its clock, in the ink of the piece that ends there. In
+    /// a piece of code, the time is a piece of its own with no kind, and the code keeps its kind.
     pub fn with_clock(mut self, time: &str) -> Row {
         let Some(at) = self.clock.take() else { return self };
         let n = time.chars().count();
@@ -184,9 +192,20 @@ impl Row {
             self.inks.push((at, at + n, Ink::default()));
             return self;
         };
-        self.inks[k].1 += n;
+        let (a, b, ink) = self.inks[k];
         self.inks[k + 1..].iter_mut().for_each(|r| (r.0, r.1) = (r.0 + n, r.1 + n));
-        self.kinds.iter_mut().filter(|r| r.0 >= at).for_each(|r| (r.0, r.1) = (r.0 + n, r.1 + n));
+        if self.kinds.iter().any(|r| r.0 < b && a < r.1) {
+            let parts = [(a, at, ink), (at, at + n, ink), (at + n, b + n, ink)];
+            self.inks.splice(k..=k, parts.into_iter().filter(|p| p.0 < p.1));
+            let cut = |r: &(usize, usize, Kind)| match (r.0 >= at, r.1 > at) {
+                (true, _) => vec![(r.0 + n, r.1 + n, r.2)],
+                (false, true) => vec![(r.0, at, r.2), (at + n, r.1 + n, r.2)],
+                (false, false) => vec![*r],
+            };
+            self.kinds = self.kinds.iter().flat_map(cut).collect();
+        } else {
+            self.inks[k].1 += n;
+        }
         self
     }
 

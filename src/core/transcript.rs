@@ -116,8 +116,7 @@ pub fn update(threads: &mut Threads, msg: Msg) -> Vec<Out> {
             vec![]
         }
         Msg::Settle { key, rows } => {
-            let width = threads.width();
-            if let Some(t) = threads.get_mut(&key).filter(|t| t.laid().width() == width) {
+            if let Some(t) = threads.get_mut(&key) {
                 t.settle(rows);
             }
             vec![]

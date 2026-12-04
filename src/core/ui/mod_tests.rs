@@ -7,7 +7,8 @@ fn user_and_agent_messages_look_different() {
     let t = THEMES[0];
     let user = user_lines("say hi", &t, 30);
     assert!(user.iter().all(|l| l.style.bg == Some(t.sel) && l.width() == 30), "{user:?}");
-    let agent = agent_lines("see `README.md` now", &t, 30);
+    // The rows of the agent as the program lays and colors them (review W51X-4).
+    let agent = crate::core::ui::ink::lines(&crate::core::transcript::lay::agent_inked("see `README.md` now", 30).0, &t);
     assert!(agent.iter().all(|l| l.style.bg != Some(t.sel)));
     let code = agent.iter().flat_map(|l| l.spans.iter()).find(|s| s.content.contains("README")).expect("the code span");
     assert_ne!(code.style.bg, Some(t.panel), "inline code on the panel color would not show");

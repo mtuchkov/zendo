@@ -18,7 +18,7 @@ fn model_window(th: &Thread, rows: Range<usize>, t: &Theme, now: At) -> Rows {
     let mut out = Rows::default();
     for i in laid.items_in(rows.clone()) {
         let (first, count) = (laid.first(i), laid.count_at(i));
-        let r = laid.rows_of(i).map(|r| (**r).clone().themed(ran(&th.items[i], now), t)).unwrap_or_default();
+        let r = laid.rows_of(i).map(|r| r.clone().themed(ran(&th.items[i], now), t)).unwrap_or_default();
         let inside = |r: &usize| rows.contains(&(r + first));
         let (a, b) = (rows.start.max(first) - first, (rows.end - first).min(count + 1));
         out.lines.extend((a.min(count)..b.min(count)).map(|k| r.lines.get(k).cloned().unwrap_or_default()));
@@ -81,6 +81,7 @@ fn compare(app: &mut App, key: &str, (w, t): (usize, &Theme), now: At, whole: bo
     settle_model(app, key, H, tail);
     let (n_old, th) = (settle_old(&shown, after, H, tail), &app.agent.threads()[key]);
     let n = th.laid().rows();
+    assert_eq!(th.laid().work().miscounted, 0, "a count with no layout is the count of the layout, {what}");
     assert_rows(&from_row(model_window(th, tail(n), t, now), tail(n).start), &from_row(shown.window(tail(n_old)), tail(n_old).start), &format!("the end, {what}"));
     if whole {
         settle_model(app, key, H, |_| 0..usize::MAX);
@@ -128,9 +129,10 @@ proptest! {
 }
 
 // MODEL-7, VIEW-1, BUDGET-1: `update` lays the window of the chat in the model of the thread with
-// its fit, with no draw: after a message, the rows of the screen are in the model, they are the
-// rows that the cache of the view holds for the same fit, and a streamed chunk after it lays one
-// item of the model, in a thread of 400 items as in one of 2,000.
+// its fit, with no draw: after a message, the rows of the screen are in the model, and they are
+// the rows that the cache of the view holds for the same fit. A streamed chunk whose event skips
+// the fit lays nothing, and the next cycle lays its message once, in a thread of 400 items as in
+// one of 2,000 (review W52X-1).
 #[test]
 fn update_lays_the_window_of_the_chat_in_the_model() {
     let cost = |items: usize| {
@@ -155,10 +157,13 @@ fn update_lays_the_window_of_the_chat_in_the_model() {
         let before = laid.work();
         let chunk = crate::core::agent::Msg::Transcript(Msg::Text { key: k.clone(), text: " and more".into(), now: at.instant });
         crate::core::app::step::run(&mut app, |a, c| crate::core::app::events::agent_msg(a, c, chunk));
-        let work = app.agent.threads()[&k].laid().work();
-        (work.laid - before.laid, work.counted - before.counted, work.visited - before.visited)
+        let chunk = app.agent.threads()[&k].laid().work();
+        crate::core::app::step::update(&mut app, crate::core::app::Msg::Tick, at);
+        let cycle = app.agent.threads()[&k].laid().work();
+        ((chunk.laid - before.laid, chunk.counted - before.counted, chunk.visited - before.visited), cycle.laid - chunk.laid)
     };
     let (short, long) = (cost(400), cost(2000));
     assert_eq!(short, long, "the work of a chunk does not grow with the thread");
-    assert_eq!((short.0, short.1), (1, 0), "a chunk lays its message");
+    assert_eq!(short.0, (0, 0, 1), "a chunk lays nothing");
+    assert!((1..=20).contains(&short.1), "the cycle after it lays its message and the part of its budget: {}", short.1);
 }

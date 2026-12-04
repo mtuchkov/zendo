@@ -1,8 +1,10 @@
-//! `update` keeps the laid rows of a thread current (MODEL-7, VIEW-4, BUDGET-1): after a change of
-//! the items, the entries from the first changed item follow, which the log of the changes names;
-//! the last item is laid at once, each other new item gets a guess of its rows. A cycle counts a
-//! budget of bytes of the guessed items, from the end of the thread to its start, and a window
-//! lays its own items, so that no message pays for the whole thread.
+//! `update` keeps the laid rows of a thread current (MODEL-7, VIEW-4, BUDGET-1). An event of the
+//! agent lays nothing: the entries of the changed items, which the log of the changes names, lose
+//! their rows and wait for their count, and a new item gets a guess of its rows from its size. A
+//! cycle of the thread that the chat pane shows lays the last item, counts a budget of bytes of
+//! the items that wait, from the end of the thread to its start, and lays the items of its
+//! window: a burst of events between two cycles costs one layout, and a thread that does not show
+//! costs none.
 use super::{Entry, Laid};
 use crate::core::shared::{Item, Items};
 use crate::core::transcript::lay;
@@ -15,9 +17,6 @@ pub const COUNT_BYTES: usize = 16 * 1024;
 /// What a step over an item that is counted costs of that budget: a cycle walks a bounded number
 /// of items.
 const STEP_BYTES: usize = 64;
-/// The new items of a cycle from which it counts no item of the budget: the first cycle of a
-/// long thread, a new width, a batch of a replay.
-const MANY_ITEMS: usize = 64;
 
 /// The rounds that settle the items of a window of `h` rows at most. A count that arrives moves
 /// the window, and the items that it then reaches settle in the next round, until none moves: an
@@ -32,28 +31,36 @@ pub fn around(start: usize, h: usize) -> Range<usize> {
     start.saturating_sub(h)..start + 2 * h
 }
 
-/// An entry for `it`: laid at once, or with a guess of its rows.
-fn entry(it: &Item, stamp: u64, w: usize, at_once: bool) -> Entry {
-    if at_once {
-        let rows = Rc::new(lay::item_inked(it, w));
-        return Entry { stamp, count: rows.rows.len(), sure: true, counted: false, size: 0, used: 0, rows: Some(rows) };
+/// The bytes of the text of an item, roughly, and a guess of its rows at the width `w`, with no
+/// read of the text: a row of text has about 64 bytes, or the width when that is less.
+fn guess(it: &Item, w: usize) -> (usize, usize) {
+    match it {
+        Item::Tools { uses, .. } => (uses.len() * 256, uses.len() + 1),
+        Item::Info(s) => (s.len(), 1),
+        Item::Question(_) => (1024, 1 + 1024 / w.clamp(1, 64)),
+        Item::User(s) | Item::Agent(s) | Item::Blocked(s) | Item::Error(s) => (s.len(), 1 + s.len() / w.clamp(1, 64)),
     }
-    let (size, guess) = lay::guess_rows(it, w);
-    Entry { stamp, count: guess, sure: false, counted: false, size, used: 0, rows: None }
+}
+
+/// An entry for `it` with a guess of its rows.
+fn entry(it: &Item, stamp: u64, w: usize) -> Entry {
+    let (size, count) = guess(it, w);
+    Entry { stamp, count, sure: false, counted: false, size, used: 0, rows: None }
 }
 
 impl Laid {
     /// The entries follow `items` when the items changed, at the width `width`: a thread with no
     /// change keeps its rows, also at another width, until its next change or cycle.
     pub(in crate::core::transcript) fn follow(&mut self, width: usize, items: &Items) {
-        if self.width == 0 || items.fronts() != self.fronts || items.last_change() != self.seen {
+        if self.width == 0 || items.last_change() != self.seen {
             self.sync(width, items);
         }
     }
 
-    /// The entries are those of `items` at the width `width`: another width lays all items again,
-    /// as guesses; the items that changed since the last call get new entries, the others keep
-    /// theirs. Before the chat pane told its width, there are no rows.
+    /// The entries are those of `items` at the width `width`, and no item is laid: another width
+    /// makes all items guesses; the items that changed since the last call lose their rows and
+    /// wait for their count, the others keep theirs. Before the chat pane told its width, there
+    /// are no rows.
     fn sync(&mut self, width: usize, items: &Items) {
         if width == 0 {
             return;
@@ -63,43 +70,102 @@ impl Laid {
             *self = Laid { width, fronts: items.fronts(), budget: self.budget, moves: self.moves, memory, work: self.work, ..Laid::default() };
         }
         self.follow_fronts(items);
-        if let Some(from) = items.changed_since(self.seen) {
-            self.follow_from(from.min(self.entries.len()), items);
+        if !self.follow_changes(items) {
+            let from = items.changed_since(self.seen).unwrap_or(0).min(self.entries.len());
+            self.follow_from(from, items);
         }
         self.seen = items.last_change();
-        self.trim();
     }
 
-    /// A cycle: the entries follow, and a part of the guessed items is counted. A cycle that got
-    /// many new items paid for them: it counts none besides.
+    /// A cycle of the thread that the chat pane shows: the entries follow, the last item, which
+    /// a stream changes, is laid, and a part of the items that wait is counted.
     pub(in crate::core::transcript) fn fit(&mut self, width: usize, items: &Items) {
         self.memory.tick += 1;
         self.sync(width, items);
-        let budget = if self.fresh > MANY_ITEMS { 0 } else { self.budget };
-        self.fresh = 0;
-        self.count_some(budget, items);
+        if let Some(last) = self.entries.len().checked_sub(1) {
+            self.lay(last, items);
+            self.reconcile(last..last + 1);
+        }
+        self.count_some(self.budget, items);
         self.trim();
     }
 
-    /// The items that went before the first item since the last call are laid and go before the
-    /// entries: the others keep their rows and their sums (BUDGET-1).
+    /// The place of the item `i`: it stays when an item goes before the first one.
+    fn place(&self, i: usize) -> isize {
+        i as isize - self.fronts as isize
+    }
+
+    /// The items `items` wait for their count. The ranges stay few: past a limit they join.
+    fn wait(&mut self, items: Range<usize>) {
+        let r = self.place(items.start)..self.place(items.end);
+        match self.guesses.iter_mut().find(|g| g.start <= r.end && r.start <= g.end) {
+            Some(g) => *g = g.start.min(r.start)..g.end.max(r.end),
+            None => self.guesses.insert(self.guesses.partition_point(|g| g.start < r.start), r),
+        }
+        if self.guesses.len() > 32 {
+            let whole = self.guesses[0].start..self.guesses.iter().map(|g| g.end).max().unwrap_or(0);
+            self.guesses.clear();
+            self.guesses.push(whole);
+        }
+    }
+
+    /// The items that went before the first item since the last call get entries before the
+    /// others, which keep their rows and their sums (BUDGET-1).
     fn follow_fronts(&mut self, items: &Items) {
         let new = items.fronts().saturating_sub(self.fronts);
         self.work.visited += new;
         for (i, it) in (0..new).rev().filter_map(|i| Some((i, items.get(i)?))) {
-            let e = entry(it, items.stamp(i), self.width, true);
+            let e = entry(it, items.stamp(i), self.width);
             self.sums.push_front(self.sums[0] - (e.count + 1) as isize);
             self.entries.push_front(e);
-            self.fronts += 1;
-            self.made(0);
         }
-        self.sure += new;
         self.fronts = items.fronts();
+        if new > 0 {
+            self.wait(0..new);
+        }
     }
 
-    /// The entries from the item `from`: an entry of the same stamp stays, the others are new: the
-    /// last item is laid at once, the others get a guess of their rows until `count_some` or a
-    /// window settles them; the sums follow.
+    /// The changes since the last call, when each is a change of an item in its place or a new
+    /// last item: only their entries change, whatever the length of the thread (BUDGET-1). False
+    /// when an item went between two others, or the log does not hold the changes.
+    fn follow_changes(&mut self, items: &Items) -> bool {
+        let Some(changes) = items.changes_since(self.seen) else { return false };
+        let (old, mut len, mut changed) = (self.entries.len(), self.entries.len(), Vec::new());
+        for i in changes {
+            match i.cmp(&len) {
+                std::cmp::Ordering::Less => changed.push(i),
+                std::cmp::Ordering::Equal => len += 1,
+                std::cmp::Ordering::Greater => return false,
+            }
+        }
+        if len != items.len() {
+            return false;
+        }
+        self.work.visited += changed.len() + len - old;
+        changed.into_iter().filter(|i| *i < old).for_each(|i| self.change(i, items));
+        self.entries.extend((old..len).filter_map(|i| Some(entry(items.get(i)?, items.stamp(i), self.width))));
+        if len > old {
+            self.resum(old);
+            self.wait(old..len);
+        }
+        true
+    }
+
+    /// The item `i` changed in its place: its rows go, and it keeps the count of its rows until
+    /// a cycle counts it, so the rows of the others stay.
+    fn change(&mut self, i: usize, items: &Items) {
+        let (Some(it), stamp) = (items.get(i), items.stamp(i)) else { return };
+        if self.entries[i].stamp == stamp {
+            return;
+        }
+        self.memory.gone(&self.entries[i]);
+        let e = &mut self.entries[i];
+        (e.stamp, e.sure, e.counted, e.size, e.rows) = (stamp, false, false, guess(it, self.width).0, None);
+        self.wait(i..i + 1);
+    }
+
+    /// The entries from the item `from`, after an item went between two others: an entry of the
+    /// same stamp stays, the others are new, with a guess of their rows; the sums follow.
     fn follow_from(&mut self, from: usize, items: &Items) {
         self.work.visited += items.len().saturating_sub(from);
         let mut old: HashMap<u64, (usize, Entry)> = self.entries.drain(from..).enumerate().map(|(k, e)| (e.stamp, (from + k, e))).collect();
@@ -109,39 +175,43 @@ impl Laid {
                     self.entries.push_back(e);
                     self.moved(was, i);
                 }
-                None => {
-                    let e = entry(it, items.stamp(i), self.width, i + 1 == items.len());
-                    let laid = e.rows.is_some();
-                    self.entries.push_back(e);
-                    self.fresh += 1;
-                    if laid {
-                        self.made(i);
-                    }
-                }
-            }
-            if !self.entries[i].sure {
-                self.sure = i + 1;
+                None => self.entries.push_back(entry(it, items.stamp(i), self.width)),
             }
         }
         old.into_values().for_each(|(_, e)| self.memory.gone(&e));
         self.resum(from);
+        // The places of the items from `from` changed: the ranges that reach them join.
+        let place = self.place(from);
+        let start = self.guesses.iter().filter(|g| g.end > place).map(|g| g.start).min().unwrap_or(place).min(place);
+        self.guesses.retain(|g| g.end <= place);
+        if from < self.entries.len() {
+            self.guesses.push(start..self.place(self.entries.len()));
+        }
     }
 
-    /// The items before the sure ones get their counts, the last first, until `budget` bytes of
-    /// them are counted; the sums follow. The end of the thread, where the view starts, is sure
-    /// first, and a cycle counts a bounded part of a long thread.
+    /// The items that wait get their counts, the last first, until `budget` bytes of them are
+    /// counted; the sums follow. The end of the thread, where the view starts, is sure first, and
+    /// a cycle counts a bounded part of a long thread.
     fn count_some(&mut self, budget: usize, items: &Items) {
-        let (from, mut left) = (self.sure.min(self.entries.len()), budget as isize);
-        let mut i = from;
-        while i > 0 && left > 0 {
-            i -= 1;
-            let e = &self.entries[i];
-            left -= if e.sure { STEP_BYTES } else { e.size.max(STEP_BYTES) } as isize;
-            self.work.visited += 1;
-            self.count(i, items);
+        let mut left = budget as isize;
+        while left > 0
+            && let Some(g) = self.guesses.pop()
+        {
+            let index = |place: isize| (place + self.fronts as isize).clamp(0, self.entries.len() as isize) as usize;
+            let (low, high) = (index(g.start), index(g.end));
+            let mut i = high;
+            while i > low && left > 0 {
+                i -= 1;
+                let e = &self.entries[i];
+                left -= if e.sure { STEP_BYTES } else { e.size.max(STEP_BYTES) } as isize;
+                self.work.visited += 1;
+                self.count(i, items);
+            }
+            self.reconcile(i..high);
+            if i > low {
+                self.guesses.push(g.start..self.place(i));
+            }
         }
-        self.reconcile(i..from);
-        self.sure = i;
     }
 
     /// The count of a guessed item becomes sure: counted, or laid when it has no count of its own.
@@ -169,7 +239,7 @@ impl Laid {
         let Some(it) = items.get(i) else { return };
         let rows = Rc::new(lay::item_inked(it, self.width));
         let e = &mut self.entries[i];
-        debug_assert!(!e.counted || rows.rows.len() == e.count, "the count of the rows of an item: {} of {}", e.count, rows.rows.len());
+        self.work.miscounted += usize::from(e.counted && rows.rows.len() != e.count);
         (e.count, e.sure, e.rows) = (rows.rows.len(), true, Some(rows));
         self.made(i);
     }

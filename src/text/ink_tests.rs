@@ -42,6 +42,17 @@ fn the_time_goes_to_the_place_of_the_clock() {
     assert_eq!((empty.text.as_str(), empty.inks), ("3 s", vec![(0, 3, Ink::default())]));
 }
 
+// MODEL-7 (review W51X-2): the time of a clock in a row of code is a piece of its own with no
+// kind, and the code before it and around it keeps its kind.
+#[test]
+fn the_time_of_a_clock_keeps_the_kind_of_the_code_around_it() {
+    let row = |at: usize| Row { clock: Some(at), ..Row::of(vec![code("let", Kind::Keyword), code(" x", Kind::Plain)]) }.with_clock("ab");
+    let time = code("ab", Kind::Plain);
+    assert_eq!(row(3).pieces(), vec![code("let", Kind::Keyword), time.clone(), code(" x", Kind::Plain)], "at the end of the piece");
+    assert_eq!(row(1).pieces(), vec![code("l", Kind::Keyword), time.clone(), code("et", Kind::Keyword), code(" x", Kind::Plain)], "inside the piece");
+    assert_eq!(row(0).pieces(), vec![time, code("let", Kind::Keyword), code(" x", Kind::Plain)], "before the piece");
+}
+
 // MODEL-7: on the page of the chat, the panel of code and of inline code is the page.
 #[test]
 fn the_panel_is_the_page_in_the_chat() {

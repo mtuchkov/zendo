@@ -217,3 +217,16 @@ pub(super) fn walked(_: usize) {}
 pub fn items_walked() -> usize {
     WALKED.get()
 }
+
+impl super::Items {
+    /// The items that the changes after the stamp `seen` changed, the oldest change first, by
+    /// their numbers of now; none when a change after `seen` left the log. An item that went
+    /// before the first one is no change here: `fronts` tells it.
+    pub fn changes_since(&self, seen: u64) -> Option<impl Iterator<Item = usize> + '_> {
+        if seen < self.dropped {
+            return None;
+        }
+        let from = self.log.partition_point(|(stamp, _)| *stamp <= seen);
+        Some(self.log.range(from..).map(|(_, place)| self.at(*place)))
+    }
+}

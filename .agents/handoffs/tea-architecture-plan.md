@@ -804,6 +804,11 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   that `fit_panes` settles is approximate while the view holds places in the old rows; a
   background thread keeps its old width until its next event; the old test of a count that
   differs from the render was not ported (a debug assert covers it).
+  Review of W5.2 (`2026-12-03-tea-w5-part2`, 26dbe15d): the rows are right (9,500 more cases),
+  the cost is not: W52X-1 high, an event lays the last item of every thread (1,000 chunks to
+  100 KB: 0.56 s → 33.4 s; a replay of 5,000: 0.92 s → 70.8 s) — a regression that is on the
+  branch until its fix; W52X-2 high, a thread with no cycle drops no rows; W52X-3..8. Rule for
+  W5.3 from it: an event lays nothing; the cycle of the thread that shows lays its window.
   Requirement: C14 asked for one in the style of DOC-25; with W5 it is needed. Proposed text,
   waiting for the user: "The model of a thread shall hold the wrapped rows of each item and the
   ranges of their kinds at the width of the chat pane, and the view shall draw the rows of its

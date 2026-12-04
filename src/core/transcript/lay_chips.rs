@@ -16,7 +16,7 @@ pub(crate) fn message_pieces(text: &str, base: Ink, chip: [Ink; 3]) -> (Vec<Piec
         let content: String = chars[a + 1..b - 1].iter().collect();
         let label = crate::core::shared::chip_text::label_of(&content);
         let ink = if label.starts_with(crate::core::shared::CHAT_MARK) { chip[1] } else { chip[0] };
-        out.push(piece(format!(" {} ", label.replace(' ', "\u{a0}")), ink));
+        out.push(piece(format!(" {} ", label.replace(' ', "\u{a0}")), ink.chip()));
         contents.push(content);
         at = b;
     }
@@ -27,17 +27,16 @@ pub(crate) fn message_pieces(text: &str, base: Ink, chip: [Ink; 3]) -> (Vec<Piec
 }
 
 /// The places of the chips in the wrapped rows of a message: a chip starts with its piece of one
-/// space, and each of its pieces is a place of it. A piece of a chip has the ink of a chip: no
-/// color of a theme tells it (MODEL-7).
+/// space, and each of its pieces is a place of it. `message_pieces` marks the pieces of a chip
+/// when it lays them: no color and no look tells a chip (MODEL-7).
 pub(crate) fn chip_places(rows: &[Row], contents: &[String]) -> MessageChips {
-    let chips = chip_inks();
     let mut k: Option<usize> = None;
     let mut out = MessageChips::new();
     for (row, l) in rows.iter().enumerate() {
         let mut x = 0u16;
         for (text, tone) in l.pieces() {
             let w = text.width() as u16;
-            if chips[..2].contains(&tone.ink) {
+            if tone.ink.chip {
                 if text == " " {
                     k = Some(k.map_or(0, |k| k + 1));
                 }

@@ -57,8 +57,14 @@ impl<'ast> Visit<'ast> for Changed {
 
 /// The models of the root: each type of its files that a function of its own changes.
 pub fn models() -> Vec<String> {
+    changed_in(&files())
+}
+
+/// The types of `files` that a function of their own changes: a model inside a model of a
+/// component, such as the laid rows of a thread (review W52X-8).
+pub fn changed_in(files: &[PathBuf]) -> Vec<String> {
     let mut changed = Changed::default();
-    files().iter().for_each(|file| changed.visit_file(&super::parse(file)));
+    files.iter().for_each(|file| changed.visit_file(&super::parse(file)));
     changed.0
 }
 

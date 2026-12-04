@@ -27,10 +27,6 @@ impl Threads {
         self.width = width;
     }
 
-    pub(in crate::core::transcript) fn width(&self) -> usize {
-        self.width
-    }
-
     /// The laid rows of each thread whose items changed follow them (MODEL-7): a thread with no
     /// change costs a compare.
     pub(in crate::core::transcript) fn follow(&mut self) {

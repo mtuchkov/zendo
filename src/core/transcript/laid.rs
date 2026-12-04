@@ -28,7 +28,7 @@ struct Entry {
     count: usize,
     sure: bool,
     /// A count with no layout gave `count`: a layout with another count is a defect of the count,
-    /// which a debug build tells; the count follows the layout.
+    /// which `Work::miscounted` tells; the count follows the layout.
     counted: bool,
     /// The bytes of the source of the item, roughly: what a count of it costs.
     size: usize,
@@ -41,12 +41,15 @@ struct Entry {
 /// before and after an event (BUDGET-1).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Work {
-    /// The items that were laid.
+    /// The items that were laid, and the bytes of their source, roughly.
     pub laid: usize,
+    pub bytes: usize,
     /// The items that were counted with no layout.
     pub counted: usize,
     /// The items that were visited to find the changed ones, to count, or to drop rows.
     pub visited: usize,
+    /// The items whose layout had another count of rows than their count with no layout.
+    pub miscounted: usize,
 }
 
 /// The laid rows of one thread at one width.
@@ -60,12 +63,11 @@ pub struct Laid {
     sums: VecDeque<isize>,
     /// The items that went before the first item.
     fronts: usize,
-    /// The items from this one have counts that are no guesses.
-    sure: usize,
+    /// The places of the items whose count may be a guess, as ranges, the first first: the
+    /// cycles count them, the last first. An item outside them is sure.
+    guesses: Vec<Range<isize>>,
     /// The stamp of the last change of the items that the entries show.
     seen: u64,
-    /// The new entries since the last cycle.
-    fresh: usize,
     /// The bytes of the items that one cycle counts.
     budget: usize,
     /// The corrections of the sums that moved a row.
@@ -76,7 +78,7 @@ pub struct Laid {
 
 impl Default for Laid {
     fn default() -> Self {
-        Laid { width: 0, entries: VecDeque::new(), sums: VecDeque::from([0]), fronts: 0, sure: 0, seen: 0, fresh: 0, budget: follow::COUNT_BYTES, moves: 0, memory: memory::Memory::default(), work: Work::default() }
+        Laid { width: 0, entries: VecDeque::new(), sums: VecDeque::from([0]), fronts: 0, guesses: Vec::new(), seen: 0, budget: follow::COUNT_BYTES, moves: 0, memory: memory::Memory::default(), work: Work::default() }
     }
 }
 
@@ -110,9 +112,10 @@ impl Laid {
         (self.sums[i + 1] - self.sums[i] - 1).max(0) as usize
     }
 
-    /// The rows of item `i` while the model holds them.
-    pub fn rows_of(&self, i: usize) -> Option<&Rc<ItemInks>> {
-        self.entries.get(i).and_then(|e| e.rows.as_ref())
+    /// The rows of item `i` while the model holds them: a borrow, so that the limit of the rows
+    /// is the limit of memory.
+    pub fn rows_of(&self, i: usize) -> Option<&ItemInks> {
+        self.entries.get(i).and_then(|e| e.rows.as_deref())
     }
 
     /// The count of item `i` is not a guess.
@@ -120,9 +123,9 @@ impl Laid {
         self.entries.get(i).is_some_and(|e| e.sure)
     }
 
-    /// Items before the counted ones wait for their count: the next cycles count them.
+    /// Items wait for their count: the next cycles count them.
     pub fn counts_left(&self) -> bool {
-        self.sure > 0
+        !self.guesses.is_empty()
     }
 
     /// The corrections of the sums that moved a row, since the thread began: a caller that
