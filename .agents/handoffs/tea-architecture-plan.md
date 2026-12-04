@@ -832,6 +832,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   W53X-5 answered: the user approved the text of `Msg::Frame` (2026-12-04): MSG-8 in
   `messages.md`; the tests of `Frame` name it. The user, 2026-12-04: "work autonomously according
   to the plan till the end".
+  W5.4 done (under review): the rows after the items (status, queue, agent line, the text of an
+  empty thread, "agent down", "starting") are laid by the core with no theme
+  (`src/core/transcript/lay_after.rs`, `src/core/app/after.rs`), held by `ChatView`, with places
+  (`Place::Spin`, `Secs`, `Quiet`, `Key`) that the draw fills from `now` and the keymap; the
+  model keeps the key names for the copy. 108 screens equal to before. Concern: the test
+  `update_lays_the_window_of_the_chat_in_the_model` takes 41-57 s in the suite (under review).
   Requirement: C14 asked for one in the style of DOC-25; with W5 it is needed. Proposed text,
   waiting for the user: "The model of a thread shall hold the wrapped rows of each item and the
   ranges of their kinds at the width of the chat pane, and the view shall draw the rows of its

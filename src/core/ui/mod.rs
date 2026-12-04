@@ -5,7 +5,6 @@ mod background;
 mod chat;
 mod chat_plan;
 mod questions;
-mod steps;
 mod chip_view;
 pub(crate) mod cli;
 mod code_pane;
@@ -73,7 +72,7 @@ pub(crate) use write::write_key;
 pub use tree::*;
 use write::*;
 
-use crate::core::app::{ALL_KEY, App, Focus, Item, Mode};
+use crate::core::app::{ALL_KEY, App, Focus, Mode};
 pub use crate::core::editor::Pass;
 use crate::docs::delta;
 use crate::text::select::Region;
@@ -91,7 +90,6 @@ use unicode_width::UnicodeWidthStr;
 
 /// The width of the text column when the config sets none.
 pub const COLUMN: u16 = 76;
-const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
 
 /// Draw the screen of the model (VIEW-1, VIEW-3): the view reads the model, changes nothing,
 /// and builds the whole frame. The result names the elements of the frame for the mouse.
@@ -129,7 +127,7 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
     let rows = match &lay.base {
         Base::Hold => {
             fr.regions.clear();
-            draw_hold(f, app, pass, &t, area, fr.now());
+            draw_hold(f, app, &t, area, fr.now());
             return draw_selection(f, app, fr, &t);
         }
         Base::Terminal(n) => {

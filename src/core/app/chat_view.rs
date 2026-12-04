@@ -3,6 +3,7 @@
 //! the app: it reads the laid rows of the thread in the model of the threads (MODEL-7), and asks
 //! them to lay the items of its window.
 use super::{RowPlace, Shown, Threads};
+use crate::text::ink::Row;
 use frozen::{Freeze, Kept, Live};
 pub use transcript::Transcript;
 
@@ -27,6 +28,8 @@ pub struct ChatView {
     freeze: Freeze,
     /// The rows after the items at the last fit.
     live: Live,
+    /// The rows after the items of the end of the thread in the session view that waits.
+    tail: Vec<Row>,
     /// The chat pane is open.
     shown: bool,
 }
@@ -39,8 +42,8 @@ fn rows_of<'a>(freeze: &'a Freeze, live: &'a Live, threads: &'a Threads) -> Show
         return kept.shown().laying();
     }
     match freeze.key().and_then(|key| threads.get(key)) {
-        Some(th) => Shown::new(th.laid(), &th.items, &live.after, live.at).laying(),
-        None => Shown::lines(&live.after),
+        Some(th) => Shown::new(th.laid(), &th.items, &live.after, live.at).named(&live.names).laying(),
+        None => Shown::lines(&live.after, live.at).named(&live.names),
     }
 }
 
@@ -62,6 +65,11 @@ impl ChatView {
 
     pub fn pinned(&self) -> Option<&str> {
         self.pinned.as_deref()
+    }
+
+    /// The rows after the items of the thread of the chat pane at the last fit.
+    pub fn after(&self) -> &[Row] {
+        &self.live.after
     }
 
     /// The rows of the transcript at the last fit, which the cursor reads: frozen, or the rows of
@@ -257,14 +265,24 @@ impl ChatView {
 
     /// What the view of the fit of `key` at `width` draws, with no change of the state: the
     /// frozen rows while `hold`, with the number of the rows of the thread below them; else the
-    /// laid rows of the thread, with the rows `after` after its items and the clocks at `now`
-    /// (VIEW-1).
-    pub fn drawn<'a>(&'a self, (key, width): (&str, usize), hold: bool, threads: &'a Threads, live: (&'a [ratatui::text::Line<'static>], crate::core::app::At)) -> (Shown<'a>, usize) {
+    /// laid rows of the thread, with the rows after its items, and the clocks and the places at
+    /// `now` (VIEW-1, VIEW-8).
+    pub fn drawn<'a>(&'a self, (key, width): (&str, usize), hold: bool, threads: &'a Threads, now: crate::core::app::At) -> (Shown<'a>, usize) {
         let rows = match threads.get(key) {
-            Some(th) => Shown::new(th.laid(), &th.items, live.0, Some(live.1)),
-            None => Shown::lines(live.0),
+            Some(th) => Shown::new(th.laid(), &th.items, &self.live.after, Some(now)),
+            None => Shown::lines(&self.live.after, Some(now)),
         };
         self.freeze.peek((key, width), hold, rows)
+    }
+
+    /// The rows after the items of the thread `key` in the session view that waits: the laid rows
+    /// of the thread, then the rows after them, with the clocks and the places at `now`
+    /// (HANDOFF-1, VIEW-8).
+    pub fn tail<'a>(&'a self, key: &str, threads: &'a Threads, now: crate::core::app::At) -> Shown<'a> {
+        match threads.get(key).filter(|th| !th.items.is_empty() || th.busy.is_some()) {
+            Some(th) => Shown::new(th.laid(), &th.items, &self.tail, Some(now)),
+            None => Shown::lines(&self.tail, Some(now)),
+        }
     }
 }
 

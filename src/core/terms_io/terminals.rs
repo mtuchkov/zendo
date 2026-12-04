@@ -6,7 +6,7 @@ use super::TermCmd;
 use crate::core::shared::SESSIONS;
 use crate::session::{Command, Fact, Message, News, SLOTS, Snap, State, TERMINALS, shell};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// A terminal that runs, as far as the model knows.
 #[derive(Clone, Debug)]
@@ -87,9 +87,9 @@ impl Terminals {
         self.slots.get(n).and_then(Option::as_ref)
     }
 
-    /// The time since zendo started, for the spinners.
-    pub fn since(&self, now: Instant) -> Duration {
-        self.born.map_or(Duration::ZERO, |born| now.saturating_duration_since(born))
+    /// The time when zendo started, for the spinners (VIEW-8).
+    pub fn born(&self) -> Option<Instant> {
+        self.born
     }
 
     /// zendo started at `at`.

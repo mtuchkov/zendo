@@ -22,8 +22,9 @@ fn body(app: &App) -> (usize, usize) {
 /// of the rows that wait below them.
 fn drawn(app: &App, at: At) -> (Vec<String>, usize, usize) {
     let ((w, h), t, key) = (body(app), crate::core::app::info::theme(app), crate::core::app::info::key(app));
-    let (hold, after) = (transcript_holds(app), transcript_after(app, crate::core::editor::Pass::Front, t, w, at));
-    let (rows, new) = app.agent.view().drawn((&key, w), hold, app.agent.threads(), (&after, at));
+    let hold = transcript_holds(app);
+    let (rows, new) = app.agent.view().drawn((&key, w), hold, app.agent.threads(), at);
+    let rows = rows.keyed(&app.keys);
     let start = app.agent.view().start_rows(&rows, h, hold).min(rows.len());
     (rows.window(start..start + h, |row| row.line(t)).lines.iter().map(|l| l.to_string()).collect(), start, new)
 }
@@ -363,7 +364,7 @@ fn a_draw_with_no_message_leaves_the_sums_of_the_model() {
         assert_eq!(sums(&app), before, "frame {frame}");
     }
     assert_eq!(screen(&app, at), (first, start), "and the frames show the same rows");
-    let tail = panel_tail(&app, crate::core::editor::Pass::Front, crate::core::app::info::theme(&app), body(&app).0, at, 3000);
+    let tail = panel_tail(&app, crate::core::app::info::theme(&app), at, 3000);
     assert_eq!((tail.len(), sums(&app)), (3000, before.clone()), "the tail leaves the sums too");
     tick(&mut app, at);
     assert!(sums(&app).3 > before.3, "the next fit counts on");

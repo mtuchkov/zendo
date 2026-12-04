@@ -42,18 +42,31 @@ pub(super) fn fit_chat(app: &mut App, pass: Pass, lay: &crate::core::ui::ScreenL
         }
         Some(Shows::Tail { width, height }) => {
             transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
+            lay_after(app, pass, Shows::Tail { width, height });
             settle_tail(app, &key, height);
         }
         None => {}
     }
 }
 
+/// The rows after the items of the thread that `shows` shows are laid with no theme, at its width
+/// (MODEL-7): the model of the view holds them, and the draw fills their places (VIEW-8).
+fn lay_after(app: &mut App, pass: Pass, shows: Shows) {
+    match shows {
+        Shows::Pane { width, .. } => {
+            let rows = crate::core::app::after::transcript_after(app, pass, width);
+            let names = crate::core::app::after::key_names(app, &rows);
+            view(app, ViewMsg::After { rows, names });
+        }
+        Shows::Tail { width, .. } => view(app, ViewMsg::Tail(crate::core::app::after::thread_after(app, pass, width))),
+    }
+}
+
 /// The view of the chat pane follows the rows of the thread `key`, `w` wide, in a view of `h`
 /// rows: it lays the items of its window.
 fn fit_view(app: &mut App, pass: Pass, key: &str, (w, h): (usize, usize), hold: bool) {
-    let after = crate::core::ui::transcript_after(app, pass, crate::core::app::info::theme(app), w, app.now);
-    let after = crate::core::app::chat_view::msg::After(after);
-    view(app, ViewMsg::Fit { key: key.to_string(), width: w, height: h, hold, after, now: app.now });
+    lay_after(app, pass, Shows::Pane { width: w, height: h });
+    view(app, ViewMsg::Fit { key: key.to_string(), width: w, height: h, hold, now: app.now });
 }
 
 /// The items of the last `h` rows of the thread `key` are laid, until no row moves.
@@ -71,8 +84,8 @@ fn settle_tail(app: &mut App, key: &str, h: usize) {
 /// The items of the window of the thread `key`, `w` wide, in a view of `h` rows, and of a screen
 /// around it are laid, and the sums follow their counts, until no row moves. The view keeps its
 /// state: the next fit corrects it (PANES-58).
-fn settle_window(app: &mut App, key: &str, (w, h): (usize, usize)) {
-    let after = crate::core::ui::transcript_after(app, Pass::Front, crate::core::app::info::theme(app), w, app.now).len();
+fn settle_window(app: &mut App, key: &str, h: usize) {
+    let after = app.agent.view().after().len();
     for _ in 0..crate::core::transcript::laid::settles(h) {
         let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else { return };
         let (moves, start) = (laid.moves(), app.agent.view().start(laid.rows() + after, h, false));
@@ -107,14 +120,16 @@ pub(crate) fn fit_shown(app: &mut App) {
             if hold || !laid_at(app, &key, width) {
                 transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
             }
+            lay_after(app, Pass::Screen, Shows::Pane { width, height });
             if !hold {
-                settle_window(app, &key, (width, height));
+                settle_window(app, &key, height);
             }
         }
         Some(Shows::Tail { width, height }) => {
             if !laid_at(app, &key, width) {
                 transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
             }
+            lay_after(app, Pass::Screen, Shows::Tail { width, height });
             settle_tail(app, &key, height);
         }
         None => {}

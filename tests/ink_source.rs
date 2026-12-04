@@ -15,8 +15,9 @@ const COLORS: [&str; 10] = ["Theme", "THEMES", "theme", "Style", "Color", "Modif
 /// the styled form of markdown and the files of `MIXED`.
 const LAYOUT_DIRS: [&str; 2] = ["src/text/markdown", "src/core/transcript"];
 
-/// The other files of the layout: the rows with no theme.
-const LAYOUT_FILES: [&str; 1] = ["src/text/ink.rs"];
+/// The other files of the layout: the rows with no theme, and the rows after the items of the
+/// thread of the chat, which the root lays from the state of the app.
+const LAYOUT_FILES: [&str; 2] = ["src/text/ink.rs", "src/core/app/after.rs"];
 
 /// The files of the layout of the transcript in `src/core/transcript` start with this name; the
 /// other files there hold the model of the threads.
@@ -103,7 +104,7 @@ fn colors_outside(file: &str, text: &str, styled: &'static [&'static str]) -> Ve
 #[test]
 fn the_files_of_the_layout_name_no_theme() {
     let files = layout();
-    for known in ["src/text/markdown/kept_render.rs", "src/text/markdown/mod.rs", "src/core/transcript/lay_chips.rs", "src/text/ink.rs"] {
+    for known in ["src/text/markdown/kept_render.rs", "src/text/markdown/mod.rs", "src/core/transcript/lay_chips.rs", "src/core/transcript/lay_after.rs", "src/core/app/after.rs", "src/text/ink.rs"] {
         assert!(files.iter().any(|f| f == known), "{known} is a file of the layout: {files:?}");
     }
     assert!(!files.iter().any(|f| f.ends_with("_tests.rs") || f == STYLED || f == "src/core/transcript/thread.rs"), "{files:?}");

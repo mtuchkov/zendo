@@ -22,8 +22,8 @@ pub(crate) fn numbered(n: usize, rows: usize) -> Frozen {
     laid((0..n).map(|i| block(&format!("i{i}"), rows)).collect())
 }
 
-fn after(texts: &[&str]) -> Vec<Line<'static>> {
-    texts.iter().map(|t| Line::raw(t.to_string())).collect()
+fn after(texts: &[&str]) -> Vec<Row> {
+    texts.iter().map(|t| Row::of(vec![crate::text::ink::piece(*t, crate::text::ink::Ink::default())])).collect()
 }
 
 fn texts(rows: &Rows) -> Vec<String> {
@@ -80,7 +80,7 @@ fn the_last_row_with_text() {
     let (f, end) = (numbered(3, 2), after(&["the end", ""]));
     assert_eq!(Shown::new(f.laid(), f.items(), &end, None).last_text(), 9);
     assert_eq!(Shown::new(f.laid(), f.items(), &after(&["", ""]), None).last_text(), 7, "the last row of the last item");
-    assert_eq!(Shown::lines(&after(&["", ""])).last_text(), 0);
+    assert_eq!(Shown::lines(&after(&["", ""]), None).last_text(), 0);
 }
 
 // MODEL-7, VIEW-4, VIEW-7 (review W53X-2): in the view an item whose rows the model does not hold

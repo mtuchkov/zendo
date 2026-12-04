@@ -4,6 +4,7 @@
 //! are shared, not copied (VIEW-6), and the items that come meanwhile wait below them.
 use crate::core::app::{At, Shown, Thread};
 use crate::core::transcript::{Frozen, FrozenMsg};
+use crate::text::ink::Row;
 use ratatui::text::Line;
 
 /// The rows of a window of the transcript as the draw makes them, from its first row, with what
@@ -28,10 +29,13 @@ pub enum Refreeze {
     Step,
 }
 
-/// The rows after the items of a fit, and the time of the clocks of its runs of tools.
+/// The rows after the items of a fit, and the time of the clocks of its runs of tools and of the
+/// places of the rows after the items.
 #[derive(Clone, Default)]
 pub(super) struct Live {
-    pub(super) after: Vec<Line<'static>>,
+    pub(super) after: Vec<Row>,
+    /// The names of the keys in the rows after the items at the fit, for the steps of `update`.
+    pub(super) names: Vec<(&'static str, String)>,
     pub(super) at: Option<At>,
 }
 
@@ -49,7 +53,7 @@ impl Kept {
     }
 
     pub(super) fn shown(&self) -> Shown<'_> {
-        Shown::new(self.copy.laid(), self.copy.items(), &self.live.after, self.live.at)
+        Shown::new(self.copy.laid(), self.copy.items(), &self.live.after, self.live.at).named(&self.live.names)
     }
 
     /// The items with a row in `rows` are laid: true when a row moved.

@@ -1,12 +1,11 @@
 //! The view of the chat pane without an app (ADR 0008).
 use super::*;
-use crate::core::app::chat_view::msg::After;
-use ratatui::text::Line;
+use crate::text::ink::{Ink, Row, piece};
 
 /// The fit of the rows `rows` of a thread with no items, in a view of `h` rows.
 fn fit_rows(t: &mut ChatView, threads: &mut Threads, rows: Vec<String>, h: usize) {
-    let after = After(rows.into_iter().map(Line::raw).collect());
-    t.update(Msg::Fit { key: "a".into(), width: 80, height: h, hold: false, after, now: crate::runtime::clock::now() }, threads);
+    t.update(Msg::After { rows: rows.into_iter().map(|r| Row::of(vec![piece(r, Ink::default())])).collect(), names: Vec::new() }, threads);
+    t.update(Msg::Fit { key: "a".into(), width: 80, height: h, hold: false, now: crate::runtime::clock::now() }, threads);
 }
 
 // ADR 0008: the view shows the end of the thread, scrolls away from it, and stays in the thread.
@@ -127,7 +126,7 @@ fn a_new_width_keeps_the_number_of_the_first_row() {
     (0..50).for_each(|i| th.entry("a").push(crate::core::app::Item::Error(format!("item{i:0>6} rows{i:0>6} of_{i:0>7} it{i:0>8}")), now));
     let fit = |t: &mut ChatView, th: &mut Threads, width: usize| {
         update(th, T::Fit { key: "a".into(), width });
-        t.update(Msg::Fit { key: "a".into(), width, height: 10, hold: false, after: After(Vec::new()), now: crate::runtime::clock::now() }, th);
+        t.update(Msg::Fit { key: "a".into(), width, height: 10, hold: false, now: crate::runtime::clock::now() }, th);
         t.view_start(t.rows(th).len(), 10)
     };
     let mut t = ChatView::default();

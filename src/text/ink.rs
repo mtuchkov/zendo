@@ -1,6 +1,7 @@
 //! Rows of text with no theme (MODEL-7): the layout gives each row its text and the ranges of its
 //! inks, and the view turns an ink into a style of the theme. A change of the theme changes no row.
 use crate::text::highlight::Kind;
+use std::time::Instant;
 use unicode_width::UnicodeWidthStr;
 
 /// A color slot of the theme, not a color. `Stripe` is the background of a striped row of a table,
@@ -115,6 +116,21 @@ pub fn width_of(pieces: &[Piece]) -> usize {
     pieces.iter().map(|p| p.0.width()).sum()
 }
 
+/// What a row shows that changes with the time or with the keymap: the layout keeps a place for
+/// it, and the draw fills the place at its time and from its keymap (VIEW-8, KEYMAP-11). A row with
+/// a place is not wrapped, so what fills the place changes no count of rows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// A spinner that turns since the time: the model keeps the start, the draw the phase.
+    Spin(Instant),
+    /// The whole seconds since the time.
+    Secs(Instant),
+    /// How long no news came since the time, from a minute on; nothing before.
+    Quiet(Instant),
+    /// The name of the key of the action in the keymap of the chat pane.
+    Key(&'static str),
+}
+
 /// A row of a render with no theme.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Row {
@@ -127,6 +143,9 @@ pub struct Row {
     pub kinds: Vec<(usize, usize, Kind)>,
     /// The char where the time of a clock goes: the draw puts it in (`with_clock`).
     pub clock: Option<usize>,
+    /// The chars where what changes with the time or the keymap goes, in order: the draw puts it
+    /// in (`with_places`).
+    pub places: Vec<(usize, Place)>,
 }
 
 impl Row {
@@ -186,6 +205,21 @@ impl Row {
     /// a piece of code, the time is a piece of its own with no kind, and the code keeps its kind.
     pub fn with_clock(mut self, time: &str) -> Row {
         let Some(at) = self.clock.take() else { return self };
+        self.insert(at, time)
+    }
+
+    /// The row with what `fill` gives each of its places at the place, in the ink of the piece
+    /// that ends there.
+    pub fn with_places(mut self, fill: impl Fn(Place) -> String) -> Row {
+        let places = std::mem::take(&mut self.places);
+        places.into_iter().rev().fold(self, |row, (at, place)| row.insert(at, &fill(place)))
+    }
+
+    /// The row with `time` at the char `at`, in the ink of the piece that ends there.
+    fn insert(mut self, at: usize, time: &str) -> Row {
+        if time.is_empty() {
+            return self;
+        }
         let n = time.chars().count();
         let byte = self.text.char_indices().nth(at).map_or(self.text.len(), |(i, _)| i);
         self.text.insert_str(byte, time);

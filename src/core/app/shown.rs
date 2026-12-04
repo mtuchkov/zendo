@@ -5,11 +5,13 @@
 //! time of a run of tools goes into the place of its clock. An item whose rows the model does not
 //! hold shows the rows of its count empty in the view (VIEW-4, VIEW-7): the next cycle lays it.
 //! The steps of `update` that read rows out of the window lay such an item for the read alone.
+//! The rows after the items keep places for what changes with the time or the keymap, which a read
+//! fills at its time and, when it has one, from the keymap (VIEW-8, KEYMAP-11).
 use super::Rows;
 use crate::core::shared::{At, Item, Items};
 use crate::core::transcript::laid::Laid;
 pub use crate::core::transcript::laid::RowPlace;
-use crate::core::transcript::lay::{ItemInks, item_inked, steps::shown_time};
+use crate::core::transcript::lay::{ItemInks, after::fill, item_inked, steps::shown_time};
 use crate::text::ink::Row;
 use ratatui::text::Line;
 use std::borrow::Cow;
@@ -20,9 +22,15 @@ use std::ops::Range;
 pub struct Shown<'a> {
     laid: Option<&'a Laid>,
     items: Option<&'a Items>,
-    after: &'a [Line<'static>],
-    /// The time of the clock of a run of tools that runs.
+    after: &'a [Row],
+    /// The time of the clock of a run of tools that runs, and of the places of the rows after the
+    /// items.
     now: Option<At>,
+    /// The keymap that names the keys in the rows after the items at the draw.
+    keys: Option<&'a crate::keys::Keymap>,
+    /// The names of the keys of the rows after the items at their fit: the steps of `update` read
+    /// them (KEYMAP-11).
+    names: &'a [(&'static str, String)],
     /// A read of an item with no rows lays it for the read: a step of `update`, not the view.
     lays: bool,
 }
@@ -57,16 +65,11 @@ enum Of {
     Past,
 }
 
-/// The text of a line.
-fn text_of(line: &Line) -> String {
-    line.spans.iter().map(|s| s.content.as_ref()).collect()
-}
-
 impl<'a> Shown<'a> {
     /// The items `items` with their laid rows `laid`, then the rows `after`; a run of tools that
     /// runs shows its time at `now`.
-    pub fn new(laid: &'a Laid, items: &'a Items, after: &'a [Line<'static>], now: Option<At>) -> Shown<'a> {
-        Shown { laid: Some(laid), items: Some(items), after, now, lays: false }
+    pub fn new(laid: &'a Laid, items: &'a Items, after: &'a [Row], now: Option<At>) -> Shown<'a> {
+        Shown { laid: Some(laid), items: Some(items), after, now, keys: None, names: &[], lays: false }
     }
 
     /// The same rows for a step of `update`: a read of an item with no rows lays it for the read.
@@ -79,9 +82,31 @@ impl<'a> Shown<'a> {
         Shown { lays: false, ..self }
     }
 
-    /// Rows that are not of items.
-    pub fn lines(after: &'a [Line<'static>]) -> Shown<'a> {
-        Shown { laid: None, items: None, after, now: None, lays: false }
+    /// Rows that are not of items, with their places at `now`.
+    pub fn lines(after: &'a [Row], now: Option<At>) -> Shown<'a> {
+        Shown { laid: None, items: None, after, now, keys: None, names: &[], lays: false }
+    }
+
+    /// The same rows with the names of the keys of `keys` in their places (KEYMAP-11).
+    pub fn keyed(self, keys: &'a crate::keys::Keymap) -> Shown<'a> {
+        Shown { keys: Some(keys), ..self }
+    }
+
+    /// The same rows with the names `names` of the keys of the fit in their places, for the steps
+    /// of `update`.
+    pub fn named(self, names: &'a [(&'static str, String)]) -> Shown<'a> {
+        Shown { names, ..self }
+    }
+
+    /// The row `k` after the items, with what changes with the time and the keymap in its places.
+    fn after_row(&self, k: usize) -> Cow<'a, Row> {
+        let row = &self.after[k];
+        if row.places.is_empty() {
+            return Cow::Borrowed(row);
+        }
+        let held = |action: &str| self.names.iter().find(|(a, _)| *a == action).map(|(_, name)| name.clone());
+        let key = |action: &str| self.keys.map_or_else(|| held(action), |keys| keys.key(crate::keys::Pane::Chat, action));
+        Cow::Owned(row.clone().with_places(|place| fill(place, self.now.map(|now| now.instant), key)))
     }
 
     /// The rows of the items, with the empty row after each.
@@ -136,7 +161,7 @@ impl<'a> Shown<'a> {
     pub fn text(&self, row: usize) -> Option<String> {
         match self.of(row) {
             Of::Item(i, k) => Some(item_row(self, &self.rows_of(i), i, k).map(|row| row.text.clone()).unwrap_or_default()),
-            Of::After(k) => Some(text_of(&self.after[k])),
+            Of::After(k) => Some(self.after_row(k).text.clone()),
             Of::Past => None,
         }
     }
@@ -177,7 +202,7 @@ impl<'a> Shown<'a> {
             }
         }
         let at = self.item_rows();
-        out.lines.extend(self.after[rows.start.max(at) - at..rows.end.max(at) - at].iter().cloned());
+        out.lines.extend((rows.start.max(at) - at..rows.end.max(at) - at).map(|k| color(&self.after_row(k))));
         out
     }
 
@@ -209,7 +234,7 @@ impl<'a> Shown<'a> {
     /// The last row with text; the first row when none has text.
     pub fn last_text(&self) -> usize {
         let text = |t: &str| !t.trim().is_empty();
-        if let Some(k) = self.after.iter().rposition(|l| text(&text_of(l))) {
+        if let Some(k) = (0..self.after.len()).rposition(|k| text(&self.after_row(k).text)) {
             return self.item_rows() + k;
         }
         let Some(laid) = self.laid else { return 0 };
@@ -224,7 +249,7 @@ impl<'a> Shown<'a> {
     pub fn around(&self, row: usize) -> Local {
         let (first, mut rows) = match self.part_at(row) {
             Some((i, r, first)) => (first, (0..r.rows.len()).map(|k| row_text(self, &r, i, k)).collect::<Vec<_>>()),
-            None => (self.item_rows(), self.after.iter().map(text_of).collect()),
+            None => (self.item_rows(), (0..self.after.len()).map(|k| self.after_row(k).text.clone()).collect()),
         };
         rows.insert(0, String::new());
         rows.push(String::new());

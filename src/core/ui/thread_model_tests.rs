@@ -57,7 +57,7 @@ fn compare(app: &mut App, key: &str, (w, t): (usize, &Theme), now: At, whole: bo
     settle_model(app, key, H, tail);
     let want = reference(app, t, w, now);
     let th = &app.agent.threads()[key];
-    let (n, items) = (th.laid().rows(), want.lines.len() - after_items(app, th, t, w, now).len());
+    let (n, items) = (th.laid().rows(), want.lines.len() - thread_after(app, crate::core::editor::Pass::Front, t, w, now).len());
     assert_eq!(th.laid().work().miscounted, 0, "a count with no layout is the count of the layout, {what}");
     assert_same(&from_row(model_window(th, tail(n), t, now), tail(n).start), &from_row(part(&want, tail(items)), tail(items).start), &format!("the end, {what}"));
     if whole {
@@ -131,7 +131,7 @@ fn update_lays_the_window_of_the_chat_in_the_model() {
         let window = laid.items_in(n.saturating_sub(h)..n);
         assert!(window.len() > 10 && window.clone().all(|i| laid.rows_of(i).is_some()), "the items of the screen are laid");
         let want = reference(&app, &t, w, at);
-        let end = want.lines.len() - after_items(&app, th, &t, w, at).len();
+        let end = want.lines.len() - thread_after(&app, crate::core::editor::Pass::Front, &t, w, at).len();
         assert_same(&from_row(model_window(th, n - h..n, &t, at), n - h), &from_row(part(&want, end - h..end), end - h), "the screen");
         let before = laid.work();
         let chunk = crate::core::agent::Msg::Transcript(Msg::Text { key: k.clone(), text: " and more".into(), now: at.instant });
@@ -171,7 +171,7 @@ fn the_frame_after_an_event_lays_the_window_of_the_thread() {
         let window = laid.items_in(n_rows.saturating_sub(h)..n_rows);
         assert!(window.clone().all(|i| laid.rows_of(i).is_some() && laid.sure(i)), "the items of the window are laid after event {n}");
         let whole = reference(&app, &t, w, at);
-        let items = whole.lines.len() - after_items(&app, th, &t, w, at).len();
+        let items = whole.lines.len() - thread_after(&app, crate::core::editor::Pass::Front, &t, w, at).len();
         assert_eq!(model_window(th, n_rows - h..n_rows, &t, at).lines, whole.lines[items - h..items], "the rows of the window after event {n}");
     }
 }
@@ -321,4 +321,72 @@ fn a_view_away_from_the_end_keeps_its_text_when_an_item_comes_before_the_first()
     event_and_frame(&mut app, crate::agent::Event::Session { key: k, id: "s".into(), resumed: true }, at);
     super::probe::draw(&mut term, &app, at);
     assert_eq!(screen_text(&term), before, "the screen");
+}
+
+// VIEW-1, VIEW-8, MODEL-7, KEYMAP-11: with a turn that runs, a step that runs, a queue and a Claude
+// Code session that works, draws at later times change nothing in the model: the rows after the
+// items, the laid rows and the rows that the cursor reads stay, and their count with them. The
+// screen shows the spinner, the seconds and the minutes with no news of the time of each draw, and
+// the key of the keymap.
+#[test]
+fn a_draw_changes_nothing_with_a_running_turn() {
+    let (mut app, at) = chat_app();
+    // A chat pane that is wide enough for the whole row of the status.
+    app.state.widths.insert(crate::core::app::mouse::pane_key(Focus::Claude).expect("a key").into(), 90);
+    let k = crate::core::app::info::key(&app);
+    let th = app.agent.threads_mut().entry(&k);
+    th.push(Item::User("why?".into()), at.instant);
+    let read = crate::core::app::ToolUse { kind: "read".into(), state: crate::agent::ToolState::Running, info: crate::agent::ToolInfo { place: Some("docs/a.md".into()), ..Default::default() }, ..Default::default() };
+    th.push(Item::Tools { uses: vec![read], started: at.instant, took: None }, at.instant);
+    th.busy = Some(at.instant);
+    th.queue.push(crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), sent: None, command: false, n: 2, fresh: false });
+    let fact = crate::session::Fact { state: crate::session::State::Works, pid: Some(1), busy: false, pending: None, result: None };
+    let news = crate::session::News { facts: vec![Some(fact)], ..Default::default() };
+    app.agent.update(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::News(Box::new(news))), at.instant);
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Tick, at);
+    let state = |app: &App| {
+        let view = app.agent.view();
+        format!("{:?} {:?} {:?}", view.after(), app.agent.threads()[&k].laid(), view.rows(app.agent.threads()).texts())
+    };
+    let before = state(&app);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    let mut screens = Vec::new();
+    for secs in [0, 1, 125, 3600] {
+        super::probe::draw(&mut term, &app, At { instant: at.instant + std::time::Duration::from_millis(secs * 1000 + 300), ..at });
+        assert_eq!(state(&app), before, "the draw at {secs} s");
+        screens.push(screen_text(&term));
+    }
+    assert!(screens[0].contains("··  reading docs/a.md · 0 s") && !screens[0].contains("no news"), "{}", screens[0]);
+    assert!(screens[1].contains("·   reading docs/a.md · 1 s"), "{}", screens[1]);
+    assert!(screens[2].contains("··  reading docs/a.md · 125 s · no news for 2 min"), "{}", screens[2]);
+    assert!(screens[3].contains("3600 s · no news for 60 min"), "{}", screens[3]);
+    let key = app.keys.key(crate::keys::Pane::Chat, "handoff").expect("a key that shows the session");
+    // The spinner of the session turns since zendo started.
+    let session = |s: &String| s.lines().any(|l| l.contains("the command line works ") && l.contains(&format!(" · {key} shows it")));
+    assert!(screens.iter().all(|s| s.contains("queued › next") && session(s)), "{}", screens[0]);
+    let rows = |s: &String| s.lines().filter(|l| l.trim_end() != "").count();
+    assert!(screens.iter().all(|s| rows(s) == rows(&screens[0])), "the same count of rows at each time");
+}
+
+// KEYMAP-11, MODEL-7: a copy of the row of the Claude Code session has the name of the key that
+// shows it, as the screen has it, and the cursor reads the same text as the draw.
+#[test]
+fn a_copy_of_the_agent_line_has_the_name_of_its_key() {
+    let (mut app, at) = chat_app();
+    let k = crate::core::app::info::key(&app);
+    app.agent.threads_mut().entry(&k).push(Item::User("why?".into()), at.instant);
+    let fact = crate::session::Fact { state: crate::session::State::Idle, pid: Some(1), busy: false, pending: None, result: None };
+    let news = crate::session::News { facts: vec![Some(fact)], ..Default::default() };
+    app.agent.update(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::News(Box::new(news))), at.instant);
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Tick, at);
+    let view = |app: &mut App, msg| drop(app.agent.update(crate::core::agent::Msg::View(msg), at.instant));
+    view(&mut app, crate::core::app::ViewMsg::Focus(true));
+    let texts = app.agent.view().rows(app.agent.threads()).texts();
+    let row = texts.iter().position(|t| t.contains("is idle")).expect("the row of the session");
+    view(&mut app, crate::core::app::ViewMsg::Place { row, col: 0 });
+    let key = app.keys.key(crate::keys::Pane::Chat, "handoff").expect("a key that shows the session");
+    let line = format!("the command line is idle · {key} shows it");
+    assert!(crate::core::app::selection::transcript_text(&mut app).contains(&line), "the copy");
+    let tr = app.agent.view().transcript();
+    assert_eq!(tr.row_text(row, &app.agent.view().rows(app.agent.threads())), line, "the row that the cursor reads");
 }

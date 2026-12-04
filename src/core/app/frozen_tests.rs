@@ -1,11 +1,10 @@
 //! The frozen rows of the transcript (PANES-51, PANES-54 to PANES-57, ADR 0026).
-use crate::core::app::chat_view::msg::After;
 use crate::core::app::{ChatView, Item, Threads, ViewMsg};
 use crate::core::transcript::{Msg, update};
-use ratatui::text::Line;
+use crate::text::ink::{Ink, Row, piece};
 
-fn lines(texts: &[&str]) -> Vec<Line<'static>> {
-    texts.iter().map(|t| Line::raw(t.to_string())).collect()
+fn lines(texts: &[&str]) -> Vec<Row> {
+    texts.iter().map(|t| Row::of(vec![piece(*t, Ink::default())])).collect()
 }
 
 fn numbered(n: usize) -> Vec<String> {
@@ -16,9 +15,9 @@ fn numbered(n: usize) -> Vec<String> {
 /// then the rows that a draw shows, as text, and the number of the rows that wait below them.
 fn view(t: &mut ChatView, threads: &mut Threads, (key, width): (&str, usize), hold: bool, after: &[&str]) -> (Vec<String>, usize) {
     let now = crate::runtime::clock::now();
-    t.update(ViewMsg::Fit { key: key.into(), width, height: 100, hold, after: After(lines(after)), now }, threads);
-    let after = lines(after);
-    let (rows, new) = t.drawn((key, width), hold, threads, (&after, now));
+    t.update(ViewMsg::After { rows: lines(after), names: Vec::new() }, threads);
+    t.update(ViewMsg::Fit { key: key.into(), width, height: 100, hold, now }, threads);
+    let (rows, new) = t.drawn((key, width), hold, threads, now);
     (rows.texts(), new)
 }
 

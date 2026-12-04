@@ -3,18 +3,6 @@
 use super::*;
 pub(crate) use crate::core::transcript::lay::chips::chip_inks;
 
-/// A question with each chip as its label in marks, for one line of text.
-pub(super) fn with_labels(text: &str) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    let (mut out, at) = crate::core::app::chips::chip_ranges(text).into_iter().fold((String::new(), 0), |(mut out, at), (a, b)| {
-        out.extend(&chars[at..a]);
-        out.push_str(&format!("[{}]", crate::core::app::chips::label_of(&chars[a + 1..b - 1].iter().collect::<String>())));
-        (out, b)
-    });
-    out.extend(&chars[at..]);
-    out
-}
-
 /// The styles of a chip in the theme `t`.
 pub fn chip_styles(t: &Theme) -> [Style; 3] {
     chip_inks().map(|ink| ink.style(t))

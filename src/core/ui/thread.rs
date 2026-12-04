@@ -1,54 +1,40 @@
 //! The lines of a chat thread: messages, tool uses, proposals.
 use super::*;
-use super::thread_chips::with_labels;
-use super::thread_ink::question_of;
 #[cfg(test)]
-use super::thread_ink::{agent_inked, user_inked};
+use super::thread_ink::{agent_inked, question_of, user_inked};
+#[cfg(test)]
+use crate::core::app::Item;
 use crate::core::app::Shown;
 
 #[cfg(test)]
 pub(crate) use crate::core::transcript::lay::{Blocks, MessageChips, PLAY};
 
-/// The rows after the items of the thread of the chat at the width `w`: the status of the turn,
-/// the queue and the state of the Claude Code session; with no item and no turn, what the chat
-/// does.
-pub(crate) fn thread_after(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Line<'static>> {
+/// The last `n` rows of the thread of the chat in the session view that waits, from the laid rows
+/// of its model and the rows after its items, which the fit laid at the width of the view
+/// (MODEL-7, HANDOFF-1); the draw fills their places at `now` (VIEW-8, KEYMAP-11).
+pub(crate) fn panel_tail(app: &App, t: &Theme, now: crate::core::app::At, n: usize) -> Vec<Line<'static>> {
     let key = crate::core::app::info::key(app);
-    match app.agent.threads().get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()) {
-        Some(th) => after_items(app, th, t, w, now),
-        None => no_items(app, pass, t, w, now),
-    }
-}
-
-/// The last `n` rows of the thread of the chat at the width `w`, from the laid rows of its model,
-/// which the fit of the session view laid at that width (MODEL-7).
-pub(crate) fn panel_tail(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At, n: usize) -> Vec<Line<'static>> {
-    let after = thread_after(app, pass, t, w, now);
-    let key = crate::core::app::info::key(app);
-    let rows = match app.agent.threads().get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()) {
-        Some(th) => Shown::new(th.laid(), &th.items, &after, Some(now)),
-        None => Shown::lines(&after),
-    };
+    let rows = app.agent.view().tail(&key, app.agent.threads(), now).keyed(&app.keys);
     rows.window(rows.len().saturating_sub(n)..rows.len(), |row| row.line(t)).lines
 }
 
-/// What the chat says with no item: what it does, and the state of the Claude Code session.
-fn no_items(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Line<'static>> {
-    let mut out = empty_thread(app, &crate::core::app::info::scope(app, pass), Style::new().fg(t.dim), w);
-    out.extend(cli_line(app, t, now));
-    out
+/// The rows after the items as the view draws them, for a test: laid by the core at the width `w`,
+/// in the colors of `t`, with their places filled at `now` and from the keymap.
+#[cfg(test)]
+fn after_lines(app: &App, rows: &[crate::text::ink::Row], t: &Theme, now: crate::core::app::At) -> Vec<Line<'static>> {
+    Shown::lines(rows, Some(now)).keyed(&app.keys).window(0..rows.len(), |row| row.line(t)).lines
 }
 
-/// The rows after the items: the status of the turn, the queue, the state of the Claude Code
-/// session.
-fn after_items(app: &App, th: &crate::core::app::Thread, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Line<'static>> {
-    let dim = Style::new().fg(t.dim);
-    let mut out: Vec<Line<'static>> = th.busy.map(|start| Line::styled(super::steps::status_line(th, start, now), dim)).into_iter().collect();
-    for q in &th.queue {
-        out.extend(markdown::wrap(vec![Span::styled(format!("queued › {}", with_labels(question_of(&q.question))), dim)], w, "", "         "));
-    }
-    out.extend(cli_line(app, t, now));
-    out
+/// The rows after the items of the thread of the chat, for a test.
+#[cfg(test)]
+pub(crate) fn thread_after(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Line<'static>> {
+    after_lines(app, &crate::core::app::after::thread_after(app, pass, w), t, now)
+}
+
+/// The rows after the items of the thread of the chat pane, for a test.
+#[cfg(test)]
+pub(crate) fn transcript_after(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Line<'static>> {
+    after_lines(app, &crate::core::app::after::transcript_after(app, pass, w), t, now)
 }
 
 /// A message of the agent with a play button on each shell block, and the rows of the blocks.
@@ -56,21 +42,6 @@ fn after_items(app: &App, th: &crate::core::app::Thread, t: &Theme, w: usize, no
 fn agent_blocks(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, Blocks) {
     let (rows, blocks) = agent_inked(s, w);
     (super::ink::lines(&rows, t), blocks)
-}
-
-/// The state of the Claude Code session of the agent session in the chat (SESSIONS-20).
-fn cli_line(app: &App, t: &Theme, now: crate::core::app::At) -> Option<Line<'static>> {
-    use crate::session::State;
-    let state = app.agent.cli().state(app.state.session.min(crate::core::app::SESSIONS - 1))?;
-    let shows = app.keys.key(crate::keys::Pane::Chat, "handoff").map(|k| format!(" · {k} shows it")).unwrap_or_default();
-    let spin = SPIN[(app.agent.cli().since(now.instant).as_millis() / 300) as usize % 4];
-    let cli = crate::core::app::info::names(app).cli;
-    let (text, color) = match state {
-        State::Works => (format!("{cli} works {spin}"), t.dim),
-        State::Waits => (format!("{cli} waits for you"), t.acc),
-        State::Idle => (format!("{cli} is idle"), t.dim),
-    };
-    Some(Line::from(vec![Span::styled(text, Style::new().fg(color)), Span::styled(shows, Style::new().fg(t.dim))]))
 }
 
 /// A message of the user: a block of the selection color, with `›` in the accent color.
@@ -85,25 +56,6 @@ pub(crate) fn user_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
 fn user_lines_chips(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, MessageChips) {
     let (rows, chips) = user_inked(s, w);
     (super::ink::lines(&rows, t), chips)
-}
-
-/// What the chat says before the first question.
-fn empty_thread(app: &App, key: &str, dim: Style, w: usize) -> Vec<Line<'static>> {
-    let word = crate::core::app::info::file_word(app);
-    let what = if key == ALL_KEY { "all notes".to_string() } else { format!("this {word}") };
-    let who = crate::core::app::info::profile(app).map_or("The agent", |p| p.name);
-    let reads = if key == ALL_KEY { "the notes".to_string() } else { format!("the {word} and the notes it links to") };
-    let mut out = Vec::new();
-    for s in [
-        format!("Ask about {what}."),
-        String::new(),
-        format!("{who} reads {reads}, and edits files without a question."),
-        String::new(),
-        "Shell commands are blocked.".to_string(),
-    ] {
-        out.extend(markdown::wrap(vec![Span::styled(s, dim)], w, "", ""));
-    }
-    out
 }
 
 /// The window of the thread from its row `start`, of the rows `rows`. While the transcript has

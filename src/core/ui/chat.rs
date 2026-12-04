@@ -43,9 +43,9 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     // transcript has the keys, and fitted its scroll; the draw takes the same rows and the same
     // first row, colors the rows of the screen, and changes nothing (MODEL-7, LAYOUT-3, VIEW-1).
     let (now, hold, h) = (fr.now(), transcript_holds(app), body.height as usize);
-    let after = transcript_after(app, pass, t, w, now);
     let key = crate::core::app::info::key(app);
-    let (rows, new) = app.agent.view().drawn((&key, w), hold, app.agent.threads(), (&after, now));
+    let (rows, new) = app.agent.view().drawn((&key, w), hold, app.agent.threads(), now);
+    let rows = rows.keyed(&app.keys);
     let start = app.agent.view().start_rows(&rows, h, hold).min(rows.len());
     let window = rows.window(start..start + h, |row| row.line(t));
     fr.transcript_chips = transcript_chip_rects(&window.chips, body, start);
@@ -126,11 +126,6 @@ fn input_hint(app: &App, pass: Pass, key: &str) -> String {
     } else {
         format!("ask about this {}", crate::core::app::info::file_word(app))
     }
-}
-
-pub(crate) fn short_agent(cmd: &str) -> String {
-    let last = cmd.split_whitespace().find(|p| !p.starts_with('-') && *p != "npx").unwrap_or(cmd);
-    last.rsplit('/').next().unwrap_or(last).split('@').next().unwrap_or(last).to_string()
 }
 
 /// The file suggestions of `@`: 4 at a time, a page that follows the selection.

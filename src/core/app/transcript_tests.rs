@@ -1,16 +1,16 @@
 use super::*;
-use ratatui::text::Line;
+use crate::text::ink::{Ink, Row, piece};
 
 /// The rows of a transcript with no items: the lines `rows`.
-fn lines(rows: &[&str]) -> Vec<Line<'static>> {
-    rows.iter().map(|r| Line::raw(r.to_string())).collect()
+fn lines(rows: &[&str]) -> Vec<Row> {
+    rows.iter().map(|r| Row::of(vec![piece(*r, Ink::default())])).collect()
 }
 
 // CLAUDE-29: the cursor and the selection keys of read mode work in the transcript.
 #[test]
 fn the_cursor_moves_and_selects_in_the_transcript() {
     let rows = lines(&[" › what is it", "", "It is a log of events.", "It keeps them a week."]);
-    let r = Shown::lines(&rows);
+    let r = Shown::lines(&rows, None);
     let mut x = Transcript::default();
     x.go_to_end(&r);
     assert_eq!(x.cursor(), (3, 0));
@@ -39,7 +39,7 @@ fn the_cursor_moves_and_selects_in_the_transcript() {
 #[test]
 fn a_selection_in_a_table_of_the_transcript_keeps_to_the_column() {
     let rows = lines(&["Here:", "┌──────┬──────────┐", "│ Name │ Value    │", "├──────┼──────────┤", "│ a    │ first    │", "│      │ wrapped  │", "└──────┴──────────┘", "Done."]);
-    let r = Shown::lines(&rows);
+    let r = Shown::lines(&rows, None);
     let mut x = Transcript::default();
     (x.row, x.col) = (4, 9);
     x.anchor = Some((x.row, x.col));
@@ -55,7 +55,7 @@ fn a_selection_in_a_table_of_the_transcript_keeps_to_the_column() {
 #[test]
 fn the_keys_of_the_transcript_stop_at_the_edge_of_a_cell() {
     let rows = lines(&["┌──────┬──────────┐", "│ a    │ first    │", "└──────┴──────────┘"]);
-    let r = Shown::lines(&rows);
+    let r = Shown::lines(&rows, None);
     let mut x = Transcript::default();
     (x.row, x.col) = (1, 2);
     x.anchor = Some((1, 2));
@@ -76,7 +76,7 @@ fn the_keys_of_the_transcript_stop_at_the_edge_of_a_cell() {
 #[test]
 fn the_transcript_takes_its_own_keys_and_leaves_the_rest() {
     let rows = lines(&["one two", "three"]);
-    let r = Shown::lines(&rows);
+    let r = Shown::lines(&rows, None);
     let mut x = Transcript::default();
     x.focus(true, &r);
     assert!(x.on() && x.cursor() == (1, 0), "the keys come with the cursor at the end");
@@ -94,11 +94,11 @@ fn the_transcript_takes_its_own_keys_and_leaves_the_rest() {
 fn the_cursor_stays_in_the_rows_when_they_get_fewer() {
     let rows = lines(&["a"; 17]);
     let mut x = Transcript::default();
-    x.show_rows(&Shown::lines(&rows));
+    x.show_rows(&Shown::lines(&rows, None));
     x.place(16, 9);
     x.anchor = Some((12, 0));
     let rows = lines(&["one", "two", "three", "", "five", "six"]);
-    let r = Shown::lines(&rows);
+    let r = Shown::lines(&rows, None);
     x.show_rows(&r);
     assert_eq!(x.cursor(), (5, 2), "the last row, at most its last char");
     assert_eq!(x.selection(), None, "the anchor is not in the rows");
@@ -111,9 +111,9 @@ fn the_cursor_stays_in_the_rows_when_they_get_fewer() {
 fn the_cursor_stays_put_when_its_row_stays() {
     let (three, four) = (lines(&["one", "two", "three"]), lines(&["one", "two", "three", "four"]));
     let mut x = Transcript::default();
-    x.show_rows(&Shown::lines(&three));
+    x.show_rows(&Shown::lines(&three, None));
     x.place(1, 2);
     x.anchor = Some((0, 1));
-    x.show_rows(&Shown::lines(&four));
+    x.show_rows(&Shown::lines(&four, None));
     assert_eq!((x.cursor(), x.anchor), ((1, 2), Some((0, 1))));
 }

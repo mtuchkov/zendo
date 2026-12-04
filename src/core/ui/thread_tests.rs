@@ -40,7 +40,7 @@ pub(super) fn reference(app: &App, t: &Theme, w: usize, now: At) -> Rows {
         }
         out.lines.push(Line::raw(""));
     }
-    out.lines.extend(after_items(app, th, t, w, now));
+    out.lines.extend(thread_after(app, crate::core::editor::Pass::Front, t, w, now));
     out
 }
 
@@ -54,8 +54,8 @@ pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
     }
     crate::core::transcript::update(app.agent.threads_mut(), Msg::Settle { key: k.clone(), rows: 0..usize::MAX });
     let th = &app.agent.threads()[&k];
-    let after = after_items(app, th, t, w, now);
-    let rows = Shown::new(th.laid(), &th.items, &after, Some(now));
+    let after = crate::core::app::after::thread_after(app, crate::core::editor::Pass::Front, w);
+    let rows = Shown::new(th.laid(), &th.items, &after, Some(now)).keyed(&app.keys);
     rows.window(0..rows.len(), |row| row.line(t))
 }
 
@@ -161,8 +161,10 @@ fn the_tail_is_the_end_of_the_rows() {
     let t = theme();
     let all = model_rows(&mut app, &t, 70, at).lines;
     assert_eq!(all, reference(&app, &t, 70, at).lines);
+    let tail = crate::core::app::after::thread_after(&app, crate::core::editor::Pass::Front, 70);
+    app.agent.update(crate::core::agent::Msg::View(crate::core::app::ViewMsg::Tail(tail)), at.instant);
     for n in [0, 1, 2, 3, 5, 13, 48, 200, all.len(), all.len() + 9] {
-        assert_eq!(panel_tail(&app, crate::core::editor::Pass::Front, &t, 70, at, n), all[all.len().saturating_sub(n)..].to_vec(), "the last {n} rows");
+        assert_eq!(panel_tail(&app, &t, at, n), all[all.len().saturating_sub(n)..].to_vec(), "the last {n} rows");
     }
 }
 

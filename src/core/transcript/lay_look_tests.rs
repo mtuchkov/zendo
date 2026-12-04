@@ -3,8 +3,10 @@
 //! the property tests of the layout compare it with itself and do not see a wrong hue.
 use super::*;
 use crate::agent::{Question, ToolInfo, ToolState};
-use crate::core::shared::{Ask, ToolUse};
+use crate::core::shared::{Ask, Outgoing, ToolUse};
+use crate::core::transcript::Thread;
 use crate::text::highlight::Kind;
+use crate::text::ink::Place;
 
 /// An ink as words: the slot of the text, the slot of its background, its flags.
 fn ink(i: Ink) -> String {
@@ -31,8 +33,15 @@ fn look(row: &Row) -> String {
         }
     }
     let mut text = row.text.clone();
-    if let Some(at) = row.clock {
-        text.insert_str(chars[..at].iter().map(|c| c.len_utf8()).sum(), "{clock}");
+    let name = |place: &Place| match place {
+        Place::Spin(_) => "{spin}".to_string(),
+        Place::Secs(_) => "{secs}".to_string(),
+        Place::Quiet(_) => "{quiet}".to_string(),
+        Place::Key(action) => format!("{{key {action}}}"),
+    };
+    let marks = row.clock.map(|at| (at, "{clock}".to_string())).into_iter().chain(row.places.iter().map(|(at, place)| (*at, name(place))));
+    for (at, mark) in marks.collect::<Vec<_>>().into_iter().rev() {
+        text.insert_str(chars[..at].iter().map(|c| c.len_utf8()).sum(), &mark);
     }
     let fill = if row.fill == Ink::default() { String::new() } else { format!(" fill {}", ink(row.fill)) };
     let kind = |k: Kind| if k == Kind::Plain { String::new() } else { format!(" {k:?}") };
@@ -197,4 +206,89 @@ fn the_look_of_the_items_is_written_out() {
         got.push_str(&format!("{name}: blocks {:?} steps {:?} chips {:?}\n{}", laid.blocks, laid.steps, laid.chips, looks(&laid.rows)));
     }
     assert_look(&got, ITEMS_LOOK);
+}
+
+/// The rows after the items of a turn of each kind, at the width 40.
+fn after_rows() -> Vec<(&'static str, Vec<Row>)> {
+    use crate::session::State;
+    let now = std::time::Instant::now();
+    let turn = |items: Vec<Item>, news| {
+        let mut th = Thread { busy: Some(now), news, ..Thread::default() };
+        items.into_iter().for_each(|it| th.push(it, now));
+        after::status(&th).into_iter().collect::<Vec<_>>()
+    };
+    let read = ToolUse { kind: "read".into(), state: ToolState::Running, info: ToolInfo { place: Some("docs/a.md".into()), ..Default::default() }, ..Default::default() };
+    let question = Question { field: "f".into(), text: "Which one?".into(), choices: vec![("a".into(), "A".into())], many: false, other: None };
+    let queued = |question: &str| Outgoing { question: question.into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false };
+    let queue = Thread { queue: vec![queued("a short one"), queued("see ⟦src/a.rs⟧ and a question that wraps")], ..Thread::default() };
+    vec![
+        ("thinking", turn(Vec::new(), None)),
+        ("reading", turn(vec![Item::Tools { uses: vec![read], started: now, took: None }], Some(now))),
+        ("asking", turn(vec![Item::Question(Box::new(Ask::new(1, vec![question])))], None)),
+        ("queue", after::queue(&queue, 40)),
+        ("works", vec![after::session("claude", State::Works, Some(now), Some("handoff")), after::session("claude", State::Works, None, None)]),
+        ("waits", vec![after::session("claude", State::Waits, Some(now), Some("handoff"))]),
+        ("idle", vec![after::session("claude", State::Idle, Some(now), None)]),
+        ("said", after::said(&["Ask about this note.".into(), String::new(), "Shell commands are blocked, and this line wraps.".into()], 40)),
+        ("down", after::down("the agent ended", 40)),
+        ("starting", vec![after::starting("claude-code-acp", Some(now)), after::starting("claude-code-acp", None)]),
+    ]
+}
+
+const AFTER_LOOK: &str = r#"thinking:
+|{spin} thinking · {secs} s{quiet}| fill Dim
+    0..14 None
+reading:
+|{spin} reading docs/a.md · {secs} s{quiet}| fill Dim
+    0..23 None
+asking:
+|{spin} waits for your answer · {secs} s{quiet}| fill Dim
+    0..27 None
+queue:
+|queued › a short one|
+    0..20 Dim
+|queued › see [src/a.rs] and a question |
+    0..39 Dim
+|         that wraps|
+    0..9 None; 9..19 Dim
+works:
+|claude works {spin} · {key handoff} shows it|
+    0..25 Dim
+|claude works ·  |
+    0..16 Dim
+waits:
+|claude waits for you · {key handoff} shows it|
+    0..20 Acc; 20..32 Dim
+idle:
+|claude is idle|
+    0..14 Dim
+said:
+|Ask about this note.|
+    0..20 Dim
+||
+|Shell commands are blocked, and this |
+    0..37 Dim
+|line wraps.|
+    0..11 Dim
+down:
+|the agent ended. Run `zendo doctor` in a |
+    0..41 Del
+|terminal to see why, then ask again. |
+    0..37 Del
+|Log: .zendo/agent.log|
+    0..21 Del
+starting:
+|starting claude-code-acp {spin}| fill Dim
+    0..25 None
+|starting claude-code-acp ·· | fill Dim
+    0..28 None
+"#;
+
+// MODEL-7, VIEW-8, KEYMAP-11, ACT-1, ACT-2, CLAUDE-66, SESSIONS-20: the rows after the items keep
+// their inks, and a place for the spinner, the seconds, the minutes with no news and the name of a
+// key: no time and no key is in a row of the model.
+#[test]
+fn the_look_of_the_rows_after_the_items_is_written_out() {
+    let got: String = after_rows().into_iter().map(|(name, rows)| format!("{name}:\n{}", looks(&rows))).collect();
+    assert_look(&got, AFTER_LOOK);
 }

@@ -67,19 +67,6 @@ fn chat_rows(app: &App, inner: Rect) -> ChatRows {
     ChatRows { head, body, bg, doc, input, picks, in_w, in_h }
 }
 
-/// The rows after the items of the thread of the chat at the width `w`, as the transcript shows
-/// them: those of the thread, and what the link to the agent tells.
-pub fn transcript_after(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Line<'static>> {
-    let mut rows = super::thread::thread_after(app, pass, t, w, now);
-    let dim = Style::new().fg(t.dim);
-    if let Some(down) = app.agent.link().down() {
-        rows.extend(markdown::wrap(vec![Span::styled(format!("{down}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"), Style::new().fg(t.del))], w, "", ""));
-    } else if !app.agent.link().ready() && app.agent.link().running() {
-        rows.push(Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.docs.writer().seen(pass).idle(now.instant).as_millis() / 300) as usize % 4]), dim));
-    }
-    rows
-}
-
 /// The transcript has the keys: its rows stay, and new output waits below (PANES-51).
 pub fn transcript_holds(app: &App) -> bool {
     app.agent.view().transcript().on() && app.focus == Focus::Claude

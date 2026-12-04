@@ -1,5 +1,6 @@
 //! Application state and key handling. Drawing is in `ui`.
 
+pub(crate) mod after;
 mod at_keys;
 pub mod attention;
 pub(crate) mod background;
