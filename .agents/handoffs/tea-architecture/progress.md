@@ -2302,3 +2302,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-04 fix review of ffe520fb: D25-1..7 and D24-4..6 accepted; the report of part 24 completed; new D25-8 medium (a window that joins a running parse waits for the whole run: up to ~25 s on 100,000 lines; going back to a cached top keeps the parse running), D25-9 medium (three mutants pass: a shift of lines in `rehash`, the document out of the key of old kinds, no touch of the window's entries).
 - 2026-12-04 6.4.5: the geometry made in update incrementally, no cells (model_cells 2); the whole-render fallbacks out of the view; C5 fixed; `G` on 100,000 lines 19.5 → 0.37 ms. A SIGABRT seen once (C28). Part 24 completed (copied); D25-8, D25-9 and D26-1..9 queued.
 - 10:10 D26 + D25-8/9 fixes committed as 0.140.32; fix review next
+- 10:35 fix review of 531fad86: D26-1..9 and D25-9 accepted (D26-7 no change needed); D25-8 rejected: new D26-10 (high, a frame restarts the parse, a first jump never colors) and D26-11 (low, byte bound drops the shown diff); s647-impl fixes them
+- 12:27 restart stopped s647-impl and the 6.4.5 critic twice; relaunched as s648-impl and s649-critic; C28 likely the overclocked RAM (user)
+- 12:40 D26-10/11 fixes committed as 0.140.33; part27 (6.4.5) report done: D27-1..6, C28 not reproduced in 800 runs (RAM); fence rows no defect

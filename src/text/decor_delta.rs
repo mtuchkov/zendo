@@ -11,9 +11,13 @@ use std::sync::Arc;
 /// that shows and of the one before it) and a newer one, which comes before the model takes it.
 const KEEP: usize = 3;
 
-/// The bytes that the diffs of the cache hold at most, but the newest: a rewrite of 20,000 lines
-/// is a diff of about 40 MB (D26-6).
+/// The bytes that the diffs of the cache hold at most, but the two newest: a rewrite of 20,000
+/// lines is a diff of about 25 MB (D26-6). The one before the newest stays, so that the pane shows
+/// it until the model takes the newest (D26-11).
 const BYTES: usize = 64 << 20;
+
+/// The newest diffs that the bound of the bytes does not drop.
+const NEWEST: usize = 2;
 
 /// An ask for the diff of the delta pane: the key of its input, the document, what the diff
 /// compares with, the two texts and the width of the rows.
@@ -70,11 +74,11 @@ impl Decor {
     }
 
     /// `keep_diff` with the diffs bound by `bytes`: the oldest go while the diffs are heavier, the
-    /// newest stays.
+    /// two newest stay.
     fn keep_within(&mut self, key: u64, diff: Diff, bytes: usize) -> Vec<u64> {
         self.diffs.retain(|(k, _)| *k != key);
         self.diffs.push_back((key, Arc::new(diff)));
-        while self.diffs.len() > KEEP || (self.diffs.len() > 1 && self.diffs.iter().map(|(_, d)| weight(d)).sum::<usize>() > bytes) {
+        while self.diffs.len() > KEEP || (self.diffs.len() > NEWEST && self.diffs.iter().map(|(_, d)| weight(d)).sum::<usize>() > bytes) {
             self.diffs.pop_front();
         }
         self.diff_keys()

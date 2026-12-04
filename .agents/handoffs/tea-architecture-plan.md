@@ -1143,7 +1143,10 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   332 equal; 16 differ by the C5 fix; 6 of a fence note have the same text with row numbers 2-3
   off (to check). Concern C28: one full run had a SIGABRT "free(): invalid pointer" in
   `document_text::an_open_at_a_line_renders_no_rows_on_the_loop`; not seen again in 15 runs:
-  a memory fault in safe code points to a dependency (syntect's regex engine, the pty): to find.
+  a memory fault in safe code points to a dependency (syntect's regex engine, the pty) or to
+  the RAM: the user's RAM runs an overclocked profile with no ECC (User, 2026-12-04), and a linker
+  segfault and two rustc internal errors under load did not repeat either; 141 runs of the whole
+  binary were clean. Default: a crash under load that does not repeat is not a code defect.
   6.4.4 done (under review): the diff of the delta pane is a command (`Cmd::Diff` on
   `Msg::Frame` while the pane shows, a cheap key of path, base identity, editor version and
   width; one ask in flight); the runtime computes theme-free rows (new hues `AddBg`, `AddEm`,

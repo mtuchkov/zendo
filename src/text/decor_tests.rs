@@ -244,6 +244,50 @@ fn a_joined_window_gets_its_answer_when_its_chunks_are_done() {
     assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![middle])).is_empty(), "the cache has the joined window");
 }
 
+// TICKET-10, DOC-3, BUDGET-1 (D26-10): the frame after an ask again with the lines asks for the
+// same window with fewer lines: it does not stop the parse that has the lines, which gives the
+// window its colors at once, with no other ask.
+#[test]
+fn the_frame_of_the_same_window_keeps_the_ask_with_the_lines() {
+    let decor = Mutex::new(Decor::default());
+    let k = kept(&rust(10 * CHUNK));
+    let (lines, frame) = (ask_at(&k, 9 * CHUNK, Some(0)), ask_at(&k, 9 * CHUNK, None));
+    let (id, first) = decor.lock().unwrap().begin(&Highlight::Lines(vec![lines])).pop().expect("a parse");
+    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![frame.clone()])).is_empty(), "the frame joins the parse");
+    assert_eq!(run(&decor, id, first), Filled::New, "the window has its colors");
+    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![frame])).is_empty(), "the cache has the window");
+}
+
+// TICKET-10, DOC-3 (D26-10): an ask of the same window with more lines than the parse has goes on
+// with them: the parse of the frame's ask takes the lines that came since.
+#[test]
+fn an_ask_of_the_same_window_with_more_lines_goes_on_with_them() {
+    let decor = Mutex::new(Decor::default());
+    let k = kept(&rust(10 * CHUNK));
+    let (frame, lines) = (ask_at(&k, 9 * CHUNK, None), ask_at(&k, 9 * CHUNK, Some(0)));
+    let (id, first) = decor.lock().unwrap().begin(&Highlight::Frame(vec![frame])).pop().expect("a parse");
+    assert!(decor.lock().unwrap().begin(&Highlight::Lines(vec![lines])).is_empty(), "the lines join the parse");
+    assert_eq!(run(&decor, id, first), Filled::New, "the window has its colors");
+}
+
+// TICKET-10, DOC-3 (D26-10): a fill that stops after it parsed answers New. A window that joined
+// the parse while it parsed the window's last chunk is above the point of the parse when the parse
+// goes on to it: the fill of that window finds each chunk and answers Nothing, so only this New
+// gives the window its colors.
+#[test]
+fn a_fill_that_stops_after_a_parse_answers_new() {
+    let decor = Mutex::new(Decor::default());
+    let k = kept(&rust(10 * CHUNK));
+    let (end, top) = (ask_at(&k, 9 * CHUNK, Some(0)), ask_at(&k, 0, None));
+    let mut checks = 0;
+    let filled = fill::fill_while(&decor, &end, &mut || {
+        checks += 1;
+        checks == 1
+    });
+    assert_eq!((filled, checks), (Filled::New, 2), "the first chunk is new, the parse stops before the second");
+    assert_eq!(fill(&decor, &top), Filled::Nothing, "the window of the first chunk is in the cache");
+}
+
 // TICKET-10 (D25-8): a window that the cache has does not keep a parse of its run alive: back at
 // the top of a file during a jump to its end, the parse to the end stops.
 #[test]

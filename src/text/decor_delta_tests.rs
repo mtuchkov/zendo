@@ -31,8 +31,9 @@ fn a_diff_of_the_cache_comes_again_as_the_newest() {
     assert_eq!(d.keep_diff(4, diff(2, 10)), [3, 1, 4], "the one used the longest time ago goes");
 }
 
-// D26-6: the diffs of the cache are bound by their bytes: the older ones go while the diffs are
-// heavier than the bound, the newest stays.
+// D26-6, VIEW-7 (D26-11): the diffs of the cache are bound by their bytes: the older ones go while
+// the diffs are heavier than the bound, and the two newest stay: the one that the pane shows until
+// the model takes the newer one, and that one.
 #[test]
 fn the_diffs_are_bound_by_their_bytes() {
     let mut d = Decor::default();
@@ -40,5 +41,6 @@ fn the_diffs_are_bound_by_their_bytes() {
     assert_eq!(d.keep_within(1, diff(100, 100), bound), [1]);
     assert_eq!(d.keep_within(2, diff(100, 100), bound), [1, 2]);
     assert_eq!(d.keep_within(3, diff(200, 100), bound), [2, 3], "the oldest goes");
-    assert_eq!(d.keep_within(4, diff(400, 100), bound), [4], "the newest stays");
+    assert_eq!(d.keep_within(4, diff(400, 100), bound), [3, 4], "the two newest stay");
+    assert_eq!(d.keep_within(5, diff(400, 100), bound), [4, 5], "the two newest stay");
 }

@@ -334,3 +334,78 @@ async fn the_ask_about_the_changes_diffs_in_a_command() {
     assert!(a.agent.view().shown(), "the chat opens with the changes");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The app of a repository with the notes `notes`, each with a last visit that kept its first
+/// line, open in read mode on the first note with the delta pane open and drawn.
+fn notes_open(name: &str, notes: &[(&str, &str)]) -> (std::path::PathBuf, App) {
+    let root = repo(name, notes);
+    saved(&root, |s| {
+        let at = chrono::TimeZone::with_ymd_and_hms(&chrono::Local, 2026, 11, 20, 10, 30, 0).unwrap();
+        for (path, text) in notes {
+            let seen = text.lines().next().map(|l| format!("{l}\n")).unwrap_or_default();
+            s.file(path).seen = Some(zendo::setup::state::Snapshot { hash: zendo::setup::state::hash(&seen), text: seen, at });
+        }
+    });
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: W, height: H });
+    a.open_file(root.join(notes[0].0));
+    a.tick();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('d'));
+    draw(&mut a, W, H);
+    (root, a)
+}
+
+// VIEW-7 (D26-11): a diff that the cache dropped is asked for again: after an answer whose cache
+// keeps only the new diff, the model no longer names the diff of the other document, and the
+// switch back to it asks for its diff.
+#[test]
+fn a_diff_that_the_cache_dropped_is_asked_for_again() {
+    const OTHER: &str = "docs/notes/2026-11-21-other.md";
+    let (root, mut a) = notes_open("delta-dropped", &[(NOTE, &changed(40)), (OTHER, "Another note.\nWith two lines.\n")]);
+    let first = text(&cells(&a), pane(&a));
+    assert!(first.iter().any(|row| row.contains("play")), "{first:#?}");
+    a.open_file(root.join(OTHER));
+    a.tick();
+    let mut frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
+    let ask = diff_asks(&frame).first().map(|ask| (*ask).clone()).expect("the other document asks for its diff");
+    frame.retain(|c| !matches!(c, Cmd::Diff(_)));
+    a.perform_now(frame);
+    // The answer of a cache whose bound dropped each diff but the new one.
+    a.send(Msg::Diffed(Box::new(zendo::core::app::Diffed { key: ask.key, path: ask.path.clone(), rows: None }), vec![ask.key]));
+    a.open_file(root.join(NOTE));
+    a.tick();
+    let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
+    assert!(diff_asks(&frame).iter().any(|d| d.path.ends_with(NOTE)), "the dropped diff is asked for again");
+    a.perform_now(frame);
+    assert_eq!(text(&cells(&a), pane(&a)), first, "its diff shows again");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// VIEW-7, BUDGET-1 (D26-5): a diff that the cache keeps and the model no longer names, the one of
+// the third document back, comes again from the cache with no new diff.
+#[test]
+fn a_diff_of_the_cache_comes_again_with_no_new_diff() {
+    const OTHER: &str = "docs/notes/2026-11-21-other.md";
+    const THIRD: &str = "docs/notes/2026-11-22-third.md";
+    let notes = [(NOTE, changed(40)), (OTHER, "Another note.\nWith two lines.\n".to_string()), (THIRD, "A third note.\nWith its own line.\n".to_string())];
+    let notes: Vec<(&str, &str)> = notes.iter().map(|(p, t)| (*p, t.as_str())).collect();
+    let (root, mut a) = notes_open("delta-reuse", &notes);
+    let first = text(&cells(&a), pane(&a));
+    assert!(first.iter().any(|row| row.contains("play")), "{first:#?}");
+    for (other, line) in [(OTHER, "With two lines"), (THIRD, "With its own line")] {
+        a.open_file(root.join(other));
+        a.tick();
+        draw(&mut a, W, H);
+        assert!(text(&cells(&a), pane(&a)).iter().any(|row| row.contains(line)), "the diff of {other}");
+    }
+    a.open_file(root.join(NOTE));
+    a.tick();
+    let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
+    assert!(diff_asks(&frame).iter().any(|d| d.path.ends_with(NOTE)), "the model no longer names the first diff");
+    let computed = delta::computed();
+    a.perform_now(frame);
+    assert_eq!(delta::computed(), computed, "the diff comes from the cache");
+    assert_eq!(text(&cells(&a), pane(&a)), first, "the diff of the first document");
+    let _ = std::fs::remove_dir_all(&root);
+}
