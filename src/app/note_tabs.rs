@@ -20,10 +20,14 @@ impl App {
     /// (TABS-4).
     pub(crate) fn sync_active_tab(&mut self) {
         let Some(path) = self.shown_tab() else { return };
-        // A tab whose document is missing in this checkout stays: the document goes into a tab of
-        // its own (FILES-51).
-        let missing = self.tabs().and_then(Tabs::active).is_some_and(|d| d.path != path && !self.session_path(&self.cfg.root.join(&d.path)).exists());
-        if missing {
+        // The tab that holds the document already shows it at its place (TABS-4, TABS-16).
+        let held = self.tabs().and_then(|t| t.docs.iter().position(|d| d.path == path).filter(|i| *i != t.active));
+        if let Some(i) = held {
+            return self.show_held_tab(i);
+        }
+        // A tab whose document is missing only in the checkout of this session stays: the document
+        // goes into a tab of its own (FILES-51, TABS-19). A deleted document leaves its tab.
+        if self.tabs().and_then(Tabs::active).is_some_and(|d| d.path != path && self.missing_here(&d.path)) {
             self.tabs_mut().open(&path);
         }
         let kept = self.tabs().and_then(Tabs::active).filter(|d| d.path == path).cloned();
@@ -32,6 +36,21 @@ impl App {
             (doc.scroll, doc.row, doc.col) = (self.reader.scroll(), self.reader.row(), self.reader.col());
         }
         self.tabs_mut().sync(&doc);
+    }
+
+    /// The tab `i` holds the document on the screen: it becomes active, at its place.
+    fn show_held_tab(&mut self, i: usize) {
+        let Some(d) = self.tabs().and_then(|t| t.docs.get(i)).cloned() else { return };
+        self.tabs_mut().show(i);
+        if self.mode == Mode::Read {
+            self.reader.set_place(d.scroll, d.row, d.col);
+        }
+    }
+
+    /// The document `path` is missing in the checkout of the session, but the main checkout has it.
+    fn missing_here(&self, path: &str) -> bool {
+        let main = self.cfg.root.join(path);
+        !self.session_path(&main).exists() && main.exists()
     }
 
     /// The key of the document that the note pane shows for the active tab (TABS-4).

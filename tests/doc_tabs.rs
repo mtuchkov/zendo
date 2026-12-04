@@ -432,18 +432,72 @@ async fn a_wide_tab_leaves_room_for_the_marks() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-// FILES-51, TABS-3: a tab whose document is missing in the checkout of a session stays.
+// FILES-51, TABS-19: a tab whose document is missing only in the checkout of the session stays;
+// the document on the screen goes into a tab of its own.
 #[tokio::test]
-async fn a_tab_of_a_missing_document_stays() {
+async fn a_tab_of_a_document_missing_in_the_session_stays() {
     let d = scratch("missing");
     let root = d.join("repo");
+    let _ = std::fs::remove_dir_all(root.join(".git"));
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(&root).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "docs"]);
+    git(&["worktree", "add", "-q", ".worktrees/1", "-b", "agent1"]);
     let mut a = on_a(&root);
-    a.open_in_tab(root.join("docs/b.md"), None);
-    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    a.switch_session(1);
+    a.settle_tree();
+    a.tick();
+    a.open_in_tab(root.join(".worktrees/1/docs/b.md"), None);
+    std::fs::remove_file(root.join(".worktrees/1/docs/b.md")).unwrap();
     a.switch_session(2);
     a.tick();
-    a.switch_session(0);
+    a.switch_session(1);
+    a.settle_tree();
     a.tick();
     assert!(tabs(&a).0.contains(&"docs/b.md".to_string()), "{:?}", tabs(&a).0);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+// TABS-4: the tab of a deleted document takes the next document of the tree.
+#[tokio::test]
+async fn the_tab_of_a_deleted_document_takes_the_next_one() {
+    let d = scratch("deleted");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    a.focus = Focus::Tree;
+    a.open_file(root.join("docs/c.md"));
+    a.tick();
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/c.md".into()], 1));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-4, TABS-16: the tree opens a document that another tab holds: that tab is active, at its
+// place.
+#[tokio::test]
+async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
+    let d = scratch("held");
+    let root = d.join("repo");
+    std::fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    for _ in 0..30 {
+        key(&mut a, KeyCode::Char('j'));
+    }
+    a.tick();
+    let (row, scroll) = (a.reader.row(), a.reader.scroll());
+    assert!(row > 0);
+    alt(&mut a, ',');
+    a.focus = Focus::Tree;
+    a.open_file(root.join("docs/b.md"));
+    a.tick();
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
+    assert_eq!((a.reader.row(), a.reader.scroll()), (row, scroll), "the place of the tab");
+    let _ = std::fs::remove_dir_all(&d);
+}
+

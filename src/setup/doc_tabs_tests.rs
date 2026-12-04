@@ -163,3 +163,11 @@ fn a_document_that_another_tab_holds_makes_that_tab_active() {
     t.sync(&doc("c"));
     assert_eq!((paths(&t), t.active), (vec!["a", "b", "c"], 2));
 }
+
+#[test]
+fn an_old_state_with_two_tabs_of_a_document_keeps_one() {
+    // TABS-2, TABS-4: a state file of an older zendo can hold a document twice.
+    let mut t = tabs(&["a", "b", "a", "c"], 2);
+    t.sync(&doc("a"));
+    assert_eq!((paths(&t), t.active), (vec!["a", "b", "c"], 0));
+}

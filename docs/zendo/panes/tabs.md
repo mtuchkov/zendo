@@ -14,26 +14,23 @@ note: "From the request of the user on 2026-12-03 in chat: document tabs in the 
 Parent: [Panes and layouts](panes.md). Next: [Links](links.md). The decision is
 [ADR 0031](../../architecture/decisions/0031-tabs-of-a-session-and-links-found-on-demand.md).
 
-The note pane keeps a row of *tabs* at its top. A tab is a container: it holds a document and the
-place in it, the first row on the screen and the cursor. The active tab holds what the note pane
-shows.
+The note pane keeps a row of *tabs* at its top. A tab is a container: it holds a document and its
+place, the first row on the screen and the cursor. The active tab holds what the note pane shows.
 
 **Open.** A link opens its document in a new tab right of the active tab, or makes the tab that
 shows it active. The file tree, also its preview, find and the notes list put their document into the active tab,
-and its name changes at once. A session has at most 12 tabs: a new one closes the tab that was
+and its name changes at once (TABS-4). A session has at most 12 tabs: a new one closes the tab that was
 active the longest time ago (TABS-17).
 
 **Tab row.** The row shows the file name of each tab, the active tab on the accent color, and a tab
 of a file outside the repository in the *danger* color (TABS-5, TABS-6, TABS-12). A click on a tab
 makes it active; a click on `‹` or `›` makes the nearest hidden tab on its side active.
 
-**Keys.** `alt-.` and `alt-,` show the next and the previous tab; `alt-w` closes the active tab,
-but not the last one (TABS-8 to TABS-10). A tab shows again at the place where the user left it.
+**Keys.** `alt-.` and `alt-,` show the next and the previous tab, at its place; `alt-w` closes the
+active tab, but not the last one (TABS-8 to TABS-10).
 
-**Sessions.** Each agent session (`F6` to `F10`) has its own tabs, in the version of its checkout.
-The active tab is the last document of the session
-([Last document of a session](../files/files-session-doc.md)); zendo keeps the tabs as it keeps
-that document.
+**Sessions.** Each agent session (`F6` to `F10`) has its own tabs, in the version of its checkout,
+and comes back to its active tab ([Last document of a session](../files/files-session-doc.md)).
 
 ## Architecturally significant requirements
 
@@ -79,6 +76,7 @@ The tests are in `tests/doc_tabs.rs`.
 | TABS-16 | Event      | When the active tab changes, the system shall keep the place of the tab that the user leaves, also the cursor of write mode, and show the new active tab at its own place. | User, 2026-12-03 |
 | TABS-17 | Event      | When a link opens a thirteenth tab in an agent session, the system shall close the tab that was active the longest time ago, other than the active tab. | User, 2026-12-03 |
 | TABS-18 | Event      | When the user clicks the mark `‹` or `›` at an end of the tab row, the system shall make the nearest hidden tab on that side active. | User, 2026-12-03 |
+| TABS-19 | Unwanted   | If the document of the active tab is missing in the checkout of the session and the main checkout has it, then the system shall keep that tab and put the document on the screen into a tab of its own. | Design; FILES-51 |
 
 Tests that verify detailed requirements are in `tests/doc_tabs.rs`, `src/ui/theme_tests.rs`,
 `src/ui/tab_row_tests.rs` and `src/setup/doc_tabs_tests.rs`; each test names its requirements.

@@ -46,6 +46,7 @@ impl Tabs {
     /// The open document and its place go into the active tab, or into the tab that holds it
     /// already: no two tabs hold the same document (TABS-2, TABS-4).
     pub fn sync(&mut self, doc: &LastDoc) {
+        self.dedupe();
         self.active = self.index();
         if let Some(i) = self.docs.iter().position(|d| d.path == doc.path).filter(|i| *i != self.active) {
             self.active = i;
@@ -58,6 +59,23 @@ impl Tabs {
                 self.touch();
             }
         }
+    }
+
+    /// One tab for each document: a state file of an older zendo can hold a document twice; the
+    /// first tab stays, and the active tab moves with its document.
+    fn dedupe(&mut self) {
+        self.used.resize(self.docs.len(), 0);
+        let active = self.docs.get(self.index()).map(|d| d.path.clone());
+        let mut seen = std::collections::BTreeSet::new();
+        let keep: Vec<bool> = self.docs.iter().map(|d| seen.insert(d.path.clone())).collect();
+        if keep.iter().all(|k| *k) {
+            return;
+        }
+        let mut k = keep.iter();
+        self.docs.retain(|_| *k.next().unwrap_or(&true));
+        let mut k = keep.iter();
+        self.used.retain(|_| *k.next().unwrap_or(&true));
+        self.active = active.and_then(|p| self.docs.iter().position(|d| d.path == p)).unwrap_or(0);
     }
 
     /// The active tab was made active now (TABS-17). A state file without use times gets them.

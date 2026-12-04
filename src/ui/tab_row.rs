@@ -78,12 +78,17 @@ impl Cache {
     }
 }
 
-/// The name, cut to `most` chars with `…` at its end.
+/// The name, cut to `most` columns of the screen with `…` at its end.
 fn cut(name: &str, most: usize) -> String {
-    if name.chars().count() <= most {
+    if name.width() <= most {
         return name.to_string();
     }
-    name.chars().take(most.saturating_sub(1)).chain(['…']).collect()
+    let mut w = 0;
+    let head: String = name.chars().take_while(|c| {
+        w += unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0);
+        w < most
+    }).collect();
+    head + "…"
 }
 
 /// The file name of a tab.
