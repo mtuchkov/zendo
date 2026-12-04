@@ -2,7 +2,7 @@
 //! the pane opens, scrolls and switches its base, the text of the document in git HEAD comes, and
 //! a visit counts the scrolls, the clicks and the edits. The parent reads the file, keeps the
 //! visits in the state, and moves the focus (COMP-7).
-use super::Work;
+use super::{Diffed, Work};
 use crate::core::app::{Ticket, Visit};
 use std::path::PathBuf;
 
@@ -26,6 +26,9 @@ pub enum Msg {
     HeadAgain,
     /// The text of `rel` in git HEAD came for `ticket`; none: a new file.
     HeadRead { ticket: Ticket, rel: String, text: Option<String> },
+    /// The model asked for the diff of the input with this key; the diff came into the cache.
+    AskedDiff(u64),
+    Diffed(Diffed),
     /// Scrolls and clicks on the document; an edit.
     Interact(u32),
     Edited,
@@ -81,6 +84,14 @@ impl Work {
             }
             Msg::HeadRead { ticket, rel, text } => {
                 self.head_read(ticket, rel, text);
+                None
+            }
+            Msg::AskedDiff(key) => {
+                self.diff_ask(key);
+                None
+            }
+            Msg::Diffed(diffed) => {
+                self.diff_came(diffed);
                 None
             }
             Msg::Interact(n) => {

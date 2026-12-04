@@ -1,6 +1,7 @@
 //! The colors of the inks: the one place where a row with no theme gets the styles of a theme
 //! (MODEL-7). The layout of a row reads no theme; a new theme styles the same rows again.
 use super::theme::{Theme, mix};
+use crate::docs::delta;
 use crate::text::ink::{Hue, Ink, Row};
 use crate::text::markdown::TABLE_STRIPE;
 use ratatui::style::{Color, Modifier, Style};
@@ -22,6 +23,10 @@ impl Hue {
             Hue::Panel => t.panel,
             Hue::Sel => t.sel,
             Hue::Stripe => mix(t.bg, t.fg, TABLE_STRIPE),
+            Hue::AddBg => delta::mix(t.bg, t.add, delta::ADD_BG),
+            Hue::AddEm => delta::mix(t.bg, t.add, delta::ADD_EM),
+            Hue::DelBg => delta::mix(t.bg, t.del, delta::DEL_BG),
+            Hue::DelEm => delta::mix(t.bg, t.del, delta::DEL_EM),
         })
     }
 }

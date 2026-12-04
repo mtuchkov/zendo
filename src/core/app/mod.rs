@@ -27,6 +27,7 @@ pub(crate) use crate::core::chat_input::composer;
 pub(crate) mod chip_keys;
 mod date_keys;
 pub(crate) mod decor_ask;
+pub(crate) mod delta_ask;
 pub mod events;
 pub(crate) use events::{agent_said, agent_step};
 mod effect;
@@ -139,7 +140,7 @@ pub use chat_view::transcript::{CHAT_MARK, Transcript};
 pub use crate::core::editor::Mode;
 pub use pointer::{Msg as PointerMsg, Pointer};
 pub use crate::core::editor::{Pos, Reader};
-pub use work::Work;
+pub use work::{Diffed, Work};
 pub use crate::core::editor::{Draft, Pass, Writer};
 pub use worktree::{RECAP_EVERY, TreeAct, WorktreeUi};
 

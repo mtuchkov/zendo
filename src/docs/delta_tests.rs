@@ -27,12 +27,30 @@ fn far_changes_get_a_gap() {
     assert!(d.rows.iter().any(|r| r.tag == Tag::Gap));
 }
 
+// WORK-5, MODEL-7: the rows of an added and a removed line fill the width, with no theme.
 #[test]
 fn rows_fill_the_width() {
     let d = compute("a\n", "b\n", 0);
-    let lines = render(&d, 30, &crate::core::ui::theme::THEMES[0]);
-    for l in lines {
-        let w: usize = l.spans.iter().map(|s| s.content.width()).sum();
-        assert_eq!(w, 30);
+    for row in rows(&d, 30) {
+        assert_eq!(row.width(), 30, "{row:?}");
     }
+}
+
+// WORK-5: the changed words of a changed line are bold on the stronger background of their side;
+// the words that stay are on the background of the line, and a line that stays has none.
+#[test]
+fn the_changed_words_have_the_stronger_background() {
+    let d = compute("same\nthe relay shall publish each row\n", "same\nthe relay shall publish each log row\n", 1);
+    let rows = rows(&d, 60);
+    let ink_of = |row: &crate::text::ink::Row, word: &str| {
+        let at = row.text.chars().collect::<String>().find(word).map(|b| row.text[..b].chars().count()).expect("the word");
+        row.inks.iter().find(|r| r.0 <= at && at < r.1).map(|r| r.2).expect("an ink")
+    };
+    let add = rows.iter().find(|r| r.text.contains(" + ")).expect("the added line");
+    assert_eq!(ink_of(add, "log"), Ink::of(Hue::Fg).bg(Hue::AddEm).bold());
+    assert_eq!(ink_of(add, "relay"), Ink::of(Hue::Fg).bg(Hue::AddBg));
+    let del = rows.iter().find(|r| r.text.contains(" - ")).expect("the removed line");
+    assert_eq!(ink_of(del, "relay"), Ink::of(Hue::Fg).bg(Hue::DelBg));
+    let same = rows.iter().find(|r| r.text.contains("same")).expect("the line that stays");
+    assert_eq!(ink_of(same, "same"), Ink::of(Hue::Fg));
 }

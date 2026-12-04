@@ -34,6 +34,9 @@ pub enum Msg {
     /// The highlight of a run of code needs the lines from its chunk `at` on: the run whose first
     /// chunks have the hash `prefix` (DOC-3).
     HighlightLines { prefix: u64, at: usize },
+    /// The cache of the view has the diff of the delta pane for an input: the model takes its rows
+    /// (VIEW-7).
+    Diffed(Box<crate::core::app::Diffed>),
     /// The draw of the screen ended at the time of this message (RESP-1).
     Drawn,
     /// The runtime draws the screen after messages: the thread that the chat shows lays the items
@@ -169,6 +172,7 @@ impl Msg {
             Msg::Pulse => "Pulse",
             Msg::Highlighted => "Highlighted",
             Msg::HighlightLines { .. } => "HighlightLines",
+            Msg::Diffed(_) => "Diffed",
             Msg::Drawn => "Drawn",
             Msg::Frame => "Frame",
             Msg::Wrote { .. } => "Wrote",

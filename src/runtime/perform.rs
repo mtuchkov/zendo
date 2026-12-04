@@ -100,6 +100,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
         Cmd::FindPreview { ticket, path, line, width, height } => vec![files::find_preview(ticket, &path, line, (width, height))],
         Cmd::Highlight(ask) => files::highlight(context, &ask),
+        Cmd::Diff(ask) => files::diff(context, *ask),
         Cmd::LoadTips { config, profile } => vec![Msg::TipsLoaded(config::layers::load(&config, profile.as_deref()).cfg.tips != Some(false))],
         Cmd::WorktreeDiff { root, wt } => {
             let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX);

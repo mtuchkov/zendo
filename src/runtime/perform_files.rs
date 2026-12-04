@@ -114,3 +114,14 @@ pub(super) fn highlight(context: &Context, ask: &crate::text::decor::Ask) -> Vec
         crate::text::decor::Filled::Lines { prefix, at } => vec![Msg::HighlightLines { prefix, at }],
     }
 }
+
+/// The diff of the delta pane into the cache of the view, away from the loop (ASYNC-4, VIEW-4): the
+/// message tells the model its rows and asks for a draw (VIEW-7).
+pub(super) fn diff(context: &Context, ask: crate::text::decor::DiffAsk) -> Vec<Msg> {
+    let d = crate::docs::delta::compute(&ask.old, &ask.new, 2);
+    let rows = (!d.is_empty()).then(|| crate::docs::delta::rows(&d, ask.width));
+    let diffed = crate::core::app::Diffed { key: ask.key, path: ask.path, rows: rows.as_ref().map(Vec::len) };
+    let diff = crate::text::decor::Diff { label: ask.label, added: d.added, removed: d.removed, rows };
+    context.decor.lock().unwrap_or_else(|e| e.into_inner()).keep_diff(ask.key, diff);
+    vec![Msg::Diffed(Box::new(diffed))]
+}

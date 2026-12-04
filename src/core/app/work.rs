@@ -13,6 +13,22 @@ pub struct Work {
     head: Latest<Option<(String, Option<String>)>>,
     /// The path whose text in git HEAD the model asked for last.
     head_asked: Option<String>,
+    /// The texts of git HEAD that came: the identity of the last one in the key of the diff.
+    head_reads: u64,
+    /// The key of the input of the diff that the runtime makes now: one at a time (ASYNC-4).
+    diff_asked: Option<u64>,
+    /// The last diff that came into the cache of the view: the pane shows it until the next one
+    /// comes (VIEW-7).
+    diffed: Option<Diffed>,
+}
+
+/// A diff of the delta pane that the cache of the view has: the key of its input, its document,
+/// and its rows; none: no change.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Diffed {
+    pub key: u64,
+    pub path: PathBuf,
+    pub rows: Option<usize>,
 }
 
 impl Work {
@@ -52,7 +68,35 @@ impl Work {
     }
 
     fn head_read(&mut self, ticket: Ticket, rel: String, text: Option<String>) {
-        self.head.resolve(ticket, Some((rel, text)));
+        if self.head.resolve(ticket, Some((rel, text))) {
+            self.head_reads += 1;
+        }
+    }
+
+    /// The identity of the text of git HEAD that the model has (BUDGET-1: no hash of the text).
+    pub fn head_reads(&self) -> u64 {
+        self.head_reads
+    }
+
+    /// Whether the runtime makes a diff of the pane now.
+    pub fn diff_asked(&self) -> bool {
+        self.diff_asked.is_some()
+    }
+
+    /// The last diff that came, when it is of the document `path`.
+    pub fn diffed(&self, path: &std::path::Path) -> Option<&Diffed> {
+        self.diffed.as_ref().filter(|d| d.path == path)
+    }
+
+    /// The diff with the key `key` was asked for, and is the last one asked.
+    fn diff_ask(&mut self, key: u64) {
+        self.diff_asked = Some(key);
+    }
+
+    /// A diff came: the pane shows it, and the next one can be asked for.
+    fn diff_came(&mut self, diffed: Diffed) {
+        self.diff_asked = None;
+        self.diffed = Some(diffed);
     }
 
     pub fn base(&self) -> Base {

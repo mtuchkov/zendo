@@ -1,12 +1,10 @@
 //! Delta: what changed in a note, drawn like `git-delta`: line numbers, full-width
 //! red and green rows, and the changed words in a stronger color.
 
+use crate::text::ink::{Hue, Ink, Piece, piece, width_of};
 use crate::text::markdown;
-use crate::core::ui::theme::Theme;
-use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::{Line, Span};
+use ratatui::style::Color;
 use similar::{Algorithm, ChangeTag, TextDiff};
-use unicode_width::UnicodeWidthStr;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tag {
@@ -38,7 +36,19 @@ impl Delta {
     }
 }
 
+thread_local! {
+    /// The diffs that `compute` made on this thread.
+    static COMPUTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The diffs that `compute` made on this thread so far: a test sees that the loop of the UI makes
+/// none (ASYNC-4).
+pub fn computed() -> usize {
+    COMPUTED.get()
+}
+
 pub fn compute(old: &str, new: &str, context: usize) -> Delta {
+    COMPUTED.set(COMPUTED.get() + 1);
     let diff = TextDiff::configure().algorithm(Algorithm::Patience).diff_lines(old, new);
     let mut rows = Vec::new();
     let (mut added, mut removed) = (0, 0);
@@ -86,55 +96,54 @@ pub fn mix(a: Color, b: Color, t: f32) -> Color {
     Color::Rgb(m(a.0, b.0), m(a.1, b.1), m(a.2, b.2))
 }
 
-pub fn render(d: &Delta, width: usize, t: &Theme) -> Vec<Line<'static>> {
+/// The mix of the theme's background with the color of a removed line, of its changed words, of
+/// an added line and of its changed words: the theme gives the slots `Hue::DelBg` and the others
+/// these colors (WORK-5).
+pub const DEL_BG: f32 = 0.20;
+pub const DEL_EM: f32 = 0.42;
+pub const ADD_BG: f32 = 0.18;
+pub const ADD_EM: f32 = 0.40;
+
+/// The rows of the delta at `width` columns, with no theme (MODEL-7): line numbers, full-width
+/// rows of the removed and the added lines, and the changed words in a stronger color (WORK-5).
+pub fn rows(d: &Delta, width: usize) -> Vec<crate::text::ink::Row> {
     let num_w = d.rows.iter().filter_map(|r| r.new.or(r.old)).max().unwrap_or(1).to_string().len().max(3);
-    let gutter = num_w + 3;
-    let text_w = width.saturating_sub(gutter).max(10);
-    let (del_bg, del_em) = (mix(t.bg, t.del, 0.20), mix(t.bg, t.del, 0.42));
-    let (add_bg, add_em) = (mix(t.bg, t.add, 0.18), mix(t.bg, t.add, 0.40));
+    let text_w = width.saturating_sub(num_w + 3).max(10);
     let mut out = Vec::new();
     for r in &d.rows {
         if r.tag == Tag::Gap {
-            out.push(Line::styled(format!("{:>w$}  ⋯", "", w = num_w), Style::new().fg(t.dim)));
+            out.push(crate::text::ink::Row::of(vec![piece(format!("{:>w$}  ⋯", "", w = num_w), Ink::of(Hue::Dim))]));
             continue;
         }
-        let (sign, bg, em, fg) = match r.tag {
-            Tag::Del => ("-", Some(del_bg), del_em, t.fg),
-            Tag::Add => ("+", Some(add_bg), add_em, t.fg),
-            _ => (" ", None, t.bg, t.fg),
-        };
-        let base = match bg {
-            Some(bg) => Style::new().fg(fg).bg(bg),
-            None => Style::new().fg(fg),
-        };
-        let spans: Vec<Span<'static>> = r
-            .parts
-            .iter()
-            .map(|(emph, s)| {
-                let style = if *emph && bg.is_some() { base.bg(em).add_modifier(Modifier::BOLD) } else { base };
-                Span::styled(s.clone(), style)
-            })
-            .collect();
-        let no = r.new.or(r.old).map(|n| n.to_string()).unwrap_or_default();
-        let first = format!("{no:>num_w$} {sign} ");
-        let rest = format!("{:>num_w$} {sign} ", "");
-        let num_style = Style::new().fg(if bg.is_some() { fg } else { t.dim });
-        let wrapped = markdown::wrap(spans, text_w + gutter, &first, &rest);
-        for mut l in wrapped {
-            if let Some(g) = l.spans.first_mut() {
-                g.style = match bg {
-                    Some(bg) => num_style.bg(bg),
-                    None => num_style,
-                };
-            }
-            if let Some(bg) = bg {
-                let used: usize = l.spans.iter().map(|s| s.content.width()).sum();
-                l.spans.push(Span::styled(" ".repeat(width.saturating_sub(used)), Style::new().bg(bg)));
-            }
-            out.push(l);
-        }
+        out.extend(line_rows(r, num_w, text_w + num_w + 3, width));
     }
     out
+}
+
+/// The rows of one line of the delta, wrapped to `wrap` columns and padded to `width`.
+fn line_rows(r: &Row, num_w: usize, wrap: usize, width: usize) -> Vec<crate::text::ink::Row> {
+    let (sign, bg, em) = match r.tag {
+        Tag::Del => ("-", Hue::DelBg, Hue::DelEm),
+        Tag::Add => ("+", Hue::AddBg, Hue::AddEm),
+        _ => (" ", Hue::None, Hue::None),
+    };
+    let base = Ink::of(Hue::Fg).bg(bg);
+    let marked = bg != Hue::None;
+    let parts = r.parts.iter().map(|(emph, s)| piece(s.clone(), if *emph && marked { base.bg(em).bold() } else { base })).collect();
+    let no = r.new.or(r.old).map(|n| n.to_string()).unwrap_or_default();
+    let (first, rest) = (format!("{no:>num_w$} {sign} "), format!("{:>num_w$} {sign} ", ""));
+    let gutter = Ink::of(if marked { Hue::Fg } else { Hue::Dim }).bg(bg);
+    let row = |mut pieces: Vec<Piece>| {
+        if let Some(g) = pieces.first_mut() {
+            g.1.ink = gutter;
+        }
+        if marked {
+            let used = width_of(&pieces);
+            pieces.push(piece(" ".repeat(width.saturating_sub(used)), Ink::default().bg(bg)));
+        }
+        crate::text::ink::Row::of(pieces)
+    };
+    markdown::wrap_with(parts, wrap, &first, &rest).into_iter().map(row).collect()
 }
 
 /// A unified diff as text, for prompts.

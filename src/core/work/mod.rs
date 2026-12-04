@@ -80,19 +80,29 @@ pub fn mark_tree(app: &mut App, cmds: &mut crate::core::app::Commands) {
 
 /// The text the delta starts from, and a label for it.
 pub fn delta_base(app: &App, pass: crate::core::app::Pass) -> (String, String) {
-    let Some(path) = app.docs.files().current() else { return ("no note".into(), String::new()) };
+    let (label, text, _) = delta_base_of(app);
+    // The runtime reads git, and the text comes with a later message: until then the delta is
+    // empty, not the whole document.
+    let text = text.map_or_else(|| note_text(app, pass).unwrap_or_default(), str::to_string);
+    (label, text)
+}
+
+/// What the delta compares with: a label, the text, and the identity of the text, which is no hash
+/// of it (BUDGET-1). No text: the text of the note, while the runtime reads git HEAD.
+pub fn delta_base_of(app: &App) -> (String, Option<&str>, u64) {
+    let Some(path) = app.docs.files().current() else { return ("no note".into(), Some(""), 0) };
     let rel = crate::core::app::info::rel(app, path);
     if app.docs.work().base() == Base::LastVisit
-        && let Some(s) = app.state.files.get(&rel).and_then(|f| f.seen.as_ref()) {
-            return (format!("since your last visit · {}", s.at.format("%a %-d %b %H:%M")), s.text.clone());
-        }
+        && let Some(s) = app.state.files.get(&rel).and_then(|f| f.seen.as_ref())
+    {
+        return (format!("since your last visit · {}", s.at.format("%a %-d %b %H:%M")), Some(&s.text), crate::core::ui::stamp(&s.hash));
+    }
     let label = if app.docs.work().base() == Base::LastVisit { "vs git HEAD (no visit saved yet)" } else { "vs git HEAD" };
+    let read = app.docs.work().head_reads();
     match app.docs.work().head_of(&rel) {
-        Some(Some(text)) => (label.into(), text.clone()),
-        Some(None) => (format!("{label} · new file"), String::new()),
-        // The runtime reads git, and the text comes with a later message: until then the
-        // delta is empty, not the whole document.
-        None => (label.into(), note_text(app, pass).unwrap_or_default()),
+        Some(Some(text)) => (label.into(), Some(text), read),
+        Some(None) => (format!("{label} · new file"), Some(""), read),
+        None => (label.into(), None, read),
     }
 }
 

@@ -6,7 +6,7 @@
 //! into a long file parses from there. The geometry of the rows needs none of it (DOC-3). The
 //! last kinds of each chunk of a place stay too: while the new kinds of an edited chunk are on
 //! their way, the view shows the old ones on the lines as they are now (VIEW-7); a chunk that never
-//! had kinds shows plain (DOC-6).
+//! had kinds shows plain (DOC-6). The diffs of the delta pane are in it too (`decor_delta.rs`).
 use crate::text::highlight::{Carry, Kind};
 use crate::text::markdown::{Kept, Mark};
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,6 +17,9 @@ use std::sync::Arc;
 mod fill;
 #[path = "decor_paint.rs"]
 mod paint;
+#[path = "decor_delta.rs"]
+mod delta;
+pub use delta::{Diff, DiffAsk};
 pub use fill::{Filled, fill};
 pub use paint::{BlockRows, Lit};
 
@@ -76,6 +79,8 @@ pub struct Decor {
     last: BTreeMap<Place, Arc<Chunk>>,
     off: BTreeSet<(String, bool)>,
     running: BTreeSet<u64>,
+    /// The last diffs of the delta pane, the newest last, under the keys of their inputs.
+    diffs: std::collections::VecDeque<(u64, Arc<Diff>)>,
 }
 
 /// The place of a chunk: the language of its run, the first source line of the run, and its
@@ -83,7 +88,7 @@ pub struct Decor {
 type Place = (String, bool, usize, usize);
 
 /// The cache with nothing in it: `update` and a test draw with it.
-static NONE: Decor = Decor { chunks: BTreeMap::new(), last: BTreeMap::new(), off: BTreeSet::new(), running: BTreeSet::new() };
+static NONE: Decor = Decor { chunks: BTreeMap::new(), last: BTreeMap::new(), off: BTreeSet::new(), running: BTreeSet::new(), diffs: std::collections::VecDeque::new() };
 
 /// The hash of the state of the highlight at the start of a run in `lang`.
 fn start(lang: &str, every: bool) -> u64 {

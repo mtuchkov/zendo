@@ -5,7 +5,8 @@ use std::time::Instant;
 use unicode_width::UnicodeWidthStr;
 
 /// A color slot of the theme, not a color. `Stripe` is the background of a striped row of a table,
-/// which the theme computes (NOTE-34).
+/// which the theme computes (NOTE-34); `AddBg`, `AddEm`, `DelBg` and `DelEm` are the backgrounds of
+/// the added and removed lines of the delta and of their changed words (WORK-5).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Hue {
     /// No color of its own: what is under it shows.
@@ -22,6 +23,10 @@ pub enum Hue {
     Panel,
     Sel,
     Stripe,
+    AddBg,
+    AddEm,
+    DelBg,
+    DelEm,
 }
 
 impl Hue {

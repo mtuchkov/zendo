@@ -91,8 +91,12 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Drawn => crate::core::app::count::drawn(app, cmds),
         // `step` lays the window of the thread that shows; the code of the documents that show
         // is asked for (DOC-3).
-        Msg::Frame => crate::core::app::decor_ask::ask(app, cmds, None),
+        Msg::Frame => {
+            crate::core::app::decor_ask::ask(app, cmds, None);
+            crate::core::app::delta_ask::ask(app, cmds);
+        }
         Msg::Highlighted => {}
+        Msg::Diffed(diffed) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Diffed(*diffed))),
         Msg::HighlightLines { prefix, at } => crate::core::app::decor_ask::ask(app, cmds, Some((prefix, at))),
         Msg::Key(key) => crate::core::app::undo::on_key(app, cmds, key),
         Msg::Paste(text) => crate::core::app::undo::on_paste(app, cmds, text),

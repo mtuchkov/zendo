@@ -228,7 +228,8 @@ fn fit_panes(app: &mut App, pass: Pass, lay: &crate::core::ui::ScreenLayout) {
     if let Some(plan) = lay.pane(Focus::Tree).map(|area| crate::core::ui::tree_plan(app, area)).filter(|plan| !plan.rows.is_empty()) {
         app.docs.update(crate::core::docs::Msg::Tree(TreeMsg::Fit { rows: plan.rows.len(), height: usize::from(plan.body.height) }));
     }
-    if let Some(plan) = lay.pane(Focus::Delta).map(|area| crate::core::ui::delta_plan(app, pass, area)).filter(|plan| plan.shown.lines.is_some()) {
+    // The rows of the last diff that came (VIEW-7): `update` makes no diff (ASYNC-4).
+    if let Some(plan) = lay.pane(Focus::Delta).map(|area| crate::core::ui::delta_plan(app, area)).filter(|plan| plan.rows.is_some()) {
         app.docs.update(crate::core::docs::Msg::Work(WorkMsg::Fit(plan.max())));
     }
     chat::fit_chat(app, pass, lay);

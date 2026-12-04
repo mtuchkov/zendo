@@ -88,6 +88,9 @@ pub enum Cmd {
     /// Highlight the code of a window of a document into the cache of the view, away from the
     /// loop (DOC-3, ASYNC-4); a result needs no ticket: its key is the hash of its input (TICKET-9).
     Highlight(Box<crate::text::decor::Ask>),
+    /// Make the diff of the delta pane into the cache of the view, away from the loop (ASYNC-4,
+    /// VIEW-4); its key is the key of its input (TICKET-9).
+    Diff(Box<crate::text::decor::DiffAsk>),
     /// Read the text of a mouse selection from the cells of the last frame: the user selected
     /// what the screen showed (MOUSE-2).
     ReadScreen(crate::text::select::Selection),
@@ -259,7 +262,7 @@ impl Cmd {
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
-            Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } | Cmd::Highlight(_) => false,
+            Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } | Cmd::Highlight(_) | Cmd::Diff(_) => false,
             Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
             Cmd::Term(_) | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) | Cmd::ReadScreen(_) => false,
             Cmd::SetFont { .. } | Cmd::Board(_) | Cmd::LoadState { .. } => true,

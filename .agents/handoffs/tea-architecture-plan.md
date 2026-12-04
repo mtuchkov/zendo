@@ -1135,6 +1135,13 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   from them and shall change none."; (2) DOC-3 and the text of `document.md` keep only the
   highlight of code and the theme as decoration. Default: the code stays as in 6.4.1; the tests
   name MODEL-7 for documents with this note; the texts wait for the user.
+  6.4.4 done (under review): the diff of the delta pane is a command (`Cmd::Diff` on
+  `Msg::Frame` while the pane shows, a cheap key of path, base identity, editor version and
+  width; one ask in flight); the runtime computes theme-free rows (new hues `AddBg`, `AddEm`,
+  `DelBg`, `DelEm`) into `Decor` (the last 4 diffs); the draw shows the old diff until the new
+  one comes. Release, a key with the pane open on 20,000 lines: 13.6 → 1.3 ms (changes),
+  294 → 1.5 ms (a rewrite). 48 screens equal. `map_line` stays (it maps the cursor through a
+  new text in read mode, not on a key).
   6.4.3 done (under review): the geometry carries no syntect state (`Parse.colors`, light
   fences; a code file keeps its language); on `Msg::Frame` the core asks `Cmd::Highlight` per run
   of code in the window (chunks of 64 lines, a hash per chunk); the runtime fills `Decor`
