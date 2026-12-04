@@ -3,6 +3,7 @@
 //! agent session; the tick writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
 use super::*;
 use crate::setup::doc_tabs::Tabs;
+use crate::setup::state::LastDoc;
 
 impl App {
     /// The tabs of the active agent session.
@@ -14,9 +15,29 @@ impl App {
         self.state.session_tabs.entry(self.state.session).or_default()
     }
 
+    /// The active tab holds the document that the note pane shows, also a preview of the tree, with
+    /// its place in read mode; not the float, a session on the full screen or another version
+    /// (TABS-4).
+    pub(crate) fn sync_active_tab(&mut self) {
+        let Some(path) = self.shown_tab() else { return };
+        let kept = self.tabs().and_then(Tabs::active).filter(|d| d.path == path).cloned();
+        let mut doc = kept.unwrap_or(LastDoc { path, ..LastDoc::default() });
+        if self.mode == Mode::Read {
+            (doc.scroll, doc.row, doc.col) = (self.reader.scroll(), self.reader.row(), self.reader.col());
+        }
+        self.tabs_mut().sync(&doc);
+    }
+
+    /// The key of the document that the note pane shows for the active tab (TABS-4).
+    pub fn shown_tab(&self) -> Option<String> {
+        let shows = matches!(self.mode, Mode::Read | Mode::Write) && self.writer.float().is_none() && self.cli.view.is_none() && self.files.peek.on.is_none();
+        let p = self.files.current().filter(|p| shows && p.exists())?;
+        Some(self.doc_key(p))
+    }
+
     /// A link opens a file: in its tab, or in a new tab right of the active one, then at the line
     /// of the link (TABS-1, TABS-2, LINK-2).
-    pub(crate) fn open_in_tab(&mut self, p: PathBuf, line: Option<u32>) {
+    pub fn open_in_tab(&mut self, p: PathBuf, line: Option<u32>) {
         if !self.saved_for_tab() {
             return;
         }
@@ -52,7 +73,7 @@ impl App {
         }
         let at = ratatui::layout::Position::new(x, y);
         let Some(i) = self.frame.tab_buttons().iter().find(|(r, _)| r.contains(at)).map(|(_, i)| *i) else { return false };
-        self.change_tab(|t: &mut Tabs| i < t.docs.len() && i != t.active && { t.active = i; true });
+        self.change_tab(|t: &mut Tabs| t.show(i));
         true
     }
 

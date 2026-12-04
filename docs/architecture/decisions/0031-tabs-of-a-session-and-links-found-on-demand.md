@@ -1,8 +1,7 @@
 ---
-status: "implemented"
-approved: "2026-12-03"
+status: "draft"
 date: "2026-12-03"
-note: "From the request of the user on 2026-12-03 in chat: document tabs in the note pane and links that open in them. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3."
+note: "From the request of the user on 2026-12-03 in chat: document tabs in the note pane and links that open in them. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3. A change of 2026-12-03 (a tab is a container, at most 12 tabs) waits for the review of the user."
 sources:
   - "The user, 2026-12-03: tabs belong to one agent session; a ctrl-click opens a link, a plain click places the cursor; enter opens the link under the cursor, ctrl-enter in write mode; external URLs open through a program of the system; the most common line references count, a path only when its file is found."
   - "The user, 2026-12-03: the change goes on top of main and stays easy to merge into the branch of the TEA architecture."
@@ -47,10 +46,12 @@ zendo takes options 2 and 3.
 - A pure parser in `src/text` finds the link at a column of a text: markdown, note link, web
   address, path with a line reference. It returns candidates, longest first; a resolver in the app
   keeps the first one whose file exists (LINK-3, LINK-7).
-- The tabs are a pure model of their own: a list of places and the active index, for each session,
-  kept in the local state beside the last documents. The tick that follows the open document into
-  the last document also writes it into the active tab, so the file tree, find and the notes list
-  change the active tab with no change of their code (TABS-4).
+- The tabs are a pure model of their own: a list of places, the active index and the time each
+  tab was last active, for each session, kept in the local state beside the last documents. A tab
+  is a container: each tick writes the document of the note pane into the active tab, also while
+  the tree shows a preview, so the file tree, find and the notes list change the active tab with no
+  change of their code (TABS-4). A session comes back to its active tab. At most 12 tabs: a new tab
+  closes the tab that was active the longest time ago (TABS-17).
 - The tab row takes the row under the top bar, which the layout keeps empty, over the width of the
   note pane.
 - A web address goes to the opener that the app has for a link of a chip (`open` or `xdg-open`,

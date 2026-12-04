@@ -1,13 +1,12 @@
 ---
-status: "implemented"
-approved: "2026-12-03"
-revision: "1"
+status: "draft"
+revision: "2"
 date: "2026-12-03"
 parent: "panes.md"
 prev: "key-hints.md"
 next: "links.md"
 level: "the tabs of the note pane: what a tab holds, when a tab opens and closes, the tabs of each agent session"
-note: "From the request of the user on 2026-12-03 in chat: document tabs in the main view; a link opens its document in a tab; tabs belong to one agent session; a repeated open shows the tab that is open; a tab of a file outside the repository has a danger color, a new color of the theme. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3."
+note: "From the request of the user on 2026-12-03 in chat: document tabs in the main view; a link opens its document in a tab; tabs belong to one agent session; a repeated open shows the tab that is open; a tab of a file outside the repository has a danger color, a new color of the theme. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3. Revision 2 (request of the user on 2026-12-03): a tab is a container: the active tab holds what the note pane shows, also a preview of the tree, and the tab row shows also one tab (TABS-4, TABS-5); at most 12 tabs (TABS-17); the marks of the tab row are buttons (TABS-18). Revision 2 waits for the review of the user."
 ---
 
 # Tabs of the note pane
@@ -15,15 +14,18 @@ note: "From the request of the user on 2026-12-03 in chat: document tabs in the 
 Parent: [Panes and layouts](panes.md). Next: [Links](links.md). The decision is
 [ADR 0031](../../architecture/decisions/0031-tabs-of-a-session-and-links-found-on-demand.md).
 
-The note pane keeps a row of *tabs* at its top: one for each document that a [link](links.md)
-opened. A tab holds its document and the place in it: the first row on the screen and the cursor.
+The note pane keeps a row of *tabs* at its top. A tab is a container: it holds a document and the
+place in it, the first row on the screen and the cursor. The active tab holds what the note pane
+shows.
 
 **Open.** A link opens its document in a new tab right of the active tab, or makes the tab that
-shows it active. The file tree, find and the notes list change the document of the active tab.
+shows it active. The file tree, also its preview, find and the notes list put their document into the active tab,
+and its name changes at once. A session has at most 12 tabs: a new one closes the tab that was
+active the longest time ago (TABS-17).
 
 **Tab row.** The row shows the file name of each tab, the active tab on the accent color, and a tab
 of a file outside the repository in the *danger* color (TABS-5, TABS-6, TABS-12). A click on a tab
-makes it active.
+makes it active; a click on `‹` or `›` makes the nearest hidden tab on its side active.
 
 **Keys.** `alt-.` and `alt-,` show the next and the previous tab; `alt-w` closes the active tab,
 but not the last one (TABS-8 to TABS-10). A tab shows again at the place where the user left it.
@@ -62,8 +64,8 @@ The tests are in `tests/doc_tabs.rs`.
 
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
-| TABS-4 | Event      | When the user opens a document from the file tree, find or the notes list, the system shall show it in the active tab. | Design |
-| TABS-5 | State      | While the active agent session has two or more tabs, or one tab of a file outside, the system shall show a row of tabs at the top of the note pane, with the file name of each tab and the active tab on the accent color. | User, 2026-12-03 |
+| TABS-4 | Event      | When the user opens a document from the file tree, also in its preview, from find or from the notes list, the system shall put it into the active tab and show its name in the tab row at once. | User, 2026-12-03 |
+| TABS-5 | Ubiquitous | The system shall show a row of tabs at the top of the note pane, also with one tab, with the file name of each tab and the active tab on the accent color. | User, 2026-12-03 |
 | TABS-6 | Ubiquitous | The system shall show a tab of a file outside the checkout of the session and outside the notes folder in the danger color of the theme. | User, 2026-12-03 |
 | TABS-7 | Ubiquitous | The system shall define a danger color in each theme. | User, 2026-12-03 |
 | TABS-8 | Event      | When the user runs the action `global.next_tab` or `global.prev_tab`, or clicks a tab, the system shall make that tab active and show its document at its place. | User, 2026-12-03 |
@@ -75,12 +77,8 @@ The tests are in `tests/doc_tabs.rs`.
 | TABS-14 | Event      | When the user renames or moves a file in zendo, the system shall change the path of each tab that had the file. | Design; FILES-53 |
 | TABS-15 | Unwanted   | If the save of TABS-11 fails, then the system shall keep the active tab and the text in write mode, and say that the document is not saved. | Design; FAIL-2 |
 | TABS-16 | Event      | When the active tab changes, the system shall keep the place of the tab that the user leaves, also the cursor of write mode, and show the new active tab at its own place. | User, 2026-12-03 |
+| TABS-17 | Event      | When a link opens a thirteenth tab in an agent session, the system shall close the tab that was active the longest time ago, other than the active tab. | User, 2026-12-03 |
+| TABS-18 | Event      | When the user clicks the mark `‹` or `›` at an end of the tab row, the system shall make the nearest hidden tab on that side active. | User, 2026-12-03 |
 
 Tests that verify detailed requirements are in `tests/doc_tabs.rs`, `src/ui/theme_tests.rs`,
 `src/ui/tab_row_tests.rs` and `src/setup/doc_tabs_tests.rs`; each test names its requirements.
-
-## Open points
-
-| Open question | Affects | Answered by |
-| ------------- | ------- | ----------- |
-| Is a limit of the number of tabs needed? Default: no limit. | TABS-1 | User |

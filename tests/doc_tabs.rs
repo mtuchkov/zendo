@@ -317,3 +317,88 @@ async fn a_tab_key_with_one_tab_keeps_write_mode() {
     assert_eq!(a.mode, Mode::Write);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// The screen place of the tab mark `mark` on the tab row.
+fn mark_at(a: &mut App, mark: char) -> Option<(u16, u16)> {
+    let rows = draw(a, 60, 30);
+    let x = rows[1].find(mark)?;
+    Some((rows[1][..x].chars().count() as u16, 1))
+}
+
+// TABS-4, TABS-5: the active tab holds what the note pane shows, also while the tree has the
+// focus; the tab row shows also one tab, with the name of the document on the screen.
+#[tokio::test]
+async fn the_active_tab_holds_what_the_note_pane_shows() {
+    let d = scratch("container");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    assert!(draw(&mut a, 120, 30)[1].contains(" a.md "), "one tab shows");
+    ctrl_click(&mut a, "docs/b.md", 2);
+    a.focus = Focus::Tree;
+    a.open_file(root.join("docs/c.md"));
+    assert!(draw(&mut a, 120, 30)[1].contains(" c.md "), "the name follows at once");
+    a.tick();
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/c.md".into()], 1));
+    alt(&mut a, ',');
+    alt(&mut a, '.');
+    assert!(current(&a).ends_with("docs/c.md"), "the tab keeps the document of the tree");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-3, TABS-4: back in a session, the note pane shows its active tab, also one that the tree
+// filled while it had the focus.
+#[tokio::test]
+async fn a_session_comes_back_to_its_active_tab() {
+    let d = scratch("container-session");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.focus = Focus::Tree;
+    a.open_file(root.join("docs/c.md"));
+    a.tick();
+    a.switch_session(2);
+    a.tick();
+    a.switch_session(0);
+    a.tick();
+    assert!(current(&a).ends_with("docs/c.md"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-12, TABS-18: a click on a mark of the tab row makes the nearest hidden tab active.
+#[tokio::test]
+async fn a_click_on_a_mark_shows_the_hidden_tab() {
+    let d = scratch("marks");
+    let root = d.join("repo");
+    for i in 0..8 {
+        std::fs::write(root.join(format!("docs/long-name-{i}.md")), "# x\n").unwrap();
+    }
+    let mut a = on_a(&root);
+    for i in 0..8 {
+        a.open_in_tab(root.join(format!("docs/long-name-{i}.md")), None);
+    }
+    let left = tabs(&a).1;
+    let at = mark_at(&mut a, '‹').expect("hidden tabs on the left");
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: at.0, row: at.1, modifiers: KeyModifiers::NONE });
+    }
+    assert!(tabs(&a).1 < left, "a tab left of the window is active: {} -> {}", left, tabs(&a).1);
+    assert!(draw(&mut a, 60, 30)[1].contains('›'), "now tabs are hidden on the right");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-17: the thirteenth tab of a link closes the tab unused the longest.
+#[tokio::test]
+async fn at_most_twelve_tabs_open() {
+    let d = scratch("limit");
+    let root = d.join("repo");
+    for i in 0..13 {
+        std::fs::write(root.join(format!("docs/n{i}.md")), "# x\n").unwrap();
+    }
+    let mut a = on_a(&root);
+    for i in 0..13 {
+        a.open_in_tab(root.join(format!("docs/n{i}.md")), None);
+    }
+    assert_eq!(tabs(&a).0.len(), 12);
+    assert!(!tabs(&a).0.contains(&"docs/a.md".to_string()), "a.md was unused the longest");
+    assert!(current(&a).ends_with("docs/n12.md"));
+    let _ = std::fs::remove_dir_all(&d);
+}

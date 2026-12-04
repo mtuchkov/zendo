@@ -104,3 +104,44 @@ fn a_rename_keeps_the_jumps() {
     t.rename("a", "z");
     assert_eq!(t.last_jump("z").map(|j| (j.line, j.back.path.as_str())), Some((4, "z")));
 }
+
+#[test]
+fn a_thirteenth_tab_closes_the_tab_unused_the_longest() {
+    // TABS-17: at most 12 tabs; the new tab takes the place of the tab that was active the longest
+    // time ago, never of the active one.
+    let mut t = Tabs::default();
+    let names: Vec<String> = (0..12).map(|i| format!("d{i}")).collect();
+    names.iter().for_each(|n| {
+        t.open(n);
+    });
+    assert_eq!(t.docs.len(), 12);
+    t.show(0);
+    t.show(11);
+    assert!(t.open("new"));
+    assert_eq!(t.docs.len(), 12);
+    assert!(!paths(&t).contains(&"d1"), "d1 was unused the longest: {:?}", paths(&t));
+    assert!(paths(&t).contains(&"d0") && paths(&t).contains(&"d11"));
+    assert_eq!(t.active().map(|d| d.path.as_str()), Some("new"));
+}
+
+#[test]
+fn tabs_of_an_older_state_file_have_no_use_times() {
+    // TABS-13, TABS-17: a state file without the use times still opens and closes tabs.
+    let mut t: Tabs = serde_json::from_str(r#"{"docs":[{"path":"a"},{"path":"b"}],"active":1}"#).unwrap();
+    for i in 0..11 {
+        t.open(&format!("n{i}"));
+    }
+    assert_eq!(t.docs.len(), 12);
+    assert!(t.close());
+    assert_eq!(t.docs.len(), 11);
+}
+
+#[test]
+fn show_makes_a_tab_active() {
+    // TABS-8
+    let mut t = tabs(&["a", "b"], 0);
+    assert!(t.show(1));
+    assert_eq!(t.active, 1);
+    assert!(!t.show(1), "already active");
+    assert!(!t.show(5), "no such tab");
+}

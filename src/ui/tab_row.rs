@@ -1,7 +1,6 @@
 //! The row of tabs over the note pane, in the row under the top line (docs/zendo/panes/tabs.md:
 //! TABS-5, TABS-6, TABS-12; ADR 0031).
 use super::*;
-use crate::setup::doc_tabs::Tabs;
 
 /// The mark at an end of the row that has more tabs, with its space.
 const MARK: u16 = 2;
@@ -24,30 +23,48 @@ pub(crate) fn window(widths: &[u16], active: usize, width: u16) -> (usize, usize
     }
 }
 
-/// Draw the tabs of the active session over the note pane, and keep their places for a click. One
-/// tab shows only when it is outside: the top line names the document (TABS-5).
+/// The paths of the tabs of the active session and the active index; the active tab holds the
+/// document on the screen, also before the tick writes it (TABS-4).
+fn tab_paths(app: &App) -> (Vec<String>, usize) {
+    let mut paths: Vec<String> = app.tabs().map(|t| t.docs.iter().map(|d| d.path.clone()).collect()).unwrap_or_default();
+    let active = app.tabs().map_or(0, |t| t.active.min(paths.len().saturating_sub(1)));
+    match (app.shown_tab(), paths.get_mut(active)) {
+        (Some(live), Some(p)) => *p = live,
+        (Some(live), None) => paths.push(live),
+        _ => {}
+    }
+    (paths, active)
+}
+
+/// Draw the tabs of the active session over the note pane, also one tab, and keep the places of the
+/// tabs and of the marks for a click: a mark stands for the nearest hidden tab on its side (TABS-5,
+/// TABS-12, TABS-18).
 pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
     fr.tab_buttons.clear();
     let note = fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| *r);
-    let shows = |t: &&Tabs| t.docs.len() > 1 || t.docs.first().is_some_and(|d| app.tab_outside(&d.path));
-    let (Some(note), Some(tabs)) = (note, app.tabs().filter(shows)) else { return };
+    let (paths, active) = tab_paths(app);
+    let Some(note) = note.filter(|_| !paths.is_empty()) else { return };
     let area = Rect { x: note.x, width: note.width, ..row };
-    let names: Vec<String> = tabs.docs.iter().map(|d| format!(" {} ", name(&d.path))).collect();
+    let names: Vec<String> = paths.iter().map(|p| format!(" {} ", name(p))).collect();
     let widths: Vec<u16> = names.iter().map(|s| s.width() as u16 + 1).collect();
-    let active = tabs.active.min(names.len() - 1);
     let (from, to) = window(&widths, active, area.width);
-    let mut spans = vec![Span::raw(if from > 0 { "‹ " } else { "" })];
+    let mut spans = vec![Span::styled(if from > 0 { "‹ " } else { "" }, Style::new().fg(t.acc))];
+    let button = |x: u16, w: u16| Rect { x, y: area.y, width: w, height: 1 }.intersection(area);
+    if from > 0 {
+        fr.tab_buttons.push((button(area.x, MARK), from - 1));
+    }
     let mut x = area.x + if from > 0 { MARK } else { 0 };
     for i in from..to {
-        let outside = app.tab_outside(&tabs.docs[i].path);
+        let outside = app.tab_outside(&paths[i]);
         let color = if outside { t.danger } else { t.acc };
         let style = if i == active { Style::new().bg(color).fg(t.bg).add_modifier(Modifier::BOLD) } else { Style::new().fg(if outside { t.danger } else { t.dim }) };
         spans.extend([Span::styled(names[i].clone(), style), Span::raw(" ")]);
-        fr.tab_buttons.push((Rect { x, y: area.y, width: widths[i] - 1, height: 1 }.intersection(area), i));
+        fr.tab_buttons.push((button(x, widths[i] - 1), i));
         x += widths[i];
     }
     if to < names.len() {
-        spans.push(Span::styled(" ›", Style::new().fg(t.dim)));
+        spans.push(Span::styled(" ›", Style::new().fg(t.acc)));
+        fr.tab_buttons.push((button(x, MARK), to));
     }
     f.render_widget(Paragraph::new(Line::from(spans)), area);
 }
