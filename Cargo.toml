@@ -1,6 +1,6 @@
 [package]
 name = "zendo"
-version = "0.140.15"
+version = "0.140.16"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -51,3 +51,9 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 [lints.clippy]
 too_many_lines = "deny"
 cognitive_complexity = "deny"
+
+# No debug information in the dev and test builds: a full check writes 7 GB in place of 30 to
+# 40 GB, and the link of the test programs does not stall on a nearly full disk. For the line
+# numbers of one failed test, build it again with CARGO_PROFILE_DEV_DEBUG=1 (AGENTS.md, "Tests").
+[profile.dev]
+debug = 0

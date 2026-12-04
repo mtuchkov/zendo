@@ -733,6 +733,8 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   repository). The `target` of a full check is 7 GB in place of 30-40 GB and the suite takes
   2 minutes. With debug info the link of 70 test programs on a disk that is 97% full (btrfs)
   did not end in 30 minutes, twice, with the processors idle. Tell it to each agent.
+  Made permanent by the user's word (2026-12-03): `[profile.dev] debug = 0` in `Cargo.toml` and a
+  rule in AGENTS.md, "Tests"; the environment variables are no longer needed.
 
 - [ ] W5 The layout of the transcript in the model (the user, 2026-12-03: "why rendering is not
   part of the core? at least formatting and wordwrapping. keep formatting metadata outside like
