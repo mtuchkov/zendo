@@ -146,7 +146,7 @@ async fn the_button_stays_in_the_note_pane() {
     a.toggle_tree();
     draw(&mut a, 120, 30);
     let (x, y) = button_in(&mut a, 120).expect("the button beside the tree");
-    assert!(x >= note_x(&a), "not over the tree: {x} < {}", note_x(&a));
+    assert!(x > note_x(&a), "not over the tree nor on the edge of the pane: {x}, {}", note_x(&a));
     let tree_x = note_x(&a).saturating_sub(3);
     click_at(&mut a, (tree_x, y), KeyModifiers::NONE);
     assert!(a.last_jump().is_some(), "a click on the tree does not go back");
@@ -195,5 +195,35 @@ async fn the_float_has_no_jumps() {
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
     assert!(a.writer.float().is_some(), "the float stays");
     assert!(a.last_jump().is_none());
+    assert!(a.flash.as_ref().is_some_and(|f| f.0.contains("not from the float")), "LINK-13: it says so");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// JUMP-2, JUMP-7: beside the tree and the chat, a click on the button goes back.
+#[tokio::test]
+async fn the_button_works_beside_the_tree_and_the_chat() {
+    let root = scratch("tree-chat");
+    let mut a = on(&root, "docs/a.md");
+    a.open_panel();
+    a.toggle_tree();
+    a.focus = Focus::Note;
+    ctrl_click(&mut a, "the assignment", 3);
+    let (x, y) = button_in(&mut a, 120).expect("the button");
+    assert!(x > note_x(&a), "{x}, {}", note_x(&a));
+    click_at(&mut a, (x, y), KeyModifiers::NONE);
+    assert!(a.last_jump().is_none(), "the click went back");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-2: a link to the open document without a line keeps write mode and the cursor.
+#[tokio::test]
+async fn a_link_to_the_open_document_keeps_write_mode() {
+    let root = scratch("self");
+    std::fs::write(root.join("docs/c.md"), "# C\n\nsee docs/c.md here\n").unwrap();
+    let mut a = on(&root, "docs/c.md");
+    key(&mut a, KeyCode::Char('i'));
+    (a.writer.editor_mut().row, a.writer.editor_mut().col) = (2, 6);
+    a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
+    assert_eq!(a.mode, zendo::app::Mode::Write);
     let _ = std::fs::remove_dir_all(&root);
 }

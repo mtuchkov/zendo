@@ -37,7 +37,8 @@ mode, with the cursor on the line of the link, or on the first line. A line past
 opens at the last line, and zendo says so once. A web address
 opens in the program that the system has for it: `xdg-open` on Linux, `open` on macOS.
 
-**Not found.** A note link to no note or a markdown link to no file opens nothing (LINK-11).
+**Not found.** A note link to no note or a markdown link to no file opens nothing (LINK-11). The
+float of a new note opens no link (LINK-13).
 
 ## Architecturally significant requirements
 
@@ -88,12 +89,7 @@ The tests are in `tests/links.rs`, and the unit tests in `src/app/link_open_test
 | LINK-10 | Unwanted   | If the line of a link is past the end of its file, then the system shall open the file at its last line and say once that the file has no such line. | Design |
 | LINK-11 | Unwanted   | If a note link names no note or a markdown link names no file, then the system shall open nothing and say which target it did not find. | Design |
 | LINK-12 | Unwanted   | If the program that opens a web address fails or is missing, then the system shall say so in the flash line. | Design |
+| LINK-13 | State      | While the float of a new note is open, the system shall open no link on `ctrl-enter` and say that links open from the note pane. | Design |
 
-Tests that verify detailed requirements: `each_common_line_reference_is_read` and
-`a_python_trace_names_the_file_and_the_line` (LINK-6), `a_markdown_link_gives_its_target_on_the_text_and_on_the_target`
-(LINK-5), `a_relative_path_is_looked_for_in_each_base_in_order` (LINK-7),
-`a_note_link_counts_only_in_markdown` and `an_angle_word_is_no_link` (LINK-5),
-`enter_opens_the_link_under_the_cursor` and `enter_in_the_transcript_opens_the_link` (LINK-8),
-`a_plain_click_places_the_cursor` and `a_ctrl_click_off_the_text_opens_nothing` (LINK-9),
-`a_line_past_the_end_opens_at_the_last_line` (LINK-10), `a_note_link_opens_its_note_or_says_it_is_not_found`
-(LINK-11), `a_failed_program_is_said` (LINK-12).
+Tests that verify detailed requirements are in `tests/links.rs`, `tests/jumps.rs`,
+`src/text/link_ref_tests.rs` and `src/app/link_open_tests.rs`; each test names its requirements.

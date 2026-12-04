@@ -125,6 +125,8 @@ impl App {
         let Some(o) = texts.iter().find_map(|(t, col)| resolve(&found(t, *col), &b)) else { return false };
         match o {
             Opening::File(p, Some(line)) if self.shows(&p) => self.jump_in_doc(line),
+            // The open document itself: it shows already.
+            Opening::File(p, None) if self.shows(&p) => {}
             Opening::File(p, line) => self.open_in_tab(p, line),
             Opening::Url(u) => {
                 if let Err(e) = (self.opener)(Path::new(&u)) {
@@ -174,7 +176,8 @@ impl App {
     pub(crate) fn open_link_at_editor(&mut self) -> bool {
         // The float of a new note keeps its text: no link opens from it.
         if self.writer.float().is_some() {
-            return false;
+            self.flash("links open from the note pane, not from the float");
+            return true;
         }
         // A heading or a line of this document is in the text as it is now (JUMP-3).
         self.save();

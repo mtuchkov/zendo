@@ -24,8 +24,9 @@ that heading ([Tabs](tabs.md)). A second heading of the same name has `-1`. Only
 headings, and a `#` line in a code block or in the front matter is none.
 
 **Back button.** After a jump, read mode shows a back button `↩`, on the add color, in the margin
-of the note pane left of the line where the jump landed. In a code file it stands on the number of
-that line. The float of a new note has no jumps. A click on it, or `alt-left` (the action
+of the note pane left of the line where the jump landed. It never stands on the rule of the pane. In
+a code file it stands on the number of that line. The button keeps its line: an edit above it moves
+the text, not the button. A click on it, or `alt-left` (the action
 `read.jump_back`), moves the cursor back to the place where the user opened the link, with the same
 first row on the screen. The button then goes away.
 
@@ -68,6 +69,6 @@ and `jumps_go_back_one_at_a_time` (JUMP-4, JUMP-6) in `tests/jumps.rs`; `a_headi
 and `a_link_to_a_heading_names_the_heading` in `src/text/link_ref_tests.rs`, and
 `a_heading_link_gives_the_line_of_the_heading` in `src/app/link_open_tests.rs` (JUMP-3);
 `jumps_go_back_one_at_a_time_and_do_not_stay` and `a_rename_keeps_the_jumps` in
-`src/setup/doc_tabs_tests.rs` (JUMP-4, JUMP-5); `the_button_stays_in_the_note_pane` (JUMP-7),
+`src/setup/doc_tabs_tests.rs` (JUMP-4, JUMP-5); `the_button_stays_in_the_note_pane` and `the_button_works_beside_the_tree_and_the_chat` (JUMP-7),
 `a_jump_from_write_mode_finds_the_heading_of_the_new_text`, `a_jump_past_the_end_has_its_button_at_the_last_line`
 and `the_float_has_no_jumps` (JUMP-1) in `tests/jumps.rs`; `a_heading_is_found_as_github_finds_it` (JUMP-3).
