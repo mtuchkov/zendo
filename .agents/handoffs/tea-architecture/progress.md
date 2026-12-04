@@ -2246,3 +2246,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   changes a child is counted by no counter), S13B-2..6 low (gaps of the counters, `main.rs`
   writes, the `aside` fields). Given to the next part with `fit::draw(&App)`.
 - 2026-12-03 The user: rendering (formatting, word wrap, ranges of kinds) belongs to the core; plan W5 added, after the second part of S13b and before 6.4.
+- 2026-12-03 MODEL-7 approved and W5 planned (43d74d9f). The implementer of S13b part 2 was stopped
+  from outside with no code written. `main` dbf4d821 (0.140.6: tabs, links, jumps) merged as a port:
+  no `impl App`, `Cmd::FindLink`/`Msg::LinkFound`, `Cmd::OpenOutside`, `AfterWrite::Tab`, targets
+  `Tab`, `TabClose`, `JumpBack`, the link search in `src/docs/link_find.rs`; 2,059 tests; the
+  ratchets unchanged. Concerns M1..M6 in the plan.

@@ -101,6 +101,7 @@ pub(crate) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
 pub(crate) fn rename_session_docs(app: &mut App, old: &Path, new: &Path) {
     let (old, new) = (doc_key(app, old), doc_key(app, new));
     app.state.session_docs.values_mut().filter(|d| d.path == old).for_each(|d| d.path = new.clone());
+    app.state.session_tabs.values_mut().for_each(|t| t.rename(&old, &new));
 }
 
 /// A message of the held key; the ticket of the read that it starts.
@@ -175,14 +176,16 @@ pub(crate) fn peek_tick(app: &mut App, cmds: &mut Commands) {
 
 /// The last document of the active session in its checkout, while it exists there (FILES-51).
 fn session_doc(app: &App) -> Option<(PathBuf, LastDoc)> {
-    let last = app.state.session_docs.get(&app.state.session)?;
+    // The active tab holds what the note pane showed last (TABS-3, TABS-4).
+    let tab = app.state.session_tabs.get(&app.state.session).and_then(|t| t.active());
+    let last = tab.or_else(|| app.state.session_docs.get(&app.state.session))?;
     let p = session_path(app, &app.cfg.root.join(&last.path));
     app.docs.files().is_there(&p).then(|| (p, last.clone()))
 }
 
 /// The key of a document in the state: its path in the repo without the worktree, else its
 /// whole path.
-fn doc_key(app: &App, p: &Path) -> String {
+pub(crate) fn doc_key(app: &App, p: &Path) -> String {
     let p = app.cfg.root.join(p);
     doc_rel(app, &p).unwrap_or_else(|| p.display().to_string())
 }

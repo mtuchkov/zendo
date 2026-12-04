@@ -276,10 +276,10 @@ fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: crate::k
         GlobalAct::Session2 => crate::core::app::chat::switch_session(app, cmds, 2),
         GlobalAct::Session3 => crate::core::app::chat::switch_session(app, cmds, 3),
         GlobalAct::Session4 => crate::core::app::chat::switch_session(app, cmds, 4),
-        GlobalAct::Wider => crate::core::app::info::change_width(app, cmds, 4),
-        GlobalAct::Narrower => crate::core::app::info::change_width(app, cmds, -4),
+        GlobalAct::Wider | GlobalAct::Narrower => crate::core::app::info::change_width(app, cmds, if act == GlobalAct::Wider { 4 } else { -4 }),
         GlobalAct::Help => open_help(app, pane),
         GlobalAct::NextPane => crate::core::app::tab::tab(app, cmds, pane),
+        GlobalAct::NextTab | GlobalAct::PrevTab | GlobalAct::CloseTab => crate::core::app::note_tabs::tab_action(app, cmds, act),
         e @ (GlobalAct::EdgeLeft | GlobalAct::EdgeRight) if matches!(app.focus, Focus::Tree | Focus::Claude | Focus::Delta) => {
             let left = e == GlobalAct::EdgeLeft;
             // The edge between this pane and the note moves; the tree's edge is on its right.

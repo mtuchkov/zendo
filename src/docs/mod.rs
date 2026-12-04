@@ -3,6 +3,7 @@
 pub mod delta;
 pub mod disk;
 pub mod grep;
+pub mod link_find;
 pub mod notes;
 pub mod search;
 mod search_lines;

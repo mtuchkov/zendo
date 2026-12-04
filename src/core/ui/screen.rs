@@ -28,6 +28,8 @@ pub enum Base {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Rows {
     pub top: Rect,
+    /// The row under the top line: the tabs of the note pane stand in it (TABS-5).
+    pub tabs: Rect,
     pub main: Rect,
     pub rule: Rect,
     pub status: Rect,
@@ -63,9 +65,9 @@ pub fn layout(app: &App) -> ScreenLayout {
 /// change it (LAYOUT-6).
 fn rows(app: &App, area: Rect) -> Rows {
     let heights = [Constraint::Length(1), Constraint::Length(1), Constraint::Min(1), Constraint::Length(1), Constraint::Length(1)];
-    let [top, _, main, rule, status] = Layout::vertical(heights).areas(area);
+    let [top, tabs, main, rule, status] = Layout::vertical(heights).areas(area);
     let (panes, themes) = pane_rects(app, main);
-    Rows { top, main, rule, status, body: Body::Panes(panes), themes }
+    Rows { top, tabs, main, rule, status, body: Body::Panes(panes), themes }
 }
 
 /// The panes side by side, and the theme picker at their right: the note fills what the side

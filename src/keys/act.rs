@@ -46,7 +46,8 @@ acts!(
         Session4 = "session_4", NextSession = "next_session", PrevSession = "prev_session",
         Terminal = "terminal", TerminalRun = "terminal_run", ToggleTree = "toggle_tree",
         Wider = "wider", Narrower = "narrower", EdgeLeft = "edge_left", EdgeRight = "edge_right",
-        Music = "music", Help = "help", Quit = "quit",
+        NextTab = "next_tab", PrevTab = "prev_tab", CloseTab = "close_tab", Music = "music",
+        Help = "help", Quit = "quit",
     }
 );
 
@@ -58,7 +59,7 @@ acts!(
         PrevNote = "prev_note", Select = "select", SelectDown = "select_down",
         SelectUp = "select_up", SelectLeft = "select_left", SelectRight = "select_right",
         SelectWordLeft = "select_word_left", SelectWordRight = "select_word_right", Copy = "copy",
-        Write = "write", New = "new", Ask = "ask", AddToChat = "add_to_chat", Say = "say",
+        Write = "write", OpenLink = "open_link", JumpBack = "jump_back", New = "new", Ask = "ask", AddToChat = "add_to_chat", Say = "say",
         Split = "split", ToSpec = "to_spec", Recap = "recap", RecapToggle = "recap_toggle",
         Review = "review", PeekMain = "peek_main", PeekDisk = "peek_disk", Chat = "chat",
         Delta = "delta", Tree = "tree", Notes = "notes", Theme = "theme",
@@ -69,10 +70,10 @@ acts!(
 acts!(
     /// The actions of the pane `write`.
     WriteAct {
-        Left = "left", Right = "right", Up = "up", Down = "down", PageUp = "page_up",
-        PageDown = "page_down", WordLeft = "word_left", WordRight = "word_right", Home = "home",
-        End = "end", SelectLeft = "select_left", SelectRight = "select_right",
-        SelectUp = "select_up", SelectDown = "select_down", SelectWordLeft = "select_word_left",
+        OpenLink = "open_link", Left = "left", Right = "right", Up = "up", Down = "down",
+        PageUp = "page_up", PageDown = "page_down", WordLeft = "word_left",
+        WordRight = "word_right", Home = "home", End = "end", SelectLeft = "select_left",
+        SelectRight = "select_right", SelectUp = "select_up", SelectDown = "select_down", SelectWordLeft = "select_word_left",
         SelectWordRight = "select_word_right", SelectHome = "select_home", SelectEnd = "select_end",
         Copy = "copy", Done = "done", Newline = "newline", Backspace = "backspace",
         Delete = "delete", Cut = "cut", Paste = "paste", Undo = "undo", Redo = "redo",
@@ -124,7 +125,7 @@ acts!(
         SelectDown = "select_down", SelectUp = "select_up", SelectLeft = "select_left",
         SelectRight = "select_right", SelectWordLeft = "select_word_left",
         SelectWordRight = "select_word_right", Copy = "copy", AddToChat = "add_to_chat",
-        OpenStep = "open_step", Input = "input", Back = "back",
+        OpenStep = "open_step", Input = "input", OpenLink = "open_link", Back = "back",
     }
 );
 

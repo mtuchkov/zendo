@@ -106,6 +106,11 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let names = disk::folders_in(&root, &parent);
             vec![Msg::FoldersListed { parent, names }]
         }
+        Cmd::FindLink { or, ask } => vec![Msg::LinkFound { or, opening: files::find_link(&ask) }],
+        Cmd::OpenOutside(target) => {
+            let failure = (context.opener)(Path::new(&target)).err().map(|error| error.to_string());
+            vec![Msg::OpenedOutside { target, failure }]
+        }
         Cmd::OpenChip { session, ticket, label, path, image } => {
             let opened = disk::open_chip(&path, image, context.opener);
             vec![Msg::ChipOpened { session, ticket, label, opened }]

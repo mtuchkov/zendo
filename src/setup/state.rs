@@ -57,6 +57,10 @@ pub struct State {
     /// worktree changed view, also after a restart (FILES-87).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub moves: Vec<(String, String)>,
+    /// The tabs of the note pane of each agent session; the active tab is its last document
+    /// (TABS-3, TABS-13).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub session_tabs: BTreeMap<usize, super::doc_tabs::Tabs>,
     /// The name of each Claude session that has one, keyed by its session ID (NAMES-3).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub names: BTreeMap<String, String>,
@@ -104,7 +108,7 @@ pub struct Opened {
 
 /// The last document of an agent session: its path without the worktree, and where the user left
 /// it in read mode: the rendered rows, and the place of the cursor in the text (DOC-4).
-#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct LastDoc {
     pub path: String,
     #[serde(default)]

@@ -35,6 +35,7 @@ fn write_action(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool>
             crate::core::app::chat::toggle_chat(app, cmds);
         }
         WriteAct::AddToChat => crate::core::app::selection::add_line_to_chat(app, cmds),
+        WriteAct::OpenLink => crate::core::app::link_open::open_link_at_editor(app, cmds),
         _ => return write_edit(app, cmds, a),
     }
     None

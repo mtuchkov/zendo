@@ -124,6 +124,8 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::WasRead { why: Why::Peek(other, ticket), text } => crate::core::app::version::peeked(app, cmds, other, ticket, text),
         Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::HeadRead { ticket, rel, text })),
         Msg::DocumentOpened { ticket, path, read, kept } => crate::core::app::files_open::document_opened(app, cmds, ticket, path, read, kept),
+        Msg::LinkFound { or, opening } => crate::core::app::link_open::link_found(app, cmds, or, opening),
+        Msg::OpenedOutside { target, failure } => crate::core::app::link_open::opened_outside(app, &target, failure),
         Msg::WasRead { why: Why::Step { place, line }, text } => crate::core::app::steps::step_read(app, cmds, place, line, text.is_some()),
         Msg::WorktreeDiff { wt, diff } => crate::core::app::worktree::worktree_diff(app, cmds, wt, diff),
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),

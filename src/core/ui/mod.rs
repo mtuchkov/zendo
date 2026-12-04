@@ -29,6 +29,8 @@ mod review;
 mod rekey;
 mod screen;
 mod status;
+mod tab_row;
+mod back_button;
 mod tips;
 mod thread;
 mod thread_chips;
@@ -145,6 +147,8 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
         _ if lay.layer(crate::core::app::overlays::Overlay::Find).is_some() => {}
         Body::Panes(panes) => {
             draw_panes(f, app, fr, &t, panes);
+            tab_row::draw_tabs(f, app, fr, &t, rows.tabs);
+            back_button::draw_back(f, app, fr, &t);
         }
     }
     // The theme picker is a side panel at the right of the note (SIDE-1).

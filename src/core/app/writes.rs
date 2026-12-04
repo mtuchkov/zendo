@@ -8,10 +8,27 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// What goes on when no write of a path waits any more.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AfterWrite {
     Undo,
     Redo,
+    /// The tabs of the note pane change: write mode ends first (TABS-11).
+    Tab(TabChange),
+}
+
+/// A change of the tabs of the note pane (docs/zendo/panes/tabs.md).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TabChange {
+    /// The next tab for 1, the previous for -1, around the ends (TABS-8).
+    Step(isize),
+    /// The active tab closes (TABS-9).
+    Close,
+    /// The tab of this index is active (TABS-8, TABS-18).
+    Show(usize),
+    /// A link opens the file in its tab, or in a new one, at its line from 1 (TABS-1, TABS-2).
+    Open { path: PathBuf, line: Option<u32> },
+    /// A link to the line, from 1, of the open document: a jump inside it (JUMP-1).
+    Jump(u32),
 }
 
 #[derive(Debug)]

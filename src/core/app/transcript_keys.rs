@@ -11,6 +11,12 @@ pub(crate) fn key_transcript(app: &mut App, cmds: &mut Commands, act: Option<Tra
     if act == TranscriptAct::Bottom {
         return crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Refreeze(Refreeze::End)));
     }
+    // `enter` opens the link under the cursor; elsewhere it goes back to the input (LINK-8).
+    let act = match act {
+        TranscriptAct::OpenLink if crate::core::app::link_open::open_link_at_transcript(app, cmds, crate::core::app::NoLink::Input) => return,
+        TranscriptAct::OpenLink => TranscriptAct::Input,
+        other => other,
+    };
     let key = crate::core::agent::Msg::View(crate::core::app::ViewMsg::Key { act: act.name(), page, now: app.now.instant });
     let outs = crate::core::app::events::agent_update(app, cmds, key);
     let unused = outs.iter().any(|o| matches!(o, crate::core::agent::Out::View(crate::core::app::ViewOut::Unused)));

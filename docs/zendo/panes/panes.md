@@ -12,6 +12,9 @@ children:
   - "key-change.md"
   - "key-hints.md"
   - "side-panels.md"
+  - "tabs.md"
+  - "links.md"
+  - "jumps.md"
 level: "the panes as a whole: widths, focus, scrolling, themes"
 note: "Rewrite of the reference of zendo 0.9.1. Revision 5 moves this document to panes/panes.md, and the selection and the keys to its children selection.md and keymap.md, to keep each document within two pages; no requirement changed. Revision 6 adds PANES-46: a click in a pane moves the focus and the keys there, and PANES-47: a click off a panel over the screen closes it. Revision 8 (2026-12-02) names the actions of the keymap in PANES-10, PANES-15, PANES-22 and PANES-46, as main does since PR #60, and PANES-15 opens the theme picker; it waits for the approval of the user. Revision 7 retires PANES-1, PANES-2, PANES-4 to PANES-9 and PANES-21: the side panels of side-panels.md (approved 2026-11-30) replace the layout presets and the hiding of panes. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
 ---
@@ -21,10 +24,11 @@ note: "Rewrite of the reference of zendo 0.9.1. Revision 5 moves this document t
 zendo has four panes: the file tree, the note, the chat with Claude and the delta. The note is the
 main pane. The other panes open and close on the request of the user. Each pane has its own
 document for what it shows: [Notes](../notes.md), [File tree](../files/files.md), [Claude](../claude.md),
-[Work, delta and recaps](../work.md). Five topics that hold for all panes are child documents:
+[Work, delta and recaps](../work.md). The topics that hold for all panes are child documents:
 [Text selection](selection.md), [Selection in the transcript](transcript-selection.md), [Keys, hints and help](keymap.md), [Text input](text-input/text-input.md),
-[Change a key](key-change.md), [Key hints](key-hints.md) and
-[Side panels and the width of the screen](side-panels.md).
+[Change a key](key-change.md), [Key hints](key-hints.md),
+[Side panels and the width of the screen](side-panels.md), [Tabs of the note pane](tabs.md),
+[Links](links.md) and [Jumps inside a document](jumps.md).
 
 The note is the main pane, and the other panes are side panels beside it: the width of the terminal
 window decides how many of them show ([Side panels](side-panels.md)). The top bar shows the file and the branch; each frequently used action has a key.

@@ -44,6 +44,11 @@ pub enum Msg {
     NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
     /// The load of the documents failed: the notes folder cannot be read (FAIL-1).
     NotesFailed { ticket: Ticket, error: String },
+    /// What the link at a cursor opens; none: no target of it is there. `or` comes back from
+    /// the command (LINK-3).
+    LinkFound { or: NoLink, opening: Option<crate::docs::link_find::Opening> },
+    /// The program of the system took `target`, or failed (LINK-4, LINK-12).
+    OpenedOutside { target: String, failure: Option<String> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
     /// The answer of the open `ticket` of `path`: the note of its file, when the open read it, and
@@ -157,6 +162,8 @@ impl Msg {
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::NotesFailed { .. } => "NotesFailed",
             Msg::WasRead { .. } => "WasRead",
+            Msg::LinkFound { .. } => "LinkFound",
+            Msg::OpenedOutside { .. } => "OpenedOutside",
             Msg::DocumentOpened { .. } => "DocumentOpened",
             Msg::StateLoaded(_) => "StateLoaded",
             Msg::ApiFound { .. } => "ApiFound",

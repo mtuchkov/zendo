@@ -20,9 +20,10 @@ pub(crate) fn drag_rows(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The direction of the edge scroll: up while a drag in the transcript holds the pointer on
-/// the top row of the pane or above it, down on the bottom row or below it.
+/// the top row of the pane or above it, down on the bottom row or below it. A press that did
+/// not move is no drag: the pointer of the last drag is old then (LINK-1).
 pub fn edge_drag(app: &App) -> Option<isize> {
-    let s = app.pointer.sel().filter(|_| app.pointer.rows() && app.pointer.dragging())?;
+    let s = app.pointer.sel().filter(|_| app.pointer.rows() && app.pointer.dragging() && app.pointer.moved())?;
     let (_, y) = app.pointer.at();
     match () {
         _ if y <= 0 => Some(-1),

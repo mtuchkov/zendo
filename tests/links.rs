@@ -1,0 +1,330 @@
+//! Links in the note pane and in the transcript (docs/zendo/panes/links.md): a ctrl-click or
+//! `enter` opens the link under the cursor in a tab, at its line; a web address goes to the program
+//! of the system.
+mod common;
+use common::*;
+use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use zendo::agent::Event;
+use zendo::core::agent::Msg as AgentMsg;
+use zendo::core::app::{Focus, Mode, ViewMsg, session_key};
+use zendo::runtime::Driver as App;
+
+/// A repository of this test in a folder of its own, without what an earlier run left.
+fn scratch(name: &str, note: &str) -> PathBuf {
+    let code: String = (1..=50).map(|i| format!("fn f{i}() {{}}\n")).collect();
+    repo(&format!("links-{name}"), &[("src/a.rs", code.as_str()), ("docs/notes/n.md", note), ("docs/notes/2026-12-01-other.md", "# Other\n")])
+}
+
+/// The app on the note `n.md`, in read mode, drawn.
+fn on_note(root: &Path) -> App {
+    let mut a = app(root);
+    a.open_file(root.join("docs/notes/n.md"));
+    a.focus_on(Focus::Note);
+    a.tick();
+    draw(&mut a, 160, 40);
+    a
+}
+
+/// The screen place of the char `at` of `text`.
+fn spot(a: &mut App, text: &str, at: usize) -> (u16, u16) {
+    let rows = draw(a, 160, 40);
+    let y = rows.iter().position(|r| r.contains(text)).unwrap_or_else(|| panic!("{text} is on the screen: {rows:#?}"));
+    let x = rows[y][..rows[y].find(text).unwrap()].chars().count() + at;
+    (x as u16, y as u16)
+}
+
+fn click(a: &mut App, (x, y): (u16, u16), modifiers: KeyModifiers) {
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers });
+    }
+}
+
+fn current(a: &App) -> String {
+    a.docs.files().current().map(|p| p.display().to_string()).unwrap_or_default()
+}
+
+fn flash(a: &App) -> String {
+    a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default()
+}
+
+/// The source line of the read cursor, from 1.
+fn line(a: &App) -> usize {
+    let shown = zendo::core::app::fit::shown(a);
+    shown.rows.iter().rposition(|r| *r <= a.docs.writer().view().row()).map_or(0, |l| l + 1)
+}
+
+static OPENED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+fn record(p: &Path) -> std::io::Result<()> {
+    OPENED.lock().unwrap().push(p.to_path_buf());
+    Ok(())
+}
+
+fn fail(_: &Path) -> std::io::Result<()> {
+    Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no program"))
+}
+
+// LINK-1, LINK-2, TABS-2: a ctrl-click in the note and in the transcript opens the file at its
+// line, in one tab.
+#[tokio::test]
+async fn a_ctrl_click_opens_the_file_at_its_line() {
+    let root = scratch("ctrl-click", "# N\n\nsee src/a.rs:30 now\n");
+    let mut a = on_note(&root);
+    let at = spot(&mut a, "src/a.rs:30", 3);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    assert_eq!(line(&a), 30);
+    a.open_panel();
+    a.on_agent(Event::Text { key: session_key(0), text: "look at src/a.rs:30 please".into() });
+    a.tick();
+    let at = spot(&mut a, "look at src/a.rs:30", 10);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert!(current(&a).ends_with("src/a.rs"));
+    assert_eq!(line(&a), 30, "the transcript link has the line too");
+    let tabs: Vec<String> = zendo::core::app::note_tabs::tabs(&a).unwrap().docs.iter().map(|d| d.path.clone()).collect();
+    assert_eq!(tabs, ["docs/notes/n.md", "src/a.rs"], "one tab of the file");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-9: a plain click places the cursor and opens nothing.
+#[tokio::test]
+async fn a_plain_click_places_the_cursor() {
+    let root = scratch("plain-click", "# N\n\nsee src/a.rs:30 now\n");
+    let mut a = on_note(&root);
+    let at = spot(&mut a, "src/a.rs:30", 3);
+    click(&mut a, at, KeyModifiers::NONE);
+    assert!(current(&a).ends_with("docs/notes/n.md"));
+    assert_eq!(a.docs.writer().view().col(), "see src".len());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-8: `enter` opens the link under the cursor in read mode, and starts write mode elsewhere;
+// `ctrl-enter` opens it in write mode.
+#[tokio::test]
+async fn enter_opens_the_link_under_the_cursor() {
+    let root = scratch("enter", "# N\n\nplain words\n\nsee src/a.rs:30 now\n");
+    let mut a = on_note(&root);
+    let at = spot(&mut a, "plain words", 1);
+    click(&mut a, at, KeyModifiers::NONE);
+    key(&mut a, KeyCode::Enter);
+    assert_eq!(a.docs.writer().mode(), Mode::Write, "no link: enter writes");
+    key(&mut a, KeyCode::Esc);
+    let at = spot(&mut a, "src/a.rs:30", 3);
+    click(&mut a, at, KeyModifiers::NONE);
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    a.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
+    let e = a.docs.writer().editor();
+    assert!(current(&a).ends_with("src/a.rs"), "ctrl-enter in write mode: {} {:?} {:?}", current(&a), (e.row, e.col), a.docs.writer().mode());
+    assert_eq!((a.docs.writer().mode(), line(&a)), (Mode::Read, 30));
+    a.open_file(root.join("docs/notes/n.md"));
+    draw(&mut a, 160, 40);
+    let at = spot(&mut a, "src/a.rs:30", 3);
+    click(&mut a, at, KeyModifiers::NONE);
+    key(&mut a, KeyCode::Enter);
+    assert!(current(&a).ends_with("src/a.rs"), "enter in read mode");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-4: a web address goes to the program of the system.
+#[tokio::test]
+async fn a_web_address_goes_to_the_program_of_the_system() {
+    let root = scratch("url", "# N\n\nsee https://example.com/x.\n");
+    let mut a = on_note(&root);
+    a.set_opener(record);
+    let at = spot(&mut a, "https://example.com/x", 9);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert!(OPENED.lock().unwrap().contains(&PathBuf::from("https://example.com/x")));
+    assert!(current(&a).ends_with("docs/notes/n.md"), "the note stays");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-12: a program that does not start shows its error.
+#[tokio::test]
+async fn a_failed_program_is_said() {
+    let root = scratch("url-fail", "# N\n\nsee https://example.com/x.\n");
+    let mut a = on_note(&root);
+    a.set_opener(fail);
+    let at = spot(&mut a, "https://example.com/x", 9);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert!(flash(&a).contains("could not open https://example.com/x"), "{}", flash(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-10: a line past the end opens at the last line, and the flash line says so.
+#[tokio::test]
+async fn a_line_past_the_end_opens_at_the_last_line() {
+    let root = scratch("past-end", "# N\n\nsee src/a.rs:99 now\n");
+    let mut a = on_note(&root);
+    let at = spot(&mut a, "src/a.rs:99", 3);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert_eq!(line(&a), 50);
+    assert!(flash(&a).contains("no line 99"), "{}", flash(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-11, NOTE-11: a note link opens its note; a note link to no note opens nothing and says so.
+#[tokio::test]
+async fn a_note_link_opens_its_note_or_says_it_is_not_found() {
+    let root = scratch("note-link", "# N\n\nsee [[other]] and [[nobody]]\n");
+    let mut a = on_note(&root);
+    let at = spot(&mut a, "nobody", 1);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert!(current(&a).ends_with("docs/notes/n.md"));
+    assert!(flash(&a).contains("[[nobody]] is not found"), "{}", flash(&a));
+    let at = spot(&mut a, "other", 1);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert!(current(&a).ends_with("2026-12-01-other.md"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-8: `enter` in the transcript opens the link under its cursor; elsewhere it goes back to the
+// input.
+#[tokio::test]
+async fn enter_in_the_transcript_opens_the_link() {
+    let root = scratch("enter-transcript", "# N\n");
+    let mut a = on_note(&root);
+    a.open_panel();
+    a.on_agent(Event::Text { key: session_key(0), text: "first words\n\nlook at src/a.rs:30 please".into() });
+    a.tick();
+    draw(&mut a, 160, 40);
+    a.focus_on(Focus::Claude);
+    let rows = a.agent.view().transcript().rows().texts();
+    let row = |t: &str| rows.iter().position(|r| r.contains(t)).expect("the row");
+    let (plain, link) = (row("first words"), row("src/a.rs:30"));
+    let col = rows[link].find("src/a.rs").unwrap() + 2;
+    a.agent_msg(AgentMsg::View(ViewMsg::Focus(true)));
+    a.agent_msg(AgentMsg::View(ViewMsg::Place { row: link, col }));
+    key(&mut a, KeyCode::Enter);
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    assert_eq!(line(&a), 30);
+    a.focus_on(Focus::Claude);
+    a.agent_msg(AgentMsg::View(ViewMsg::Focus(true)));
+    a.agent_msg(AgentMsg::View(ViewMsg::Place { row: plain, col: 1 }));
+    key(&mut a, KeyCode::Enter);
+    assert!(!a.agent.view().transcript().on(), "back to the input");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-9: a ctrl-click off the text, on the top line, opens nothing, also while the
+// cursor is on a link.
+#[tokio::test]
+async fn a_ctrl_click_off_the_text_opens_nothing() {
+    let root = scratch("ctrl-off", "# N\n\nsee src/a.rs:30 now\n");
+    let mut a = on_note(&root);
+    let at = spot(&mut a, "src/a.rs:30", 3);
+    click(&mut a, at, KeyModifiers::NONE);
+    click(&mut a, (4, 0), KeyModifiers::CONTROL);
+    assert!(current(&a).ends_with("docs/notes/n.md"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-5, NOTE-11: `[[bin]]` in a file that is no markdown is no note link: `enter` writes.
+#[tokio::test]
+async fn a_note_link_counts_only_in_markdown() {
+    let root = scratch("toml", "# N\n");
+    std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"x\"\n\n[[bin]]\nname = \"y\"\n").unwrap();
+    let mut a = app(&root);
+    a.open_file(root.join("Cargo.toml"));
+    a.focus_on(Focus::Note);
+    a.tick();
+    let at = spot(&mut a, "[[bin]]", 3);
+    click(&mut a, at, KeyModifiers::NONE);
+    key(&mut a, KeyCode::Enter);
+    assert_eq!(a.docs.writer().mode(), Mode::Write, "{}", flash(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+
+/// A transcript with the text `look at src/a.rs:30 please`, and the screen place of its link.
+fn transcript_link(root: &Path) -> (App, (u16, u16)) {
+    let mut a = on_note(root);
+    a.open_panel();
+    a.on_agent(Event::Text { key: session_key(0), text: "look at src/a.rs:30 please".into() });
+    a.tick();
+    let at = spot(&mut a, "look at src/a.rs:30", 10);
+    (a, at)
+}
+
+// LINK-1: some terminals send the release of a ctrl-click without ctrl: the press decides.
+#[tokio::test]
+async fn a_ctrl_click_opens_also_when_the_release_has_no_ctrl() {
+    let root = scratch("release-no-ctrl", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-9: a hand that shakes a little during a ctrl-click still opens the link: a drag
+// within the same char is a click.
+#[tokio::test]
+async fn a_ctrl_click_with_a_drag_in_place_opens_the_link() {
+    let root = scratch("drag-in-place", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Drag(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    }
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-9: a ctrl-drag over chars selects them and opens nothing.
+#[tokio::test]
+async fn a_ctrl_drag_selects_and_opens_nothing() {
+    let root = scratch("ctrl-drag", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Drag(MouseButton::Left), column: x + 4, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x + 4, row: y, modifiers: KeyModifiers::CONTROL });
+    assert!(current(&a).ends_with("docs/notes/n.md"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, PANES-52: the edge scroll of the event loop runs between the press and the release; a
+// press that did not move scrolls nothing, so the link under the pointer opens.
+#[tokio::test]
+async fn a_ctrl_click_on_the_transcript_survives_the_edge_scroll() {
+    let root = scratch("edge-scroll", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    let edge = zendo::core::app::wake::timers(&a).into_iter().find(|(name, _)| *name == "edge").and_then(|(_, at)| at);
+    assert!(edge.is_none(), "a press is no drag");
+    a.edge_scroll();
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-9: a hand that moves one char during a ctrl-click still clicks: the link opens and
+// nothing goes to the clipboard.
+#[tokio::test]
+async fn a_ctrl_click_that_moves_one_char_opens_the_link() {
+    let root = scratch("jitter", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Drag(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    assert!(a.pointer.sel().is_none(), "no selection is left");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-9: a ctrl press on the last char of a link and a release one char right of it
+// opens the link of the press.
+#[tokio::test]
+async fn a_ctrl_click_opens_the_link_of_the_press() {
+    let root = scratch("press-char", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    // `look at src/a.rs:30`: the press on `0`, the last char of the link.
+    let x = x - 10 + "look at src/a.rs:3".len() as u16;
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Drag(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    a.edge_scroll();
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -22,6 +22,11 @@ pub struct Frame {
     /// The letters of the view strip of the tree, or the names of its hint (FILES-73).
     pub(super) view_buttons: Vec<(Rect, crate::docs::tree::View)>,
     pub(super) session_buttons: Vec<(Rect, usize)>,
+    /// The tabs of the note pane and the marks of the ends of their row, by the index of the tab,
+    /// and whether the place is the `×` of the tab (TABS-8, TABS-18, TABS-20).
+    pub(super) tab_buttons: Vec<(Rect, usize, bool)>,
+    /// The back button of a jump inside a document (JUMP-1).
+    pub(super) back_button: Option<Rect>,
     pub(super) play_buttons: Vec<(Rect, String)>,
     /// The names and the `×` of the background line, and their process groups (BG-3, BG-8).
     pub(super) bg_buttons: Vec<(Rect, u32, bool)>,
@@ -97,6 +102,8 @@ impl Frame {
         (self.input_rect, self.doc_line, self.chip_view_rect) = (None, None, None);
         self.chip_rects.clear();
         self.transcript_chips.clear();
+        self.tab_buttons.clear();
+        self.back_button = None;
     }
 
     /// A modal layer covers the screen: no element drawn so far gets the mouse. Each cell names

@@ -34,6 +34,8 @@ fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {
     let i = i.clamp(0, app.docs.files().notes().len() as isize - 1) as usize;
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::ShowNote(i)));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::ToStart));
+    // A note that another tab holds shows in that tab, at its place (TABS-4, TABS-16).
+    crate::core::app::note_tabs::show_tab_of_open(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unpin));
 }
 
@@ -52,6 +54,10 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
         ReadAct::Back if app.docs.work().delta_open() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Close)),
         ReadAct::Quit => app.quit = true,
         ReadAct::Write => crate::core::app::files::start_write(app, cmds, false),
+        // `enter` opens the link under the cursor; elsewhere it starts write mode (LINK-8).
+        ReadAct::OpenLink if crate::core::app::link_open::open_link_at_reader(app, cmds, crate::core::app::NoLink::Write) => {}
+        ReadAct::OpenLink => crate::core::app::files::start_write(app, cmds, false),
+        ReadAct::JumpBack => drop(crate::core::app::jumps::jump_back(app, cmds)),
         ReadAct::New => crate::core::app::float::open_float(app, cmds),
         ReadAct::Notes => crate::core::app::modes::open_notes(app, cmds),
         ReadAct::Chat => crate::core::app::chat::toggle_chat(app, cmds),

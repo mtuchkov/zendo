@@ -61,6 +61,13 @@ pub enum Target {
     Backdrop(super::overlays::Overlay),
     /// The float with a new note.
     Float,
+    /// A tab of the note pane, or the mark of an end of the tab row: the tab that it shows
+    /// (TABS-8, TABS-18).
+    Tab(usize),
+    /// The `×` of a tab (TABS-20).
+    TabClose(usize),
+    /// The back button of a jump inside a document (JUMP-2).
+    JumpBack,
 }
 
 /// An element under the pointer: the position of the pointer inside it, and its size.

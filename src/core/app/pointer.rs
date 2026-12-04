@@ -22,6 +22,12 @@ pub struct Pointer {
     last_scroll: Option<Instant>,
     /// The selection while the model shows the screen behind a float, which has none.
     aside: Option<Selection>,
+    /// Ctrl was held at the press: a click opens a link, also when the release comes without ctrl,
+    /// as some terminals send it (LINK-1).
+    ctrl: bool,
+    /// The pointer left the char of the press by more than one char or its row: a drag, not a
+    /// shaky click (LINK-9, PANES-52).
+    moved: bool,
 }
 
 /// A message of the pointer.
@@ -56,7 +62,7 @@ impl Pointer {
         match msg {
             Msg::Press(sel) => self.press(sel),
             Msg::InRows => self.rows = true,
-            Msg::Clear => self.sel = None,
+            Msg::Clear => (self.sel, self.ctrl) = (None, false),
             Msg::Hold(mods) => self.hold(mods),
             Msg::Drag { moved, mods } => self.drag_by(moved, mods),
             Msg::Release(mods) => drop(self.release(mods)),
@@ -75,7 +81,21 @@ impl Pointer {
 
     /// A press starts a selection, or with `None` ends the one before.
     fn press(&mut self, sel: Option<Selection>) {
-        (self.sel, self.rows) = (sel, false);
+        (self.sel, self.rows, self.ctrl, self.moved) = (sel, false, false, false);
+        // The pointer of the press: the edge scroll must not read the one of an old drag.
+        if let Some(s) = sel {
+            self.at = (i32::from(s.anchor.0), i32::from(s.anchor.1));
+        }
+    }
+
+    /// The drag left the char of the press by more than one char or its row.
+    pub fn moved(&self) -> bool {
+        self.moved
+    }
+
+    /// Ctrl was held at the press or since (LINK-1).
+    pub fn ctrl(&self) -> bool {
+        self.ctrl
     }
 
     pub fn rows(&self) -> bool {
@@ -99,6 +119,7 @@ impl Pointer {
 
     /// The modifier keys of a mouse event count for the selection that it makes (PANES-43, PANES-44).
     fn hold(&mut self, m: KeyModifiers) {
+        self.ctrl |= m.contains(KeyModifiers::CONTROL);
         if let Some(s) = self.live() {
             s.hold(m);
         }
@@ -107,6 +128,7 @@ impl Pointer {
     /// A drag moves the end of the selection, until the button is up: the pointer is `moved`
     /// cells from the press.
     fn drag_by(&mut self, moved: (i32, i32), m: KeyModifiers) {
+        self.moved |= self.sel.is_some() && (moved.1 != 0 || moved.0.abs() > 1);
         self.hold(m);
         let Some(s) = self.live() else { return };
         let at = (i32::from(s.anchor.0) + moved.0, i32::from(s.anchor.1) + moved.1);

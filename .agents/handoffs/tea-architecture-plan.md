@@ -676,6 +676,25 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     step. (C27) A root function in the same file as a model can reach its private fields; the
     counter does not see that.
 
+- Merge of `main` dbf4d821 (0.140.6; PR #65, #66: tabs of the note pane, links, jumps; the user
+  through session 1, 2026-12-03), done as a port into the core (version 0.140.7; 2,059 tests).
+  The implementer of S13b part 2 was stopped before it (not by this session) and wrote no code:
+  S13b part 2 starts again after the review of the merge. Concerns of the port, for its critic:
+  - M1 `Tabs` and `Jump` live in the saved `State` (`src/setup/doc_tabs.rs`), changed by root
+    free functions (`note_tabs.rs`, `jumps.rs`, `link_open.rs`), not a component with a `Msg`
+    and an `update`: the counters stay equal, the rule of COMP is not met in spirit.
+  - M2 A test of `main` was dropped (`the_cross_of_a_copy_closes_the_copy`, now a unit test) and
+    one was weakened (`transcript_selection.rs`: the edge timer is present or absent, not its
+    direction).
+  - M3 Differences from `main`: a line past the end shows the text of INTER-15, not the wording
+    of `main`; "is not here" and TABS-19 use the disk facts of the last look (up to 1 s old),
+    not a file check; keys typed between `enter` and the answer of the link are held, at most
+    2 s.
+  - M4 The port took 17 minutes for 29 conflicts and no one ran the real TUI: expect defects.
+  - M5 `key-hints.md`, `side-panels.md`, `tabs.md`: the `prev`/`next` chain of the front matter
+    was changed to keep one chain (a reference edit).
+  - M6 `/data0` is at 94% (61 GB free); 459 GB of it is `.worktrees/1` of another session.
+
 - [ ] W5 The layout of the transcript in the model (the user, 2026-12-03: "why rendering is not
   part of the core? at least formatting and wordwrapping. keep formatting metadata outside like
   what ranges are bold"; "yes" to: a plan item before 6.4, right after the second part of S13b).

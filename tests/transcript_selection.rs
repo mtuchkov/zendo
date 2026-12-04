@@ -97,6 +97,23 @@ fn a_drag_at_the_edge_scrolls_at_its_wakes() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// PANES-52, LINK-1: a drag that starts on the top row and goes straight up scrolls; a press that
+// does not move scrolls nothing.
+#[test]
+fn a_drag_up_from_the_top_row_scrolls_and_a_press_does_not() {
+    let (root, mut a) = chat_with_rows("transcript-top-row", 50);
+    draw(&mut a, 140, 30);
+    let edge = |a: &App| zendo::core::app::wake::timers(a).into_iter().find(|(name, _)| *name == "edge").and_then(|(_, at)| at);
+    let b = body(&a);
+    let x = b.x + 4;
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, b.y);
+    assert!(a.pointer.rows(), "the press is in the transcript");
+    assert!(edge(&a).is_none(), "a press is no drag");
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x, b.y.saturating_sub(1));
+    assert!(edge(&a).is_some(), "the drag up scrolls");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // PANES-51: while a selection is in the transcript, its rows stay, and new output waits below.
 // PANES-53: the last row of the pane counts the new rows. PANES-54: `End` takes them in.
 // PANES-58: the rows in view do not move.

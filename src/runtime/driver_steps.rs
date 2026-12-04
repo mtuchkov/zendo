@@ -119,6 +119,7 @@ settled! {
     fn quit(&mut self) = crate::core::app::input::quit;
     fn bg_msg(&mut self, msg: crate::core::background::Msg) -> bool = crate::core::app::background::background_msg;
     fn open_file(&mut self, path: PathBuf) = crate::core::app::files::open_file;
+    fn open_in_tab(&mut self, path: PathBuf, line: Option<u32>) = crate::core::app::note_tabs::open_in_tab;
     fn toggle_tree(&mut self) = crate::core::app::tree::toggle_tree;
     fn open_find(&mut self) = crate::core::app::find::open_find;
     fn open_panel(&mut self) = crate::core::app::chat::open_panel;

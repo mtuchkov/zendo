@@ -56,7 +56,7 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         return crate::core::app::terminal_mouse::mouse_cli(app, cmds, n, &p);
     }
     match p.kind {
-        MouseEventKind::Down(MouseButton::Left) if start_drag(app, &p) => {}
+        MouseEventKind::Down(MouseButton::Left) if crate::core::app::jumps::click_back(app, cmds, &p) || start_drag(app, &p) => {}
         MouseEventKind::Drag(MouseButton::Left) if app.pointer.grabbed().is_some() => drag_to(app, p.moved.0),
         MouseEventKind::Up(MouseButton::Left) if app.pointer.grabbed().is_some() => {
             app.pointer.update(PointerMsg::LetGo);
@@ -67,7 +67,7 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
             app.pointer.update(PointerMsg::Hold(p.mods));
         }
         MouseEventKind::Drag(MouseButton::Left) => crate::core::app::selection::drag_selection(app, cmds, &p),
-        MouseEventKind::Up(MouseButton::Left) => crate::core::app::selection::end_selection(app, cmds, p.mods),
+        MouseEventKind::Up(MouseButton::Left) => crate::core::app::link_open::release_left(app, cmds, p.mods),
         MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => wheel(app, cmds, &p, p.kind == MouseEventKind::ScrollUp),
         _ => {}
     }
@@ -154,7 +154,7 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     if app.picker.open() && p.on(&Target::FontButton) {
         return crate::core::app::fonts::open_font_list(app);
     }
-    if crate::core::app::rekey::click_key(app, p) {
+    if crate::core::app::rekey::click_key(app, p) || crate::core::app::note_tabs::click_tab(app, cmds, p) {
         return;
     }
     focus_pane_at(app, cmds, p);

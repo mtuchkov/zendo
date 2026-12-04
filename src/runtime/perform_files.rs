@@ -93,3 +93,11 @@ pub(super) fn find_preview(ticket: crate::core::app::Ticket, path: &Path, line: 
     });
     Msg::FindPreview { ticket, note: note.map(Box::new), kept }
 }
+
+/// The first candidate of the link whose target is there, in the texts in their order (LINK-3).
+/// The home folder is the one of the user of the process.
+pub(super) fn find_link(ask: &crate::core::app::LinkAsk) -> Option<crate::docs::link_find::Opening> {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let bases = crate::docs::link_find::Bases { dirs: &ask.dirs, notes: &ask.notes, home: home.as_deref(), doc: ask.doc.as_deref() };
+    ask.found.iter().find_map(|found| crate::docs::link_find::resolve(found, &bases))
+}

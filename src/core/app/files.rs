@@ -296,4 +296,5 @@ pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     if app.docs.files().opening().is_none() {
         crate::core::app::files_open::after_open(app, cmds);
     }
+    crate::core::app::note_tabs::show_tab_of_open(app, cmds);
 }
