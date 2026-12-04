@@ -52,6 +52,9 @@ the session of the copy when the side chat closes.
   delete it (ASIDE-14).
 - A side chat and its thread work in the same checkout. The boundary, the read-only mode and the
   *no* to each permission keep the side chat from changing files.
+  A limit: in the `plan` mode of Claude Code, a tool that the settings of the user already allow
+  runs without a permission request, so only the boundary and the mode guard it; the `read-only`
+  mode of Codex is a sandbox.
 - While the thread runs in Claude Code or Codex in a terminal (ASIDE-16), the copy comes from the
   history that the terminal has written; a turn that runs there is not in it.
 - Another ACP agent without the capability or without a read-only mode gets no side chat (ASIDE-6).

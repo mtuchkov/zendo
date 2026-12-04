@@ -1,0 +1,82 @@
+//! Forks of sessions and their modes, for the tests of side chats and forks (ADR 0032): the mock
+//! agent forks a session unless `ZENDO_MOCK_NO_FORK` is set, offers the modes `default` and
+//! `read-only` unless `ZENDO_MOCK_NO_MODES` is set, and keeps records in `.zendo` of the folder of
+//! the session: `mock-forks.json` for each fork, and, with `ZENDO_MOCK_RECORD_PROMPTS`,
+//! `mock-prompts.json` for each prompt with the mode of its session.
+use super::*;
+use agent_client_protocol::v1::schema::{ForkSessionRequest, ForkSessionResponse, SessionMode, SessionModeState, SetSessionModeRequest, SetSessionModeResponse};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+
+/// The folder of each session, by its id.
+static DIRS: Mutex<BTreeMap<String, PathBuf>> = Mutex::new(BTreeMap::new());
+/// The mode that zendo set for each session.
+static MODES: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+
+/// The mock agent forks sessions.
+pub(crate) fn can_fork() -> bool {
+    std::env::var_os("ZENDO_MOCK_NO_FORK").is_none()
+}
+
+/// The modes of a session: `default` and `read-only`, or none.
+pub(crate) fn modes() -> Option<SessionModeState> {
+    if std::env::var_os("ZENDO_MOCK_NO_MODES").is_some() {
+        return None;
+    }
+    Some(SessionModeState::new("default", vec![SessionMode::new("default", "Default"), SessionMode::new("read-only", "Read-only")]))
+}
+
+/// Remember the folder of session `id`.
+pub(crate) fn remember(id: &str, cwd: &std::path::Path) {
+    DIRS.lock().unwrap().insert(id.to_string(), cwd.to_path_buf());
+}
+
+/// Change the list `name` in `.zendo` of the folder of session `id`.
+fn change(id: &str, name: &str, f: impl FnOnce(&mut Vec<Value>)) {
+    let Some(dir) = DIRS.lock().unwrap().get(id).cloned() else { return };
+    let path = dir.join(".zendo").join(name);
+    let mut list: Vec<Value> = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    f(&mut list);
+    let _ = std::fs::write(path, serde_json::to_string(&list).unwrap_or_default());
+}
+
+/// Fork a session: a new id with the same folder, and a record with the parent, the id and the MCP
+/// servers of the fork.
+pub(crate) fn fork(req: ForkSessionRequest) -> Result<ForkSessionResponse> {
+    if !can_fork() {
+        return Err(agent_client_protocol::Error::method_not_found());
+    }
+    let id = format!("mock-{}", std::process::id() as u64 * 1000 + NEXT.fetch_add(1, Ordering::Relaxed));
+    remember(&id, &req.cwd);
+    let servers = serde_json::to_value(&req.mcp_servers).unwrap_or_default();
+    change(&id, "mock-forks.json", |l| l.push(json!({ "parent": req.session_id.0.as_ref(), "id": id, "mcp_servers": servers })));
+    Ok(ForkSessionResponse::new(id.clone()).modes(modes()).config_options(settings(&id)))
+}
+
+/// Set the mode of a session; with `ZENDO_MOCK_REFUSE_MODE` the mock agent refuses.
+pub(crate) fn set_mode(req: SetSessionModeRequest) -> Result<SetSessionModeResponse> {
+    if std::env::var_os("ZENDO_MOCK_REFUSE_MODE").is_some() {
+        return Err(agent_client_protocol::Error::invalid_params());
+    }
+    MODES.lock().unwrap().insert(req.session_id.0.to_string(), req.mode_id.0.to_string());
+    Ok(SetSessionModeResponse::new())
+}
+
+/// Mark the fork `id` as closed in its record; a session that is not a fork leaves no record.
+pub(crate) fn closed(id: &str) {
+    let Some(dir) = DIRS.lock().unwrap().get(id).cloned() else { return };
+    if !dir.join(".zendo/mock-forks.json").exists() {
+        return;
+    }
+    change(id, "mock-forks.json", |l| l.iter_mut().filter(|f| f["id"] == id).for_each(|f| f["closed"] = json!(true)));
+}
+
+/// Record a prompt of session `id` with the mode of the session, when the tests ask for it.
+pub(crate) fn record_prompt(id: &str, text: &str) {
+    if std::env::var_os("ZENDO_MOCK_RECORD_PROMPTS").is_none() {
+        return;
+    }
+    let mode = MODES.lock().unwrap().get(id).cloned().unwrap_or_else(|| "default".into());
+    change(id, "mock-prompts.json", |l| l.push(json!({ "session": id, "mode": mode, "text": text })));
+}

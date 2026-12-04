@@ -18,6 +18,10 @@ pub(super) struct Shared {
     pub(super) settings: Mutex<HashMap<String, Vec<super::settings::Setting>>>,
     /// The settings of the last session that the agent opened: zendo lists commands for them.
     pub(super) listed: Mutex<Vec<super::settings::Setting>>,
+    /// The sessions of read-only forks: zendo answers no to each of their permissions (ASIDE-2).
+    pub(super) read_only: Mutex<std::collections::HashSet<String>>,
+    /// The thread keys of forks: a fork that is gone never comes back as a new session (ASIDE-2).
+    pub(super) forks: Mutex<std::collections::HashSet<String>>,
 }
 
 impl Shared {
@@ -74,8 +78,9 @@ pub(super) async fn run(
                 let key = s.key_of(&req.session_id);
                 let f = &req.tool_call.fields;
                 let title = f.title.clone().unwrap_or_else(|| "use a tool".into());
-                // Policy: zendo never lets the agent run shell commands.
-                if matches!(f.kind, Some(ToolKind::Execute)) {
+                // Policy: zendo never lets the agent run shell commands, nor a read-only fork
+                // change anything (ASIDE-2).
+                if matches!(f.kind, Some(ToolKind::Execute)) || s.read_only.lock().unwrap().contains(&*req.session_id.0) {
                     s.emit(Event::Blocked { key, title });
                     return responder.respond(RequestPermissionResponse::new(outcome(reject_option(&req))));
                 }
@@ -215,13 +220,19 @@ fn start_turn(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: &Arc<
     })
 }
 
-async fn serve(cx: agent_client_protocol::v1::ConnectionTo<Agent>, shared: Arc<Shared>, mut cmds: UnboundedReceiver<Cmd>, cwd: PathBuf) -> Result<(), agent_client_protocol::Error> {
+/// The handshake: what the agent can do, which the app gets in `Event::Ready`. Returns whether it
+/// loads, takes images, closes and forks sessions.
+async fn handshake(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: &Shared) -> Result<(bool, bool, bool, bool), agent_client_protocol::Error> {
     let init = cx.send_request(InitializeRequest::new(ProtocolVersion::V1).client_capabilities(capabilities())).block_task().await?;
-    let can_load = init.agent_capabilities.load_session;
-    let can_image = init.agent_capabilities.prompt_capabilities.image;
-    let can_close = init.agent_capabilities.session_capabilities.close.is_some();
+    let (caps, sessions) = (&init.agent_capabilities, &init.agent_capabilities.session_capabilities);
+    let (can_load, can_image, can_fork) = (caps.load_session, caps.prompt_capabilities.image, sessions.fork.is_some());
     let name = init.agent_info.as_ref().map(|i| i.name.clone()).unwrap_or_else(|| "agent".into());
-    shared.emit(Event::Ready { agent: name, can_load, can_image });
+    shared.emit(Event::Ready { agent: name, can_load, can_image, can_fork });
+    Ok((can_load, can_image, sessions.close.is_some(), can_fork))
+}
+
+async fn serve(cx: agent_client_protocol::v1::ConnectionTo<Agent>, shared: Arc<Shared>, mut cmds: UnboundedReceiver<Cmd>, cwd: PathBuf) -> Result<(), agent_client_protocol::Error> {
+    let (can_load, can_image, can_close, can_fork) = handshake(&cx, &shared).await?;
 
     let mut sessions: HashMap<String, SessionId> = HashMap::new();
     loop {
@@ -230,6 +241,7 @@ async fn serve(cx: agent_client_protocol::v1::ConnectionTo<Agent>, shared: Arc<S
             _ = cx.terminated() => return Ok(()),
         };
         match cmd {
+            Cmd::Prompt { ref key, .. } | Cmd::Open { ref key, .. } | Cmd::Model { ref key, .. } if !sessions.contains_key(key) && shared.forks.lock().unwrap().contains(key) => super::fork::gone(&shared, key),
             Cmd::Prompt { key, known, text, attach } => {
                 let id = match sessions.get(&key) {
                     Some(id) => id.clone(),
@@ -267,9 +279,14 @@ async fn serve(cx: agent_client_protocol::v1::ConnectionTo<Agent>, shared: Arc<S
             }
             Cmd::Forget { key } => {
                 if let Some(old) = sessions.remove(&key) {
+                    // Closed first: a read-only fork stays read-only until it is gone (ASIDE-2).
+                    close_session(&cx, old.clone(), can_close).await;
                     shared.forget(&old);
-                    close_session(&cx, old, can_close).await;
                 }
+            }
+            Cmd::Fork { key, from, servers_of, read_only } => {
+                let can = super::fork::Can { fork: can_fork, close: can_close, cwd: &cwd };
+                super::fork::adopt(&cx, &shared, &mut sessions, can, super::fork::Fork { key, from, servers_of, read_only }).await;
             }
             Cmd::Model { key, model } => {
                 let id = model_session(&cx, &shared, &key, &model, &cwd).await?;
