@@ -43,13 +43,13 @@ fn tab_paths(app: &App) -> (Vec<String>, usize) {
 /// buttons of the agent sessions that the chat does not show; a tab outside on the danger color
 /// (TABS-5, TABS-6).
 fn tab_style(t: &Theme, active: bool, outside: bool) -> Style {
-    let bg = match (outside, active) {
-        (true, _) => t.danger,
-        (false, true) => t.acc,
-        (false, false) => t.acc2,
-    };
-    let style = Style::new().bg(bg).fg(t.bg);
-    if active { style.add_modifier(Modifier::BOLD) } else { style }
+    match (outside, active) {
+        // An inactive tab outside: the danger ink on the page, told apart from the active one.
+        (true, false) => Style::new().bg(t.bg).fg(t.danger),
+        (true, true) => Style::new().bg(t.danger).fg(t.bg).add_modifier(Modifier::BOLD),
+        (false, true) => Style::new().bg(t.acc).fg(t.bg).add_modifier(Modifier::BOLD),
+        (false, false) => Style::new().bg(t.acc2).fg(t.bg),
+    }
 }
 
 /// Draw the tabs of the active session over the note pane, also one tab, and keep the places of the

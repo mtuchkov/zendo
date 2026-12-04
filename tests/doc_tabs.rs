@@ -147,6 +147,13 @@ async fn a_tab_outside_the_repository_has_the_danger_color() {
     let buf = t.backend().buffer().clone();
     let x = (0..120).find(|&x| buf[(x, 1)].symbol() == "o" && buf[(x + 1, 1)].symbol() == "u").expect("the tab");
     assert_eq!(buf[(x, 1)].bg, a.theme().danger, "the active tab outside");
+    // An inactive tab outside: the danger ink on the page, told apart from the active one.
+    alt(&mut a, ',');
+    let last = std::mem::take(&mut a.frame);
+    t.draw(|f| a.frame = zendo::ui::draw(f, &mut a, last)).unwrap();
+    let buf = t.backend().buffer().clone();
+    let x = (0..119).find(|&x| buf[(x, 1)].symbol() == "o" && buf[(x + 1, 1)].symbol() == "u").expect("the tab");
+    assert_eq!((buf[(x, 1)].fg, buf[(x, 1)].bg), (a.theme().danger, a.theme().bg), "the inactive tab outside");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -636,5 +643,47 @@ async fn an_inactive_tab_has_the_color_of_an_inactive_session_button() {
     let theme = *a.theme();
     assert_eq!((buf[(at("a.md"), 1)].bg, buf[(at("a.md"), 1)].fg), (theme.acc2, theme.bg), "inactive");
     assert_eq!(buf[(at("b.md"), 1)].bg, theme.acc, "active");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-20, FLOAT: a click on the float over the tab row closes no tab.
+#[tokio::test]
+async fn a_click_on_the_float_closes_no_tab() {
+    let d = scratch("float-cross");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.open_in_tab(root.join("docs/c.md"), None);
+    let rows = draw(&mut a, 120, 30);
+    let at = rows[1].find(" b.md ×").unwrap();
+    let x = rows[1][..at].chars().count() + "b.md".len() + 2;
+    a.open_float();
+    draw(&mut a, 120, 30);
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x as u16, row: 1, modifiers: KeyModifiers::NONE });
+    }
+    assert_eq!(tabs(&a).0.len(), 3, "no tab closed");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-20: the `×` of a second tab of the same document, as an old state file can hold, closes
+// that tab only.
+#[tokio::test]
+async fn the_cross_of_a_copy_closes_the_copy() {
+    let d = scratch("copy-cross");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    let t = a.state.session_tabs.get_mut(&0).unwrap();
+    t.docs.push(t.docs[1].clone());
+    t.active = 2;
+    let rows = draw(&mut a, 120, 30);
+    let at = rows[1].find(" b.md ×").unwrap();
+    let x = rows[1][..at].chars().count() + "b.md".len() + 2;
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x as u16, row: 1, modifiers: KeyModifiers::NONE });
+    }
+    assert_eq!(tabs(&a).0, ["docs/a.md", "docs/b.md"], "the copy closed");
+    assert!(current(&a).ends_with("docs/b.md"));
     let _ = std::fs::remove_dir_all(&d);
 }

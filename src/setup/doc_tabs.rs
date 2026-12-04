@@ -39,7 +39,8 @@ impl Tabs {
         self.docs.get(self.index())
     }
 
-    fn index(&self) -> usize {
+    /// The index of the active tab, within the tabs.
+    pub fn index(&self) -> usize {
         self.active.min(self.docs.len().saturating_sub(1))
     }
 

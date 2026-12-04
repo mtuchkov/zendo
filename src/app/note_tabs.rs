@@ -91,12 +91,13 @@ impl App {
     /// A click on a tab of the tab row makes it active, on its `×` closes it (TABS-8, TABS-20). True
     /// when the click hit a tab.
     pub(crate) fn click_tab_at(&mut self, x: u16, y: u16) -> bool {
-        if !matches!(self.mode, Mode::Read | Mode::Write) {
+        // The float of a new note stands over the tab row and takes the press.
+        if !matches!(self.mode, Mode::Read | Mode::Write) || self.writer.float().is_some() {
             return false;
         }
         let at = ratatui::layout::Position::new(x, y);
         let Some((i, close)) = self.frame.tab_buttons().iter().find(|(r, _, _)| r.contains(at)).map(|(_, i, c)| (*i, *c)) else { return false };
-        let active = self.tabs().is_some_and(|t| t.active().map(|d| &d.path) == t.docs.get(i).map(|d| &d.path));
+        let active = self.tabs().is_some_and(|t| t.index() == i);
         match (close, active) {
             // `×` of another tab: the document on the screen stays (TABS-20).
             (true, false) => {
