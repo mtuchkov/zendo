@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "forks-talk.md"
 next: "zendo-session.md"
 level: "the second row of tabs under the session buttons, for side chats and forks: which tabs it shows, how they look, how the user chooses and closes one"
-note: "Draft from the request of the user on 2026-12-03 in chat: the side chats and the forks are a second row of tabs under the session buttons. Split by topic from side-chats.md. Answers of the user on 2026-12-03: the keys `alt-j`, `alt-k`, `alt-l`, `alt-h`; at most 5 side chats and 5 forks for each agent session; the questions of a side chat go into the history of the chat input; the second row stays above the header in a narrow chat. Approved by the user on 2026-12-03. ASIDE-26, from the code review of 2026-12-03, is a new identifier that waits for the review of the user."
+note: "Draft from the request of the user on 2026-12-03 in chat: the side chats and the forks are a second row of tabs under the session buttons. Split by topic from side-chats.md. Answers of the user on 2026-12-03: the keys `alt-j`, `alt-k`, `alt-l`, `alt-h`; at most 5 side chats and 5 forks for each agent session; the questions of a side chat go into the history of the chat input; the second row stays above the header in a narrow chat. Approved by the user on 2026-12-03."
 ---
 
 # Side chats and forks: tabs
@@ -71,5 +71,4 @@ ASIDE-10, ASIDE-11, ASIDE-19)
 | ASIDE-22 | Unwanted   | If the agent session has 5 side chats or 5 forks when the user opens one more of that kind, then the system shall not open it and shall say why. | User, 2026-12-03 |
 | ASIDE-23 | State      | While the session buttons stand on the right edge of the chat (NAMES-8), the system shall show the second row above the header of the chat. | User, 2026-12-03 |
 | ASIDE-19 | Event      | When the user closes the side chat or the fork that shows, the system shall show the chat of the thread. | Design |
-| ASIDE-26 | Event      | When a task of zendo that writes files starts while a side chat shows, the system shall show the thread and send the task there. | Design |
 | ASIDE-20 | State      | While a question of the agent of a tab of the second row waits (ASK-2), the system shall show `!` on that tab and on the session button of its parent. | Design |

@@ -87,10 +87,8 @@ impl App {
         }
         let text_of_new = fresh::strip_new(&question).map(str::to_string);
         let is_new = text_of_new.is_some();
-        // `/new` and `/clear` start a new thread (HISTORY-2, HISTORY-8, HISTORY-12).
-        let fresh = is_new || question.split_whitespace().next() == Some("/clear");
-        if fresh && (self.side_refuses("new_thread") || !self.confirm_dirty("new thread", &self.checkout_of(self.state.session.min(SESSIONS - 1)))) {
-            return self.keep_typed(&shown);
+        if !self.may_start_thread(&question, is_new, &shown) {
+            return;
         }
         let question = text_of_new.unwrap_or(question);
         if (question.is_empty() && !is_new) || self.cli_blocks() {

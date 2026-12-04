@@ -79,6 +79,8 @@ pub struct Side {
     pub fork: Option<usize>,
     /// Its first question waits for the end of the turn of the thread (FORK-13).
     pub waits: bool,
+    /// The session of a side chat whose agent stopped: its next question forks it again (ASIDE-24).
+    pub refork: Option<String>,
 }
 
 impl Side {

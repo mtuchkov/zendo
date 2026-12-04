@@ -105,8 +105,6 @@ impl App {
         let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref()));
         let rewrite = picked.is_some();
         self.reader.unselect();
-        // The say job goes to the thread, which may edit, not to a side chat.
-        self.sides.show(self.state.session, None);
         self.open_panel();
         let key = self.key();
         self.writer.start_say(Say { path, line: mark.0, col: mark.1, key, rewrite });

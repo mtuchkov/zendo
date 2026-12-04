@@ -86,8 +86,6 @@ impl App {
         let Some(path) = self.files.current().cloned() else { return };
         let rel = self.rel(&path);
         let ctx = SPLIT_PROMPT.replace("{{FILE}}", &rel).replace("{{WORDS}}", &self.frame.word_count().to_string()).replace("{{LIMIT}}", &self.frame.word_limit().to_string());
-        // The split writes files: it goes to the thread, not to a read-only side chat.
-        self.sides.show(self.state.session, None);
         self.open_panel();
         if !self.threads.shown() {
             return;

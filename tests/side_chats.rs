@@ -355,36 +355,39 @@ async fn a_question_in_a_side_chat_marks_its_tab_and_session() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// ASIDE-2, ASIDE-24: when the agent stops, its forks go, and so do the side chats: none comes back as a
-// session that can edit.
+// ASIDE-2, ASIDE-24: when the agent stops, a side chat stays; its next question goes to a new
+// read-only fork of its own session.
 #[tokio::test]
-async fn a_stopped_agent_closes_the_side_chats() {
+async fn a_stopped_agent_keeps_the_side_chats_read_only() {
     let (root, mut a) = side_app("side-exit", &[]);
     a.open_panel();
     ask_thread(&mut a, "first").await;
     send(&mut a, "/side why");
     let side = a.key();
     common::until(&mut a, |a| answered(a, &side)).await;
-    typ(&mut a, "a draft");
+    let old = a.threads.get(&side).unwrap().session.clone().unwrap();
     a.on_agent(zendo::agent::Event::Exited { text: "agent stopped".into() });
-    assert!(a.sides.of(0).is_empty());
-    assert!(a.composer().input().text().contains("a draft"), "the draft of the side chat goes to the input of the thread");
-    assert_eq!(a.key(), CHAT_KEY);
-    assert!(a.threads.get(&side).is_none());
+    assert_eq!(a.sides.of(0).len(), 1, "the side chat stays");
+    assert_eq!(a.key(), side);
+    send(&mut a, "and now");
+    common::until(&mut a, |a| a.threads.get(&side).is_some_and(|t| t.busy.is_none() && t.session.as_ref().is_some_and(|s| *s != old))).await;
+    let forks = record(&root, "mock-forks.json");
+    assert_eq!(forks.last().unwrap()["parent"], old.as_str(), "the side chat forks its own session: {forks:?}");
+    let prompts = record(&root, "mock-prompts.json");
+    assert_eq!(prompts.last().unwrap()["mode"], "read-only", "{prompts:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// ASIDE-6: an agent that forks but has no read-only mode gets no side chat; the question goes back
-// into the input of the thread.
+// ASIDE-24: a new thread ends the side chats of the old one.
 #[tokio::test]
-async fn an_agent_without_a_read_only_mode_gets_no_side_chat() {
-    let (root, mut a) = side_app("side-nomode", &[("ZENDO_MOCK_NO_MODES", "1")]);
+async fn a_new_thread_closes_its_side_chats() {
+    let (root, mut a) = side_app("side-new", &[]);
     a.open_panel();
-    ask_thread(&mut a, "first").await;
-    send(&mut a, "/side why");
-    common::until(&mut a, |a| a.threads.get(CHAT_KEY).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Error(e) if e.contains("no read-only mode"))))).await;
+    alt(&mut a, 'j');
+    alt(&mut a, 'h');
+    assert_eq!(a.sides.of(0).len(), 1);
+    ctrl(&mut a, 'n');
     assert!(a.sides.of(0).is_empty());
-    assert_eq!(a.composer().input().text(), "why");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -435,26 +438,20 @@ async fn a_side_chat_has_its_own_input_and_its_limits() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// ASIDE-3, ASIDE-18, ASIDE-25: `esc` while the fork is made keeps the question in the input, and an error of
-// no thread does not take the first question of a side chat, which still goes with the boundary.
+// ASIDE-3, ASIDE-18: an error of no thread does not take the first question of a side chat, which
+// goes with the boundary.
 #[tokio::test]
-async fn esc_and_other_errors_while_the_fork_is_made() {
-    let (root, mut a) = side_app("side-esc", &[]);
+async fn other_errors_while_the_fork_is_made() {
+    let (root, mut a) = side_app("side-err", &[]);
     a.open_panel();
     ask_thread(&mut a, "first").await;
-    send(&mut a, "/side why");
+    send(&mut a, "/side why now");
     let side = a.key();
-    key(&mut a, KeyCode::Esc);
-    assert_eq!(a.composer().input().text(), "why");
-    assert!(a.threads.get(&side).is_some_and(|t| t.busy.is_none()));
-    common::until(&mut a, |a| a.threads.get(&side).is_some_and(|t| t.session.is_some())).await;
-    a.composer_mut().input_mut().take();
-    send(&mut a, "why now");
     a.on_agent(zendo::agent::Event::Error { key: None, text: "something else".into() });
     common::until(&mut a, |a| answered(a, &side)).await;
     let prompts = record(&root, "mock-prompts.json");
-    let to_side: Vec<&Value> = prompts.iter().filter(|p| p["text"].as_str().is_some_and(|t| t.contains("why"))).collect();
-    assert_eq!(to_side.len(), 1, "the question that esc stopped did not go: {prompts:?}");
+    let to_side: Vec<&Value> = prompts.iter().filter(|p| p["text"].as_str().is_some_and(|t| t.contains("why now"))).collect();
+    assert_eq!(to_side.len(), 1, "{prompts:?}");
     assert!(to_side[0]["text"].as_str().unwrap().starts_with("This is a side conversation"), "{prompts:?}");
     let _ = std::fs::remove_dir_all(&root);
 }

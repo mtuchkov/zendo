@@ -116,7 +116,8 @@ impl App {
     /// of its thread, a fork with its own (ADR 0032, ADR 0033).
     pub(crate) fn send_fork(&mut self, key: &str) {
         let Some(parent) = self.sides.session_of(key).map(session_key) else { return };
-        let from = self.threads.get(&parent).and_then(|t| t.session.clone()).or_else(|| self.state.session(&self.cfg.threads_key(), &parent));
+        let refork = self.sides.get_mut(key).and_then(|s| s.refork.take());
+        let from = refork.or_else(|| self.threads.get(&parent).and_then(|t| t.session.clone())).or_else(|| self.state.session(&self.cfg.threads_key(), &parent));
         let Some(from) = from else { return };
         let fork = super::sides::fork_id(key).is_some();
         let servers_of = if fork { key.to_string() } else { parent };
@@ -181,23 +182,45 @@ impl App {
         self.thread(&thread).push(Item::Error(text));
     }
 
-    /// `esc` while the fork of a side chat is made: the question does not go (ASIDE-18).
-    pub(crate) fn side_cancel(&mut self, key: &str) -> bool {
-        let Some(text) = self.unsend_side(key) else { return false };
-        self.composer_of(key).put_back(&text);
+    /// The agent stopped, and the forks with it. Each side chat stays (ASIDE-24); its next question
+    /// goes to a new read-only fork of its own session, so that it keeps its history and can never
+    /// edit (ASIDE-2). A first question that waited for its fork goes back into its input.
+    pub(crate) fn reopen_sides(&mut self) {
+        let keys: Vec<String> = (0..SESSIONS).flat_map(|s| self.sides.of(s).iter().filter(|x| x.fork.is_none()).map(|x| x.key.clone()).collect::<Vec<_>>()).collect();
+        for key in keys {
+            if let Some(text) = self.unsend_side(&key) {
+                self.composer_of(&key).put_back(&text);
+            }
+            let old = self.threads.get_mut(&key).and_then(|t| t.session.take());
+            if let (Some(side), Some(old)) = (self.sides.get_mut(&key), old) {
+                side.refork = Some(old);
+            }
+        }
+    }
+
+    /// `/new` and `/clear` start a new thread: not in a side chat or a fork, and only after a second
+    /// press while the checkout has changes; the side chats of the old thread close (HISTORY-2,
+    /// HISTORY-8, HISTORY-12, ASIDE-24). False when the question does not go; `shown` goes back.
+    pub(crate) fn may_start_thread(&mut self, question: &str, is_new: bool, shown: &str) -> bool {
+        let clear = question.split_whitespace().next() == Some("/clear");
+        if !is_new && !clear {
+            return true;
+        }
+        let s = self.side_session();
+        if self.side_refuses("new_thread") || !self.confirm_dirty("new thread", &self.checkout_of(s)) {
+            self.keep_typed(shown);
+            return false;
+        }
+        if clear {
+            self.close_sides_of(s);
+        }
         true
     }
 
-    /// The agent stopped, and the forks with it: every side chat closes, so that none comes back as
-    /// a session that can edit (ASIDE-2).
-    pub(crate) fn drop_sides(&mut self) {
-        let all: Vec<(String, String)> = (0..SESSIONS).flat_map(|s| self.sides.of(s).iter().map(move |x| (x.key.clone(), session_key(s)))).collect();
-        for (key, thread) in all {
-            self.save_side_input(&key, &thread);
-        }
-        for key in self.sides.clear() {
-            self.threads.remove(&key);
-        }
+    /// The thread of agent session `s` ends: its side chats close with it (ASIDE-24).
+    pub(crate) fn close_sides_of(&mut self, s: usize) {
+        let keys: Vec<String> = self.sides.of(s).iter().filter(|x| x.fork.is_none()).map(|x| x.key.clone()).collect();
+        keys.iter().for_each(|k| self.close_side_key(k));
     }
 
     /// What the user wrote in the side chat `key` goes into the input of the thread `thread`: its

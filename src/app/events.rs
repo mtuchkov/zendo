@@ -243,7 +243,7 @@ impl App {
         }
         self.link.disconnect(text);
         // The forks went with the agent: a side chat must not come back as a session that edits.
-        self.drop_sides();
+        self.reopen_sides();
         let key = self.thread_key();
         if self.holds(&key) {
             return self.hold_turn_ended(&key);

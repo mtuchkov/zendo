@@ -78,9 +78,6 @@ impl App {
     /// `esc` while the agent answers: stop it, and put the queued questions back into the input
     /// (CLAUDE-34).
     fn stop_answer(&mut self, key: String) {
-        if self.side_cancel(&key) {
-            return;
-        }
         self.cancel_question(&key);
         self.link.send(Cmd::Cancel { key: key.clone() });
         self.queue_to_input(&key);
