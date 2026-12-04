@@ -24,7 +24,7 @@ impl App {
     /// the top row of the pane or above it, down on the bottom row or below it. A press that did
     /// not move is no drag: the pointer of the last drag is old then (LINK-1).
     pub fn edge_drag(&self) -> Option<isize> {
-        let s = self.pointer.sel().filter(|s| self.pointer.rows() && self.pointer.dragging() && !s.is_empty())?;
+        let s = self.pointer.sel().filter(|_| self.pointer.rows() && self.pointer.dragging() && self.pointer.moved())?;
         let (_, y) = self.pointer.at();
         match () {
             _ if y <= s.rect.y => Some(-1),

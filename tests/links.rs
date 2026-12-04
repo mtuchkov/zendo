@@ -315,3 +315,19 @@ async fn a_ctrl_click_that_moves_one_char_opens_the_link() {
     assert!(a.pointer.sel().is_none(), "no selection is left");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// LINK-1, LINK-9: a ctrl press on the last char of a link and a release one char right of it
+// opens the link of the press.
+#[tokio::test]
+async fn a_ctrl_click_opens_the_link_of_the_press() {
+    let root = scratch("press-char", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    // `look at src/a.rs:30`: the press on `0`, the last char of the link.
+    let x = x - 10 + "look at src/a.rs:3".len() as u16;
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Drag(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    a.edge_scroll();
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}

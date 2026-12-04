@@ -28,6 +28,9 @@ pub struct Pointer {
     /// Ctrl was held at the press: a click opens a link, also when the release comes without ctrl,
     /// as some terminals send it (LINK-1).
     ctrl: bool,
+    /// The pointer left the char of the press by more than one char or its row: a drag, not a
+    /// shaky click (LINK-9, PANES-52).
+    moved: bool,
 }
 
 impl Pointer {
@@ -37,7 +40,16 @@ impl Pointer {
 
     /// A press starts a selection, or with `None` ends the one before.
     pub fn press(&mut self, sel: Option<Selection>) {
-        (self.sel, self.rows, self.ctrl) = (sel, false, false);
+        (self.sel, self.rows, self.ctrl, self.moved) = (sel, false, false, false);
+        // The pointer of the press: the edge scroll must not read the one of an old drag.
+        if let Some(s) = sel {
+            self.at = s.anchor;
+        }
+    }
+
+    /// The drag left the char of the press by more than one char or its row.
+    pub fn moved(&self) -> bool {
+        self.moved
     }
 
     /// Ctrl was held at the press or since (LINK-1).
@@ -87,6 +99,9 @@ impl Pointer {
     /// A drag moves the end of the selection, until the button is up.
     pub fn drag(&mut self, x: u16, y: u16, m: KeyModifiers) {
         self.at = (x, y);
+        if let Some(s) = self.sel {
+            self.moved |= y != s.anchor.1 || x.abs_diff(s.anchor.0) > 1;
+        }
         self.hold(m);
         if let Some(s) = self.live() {
             s.drag(x, y);

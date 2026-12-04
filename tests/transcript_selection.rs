@@ -71,6 +71,22 @@ fn a_selection_in_the_transcript_reaches_rows_out_of_view() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// PANES-52, LINK-1: a drag that starts on the top row and goes straight up scrolls; a press that
+// does not move scrolls nothing.
+#[test]
+fn a_drag_up_from_the_top_row_scrolls_and_a_press_does_not() {
+    let (root, mut a) = chat_with_rows("transcript-top-row", 50);
+    draw(&mut a, 140, 30);
+    let b = body(&a);
+    let x = b.x + 4;
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, b.y);
+    assert!(a.pointer.rows(), "the press is in the transcript");
+    assert_eq!(a.edge_drag(), None, "a press is no drag");
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x, b.y.saturating_sub(1));
+    assert_eq!(a.edge_drag(), Some(-1), "the drag up scrolls");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // PANES-51: while a selection is in the transcript, its rows stay, and new output waits below.
 // PANES-53: the last row of the pane counts the new rows. PANES-54: `End` takes them in.
 // PANES-58: the rows in view do not move.

@@ -159,14 +159,17 @@ impl App {
         let in_text = |s: Selection| (s.region == Region::Note && self.mode == Mode::Read) || self.pointer.rows();
         let ctrl = m.contains(KeyModifiers::CONTROL) || self.pointer.ctrl();
         // A hand that moves one char on the row during the click still clicks (LINK-9).
-        let click = |s: Selection| s.anchor.1 == s.head.1 && s.anchor.0.abs_diff(s.head.0) <= 1;
-        if !(ctrl && self.pointer.sel().is_some_and(|s| click(s) && in_text(s))) {
-            return self.end_selection(m);
-        }
-        // A click, not a selection: nothing goes to the clipboard.
+        let Some(s) = self.pointer.sel().filter(|s| ctrl && !self.pointer.moved() && in_text(*s)) else { return self.end_selection(m) };
+        // A click, not a selection: nothing goes to the clipboard, and the link is the one of the
+        // press.
+        let rows = self.pointer.rows();
         self.pointer.clear();
         self.threads.transcript_mut().unselect();
         self.reader.unselect();
+        if rows {
+            let (dy, dx) = (s.anchor.1.saturating_sub(s.rect.y), s.anchor.0.saturating_sub(s.rect.x));
+            self.threads.click(dy as usize, s.rect.height as usize, dx as usize);
+        }
         self.open_link_at_click();
     }
 
