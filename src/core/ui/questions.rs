@@ -2,6 +2,7 @@
 //! the answer, what the user picked (docs/zendo/activity.md: ACT-4).
 use super::*;
 use crate::core::app::Ask;
+use crate::text::ink::{Hue, Ink, Row, piece};
 
 /// The answer to question `i` as a line says it.
 fn answer(a: &Ask, i: usize) -> String {
@@ -11,13 +12,14 @@ fn answer(a: &Ask, i: usize) -> String {
     if all.is_empty() { "no answer".to_string() } else { all.join(", ") }
 }
 
-pub(super) fn lines(a: &Ask, t: &Theme, w: usize) -> Vec<Line<'static>> {
-    let (dim, ask) = (Style::new().fg(t.dim), Style::new().fg(t.acc).add_modifier(Modifier::BOLD));
+/// The rows of a question with no theme (MODEL-7).
+pub(super) fn rows(a: &Ask, w: usize) -> Vec<Row> {
+    let (dim, ask) = (Ink::of(Hue::Dim), Ink::of(Hue::Acc).bold());
     let mut out = Vec::new();
     for (i, q) in a.questions.iter().enumerate() {
-        out.extend(markdown::wrap(vec![Span::styled(q.text.clone(), ask)], w, "? ", "  "));
+        out.extend(markdown::wrap_rows(vec![piece(q.text.clone(), ask)], w, "? ", "  "));
         if i < a.at || a.done {
-            out.extend(markdown::wrap(vec![Span::styled(format!("→ {}", answer(a, i)), dim)], w, "  ", "    "));
+            out.extend(markdown::wrap_rows(vec![piece(format!("→ {}", answer(a, i)), dim)], w, "  ", "    "));
             continue;
         }
         if i > a.at {
@@ -32,11 +34,11 @@ pub(super) fn lines(a: &Ask, t: &Theme, w: usize) -> Vec<Line<'static>> {
                 _ => "○",
             };
             let lead = if j == a.cursor { "  › " } else { "    " };
-            let style = if j == a.cursor { Style::new().fg(t.fg) } else { dim };
-            out.extend(markdown::wrap(vec![Span::styled(format!("{mark} {title}"), style)], w, lead, "      "));
+            let ink = if j == a.cursor { Ink::of(Hue::Fg) } else { dim };
+            out.extend(markdown::wrap_rows(vec![piece(format!("{mark} {title}"), ink)], w, lead, "      "));
         }
         let keys = if q.many { "↑ ↓ and space pick, enter sends" } else { "↑ ↓ pick, enter sends" };
-        out.push(Line::styled(format!("  {keys}; or type your own answer"), dim.add_modifier(Modifier::ITALIC)));
+        out.push(Row::whole(&format!("  {keys}; or type your own answer"), dim.italic()));
     }
     out
 }

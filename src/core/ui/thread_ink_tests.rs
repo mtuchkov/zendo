@@ -1,0 +1,137 @@
+//! The layout of the items of the chat reads no theme (MODEL-7): the rows of an item with no
+//! theme, in the colors of each theme, are its render in that theme.
+use super::*;
+use crate::core::app::{Ask, ToolUse};
+use crate::core::ui::ink::tests::assert_cells;
+use proptest::prelude::*;
+use std::time::Duration;
+
+const LINES: [&str; 24] = [
+    "", "# Title", "Hello **world**, this is a line that is long enough to wrap at a narrow width of the pane.", "- one", "- two with `code`",
+    "```sh", "ls -la | grep x", "```", "```rust", "fn main() { let s = \"a\"; } // done", "| a | b |", "| - | - |", "| 1 | `2` |", "> a quote with a [[link]]",
+    "---", "key: \"a value\"", "漢字の行が長く続いてペインの幅を超える 😀", "WHEN it #tag THEN *it* SHALL.", "averyveryveryverylongwordwithnospacesthatmusthardwrapatanywidth",
+    "why ⟦src/a.rs⟧ and ⟦↩ a chip from the chat⟧ here", "a ⟦a long chip label with words⟧ b ⟦x⟧⟦y⟧ and a long tail of words that wraps", "Question: what is it?", "```", "$ echo",
+];
+
+fn text() -> impl Strategy<Value = String> {
+    prop::collection::vec(prop::sample::select(LINES.to_vec()), 0..12).prop_map(|l| l.join("\n"))
+}
+
+fn tool() -> impl Strategy<Value = ToolUse> {
+    let state = prop::sample::select(vec![crate::agent::ToolState::Done, crate::agent::ToolState::Running, crate::agent::ToolState::Failed]);
+    let title = prop::sample::select(vec!["Read f.md", "", "A long title of a step that wraps at the narrow widths of the pane for sure"]);
+    let kind = prop::sample::select(vec!["read", "edit", "execute", "think", "other"]);
+    let info = (any::<bool>(), any::<bool>(), any::<bool>(), 0usize..12, any::<bool>()).prop_map(|(place, error, input, output, exit)| crate::agent::ToolInfo {
+        place: place.then(|| "docs/a.md".to_string()),
+        line: None,
+        error: error.then(|| "it failed: a long error text that wraps at the narrow widths".to_string()),
+        input: input.then(|| "ls -la /a/long/path/of/a/command/that/wraps".to_string()),
+        output: (0..output).map(|i| format!("line {i} of the output 漢字")).collect(),
+        exit: exit.then_some(1),
+    });
+    (state, title, kind, info, any::<bool>()).prop_map(|(state, title, kind, info, open)| ToolUse { id: "t".into(), title: title.into(), kind: kind.into(), state, info, open, ..Default::default() })
+}
+
+fn ask() -> impl Strategy<Value = Ask> {
+    let question = |many: bool| crate::agent::Question { field: "f".into(), text: "Which of these is the one that you want, at a long width?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B is a long choice that wraps at the narrow widths".into())], many, other: None };
+    (any::<bool>(), 0usize..3, 0usize..2, any::<bool>(), 0usize..3, any::<bool>()).prop_map(move |(many, at, cursor, done, pick, own)| {
+        let mut a = Ask::new(1, vec![question(false), question(true), question(many)]);
+        (a.at, a.cursor, a.done) = (at, cursor, done);
+        a.picks[pick].values = vec!["b".into()];
+        a.picks[at].own = if own { "my own".into() } else { String::new() };
+        a
+    })
+}
+
+/// An item of each kind, and the time of a run of tools.
+fn item() -> impl Strategy<Value = (Item, Duration)> {
+    let took = (0u64..90_000).prop_map(Duration::from_millis);
+    let now = std::time::Instant::now();
+    let it = prop_oneof![
+        2 => text().prop_map(Item::User),
+        3 => text().prop_map(Item::Agent),
+        2 => prop::collection::vec(tool(), 0..5).prop_map(move |uses| Item::Tools { uses, started: now, took: None }),
+        1 => text().prop_map(Item::Blocked),
+        1 => prop::sample::select(vec!["stopped", "two\nlines", ""]).prop_map(|s| Item::Info(s.into())),
+        1 => text().prop_map(Item::Error),
+        1 => ask().prop_map(|a| Item::Question(Box::new(a))),
+    ];
+    (it, took)
+}
+
+/// The places of the chips as the render found them before the inks: by the colors of the theme.
+fn places_by_colors(lines: &[Line<'static>], t: &Theme, contents: &[String]) -> MessageChips {
+    let is_chip = |s: &Span| s.style.fg == Some(t.bg) && (s.style.bg == Some(t.acc2) || s.style.bg == Some(t.add));
+    let mut k: Option<usize> = None;
+    let mut out = MessageChips::new();
+    for (row, l) in lines.iter().enumerate() {
+        let mut x = 0u16;
+        for s in &l.spans {
+            let w = s.content.width() as u16;
+            if is_chip(s) {
+                if s.content == " " {
+                    k = Some(k.map_or(0, |k| k + 1));
+                }
+                out.extend(k.and_then(|k| contents.get(k)).map(|c| (row, x, w, c.clone())));
+            }
+            x += w;
+        }
+    }
+    out
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 300,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
+
+    // MODEL-7, VIEW-4, VIEW-6: for an item of each kind, at a narrow and a wide width, the rows of
+    // one layout with no theme are, in the colors of each theme, the rows of the item in that
+    // theme, cell by cell with the styles; with its shell blocks, its steps and its chips. The
+    // time of a run of tools is no part of the layout: the row keeps a place for it.
+    #[test]
+    fn the_rows_of_an_item_with_no_theme_are_its_rows_in_each_theme((it, took) in item(), widths in (8usize..30, 30usize..120)) {
+        for w in [widths.0, widths.1] {
+            let inked = item_inked(&it, w);
+            prop_assert_eq!(inked.rows.iter().filter(|r| r.clock.is_some()).count(), usize::from(matches!(it, Item::Tools { .. })));
+            for t in &THEMES {
+                let want = plain_rows(&it, took, t, w);
+                let rows: Vec<_> = inked.rows.iter().cloned().map(|r| r.with_clock(&super::super::steps::shown_time(took))).collect();
+                assert_cells(&rows, &want.lines, t, "an item");
+                prop_assert_eq!((&inked.blocks, &inked.steps, &inked.chips), (&want.blocks, &want.steps, &want.chips));
+                prop_assert_eq!(inked.clone().themed(took, t).lines, want.lines);
+            }
+        }
+    }
+
+    // MODEL-7, CLAUDE-63: the chips of a message of the user are found by their inks, at the
+    // places where the colors of each theme show them.
+    #[test]
+    fn the_chips_are_where_their_colors_are(s in text(), w in 8usize..100) {
+        let (rows, chips) = user_inked(s.as_str(), w);
+        let contents: Vec<String> = crate::core::app::chips::chip_ranges(&s).into_iter().map(|(a, b)| s.chars().skip(a + 1).take(b - a - 2).collect()).collect();
+        for t in &THEMES {
+            prop_assert_eq!(&chips, &places_by_colors(&crate::core::ui::ink::lines(&rows, t), t, &contents));
+        }
+    }
+
+    // MODEL-7: a message of the agent in the chat is its markdown on the page: the rows of the
+    // render in a theme whose panel is the page, but for the play button of a shell block
+    // (TERM-8).
+    #[test]
+    fn a_message_of_the_agent_is_markdown_on_the_page(s in text(), w in 12usize..100) {
+        let (rows, blocks) = agent_inked(&s, w);
+        for t in &THEMES {
+            let (got, want) = (crate::core::ui::ink::lines(&rows, t), agent_lines(&s, t, w));
+            prop_assert_eq!(got.len(), want.len());
+            let plain = (0..got.len()).filter(|i| !blocks.iter().any(|b| b.0 == *i));
+            for i in plain {
+                prop_assert_eq!(&got[i], &want[i]);
+            }
+            prop_assert!(blocks.iter().all(|b| got[b.0].spans.last().is_some_and(|s| s.content == PLAY && s.style == Style::new().fg(t.add).add_modifier(Modifier::BOLD))));
+        }
+    }
+}

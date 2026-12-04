@@ -331,7 +331,7 @@ Slices, each one or a few commits with the suite green:
   world and screens in between (git branch, worktree, the terminal shown, the music question;
   about 20 lines) come from real repositories of the test and keys, in stage 8. `test_arrange`
   is 0 at 8.4, or each line left names its reason for the user.
-- [ ] S13b (moved up by the user, 2026-12-03: right after R2, before 6.4, with the rest of
+- [x] S13b (done 2026-12-03 at 2a3972f8, reviews `tea-s13b-part1` and `-part2` completed; left by name: the 25 public fields of `App` (a question of the user), the 7 changers of the row cache (W5), the test setup doors (S13a step 3); moved up by the user, 2026-12-03: right after R2, before 6.4, with the rest of
   `model_changers`, 5 today; `parent_doors` is 16) The root opens doors into the parents: the fields of `App` that are not private
   (`app.agent`, `app.docs` and the others) let a root function change a child past its message.
   `parent_doors` (tests/core_update.rs) counts the doors of the parents, not those of `App`; add
@@ -727,6 +727,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   protocol is a message in a step. Two implementers were stopped by messages of the user in the
   middle of this part; the third finished from the working tree. Note: the audit that no read of
   the front editor happens in a screen pass covers only the paths of the tests.
+
+- How to build on this machine (2026-12-03): run every check with
+  `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0` in the environment (no change of the
+  repository). The `target` of a full check is 7 GB in place of 30-40 GB and the suite takes
+  2 minutes. With debug info the link of 70 test programs on a disk that is 97% full (btrfs)
+  did not end in 30 minutes, twice, with the processors idle. Tell it to each agent.
 
 - [ ] W5 The layout of the transcript in the model (the user, 2026-12-03: "why rendering is not
   part of the core? at least formatting and wordwrapping. keep formatting metadata outside like

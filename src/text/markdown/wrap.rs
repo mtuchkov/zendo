@@ -1,29 +1,30 @@
-//! Wrapping styled text to a width.
+//! Wrapping styled text to a width. The wrap reads no style: it carries the style of each piece.
 use super::*;
 
-/// Word-wrap styled spans to `width` columns.
-pub fn wrap(spans: Vec<Span<'static>>, width: usize, first: &str, rest: &str) -> Vec<Line<'static>> {
-    let mut lines: Vec<Line<'static>> = Vec::new();
-    let mut cur: Vec<Span<'static>> = vec![Span::raw(first.to_string())];
+/// Word-wrap pieces of text, each with a style, to `width` columns: the pieces of each row. The
+/// first row starts with `first`, the others with `rest`, in the default style.
+pub fn wrap_with<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, first: &str, rest: &str) -> Vec<Vec<(String, S)>> {
+    let mut lines: Vec<Vec<(String, S)>> = Vec::new();
+    let mut cur: Vec<(String, S)> = vec![(first.to_string(), S::default())];
     let mut cur_w = first.width();
     // Break into (text, style) tokens at spaces, keeping trailing spaces; `None` is a `\n`.
-    let tokens = spans.iter().flat_map(|span| {
-        span.content.split('\n').enumerate().flat_map(move |(i, line)| {
-            let pieces = line.split_inclusive(' ').map(move |p| Some((p.to_string(), span.style)));
+    let tokens = spans.iter().flat_map(|(content, style)| {
+        content.split('\n').enumerate().flat_map(move |(i, line)| {
+            let pieces = line.split_inclusive(' ').map(move |p| Some((p.to_string(), *style)));
             (i > 0).then_some(None).into_iter().chain(pieces)
         })
     });
     for tok in tokens.collect::<Vec<_>>() {
         let Some((tok, style)) = tok else {
-            lines.push(Line::from(std::mem::take(&mut cur)));
-            cur.push(Span::raw(rest.to_string()));
+            lines.push(std::mem::take(&mut cur));
+            cur.push((rest.to_string(), S::default()));
             cur_w = rest.width();
             continue;
         };
         let w = tok.trim_end().width();
         if cur_w + w > width && cur_w > rest.width().max(first.width()) {
-            lines.push(Line::from(std::mem::take(&mut cur)));
-            cur.push(Span::raw(rest.to_string()));
+            lines.push(std::mem::take(&mut cur));
+            cur.push((rest.to_string(), S::default()));
             cur_w = rest.width();
         }
         if w > width.saturating_sub(cur_w) && w > 0 {
@@ -32,35 +33,40 @@ pub fn wrap(spans: Vec<Span<'static>>, width: usize, first: &str, rest: &str) ->
             for ch in tok.chars() {
                 let cw = ch.width().unwrap_or(0);
                 if cur_w + cw > width {
-                    cur.push(Span::styled(std::mem::take(&mut piece), style));
-                    lines.push(Line::from(std::mem::take(&mut cur)));
-                    cur.push(Span::raw(rest.to_string()));
+                    cur.push((std::mem::take(&mut piece), style));
+                    lines.push(std::mem::take(&mut cur));
+                    cur.push((rest.to_string(), S::default()));
                     cur_w = rest.width();
                 }
                 piece.push(ch);
                 cur_w += cw;
             }
-            cur.push(Span::styled(piece, style));
+            cur.push((piece, style));
             continue;
         }
         cur_w += tok.width();
-        cur.push(Span::styled(tok, style));
+        cur.push((tok, style));
     }
-    lines.push(Line::from(cur));
+    lines.push(cur);
     lines
 }
 
-/// Cut styled text into rows of `width` cells, at any char.
-pub(super) fn hard_wrap_styled(pieces: Vec<(Style, String)>, width: usize) -> Vec<Vec<Span<'static>>> {
-    let mut out: Vec<Vec<Span<'static>>> = vec![vec![]];
+/// Word-wrap pieces to `width` columns: the rows with no theme (MODEL-7).
+pub fn wrap_rows(pieces: Vec<Piece>, width: usize, first: &str, rest: &str) -> Vec<Row> {
+    wrap_with(pieces, width, first, rest).into_iter().map(Row::of).collect()
+}
+
+/// Cut pieces into rows of `width` cells, at any char.
+pub(super) fn hard_wrap(pieces: Vec<Piece>, width: usize) -> Vec<Vec<Piece>> {
+    let mut out: Vec<Vec<Piece>> = vec![vec![]];
     let mut w = 0;
-    for (style, text) in pieces {
+    for (text, tone) in pieces {
         let mut buf = String::new();
         for ch in text.chars() {
             let cw = ch.width().unwrap_or(0);
             if w + cw > width {
                 if !buf.is_empty() {
-                    out.last_mut().expect("one row").push(Span::styled(std::mem::take(&mut buf), style));
+                    out.last_mut().expect("one row").push((std::mem::take(&mut buf), tone));
                 }
                 out.push(vec![]);
                 w = 0;
@@ -69,14 +75,15 @@ pub(super) fn hard_wrap_styled(pieces: Vec<(Style, String)>, width: usize) -> Ve
             w += cw;
         }
         if !buf.is_empty() {
-            out.last_mut().expect("one row").push(Span::styled(buf, style));
+            out.last_mut().expect("one row").push((buf, tone));
         }
     }
     out
 }
 
-pub(super) fn pad(mut spans: Vec<Span<'static>>, width: usize, fill: Style) -> Line<'static> {
-    let used: usize = spans.iter().map(|s| s.content.width()).sum();
-    spans.push(Span::raw(" ".repeat(width.saturating_sub(used))));
-    Line::from(spans).style(fill)
+/// The pieces padded with spaces to `width`, on the ink `fill`.
+pub(super) fn pad(mut pieces: Vec<Piece>, width: usize, fill: Ink) -> Row {
+    let used = width_of(&pieces);
+    pieces.push(piece(" ".repeat(width.saturating_sub(used)), Ink::default()));
+    Row::of(pieces).filled(fill)
 }

@@ -28,14 +28,15 @@ pub(super) fn reference(app: &App, t: &Theme, w: usize, now: At) -> Rows {
                 out.lines.extend(lines);
             }
             Item::Tools { uses, started, took } => {
-                let (lines, rows) = super::steps::tool_lines(uses, took.unwrap_or_else(|| now.since(*started)), dim, w);
-                out.steps.extend(rows.into_iter().map(|(r, u)| (r + base, i, u)));
-                out.lines.extend(lines);
+                let (rows, steps) = super::steps::tool_rows(uses, w);
+                let time = super::steps::shown_time(took.unwrap_or_else(|| now.since(*started)));
+                out.steps.extend(steps.into_iter().map(|(r, u)| (r + base, i, u)));
+                out.lines.extend(rows.into_iter().map(|row| row.with_clock(&time).line(t)));
             }
             Item::Blocked(s) => out.lines.extend(markdown::wrap(vec![Span::styled(format!("blocked a shell command: {s}"), dim)], w, "", "")),
             Item::Info(s) => out.lines.push(Line::styled(s.clone(), dim.add_modifier(Modifier::ITALIC))),
             Item::Error(s) => out.lines.extend(markdown::wrap(vec![Span::styled(s.clone(), Style::new().fg(t.del))], w, "", "")),
-            Item::Question(a) => out.lines.extend(super::questions::lines(a, t, w)),
+            Item::Question(a) => out.lines.extend(crate::core::ui::ink::lines(&super::questions::rows(a, w), t)),
         }
         out.lines.push(Line::raw(""));
     }

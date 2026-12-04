@@ -1,20 +1,20 @@
 //! Inline markdown: emphasis, code, links, chips of EARS keywords.
 use super::*;
 
-/// Inline styling: `code`, **bold**, [[link]], [text](url), #tag, EARS words.
-pub fn inline(s: &str, base: Style, t: &Theme) -> Vec<Span<'static>> {
-    let mut spans: Vec<Span<'static>> = Vec::new();
+/// Inline styling: `code`, **bold**, [[link]], [text](url), #tag, EARS words; over the ink `base`.
+pub fn inline(s: &str, base: Ink) -> Vec<Piece> {
+    let mut spans: Vec<Piece> = Vec::new();
     let mut buf = String::new();
     let text = Text::new(s);
     let mut i = 0;
-    let flush = |buf: &mut String, spans: &mut Vec<Span<'static>>| {
+    let flush = |buf: &mut String, spans: &mut Vec<Piece>| {
         if !buf.is_empty() {
-            spans.extend(words(buf, base, t));
+            spans.extend(words(buf, base));
             buf.clear();
         }
     };
     while i < text.chars.len() {
-        if let Some((marked, n)) = emphasis(&text, i, base, t).or_else(|| link(&text, i, base, t)) {
+        if let Some((marked, n)) = emphasis(&text, i, base).or_else(|| link(&text, i, base)) {
             flush(&mut buf, &mut spans);
             spans.extend(marked);
             i += n;
@@ -67,7 +67,7 @@ impl<'a> Text<'a> {
 }
 
 /// Code, bold, italic and underline at `i`: the spans and the chars they take.
-fn emphasis(text: &Text, i: usize, base: Style, t: &Theme) -> Option<(Vec<Span<'static>>, usize)> {
+fn emphasis(text: &Text, i: usize, base: Ink) -> Option<(Vec<Piece>, usize)> {
     let (chars, c) = (&text.chars, text.chars[i]);
     // Only these chars start a mark.
     if !matches!(c, '`' | '*' | '<' | '_') {
@@ -77,17 +77,17 @@ fn emphasis(text: &Text, i: usize, base: Style, t: &Theme) -> Option<(Vec<Span<'
     if c == '`'
         && let Some(end) = text.find(i, 1, "`") {
             let code = &rest[1..end];
-            return Some((vec![Span::styled(format!(" {code} "), base.bg(t.panel))], code.chars().count() + 2));
+            return Some((vec![piece(format!(" {code} "), base.bg(Hue::Panel))], code.chars().count() + 2));
         }
     if rest.starts_with("***")
         && let Some(end) = text.find(i, 3, "***") {
             let inner = &rest[3..end];
-            return Some((inline(inner, base.add_modifier(Modifier::BOLD | Modifier::ITALIC), t), inner.chars().count() + 6));
+            return Some((inline(inner, base.bold().italic()), inner.chars().count() + 6));
         }
     if rest.starts_with("<u>")
         && let Some(end) = text.find(i, 3, "</u>") {
             let inner = &rest[3..end];
-            return Some((inline(inner, base.add_modifier(Modifier::UNDERLINED), t), inner.chars().count() + 7));
+            return Some((inline(inner, base.underlined()), inner.chars().count() + 7));
         }
     // *italic* and _italic_: the mark touches the word on both sides; _ only at a word edge.
     let edge = i == 0 || !chars[i - 1].is_alphanumeric();
@@ -99,63 +99,63 @@ fn emphasis(text: &Text, i: usize, base: Style, t: &Theme) -> Option<(Vec<Span<'
         && !rest[1..end].ends_with(' ')
         && (c == '*' || !rest[end + 1..].starts_with(|n: char| n.is_alphanumeric())) {
             let inner = &rest[1..end];
-            return Some((inline(inner, base.add_modifier(Modifier::ITALIC), t), inner.chars().count() + 2));
+            return Some((inline(inner, base.italic()), inner.chars().count() + 2));
         }
     if rest.starts_with("**")
         && let Some(end) = text.find(i, 2, "**") {
             let inner = &rest[2..end];
-            return Some((inline(inner, base.add_modifier(Modifier::BOLD), t), inner.chars().count() + 4));
+            return Some((inline(inner, base.bold()), inner.chars().count() + 4));
         }
     None
 }
 
 /// `[[name]]` and `[text](url)` at `i`: the link text and the chars it takes.
-fn link(text: &Text, i: usize, base: Style, t: &Theme) -> Option<(Vec<Span<'static>>, usize)> {
+fn link(text: &Text, i: usize, base: Ink) -> Option<(Vec<Piece>, usize)> {
     if text.chars[i] != '[' {
         return None;
     }
-    let link = base.fg(t.acc2).add_modifier(Modifier::UNDERLINED);
+    let link = base.fg(Hue::Acc2).underlined();
     let rest = text.rest(i);
     if rest.starts_with("[[")
         && let Some(end) = text.find(i, 0, "]]") {
             let name = &rest[2..end];
-            return Some((vec![Span::styled(name.to_string(), link)], name.chars().count() + 4));
+            return Some((vec![piece(name, link)], name.chars().count() + 4));
         }
     if let Some(close) = text.find(i, 0, "](")
         && let Some(end) = text.find(i, close, ")") {
             let text = &rest[1..close];
-            return Some((vec![Span::styled(text.to_string(), link)], rest[..end + 1].chars().count()));
+            return Some((vec![piece(text, link)], rest[..end + 1].chars().count()));
         }
     None
 }
 
 /// Split plain text into words so tags and EARS keywords get their own style.
-pub(super) fn words(s: &str, base: Style, t: &Theme) -> Vec<Span<'static>> {
-    let mut out: Vec<Span<'static>> = Vec::new();
+pub(super) fn words(s: &str, base: Ink) -> Vec<Piece> {
+    let mut out: Vec<Piece> = Vec::new();
     let mut plain = String::new();
-    for piece in s.split_inclusive(' ') {
-        let word = piece.trim_end();
+    for part in s.split_inclusive(' ') {
+        let word = part.trim_end();
         let bare = word.trim_end_matches([',', '.', ':', ';']);
         let special = if bare.len() > 1 && bare.starts_with('#') && bare[1..].chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
-            Some(base.fg(t.acc2))
+            Some(base.fg(Hue::Acc2))
         } else if EARS.contains(&bare) {
-            Some(base.fg(t.dim))
+            Some(base.fg(Hue::Dim))
         } else {
             None
         };
         match special {
             Some(style) => {
                 if !plain.is_empty() {
-                    out.push(Span::styled(std::mem::take(&mut plain), base));
+                    out.push(piece(std::mem::take(&mut plain), base));
                 }
-                out.push(Span::styled(bare.to_string(), style));
-                plain.push_str(&piece[bare.len()..]);
+                out.push(piece(bare, style));
+                plain.push_str(&part[bare.len()..]);
             }
-            None => plain.push_str(piece),
+            None => plain.push_str(part),
         }
     }
     if !plain.is_empty() {
-        out.push(Span::styled(plain, base));
+        out.push(piece(plain, base));
     }
     out
 }

@@ -261,11 +261,10 @@ fn the_pieces_of_a_fence_come_from_a_cache() {
 /// The state of the parse at the start of each block.
 fn states(src: &[(String, Mark)]) -> Vec<Parse> {
     let mut at = Parse::start(true);
-    let t = &THEMES[0];
     blocks(src)
         .into_iter()
         .map(|r| {
-            let end = render_from(&src[r], 40, t, at.clone(), None, false).1;
+            let end = render_from(&src[r], 40, at.clone(), None, false).1;
             std::mem::replace(&mut at, end)
         })
         .collect()

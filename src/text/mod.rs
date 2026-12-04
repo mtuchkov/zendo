@@ -6,6 +6,7 @@ pub mod loglet;
 pub mod ot;
 pub mod code;
 pub mod highlight;
+pub mod ink;
 pub mod markdown;
 pub mod align;
 pub mod boxtable;

@@ -2,8 +2,10 @@
 //! blocks that it used, and the blocks of earlier texts within a limit of rows, the ones used
 //! longest ago out first; so an edit or a move of the cursor line renders again only the blocks
 //! that changed, and a structure that comes back finds its blocks with no render.
-use super::split::{Parse, render_block, render_live_blocks};
+use super::split::{Parse, render_live_blocks};
+use super::themed::render_block;
 use super::*;
+use crate::core::ui::theme::Theme;
 use std::rc::Rc;
 
 /// The rows of the blocks of earlier renders that a store keeps, beyond the blocks of its last

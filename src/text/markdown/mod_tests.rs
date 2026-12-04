@@ -1,5 +1,6 @@
 use super::*;
 use crate::core::ui::theme::THEMES;
+use ratatui::style::Modifier;
 
 fn text(l: &Line) -> String {
     l.spans.iter().map(|s| s.content.as_ref()).collect()
@@ -27,20 +28,20 @@ fn title_is_skipped_and_code_is_padded() {
 
 #[test]
 fn inline_links_and_code() {
-    let spans = inline("see [[outbox-pattern]] and `order_log` WHEN done", Style::new(), &THEMES[0]);
-    let s: String = spans.iter().map(|s| s.content.as_ref()).collect();
+    let spans = inline("see [[outbox-pattern]] and `order_log` WHEN done", Ink::default());
+    let s: String = spans.iter().map(|s| s.0.as_str()).collect();
     assert_eq!(s, "see outbox-pattern and  order_log  WHEN done");
 }
 
 #[test]
 fn bold_italic_underline_and_tables_render() {
     let t = crate::core::ui::theme::THEMES[0];
-    let spans = inline("a *b* _c_ snake_case **d** ***e*** <u>f</u>", Style::new(), &t);
-    let style_of = |w: &str| spans.iter().find(|s| s.content == w).map(|s| s.style.add_modifier).unwrap_or_else(|| panic!("{w}: {spans:?}"));
+    let spans = inline("a *b* _c_ snake_case **d** ***e*** <u>f</u>", Ink::default());
+    let style_of = |w: &str| spans.iter().find(|s| s.0 == w).map(|s| s.1.ink.style(&t).add_modifier).unwrap_or_else(|| panic!("{w}: {spans:?}"));
     assert!(style_of("b").contains(Modifier::ITALIC) && style_of("c").contains(Modifier::ITALIC));
     assert!(style_of("d").contains(Modifier::BOLD) && style_of("e").contains(Modifier::BOLD | Modifier::ITALIC));
     assert!(style_of("f").contains(Modifier::UNDERLINED));
-    assert!(spans.iter().any(|s| s.content.contains("snake_case")), "a _ inside a word stays");
+    assert!(spans.iter().any(|s| s.0.contains("snake_case")), "a _ inside a word stays");
     let r = render(&plain("| a | b |\n|---|--:|\n| one | 2 |\n| two words here | 30 |"), 30, &t, false);
     let text: Vec<String> = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
     assert!(text[0].starts_with('┌') && text.last().unwrap().starts_with('└'), "{text:#?}");

@@ -1,0 +1,203 @@
+//! Rows of text with no theme (MODEL-7): the layout gives each row its text and the ranges of its
+//! inks, and the view turns an ink into a style of the theme. A change of the theme changes no row.
+use crate::text::highlight::Kind;
+use unicode_width::UnicodeWidthStr;
+
+/// A color slot of the theme, not a color. `Stripe` is the background of a striped row of a table,
+/// which the theme computes (NOTE-34).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Hue {
+    /// No color of its own: what is under it shows.
+    #[default]
+    None,
+    Fg,
+    Dim,
+    Line,
+    Acc,
+    Acc2,
+    Add,
+    Del,
+    Bg,
+    Panel,
+    Sel,
+    Stripe,
+}
+
+impl Hue {
+    /// On the page of the chat, what stands on the panel takes the color of the page.
+    const fn on_page(self) -> Hue {
+        match self {
+            Hue::Panel => Hue::Bg,
+            hue => hue,
+        }
+    }
+}
+
+/// A style with no theme: the slots of its colors, and its modifiers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Ink {
+    pub fg: Hue,
+    pub bg: Hue,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub crossed: bool,
+}
+
+impl Ink {
+    /// Text in the slot `fg`.
+    pub const fn of(fg: Hue) -> Ink {
+        Ink { fg, bg: Hue::None, bold: false, italic: false, underline: false, crossed: false }
+    }
+
+    pub const fn fg(mut self, hue: Hue) -> Ink {
+        self.fg = hue;
+        self
+    }
+
+    pub const fn bg(mut self, hue: Hue) -> Ink {
+        self.bg = hue;
+        self
+    }
+
+    pub const fn bold(mut self) -> Ink {
+        self.bold = true;
+        self
+    }
+
+    pub const fn italic(mut self) -> Ink {
+        self.italic = true;
+        self
+    }
+
+    pub const fn underlined(mut self) -> Ink {
+        self.underline = true;
+        self
+    }
+
+    pub const fn crossed(mut self) -> Ink {
+        self.crossed = true;
+        self
+    }
+
+    const fn on_page(mut self) -> Ink {
+        (self.fg, self.bg) = (self.fg.on_page(), self.bg.on_page());
+        self
+    }
+}
+
+/// The ink of a piece of text, and its kind when it is code: the theme gives a kind its color over
+/// the ink.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tone {
+    pub ink: Ink,
+    pub kind: Kind,
+}
+
+/// A piece of a row while the layout builds it: its text and its tone.
+pub type Piece = (String, Tone);
+
+/// A piece of text in an ink.
+pub fn piece(text: impl Into<String>, ink: Ink) -> Piece {
+    (text.into(), Tone { ink, kind: Kind::Plain })
+}
+
+/// The cells that pieces take.
+pub fn width_of(pieces: &[Piece]) -> usize {
+    pieces.iter().map(|p| p.0.width()).sum()
+}
+
+/// A row of a render with no theme.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Row {
+    pub text: String,
+    /// The ink of the whole row, under the inks of its ranges: the pad of a block, a line of code.
+    pub fill: Ink,
+    /// The pieces of the row, in order and with no gap: the chars `start..end` and their ink.
+    pub inks: Vec<(usize, usize, Ink)>,
+    /// The pieces of code that are not plain: the chars `start..end` of a piece and its kind.
+    pub kinds: Vec<(usize, usize, Kind)>,
+    /// The char where the time of a clock goes: the draw puts it in (`with_clock`).
+    pub clock: Option<usize>,
+}
+
+impl Row {
+    /// The row of `pieces`.
+    pub fn of(pieces: Vec<Piece>) -> Row {
+        let mut row = Row::default();
+        let mut at = 0;
+        for (text, tone) in pieces {
+            let end = at + text.chars().count();
+            row.inks.push((at, end, tone.ink));
+            if tone.kind != Kind::Plain && end > at {
+                row.kinds.push((at, end, tone.kind));
+            }
+            row.text.push_str(&text);
+            at = end;
+        }
+        row
+    }
+
+    /// A row of one ink: `fill` is the ink of the row, and each line of `text` is a piece of it.
+    pub fn whole(text: &str, fill: Ink) -> Row {
+        Row::of(text.lines().map(|l| piece(l, Ink::default())).collect()).filled(fill)
+    }
+
+    pub fn filled(mut self, fill: Ink) -> Row {
+        self.fill = fill;
+        self
+    }
+
+    /// The pieces of the row, as `of` took them.
+    pub fn pieces(&self) -> Vec<Piece> {
+        let mut rest = self.text.as_str();
+        let mut kinds = self.kinds.iter().peekable();
+        let cut = |&(a, b, ink): &(usize, usize, Ink)| {
+            let (part, tail) = rest.split_at(rest.char_indices().nth(b - a).map_or(rest.len(), |(i, _)| i));
+            rest = tail;
+            let kind = kinds.next_if(|k| (k.0, k.1) == (a, b) && a < b).map_or(Kind::Plain, |k| k.2);
+            (part.to_string(), Tone { ink, kind })
+        };
+        self.inks.iter().map(cut).collect()
+    }
+
+    /// The cells of the row.
+    pub fn width(&self) -> usize {
+        self.text.width()
+    }
+
+    /// The ink of the first piece becomes `ink`: the mark of an item, the bar of a quote.
+    pub fn lead(mut self, ink: Ink) -> Row {
+        if let Some(first) = self.inks.first_mut() {
+            first.2 = ink;
+        }
+        self
+    }
+
+    /// The row with `time` at the place of its clock, in the ink of the piece that ends there.
+    pub fn with_clock(mut self, time: &str) -> Row {
+        let Some(at) = self.clock.take() else { return self };
+        let n = time.chars().count();
+        let byte = self.text.char_indices().nth(at).map_or(self.text.len(), |(i, _)| i);
+        self.text.insert_str(byte, time);
+        let Some(k) = self.inks.iter().position(|r| r.0 <= at && at <= r.1) else {
+            self.inks.push((at, at + n, Ink::default()));
+            return self;
+        };
+        self.inks[k].1 += n;
+        self.inks[k + 1..].iter_mut().for_each(|r| (r.0, r.1) = (r.0 + n, r.1 + n));
+        self.kinds.iter_mut().filter(|r| r.0 >= at).for_each(|r| (r.0, r.1) = (r.0 + n, r.1 + n));
+        self
+    }
+
+    /// The row on the page of the chat: what stands on the panel takes the color of the page.
+    pub fn on_page(mut self) -> Row {
+        self.fill = self.fill.on_page();
+        self.inks.iter_mut().for_each(|r| r.2 = r.2.on_page());
+        self
+    }
+}
+
+#[cfg(test)]
+#[path = "ink_tests.rs"]
+mod tests;

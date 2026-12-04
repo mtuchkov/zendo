@@ -1,6 +1,10 @@
 //! The lines of a chat thread: messages, tool uses, proposals.
 use super::*;
-use super::thread_chips::{chip_places, message_spans, with_labels};
+use super::thread_chips::with_labels;
+use super::thread_ink::{ItemInks, item_inked};
+use super::thread_ink::question_of;
+#[cfg(test)]
+use super::thread_ink::{agent_inked, user_inked};
 use crate::core::app::{ItemRows, Part, Shown};
 
 pub(crate) fn kind_verb(kind: &str) -> &str {
@@ -109,30 +113,19 @@ fn ran(it: &Item, now: crate::core::app::At) -> std::time::Duration {
     took.unwrap_or_else(|| now.since(*started))
 }
 
-fn agent_rows(s: &str, t: &Theme, w: usize) -> ItemRows {
-    let (lines, blocks) = agent_blocks(s, t, w);
-    ItemRows { lines, blocks, ..Default::default() }
+impl ItemInks {
+    /// The rows in the colors of the theme `t`; a run of tools shows the time `took`.
+    pub(crate) fn themed(self, took: std::time::Duration, t: &Theme) -> ItemRows {
+        let time = super::steps::shown_time(took);
+        let lines = self.rows.into_iter().map(|row| row.with_clock(&time).line(t)).collect();
+        ItemRows { lines, blocks: self.blocks, steps: self.steps, chips: self.chips }
+    }
 }
 
-/// The rows of an item; a run of tools shows the time `took`.
+/// The rows of an item in the colors of the theme `t`: its layout, which reads no theme
+/// (MODEL-7), styled; a run of tools shows the time `took`.
 fn plain_rows(it: &Item, took: std::time::Duration, t: &Theme, w: usize) -> ItemRows {
-    let dim = Style::new().fg(t.dim);
-    let lines = |lines| ItemRows { lines, ..Default::default() };
-    match it {
-        Item::User(s) => {
-            let (lines, chips) = user_lines_chips(question_of(s), t, w);
-            ItemRows { lines, chips, ..Default::default() }
-        }
-        Item::Agent(s) => agent_rows(s, t, w),
-        Item::Tools { uses, .. } => {
-            let (lines, steps) = super::steps::tool_lines(uses, took, dim, w);
-            ItemRows { lines, steps, ..Default::default() }
-        }
-        Item::Blocked(s) => lines(markdown::wrap(vec![Span::styled(format!("blocked a shell command: {s}"), dim)], w, "", "")),
-        Item::Info(s) => lines(vec![Line::styled(s.clone(), dim.add_modifier(Modifier::ITALIC))]),
-        Item::Error(s) => lines(markdown::wrap(vec![Span::styled(s.clone(), Style::new().fg(t.del))], w, "", "")),
-        Item::Question(a) => lines(super::questions::lines(a, t, w)),
-    }
+    item_inked(it, w).themed(took, t)
 }
 
 /// The rows after the items: the status of the turn, the queue, the state of the Claude Code
@@ -150,37 +143,11 @@ fn after_items(app: &App, th: &crate::core::app::Thread, t: &Theme, w: usize, no
 /// The play button of a shell block: green, at the right end of its first row (TERM-8).
 pub(crate) const PLAY: &str = "▶";
 
-/// The play button at the right end of `l`: the padding of a code block gives way to it.
-fn put_play(l: &mut Line<'static>, t: &Theme, w: usize) {
-    let used = |l: &Line| l.spans.iter().map(|s| s.content.width()).sum::<usize>();
-    while used(l) + 2 > w {
-        let Some(last) = l.spans.last_mut() else { break };
-        let text = last.content.to_string();
-        let Some(cut) = text.strip_suffix(' ') else { break };
-        last.content = cut.to_string().into();
-    }
-    let pad = w.saturating_sub(used(l) + 2);
-    l.spans.push(Span::styled(" ".repeat(pad), l.spans.last().map(|s| s.style).unwrap_or_default()));
-    l.spans.push(Span::styled(PLAY, Style::new().fg(t.add).add_modifier(Modifier::BOLD)));
-}
-
 /// A message of the agent with a play button on each shell block, and the rows of the blocks.
+#[cfg(test)]
 fn agent_blocks(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, Blocks) {
-    let on_panel = Theme { panel: t.bg, ..*t };
-    let src = s.trim_end();
-    let r = markdown::render(&markdown::plain(src), w, &on_panel, false);
-    let mut lines = r.lines;
-    let n = lines.len();
-    let row = |i: usize| r.rows.get(i).copied().unwrap_or(n);
-    let mut blocks = Blocks::new();
-    for b in crate::text::shell::blocks(src) {
-        let (first, end) = (row(b.fence), row(b.close).max(row(b.fence) + 1));
-        if let Some(l) = lines.get_mut(first) {
-            put_play(l, t, w);
-        }
-        blocks.push((first, end.min(n), b.command));
-    }
-    (lines, blocks)
+    let (rows, blocks) = agent_inked(s, w);
+    (super::ink::lines(&rows, t), blocks)
 }
 
 /// The state of the Claude Code session of the agent session in the chat (SESSIONS-20).
@@ -198,11 +165,6 @@ fn cli_line(app: &App, t: &Theme, now: crate::core::app::At) -> Option<Line<'sta
     Some(Line::from(vec![Span::styled(text, Style::new().fg(color)), Span::styled(shows, Style::new().fg(t.dim))]))
 }
 
-/// The question in a message that zendo sent: a replayed message has the context before it.
-fn question_of(s: &str) -> &str {
-    s.rsplit_once("\nQuestion: ").map(|(_, q)| q).or_else(|| s.strip_prefix("Question: ")).unwrap_or(s)
-}
-
 /// A message of the user: a block of the selection color, with `›` in the accent color.
 #[cfg(test)]
 pub(crate) fn user_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
@@ -211,15 +173,10 @@ pub(crate) fn user_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
 
 /// The same, and the places of its chips: each `⟦…⟧` shows as a chip with a label from its text
 /// (CLAUDE-62, CLAUDE-64).
+#[cfg(test)]
 fn user_lines_chips(s: &str, t: &Theme, w: usize) -> (Vec<Line<'static>>, MessageChips) {
-    let (spans, contents) = message_spans(s, Style::new().fg(t.fg), chip_styles(t));
-    let mut lines = markdown::wrap(spans, w.saturating_sub(1), " › ", "   ");
-    if let Some(first) = lines.first_mut().and_then(|l| l.spans.first_mut()) {
-        first.style = Style::new().fg(t.acc).add_modifier(Modifier::BOLD);
-    }
-    let lines: Vec<Line<'static>> = lines.into_iter().map(|l| tint_keep(l, t.sel, w)).collect();
-    let places = chip_places(&lines, t, &contents);
-    (lines, places)
+    let (rows, chips) = user_inked(s, w);
+    (super::ink::lines(&rows, t), chips)
 }
 
 /// A message of the agent: markdown on the panel. Inline code and code blocks take the color of
@@ -286,3 +243,7 @@ mod tests;
 #[cfg(test)]
 #[path = "thread_count_tests.rs"]
 mod count_tests;
+
+#[cfg(test)]
+#[path = "thread_ink_tests.rs"]
+mod ink_tests;

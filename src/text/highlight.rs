@@ -114,8 +114,9 @@ pub fn problems(cfg: Option<&Config>) -> (Vec<String>, Vec<String>) {
 }
 
 /// The kind of a piece of code; the theme gives it a color.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Kind {
+    #[default]
     Plain,
     Comment,
     String,

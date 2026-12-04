@@ -9,7 +9,7 @@ pub(super) fn add(r: &mut Renderer, starts: &mut Vec<Option<(usize, usize)>>, fr
     starts.resize(from, None);
     if r.out.len() == from && cursor {
         let line = &src[first].0;
-        r.out.extend(raw_rows(line, r.width, r.t));
+        r.out.extend(raw_inked(line, r.width));
         starts.extend(crate::text::editor::wrap_line(line, r.width).into_iter().map(|(a, _)| Some((first, a))));
         return;
     }
@@ -20,7 +20,7 @@ pub(super) fn add(r: &mut Renderer, starts: &mut Vec<Option<(usize, usize)>>, fr
         starts.extend(code.iter().map(|(_, ch)| Some((first, *ch))));
         return;
     }
-    let shown: Vec<String> = r.out[from..].iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
+    let shown: Vec<String> = r.out[from..].iter().map(|row| row.text.clone()).collect();
     let lines: Vec<&str> = src[first..first + n].iter().map(|(l, _)| l.as_str()).collect();
     starts.extend(row_starts(&shown, &lines, first).into_iter().map(Some));
 }

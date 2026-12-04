@@ -114,12 +114,6 @@ impl Parse {
     }
 }
 
-/// Write mode: the render of the block `src` from the state of the parse at its start, with its
-/// line `raw` as source, and the state at its end; with the start of each row in the block.
-pub fn render_block(src: &[(String, Mark)], width: usize, t: &Theme, at: Parse, raw: Option<usize>) -> (Rendered, Parse) {
-    render_from(src, width, t, at, raw, true)
-}
-
 /// Write mode of `src` block by block, with the line `raw` as source: `block` renders one block
 /// from the state at its start (the view keeps them in its cache), and the blocks put together are
 /// `render_live` of the whole (DOC-7): a move of the cursor to another line renders two blocks.
@@ -141,13 +135,13 @@ pub fn render_live_blocks(src: &[(String, Mark)], raw: Option<usize>, mut block:
     out
 }
 
-/// The render of `src` block by block, each from the state at its start: what `render_text`
-/// gives for the whole document.
-pub fn render_blocks(src: &[(String, Mark)], width: usize, t: &Theme, skip_title: bool) -> Rendered {
-    let mut out = Rendered { lines: Vec::new(), rows: Vec::new(), words: Vec::new(), starts: Vec::new(), code: Vec::new() };
+/// The render of `src` with no theme block by block, each from the state at its start: what
+/// `inked` gives for the whole document.
+pub fn inked_blocks(src: &[(String, Mark)], width: usize, skip_title: bool) -> Inked {
+    let mut out = Inked { lines: Vec::new(), rows: Vec::new(), words: Vec::new(), starts: Vec::new(), code: Vec::new() };
     let mut at = Parse::start(skip_title);
     for range in blocks(src) {
-        let (r, end) = render_from(&src[range.clone()], width, t, at, None, false);
+        let (r, end) = render_from(&src[range.clone()], width, at, None, false);
         at = end;
         let first = out.lines.len();
         out.rows.extend(r.rows.iter().map(|row| row + first));
@@ -160,14 +154,14 @@ pub fn render_blocks(src: &[(String, Mark)], width: usize, t: &Theme, skip_title
 }
 
 /// The render of `src` from the state of the parse at its start, and the state at its end
-/// (DOC-16): a block renders as it does in the whole document.
-pub(super) fn render_from(src: &[(String, Mark)], width: usize, t: &Theme, at: Parse, raw_line: Option<usize>, live: bool) -> (Rendered, Parse) {
+/// (DOC-16): a block renders as it does in the whole document. The rows have no theme (MODEL-7).
+pub(super) fn render_from(src: &[(String, Mark)], width: usize, at: Parse, raw_line: Option<usize>, live: bool) -> (Inked, Parse) {
     if at.code {
-        return code_lines(src, width, t, at);
+        return code_lines(src, width, at);
     }
     let logicals = join(src, at.front, at.fence.is_some());
     let (code, fence) = code_pieces(&logicals, at.fence.as_deref());
-    let (r, end, _) = render_logicals(&logicals, src, (width, t), &at, (raw_line, live), code);
+    let (r, end, _) = render_logicals(&logicals, src, width, &at, (raw_line, live), code);
     (r, Parse { fence, ..end })
 }
 
@@ -179,8 +173,7 @@ pub(super) fn words_from(src: &[(String, Mark)], width: usize, at: &Parse) -> (u
         return (0, at.clone());
     }
     let logicals = join(src, at.front, at.fence.is_some());
-    let t = &crate::core::ui::theme::THEMES[0];
-    let (r, end, open) = render_logicals(&logicals, src, (width, t), at, (None, false), HashMap::new());
+    let (r, end, open) = render_logicals(&logicals, src, width, at, (None, false), HashMap::new());
     (r.words.iter().sum(), Parse { fence: open.then(|| Arc::new(Fence::plain())), ..end })
 }
 
@@ -189,10 +182,9 @@ pub(super) fn words_from(src: &[(String, Mark)], width: usize, at: &Parse) -> (u
 /// pieces, as in the render.
 pub fn count_rows(src: &[(String, Mark)], width: usize) -> usize {
     let at = Parse::start(false);
-    let t = &crate::core::ui::theme::THEMES[0];
     let logicals = join(src, at.front, false);
     let front = front_pieces(&logicals);
-    render_logicals(&logicals, src, (width, t), &at, (None, false), front).0.lines.len()
+    render_logicals(&logicals, src, width, &at, (None, false), front).0.lines.len()
 }
 
 /// The words of `src` from the state `at`, as `render_from` counts them, and the state at its end,
@@ -229,7 +221,7 @@ fn fence_after(src: &[(String, Mark)], at: &Parse) -> Option<Arc<Fence>> {
 
 /// The rows of the logical lines `logicals` of `src` from the state `at`, with the colors `code` of
 /// their code; the state at their end with no fence, and whether a fence is open there.
-fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], (width, t): (usize, &Theme), at: &Parse, (raw_line, live): (Option<usize>, bool), code: Pieces) -> (Rendered, Parse, bool) {
+fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], width: usize, at: &Parse, (raw_line, live): (Option<usize>, bool), code: Pieces) -> (Inked, Parse, bool) {
     let firsts: Vec<usize> = logicals.iter().scan(0, |n, l| Some(std::mem::replace(n, *n + l.n))).collect();
     let mut starts = Vec::new();
     // The cursor line in write mode, as an index of the logical lines.
@@ -240,7 +232,7 @@ fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], (width, t): (us
             seen > r
         })
     });
-    let mut r = Renderer { width: width.max(10), t, skip_title: at.skip_title, out: Vec::new(), fence: at.fence.is_some(), title_skipped: at.title_skipped, skip_blank: at.skip_blank, code, code_rows: Vec::new() };
+    let mut r = Renderer { width: width.max(10), skip_title: at.skip_title, out: Vec::new(), fence: at.fence.is_some(), title_skipped: at.title_skipped, skip_blank: at.skip_blank, code, code_rows: Vec::new() };
     let mut rows = Vec::with_capacity(src.len());
     let mut skip_until = 0;
     // The rows of the logical line before: prose or not.
@@ -255,7 +247,7 @@ fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], (width, t): (us
         }
         let raw = &logical.text;
         open = Some(!logical.verbatim && !r.fence && !raw.trim_start().starts_with("```") && !is_rule(raw.trim()));
-        if let Some((end, table)) = table_at(logicals, i, r.width, t, raw_line) {
+        if let Some((end, table)) = table_at(logicals, i, r.width, raw_line) {
             for (k, start) in table.rows.into_iter().enumerate() {
                 starts.resize(r.out.len() + start, None);
                 starts.push(Some((firsts[i + k], 0)));
@@ -281,7 +273,7 @@ fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], (width, t): (us
     }
     let out = r.out;
     prose.resize(out.len(), false);
-    let words = out.iter().zip(&prose).map(|(l, p)| if *p { count_words(&l.spans.iter().map(|s| s.content.as_ref()).collect::<String>()) } else { 0 }).collect();
+    let words = out.iter().zip(&prose).map(|(l, p)| if *p { count_words(&l.text) } else { 0 }).collect();
     starts.resize(out.len(), None);
     let mut code = vec![false; out.len()];
     r.code_rows.iter().for_each(|(row, _)| code[*row] = true);
