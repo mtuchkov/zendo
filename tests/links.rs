@@ -287,3 +287,31 @@ async fn a_ctrl_drag_selects_and_opens_nothing() {
     assert!(current(&a).ends_with("docs/notes/n.md"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// LINK-1, PANES-52: the edge scroll of the event loop runs between the press and the release; a
+// press that did not move scrolls nothing, so the link under the pointer opens.
+#[tokio::test]
+async fn a_ctrl_click_on_the_transcript_survives_the_edge_scroll() {
+    let root = scratch("edge-scroll", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    assert_eq!(a.edge_drag(), None, "a press is no drag");
+    a.edge_scroll();
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-9: a hand that moves one char during a ctrl-click still clicks: the link opens and
+// nothing goes to the clipboard.
+#[tokio::test]
+async fn a_ctrl_click_that_moves_one_char_opens_the_link() {
+    let root = scratch("jitter", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Drag(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    assert!(a.pointer.sel().is_none(), "no selection is left");
+    let _ = std::fs::remove_dir_all(&root);
+}
