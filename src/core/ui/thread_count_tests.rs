@@ -684,3 +684,53 @@ fn the_cursor_keeps_its_text_through_events_that_move_its_rows() {
         assert_eq!((cursor_text(&app), crate::core::app::selection::transcript_text(&mut app)), (cursor.clone(), selected.clone()), "after event {n}");
     }
 }
+
+// MODEL-7, PANES-51, BUDGET-1 (review W53X-1): the frozen rows keep the limit of memory of their
+// thread: each fit of the view is a cycle of the copy, so 150 pages up with the keys in the
+// transcript hold at most the limit and the rows of the last cycles, not each page that they read.
+#[test]
+fn the_frozen_rows_keep_the_limit_of_memory() {
+    let (mut app, at) = long_app(2000);
+    let key = crate::core::app::info::key(&app);
+    let spare = 400;
+    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Spare { key, rows: spare });
+    press(&mut app, KeyCode::Char('x'), at);
+    press(&mut app, KeyCode::Tab, at);
+    let h = body(&app).1;
+    let mut most = 0;
+    for _ in 0..150 {
+        act(&mut app, "page_up", at);
+        most = most.max(app.agent.view().rows(app.agent.threads()).held());
+    }
+    assert!(rows_len(&app) > 0 && app.agent.view().transcript().cursor().0 < rows_len(&app) - 2500, "the cursor read 3,000 rows");
+    assert!(most <= spare + 8 * h, "the frozen rows held {most} rows, the limit is {spare} and a window {h}");
+}
+
+// MODEL-7, BUDGET-1 (review W53X-6): two threads that the chat shows in turn, each read upward far
+// beyond the limit, hold together at most the limit and the rows of the last cycles: a thread that
+// does not show keeps no rows.
+#[test]
+fn the_threads_shown_in_turn_keep_one_limit_of_memory() {
+    let (mut app, at) = long_app(300);
+    let keys = [0, 1].map(crate::core::transcript::session_key);
+    let th = app.agent.threads_mut().entry(&keys[1]);
+    (0..300).for_each(|i| th.push(super::probe::item(i, at.instant), at.instant));
+    let spare = 1000;
+    keys.iter().for_each(|key| drop(crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Spare { key: key.clone(), rows: spare })));
+    let h = body(&app).1;
+    let held = |app: &App| keys.iter().filter_map(|k| app.agent.threads().get(k)).map(|t| t.laid().held()).sum::<usize>();
+    let (mut most, mut each) = (0, [0; 2]);
+    for round in 0..4 {
+        app.state.session = round % 2;
+        tick(&mut app, at);
+        for _ in 0..30 {
+            let scroll = crate::core::agent::Msg::View(ViewMsg::Scroll { up: true, n: 100 });
+            crate::core::app::step::run(&mut app, |a, c| crate::core::app::events::agent_msg(a, c, scroll));
+            tick(&mut app, at);
+            most = most.max(held(&app));
+            each[round % 2] = each[round % 2].max(app.agent.threads()[&keys[round % 2]].laid().held());
+        }
+    }
+    assert!(each.iter().all(|&n| n > spare / 2), "each thread came to its limit: {each:?}");
+    assert!(most <= spare + 8 * h, "the threads held {most} rows, the limit is {spare} and a window {h}");
+}

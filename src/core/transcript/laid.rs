@@ -152,6 +152,18 @@ impl Laid {
         laid
     }
 
+    /// A new cycle of a copy of the rows, which only settles: the rows of the cycles before the
+    /// last one may go (MODEL-7).
+    pub(in crate::core::transcript) fn next_cycle(&mut self) {
+        self.memory.tick += 1;
+    }
+
+    /// The rows that the items keep beyond the rows of the last cycles, for a test.
+    #[cfg(test)]
+    pub(in crate::core::transcript) fn set_spare(&mut self, rows: usize) {
+        self.memory.spare = rows;
+    }
+
     /// The bytes of the items that one cycle counts, for a test.
     #[cfg(test)]
     pub(in crate::core::transcript) fn set_budget(&mut self, bytes: usize) {

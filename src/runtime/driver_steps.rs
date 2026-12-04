@@ -17,6 +17,7 @@ impl Driver {
     pub fn alone<R>(&mut self, change: impl FnOnce(&mut App, &mut crate::core::app::Commands) -> R) -> R {
         let (out, commands) = crate::core::app::step::run(&mut self.app, change);
         self.waiting.extend(commands);
+        self.touched = true;
         out
     }
 

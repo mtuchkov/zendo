@@ -34,6 +34,11 @@ pub struct Driver {
     pub(super) terminal: steps::Terminal,
     /// The commands of a step of the core alone, which the executor has not done yet.
     waiting: Vec<Cmd>,
+    /// Messages came since the last draw: the next draw sends the message of the frame first,
+    /// as the loop does (MSG-8).
+    sent: bool,
+    /// A step of the core alone changed the model with no message: the next draw corrects it.
+    touched: bool,
 }
 
 impl Driver {
@@ -47,7 +52,7 @@ impl Driver {
         let at = clock::now();
         let (app, first) = crate::core::app::new::init(config, &user, super::machine(), at, super::app_identity(), false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new() };
+        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -67,6 +72,7 @@ impl Driver {
 
     /// One message with a time that the caller gives: a test of what the time changes.
     pub fn send_at(&mut self, msg: Msg, at: At) {
+        self.sent = true;
         let mut commands = std::mem::take(&mut self.waiting);
         commands.extend(crate::core::app::step::update(&mut self.app, msg, at));
         self.perform(commands, at);
@@ -129,22 +135,26 @@ impl Driver {
         self.draw_at(frame, clock::now());
     }
 
+    /// One frame at `at`, as the loop draws it: the size of the terminal of the test, then, after
+    /// messages, `Frame` (MSG-8), then the draw. A step of the core alone that changed the model
+    /// with no message gets the corrections of `update` first.
     pub fn draw_at(&mut self, frame: &mut ratatui::Frame, at: At) {
-        self.settle_at(at);
+        if std::mem::take(&mut self.touched) {
+            self.settle_at(at);
+        }
         // A terminal that printed wakes the loop, and its screen comes before the frame.
         self.ptys.sync(&crate::core::app::sub::subscriptions(&self.app), &mut self.services);
         if let Some(msg) = self.services.screens() {
             self.send_at(msg, at);
         }
-        // The terminal of the test has the size of its frame.
         let area = frame.area();
         if self.app.screen != area.as_size() {
             self.send_at(Msg::Resize { width: area.width, height: area.height }, at);
         }
-        // A test can change the model with no message: the corrections of `update` run here.
-        let mut cmds = crate::core::app::Commands::default();
-        crate::core::app::fit::fit(&mut self.app, &mut cmds);
-        self.finish_at(cmds, at);
+        if std::mem::take(&mut self.sent) {
+            self.send_at(Msg::Frame, at);
+            self.sent = false;
+        }
         let hits = crate::core::app::fit::draw(&self.app, frame, at);
         self.terminal.mouse.show(hits);
         self.terminal.frame = Some(frame.buffer_mut().clone());

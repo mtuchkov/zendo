@@ -27,6 +27,8 @@ impl Threads {
         match msg {
             super::Msg::Fit { key, width } => {
                 self.width = width;
+                // The chat shows one thread: the others keep no rows (MODEL-7, BUDGET-1).
+                self.map.iter_mut().filter(|(k, _)| **k != key).for_each(|(_, t)| t.laid.hide());
                 if let Some(t) = self.map.get_mut(&key) {
                     t.fit(width);
                 }
@@ -40,6 +42,12 @@ impl Threads {
             super::Msg::Budget { key, bytes } => {
                 if let Some(t) = self.map.get_mut(&key) {
                     t.laid.set_budget(bytes);
+                }
+            }
+            #[cfg(test)]
+            super::Msg::Spare { key, rows } => {
+                if let Some(t) = self.map.get_mut(&key) {
+                    t.laid.set_spare(rows);
                 }
             }
             _ => {}

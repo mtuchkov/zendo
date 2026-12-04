@@ -7,7 +7,7 @@ use crate::core::shared::{At, Item, Outgoing, ToolUse};
 mod frozen;
 pub mod laid;
 pub(crate) mod lay;
-pub use frozen::Frozen;
+pub use frozen::{Frozen, Msg as FrozenMsg};
 mod thread;
 mod threads;
 pub use thread::{ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key};
@@ -82,6 +82,9 @@ pub enum Msg {
     /// The bytes of the items that a cycle of the thread `key` counts, for a test.
     #[cfg(test)]
     Budget { key: String, bytes: usize },
+    /// The rows that the thread `key` keeps beyond the rows of its last cycles, for a test.
+    #[cfg(test)]
+    Spare { key: String, rows: usize },
 }
 
 /// What the transcript tells its parent.
@@ -115,7 +118,7 @@ pub fn update(threads: &mut Threads, msg: Msg) -> Vec<Out> {
     let out = match msg {
         Msg::Fit { .. } | Msg::Settle { .. } => threads.cycle(msg),
         #[cfg(test)]
-        Msg::Budget { .. } => threads.cycle(msg),
+        Msg::Budget { .. } | Msg::Spare { .. } => threads.cycle(msg),
         msg => event(threads, msg),
     };
     threads.follow();

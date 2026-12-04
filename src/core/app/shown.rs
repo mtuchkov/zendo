@@ -1,9 +1,10 @@
 //! The rows of the transcript as the cursor and the view read them (MODEL-7, VIEW-1, VIEW-4): the
 //! laid rows of the items of a thread in its model, or in its frozen copy, each item with an empty
 //! row after it, then the rows after the items (the state of the turn, the queue, the agent). The
-//! sums of the model find the item of a row by a binary search. A read changes nothing: an item
-//! whose rows the model does not hold is laid for the read alone, and the time of a run of tools
-//! goes into the place of its clock.
+//! sums of the model find the item of a row by a binary search. A read changes nothing, and the
+//! time of a run of tools goes into the place of its clock. An item whose rows the model does not
+//! hold shows the rows of its count empty in the view (VIEW-4, VIEW-7): the next cycle lays it.
+//! The steps of `update` that read rows out of the window lay such an item for the read alone.
 use super::Rows;
 use crate::core::shared::{At, Item, Items};
 use crate::core::transcript::laid::Laid;
@@ -22,6 +23,8 @@ pub struct Shown<'a> {
     after: &'a [Line<'static>],
     /// The time of the clock of a run of tools that runs.
     now: Option<At>,
+    /// A read of an item with no rows lays it for the read: a step of `update`, not the view.
+    lays: bool,
 }
 
 /// The rows of one item as text, with an empty row before them and the empty row after them: a
@@ -63,12 +66,22 @@ impl<'a> Shown<'a> {
     /// The items `items` with their laid rows `laid`, then the rows `after`; a run of tools that
     /// runs shows its time at `now`.
     pub fn new(laid: &'a Laid, items: &'a Items, after: &'a [Line<'static>], now: Option<At>) -> Shown<'a> {
-        Shown { laid: Some(laid), items: Some(items), after, now }
+        Shown { laid: Some(laid), items: Some(items), after, now, lays: false }
+    }
+
+    /// The same rows for a step of `update`: a read of an item with no rows lays it for the read.
+    pub fn laying(self) -> Shown<'a> {
+        Shown { lays: true, ..self }
+    }
+
+    /// The same rows for the view: an item with no rows shows empty rows (VIEW-4, VIEW-7).
+    pub fn drawn(self) -> Shown<'a> {
+        Shown { lays: false, ..self }
     }
 
     /// Rows that are not of items.
     pub fn lines(after: &'a [Line<'static>]) -> Shown<'a> {
-        Shown { laid: None, items: None, after, now: None }
+        Shown { laid: None, items: None, after, now: None, lays: false }
     }
 
     /// The rows of the items, with the empty row after each.
@@ -101,12 +114,14 @@ impl<'a> Shown<'a> {
         }
     }
 
-    /// The rows of item `i`: the ones of the model, or laid now for this read.
+    /// The rows of item `i`: the ones of the model; else, for a step of `update`, laid now for
+    /// this read, and for the view none, so its rows show empty.
     fn rows_of(&self, i: usize) -> Cow<'a, ItemInks> {
         let Some(laid) = self.laid else { return Cow::Owned(ItemInks::default()) };
         match laid.rows_of(i) {
             Some(rows) => Cow::Borrowed(rows),
-            None => Cow::Owned(self.items.and_then(|items| items.get(i)).map(|it| item_inked(it, laid.width())).unwrap_or_default()),
+            None if self.lays => Cow::Owned(self.items.and_then(|items| items.get(i)).map(|it| item_inked(it, laid.width())).unwrap_or_default()),
+            None => Cow::Owned(ItemInks::default()),
         }
     }
 
@@ -219,6 +234,12 @@ impl<'a> Shown<'a> {
     /// The text of all rows: for a test.
     pub fn texts(&self) -> Vec<String> {
         (0..self.len()).filter_map(|r| self.text(r)).collect()
+    }
+
+    /// The rows that the items of these rows hold in the model, for a test.
+    #[cfg(test)]
+    pub fn held(&self) -> usize {
+        self.laid.map_or(0, Laid::held)
     }
 
     /// The items whose count of rows is a guess, for a test.

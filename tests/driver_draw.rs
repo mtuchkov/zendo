@@ -1,8 +1,8 @@
-//! The driver of the tests draws as the loop of the program draws (LAYOUT-3). `Driver::draw_at`
-//! runs the fit of the model before each draw, because a test can change the model with no
-//! message; the loop draws what `update` left after the message of the frame, and `update` skips
-//! the fit for an event of the agent that leaves the layout equal. Each script here plays in two apps, one drawn as the
-//! loop draws and one as the driver draws, and each frame of the two is the same screen.
+//! The driver of the tests draws as the loop of the program draws (MSG-8, LAYOUT-3): after
+//! messages it sends `Frame`, and the core lays the rows that the frame shows; `update` skips the
+//! fit for an event of the agent that leaves the layout equal. Each script here plays in two apps,
+//! one drawn as the driver and the loop draw and one with the full fit of an input before each
+//! draw, and each frame of the two is the same screen.
 
 mod common;
 use common::*;
@@ -19,19 +19,19 @@ fn rows(buf: &ratatui::buffer::Buffer, w: u16, h: u16) -> Vec<String> {
     (0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>()).collect()
 }
 
-/// A frame as the loop draws it after messages: no fit before the draw, the message of the frame
-/// (MODEL-7).
+/// A frame as the loop draws it, through the driver: no fit before the draw; after messages,
+/// `Frame` first (MSG-8), and none for the frame of an animation (VIEW-10).
 fn loop_draw(a: &mut App, at: At, w: u16, h: u16) -> Vec<String> {
-    a.send_at(Msg::Frame, at);
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
-    term.draw(|f| drop(a.draw_alone(f, at))).unwrap();
+    term.draw(|f| a.draw_at(f, at)).unwrap();
     rows(term.backend().buffer(), w, h)
 }
 
-/// A frame as the driver of the tests draws it: a fit first.
-fn driver_draw(a: &mut App, at: At, w: u16, h: u16) -> Vec<String> {
+/// A frame of the model with the full fit that `update` runs after an input (LAYOUT-3).
+fn fitted_draw(a: &mut App, at: At, w: u16, h: u16) -> Vec<String> {
+    a.step(zendo::core::app::fit::fit);
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
-    term.draw(|f| a.draw_at(f, at)).unwrap();
+    term.draw(|f| drop(a.draw_alone(f, at))).unwrap();
     rows(term.backend().buffer(), w, h)
 }
 
@@ -56,18 +56,19 @@ fn after(start: At, ms: u64) -> At {
     at
 }
 
-// LAYOUT-3: the loop draws after an event of the agent with no fit; the driver of the tests fits
-// first. Both show the same screen for the same messages, here with a view away from the end.
+// MSG-8, LAYOUT-3: the loop draws after an event of the agent with no fit, after `Frame`; the
+// model with a full fit shows the same screen for the same messages, here with a view away from
+// the end.
 #[test]
-fn the_loop_and_the_driver_show_the_same_screen_under_a_stream() {
+fn the_loop_and_the_full_fit_show_the_same_screen_under_a_stream() {
     let (w, h) = (140u16, 40u16);
     let (root_a, mut a) = chat("driver-draw-loop", 300);
-    let (root_b, mut b) = chat("driver-draw-driver", 300);
+    let (root_b, mut b) = chat("driver-draw-fitted", 300);
     let start = zendo::runtime::clock::now();
     for app in [&mut a, &mut b] {
         app.send_at(Msg::Resize { width: w, height: h }, start);
     }
-    let _ = (loop_draw(&mut a, start, w, h), driver_draw(&mut b, start, w, h));
+    let _ = (loop_draw(&mut a, start, w, h), fitted_draw(&mut b, start, w, h));
     // The user scrolls the transcript up, away from the end.
     for app in [&mut a, &mut b] {
         app.agent_msg(zendo::core::agent::Msg::View(ViewMsg::Scroll { up: true, n: 200 }));
@@ -79,10 +80,10 @@ fn the_loop_and_the_driver_show_the_same_screen_under_a_stream() {
         let event = || Event::Text { key: key.clone(), text: format!("streamed {step} {}\n\n", "more ".repeat(40)) };
         a.send_at(Msg::Agent(event()), at);
         b.send_at(Msg::Agent(event()), at);
-        let (sa, sb) = (loop_draw(&mut a, at, w, h), driver_draw(&mut b, at, w, h));
+        let (sa, sb) = (loop_draw(&mut a, at, w, h), fitted_draw(&mut b, at, w, h));
         if sa != sb {
             let row = sa.iter().zip(&sb).position(|(x, y)| x != y).unwrap();
-            diffs.push(format!("step {step} row {row}:\n  loop  : {}\n  driver: {}", sa[row].trim_end(), sb[row].trim_end()));
+            diffs.push(format!("step {step} row {row}:\n  loop  : {}\n  fitted: {}", sa[row].trim_end(), sb[row].trim_end()));
         }
     }
     let _ = (std::fs::remove_dir_all(&root_a), std::fs::remove_dir_all(&root_b));
@@ -120,17 +121,17 @@ fn msg_of(a: &App, what: &Do, key: &str) -> Option<Msg> {
     })
 }
 
-/// Plays `script` in two apps, one drawn as the loop draws and one as the driver of the tests
-/// draws; the frames that differ.
+/// Plays `script` in two apps, one drawn as the loop draws and one with the full fit before each
+/// draw; the frames that differ.
 fn play(name: &str, items: usize, script: &[Do]) -> Vec<String> {
     let (mut w, mut h) = (140u16, 40u16);
     let (root_a, mut a) = chat(&format!("{name}-loop"), items);
-    let (root_b, mut b) = chat(&format!("{name}-driver"), items);
+    let (root_b, mut b) = chat(&format!("{name}-fitted"), items);
     let start = zendo::runtime::clock::now();
     for app in [&mut a, &mut b] {
         app.send_at(Msg::Resize { width: w, height: h }, start);
     }
-    let _ = (loop_draw(&mut a, start, w, h), driver_draw(&mut b, start, w, h));
+    let _ = (loop_draw(&mut a, start, w, h), fitted_draw(&mut b, start, w, h));
     let key = zendo::core::app::info::key(&a);
     let mut diffs = Vec::new();
     for (step, what) in script.iter().enumerate() {
@@ -142,10 +143,10 @@ fn play(name: &str, items: usize, script: &[Do]) -> Vec<String> {
             a.send_at(ma, at);
             b.send_at(mb, at);
         }
-        let (sa, sb) = (loop_draw(&mut a, at, w, h), driver_draw(&mut b, at, w, h));
+        let (sa, sb) = (loop_draw(&mut a, at, w, h), fitted_draw(&mut b, at, w, h));
         if sa != sb {
             let row = sa.iter().zip(&sb).position(|(x, y)| x != y).unwrap();
-            diffs.push(format!("step {step} row {row}:\n  loop  : {}\n  driver: {}", sa[row].trim_end(), sb[row].trim_end()));
+            diffs.push(format!("step {step} row {row}:\n  loop  : {}\n  fitted: {}", sa[row].trim_end(), sb[row].trim_end()));
         }
     }
     let _ = (std::fs::remove_dir_all(&root_a), std::fs::remove_dir_all(&root_b));
@@ -158,7 +159,7 @@ fn report(diffs: Vec<String>) {
 
 const STREAM: &str = "streamed text with many words that wrap over the rows of the pane again and again and again\n\nand more\n\n";
 
-// LAYOUT-3: write mode with keys between the events of the agent.
+// MSG-8, LAYOUT-3: write mode with keys between the events of the agent.
 #[test]
 fn write_mode_under_a_stream() {
     use zendo::agent::ToolState::*;
@@ -171,7 +172,7 @@ fn write_mode_under_a_stream() {
     report(play("driver-draw-write", 120, &s));
 }
 
-// LAYOUT-3: moves in read mode.
+// MSG-8, LAYOUT-3: moves in read mode.
 #[test]
 fn read_moves_under_a_stream() {
     let mut s = vec![];
@@ -182,7 +183,7 @@ fn read_moves_under_a_stream() {
     report(play("driver-draw-read", 120, &s));
 }
 
-// LAYOUT-3: a resize, the theme list, the tree and the column width.
+// MSG-8, LAYOUT-3: a resize, the theme list, the tree and the column width.
 #[test]
 fn a_resize_and_a_theme_under_a_stream() {
     let s = vec![
@@ -193,7 +194,7 @@ fn a_resize_and_a_theme_under_a_stream() {
     report(play("driver-draw-resize", 200, &s));
 }
 
-// LAYOUT-3: a float over the pane, with a resize.
+// MSG-8, LAYOUT-3: a float over the pane, with a resize.
 #[test]
 fn the_float_under_a_stream() {
     let mut s = vec![Do::Text(STREAM), Do::Act(Pane::Global, "new_note"), Do::Text(STREAM)];
@@ -204,7 +205,7 @@ fn the_float_under_a_stream() {
     report(play("driver-draw-float", 80, &s));
 }
 
-// LAYOUT-3: the keys of the transcript with a tool that runs.
+// MSG-8, LAYOUT-3: the keys of the transcript with a tool that runs.
 #[test]
 fn the_transcript_keys_under_a_stream() {
     use zendo::agent::ToolState::*;

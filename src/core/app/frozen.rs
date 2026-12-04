@@ -3,7 +3,7 @@
 //! is a copy of the laid rows of the thread in its model, with its items: the rows of the items
 //! are shared, not copied (VIEW-6), and the items that come meanwhile wait below them.
 use crate::core::app::{At, Shown, Thread};
-use crate::core::transcript::Frozen;
+use crate::core::transcript::{Frozen, FrozenMsg};
 use ratatui::text::Line;
 
 /// The rows of a window of the transcript as the draw makes them, from its first row, with what
@@ -54,7 +54,12 @@ impl Kept {
 
     /// The items with a row in `rows` are laid: true when a row moved.
     pub(super) fn settle(&mut self, rows: std::ops::Range<usize>) -> bool {
-        self.copy.update(rows)
+        self.copy.update(FrozenMsg::Settle(rows))
+    }
+
+    /// A fit of the view starts: a cycle of the copy, so that its rows keep the limit of memory.
+    pub(super) fn cycle(&mut self) {
+        self.copy.update(FrozenMsg::Cycle);
     }
 }
 

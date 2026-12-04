@@ -147,11 +147,11 @@ fn update_lays_the_window_of_the_chat_in_the_model() {
     assert!((1..=20).contains(&short.1), "the cycle after it lays its message and the part of its budget: {}", short.1);
 }
 
-// MODEL-7, VIEW-4, BUDGET-1 (review W52X-9): an event of the agent that leaves the layout as it was
-// skips the fit and lays nothing; the message of the frame before the draw is the cycle of the
-// thread that shows: after a streamed chunk, a tool call and its result, with no tick and no key,
-// the items of the window are laid, and their rows are the rows of a full render of each item at
-// the width of the pane.
+// MSG-8, MODEL-7, VIEW-4, BUDGET-1 (review W52X-9): an event of the agent that leaves the layout
+// as it was skips the fit and lays nothing; the message of the frame before the draw is the cycle
+// of the thread that shows: after a streamed chunk, a tool call and its result, with no tick and no
+// key, the items of the window are laid, and their rows are the rows of a full render of each item
+// at the width of the pane.
 #[test]
 fn the_frame_after_an_event_lays_the_window_of_the_thread() {
     let (mut app, at) = long_app(300);
@@ -177,12 +177,15 @@ fn the_frame_after_an_event_lays_the_window_of_the_thread() {
 }
 
 /// What a draw could change of the model of the chat: the laid rows of the thread, the cursor,
-/// the selection and the rows that it reads.
+/// the selection, and the rows of the view and of a screen around it that the cursor reads.
 fn chat_state(app: &App) -> String {
+    const H: usize = 48;
     let k = crate::core::app::info::key(app);
     let (view, th) = (app.agent.view(), &app.agent.threads()[&k]);
-    let rows = view.rows(app.agent.threads());
-    format!("{:?} {:?} {:?} {:?} {}", th.laid(), view.transcript().cursor(), view.transcript().selection(), rows.texts(), view.transcript().on())
+    let rows = view.rows(app.agent.threads()).drawn();
+    let start = view.start_rows(&rows, H, view.transcript().on());
+    let texts: Vec<Option<String>> = crate::core::transcript::laid::around(start, H).map(|r| rows.text(r)).collect();
+    format!("{:?} {:?} {:?} {texts:?} {} {}", th.laid(), view.transcript().cursor(), view.transcript().selection(), view.transcript().on(), rows.len())
 }
 
 // VIEW-1, MODEL-7: a draw of the chat pane with a transcript that has the keys, a selection and
@@ -212,4 +215,110 @@ fn a_draw_leaves_the_model_of_the_chat_as_it_was() {
     let before = chat_state(&app);
     super::probe::draw(&mut term, &app, at);
     assert_eq!(chat_state(&app), before, "a draw of a view away from the end with no fit before it");
+}
+
+/// The text of the screen of `term`.
+fn screen_text(term: &ratatui::Terminal<ratatui::backend::TestBackend>) -> String {
+    let buf = term.backend().buffer();
+    (0..buf.area.height).map(|y| (0..buf.area.width).map(|x| buf[(x, y)].symbol()).collect::<String>() + "\n").collect()
+}
+
+// VIEW-4, VIEW-7, MODEL-7 (review W53X-2): a draw lays no item: an item that the model has not laid
+// yet shows the rows of its count empty, and the model stays as it was; after the message of the
+// frame the draw shows its rows.
+#[test]
+fn a_draw_lays_no_item() {
+    let (mut app, at) = long_app(300);
+    let k = crate::core::app::info::key(&app);
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Tick, at);
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Agent(crate::agent::Event::Error { key: Some(k.clone()), text: "Oops".into() }), at);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    let before = chat_state(&app);
+    super::probe::draw(&mut term, &app, at);
+    assert!(!screen_text(&term).contains("Oops"), "the item with no rows shows empty");
+    assert_eq!(chat_state(&app), before, "the draw lays nothing");
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Frame, at);
+    super::probe::draw(&mut term, &app, at);
+    assert!(screen_text(&term).contains("Oops"), "the frame laid it");
+}
+
+/// The cells of `rect` on the screen of `term`, as text.
+fn cells(term: &ratatui::Terminal<ratatui::backend::TestBackend>, rect: Rect) -> String {
+    let buf = term.backend().buffer();
+    (rect.y..rect.y + rect.height).flat_map(|y| (rect.x..rect.x + rect.width).map(move |x| (x, y))).map(|p| buf[p].symbol()).collect()
+}
+
+/// An event of the agent for the app, with the frame after it, as the loop sends them (MSG-8).
+fn event_and_frame(app: &mut App, event: crate::agent::Event, at: At) {
+    crate::core::app::step::update(app, crate::core::app::Msg::Agent(event), at);
+    crate::core::app::step::update(app, crate::core::app::Msg::Frame, at);
+}
+
+// ACT-1, VIEW-2, MODEL-7 (review W53X-7): the screen shows the time of a step that runs at the time
+// of the draw: the model holds the place of the clock, and the draw fills it.
+#[test]
+fn the_screen_shows_the_clock_of_a_running_step_at_the_draw() {
+    let (mut app, at) = long_app(30);
+    let k = crate::core::app::info::key(&app);
+    let tool = crate::agent::Event::Tool { key: k, id: "x".into(), title: "Run".into(), kind: "execute".into(), state: crate::agent::ToolState::Running, info: Default::default() };
+    event_and_frame(&mut app, tool, at);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    for secs in [0, 4] {
+        super::probe::draw(&mut term, &app, At { instant: at.instant + std::time::Duration::from_secs(secs), ..at });
+        assert!(screen_text(&term).contains(&format!("shell · {secs} s")), "the clock at {secs} s:\n{}", screen_text(&term));
+    }
+}
+
+// CLAUDE-63, MOUSE-2 (review W53X-7): with the view of a long thread below its first row, the place
+// of each chip of a question for the mouse is the place where the screen shows the chip.
+#[test]
+fn the_chips_of_a_question_are_where_the_screen_shows_them() {
+    let (mut app, at) = long_app(30);
+    let k = crate::core::app::info::key(&app);
+    event_and_frame(&mut app, crate::agent::Event::Replay { key: k, user: true, text: "see ⟦src/main.rs⟧ there".into() }, at);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    let mut hits = Vec::new();
+    term.draw(|f| hits = crate::core::app::fit::draw(&app, f, at)).expect("a draw");
+    let mut chips: Vec<Rect> = hits.iter().filter(|(_, t)| matches!(t, crate::core::app::Target::MessageChip(_))).map(|(r, _)| *r).collect();
+    chips.sort_by_key(|r| (r.y, r.x));
+    let shown: String = chips.iter().map(|r| cells(&term, *r)).collect();
+    assert!(shown.contains("src/main.rs"), "the places of the chip {chips:?} show {shown:?}:\n{}", screen_text(&term));
+}
+
+// HANDOFF-1, MSG-8, MODEL-7 (review W53X-7): the session view that waits shows the end of the
+// thread: the frame after events lays the items of its rows, not only the last one.
+#[test]
+fn the_session_view_that_waits_shows_the_rows_of_its_items() {
+    let (mut app, at) = chat_app();
+    let k = crate::core::app::info::key(&app);
+    let th = app.agent.threads_mut().entry(&k);
+    (0..40).for_each(|i| th.push(Item::User(format!("message {i}")), at.instant));
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Tick, at);
+    let start = crate::core::hold::Msg::Start { n: app.state.session, at: at.instant };
+    crate::core::app::step::run(&mut app, |a, c| crate::core::app::events::agent_msg(a, c, crate::core::agent::Msg::Hold(start)));
+    assert!(crate::core::ui::layout(&app, crate::core::editor::Pass::Front).base == crate::core::ui::Base::Hold, "the session view waits");
+    // Events that leave the layout as it was skip the fit: the frame lays their items.
+    (0..3).for_each(|i| event_and_frame(&mut app, crate::agent::Event::Error { key: Some(k.clone()), text: format!("late {i}") }, at));
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    super::probe::draw(&mut term, &app, at);
+    let screen = screen_text(&term);
+    assert!(["message 39", "message 36", "late 0", "late 1", "late 2"].iter().all(|m| screen.contains(m)), "the last items:\n{screen}");
+}
+
+// PANES-58, VIEW-4 (review W53X-7): a view away from the end keeps its text when an item comes
+// before the first one (a resumed session): the draw after the frame counts the rows that came
+// above it since the last fit.
+#[test]
+fn a_view_away_from_the_end_keeps_its_text_when_an_item_comes_before_the_first() {
+    let (mut app, at) = long_app(300);
+    let k = crate::core::app::info::key(&app);
+    let scroll = crate::core::agent::Msg::View(crate::core::app::ViewMsg::Scroll { up: true, n: 300 });
+    crate::core::app::step::run(&mut app, |a, c| crate::core::app::events::agent_msg(a, c, scroll));
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Tick, at);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    super::probe::draw(&mut term, &app, at);
+    let before = screen_text(&term);
+    event_and_frame(&mut app, crate::agent::Event::Session { key: k, id: "s".into(), resumed: true }, at);
+    super::probe::draw(&mut term, &app, at);
+    assert_eq!(screen_text(&term), before, "the screen");
 }

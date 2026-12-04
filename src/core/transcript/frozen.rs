@@ -7,6 +7,16 @@ use super::laid::Laid;
 use crate::core::shared::Items;
 use std::ops::Range;
 
+/// A message of a frozen copy.
+#[derive(Clone, Debug)]
+pub enum Msg {
+    /// A fit of the view starts: the rows that the cycles before the last one laid may go, within
+    /// the limit of memory of the thread (MODEL-7, review W53X-1).
+    Cycle,
+    /// The items with a row in the range are laid, and the sums follow their counts (VIEW-4).
+    Settle(Range<usize>),
+}
+
 /// The laid rows of a thread, and its items, at the moment of the freeze.
 #[derive(Clone, Debug, Default)]
 pub struct Frozen {
@@ -35,9 +45,14 @@ impl Frozen {
         &self.items
     }
 
-    /// The items with a row in `rows` are laid, and the sums follow their counts. True when a row
-    /// moved (VIEW-4).
-    pub fn update(&mut self, rows: Range<usize>) -> bool {
-        self.laid.settle(rows, &self.items)
+    /// The copy after `msg`: true when a row moved.
+    pub fn update(&mut self, msg: Msg) -> bool {
+        match msg {
+            Msg::Cycle => {
+                self.laid.next_cycle();
+                false
+            }
+            Msg::Settle(rows) => self.laid.settle(rows, &self.items),
+        }
     }
 }

@@ -32,13 +32,14 @@ pub struct ChatView {
 }
 
 /// The rows of the last fit: the frozen ones, or the laid rows of the thread of the fit in the
-/// model, with the rows after its items.
+/// model, with the rows after its items. The steps of `update` read them: a read of an item with
+/// no rows lays it for the read.
 fn rows_of<'a>(freeze: &'a Freeze, live: &'a Live, threads: &'a Threads) -> Shown<'a> {
     if let Some(kept) = &freeze.rows {
-        return kept.shown();
+        return kept.shown().laying();
     }
     match freeze.key().and_then(|key| threads.get(key)) {
-        Some(th) => Shown::new(th.laid(), &th.items, &live.after, live.at),
+        Some(th) => Shown::new(th.laid(), &th.items, &live.after, live.at).laying(),
         None => Shown::lines(&live.after),
     }
 }
@@ -64,7 +65,7 @@ impl ChatView {
     }
 
     /// The rows of the transcript at the last fit, which the cursor reads: frozen, or the rows of
-    /// the thread in `threads`.
+    /// the thread in `threads`. A step of `update` reads them; the view reads them `drawn`.
     pub fn rows<'a>(&'a self, threads: &'a Threads) -> Shown<'a> {
         rows_of(&self.freeze, &self.live, threads)
     }
@@ -104,6 +105,9 @@ impl ChatView {
     /// screen above and below it are laid first (`settle`): the view, the cursor and the selection
     /// stay on their text while the counts arrive, and a view at the end stays at the end.
     fn fit_rows(&mut self, h: usize, on: bool, threads: &mut Threads) -> usize {
+        if let Some(kept) = &mut self.freeze.rows {
+            kept.cycle();
+        }
         let (len, above) = {
             let rows = rows_of(&self.freeze, &self.live, threads);
             (rows.len(), self.came_above(&rows))

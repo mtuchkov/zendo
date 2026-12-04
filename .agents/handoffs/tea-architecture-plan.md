@@ -829,6 +829,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   streamed chunk 1.6 → 0.55 ms, an agent event 1.45 → 0.34 ms). Concerns: `Msg::Frame` is a new
   message that no specification names (MSG); the test `a_draw_leaves_the_model_of_the_chat_as_it_was`
   took 78 s in the suite. Left for W5.4: the rows after the items are still themed lines.
+  W53X-5 answered: the user approved the text of `Msg::Frame` (2026-12-04): MSG-8 in
+  `messages.md`; the tests of `Frame` name it. The user, 2026-12-04: "work autonomously according
+  to the plan till the end".
   Requirement: C14 asked for one in the style of DOC-25; with W5 it is needed. Proposed text,
   waiting for the user: "The model of a thread shall hold the wrapped rows of each item and the
   ranges of their kinds at the width of the chat pane, and the view shall draw the rows of its

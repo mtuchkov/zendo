@@ -3,10 +3,10 @@
 use super::*;
 use crate::core::app::shown::tests::{W, block, laid, numbered};
 use crate::core::app::Item;
-use crate::core::transcript::Frozen;
+use crate::core::transcript::{Frozen, FrozenMsg};
 
 fn shown(f: &Frozen) -> Shown<'_> {
-    Shown::new(f.laid(), f.items(), &[], None)
+    Shown::new(f.laid(), f.items(), &[], None).laying()
 }
 
 // CLAUDE-29, PANES-51: the cursor and a selection cross the items: the text of a selection joins
@@ -85,14 +85,14 @@ fn the_selection_keys_cross_the_items() {
 #[test]
 fn the_press_keeps_its_row_through_a_count() {
     let mut f = Frozen::laid_by([block("a", 2), block("b", 6), block("c", 4)].into_iter().collect(), W, 0);
-    f.update(0..1);
+    f.update(FrozenMsg::Settle(0..1));
     assert_eq!(f.laid().first(2), 11, "item b has a guess of seven rows");
     let mut x = Transcript::default();
     x.show_rows(&shown(&f));
     x.enter_at(12, 2);
     assert_eq!(x.row_text(12, &shown(&f)).trim_end(), "....c00001");
     let places = x.places(&shown(&f));
-    assert!(f.update(3..4), "item b has six rows, not seven");
+    assert!(f.update(FrozenMsg::Settle(3..4)), "item b has six rows, not seven");
     x.put(places, &shown(&f));
     let r = shown(&f);
     assert_eq!((x.cursor(), x.row_text(11, &r).trim_end()), ((11, 2), "....c00001"), "the cursor follows its row");

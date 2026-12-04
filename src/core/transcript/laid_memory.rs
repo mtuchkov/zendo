@@ -90,6 +90,17 @@ impl Laid {
         }
     }
 
+    /// The thread does not show: its items drop their rows and keep their counts, so that the
+    /// threads hold the rows of the one that shows (review W53X-6); its window is laid again when
+    /// it shows.
+    pub(in crate::core::transcript) fn hide(&mut self) {
+        if self.memory.held == 0 {
+            return;
+        }
+        self.entries.iter_mut().for_each(|e| e.rows = None);
+        self.memory = self.memory.emptied();
+    }
+
     /// Over the limit, the items that the last cycles did not use drop their rows, the ones used
     /// longest ago first: down to the limit at once, and then down to half of it, `DROP_ROWS`
     /// rows a trim, so that the next trims have nothing to do (BUDGET-1).

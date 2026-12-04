@@ -55,13 +55,16 @@ fn the_places_of_a_window_are_in_rows_of_the_transcript() {
     let tools = Item::Tools { uses: vec![step], started: Instant::now(), took: Some(Duration::from_secs(2)) };
     let items = vec![block("a", 2), Item::Agent("Run it:\n\n```sh\nmake all\n```".into()), tools, Item::User("see ⟦src/a.rs⟧".into())];
     let f = Frozen::laid_by(items.into_iter().collect(), 40, usize::MAX / 2);
-    let rows = Shown::new(f.laid(), f.items(), &[], None);
+    let rows = Shown::new(f.laid(), f.items(), &[], None).laying();
     let window = rows.window(0..rows.len(), |row| Line::raw(row.text.clone()));
     let (agent, tools, user) = (f.laid().first(1), f.laid().first(2), f.laid().first(3));
     assert_eq!(window.blocks.len(), 1, "the block of the message");
     let (a, _, command) = &window.blocks[0];
     assert!(*a > agent && command == "make all", "{:?}", window.blocks);
     assert_eq!(rows.block_at(*a).as_deref(), Some("make all"));
+    // TERM-1, TERM-21 (review W53X-7): only the rows of the block find it, not the row after it.
+    let (from, to) = (window.blocks[0].0, window.blocks[0].1);
+    assert_eq!((0..rows.len()).filter(|&r| rows.block_at(r).is_some()).collect::<Vec<_>>(), (from..to).collect::<Vec<_>>(), "the rows of the block");
     assert_eq!(window.steps, vec![(tools, 2, None), (tools + 1, 2, Some(0))], "the line of the run and its step");
     assert_eq!(rows.step_at(tools + 1), Some((2, Some(0))));
     assert!(!window.chips.is_empty() && window.chips.iter().all(|c| c.0 == user), "the chip of the question: {:?}", window.chips);
@@ -80,17 +83,20 @@ fn the_last_row_with_text() {
     assert_eq!(Shown::lines(&after(&["", ""])).last_text(), 0);
 }
 
-// MODEL-7, VIEW-1, BUDGET-1: a read of an item whose rows the model does not hold lays it for the
-// read alone: the model stays as it was, and the text is that of the layout of the item.
+// MODEL-7, VIEW-4, VIEW-7 (review W53X-2): in the view an item whose rows the model does not hold
+// shows the rows of its count empty, and nothing lays it; a step of `update` that reads it lays it
+// for the read alone. The model stays as it was.
 #[test]
-fn a_read_lays_an_item_with_no_rows_for_itself() {
+fn the_view_shows_an_item_with_no_rows_empty() {
     let f = Frozen::laid_by((0..30).map(|i| block(&format!("i{i}"), 3)).collect(), W, 0);
     let (laid, rows) = (f.laid(), Shown::new(f.laid(), f.items(), &[], None));
     assert!(laid.rows_of(10).is_none(), "item 10 waits for its count");
     let (work, first) = (laid.work(), laid.first(10));
-    assert_eq!(rows.text(first + 1).as_deref().map(str::trim_end), Some("..i1000001"));
-    let window = texts(&rows.window(first..first + 3, |row| Line::raw(row.text.clone())));
-    assert_eq!(window, ["..i1000000", "..i1000001", "..i1000002"]);
+    let window = texts(&rows.window(first..first + 4, |row| Line::raw(row.text.clone())));
+    assert_eq!(window, ["", "", "", ""], "the guess of four rows, empty");
+    assert_eq!((rows.text(first + 1).as_deref(), rows.drawn().laying().text(first + 1).as_deref().map(str::trim_end)), (Some(""), Some("..i1000001")));
+    let window = texts(&rows.laying().window(first..first + 3, |row| Line::raw(row.text.clone())));
+    assert_eq!(window, ["..i1000000", "..i1000001", "..i1000002"], "a read of a step of `update`");
     assert_eq!((laid.work(), laid.rows_of(10).is_none()), (work, true), "the model lays nothing");
 }
 
@@ -118,7 +124,7 @@ fn the_rows_that_wait_do_not_count_the_counts_that_arrive() {
     let mut more = items;
     more.push(block("new", 2));
     let mut live = Frozen::laid_by(more.into_iter().collect(), W, 0);
-    live.update(0..usize::MAX);
+    live.update(crate::core::transcript::FrozenMsg::Settle(0..usize::MAX));
     let (old, live) = (Shown::new(old.laid(), old.items(), &[], None), Shown::new(live.laid(), live.items(), &[], None));
     assert_ne!(old.len() + 3, live.len(), "the guesses of the frozen rows are no counts of the live ones");
     assert_eq!(live.new_below(&old), 3, "the two rows of the new item and the empty row after it");
