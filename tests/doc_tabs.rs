@@ -548,3 +548,45 @@ async fn an_active_index_past_the_end_lets_the_cursor_move() {
     assert!(a.reader.row() > 0, "the cursor moved");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+// TABS-4, TABS-16: `]` steps to a note that another tab holds: that tab is active, at its place.
+#[tokio::test]
+async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
+    let d = scratch("next-note");
+    let root = d.join("repo");
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    std::fs::write(root.join("docs/notes/2026-12-01-one.md"), format!("# One\n\n{}", long("one"))).unwrap();
+    std::fs::write(root.join("docs/notes/2026-12-02-two.md"), format!("# Two\n\n{}", long("two"))).unwrap();
+    let mut a = app(&root);
+    a.open_file(root.join("docs/notes/2026-12-02-two.md"));
+    a.focus = Focus::Note;
+    a.tick();
+    a.open_in_tab(root.join("docs/notes/2026-12-01-one.md"), None);
+    draw(&mut a, 120, 30);
+    for _ in 0..30 {
+        key(&mut a, KeyCode::Char('j'));
+    }
+    a.tick();
+    let row = a.reader.row();
+    assert!(row > 0, "the cursor moved in one.md");
+    alt(&mut a, ',');
+    assert!(current(&a).ends_with("two.md"), "{}", current(&a));
+    // The notes list loads on a worker, and its order can change while it loads: one of `]` and
+    // `[` steps to one.md.
+    for _ in 0..200 {
+        if a.files.notes().len() == 2 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        a.tick();
+    }
+    for k in [']', '['] {
+        if !current(&a).ends_with("one.md") {
+            key(&mut a, KeyCode::Char(k));
+            a.tick();
+        }
+    }
+    assert!(current(&a).ends_with("one.md"), "{}", current(&a));
+    assert_eq!((tabs(&a).1, a.reader.row()), (1, row), "the tab of one.md, at its place");
+    let _ = std::fs::remove_dir_all(&d);
+}

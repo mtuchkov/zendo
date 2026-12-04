@@ -91,6 +91,8 @@ impl App {
         let i = i.clamp(0, self.files.notes().len() as isize - 1) as usize;
         self.files.show_note(i);
         self.reader.to_start();
+        // A note that another tab holds shows in that tab, at its place (TABS-4, TABS-16).
+        self.show_tab_of_open();
         self.threads.unpin();
     }
 
