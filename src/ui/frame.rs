@@ -18,7 +18,7 @@ pub struct Frame {
     pub(super) view_buttons: Vec<(Rect, crate::docs::tree::View)>,
     pub(super) session_buttons: Vec<(Rect, usize)>,
     /// The tabs of the note pane, by index (TABS-8), and the back button of a jump (JUMP-1).
-    pub(super) tab_buttons: Vec<(Rect, usize)>,
+    pub(super) tab_buttons: Vec<(Rect, usize, bool)>,
     pub(super) back_button: Option<Rect>,
     pub(super) play_buttons: Vec<(Rect, String)>,
     /// The names and the `×` of the background line, and their process groups (BG-3, BG-8).

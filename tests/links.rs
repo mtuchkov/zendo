@@ -241,3 +241,93 @@ async fn a_note_link_counts_only_in_markdown() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+
+/// A transcript with the text `look at src/a.rs:30 please`, and the screen place of its link.
+fn transcript_link(root: &Path) -> (App, (u16, u16)) {
+    let mut a = on_note(root);
+    a.open_panel();
+    a.on_agent(Event::Text { key: session_key(0), text: "look at src/a.rs:30 please".into() });
+    a.tick();
+    let at = spot(&mut a, "look at src/a.rs:30", 10);
+    (a, at)
+}
+
+// LINK-1: some terminals send the release of a ctrl-click without ctrl: the press decides.
+#[tokio::test]
+async fn a_ctrl_click_opens_also_when_the_release_has_no_ctrl() {
+    let root = scratch("release-no-ctrl", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-9: a hand that shakes a little during a ctrl-click still opens the link: a drag
+// within the same char is a click.
+#[tokio::test]
+async fn a_ctrl_click_with_a_drag_in_place_opens_the_link() {
+    let root = scratch("drag-in-place", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Drag(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    }
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-9: a ctrl-drag over chars selects them and opens nothing.
+#[tokio::test]
+async fn a_ctrl_drag_selects_and_opens_nothing() {
+    let root = scratch("ctrl-drag", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Drag(MouseButton::Left), column: x + 4, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x + 4, row: y, modifiers: KeyModifiers::CONTROL });
+    assert!(current(&a).ends_with("docs/notes/n.md"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, PANES-52: the edge scroll of the event loop runs between the press and the release; a
+// press that did not move scrolls nothing, so the link under the pointer opens.
+#[tokio::test]
+async fn a_ctrl_click_on_the_transcript_survives_the_edge_scroll() {
+    let root = scratch("edge-scroll", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    assert_eq!(a.edge_drag(), None, "a press is no drag");
+    a.edge_scroll();
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-9: a hand that moves one char during a ctrl-click still clicks: the link opens and
+// nothing goes to the clipboard.
+#[tokio::test]
+async fn a_ctrl_click_that_moves_one_char_opens_the_link() {
+    let root = scratch("jitter", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Drag(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    assert!(a.pointer.sel().is_none(), "no selection is left");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-9: a ctrl press on the last char of a link and a release one char right of it
+// opens the link of the press.
+#[tokio::test]
+async fn a_ctrl_click_opens_the_link_of_the_press() {
+    let root = scratch("press-char", "# N\n");
+    let (mut a, (x, y)) = transcript_link(&root);
+    // `look at src/a.rs:30`: the press on `0`, the last char of the link.
+    let x = x - 10 + "look at src/a.rs:3".len() as u16;
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Drag(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    a.edge_scroll();
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}

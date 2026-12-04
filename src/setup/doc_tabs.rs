@@ -5,12 +5,20 @@ use super::state::LastDoc;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// The most tabs of a session (TABS-17).
+pub const MAX_TABS: usize = 12;
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Tabs {
     #[serde(default)]
     pub docs: Vec<LastDoc>,
     #[serde(default)]
     pub active: usize,
+    /// For each tab, the time it was last made active, on the clock of `clock` (TABS-17).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    used: Vec<u64>,
+    #[serde(default)]
+    clock: u64,
     /// The jumps inside each document, the last at the end; they do not stay after zendo quits
     /// (JUMP-4, JUMP-5).
     #[serde(skip)]
@@ -31,17 +39,64 @@ impl Tabs {
         self.docs.get(self.index())
     }
 
-    fn index(&self) -> usize {
+    /// The index of the active tab, within the tabs.
+    pub fn index(&self) -> usize {
         self.active.min(self.docs.len().saturating_sub(1))
     }
 
-    /// The open document and its place go into the active tab (TABS-4).
+    /// The open document and its place go into the active tab, or into the tab that holds it
+    /// already: no two tabs hold the same document (TABS-2, TABS-4).
     pub fn sync(&mut self, doc: &LastDoc) {
+        self.dedupe();
         self.active = self.index();
+        if let Some(i) = self.docs.iter().position(|d| d.path == doc.path).filter(|i| *i != self.active) {
+            self.active = i;
+            self.touch();
+        }
         match self.docs.get_mut(self.active) {
             Some(d) => *d = doc.clone(),
-            None => self.docs.push(doc.clone()),
+            None => {
+                self.docs.push(doc.clone());
+                self.touch();
+            }
         }
+    }
+
+    /// One tab for each document: a state file of an older zendo can hold a document twice; the
+    /// first tab stays, and the active tab moves with its document.
+    fn dedupe(&mut self) {
+        self.used.resize(self.docs.len(), 0);
+        let active = self.docs.get(self.index()).map(|d| d.path.clone());
+        let mut seen = std::collections::BTreeSet::new();
+        let keep: Vec<bool> = self.docs.iter().map(|d| seen.insert(d.path.clone())).collect();
+        if keep.iter().all(|k| *k) {
+            return;
+        }
+        let mut k = keep.iter();
+        self.docs.retain(|_| *k.next().unwrap_or(&true));
+        let mut k = keep.iter();
+        self.used.retain(|_| *k.next().unwrap_or(&true));
+        self.active = active.and_then(|p| self.docs.iter().position(|d| d.path == p)).unwrap_or(0);
+    }
+
+    /// The active tab was made active now (TABS-17). A state file without use times gets them.
+    fn touch(&mut self) {
+        self.used.resize(self.docs.len(), 0);
+        self.clock += 1;
+        let i = self.index();
+        if let Some(u) = self.used.get_mut(i) {
+            *u = self.clock;
+        }
+    }
+
+    /// Make the tab `i` active. False when it is active already or does not exist (TABS-8).
+    pub fn show(&mut self, i: usize) -> bool {
+        if i >= self.docs.len() || i == self.index() {
+            return false;
+        }
+        self.active = i;
+        self.touch();
+        true
     }
 
     /// A link opens `path`: the tab that shows it becomes active (TABS-2), else a new tab right of
@@ -49,12 +104,31 @@ impl Tabs {
     pub fn open(&mut self, path: &str) -> bool {
         if let Some(i) = self.docs.iter().position(|d| d.path == path) {
             self.active = i;
+            self.touch();
             return false;
         }
+        self.used.resize(self.docs.len(), 0);
         let at = if self.docs.is_empty() { 0 } else { self.index() + 1 };
         self.docs.insert(at, LastDoc { path: path.to_string(), ..LastDoc::default() });
+        self.used.insert(at, 0);
         self.active = at;
+        self.touch();
+        // A state file of an older zendo can hold more tabs.
+        while self.docs.len() > MAX_TABS {
+            self.evict();
+        }
         true
+    }
+
+    /// Close the tab that was active the longest time ago, never the active one (TABS-17).
+    fn evict(&mut self) {
+        let active = self.index();
+        let Some(i) = (0..self.docs.len()).filter(|i| *i != active).min_by_key(|i| self.used[*i]) else { return };
+        self.docs.remove(i);
+        self.used.remove(i);
+        if i < active {
+            self.active = active - 1;
+        }
     }
 
     /// The next tab for `by` 1, the previous for -1, around the ends (TABS-8).
@@ -62,6 +136,7 @@ impl Tabs {
         let n = self.docs.len() as isize;
         if n > 0 {
             self.active = (self.index() as isize + by).rem_euclid(n) as usize;
+            self.touch();
         }
     }
 
@@ -72,8 +147,28 @@ impl Tabs {
             return false;
         }
         let i = self.index();
+        self.used.resize(self.docs.len(), 0);
         self.docs.remove(i);
+        self.used.remove(i);
         self.active = i.min(self.docs.len() - 1);
+        self.touch();
+        true
+    }
+
+    /// Close the tab `i`: the active tab as `close` does, another one with the active tab kept; the
+    /// last tab stays (TABS-20). True when a tab closed.
+    pub fn close_at(&mut self, i: usize) -> bool {
+        let active = self.index();
+        if i == active {
+            return self.close();
+        }
+        if i >= self.docs.len() || self.docs.len() < 2 {
+            return false;
+        }
+        self.used.resize(self.docs.len(), 0);
+        self.docs.remove(i);
+        self.used.remove(i);
+        self.active = if i < active { active - 1 } else { active };
         true
     }
 

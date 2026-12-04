@@ -99,7 +99,9 @@ impl App {
 
     /// The last document of the active session in its checkout, while it exists there (FILES-51).
     fn session_doc(&self) -> Option<(PathBuf, LastDoc)> {
-        let last = self.state.session_docs.get(&self.state.session)?;
+        // The active tab holds what the note pane showed last (TABS-3, TABS-4).
+        let tab = self.state.session_tabs.get(&self.state.session).and_then(|t| t.active());
+        let last = tab.or_else(|| self.state.session_docs.get(&self.state.session))?;
         let p = self.session_path(&self.cfg.root.join(&last.path));
         p.exists().then(|| (p, last.clone()))
     }
@@ -121,9 +123,6 @@ impl App {
         if read {
             (last.scroll, last.row, last.col) = (scroll, row, col);
         }
-        // The active tab is the last document (TABS-4).
-        let last = last.clone();
-        self.state.session_tabs.entry(self.state.session).or_default().sync(&last);
         if new {
             self.state.save(&self.cfg.root);
         }

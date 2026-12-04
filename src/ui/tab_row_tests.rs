@@ -18,3 +18,12 @@ fn the_tabs_around_the_active_one_show_when_they_do_not_fit() {
 fn the_active_tab_shows_also_when_it_is_too_wide() {
     assert_eq!(window(&[5, 40, 5], 1, 10), (1, 2));
 }
+
+#[test]
+fn a_name_is_cut_by_its_width_on_the_screen() {
+    // TABS-12: wide chars take two columns.
+    let c = cut("日本語日本語", 5);
+    assert!(unicode_width::UnicodeWidthStr::width(c.as_str()) <= 5, "{c}");
+    assert!(c.ends_with('…'));
+    assert_eq!(cut("abc", 5), "abc");
+}

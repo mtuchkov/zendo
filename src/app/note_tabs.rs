@@ -3,6 +3,7 @@
 //! agent session; the tick writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
 use super::*;
 use crate::setup::doc_tabs::Tabs;
+use crate::setup::state::LastDoc;
 
 impl App {
     /// The tabs of the active agent session.
@@ -14,9 +15,51 @@ impl App {
         self.state.session_tabs.entry(self.state.session).or_default()
     }
 
+    /// The active tab holds the document that the note pane shows, also a preview of the tree, with
+    /// its place in read mode; not the float, a session on the full screen or another version
+    /// (TABS-4).
+    pub(crate) fn sync_active_tab(&mut self) {
+        let Some(path) = self.shown_tab() else { return };
+        // A tab whose document is missing only in the checkout of this session stays: the document
+        // goes into a tab of its own (FILES-51, TABS-19). A deleted document leaves its tab.
+        if self.tabs().and_then(Tabs::active).is_some_and(|d| d.path != path && self.missing_here(&d.path)) {
+            self.tabs_mut().open(&path);
+        }
+        let kept = self.tabs().and_then(Tabs::active).filter(|d| d.path == path).cloned();
+        let mut doc = kept.unwrap_or(LastDoc { path, ..LastDoc::default() });
+        if self.mode == Mode::Read {
+            (doc.scroll, doc.row, doc.col) = (self.reader.scroll(), self.reader.row(), self.reader.col());
+        }
+        self.tabs_mut().sync(&doc);
+    }
+
+    /// A document opens: where another tab holds it, that tab becomes active, at its place. The
+    /// opener moves the cursor to its line after this, as find and the file of a step do (TABS-4,
+    /// TABS-16).
+    pub(crate) fn show_tab_of_open(&mut self) {
+        let Some(path) = self.files.current().map(|p| self.doc_key(p)) else { return };
+        let other = |t: &&Tabs| t.active().is_none_or(|d| d.path != path);
+        let Some((i, d)) = self.tabs().filter(other).and_then(|t| t.docs.iter().enumerate().find(|(_, d)| d.path == path)).map(|(i, d)| (i, d.clone())) else { return };
+        self.tabs_mut().show(i);
+        self.reader.set_place(d.scroll, d.row, d.col);
+    }
+
+    /// The document `path` is missing in the checkout of the session, but the main checkout has it.
+    fn missing_here(&self, path: &str) -> bool {
+        let main = self.cfg.root.join(path);
+        !self.session_path(&main).exists() && main.exists()
+    }
+
+    /// The key of the document that the note pane shows for the active tab (TABS-4).
+    pub fn shown_tab(&self) -> Option<String> {
+        let shows = matches!(self.mode, Mode::Read | Mode::Write) && self.writer.float().is_none() && self.cli.view.is_none() && self.files.peek.on.is_none();
+        let p = self.files.current().filter(|p| shows && p.exists())?;
+        Some(self.doc_key(p))
+    }
+
     /// A link opens a file: in its tab, or in a new tab right of the active one, then at the line
     /// of the link (TABS-1, TABS-2, LINK-2).
-    pub(crate) fn open_in_tab(&mut self, p: PathBuf, line: Option<u32>) {
+    pub fn open_in_tab(&mut self, p: PathBuf, line: Option<u32>) {
         if !self.saved_for_tab() {
             return;
         }
@@ -45,14 +88,24 @@ impl App {
         true
     }
 
-    /// A click on a tab of the tab row makes it active (TABS-8). True when the click hit a tab.
+    /// A click on a tab of the tab row makes it active, on its `×` closes it (TABS-8, TABS-20). True
+    /// when the click hit a tab.
     pub(crate) fn click_tab_at(&mut self, x: u16, y: u16) -> bool {
-        if !matches!(self.mode, Mode::Read | Mode::Write) {
+        // The float of a new note stands over the tab row and takes the press.
+        if !matches!(self.mode, Mode::Read | Mode::Write) || self.writer.float().is_some() {
             return false;
         }
         let at = ratatui::layout::Position::new(x, y);
-        let Some(i) = self.frame.tab_buttons().iter().find(|(r, _)| r.contains(at)).map(|(_, i)| *i) else { return false };
-        self.change_tab(|t: &mut Tabs| i < t.docs.len() && i != t.active && { t.active = i; true });
+        let Some((i, close)) = self.frame.tab_buttons().iter().find(|(r, _, _)| r.contains(at)).map(|(_, i, c)| (*i, *c)) else { return false };
+        let active = self.tabs().is_some_and(|t| t.index() == i);
+        match (close, active) {
+            // `×` of another tab: the document on the screen stays (TABS-20).
+            (true, false) => {
+                self.tabs_mut().close_at(i);
+            }
+            (true, true) => self.change_tab(Tabs::close),
+            (false, _) => self.change_tab(|t: &mut Tabs| t.show(i)),
+        }
         true
     }
 

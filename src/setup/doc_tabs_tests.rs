@@ -104,3 +104,83 @@ fn a_rename_keeps_the_jumps() {
     t.rename("a", "z");
     assert_eq!(t.last_jump("z").map(|j| (j.line, j.back.path.as_str())), Some((4, "z")));
 }
+
+#[test]
+fn a_thirteenth_tab_closes_the_tab_unused_the_longest() {
+    // TABS-17: at most 12 tabs; the new tab takes the place of the tab that was active the longest
+    // time ago, never of the active one.
+    let mut t = Tabs::default();
+    let names: Vec<String> = (0..12).map(|i| format!("d{i}")).collect();
+    names.iter().for_each(|n| {
+        t.open(n);
+    });
+    assert_eq!(t.docs.len(), 12);
+    t.show(0);
+    t.show(11);
+    assert!(t.open("new"));
+    assert_eq!(t.docs.len(), 12);
+    assert!(!paths(&t).contains(&"d1"), "d1 was unused the longest: {:?}", paths(&t));
+    assert!(paths(&t).contains(&"d0") && paths(&t).contains(&"d11"));
+    assert_eq!(t.active().map(|d| d.path.as_str()), Some("new"));
+}
+
+#[test]
+fn tabs_of_an_older_state_file_have_no_use_times() {
+    // TABS-13, TABS-17: a state file without the use times still opens and closes tabs.
+    let mut t: Tabs = serde_json::from_str(r#"{"docs":[{"path":"a"},{"path":"b"}],"active":1}"#).unwrap();
+    for i in 0..11 {
+        t.open(&format!("n{i}"));
+    }
+    assert_eq!(t.docs.len(), 12);
+    assert!(t.close());
+    assert_eq!(t.docs.len(), 11);
+}
+
+#[test]
+fn show_makes_a_tab_active() {
+    // TABS-8
+    let mut t = tabs(&["a", "b"], 0);
+    assert!(t.show(1));
+    assert_eq!(t.active, 1);
+    assert!(!t.show(1), "already active");
+    assert!(!t.show(5), "no such tab");
+}
+
+#[test]
+fn an_old_state_with_more_than_twelve_tabs_gets_twelve() {
+    // TABS-17: a state file of an older zendo can hold more tabs.
+    let names: Vec<String> = (0..15).map(|i| format!("d{i}")).collect();
+    let mut t = tabs(&names.iter().map(String::as_str).collect::<Vec<_>>(), 14);
+    t.open("new");
+    assert_eq!(t.docs.len(), 12);
+    assert_eq!(t.active().map(|d| d.path.as_str()), Some("new"));
+}
+
+#[test]
+fn a_document_that_another_tab_holds_makes_that_tab_active() {
+    // TABS-2, TABS-4: no two tabs hold the same document.
+    let mut t = tabs(&["a", "b", "c"], 0);
+    t.sync(&doc("c"));
+    assert_eq!((paths(&t), t.active), (vec!["a", "b", "c"], 2));
+}
+
+#[test]
+fn an_old_state_with_two_tabs_of_a_document_keeps_one() {
+    // TABS-2, TABS-4: a state file of an older zendo can hold a document twice.
+    let mut t = tabs(&["a", "b", "a", "c"], 2);
+    t.sync(&doc("a"));
+    assert_eq!((paths(&t), t.active), (vec!["a", "b", "c"], 0));
+}
+
+#[test]
+fn a_tab_closes_by_its_index() {
+    // TABS-20: a tab other than the active one closes, and the active tab stays; the active one
+    // closes as `close` does; the last tab stays.
+    let mut t = tabs(&["a", "b", "c"], 2);
+    assert!(t.close_at(0));
+    assert_eq!((paths(&t), t.active().map(|d| d.path.as_str())), (vec!["b", "c"], Some("c")));
+    assert!(t.close_at(1));
+    assert_eq!((paths(&t), t.active), (vec!["b"], 0));
+    assert!(!t.close_at(0), "the last tab stays");
+    assert!(!t.close_at(5));
+}

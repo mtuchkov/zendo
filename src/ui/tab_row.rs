@@ -1,7 +1,9 @@
 //! The row of tabs over the note pane, in the row under the top line (docs/zendo/panes/tabs.md:
 //! TABS-5, TABS-6, TABS-12; ADR 0031).
 use super::*;
-use crate::setup::doc_tabs::Tabs;
+
+/// The close button of a tab, after its name (TABS-20).
+const CROSS: &str = " ×";
 
 /// The mark at an end of the row that has more tabs, with its space.
 const MARK: u16 = 2;
@@ -24,39 +26,89 @@ pub(crate) fn window(widths: &[u16], active: usize, width: u16) -> (usize, usize
     }
 }
 
-/// Draw the tabs of the active session over the note pane, and keep their places for a click. One
-/// tab shows only when it is outside: the top line names the document (TABS-5).
+/// The paths of the tabs of the active session and the active index; the active tab holds the
+/// document on the screen, also before the tick writes it (TABS-4).
+fn tab_paths(app: &App) -> (Vec<String>, usize) {
+    let mut paths: Vec<String> = app.tabs().map(|t| t.docs.iter().map(|d| d.path.clone()).collect()).unwrap_or_default();
+    let active = app.tabs().map_or(0, |t| t.active.min(paths.len().saturating_sub(1)));
+    match (app.shown_tab(), paths.get_mut(active)) {
+        (Some(live), Some(p)) => *p = live,
+        (Some(live), None) => paths.push(live),
+        _ => {}
+    }
+    (paths, active)
+}
+
+/// The style of a tab: the active one on the accent color, the others on the second accent as the
+/// buttons of the agent sessions that the chat does not show; a tab outside on the danger color
+/// (TABS-5, TABS-6).
+fn tab_style(t: &Theme, active: bool, outside: bool) -> Style {
+    match (outside, active) {
+        // An inactive tab outside: the danger ink on the page, told apart from the active one.
+        (true, false) => Style::new().bg(t.bg).fg(t.danger),
+        (true, true) => Style::new().bg(t.danger).fg(t.bg).add_modifier(Modifier::BOLD),
+        (false, true) => Style::new().bg(t.acc).fg(t.bg).add_modifier(Modifier::BOLD),
+        (false, false) => Style::new().bg(t.acc2).fg(t.bg),
+    }
+}
+
+/// Draw the tabs of the active session over the note pane, also one tab, and keep the places of the
+/// tabs, of their `×` and of the marks for a click: a mark stands for the nearest hidden tab on its
+/// side (TABS-5, TABS-12, TABS-18, TABS-20).
 pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
     fr.tab_buttons.clear();
     let note = fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| *r);
-    let shows = |t: &&Tabs| t.docs.len() > 1 || t.docs.first().is_some_and(|d| app.tab_outside(&d.path));
-    let (Some(note), Some(tabs)) = (note, app.tabs().filter(shows)) else { return };
+    let (paths, active) = tab_paths(app);
+    let Some(note) = note.filter(|_| !paths.is_empty()) else { return };
     let area = Rect { x: note.x, width: note.width, ..row };
-    let names: Vec<String> = tabs.docs.iter().map(|d| format!(" {} ", name(&d.path))).collect();
+    // A single tab has no `×`: the last tab does not close.
+    let cross = if paths.len() > 1 { CROSS } else { "" };
+    // A name wider than the pane is cut, so that the marks of both ends fit (TABS-12).
+    let most = (area.width as usize).saturating_sub(2 * MARK as usize + 3 + cross.width()).max(1);
+    let names: Vec<String> = paths.iter().map(|p| format!(" {}{cross} ", cut(name(p), most))).collect();
     let widths: Vec<u16> = names.iter().map(|s| s.width() as u16 + 1).collect();
-    let active = tabs.active.min(names.len() - 1);
     let (from, to) = window(&widths, active, area.width);
-    let mut spans = vec![Span::raw(if from > 0 { "‹ " } else { "" })];
+    let mut spans = vec![Span::styled(if from > 0 { "‹ " } else { "" }, Style::new().fg(t.acc))];
+    let button = |x: u16, w: u16| Rect { x, y: area.y, width: w, height: 1 }.intersection(area);
+    if from > 0 {
+        fr.tab_buttons.push((button(area.x, MARK), from - 1, false));
+    }
     let mut x = area.x + if from > 0 { MARK } else { 0 };
     for i in from..to {
-        let outside = app.tab_outside(&tabs.docs[i].path);
-        let color = if outside { t.danger } else { t.acc };
-        let style = if i == active { Style::new().bg(color).fg(t.bg).add_modifier(Modifier::BOLD) } else { Style::new().fg(if outside { t.danger } else { t.dim }) };
-        spans.extend([Span::styled(names[i].clone(), style), Span::raw(" ")]);
-        fr.tab_buttons.push((Rect { x, y: area.y, width: widths[i] - 1, height: 1 }.intersection(area), i));
+        spans.extend([Span::styled(names[i].clone(), tab_style(t, i == active, app.tab_outside(&paths[i]))), Span::raw(" ")]);
+        let w = widths[i] - 1;
+        if !cross.is_empty() {
+            // The `×` and the space after it: the close button.
+            fr.tab_buttons.push((button(x + w - 2, 2), i, true));
+        }
+        fr.tab_buttons.push((button(x, w), i, false));
         x += widths[i];
     }
     if to < names.len() {
-        spans.push(Span::styled(" ›", Style::new().fg(t.dim)));
+        spans.push(Span::styled(" ›", Style::new().fg(t.acc)));
+        fr.tab_buttons.push((button(x, MARK), to, false));
     }
     f.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
 impl Cache {
     /// The tabs of the note pane on the screen, by index (TABS-8).
-    pub fn tab_buttons(&self) -> &[(Rect, usize)] {
+    pub fn tab_buttons(&self) -> &[(Rect, usize, bool)] {
         &self.tab_buttons
     }
+}
+
+/// The name, cut to `most` columns of the screen with `…` at its end.
+fn cut(name: &str, most: usize) -> String {
+    if name.width() <= most {
+        return name.to_string();
+    }
+    let mut w = 0;
+    let head: String = name.chars().take_while(|c| {
+        w += unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0);
+        w < most
+    }).collect();
+    head + "…"
 }
 
 /// The file name of a tab.

@@ -147,6 +147,13 @@ async fn a_tab_outside_the_repository_has_the_danger_color() {
     let buf = t.backend().buffer().clone();
     let x = (0..120).find(|&x| buf[(x, 1)].symbol() == "o" && buf[(x + 1, 1)].symbol() == "u").expect("the tab");
     assert_eq!(buf[(x, 1)].bg, a.theme().danger, "the active tab outside");
+    // An inactive tab outside: the danger ink on the page, told apart from the active one.
+    alt(&mut a, ',');
+    let last = std::mem::take(&mut a.frame);
+    t.draw(|f| a.frame = zendo::ui::draw(f, &mut a, last)).unwrap();
+    let buf = t.backend().buffer().clone();
+    let x = (0..119).find(|&x| buf[(x, 1)].symbol() == "o" && buf[(x + 1, 1)].symbol() == "u").expect("the tab");
+    assert_eq!((buf[(x, 1)].fg, buf[(x, 1)].bg), (a.theme().danger, a.theme().bg), "the inactive tab outside");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -315,5 +322,371 @@ async fn a_tab_key_with_one_tab_keeps_write_mode() {
     key(&mut a, KeyCode::Char('i'));
     alt(&mut a, '.');
     assert_eq!(a.mode, Mode::Write);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// The screen place of the tab mark `mark` on the tab row.
+fn mark_at(a: &mut App, mark: char) -> Option<(u16, u16)> {
+    let rows = draw(a, 60, 30);
+    let x = rows[1].find(mark)?;
+    Some((rows[1][..x].chars().count() as u16, 1))
+}
+
+// TABS-4, TABS-5: the active tab holds what the note pane shows, also while the tree has the
+// focus; the tab row shows also one tab, with the name of the document on the screen.
+#[tokio::test]
+async fn the_active_tab_holds_what_the_note_pane_shows() {
+    let d = scratch("container");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    assert!(draw(&mut a, 120, 30)[1].contains(" a.md "), "one tab shows");
+    ctrl_click(&mut a, "docs/b.md", 2);
+    a.focus = Focus::Tree;
+    a.open_file(root.join("docs/c.md"));
+    assert!(draw(&mut a, 120, 30)[1].contains(" c.md "), "the name follows at once");
+    a.tick();
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/c.md".into()], 1));
+    alt(&mut a, ',');
+    alt(&mut a, '.');
+    assert!(current(&a).ends_with("docs/c.md"), "the tab keeps the document of the tree");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-3, TABS-4: back in a session, the note pane shows its active tab, also one that the tree
+// filled while it had the focus.
+#[tokio::test]
+async fn a_session_comes_back_to_its_active_tab() {
+    let d = scratch("container-session");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.focus = Focus::Tree;
+    a.open_file(root.join("docs/c.md"));
+    a.tick();
+    a.switch_session(2);
+    a.tick();
+    a.switch_session(0);
+    a.tick();
+    assert!(current(&a).ends_with("docs/c.md"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-12, TABS-18: a click on a mark of the tab row makes the nearest hidden tab active.
+#[tokio::test]
+async fn a_click_on_a_mark_shows_the_hidden_tab() {
+    let d = scratch("marks");
+    let root = d.join("repo");
+    for i in 0..8 {
+        std::fs::write(root.join(format!("docs/long-name-{i}.md")), "# x\n").unwrap();
+    }
+    let mut a = on_a(&root);
+    for i in 0..8 {
+        a.open_in_tab(root.join(format!("docs/long-name-{i}.md")), None);
+    }
+    let press = |a: &mut App, (x, y): (u16, u16)| {
+        for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+            a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE });
+        }
+    };
+    // The nearest hidden tab on a side: the first tab from the active one that the row does not show.
+    let shown = |row: &str, path: &str| row.contains(&format!(" {} ", path.rsplit('/').next().unwrap()));
+    let row = draw(&mut a, 60, 30)[1].clone();
+    let (paths, active) = tabs(&a);
+    let nearest = (0..active).rev().find(|i| !shown(&row, &paths[*i])).expect("a hidden tab on the left");
+    let at = mark_at(&mut a, '‹').expect("the mark on the left");
+    press(&mut a, at);
+    assert_eq!(tabs(&a).1, nearest, "the nearest hidden tab on the left");
+    let row = draw(&mut a, 60, 30)[1].clone();
+    let (paths, active) = tabs(&a);
+    let nearest = (active + 1..paths.len()).find(|i| !shown(&row, &paths[*i])).expect("a hidden tab on the right");
+    let at = mark_at(&mut a, '›').expect("the mark on the right");
+    press(&mut a, at);
+    assert_eq!(tabs(&a).1, nearest, "the nearest hidden tab on the right");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-17: the thirteenth tab of a link closes the tab unused the longest.
+#[tokio::test]
+async fn at_most_twelve_tabs_open() {
+    let d = scratch("limit");
+    let root = d.join("repo");
+    for i in 0..13 {
+        std::fs::write(root.join(format!("docs/n{i}.md")), "# x\n").unwrap();
+    }
+    let mut a = on_a(&root);
+    for i in 0..13 {
+        a.open_in_tab(root.join(format!("docs/n{i}.md")), None);
+    }
+    assert_eq!(tabs(&a).0.len(), 12);
+    assert!(!tabs(&a).0.contains(&"docs/a.md".to_string()), "a.md was unused the longest");
+    assert!(current(&a).ends_with("docs/n12.md"));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-12, TABS-18: a tab wider than the pane leaves room for both marks.
+#[tokio::test]
+async fn a_wide_tab_leaves_room_for_the_marks() {
+    let d = scratch("wide");
+    let root = d.join("repo");
+    let long = format!("docs/{}.md", "w".repeat(80));
+    std::fs::write(root.join(&long), "# x\n").unwrap();
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.open_in_tab(root.join(&long), None);
+    a.open_in_tab(root.join("docs/c.md"), None);
+    alt(&mut a, ',');
+    let row = draw(&mut a, 60, 30)[1].clone();
+    assert!(row.contains('‹') && row.contains('›'), "{row}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// FILES-51, TABS-19: a tab whose document is missing only in the checkout of the session stays;
+// the document on the screen goes into a tab of its own.
+#[tokio::test]
+async fn a_tab_of_a_document_missing_in_the_session_stays() {
+    let d = scratch("missing");
+    let root = d.join("repo");
+    let _ = std::fs::remove_dir_all(root.join(".git"));
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(&root).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "docs"]);
+    git(&["worktree", "add", "-q", ".worktrees/1", "-b", "agent1"]);
+    let mut a = on_a(&root);
+    a.switch_session(1);
+    a.settle_tree();
+    a.tick();
+    a.open_in_tab(root.join(".worktrees/1/docs/b.md"), None);
+    std::fs::remove_file(root.join(".worktrees/1/docs/b.md")).unwrap();
+    a.switch_session(2);
+    a.tick();
+    a.switch_session(1);
+    a.settle_tree();
+    a.tick();
+    assert!(tabs(&a).0.contains(&"docs/b.md".to_string()), "{:?}", tabs(&a).0);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-4: the tab of a deleted document takes the next document of the tree.
+#[tokio::test]
+async fn the_tab_of_a_deleted_document_takes_the_next_one() {
+    let d = scratch("deleted");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    a.focus = Focus::Tree;
+    a.open_file(root.join("docs/c.md"));
+    a.tick();
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/c.md".into()], 1));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-4, TABS-16: the tree opens a document that another tab holds: that tab is active, at its
+// place.
+#[tokio::test]
+async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
+    let d = scratch("held");
+    let root = d.join("repo");
+    std::fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    for _ in 0..30 {
+        key(&mut a, KeyCode::Char('j'));
+    }
+    a.tick();
+    let (row, scroll) = (a.reader.row(), a.reader.scroll());
+    assert!(row > 0);
+    alt(&mut a, ',');
+    a.focus = Focus::Tree;
+    a.open_file(root.join("docs/b.md"));
+    a.tick();
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
+    assert_eq!((a.reader.row(), a.reader.scroll()), (row, scroll), "the place of the tab");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+
+// TABS-4, FIND-11: find opens a line of a document that another tab holds: the tab is active, and
+// the cursor stays on the line of find.
+#[tokio::test]
+async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
+    let d = scratch("held-find");
+    let root = d.join("repo");
+    std::fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    for _ in 0..30 {
+        key(&mut a, KeyCode::Char('j'));
+    }
+    a.tick();
+    alt(&mut a, ',');
+    // As find opens a result: the file, then the row of its line.
+    a.open_file(root.join("docs/b.md"));
+    a.reader.jump(60);
+    a.tick();
+    assert_eq!(tabs(&a).1, 1);
+    assert_eq!(a.reader.row(), 60, "the line of find");
+    // A result on the first line.
+    alt(&mut a, ',');
+    a.open_file(root.join("docs/b.md"));
+    a.reader.jump(0);
+    a.tick();
+    assert_eq!((tabs(&a).1, a.reader.row()), (1, 0), "the first line of find");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-13: an active index past the end in the state file does not hold the place still.
+#[tokio::test]
+async fn an_active_index_past_the_end_lets_the_cursor_move() {
+    let d = scratch("index");
+    let root = d.join("repo");
+    std::fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.state.session_tabs.get_mut(&0).unwrap().active = 9;
+    a.tick();
+    for _ in 0..5 {
+        key(&mut a, KeyCode::Char('j'));
+        a.tick();
+    }
+    assert!(a.reader.row() > 0, "the cursor moved");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-4, TABS-16: `]` steps to a note that another tab holds: that tab is active, at its place.
+#[tokio::test]
+async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
+    let d = scratch("next-note");
+    let root = d.join("repo");
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    std::fs::write(root.join("docs/notes/2026-12-01-one.md"), format!("# One\n\n{}", long("one"))).unwrap();
+    std::fs::write(root.join("docs/notes/2026-12-02-two.md"), format!("# Two\n\n{}", long("two"))).unwrap();
+    let mut a = app(&root);
+    a.open_file(root.join("docs/notes/2026-12-02-two.md"));
+    a.focus = Focus::Note;
+    a.tick();
+    a.open_in_tab(root.join("docs/notes/2026-12-01-one.md"), None);
+    draw(&mut a, 120, 30);
+    for _ in 0..30 {
+        key(&mut a, KeyCode::Char('j'));
+    }
+    a.tick();
+    let row = a.reader.row();
+    assert!(row > 0, "the cursor moved in one.md");
+    alt(&mut a, ',');
+    assert!(current(&a).ends_with("two.md"), "{}", current(&a));
+    // The notes list loads on a worker, and its order can change while it loads: one of `]` and
+    // `[` steps to one.md.
+    for _ in 0..200 {
+        if a.files.notes().len() == 2 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        a.tick();
+    }
+    for k in [']', '['] {
+        if !current(&a).ends_with("one.md") {
+            key(&mut a, KeyCode::Char(k));
+            a.tick();
+        }
+    }
+    assert!(current(&a).ends_with("one.md"), "{}", current(&a));
+    assert_eq!((tabs(&a).1, a.reader.row()), (1, row), "the tab of one.md, at its place");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// A click on the `×` of the tab of `name` on the tab row.
+fn close_tab(a: &mut App, name: &str) {
+    let rows = draw(a, 120, 30);
+    let at = rows[1].find(&format!(" {name} ×")).unwrap_or_else(|| panic!("{name}: {}", rows[1]));
+    let x = rows[1][..at].chars().count() + name.chars().count() + 2;
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x as u16, row: 1, modifiers: KeyModifiers::NONE });
+    }
+    a.tick();
+}
+
+// TABS-20: a click on `×` closes that tab; a single tab has no `×`.
+#[tokio::test]
+async fn a_click_on_the_cross_closes_the_tab() {
+    let d = scratch("cross");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    assert!(!draw(&mut a, 120, 30)[1].contains('×'), "one tab: no cross");
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.open_in_tab(root.join("docs/c.md"), None);
+    close_tab(&mut a, "a.md");
+    assert_eq!(tabs(&a), (vec!["docs/b.md".into(), "docs/c.md".into()], 1));
+    assert!(current(&a).ends_with("docs/c.md"), "the active tab stays");
+    close_tab(&mut a, "c.md");
+    assert_eq!(tabs(&a).0, ["docs/b.md"]);
+    assert!(current(&a).ends_with("docs/b.md"), "the neighbour shows");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-5: a tab that is not active has the color of a button of an agent session that the chat
+// does not show: the second accent.
+#[tokio::test]
+async fn an_inactive_tab_has_the_color_of_an_inactive_session_button() {
+    let d = scratch("colors");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+    let last = std::mem::take(&mut a.frame);
+    t.draw(|f| a.frame = zendo::ui::draw(f, &mut a, last)).unwrap();
+    let buf = t.backend().buffer().clone();
+    let at = |s: &str| (0..118).find(|&x| (0..s.len()).all(|k| buf[(x + k as u16, 1)].symbol() == &s[k..k + 1])).expect(s);
+    let theme = *a.theme();
+    assert_eq!((buf[(at("a.md"), 1)].bg, buf[(at("a.md"), 1)].fg), (theme.acc2, theme.bg), "inactive");
+    assert_eq!(buf[(at("b.md"), 1)].bg, theme.acc, "active");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-20, FLOAT: a click on the float over the tab row closes no tab.
+#[tokio::test]
+async fn a_click_on_the_float_closes_no_tab() {
+    let d = scratch("float-cross");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.open_in_tab(root.join("docs/c.md"), None);
+    let rows = draw(&mut a, 120, 30);
+    let at = rows[1].find(" c.md ×").unwrap();
+    let x = (rows[1][..at].chars().count() + "c.md".len() + 2) as u16;
+    a.open_float();
+    draw(&mut a, 120, 30);
+    let float = a.writer.float().map(|f| f.rect).expect("the float");
+    assert!(float.x <= x && x < float.right() && float.y <= 1, "the cross is under the float: {x}, {float:?}");
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x, row: 1, modifiers: KeyModifiers::NONE });
+    }
+    assert!(a.writer.float().is_some(), "the float stays");
+    assert_eq!(tabs(&a).0.len(), 3, "no tab closed");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-20: the `×` of a second tab of the same document, as an old state file can hold, closes
+// that tab only.
+#[tokio::test]
+async fn the_cross_of_a_copy_closes_the_copy() {
+    let d = scratch("copy-cross");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    let t = a.state.session_tabs.get_mut(&0).unwrap();
+    t.docs.push(t.docs[1].clone());
+    t.active = 2;
+    let rows = draw(&mut a, 120, 30);
+    let at = rows[1].find(" b.md ×").unwrap();
+    let x = rows[1][..at].chars().count() + "b.md".len() + 2;
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x as u16, row: 1, modifiers: KeyModifiers::NONE });
+    }
+    assert_eq!(tabs(&a).0, ["docs/a.md", "docs/b.md"], "the copy closed");
+    assert!(current(&a).ends_with("docs/b.md"));
     let _ = std::fs::remove_dir_all(&d);
 }
