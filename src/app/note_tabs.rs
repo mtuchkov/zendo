@@ -88,14 +88,23 @@ impl App {
         true
     }
 
-    /// A click on a tab of the tab row makes it active (TABS-8). True when the click hit a tab.
+    /// A click on a tab of the tab row makes it active, on its `×` closes it (TABS-8, TABS-20). True
+    /// when the click hit a tab.
     pub(crate) fn click_tab_at(&mut self, x: u16, y: u16) -> bool {
         if !matches!(self.mode, Mode::Read | Mode::Write) {
             return false;
         }
         let at = ratatui::layout::Position::new(x, y);
-        let Some(i) = self.frame.tab_buttons().iter().find(|(r, _)| r.contains(at)).map(|(_, i)| *i) else { return false };
-        self.change_tab(|t: &mut Tabs| t.show(i));
+        let Some((i, close)) = self.frame.tab_buttons().iter().find(|(r, _, _)| r.contains(at)).map(|(_, i, c)| (*i, *c)) else { return false };
+        let active = self.tabs().is_some_and(|t| t.active().map(|d| &d.path) == t.docs.get(i).map(|d| &d.path));
+        match (close, active) {
+            // `×` of another tab: the document on the screen stays (TABS-20).
+            (true, false) => {
+                self.tabs_mut().close_at(i);
+            }
+            (true, true) => self.change_tab(Tabs::close),
+            (false, _) => self.change_tab(|t: &mut Tabs| t.show(i)),
+        }
         true
     }
 

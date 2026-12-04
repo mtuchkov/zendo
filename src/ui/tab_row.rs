@@ -2,6 +2,9 @@
 //! TABS-5, TABS-6, TABS-12; ADR 0031).
 use super::*;
 
+/// The close button of a tab, after its name (TABS-20).
+const CROSS: &str = " ×";
+
 /// The mark at an end of the row that has more tabs, with its space.
 const MARK: u16 = 2;
 
@@ -36,44 +39,61 @@ fn tab_paths(app: &App) -> (Vec<String>, usize) {
     (paths, active)
 }
 
+/// The style of a tab: the active one on the accent color, the others on the second accent as the
+/// buttons of the agent sessions that the chat does not show; a tab outside on the danger color
+/// (TABS-5, TABS-6).
+fn tab_style(t: &Theme, active: bool, outside: bool) -> Style {
+    let bg = match (outside, active) {
+        (true, _) => t.danger,
+        (false, true) => t.acc,
+        (false, false) => t.acc2,
+    };
+    let style = Style::new().bg(bg).fg(t.bg);
+    if active { style.add_modifier(Modifier::BOLD) } else { style }
+}
+
 /// Draw the tabs of the active session over the note pane, also one tab, and keep the places of the
-/// tabs and of the marks for a click: a mark stands for the nearest hidden tab on its side (TABS-5,
-/// TABS-12, TABS-18).
+/// tabs, of their `×` and of the marks for a click: a mark stands for the nearest hidden tab on its
+/// side (TABS-5, TABS-12, TABS-18, TABS-20).
 pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
     fr.tab_buttons.clear();
     let note = fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| *r);
     let (paths, active) = tab_paths(app);
     let Some(note) = note.filter(|_| !paths.is_empty()) else { return };
     let area = Rect { x: note.x, width: note.width, ..row };
+    // A single tab has no `×`: the last tab does not close.
+    let cross = if paths.len() > 1 { CROSS } else { "" };
     // A name wider than the pane is cut, so that the marks of both ends fit (TABS-12).
-    let most = (area.width as usize).saturating_sub(2 * MARK as usize + 3).max(1);
-    let names: Vec<String> = paths.iter().map(|p| format!(" {} ", cut(name(p), most))).collect();
+    let most = (area.width as usize).saturating_sub(2 * MARK as usize + 3 + cross.width()).max(1);
+    let names: Vec<String> = paths.iter().map(|p| format!(" {}{cross} ", cut(name(p), most))).collect();
     let widths: Vec<u16> = names.iter().map(|s| s.width() as u16 + 1).collect();
     let (from, to) = window(&widths, active, area.width);
     let mut spans = vec![Span::styled(if from > 0 { "‹ " } else { "" }, Style::new().fg(t.acc))];
     let button = |x: u16, w: u16| Rect { x, y: area.y, width: w, height: 1 }.intersection(area);
     if from > 0 {
-        fr.tab_buttons.push((button(area.x, MARK), from - 1));
+        fr.tab_buttons.push((button(area.x, MARK), from - 1, false));
     }
     let mut x = area.x + if from > 0 { MARK } else { 0 };
     for i in from..to {
-        let outside = app.tab_outside(&paths[i]);
-        let color = if outside { t.danger } else { t.acc };
-        let style = if i == active { Style::new().bg(color).fg(t.bg).add_modifier(Modifier::BOLD) } else { Style::new().fg(if outside { t.danger } else { t.dim }) };
-        spans.extend([Span::styled(names[i].clone(), style), Span::raw(" ")]);
-        fr.tab_buttons.push((button(x, widths[i] - 1), i));
+        spans.extend([Span::styled(names[i].clone(), tab_style(t, i == active, app.tab_outside(&paths[i]))), Span::raw(" ")]);
+        let w = widths[i] - 1;
+        if !cross.is_empty() {
+            // The `×` and the space after it: the close button.
+            fr.tab_buttons.push((button(x + w - 2, 2), i, true));
+        }
+        fr.tab_buttons.push((button(x, w), i, false));
         x += widths[i];
     }
     if to < names.len() {
         spans.push(Span::styled(" ›", Style::new().fg(t.acc)));
-        fr.tab_buttons.push((button(x, MARK), to));
+        fr.tab_buttons.push((button(x, MARK), to, false));
     }
     f.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
 impl Cache {
     /// The tabs of the note pane on the screen, by index (TABS-8).
-    pub fn tab_buttons(&self) -> &[(Rect, usize)] {
+    pub fn tab_buttons(&self) -> &[(Rect, usize, bool)] {
         &self.tab_buttons
     }
 }

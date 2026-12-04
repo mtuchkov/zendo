@@ -154,6 +154,23 @@ impl Tabs {
         true
     }
 
+    /// Close the tab `i`: the active tab as `close` does, another one with the active tab kept; the
+    /// last tab stays (TABS-20). True when a tab closed.
+    pub fn close_at(&mut self, i: usize) -> bool {
+        let active = self.index();
+        if i == active {
+            return self.close();
+        }
+        if i >= self.docs.len() || self.docs.len() < 2 {
+            return false;
+        }
+        self.used.resize(self.docs.len(), 0);
+        self.docs.remove(i);
+        self.used.remove(i);
+        self.active = if i < active { active - 1 } else { active };
+        true
+    }
+
     /// A jump inside the document `back.path` (JUMP-1).
     pub fn push_jump(&mut self, jump: Jump) {
         self.jumps.entry(jump.back.path.clone()).or_default().push(jump);

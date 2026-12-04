@@ -6,7 +6,7 @@ parent: "panes.md"
 prev: "key-hints.md"
 next: "links.md"
 level: "the tabs of the note pane: what a tab holds, when a tab opens and closes, the tabs of each agent session"
-note: "From the request of the user on 2026-12-03 in chat: document tabs in the main view; a link opens its document in a tab; tabs belong to one agent session; a repeated open shows the tab that is open; a tab of a file outside the repository has a danger color, a new color of the theme. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3. Revision 2 (request of the user on 2026-12-03): a tab is a container: the active tab holds what the note pane shows, also a preview of the tree, and the tab row shows also one tab (TABS-4, TABS-5); at most 12 tabs (TABS-17); the marks of the tab row are buttons (TABS-18). Revision 2 waits for the review of the user."
+note: "From the request of the user on 2026-12-03 in chat: document tabs in the main view; a link opens its document in a tab; tabs belong to one agent session; a repeated open shows the tab that is open; a tab of a file outside the repository has a danger color, a new color of the theme. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3. Revision 2 (request of the user on 2026-12-03): a tab is a container: the active tab holds what the note pane shows, also a preview of the tree, and the tab row shows also one tab (TABS-4, TABS-5); at most 12 tabs (TABS-17); the marks of the tab row are buttons (TABS-18). Revision 2 also: a `×` closes a tab (TABS-20), and the inactive tabs have the color of the inactive buttons of the agent sessions (TABS-5). Revision 2 waits for the review of the user."
 ---
 
 # Tabs of the note pane
@@ -15,19 +15,14 @@ Parent: [Panes and layouts](panes.md). Next: [Links](links.md). The decision is
 [ADR 0031](../../architecture/decisions/0031-tabs-of-a-session-and-links-found-on-demand.md).
 
 The note pane keeps a row of *tabs* at its top. A tab is a container: it holds a document and its
-place, the first row on the screen and the cursor. The active tab holds what the note pane shows.
+place, the first row on the screen and the cursor. The active tab holds what the note pane shows:
+the file tree, also its preview, find and the notes list put their document into it (TABS-4). A link
+opens a new tab, at most 12 (TABS-1, TABS-17).
 
-**Open.** A link opens its document in a new tab right of the active tab, or makes the tab that
-shows it active. The file tree, also its preview, find and the notes list put their document into the active tab,
-and its name changes at once (TABS-4). A session has at most 12 tabs: a new one closes the tab that was
-active the longest time ago (TABS-17).
-
-**Tab row.** The row shows the file name of each tab, the active tab on the accent color, and a tab
-of a file outside the repository in the *danger* color (TABS-5, TABS-6, TABS-12). A click on a tab
-makes it active; a click on `‹` or `›` makes the nearest hidden tab on its side active.
-
-**Keys.** `alt-.` and `alt-,` show the next and the previous tab, at its place; `alt-w` closes the
-active tab, but not the last one (TABS-8 to TABS-10).
+**Tab row.** Each tab shows its file name and a close button `×`: the active tab on the accent
+color, the others as the inactive buttons of the agent sessions, a file outside the repository on
+the danger color. `‹` and `›` lead to hidden tabs. `alt-.` and `alt-,` show the next and the
+previous tab, and `alt-w` closes the active one.
 
 **Sessions.** Each agent session (`F6` to `F10`) has its own tabs, in the version of its checkout,
 and comes back to its active tab ([Last document of a session](../files/files-session-doc.md)).
@@ -62,7 +57,7 @@ The tests are in `tests/doc_tabs.rs`.
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
 | TABS-4 | Event      | When the user opens a document from the file tree, also in its preview, from find or from the notes list, the system shall put it into the active tab, or make the tab that holds it active, and show its name in the tab row at once. | User, 2026-12-03 |
-| TABS-5 | Ubiquitous | The system shall show a row of tabs at the top of the note pane, also with one tab, with the file name of each tab and the active tab on the accent color. | User, 2026-12-03 |
+| TABS-5 | Ubiquitous | The system shall show a row of tabs at the top of the note pane, also with one tab, with the file name of each tab, the active tab on the accent color and the other tabs on the second accent, as the buttons of the agent sessions that the chat does not show. | User, 2026-12-03 |
 | TABS-6 | Ubiquitous | The system shall show a tab of a file outside the checkout of the session and outside the notes folder in the danger color of the theme. | User, 2026-12-03 |
 | TABS-7 | Ubiquitous | The system shall define a danger color in each theme. | User, 2026-12-03 |
 | TABS-8 | Event      | When the user runs the action `global.next_tab` or `global.prev_tab`, or clicks a tab, the system shall make that tab active and show its document at its place. | User, 2026-12-03 |
@@ -77,6 +72,7 @@ The tests are in `tests/doc_tabs.rs`.
 | TABS-17 | Event      | When a link opens a thirteenth tab in an agent session, the system shall close the tab that was active the longest time ago, other than the active tab. | User, 2026-12-03 |
 | TABS-18 | Event      | When the user clicks the mark `‹` or `›` at an end of the tab row, the system shall make the nearest hidden tab on that side active. | User, 2026-12-03 |
 | TABS-19 | Unwanted   | If the document of the active tab is missing in the checkout of the session and the main checkout has it, then the system shall keep that tab and put the document on the screen into a tab of its own. | Design; FILES-51 |
+| TABS-20 | Event      | When the user clicks the `×` of a tab, the system shall close that tab, unless it is the last tab of the session, and keep the document on the screen when the tab is not active. | User, 2026-12-03 |
 
 Tests that verify detailed requirements are in `tests/doc_tabs.rs`, `src/ui/theme_tests.rs`,
 `src/ui/tab_row_tests.rs` and `src/setup/doc_tabs_tests.rs`; each test names its requirements.

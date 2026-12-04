@@ -590,3 +590,51 @@ async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
     assert_eq!((tabs(&a).1, a.reader.row()), (1, row), "the tab of one.md, at its place");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// A click on the `×` of the tab of `name` on the tab row.
+fn close_tab(a: &mut App, name: &str) {
+    let rows = draw(a, 120, 30);
+    let at = rows[1].find(&format!(" {name} ×")).unwrap_or_else(|| panic!("{name}: {}", rows[1]));
+    let x = rows[1][..at].chars().count() + name.chars().count() + 2;
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x as u16, row: 1, modifiers: KeyModifiers::NONE });
+    }
+    a.tick();
+}
+
+// TABS-20: a click on `×` closes that tab; a single tab has no `×`.
+#[tokio::test]
+async fn a_click_on_the_cross_closes_the_tab() {
+    let d = scratch("cross");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    assert!(!draw(&mut a, 120, 30)[1].contains('×'), "one tab: no cross");
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.open_in_tab(root.join("docs/c.md"), None);
+    close_tab(&mut a, "a.md");
+    assert_eq!(tabs(&a), (vec!["docs/b.md".into(), "docs/c.md".into()], 1));
+    assert!(current(&a).ends_with("docs/c.md"), "the active tab stays");
+    close_tab(&mut a, "c.md");
+    assert_eq!(tabs(&a).0, ["docs/b.md"]);
+    assert!(current(&a).ends_with("docs/b.md"), "the neighbour shows");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-5: a tab that is not active has the color of a button of an agent session that the chat
+// does not show: the second accent.
+#[tokio::test]
+async fn an_inactive_tab_has_the_color_of_an_inactive_session_button() {
+    let d = scratch("colors");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+    let last = std::mem::take(&mut a.frame);
+    t.draw(|f| a.frame = zendo::ui::draw(f, &mut a, last)).unwrap();
+    let buf = t.backend().buffer().clone();
+    let at = |s: &str| (0..118).find(|&x| (0..s.len()).all(|k| buf[(x + k as u16, 1)].symbol() == &s[k..k + 1])).expect(s);
+    let theme = *a.theme();
+    assert_eq!((buf[(at("a.md"), 1)].bg, buf[(at("a.md"), 1)].fg), (theme.acc2, theme.bg), "inactive");
+    assert_eq!(buf[(at("b.md"), 1)].bg, theme.acc, "active");
+    let _ = std::fs::remove_dir_all(&d);
+}

@@ -171,3 +171,16 @@ fn an_old_state_with_two_tabs_of_a_document_keeps_one() {
     t.sync(&doc("a"));
     assert_eq!((paths(&t), t.active), (vec!["a", "b", "c"], 0));
 }
+
+#[test]
+fn a_tab_closes_by_its_index() {
+    // TABS-20: a tab other than the active one closes, and the active tab stays; the active one
+    // closes as `close` does; the last tab stays.
+    let mut t = tabs(&["a", "b", "c"], 2);
+    assert!(t.close_at(0));
+    assert_eq!((paths(&t), t.active().map(|d| d.path.as_str())), (vec!["b", "c"], Some("c")));
+    assert!(t.close_at(1));
+    assert_eq!((paths(&t), t.active), (vec!["b"], 0));
+    assert!(!t.close_at(0), "the last tab stays");
+    assert!(!t.close_at(5));
+}
