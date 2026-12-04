@@ -360,3 +360,22 @@ async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
     assert_eq!(tabs(&a).0, ["docs/a.md"]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// TABS-4, TABS-8: a tab of a file that is there but is no UTF-8 text never says "is not here";
+// the tab key asks the runtime only whether the path is a file, with no read of its content.
+#[tokio::test]
+async fn a_tab_of_a_file_that_is_not_utf8_is_here() {
+    let root = scratch("not-utf8");
+    std::fs::write(root.join("docs/l.txt"), [b'l', b'a', b't', 0xe9, b'\n']).unwrap();
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/l.txt"), None);
+    alt(&mut a, ',');
+    let cmds = a.commands_of(alt_key('.'), clock::now());
+    let asks: Vec<&Cmd> = cmds.iter().filter(|c| matches!(c, Cmd::Read { why: zendo::core::app::Why::Tab(_), .. })).collect();
+    assert!(matches!(asks[..], [Cmd::Read { source: zendo::docs::disk::Source::IsFile(_), .. }]), "one question, whether the path is a file: {asks:?}");
+    alt(&mut a, ',');
+    alt(&mut a, '.');
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/l.txt".into()], 1));
+    assert!(!flash(&a).contains("is not here"), "{}", flash(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}

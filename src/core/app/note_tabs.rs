@@ -191,9 +191,9 @@ fn show_active_tab(app: &mut App, cmds: &mut Commands) {
     if app.docs.files().current() != Some(&p) || app.docs.files().opening().is_some() {
         crate::core::app::files::open_file(app, cmds, p.clone());
     }
-    // The runtime tells whether the file is there at this moment: the facts of the last look
-    // can be old (TABS-4).
-    cmds.push(Cmd::Read { why: Why::Tab(p.clone()), source: crate::docs::disk::Source::File(p) });
+    // The runtime tells whether the path is a file at this moment, with no read of its content:
+    // the facts of the last look can be old (TABS-4).
+    cmds.push(Cmd::Read { why: Why::Tab(p.clone()), source: crate::docs::disk::Source::IsFile(p) });
     if app.docs.writer().mode() == Mode::Read {
         crate::core::app::files::when_open(app, cmds, Place::At { scroll: doc.scroll, row: doc.row, col: doc.col, text: doc.text });
     }

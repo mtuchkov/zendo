@@ -101,6 +101,8 @@ pub fn changed_files(root: &Path, known: &[(String, String)]) -> BTreeSet<PathBu
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Source {
     File(PathBuf),
+    /// Whether the path is a file: an empty text when it is, with no read of its content.
+    IsFile(PathBuf),
     /// The file `rel`, from the root, in the last commit of its checkout: of its worktree when
     /// it is in one (FILES-34).
     Head { root: PathBuf, rel: String },
@@ -116,6 +118,7 @@ pub fn read(source: &Source) -> Option<String> {
     };
     match source {
         Source::File(path) => std::fs::read_to_string(path).ok(),
+        Source::IsFile(path) => path.is_file().then(String::new),
         Source::Head { root, rel } => match worktree::split(rel) {
             Some((wt, rest)) => show(&root.join(wt), format!("HEAD:{rest}")),
             None => show(root, format!("HEAD:{rel}")),
