@@ -1,7 +1,7 @@
 //! MODEL-3: only `update` changes the model of a component of the core. A function with any
-//! `pub` that gets or gives a `&mut` to a model of a component, other than its `update` (or the
-//! update of a part: a method of the model that takes only a `Msg`), and a field of a
-//! model that is not private, let code outside the component change it. Their number is the
+//! `pub` that gets or gives a `&mut` to a model of a component, other than its `update` (a method
+//! of the model or a free function of its module with that name), and a field of a model that is
+//! not private, let code outside the component change it. Their number is the
 //! baseline `model_changers` of tests/core-baseline.toml during the move (ADR 0028); it only goes
 //! down.
 
@@ -10,6 +10,10 @@ use std::path::{Path, PathBuf};
 use syn::ext::IdentExt;
 use syn::visit::Visit;
 
+#[path = "core_update/cells.rs"]
+mod cells;
+#[path = "core_update/doors.rs"]
+mod doors;
 #[path = "core_update/root.rs"]
 mod root;
 
@@ -179,13 +183,9 @@ impl Changers<'_> {
 
     fn check(&mut self, visibility: &syn::Visibility, signature: &syn::Signature) {
         let reachable = self.in_a_trait || self.outside(visibility);
-        // The `update` of a model, as a method or as a free function of its component; a method
-        // of a model that takes a message of one of its parts is the `update` of that part.
-        // The update of a part takes the receiver and one message of the component (`Msg`), and
-        // nothing else.
-        let typed: Vec<&syn::PatType> = signature.inputs.iter().filter_map(|input| if let syn::FnArg::Typed(typed) = input { Some(typed) } else { None }).collect();
-        let takes_a_msg = matches!(&typed[..], [one] if type_name(&one.ty).as_deref() == Some("Msg"));
-        let is_the_update = (signature.ident == "update" && (self.in_a_model || !self.in_an_impl)) || (self.in_a_model && takes_a_msg);
+        // The `update` of a model, as a method or as a free function of its component: the name
+        // is the convention, and a function with any other name counts, whatever it takes.
+        let is_the_update = signature.ident == "update" && (self.in_a_model || !self.in_an_impl);
         if reachable && !is_the_update && self.changes_a_model(signature) {
             self.found.push(format!("fn {}", signature.ident));
         }
@@ -249,7 +249,14 @@ fn only_update_changes_the_model() {
     // The models of the root (`src/core/app`, `src/core/work`) are no components of their own
     // files: the root functions around them are the code outside.
     let models: Vec<String> = root::models().into_iter().chain(of_the_components).collect();
-    found.extend(root::modules().into_iter().flat_map(|(home, files)| files.into_iter().enumerate().map(move |(n, file)| (home.clone(), n, file))).map(|(home, n, file)| (file.display().to_string(), changers_of(&file, &models, home, n > 0))));
+    // A file that a module includes is inside it, and `pub(super)` there stays in the module:
+    // but not when the module holds root functions, which are the code outside (S13B-3).
+    let inside = |files: &[PathBuf]| !files.iter().any(|file| !root::root_functions(&std::fs::read_to_string(file).unwrap()).is_empty());
+    let of_the_root = root::modules().into_iter().flat_map(|(home, files)| {
+        let inside = inside(&files);
+        files.into_iter().enumerate().map(move |(n, file)| (home.clone(), n > 0 && inside, file))
+    });
+    found.extend(of_the_root.map(|(home, in_folder, file)| (file.display().to_string(), changers_of(&file, &models, home, in_folder))));
     found.retain(|(_, what)| !what.is_empty());
     let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
     let table: toml::Table = text.parse().unwrap();
@@ -259,60 +266,52 @@ fn only_update_changes_the_model() {
     assert_eq!(total, baseline, "`model_changers` in tests/core-baseline.toml is {baseline}, the code has {total}:\n{}", list.join("\n"));
 }
 
-/// The ways into the children past a message: the fields of a parent that are not private, and the
-/// functions of a parent that give a `&mut`.
-#[derive(Default)]
-struct Doors {
-    parents: Vec<&'static str>,
-    found: Vec<String>,
-}
-
-impl<'ast> Visit<'ast> for Doors {
-    fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
-        if self.parents.iter().any(|parent| item.ident == parent) {
-            let open = item.fields.iter().filter(|field| !matches!(field.vis, syn::Visibility::Inherited));
-            self.found.extend(open.map(|field| format!("field {}", field.ident.as_ref().map_or("_".into(), ToString::to_string))));
-        }
-    }
-
-    fn visit_impl_item_fn(&mut self, function: &'ast syn::ImplItemFn) {
-        let gives_mut = matches!(&function.sig.output, syn::ReturnType::Type(_, ty) if quote_mut(ty));
-        if gives_mut && !matches!(function.vis, syn::Visibility::Inherited) {
-            self.found.push(format!("fn {}", function.sig.ident));
-        }
-    }
-}
-
-/// A type with a `&mut` in it.
-fn quote_mut(ty: &syn::Type) -> bool {
-    struct Mut(bool);
-    impl<'ast> Visit<'ast> for Mut {
-        fn visit_type_reference(&mut self, reference: &'ast syn::TypeReference) {
-            self.0 |= reference.mutability.is_some();
-            syn::visit::visit_type_reference(self, reference);
-        }
-    }
-    let mut found = Mut(false);
-    found.visit_type(ty);
-    found.0
-}
-
 #[test]
 fn the_parents_open_no_door_into_their_children() {
     // COMP-11: a parent changes a child only with a message to its `update`. The root is a parent
     // too: a field of `App` that is not private lets the view, the runtime and a test reach a
-    // child. The fields of a parent
-    // that are not private and the functions that give a `&mut` to a child are the baseline
-    // `parent_doors` of tests/core-baseline.toml; it only goes down.
+    // child. The fields of a parent that are not private, and its functions that are not private
+    // and give a `&mut` or take `&mut self`, other than `update`, are the baseline `parent_doors`
+    // of tests/core-baseline.toml; it only goes down.
     let parents = [("src/core/app/mod.rs", "App"), ("src/core/agent.rs", "Agent"), ("src/core/docs.rs", "Docs"), ("src/core/jobs.rs", "Jobs"), ("src/core/app/chat_pane.rs", "ChatPane")];
     let mut found: Vec<String> = Vec::new();
     for (file, parent) in parents {
-        let mut doors = Doors { parents: vec![parent], found: Vec::new() };
-        doors.visit_file(&parse(Path::new(file)));
-        found.extend(doors.found.into_iter().map(|what| format!("{file}: {what}")));
+        found.extend(doors::of(&parse(Path::new(file)), parent).into_iter().map(|what| format!("{file}: {what}")));
     }
     let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
     let table: toml::Table = text.parse().unwrap();
     let baseline = usize::try_from(table["parent_doors"].as_integer().unwrap()).unwrap();
     assert_eq!(found.len(), baseline, "`parent_doors` in tests/core-baseline.toml is {baseline}, the code has {}:\n{}", found.len(), found.join("\n"));
+}
+
+#[test]
+fn a_function_of_a_model_with_another_name_than_update_is_a_changer() {
+    // MODEL-3 (S13B-2): a message as the only parameter exempts no function; the name `update`
+    // does, on the model and as a free function of its module.
+    let code = "pub struct Pointer; pub enum Msg {} impl Pointer { pub fn update(&mut self, _m: Msg) {} pub fn m8_sneak(&mut self, _m: Msg) {} pub fn tree_update(&mut self, _m: Msg) {} fn own(&mut self) {} } pub fn update(_p: &mut Pointer, _m: Msg) {}";
+    let models = vec!["Pointer".to_string()];
+    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], self_is_a_model: false };
+    changers.visit_file(&syn::parse_file(code).unwrap());
+    assert_eq!(changers.found, ["fn m8_sneak", "fn tree_update"]);
+}
+
+#[test]
+fn the_models_of_the_core_hold_no_cell() {
+    // MODEL-3 (S13B-4): a `Cell` or a `RefCell` in a model changes through `&self`, where no
+    // counter of `&mut` sees it. The ones of the core outside the view are the baseline
+    // `model_cells` of tests/core-baseline.toml; it only goes down.
+    let found = cells::of_the_core();
+    let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
+    let table: toml::Table = text.parse().unwrap();
+    let baseline = usize::try_from(table["model_cells"].as_integer().unwrap()).unwrap();
+    assert_eq!(found.len(), baseline, "`model_cells` in tests/core-baseline.toml is {baseline}, the code has {}:\n{}", found.len(), found.join("\n"));
+}
+
+#[test]
+fn a_file_of_a_model_of_the_root_holds_no_root_function() {
+    // MODEL-3, COMP-2 (S13B-3): the private fields of a model are open to the module that
+    // declares it and to the modules under it. A function that takes `&mut App` there can change
+    // the model past its `update`, and no counter sees it: no such function is there.
+    let found = root::beside_a_model();
+    assert!(found.is_empty(), "a root function in the module of a model of the root:\n{}", found.join("\n"));
 }

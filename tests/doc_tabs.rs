@@ -276,7 +276,7 @@ fn place(a: &mut App, text: &str, at: usize) {
 fn at_cursor(a: &mut App) -> (String, usize) {
     draw(a, 120, 30);
     let view = a.docs.writer().view();
-    (zendo::core::app::fit::shown(a).text[view.row()].trim().to_string(), view.col())
+    (zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text[view.row()].trim().to_string(), view.col())
 }
 
 // TABS-8, TABS-16: each tab keeps its document, its first row on the screen and its cursor, also

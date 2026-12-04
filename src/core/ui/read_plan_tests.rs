@@ -11,7 +11,7 @@ fn note(body: &str) -> Note {
 fn each_change_of_the_text_or_the_head_gives_another_key() {
     let mut app = crate::core::app::new::tests::app();
     let (open, done) = (note("# A\n\n- [ ] tea\n"), note("# A\n\n- [x] tea\n"));
-    let key = |app: &App, n: &Note| read_key(app, n, 60).0;
+    let key = |app: &App, n: &Note| read_key(app, crate::core::editor::Pass::Front, n, 60).0;
     assert_ne!(key(&app, &open), key(&app, &done), "a checked task");
     let recap = |text: &str| crate::setup::state::Recap { text: text.into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
     app.state.show_recap = true;

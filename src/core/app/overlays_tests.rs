@@ -40,7 +40,7 @@ fn press(app: &mut App, code: KeyCode, at: At) {
 /// The screen of `app` as text.
 fn screen(app: &App, at: At) -> String {
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).expect("a terminal");
-    terminal.draw(|f| drop(crate::core::ui::draw(f, app, at))).expect("a draw");
+    terminal.draw(|f| drop(crate::core::ui::draw(f, app, at, crate::core::editor::Pass::Screen))).expect("a draw");
     terminal.backend().buffer().content().iter().map(|cell| cell.symbol()).collect()
 }
 

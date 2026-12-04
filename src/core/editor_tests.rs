@@ -105,7 +105,7 @@ fn an_edit_changes_the_text_and_its_version() {
     assert!(text.contains('x') && version > before, "{text:?} {before} {version}");
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
     for _ in 0..2 {
-        term.draw(|f| drop(crate::core::ui::draw(f, &app, at))).unwrap();
+        term.draw(|f| drop(crate::core::ui::draw(f, &app, at, crate::core::editor::Pass::Screen))).unwrap();
     }
     assert_eq!((app.docs.writer().editor().text(), app.docs.writer().editor().version()), (text, version), "the draws change nothing");
 }

@@ -65,8 +65,8 @@ impl ChatPane {
         match msg {
             Msg::Commands(list) => self.set_commands(list),
             Msg::Input { session, msg } => return self.composer_mut(session).update(msg).into_iter().map(Out::Input).collect(),
-            Msg::Edit { session, msg } => return self.composer_mut(session).edit(msg).into_iter().map(Out::Edit).collect(),
-            Msg::Window { session, msg } => return self.composer_mut(session).window(msg).into_iter().map(Out::Window).collect(),
+            Msg::Edit { session, msg } => return crate::core::chat_input::update(self.composer_mut(session), msg).into_iter().map(Out::Edit).collect(),
+            Msg::Window { session, msg } => return crate::core::chat_input::window::update(self.composer_mut(session), msg).into_iter().map(Out::Window).collect(),
             Msg::LabelImage { path, name } => self.label_image(&path, &name),
             Msg::Load(drafts) => self.load(&drafts),
             Msg::Tick(now) => return self.due(now).then_some(Out::Due).into_iter().collect(),

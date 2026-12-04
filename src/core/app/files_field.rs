@@ -30,20 +30,20 @@ pub struct Msg {
     pub what: FieldMsg,
 }
 
+/// The update of the one-line fields, a part of the library.
+pub fn update(files: &mut Files, msg: Msg) -> Option<Typed> {
+    files.field_update(msg)
+}
+
 impl Files {
     /// The field takes the key or the paste; none: the field is not open.
-    pub fn field_update(&mut self, msg: Msg) -> Option<Typed> {
+    fn field_update(&mut self, msg: Msg) -> Option<Typed> {
         let field = match msg.at {
             FieldAt::Find => return self.find.update(crate::core::app::FindMsg::Field(msg.what)).into_iter().find_map(|out| if let crate::core::app::FindOut::Typed(typed) = out { Some(typed) } else { None }),
             FieldAt::Filter => self.filter_field(),
             FieldAt::Prompt => self.prompt.as_mut()?.field_mut(),
         };
         field.map(|f| type_in(f, msg.what))
-    }
-
-    /// A message of the find panel.
-    pub fn find_update(&mut self, msg: crate::core::app::find::find_msg::Msg) -> Vec<crate::core::app::FindOut> {
-        self.find.update(msg)
     }
 }
 

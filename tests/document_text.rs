@@ -11,7 +11,7 @@ const A: &str = "docs/notes/2026-11-20-a.md";
 const B: &str = "docs/notes/2026-11-20-b.md";
 
 fn rows(a: &zendo::runtime::Driver) -> Vec<String> {
-    zendo::core::app::fit::shown(a).text.clone()
+    zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text.clone()
 }
 
 // DOC-1, DOC-2: read mode shows the text that the note pane holds, not a copy of the library:
@@ -84,7 +84,7 @@ async fn esc_after_an_empty_last_line_draws() {
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 80, 30);
-    let shown = zendo::core::app::fit::shown(&a);
+    let shown = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front);
     assert_eq!(shown.rows.len(), a.docs.writer().editor().lines.len(), "a row for each line of the held text");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -161,8 +161,8 @@ async fn two_apps_in_write_mode_draw_their_own_rows() {
 /// The head of the note pane of `a` as the key of read mode has it now, with no fit.
 fn head_now(a: &zendo::runtime::Driver) -> String {
     let note = zendo::core::app::info::note(a).expect("the note").clone();
-    let area = zendo::core::ui::layout(a).note_area().expect("the note pane");
-    zendo::core::ui::read_key(a, &note, usize::from(zendo::core::ui::read_area(a, area).1.width)).1.join("\n")
+    let area = zendo::core::ui::layout(a, zendo::core::editor::Pass::Front).note_area().expect("the note pane");
+    zendo::core::ui::read_key(a, zendo::core::editor::Pass::Front, &note, usize::from(zendo::core::ui::read_area(a, area).1.width)).1.join("\n")
 }
 
 // DOC-2, BUDGET-1 (D21-4): the head takes the tags of the model only while the model is of the
@@ -671,7 +671,7 @@ async fn a_line_move_in_write_mode_renders_two_blocks() {
 async fn the_rows_of_write_mode_are_found_with_no_read_of_the_lines() {
     let (root, mut a) = long_note_in_write_mode("doc-text-write-memo");
     typ(&mut a, "x");
-    let written = |a: &zendo::runtime::Driver| zendo::core::ui::write_plan(a, zendo::core::ui::layout(a).editor_area().expect("write mode shows"));
+    let written = |a: &zendo::runtime::Driver| zendo::core::ui::write_plan(a, zendo::core::editor::Pass::Front, zendo::core::ui::layout(a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows"));
     let (read, made, asked) = (zendo::core::ui::write_lines_read(), zendo::core::ui::made("write-rows"), zendo::core::ui::asked("write-rows"));
     let plan = written(&a);
     draw(&mut a, 80, 50);
@@ -698,8 +698,8 @@ async fn write_mode_hashes_no_line_of_the_editor_on_a_hit_or_a_move() {
     draw(&mut a, 80, 50);
     let size = a.docs.writer().editor().text().len();
     let (lines, bytes) = (zendo::core::ui::lines_hashed(), zendo::core::ui::bytes_hashed());
-    let area = zendo::core::ui::layout(&a).editor_area().expect("write mode shows");
-    let _ = zendo::core::ui::write_plan(&a, area);
+    let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows");
+    let _ = zendo::core::ui::write_plan(&a, zendo::core::editor::Pass::Front, area);
     let small = |what: &str| assert!(zendo::core::ui::bytes_hashed() - bytes < size / 8, "{what} hashes no text of the size of the note");
     small("a found result");
     for code in [KeyCode::Left, KeyCode::Left, KeyCode::Right] {
@@ -936,7 +936,7 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
     assert_eq!(open(&a.commands_of(Msg::Resize { width: 70, height: 20 }, at(60))), None, "another height asks for no wrap");
     let (again, narrow) = open(&a.commands_of(Msg::Tick, at(200))).expect("one new wrap once the width stays");
     assert!(again > first && narrow < wide, "a new ticket at the new width: {first} {wide} → {again} {narrow}");
-    let shown = zendo::core::app::fit::shown(&a).text.clone();
+    let shown = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone();
     let row = a.docs.writer().view().row();
     key(&mut a, KeyCode::Down);
     assert_eq!(a.docs.files().current(), Some(&root.join(A)), "the answer of the old wrap does not open it");
@@ -1166,8 +1166,8 @@ async fn write_mode_renders_and_reads_only_the_window() {
     let row = a.docs.writer().editor().row;
     let line = a.docs.writer().editor().lines[row].clone();
     assert!(line.starts_with("xparagraph "), "the char typed at the start of a paragraph: {line}");
-    let area = zendo::core::ui::layout(&a).editor_area().expect("write mode shows");
-    let plan = zendo::core::ui::write_plan(&a, area);
+    let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows");
+    let plan = zendo::core::ui::write_plan(&a, zendo::core::editor::Pass::Front, area);
     let y = usize::from(plan.col.y) + plan.vrow - a.docs.writer().view().scroll();
     assert!(screen[y].contains(&line), "the typed text on the row of the cursor {y}: {screen:#?}");
     let made = zendo::core::ui::write_blocks_made() - made;
@@ -1193,8 +1193,8 @@ async fn read_mode_draws_only_the_window() {
     let opened = zendo::core::ui::write_blocks_made() - made;
     assert!(opened <= 80, "the blocks of three screens of 50 rows, two rows each: {opened}");
     assert_eq!(zendo::core::ui::asked("read-rows"), whole, "no render of the whole note");
-    let area = zendo::core::ui::layout(&a).note_area().expect("the note pane shows");
-    let plan = zendo::core::ui::read_plan(&a, area);
+    let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).note_area().expect("the note pane shows");
+    let plan = zendo::core::ui::read_plan(&a, zendo::core::editor::Pass::Front, area);
     let shown = plan.shown.expect("the read view shows the note");
     assert!(shown.lines.len() <= 3 * usize::from(plan.col.height), "the rows of the window: {}", shown.lines.len());
     read_view_is(&a, &kept(&a).text, "the window has the rows of the model");
@@ -1281,8 +1281,8 @@ fn whole_write(a: &zendo::runtime::Driver, width: usize) -> (Vec<String>, Vec<us
 /// source lines, so the rows of the screen are the ones of the whole moved by the same rows.
 fn write_screen_is_whole(a: &mut zendo::runtime::Driver, when: &str) {
     let screen = draw(a, a.screen.width, 50);
-    let area = zendo::core::ui::layout(a).editor_area().expect("write mode shows");
-    let plan = zendo::core::ui::write_plan(a, area);
+    let area = zendo::core::ui::layout(a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows");
+    let plan = zendo::core::ui::write_plan(a, zendo::core::editor::Pass::Front, area);
     let (rows, words, line_rows) = whole_write(a, usize::from(plan.col.width));
     let (head, scroll, height) = (plan.shown.head.len(), a.docs.writer().view().scroll(), usize::from(plan.col.height));
     let cursor = a.docs.writer().editor().row;
@@ -1522,7 +1522,7 @@ fn ten_thousand_lines() -> String {
 /// The blocks of the body `body` of the open note of `a`, all rendered at the width of its read
 /// view.
 fn whole_read(a: &zendo::runtime::Driver, body: &str) -> zendo::text::markdown::Kept {
-    let area = zendo::core::ui::layout(a).note_area().expect("the note pane");
+    let area = zendo::core::ui::layout(a, zendo::core::editor::Pass::Front).note_area().expect("the note pane");
     let width = usize::from(zendo::core::ui::read_area(a, area).1.width);
     let mut whole = zendo::text::markdown::Kept::new(true);
     whole.update(&zendo::text::markdown::plain(body), width, None);

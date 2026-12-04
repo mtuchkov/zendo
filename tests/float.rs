@@ -188,12 +188,12 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
     let mut a = app(&root);
     a.open_file(root.join(DESIGN));
     alt(&mut a, 'n');
-    assert_eq!(zendo::core::app::info::scope(&a), zendo::core::app::NEW_KEY, "a new note before its first save");
+    assert_eq!(zendo::core::app::info::scope(&a, zendo::core::editor::Pass::Front), zendo::core::app::NEW_KEY, "a new note before its first save");
     typ(&mut a, "Green builds");
     a.save();
     let saved = a.docs.writer().path().cloned().expect("the float has a file");
     assert_eq!(a.docs.files().current_path(), Some(root.join(DESIGN).as_path()), "the document behind stays open");
-    assert_eq!(zendo::core::app::info::scope(&a), saved.strip_prefix(&root).unwrap().to_string_lossy(), "the question is about the float note");
+    assert_eq!(zendo::core::app::info::scope(&a, zendo::core::editor::Pass::Front), saved.strip_prefix(&root).unwrap().to_string_lossy(), "the question is about the float note");
     key(&mut a, KeyCode::Esc);
     assert_eq!(a.docs.files().current_path(), Some(root.join(DESIGN).as_path()));
     let _ = std::fs::remove_dir_all(&root);
@@ -703,7 +703,7 @@ async fn place_applies_at_close(off: Option<String>) {
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 140, 40);
     assert_eq!(a.docs.files().current_path(), Some(root.join(NOTE).as_path()));
-    let line_1 = zendo::core::app::fit::shown(&a).rows[0];
+    let line_1 = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows[0];
     assert_eq!((a.docs.writer().view().scroll(), a.docs.writer().view().cursor().0), (0, line_1), "the place of the step applied: the row of its line 1");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -818,5 +818,47 @@ async fn a_second_float_shows_its_own_text() {
     let screen = draw(&mut a, 120, 40).join("\n");
     assert_eq!(a.docs.writer().editor().version(), version, "the same version as the first float");
     assert!(screen.contains("second text") && !screen.contains("first float"), "{screen}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// VIEW-1, FLOAT-2, FLOAT-8 (S13B-6): a draw with a float open changes nothing in the model. The
+// view takes the model by a shared reference and reads the editor of each pass: the screen behind
+// the float draws the note pane with no selection of the mouse, the float draws its own text, and
+// the float, both editors and the selection are after the draw what they were before it.
+#[tokio::test]
+async fn a_draw_with_a_float_open_leaves_the_model_equal() {
+    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    use zendo::core::editor::Pass;
+    let root = repo("float-draw-equal", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(DESIGN));
+    draw(&mut a, 160, 40);
+    alt(&mut a, 'n');
+    "a float note with text".chars().for_each(|c| key(&mut a, KeyCode::Char(c)));
+    let screen = draw(&mut a, 160, 40);
+    let row = screen.iter().position(|r| r.contains("a float note")).expect("the text of the float");
+    let x = screen[row].find("a float").unwrap() as u16;
+    let mouse = |kind, column| MouseEvent { kind, column, row: row as u16, modifiers: KeyModifiers::NONE };
+    a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), x));
+    a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), x + 6));
+    draw(&mut a, 160, 40);
+    let model: &zendo::core::app::App = &a;
+    assert!(model.pointer.sel().is_some() && model.docs.writer().float().is_some(), "a selection in the float");
+    let stamp = |app: &zendo::core::app::App| {
+        let (w, pane) = (app.docs.writer(), app.docs.writer().seen(Pass::Screen));
+        let float = w.float().map(|f| (f.rect, f.opened, f.error.clone()));
+        let front = (w.mode(), w.path().cloned(), w.editor().text(), (w.editor().row, w.editor().col), w.view().scroll(), w.view().cursor(), w.view().anchor());
+        let behind = (pane.mode(), pane.path().cloned(), pane.editor().text(), (pane.editor().row, pane.editor().col), pane.view().scroll(), pane.view().cursor(), pane.view().anchor());
+        format!("{:?}", (float, w.float_number(), front, behind, app.pointer.sel(), app.pointer.rows(), app.focus))
+    };
+    let before = stamp(model);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 40)).unwrap();
+    term.draw(|f| drop(zendo::core::app::fit::draw(model, f, model.now))).unwrap();
+    assert_eq!(stamp(model), before);
+    let buf = term.backend().buffer().clone();
+    let rows: Vec<String> = (0..40).map(|y| (0..160).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
+    assert!(rows.iter().any(|r| r.contains("a float note with text")), "the float draws its text: {rows:#?}");
+    assert!(rows[0].contains(DESIGN), "the screen behind draws the note pane, which the float covers, and names its file: {rows:#?}");
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

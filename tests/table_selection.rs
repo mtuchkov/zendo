@@ -24,8 +24,8 @@ fn the_keys_of_read_mode_select_in_a_column() {
     let root = repo("table-keys", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.contains("keep it")).expect("the table row");
-    let col = zendo::core::app::fit::shown(&a).text[row].chars().position(|c| c == 'k').unwrap();
+    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.contains("keep it")).expect("the table row");
+    let col = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text[row].chars().position(|c| c == 'k').unwrap();
     a.reader(zendo::core::editor::read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('v'));
     key(&mut a, KeyCode::Char('j'));
@@ -78,19 +78,19 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     let root = repo("table-soft", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.contains("keep it")).expect("the table row");
-    let col = zendo::core::app::fit::shown(&a).text[row].chars().position(|c| c == 'N').unwrap();
+    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.contains("keep it")).expect("the table row");
+    let col = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text[row].chars().position(|c| c == 'N').unwrap();
     a.reader(zendo::core::editor::read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('v'));
     for _ in 0..12 {
         key(&mut a, KeyCode::Char('l'));
     }
-    let one = a.docs.writer().view().table(&zendo::core::app::fit::shown(&a).text).expect("a selection in the table").cols;
-    let row = zendo::core::app::fit::shown(&a).text[a.docs.writer().view().row()].clone();
+    let one = a.docs.writer().view().table(&zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text).expect("a selection in the table").cols;
+    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text[a.docs.writer().view().row()].clone();
     assert_eq!(row.chars().nth(a.docs.writer().view().col() + 1), Some('│'), "the cursor stops before the line: {row}");
     std::thread::sleep(std::time::Duration::from_millis(150));
     key(&mut a, KeyCode::Char('l'));
-    let two = a.docs.writer().view().table(&zendo::core::app::fit::shown(&a).text).expect("a selection in the table").cols;
+    let two = a.docs.writer().view().table(&zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text).expect("a selection in the table").cols;
     assert!(two.unwrap().1 > one.unwrap().1, "the next column: {one:?} {two:?}");
     let _ = std::fs::remove_dir_all(&root);
 }

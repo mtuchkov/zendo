@@ -59,8 +59,6 @@ pub struct Writer {
     mode: Mode,
     /// `alt-n`: the new note in a float; the screen behind waits in it (FLOAT-1).
     float: Option<Float>,
-    /// The float while the model is corrected for the screen behind it (FLOAT-8).
-    aside: Option<Float>,
     /// `ctrl-shift-s`: the arrow in the note, until the answer ends or `esc`.
     say: Option<Say>,
     /// The document of the read view, with its geometry (DOC-2).
@@ -71,13 +69,13 @@ pub struct Writer {
 
 impl Default for Writer {
     fn default() -> Self {
-        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, aside: None, say: None, document: None, floats: 0 }
+        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None, document: None, floats: 0 }
     }
 }
 
 impl Writer {
     pub fn editor(&self) -> &Editor {
-        &self.active().editor
+        self.seen(Pass::Front).editor()
     }
 
     /// The editor, for the keys that edit the text.
@@ -180,11 +178,11 @@ impl Writer {
 
     /// The file of the text in the editor.
     pub fn path(&self) -> Option<&PathBuf> {
-        self.active().path.as_ref()
+        self.seen(Pass::Front).path()
     }
 
     pub fn file(&self) -> Option<&Path> {
-        self.active().path.as_deref()
+        self.seen(Pass::Front).file()
     }
 
     /// Write mode on a new note: an empty title line, no file yet, not saved (FLOAT-17).
@@ -221,12 +219,12 @@ impl Writer {
     }
 
     pub fn saved_at(&self) -> Option<DateTime<Local>> {
-        self.active().saved_at
+        self.seen(Pass::Front).saved_at()
     }
 
     /// The question before the undo of an external change is open (UNDO-12).
     pub fn asks_external(&self) -> bool {
-        self.active().asks_external
+        self.seen(Pass::Front).asks_external()
     }
 
     pub(in crate::core::editor) fn set_asks_external(&mut self, on: bool) {
@@ -240,12 +238,11 @@ impl Writer {
 
     /// The time of the last change of the text by a key.
     pub fn last_edit(&self) -> Option<Instant> {
-        self.active().last_edit
+        self.seen(Pass::Front).last_edit()
     }
 
     pub fn idle(&self, now: Instant) -> Duration {
-        // A text that no key changed is idle since ever.
-        self.active().last_edit.map_or(Duration::MAX, |at| now.saturating_duration_since(at))
+        self.seen(Pass::Front).idle(now)
     }
 
     pub fn float(&self) -> Option<&Float> {
@@ -265,7 +262,7 @@ impl Writer {
     /// The number of the open float among the floats that this writer opened: a float that opens
     /// at the same time as one before it still has a number of its own (VIEW-6).
     pub fn float_number(&self) -> Option<u64> {
-        self.float.as_ref().map(|_| self.floats)
+        self.seen(Pass::Front).float_number()
     }
 
     pub fn say(&self) -> Option<&Say> {
@@ -283,6 +280,9 @@ impl Writer {
 
 #[path = "writer_active.rs"]
 mod active;
+#[path = "pass.rs"]
+mod pass;
+pub use pass::{Pass, Seen};
 
 #[cfg(test)]
 #[path = "writer_tests.rs"]

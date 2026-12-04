@@ -5,12 +5,12 @@ use super::*;
 /// The read cursor is a place in the text (DOC-4): new rows of the same document, of another
 /// width or text, put the cursor and the selection back on their places; a message of the reader
 /// that moved the cursor in the update forgets its place, and the place follows the cursor.
-pub(super) fn keep_text_place(app: &mut App, cmds: &mut Commands, shown: &crate::core::editor::Geometry) {
+pub(super) fn keep_text_place(app: &mut App, cmds: &mut Commands, pass: Pass, shown: &crate::core::editor::Geometry) {
     let Some(note) = crate::core::app::info::note(app) else { return };
     let doc = note.path.clone();
-    let lines = crate::core::ui::doc_lines(app, note);
+    let lines = crate::core::ui::doc_lines(app, pass, note);
     let src: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let view = app.docs.writer().view();
+    let view = app.docs.writer().seen(pass).view();
     // A render of a window that left the rows of the cursor and of the other end as they were
     // keeps their places: the map from a row to the text and back is not the same on each row.
     let above = |row: usize| shown.kept.is_some_and(|(key, from)| view.at().is_some_and(|at| at.key == key) && row < from);
@@ -22,7 +22,7 @@ pub(super) fn keep_text_place(app: &mut App, cmds: &mut Commands, shown: &crate:
     };
     let msgs = msgs.into_iter().chain((view.at() != Some(&at)).then_some(crate::core::editor::read::Msg::Remember(at)));
     for msg in msgs.collect::<Vec<_>>() {
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(msg));
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(super::of_pass(pass, msg)));
     }
 }
 

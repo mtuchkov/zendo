@@ -25,7 +25,8 @@ pub fn app_identity() -> u64 {
     NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
-/// The facts of the machine that the core shows: the runtime reads them once, at the start.
+/// The facts of the machine that the core shows: the runtime reads them once, at the start. The
+/// program adds the fonts and the message board of the user; a test has none.
 pub fn machine() -> crate::core::app::Machine {
-    crate::core::app::Machine { version: crate::setup::doctor::help_version(), dates: crate::text::editor::DateFormat::system() }
+    crate::core::app::Machine { version: crate::setup::doctor::help_version(), dates: crate::text::editor::DateFormat::system(), ..Default::default() }
 }

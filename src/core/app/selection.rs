@@ -9,11 +9,11 @@ pub fn read_selection(app: &App) -> Option<((usize, usize), (usize, usize))> {
 
 /// The selected rows; without a selection, the paragraph under the cursor.
 pub fn selection_rows(app: &App) -> (usize, usize) {
-    app.docs.writer().view().selection_rows(&crate::core::app::fit::shown(app).text)
+    app.docs.writer().view().selection_rows(&crate::core::app::fit::shown(app, Pass::Front).text)
 }
 
 pub(crate) fn selection_text(app: &App) -> String {
-    app.docs.writer().view().selection_text(&crate::core::app::fit::shown(app).text)
+    app.docs.writer().view().selection_text(&crate::core::app::fit::shown(app, Pass::Front).text)
 }
 
 /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
@@ -22,7 +22,7 @@ pub(crate) fn find_seed(app: &App) -> String {
     let text = match app.docs.writer().mode() {
         _ if app.picker.open() => String::new(),
         Mode::Write => app.docs.writer().editor().selected_text().unwrap_or_default(),
-        Mode::Read if app.docs.writer().view().table(&crate::core::app::fit::shown(app).text).is_some() => selection_text(app),
+        Mode::Read if app.docs.writer().view().table(&crate::core::app::fit::shown(app, Pass::Front).text).is_some() => selection_text(app),
         Mode::Read => read_seed(app),
     };
     text.trim().replace('\n', &NEW_LINE.to_string())
@@ -103,7 +103,7 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String) {
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
     let rel = |a: &App, p: Option<&std::path::PathBuf>| p.map(|p| crate::core::app::info::rel(a, p)).unwrap_or_default();
     let ctx = match s.region {
-        Region::Note if super::info::reads(app) => {
+        Region::Note if super::info::reads(app, Pass::Front) => {
             let row = |y: u16| app.docs.writer().view().scroll() + y.saturating_sub(s.rect.y) as usize;
             read_context(app, &text, row(s.anchor.1.min(s.head.1)), row(s.anchor.1.max(s.head.1)))
         }
@@ -204,8 +204,8 @@ pub(crate) fn selection_key(app: &mut App, cmds: &mut Commands, pane: crate::key
 
 /// The selected rows of read mode: a new line before a row that starts a source line.
 fn read_seed(app: &App) -> String {
-    let Some((r1, parts)) = app.docs.writer().view().selected_rows(&crate::core::app::fit::shown(app).text) else { return String::new() };
-    let starts: std::collections::HashSet<usize> = crate::core::app::fit::shown(app).rows.iter().copied().collect();
+    let Some((r1, parts)) = app.docs.writer().view().selected_rows(&crate::core::app::fit::shown(app, Pass::Front).text) else { return String::new() };
+    let starts: std::collections::HashSet<usize> = crate::core::app::fit::shown(app, Pass::Front).rows.iter().copied().collect();
     let sep = |r: usize| if starts.contains(&r) { "\n" } else { " " };
     parts.iter().enumerate().fold(String::new(), |s, (i, p)| if i == 0 { p.clone() } else { s + sep(r1 + i) + p })
 }
@@ -215,9 +215,9 @@ fn read_context(app: &App, text: &str, a: usize, b: usize) -> String {
     // Source lines of the selection, 1-based, for Claude to find them in the file.
     // Lines that share a row (a paragraph, or a skipped title and blank line): take the first
     // line with text that is not the title.
-    let src = crate::core::app::info::note(app).map(|note| crate::core::ui::doc_lines(app, note).into_owned()).unwrap_or_default();
+    let src = crate::core::app::info::note(app).map(|note| crate::core::ui::doc_lines(app, Pass::Front, note).into_owned()).unwrap_or_default();
     let text_at = |i: usize| src.get(i).is_some_and(|l| !(l.trim().is_empty() || (i == 0 && l.starts_with("# "))));
-    let shown = crate::core::app::fit::shown(app);
+    let shown = crate::core::app::fit::shown(app, Pass::Front);
     let lo = shown.rows.iter().rposition(|r| *r <= a).unwrap_or(0);
     let row = shown.rows.get(lo).copied().unwrap_or(0);
     let lo = (0..shown.rows.len()).find(|i| shown.rows[*i] == row && text_at(*i)).unwrap_or(lo);

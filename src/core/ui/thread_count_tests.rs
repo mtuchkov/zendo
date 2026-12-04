@@ -13,7 +13,7 @@ fn term() -> ratatui::Terminal<ratatui::backend::TestBackend> {
 
 /// The width and the rows of the transcript in the chat pane.
 fn body(app: &App) -> (usize, usize) {
-    let area = crate::core::ui::layout(app).pane(Focus::Claude).expect("the chat pane");
+    let area = crate::core::ui::layout(app, crate::core::editor::Pass::Front).pane(Focus::Claude).expect("the chat pane");
     let body = crate::core::ui::chat_places(app, area).rows.expect("the rows of the chat").body;
     (usize::from(body.width), usize::from(body.height))
 }
@@ -21,7 +21,7 @@ fn body(app: &App) -> (usize, usize) {
 /// The rows of the transcript that a draw shows now, as text, and the first of them.
 fn screen(app: &App, at: At) -> (Vec<String>, usize) {
     let (w, h) = body(app);
-    let plan = transcript_plan(app, crate::core::app::info::theme(app), w, h, at);
+    let plan = transcript_plan(app, crate::core::editor::Pass::Front, crate::core::app::info::theme(app), w, h, at);
     (plan.rows.window(plan.start..plan.start + h).lines.iter().map(|l| l.to_string()).collect(), plan.start)
 }
 
@@ -29,7 +29,7 @@ fn screen(app: &App, at: At) -> (Vec<String>, usize) {
 fn whole(app: &App, at: At) -> Vec<String> {
     let (t, w) = (crate::core::app::info::theme(app), body(app).0);
     // The rows that the chat pane adds after the rows of the thread: the state of the agent.
-    let (live, thread) = (transcript_live(app, t, w, at), panel_lines(app, t, w, at));
+    let (live, thread) = (transcript_live(app, crate::core::editor::Pass::Front, t, w, at), panel_lines(app, crate::core::editor::Pass::Front, t, w, at));
     let added = live.window(thread.len()..live.len()).lines;
     reference(app, t, w, at).lines.iter().chain(&added).map(|l| l.to_string()).collect()
 }
@@ -225,7 +225,7 @@ fn the_cursor_and_a_selection_keep_their_text_while_the_counts_arrive() {
     let (key, rows) = (crate::core::app::info::key(&app), app.agent.view().transcript().rows().len());
     crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Text { key, text: "\n\nOne more paragraph.\n\nAnd another.".into() }), at);
     let (w, h) = body(&app);
-    let new = transcript_plan(&app, crate::core::app::info::theme(&app), w, h, at).new;
+    let new = transcript_plan(&app, crate::core::editor::Pass::Front, crate::core::app::info::theme(&app), w, h, at).new;
     tick(&mut app, at);
     assert_eq!((app.agent.view().transcript().rows().len(), text(&app), screen(&app, at).0), (rows, cursor, shown), "the frozen rows stay");
     assert!((4..=5).contains(&new), "the new rows wait below: {new}");
@@ -326,7 +326,7 @@ fn a_draw_with_no_message_leaves_the_sums_of_the_model() {
     }
     assert_eq!(screen(&app, at), (first, start), "and the frames show the same rows");
     // The tail of the thread for the session view settles sums of its own.
-    let tail = panel_tail(&app, crate::core::app::info::theme(&app), body(&app).0, at, 3000);
+    let tail = panel_tail(&app, crate::core::editor::Pass::Front, crate::core::app::info::theme(&app), body(&app).0, at, 3000);
     let after = sums(&app);
     assert_eq!((tail.len(), after.0, &after.2), (3000, before.0, &before.2), "the tail leaves the sums too: it renders items, and the model keeps the rows that it gave them");
     tick(&mut app, at);
@@ -477,7 +477,7 @@ fn a_scrolled_view_keeps_its_rows_through_a_new_theme() {
 /// The items that the cache counted or rendered for the budget of one read of the rows of the
 /// thread at the width `w`, which no window asks for.
 fn budget_work(app: &App, w: usize, at: At) -> usize {
-    work(|| drop(panel_lines(app, crate::core::app::info::theme(app), w, at)))
+    work(|| drop(panel_lines(app, crate::core::editor::Pass::Front, crate::core::app::info::theme(app), w, at)))
 }
 
 // BUDGET-1 (review W45-7): a read of the rows that got many new items counts no item besides: the
@@ -506,12 +506,12 @@ fn the_walk_to_the_next_guess_is_bounded_for_each_read() {
     (0..1000).for_each(|i| th.push(Item::Info(format!("line {i}")), at.instant));
     let t = *crate::core::app::info::theme(&app);
     super::thread_rows::set_count_bytes(0);
-    let rows = panel_lines(&app, &t, 90, at);
+    let rows = panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at);
     while rows.settle(2..rows.len()) {}
     assert_eq!(rows.guesses(), 1, "the first item is the guess");
     super::thread_rows::set_count_bytes(super::thread_rows::COUNT_BYTES);
-    assert_eq!(panel_lines(&app, &t, 90, at).guesses(), 1, "one read walks a part of the counted items");
-    let reads = (1..20).find(|_| panel_lines(&app, &t, 90, at).guesses() == 0);
+    assert_eq!(panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at).guesses(), 1, "one read walks a part of the counted items");
+    let reads = (1..20).find(|_| panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at).guesses() == 0);
     assert!(reads.is_some_and(|n| n >= 2), "the guess is counted after some reads: {reads:?}");
 }
 
@@ -522,13 +522,13 @@ fn the_counts_arrive_after_an_item_went_in_front() {
     let (mut app, at) = long_app(200);
     let key = crate::core::app::info::key(&app);
     let t = *crate::core::app::info::theme(&app);
-    assert!(panel_lines(&app, &t, 90, at).guesses() > 150);
+    assert!(panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at).guesses() > 150);
     for i in 0..3 {
         crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Session { key: key.clone(), id: format!("earlier-{i}"), resumed: true });
-        panel_lines(&app, &t, 90, at);
+        panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at);
     }
-    let reads = (0..400).find(|_| panel_lines(&app, &t, 90, at).guesses() == 0);
-    assert!(reads.is_some(), "all counts arrived; {} guesses left", panel_lines(&app, &t, 90, at).guesses());
+    let reads = (0..400).find(|_| panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at).guesses() == 0);
+    assert!(reads.is_some(), "all counts arrived; {} guesses left", panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at).guesses());
 }
 
 // VIEW-1, MSG-4 (review W45-7 and the review of the fix of R2B-2): a draw settles no row that the
@@ -567,7 +567,7 @@ fn a_stream_shows_while_the_transcript_has_the_keys() {
     let stream = |app: &mut App, text: &str| crate::core::app::step::update(app, Msg::Agent(crate::agent::Event::Text { key: key.clone(), text: text.into() }), at);
     let (w, h) = body(&app);
     stream(&mut app, "\n\nFirst new paragraph.");
-    let plan = transcript_plan(&app, crate::core::app::info::theme(&app), w, h, at);
+    let plan = transcript_plan(&app, crate::core::editor::Pass::Front, crate::core::app::info::theme(&app), w, h, at);
     assert!(plan.new >= 2 && !screen(&app, at).0.iter().any(|row| row.contains("First new")), "the rows wait below the frozen rows: {}", plan.new);
     app.focus = Focus::Note;
     tick(&mut app, at);

@@ -66,7 +66,7 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
     // The task names this file: a title that comes later does not rename it (SPEC-7).
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(crate::core::titles::Msg::KeepName(path.to_path_buf())));
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::Context(spec_task(&rel)) });
-    let scope = crate::core::app::info::scope(app);
+    let scope = crate::core::app::info::scope(app, Pass::Front);
     crate::core::app::chat::ask_about(app, cmds, spec_question(&rel), scope, path.to_path_buf());
     // A task that did not go leaves no context for the next question.
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::DropContext });

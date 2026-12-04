@@ -45,8 +45,7 @@ impl Driver {
         crate::text::highlight::init(user.highlight.as_ref());
         let context = Context::new(config.root.clone());
         let at = clock::now();
-        let (mut app, first) = crate::core::app::new::init(config, &user, at, super::app_identity(), false);
-        app.machine = super::machine();
+        let (app, first) = crate::core::app::new::init(config, &user, super::machine(), at, super::app_identity(), false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
         let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new() };
         driver.perform(first, at);
@@ -146,7 +145,7 @@ impl Driver {
         let mut cmds = crate::core::app::Commands::default();
         crate::core::app::fit::fit(&mut self.app, &mut cmds);
         self.finish_at(cmds, at);
-        let hits = crate::core::app::fit::draw(&mut self.app, frame, at);
+        let hits = crate::core::app::fit::draw(&self.app, frame, at);
         self.terminal.mouse.show(hits);
         self.terminal.frame = Some(frame.buffer_mut().clone());
     }

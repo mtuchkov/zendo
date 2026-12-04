@@ -11,6 +11,9 @@ pub struct Frame {
     /// The time of the frame: the view takes it as a parameter, and the model keeps the time of
     /// its last message (VIEW-1, VIEW-8). None in a frame that no draw made.
     now: Option<crate::core::app::At>,
+    /// The pass that draws into the frame: the screen, with the note pane as its editor, then
+    /// what is in front, the float (FLOAT-8). The view reads the editor of its pass.
+    pub(super) pass: crate::core::editor::Pass,
     pub(super) visible: Vec<Focus>,
     pub(super) pane_rects: Vec<(Focus, Rect)>,
     pub(super) regions: Vec<(Region, Rect)>,

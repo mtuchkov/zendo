@@ -248,7 +248,7 @@ fn a_click_on_a_task_box_in_write_mode() {
     let mut a = app(&root);
     a.open_file(root.join(TASKS));
     draw(&mut a, 120, 30);
-    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("intro")).unwrap();
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("intro")).unwrap();
     a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     let screen = draw(&mut a, 120, 30);

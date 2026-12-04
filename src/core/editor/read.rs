@@ -43,6 +43,9 @@ pub enum Msg {
     /// A render of other blocks moved the rows: the scroll, the row of the cursor and of the
     /// other end of the selection are these now (DOC-4).
     RowsMoved { scroll: usize, row: usize, anchor: Option<usize> },
+    /// A message for the view of the screen, the one of the note pane, also while a float is
+    /// open: the fit of the screen behind the float sends it (FLOAT-8).
+    Screen(Box<Msg>),
 }
 
 impl std::fmt::Debug for Msg {
@@ -62,6 +65,10 @@ pub enum Out {
 /// cursor makes its place in the text new (DOC-4); a change of the selection keeps the place of
 /// the cursor, and the other end of the selection starts at it or ends.
 pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
+    let msg = match msg {
+        Msg::Screen(msg) => return writer.on_screen(|writer| update(writer, *msg)),
+        msg => msg,
+    };
     let Some(msg) = corrected(writer.view_mut(), msg) else { return Vec::new() };
     let rows = writer.document().map(|d| Rc::clone(d.geometry())).unwrap_or_default();
     let v = writer.view_mut();
@@ -108,8 +115,8 @@ fn apply(v: &mut super::Reader, rows: &[String], msg: Msg) -> Vec<Out> {
         Msg::KeepScreenRow => v.keep_screen_row(),
         Msg::Remember(at) => v.remember(at),
         Msg::PutBack { cursor, anchor } => v.put_back(cursor, anchor),
-        // `corrected` takes these.
-        Msg::Fit { .. } | Msg::Follow { .. } | Msg::RowsMoved { .. } => {}
+        // `corrected` and `update` take these.
+        Msg::Fit { .. } | Msg::Follow { .. } | Msg::RowsMoved { .. } | Msg::Screen(_) => {}
     }
     Vec::new()
 }

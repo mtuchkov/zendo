@@ -274,6 +274,8 @@ pub(crate) mod files_msg;
 pub(crate) mod tree_msg;
 #[path = "files_field.rs"]
 pub(crate) mod field;
+#[path = "files_find.rs"]
+pub(crate) mod find_part;
 #[path = "file_prompt.rs"]
 pub(crate) mod file_prompt;
 

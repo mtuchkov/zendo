@@ -29,7 +29,7 @@ pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: crate::core::
 /// of the screen above it, as the place puts the view.
 fn visible_of(app: &App) -> crate::core::app::Visible {
     use crate::core::app::Place;
-    let lay = crate::core::ui::layout(app);
+    let lay = crate::core::ui::layout(app, Pass::Front);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
     let height = usize::from(crate::core::ui::read_area(app, area).1.height);
     let lead = crate::core::editor::JUMP_LEAD;
@@ -53,7 +53,7 @@ pub(crate) fn rewrap(app: &mut App, cmds: &mut Commands) {
 /// The wrap of `path` in the read view of the note pane now. The gutter of a code file needs the
 /// number of its lines: the runtime counts them.
 fn wrap_of(app: &App, path: &Path) -> crate::core::app::Wrap {
-    let lay = crate::core::ui::layout(app);
+    let lay = crate::core::ui::layout(app, Pass::Front);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
     if crate::core::ui::shows_code(path) {
         // A wider pane than the code width and the widest gutter changes no wrap.
@@ -117,7 +117,7 @@ pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
         Some(place @ (Place::Line(line) | Place::LinkLine(line))) => {
             // A line past the end of the file opens at the last line, and says so (INTER-15); a
             // link names a line that the file never had (LINK-10).
-            let shown = crate::core::app::fit::shown(app);
+            let shown = crate::core::app::fit::shown(app, Pass::Front);
             let said = if matches!(place, Place::Line(_)) { " anymore: ¯\\_(ツ)_/¯" } else { ": it opens at its last line" };
             if line >= shown.rows.len() {
                 crate::core::app::info::flash(app, format!("the file has no line {}{said}", line + 1));

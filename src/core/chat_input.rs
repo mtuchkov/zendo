@@ -39,8 +39,13 @@ pub enum Out {
     Send,
 }
 
+/// The update of the input: a key that edits it.
+pub fn update(composer: &mut Composer, msg: Msg) -> Vec<Out> {
+    composer.edit(msg)
+}
+
 impl Composer {
-    pub fn edit(&mut self, msg: Msg) -> Vec<Out> {
+    fn edit(&mut self, msg: Msg) -> Vec<Out> {
         let (act, w, history) = match msg {
             Msg::Type { c, today, dates } => {
                 let e = self.input_mut();

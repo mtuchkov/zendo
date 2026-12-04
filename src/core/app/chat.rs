@@ -161,7 +161,7 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
         Panel::Overlay(_) => return,
         Panel::Pane(_) => false,
     };
-    if let Some(n) = app.agent.cli().view().or_else(|| crate::core::app::terminal::pane_terminal(app)).filter(|_| !float) {
+    if let Some(n) = app.agent.cli().view().or_else(|| crate::core::app::terminal::pane_terminal(app, Pass::Front)).filter(|_| !float) {
         crate::core::app::cli::paste_cli(app, cmds, n, &s);
     } else if !float && app.agent.view().shown() && app.focus == Focus::Claude {
         paste_into_chat(app, cmds, s);
@@ -191,7 +191,7 @@ pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
     if !app.agent.link().images() && crate::core::app::info::composer(app).sends_image() {
         crate::core::app::info::flash(app, format!("{} takes no images here: they go as file links", crate::core::app::info::agent_label(app)));
     }
-    let scope = crate::core::app::info::scope(app);
+    let scope = crate::core::app::info::scope(app, Pass::Front);
     ask_question(app, cmds, q, scope);
     save_drafts(app, cmds);
 }
@@ -218,7 +218,7 @@ fn prompt_text(app: &mut App, cmds: &mut Commands, question: &str, scope: &str, 
         file = file_lines(app, &p, key, fresh, &mut text);
     } else if scope == ALL_KEY {
         text.push_str(&format!("Notes folder: {}\nSearch across all notes in that folder.\n", app.cfg.notes_dir.display()));
-    } else if crate::core::app::chip_keys::doc_line(app) == Some(false) {
+    } else if crate::core::app::chip_keys::doc_line(app, Pass::Front) == Some(false) {
         // The user unselected the open document: nothing of it goes (CLAUDE-55).
     } else if app.docs.files().open_missing() {
         // No version of the document in this session: no note file (FILES-40).

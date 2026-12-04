@@ -24,8 +24,8 @@ fn preview_column(app: &App, area: Rect) -> Rect {
 
 /// The width of the text of the preview, and the most rows that it has, from the model alone:
 /// the command of the preview renders the rows of that screen (LAYOUT-2, BUDGET-1).
-pub(crate) fn find_preview_size(app: &App) -> (usize, usize) {
-    let lay = layout(app);
+pub(crate) fn find_preview_size(app: &App, pass: Pass) -> (usize, usize) {
+    let lay = layout(app, pass);
     let col = lay.layers.iter().find(|layer| layer.overlay == crate::core::app::overlays::Overlay::Find).map_or_else(|| find_rect(lay.main()), |layer| layer.area);
     let width = if col.width >= SIDE_BY_SIDE { col.width.saturating_sub(list_width(col.width) + 2) } else { col.width };
     let text = preview_column(app, Rect { width, height: col.height.saturating_sub(5), ..col });
@@ -34,6 +34,7 @@ pub(crate) fn find_preview_size(app: &App) -> (usize, usize) {
 
 /// The panel in the area `col` of its layer.
 pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) {
+    let pass = fr.pass;
     let w = col.width;
     draw_modes(f, app, t, Rect { height: 1, ..col });
     let boxr = Rect { y: col.y + 1, height: 3, ..col };
@@ -59,7 +60,7 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
         (Rect { height: lh, ..body }, Rect { y: body.y + lh + 1, height: body.height.saturating_sub(lh + 1), ..body })
     };
     draw_list(f, app, t, list, fr.now());
-    draw_preview(f, app, t, preview);
+    draw_preview(f, app, pass, t, preview);
 }
 
 /// `[.*]` at the right end of a query line: the accent color while on, the error color for an
@@ -164,12 +165,12 @@ fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::core::
 /// The selected file as read mode shows it; a match in the text near the top, marked (FIND-3,
 /// FIND-10). The rows come from the blocks that the command of the preview rendered around the
 /// match: the view styles the blocks of its window and renders no file (BUDGET-1).
-fn draw_preview(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
+fn draw_preview(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect) {
     let find = app.docs.files().find();
     let (Some(note), Some((kept, around))) = (find.preview(), find.preview_rows()) else { return };
     let (inner, width) = (preview_column(app, area), kept.width());
     let height = usize::from(inner.height);
-    let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
+    let head = note_head(app, pass, note, width, t, title_rows(&note.title, width, t));
     let line = find.items().get(find.sel()).and_then(|i| i.snippets.first()).map(|s| s.line);
     let row = line.filter(|l| *l < kept.line_count()).map(|l| head.len() + kept.row_of_line(l));
     // The match near the top, when it is not on the screen from the top of the file.

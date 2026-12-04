@@ -18,18 +18,18 @@ pub struct ReadRows {
 /// The rows of the read view of `note` at `width`. The head is small and follows the state of
 /// zendo (the recap, the review); the text is the heavy part. The result is in the cache of
 /// the view under the hash of both, so `update` and the view render it one time (VIEW-6).
-pub(crate) fn read_rows(app: &App, note: &Note, width: usize, t: &Theme) -> std::rc::Rc<ReadRows> {
-    read_rows_of(app, note, (width, read_key(app, note, width).0), t)
+pub(crate) fn read_rows(app: &App, pass: Pass, note: &Note, width: usize, t: &Theme) -> std::rc::Rc<ReadRows> {
+    read_rows_of(app, pass, note, (width, read_key(app, pass, note, width).0), t)
 }
 
 /// `read_rows` with the key of the rows, `read_key`.
-fn read_rows_of(app: &App, note: &Note, (width, key): (usize, u64), t: &Theme) -> std::rc::Rc<ReadRows> {
+fn read_rows_of(app: &App, pass: Pass, note: &Note, (width, key): (usize, u64), t: &Theme) -> std::rc::Rc<ReadRows> {
     let lang = code::is_code(&note.path).then(|| code::lang_of(&note.path));
     let key = memo::stamp((key, &lang, t));
     memo::memo("read-rows", key, note.body().len(), || {
-        let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
+        let head = note_head(app, pass, note, width, t, title_rows(&note.title, width, t));
         let first = head.len();
-        let lines = doc_lines(app, note);
+        let lines = doc_lines(app, pass, note);
         let body = match &lang {
             Some(lang) => code::render(&lines, lang, width, t),
             None => markdown::render(&lines.iter().map(|l| (l.clone(), markdown::Mark::None)).collect::<Vec<_>>(), width, t, true),
@@ -75,17 +75,17 @@ pub fn read_area(app: &App, area: Rect) -> (Rect, Rect, bool) {
 /// The editor of the note pane when it holds `note` (DOC-1): read mode shows its text. While the
 /// user peeks at another version, the note is that version, and no editor holds it (FILES-45,
 /// FILES-47).
-pub fn held_editor<'a>(app: &'a App, note: &Note) -> Option<&'a crate::text::editor::Editor> {
+pub fn held_editor<'a>(app: &'a App, pass: Pass, note: &Note) -> Option<&'a crate::text::editor::Editor> {
     if app.docs.files().peek().on().is_some() {
         return None;
     }
-    app.docs.writer().held().filter(|(path, _)| *path == note.path).map(|(_, editor)| editor)
+    app.docs.writer().seen(pass).held().filter(|(path, _)| *path == note.path).map(|(_, editor)| editor)
 }
 
 /// The lines of `note` that read mode shows: the text that the note pane holds, else the text of
 /// the library. Every map of rows to source lines takes these lines (DOC-1).
-pub fn doc_lines<'a>(app: &'a App, note: &Note) -> std::borrow::Cow<'a, [String]> {
-    match held_editor(app, note) {
+pub fn doc_lines<'a>(app: &'a App, pass: Pass, note: &Note) -> std::borrow::Cow<'a, [String]> {
+    match held_editor(app, pass, note) {
         Some(editor) => std::borrow::Cow::Borrowed(&editor.lines),
         None => std::borrow::Cow::Owned(note.body().lines().map(str::to_string).collect()),
     }
@@ -95,34 +95,34 @@ pub fn doc_lines<'a>(app: &'a App, note: &Note) -> std::borrow::Cow<'a, [String]
 /// document, the text that read mode shows, its head and the width. The style of the theme is not
 /// in them (DOC-3). The key comes from the text itself: the cache of the view is shared by the
 /// models of one thread, whose versions can be equal.
-pub fn read_key(app: &App, note: &Note, width: usize) -> (u64, Vec<String>) {
+pub fn read_key(app: &App, pass: Pass, note: &Note, width: usize) -> (u64, Vec<String>) {
     let t = crate::core::app::info::theme(app);
-    let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
+    let head = note_head(app, pass, note, width, t, title_rows(&note.title, width, t));
     let text: Vec<String> = head.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-    let body = held_editor(app, note).map_or_else(|| memo::stamp(note.text_hash()), |editor| app.docs.writer().held_hash().unwrap_or_else(|| memo::stamp_lines(&editor.lines)));
+    let body = held_editor(app, pass, note).map_or_else(|| memo::stamp(note.text_hash()), |editor| app.docs.writer().seen(pass).held_hash().unwrap_or_else(|| memo::stamp_lines(&editor.lines)));
     (memo::stamp((&text, &note.path, body, width)), text)
 }
 
 /// The rows of the read view of the open document in `area`: the ones of the model when they are
 /// of this text, head and width (DOC-2), or the ones of the cache of the view.
-pub fn read_geometry(app: &App, area: Rect) -> Option<std::rc::Rc<crate::core::editor::Geometry>> {
+pub fn read_geometry(app: &App, pass: Pass, area: Rect) -> Option<std::rc::Rc<crate::core::editor::Geometry>> {
     let note = crate::core::app::info::note(app)?;
     let width = usize::from(read_area(app, area).1.width);
-    let (key, head) = read_key(app, note, width);
-    if let Some(kept) = app.docs.writer().document().filter(|d| d.key() == key).map(|d| d.geometry()) {
+    let (key, head) = read_key(app, pass, note, width);
+    if let Some(kept) = app.docs.writer().seen(pass).document().filter(|d| d.key() == key).map(|d| d.geometry()) {
         return Some(std::rc::Rc::clone(kept));
     }
     Some(memo::memo("read-geometry", key, note.body().len(), || {
-        let shown = read_rows(app, note, width, crate::core::app::info::theme(app));
+        let shown = read_rows(app, pass, note, width, crate::core::app::info::theme(app));
         crate::core::editor::Geometry { key, text: shown.text.clone(), rows: shown.rows.clone(), words: shown.words.clone(), head: head.len(), starts: vec![None; shown.text.len()], code: shown.code.clone(), kept: None }
     }))
 }
 
-pub fn read_plan(app: &App, area: Rect) -> ReadPlan {
+pub fn read_plan(app: &App, pass: Pass, area: Rect) -> ReadPlan {
     let note = crate::core::app::info::note(app);
     let (gut, col, code) = read_area(app, area);
     let word_limit = note.map_or(crate::core::app::DEFAULT_WORDS, |n| crate::core::app::info::word_limit_for(app, &n.path));
-    let (shown, whole) = note.map(|n| read_shown(app, n, col, word_limit)).unzip();
+    let (shown, whole) = note.map(|n| read_shown(app, pass, n, col, word_limit)).unzip();
     let (word_count, over_limit) = shown.as_ref().map_or((0, None), |shown| (shown.words, shown.over_limit));
     ReadPlan { gut, col, code, shown, whole: whole.flatten(), word_limit, word_count, over_limit }
 }
@@ -131,18 +131,18 @@ pub fn read_plan(app: &App, area: Rect) -> ReadPlan {
 /// window is cut from them. A note whose rows the model holds styles only the blocks of the window
 /// (DOC-10, BUDGET-1); the result is in the cache of the view under the rows of the model, the
 /// theme, the scroll, the height and the word limit (VIEW-6).
-fn read_shown(app: &App, note: &Note, col: Rect, word_limit: usize) -> (std::rc::Rc<ReadShown>, Option<std::rc::Rc<ReadRows>>) {
+fn read_shown(app: &App, pass: Pass, note: &Note, col: Rect, word_limit: usize) -> (std::rc::Rc<ReadShown>, Option<std::rc::Rc<ReadRows>>) {
     let t = crate::core::app::info::theme(app);
     let width = usize::from(col.width);
-    let (key, _) = read_key(app, note, width);
-    let (scroll, height) = (app.docs.writer().view().scroll(), usize::from(col.height));
+    let (key, _) = read_key(app, pass, note, width);
+    let (scroll, height) = (app.docs.writer().seen(pass).view().scroll(), usize::from(col.height));
     let weight = |shown: &ReadShown| shown.text.iter().map(|row| row.len() + 1).sum::<usize>();
-    let model = app.docs.writer().document().filter(|d| d.key() == key);
+    let model = app.docs.writer().seen(pass).document().filter(|d| d.key() == key);
     if let Some(d) = model {
         let kept = d.kept();
         let stamp = memo::stamp((key, d.generation(), d.renders(), kept.block_count(), kept.stale(), t, scroll, height, word_limit));
         let shown = memo::memo_weighed("read-window", stamp, || {
-            let head = note_head(app, note, width, t, title_rows(&note.title, width, t));
+            let head = note_head(app, pass, note, width, t, title_rows(&note.title, width, t));
             let of = ReadOf { kept, head: &head, scroll, height, width, word_limit };
             let shown = super::write::BLOCKS.with_borrow_mut(|stores| {
                 stores[0].start();
@@ -155,7 +155,7 @@ fn read_shown(app: &App, note: &Note, col: Rect, word_limit: usize) -> (std::rc:
         });
         return (shown, None);
     }
-    let whole = read_rows_of(app, note, (width, key), t);
+    let whole = read_rows_of(app, pass, note, (width, key), t);
     let stamp = memo::stamp((key, &note.path, t, scroll, height, word_limit));
     let shown = memo::memo_weighed("read-cut", stamp, || {
         let shown = cut(&whole, scroll, height, word_limit);

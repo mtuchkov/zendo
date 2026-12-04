@@ -31,7 +31,7 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartNew));
     } else if let Some(n) = crate::core::app::info::note(app) {
         // Write mode goes on from the text that read mode shows (DOC-1).
-        let text = crate::core::ui::doc_lines(app, n).join("\n");
+        let text = crate::core::ui::doc_lines(app, Pass::Front, n).join("\n");
         let path = n.path.clone();
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: text.trim_end_matches('\n').to_string(), path }));
         crate::core::app::undo::resume_log(app, cmds);

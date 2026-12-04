@@ -27,9 +27,9 @@ use std::time::Instant;
 pub const RECAP_PREFIX: &str = "(recap) ";
 
 /// The text of the note on screen, with unsaved edits.
-pub fn note_text(app: &App) -> Option<String> {
-    if app.docs.writer().mode() == Mode::Write && app.docs.writer().path() == app.docs.files().current() {
-        return Some(format!("{}\n", app.docs.writer().editor().text().trim_end()));
+pub fn note_text(app: &App, pass: crate::core::app::Pass) -> Option<String> {
+    if app.docs.writer().seen(pass).mode() == Mode::Write && app.docs.writer().seen(pass).path() == app.docs.files().current() {
+        return Some(format!("{}\n", app.docs.writer().seen(pass).editor().text().trim_end()));
     }
     crate::core::app::info::note(app).map(|n| n.body().to_string())
 }
@@ -57,7 +57,7 @@ pub fn sync_visit(app: &mut App, cmds: &mut crate::core::app::Commands) {
     // stands over it.
     use crate::core::app::overlays::Overlay;
     let hidden = app.overlays.has(Overlay::Find) && !app.overlays.over(Overlay::Float, Overlay::Find);
-    let here = crate::core::app::info::active_doc(app).cloned().filter(|_| !hidden);
+    let here = crate::core::app::info::active_doc(app, crate::core::app::Pass::Front).cloned().filter(|_| !hidden);
     if app.docs.work().visit().map(|v| &v.path) == here.as_ref() {
         return;
     }
@@ -79,7 +79,7 @@ pub fn mark_tree(app: &mut App, cmds: &mut crate::core::app::Commands) {
 // ----- delta -------------------------------------------------------------
 
 /// The text the delta starts from, and a label for it.
-pub fn delta_base(app: &App) -> (String, String) {
+pub fn delta_base(app: &App, pass: crate::core::app::Pass) -> (String, String) {
     let Some(path) = app.docs.files().current() else { return ("no note".into(), String::new()) };
     let rel = crate::core::app::info::rel(app, path);
     if app.docs.work().base() == Base::LastVisit
@@ -92,7 +92,7 @@ pub fn delta_base(app: &App) -> (String, String) {
         Some(None) => (format!("{label} · new file"), String::new()),
         // The runtime reads git, and the text comes with a later message: until then the
         // delta is empty, not the whole document.
-        None => (label.into(), note_text(app).unwrap_or_default()),
+        None => (label.into(), note_text(app, pass).unwrap_or_default()),
     }
 }
 
@@ -112,8 +112,8 @@ pub fn toggle_delta(app: &mut App, cmds: &mut crate::core::app::Commands) {
 
 /// Open the chat with the delta attached to the next question.
 pub fn ask_about_delta(app: &mut App, cmds: &mut crate::core::app::Commands) {
-    let Some(new) = note_text(app) else { return };
-    let (label, old) = delta_base(app);
+    let Some(new) = note_text(app, crate::core::app::Pass::Front) else { return };
+    let (label, old) = delta_base(app, crate::core::app::Pass::Front);
     let rel = app.docs.files().current().map(|p| crate::core::app::info::rel(app, p)).unwrap_or_default();
     let d = delta::unified(&old, &new, &rel);
     if d.trim().is_empty() {

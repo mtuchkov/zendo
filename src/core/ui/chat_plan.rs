@@ -77,18 +77,18 @@ pub struct TranscriptPlan {
 }
 
 /// The rows of the thread as they are now, at the width `w`.
-pub fn transcript_live(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> crate::core::app::Shown {
-    live_rows(app, t, w, now, false)
+pub fn transcript_live(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At) -> crate::core::app::Shown {
+    live_rows(app, pass, t, w, now, false)
 }
 
 /// The same; `quiet`: for a draw while the model holds the sums of these rows (VIEW-1).
-fn live_rows(app: &App, t: &Theme, w: usize, now: crate::core::app::At, quiet: bool) -> crate::core::app::Shown {
-    let mut rows = super::thread::panel_rows(app, t, w, now, quiet);
+fn live_rows(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At, quiet: bool) -> crate::core::app::Shown {
+    let mut rows = super::thread::panel_rows(app, pass, t, w, now, quiet);
     let dim = Style::new().fg(t.dim);
     if let Some(down) = app.agent.link().down() {
         rows.push_after(markdown::wrap(vec![Span::styled(format!("{down}. Run `zendo doctor` in a terminal to see why, then ask again. Log: .zendo/agent.log"), Style::new().fg(t.del))], w, "", ""));
     } else if !app.agent.link().ready() && app.agent.link().running() {
-        rows.push_after([Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.docs.writer().idle(now.instant).as_millis() / 300) as usize % 4]), dim)]);
+        rows.push_after([Line::styled(format!("starting {} {}", short_agent(&app.cfg.agent), SPIN[(app.docs.writer().seen(pass).idle(now.instant).as_millis() / 300) as usize % 4]), dim)]);
     }
     rows
 }
@@ -100,12 +100,12 @@ pub fn transcript_holds(app: &App) -> bool {
 
 /// The rows and the first row of the transcript in a view of `h` rows, with no change of the
 /// state: what `update` set at its last correction, and what the agent sent since.
-pub fn transcript_plan(app: &App, t: &Theme, w: usize, h: usize, now: crate::core::app::At) -> TranscriptPlan {
+pub fn transcript_plan(app: &App, pass: Pass, t: &Theme, w: usize, h: usize, now: crate::core::app::At) -> TranscriptPlan {
     let hold = transcript_holds(app);
     // The rows that `update` fitted are the model's: this draw counts and settles none of them
     // (VIEW-1, MSG-4), and a pointer message finds the rows that the frame showed.
     let quiet = app.agent.view().shares_rows();
-    let (rows, new) = app.agent.view().peek_rows(&crate::core::app::info::key(app), w, hold, live_rows(app, t, w, now, quiet));
+    let (rows, new) = app.agent.view().peek_rows(&crate::core::app::info::key(app), w, hold, live_rows(app, pass, t, w, now, quiet));
     let mut start = app.agent.view().start_rows(&rows, h, hold);
     // An event of the agent can skip the fit, and the model then holds no rows of the thread: the
     // items of the window get their counts here. Frozen rows get them only in `update`.

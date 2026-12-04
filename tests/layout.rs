@@ -12,7 +12,7 @@ const A: &str = "docs/notes/2026-11-20-a.md";
 
 /// The panes of the layout of `app`, left to right.
 fn panes(app: &zendo::core::app::App) -> Vec<(Focus, ratatui::layout::Rect)> {
-    match layout(app).base {
+    match layout(app, zendo::core::editor::Pass::Front).base {
         Base::Rows(rows) => {
             let Body::Panes(panes) = rows.body;
             panes
@@ -32,8 +32,8 @@ async fn update_and_view_have_the_same_sizes() {
     a.open_panel();
     for (width, height) in [(80, 24), (200, 50)] {
         a.send(Msg::Resize { width, height });
-        let first = layout(&a);
-        assert_eq!(first, layout(&a), "the same model gives the same layout");
+        let first = layout(&a, zendo::core::editor::Pass::Front);
+        assert_eq!(first, layout(&a, zendo::core::editor::Pass::Front), "the same model gives the same layout");
         assert_eq!((first.area.width, first.area.height), (width, height));
         let shown = panes(&a);
         let screen = draw(&mut a, width, height);
@@ -66,8 +66,8 @@ async fn the_cursor_is_visible_after_update() {
     a.send(Msg::Resize { width: 100, height: 20 });
     a.focus_on(Focus::Note);
     let height = |a: &zendo::core::app::App| {
-        let area = layout(a).note_area().expect("the note pane shows");
-        usize::from(read_plan(a, area).col.height)
+        let area = layout(a, zendo::core::editor::Pass::Front).note_area().expect("the note pane shows");
+        usize::from(read_plan(a, zendo::core::editor::Pass::Front, area).col.height)
     };
     let first = height(&a);
     assert!(first > 3 && first < 20, "{first}");
@@ -124,7 +124,7 @@ async fn the_core_handles_a_click_without_a_frame() {
     let root = repo("layout-click", &[(A, &format!("# A\n\n{body}"))]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 100, height: 30 });
-    let rows = zendo::core::app::fit::shown(&a).text.clone();
+    let rows = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone();
     let row = rows.iter().position(|text| text.starts_with("line 3 ")).expect("the row of line 3");
     let under = |target: Target, x: u16, y: u16| Under { target, x, y, width: 76, height: 26 };
     let click = Pointed {
@@ -153,8 +153,8 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     a.focus_on(Focus::Note);
     (0..70).for_each(|_| key(&mut a, KeyCode::Down));
     let reader_shows = |a: &zendo::core::app::App, when: &str| {
-        let area = layout(a).note_area().expect("the note pane shows");
-        let (row, scroll, h) = (a.docs.writer().view().row(), a.docs.writer().view().scroll(), usize::from(read_plan(a, area).col.height));
+        let area = layout(a, zendo::core::editor::Pass::Front).note_area().expect("the note pane shows");
+        let (row, scroll, h) = (a.docs.writer().view().row(), a.docs.writer().view().scroll(), usize::from(read_plan(a, zendo::core::editor::Pass::Front, area).col.height));
         assert!(row >= scroll && row < scroll + h, "{when}: row {row}, scroll {scroll}, height {h}");
     };
     reader_shows(&a, "before the help");
@@ -175,8 +175,8 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
         key(&mut a, KeyCode::Enter);
     }
     let editor_shows = |a: &zendo::core::app::App, when: &str| {
-        let area = layout(a).editor_area().expect("the float has its text area");
-        let plan = write_plan(a, area);
+        let area = layout(a, zendo::core::editor::Pass::Front).editor_area().expect("the float has its text area");
+        let plan = write_plan(a, zendo::core::editor::Pass::Front, area);
         let (row, scroll, h) = (plan.vrow, a.docs.writer().view().scroll(), usize::from(plan.col.height));
         assert!(row >= scroll && row < scroll + h, "{when}: row {row}, scroll {scroll}, height {h}");
     };
@@ -200,7 +200,7 @@ async fn update_moves_the_cursor_by_screen_rows() {
     let mut a = app(&root);
     a.send(Msg::Resize { width: 80, height: 30 });
     a.open_file(root.join(A));
-    let rows = zendo::core::app::fit::shown(&a).text.clone();
+    let rows = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone();
     let first = rows.iter().position(|text| text.starts_with("word")).expect("the paragraph");
     assert!(rows[first + 1].starts_with("word") && rows[first + 2].starts_with("word"), "it wraps to three rows: {rows:#?}");
     a.reader(zendo::core::editor::read::Msg::Place { row: first, col: 0 });
@@ -231,7 +231,7 @@ async fn a_match_opens_at_its_row_in_a_narrow_pane() {
     typ(&mut a, "target");
     a.settle_find();
     key(&mut a, KeyCode::Enter);
-    let shown = zendo::core::app::fit::shown(&a);
+    let shown = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front);
     let row = shown.text.iter().position(|text| text.starts_with("the target")).expect("the row of the match");
     assert_eq!(a.docs.writer().view().row(), row, "the cursor is on the match");
     let _ = std::fs::remove_dir_all(&root);
@@ -250,7 +250,7 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
     a.send(Msg::Resize { width: 100, height: 30 });
     a.open_file(root.join(rel));
     a.focus_on(Focus::Note);
-    let model = |a: &zendo::runtime::Driver| zendo::core::app::fit::shown(a);
+    let model = |a: &zendo::runtime::Driver| zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front);
     let asked = || ["read-rows", "read-geometry"].map(zendo::core::ui::asked);
     let same_as_view = |a: &zendo::runtime::Driver, when: &str| {
         let before = asked();
@@ -294,7 +294,7 @@ async fn the_rows_of_a_code_file_are_in_the_model() {
     let before = asked();
     (0..5).for_each(|_| key(&mut a, KeyCode::Char('j')));
     assert_eq!(asked(), before, "`update` takes the rows of the code from the model");
-    let model = zendo::core::app::fit::shown(&a).text.clone();
+    let model = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone();
     read_view_is(&a, &model, "the rows of the model are the rows of the view");
     assert!(model.len() > 40, "the lines wrap: {}", model.len());
     let _ = std::fs::remove_dir_all(&root);
@@ -310,7 +310,7 @@ async fn the_file_of_a_step_opens_at_the_row_of_its_line() {
     let mut a = app(&root);
     a.send(Msg::Resize { width: 60, height: 30 });
     a.send(Msg::WasRead { why: zendo::core::app::Why::Step { place: A.into(), line: Some(15) }, text: Some(String::new()) });
-    let shown = zendo::core::app::fit::shown(&a);
+    let shown = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front);
     let row = shown.text.iter().position(|text| text.starts_with("the line of the step")).expect("the row of line 15");
     assert_eq!(a.docs.writer().view().row(), row, "the cursor is on line 15");
     let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
@@ -327,7 +327,7 @@ async fn a_step_past_the_end_opens_at_the_last_row() {
     a.send(Msg::Resize { width: 60, height: 30 });
     // The file has five lines: line 6 is the first one past its end.
     a.send(Msg::WasRead { why: zendo::core::app::Why::Step { place: A.into(), line: Some(6) }, text: Some(String::new()) });
-    let last = *zendo::core::app::fit::shown(&a).rows.last().expect("rows");
+    let last = *zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows.last().expect("rows");
     assert_eq!(a.docs.writer().view().row(), last, "the row of the last line");
     let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
     assert_eq!(flash, "the file has no line 6 anymore: ¯\\_(ツ)_/¯", "the status bar says why");

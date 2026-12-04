@@ -20,8 +20,6 @@ pub struct Pointer {
     last_copy: Option<String>,
     /// The time of the last scroll event: a fast run of them is a trackpad.
     last_scroll: Option<Instant>,
-    /// The selection while the model shows the screen behind a float, which has none.
-    aside: Option<Selection>,
     /// Ctrl was held at the press: a click opens a link, also when the release comes without ctrl,
     /// as some terminals send it (LINK-1).
     ctrl: bool,
@@ -52,9 +50,6 @@ pub enum Msg {
     Scrolled(Instant),
     /// The text went to the system clipboard.
     Copied(String),
-    /// The selection steps aside for the screen behind a float, and comes back.
-    Aside,
-    Back,
 }
 
 impl Pointer {
@@ -70,8 +65,6 @@ impl Pointer {
             Msg::LetGo => self.grab = None,
             Msg::Scrolled(now) => self.last_scroll = Some(now),
             Msg::Copied(text) => self.last_copy = Some(text),
-            Msg::Aside => self.aside = self.sel.take(),
-            Msg::Back => self.sel = self.aside.take(),
         }
     }
 

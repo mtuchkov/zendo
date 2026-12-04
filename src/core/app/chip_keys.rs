@@ -17,8 +17,8 @@ pub(crate) fn chip_msg(app: &mut App, cmds: &mut crate::core::app::Commands, ses
 }
 
 /// The line of the open document: Some(true) for `[x]`, Some(false) for `[ ]`, None for no line.
-pub fn doc_line(app: &App) -> Option<bool> {
-    let (id, stamp) = doc_id(app)?;
+pub fn doc_line(app: &App, pass: Pass) -> Option<bool> {
+    let (id, stamp) = doc_id(app, pass)?;
     Some(crate::core::app::info::composer(app).doc_selected(&id, stamp))
 }
 
@@ -26,7 +26,7 @@ pub fn doc_line(app: &App) -> Option<bool> {
 /// after a message (CLAUDE-55, CLAUDE-56).
 pub(crate) fn doc_msg(app: &mut App, cmds: &mut crate::core::app::Commands, toggle: bool) {
     use crate::core::chat_input::window::Msg;
-    if let Some((id, stamp)) = doc_id(app) {
+    if let Some((id, stamp)) = doc_id(app, Pass::Front) {
         chip_msg(app, cmds, app.state.session, if toggle { Msg::ToggleDoc { id, stamp } } else { Msg::SyncDoc { id, stamp } });
     }
 }
@@ -52,15 +52,15 @@ pub(crate) fn key_chip_view(app: &mut App, cmds: &mut crate::core::app::Commands
 
 /// The open document of the question and the stamp of its text; None when the line of the
 /// open document does not show: all notes, a slash command, no document (CLAUDE-54).
-fn doc_id(app: &App) -> Option<(String, u64)> {
-    let scope = crate::core::app::info::scope(app);
+fn doc_id(app: &App, pass: Pass) -> Option<(String, u64)> {
+    let scope = crate::core::app::info::scope(app, pass);
     if scope == ALL_KEY || crate::core::app::info::composer(app).input().text().starts_with('/') {
         return None;
     }
     if scope == NEW_KEY {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        app.docs.writer().editor().lines.hash(&mut h);
+        app.docs.writer().seen(pass).editor().lines.hash(&mut h);
         return Some((NEW_KEY.to_string(), h.finish()));
     }
     // The stamp is of the text of the model: it changes when the file changes.

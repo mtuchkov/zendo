@@ -74,8 +74,13 @@ pub enum Out {
     Ask(crate::core::app::Cmd),
 }
 
+/// The update of the file tree, a part of the library.
+pub fn update(files: &mut Files, msg: Msg) -> Vec<Out> {
+    files.tree_update(msg)
+}
+
 impl Files {
-    pub fn tree_update(&mut self, msg: Msg) -> Vec<Out> {
+    fn tree_update(&mut self, msg: Msg) -> Vec<Out> {
         let out = match msg {
             Msg::Scan { root, notes, worktree, main } => {
                 self.set_main_checkout(main);

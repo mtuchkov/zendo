@@ -74,16 +74,16 @@ fn work<R>(f: impl FnOnce() -> R) -> (R, usize, usize) {
 fn a_streamed_chunk_renders_only_its_item() {
     let (mut app, at) = long_app(200);
     let (t, k) = (theme(), key(&app));
-    panel_lines(&app, &t, 100, at);
-    let (_, items, bytes) = work(|| panel_lines(&app, &t, 100, at));
+    panel_lines(&app, crate::core::editor::Pass::Front, &t, 100, at);
+    let (_, items, bytes) = work(|| panel_lines(&app, crate::core::editor::Pass::Front, &t, 100, at));
     assert_eq!(items, 0, "nothing changed");
     assert!(bytes < 1024, "a draw with no change hashes no message: {bytes} bytes");
     let visited = super::thread_rows::slots_visited();
-    panel_lines(&app, &t, 100, at);
+    panel_lines(&app, crate::core::editor::Pass::Front, &t, 100, at);
     assert_eq!(super::thread_rows::slots_visited() - visited, 0, "a draw with no change visits no item");
     crate::core::transcript::update(app.agent.threads_mut(), Msg::Text { key: k.clone(), text: " more words".into(), now: at.instant });
     let visited = super::thread_rows::slots_visited();
-    let (rows, items, bytes) = work(|| panel_lines(&app, &t, 100, at));
+    let (rows, items, bytes) = work(|| panel_lines(&app, crate::core::editor::Pass::Front, &t, 100, at));
     assert_eq!(super::thread_rows::slots_visited() - visited, 1, "a chunk visits only its item");
     assert_eq!(items, 1, "only the message of the chunk");
     assert!(bytes < agent_text(200).len() + 1024, "no other item is hashed: {bytes} bytes");
@@ -95,9 +95,9 @@ fn a_streamed_chunk_renders_only_its_item() {
 fn a_fold_of_a_step_renders_only_its_item() {
     let (mut app, at) = long_app(40);
     let (t, k) = (theme(), key(&app));
-    panel_lines(&app, &t, 90, at);
+    panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at);
     crate::core::transcript::update(app.agent.threads_mut(), Msg::Step { key: k, item: 5, step: Some(1) });
-    let (rows, items, _) = work(|| panel_lines(&app, &t, 90, at));
+    let (rows, items, _) = work(|| panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at));
     assert_eq!(items, 1, "only the run of tools");
     assert!(rows.texts().iter().any(|l| l.contains("▾")), "the step is open");
     assert_same(&rows, &reference(&app, &t, 90, at), "after the fold");
@@ -111,12 +111,12 @@ fn a_running_step_renders_again_when_its_time_changes() {
     let (t, k) = (theme(), key(&app));
     let tool = ToolUse { id: "x".into(), title: "Read a.md".into(), kind: "read".into(), state: crate::agent::ToolState::Running, ..Default::default() };
     crate::core::transcript::update(app.agent.threads_mut(), Msg::Tool { key: k, tool, now: at.instant });
-    panel_lines(&app, &t, 90, at);
+    panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at);
     let later = At { instant: at.instant + std::time::Duration::from_millis(2600), ..at };
-    let (rows, items, _) = work(|| panel_lines(&app, &t, 90, later));
+    let (rows, items, _) = work(|| panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, later));
     assert_eq!(items, 1, "only the run that runs");
     assert_same(&rows, &reference(&app, &t, 90, later), "later");
-    let (_, items, _) = work(|| panel_lines(&app, &t, 90, later));
+    let (_, items, _) = work(|| panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, later));
     assert_eq!(items, 0, "the same second");
 }
 
@@ -130,10 +130,10 @@ fn two_apps_keep_their_own_rows() {
     crate::core::transcript::update(b.agent.threads_mut(), Msg::Text { key: k, text: "other text".into(), now: at.instant });
     let t = theme();
     for _ in 0..2 {
-        assert_same(&panel_lines(&a, &t, 80, at), &reference(&a, &t, 80, at), "the first app");
-        assert_same(&panel_lines(&b, &t, 80, at), &reference(&b, &t, 80, at), "the second app");
+        assert_same(&panel_lines(&a, crate::core::editor::Pass::Front, &t, 80, at), &reference(&a, &t, 80, at), "the first app");
+        assert_same(&panel_lines(&b, crate::core::editor::Pass::Front, &t, 80, at), &reference(&b, &t, 80, at), "the second app");
     }
-    let (_, items, _) = work(|| panel_lines(&a, &t, 80, at));
+    let (_, items, _) = work(|| panel_lines(&a, crate::core::editor::Pass::Front, &t, 80, at));
     assert_eq!(items, 0, "the rows of the first app stayed");
 }
 
@@ -145,10 +145,10 @@ fn a_new_thread_of_a_key_shows_its_own_rows() {
     let (t, k) = (theme(), key(&app));
     let text = |text: &str| Msg::Text { key: k.clone(), text: text.into(), now: at.instant };
     crate::core::transcript::update(app.agent.threads_mut(), text("the first thread"));
-    panel_lines(&app, &t, 80, at);
+    panel_lines(&app, crate::core::editor::Pass::Front, &t, 80, at);
     crate::core::transcript::update(app.agent.threads_mut(), Msg::Fresh { key: k.clone(), keep_queue: false });
     crate::core::transcript::update(app.agent.threads_mut(), text("the new thread"));
-    let rows = panel_lines(&app, &t, 80, at);
+    let rows = panel_lines(&app, crate::core::editor::Pass::Front, &t, 80, at);
     assert_same(&rows, &reference(&app, &t, 80, at), "the new thread");
     assert!(rows.texts().iter().any(|l| l.contains("the new thread")));
 }
@@ -161,21 +161,21 @@ fn the_cache_keeps_other_threads_within_a_limit() {
     let t = theme();
     super::thread_rows::set_spare_items(70);
     for w in (60..=140).step_by(20) {
-        panel_lines(&app, &t, w, at);
+        panel_lines(&app, crate::core::editor::Pass::Front, &t, w, at);
         let (all, spare) = super::thread_rows::kept_items();
         assert!(spare <= 70, "{spare} spare items at width {w}");
         assert!(all > spare, "the items of the thread of the draw stay");
     }
-    let (_, items, _) = work(|| panel_lines(&app, &t, 140, at));
+    let (_, items, _) = work(|| panel_lines(&app, crate::core::editor::Pass::Front, &t, 140, at));
     assert_eq!(items, 0, "the thread of the last draw stayed whole");
-    let (_, items, _) = work(|| panel_lines(&app, &t, 60, at));
+    let (_, items, _) = work(|| panel_lines(&app, crate::core::editor::Pass::Front, &t, 60, at));
     assert_eq!(items, 30, "the first width went");
 }
 
 /// Draws at the width `w` until the rows of all items of the thread are counted: each draw counts
 /// a budget of them.
 fn count_all(app: &App, w: usize, at: At) {
-    while panel_lines(app, &theme(), w, at).guesses() > 0 {}
+    while panel_lines(app, crate::core::editor::Pass::Front, &theme(), w, at).guesses() > 0 {}
 }
 
 /// Keys with their fit until the rows of all items of the thread of the chat are counted.
@@ -188,7 +188,7 @@ fn count_all_by_keys(app: &mut App, at: At) {
 
 /// The rows of the end of the thread at the width `w`, as a draw of 48 rows takes them.
 fn draw_end(app: &App, w: usize, at: At) -> Rows {
-    let rows = panel_lines(app, &theme(), w, at);
+    let rows = panel_lines(app, crate::core::editor::Pass::Front, &theme(), w, at);
     rows.window(rows.len().saturating_sub(48)..rows.len())
 }
 
@@ -215,7 +215,7 @@ fn a_width_that_comes_back_renders_only_its_window() {
     assert_eq!(items_made() - made, 0, "the counts of the rows of the width stayed");
     assert!(crate::core::app::shown::items_made() - styled <= 4, "the items of the window: {}", crate::core::app::shown::items_made() - styled);
     let t = theme();
-    assert_same(&panel_lines(&app, &t, 100, at), &reference(&app, &t, 100, at), "after the rows went");
+    assert_same(&panel_lines(&app, crate::core::editor::Pass::Front, &t, 100, at), &reference(&app, &t, 100, at), "after the rows went");
 }
 
 // BUDGET-1, VIEW-4: the items that the last fit and the last draw read keep their rows, also an
@@ -274,15 +274,15 @@ fn the_tail_is_the_end_of_the_rows() {
     crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Send { key: k.clone(), out: crate::core::app::Outgoing { question: "q".into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false }, known: None, now: at.instant });
     let t = theme();
     count_all(&app, 70, at);
-    let rows = panel_lines(&app, &t, 70, at);
+    let rows = panel_lines(&app, crate::core::editor::Pass::Front, &t, 70, at);
     let all = rows.window(0..rows.len()).lines;
     for n in [0, 1, 2, 3, 5, 13, 48, 200, all.len(), all.len() + 9] {
-        assert_eq!(panel_tail(&app, &t, 70, at, n), all[all.len().saturating_sub(n)..].to_vec(), "the last {n} rows");
+        assert_eq!(panel_tail(&app, crate::core::editor::Pass::Front, &t, 70, at, n), all[all.len().saturating_sub(n)..].to_vec(), "the last {n} rows");
     }
     // At a width whose counts are guesses, the tail gives its items the counts of their render.
     super::thread_rows::set_count_bytes(0);
     let all = reference(&app, &t, 50, at).lines;
-    assert_eq!(panel_tail(&app, &t, 50, at, 300), all[all.len() - 300..].to_vec(), "the last 300 rows at a new width");
+    assert_eq!(panel_tail(&app, crate::core::editor::Pass::Front, &t, 50, at, 300), all[all.len() - 300..].to_vec(), "the last 300 rows at a new width");
 }
 
 // VIEW-6: a cache that saw the thread before more changes than the log keeps still renders an
@@ -291,12 +291,12 @@ fn the_tail_is_the_end_of_the_rows() {
 fn a_stamp_older_than_the_log_renders_an_early_change() {
     let (mut app, at) = long_app(40);
     let (t, k) = (theme(), key(&app));
-    panel_lines(&app, &t, 90, at);
+    panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at);
     crate::core::transcript::update(app.agent.threads_mut(), Msg::Step { key: k.clone(), item: 1, step: Some(1) });
     for i in 0..crate::core::shared::items::CHANGES + 76 {
         crate::core::transcript::update(app.agent.threads_mut(), Msg::Item { key: k.clone(), item: Item::Info(format!("note {i}")), now: at.instant });
     }
-    assert_same(&panel_lines(&app, &t, 90, at), &reference(&app, &t, 90, at), "a change older than the log");
+    assert_same(&panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at), &reference(&app, &t, 90, at), "a change older than the log");
 }
 
 // VIEW-6, BUDGET-1: a message of the agent that starts with front matter has the rows of its render:
@@ -309,7 +309,7 @@ fn a_message_with_front_matter_has_the_rows_of_its_render() {
     crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: k.clone(), item: Item::Agent(text.into()), now: at.instant });
     crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: k.clone(), item: Item::Info("the last item".into()), now: at.instant });
     let t = *crate::core::app::info::theme(&app);
-    assert_same(&panel_lines(&app, &t, 84, at), &reference(&app, &t, 84, at), "a message with front matter");
+    assert_same(&panel_lines(&app, crate::core::editor::Pass::Front, &t, 84, at), &reference(&app, &t, 84, at), "a message with front matter");
 }
 
 // BUDGET-1: a streamed chunk renders its message once, when it changes: the draw finds it made.
@@ -321,7 +321,7 @@ fn a_streamed_chunk_renders_its_message_once() {
     draw_end(&app, 100, at);
     crate::core::transcript::update(app.agent.threads_mut(), Msg::Text { key: k, text: " more words".into(), now: at.instant });
     let styled = crate::core::app::shown::items_made();
-    let rows = panel_lines(&app, &theme(), 100, at);
+    let rows = panel_lines(&app, crate::core::editor::Pass::Front, &theme(), 100, at);
     assert_eq!(crate::core::app::shown::items_made() - styled, 1, "the message renders at its change");
     rows.window(rows.len().saturating_sub(48)..rows.len());
     assert_eq!(crate::core::app::shown::items_made() - styled, 1, "and not again for the draw");
@@ -468,7 +468,7 @@ proptest! {
                 continue;
             }
             let (w, t) = (shown.0, &themes[shown.1]);
-            assert_same(&panel_lines(&app, t, w, now), &reference(&app, t, w, now), &format!("{ops:?}"));
+            assert_same(&panel_lines(&app, crate::core::editor::Pass::Front, t, w, now), &reference(&app, t, w, now), &format!("{ops:?}"));
         }
     }
 }
@@ -508,11 +508,11 @@ fn an_event_of_the_agent_visits_only_its_items() {
         ("a question of the user", Msg::Send { key: k.clone(), out, known: None, now: at.instant }),
         ("a replay before it", Msg::Replay { key: k.clone(), user: false, text: "earlier".into() }),
     ];
-    panel_lines(&app, &t, 100, at);
+    panel_lines(&app, crate::core::editor::Pass::Front, &t, 100, at);
     for (what, msg) in events {
         crate::core::transcript::update(app.agent.threads_mut(), msg);
         let (visited, walked) = (super::thread_rows::slots_visited(), crate::core::shared::items::items_walked());
-        let (rows, items, _) = work(|| panel_lines(&app, &t, 100, at));
+        let (rows, items, _) = work(|| panel_lines(&app, crate::core::editor::Pass::Front, &t, 100, at));
         let (visited, walked) = (super::thread_rows::slots_visited() - visited, crate::core::shared::items::items_walked() - walked);
         assert!(visited <= 2 && walked <= 2 && items <= 2, "{what}: {visited} slots visited, {walked} items walked, {items} items rendered");
         assert_same(&rows, &reference(&app, &t, 100, at), what);
@@ -527,11 +527,11 @@ fn a_running_step_keeps_its_time_after_a_resumed_session() {
     let (t, k) = (theme(), key(&app));
     let tool = ToolUse { id: "x".into(), title: "Read a.md".into(), kind: "read".into(), state: crate::agent::ToolState::Running, ..Default::default() };
     crate::core::transcript::update(app.agent.threads_mut(), Msg::Tool { key: k.clone(), tool, now: at.instant });
-    panel_lines(&app, &t, 90, at);
+    panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at);
     crate::core::transcript::update(app.agent.threads_mut(), Msg::Session { key: k, id: "s".into(), resumed: true });
-    panel_lines(&app, &t, 90, at);
+    panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, at);
     let later = At { instant: at.instant + std::time::Duration::from_millis(2600), ..at };
-    let (rows, items, _) = work(|| panel_lines(&app, &t, 90, later));
+    let (rows, items, _) = work(|| panel_lines(&app, crate::core::editor::Pass::Front, &t, 90, later));
     assert_eq!(items, 1, "only the run that runs");
     assert_same(&rows, &reference(&app, &t, 90, later), "later");
 }
@@ -550,9 +550,9 @@ fn the_status_line_of_a_long_turn_walks_no_items() {
     let th = app.agent.threads_mut().entry(&k);
     (0..2000).for_each(|i| th.push(if i % 2 == 0 { super::probe::tools(i, at.instant) } else { Item::Agent(format!("a{i}")) }, at.instant));
     let t = theme();
-    panel_lines(&app, &t, 100, at);
+    panel_lines(&app, crate::core::editor::Pass::Front, &t, 100, at);
     let walked = crate::core::shared::items::items_walked();
-    let rows = panel_lines(&app, &t, 100, at);
+    let rows = panel_lines(&app, crate::core::editor::Pass::Front, &t, 100, at);
     assert!(crate::core::shared::items::items_walked() - walked <= 2, "a draw with no change walked {} items", crate::core::shared::items::items_walked() - walked);
     assert!(rows.texts().iter().any(|l| l.contains("reading Read a.md")), "the step that runs: {:?}", rows.texts().last());
 }
@@ -568,7 +568,7 @@ fn the_status_line_names_the_last_step_that_runs() {
     let tool = |id: &str, title: &str, state| Msg::Tool { key: k.clone(), tool: ToolUse { id: id.into(), title: title.into(), kind: "read".into(), state, ..Default::default() }, now: at.instant };
     crate::core::transcript::update(app.agent.threads_mut(), tool("1", "Read a.md", crate::agent::ToolState::Running));
     crate::core::transcript::update(app.agent.threads_mut(), tool("2", "Read b.md", crate::agent::ToolState::Running));
-    let status = |app: &App| panel_lines(app, &theme(), 100, at).texts().into_iter().rfind(|l| l.contains("reading")).unwrap_or_default();
+    let status = |app: &App| panel_lines(app, crate::core::editor::Pass::Front, &theme(), 100, at).texts().into_iter().rfind(|l| l.contains("reading")).unwrap_or_default();
     assert!(status(&app).contains("reading Read b.md"), "the last step that runs: {}", status(&app));
     crate::core::transcript::update(app.agent.threads_mut(), tool("2", "", crate::agent::ToolState::Done));
     assert!(status(&app).contains("reading Read a.md"), "the step before it: {}", status(&app));

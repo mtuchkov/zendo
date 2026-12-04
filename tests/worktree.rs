@@ -651,7 +651,7 @@ fn place(a: &App) -> (usize, usize) {
 /// fewer than the rows of the whole render (DOC-9).
 fn seen(a: &App) -> (usize, String) {
     let (scroll, row) = place(a);
-    (row - scroll, zendo::core::app::fit::shown(a).text[row].clone())
+    (row - scroll, zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text[row].clone())
 }
 
 /// Down in read mode `n` times, with a frame before and after, as the user does.

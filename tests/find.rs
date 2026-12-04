@@ -252,7 +252,7 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     key(&mut a, KeyCode::Enter);
     assert_eq!((a.docs.writer().mode(), a.docs.files().current().cloned()), (Mode::Read, Some(root.join("docs/design.md"))));
     draw(&mut a, 140, 40);
-    assert!(zendo::core::app::fit::shown(&a).text[a.docs.writer().view().row()].contains("coffee"), "the cursor on the match: {}", zendo::core::app::fit::shown(&a).text[a.docs.writer().view().row()]);
+    assert!(zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text[a.docs.writer().view().row()].contains("coffee"), "the cursor on the match: {}", zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text[a.docs.writer().view().row()]);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -429,7 +429,7 @@ fn under_a_terminal(root: &Path) -> App {
     draw(&mut a, 160, 40);
     a.on_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL));
     draw(&mut a, 160, 40);
-    assert!(zendo::core::ui::layout(&a).note_area().is_none(), "the note pane does not show");
+    assert!(zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).note_area().is_none(), "the note pane does not show");
     a
 }
 
@@ -456,7 +456,7 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     // The find panel takes the terminal from the full screen: the note pane shows under it.
     alt(&mut a, '/');
     draw(&mut a, 160, 40);
-    let (shows, after) = (zendo::core::ui::layout(&a).note_area().is_some(), whole_renders());
+    let (shows, after) = (zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).note_area().is_some(), whole_renders());
     let rendered = a.docs.writer().renders();
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -477,9 +477,9 @@ async fn a_new_width_under_a_full_screen_terminal_renders_a_window() {
     all[0] = (A, Box::leak(format!("# Alpha\n\n{note}").into_boxed_str()));
     let root = repo("find-resize-hidden", &all);
     let mut a = under_a_terminal(&root);
-    let (whole, wide) = (whole_renders(), zendo::core::app::fit::shown(&a).text.clone());
+    let (whole, wide) = (whole_renders(), zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone());
     a.send(Msg::Resize { width: 44, height: 30 });
-    let narrow = zendo::core::app::fit::shown(&a).text.clone();
+    let narrow = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone();
     let (after, rendered) = (whole_renders(), a.docs.writer().renders());
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);

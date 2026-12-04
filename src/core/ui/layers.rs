@@ -12,17 +12,17 @@ pub struct Layer {
 }
 
 /// The layers of the open overlays, from the bottom of the stack to the top.
-pub(super) fn layers(app: &App, screen: Rect, rows: Option<&Rows>) -> Vec<Layer> {
-    app.overlays.bottom_up().map(|overlay| Layer { overlay, area: area_of(app, overlay, screen, rows) }).collect()
+pub(super) fn layers(app: &App, pass: Pass, screen: Rect, rows: Option<&Rows>) -> Vec<Layer> {
+    app.overlays.bottom_up().map(|overlay| Layer { overlay, area: area_of(app, pass, overlay, screen, rows) }).collect()
 }
 
-fn area_of(app: &App, overlay: Overlay, screen: Rect, rows: Option<&Rows>) -> Rect {
+fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&Rows>) -> Rect {
     let t = *crate::core::app::info::theme(app);
     match overlay {
         // The find panel stands in the main area, between the top line and the rule.
         Overlay::Find => super::find::find_rect(rows.map_or(screen, |rows| rows.main)),
         // The float stands over the note pane of the screen behind it (FLOAT-8).
-        Overlay::Float => app.docs.writer().float().map_or(screen, |float| float.rect),
+        Overlay::Float => app.docs.writer().seen(pass).float().map_or(screen, |float| float.rect),
         // The help over the float takes the screen; the other one leaves the status bar free.
         Overlay::Help if app.overlays.over(Overlay::Help, Overlay::Float) => super::overlays::help_rect(app, &t, screen),
         Overlay::Help => super::overlays::help_rect(app, &t, rows.map_or(screen, |rows| Rect { height: rows.rule.y - screen.y, ..screen })),

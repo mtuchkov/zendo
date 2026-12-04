@@ -126,8 +126,8 @@ pub async fn until(app: &mut App, done: impl Fn(&App) -> bool) {
 /// The read view of the note pane draws the rows `model` of the whole view: its window, the screen
 /// and a screen above and below it, has the rows of `model` there, and the view has their number.
 pub fn read_view_is(app: &App, model: &[String], when: &str) {
-    let area = zendo::core::ui::layout(app).note_area().expect("the note pane shows");
-    let shown = zendo::core::ui::read_plan(app, area).shown.expect("the read view shows the note");
+    let area = zendo::core::ui::layout(app, zendo::core::editor::Pass::Front).note_area().expect("the note pane shows");
+    let shown = zendo::core::ui::read_plan(app, zendo::core::editor::Pass::Front, area).shown.expect("the read view shows the note");
     assert_eq!(shown.total, model.len(), "{when}: as many rows as the model");
     assert_eq!(shown.text[..], model[shown.rows()], "{when}: the rows of the window are the rows of the model");
 }

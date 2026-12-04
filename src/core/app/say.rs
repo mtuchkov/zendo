@@ -86,7 +86,7 @@ type Place = ((usize, usize), (usize, usize), Option<String>, Vec<String>);
 /// `ctrl-shift-s` in read mode or write mode: the arrow, the context, and the chat with the
 /// start of the sentence.
 pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
-    let Some(path) = super::info::active_doc(app).cloned() else { return crate::core::app::info::flash(app, "open a note first") };
+    let Some(path) = super::info::active_doc(app, Pass::Front).cloned() else { return crate::core::app::info::flash(app, "open a note first") };
     let (mark, range, picked, lines) = if app.docs.writer().mode() == Mode::Write { say_in_editor(app) } else { say_in_read(app) };
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
     let rel = crate::core::app::info::rel(app, &path);
@@ -108,9 +108,9 @@ pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
 
 /// The mark, the source lines around it, the selected text, and the source: from the read cursor.
 fn say_in_read(app: &App) -> Place {
-    let lines = crate::core::app::info::note(app).map(|note| crate::core::ui::doc_lines(app, note).into_owned()).unwrap_or_default();
+    let lines = crate::core::app::info::note(app).map(|note| crate::core::ui::doc_lines(app, Pass::Front, note).into_owned()).unwrap_or_default();
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let shown = crate::core::app::fit::shown(app);
+    let shown = crate::core::app::fit::shown(app, Pass::Front);
     let to_src = |p| cursor_map::shown_to_source_in(&shown.text, &shown.rows, &shown.code, &refs, p);
     let (start, end) = match crate::core::app::selection::read_selection(app) {
         Some((a, b)) => (to_src(a), to_src(b)),

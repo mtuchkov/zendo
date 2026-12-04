@@ -74,6 +74,8 @@ pub async fn run(
     start.first.extend(started(app));
     let (results_tx, mut results) = mpsc::unbounded_channel();
     let mut executor = begin(app, start, results_tx);
+    // The terminal told its keyboard protocol when its modes went on, before this loop.
+    send(app, &executor, Msg::Keyboard { legacy: !kitty() });
     // The first size of the terminal; each later one comes as an event (LAYOUT-4).
     if let Ok(size) = term.size() {
         send(app, &executor, Msg::Resize { width: size.width, height: size.height });

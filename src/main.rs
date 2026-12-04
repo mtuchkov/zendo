@@ -170,18 +170,11 @@ async fn main() -> Result<()> {
     // The path of this binary, before an upgrade replaces it.
     let exe = zendo::setup::exe::exe();
     let (mut app, mut start) = open_app(cfg).await?;
-    // The message board between the sessions, in the folder of the user (ADR 0021).
-    if let Some(dir) = zendo::board::default_dir() {
-        let repo = zendo::board::repo_of(&app.cfg.root);
-        app.agent.update(zendo::core::agent::Msg::Board(zendo::core::board_link::Msg::Open { dir, repo }), std::time::Instant::now());
-    }
 
     let mut term = ratatui::init();
     // FAIL-8: each way out of the loop, also a panic, gives the terminal back.
     let restore = zendo::tui::Restore::arm();
     zendo::tui::terminal_on();
-    // The terminal told its keyboard protocol when its modes went on.
-    app.keys.legacy = !zendo::tui::kitty();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     zendo::tui::spawn_input(keys_tx.clone());
 
@@ -233,10 +226,11 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
     let user = zendo::setup::config::layers::load(&cfg.user_config, cfg.agent_env.profile.as_deref()).cfg;
     zendo::text::highlight::init(user.highlight.as_ref());
     let connect = !cfg.offline;
-    let (mut app, first) = zendo::core::app::new::init(cfg, &user, zendo::runtime::clock::now(), zendo::runtime::app_identity(), connect);
-    app.machine = zendo::runtime::machine();
     let fonts = (zendo::setup::fonts::search_dirs(), zendo::setup::fonts::recipe::path(), zendo::setup::fonts::recipe::current_terminal());
-    app.font_tip.update(zendo::core::app::FontMsg::Place { dirs: fonts.0, recipes: fonts.1, terminal: fonts.2 });
+    // The message board between the sessions, in the folder of the user (ADR 0021).
+    let board = zendo::board::default_dir().map(|dir| (dir, zendo::board::repo_of(&cfg.root)));
+    let machine = zendo::core::app::Machine { fonts, board, ..zendo::runtime::machine() };
+    let (mut app, first) = zendo::core::app::new::init(cfg, &user, machine, zendo::runtime::clock::now(), zendo::runtime::app_identity(), connect);
     let stats = zendo::setup::config::UserConfig::load().stats();
     let telemetry = zendo::telemetry::Telemetry::for_process(stats);
     app.responsiveness = zendo::responsiveness::Responsiveness::for_process(stats);

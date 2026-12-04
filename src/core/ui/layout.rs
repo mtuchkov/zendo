@@ -114,7 +114,8 @@ pub fn panes(app: &App, width: u16) -> Vec<Focus> {
 }
 
 pub(crate) fn draw_left(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    if app.docs.writer().mode() == Mode::Write {
+    let pass = fr.pass;
+    if app.docs.writer().seen(pass).mode() == Mode::Write {
         draw_write(f, app, fr, t, area);
     } else {
         draw_read(f, app, fr, t, area);
@@ -127,11 +128,12 @@ pub(crate) fn column(area: Rect, width: u16) -> Rect {
 }
 
 pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    let left = match app.docs.writer().mode() {
-        Mode::Write => match app.docs.writer().path() {
+    let pass = fr.pass;
+    let left = match app.docs.writer().seen(pass).mode() {
+        Mode::Write => match app.docs.writer().seen(pass).path() {
             Some(p) => crate::core::app::info::rel(app, p),
             None => {
-                let title = crate::docs::notes::title_of(&app.docs.writer().editor().text()).unwrap_or_default();
+                let title = crate::docs::notes::title_of(&app.docs.writer().seen(pass).editor().text()).unwrap_or_default();
                 let p = crate::core::app::version::new_note_path(app, if title.is_empty() { "note" } else { &title });
                 format!("new note → {}", crate::core::app::info::rel(app, &p))
             }
@@ -148,7 +150,7 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
         },
     };
     // FILES-80: the branch of the context stands first, before the path.
-    let left = match crate::core::app::branch::top_branch(app) {
+    let left = match crate::core::app::branch::top_branch(app, pass) {
         Some(b) => format!("{b} · {left}"),
         None => left,
     };

@@ -46,18 +46,18 @@ pub enum Body {
 }
 
 /// The geometry of the screen for the model as it is now.
-pub fn layout(app: &App) -> ScreenLayout {
+pub fn layout(app: &App, pass: Pass) -> ScreenLayout {
     let area = Rect::new(0, 0, app.screen.width, app.screen.height);
     let base = match (app.agent.hold().is_some(), app.agent.cli().view()) {
         (true, _) => Base::Hold,
         (false, Some(n)) => Base::Terminal(n),
         (false, None) => Base::Rows(rows(app, area)),
     };
-    let layers = super::layers::layers(app, area, match &base {
+    let layers = super::layers::layers(app, pass, area, match &base {
         Base::Rows(rows) => Some(rows),
         Base::Hold | Base::Terminal(_) => None,
     });
-    ScreenLayout { area, base, float: app.docs.writer().float().map(|float| float.rect), layers }
+    ScreenLayout { area, base, float: app.docs.writer().seen(pass).float().map(|float| float.rect), layers }
 }
 
 /// The root rows: the top line, the panes, the rule and the one line of the status bar. No

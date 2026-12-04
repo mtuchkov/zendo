@@ -35,7 +35,7 @@ fn long_document(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
 
 /// One frame of the view of `app` on `terminal`.
 fn frame(terminal: &mut Terminal<TestBackend>, app: &zendo::core::app::App) -> Vec<String> {
-    terminal.draw(|f| drop(zendo::core::ui::draw(f, app, app.now))).unwrap();
+    terminal.draw(|f| drop(zendo::core::ui::draw(f, app, app.now, zendo::core::editor::Pass::Screen))).unwrap();
     let buffer = terminal.backend().buffer();
     let width = usize::from(buffer.area.width);
     buffer.content().chunks(width).map(|row| row.iter().map(|cell| cell.symbol()).collect()).collect()
@@ -124,7 +124,7 @@ async fn an_animation_changes_only_the_style() {
 #[tokio::test]
 async fn the_draw_does_not_change_the_time_of_the_model() {
     use std::time::Duration;
-    let (root, mut a) = long_document("view-time");
+    let (root, a) = long_document("view-time");
     let before = a.now;
     let later = zendo::runtime::clock::at(before.instant + Duration::from_secs(90_000));
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();

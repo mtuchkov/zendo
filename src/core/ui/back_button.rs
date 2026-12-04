@@ -10,13 +10,14 @@ const FORMS: [(&str, u16, u16); 3] = [(" ↩ ", 3, 1), ("↩", 1, 1), ("↩", 1,
 /// and keep its place for a click. The button takes the widest form that fits between the rule at
 /// the left of the note pane and the text: it never stands on another pane or on the rule (JUMP-7).
 pub(crate) fn draw_back(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme) {
+    let pass = fr.pass;
     fr.back_button = None;
     let text = fr.regions.iter().find(|(r, _)| *r == Region::Note).map(|(_, r)| *r);
     let pane = fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| *r);
-    let (Some(text), Some(pane), Some(jump)) = (text, pane, crate::core::app::jumps::last_jump(app).filter(|_| app.docs.writer().mode() == Mode::Read)) else { return };
-    let Some(rows) = read_geometry(app, pane) else { return };
+    let (Some(text), Some(pane), Some(jump)) = (text, pane, crate::core::app::jumps::last_jump(app).filter(|_| app.docs.writer().seen(pass).mode() == Mode::Read)) else { return };
+    let Some(rows) = read_geometry(app, pass, pane) else { return };
     let Some(&row) = rows.rows.get((jump.line as usize).saturating_sub(1)) else { return };
-    let Some(dy) = row.checked_sub(app.docs.writer().view().scroll()).filter(|dy| *dy < text.height as usize) else { return };
+    let Some(dy) = row.checked_sub(app.docs.writer().seen(pass).view().scroll()).filter(|dy| *dy < text.height as usize) else { return };
     // A pane on the left has its rule at `pane.x`; a press on the button wins over the move of
     // the edge next to it (`mouse_in`).
     let free = pane.x + u16::from(pane.x > 0);

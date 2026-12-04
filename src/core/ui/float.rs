@@ -8,7 +8,8 @@ const MARGIN: u16 = 4;
 
 /// The float over the screen behind it, which is drawn already with the state of that screen.
 pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
-    let Some(r) = app.docs.writer().float().map(|float| float.rect) else { return };
+    let pass = fr.pass;
+    let Some(r) = app.docs.writer().seen(pass).float().map(|float| float.rect) else { return };
     let t = *crate::core::app::info::theme(app);
     let area = f.area();
     dim(f, &t, area);
@@ -20,10 +21,10 @@ pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
     f.render_widget(Block::bordered().border_style(Style::new().fg(t.line)).style(Style::new().bg(t.bg).fg(t.fg)), r);
     let inner = r.inner(Margin::new(1, 1));
     let Some(text) = float_text_area(r) else { return };
-    draw_float_top(f, app, &t, Rect { height: 1, ..inner });
+    draw_float_top(f, app, pass, &t, Rect { height: 1, ..inner });
     f.render_widget(Paragraph::new("─".repeat(inner.width as usize)).style(Style::new().fg(t.line)), Rect { y: inner.y + 1, height: 1, ..inner });
     // PROFILE-16: with the notes off, the error in red in place of the note.
-    if let Some(error) = app.docs.writer().float().and_then(|fl| fl.error.clone()) {
+    if let Some(error) = app.docs.writer().seen(pass).float().and_then(|fl| fl.error.clone()) {
         let shown = Paragraph::new(error).wrap(ratatui::widgets::Wrap { trim: false }).style(Style::new().fg(t.del));
         f.render_widget(shown, text);
         return;
@@ -64,14 +65,14 @@ pub(crate) fn float_text_area(float: Rect) -> Option<Rect> {
 
 /// The top line of the float: the path of the note, or the notes folder and `new note` before the
 /// first save; the branch of the note (FILES-62) and the key that closes the float (FLOAT-6).
-fn draw_float_top(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
-    let path = match app.docs.writer().path() {
+fn draw_float_top(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect) {
+    let path = match app.docs.writer().seen(pass).path() {
         Some(p) => crate::core::app::info::rel(app, p),
         None => format!("{}/new note", crate::core::app::info::rel(app, &app.cfg.notes_dir)),
     };
     let esc = app.keys.first(crate::keys::Pane::Write, "done");
     let mut right = vec![Span::styled("[ ", Style::new().fg(t.dim)), Span::styled(esc, Style::new().fg(t.bg).bg(t.fg)), Span::styled(" close ]", Style::new().fg(t.dim))];
-    if let Some(b) = crate::core::app::branch::doc_branch(app) {
+    if let Some(b) = crate::core::app::branch::doc_branch(app, pass) {
         right.insert(0, Span::styled(format!("{b}  "), Style::new().fg(t.dim)));
     }
     let rw: u16 = right.iter().map(|s| s.content.width() as u16).sum();
@@ -94,8 +95,8 @@ fn fit_head(text: &str, width: usize) -> String {
 }
 
 /// The date and the time when the user opened the float, under the title (FLOAT-7).
-pub(crate) fn float_date(app: &App, t: &Theme) -> Vec<Line<'static>> {
-    let Some(fl) = app.docs.writer().float() else { return Vec::new() };
+pub(crate) fn float_date(app: &App, pass: Pass, t: &Theme) -> Vec<Line<'static>> {
+    let Some(fl) = app.docs.writer().seen(pass).float() else { return Vec::new() };
     vec![Line::styled(float_date_label(fl.opened), Style::new().fg(t.dim)), Line::raw("")]
 }
 

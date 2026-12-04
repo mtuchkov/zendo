@@ -28,11 +28,11 @@ pub(crate) fn window(widths: &[u16], active: usize, width: u16) -> (usize, usize
 
 /// The paths of the tabs of the active session and the active index; the active tab holds the
 /// document on the screen, also before the tick writes it (TABS-4).
-fn tab_paths(app: &App) -> (Vec<String>, usize) {
+fn tab_paths(app: &App, pass: Pass) -> (Vec<String>, usize) {
     let tabs = crate::core::app::note_tabs::tabs(app);
     let mut paths: Vec<String> = tabs.map(|t| t.docs().iter().map(|d| d.path.clone()).collect()).unwrap_or_default();
     let active = tabs.map_or(0, |t| t.index().min(paths.len().saturating_sub(1)));
-    match (crate::core::app::note_tabs::shown_tab(app), paths.get_mut(active)) {
+    match (crate::core::app::note_tabs::shown_tab(app, pass), paths.get_mut(active)) {
         (Some(live), Some(p)) => *p = live,
         (Some(live), None) => paths.push(live),
         _ => {}
@@ -57,9 +57,10 @@ fn tab_style(t: &Theme, active: bool, outside: bool) -> Style {
 /// tabs, of their `×` and of the marks for a click: a mark stands for the nearest hidden tab on its
 /// side (TABS-5, TABS-12, TABS-18, TABS-20).
 pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
+    let pass = fr.pass;
     fr.tab_buttons.clear();
     let note = fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| *r);
-    let (paths, active) = tab_paths(app);
+    let (paths, active) = tab_paths(app, pass);
     let Some(note) = note.filter(|_| !paths.is_empty()) else { return };
     let area = Rect { x: note.x, width: note.width, ..row };
     // A single tab has no `×`: the last tab does not close.

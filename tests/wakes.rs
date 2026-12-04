@@ -153,7 +153,7 @@ fn an_agent_that_does_not_answer_is_late_at_a_wake() {
     let root = std::env::temp_dir().join("zendo-wakes-no-such-repository");
     let config = zendo::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Default::default() };
     let at = clock::now();
-    let (mut core, _) = zendo::core::app::new::init(config, &zendo::setup::config::UserConfig::default(), at, zendo::runtime::app_identity(), true);
+    let (mut core, _) = zendo::core::app::new::init(config, &zendo::setup::config::UserConfig::default(), zendo::core::app::Machine::default(), at, zendo::runtime::app_identity(), true);
     let due = timer(&core, "agent late").expect("the agent was asked for");
     assert!(due > at.instant + Duration::from_secs(59) && due < at.instant + Duration::from_secs(61), "{:?}", due.duration_since(at.instant));
     let mut last = at.instant;

@@ -27,21 +27,21 @@ pub(crate) type MessageChips = Vec<(usize, u16, u16, String)>;
 /// view, shared and not copied, then the status of the turn, the queue and the state of the Claude
 /// Code session.
 #[cfg(test)]
-pub(crate) fn panel_lines(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> Shown {
-    panel_rows(app, t, w, now, false)
+pub(crate) fn panel_lines(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At) -> Shown {
+    panel_rows(app, pass, t, w, now, false)
 }
 
 /// The same; `quiet`: the model holds the sums of these rows, and the draw changes none (VIEW-1).
-pub(crate) fn panel_rows(app: &App, t: &Theme, w: usize, now: crate::core::app::At, quiet: bool) -> Shown {
+pub(crate) fn panel_rows(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At, quiet: bool) -> Shown {
     let shown = with_items(app, t, w, (now, quiet), |th, rows| rows.shown(after_items(app, th, t, w, now)));
-    shown.unwrap_or_else(|| Shown::from_lines(no_items(app, t, w, now)))
+    shown.unwrap_or_else(|| Shown::from_lines(no_items(app, pass, t, w, now)))
 }
 
 /// The last `n` rows of the thread of the chat at the width `w`, as `panel_lines` ends.
-pub(crate) fn panel_tail(app: &App, t: &Theme, w: usize, now: crate::core::app::At, n: usize) -> Vec<Line<'static>> {
+pub(crate) fn panel_tail(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At, n: usize) -> Vec<Line<'static>> {
     // The rows of the chat that the model holds stay: the tail then gets sums of its own.
     let quiet = app.agent.view().shares_rows();
-    let shown = panel_rows(app, t, w, now, quiet);
+    let shown = panel_rows(app, pass, t, w, now, quiet);
     let shown = if quiet { shown.frozen() } else { shown };
     // The items of the tail get the counts of their render: a guess of one of them moves the rows.
     for _ in 0..3 {
@@ -62,8 +62,8 @@ fn with_items<R>(app: &App, t: &Theme, w: usize, (now, quiet): (crate::core::app
 }
 
 /// What the chat says with no item: what it does, and the state of the Claude Code session.
-fn no_items(app: &App, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Line<'static>> {
-    let mut out = empty_thread(app, &crate::core::app::info::scope(app), Style::new().fg(t.dim), w);
+fn no_items(app: &App, pass: Pass, t: &Theme, w: usize, now: crate::core::app::At) -> Vec<Line<'static>> {
+    let mut out = empty_thread(app, &crate::core::app::info::scope(app, pass), Style::new().fg(t.dim), w);
     out.extend(cli_line(app, t, now));
     out
 }

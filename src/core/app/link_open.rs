@@ -28,48 +28,9 @@ pub struct LinkAsk {
     pub doc: Option<PathBuf>,
 }
 
-/// Where the user is: the agent session and the document on the screen.
-type Here = (usize, Option<PathBuf>);
-
-/// The search of a link that waits for its answer: only the answer of the latest search counts,
-/// and only while the user is where the search was asked (LINK-8, TICKET-1).
-#[derive(Debug, Default)]
-pub struct LinkWait {
-    latest: Latest<Option<Here>>,
-}
-
-/// A message of the search that waits.
-#[derive(Debug)]
-pub enum WaitMsg {
-    /// A search is asked for, here.
-    Ask(Here),
-    /// The answer of the search with this ticket came, and the user is here now.
-    Answer(Ticket, Here),
-}
-
-/// What the search that waits tells.
-#[derive(Debug, PartialEq, Eq)]
-pub enum WaitOut {
-    Ticket(Ticket),
-    /// The answer counts: it is of the latest search, and the user did not go elsewhere.
-    Counts(bool),
-}
-
-impl LinkWait {
-    pub fn update(&mut self, msg: WaitMsg) -> WaitOut {
-        match msg {
-            WaitMsg::Ask(here) => {
-                let (ticket, _) = self.latest.start();
-                *self.latest.edit() = Some(here);
-                WaitOut::Ticket(ticket)
-            }
-            WaitMsg::Answer(ticket, here) => {
-                let asked = self.latest.value().clone();
-                WaitOut::Counts(self.latest.resolve(ticket, None) && asked == Some(here))
-            }
-        }
-    }
-}
+#[path = "link_open_model.rs"]
+mod model;
+pub use model::{Here, LinkWait, WaitMsg, WaitOut};
 
 /// The agent session and the document on the screen now.
 fn here(app: &App) -> Here {
@@ -136,9 +97,9 @@ pub(crate) fn opened_outside(app: &mut App, target: &str, failure: Option<String
 /// when no link is there.
 pub(crate) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink) -> bool {
     let Some(note) = crate::core::app::info::note(app) else { return false };
-    let (lines, path) = (crate::core::ui::doc_lines(app, note).into_owned(), note.path.clone());
+    let (lines, path) = (crate::core::ui::doc_lines(app, Pass::Front, note).into_owned(), note.path.clone());
     let src: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let shown = crate::core::app::fit::shown(app);
+    let shown = crate::core::app::fit::shown(app, Pass::Front);
     // The rows of the model must be of this document.
     if src.is_empty() || shown.rows.len() != src.len() {
         return false;
@@ -153,7 +114,7 @@ pub(crate) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink
 pub(crate) fn release_left(app: &mut App, cmds: &mut Commands, mods: KeyModifiers) {
     // Only a click that placed a cursor in the text of the note in read mode or in the
     // transcript: no button, tab, overlay or other pane.
-    let in_text = |s: Selection| (s.region == Region::Note && crate::core::app::info::reads(app)) || app.pointer.rows();
+    let in_text = |s: Selection| (s.region == Region::Note && crate::core::app::info::reads(app, Pass::Front)) || app.pointer.rows();
     let ctrl = mods.contains(KeyModifiers::CONTROL) || app.pointer.ctrl();
     // A hand that moves one char on the row during the click still clicks (LINK-9).
     let Some(s) = app.pointer.sel().filter(|s| ctrl && !app.pointer.moved() && in_text(*s)) else { return crate::core::app::selection::end_selection(app, cmds, mods) };

@@ -61,3 +61,71 @@ pub fn models() -> Vec<String> {
     files().iter().for_each(|file| changed.visit_file(&super::parse(file)));
     changed.0
 }
+
+/// The types that a file declares.
+#[derive(Default)]
+struct Declared(Vec<String>);
+
+impl<'ast> Visit<'ast> for Declared {
+    fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
+        self.0.push(item.ident.to_string());
+    }
+
+    fn visit_item_enum(&mut self, item: &'ast syn::ItemEnum) {
+        self.0.push(item.ident.to_string());
+    }
+}
+
+/// The free functions of a file that take `&mut App`: the functions of the root.
+#[derive(Default)]
+struct RootFunctions(Vec<String>);
+
+impl<'ast> Visit<'ast> for RootFunctions {
+    fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
+        let app = ["App".to_string()];
+        let mut to_app = super::ToAModel { models: &app, self_is_a_model: false, behind_mut: 0, found: false };
+        function.sig.inputs.iter().for_each(|input| to_app.visit_fn_arg(input));
+        self.0.extend(to_app.found.then(|| function.sig.ident.to_string()));
+    }
+}
+
+/// The root functions of `text`.
+pub fn root_functions(text: &str) -> Vec<String> {
+    let mut found = RootFunctions::default();
+    found.visit_file(&syn::parse_file(text).unwrap());
+    found.0
+}
+
+/// The models of the root that `text` declares.
+fn declared(text: &str, models: &[String]) -> Vec<String> {
+    let mut found = Declared::default();
+    found.visit_file(&syn::parse_file(text).unwrap());
+    found.0.into_iter().filter(|name| models.contains(name)).collect()
+}
+
+/// The root functions that can reach the private fields of a model of the root: those of the
+/// file that declares it, and of the files that this file includes with `#[path]`.
+pub fn beside_a_model() -> Vec<String> {
+    let models = models();
+    let read = |file: &Path| std::fs::read_to_string(file).unwrap();
+    let of_a_model = |file: &PathBuf| {
+        let names = declared(&read(file), &models);
+        let inside: Vec<PathBuf> = std::iter::once(file.clone()).chain(included(file)).collect();
+        let found = move |inner: PathBuf| root_functions(&read(&inner)).into_iter().map(move |name| format!("{}: fn {name}", inner.display()));
+        inside.into_iter().filter(move |_| !names.is_empty()).flat_map(found).collect::<Vec<_>>()
+    };
+    files().iter().flat_map(of_a_model).collect()
+}
+
+#[test]
+fn a_function_with_mut_app_is_a_root_function() {
+    // S13B-3: the mutation of the review, `m3_root`, is seen; a reader and a function of the
+    // model are not.
+    let code = "pub struct Pointer { grab: Option<u8> }
+        impl Pointer { pub fn update(&mut self, msg: Msg) {} }
+        pub(crate) fn m3_root(app: &mut App) { app.pointer.grab = None; }
+        fn m3_cmds(cmds: &mut Commands, app: &mut crate::core::app::App) {}
+        pub fn reads(app: &App) -> bool { app.pointer.grab.is_some() }";
+    assert_eq!(root_functions(code), ["m3_root", "m3_cmds"]);
+    assert_eq!(declared(code, &["Pointer".to_string()]), ["Pointer"]);
+}

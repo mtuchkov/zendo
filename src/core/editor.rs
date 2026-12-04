@@ -14,7 +14,7 @@ mod writer;
 pub use float::Float;
 pub use kinds::{Mode, Say};
 pub use reader::{JUMP_LEAD, Pos, Reader, TextPlace};
-pub use writer::{Draft, Writer};
+pub use writer::{Draft, Pass, Seen, Writer};
 use crate::text::editor::{DateFormat, Editor};
 
 /// A message of the editor.
@@ -82,10 +82,11 @@ pub enum Msg {
     /// The float opens at `at`, or closes (FLOAT-1, FLOAT-3).
     OpenFloat { at: chrono::DateTime<chrono::Local>, error: Option<String> },
     CloseFloat,
-    /// The float steps aside, so that the note pane is the active editor of the screen behind it;
-    /// it comes back, over this area of the screen when one is given (FLOAT-8).
-    FloatAside,
-    FloatBack(Option<ratatui::layout::Rect>),
+    /// The float stands over this area of the screen (FLOAT-8).
+    FloatRect(ratatui::layout::Rect),
+    /// A message for the editor of the screen, the note pane, also while a float is open: the
+    /// fit of the screen behind the float sends it (FLOAT-8).
+    Screen(Box<Msg>),
     /// The arrow of "say it here" starts, or ends.
     StartSay(Say),
     EndSay,
@@ -125,6 +126,10 @@ pub enum Out {
 
 /// The active editor of the writer after the message.
 pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
+    let msg = match msg {
+        Msg::Screen(msg) => return writer.on_screen(|writer| update(writer, *msg)),
+        msg => msg,
+    };
     let msg = match shared(writer.editor_mut(), msg) {
         Ok(out) => return out,
         Err(msg) => msg,
@@ -229,8 +234,7 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::KeepExternal => writer.editor_mut().keep_external(),
         Msg::OpenFloat { at, error } => writer.open_float(Float::new(at, error)),
         Msg::CloseFloat => drop(writer.take_float()),
-        Msg::FloatAside => writer.float_aside(),
-        Msg::FloatBack(rect) => writer.float_back(rect),
+        Msg::FloatRect(rect) => writer.place_float(rect),
         Msg::StartSay(say) => writer.start_say(say),
         Msg::EndSay => writer.end_say(),
         Msg::Cursor { row, col } => {

@@ -36,7 +36,7 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     if matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) && std::mem::take(&mut app.unfit) {
         crate::core::app::fit::fit(app, cmds);
     }
-    let before = matches!(msg, Msg::Agent(_)).then(|| crate::core::ui::layout(app));
+    let before = matches!(msg, Msg::Agent(_)).then(|| crate::core::ui::layout(app, Pass::Front));
     // The next draw changes the rows of the items in place; the next fit gives them back.
     if before.is_some() {
         app.agent.update(crate::core::agent::Msg::View(ViewMsg::Release), app.now.instant);
@@ -52,7 +52,7 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     if !drawn {
         crate::core::app::wake::after(app, cmds, timer);
         // The model is correct for its screen before the draw (LAYOUT-3).
-        app.unfit = before.is_some_and(|before| before == crate::core::ui::layout(app));
+        app.unfit = before.is_some_and(|before| before == crate::core::ui::layout(app, Pass::Front));
         if !app.unfit {
             crate::core::app::fit::fit(app, cmds);
         }
@@ -93,6 +93,7 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Pointer(pointed) => crate::core::app::undo::on_mouse(app, cmds, pointed),
         Msg::Focus(focused) => crate::core::app::attention::on_focus(app, cmds, focused),
         Msg::Resize { width, height } => (app.screen, app.sized) = (ratatui::layout::Size::new(width, height), true),
+        Msg::Keyboard { legacy } => app.keys.legacy = legacy,
         Msg::Agent(event) => crate::core::app::events::on_agent(app, cmds, event),
         // A timer message: `after` runs what the time changes.
         Msg::Tick => {}

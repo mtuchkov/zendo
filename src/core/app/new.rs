@@ -20,12 +20,28 @@ impl std::fmt::Debug for Saved {
 pub(crate) const NOTES: u8 = 1;
 const DISK: u8 = 2;
 
+/// What the runtime read from the machine at the start, and the core cannot read itself: the
+/// core reads no environment variable and no file (CORE-1). `init` takes it.
+#[derive(Default)]
+pub struct Machine {
+    /// The version line of the help; empty: the version of the package.
+    pub version: String,
+    /// The date format of the locale of the system.
+    pub dates: crate::text::editor::DateFormat,
+    /// The folders where fonts are on this machine, the file of the font recipes, and the name
+    /// of the terminal (FONT-42).
+    pub fonts: (Vec<PathBuf>, PathBuf, String),
+    /// The folder of the message board of the user, and the repository of this run in it
+    /// (ADR 0021); none: this run has no board.
+    pub board: Option<(PathBuf, String)>,
+}
+
 /// The first model, and the commands that bring the rest: the saved state, the documents,
 /// the light model, and with `connect` the agent. `user` is the config file as the runtime
-/// read it, `at` the time of the start, `identity` the one that the runtime gives this app
-/// (`runtime::app_identity`). The first frame draws from this model and waits for none of them
+/// read it, `machine` what it read from the machine, `at` the time of the start, `identity` the
+/// one that the runtime gives this app (`runtime::app_identity`). The first frame draws from this model and waits for none of them
 /// (CORE-6, CORE-7, ZENDO-2).
-pub fn init(cfg: Config, user: &UserConfig, at: At, identity: u64, connect: bool) -> (App, Vec<Cmd>) {
+pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: u64, connect: bool) -> (App, Vec<Cmd>) {
     let files = Files::blank(Store::new(cfg.root.clone(), cfg.notes_dir.clone()), at);
     let (keys, key_problems) = user.keymap();
     let kind = crate::setup::config::kind_of(&cfg.agent);
@@ -48,7 +64,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, identity: u64, connect: bool
         music: crate::music::Music::from_config(user),
         agent: crate::core::agent::Agent::of(AgentLink::with_name_model(name_model.clone(), naming_off), terminals),
         start_waits: NOTES | DISK,
-        machine: Default::default(),
+        machine,
         screen: ratatui::layout::Size::new(80, 24),
         sized: false,
         unfit: false,
@@ -87,8 +103,19 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, identity: u64, connect: bool
     if connect {
         crate::core::app::chat::ensure_agent(&mut app, cmds);
     }
+    place(&mut app, cmds);
     let first = crate::core::app::step::finish(&mut app, std::mem::take(cmds));
     (app, first)
+}
+
+/// The fonts of the machine go to the font list, and the message board between the sessions
+/// opens (ADR 0021), with nothing to send.
+fn place(app: &mut App, cmds: &mut Commands) {
+    let (dirs, recipes, terminal) = std::mem::take(&mut app.machine.fonts);
+    app.font_tip.update(fonts::Msg::Place { dirs, recipes, terminal });
+    if let Some((dir, repo)) = app.machine.board.take() {
+        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Open { dir, repo }));
+    }
 }
 
 /// The saved state came: the theme, the agent session, the chat inputs as the user left

@@ -105,7 +105,7 @@ pub fn split_document(app: &mut App, cmds: &mut Commands) {
         return;
     }
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::Context(ctx) });
-    let scope = scope(app);
+    let scope = scope(app, Pass::Front);
     crate::core::app::chat::ask(app, cmds, format!("Split {rel}: {words} words, the limit is {limit}. Keep the altitude."), scope);
 }
 
@@ -142,14 +142,14 @@ pub fn key(app: &App) -> String {
 
 /// What a question is about: the file on screen, a new note, or all notes. The float is
 /// about its own note.
-pub fn scope(app: &App) -> String {
-    if let Some(p) = app.agent.view().pinned().filter(|_| app.docs.writer().float().is_none()) {
+pub fn scope(app: &App, pass: Pass) -> String {
+    if let Some(p) = app.agent.view().pinned().filter(|_| app.docs.writer().seen(pass).float().is_none()) {
         return p.to_string();
     }
-    if app.docs.writer().mode() == Mode::Write && app.docs.writer().path().is_none() {
+    if app.docs.writer().seen(pass).mode() == Mode::Write && app.docs.writer().seen(pass).path().is_none() {
         return NEW_KEY.into();
     }
-    match active_doc(app) {
+    match active_doc(app, pass) {
         Some(p) => rel(app, p),
         None => ALL_KEY.into(),
     }
@@ -209,7 +209,7 @@ pub fn code_width(app: &App) -> u16 {
 /// `alt-=` and `alt--`: a wider or a narrower column, kept for the repository: the code column
 /// on a code file, else the text column.
 pub fn change_width(app: &mut App, cmds: &mut Commands, by: i16) {
-    let code = active_doc(app).is_some_and(|path| crate::text::code::is_code(path));
+    let code = active_doc(app, Pass::Front).is_some_and(|path| crate::text::code::is_code(path));
     let w = ((if code { code_width(app) } else { column_width(app) }) as i16 + by).clamp(30, 300) as u16;
     *(if code { &mut app.state.code_column } else { &mut app.state.column }) = Some(w);
     crate::core::app::cmd::save_state(app, cmds);
@@ -218,17 +218,17 @@ pub fn change_width(app: &mut App, cmds: &mut Commands, by: i16) {
 
 /// The file of the editor that has the keys: the note of the float while one is open (none before
 /// its first save), else the open document.
-pub(crate) fn active_doc(app: &App) -> Option<&PathBuf> {
-    match app.docs.writer().float() {
-        Some(_) => app.docs.writer().path(),
+pub(crate) fn active_doc(app: &App, pass: Pass) -> Option<&PathBuf> {
+    match app.docs.writer().seen(pass).float() {
+        Some(_) => app.docs.writer().seen(pass).path(),
         None => app.docs.files().current(),
     }
 }
 
 /// The note pane reads and has the keys of read mode: in read mode, and no theme picker beside it
 /// takes them (ACTIVE-2, PANES-15).
-pub(crate) fn reads(app: &App) -> bool {
-    app.docs.writer().mode() == Mode::Read && !app.picker.open()
+pub(crate) fn reads(app: &App, pass: Pass) -> bool {
+    app.docs.writer().seen(pass).mode() == Mode::Read && !app.picker.open()
 }
 
 

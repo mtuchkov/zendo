@@ -51,7 +51,7 @@ fn flash(a: &App) -> String {
 
 /// The source line of the read cursor, from 1.
 fn line(a: &App) -> usize {
-    let shown = zendo::core::app::fit::shown(a);
+    let shown = zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front);
     shown.rows.iter().rposition(|r| *r <= a.docs.writer().view().row()).map_or(0, |l| l + 1)
 }
 

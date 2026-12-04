@@ -28,12 +28,12 @@ impl DeltaPlan {
     }
 }
 
-pub fn delta_plan(app: &App, area: Rect) -> DeltaPlan {
+pub fn delta_plan(app: &App, pass: Pass, area: Rect) -> DeltaPlan {
     let width = area.width.saturating_sub(4).min(110);
     let inner = Rect { x: area.x + (area.width - width) / 2, y: area.y, width, height: area.height };
     let [head, sub, _, body] = Layout::vertical([Constraint::Length(1), Constraint::Length(1), Constraint::Length(1), Constraint::Min(1)]).areas(inner);
-    let (label, old) = crate::core::work::delta_base(app);
-    let new = crate::core::work::note_text(app).unwrap_or_default();
+    let (label, old) = crate::core::work::delta_base(app, pass);
+    let new = crate::core::work::note_text(app, pass).unwrap_or_default();
     let (w, t) = (inner.width as usize, crate::core::app::info::theme(app));
     // The diff and its rows are in the cache of the view under the hash of the two texts (VIEW-6).
     let shown = memo::memo("delta-rows", memo::stamp((&old, &new, w, t)), old.len() + new.len(), || {
@@ -44,12 +44,13 @@ pub fn delta_plan(app: &App, area: Rect) -> DeltaPlan {
 }
 
 pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+    let pass = fr.pass;
     // A thin rule separates the delta from the pane on its left.
     if area.x > 0 {
         let rule: Vec<Line> = (0..area.height).map(|_| Line::styled("│", Style::new().fg(t.line))).collect();
         f.render_widget(Paragraph::new(rule), Rect { width: 1, ..area });
     }
-    let plan = delta_plan(app, area);
+    let plan = delta_plan(app, pass, area);
     let (head, sub, body, label) = (plan.head, plan.sub, plan.body, plan.label.as_str());
     let w = plan.inner.width as usize;
     let dim = Style::new().fg(t.dim);

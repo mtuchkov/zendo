@@ -1,7 +1,7 @@
 //! The two editors of the writer: the note pane and the float. The active one takes the keys;
 //! a change of a document from outside reaches each editor that holds it.
 use super::{Draft, Writer};
-use crate::core::editor::{Mode, Reader};
+use crate::core::editor::{Mode, Pass, Reader};
 use std::path::{Path, PathBuf};
 
 impl Writer {
@@ -20,7 +20,7 @@ impl Writer {
     /// The mode of the active editor: write mode in the float, else the mode of the note pane
     /// (ACTIVE-2).
     pub fn mode(&self) -> Mode {
-        if self.float.is_some() { Mode::Write } else { self.mode }
+        self.seen(Pass::Front).mode()
     }
 
     /// The mode of the note pane. When write mode ends, the pane holds its text as a save
@@ -35,7 +35,7 @@ impl Writer {
 
     /// The view of the active editor: the cursor, the selection and the scroll.
     pub fn view(&self) -> &Reader {
-        self.float.as_ref().map_or(&self.view, |float| &float.view)
+        self.seen(Pass::Front).view()
     }
 
     pub(in crate::core::editor) fn view_mut(&mut self) -> &mut Reader {
@@ -45,17 +45,20 @@ impl Writer {
         }
     }
 
-    /// The float steps aside: the note pane is the active editor, as on the screen behind the
-    /// float (FLOAT-8).
-    pub(in crate::core::editor) fn float_aside(&mut self) {
-        self.aside = self.float.take().or(self.aside.take());
+    /// The float stands over `rect` of the screen (FLOAT-8).
+    pub(in crate::core::editor) fn place_float(&mut self, rect: ratatui::layout::Rect) {
+        if let Some(float) = &mut self.float {
+            float.rect = rect;
+        }
     }
 
-    /// The float that stepped aside is back, over `rect` of the screen when one is given.
-    pub(in crate::core::editor) fn float_back(&mut self, rect: Option<ratatui::layout::Rect>) {
-        let Some(mut float) = self.aside.take() else { return };
-        float.rect = rect.unwrap_or(float.rect);
-        self.float = Some(float);
+    /// One update of the editor of the screen: while it runs, the note pane is the active
+    /// editor, also with a float open, which is back as it was after it (FLOAT-8).
+    pub(in crate::core::editor) fn on_screen<R>(&mut self, update: impl FnOnce(&mut Writer) -> R) -> R {
+        let float = self.float.take();
+        let out = update(self);
+        self.float = float;
+        out
     }
 
     /// The drafts of the editors that write the document `path`: the float, and the note pane in

@@ -188,12 +188,12 @@ async fn the_way_back_survives_a_new_width() {
     let root = repo("tab-waits-back-width", &[("docs/a.md", text.as_str())]);
     let mut a = on_a(&root);
     let line = text.lines().position(|l| l.starts_with("see [")).unwrap();
-    let row = zendo::core::app::fit::shown(&a).rows[line];
+    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows[line];
     a.reader(zendo::core::editor::read::Msg::Jump(row));
     click(&mut a, "the assignment", 3, KeyModifiers::CONTROL);
     let at = |a: &mut App, w: u16| {
         draw(a, w, 30);
-        zendo::core::app::fit::shown(a).text[a.docs.writer().view().row()].trim().to_string()
+        zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text[a.docs.writer().view().row()].trim().to_string()
     };
     assert_eq!(at(&mut a, 120), "Assignment");
     draw(&mut a, 70, 30);

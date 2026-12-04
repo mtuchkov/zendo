@@ -36,19 +36,6 @@ fn alt_sends_the_selection_to_the_chat() {
     assert_eq!(p.release(KeyModifiers::ALT), Some((Region::Note, true)));
 }
 
-// ADR 0008, FLOAT-2: the screen behind the float draws without the selection, which comes back.
-#[test]
-fn the_selection_goes_aside_and_comes_back() {
-    let mut p = Pointer::default();
-    press(&mut p, 2, 3);
-    p.drag_by((7, 0), KeyModifiers::NONE);
-    p.release(KeyModifiers::NONE);
-    p.update(Msg::Aside);
-    assert!(p.sel().is_none());
-    p.update(Msg::Back);
-    assert!(p.sel().is_some());
-}
-
 // ADR 0008: a fast run of scroll events is a trackpad: one line for each event.
 #[test]
 fn a_fast_run_of_scroll_events_moves_by_one_line() {

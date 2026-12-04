@@ -44,7 +44,7 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
 /// The text of the row of the read cursor.
 fn cursor_row(a: &mut App) -> String {
     draw(a, 120, 30);
-    zendo::core::app::fit::shown(a).text[a.docs.writer().view().row()].trim().to_string()
+    zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text[a.docs.writer().view().row()].trim().to_string()
 }
 
 /// The place of `↩` on the screen and the text of its row.

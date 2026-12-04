@@ -84,7 +84,7 @@ pub use writes::writes_msg::{LogsMsg, Msg as WritesMsg, Out as WritesOut, logs_u
 pub use work::work_msg::{Msg as WorkMsg, Out as WorkOut};
 pub use files_state::tree_msg::{Msg as TreeMsg, Out as TreeOut};
 pub use files_state::files_msg::Msg as FilesMsg;
-pub(crate) use files_state::field as files_field;
+pub(crate) use files_state::{field as files_field, find_part as files_find, tree_msg as files_tree};
 pub(crate) use writes::Writes;
 pub mod version;
 
@@ -107,7 +107,7 @@ pub use crate::core::shared::{At, Programs};
 pub use msg::{KeysNow, Msg};
 pub use files_state::file_prompt::FilePrompt;
 pub use files_state::{Files, Place};
-pub use new::Saved;
+pub use new::{Machine, Saved};
 pub(crate) use new::NOTES as WAITS_FOR_NOTES;
 pub use files_state::new::new_text;
 pub use files_state::tree_keys::{FilterKey, Picked};
@@ -139,7 +139,7 @@ pub use crate::core::editor::Mode;
 pub use pointer::{Msg as PointerMsg, Pointer};
 pub use crate::core::editor::{Pos, Reader};
 pub use work::Work;
-pub use crate::core::editor::{Draft, Writer};
+pub use crate::core::editor::{Draft, Pass, Writer};
 pub use worktree::{RECAP_EVERY, TreeAct, WorktreeUi};
 
 use crate::agent::{self, Attachment, Event};
@@ -170,16 +170,6 @@ pub enum Base {
     #[default]
     LastVisit,
     GitHead,
-}
-
-/// What the runtime read from the machine at the start, and the core cannot read itself: the
-/// core reads no environment variable and no file (CORE-1).
-#[derive(Default)]
-pub struct Machine {
-    /// The version line of the help; empty: the version of the package.
-    pub version: String,
-    /// The date format of the locale of the system.
-    pub dates: crate::text::editor::DateFormat,
 }
 
 #[derive(Default)]

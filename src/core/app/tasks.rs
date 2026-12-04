@@ -9,14 +9,14 @@ pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usiz
     if app.docs.writer().mode() == Mode::Write {
         return click_task_in_write(app, cmds, at, dx);
     }
-    let row = crate::core::app::fit::shown(app).text.get(at).cloned().unwrap_or_default();
+    let row = crate::core::app::fit::shown(app, Pass::Front).text.get(at).cloned().unwrap_or_default();
     let under = row.chars().nth(crate::text::select::col_at(&row, dx));
     if !under.is_some_and(|c| c == crate::text::markdown::TASK_OPEN || c == crate::text::markdown::TASK_DONE) {
         return false;
     }
     let Some(note) = crate::core::app::info::note(app) else { return false };
-    let (path, mut lines) = (note.path.clone(), crate::core::ui::doc_lines(app, note).into_owned());
-    let shown = crate::core::app::fit::shown(app);
+    let (path, mut lines) = (note.path.clone(), crate::core::ui::doc_lines(app, Pass::Front, note).into_owned());
+    let shown = crate::core::app::fit::shown(app, Pass::Front);
     let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
     let Some(i) = hit else { return false };
     lines[i] = toggle_task(&lines[i]).unwrap_or_default();
@@ -27,7 +27,7 @@ pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usiz
 /// Write mode: the box is where the row of the task starts; on the cursor row the source shows,
 /// and the box is the `[ ]` after the bullet.
 fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize) -> bool {
-    let plan = crate::core::app::fit::written(app);
+    let plan = crate::core::app::fit::written(app, Pass::Front);
     let spans = &plan.shown.spans;
     let Some(k) = spans.iter().position(|s| s.row == at) else { return false };
     let line = spans[k].chars.first().map_or(spans[k].end.0, |c| c.0.0);

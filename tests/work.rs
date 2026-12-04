@@ -64,9 +64,9 @@ async fn brief_open_does_not_count_but_work_does() {
     std::fs::write(root.join(REL), "# Event log\n\n- a\n- b\n").unwrap();
     a.reload();
     a.editor(zendo::core::editor::Msg::Mode(Mode::Read));
-    let (label, old) = zendo::core::work::delta_base(&a);
+    let (label, old) = zendo::core::work::delta_base(&a, zendo::core::editor::Pass::Front);
     assert!(label.starts_with("since your last visit"), "{label}");
-    let d = delta::compute(&old, &zendo::core::work::note_text(&a).unwrap(), 2);
+    let d = delta::compute(&old, &zendo::core::work::note_text(&a, zendo::core::editor::Pass::Front).unwrap(), 2);
     assert_eq!((d.added, d.removed), (1, 0));
 }
 

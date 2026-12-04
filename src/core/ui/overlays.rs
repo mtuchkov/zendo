@@ -215,7 +215,7 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
                 fr.cover();
                 draw_find(f, app, fr, &theme, r);
             }
-            Overlay::Help if over_float == (pass == super::Pass::Float) => {
+            Overlay::Help if over_float == (pass == super::Pass::Front) => {
                 fr.cover();
                 // The help over the float is in the float too, for the mouse.
                 fr.float = lay.float.filter(|_| over_float);
@@ -223,10 +223,10 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             }
             Overlay::Find | Overlay::Help => continue,
             // `draw_float` draws the float, with the screen behind it dim, before the layers over it.
-            Overlay::Float if pass == super::Pass::Float => {}
+            Overlay::Float if pass == super::Pass::Front => {}
             Overlay::Float => continue,
             // The chip window and the popup of a worktree belong to the screen behind a float.
-            Overlay::ChipView | Overlay::WorktreeConfirm if pass == super::Pass::Float => continue,
+            Overlay::ChipView | Overlay::WorktreeConfirm if pass == super::Pass::Front => continue,
             Overlay::ChipView => draw_chip_view(f, app, fr, &theme, r),
             Overlay::WorktreeConfirm => draw_confirm(f, app, &theme, r),
             // The status bar draws the question of a file action in its line.
@@ -236,7 +236,7 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             Overlay::KeyFloat => super::rekey::draw_key_float(f, app, fr, &theme, r),
             // The question about the text of the float has the colors of the float.
             Overlay::ExternalQuestion => {
-                let t = on_float(app.docs.writer().float().is_some());
+                let t = on_float(app.docs.writer().seen(pass).float().is_some());
                 fr.external_answers = question(f, &t, r, " external change ", &crate::core::app::external_question(app), answers(app, "undo it", "keep it"));
             }
         }

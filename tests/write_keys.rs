@@ -22,7 +22,7 @@ async fn writing_saves_after_a_pause() {
     let root = repo("flow-autosave", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
     a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
@@ -45,7 +45,7 @@ async fn the_save_keeps_the_empty_lines_at_the_end() {
     // The first look at the disk: the next look sees what changed since.
     a.look();
     draw(&mut a, 120, 30);
-    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
     a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
@@ -71,7 +71,7 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
     for write in [false, true] {
         let mut a = app(&root);
         draw(&mut a, 120, 30);
-        let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
+        let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
         a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
         if write {
             key(&mut a, KeyCode::Char('i'));
@@ -105,7 +105,7 @@ async fn the_cursor_row_keeps_its_words() {
     let root = repo("flow-cursor-row", &[(rel, long)]);
     let mut a = app(&root);
     let read = draw(&mut a, 100, 30);
-    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.contains("architecture")).unwrap();
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.contains("architecture")).unwrap();
     a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     let write = draw(&mut a, 100, 30);
@@ -132,7 +132,7 @@ async fn select_up_starts_where_the_cursor_was() {
     let root = repo("flow-select-up", &[(NOTE, "# Idea\n\nThe first long line of it.\n\nThe second long line of it.\n")]);
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The second")).unwrap();
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The second")).unwrap();
     a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
@@ -151,7 +151,7 @@ async fn the_cursor_keeps_its_column_through_a_short_row() {
     let root = repo("flow-column", &[(NOTE, "# Idea\n\nThe first long line of it.\n\nx\n\nThe third long line of it.\n")]);
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
     a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);

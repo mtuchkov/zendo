@@ -153,7 +153,7 @@ async fn say_marks_the_place_until_the_answer_ends() {
     let root = repo("flow-say", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
     a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     ctrl_shift(&mut a, 's');
     assert_eq!(zendo::core::app::info::composer(&a).input().text(), "⟦write here :3⟧ ", "a chip with the line of the mark");
@@ -179,7 +179,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     let root = repo("flow-write", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The second bold")).unwrap();
+    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The second bold")).unwrap();
     let col = "The second ".len();
     a.reader(zendo::core::editor::read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('i'));
@@ -197,7 +197,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     a.editor(zendo::core::editor::Msg::Cursor { row, col: "The second **".len() });
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 120, 30);
-    assert_eq!(&zendo::core::app::fit::shown(&a).text[a.docs.writer().view().row()][a.docs.writer().view().col()..a.docs.writer().view().col() + 4], "bold");
+    assert_eq!(&zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text[a.docs.writer().view().row()][a.docs.writer().view().col()..a.docs.writer().view().col() + 4], "bold");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -207,7 +207,7 @@ fn typing_past_the_column_breaks_the_line() {
     let root = repo("flow-wrap", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
     a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
@@ -232,7 +232,7 @@ fn write_mode_wraps_as_read_mode_and_keeps_the_head() {
     common::saved(&root, |s| s.file(rel).recap = Some(recap));
     let mut a = app(&root);
     let read = draw(&mut a, 100, 30);
-    let row = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("A zendo is")).unwrap();
+    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("A zendo is")).unwrap();
     a.reader(zendo::core::editor::read::Msg::Place { row, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     let write = draw(&mut a, 100, 30);
@@ -258,7 +258,7 @@ async fn say_and_add_to_chat_work_in_write_mode() {
     let root = repo("flow-write-keys", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let at = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
     a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
@@ -307,7 +307,7 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
     let root = repo("flow-words", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    let row = zendo::core::app::fit::shown(&a).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
     let col = 0;
     a.reader(zendo::core::editor::read::Msg::Place { row, col });
     let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;

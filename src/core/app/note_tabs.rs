@@ -45,7 +45,7 @@ pub(super) fn keep_tabs(app: &mut App) {
 pub(crate) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
     // After the key of a session the screen follows at the answer of a look: until then it shows
     // the document of the session that the user left, which is no tab of this one (TABS-3).
-    let Some(path) = shown_tab(app).filter(|_| !app.docs.files().follows()) else { return };
+    let Some(path) = shown_tab(app, Pass::Front).filter(|_| !app.docs.files().follows()) else { return };
     // A tab whose document is missing only in the checkout of this session stays: the document
     // goes into a tab of its own (FILES-51, TABS-19). A deleted document leaves its tab.
     if tabs(app).and_then(Tabs::active).is_some_and(|d| d.path != path && missing_here(app, &d.path)) {
@@ -85,9 +85,9 @@ fn missing_here(app: &App, path: &str) -> bool {
 /// The key of the document that the note pane shows for the active tab (TABS-4). A document that
 /// opens is not on the screen yet: the tab takes it when it shows (DOC-12). The document is the
 /// one that the model holds as open, with its text: no fact of a look decides (TABS-4).
-pub fn shown_tab(app: &App) -> Option<String> {
+pub fn shown_tab(app: &App, pass: Pass) -> Option<String> {
     let files = app.docs.files();
-    let shows = !app.picker.open() && app.docs.writer().float().is_none() && app.agent.cli().view().is_none() && files.peek().on().is_none() && files.opening().is_none();
+    let shows = !app.picker.open() && app.docs.writer().seen(pass).float().is_none() && app.agent.cli().view().is_none() && files.peek().on().is_none() && files.opening().is_none();
     let p = files.current().filter(|p| shows && files.body_of(p).is_some())?;
     Some(crate::core::app::version::doc_key(app, p))
 }

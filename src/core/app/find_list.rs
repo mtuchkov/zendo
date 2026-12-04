@@ -60,7 +60,7 @@ pub(crate) fn found(app: &mut App, cmds: &mut Commands, out: Out) {
 
 /// The walk or the search of an open panel has not ended: a test waits for it.
 pub fn finding(app: &App) -> bool {
-    (app.docs.files().find().running || app.docs.files().find().files.is_none()) && app.overlays.has(Overlay::Find)
+    (app.docs.files().find().running() || app.docs.files().find().files().is_none()) && app.overlays.has(Overlay::Find)
 }
 
 /// The titles of files came: the rows that waited for them show.
@@ -74,7 +74,7 @@ pub(crate) fn make_find_list(app: &mut App, cmds: &mut Commands) {
     let wanted = Wanted::default();
     let rows = find_rows(app, &wanted);
     let counts = FindMode::ALL.map(|m| rows.iter().filter(|(ms, _)| ms.contains(&m)).count());
-    let mode = app.docs.files().find().mode;
+    let mode = app.docs.files().find().mode();
     let mut mine: Vec<Row> = rows.into_iter().filter(|(ms, _)| ms.contains(&mode)).map(|(_, r)| r).collect();
     mine.sort_by(|a, b| (a.key, &a.path).cmp(&(b.key, &b.path)));
     let items = mine.into_iter().filter_map(|r| find_item(app, r, &wanted)).collect::<Vec<_>>();
@@ -99,7 +99,7 @@ fn find_kind(app: &App, p: &Path) -> FindMode {
 
 /// Every row, with the modes that show it.
 fn find_rows(app: &App, w: &Wanted) -> Vec<(Vec<FindMode>, Row)> {
-    let q = app.docs.files().find().query.trim();
+    let q = app.docs.files().find().query().trim();
     let rows = match q.chars().next() {
         None => return recent_rows(app),
         Some('?') => Vec::new(),
@@ -131,8 +131,8 @@ fn recent_rows(app: &App) -> Vec<(Vec<FindMode>, Row)> {
 /// The files whose path has every word, or matches the expression; recent files first (FIND-9,
 /// FIND-45).
 fn path_rows(app: &App, q: &str, w: &Wanted) -> Vec<(FindMode, Row)> {
-    let Some(files) = &app.docs.files().find().files else { return Vec::new() };
-    let re = app.docs.files().find().regex.then(|| regex::RegexBuilder::new(q).case_insensitive(true).build().ok()).flatten();
+    let Some(files) = app.docs.files().find().files() else { return Vec::new() };
+    let re = app.docs.files().find().regex().then(|| regex::RegexBuilder::new(q).case_insensitive(true).build().ok()).flatten();
     let words: Vec<String> = q.to_lowercase().split_whitespace().map(str::to_string).collect();
     let hit = |p: &str| re.as_ref().map_or_else(|| words.iter().all(|w| p.to_lowercase().contains(w.as_str())), |r| r.is_match(p));
     let rank = |rel: &str| app.state.recent.iter().position(|o| o.path == rel).unwrap_or(RECENT);
@@ -168,7 +168,7 @@ fn shown_path(app: &App, p: &Path) -> String {
 
 /// The files with matches in the text, the whole ID and the most hits first (FIND-32, FIND-37).
 fn text_rows(app: &App, seen: &[PathBuf]) -> Vec<(FindMode, Row)> {
-    let mut hits: Vec<&grep::Hit> = app.docs.files().find().hits.iter().filter(|h| !seen.contains(&h.path)).collect();
+    let mut hits: Vec<&grep::Hit> = app.docs.files().find().text_hits().iter().filter(|h| !seen.contains(&h.path)).collect();
     hits.sort_by(|a, b| (!a.exact, Reverse(a.count), &a.path).cmp(&(!b.exact, Reverse(b.count), &b.path)));
     let mut per_kind = [0usize; 3];
     let mut out = Vec::new();
@@ -189,7 +189,7 @@ fn find_meta(app: &App, p: &Path, w: &Wanted) -> Option<(String, bool)> {
     if let Some(note) = app.docs.files().notes().iter().find(|n| n.path == p) {
         return Some((note.title.clone(), true));
     }
-    let known = app.docs.files().find().meta.get(p).cloned();
+    let known = app.docs.files().find().meta_of(p).cloned();
     if known.is_none() {
         w.borrow_mut().insert(p.to_path_buf());
     }

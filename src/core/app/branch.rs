@@ -6,10 +6,10 @@ use super::*;
 use crate::docs::tree::worktree;
 
 /// The branch in the top line (FILES-59, FILES-60, FILES-61).
-pub fn top_branch(app: &App) -> Option<String> {
+pub fn top_branch(app: &App, pass: Pass) -> Option<String> {
     match app.focus {
         Focus::Tree if app.state.tree => view_branch(app),
-        Focus::Note if !app.picker.open() => doc_branch(app),
+        Focus::Note if !app.picker.open() => doc_branch(app, pass),
         _ => session_branch(app),
     }
 }
@@ -26,11 +26,11 @@ fn session_branch(app: &App) -> Option<String> {
 /// The branch of the checkout of the document on the screen: the version that `m` or `u` shows
 /// (FILES-63), the note in write mode, else the open document. A new note goes to the checkout of
 /// the session (FILES-49, FILES-62).
-pub fn doc_branch(app: &App) -> Option<String> {
-    let path = match (app.docs.files().peek().on(), app.docs.writer().mode()) {
+pub fn doc_branch(app: &App, pass: Pass) -> Option<String> {
+    let path = match (app.docs.files().peek().on(), app.docs.writer().seen(pass).mode()) {
         (Some(Other::Main), _) => return Some("main".into()),
         (Some(Other::Disk), _) => return main_branch(app),
-        (None, Mode::Write) => app.docs.writer().path().map(PathBuf::as_path),
+        (None, Mode::Write) => app.docs.writer().seen(pass).path().map(PathBuf::as_path),
         (None, _) => app.docs.files().current_path(),
     };
     path.map_or_else(|| session_branch(app), |p| branch_at(app, p))

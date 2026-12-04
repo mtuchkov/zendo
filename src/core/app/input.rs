@@ -185,7 +185,7 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         global_key(app, cmds, act, Pane::Global);
         return;
     }
-    match (app.agent.cli().view(), crate::core::app::terminal::pane_terminal(app)) {
+    match (app.agent.cli().view(), crate::core::app::terminal::pane_terminal(app, Pass::Front)) {
         _ if app.agent.hold().is_some() => return super::hold::key_hold(app, cmds, k),
         (Some(n), _) => return crate::core::app::cli::key_cli(app, cmds, n, k),
         (None, Some(n)) => return crate::core::app::terminal::key_pane_terminal(app, cmds, n, k),
@@ -258,7 +258,7 @@ fn slash_types(app: &App, k: &KeyEvent) -> bool {
     let field = app.docs.files().prompt().is_some() || app.docs.files().worktree().confirm.is_some() || app.docs.writer().float().is_some() || app.agent.hold().is_some();
     let pane = key_pane(app);
     let typing = matches!(pane, Pane::Write | Pane::Chat) || app.docs.files().filtering() && pane == Pane::Tree;
-    slash && (field || typing || app.music.asking || app.agent.cli().view().is_some() || crate::core::app::terminal::pane_terminal(app).is_some())
+    slash && (field || typing || app.music.asking || app.agent.cli().view().is_some() || crate::core::app::terminal::pane_terminal(app, Pass::Front).is_some())
 }
 
 fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: crate::keys::Pane) -> bool {

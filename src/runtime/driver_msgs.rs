@@ -48,8 +48,8 @@ impl Driver {
 
     /// The draw of the view alone, at `at`: no message of the runtime comes first, and the
     /// elements of the frame go to the caller.
-    pub fn draw_alone(&mut self, frame: &mut ratatui::Frame, at: crate::core::app::At) -> Vec<(ratatui::layout::Rect, crate::core::app::Target)> {
-        self.arrange(|app| crate::core::app::fit::draw(app, frame, at))
+    pub fn draw_alone(&self, frame: &mut ratatui::Frame, at: crate::core::app::At) -> Vec<(ratatui::layout::Rect, crate::core::app::Target)> {
+        crate::core::app::fit::draw(self, frame, at)
     }
 
     /// The commands that the end of a step with no change asks for, which the driver does not do.

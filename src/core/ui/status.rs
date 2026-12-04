@@ -102,6 +102,7 @@ type Hints = Vec<(String, String, Vec<(crate::keys::Pane, &'static str)>)>;
 
 /// The badge of the pane in focus and its key hints, from the keymap: the first key of each action.
 fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str, Color, Hints) {
+    let pass = fr.pass;
     use crate::keys::Pane;
     let delta = app.docs.work().delta_open() && app.focus == Focus::Delta && !app.picker.open();
     let tree = app.state.tree && app.focus == Focus::Tree && !app.picker.open();
@@ -112,7 +113,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
         v.push(next.clone());
         v
     };
-    if app.pointer.sel().is_some_and(|s| !s.done) {
+    if selection(app, pass).is_some_and(|s| !s.done) {
         return mouse_selection(t);
     }
     if app.overlays.has(crate::core::app::overlays::Overlay::Find) {
@@ -124,7 +125,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
     if delta {
         return ("DELTA", t.acc2, with_next(hints(Pane::Delta, &[("base", "other base"), ("ask", "ask {agent}"), ("recap", "recap"), ("close", "close")])));
     }
-    if claude && crate::core::app::terminal::pane_terminal(app).is_some_and(|n| n >= crate::core::app::SESSIONS) {
+    if claude && crate::core::app::terminal::pane_terminal(app, pass).is_some_and(|n| n >= crate::core::app::SESSIONS) {
         // A shell in the chat pane gets every other key (PANES-33, TERM-38).
         let v = [(Pane::Chat, "handoff", "full screen"), (Pane::Session, "leave", "back"), (Pane::Global, "next_session", "next session")];
         return ("SHELL", t.acc, v.iter().map(|(p, a, text)| one(*p, a, text)).collect());
@@ -151,11 +152,11 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
         v.push(("esc".into(), "cancel".into(), Vec::new()));
         return ("THEME", t.acc, v);
     }
-    match app.docs.writer().mode() {
-        Mode::Read if app.docs.writer().view().anchor().is_some() => ("SELECT", t.acc2, hints(Pane::Read, &[("select_down", "extend"), ("ask", "ask {agent}"), ("add_to_chat", "add to chat"), ("copy", "copy"), ("back", "cancel")])),
+    match app.docs.writer().seen(pass).mode() {
+        Mode::Read if app.docs.writer().seen(pass).view().anchor().is_some() => ("SELECT", t.acc2, hints(Pane::Read, &[("select_down", "extend"), ("ask", "ask {agent}"), ("add_to_chat", "add to chat"), ("copy", "copy"), ("back", "cancel")])),
         Mode::Read => ("READ", t.acc, read_hints(app, fr)),
         Mode::Write => {
-            let mut v = selected(app.docs.writer().editor());
+            let mut v = selected(app.docs.writer().seen(pass).editor());
             v.extend(hints(Pane::Write, &[("done", "read"), ("chat", "chat"), ("add_to_chat", "to chat"), ("say", "say here"), ("bold", "bold"), ("italic", "italic"), ("underline", "underline"), ("toggle_tree", "files"), ("delta", "delta")]));
             ("WRITE", t.acc2, v)
         }
@@ -200,6 +201,7 @@ fn mouse_selection(t: &Theme) -> (&'static str, Color, Hints) {
 /// The right side: a flash, the sync, the agent, or the words of the note.
 /// The right side without a message: the sync, the agent, or the words of the note.
 fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
+    let pass = fr.pass;
     // ZENDO-2: the screen is open with no wait for the agent; its failure shows here.
     if crate::core::app::info::agent_late(app) {
         return format!("{} does not answer · zendo doctor", crate::core::app::info::agent_label(app));
@@ -216,11 +218,11 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
     if app.overlays.has(crate::core::app::overlays::Overlay::Find) {
         return format!("{} files", app.docs.files().find().items().len());
     }
-    match app.docs.writer().mode() {
+    match app.docs.writer().seen(pass).mode() {
         Mode::Write => {
             // The words of prose, as the word limit counts them.
             let words = fr.word_count;
-            let saved = match (app.docs.writer().editor().dirty, app.docs.writer().saved_at(), app.docs.writer().path()) {
+            let saved = match (app.docs.writer().seen(pass).editor().dirty, app.docs.writer().seen(pass).saved_at(), app.docs.writer().seen(pass).path()) {
                 (true, _, _) => "editing".to_string(),
                 (false, Some(at), _) => format!("saved {}", at.format("%H:%M")),
                 (false, None, Some(_)) => "saved".into(),

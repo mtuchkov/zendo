@@ -41,8 +41,13 @@ pub enum Out {
     Flash(String),
 }
 
+/// The update of the window of a chip.
+pub fn update(composer: &mut Composer, msg: Msg) -> Vec<Out> {
+    composer.window(msg)
+}
+
 impl Composer {
-    pub fn window(&mut self, msg: Msg) -> Vec<Out> {
+    fn window(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             Msg::ClickChip { label, at } if self.double_click(&label, at) => {
                 let Some(chip) = self.chips().iter().find(|c| c.label == label).cloned() else { return Vec::new() };

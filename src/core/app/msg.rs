@@ -14,6 +14,9 @@ pub enum Msg {
     Focus(bool),
     /// The terminal has this size now (LAYOUT-4).
     Resize { width: u16, height: u16 },
+    /// The terminal told its keyboard protocol when its modes went on; `legacy`: not the kitty
+    /// protocol, where `ctrl-shift-s` comes as `ctrl-s`.
+    Keyboard { legacy: bool },
     Agent(Event),
     /// The poll of the services, until each of them is a subscription.
     Tick,
@@ -147,6 +150,7 @@ impl Msg {
             Msg::Pointer(_) => "Pointer",
             Msg::Focus(_) => "Focus",
             Msg::Resize { .. } => "Resize",
+            Msg::Keyboard { .. } => "Keyboard",
             Msg::CommandFailed { .. } => "CommandFailed",
             Msg::Agent(_) => "Agent",
             Msg::Tick => "Tick",

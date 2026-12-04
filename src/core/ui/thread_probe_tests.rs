@@ -92,7 +92,7 @@ pub(super) fn measure(f: impl FnOnce()) -> Work {
 }
 
 pub(super) fn draw(term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, app: &App, at: At) {
-    term.draw(|f| drop(crate::core::ui::draw(f, app, at))).expect("a draw");
+    term.draw(|f| drop(crate::core::ui::draw(f, app, at, crate::core::editor::Pass::Screen))).expect("a draw");
 }
 
 fn key(app: &mut App, code: KeyCode, at: At) {
@@ -228,8 +228,8 @@ fn thread_probe_of_a_long_transcript() {
     let events = agent_events(&mut app, &mut term, at);
     let t = *crate::core::app::info::theme(&app);
     let mut rows = 0;
-    super::panel_lines(&app, &t, 150, at);
-    let walk = measure(|| rows = super::panel_lines(&app, &t, 150, at).len());
+    super::panel_lines(&app, crate::core::editor::Pass::Front, &t, 150, at);
+    let walk = measure(|| rows = super::panel_lines(&app, crate::core::editor::Pass::Front, &t, 150, at).len());
     let (replayed, replay_worst) = replay(5000);
     let counting = count_all(&mut app, &mut term, at, 2000);
     println!("keys until all rows are counted: {} cycles, the longest {:.2} ms, {} guesses stay; the longest batch of the replay with its draw: {replay_worst:.2} ms", counting.0, counting.1, counting.2);

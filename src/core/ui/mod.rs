@@ -73,6 +73,7 @@ pub use tree::*;
 use write::*;
 
 use crate::core::app::{ALL_KEY, App, Focus, Item, Mode};
+pub use crate::core::editor::Pass;
 use crate::docs::delta;
 use crate::text::select::Region;
 use crate::text::code;
@@ -93,39 +94,41 @@ const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
 
 /// Draw the screen of the model (VIEW-1, VIEW-3): the view reads the model, changes nothing,
 /// and builds the whole frame. The result names the elements of the frame for the mouse.
-pub fn draw(f: &mut Frame, app: &App, now: crate::core::app::At) -> Cache {
+pub fn draw(f: &mut Frame, app: &App, now: crate::core::app::At, pass: Pass) -> Cache {
     let mut fr = Cache::sized(f.area().height.saturating_sub(4) as usize, 70, crate::core::app::DEFAULT_WORDS, now);
+    fr.pass = pass;
     draw_into(f, app, &mut fr);
     fr
+}
+
+/// The selection of the mouse that the pass shows: the one of the float is not on the screen
+/// behind it.
+pub(crate) fn selection(app: &App, pass: Pass) -> Option<crate::text::select::Selection> {
+    app.pointer.sel().filter(|_| pass == Pass::Front || app.docs.writer().float().is_none())
 }
 
 /// The float with a new note, over the screen behind it that `draw` drew. The overlays of the
 /// stack come over the float too, with their buttons (VIEW-12).
 pub fn draw_over(f: &mut Frame, app: &App, behind: Cache) -> Cache {
     let mut fr = behind;
+    fr.pass = Pass::Front;
     draw_float(f, app, &mut fr);
-    overlays::draw_overlays(f, app, &mut fr, &layout(app), Pass::Float);
+    overlays::draw_overlays(f, app, &mut fr, &layout(app, Pass::Front), Pass::Front);
     fr
 }
 
-/// The two passes of a draw while a float is open: the screen behind it, then the float.
-#[derive(Clone, Copy, PartialEq)]
-enum Pass {
-    Screen,
-    Float,
-}
-
 fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
+    let pass = fr.pass;
     let t = *crate::core::app::info::theme(app);
     // The geometry is the one that `update` corrected the model with (LAYOUT-2).
-    let lay = layout(app);
+    let lay = layout(app, pass);
     let area = lay.area;
     fr.screen = area;
     fr.clear_buttons();
     let rows = match &lay.base {
         Base::Hold => {
             fr.regions.clear();
-            draw_hold(f, app, &t, area, fr.now());
+            draw_hold(f, app, pass, &t, area, fr.now());
             return draw_selection(f, app, fr, &t);
         }
         Base::Terminal(n) => {
@@ -166,7 +169,7 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
 /// The mouse selection on top of the frame. A selection in the transcript is one of its rows:
 /// the transcript paints it (PANES-50).
 pub(super) fn draw_selection(f: &mut Frame, app: &App, fr: &Cache, t: &Theme) {
-    let Some(sel) = app.pointer.sel().filter(|_| !app.pointer.rows()) else { return };
+    let Some(sel) = selection(app, fr.pass).filter(|_| !app.pointer.rows()) else { return };
     // The model has the selection in the cells of its region; the frame knows where the region is.
     if let Some((_, area)) = fr.regions.iter().find(|(region, _)| *region == sel.region) {
         sel.at(ratatui::layout::Position::new(area.x, area.y)).paint(f.buffer_mut(), t.acc2, t.bg);

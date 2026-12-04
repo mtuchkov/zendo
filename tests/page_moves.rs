@@ -51,7 +51,7 @@ fn every_line_shows_by(a: &mut zendo::runtime::Driver, when: &str, page: KeyCode
         }
         key(a, page);
         draw(a, 120, 30);
-        let (now, screen) = (a.docs.writer().view().scroll(), usize::from(zendo::core::ui::layout(a).main().height));
+        let (now, screen) = (a.docs.writer().view().scroll(), usize::from(zendo::core::ui::layout(a, zendo::core::editor::Pass::Front).main().height));
         assert!(now.abs_diff(scroll) <= screen, "{when}: the scroll moves by a screen of {screen} rows at most: {scroll} → {now}");
         scroll = now;
     }
@@ -166,7 +166,7 @@ fn read_pages(name: &str, whole: bool, down: usize) -> (Vec<(usize, usize)>, boo
         key(&mut a, KeyCode::PageDown);
         draw(&mut a, 100, 40);
         let cursor = a.docs.writer().view().cursor();
-        label |= zendo::core::app::fit::shown(&a).text[cursor.0].trim() == "rust";
+        label |= zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text[cursor.0].trim() == "rust";
         places.push(cursor);
     }
     let _ = std::fs::remove_dir_all(&root);
@@ -208,10 +208,10 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
         let before = a.docs.writer().view().cursor();
         // A render of rows below the screen with the same key, as a page down makes it.
         let note = zendo::core::app::info::note(&a).expect("the note").clone();
-        let area = zendo::core::ui::layout(&a).note_area().expect("the note pane");
+        let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).note_area().expect("the note pane");
         let width = usize::from(zendo::core::ui::read_area(&a, area).1.width);
-        let (key, head) = zendo::core::ui::read_key(&a, &note, width);
-        let src = zendo::text::markdown::plain(&zendo::core::ui::doc_lines(&a, &note).join("\n"));
+        let (key, head) = zendo::core::ui::read_key(&a, zendo::core::editor::Pass::Front, &note, width);
+        let src = zendo::text::markdown::plain(&zendo::core::ui::doc_lines(&a, zendo::core::editor::Pass::Front, &note).join("\n"));
         let rows = stale + 3 * k..stale + 3 * (k + 1);
         a.editor(zendo::core::editor::Msg::Document(zendo::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: Some(rows) }));
         draw(&mut a, 100, 40);
@@ -224,10 +224,10 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
 /// down makes them.
 fn render_rows(a: &mut zendo::runtime::Driver, rows: std::ops::Range<usize>) {
     let note = zendo::core::app::info::note(a).expect("the note").clone();
-    let area = zendo::core::ui::layout(a).note_area().expect("the note pane");
+    let area = zendo::core::ui::layout(a, zendo::core::editor::Pass::Front).note_area().expect("the note pane");
     let width = usize::from(zendo::core::ui::read_area(a, area).1.width);
-    let (key, head) = zendo::core::ui::read_key(a, &note, width);
-    let src = zendo::text::markdown::plain(&zendo::core::ui::doc_lines(a, &note).join("\n"));
+    let (key, head) = zendo::core::ui::read_key(a, zendo::core::editor::Pass::Front, &note, width);
+    let src = zendo::text::markdown::plain(&zendo::core::ui::doc_lines(a, zendo::core::editor::Pass::Front, &note).join("\n"));
     a.editor(zendo::core::editor::Msg::Document(zendo::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: Some(rows) }));
 }
 
@@ -266,7 +266,7 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
     let model = a.docs.writer().document().expect("the model");
     assert_eq!((model.renders(), model.kept().stale(), a.docs.writer().view().scroll()), (renders, stale, scroll), "no render, the same first row that is not current, the same scroll");
     assert!(model.kept().current_in(scroll + 50..scroll + 80), "the rows of the window are narrow now");
-    read_view_is(&a, &zendo::core::app::fit::shown(&a).text, "the window has the new rows");
+    read_view_is(&a, &zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text, "the window has the new rows");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -275,14 +275,14 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
 fn text_on_screen(a: &mut zendo::runtime::Driver) -> (Vec<String>, usize) {
     draw(a, 120, 30);
     let scroll = a.docs.writer().view().scroll();
-    let lay = zendo::core::ui::layout(a);
+    let lay = zendo::core::ui::layout(a, zendo::core::editor::Pass::Front);
     if a.docs.writer().mode() == zendo::core::app::Mode::Write {
-        let plan = zendo::core::ui::write_plan(a, lay.editor_area().expect("write mode shows"));
+        let plan = zendo::core::ui::write_plan(a, zendo::core::editor::Pass::Front, lay.editor_area().expect("write mode shows"));
         let rows = (scroll..scroll + usize::from(plan.col.height)).map(|i| plan.shown.row(i).spans.iter().map(|s| s.content.as_ref()).collect()).collect();
         return (rows, plan.vrow - scroll);
     }
     let height = usize::from(zendo::core::ui::read_area(a, lay.note_area().expect("the note pane")).1.height);
-    let text = zendo::core::app::fit::shown(a).text.clone();
+    let text = zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text.clone();
     (text[scroll..(scroll + height).min(text.len())].to_vec(), a.docs.writer().view().row() - scroll)
 }
 

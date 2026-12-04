@@ -712,6 +712,21 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     Proposed: "If the save of TABS-11 fails, then the system shall say that the document is not
     saved."
     The user, 2026-12-03: "just remove it": TABS-15 is retired in `tabs.md`.
+  - M9 The review of the merge is closed at 6e411d4e (`2026-12-03-tea-merge-tabs`, MRG-1..16:
+    fourteen fixed, MRG-10 and MRG-14 need no change). Left as notes of the critics, not
+    findings: `i` between a tab key and the answer of the open cancels the tab change (no input
+    is held, by the user's decision); the open of a file that is not UTF-8 or cannot be read
+    shows an empty pane with no message (a case for the failure default; to check on `main`).
+
+- S13b, second part, done on 2026-12-03 (under review): `fit::draw` takes `&App`
+  (`view_takes_mut_app` 0): the view gets a `Pass` (the pane or the float) in place of the swap of
+  the editor in the model; the `aside` fields are gone. The findings S13B-1..6 of the review of
+  the first part are closed: the doors count `&mut self` functions of a parent, only `update` is
+  exempt, the root functions left the model files (`*_model.rs`), a new counter `model_cells`
+  (16) names the interior mutability of the models, `init` takes the `Machine` and the keyboard
+  protocol is a message in a step. Two implementers were stopped by messages of the user in the
+  middle of this part; the third finished from the working tree. Note: the audit that no read of
+  the front editor happens in a screen pass covers only the paths of the tests.
 
 - [ ] W5 The layout of the transcript in the model (the user, 2026-12-03: "why rendering is not
   part of the core? at least formatting and wordwrapping. keep formatting metadata outside like

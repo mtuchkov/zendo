@@ -238,10 +238,10 @@ impl Docs {
             }
             Msg::Writes(msg) => self.writes.update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => crate::core::app::logs_update(&mut self.logs, msg).then_some(Out::Logs).into_iter().collect(),
-            Msg::Field { at, msg } => self.files.field_update(crate::core::app::files_field::Msg { at, what: msg }).map(Out::Typed).into_iter().collect(),
+            Msg::Field { at, msg } => crate::core::app::files_field::update(&mut self.files, crate::core::app::files_field::Msg { at, what: msg }).map(Out::Typed).into_iter().collect(),
             Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
-            Msg::Tree(msg) => self.files.tree_update(msg).into_iter().map(tree_said).collect(),
-            Msg::Find(msg) => self.files.find_update(msg).into_iter().map(Out::Find).collect(),
+            Msg::Tree(msg) => crate::core::app::files_tree::update(&mut self.files, msg).into_iter().map(tree_said).collect(),
+            Msg::Find(msg) => crate::core::app::files_find::update(&mut self.files, msg).into_iter().map(Out::Find).collect(),
             Msg::Reader(msg) => crate::core::editor::read::update(&mut self.writer, msg).into_iter().map(Out::Reader).collect(),
             Msg::Editor(msg) => crate::core::editor::update(&mut self.writer, msg).into_iter().map(Out::Editor).collect(),
         }

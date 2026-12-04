@@ -37,7 +37,7 @@ fn x_of(row: &str, text: &str) -> u16 {
 
 /// Put the read cursor on the row of the model that holds `text`, at its first char.
 fn place_on(a: &mut zendo::runtime::Driver, text: &str) {
-    let shown = zendo::core::app::fit::shown(a);
+    let shown = zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front);
     let row = shown.text.iter().position(|r| r.contains(text)).expect("the row of the text");
     let col = shown.text[row].find(text).map_or(0, |b| shown.text[row][..b].chars().count());
     a.reader(zendo::core::editor::read::Msg::Place { row, col });

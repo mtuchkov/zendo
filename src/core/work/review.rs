@@ -12,7 +12,7 @@ pub fn review_key(app: &mut App, cmds: &mut crate::core::app::Commands) {
 
 /// Ask Claude to review the open file now.
 fn review_now(app: &mut App, cmds: &mut crate::core::app::Commands) {
-    let Some(path) = crate::core::app::info::active_doc(app).cloned() else { return };
+    let Some(path) = crate::core::app::info::active_doc(app, crate::core::app::Pass::Front).cloned() else { return };
     if app.cfg.offline {
         return crate::core::app::info::flash(app, format!("offline: start zendo without --offline to use {}", crate::core::app::info::names(app).agent));
     }

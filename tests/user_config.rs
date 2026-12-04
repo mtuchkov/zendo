@@ -62,7 +62,7 @@ fn the_settings_go_to_the_config_file_that_config_names() {
 #[test]
 fn a_default_app_names_no_config_file() {
     let user = zendo::setup::config::UserConfig::default();
-    let (a, _) = zendo::core::app::new::init(Config::default(), &user, zendo::runtime::clock::now(), zendo::runtime::app_identity(), false);
+    let (a, _) = zendo::core::app::new::init(Config::default(), &user, zendo::core::app::Machine::default(), zendo::runtime::clock::now(), zendo::runtime::app_identity(), false);
     let none = std::path::PathBuf::new();
     assert_eq!([a.attention.config(), &a.music.config, a.tips.config(), &a.rekey.config().to_path_buf()], [&none; 4]);
     let saved = zendo::setup::config::UserConfig::update(&none, |u| u.sound = Some(false));

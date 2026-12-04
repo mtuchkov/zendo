@@ -23,7 +23,7 @@ pub(super) fn jump_in_doc(app: &mut App, cmds: &mut Commands, line: u32) {
     // The way back is a place in the text: it leads to the same line at each width (DOC-4).
     let text = view.at().filter(|at| Some(&at.doc) == open && !at.in_head.0).map(|at| at.cursor);
     let back = LastDoc { path, scroll: view.scroll(), row: view.row(), col: view.col(), text };
-    let lines = crate::core::app::fit::shown(app).rows.len().max(1) as u32;
+    let lines = crate::core::app::fit::shown(app, Pass::Front).rows.len().max(1) as u32;
     crate::core::app::files::when_open(app, cmds, Place::LinkLine(line.saturating_sub(1) as usize));
     app.focus = Focus::Note;
     // A line past the end jumped to the last line: the button stands there.
@@ -48,6 +48,6 @@ pub(crate) fn jump_back(app: &mut App, cmds: &mut Commands) -> bool {
 /// A press on the back button (JUMP-2). True when it hit the button. The float over the screen
 /// takes the press.
 pub(crate) fn click_back(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
-    let on = p.on(&Target::JumpBack) && crate::core::app::info::reads(app) && app.docs.writer().float().is_none();
+    let on = p.on(&Target::JumpBack) && crate::core::app::info::reads(app, Pass::Front) && app.docs.writer().float().is_none();
     on && jump_back(app, cmds)
 }

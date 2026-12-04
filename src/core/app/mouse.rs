@@ -85,7 +85,7 @@ pub fn pane_key(f: Focus) -> Option<&'static str> {
 /// Change a pane width by `by` columns, from its width on the screen.
 pub fn resize(app: &mut App, cmds: &mut Commands, pane: Focus, by: i32) {
     let Some(key) = pane_key(pane) else { return };
-    let now = crate::core::ui::layout(app).pane(pane).map_or(40, |area| area.width);
+    let now = crate::core::ui::layout(app, Pass::Front).pane(pane).map_or(40, |area| area.width);
     let w = (now as i32 + by).clamp(20, max_width(app, pane) as i32) as u16;
     app.state.widths.insert(key.into(), w);
     crate::core::app::cmd::save_state(app, cmds);
@@ -93,7 +93,7 @@ pub fn resize(app: &mut App, cmds: &mut Commands, pane: Focus, by: i32) {
 
 /// The widest a pane can get: the note keeps 50 columns, the other panes keep theirs.
 fn max_width(app: &App, pane: Focus) -> u16 {
-    let lay = crate::core::ui::layout(app);
+    let lay = crate::core::ui::layout(app, Pass::Front);
     let total: u16 = lay.panes().iter().map(|(_, r)| r.width).sum();
     let others: u16 = lay.panes().iter().filter(|(p, _)| *p != pane && *p != Focus::Note).map(|(_, r)| r.width).sum();
     let note = if lay.pane(Focus::Note).is_some() { 50 } else { 0 };
@@ -104,7 +104,7 @@ fn max_width(app: &App, pane: Focus) -> u16 {
 /// when it did (PANES-10). The drag changes the width that the pane has now.
 fn start_drag(app: &mut App, p: &Pointed) -> bool {
     let Some(right) = p.find(|t| if let Target::Edge(pane) = t { Some(*pane) } else { None }) else { return false };
-    let lay = crate::core::ui::layout(app);
+    let lay = crate::core::ui::layout(app, Pass::Front);
     let Some(&[(left, lr), (_, rr)]) = lay.panes().windows(2).find(|w| w[1].0 == right) else { return false };
     // The note fills the rest: resize the other pane of the edge.
     app.pointer.update(PointerMsg::Grab(if right == Focus::Note { (left, lr.width, true) } else { (right, rr.width, false) }));
@@ -188,7 +188,7 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
             crate::core::app::steps::click_step(app, cmds);
         }
         Region::Panel => {}
-        Region::Note if super::info::reads(app) => place_reader(app, cmds, dy, dx),
+        Region::Note if super::info::reads(app, Pass::Front) => place_reader(app, cmds, dy, dx),
         _ => crate::core::work::interact(app, cmds, 1),
     }
 }
@@ -251,7 +251,7 @@ fn focus_pane_at(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     crate::core::work::interact(app, cmds, 1);
     let at = app.docs.writer().view().scroll() + dy;
-    let row = crate::core::app::fit::shown(app).text.get(at).cloned().unwrap_or_default();
+    let row = crate::core::app::fit::shown(app, Pass::Front).text.get(at).cloned().unwrap_or_default();
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Place { row: at, col: crate::text::select::col_at(&row, dx) }));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect));
 }
