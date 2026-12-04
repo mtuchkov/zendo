@@ -21,7 +21,8 @@ impl App {
     pub(crate) fn sync_active_tab(&mut self) {
         let Some(path) = self.shown_tab() else { return };
         // The tab that holds the document already shows it at its place (TABS-4, TABS-16).
-        let held = self.tabs().and_then(|t| t.docs.iter().position(|d| d.path == path).filter(|i| *i != t.active));
+        let other = |t: &&Tabs| t.active().is_none_or(|d| d.path != path);
+        let held = self.tabs().filter(other).and_then(|t| t.docs.iter().position(|d| d.path == path));
         if let Some(i) = held {
             return self.show_held_tab(i);
         }
@@ -38,11 +39,12 @@ impl App {
         self.tabs_mut().sync(&doc);
     }
 
-    /// The tab `i` holds the document on the screen: it becomes active, at its place.
+    /// The tab `i` holds the document on the screen: it becomes active, at its place, unless the
+    /// opener put the cursor on a line, as find and the file of a step do.
     fn show_held_tab(&mut self, i: usize) {
         let Some(d) = self.tabs().and_then(|t| t.docs.get(i)).cloned() else { return };
         self.tabs_mut().show(i);
-        if self.mode == Mode::Read {
+        if self.mode == Mode::Read && (self.reader.scroll(), self.reader.row()) == (0, 0) {
             self.reader.set_place(d.scroll, d.row, d.col);
         }
     }

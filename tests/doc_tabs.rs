@@ -501,3 +501,44 @@ async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+
+// TABS-4, FIND-11: find opens a line of a document that another tab holds: the tab is active, and
+// the cursor stays on the line of find.
+#[tokio::test]
+async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
+    let d = scratch("held-find");
+    let root = d.join("repo");
+    std::fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    for _ in 0..30 {
+        key(&mut a, KeyCode::Char('j'));
+    }
+    a.tick();
+    alt(&mut a, ',');
+    // As find opens a result: the file, then the row of its line.
+    a.open_file(root.join("docs/b.md"));
+    a.reader.jump(60);
+    a.tick();
+    assert_eq!(tabs(&a).1, 1);
+    assert_eq!(a.reader.row(), 60, "the line of find");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-13: an active index past the end in the state file does not hold the place still.
+#[tokio::test]
+async fn an_active_index_past_the_end_lets_the_cursor_move() {
+    let d = scratch("index");
+    let root = d.join("repo");
+    std::fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.state.session_tabs.get_mut(&0).unwrap().active = 9;
+    a.tick();
+    for _ in 0..5 {
+        key(&mut a, KeyCode::Char('j'));
+        a.tick();
+    }
+    assert!(a.reader.row() > 0, "the cursor moved");
+    let _ = std::fs::remove_dir_all(&d);
+}
