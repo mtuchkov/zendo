@@ -4,7 +4,7 @@
 //! The parent tells it the sessions as they are (COMP-7). The model holds no file:
 //! each command names the folder of the journal and the place that the model read to (ADR 0028).
 mod cmd;
-pub use cmd::{BoardAsk, Cmd};
+pub use cmd::{Again, BoardAsk, Cmd};
 use crate::core::shared::SESSIONS;
 use crate::board::{Event, Line, SessionInfo, State};
 use std::collections::{HashMap, HashSet};
@@ -24,6 +24,8 @@ pub struct BoardNews {
     pub lines: Vec<Line>,
     /// The messages that this zendo won for each session.
     pub won: Vec<(usize, Vec<String>)>,
+    /// The command failed: what it asked and the board takes twice (`BoardAsk::again`).
+    pub again: Vec<Again>,
 }
 
 /// What the source of the board watches: the journal in `dir`, and the processes of the posts
@@ -53,6 +55,8 @@ pub struct BoardLink {
     alive: Vec<String>,
     /// A command of the board runs: the next one goes when its answer came.
     busy: bool,
+    /// The asks of the last command went again after its failure: they go again one time.
+    again: bool,
     /// What the next command asks.
     asks: Vec<BoardAsk>,
     /// The turns in a row that the board started without a question of the user (BOARD-37).
@@ -110,6 +114,10 @@ impl BoardLink {
     /// from its start (ADR 0021).
     fn fold(&mut self, news: &mut BoardNews) {
         self.busy = false;
+        let again = std::mem::take(&mut news.again);
+        if !std::mem::replace(&mut self.again, !again.is_empty()) {
+            again.into_iter().for_each(|again| self.ask(again.ask()));
+        }
         if news.reset {
             self.state = State::default();
         }

@@ -105,3 +105,35 @@ fn the_board_asks_again_after_a_command_that_panics() {
     b.update(Link::News(*news));
     assert!(asks(&mut b).is_some(), "after the answer of the command that failed the board sends its next command");
 }
+
+// COMMAND-2, FAIL-1 (R2C-22): a command of the board that panics loses no decision of the user.
+// The choice of the user for a task, and the landing of a message, go again with the next
+// command of the link, one time; a post, the end of a thread and a claim do not go twice.
+#[test]
+fn the_choice_of_the_user_goes_again_after_a_board_command_that_panics() {
+    use crate::board::Event;
+    use crate::core::app::BoardAsk;
+    use crate::core::board_link::{BoardLink, Cmd as BoardCmd, Msg as Link, Out};
+    let choice = Event::Choice { msg: "m1".into(), to: Some(2) };
+    let asks = vec![
+        BoardAsk::Poll,
+        BoardAsk::Append(vec![choice.clone(), Event::ThreadEnd { repo: "r".into(), session: 1 }]),
+        BoardAsk::Claim(vec![(0, vec!["m2".into()])]),
+        BoardAsk::Land { session: 0, ids: vec!["m3".into()] },
+    ];
+    let news = |command: BoardCmd| match failed(Cmd::Board(command)).into_iter().next() {
+        Some(Msg::Board(news)) => *news,
+        other => panic!("not the answer of the board: {other:?}"),
+    };
+    let mut b = BoardLink::open("/board", "r".into());
+    let sent = |b: &mut BoardLink| b.update(Link::Send).into_iter().find_map(|out| if let Out::Command(command) = out { Some(command) } else { None });
+    b.update(Link::News(news(BoardCmd { dir: "/board".into(), repo: "r".into(), at: (0, 0), asks })));
+    let next = sent(&mut b).expect("the next command of the board");
+    assert!(matches!(&next.asks[..], [BoardAsk::Append(events), BoardAsk::Land { session: 0, ids }] if events[..] == [choice.clone()] && ids[..] == ["m3".to_string()]), "the choice and the landing go again, and nothing else: {:?}", next.asks);
+    // The same asks fail again: they went again one time, and the link is free.
+    b.update(Link::News(news(next)));
+    assert!(sent(&mut b).is_none(), "the asks of a command that failed two times do not go a third time");
+    b.update(Link::Stirred(Vec::new()));
+    b.update(Link::Tick { sessions: Vec::new(), offline: false });
+    assert!(sent(&mut b).is_some_and(|command| matches!(&command.asks[..], [BoardAsk::Poll])), "the link asks on");
+}

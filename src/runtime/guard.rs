@@ -55,7 +55,7 @@ enum Asked {
     Titles,
     Scan(crate::docs::tree::Scan),
     /// The place in the journal of the board that the command read from.
-    Board(u64, u64),
+    Board((u64, u64), Vec<crate::core::board_link::Again>),
     /// No answer, an answer that the core does not wait for, or an answer that has no value
     /// for "it failed": a look at the disk, whose next look comes in a second.
     Nothing,
@@ -88,7 +88,7 @@ impl Asked {
             Cmd::DroppedFiles { text } => Asked::Dropped(text.clone()),
             Cmd::FindMeta { .. } => Asked::Titles,
             Cmd::ScanTree(scan) => Asked::Scan(scan.clone()),
-            Cmd::Board(command) => Asked::Board(command.at.0, command.at.1),
+            Cmd::Board(command) => Asked::Board(command.at, command.asks.iter().filter_map(crate::core::app::BoardAsk::again).collect()),
             _ => Asked::Nothing,
         }
     }
@@ -142,9 +142,10 @@ impl Asked {
             Asked::Dropped(text) => Msg::Dropped { text, files: None },
             Asked::Titles => Msg::FindMeta(Vec::new()),
             // No news of the journal, at the place where the link is: the link is free for its
-            // next command, and reads the journal again from there. What the command asked is
-            // not done again: a part of it can be done, and a post would come twice.
-            Asked::Board(offset, file) => Msg::Board(Box::new(crate::core::app::BoardNews { file, offset, reset: false, lines: Vec::new(), won: Vec::new() })),
+            // next command, and reads the journal again from there. Of what the command asked,
+            // only what the board takes twice goes again, as the choice of the user for a task;
+            // a part of the command can be done, and a post would come twice.
+            Asked::Board((offset, file), again) => Msg::Board(Box::new(crate::core::app::BoardNews { file, offset, again, ..Default::default() })),
             // The tree waits for the answer of its scan: no rows, and the failure where the
             // changes of a worktree show theirs.
             Asked::Scan(scan) => Msg::TreeScanned(Box::new(Scanned { scan, files: Vec::new(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: Some(Err(error)) })),

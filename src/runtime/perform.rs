@@ -226,7 +226,7 @@ fn board(dir: &std::path::Path, at: (u64, u64), asks: Vec<crate::core::app::Boar
     let (file, len) = journal.stamp();
     let reset = file != at.1 || len < at.0;
     let (lines, offset) = journal.read_from(if reset { 0 } else { at.0 });
-    crate::core::app::BoardNews { file, offset, reset, lines, won }
+    crate::core::app::BoardNews { file, offset, reset, lines, won, again: Vec::new() }
 }
 
 /// The fonts on the machine, and the recipe of the terminal (FONT-34).

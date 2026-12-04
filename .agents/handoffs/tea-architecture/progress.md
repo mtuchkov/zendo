@@ -2227,3 +2227,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   busy). Fix: the board gets an answer with no news and the link asks again; a test of a look
   that panics outside the guard; the source check sees that the guard of the terminal lives
   until the end of `run`. The disk fell to 78 GB free (92%): the critic clones.
+- 2026-12-03 R2C-21 accepted (c6ea727b); new R2C-22 low (a board command that panics lost the
+  choice of the user). Fix: the failure answer carries the requests that are safe to send twice
+  (choices, landings) and the link queues them once. A restart of the system stopped the
+  implementer in the middle; resumed. Critics now work in `.worktrees/critic-s0-<name>` (C24).

@@ -618,6 +618,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     of hold, recap and name (they need a running turn of the agent), "enter sends" of the
     question rows. (5) The disk fell to 107 GB free (89%) during this round; the critic clones
     hold most of it and only the user can delete them.
+  - C24 (2026-12-03, R2) The user allowed session 0 to make worktrees in the repository for
+    critics, so that it can remove them itself; they are named `.worktrees/critic-s0-<name>`
+    (the numbered worktrees of other sessions stay off limits). The clones under `/data0/tmp`
+    are deleted by the user; their probes went with them. R2C-22: after a board command that
+    panics, the choices of the user and the landings go again once; a thread end is still lost
+    (to write it twice could close what a new thread opened).
 
 - [ ] R2 Review of the whole branch (the user, 2026-12-03: "yes" to "wait for the implementer of
   W4.5, then review the whole branch, not at stage 8"). Starts when W4.5 is committed; it takes
