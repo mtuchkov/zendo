@@ -2231,3 +2231,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   choice of the user). Fix: the failure answer carries the requests that are safe to send twice
   (choices, landings) and the link queues them once. A restart of the system stopped the
   implementer in the middle; resumed. Critics now work in `.worktrees/critic-s0-<name>` (C24).
+- 2026-12-03 R2, the review of the whole branch, closed at 44ae58ee: R2C-22 accepted; the four
+  reports of R2 and W4 part 4 are completed (55 findings: W45-1..8, R2A-1..11, R2B-1..9,
+  R2C-1..22). 1,962 tests. Skipped with a stage: R2B-3 (S13b), R2C-3/6/7 (stage 7), R2C-10/11
+  (6.4), R2C-8 rest (8.1), R2C-16 (stages 7, 8); W45-6. Concerns C9..C24 in the plan. Next: S13b.

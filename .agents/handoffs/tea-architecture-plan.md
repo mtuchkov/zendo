@@ -625,7 +625,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     panics, the choices of the user and the landings go again once; a thread end is still lost
     (to write it twice could close what a new thread opened).
 
-- [ ] R2 Review of the whole branch (the user, 2026-12-03: "yes" to "wait for the implementer of
+- [x] R2 (closed 2026-12-03 at 44ae58ee: the reports `tea-w4-part4` (W45-1..8), `tea-r2-commits`
+  (R2A-1..11), `tea-r2-core` (R2B-1..9), `tea-r2-runtime` (R2C-1..22) are completed; each finding
+  is fixed and accepted by a critic, or skipped with its stage: R2B-3 to S13b; R2C-3, 6, 7 to
+  stage 7; R2C-10, 11 to 6.4; the rest of R2C-8 to 8.1; R2C-16 to stages 7 and 8; W45-6 and
+  twelve requirements with no test (C21) stay open by name. The concerns C9..C24 above stay for
+  the user. Next: S13b with the rest of S12.) Review of the whole branch (the user, 2026-12-03: "yes" to "wait for the implementer of
   W4.5, then review the whole branch, not at stage 8"). Starts when W4.5 is committed; it takes
   the place of 8.4 for the work so far (8.4 then covers only what comes after). Facts
   (2026-12-03): 489 commits over `main`; the 46 completed reports name or span 358; of the 131
