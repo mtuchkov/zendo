@@ -651,7 +651,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   review of stage 5; its fixes until closure. (3) S13b and the rest of S12: `parent_doors` and
   `model_changers` to 0, `Driver` without `DerefMut`, `App::default()` gone,
   `only_update_changes_the_model`; so that 6.4 and the stages 7 and 8 are not built on the
-  doors. (4) 6.4 with 4.4 (the cache of the view filled by commands). (5) W2. (6) Stage 7.
+  doors. (3b) W5, the layout of the transcript in the model (the user, 2026-12-03). (4) 6.4 with 4.4 (the cache of the view filled by commands). (5) W2. (6) Stage 7.
   (7) Stage 8 with the rest of S13a, then 8.4 for the work after R2. (8) By the user only: the
   push, the experiment with a real Claude Code, the squash, the version.
 
@@ -675,6 +675,41 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     still write `app.machine` directly, and `main.rs` sends two messages after `init` outside a
     step. (C27) A root function in the same file as a model can reach its private fields; the
     counter does not see that.
+
+- [ ] W5 The layout of the transcript in the model (the user, 2026-12-03: "why rendering is not
+  part of the core? at least formatting and wordwrapping. keep formatting metadata outside like
+  what ranges are bold"; "yes" to: a plan item before 6.4, right after the second part of S13b).
+  The document has this already (`Kept`: the blocks with their wrapped rows in the model, rows
+  that do not depend on the theme, `fit_model` renders the window in `update`); the transcript
+  has not: W4 keeps the wrapped and styled rows of each item in the cache of the view and the
+  model borrows them through a shared `Rc<RefCell<Laid>>`. From that came R2B-1, R2B-2, the flag
+  of the quiet draw (C15), 7 `model_changers`, and W45-6. Goal: the model of a thread holds, for
+  each item, its wrapped rows as text, the count of its rows, and the ranges of each row with
+  their kind (bold, code, link, quote, heading, the chip, the step, the play button), at the
+  width that `Msg::Resize` gave; `update` counts and wraps within the budget of a cycle (the
+  parts of W4.5 move into the model); the view only turns kinds into the colors of the theme
+  and copies the rows of the window, and changes nothing. Not in the model: the colors of the
+  theme (a new theme must not rebuild the model); the highlight of code (syntect), which comes
+  from a command off the loop (4.4, with 6.4) and until then from the cache of the view as
+  decoration over rows whose wrap the model owns. Parts, each with a review:
+  (W5.0) a survey of what `ui::thread*`, `thread_rows`, `steps`, `questions` render and which
+  of it is layout and which is color; the kinds of ranges; the cost of a wrap with no style on
+  the probe of 5,000 items; a design note in this entry.
+  (W5.1) the rows and ranges of an item in the model (`core::transcript` or `core::app::shown`),
+  built by `update`; property tests: the rows are those of today's render, cell by cell, with
+  the styles applied from the ranges.
+  (W5.2) the view draws from the model; `Laid` is owned by the model alone; the shared `Rc`, the
+  quiet draw, `release_rows` and the 7 changers go; `model_changers` loses them.
+  (W5.3) the counting in parts, the places, the freeze and the row limit of memory work on the
+  model's rows; W45-6: a part per item is made within the budget.
+  (W5.4) the measurements of W4 again (the probe), on a quiet machine: none slower.
+  Requirement: C14 asked for one in the style of DOC-25; with W5 it is needed. Proposed text,
+  waiting for the user: "The model of a thread shall hold the wrapped rows of each item and the
+  ranges of their kinds at the width of the chat pane, and the view shall draw the rows of its
+  window from them and shall change none." Default: the work stands under VIEW-1, MODEL-2 and
+  BUDGET-1 until the user approves a text.
+  Approved by the user on 2026-12-03: it is MODEL-7 (`docs/zendo/internals/model.md`, a
+  detailed requirement); the tests of W5 name it.
 
 ## Stage 6: the document (DOC-1 to DOC-24)
 

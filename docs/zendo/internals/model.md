@@ -85,3 +85,4 @@ The model is large, so it is a tree of parts: see [Components](components.md).
 | MODEL-4 | Ubiquitous | `update` shall change the model in place and shall not build a new model for each message. | User, 2026-11-20 |
 | MODEL-5 | Ubiquitous | For a thing of the runtime or of a service, the model shall keep only what is known about it, such as "connected", "busy", or the number of the search that runs. | User, 2026-11-20 |
 | MODEL-6 | Ubiquitous | The types of the model shall not be able to hold a state that cannot exist: data that exists only in one mode shall be inside the variant of that mode. | User, 2026-11-20 |
+| MODEL-7 | Ubiquitous | The model of a thread shall hold the wrapped rows of each item and the ranges of their kinds at the width of the chat pane, and the view shall draw the rows of its window from them and shall change none. | User, 2026-12-03 |

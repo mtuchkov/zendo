@@ -2241,3 +2241,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   behind messages; all fields of `Docs` and `Agent` are private with read accessors (about 1,700
   readers); `Files.branch` (never set in production) removed. Left: `fit::draw(&mut App)`, the
   cache rows of `Laid`, the test setup doors, 25 public fields of `App` (open question).
+- 2026-12-03 review of S13b part 1 (`2026-12-03-tea-s13b-part1`, 758a5c62): no change of behavior,
+  no weaker test (24 compared), C25 holds; S13B-1 medium (a `pub fn(&mut self)` of a parent that
+  changes a child is counted by no counter), S13B-2..6 low (gaps of the counters, `main.rs`
+  writes, the `aside` fields). Given to the next part with `fit::draw(&App)`.
+- 2026-12-03 The user: rendering (formatting, word wrap, ranges of kinds) belongs to the core; plan W5 added, after the second part of S13b and before 6.4.
