@@ -68,6 +68,7 @@ use read_window::*;
 pub use screen::{Base, Body, Rows, ScreenLayout, layout};
 use review::*;
 use status::*;
+#[cfg(test)]
 pub(crate) use thread::*;
 pub use write::{WritePlan, WriteRows, write_blocks_made, write_columns, write_lines_read, write_plan};
 pub(crate) use write::write_key;

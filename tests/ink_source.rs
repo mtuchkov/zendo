@@ -10,7 +10,7 @@ const COLORS: [&str; 6] = ["Theme", "THEMES", "Style", "Color", "Modifier", "Spa
 
 /// The files of the layout: the rows with no theme, the layout of markdown, and the layout of the
 /// items of a chat thread.
-const LAYOUT: [&str; 13] = [
+const LAYOUT: [&str; 14] = [
     "src/text/ink.rs",
     "src/text/markdown/mod.rs",
     "src/text/markdown/blocks.rs",
@@ -21,14 +21,15 @@ const LAYOUT: [&str; 13] = [
     "src/text/markdown/starts.rs",
     "src/text/markdown/table.rs",
     "src/text/markdown/wrap.rs",
-    "src/core/ui/thread_ink.rs",
-    "src/core/ui/steps.rs",
-    "src/core/ui/questions.rs",
+    "src/core/transcript/lay.rs",
+    "src/core/transcript/lay_chips.rs",
+    "src/core/transcript/lay_questions.rs",
+    "src/core/transcript/lay_steps.rs",
 ];
 
 /// The functions of the layout in the files that also hold a styled form.
 const LAYOUT_FNS: [(&str, &[&str]); 2] = [
-    ("src/core/ui/thread_chips.rs", &["message_pieces", "chip_places", "chip_inks", "with_labels"]),
+    ("src/core/ui/thread_chips.rs", &["with_labels"]),
     ("src/text/code.rs", &["inked", "rows", "kinds_of", "spans"]),
 ];
 

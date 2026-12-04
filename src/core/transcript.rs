@@ -4,6 +4,8 @@
 //! keeps the session IDs and starts the next message of the queue (COMP-7).
 use crate::agent::ToolState;
 use crate::core::shared::{At, Item, Outgoing, ToolUse};
+pub mod laid;
+pub(crate) mod lay;
 mod thread;
 mod threads;
 pub use thread::{ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key};
@@ -68,6 +70,13 @@ pub enum Msg {
     Step { key: String, item: usize, step: Option<usize> },
     /// The thread of the file `old` is the thread of `new` now.
     Rename { old: String, new: String },
+    /// A cycle of the chat pane, `width` wide, that shows the thread `key`: its laid rows follow
+    /// its items at that width, and a part of the items whose count is a guess is counted
+    /// (MODEL-7, BUDGET-1).
+    Fit { key: String, width: usize },
+    /// The items of the thread `key` with a row in `rows` are laid, and the sums of the rows
+    /// follow their counts (MODEL-7, VIEW-4).
+    Settle { key: String, rows: std::ops::Range<usize> },
 }
 
 /// What the transcript tells its parent.
@@ -96,8 +105,31 @@ pub enum Out {
     Reply { request: u64, picks: Option<Vec<crate::agent::Pick>> },
 }
 
-/// The transcript after the event.
+/// The transcript after the event: the laid rows of a thread follow its items (MODEL-7).
 pub fn update(threads: &mut Threads, msg: Msg) -> Vec<Out> {
+    let out = match msg {
+        Msg::Fit { key, width } => {
+            threads.set_width(width);
+            if let Some(t) = threads.get_mut(&key) {
+                t.fit(width);
+            }
+            vec![]
+        }
+        Msg::Settle { key, rows } => {
+            let width = threads.width();
+            if let Some(t) = threads.get_mut(&key).filter(|t| t.laid().width() == width) {
+                t.settle(rows);
+            }
+            vec![]
+        }
+        msg => event(threads, msg),
+    };
+    threads.follow();
+    out
+}
+
+/// The transcript after an event of the agent or of the user.
+fn event(threads: &mut Threads, msg: Msg) -> Vec<Out> {
     match msg {
         Msg::News { key, now } => {
             if let Some(t) = threads.get_mut(&key).filter(|t| t.busy.is_some()) {

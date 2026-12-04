@@ -3,29 +3,13 @@ use super::*;
 use super::thread_chips::with_labels;
 use super::thread_ink::{ItemInks, item_inked};
 use super::thread_ink::question_of;
+use crate::core::transcript::lay::guess_rows;
 #[cfg(test)]
 use super::thread_ink::{agent_inked, user_inked};
 use crate::core::app::{ItemRows, Part, Shown};
 
-pub(crate) fn kind_verb(kind: &str) -> &str {
-    match kind {
-        "read" => "read",
-        "edit" => "edit",
-        "search" => "search",
-        "fetch" => "fetch",
-        "execute" => "shell",
-        "think" => "think",
-        "delete" => "delete",
-        "move" => "move",
-        _ => "tool",
-    }
-}
-
-/// The shell blocks of a thread: their first row, the row after them, their command.
-pub(crate) type Blocks = Vec<(usize, usize, String)>;
-/// The chips of the messages of the user: the row, the first column, the width, and the text in
-/// the marks of the chip (CLAUDE-63).
-pub(crate) type MessageChips = Vec<(usize, u16, u16, String)>;
+#[cfg(test)]
+pub(crate) use crate::core::transcript::lay::{Blocks, MessageChips, PLAY};
 
 /// The rows of the thread of the chat at the width `w`: the rows of its items from the cache of the
 /// view, shared and not copied, then the status of the turn, the queue and the state of the Claude
@@ -85,26 +69,8 @@ fn item_rows(it: &std::rc::Rc<Item>, t: &Theme, w: usize, at: crate::core::app::
     let (size, guess) = guess_rows(it, w);
     let Item::Agent(_) = &**it else { return Part::lazy(size, guess, None, make) };
     let text = it.clone();
-    let counter = move || if let Item::Agent(s) = &*text { markdown::count_rows(&markdown::plain(s.trim_end()), w) } else { 0 };
+    let counter = move || crate::core::transcript::lay::count_rows(&text, w).unwrap_or(0);
     Part::lazy(size, guess, Some(Box::new(counter)), make)
-}
-
-/// The bytes of the text of an item, roughly, and a guess of its rows at the width `w` with no
-/// read of the text: a row of text has about 64 bytes, or the width when that is less.
-fn guess_rows(it: &Item, w: usize) -> (usize, usize) {
-    let size = match it {
-        // A replayed message shows its question, not the context before it.
-        Item::User(s) => question_of(s).len(),
-        Item::Agent(s) | Item::Blocked(s) | Item::Info(s) | Item::Error(s) => s.len(),
-        Item::Tools { uses, .. } => uses.len() * 256,
-        Item::Question(_) => 1024,
-    };
-    let rows = match it {
-        Item::Tools { uses, .. } => uses.len() + 1,
-        Item::Info(_) => 1,
-        _ => 1 + size / w.clamp(1, 64),
-    };
-    (size, rows)
 }
 
 /// The time that a run of tools took, or runs until `now`; zero for the other items.
@@ -139,9 +105,6 @@ fn after_items(app: &App, th: &crate::core::app::Thread, t: &Theme, w: usize, no
     out.extend(cli_line(app, t, now));
     out
 }
-
-/// The play button of a shell block: green, at the right end of its first row (TERM-8).
-pub(crate) const PLAY: &str = "▶";
 
 /// A message of the agent with a play button on each shell block, and the rows of the blocks.
 #[cfg(test)]
@@ -247,3 +210,7 @@ mod count_tests;
 #[cfg(test)]
 #[path = "thread_ink_tests.rs"]
 mod ink_tests;
+
+#[cfg(test)]
+#[path = "thread_model_tests.rs"]
+mod model_tests;

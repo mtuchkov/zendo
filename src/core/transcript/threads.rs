@@ -11,6 +11,8 @@ pub struct Threads {
     asked: usize,
     /// The last number of a list of items: each new thread gets a new one (VIEW-6).
     lists: u64,
+    /// The width of the chat pane, as its last fit told it; 0 before the first one (MODEL-7).
+    width: usize,
 }
 
 impl Threads {
@@ -18,6 +20,22 @@ impl Threads {
     pub(in crate::core::transcript) fn number(&mut self) -> usize {
         self.asked += 1;
         self.asked
+    }
+
+    /// The chat pane is `width` wide.
+    pub(in crate::core::transcript) fn set_width(&mut self, width: usize) {
+        self.width = width;
+    }
+
+    pub(in crate::core::transcript) fn width(&self) -> usize {
+        self.width
+    }
+
+    /// The laid rows of each thread whose items changed follow them (MODEL-7): a thread with no
+    /// change costs a compare.
+    pub(in crate::core::transcript) fn follow(&mut self) {
+        let width = self.width;
+        self.map.values_mut().for_each(|t| t.follow(width));
     }
 
     pub fn get(&self, key: &str) -> Option<&Thread> {

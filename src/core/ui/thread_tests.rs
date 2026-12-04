@@ -369,7 +369,7 @@ fn update_renders_the_window_before_the_draw() {
 
 /// An event of the agent or of the user in the generated transcripts.
 #[derive(Clone, Debug)]
-enum Op {
+pub(super) enum Op {
     Text(usize),
     User(usize),
     Send(usize),
@@ -395,7 +395,7 @@ const TEXTS: [&str; 7] = [
     "Context\nQuestion: what is it?",
 ];
 
-fn op() -> impl Strategy<Value = Op> {
+pub(super) fn op() -> impl Strategy<Value = Op> {
     let text = 0..TEXTS.len();
     prop_oneof![
         4 => text.clone().prop_map(Op::Text),
@@ -415,7 +415,7 @@ fn op() -> impl Strategy<Value = Op> {
 }
 
 /// The message of the transcript of `op` in the thread `key`.
-fn message(op: &Op, key: &str, now: At, len: usize) -> Option<Msg> {
+pub(super) fn message(op: &Op, key: &str, now: At, len: usize) -> Option<Msg> {
     let key = key.to_string();
     let text = |k: usize| TEXTS[k].to_string();
     let out = |k: usize| crate::core::app::Outgoing { question: text(k), text: text(k), attach: Vec::new(), sent: None, command: false, n: 0, fresh: false };

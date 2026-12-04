@@ -796,6 +796,14 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     beside the old path; (W5.3, the riskiest) the view draws from the model and the old path
     goes; (W5.4) the rows after the items and the clock places; (W5.5) the measurements. About
     1,000 lines change; about 600 lines of tests touch what goes.
+  State (2026-12-03): W5.1 done (c4bd50c5, under review); W5.2 done (under review): the
+  laying moved to `src/core/transcript/lay*.rs`, the model of a thread owns `Laid`
+  (`laid.rs`, `laid_follow.rs`, `laid_memory.rs`), `Msg::Fit` and `Msg::Settle` keep it
+  current, a property test compares it with the old path. Both paths run until W5.3. To watch
+  in W5.3: a streamed chunk lays its message on every event (once per draw before); the window
+  that `fit_panes` settles is approximate while the view holds places in the old rows; a
+  background thread keeps its old width until its next event; the old test of a count that
+  differs from the render was not ported (a debug assert covers it).
   Requirement: C14 asked for one in the style of DOC-25; with W5 it is needed. Proposed text,
   waiting for the user: "The model of a thread shall hold the wrapped rows of each item and the
   ranges of their kinds at the width of the chat pane, and the view shall draw the rows of its

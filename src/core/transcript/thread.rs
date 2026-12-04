@@ -1,4 +1,5 @@
 //! A chat thread and its items.
+use super::laid::Laid;
 use crate::core::shared::{Item, Items, Outgoing};
 use std::time::Instant;
 
@@ -38,6 +39,8 @@ pub struct Thread {
     /// The chat ended a stopped turn that the agent did not end: the late messages of that turn do
     /// not show (HANDOFF-6).
     pub dropped: bool,
+    /// The rows of the items at the width of the chat pane (MODEL-7): `update` keeps them.
+    pub(super) laid: Laid,
 }
 
 impl Thread {
@@ -77,6 +80,26 @@ impl Thread {
 }
 
 impl Thread {
+    /// The laid rows of the items (MODEL-7).
+    pub fn laid(&self) -> &Laid {
+        &self.laid
+    }
+
+    /// The laid rows follow the items, at the width `width`.
+    pub(super) fn follow(&mut self, width: usize) {
+        self.laid.follow(width, &self.items);
+    }
+
+    /// A cycle of the laid rows: they follow the items, and a part of the guessed items is counted.
+    pub(super) fn fit(&mut self, width: usize) {
+        self.laid.fit(width, &self.items);
+    }
+
+    /// The items with a row in `rows` are laid, and the sums follow.
+    pub(super) fn settle(&mut self, rows: std::ops::Range<usize>) {
+        self.laid.settle(rows, &self.items);
+    }
+
     /// Adds an item to the thread. The time of the run of tools before it stops: the agent moved on.
     pub fn push(&mut self, it: Item, now: Instant) {
         let running = |it: &Item| matches!(it, Item::Tools { took: None, .. });
