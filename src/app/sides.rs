@@ -1,5 +1,6 @@
-//! The side chats of the agent sessions (ASIDE-1 to ASIDE-23, ADR 0032): read-only forks of a
-//! thread that the user asks beside it. They live while zendo runs and are not kept in the state.
+//! The side chats and the forks of the agent sessions, in the second row of tabs (ASIDE, FORK,
+//! ADR 0032, ADR 0033). A side chat is a read-only fork of a thread that lives while zendo runs; a
+//! fork is a child zendo session that works in its own worktree and stays.
 use super::composer::Composer;
 use super::{Outgoing, SESSIONS};
 
@@ -33,6 +34,33 @@ pub fn is_side(key: &str) -> bool {
     key.starts_with("(side ")
 }
 
+/// The text after `/fork` when a question is this command of zendo (FORK-6).
+pub fn strip_fork(q: &str) -> Option<&str> {
+    let rest = q.strip_prefix("/fork")?;
+    (rest.is_empty() || rest.starts_with(char::is_whitespace)).then(|| rest.trim())
+}
+
+/// The thread key of the fork with the zendo session id `id` (FORK-1).
+pub fn fork_key(id: usize) -> String {
+    format!("(fork {})", crate::board::ids::show(id))
+}
+
+/// The zendo session id of the fork of the thread key `key`.
+pub fn fork_id(key: &str) -> Option<usize> {
+    crate::board::ids::parse(key.strip_prefix("(fork ")?.strip_suffix(')')?).filter(|id| crate::board::ids::fork_of(*id).is_some())
+}
+
+/// The thread key is the one of a side chat or of a fork: a tab of the second row.
+pub fn is_tab(key: &str) -> bool {
+    is_side(key) || fork_id(key).is_some()
+}
+
+/// The boundary that goes with the first question of the fork `id` (FORK-11).
+pub fn fork_boundary(id: usize) -> String {
+    let id = crate::board::ids::show(id);
+    format!("You are now zendo session {id}, a fork of this thread. Your worktree is `.worktrees/{id}`: the rules of a worktree in the history before this message no longer hold, and the instructions of your MCP server `zendo` say what holds now.")
+}
+
 /// One side chat.
 #[derive(Default)]
 pub struct Side {
@@ -45,16 +73,24 @@ pub struct Side {
     pub composer: Composer,
     /// Its first question, while the fork is made.
     pub pending: Option<Outgoing>,
-    /// The boundary went to its fork (ASIDE-3).
+    /// The boundary went to its fork (ASIDE-3, FORK-11).
     pub bounded: bool,
+    /// The zendo session id of a fork; none: a side chat (FORK-1).
+    pub fork: Option<usize>,
+    /// Its first question waits for the end of the turn of the thread (FORK-13).
+    pub waits: bool,
 }
 
 impl Side {
     /// The text of its tab: `side 1`, and the first words of its first question (ASIDE-9).
     pub fn label(&self) -> String {
-        match &self.name {
-            Some(name) => format!("side {} {name}", self.n),
+        let head = match self.fork {
+            Some(id) => crate::board::ids::show(id),
             None => format!("side {}", self.n),
+        };
+        match &self.name {
+            Some(name) => format!("{head} {name}"),
+            None => head,
         }
     }
 
@@ -75,6 +111,10 @@ pub struct Sides {
     shown: [Option<String>; SESSIONS],
     /// The last number of a side chat of each agent session.
     last: [usize; SESSIONS],
+    /// The tells of the forks for the thread of each agent session (FORK-2, FORK-16).
+    tells: [Vec<String>; SESSIONS],
+    /// An action that waits for its second press, and when the first came (FORK-19, HISTORY-12).
+    pub confirm: Option<(String, std::time::Instant)>,
 }
 
 impl Sides {
@@ -97,7 +137,7 @@ impl Sides {
     /// A new side chat of agent session `s`, shown; none when it has the most (ASIDE-8, ASIDE-22).
     pub fn open(&mut self, s: usize) -> Option<String> {
         let s = s.min(SESSIONS - 1);
-        if self.of[s].len() >= MOST {
+        if self.of[s].iter().filter(|x| x.fork.is_none()).count() >= MOST {
             return None;
         }
         self.last[s] += 1;
@@ -105,6 +145,37 @@ impl Sides {
         self.of[s].push(Side { key: key.clone(), n: self.last[s], ..Side::default() });
         self.shown[s] = Some(key.clone());
         Some(key)
+    }
+
+    /// The fork `id` of agent session `s` as a tab; `show`: it shows. None when the session has the
+    /// most forks (FORK-1, ASIDE-22).
+    pub fn open_fork(&mut self, s: usize, id: usize, show: bool) -> Option<String> {
+        let s = s.min(SESSIONS - 1);
+        if self.of[s].iter().filter(|x| x.fork.is_some()).count() >= MOST {
+            return None;
+        }
+        let key = fork_key(id);
+        let n = crate::board::ids::fork_of(id).map_or(0, |(_, n)| n);
+        self.of[s].push(Side { key: key.clone(), n, fork: Some(id), ..Side::default() });
+        if show {
+            self.shown[s] = Some(key.clone());
+        }
+        Some(key)
+    }
+
+    /// A tell for the thread of agent session `s`.
+    pub fn tell(&mut self, s: usize, text: String) {
+        self.tells[s.min(SESSIONS - 1)].push(text);
+    }
+
+    /// The tells that wait for the thread of agent session `s`, which go.
+    pub fn take_tells(&mut self, s: usize) -> Vec<String> {
+        std::mem::take(&mut self.tells[s.min(SESSIONS - 1)])
+    }
+
+    /// The open forks of every agent session: the session and the fork.
+    pub fn forks(&self) -> impl Iterator<Item = (usize, &Side)> {
+        self.of.iter().enumerate().flat_map(|(s, l)| l.iter().filter(|x| x.fork.is_some()).map(move |x| (s, x)))
     }
 
     /// Close the side chat `key`; its agent session shows its thread (ASIDE-4, ASIDE-19).
@@ -117,10 +188,11 @@ impl Sides {
         Some(self.of[s].remove(i))
     }
 
-    /// Close every side chat; the keys of all side chats, which go.
+    /// Close every side chat; the keys of all side chats, which go. The forks stay (FORK-5).
     pub fn clear(&mut self) -> Vec<String> {
-        self.shown = Default::default();
-        self.of.iter_mut().flat_map(std::mem::take).map(|s| s.key).collect()
+        let sides: Vec<String> = self.of.iter().flatten().filter(|x| x.fork.is_none()).map(|x| x.key.clone()).collect();
+        sides.iter().for_each(|k| drop(self.close(k)));
+        sides
     }
 
     /// The agent session of the side chat `key`.

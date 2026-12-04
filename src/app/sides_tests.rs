@@ -63,3 +63,30 @@ fn a_number_is_not_used_twice() {
     let labels: Vec<String> = s.of(0).iter().map(Side::label).collect();
     assert_eq!(labels, ["side 2", "side 3"], "{c}");
 }
+
+// FORK-1, ASIDE-9, ASIDE-22: a fork is a tab by its id; a session has at most 5 forks beside its
+// side chats; the forks stay when the side chats close.
+#[test]
+fn forks_are_tabs_by_their_ids_and_stay() {
+    let mut s = Sides::default();
+    let side = s.open(0).unwrap();
+    let keys: Vec<String> = (0..MOST).map(|n| s.open_fork(0, crate::board::ids::fork(0, n), n == 0).unwrap()).collect();
+    assert_eq!(keys[0], "(fork 0-0)");
+    assert_eq!(fork_id(&keys[1]), Some(crate::board::ids::fork(0, 1)));
+    assert_eq!(s.open_fork(0, crate::board::ids::fork(0, 9), false), None);
+    assert!(s.open(0).is_some(), "side chats count apart");
+    let fork = s.get_mut(&keys[0]).unwrap();
+    fork.name_by("try the other parser");
+    assert_eq!(fork.label(), "0-0 try the other parser");
+    assert!(s.clear().contains(&side));
+    assert_eq!(s.forks().count(), MOST);
+    assert!(is_tab(&keys[0]) && is_tab(&side) && !is_tab("(chat)"));
+}
+
+// FORK-6: `/fork` is a command of zendo with an optional question.
+#[test]
+fn fork_is_a_command_of_zendo() {
+    assert_eq!(strip_fork("/fork try it"), Some("try it"));
+    assert_eq!(strip_fork("/fork"), Some(""));
+    assert_eq!(strip_fork("/forked"), None);
+}

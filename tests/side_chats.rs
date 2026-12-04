@@ -283,16 +283,18 @@ async fn closing_a_side_chat_ends_its_session() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// ASIDE-5, ASIDE-9: the second row shows the thread and the side chats of the active session only.
+// ASIDE-5, ASIDE-9: the second row shows the thread, the side chats and the forks of the active
+// session only.
 #[tokio::test]
 async fn side_chats_stand_in_a_second_row() {
     let (root, mut a) = side_app("side-row", &[]);
     a.open_panel();
     alt(&mut a, 'j');
     alt(&mut a, 'j');
-    let screen = draw(&mut a, 120, 40);
+    a.on_key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::ALT));
+    let screen = draw(&mut a, 240, 40);
     let row = screen.iter().find(|r| r.contains("side 1")).unwrap_or_else(|| panic!("{screen:#?}"));
-    assert!(row.contains("side 2") && row.contains("thre"), "the thread tab, shortened in a narrow chat: {row}");
+    assert!(row.contains("side 2") && row.contains("0-0") && row.contains("thre"), "the thread, two side chats and the fork: {row}");
     a.switch_session(1);
     let screen = draw(&mut a, 120, 40);
     assert!(!screen.iter().any(|r| r.contains("side 1")), "{screen:#?}");

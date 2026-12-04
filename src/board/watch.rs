@@ -23,7 +23,7 @@ pub fn parse(args: &[String]) -> Option<(usize, Option<String>, Option<Duration>
     let (mut session, mut for_id, mut timeout) = (None, None, None);
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--session" => session = it.next()?.parse().ok(),
+            "--session" => session = super::ids::parse(it.next()?),
             "--for" => for_id = Some(it.next()?.clone()),
             "--timeout" => timeout = Some(Duration::from_secs(it.next()?.parse().ok()?)),
             _ => return None,

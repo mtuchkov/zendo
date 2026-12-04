@@ -189,6 +189,7 @@ side_open = ["alt-j"]  # open a side chat: a read-only fork of the thread
 side_close = ["alt-k"]  # close the side chat or the fork that shows
 side_next = ["alt-l"]  # the next tab of the side chats and forks
 side_prev = ["alt-h"]  # the previous tab of the side chats and forks
+fork = ["alt-f"]  # make a fork of the thread: a child session in its own worktree
 
 # panes and view
 back = ["esc"]  # stop the answer / back to the note

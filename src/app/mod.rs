@@ -56,6 +56,8 @@ mod tasks;
 mod text_edit;
 mod thread;
 mod side_chat;
+mod forks;
+mod dirty;
 pub mod sides;
 mod frozen;
 mod threads;

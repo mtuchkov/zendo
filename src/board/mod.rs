@@ -5,6 +5,7 @@ mod beats;
 mod compact;
 mod deliver;
 mod events;
+pub mod ids;
 mod journal;
 pub mod schema;
 mod state;

@@ -144,15 +144,15 @@ pub struct Line {
 
 /// The inbox of session `n`.
 pub fn inbox(n: usize) -> String {
-    format!("session:{n}")
+    format!("session:{}", super::ids::show(n))
 }
 
 /// The session of an inbox channel.
 pub fn inbox_of(channel: &str) -> Option<usize> {
-    channel.strip_prefix("session:")?.parse().ok()
+    super::ids::parse(channel.strip_prefix("session:")?)
 }
 
 /// The owner of a named channel `<owner>/<name>`.
 pub fn owner_of(channel: &str) -> Option<usize> {
-    channel.split_once('/')?.0.parse().ok()
+    super::ids::parse(channel.split_once('/')?.0)
 }

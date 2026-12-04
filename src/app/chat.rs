@@ -82,13 +82,15 @@ impl App {
         let (shown, question) = (q.shown.trim().to_string(), q.text.trim().to_string());
         // `/new` is a command of zendo: a new thread, then the text (HISTORY-8, ADR 0027). The
         // queue keeps the command as the user typed it; the new thread shows the text (CLAUDE-34).
-        if sides::strip_side(&question).is_some() {
-            return self.open_side(Question { shown, text: question, doc: q.doc }, scope);
+        if sides::strip_side(&question).or(sides::strip_fork(&question)).is_some() {
+            return self.open_tab(Question { shown, text: question, doc: q.doc }, scope);
         }
         let text_of_new = fresh::strip_new(&question).map(str::to_string);
         let is_new = text_of_new.is_some();
-        if is_new && self.side_refuses("new_thread") {
-            return;
+        // `/new` and `/clear` start a new thread (HISTORY-2, HISTORY-8, HISTORY-12).
+        let fresh = is_new || question.split_whitespace().next() == Some("/clear");
+        if fresh && (self.side_refuses("new_thread") || !self.confirm_dirty("new thread", &self.checkout_of(self.state.session.min(SESSIONS - 1)))) {
+            return self.keep_typed(&shown);
         }
         let question = text_of_new.unwrap_or(question);
         if (question.is_empty() && !is_new) || self.cli_blocks() {
@@ -124,10 +126,10 @@ impl App {
         if out.fresh {
             return self.dispatch_fresh(key, out);
         }
-        if sides::is_side(&key) && self.threads.get(&key).is_none_or(|t| t.session.is_none()) {
+        let known = self.state.session(&self.cfg.threads_key(), &key);
+        if sides::is_tab(&key) && known.is_none() && self.threads.get(&key).is_none_or(|t| t.session.is_none()) {
             return self.fork_side(key, out);
         }
-        let known = self.state.session(&self.cfg.threads_key(), &key);
         let t = self.thread(&key);
         t.push(Item::User(out.question));
         t.busy = Some(Instant::now());

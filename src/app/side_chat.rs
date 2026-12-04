@@ -59,7 +59,7 @@ impl App {
     }
 
     /// A side chat that does not open leaves what the user sent in the input that shows.
-    fn keep_typed(&mut self, typed: &str) {
+    pub(crate) fn keep_typed(&mut self, typed: &str) {
         if !typed.is_empty() {
             self.composer_mut().put_back(typed);
         }
@@ -68,7 +68,12 @@ impl App {
     /// Close the side chat that shows; the thread shows again (ASIDE-4, ASIDE-19).
     pub(crate) fn close_side(&mut self) {
         let Some(key) = self.sides.shown(self.side_session()).map(str::to_string) else { return };
-        self.close_side_key(&key);
+        self.close_tab(&key);
+    }
+
+    /// Close the tab `key`: a fork as a fork (FORK-8), a side chat as a side chat (ASIDE-4).
+    pub(crate) fn close_tab(&mut self, key: &str) {
+        if super::sides::fork_id(key).is_some() { self.close_fork(key) } else { self.close_side_key(key) }
     }
 
     /// Close the side chat `key` and end its fork.
@@ -78,31 +83,53 @@ impl App {
         self.sides.close(key);
     }
 
-    /// The first question of a side chat: the fork of its thread first (ASIDE-1). A thread without
-    /// a session has nothing to fork, and the question goes back into the input.
+    /// The first question of a side chat or a fork: the fork of its thread first (ASIDE-1, FORK-1).
+    /// A thread without a session has nothing to fork, and the question goes back into the input. A
+    /// fork waits for the end of the turn of the thread (FORK-13).
     pub(crate) fn fork_side(&mut self, key: String, out: Outgoing) {
         let Some(s) = self.sides.session_of(&key) else { return };
         let parent = session_key(s);
-        let from = self.threads.get(&parent).and_then(|t| t.session.clone()).or_else(|| self.state.session(&self.cfg.threads_key(), &parent));
-        let Some(from) = from else {
+        if self.threads.get(&parent).is_none_or(|t| t.session.is_none()) && self.state.session(&self.cfg.threads_key(), &parent).is_none() {
             self.composer_of(&key).put_back(&out.question);
-            return self.thread(&key).push(Item::Error("the thread has no messages yet, so a side chat has nothing to ask about".into()));
-        };
+            return self.thread(&key).push(Item::Error("the thread has no messages yet, so there is nothing to fork".into()));
+        }
         let t = self.thread(&key);
         t.push(Item::User(out.question.clone()));
         t.busy = Some(Instant::now());
         t.turn = Some(out.n);
         t.news = t.busy;
+        let waits = super::sides::fork_id(&key).is_some() && self.threads.get(&parent).is_some_and(|t| t.busy.is_some());
+        if waits {
+            self.thread(&key).push(Item::Info("the fork waits for the end of the turn of the thread".into()));
+        }
         if let Some(side) = self.sides.get_mut(&key) {
             side.name_by(&out.question);
             side.pending = Some(out);
+            side.waits = waits;
         }
-        self.link.send(Cmd::Fork { key, from, servers_of: parent, read_only: true });
+        if !waits {
+            self.send_fork(&key);
+        }
     }
 
-    /// The fork of a side chat is there: its first question goes with the boundary (ASIDE-3).
+    /// Fork the session of the thread of the tab `key`: a side chat read-only with the MCP servers
+    /// of its thread, a fork with its own (ADR 0032, ADR 0033).
+    pub(crate) fn send_fork(&mut self, key: &str) {
+        let Some(parent) = self.sides.session_of(key).map(session_key) else { return };
+        let from = self.threads.get(&parent).and_then(|t| t.session.clone()).or_else(|| self.state.session(&self.cfg.threads_key(), &parent));
+        let Some(from) = from else { return };
+        let fork = super::sides::fork_id(key).is_some();
+        let servers_of = if fork { key.to_string() } else { parent };
+        self.link.send(Cmd::Fork { key: key.to_string(), from, servers_of, read_only: !fork });
+    }
+
+    /// The fork of a side chat or a fork is there: its first question goes with the boundary, and
+    /// the parent of a fork hears of it (ASIDE-3, FORK-2, FORK-11).
     pub(crate) fn side_forked(&mut self, key: &str) {
         let Some(out) = self.sides.get_mut(key).and_then(|s| s.pending.take()) else { return };
+        if let Some(id) = super::sides::fork_id(key) {
+            self.tell_parent(id, &format!("started with the question: {}", out.question));
+        }
         let t = self.thread(key);
         t.files.push(out.sent);
         t.primed |= !out.command;
@@ -110,13 +137,16 @@ impl App {
         self.link.send(Cmd::Prompt { key: key.to_string(), known: None, text, attach: out.attach });
     }
 
-    /// The text of a question to the side chat `key`, with the boundary when it is the first one
-    /// that its fork gets (ASIDE-3); the text of any other thread as it is.
+    /// The text of a question to the thread `key`: with the boundary when it is the first one that
+    /// the fork of a side chat or a fork gets (ASIDE-3, FORK-11), and with the tells of the forks
+    /// for the thread of an agent session (FORK-2).
     pub(crate) fn bounded(&mut self, key: &str, text: String) -> String {
+        let text = self.with_tells(key, text);
         match self.sides.get_mut(key).filter(|s| !s.bounded) {
             Some(side) => {
                 side.bounded = true;
-                format!("{BOUNDARY}\n\n{text}")
+                let boundary = side.fork.map_or_else(|| BOUNDARY.to_string(), super::sides::fork_boundary);
+                format!("{boundary}\n\n{text}")
             }
             None => text,
         }
@@ -187,21 +217,23 @@ impl App {
     /// ASIDE-11).
     pub(crate) fn click_side_tab(&mut self, key: Option<String>, close: bool) {
         match (key, close) {
-            (Some(key), true) => self.close_side_key(&key),
+            (Some(key), true) => self.close_tab(&key),
             (key, _) => self.sides.show(self.side_session(), key),
         }
+        self.open_fork_session();
         self.focus = Focus::Claude;
     }
 
     /// A side chat shows: an action of the thread that it does not have says so (ASIDE-15).
     pub(crate) fn side_refuses(&mut self, action: &str) -> bool {
-        if !self.sides.shown(self.side_session()).is_some_and(is_side) {
-            return false;
-        }
-        match action {
-            "handoff" => self.flash("a side chat stays in zendo: it has no terminal"),
-            _ => self.flash("a side chat has no new thread: close it"),
-        }
+        let Some(shown) = self.sides.shown(self.side_session()) else { return false };
+        let what = match (is_side(shown), action) {
+            (true, "handoff") => "a side chat stays in zendo: it has no terminal",
+            (true, _) => "a side chat has no new thread: close it",
+            (false, "handoff") => "a fork goes on in zendo for now: its terminal comes later",
+            (false, _) => "a fork has no new thread: close it and make a new fork",
+        };
+        self.flash(what);
         true
     }
 }

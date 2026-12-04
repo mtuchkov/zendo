@@ -143,6 +143,7 @@ pub const ACTIONS: &[Action] = &[
     a(Chat, Features, "side_close", "close the side chat or the fork that shows"),
     a(Chat, Features, "side_next", "the next tab of the side chats and forks"),
     a(Chat, Features, "side_prev", "the previous tab of the side chats and forks"),
+    a(Chat, Features, "fork", "make a fork of the thread: a child session in its own worktree"),
     a(Chat, View, "back", "stop the answer / back to the note"),
     // selection: while text is selected in the note in write mode or in the chat input
     a(Selected, Selection, "copy", "copy the selection"),

@@ -12,8 +12,8 @@ impl App {
         if self.cfg.offline {
             return;
         }
-        for r in 0..SESSIONS {
-            let key = session_key(r);
+        for r in self.zendo_ids() {
+            let key = self.key_of_id(r);
             let busy = self.threads.get(&key).is_some_and(|t| t.busy.is_some() || t.asking().is_some());
             if busy && !self.cli.running(r) {
                 continue;
@@ -42,7 +42,7 @@ impl App {
         }
         if !self.board.held_shown {
             self.board.held_shown = true;
-            let key = session_key(r);
+            let key = self.key_of_id(r);
             self.thread(&key).push(Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")));
             self.turn_ended(r);
         }
@@ -54,7 +54,7 @@ impl App {
     fn board_send(&mut self, r: usize, msgs: &[Msg]) {
         let shown = msgs.iter().map(|m| label(m, &self.session_name(m.from).unwrap_or_default())).collect::<Vec<_>>().join("\n");
         let tags = msgs.iter().map(tagged).collect::<Vec<_>>().join("\n\n");
-        let key = session_key(r);
+        let key = self.key_of_id(r);
         if self.cli.running(r) {
             return self.board_send_cli(r, &shown, &tags);
         }

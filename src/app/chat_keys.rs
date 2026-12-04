@@ -29,7 +29,11 @@ impl App {
             Some("handoff") => self.open_cli(),
             Some("side_open") => self.open_side(Question { shown: String::new(), text: String::new(), doc: None }, self.scope()),
             Some("side_close") => self.close_side(),
-            Some(a @ ("side_next" | "side_prev")) => self.sides.step(self.state.session, a == "side_prev"),
+            Some("fork") => self.open_fork(Question { shown: String::new(), text: String::new(), doc: None }, self.scope()),
+            Some(a @ ("side_next" | "side_prev")) => {
+                self.sides.step(self.state.session, a == "side_prev");
+                self.open_fork_session();
+            }
             Some("insert_output") => self.insert_output(),
             Some("scroll_up") => self.threads.scroll_by(true, self.frame.view_height() / 2),
             Some("scroll_down") => self.threads.scroll_by(false, self.frame.view_height() / 2),
@@ -58,7 +62,8 @@ impl App {
     /// in the input and says why (CLAUDE-28, HISTORY-11).
     fn send_to_claude_code(&mut self) {
         // `/side` and `/btw` open a side chat in zendo, also while Claude Code runs (ASIDE-16).
-        if sides::strip_side(self.composer().input().text().trim_start()).is_some() {
+        let typed = self.composer().input().text();
+        if sides::strip_side(typed.trim_start()).or(sides::strip_fork(typed.trim_start())).is_some() {
             self.remember_input();
             return self.send_input();
         }
@@ -90,6 +95,10 @@ impl App {
     }
 
     fn new_thread(&mut self, key: String) {
+        let dir = self.checkout_of(self.state.session.min(SESSIONS - 1));
+        if !self.confirm_dirty("new thread", &dir) {
+            return;
+        }
         // The messages of the old thread go into the common history (HISTORY-2).
         self.state.history.merge(self.state.session.min(SESSIONS - 1), chrono::Local::now());
         self.fresh_thread(&key);

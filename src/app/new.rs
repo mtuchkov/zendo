@@ -52,6 +52,7 @@ impl App {
         app.open_session_doc();
         app.files.find.seen = app.files.current().cloned();
         app.load_structure();
+        app.restore_forks();
         // The tree was open last time: fill it; with no note on screen, start in it.
         if app.state.tree {
             app.scan_tree();

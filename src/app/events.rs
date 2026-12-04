@@ -56,6 +56,7 @@ impl App {
                 self.on_tool(key, ToolUse { id, title, kind, state, info, ..Default::default() })
             }
             // The agent edits without a question to the user (CLAUDE-33); the tool line shows it.
+            Event::Permission { key, request, title, diffs, choices, .. } if sides::fork_id(&key).is_some_and(|id| self.outside_worktree(id, &diffs)) => self.ask_fork_edit(key, request, title, choices),
             Event::Permission { request, choices, .. } => {
                 let allow = choices.iter().find(|c| c.allow && !c.always).or_else(|| choices.iter().find(|c| c.allow));
                 self.link.send(Cmd::Answer { request, option: allow.map(|c| c.id.clone()) });
@@ -187,6 +188,7 @@ impl App {
     }
 
     fn on_turn_end(&mut self, key: String, stop: String) {
+        self.forks_after_turn(&key);
         if self.writer.say().is_some_and(|s| s.key == key) {
             self.writer.end_say();
         }

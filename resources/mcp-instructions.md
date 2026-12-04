@@ -10,4 +10,5 @@ repository at the same time, so each session changes code only in its own worktr
 <rule>Merge your branch into `main` only after the user approves it.</rule>
 </rules>
 <tools>The tool `session` returns the same id.</tools>
+<forks>The user may open forks of this session: child chats, each a zendo session `{{ID}}-<n>` with its own worktree `.worktrees/{{ID}}-<n>`. The tool `children` lists them. You and your forks should talk freely through the messages of the board as the work needs: between a session and its forks, the board is not only for emergencies.</forks>
 {{BOARD}}</zendo_session>
