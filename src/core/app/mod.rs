@@ -108,7 +108,7 @@ pub use crate::core::terms_io::{TermCmd, Terminals};
 pub use crate::core::shared::{At, Programs};
 pub use msg::{KeysNow, Msg};
 pub use files_state::file_prompt::FilePrompt;
-pub use files_state::{Files, Place};
+pub use files_state::{Files, Place, StepOutput};
 pub use new::{Facts, Machine, Saved};
 pub(crate) use new::NOTES as WAITS_FOR_NOTES;
 pub use files_state::new::new_text;

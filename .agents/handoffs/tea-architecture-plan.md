@@ -306,7 +306,8 @@ Slices, each one or a few commits with the suite green:
 - [ ] W2 The text that a step read, when its line is gone (the user, 2026-12-01: "add to plan,
   idk where"; it goes after 6.1, before stage 7, so that the review of stage 6 covers it). The
   user approved these texts on 2026-12-01; they go into the specs with the work:
-  - ACT-14 (`docs/zendo/activity.md`, Ubiquitous): "The system shall keep the whole output of each
+  - ACT-16 (planned as ACT-14, but ACT-14 and ACT-15 are taken in `checklist.md`; the id is the
+    next free one, the text is the approved one) (`docs/zendo/activity.md`, Ubiquitous): "The system shall keep the whole output of each
     step, up to 1 MB; of a longer output, it shall keep the last 1 MB." Today `KEEP` in
     `src/agent/tool_events.rs` keeps the last 200 lines, with no requirement behind it, so an
     open Read of a long file shows lines from its middle, not its start.
@@ -320,6 +321,12 @@ Slices, each one or a few commits with the suite green:
     today shows the text of a chip of the chat input, so it needs a text that is no chip.
   TDD: an output of 500 lines is kept whole and one over 1 MB keeps its last 1 MB; a click on a
   step past the end opens the window with its output; a step at a line of the file opens none.
+  Done 2026-12-04 (under review): `KEEP` is 1 MiB of whole lines plus the cut end of the line
+  before them; `Why::Step` and `Place::Step` carry a `StepOutput`; `window::Msg::Show` puts a text
+  that is no chip into the chip window with a new ticket. Defaults (W2-1..3): (W2-1) 1 MB is
+  1 MiB; (W2-2) the paragraph "Open a step" of interactivity.md names INTER-2 in place of its
+  list, to stay within 1,000 words; (W2-3) the label of the window is the chat mark and the
+  title of the step (its file name when it has none).
 - [ ] S13a The test setup past `update` (`Driver::arrange`, 126 lines; the user, 2026-12-01: "keep
   shrinking", with a plan). (1) The program and the settings that a real start reads (the
   Claude Code program, the shell, the config paths, the keymap, sound and music, offline, the

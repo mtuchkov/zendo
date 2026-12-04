@@ -82,16 +82,76 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
     let (root, mut a) = chat("inter-file");
     let info = ToolInfo { place: Some("docs/a.md".into()), line: Some(5), ..Default::default() };
     a.on_agent(tool("r1", "Read docs/a.md", "read", ToolState::Done, info));
-    cursor_on(&mut a, "read ·");
-    key(&mut a, KeyCode::Char('o'));
-    let rows = draw(&mut a, 400, 50);
+    click_the_file(&mut a);
+    assert_eq!(a.docs.files().current().map(|p| p.ends_with("docs/a.md")), Some(true), "the file opened");
+    assert_eq!(a.docs.writer().view().row(), zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows[4], "at the row of its line 5");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Open the step `Read docs/a.md` and click its file.
+fn click_the_file(a: &mut App) {
+    cursor_on(a, "read ·");
+    key(a, KeyCode::Char('o'));
+    let rows = draw(a, 400, 50);
     let y = rows.iter().position(|r| r.contains("▾ Read docs/a.md")).unwrap();
     let x = rows[y][..rows[y].find("Read docs/a.md").unwrap()].chars().count() + "Read ".len() + 2;
     let (x, y) = (x as u16, y as u16);
     a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
     a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
+}
+
+/// The chat with the done step `Read docs/a.md` at `line`, with `output`, after a click on its file.
+fn click_a_step_at(name: &str, line: u32, output: &[&str]) -> (std::path::PathBuf, App) {
+    let (root, mut a) = chat(name);
+    let output = output.iter().map(|l| l.to_string()).collect();
+    let info = ToolInfo { place: Some("docs/a.md".into()), line: Some(line), output, ..Default::default() };
+    a.on_agent(tool("r1", "Read docs/a.md", "read", ToolState::Done, info));
+    click_the_file(&mut a);
     assert_eq!(a.docs.files().current().map(|p| p.ends_with("docs/a.md")), Some(true), "the file opened");
+    (root, a)
+}
+
+/// The lines of the chip window, when it is open.
+fn window_lines(a: &App) -> Option<Vec<String>> {
+    zendo::core::app::info::composer(a).view().map(|v| v.lines.iter().map(|(l, _)| l.clone()).collect())
+}
+
+// INTER-15, CLAUDE-49, CLAUDE-51: a click on a step past the end of its file opens the file at its
+// last line, says so once, and shows the output that the step kept in the chip window over the
+// file; `esc` closes the window, and the file stays.
+#[tokio::test]
+async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
+    let (root, mut a) = click_a_step_at("inter-past-end", 40, &["kept one", "kept two"]);
+    let last = *zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows.last().expect("rows");
+    assert_eq!(a.docs.writer().view().row(), last, "at the row of the last line");
+    let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    assert_eq!(flash, "the file has no line 40 anymore: ¯\\_(ツ)_/¯");
+    assert_eq!(window_lines(&a), Some(vec!["kept one".to_string(), "kept two".into()]), "the output of the step");
+    let s = screen(&mut a);
+    assert!(s.contains("kept one") && s.contains("Read docs/a.md"), "the window shows with the title of the step: {s}");
+    key(&mut a, KeyCode::Esc);
+    assert_eq!(window_lines(&a), None, "esc closes the window");
+    assert_eq!(a.docs.files().current().map(|p| p.ends_with("docs/a.md")), Some(true), "the file stays");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// INTER-9, INTER-15: a step at a line of its file opens no chip window, also with an output.
+#[tokio::test]
+async fn a_step_at_a_line_of_its_file_opens_no_window() {
+    let (root, a) = click_a_step_at("inter-at-line", 5, &["kept one"]);
     assert_eq!(a.docs.writer().view().row(), zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows[4], "at the row of its line 5");
+    assert_eq!(window_lines(&a), None);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// INTER-15: a step past the end of its file that kept no output opens no chip window, and says
+// that the file has no such line.
+#[tokio::test]
+async fn a_step_past_the_end_without_output_opens_no_window() {
+    let (root, a) = click_a_step_at("inter-past-end-empty", 40, &[]);
+    let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    assert_eq!(flash, "the file has no line 40 anymore: ¯\\_(ツ)_/¯");
+    assert_eq!(window_lines(&a), None);
     let _ = std::fs::remove_dir_all(&root);
 }
 

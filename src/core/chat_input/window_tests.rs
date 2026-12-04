@@ -15,3 +15,18 @@ fn the_chip_window_runs_alone() {
     c.window(Msg::Close);
     assert!(c.view().is_none());
 }
+
+// INTER-15, CLAUDE-49, TICKET-5: the window shows a text that is no chip, in the style of text
+// from the chat; the answer of a chip file that was asked before does not replace it.
+#[test]
+fn the_window_shows_a_text_that_is_no_chip() {
+    let (mut c, at) = (Composer::default(), Instant::now());
+    let content = "@/repo/a.md".to_string();
+    c.window(Msg::ClickMessage { content: content.clone(), at });
+    let outs = c.window(Msg::ClickMessage { content, at });
+    let Some(Out::Fetch { ticket, label, .. }) = outs.into_iter().next() else { panic!("the chip asks for its file") };
+    c.window(Msg::Show { label: "› Read a.md".into(), lines: vec!["kept".into()] });
+    c.window(Msg::Opened { ticket, label, opened: Opened::Text("the file".into()) });
+    let v = c.view().expect("the window is open");
+    assert_eq!((v.label.as_str(), v.lines.clone(), v.style), ("› Read a.md", vec![("kept".to_string(), false)], 1));
+}

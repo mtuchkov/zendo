@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "live-status.md"
 next: "background.md"
 level: "what the user can do during a turn without Claude Code: steer the turn, open a step, take the next question, change the mode"
-note: "Draft from the request of the user on 2026-11-18 in chat: a more interactive chat. The status line is in live-status.md. Revision 2: no queue during a turn; a key makes the agent read the steering now (User, 2026-11-18). Revision 3: `ctrl-s` stays, a click opens a step, the keys do not clash (User, 2026-11-18). Background processes and their stop are in background.md (User, 2026-11-18). Approved by the user on 2026-11-18. On 2026-12-01 the text of INTER-3, 5 and 10 (the actions `chat.take_suggestion` and `chat.agent_mode` are new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of INTER-7 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the user chose INTER-15 (a step past the end of its file opens at the last line and says so) and its message, \"the file has no line N anymore: ¯\\_(ツ)_/¯\"."
+note: "Draft from the request of the user on 2026-11-18 in chat: a more interactive chat. The status line is in live-status.md. Revision 2: no queue during a turn; a key makes the agent read the steering now (User, 2026-11-18). Revision 3: `ctrl-s` stays, a click opens a step, the keys do not clash (User, 2026-11-18). Background processes and their stop are in background.md (User, 2026-11-18). Approved by the user on 2026-11-18. On 2026-12-01 the text of INTER-3, 5 and 10 (the actions `chat.take_suggestion` and `chat.agent_mode` are new) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of INTER-7 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the user chose INTER-15 (a step past the end of its file opens at the last line and says so) and its message, \"the file has no line N anymore: ¯\\_(ツ)_/¯\". On 2026-12-04 the text of INTER-15 changed: where the step kept its output (ACT-16), the chip window shows it; the user approved the new text on 2026-12-01. The paragraph \"Open a step\" names INTER-2 in place of its list, so that the document stays within 1,000 words."
 ---
 
 # Interactivity of the chat
@@ -25,11 +25,10 @@ the agent stops what it writes and reads them, and a command that runs goes on i
 `up` brings a waiting question back into the input (HISTORY-5), and takes it out of the waiting
 questions. Where the agent cannot steer, a question during a turn waits for the end of the turn.
 
-**Open a step.** In the transcript, a click on a step or `o` on it opens it under its line: the
-input of the tool, its output, its diff, or its error; for a command, the last three lines of its
-output (ACT-6). A click or `o` again closes it. A click on the file of a step opens the
-file at its line in the note pane. `a` adds the result of the step to the question as a chip
-(CLAUDE-29).
+**Open a step.** In the transcript, a click on a step or `o` on it opens it under its line
+(INTER-2); for a command, the last three lines of its output (ACT-6). A click or `o` again closes
+it. A click on the file of a step opens the file at its line in the note pane. `a` adds the result
+of the step to the question as a chip (CLAUDE-29).
 
 **The next question.** When a turn ends and the agent suggests the next question, the empty chat
 input shows it in the dim color. `→` puts it into the input and does not send it. The first key
@@ -89,7 +88,7 @@ Tests: `tests/interactivity.rs`, with the mock agent.
 | INTER-11 | Event      | When the user types text into the input that shows a suggestion, the system shall remove the suggestion. | Design |
 | INTER-13 | Event      | When the turn ends while a question that steers it waits, the system shall send the question as the next question. | Design |
 | INTER-14 | Event      | When the user brings a waiting question that steers the turn back into the input with `up` (HISTORY-5), the system shall take it out of the waiting questions. | Design |
-| INTER-15 | Unwanted   | If the line of a step is past the end of its file, then the system shall open the file at its last line and say once that the file has no such line. | User, 2026-12-01 |
+| INTER-15 | Unwanted   | If the line of a step is past the end of its file, then the system shall open the file at its last line, say once "the file has no line N anymore: ¯\\_(ツ)_/¯", and, where the step kept its output, show that output in the chip window (CLAUDE-49 to CLAUDE-51). | User, 2026-12-01 |
 
 Retired: INTER-4 and INTER-12 (the stop of one task on ACP v2 only), because BG-3 of [Background processes](background.md) covers them on every version (User, 2026-11-18).
 

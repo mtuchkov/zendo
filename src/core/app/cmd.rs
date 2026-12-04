@@ -160,7 +160,8 @@ pub enum Why {
     /// The delta pane: the file of this path in git HEAD.
     DeltaHead(String, Ticket),
     /// A click on the file of a step in the transcript: the file opens at its line (INTER-9).
-    Step { place: String, line: Option<u32> },
+    /// The output that the step kept goes with it (INTER-15).
+    Step { place: String, line: Option<u32>, output: Option<StepOutput> },
     /// A tab of the note pane shows this file: the runtime tells whether it is there (TABS-4).
     Tab(PathBuf),
 }

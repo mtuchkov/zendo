@@ -140,7 +140,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::LinkFound { ticket, or, opening } => crate::core::app::link_open::link_found(app, cmds, ticket, or, opening),
         Msg::OpenedOutside { target, failure } => crate::core::app::link_open::opened_outside(app, &target, failure),
         Msg::WasRead { why: Why::Tab(path), text } => crate::core::app::note_tabs::tab_read(app, cmds, &path, text.is_some()),
-        Msg::WasRead { why: Why::Step { place, line }, text } => crate::core::app::steps::step_read(app, cmds, place, line, text.is_some()),
+        Msg::WasRead { why: Why::Step { place, line, output }, text } => crate::core::app::steps::step_read(app, cmds, (place, line, output), text.is_some()),
         Msg::WorktreeDiff { wt, diff } => crate::core::app::worktree::worktree_diff(app, cmds, wt, diff),
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),
         Msg::FoldersListed { parent, names } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Folders { parent, names })),

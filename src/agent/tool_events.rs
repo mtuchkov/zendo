@@ -1,11 +1,12 @@
 //! The tool calls of the agent as events of zendo: the state, the first file and line, the first
 //! line of the error, the input, the output, and the exit code of a command
-//! (docs/zendo/activity.md: ACT-1, ACT-6, ACT-8; docs/zendo/interactivity.md: INTER-2).
+//! (docs/zendo/activity.md: ACT-1, ACT-6, ACT-8, ACT-16; docs/zendo/interactivity.md: INTER-2).
 use super::*;
 use agent_client_protocol::v1::schema::{Meta, ToolCall, ToolCallLocation, ToolCallStatus, ToolCallUpdate};
 
-/// zendo keeps at most this many lines of the output of a call.
-const KEEP: usize = 200;
+/// zendo keeps the whole output of a call up to this many bytes, and of a longer one its last
+/// bytes (ACT-16).
+const KEEP: usize = 1 << 20;
 /// The input of a call shows at most this many characters.
 const INPUT: usize = 300;
 
@@ -37,10 +38,24 @@ fn error_of(state: ToolState, content: &[ToolCallContent]) -> Option<String> {
     texts(content).flat_map(str::lines).map(str::trim).find(|l| !l.is_empty()).map(str::to_string)
 }
 
-/// The last lines of `lines`, at most `KEEP`.
+/// The end of the text of `lines`, at most `KEEP` bytes with its line breaks: the whole lines
+/// that fit, and before them the end of the line that does not fit, from a char boundary (ACT-16).
 fn last(mut lines: Vec<String>) -> Vec<String> {
-    lines.drain(..lines.len().saturating_sub(KEEP));
-    lines
+    // The size of the text of the last lines, each line with a break before it.
+    let sizes = lines.iter().rev().scan(0, |sum, l: &String| {
+        *sum += l.len() + 1;
+        Some(*sum)
+    });
+    let (whole, used) = sizes.take_while(|&s| s <= KEEP + 1).enumerate().last().map_or((0, 0), |(i, s)| (i + 1, s));
+    let Some(cut) = lines.len().checked_sub(whole + 1) else { return lines };
+    let mut kept = lines.split_off(cut + 1);
+    let line = &lines[cut];
+    let room = (KEEP + 1 - used).saturating_sub(1);
+    let start = (line.len().saturating_sub(room)..=line.len()).find(|&i| line.is_char_boundary(i)).unwrap_or(line.len());
+    if start < line.len() {
+        kept.insert(0, line[start..].to_string());
+    }
+    kept
 }
 
 /// The lines of the text and of the diffs of a call, without code fences.

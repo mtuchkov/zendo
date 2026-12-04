@@ -821,7 +821,7 @@ async fn an_open_at_a_line_renders_no_rows_on_the_loop() {
     a.send(Msg::Resize { width: 80, height: 30 });
     a.open_file(root.join(A));
     a.tick();
-    let why = zendo::core::app::Why::Step { place: "other/b.md".into(), line: Some(80) };
+    let why = zendo::core::app::Why::Step { place: "other/b.md".into(), line: Some(80), output: None };
     a.send(Msg::WasRead { why, text: Some(String::new()) });
     a.tick();
     assert_eq!(a.docs.files().current(), Some(&root.join("other/b.md")));
@@ -1632,7 +1632,7 @@ async fn an_open_at_a_line_renders_only_the_screen_there() {
     a.send(Msg::Resize { width: 80, height: 50 });
     a.open_file(root.join(A));
     a.tick();
-    let why = zendo::core::app::Why::Step { place: B.into(), line: Some(8001) };
+    let why = zendo::core::app::Why::Step { place: B.into(), line: Some(8001), output: None };
     a.send(Msg::WasRead { why, text: Some(String::new()) });
     a.tick();
     assert_eq!(a.docs.files().current(), Some(&root.join(B)));

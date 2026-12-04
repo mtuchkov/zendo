@@ -1,5 +1,5 @@
 //! The steps of a turn in the transcript: open a step, open its file, add its result to the
-//! question (docs/zendo/interactivity.md: INTER-2, INTER-9, INTER-10).
+//! question (docs/zendo/interactivity.md: INTER-2, INTER-9, INTER-10, INTER-15).
 use super::*;
 
 /// `o` or a click on a step: open or close it; on the line of a run, all of its steps (INTER-2).
@@ -20,23 +20,24 @@ pub(crate) fn toggle_step(app: &mut App, cmds: &mut Commands) -> bool {
 /// another part of a step, the step opens or closes (INTER-2).
 pub(crate) fn click_step(app: &mut App, cmds: &mut Commands) {
     let (row, col) = app.agent.view().transcript().cursor();
-    let Some((place, line)) = step_file_at(app, row, col) else {
+    let Some((place, line, output)) = step_file_at(app, row, col) else {
         toggle_step(app, cmds);
         return;
     };
-    // The runtime tells whether the place is a file here; the file opens with its answer.
+    // The runtime tells whether the place is a file here; the file opens with its answer, and the
+    // output of the step goes with it for a line past the end of the file (INTER-15).
     let source = crate::docs::disk::Source::File(app.cfg.root.join(&place));
-    cmds.push(Cmd::Read { why: Why::Step { place, line }, source });
+    cmds.push(Cmd::Read { why: Why::Step { place, line, output }, source });
 }
 
 /// The file of a step was read: it opens at its line, or the place is no file here.
-pub(crate) fn step_read(app: &mut App, cmds: &mut Commands, place: String, line: Option<u32>, there: bool) {
+pub(crate) fn step_read(app: &mut App, cmds: &mut Commands, (place, line, output): (String, Option<u32>, Option<StepOutput>), there: bool) {
     if !there {
         return crate::core::app::info::flash(app, format!("{place} is not a file here"));
     }
     crate::core::app::files::open_file(app, cmds, app.cfg.root.join(&place));
     if let Some(l) = line {
-        crate::core::app::files::when_open(app, cmds, Place::Line(l.saturating_sub(1) as usize));
+        crate::core::app::files::when_open(app, cmds, Place::Step { line: l.saturating_sub(1) as usize, output });
     }
 }
 
@@ -72,13 +73,16 @@ fn step(app: &App, item: usize, j: usize) -> Option<&ToolUse> {
     }
 }
 
-/// The file of the step at `row` and its line, when `col` is on the file in that row.
-fn step_file_at(app: &App, row: usize, col: usize) -> Option<(String, Option<u32>)> {
+/// The file of the step at `row`, its line and the output that it kept, when `col` is on the file
+/// in that row.
+fn step_file_at(app: &App, row: usize, col: usize) -> Option<(String, Option<u32>, Option<StepOutput>)> {
     let rows = app.agent.view().rows(app.agent.threads());
     let (item, Some(j)) = app.agent.view().transcript().step_at(row, &rows)? else { return None };
     let u = step(app, item, j)?;
     let place = u.info.place.clone().filter(|p| !p.is_empty())?;
     let text = rows.text(row)?;
     let start = text[..text.find(&place)?].chars().count();
-    (start..start + place.chars().count()).contains(&col).then_some((place, u.info.line))
+    let title = if u.title.is_empty() { place.clone() } else { u.title.clone() };
+    let output = || (!u.info.output.is_empty()).then(|| StepOutput { title, lines: u.info.output.clone() });
+    (start..start + place.chars().count()).contains(&col).then(|| (place, u.info.line, output()))
 }

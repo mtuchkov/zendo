@@ -306,7 +306,7 @@ async fn the_file_of_a_step_opens_at_the_row_of_its_line() {
     let root = repo("layout-step-line", &[(A, &format!("# A\n\n{body}the line of the step\n"))]);
     let mut a = app(&root);
     a.send(Msg::Resize { width: 60, height: 30 });
-    a.send(Msg::WasRead { why: zendo::core::app::Why::Step { place: A.into(), line: Some(15) }, text: Some(String::new()) });
+    a.send(Msg::WasRead { why: zendo::core::app::Why::Step { place: A.into(), line: Some(15), output: None }, text: Some(String::new()) });
     let shown = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front);
     let row = shown.text.iter().position(|text| text.starts_with("the line of the step")).expect("the row of line 15");
     assert_eq!(a.docs.writer().view().row(), row, "the cursor is on line 15");
@@ -323,7 +323,7 @@ async fn a_step_past_the_end_opens_at_the_last_row() {
     let mut a = app(&root);
     a.send(Msg::Resize { width: 60, height: 30 });
     // The file has five lines: line 6 is the first one past its end.
-    a.send(Msg::WasRead { why: zendo::core::app::Why::Step { place: A.into(), line: Some(6) }, text: Some(String::new()) });
+    a.send(Msg::WasRead { why: zendo::core::app::Why::Step { place: A.into(), line: Some(6), output: None }, text: Some(String::new()) });
     let last = *zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows.last().expect("rows");
     assert_eq!(a.docs.writer().view().row(), last, "the row of the last line");
     let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();

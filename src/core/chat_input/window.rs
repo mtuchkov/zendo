@@ -22,6 +22,9 @@ pub enum Msg {
     /// The file of a chip gave its text, opened in the program of the system, or did neither
     /// (CLAUDE-49, CLAUDE-52, CLAUDE-53).
     Opened { ticket: Ticket, label: String, opened: Opened },
+    /// Show a text that is no chip, such as the output of a step whose line is past the end of
+    /// its file, in the window with the style of text from the chat (INTER-15).
+    Show { label: String, lines: Vec<String> },
     /// Scroll the text of the window (CLAUDE-50).
     Scroll(isize),
     /// `esc` closes the window (CLAUDE-51).
@@ -65,6 +68,11 @@ impl Composer {
                 }
             }
             Msg::Opened { .. } => {}
+            Msg::Show { label, lines } => {
+                // An open of a chip file that is still on its way does not replace this text.
+                self.open_view();
+                self.view = Some(ChipView { label, lines: lines.into_iter().map(|l| (l, false)).collect(), scroll: 0, style: 1 });
+            }
             Msg::Scroll(by) => self.scroll_view(by),
             Msg::Close => self.close_view(),
             Msg::ToggleDoc { id, stamp } => self.toggle_doc(&id, stamp),

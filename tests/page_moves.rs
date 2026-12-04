@@ -435,7 +435,7 @@ fn documents_pages_up(name: &str, start: Start, whole: bool, write: bool, n: usi
             key(&mut a, KeyCode::Char('G'));
         }
         Start::Line(line) => {
-            let why = zendo::core::app::Why::Step { place: NOTE.into(), line: Some(line) };
+            let why = zendo::core::app::Why::Step { place: NOTE.into(), line: Some(line), output: None };
             a.send(Msg::WasRead { why, text: Some(String::new()) });
             a.tick();
         }
@@ -536,7 +536,7 @@ fn top(name: &str, line: u32, paged: bool) -> (Vec<Landed>, usize) {
     a.send(Msg::Resize { width: 120, height: 30 });
     a.open_file(root.join("docs/notes/2026-11-20-b.md"));
     a.tick();
-    let why = zendo::core::app::Why::Step { place: NOTE.into(), line: Some(line) };
+    let why = zendo::core::app::Why::Step { place: NOTE.into(), line: Some(line), output: None };
     a.send(Msg::WasRead { why, text: Some(String::new()) });
     a.tick();
     a.focus_on(Focus::Note);

@@ -2317,3 +2317,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 15:15 review of 030f65e6 (snapshot): D26-12/14/15 accepted, livelock gone by construction; begin 0.25-0.46 ms vs 4.2-10.5 ms at 291685e3; new low D26-16 (edit cost +2 ms on a first-line insert), D26-17 (stopped path untested), D26-18 (probe asserts nothing); queued to s658-impl
 - 15:17 D28-1..11, D27-7/8 committed as 0.140.38 (implementer's checks green, 2233); D26-16..18 in progress
 - 15:31 D26-16..18 committed as 0.140.39 (checks green, 2235); concerns C29, C30 in the plan
+- 15:36 W2 started (s661-impl); the approved ACT-14 text gets the id ACT-16 (ACT-14/15 are in checklist.md)
+- 15:58 W2 committed as 0.140.41? no: 0.140.40 (checks: 2240/2241, the one failure a markdown timing test under load 103 that passes alone 3/3); defaults W2-1..3 in the plan
