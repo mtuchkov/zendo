@@ -6,46 +6,42 @@ use std::ops::Range;
 use std::sync::Mutex;
 
 /// A rust file of `n` lines, with a comment of many lines.
-fn rust(n: usize) -> Vec<(String, Mark)> {
+pub(super) fn rust(n: usize) -> Vec<(String, Mark)> {
     let text: String = (0..n).map(|i| if i == 3 { "/* a comment\n".to_string() } else if i == 6 { "*/\n".to_string() } else { format!("let x{i} = \"s\"; // n\n") }).collect();
     plain(&text)
 }
 
 /// The model of a code file of `src`, with all rows rendered at the width 80.
-fn kept(src: &[(String, Mark)]) -> Kept {
+pub(super) fn kept(src: &[(String, Mark)]) -> Kept {
     let mut k = Kept::code("rs");
     k.update(src, 80, None);
     k
 }
 
-/// The ask for the window of `kept` around the row `row`, with the lines from the chunk `from`.
-fn ask_at(kept: &Kept, row: usize, from: Option<usize>) -> Ask {
+/// The ask for the window of `kept` around the row `row`.
+pub(super) fn ask_at(kept: &Kept, row: usize) -> Ask {
     let run = kept.code_runs(row..row + 50).pop().expect("the run of the file");
-    ask(kept, &run, from)
+    ask(kept, &run)
 }
 
 // DOC-3, TICKET-9, BUDGET-1: an ask goes on from the nearest checkpoint: a jump to the end of a file
-// that the cache has no chunk of asks for the lines from the top, and parses them once; an edit far
-// above the end then parses only the chunk of the edit, whose state at its end is the one of
-// before, and the chunks after it come from the cache under the same keys.
+// that the cache has no chunk of parses the lines from the top once, with the text of the ask; an
+// edit far above the end then parses only the chunk of the edit, whose state at its end is the one
+// of before, and the chunks after it come from the cache under the same keys.
 #[test]
 fn an_ask_goes_on_from_the_nearest_checkpoint() {
     let decor = Mutex::new(Decor::default());
     let mut src = rust(2_000);
     let k = kept(&src);
-    let end = ask_at(&k, 1_950, None);
-    assert_eq!(fill(&decor, &end), Filled::Lines { prefix: prefix("rs", true, &[]), at: 0 }, "no checkpoint: the lines from the top");
+    let end = ask_at(&k, 1_950);
     let parsed = crate::text::highlight::parsed();
-    assert_eq!(fill(&decor, &ask_at(&k, 1_950, Some(0))), Filled::New);
+    assert_eq!(fill(&decor, &end), Filled::New, "no checkpoint: the lines from the top, in the ask");
     assert_eq!(crate::text::highlight::parsed() - parsed, 2_000, "each line once");
     assert_eq!(fill(&decor, &end), Filled::Nothing, "the cache has the window");
     src[1_000].0.push_str(" let y = 2;");
     let k = kept(&src);
-    let end = ask_at(&k, 1_950, None);
-    let at = 1_000 / CHUNK;
-    assert_eq!(fill(&decor, &end), Filled::Lines { prefix: prefix("rs", true, &end.hashes[..at]), at }, "the checkpoint before the edit");
     let parsed = crate::text::highlight::parsed();
-    assert_eq!(fill(&decor, &ask_at(&k, 1_950, Some(at))), Filled::New);
+    assert_eq!(fill(&decor, &ask_at(&k, 1_950)), Filled::New);
     assert_eq!(crate::text::highlight::parsed() - parsed, CHUNK, "the chunk of the edit only");
 }
 
@@ -66,31 +62,23 @@ fn the_kinds_of_the_cache_are_the_ones_of_the_whole_render() {
         }).collect::<Vec<_>>()
     };
     assert_eq!(lit(&decor.lock().unwrap()).iter().map(|r| r.kinds.len()).sum::<usize>(), 0, "plain before the answer");
-    assert_eq!(fill(&decor, &ask_at(&k, 0, None)), Filled::New);
+    assert_eq!(fill(&decor, &ask_at(&k, 0)), Filled::New);
     let rows = lit(&decor.lock().unwrap());
     let theme = &crate::core::ui::theme::THEMES[0];
     let styled = |rows: &[crate::text::ink::Row]| rows.iter().map(|r| r.line(theme)).collect::<Vec<_>>();
     assert_eq!(styled(&rows[..60]), styled(&whole.lines[..60]), "the window that the ask had");
 }
 
-/// The window of `k` around the row `row` settled as the core and the runtime settle it: the asks
-/// of a frame, their parses, and the asks again with the lines that a parse needs.
+/// The window of `k` around the rows `rows` settled as the core and the runtime settle it: the asks
+/// of one frame and their parses.
 fn settle(decor: &Mutex<Decor>, k: &Kept, rows: Range<usize>) {
-    let mut highlight = Highlight::Frame(asks(k, rows.clone(), None));
-    for _ in 0..4 {
-        let runs = decor.lock().expect("the cache").begin(&highlight);
-        let again = runs.into_iter().filter_map(|(id, a)| if let Filled::Lines { prefix, at } = run(decor, id, a) { Some((prefix, at)) } else { None }).last();
-        match again {
-            Some(from) => highlight = Highlight::Lines(asks(k, rows.clone(), Some(from))),
-            None => return,
-        }
-    }
-    panic!("the window settles in four steps");
+    let runs = decor.lock().expect("the cache").begin(&Highlight::Frame(asks(k, rows)));
+    runs.into_iter().for_each(|(id, a)| assert_eq!(run(decor, id, a), Filled::New, "a parse that a frame starts colors its window"));
 }
 
 /// The lines of the window `rows` of `k` with the kinds of `decor`, against the whole render, cell
 /// by cell.
-fn window_is_whole(decor: &Decor, k: &Kept, rows: Range<usize>) -> Result<(), String> {
+pub(super) fn window_is_whole(decor: &Decor, k: &Kept, rows: Range<usize>) -> Result<(), String> {
     let lines: Vec<String> = k.source().iter().map(|(l, _)| l.clone()).collect();
     let whole = crate::text::code::render(&lines, "rs", 80, &crate::core::ui::theme::THEMES[0]);
     let lit = Lit::of(k, decor, rows.clone());
@@ -127,7 +115,7 @@ fn a_file_past_the_bounds_colors_its_end() {
 fn a_second_window_joins_the_running_parse() {
     let decor = Mutex::new(Decor::default());
     let k = kept(&rust(40 * CHUNK));
-    let (end, middle) = (ask_at(&k, 39 * CHUNK, Some(0)), ask_at(&k, 20 * CHUNK, Some(0)));
+    let (end, middle) = (ask_at(&k, 39 * CHUNK), ask_at(&k, 20 * CHUNK));
     let runs = decor.lock().unwrap().begin(&Highlight::Frame(vec![end.clone()]));
     assert_eq!(runs.len(), 1, "a parse starts");
     assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![middle.clone(), end])).is_empty(), "the second window joins it");
@@ -147,7 +135,7 @@ fn a_second_window_joins_the_running_parse() {
 fn a_parse_that_no_window_wants_stops() {
     let decor = Mutex::new(Decor::default());
     let k = kept(&rust(10 * CHUNK));
-    let ask = ask_at(&k, 9 * CHUNK, Some(0));
+    let ask = ask_at(&k, 9 * CHUNK);
     let (id, first) = decor.lock().unwrap().begin(&Highlight::Frame(vec![ask.clone()])).pop().expect("a parse");
     decor.lock().unwrap().begin(&Highlight::Frame(Vec::new()));
     let parsed = crate::text::highlight::parsed();
@@ -162,7 +150,7 @@ fn a_parse_that_no_window_wants_stops() {
 fn a_panic_in_a_parse_frees_its_run() {
     let decor = Mutex::new(Decor::default());
     let k = kept(&rust(3 * CHUNK));
-    let ask = ask_at(&k, 0, None);
+    let ask = ask_at(&k, 0);
     let (id, _) = decor.lock().unwrap().begin(&Highlight::Frame(vec![ask.clone()])).pop().expect("a parse");
     let panicked = std::panic::catch_unwind(|| {
         let _running = Running::new(&decor, id);
@@ -208,6 +196,9 @@ proptest::proptest! {
             let row = window.index(k.totals().0);
             settle(&decor, &k, row..row + 40);
             proptest::prop_assert_eq!(window_is_whole(&decor.lock().unwrap(), &k, row..row + 40), Ok(()));
+            // The text that the model keeps for the asks is the one of its lines (D25-6).
+            let src = k.source().to_vec();
+            proptest::prop_assert_eq!(&*ask_at(&k, 0).text, &Chunks::of(&src, src.len()));
         }
     }
 }
@@ -235,39 +226,13 @@ fn a_store_drops_the_entries_used_the_longest_time_ago() {
 fn a_joined_window_gets_its_answer_when_its_chunks_are_done() {
     let decor = Mutex::new(Decor::default());
     let k = kept(&rust(40 * CHUNK));
-    let (end, middle) = (ask_at(&k, 39 * CHUNK, Some(0)), ask_at(&k, 20 * CHUNK, Some(0)));
+    let (end, middle) = (ask_at(&k, 39 * CHUNK), ask_at(&k, 20 * CHUNK));
     let (id, first) = decor.lock().unwrap().begin(&Highlight::Frame(vec![end])).pop().expect("a parse");
     assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![middle.clone()])).is_empty(), "the window joins the parse");
     let parsed = crate::text::highlight::parsed();
     assert_eq!(run(&decor, id, first), Filled::New, "the answer of the joined window");
     assert!(crate::text::highlight::parsed() - parsed <= 22 * CHUNK, "no chunk past the window: {}", crate::text::highlight::parsed() - parsed);
     assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![middle])).is_empty(), "the cache has the joined window");
-}
-
-// TICKET-10, DOC-3, BUDGET-1 (D26-10): the frame after an ask again with the lines asks for the
-// same window with fewer lines: it does not stop the parse that has the lines, which gives the
-// window its colors at once, with no other ask.
-#[test]
-fn the_frame_of_the_same_window_keeps_the_ask_with_the_lines() {
-    let decor = Mutex::new(Decor::default());
-    let k = kept(&rust(10 * CHUNK));
-    let (lines, frame) = (ask_at(&k, 9 * CHUNK, Some(0)), ask_at(&k, 9 * CHUNK, None));
-    let (id, first) = decor.lock().unwrap().begin(&Highlight::Lines(vec![lines])).pop().expect("a parse");
-    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![frame.clone()])).is_empty(), "the frame joins the parse");
-    assert_eq!(run(&decor, id, first), Filled::New, "the window has its colors");
-    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![frame])).is_empty(), "the cache has the window");
-}
-
-// TICKET-10, DOC-3 (D26-10): an ask of the same window with more lines than the parse has goes on
-// with them: the parse of the frame's ask takes the lines that came since.
-#[test]
-fn an_ask_of_the_same_window_with_more_lines_goes_on_with_them() {
-    let decor = Mutex::new(Decor::default());
-    let k = kept(&rust(10 * CHUNK));
-    let (frame, lines) = (ask_at(&k, 9 * CHUNK, None), ask_at(&k, 9 * CHUNK, Some(0)));
-    let (id, first) = decor.lock().unwrap().begin(&Highlight::Frame(vec![frame])).pop().expect("a parse");
-    assert!(decor.lock().unwrap().begin(&Highlight::Lines(vec![lines])).is_empty(), "the lines join the parse");
-    assert_eq!(run(&decor, id, first), Filled::New, "the window has its colors");
 }
 
 // TICKET-10, DOC-3 (D26-10): a fill that stops after it parsed answers New. A window that joined
@@ -278,7 +243,7 @@ fn an_ask_of_the_same_window_with_more_lines_goes_on_with_them() {
 fn a_fill_that_stops_after_a_parse_answers_new() {
     let decor = Mutex::new(Decor::default());
     let k = kept(&rust(10 * CHUNK));
-    let (end, top) = (ask_at(&k, 9 * CHUNK, Some(0)), ask_at(&k, 0, None));
+    let (end, top) = (ask_at(&k, 9 * CHUNK), ask_at(&k, 0));
     let mut checks = 0;
     let filled = fill::fill_while(&decor, &end, &mut || {
         checks += 1;
@@ -295,8 +260,8 @@ fn a_covered_window_stops_the_parse_of_its_run() {
     let decor = Mutex::new(Decor::default());
     let k = kept(&rust(40 * CHUNK));
     settle(&decor, &k, 0..50);
-    let (id, end) = decor.lock().unwrap().begin(&Highlight::Frame(vec![ask_at(&k, 39 * CHUNK, Some(0))])).pop().expect("a parse");
-    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![ask_at(&k, 0, None)])).is_empty(), "the top is in the cache");
+    let (id, end) = decor.lock().unwrap().begin(&Highlight::Frame(vec![ask_at(&k, 39 * CHUNK)])).pop().expect("a parse");
+    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![ask_at(&k, 0)])).is_empty(), "the top is in the cache");
     let parsed = crate::text::highlight::parsed();
     assert_eq!(run(&decor, id, end), Filled::Nothing, "no window wants the end");
     assert_eq!(crate::text::highlight::parsed(), parsed, "no line parsed");
@@ -334,54 +299,33 @@ fn the_window_of_each_frame_stays_in_a_bounded_cache() {
     settle(&decor, &w, 0..50);
     for c in 0..12 {
         let rows = c * CHUNK..c * CHUNK + 20;
-        let mut highlight = Highlight::Frame([asks(&w, 0..50, None), asks(&x, rows.clone(), None)].concat());
-        for _ in 0..4 {
-            let runs = decor.lock().unwrap().begin(&highlight);
-            let again = runs.into_iter().filter_map(|(id, a)| if let Filled::Lines { prefix, at } = run(&decor, id, a) { Some((prefix, at)) } else { None }).last();
-            let Some(from) = again else { break };
-            highlight = Highlight::Lines(asks(&x, rows.clone(), Some(from)));
-        }
-        let ask = asks(&w, 0..50, None).pop().expect("the ask of the window");
+        let runs = decor.lock().unwrap().begin(&Highlight::Frame([asks(&w, 0..50), asks(&x, rows)].concat()));
+        runs.into_iter().for_each(|(id, a)| assert_eq!(run(&decor, id, a), Filled::New));
+        let ask = asks(&w, 0..50).pop().expect("the ask of the window");
         let d = decor.lock().unwrap();
-        let chunks = d.chunks(&ask.lang, ask.every, &ask.hashes);
-        assert!(chunks.len() == ask.hashes.len() && chunks.iter().all(Option::is_some), "the window keeps its kinds after the chunk {c} of the other file");
+        let chunks = d.chunks(&ask.lang, ask.every, ask.hashes());
+        assert!(chunks.len() == ask.hashes().len() && chunks.iter().all(Option::is_some), "the window keeps its kinds after the chunk {c} of the other file");
     }
-}
-
-// TICKET-10, DOC-3, BUDGET-1 (D26-12): two windows of one run in a frame, as the preview of the
-// find panel and the note pane on one file, do not take the lines away from the parse: after the
-// ask again with the lines of both windows, the frame's asks of the two windows go on with the
-// lines that the run has, and the parse gives its window the colors with no other ask.
-#[test]
-fn two_windows_of_one_run_keep_the_lines_of_the_parse() {
-    let decor = Mutex::new(Decor::default());
-    let k = kept(&rust(20 * CHUNK));
-    let (la, lb) = (ask_at(&k, 19 * CHUNK, Some(0)), ask_at(&k, 10 * CHUNK, Some(0)));
-    let (fa, fb) = (ask_at(&k, 19 * CHUNK, None), ask_at(&k, 10 * CHUNK, None));
-    let (id, first) = decor.lock().unwrap().begin(&Highlight::Lines(vec![la, lb])).pop().expect("a parse");
-    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![fa, fb.clone()])).is_empty(), "the frame joins the parse");
-    assert_eq!(run(&decor, id, first), Filled::New, "the parse goes on with the lines");
-    assert!(decor.lock().unwrap().covers(&fb), "the window of the newest ask has its colors");
 }
 
 /// The parse of the ask `first` of a run, and after it the ask `then` of the same run, which comes
 /// before the parse runs: what the parse answers, and the cache after it.
 fn taken(first: &Ask, then: &Ask) -> (Filled, Mutex<Decor>) {
     let decor = Mutex::new(Decor::default());
-    let (id, ask) = decor.lock().unwrap().begin(&Highlight::Lines(vec![first.clone()])).pop().expect("a parse");
-    assert!(decor.lock().unwrap().begin(&Highlight::Lines(vec![then.clone()])).is_empty(), "the second ask joins the parse");
+    let (id, ask) = decor.lock().unwrap().begin(&Highlight::Frame(vec![first.clone()])).pop().expect("a parse");
+    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![then.clone()])).is_empty(), "the second ask joins the parse");
     (run(&decor, id, ask), decor)
 }
 
-// TICKET-10, DOC-3 (D26-13): an ask of the same window, with the same lines, of a text that an edit
-// changed replaces the ask of the parse: the parse colors the new text.
+// TICKET-10, DOC-3 (D26-13): an ask of the same window of a text that an edit changed replaces the
+// ask of the parse: the parse colors the new text.
 #[test]
 fn an_edit_that_keeps_the_window_replaces_the_ask() {
     let mut src = rust(10 * CHUNK);
-    let before = ask_at(&kept(&src), 9 * CHUNK, Some(0));
+    let before = ask_at(&kept(&src), 9 * CHUNK);
     src[3 * CHUNK].0 = "let edited = 1;".into();
-    let edited = ask_at(&kept(&src), 9 * CHUNK, Some(0));
-    assert_eq!((edited.want, edited.from), (before.want, before.from), "the same window and lines");
+    let edited = ask_at(&kept(&src), 9 * CHUNK);
+    assert_eq!((edited.want, edited.end), (before.want, before.end), "the same window");
     let (filled, decor) = taken(&before, &edited);
     assert_eq!(filled, Filled::New);
     assert!(decor.lock().unwrap().covers(&edited), "the window of the new text has its colors");
@@ -392,8 +336,8 @@ fn an_edit_that_keeps_the_window_replaces_the_ask() {
 #[test]
 fn a_window_that_starts_above_replaces_the_ask() {
     let k = kept(&rust(10 * CHUNK));
-    let (low, high) = (ask_at(&k, 9 * CHUNK + 5, Some(0)), ask_at(&k, 9 * CHUNK - 30, Some(0)));
-    assert_eq!((low.hashes.len(), low.want, high.want), (high.hashes.len(), 9, 8), "the same chunks, another first chunk");
+    let (low, high) = (ask_at(&k, 9 * CHUNK + 5), ask_at(&k, 9 * CHUNK - 30));
+    assert_eq!((low.end, low.want, high.want), (high.end, 9, 8), "the same chunks, another first chunk");
     let (filled, decor) = taken(&low, &high);
     assert_eq!(filled, Filled::New);
     let line = &k.source()[8 * CHUNK + 1].0;
@@ -410,7 +354,7 @@ fn an_ask_of_another_document_replaces_the_ask() {
         k.update(&src, 80, None);
         k
     };
-    let (a, b) = (ask_at(&named("/r/a.rs"), 9 * CHUNK, Some(0)), ask_at(&named("/r/b.rs"), 9 * CHUNK, Some(0)));
+    let (a, b) = (ask_at(&named("/r/a.rs"), 9 * CHUNK), ask_at(&named("/r/b.rs"), 9 * CHUNK));
     assert_ne!(a.doc, b.doc, "two documents");
     let (filled, decor) = taken(&a, &b);
     assert_eq!(filled, Filled::New);
@@ -423,7 +367,7 @@ fn an_ask_of_another_document_replaces_the_ask() {
 fn an_ask_after_the_last_check_of_a_fill_gets_its_parse() {
     let decor = Mutex::new(Decor::default());
     let k = kept(&rust(10 * CHUNK));
-    let (near, far) = (ask_at(&k, 3 * CHUNK, Some(0)), ask_at(&k, 9 * CHUNK, Some(0)));
+    let (near, far) = (ask_at(&k, 3 * CHUNK), ask_at(&k, 9 * CHUNK));
     let (id, ask) = decor.lock().unwrap().begin(&Highlight::Frame(vec![near.clone()])).pop().expect("a parse");
     assert_eq!(fill(&decor, &near), Filled::New, "the chunks of the first ask are in the cache");
     assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![far.clone()])).is_empty(), "the newer ask joins the parse");
@@ -438,7 +382,7 @@ fn an_ask_after_the_last_check_of_a_fill_gets_its_parse() {
 fn a_parse_that_goes_on_to_a_window_in_the_cache_answers_new() {
     let decor = Mutex::new(Decor::default());
     let k = kept(&rust(10 * CHUNK));
-    let (first, newer) = (ask_at(&k, 9 * CHUNK, Some(0)), ask_at(&k, 0, None));
+    let (first, newer) = (ask_at(&k, 9 * CHUNK), ask_at(&k, 0));
     let (id, ask) = decor.lock().unwrap().begin(&Highlight::Frame(vec![first.clone()])).pop().expect("a parse");
     let fills = std::cell::Cell::new(0);
     let filled = super::run::run_with(&decor, id, ask, |decor, ask, wanted| {
@@ -454,29 +398,40 @@ fn a_parse_that_goes_on_to_a_window_in_the_cache_answers_new() {
     assert_eq!((filled, fills.get()), (Filled::New, 2), "the parse went on to the newer ask and answers New");
 }
 
-// TICKET-10, DOC-3 (D26-12): the lines that a run has go to a newer ask only when they are of its
-// text: after an edit, the frame of the new text takes no lines of the old one, and the parse asks
-// for the lines of the new text.
+
+// DOC-3, BUDGET-1, ASYNC-4 (D26-14): the model keeps the text of a code file for the asks: two asks
+// with no edit between them share it, an edit makes again only the chunk that it changed and shares
+// the others, and the text that an earlier ask holds stays as it was.
 #[test]
-fn a_newer_ask_takes_no_lines_of_another_text() {
+fn an_edit_makes_again_only_its_chunk_of_the_text() {
     let mut src = rust(10 * CHUNK);
-    let old = ask_at(&kept(&src), 9 * CHUNK, Some(0));
-    src[3 * CHUNK].0 = "let edited = 1;".into();
-    let frame = ask_at(&kept(&src), 9 * CHUNK, None);
-    let (filled, _) = taken(&old, &frame);
-    assert!(matches!(filled, Filled::Lines { at: 0, .. }), "the parse asks for the lines of the new text: {filled:?}");
+    let mut k = kept(&src);
+    let before = ask_at(&k, 9 * CHUNK);
+    assert!(Arc::ptr_eq(&before.text, &ask_at(&k, 0).text), "no edit: one text");
+    src[5 * CHUNK + 3].0 = "let edited = 1;".into();
+    k.update(&src, 80, None);
+    let after = ask_at(&k, 9 * CHUNK);
+    let shared: Vec<bool> = (0..10).map(|c| Arc::ptr_eq(&before.text.lines[c], &after.text.lines[c])).collect();
+    assert_eq!(shared, (0..10).map(|c| c != 5).collect::<Vec<_>>(), "only the chunk of the edit is new");
+    assert_eq!(before.lines(5).nth(3), Some("let x323 = \"s\"; // n"), "the earlier ask keeps its text");
+    assert_eq!(after.lines(5).nth(3), Some("let edited = 1;"));
 }
 
-// TICKET-10, DOC-3 (D26-10, D26-12): the lines of an ask again stay with the run after a frame of
-// the same window that came before them: the frame after them leaves the parse with the lines.
+// DOC-3, DOC-6 (D26-12): a parse puts its kinds only under the hashes of the text that it parsed: a
+// parse of the text of before an edit, which ends after it, gives the window of the new text no
+// kinds of the chunk of the edit or after it, and the parse of the new text gives it the colors of
+// the whole render.
 #[test]
-fn the_frame_after_the_lines_keeps_them_with_the_run() {
+fn a_parse_of_an_old_text_gives_the_new_text_no_kinds() {
     let decor = Mutex::new(Decor::default());
-    let k = kept(&rust(10 * CHUNK));
-    let (frame, lines) = (ask_at(&k, 9 * CHUNK, None), ask_at(&k, 9 * CHUNK, Some(0)));
-    let (id, first) = decor.lock().unwrap().begin(&Highlight::Frame(vec![frame.clone()])).pop().expect("a parse");
-    for highlight in [Highlight::Lines(vec![lines]), Highlight::Frame(vec![frame])] {
-        assert!(decor.lock().unwrap().begin(&highlight).is_empty(), "the ask joins the parse");
-    }
-    assert_eq!(run(&decor, id, first), Filled::New, "the window has its colors");
+    let mut src = rust(10 * CHUNK);
+    let mut k = kept(&src);
+    let old = ask_at(&k, 9 * CHUNK);
+    src[5 * CHUNK].0 = "/* an open comment".into();
+    k.update(&src, 80, None);
+    assert_eq!(fill(&decor, &old), Filled::New);
+    let new = ask_at(&k, 9 * CHUNK);
+    assert_eq!(decor.lock().unwrap().chunks(&new.lang, new.every, new.hashes()).len(), 5, "the chunks before the edit only");
+    settle(&decor, &k, 9 * CHUNK..10 * CHUNK);
+    assert_eq!(window_is_whole(&decor.lock().unwrap(), &k, 9 * CHUNK..10 * CHUNK), Ok(()));
 }

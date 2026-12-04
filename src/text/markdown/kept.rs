@@ -131,10 +131,11 @@ pub struct Kept {
     /// The state of the parse at the start of the document. In a code file, each line is a block,
     /// wrapped with no markup (DOC-8).
     first: Parse,
-    /// The language of a code file and the hash of each chunk of its lines, made again for the
-    /// chunks that a change touched, and the identity of the document, for the highlight (DOC-3).
+    /// The language of a code file and the text of its lines in chunks, with the hash of each,
+    /// made again for the chunks that a change touched, and the identity of the document, for the
+    /// highlight (DOC-3): each ask of the highlight shares the text.
     lang: String,
-    hashes: Vec<u64>,
+    text: crate::text::decor::Text,
     id: u64,
     width: usize,
     blocks: Vec<Block>,
@@ -170,7 +171,7 @@ pub struct Kept {
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
         let first = Parse::start(skip_title).light();
-        Kept { first, lang: String::new(), hashes: Vec::new(), id: 0, width: 0, blocks: Vec::new(), src: Vec::new(), offsets: vec![(0, 0, 0)], pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false, notes: notes::Notes::default(), edits: 0 }
+        Kept { first, lang: String::new(), text: Default::default(), id: 0, width: 0, blocks: Vec::new(), src: Vec::new(), offsets: vec![(0, 0, 0)], pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false, notes: notes::Notes::default(), edits: 0 }
     }
 
     /// The document `src` at `width`, rendered from the first block that changed up to the first

@@ -2310,3 +2310,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 13:22 D26-12/13 committed as 0.140.35 (checks green, 2196)
 - 13:52 6.4.6 annotations implemented (s653-impl: 2211 tests, 15 mutants); open questions A1-A6 in the plan
 - 13:54 6.4.6 committed as 0.140.36 (checks green, 2211)
+- 14:00 fix review of 22c236cd: D26-12 rejected (reverse order [mid,end] livelock, 4,890 trips, begin 77 s on the loop), D26-13 accepted, new D26-14 (begin copies lines on the loop, 29 ms), D26-15 (untested length check); decision: replace the lines round trip with a shared snapshot of the text (Arc per chunk) in the ask (s656-impl)
+- 14:02 fix review of 967ee556: D27-1..6 accepted; new D27-7 (medium, keep_tail reset untested, wrong geometry reproduced) and D27-8 (low, lock files pile up in /tmp); queued after the snapshot work, with the 6.4.6 findings
+- 14:15 part28 (6.4.6) review: D28-1 high (deleting an annotated line breaks row sums), D28-2..7 medium (property test blind, write->read cursor, say_row, A6 copy, stale annotations kept, answer cost O(doc)), D28-8..11 low; queued after the snapshot work with D27-7/8
+- 14:38 highlight snapshot (no lines round trip) committed as 0.140.37 (checks green, 2213); next: s658-impl D28-1..11 + D27-7/8, s657-critic on the snapshot

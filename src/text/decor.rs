@@ -3,10 +3,11 @@
 //! (ASYNC-4). A result is in the cache under the hash of its input, with no ticket: the language,
 //! the state of the highlight at the start of a chunk of lines, and the lines of the chunk. The
 //! state at the end of each chunk is a checkpoint: an ask goes on from the nearest one, so a jump
-//! into a long file parses from there. The geometry of the rows needs none of it (DOC-3). The
-//! last kinds of each chunk of a place stay too: while the new kinds of an edited chunk are on
-//! their way, the view shows the old ones on the lines as they are now (VIEW-7); a chunk that never
-//! had kinds shows plain (DOC-6). The diffs of the delta pane are in it too (`decor_delta.rs`).
+//! into a long file parses from there, with the lines of the text of its run that each ask carries
+//! (`decor_text.rs`). The geometry of the rows needs none of it (DOC-3). The last kinds of each
+//! chunk of a place stay too: while the new kinds of an edited chunk are on their way, the view
+//! shows the old ones on the lines as they are now (VIEW-7); a chunk that never had kinds shows
+//! plain (DOC-6). The diffs of the delta pane are in it too (`decor_delta.rs`).
 use crate::text::highlight::{Carry, Kind};
 use crate::text::markdown::{Kept, Mark};
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,10 +25,13 @@ mod delta;
 mod store;
 #[path = "decor_run.rs"]
 mod run;
+#[path = "decor_text.rs"]
+mod text;
 pub use delta::{DeltaText, Diff, DiffAsk};
 pub use fill::{Filled, fill};
 pub use paint::{BlockRows, Lit};
 pub use run::{Highlight, Running, run};
+pub use text::{Chunks, Text};
 
 /// The lines of a chunk: the cache keeps a checkpoint of the highlight every `CHUNK` lines.
 pub const CHUNK: usize = 64;
@@ -64,19 +68,32 @@ pub type Kinds = Vec<(usize, Kind)>;
 /// The kinds of the lines of a chunk.
 pub type ChunkKinds = Arc<Vec<Kinds>>;
 
-/// An ask for the highlight of a run, which `update` gives the runtime (DOC-3, ASYNC-4): the hash
-/// of the lines of each chunk of the run up to the last one that a window shows, the first one
-/// that it shows, and the lines of the chunks from `from` on.
+/// An ask for the highlight of a run, which `update` gives the runtime (DOC-3, ASYNC-4): the text
+/// of the run, which has each chunk up to the last one that a window shows, and the first chunk
+/// that it shows. A parse takes its lines from the text and puts its kinds under the hashes of the
+/// same text: it never lacks a line, and the kinds of a chunk are of the lines of its hash.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ask {
     pub lang: String,
     pub every: bool,
     /// The identity of the document of the run: the last kinds of a line are of its document.
     pub doc: u64,
-    pub hashes: Vec<u64>,
+    text: Text,
+    /// The chunks that the ask names: up to the last one that a window shows.
+    end: usize,
     pub want: usize,
-    pub from: usize,
-    pub lines: Vec<String>,
+}
+
+impl Ask {
+    /// The hash of each chunk that the ask names.
+    pub fn hashes(&self) -> &[u64] {
+        &self.text.hashes[..self.end]
+    }
+
+    /// The lines of the chunk `c` of the run.
+    fn lines(&self, c: usize) -> std::str::SplitTerminator<'_, char> {
+        self.text.lines[c].split_terminator('\n')
+    }
 }
 
 /// The cache of the view for the highlight of code. The runtime holds it and fills it; the view
@@ -175,9 +192,7 @@ impl Decor {
 
     /// The kinds `kinds` of the chunk `c` of the ask are the last kinds of its lines.
     fn keep_last(&mut self, ask: &Ask, c: usize, kinds: ChunkKinds) {
-        let Some(k) = c.checked_sub(ask.from) else { return };
-        let lines = ask.lines.iter().skip(k * CHUNK).take(CHUNK);
-        for (line, kinds) in lines.zip(kinds.iter()) {
+        for (line, kinds) in ask.lines(c).zip(kinds.iter()) {
             self.last.put(line_key(&ask.lang, ask.every, ask.doc, line), kinds.clone(), 24 + 16 * kinds.len());
         }
     }
@@ -188,7 +203,7 @@ impl Decor {
     /// another window that shows (D25-9).
     fn covers(&mut self, ask: &Ask) -> bool {
         let mut at = Some(start(&ask.lang, ask.every));
-        for (c, h) in ask.hashes.iter().enumerate() {
+        for (c, h) in ask.hashes().iter().enumerate() {
             let Some(key) = at.map(|at| key(&ask.lang, ask.every, at, *h)) else { return true };
             let Some(end) = self.ends.get(key).copied() else { return false };
             self.ends.touch(key);
@@ -213,7 +228,7 @@ fn line_key(lang: &str, every: bool, doc: u64, line: &str) -> u64 {
 /// The identity of the run of an ask: its language and the lines of its first chunk. One parse
 /// runs for it at a time (TICKET-10).
 fn run_id(ask: &Ask) -> u64 {
-    crate::core::ui::stamp((&ask.lang, ask.every, ask.hashes.first()))
+    crate::core::ui::stamp((&ask.lang, ask.every, ask.text.hashes.first()))
 }
 
 /// The hash of the lines of a chunk.
@@ -228,38 +243,18 @@ pub fn hashes(lines: &[(String, Mark)], upto: usize) -> Vec<u64> {
     lines.chunks(CHUNK).take(n).map(chunk_hash).collect()
 }
 
-/// The ask for the lines `run.want` of the run `run` of the document `kept`, with the lines from
-/// the chunk `from` on, else from the first chunk that it wants (DOC-3).
-pub fn ask(kept: &Kept, run: &Run, from: Option<usize>) -> Ask {
-    let lines = &kept.source()[run.first..run.first + run.len];
-    let hashes = kept.run_hashes(run, run.want.end.saturating_sub(1)).into_owned();
-    let want = (run.want.start / CHUNK).min(hashes.len() - 1);
-    let from = from.unwrap_or(want).min(want);
-    let end = (hashes.len() * CHUNK).min(lines.len());
-    let lines = lines[from * CHUNK..end].iter().map(|(l, _)| l.clone()).collect();
-    Ask { lang: run.lang.clone(), every: run.every, doc: kept.id(), hashes, want, from, lines }
+/// The ask for the lines `run.want` of the run `run` of the document `kept`, with the text of the
+/// run that the model shares (DOC-3).
+pub fn ask(kept: &Kept, run: &Run) -> Ask {
+    let text = kept.run_text(run, run.want.end.saturating_sub(1));
+    let end = (run.want.end.saturating_sub(1).min(run.len.saturating_sub(1)) / CHUNK + 1).min(text.hashes.len());
+    let want = (run.want.start / CHUNK).min(end - 1);
+    Ask { lang: run.lang.clone(), every: run.every, doc: kept.id(), text, end, want }
 }
 
-/// The asks for the runs of code of the rows `rows` of the document `kept`. With `from`, the
-/// runtime asked for the lines of the run whose first chunks have that hash from that chunk on:
-/// only that run is asked for again, with them.
-pub fn asks(kept: &Kept, rows: Range<usize>, from: Option<(u64, usize)>) -> Vec<Ask> {
-    let runs = kept.code_runs(rows);
-    match from {
-        None => runs.iter().map(|run| ask(kept, run, None)).collect(),
-        Some((prefix, at)) => runs.iter().filter(|run| prefix_of(kept, run, at) == Some(prefix)).map(|run| ask(kept, run, Some(at))).collect(),
-    }
-}
-
-/// The hash of the language and of the hashes of the first `n` chunks of the run `run`.
-fn prefix_of(kept: &Kept, run: &Run, n: usize) -> Option<u64> {
-    let hashes = if n == 0 { std::borrow::Cow::Owned(Vec::new()) } else { kept.run_hashes(run, n * CHUNK - 1) };
-    (hashes.len() >= n).then(|| prefix(&run.lang, run.every, &hashes[..n]))
-}
-
-/// The hash of a language and of the hashes of the first chunks of a run.
-pub fn prefix(lang: &str, every: bool, hashes: &[u64]) -> u64 {
-    crate::core::ui::stamp((lang, every, hashes))
+/// The asks for the runs of code of the rows `rows` of the document `kept`.
+pub fn asks(kept: &Kept, rows: Range<usize>) -> Vec<Ask> {
+    kept.code_runs(rows).iter().map(|run| ask(kept, run)).collect()
 }
 
 /// The cache with the highlight of each run of code of `kept`, as the runtime makes it: a test
@@ -268,7 +263,7 @@ pub fn prefix(lang: &str, every: bool, hashes: &[u64]) -> u64 {
 pub(crate) fn filled(kept: &Kept) -> Decor {
     let decor = std::sync::Mutex::new(Decor::default());
     for run in kept.code_runs(0..kept.totals().0) {
-        let _ = fill(&decor, &ask(kept, &run, Some(0)));
+        let _ = fill(&decor, &ask(kept, &run));
     }
     decor.into_inner().unwrap_or_default()
 }

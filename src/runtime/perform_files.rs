@@ -113,12 +113,7 @@ pub(super) fn highlight(context: &Context, highlight: crate::text::decor::Highli
         Highlight::Run(id, ask) => vec![(id, ask)],
         asks => context.decor.lock().unwrap_or_else(|e| e.into_inner()).begin(&asks),
     };
-    let answer = |filled| match filled {
-        Filled::Nothing => None,
-        Filled::New => Some(Msg::Highlighted),
-        Filled::Lines { prefix, at } => Some(Msg::HighlightLines { prefix, at }),
-    };
-    runs.into_iter().filter_map(|(id, ask)| answer(run(&context.decor, id, ask))).collect()
+    runs.into_iter().filter_map(|(id, ask)| (run(&context.decor, id, ask) == Filled::New).then_some(Msg::Highlighted)).collect()
 }
 
 /// The diff of the delta pane into the cache of the view, away from the loop (ASYNC-4, VIEW-4): the

@@ -14,9 +14,6 @@ pub enum Filled {
     Nothing,
     /// New chunks are in the cache: the view can draw them.
     New,
-    /// The chunk `at` of the run is in no checkpoint, and the ask has not its lines: the ask comes
-    /// again with the lines from it, for the run whose first chunks have the hash `prefix`.
-    Lines { prefix: u64, at: usize },
 }
 
 /// The place where a parse can go on from: the chunk `c` and the hash of the state at its start,
@@ -42,7 +39,7 @@ pub(super) fn fill_while(decor: &Mutex<Decor>, ask: &Ask, wanted: &mut dyn FnMut
     };
     let (mut base, mut new) = (Base { c: 0, at: start(&ask.lang, ask.every), checkpoint: None }, false);
     let mut at = base.at;
-    for (c, hash) in ask.hashes.iter().enumerate() {
+    for (c, hash) in ask.hashes().iter().enumerate() {
         let key = key(&ask.lang, ask.every, at, *hash);
         let found = known(&mut lock(), ask, c, key);
         match found {
@@ -65,9 +62,8 @@ pub(super) fn fill_while(decor: &Mutex<Decor>, ask: &Ask, wanted: &mut dyn FnMut
             base = Base { c: 0, at: start(&ask.lang, ask.every), checkpoint: None };
         }
         match parse_from(decor, ask, base, (c, carry.unwrap_or_else(|| first.clone()))) {
-            Ok(Some(next)) => (base, at, new) = (next, next.at, true),
-            Ok(None) => return Filled::New,
-            Err(at) => return Filled::Lines { prefix: prefix(&ask.lang, ask.every, &ask.hashes[..at]), at },
+            Some(next) => (base, at, new) = (next, next.at, true),
+            None => return Filled::New,
         }
     }
     if new { Filled::New } else { Filled::Nothing }
@@ -99,15 +95,15 @@ fn known(decor: &mut MutexGuard<Decor>, ask: &Ask, c: usize, key: u64) -> Known 
 }
 
 /// Parse the chunks from `base` to `c` of the ask from the state `carry` at `base`, into `decor`:
-/// the place after `c`; none when a parse failed; the chunk whose lines the ask has not.
-fn parse_from(decor: &Mutex<Decor>, ask: &Ask, base: Base, (c, carry): (usize, Carry)) -> Result<Option<Base>, usize> {
+/// the place after `c`; none when a parse failed. The lines of each chunk and the hash under which
+/// its kinds go are of the same text, the one of the ask.
+fn parse_from(decor: &Mutex<Decor>, ask: &Ask, base: Base, (c, carry): (usize, Carry)) -> Option<Base> {
     let (mut at, mut carry) = (base.at, Some(carry));
     for p in base.c..=c {
-        let lines = lines_of(ask, p).ok_or(p)?;
-        let key = key(&ask.lang, ask.every, at, ask.hashes[p]);
-        let Some((kinds, next)) = carry.take().and_then(|carry| carry.pieces(lines)) else {
+        let key = key(&ask.lang, ask.every, at, ask.hashes()[p]);
+        let Some((kinds, next)) = carry.take().and_then(|carry| carry.pieces(ask.lines(p))) else {
             decor.lock().unwrap_or_else(PoisonError::into_inner).ends.put(key, None, 1);
-            return Ok(None);
+            return None;
         };
         // The text of the state names each of its parts: equal states have equal texts.
         let end = crate::core::ui::stamp(format!("{next:?}"));
@@ -121,14 +117,8 @@ fn parse_from(decor: &Mutex<Decor>, ask: &Ask, base: Base, (c, carry): (usize, C
         }
         (at, carry) = (end, Some(next));
         if p == c {
-            return Ok(Some(Base { c: c + 1, at, checkpoint: Some(key) }));
+            return Some(Base { c: c + 1, at, checkpoint: Some(key) });
         }
     }
-    Ok(None)
-}
-
-/// The lines of the chunk `c` of the run, when the ask has them.
-fn lines_of(ask: &Ask, c: usize) -> Option<&[String]> {
-    let k = c.checked_sub(ask.from)?;
-    ask.lines.get(k * CHUNK..((k + 1) * CHUNK).min(ask.lines.len())).filter(|lines| !lines.is_empty())
+    None
 }

@@ -8,9 +8,9 @@ use crate::core::editor::Pass;
 use crate::text::decor::asks;
 
 /// The asks for the code of the windows of the documents that show: the note pane, the float, and
-/// the preview of the find panel. With `from`, the runtime needs the lines of the run whose first
-/// chunks have that hash from that chunk on.
-pub(crate) fn ask(app: &App, cmds: &mut Commands, from: Option<(u64, usize)>) {
+/// the preview of the find panel. Each ask carries the text of its run, which the model shares: the
+/// runtime never needs more lines.
+pub(crate) fn ask(app: &App, cmds: &mut Commands) {
     let h = usize::from(app.screen.height).max(1);
     // The rows of the model around a row: the screen, with a screen above and below it.
     let near = |row: usize| row.saturating_sub(2 * h)..row + 2 * h;
@@ -20,18 +20,13 @@ pub(crate) fn ask(app: &App, cmds: &mut Commands, from: Option<(u64, usize)>) {
         let seen = app.docs.writer().seen(*pass);
         let document = if seen.mode() == Mode::Write { seen.written_document() } else { seen.document() };
         if let Some(d) = document {
-            out.extend(asks(d.kept(), near(seen.view().scroll()), from));
+            out.extend(asks(d.kept(), near(seen.view().scroll())));
         }
     }
     if let Some((kept, line)) = app.docs.files().find().preview_rows() {
-        out.extend(asks(kept, near(kept.row_of_line(line)), from));
+        out.extend(asks(kept, near(kept.row_of_line(line))));
     }
     // The asks of a frame name each run that a window wants, also none: a parse of a run that no
     // window wants stops (TICKET-10).
-    let highlight = match from {
-        None => crate::text::decor::Highlight::Frame(out),
-        Some(_) if out.is_empty() => return,
-        Some(_) => crate::text::decor::Highlight::Lines(out),
-    };
-    cmds.push(Cmd::Highlight(Box::new(highlight)));
+    cmds.push(Cmd::Highlight(Box::new(crate::text::decor::Highlight::Frame(out))));
 }

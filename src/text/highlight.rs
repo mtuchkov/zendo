@@ -218,16 +218,19 @@ pub fn start(lang: &str, every: bool) -> Option<Carry> {
 impl Carry {
     /// The lines from this state on, cut into pieces of a kind, and the state after them. None
     /// when the parse fails.
-    pub fn pieces(&self, lines: &[String]) -> Option<(Rows, Carry)> {
+    pub fn pieces<S: AsRef<str>>(&self, lines: impl IntoIterator<Item = S>) -> Option<(Rows, Carry)> {
         let mut next = self.clone();
         let out = next.run(lines)?;
         Some((out, next))
     }
 
-    fn run(&mut self, lines: &[String]) -> Option<Rows> {
-        PARSED.with(|n| n.set(n.get() + lines.len()));
+    fn run<S: AsRef<str>>(&mut self, lines: impl IntoIterator<Item = S>) -> Option<Rows> {
         let set = &engine().set;
-        lines.iter().map(|line| self.line(line, set)).collect()
+        let line = |line: S| {
+            PARSED.with(|n| n.set(n.get() + 1));
+            self.line(line.as_ref(), set)
+        };
+        lines.into_iter().map(line).collect()
     }
 
     fn line(&mut self, line: &str, set: &SyntaxSet) -> Option<Vec<(Kind, String)>> {

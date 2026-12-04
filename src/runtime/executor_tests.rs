@@ -251,8 +251,8 @@ async fn a_panic_in_a_plain_command_gives_an_answer() {
 }
 
 // DOC-3, TICKET-10 (D25-5): the highlight goes through the dedupe of the executor: a frame whose
-// window has no checkpoint asks for the lines from the top, the asks with them color the window,
-// and the same frame again, which the cache has, starts no parse and gives no answer.
+// window has no checkpoint parses from the top with the text of its ask and colors the window in
+// one answer, and the same frame again, which the cache has, starts no parse and gives no answer.
 #[tokio::test]
 async fn the_highlight_of_a_window_starts_a_parse_only_when_the_cache_needs_one() {
     use crate::text::decor::{Highlight, asks};
@@ -263,16 +263,10 @@ async fn the_highlight_of_a_window_starts_a_parse_only_when_the_cache_needs_one(
     let lines: String = (0..2_000).map(|i| format!("let x{i} = {i}; // n\n")).collect();
     let mut kept = crate::text::markdown::Kept::code("rs");
     kept.update(&crate::text::markdown::plain(&lines), 80, None);
-    let ask = |from| Cmd::Highlight(Box::new(match from {
-        None => Highlight::Frame(asks(&kept, 1_950..2_000, None)),
-        from => Highlight::Lines(asks(&kept, 1_950..2_000, from)),
-    }));
-    executor.run(ask(None));
-    let Some(Msg::HighlightLines { prefix, at }) = answers.recv().await else { panic!("the lines from the top") };
-    assert_eq!(at, 0);
-    executor.run(ask(Some((prefix, at))));
+    let ask = || Cmd::Highlight(Box::new(Highlight::Frame(asks(&kept, 1_950..2_000))));
+    executor.run(ask());
     assert!(matches!(answers.recv().await, Some(Msg::Highlighted)), "the window has its colors");
-    executor.run(ask(None));
+    executor.run(ask());
     assert!(tokio::time::timeout(Duration::from_millis(300), answers.recv()).await.is_err(), "the cache has the window: no answer");
     assert_eq!(decor.lock().unwrap().parses(), 0, "no parse runs");
     executor.finish(LIMIT);

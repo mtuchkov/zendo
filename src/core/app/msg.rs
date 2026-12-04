@@ -31,9 +31,6 @@ pub enum Msg {
     Pulse,
     /// The cache of the view has new highlight of code: the screen draws it (DOC-6).
     Highlighted,
-    /// The highlight of a run of code needs the lines from its chunk `at` on: the run whose first
-    /// chunks have the hash `prefix` (DOC-3).
-    HighlightLines { prefix: u64, at: usize },
     /// The cache of the view has the diff of the delta pane for an input: the model takes its rows
     /// (VIEW-7).
     Diffed(Box<crate::core::app::Diffed>, Vec<u64>),
@@ -177,7 +174,6 @@ impl Msg {
             Msg::FindPreview { .. } => "FindPreview",
             Msg::Pulse => "Pulse",
             Msg::Highlighted => "Highlighted",
-            Msg::HighlightLines { .. } => "HighlightLines",
             Msg::Diffed(..) => "Diffed",
             Msg::DiffFailed(_) => "DiffFailed",
             Msg::DeltaTold { .. } => "DeltaTold",
