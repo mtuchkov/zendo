@@ -151,28 +151,6 @@ pub(crate) fn say_row(kept: &Kept, head: usize, (line, col): (usize, usize)) -> 
     head + v.row + row
 }
 
-/// The window of read mode cut from the rows of the whole note `all`: a note whose rows the model
-/// does not hold.
-pub(crate) fn cut(all: &ReadRows, scroll: usize, height: usize, word_limit: usize) -> ReadShown {
-    let view = window_rows(scroll, height, all.lines.len());
-    // From the first line of the row at the top of the window.
-    let top = all.rows.partition_point(|r| *r <= view.start).checked_sub(1).map_or(0, |k| all.rows.partition_point(|r| *r < all.rows[k]));
-    let bottom = all.rows.partition_point(|r| *r < view.end);
-    let head = all.rows.first().map_or(all.text.len(), |row| (*row).min(all.text.len()));
-    ReadShown {
-        head: all.text[..head].to_vec(),
-        first: view.start,
-        total: all.lines.len(),
-        lines: all.lines[view.clone()].to_vec(),
-        text: all.text[view].to_vec(),
-        line0: top,
-        line_rows: all.rows[top..bottom].to_vec(),
-        end: all.rows.get(bottom).copied().unwrap_or(all.lines.len()),
-        words: all.words.iter().sum(),
-        over_limit: over_limit(&all.words, word_limit),
-    }
-}
-
 #[cfg(test)]
 #[path = "read_window_tests.rs"]
 pub(super) mod tests;

@@ -7,6 +7,41 @@ use crate::core::ui::theme::THEMES;
 use crate::text::markdown::Mark;
 use proptest::prelude::*;
 
+/// Read mode of a whole note at a width: its rows, the oracle of the window.
+#[derive(Default)]
+pub struct ReadRows {
+    pub lines: Vec<Line<'static>>,
+    /// The rows as plain text.
+    pub text: Vec<String>,
+    /// The row of each source line.
+    pub rows: Vec<usize>,
+    /// The words of prose of each row.
+    pub words: Vec<usize>,
+    /// Whether each row is code (NOTE-28).
+    pub code: Vec<bool>,
+}
+
+/// The row where the word after the limit is, in a list of words per row.
+pub(crate) fn over_limit(words: &[usize], limit: usize) -> Option<usize> {
+    if limit == 0 {
+        return None;
+    }
+    let mut sum = 0;
+    words.iter().position(|w| {
+        sum += w;
+        sum > limit
+    })
+}
+
+/// The head lines, then the text; the rows of the source lines and the words count the head too.
+fn with_head(mut lines: Vec<Line<'static>>, head: usize, r: markdown::Rendered) -> (Vec<Line<'static>>, Vec<usize>, Vec<usize>) {
+    let rows = r.rows.iter().map(|x| x + head).collect();
+    let mut words = vec![0; head];
+    words.extend(r.words);
+    lines.extend(r.lines);
+    (lines, rows, words)
+}
+
 /// The lines that a note is made of: each kind that markdown reads in its own way.
 fn line() -> impl Strategy<Value = String> {
     prop::sample::select(vec![
@@ -41,7 +76,7 @@ fn whole(lines: &[String], head: &[Line<'static>], width: usize) -> ReadRows {
     let src: Vec<(String, Mark)> = lines.iter().map(|l| (l.clone(), Mark::None)).collect();
     let body = markdown::render(&src, width, &THEMES[0], true);
     let code = std::iter::repeat_n(false, head.len()).chain(body.code.iter().copied()).collect();
-    let (lines, rows, words) = super::super::read::with_head(head.to_vec(), head.len(), body);
+    let (lines, rows, words) = with_head(head.to_vec(), head.len(), body);
     let text = lines.iter().map(plain_of).collect();
     ReadRows { lines, text, rows, words, code }
 }
@@ -85,7 +120,7 @@ fn check((before, lines, limit, scroll, height, width, head, word_limit, confusi
     if kept.stale().is_some() {
         return Ok(());
     }
-    let (words, over) = (all.words.iter().sum::<usize>(), crate::core::ui::over_limit(&all.words, word_limit));
+    let (words, over) = (all.words.iter().sum::<usize>(), over_limit(&all.words, word_limit));
     prop_assert_eq!((w.words, w.over_limit), (words, over), "the words and the row of the word after the limit");
     let marked: Vec<usize> = confusing.iter().map(|i| i.index(lines.len())).collect();
     let near = confusing_in(marked.iter().copied(), (w.line0, &w.line_rows), w.end);
@@ -127,7 +162,7 @@ proptest! {
         let body = crate::text::code::render(&lines, lang, width, &THEMES[0]);
         let head = head_of(2);
         let code = std::iter::repeat_n(false, 2).chain(body.code.iter().copied()).collect();
-        let (all, rows, words) = super::super::read::with_head(head.clone(), 2, body);
+        let (all, rows, words) = with_head(head.clone(), 2, body);
         let text = all.iter().map(plain_of).collect();
         let all = ReadRows { lines: all, text, rows, words, code };
         let mut kept = Kept::code(lang);

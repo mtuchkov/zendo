@@ -17,7 +17,7 @@ mod wrap;
 
 use blocks::*;
 pub use change::lines_read;
-pub use kept::{BlockState, BlockView, Kept, Live};
+pub use kept::{BlockState, BlockView, Kept, Live, Remade};
 pub use split::{Parse, blocks, count_rows, inked_blocks, render_live_blocks};
 pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 use code::*;

@@ -52,14 +52,6 @@ pub(crate) fn note_head(app: &App, pass: Pass, note: &Note, width: usize, t: &Th
     lines
 }
 
-/// The head lines, then the text; the rows of the source lines and the words count the head too.
-pub(super) fn with_head(mut lines: Vec<Line<'static>>, head: usize, r: markdown::Rendered) -> (Vec<Line<'static>>, Vec<usize>, Vec<usize>) {
-    let rows = r.rows.iter().map(|x| x + head).collect();
-    let mut words = vec![0; head];
-    words.extend(r.words);
-    lines.extend(r.lines);
-    (lines, rows, words)
-}
 
 /// The file shows as code with line numbers: it is not markdown.
 pub(crate) fn shows_code(path: &std::path::Path) -> bool {
@@ -126,7 +118,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     let active = crate::core::app::info::reads(app, pass) && app.focus == Focus::Note;
     let marks = confusing_rows(app, &crate::core::app::info::rel(app, &note.path), (shown.line0, &shown.line_rows), shown.end);
     let w = col.width as usize;
-    let table = if active { table_of(app, pass, &plan) } else { None };
+    let table = if active { table_of(app, pass) } else { None };
     // The rows of the screen, from the window (DOC-10).
     let view: Vec<Line> = (scroll..(scroll + h).min(shown.rows().end))
         .filter_map(|i| Some((i, shown.lines.get(i.checked_sub(shown.first)?)?.clone())))
@@ -137,7 +129,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     if code {
         draw_gutter(f, t, gut, (shown.line0, &shown.line_rows), scroll, active.then_some(row));
     }
-    if let Some(row) = say_row_read(app, pass, &plan, &note) {
+    if let Some(row) = say_row_read(app, pass, &note) {
         say_arrow(f, app, pass, t, area, col, row);
     }
     let head: Vec<String> = (0..HEAD_ROWS.min(shown.total)).map(|i| shown.text_of(i).to_string()).collect();
@@ -153,15 +145,12 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
 /// rows: the rows around its ends, within the reach of a table (PANES-35).
 type InTable = (crate::text::boxtable::Range, usize, Vec<String>);
 
-fn table_of(app: &App, pass: Pass, plan: &ReadPlan) -> Option<InTable> {
+fn table_of(app: &App, pass: Pass) -> Option<InTable> {
     use crate::text::boxtable::{REACH, in_table};
     let view = app.docs.writer().seen(pass).view();
     let (anchor, cursor) = (view.anchor()?, view.cursor());
     let rows = anchor.0.min(cursor.0).saturating_sub(REACH)..anchor.0.max(cursor.0) + REACH + 1;
-    let text = match &plan.whole {
-        Some(all) => all.text.get(rows.start.min(all.text.len())..rows.end.min(all.text.len())).unwrap_or_default().to_vec(),
-        None => app.docs.writer().seen(pass).document().map(|d| model_text(d.head(), d.kept(), rows.clone())).unwrap_or_default(),
-    };
+    let text = app.docs.writer().seen(pass).document().map(|d| model_text(d.head(), d.kept(), rows.clone())).unwrap_or_default();
     let first = rows.start;
     let range = in_table(&text, (anchor.0 - first, anchor.1), (cursor.0 - first, cursor.1))?;
     Some((range, first, text))
@@ -262,16 +251,11 @@ fn mark_row(view: &crate::core::editor::Reader, shown: &ReadShown, t: &Theme, i:
 }
 
 /// The row of the read view where the mark of "say it here" is, in this note: through the block of
-/// its line, or on the rows of the whole note when the window is cut from them.
-fn say_row_read(app: &App, pass: Pass, plan: &ReadPlan, note: &Note) -> Option<usize> {
+/// its line.
+fn say_row_read(app: &App, pass: Pass, note: &Note) -> Option<usize> {
     let say = app.docs.writer().seen(pass).say().filter(|s| s.path == note.path)?;
-    let Some(all) = &plan.whole else {
-        let d = app.docs.writer().seen(pass).document()?;
-        return Some(say_row(d.kept(), d.head_rows(), (say.line, say.col)));
-    };
-    let lines = doc_lines(app, pass, note);
-    let src: Vec<&str> = lines.iter().map(String::as_str).collect();
-    Some(crate::core::app::cursor_map::source_to_shown_in(&all.text, &all.rows, &all.code, &src, (say.line, say.col)).0)
+    let d = app.docs.writer().seen(pass).document()?;
+    Some(say_row(d.kept(), d.head_rows(), (say.line, say.col)))
 }
 
 /// The arrow of "say it here": in the empty space left of the marked row.

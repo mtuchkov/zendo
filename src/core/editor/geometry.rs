@@ -1,10 +1,10 @@
 //! The geometry of the read view of the open document in the model (DOC-2): the head rows and the
 //! blocks of the body with their rows after the wrap, with no style of the theme (DOC-3). `update`
-//! renders again only the blocks that changed (DOC-7), and the lines of a code file (DOC-8); the
-//! rows of the whole document are put together only for a reader that asks.
+//! renders again only the blocks that changed (DOC-7), and the lines of a code file (DOC-8); a
+//! change of read mode puts the rows of the whole document together from the rows of before and
+//! the blocks that changed (`geometry_make.rs`).
 use crate::text::editor::Editor;
 use crate::text::markdown::{Kept, Live, Mark};
-use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 
 /// The rows of the read view of a document at one width.
@@ -16,22 +16,20 @@ pub struct Geometry {
     pub text: Vec<String>,
     /// The row of each source line.
     pub rows: Vec<usize>,
-    /// The words of prose of each row.
-    pub words: Vec<usize>,
     /// The rows of the head above the text: the title, the date, the recap.
     pub head: usize,
-    /// The source line and the char where each row starts, one for each row; none on the head
-    /// (NOTE-31), and none in the rows of the cache of the view, which stand in for a stale model.
-    pub starts: Vec<Option<(usize, usize)>>,
     /// Whether each row is code, whose spaces and bars are text; the head is not (NOTE-28).
     pub code: Vec<bool>,
     /// After a render of a window under the same text: the key of the rows before it, and the
     /// first row that it changed; the rows above it are the same (DOC-25).
     pub kept: Option<(u64, usize)>,
+    /// The update or render of the blocks that the rows are of (`Remade::number`): the next
+    /// change takes the rows that stay from them; none for rows of no blocks.
+    pub blocks: Option<usize>,
 }
 
-/// The document of the read view: its blocks, its head and the key of its rows. Its geometry is
-/// made when a reader asks for it, once for each change: write mode asks for none.
+/// The document of the read view: its blocks, its head and the key of its rows. A change of read
+/// mode makes its geometry; write mode makes none.
 pub struct Document {
     path: std::path::PathBuf,
     kept: Kept,
@@ -41,11 +39,9 @@ pub struct Document {
     head: Vec<String>,
     /// The renders of the blocks that were not current since the key came (DOC-25).
     extended: usize,
-    geometry: OnceCell<Rc<Geometry>>,
-    /// The geometry of the document of before: the next one keeps its rows that are the same.
-    base: RefCell<Option<Rc<Geometry>>>,
+    geometry: Rc<Geometry>,
     /// The geometries made so far: a test counts the work of a change.
-    made: Cell<usize>,
+    made: usize,
     /// Write mode: the block of the cursor line with that line as source (DOC-7, MODEL-7), and the
     /// live blocks rendered so far, which a test counts.
     live: Option<Live>,
@@ -78,7 +74,7 @@ impl Document {
         let same = before.as_ref().filter(|d| d.key == key && d.path == path).map(|d| d.extended);
         let mut before = before.filter(|d| d.path == path);
         let since = before.as_ref().and_then(|d| d.version);
-        let base = before.as_mut().and_then(|d| d.geometry.take());
+        let base = before.as_mut().map(|d| std::mem::take(&mut d.geometry));
         let mut kept = before.map_or_else(fresh, |d| d.kept);
         let body = |rows: std::ops::Range<usize>| rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
         let extended = match (limit.map(body), same) {
@@ -101,7 +97,13 @@ impl Document {
             Text::Lines(_) => None,
             Text::Editor(e) => Some(e.version()),
         };
-        let mut d = Document { path, kept, key, version, head, extended, geometry: OnceCell::new(), base: RefCell::new(base), made: Cell::new(made), live: None, lives };
+        // Read mode: the rows of the whole document, from the ones of before that stay (DOC-2).
+        let geometry = match text {
+            Text::Lines(_) => Rc::new(make::geometry(base, &kept, &head, rows_key(key, extended), (extended > 0).then(|| rows_key(key, extended - 1)))),
+            Text::Editor(_) => Rc::default(),
+        };
+        let made = made + usize::from(matches!(text, Text::Lines(_)));
+        let mut d = Document { path, kept, key, version, head, extended, geometry, made, live: None, lives };
         d.relive(live);
         d
     }
@@ -133,8 +135,7 @@ impl Document {
     /// The document `path` with the blocks that its open made: its geometry comes with the first
     /// change, which finds the blocks the same (DOC-9).
     pub(crate) fn of(path: std::path::PathBuf, kept: Kept) -> Document {
-        let geometry = OnceCell::from(Rc::new(Geometry::default()));
-        Document { path, kept, key: Geometry::default().key, version: None, head: Vec::new(), extended: 0, geometry, base: RefCell::default(), made: Cell::new(0), live: None, lives: 0 }
+        Document { path, kept, key: Geometry::default().key, version: None, head: Vec::new(), extended: 0, geometry: Rc::default(), made: 0, live: None, lives: 0 }
     }
 
     /// The file of the document.
@@ -158,26 +159,10 @@ impl Document {
         self.key
     }
 
-    /// The rows of the document: made on the first call after a change.
+    /// The rows of the document, made by the change that made it: empty in write mode, whose view
+    /// reads the blocks (DOC-2, DOC-10).
     pub fn geometry(&self) -> &Rc<Geometry> {
-        self.geometry.get_or_init(|| {
-            self.made.set(self.made.get() + 1);
-            Rc::new(self.make())
-        })
-    }
-
-    /// The head rows, then the rows of the blocks: the rows that are the same as the ones of the
-    /// geometry of before at its start and at its end are taken from it, with no copy when no
-    /// reader holds it (D22-3).
-    fn make(&self) -> Geometry {
-        let (kept, first) = (&self.kept, self.head.len());
-        let text = patched(self.base.take(), self.head.iter().chain(kept.text_rows()), first + kept.totals().0);
-        let rows = kept.rows().into_iter().map(|r| r + first).collect();
-        let words = std::iter::repeat_n(0, first).chain(kept.words()).collect();
-        let starts = std::iter::repeat_n(None, first).chain(kept.starts()).collect();
-        let code = std::iter::repeat_n(false, first).chain(kept.code_rows()).collect();
-        let kept = (self.extended > 0).then(|| (rows_key(self.key, self.extended - 1), first + self.kept.changed()));
-        Geometry { key: rows_key(self.key, self.extended), text, rows, words, head: first, starts, code, kept }
+        &self.geometry
     }
 
     /// The blocks of the body, for a view that reads them block by block (DOC-10). Their rows are
@@ -198,7 +183,7 @@ impl Document {
 
     /// The geometries made so far: a test counts the work of a change (DOC-7).
     pub fn geometries(&self) -> usize {
-        self.made.get()
+        self.made
     }
 
     /// The blocks rendered so far: a test counts the work of an edit (DOC-7).
@@ -211,24 +196,8 @@ impl Document {
 #[path = "geometry_tests.rs"]
 mod tests;
 
-/// The rows `new`, with the rows at their start and at their end that are the rows of the geometry
-/// `base` taken from it: moved when no reader holds it, else copied (D22-3).
-fn patched<'a>(base: Option<Rc<Geometry>>, new: impl DoubleEndedIterator<Item = &'a String> + Clone, len: usize) -> Vec<String> {
-    let Some(base) = base.filter(|b| !b.text.is_empty()) else { return new.cloned().collect() };
-    let old = &base.text;
-    let same = old.iter().zip(new.clone()).take_while(|(a, b)| a == b).count();
-    let after = old.iter().rev().zip(new.clone().rev()).take(old.len().min(len) - same).take_while(|(a, b)| a == b).count();
-    let middle = new.skip(same).take(len - same - after).cloned();
-    let end = old.len() - after;
-    match Rc::try_unwrap(base) {
-        Ok(g) => {
-            let mut text = g.text;
-            text.splice(same..end, middle);
-            text
-        }
-        Err(base) => base.text[..same].iter().cloned().chain(middle).chain(base.text[end..].iter().cloned()).collect(),
-    }
-}
+#[path = "geometry_make.rs"]
+mod make;
 
 /// The key of the rows of the text of `key` after `extended` renders of a window: the rows of one
 /// text change when the blocks that are not current render (DOC-25), and the place of the cursor

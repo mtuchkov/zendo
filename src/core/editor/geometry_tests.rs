@@ -22,25 +22,22 @@ fn the_document_keeps_its_blocks_across_changes() {
     assert_eq!(other.renders(), crate::text::markdown::blocks(&crate::text::markdown::plain(DOC)).len(), "another document renders each block");
 }
 
-// DOC-2, DOC-7: a change keeps the blocks and the key, and makes no geometry; the first reader
-// makes it, the next ones take the same, and it has the rows of the head and of the blocks.
+// DOC-2, DOC-7: a change of read mode keeps the blocks and the key, and makes the geometry, which
+// each reader takes: the rows of the head and of the blocks.
 #[test]
-fn the_geometry_is_made_when_a_reader_asks() {
+fn the_geometry_is_made_by_a_change() {
     let path = "/r/docs/notes/2026-11-20-a.md";
     let first = Document::update(None, Change { key: 7, ..change(path, DOC, 40) });
-    assert_eq!((first.key(), first.geometries()), (7, 0), "the key with no geometry");
+    assert_eq!((first.key(), first.geometries()), (7, 1), "the key and the geometry");
     let edited = Document::update(Some(first), Change { key: 8, ..change(path, &DOC.replace("second", "other"), 40) });
-    assert_eq!((edited.key(), edited.geometries()), (8, 0), "a second change makes none either");
+    assert_eq!((edited.key(), edited.geometries()), (8, 2), "a second change makes one more");
     let g = std::rc::Rc::clone(edited.geometry());
-    assert!(std::rc::Rc::ptr_eq(&g, edited.geometry()), "the next reader takes the same");
-    assert_eq!(edited.geometries(), 1);
+    assert!(std::rc::Rc::ptr_eq(&g, edited.geometry()), "each reader takes the same");
     let kept = edited.kept();
     let text: Vec<String> = ["A".to_string(), String::new()].into_iter().chain(kept.text()).collect();
     let rows: Vec<usize> = kept.rows().iter().map(|r| r + 2).collect();
     assert_eq!((g.key, g.head, &g.text, &g.rows), (8, 2, &text, &rows));
-    assert_eq!((g.words.len(), g.starts.len(), g.code.len()), (text.len(), text.len(), text.len()));
-    let after = Document::update(Some(edited), change(path, DOC, 40));
-    assert_eq!(after.geometries(), 1, "the count goes on, with no geometry made by the change");
+    assert_eq!(g.code.len(), text.len());
 }
 
 // DOC-2, DOC-10: the document gives the number of its head rows with no geometry made, so a view
@@ -50,23 +47,22 @@ fn the_head_rows_come_with_no_geometry() {
     let path = "/r/docs/notes/2026-11-20-a.md";
     let three = vec!["A".into(), "a date".into(), String::new()];
     let doc = Document::update(None, Change { head: three, ..change(path, DOC, 40) });
-    assert_eq!((doc.head_rows(), doc.geometries()), (3, 0), "the head with no geometry");
+    assert_eq!(doc.head_rows(), 3, "the head");
     assert_eq!(doc.geometry().head, doc.head_rows());
     let opened = Document::of(path.into(), crate::text::markdown::Kept::new(true));
     assert_eq!(opened.head_rows(), opened.geometry().head, "the document of an open");
 }
 
-// NOTE-31, DOC-2: the geometry has the start of each row in the source: none on the head, then
-// the starts of write mode with no source line.
+// NOTE-31, DOC-2: the blocks of the document have the start of each row in the source: the
+// starts of write mode with no source line.
 #[test]
-fn the_geometry_has_the_start_of_each_row() {
+fn the_blocks_have_the_start_of_each_row() {
     let text = "# A\n\n- an item that wraps at the width\n\n> a quote\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
     let doc = Document::update(None, change("/r/docs/notes/2026-11-20-a.md", text, 20));
-    let g = doc.geometry();
-    assert_eq!(g.starts.len(), g.text.len());
-    assert!(g.starts[..g.head].iter().all(Option::is_none), "the head has no source");
+    let starts = doc.kept().starts();
+    assert_eq!(starts.len() + doc.head_rows(), doc.geometry().text.len());
     let live = crate::text::markdown::render_live(&crate::text::markdown::plain(text), 20, &crate::core::ui::theme::THEMES[0], None);
-    assert_eq!(&g.starts[g.head..], &live.starts[..]);
+    assert_eq!(starts, live.starts);
 }
 
 // DOC-25, BUDGET-1 (D22-3): a render of a window far down under the same key takes the rows that

@@ -1135,6 +1135,15 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   from them and shall change none."; (2) DOC-3 and the text of `document.md` keep only the
   highlight of code and the theme as decoration. Default: the code stays as in 6.4.1; the tests
   name MODEL-7 for documents with this note; the texts wait for the user.
+  6.4.5 done (under review): the geometry of read mode is made in `update`, incrementally
+  (`geometry_make.rs`), with no cells (`model_cells` 5 → 2); the whole-render fallbacks left the
+  view (a placeholder before the first fit); `read_area` and `read_key` are cheap; C5 fixed
+  (`fit::reach` makes the first or the last screen current). Release: `G` on 100,000 lines of rust
+  19.5 → 0.37 ms, a page key 18.9 → 0.24 ms, `G` on the 1.2 MB note 7.9 → 6.2 ms. Screens: 310 of
+  332 equal; 16 differ by the C5 fix; 6 of a fence note have the same text with row numbers 2-3
+  off (to check). Concern C28: one full run had a SIGABRT "free(): invalid pointer" in
+  `document_text::an_open_at_a_line_renders_no_rows_on_the_loop`; not seen again in 15 runs:
+  a memory fault in safe code points to a dependency (syntect's regex engine, the pty): to find.
   6.4.4 done (under review): the diff of the delta pane is a command (`Cmd::Diff` on
   `Msg::Frame` while the pane shows, a cheap key of path, base identity, editor version and
   width; one ask in flight); the runtime computes theme-free rows (new hues `AddBg`, `AddEm`,

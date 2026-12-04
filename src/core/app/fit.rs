@@ -91,11 +91,25 @@ pub(crate) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
     }
     let Some(area) = crate::core::ui::layout(app, Pass::Front).note_area().filter(|_| app.sized) else { return };
     let h = usize::from(crate::core::ui::read_area(app, area).1.height);
-    let to = app.docs.writer().view().row().saturating_add_signed(by);
-    let (check, rows) = rows((to, to + 1), h);
+    let (check, rows) = rows(reached(app, by, h), h);
     if let Some(shown) = model::read_rows_current(app, cmds, Pass::Front, area, check, rows) {
         keep_text_place(app, cmds, Pass::Front, &shown);
         reader(app, Pass::Front, crate::core::editor::read::Msg::Fit { rows: shown, height: h });
+    }
+}
+
+/// Read mode: the rows that a move of the cursor by `by` rows reaches, in the rows of the model. A
+/// move to or past an end reaches the screen of `height` rows at that end, and the last screen
+/// reaches the end of the rows as they render, so that `G` and `g` make the last or the first
+/// screen current before they move, as page keys to the end do (C5).
+fn reached(app: &App, by: isize, height: usize) -> (usize, usize) {
+    let to = app.docs.writer().view().row().saturating_add_signed(by);
+    let last = app.docs.writer().document().map_or(usize::MAX, |d| (d.head_rows() + d.kept().totals().0).saturating_sub(1));
+    match to {
+        0 => (0, height),
+        // The rows of the blocks at the end can grow as they render: the render goes on to the end.
+        to if to >= last => (last.saturating_sub(height), usize::MAX),
+        to => (to, to + 1),
     }
 }
 
@@ -131,9 +145,10 @@ pub(crate) fn words(app: &App) -> (usize, usize, Option<usize>) {
         let plan = written(app, Pass::Front);
         return (plan.word_count, plan.word_limit, plan.over_limit);
     }
-    let limit = crate::core::app::info::note(app).map_or(crate::core::app::DEFAULT_WORDS, |n| crate::core::app::info::word_limit_for(app, &n.path));
-    let words = shown(app, Pass::Front).words.clone();
-    (words.iter().sum(), limit, crate::core::ui::over_limit(&words, limit))
+    // The read view counts them from the blocks of the model (DOC-10).
+    let lay = crate::core::ui::layout(app, Pass::Front);
+    let plan = crate::core::ui::read_plan(app, Pass::Front, lay.note_area().unwrap_or_else(|| lay.main()));
+    (plan.word_count, plan.word_limit, plan.over_limit)
 }
 
 /// The rows of the read view of the open document in the model, made now for the text, the head
@@ -147,7 +162,8 @@ pub(crate) fn read_model(app: &mut App, cmds: &mut Commands) -> std::rc::Rc<crat
 }
 
 /// The read view of the open document as the screen has it now: its rows for the keys and
-/// the mouse. While the note pane does not show, the rows are the ones of the main area.
+/// the mouse. While the note pane does not show, the rows are the ones of the main area; before the
+/// model has them, none.
 pub fn shown(app: &App, pass: Pass) -> std::rc::Rc<crate::core::editor::Geometry> {
     let lay = crate::core::ui::layout(app, pass);
     let area = lay.note_area().unwrap_or_else(|| lay.main());

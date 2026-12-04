@@ -1,6 +1,7 @@
 //! The window of write mode from the blocks of the model is write mode of the whole text for the
 //! rows that it has (DOC-7, DOC-10, DOC-17, NOTE-31, BUDGET-1).
 use super::super::write_shown::spans_of;
+use super::super::read_window::tests::over_limit;
 use super::*;
 use crate::core::ui::ink::tests::styled_chars as cells;
 use super::super::*;

@@ -1,0 +1,92 @@
+//! The geometry of a change of read mode (DOC-2, DOC-7, BUDGET-1): the rows of the blocks that the
+//! change did not touch are taken from the geometry of before, moved when no reader holds it; only
+//! the rows of the blocks between are put together again. The blocks before the first block that
+//! changed are the ones of before (`Remade`); the blocks at the end whose rows are the rows at the
+//! end of before are found from the end, and stop at the first block that differs.
+use super::Geometry;
+use crate::text::markdown::Kept;
+use std::ops::Range;
+use std::rc::Rc;
+
+/// The geometry of the blocks `kept` under the head rows `head`, with the key `key`, after the
+/// geometry `base` of before. `before` is the key of the rows of before when the change rendered a
+/// window of the same text: the rows above the first one that changed are the same (DOC-25).
+pub(super) fn geometry(base: Option<Rc<Geometry>>, kept: &Kept, head: &[String], key: u64, before: Option<u64>) -> Geometry {
+    let remade = kept.remade();
+    let first = head.len();
+    // The rows of before are of the blocks of the update before, under the same head.
+    let base = base.filter(|b| b.blocks == Some(remade.number.wrapping_sub(1)) && b.head == first && b.text.get(..first) == Some(head));
+    let (text, rows, code) = match base {
+        Some(base) => patched(base, kept, first, remade.from),
+        None => whole(kept, head),
+    };
+    let kept_rows = before.map(|k| (k, first + kept.changed()));
+    Geometry { key, text, rows, head: first, code, kept: kept_rows, blocks: Some(remade.number) }
+}
+
+/// The rows, the row of each source line and whether each row is code, of each block under `head`.
+fn whole(kept: &Kept, head: &[String]) -> (Vec<String>, Vec<usize>, Vec<bool>) {
+    let (first, all) = (head.len(), 0..kept.block_count());
+    let text = head.iter().chain(kept.text_rows()).cloned().collect();
+    let rows = kept.rows_in(all.clone()).map(|r| r + first).collect();
+    let code = std::iter::repeat_n(false, first).chain(kept.code_rows_in(all)).collect();
+    (text, rows, code)
+}
+
+/// The rows of `base` with the rows of the blocks of `kept` from the block `from` put in again, up
+/// to the blocks at the end whose rows are the rows at the end of `base`: those stay, and the row of
+/// each of their source lines moves by the rows that the blocks before them gained or lost.
+fn patched(base: Rc<Geometry>, kept: &Kept, first: usize, from: usize) -> (Vec<String>, Vec<usize>, Vec<bool>) {
+    let mut g = Rc::try_unwrap(base).unwrap_or_else(|b| (*b).clone());
+    let (line0, row0) = kept.start_of(from);
+    let to = same_end(&g, kept, first, from);
+    let (line1, row1) = kept.start_of(to);
+    let (tail_rows, tail_lines) = (kept.totals().0 - row1, kept.line_count() - line1);
+    let (old_rows, old_lines) = (g.text.len() - tail_rows, g.rows.len() - tail_lines);
+    let (old, now) = (old_rows, first + row1);
+    g.text.splice(first + row0..old_rows, kept.text_rows_in(from..to).cloned());
+    g.code.splice(first + row0..old_rows, kept.code_rows_in(from..to));
+    g.rows.splice(line0..old_lines, kept.rows_in(from..to).map(|r| r + first));
+    let lines = g.rows.len();
+    g.rows[lines - tail_lines..].iter_mut().for_each(|r| *r = *r - old + now);
+    (g.text, g.rows, g.code)
+}
+
+/// The first block of `kept` from which each block has the rows, the code rows and the rows of its
+/// source lines that the end of `g` has, not before the block `from`: the blocks from it stay.
+fn same_end(g: &Geometry, kept: &Kept, first: usize, from: usize) -> usize {
+    let (rows, lines) = (kept.totals().0, kept.line_count());
+    // The rows of before past the prefix that the change kept: the end can take no more.
+    let (line0, row0) = kept.start_of(from);
+    let (room_rows, room_lines) = ((g.text.len() - first).saturating_sub(row0), g.rows.len().saturating_sub(line0));
+    let mut to = kept.block_count();
+    while to > from {
+        let (line, row) = kept.start_of(to - 1);
+        let (tail_rows, tail_lines) = (rows - row, lines - line);
+        if tail_rows > room_rows || tail_lines > room_lines || !block_same(g, kept, to - 1, (tail_rows, tail_lines)) {
+            break;
+        }
+        to -= 1;
+    }
+    to
+}
+
+/// Whether the block `i` of `kept`, the last `tail_rows` rows and `tail_lines` source lines from
+/// its start, has the rows of `g` at the same distance from its end.
+fn block_same(g: &Geometry, kept: &Kept, i: usize, (tail_rows, tail_lines): (usize, usize)) -> bool {
+    let block = i..i + 1;
+    let (line, row) = kept.start_of(i);
+    let (end_line, end_row) = kept.start_of(i + 1);
+    let at = g.text.len() - tail_rows;
+    let rows: Range<usize> = at..at + (end_row - row);
+    let line_at = g.rows.len() - tail_lines;
+    let text = kept.text_rows_in(block.clone()).eq(g.text[rows.clone()].iter());
+    let code = kept.code_rows_in(block.clone()).eq(g.code[rows].iter().copied());
+    // The rows of its lines, from its first row.
+    let old = g.rows[line_at..line_at + (end_line - line)].iter().map(|r| r.wrapping_sub(at));
+    text && code && kept.rows_in(block).map(|r| r - row).eq(old)
+}
+
+#[cfg(test)]
+#[path = "geometry_make_tests.rs"]
+mod tests;

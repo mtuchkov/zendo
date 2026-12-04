@@ -56,9 +56,9 @@ parent_doors = 27
 # S13B-4), and a lock or an atomic is a handle (MODEL-2). Counted since the second part of S13b;
 # the wider scan (S13C-3) found no lock, no atomic and no cell in a variant: the number stayed.
 # The row cache of the transcript (`Shown.laid`, `HeldRows`, `Part` and the statics of
-# `shown_held.rs`) went with the layout of the transcript in the model (plan W5.3). Left: the
-# geometry of the document, made at its first read: `Document.geometry`, `Document.base` and
-# `Document.made` (`editor/geometry.rs`). A counter of a test: the static `WALKED`
+# `shown_held.rs`) went with the layout of the transcript in the model (plan W5.3). The geometry
+# of the document, made at its first read (`Document.geometry`, `.base`, `.made`), went with the
+# geometry made by each change of read mode (plan 6.4.5). Left: a counter of a test: the static `WALKED`
 # (`shared/items_index.rs`). No model: `Wanted` (`find_list.rs`), the paths that one build of the
 # find list asks the runtime for.
-model_cells = 5
+model_cells = 2

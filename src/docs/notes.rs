@@ -18,12 +18,20 @@ pub struct Note {
     /// The hash of `body`, made on the first ask: a new text comes in a new note, so a draw of the
     /// note reads its text once (BUDGET-1).
     hash: std::sync::OnceLock<String>,
+    /// The lines of `body`, counted once: the view of a code file reads it on each draw (BUDGET-1).
+    lines: usize,
 }
 
 impl Note {
     /// The note `path` with the title `title` and the text `body`, with no read of the file.
     pub fn new(path: PathBuf, title: String, created: Option<NaiveDate>, modified: DateTime<Local>, body: String) -> Note {
-        Note { path, title, created, modified, body, hash: std::sync::OnceLock::new() }
+        let lines = body.bytes().filter(|b| *b == b'\n').count() + usize::from(!body.is_empty() && !body.ends_with('\n'));
+        Note { path, title, created, modified, body, hash: std::sync::OnceLock::new(), lines }
+    }
+
+    /// The lines of the text, as `body().lines().count()`, with no read of the text.
+    pub fn line_count(&self) -> usize {
+        self.lines
     }
 
     /// The text of the note.

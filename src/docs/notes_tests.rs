@@ -31,3 +31,13 @@ fn title_and_tags() {
     assert_eq!(title_of(body).as_deref(), Some("Event log"));
     assert_eq!(tags_in(body), vec!["orders", "consistency"]);
 }
+
+// BUDGET-1: the lines of a note are counted once, as `lines()` counts them, so a draw of a code
+// file reads no text to size its line numbers.
+#[test]
+fn the_line_count_is_the_count_of_lines() {
+    for body in ["", "a", "a\n", "a\nb", "a\nb\n", "a\r\nb\r\n", "\n", "\n\n", "a\n\n\n", "a\n\nb"] {
+        let note = Note::new(PathBuf::from("a.rs"), String::new(), None, chrono::Local::now(), body.to_string());
+        assert_eq!(note.line_count(), body.lines().count(), "{body:?}");
+    }
+}

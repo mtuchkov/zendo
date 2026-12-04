@@ -10,6 +10,7 @@ use super::split::{Parse, render_from};
 use super::*;
 use crate::text::ink::Row;
 use lines::Lines;
+pub use sums::Remade;
 use sums::{Pass, Sums};
 use tags::BlockTags;
 use walk::Stop;

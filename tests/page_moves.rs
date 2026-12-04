@@ -474,3 +474,55 @@ async fn page_ups_in_write_mode_through_tables_show_the_screens_of_the_whole() {
     pages_are_whole("pages-docs-write-end", Start::End, true);
     pages_are_whole("pages-docs-write-step", Start::Line(2000), true);
 }
+
+/// The screen of `a` and the place of its cursor: the text on the screen, the row of the cursor on
+/// it, its char, and in write mode the line and the char of the editor.
+type Landed = (Vec<String>, usize, usize, Option<(usize, usize)>);
+
+fn landed(a: &mut zendo::runtime::Driver) -> Landed {
+    let (rows, y) = text_on_screen(a);
+    let e = a.docs.writer().editor();
+    let write = (a.docs.writer().mode() == zendo::core::app::Mode::Write).then_some((e.row, e.col));
+    (rows, y, a.docs.writer().view().cursor().1, write)
+}
+
+/// The places of `G` in the note `documents_note` with the last lines `tail`, in read mode and
+/// after `i` in write mode: right after the open, or after page downs to the end when `paged`.
+fn bottom(name: &str, tail: &str, paged: bool) -> Vec<Landed> {
+    let root = repo(name, &[(NOTE, &format!("{}{tail}", documents_note()))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 120, height: 30 });
+    a.open_file(root.join(NOTE));
+    a.tick();
+    a.focus_on(Focus::Note);
+    draw(&mut a, 120, 30);
+    if paged {
+        let mut before = usize::MAX;
+        while a.docs.writer().view().row() != before {
+            before = a.docs.writer().view().row();
+            key(&mut a, KeyCode::PageDown);
+            draw(&mut a, 120, 30);
+        }
+    }
+    key(&mut a, KeyCode::Char('G'));
+    let read = landed(&mut a);
+    key(&mut a, KeyCode::Char('i'));
+    let write = landed(&mut a);
+    let _ = std::fs::remove_dir_all(&root);
+    vec![read, write]
+}
+
+// DOC-4, DOC-25 (C5): `G` right after an open lands on the line and the row of `G` after page downs
+// to the end, in read mode and after `i` in write mode, also when the last line wraps, closes a
+// fence or holds only tags, which show no row.
+#[tokio::test]
+async fn g_after_an_open_lands_where_g_after_page_downs_lands() {
+    let wrapped = format!("\nthe last line {}wraps\n", "with words that wrap over the rows of the column ".repeat(6));
+    for (name, tail) in [("wrap", wrapped.as_str()), ("fence", "```\ncode at the end\n```\n"), ("tags", "last words\n\n#one #two\n")] {
+        let open = bottom(&format!("pages-g-{name}-open"), tail, false);
+        let paged = bottom(&format!("pages-g-{name}-paged"), tail, true);
+        for (k, (o, p)) in open.iter().zip(&paged).enumerate() {
+            assert_eq!(o, p, "{name}: `G` after the open and after page downs, {}", ["read mode", "write mode"][k]);
+        }
+    }
+}

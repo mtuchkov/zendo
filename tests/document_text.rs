@@ -1028,9 +1028,18 @@ fn long_note_in_write_mode(name: &str) -> (std::path::PathBuf, zendo::runtime::D
     (root, a)
 }
 
-/// The rows of the document that the model keeps.
+/// The rows of the document that the model keeps: the geometry of read mode, the rows of the blocks
+/// of write mode, which has no geometry.
 fn kept(a: &zendo::runtime::Driver) -> std::rc::Rc<zendo::core::editor::Geometry> {
-    std::rc::Rc::clone(a.docs.writer().document().expect("the model keeps the rows").geometry())
+    let d = a.docs.writer().document().expect("the model keeps the rows");
+    if a.docs.writer().mode() != zendo::core::app::Mode::Write {
+        return std::rc::Rc::clone(d.geometry());
+    }
+    let head = d.head_rows();
+    let text = d.head().iter().cloned().chain(d.kept().text()).collect();
+    let rows = d.kept().rows().iter().map(|r| r + head).collect();
+    let code = std::iter::repeat_n(false, head).chain(d.kept().code_rows()).collect();
+    std::rc::Rc::new(zendo::core::editor::Geometry { text, rows, code, head, ..Default::default() })
 }
 
 // DOC-10: a code fence opened in the fifth row of the screen makes the rows of the screen code;
@@ -1684,9 +1693,10 @@ async fn an_edit_far_below_a_fence_renders_only_its_window() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// DOC-7, DOC-10 (D24-2, D24-3): before the fit of a move of the cursor, the view takes no live block
-// of another cursor line: the rows come from the blocks around the cursor line as it is now. A line
-// of only tags shows its source while the cursor is on it, and nothing else.
+// DOC-7, DOC-10, VIEW-7 (D24-2, D24-3): before the fit of a move of the cursor, the view takes no
+// live block of another cursor line: it shows a placeholder, with no row of the text; the fit gives
+// the rows of the new cursor line. A line of only tags shows its source while the cursor is on it,
+// and nothing else.
 #[tokio::test]
 async fn the_view_takes_no_live_block_of_another_cursor_line() {
     let body = format!("# A\n\n#one\n\n#two\n\n{}", (0..2_000).map(|i| format!("paragraph {i}\n\n")).collect::<String>());
@@ -1701,10 +1711,11 @@ async fn the_view_takes_no_live_block_of_another_cursor_line() {
     let rows = body_rows(&a);
     assert!(shows(&rows, "#one") && !shows(&rows, "#two"), "the cursor line shows its source: {rows:#?}");
     let _ = a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(EditorMsg::Cursor { row: 4, col: 0 })));
-    let whole = zendo::core::ui::made("write-whole");
     let rows = body_rows(&a);
-    assert!(shows(&rows, "#two") && !shows(&rows, "#one"), "before the fit, the new cursor line shows its source, the old one nothing: {rows:#?}");
-    assert!(zendo::core::ui::made("write-whole") > whole, "the view takes the blocks around the cursor line");
+    assert!(rows.iter().all(|r| r.trim().is_empty()), "before the fit, a placeholder: no row of the text: {rows:#?}");
+    draw(&mut a, 80, 50);
+    let rows = body_rows(&a);
+    assert!(shows(&rows, "#two") && !shows(&rows, "#one"), "after the fit, the new cursor line shows its source, the old one nothing: {rows:#?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -1735,21 +1746,38 @@ async fn the_recap_is_laid_once_for_its_text_and_width() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// DOC-10, BUDGET-1 (D24-2, D24-5): the view that takes the blocks around the cursor line before
-// the fit renders only them, as an open does: the lines far from the cursor keep a row each, so
-// the rows of the view are fewer than the ones of the whole render.
+// VIEW-4, VIEW-7, BUDGET-1 (D24-2, D24-5): before the fit of a jump of the cursor far down, the view
+// of write mode renders no block and builds no text of the whole note: it shows a placeholder,
+// the head over an empty text; the fit renders the blocks around the cursor line.
 #[tokio::test]
-async fn the_blocks_around_the_cursor_line_render_only_near_it() {
+async fn before_the_fit_the_view_renders_no_block() {
     let words = "words that wrap ".repeat(14);
     let body = format!("# A\n\n{}", (0..1_000).map(|i| format!("paragraph {i} {words}\n\n")).collect::<String>());
     let (root, mut a) = write_mode_on("doc-text-around", &body, 2);
     let area = zendo::core::ui::layout(&a, zendo::core::editor::Pass::Front).editor_area().expect("write mode shows");
     let _ = a.alone(|app, _| zendo::core::docs::Docs::update(&mut app.docs, zendo::core::docs::Msg::Editor(EditorMsg::Cursor { row: 1_000, col: 0 })));
-    let made = zendo::core::ui::made("write-whole");
+    let (renders, made) = (a.docs.writer().renders(), zendo::core::ui::made("write-whole"));
     let plan = zendo::core::ui::write_plan(&a, zendo::core::editor::Pass::Front, area);
-    assert!(zendo::core::ui::made("write-whole") > made, "the view takes the blocks around the cursor line");
-    let mut whole = zendo::text::markdown::Kept::new(true);
-    whole.update(&zendo::text::markdown::plain(&body), usize::from(plan.col.width), None);
-    assert!(plan.shown.total < whole.totals().0, "only the blocks near the cursor render: {} of {}", plan.shown.total, whole.totals().0);
+    assert_eq!((a.docs.writer().renders(), zendo::core::ui::made("write-whole")), (renders, made), "the view renders no block");
+    assert_eq!(plan.shown.total, plan.shown.head.len(), "a placeholder: the head over an empty text");
+    let screen = draw(&mut a, 80, 50);
+    assert!(screen.iter().any(|r| r.contains("paragraph 499")), "the fit shows the rows of the cursor line: {screen:#?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// BUDGET-1 (6.4.5): the key of the rows of read mode of a held text that an edit changed, with no
+// hash of its lines, comes from its editor: it hashes no line of the editor.
+#[tokio::test]
+async fn the_read_key_of_an_edited_text_hashes_no_line() {
+    let note: String = (0..5000).map(|i| format!("paragraph {i} of the note\n\n")).collect();
+    let (root, mut a) = write_mode_in("doc-text-read-key-no-hash", "docs/notes/2026-11-21-b.md", &format!("# B\n\n{note}"));
+    typ(&mut a, "y");
+    let before = zendo::core::ui::lines_hashed();
+    let open = zendo::core::app::info::note(&a).expect("the note is open");
+    let (key, _) = zendo::core::ui::read_key(&a, zendo::core::editor::Pass::Front, open, 80);
+    assert_eq!(zendo::core::ui::lines_hashed(), before, "the key hashes no line of the editor");
+    typ(&mut a, "z");
+    let open = zendo::core::app::info::note(&a).expect("the note is open");
+    assert_ne!(zendo::core::ui::read_key(&a, zendo::core::editor::Pass::Front, open, 80).0, key, "a new version has a new key");
     let _ = std::fs::remove_dir_all(&root);
 }

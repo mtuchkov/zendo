@@ -186,11 +186,15 @@ impl Writer {
         self.active_mut().path = None;
     }
 
-    /// Write mode on the text of a file.
+    /// Write mode on the text of a file. The same text as before keeps the hash of its lines, the key
+    /// of the rows of read mode (BUDGET-1).
     pub(in crate::core::editor) fn start_on(&mut self, text: &str, path: PathBuf) {
-        let before = self.active().editor.version();
-        self.active_mut().editor = document(text).after(before);
-        self.active_mut().path = Some(path);
+        let draft = self.active_mut();
+        let before = draft.editor.version();
+        let same = draft.hash.filter(|(v, _)| *v == before && draft.editor.lines.iter().map(String::as_str).eq(text.split('\n')));
+        draft.editor = document(text).after(before);
+        draft.hash = same.map(|(_, hash)| (draft.editor.version(), hash));
+        draft.path = Some(path);
     }
 
     /// Write mode starts: the status bar shows no save yet.

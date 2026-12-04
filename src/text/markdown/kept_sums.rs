@@ -7,6 +7,15 @@ use super::*;
 /// The sums before a block, and the ones after the last block.
 pub(super) type Sums = (usize, usize, usize);
 
+/// What the last update or render of a window changed, for a reader that keeps the rows of the
+/// blocks of before (DOC-7, BUDGET-1): the number of the update or render, and the first block that
+/// it changed; the blocks before it are the ones of before, at their places.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Remade {
+    pub number: usize,
+    pub from: usize,
+}
+
 /// What one update or one render of a window changed so far in the blocks.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Pass {
@@ -29,12 +38,14 @@ pub(super) struct Pass {
     pub(super) skim_row: usize,
     pub(super) window: Option<usize>,
     pub(super) shift: isize,
+    /// What the last update or render changed: it outlives the pass.
+    pub(super) remade: Remade,
 }
 
 impl Kept {
     /// An update or a render of a window of the blocks `blocks` starts.
     pub(super) fn begin(&mut self, blocks: usize, resized: bool) {
-        self.pass = Pass { dirty: blocks, wrapped: self.wrapped, stale: self.stale, resized, ..Pass::default() };
+        self.pass = Pass { dirty: blocks, wrapped: self.wrapped, stale: self.stale, resized, remade: self.pass.remade, ..Pass::default() };
     }
 
     /// The source line and the row where the block `i` of `out` starts: from the sums of the blocks
@@ -120,6 +131,7 @@ impl Kept {
             }
         }
         self.wrapped = self.wrapped_in(out);
+        self.pass.remade = Remade { number: self.pass.remade.number + 1, from: from.min(end) };
         let to = (end + 1).min(out.len());
         from.min(to)..to
     }

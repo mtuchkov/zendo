@@ -129,8 +129,13 @@ impl Kept {
 
     /// The rows as plain text, with no copy.
     pub fn text_rows(&self) -> impl DoubleEndedIterator<Item = &String> + Clone {
+        self.text_rows_in(0..self.blocks.len())
+    }
+
+    /// The rows of the blocks `blocks` as plain text, with no copy.
+    pub fn text_rows_in(&self, blocks: Range<usize>) -> impl DoubleEndedIterator<Item = &String> + Clone {
         let src = &self.src;
-        self.blocks.iter().zip(&self.offsets).flat_map(move |(b, (line, _, _))| {
+        self.blocks[blocks.clone()].iter().zip(&self.offsets[blocks]).flat_map(move |(b, (line, _, _))| {
             let raw = if b.raw { b.lines(src, *line) } else { &[] };
             b.text.iter().map(|row| &row.text).chain(raw.iter().map(|(l, _)| l))
         })
@@ -143,13 +148,23 @@ impl Kept {
 
     /// The row of each source line.
     pub fn rows(&self) -> Vec<usize> {
-        let mut first = 0;
-        let mut out = Vec::new();
-        for b in &self.blocks {
-            out.extend(b.rows.iter().map(|r| r + first));
-            first += b.height();
-        }
-        out
+        self.rows_in(0..self.blocks.len()).collect()
+    }
+
+    /// The row of each source line of the blocks `blocks`.
+    pub fn rows_in(&self, blocks: Range<usize>) -> impl Iterator<Item = usize> + '_ {
+        self.blocks[blocks.clone()].iter().zip(&self.offsets[blocks]).flat_map(|(b, (_, first, _))| b.rows.iter().map(move |r| r + first))
+    }
+
+    /// The source line and the row where the block `i` starts; the ends of the last block after it.
+    pub fn start_of(&self, i: usize) -> (usize, usize) {
+        let (line, row, _) = self.offsets[i.min(self.blocks.len())];
+        (line, row)
+    }
+
+    /// What the last update or render of a window changed (DOC-7).
+    pub fn remade(&self) -> Remade {
+        self.pass.remade
     }
 
     /// The source line and the char where each row starts (write mode, NOTE-31).
@@ -165,6 +180,11 @@ impl Kept {
 
     /// Whether each row is code (NOTE-28).
     pub fn code_rows(&self) -> Vec<bool> {
-        self.blocks.iter().flat_map(|b| b.code.iter().copied()).collect()
+        self.code_rows_in(0..self.blocks.len()).collect()
+    }
+
+    /// Whether each row of the blocks `blocks` is code (NOTE-28).
+    pub fn code_rows_in(&self, blocks: Range<usize>) -> impl Iterator<Item = bool> + '_ {
+        self.blocks[blocks].iter().flat_map(|b| b.code.iter().copied())
     }
 }

@@ -1,18 +1,6 @@
 //! Backgrounds: the cursor line, the selection, and the area past the word limit.
 use super::*;
 
-/// The row where the word after the limit is, in a list of words per row.
-pub(crate) fn over_limit(words: &[usize], limit: usize) -> Option<usize> {
-    if limit == 0 {
-        return None;
-    }
-    let mut sum = 0;
-    words.iter().position(|w| {
-        sum += w;
-        sum > limit
-    })
-}
-
 /// From the row of the word after the limit down, the whole pane is slightly red; the left margin
 /// says why, and how to split the document.
 pub(crate) fn draw_over_limit(f: &mut Frame, app: &App, fr: &Cache, t: &Theme, area: Rect, col: Rect, y0: u16) {
