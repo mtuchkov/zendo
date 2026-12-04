@@ -25,6 +25,9 @@ pub struct Pointer {
     last_copy: Option<String>,
     /// The time of the last scroll event: a fast run of them is a trackpad.
     last_scroll: Option<Instant>,
+    /// Ctrl was held at the press: a click opens a link, also when the release comes without ctrl,
+    /// as some terminals send it (LINK-1).
+    ctrl: bool,
 }
 
 impl Pointer {
@@ -34,7 +37,12 @@ impl Pointer {
 
     /// A press starts a selection, or with `None` ends the one before.
     pub fn press(&mut self, sel: Option<Selection>) {
-        (self.sel, self.rows) = (sel, false);
+        (self.sel, self.rows, self.ctrl) = (sel, false, false);
+    }
+
+    /// Ctrl was held at the press or since (LINK-1).
+    pub fn ctrl(&self) -> bool {
+        self.ctrl
     }
 
     /// The selection of the press is one of the rows of the chat transcript (PANES-50).
@@ -57,7 +65,7 @@ impl Pointer {
     }
 
     pub fn clear(&mut self) {
-        self.sel = None;
+        (self.sel, self.ctrl) = (None, false);
     }
 
     pub fn take(&mut self) -> Option<Selection> {
@@ -70,6 +78,7 @@ impl Pointer {
 
     /// The modifier keys of a mouse event count for the selection that it makes (PANES-43, PANES-44).
     pub fn hold(&mut self, m: KeyModifiers) {
+        self.ctrl |= m.contains(KeyModifiers::CONTROL);
         if let Some(s) = self.live() {
             s.hold(m);
         }

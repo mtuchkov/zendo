@@ -157,7 +157,8 @@ impl App {
         // Only a click that placed a cursor in the text of the note in read mode or in the
         // transcript: no button, tab, overlay or other pane.
         let in_text = |s: Selection| (s.region == Region::Note && self.mode == Mode::Read) || self.pointer.rows();
-        let link = m.contains(KeyModifiers::CONTROL) && self.pointer.sel().is_some_and(|s| s.is_empty() && in_text(s));
+        let ctrl = m.contains(KeyModifiers::CONTROL) || self.pointer.ctrl();
+        let link = ctrl && self.pointer.sel().is_some_and(|s| s.is_empty() && in_text(s));
         self.end_selection(m);
         if link {
             self.open_link_at_click();
