@@ -7,12 +7,7 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme
     // sessions are in the first row, also above a terminal; on the right edge above the ones of
     // the terminals only when the row does not fit the width of the chat (NAMES-8).
     let width = area.width.saturating_sub(5 + BUTTON_W + 1);
-    let side = Rect { x: area.right().saturating_sub(BUTTON_W + 1), width: BUTTON_W, ..area };
-    let rows = match agent_row(app, width as usize) {
-        Some(labels) => draw_agent_row(f, app, fr, t, labels, Rect { x: area.x + 3, width, height: 1, ..area }),
-        None => draw_agent_column(f, app, fr, t, side),
-    };
-    draw_terminals(f, app, fr, t, side, rows == 0);
+    let rows = draw_buttons(f, app, fr, t, area, width);
     let inner = Rect { x: area.x + 3, y: area.y + rows, width, height: area.height.saturating_sub(rows) };
     // A terminal shows in place of the thread and the input (TERM-37, TERM-40).
     let body = Rect { y: inner.y + 2, height: inner.height.saturating_sub(2), ..inner };
@@ -70,6 +65,19 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme
     super::background::draw(f, app, fr, t, bg);
     fr.transcript_chips = transcript_chip_rects(&rows.chips, body, app.threads.view_start(total, body.height as usize));
     draw_input(f, app, fr, t, input, (in_h, in_w));
+}
+
+/// The buttons of the agent sessions, in a row or on the right edge, the terminal buttons, and the
+/// second row of the side chats, also when the buttons are on the right edge (ASIDE-23). Returns
+/// the rows that they take above the header.
+fn draw_buttons(f: &mut Frame, app: &mut App, fr: &mut Cache, t: &Theme, area: Rect, width: u16) -> u16 {
+    let side = Rect { x: area.right().saturating_sub(BUTTON_W + 1), width: BUTTON_W, ..area };
+    let rows = match agent_row(app, width as usize) {
+        Some(labels) => draw_agent_row(f, app, fr, t, labels, Rect { x: area.x + 3, width, height: 1, ..area }),
+        None => draw_agent_column(f, app, fr, t, side),
+    };
+    draw_terminals(f, app, fr, t, side, rows == 0);
+    rows + super::side_tabs::draw(f, app, fr, t, Rect { x: area.x + 3, y: area.y + rows, width, height: 1 })
 }
 
 /// The count of the rows that wait below the frozen transcript, over its last row (PANES-53).

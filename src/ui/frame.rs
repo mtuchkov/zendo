@@ -17,6 +17,8 @@ pub struct Frame {
     /// The letters of the view strip of the tree, or the names of its hint (FILES-73).
     pub(super) view_buttons: Vec<(Rect, crate::docs::tree::View)>,
     pub(super) session_buttons: Vec<(Rect, usize)>,
+    /// The tabs of the side chats: the key of the side chat (none: the thread), and true for `×` (ASIDE-11).
+    pub side_tabs: Vec<(Rect, Option<String>, bool)>,
     /// The tabs of the note pane, by index (TABS-8), and the back button of a jump (JUMP-1).
     pub(super) tab_buttons: Vec<(Rect, usize, bool)>,
     pub(super) back_button: Option<Rect>,
@@ -71,14 +73,10 @@ impl Frame {
     }
 
     /// The panes, left to right.
-    pub fn visible(&self) -> &[Focus] {
-        &self.visible
-    }
+    pub fn visible(&self) -> &[Focus] { &self.visible }
 
     /// The panes with their areas, for resizing.
-    pub fn pane_rects(&self) -> &[(Focus, Rect)] {
-        &self.pane_rects
-    }
+    pub fn pane_rects(&self) -> &[(Focus, Rect)] { &self.pane_rects }
 
     /// The panels on the screen, for the mouse.
     pub fn regions(&self) -> &[(Region, Rect)] {
@@ -119,6 +117,7 @@ impl Frame {
     /// buttons, the background line, and the fold of the tree.
     pub(super) fn clear_pane_buttons(&mut self) {
         self.session_buttons.clear();
+        self.side_tabs.clear();
         self.play_buttons.clear();
         self.bg_buttons.clear();
         self.bg_toggle = None;

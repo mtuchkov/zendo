@@ -20,6 +20,8 @@ pub struct AgentLink {
     down: Option<String>,
     /// The agent takes images in a prompt (from its ACP capabilities).
     images: bool,
+    /// The agent forks sessions; none until it is ready (ASIDE-6).
+    fork: Option<bool>,
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     name_model: Option<String>,
     /// Nothing names a session, a note or an image: a strict setting that they need has an error
@@ -109,6 +111,15 @@ impl AgentLink {
 
     pub fn set_images(&mut self, images: bool) {
         self.images = images;
+    }
+
+    pub fn set_fork(&mut self, fork: bool) {
+        self.fork = Some(fork);
+    }
+
+    /// The agent forks sessions; none before it is ready (ASIDE-6).
+    pub fn can_fork(&self) -> Option<bool> {
+        self.fork
     }
 
     pub fn name_model(&self) -> Option<String> {

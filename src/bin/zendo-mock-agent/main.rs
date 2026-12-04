@@ -4,6 +4,7 @@
 //! proposes one edit to that note through a permission request.
 //! Say "shell" in the prompt to make it ask for a shell command instead.
 
+mod forks;
 mod tasks;
 mod turn;
 
@@ -16,7 +17,7 @@ use agent_client_protocol::v1::schema::{
     RequestPermissionOutcome, RequestPermissionRequest, SessionNotification, SessionUpdate,
     StopReason, TextContent, ToolCall, ToolCallContent, ToolCallStatus, ToolCallUpdate,
     ToolCallUpdateFields, ToolKind, SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOption,
-    SetSessionConfigOptionRequest, SetSessionConfigOptionResponse, SessionCapabilities, SessionCloseCapabilities, CloseSessionRequest,
+    SetSessionConfigOptionRequest, SetSessionConfigOptionResponse, SessionCapabilities, SessionCloseCapabilities, SessionForkCapabilities, CloseSessionRequest,
     CloseSessionResponse,
 };
 use agent_client_protocol::{Agent, Client, Result, Stdio};
@@ -119,24 +120,22 @@ fn set_setting(req: SetSessionConfigOptionRequest) -> Result<SetSessionConfigOpt
     Ok(SetSessionConfigOptionResponse::new(settings(&sid)))
 }
 
+/// The answer to the handshake: the mock agent loads sessions, takes images, closes sessions, and
+/// forks them unless the tests turn it off.
+fn initialized(init: InitializeRequest) -> InitializeResponse {
+    let sessions = SessionCapabilities::new().close(SessionCloseCapabilities::new());
+    let sessions = if forks::can_fork() { sessions.fork(SessionForkCapabilities::new()) } else { sessions };
+    let caps = AgentCapabilities::new().load_session(true).prompt_capabilities(PromptCapabilities::new().image(true)).session_capabilities(sessions);
+    InitializeResponse::new(init.protocol_version).agent_capabilities(caps).agent_info(Implementation::new("zendo-mock-agent", env!("CARGO_PKG_VERSION")))
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     Agent
         .v1()
         .name("zendo-mock-agent")
         .on_receive_request(
-            async move |init: InitializeRequest, responder, _cx| {
-                responder.respond(
-                    InitializeResponse::new(init.protocol_version)
-                        .agent_capabilities(
-                            AgentCapabilities::new()
-                                .load_session(true)
-                                .prompt_capabilities(PromptCapabilities::new().image(true))
-                                .session_capabilities(SessionCapabilities::new().close(SessionCloseCapabilities::new())),
-                        )
-                        .agent_info(Implementation::new("zendo-mock-agent", env!("CARGO_PKG_VERSION"))),
-                )
-            },
+            async move |init: InitializeRequest, responder, _cx| responder.respond(initialized(init)),
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
@@ -144,7 +143,8 @@ async fn main() -> Result<()> {
                 // For the tests of SESSIONS-21: the MCP servers that zendo gave the session.
                 let _ = std::fs::write(req.cwd.join(".zendo/mock-mcp.json"), serde_json::to_string(&req.mcp_servers).unwrap_or_default());
                 let id = format!("mock-{}", std::process::id() as u64 * 1000 + NEXT.fetch_add(1, Ordering::Relaxed));
-                responder.respond(NewSessionResponse::new(id.clone()).config_options(settings(&id)))?;
+                forks::remember(&id, &req.cwd);
+                responder.respond(NewSessionResponse::new(id.clone()).modes(forks::modes()).config_options(settings(&id)))?;
                 commands(&cx, &id.into())
             },
             agent_client_protocol::on_receive_request!(),
@@ -156,22 +156,35 @@ async fn main() -> Result<()> {
         .on_receive_request(
             async move |req: LoadSessionRequest, responder, cx: Cx| {
                 let sid = req.session_id.clone();
+                forks::remember(&sid.0, &req.cwd);
                 cx.send_notification(SessionNotification::new(
                     sid.clone(),
                     SessionUpdate::UserMessageChunk(ContentChunk::new(ContentBlock::Text(TextContent::new("(earlier question)")))),
                 ))?;
                 say(&cx, &sid, "(earlier answer, replayed by the mock agent)")?;
                 commands(&cx, &sid)?;
-                responder.respond(LoadSessionResponse::new().config_options(settings(&sid.0)))
+                responder.respond(LoadSessionResponse::new().modes(forks::modes()).config_options(settings(&sid.0)))
             },
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
-            async move |_req: CloseSessionRequest, responder, _cx: Cx| responder.respond(CloseSessionResponse::new()),
+            async move |req: CloseSessionRequest, responder, _cx: Cx| {
+                forks::closed(&req.session_id.0);
+                responder.respond(CloseSessionResponse::new())
+            },
+            agent_client_protocol::on_receive_request!(),
+        )
+        .on_receive_request(
+            async move |req: agent_client_protocol::v1::schema::ForkSessionRequest, responder, _cx: Cx| responder.respond_with_result(forks::fork(req)),
+            agent_client_protocol::on_receive_request!(),
+        )
+        .on_receive_request(
+            async move |req: agent_client_protocol::v1::schema::SetSessionModeRequest, responder, _cx: Cx| responder.respond_with_result(forks::set_mode(req)),
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
             async move |req: PromptRequest, responder, cx: Cx| {
+                forks::record_prompt(&req.session_id.0, &prompt_text(&req));
                 let cx2 = cx.clone();
                 cx.spawn(async move {
                     match turn(cx2, req).await {

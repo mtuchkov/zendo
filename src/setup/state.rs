@@ -36,6 +36,9 @@ pub struct State {
     /// The agent session of the chat: 0 to SESSIONS - 1 (F6 to F10).
     #[serde(default)]
     pub session: usize,
+    /// The next number of a fork, by agent command and agent session: no number goes twice (FORK-7).
+    #[serde(default)]
+    pub fork_numbers: BTreeMap<String, usize>,
     /// The width of the text column, set with `alt-=` and `alt--`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub column: Option<u16>,

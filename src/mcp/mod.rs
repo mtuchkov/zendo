@@ -21,6 +21,10 @@ const INSTRUCTIONS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/re
 /// The rules of zendo session 0, which works in the main checkout (SESSIONS-23).
 const MAIN_INSTRUCTIONS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/mcp-instructions-main.md"));
 
+/// The rules of a fork of a zendo session (FORK-1, FORK-4, FORK-12); `{{PARENT}}` stands for the id
+/// of its parent and `{{PARENT_DIR}}` for the checkout of the parent.
+const FORK_INSTRUCTIONS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/mcp-instructions-fork.md"));
+
 /// The rules of the message board; `{{EXE}}` stands for the path of zendo (BOARD-12, BOARD-25).
 const BOARD_INSTRUCTIONS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/mcp-board.md"));
 
@@ -28,13 +32,20 @@ const BOARD_INSTRUCTIONS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR")
 /// has one.
 fn instructions(session: usize, ctx: Option<&Ctx>) -> String {
     let board = ctx.map_or(String::new(), |c| BOARD_INSTRUCTIONS.replace("{{EXE}}", &c.exe));
-    let text = if session == 0 { MAIN_INSTRUCTIONS } else { INSTRUCTIONS };
-    text.replace("{{BOARD}}", &board).replace("{{ID}}", &session.to_string())
+    let text = match crate::board::ids::fork_of(session) {
+        Some((parent, _)) => {
+            let dir = if parent == 0 { ".".to_string() } else { format!(".worktrees/{parent}") };
+            FORK_INSTRUCTIONS.replace("{{PARENT_DIR}}", &dir).replace("{{PARENT}}", &parent.to_string())
+        }
+        None if session == 0 => MAIN_INSTRUCTIONS.to_string(),
+        None => INSTRUCTIONS.to_string(),
+    };
+    text.replace("{{BOARD}}", &board).replace("{{ID}}", &crate::board::ids::show(session))
 }
 
 /// The arguments of `zendo` that start the server of `session`.
 pub fn args(session: usize) -> Vec<String> {
-    vec!["mcp".into(), "--session".into(), session.to_string()]
+    vec!["mcp".into(), "--session".into(), crate::board::ids::show(session)]
 }
 
 /// The config of Claude Code (`--mcp-config`) with the server of `session`.
@@ -45,7 +56,7 @@ pub fn config_json(exe: &Path, session: usize) -> String {
 /// The MCP servers of the chat thread `key`: the server of its zendo session, or none for a thread
 /// that is not an agent session.
 pub fn acp_servers(key: &str) -> Vec<McpServer> {
-    let session = (0..SESSIONS).find(|n| session_key(*n) == key);
+    let session = (0..SESSIONS).find(|n| session_key(*n) == key).or_else(|| crate::app::sides::fork_id(key));
     let (Some(n), Some(exe)) = (session, crate::setup::exe::exe()) else { return Vec::new() };
     vec![McpServer::Stdio(McpServerStdio::new("zendo", exe).args(args(n)))]
 }
@@ -110,11 +121,19 @@ fn tools(board: bool) -> Vec<Value> {
     v
 }
 
+/// The result of the tool `session`: the id, and the id of the parent of a fork (FORK-17).
+fn session_json(session: usize) -> Value {
+    match crate::board::ids::fork_of(session) {
+        Some((parent, _)) => json!({ "zendo_session_id": crate::board::ids::show(session), "parent": parent }),
+        None => json!({ "zendo_session_id": session }),
+    }
+}
+
 /// The result of the tool `name`.
 fn call(name: &str, args: &Value, session: usize, ctx: Option<&Ctx>) -> Value {
     let board = ctx.and_then(|c| crate::board::tools::call(c, name, args));
     let (text, error) = match (name, board) {
-        ("session", _) => (json!({ "zendo_session_id": session }).to_string(), false),
+        ("session", _) => (session_json(session).to_string(), false),
         (_, Some(Ok(v))) => (v.to_string(), false),
         (_, Some(Err(e))) => (e, true),
         (other, None) => (format!("unknown tool: {other}"), true),

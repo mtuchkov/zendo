@@ -64,7 +64,7 @@ impl BoardLink {
 impl App {
     /// The agent of session `n` runs: a thread with an agent session, or Claude Code (BOARD-3).
     pub(crate) fn board_running(&self, n: usize) -> bool {
-        self.cli.running(n) || self.threads.get(&session_key(n)).is_some_and(|t| t.session.is_some())
+        self.board_slot(n).is_some() || self.threads.get(&self.key_of_id(n)).is_some_and(|t| t.session.is_some())
     }
 
     /// Each tick: read the journal, deliver, ask the user to choose; each second: beat, see new
@@ -89,7 +89,8 @@ impl App {
 
     /// The heartbeat with the state of each session (BOARD-10, BOARD-22).
     fn board_beat(&mut self) {
-        let sessions = (0..SESSIONS).map(|n| SessionInfo { id: n, name: self.session_name(n).unwrap_or_default(), state: self.board_state(n).into() }).collect();
+        let name = |n: usize| self.session_name(n).or_else(|| self.sides.forks().find(|(_, x)| x.fork == Some(n)).and_then(|(_, x)| x.name.clone()));
+        let sessions = self.zendo_ids().into_iter().map(|n| SessionInfo { id: n, name: name(n).unwrap_or_default(), state: self.board_state(n).into() }).collect();
         let beat = Beat { pid: std::process::id(), repo: self.board.repo.clone(), at: now_ms(), sessions };
         if let Some(j) = &self.board.journal {
             let _ = j.beat(&beat);
@@ -101,9 +102,9 @@ impl App {
     }
 
     fn board_state(&self, n: usize) -> &'static str {
-        let t = self.threads.get(&session_key(n));
+        let t = self.threads.get(&self.key_of_id(n));
         match () {
-            _ if self.cli.running(n) => "claude code",
+            _ if self.board_slot(n).is_some() => "claude code",
             _ if t.is_some_and(|t| t.busy.is_some()) => "works",
             _ if t.is_some_and(|t| t.asking().is_some()) => "waits",
             _ if t.is_some_and(|t| t.session.is_some()) => "idle",

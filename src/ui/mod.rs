@@ -3,6 +3,7 @@
 pub mod theme;
 mod background;
 mod chat;
+mod side_tabs;
 mod questions;
 mod steps;
 mod chip_view;

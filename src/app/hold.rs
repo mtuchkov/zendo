@@ -57,12 +57,14 @@ impl App {
             return;
         }
         h.stopped = Some(Instant::now());
-        self.link.send(Cmd::Cancel { key: session_key(h.n) });
+        let n = h.n;
+        let key = self.key_of_slot(n);
+        self.link.send(Cmd::Cancel { key });
     }
 
     /// The waiting view is on the thread `key`.
     pub(crate) fn holds(&self, key: &str) -> bool {
-        self.hold.is_some_and(|h| session_key(h.n) == key)
+        self.hold.is_some_and(|h| self.key_of_slot(h.n) == key)
     }
 
     /// The turn ended: the queued questions go to the chat input, and Claude Code starts, with the
@@ -76,12 +78,12 @@ impl App {
     /// Each tick: a stopped turn that did not end within 5 s; Claude Code starts anyway (HANDOFF-6).
     pub(crate) fn hold_tick(&mut self) {
         let Some(h) = self.hold.filter(|h| h.stopped.is_some_and(|t| t.elapsed() > HOLD_AGAIN)) else { return };
-        let t = self.thread(&session_key(h.n));
+        let t = self.thread(&self.key_of_slot(h.n));
         t.busy = None;
         t.thinking = false;
         t.dropped = true;
         t.push(Item::Info("stopped".into()));
-        self.hold_turn_ended(&session_key(h.n));
+        self.hold_turn_ended(&self.key_of_slot(h.n));
         self.flash(format!("the turn did not stop within 5 s: {} started anyway", self.names().cli));
     }
 

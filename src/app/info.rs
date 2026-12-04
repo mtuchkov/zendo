@@ -118,16 +118,29 @@ impl App {
 
     /// The key of the chat thread: the thread of the active agent session, for every file.
     /// The chat input of the active agent session (ADR 0011).
+    /// The input of the side chat that shows has its own input (ASIDE-12).
     pub fn composer(&self) -> &Composer {
-        self.chat.composer(self.state.session)
+        let s = self.state.session.min(SESSIONS - 1);
+        match self.sides.shown(s).and_then(|k| self.sides.of(s).iter().find(|x| x.key == k)) {
+            Some(side) => &side.composer,
+            None => self.chat.composer(self.state.session),
+        }
     }
 
     pub fn composer_mut(&mut self) -> &mut Composer {
-        self.chat.composer_mut(self.state.session)
+        let key = self.key();
+        self.composer_of(&key)
     }
 
-    pub fn key(&self) -> String {
+    /// The thread of the active agent session, also while one of its side chats shows.
+    pub fn thread_key(&self) -> String {
         session_key(self.state.session.min(SESSIONS - 1))
+    }
+
+    /// The thread that the chat shows: the side chat that shows, else the thread of the session.
+    pub fn key(&self) -> String {
+        let s = self.state.session.min(SESSIONS - 1);
+        self.sides.shown(s).map_or_else(|| session_key(s), str::to_string)
     }
 
     /// What a question is about: the file on screen, a new note, or all notes.

@@ -33,7 +33,7 @@ impl Journal {
 /// The message as the agent gets it: in a tag with the sender, the id, the kind and where its
 /// responses go (BOARD-11).
 pub fn tagged(m: &Msg) -> String {
-    let mut attrs = format!("from=\"{}\" id=\"{}\" kind=\"{}\"", m.from, m.id, m.kind.name());
+    let mut attrs = format!("from=\"{}\" id=\"{}\" kind=\"{}\"", super::ids::show(m.from), m.id, m.kind.name());
     if let Some(s) = m.status {
         attrs.push_str(&format!(" status=\"{}\"", s.name()));
     }
@@ -51,7 +51,8 @@ pub fn tagged(m: &Msg) -> String {
 
 /// The message as the chat shows it: `from 3 · <name>` and the text (BOARD-11).
 pub fn label(m: &Msg, name: &str) -> String {
-    let who = if name.is_empty() { format!("from {}", m.from) } else { format!("from {} · {name}", m.from) };
+    let from = super::ids::show(m.from);
+    let who = if name.is_empty() { format!("from {from}") } else { format!("from {from} · {name}") };
     let kind = match m.status {
         Some(s) => format!("{} {}", m.kind.name(), s.name()),
         None => m.kind.name().to_string(),

@@ -5,9 +5,14 @@ use crate::keys::Pane;
 use crate::session::{QUIT_AGAIN, keys};
 
 impl App {
-    /// The agent session of the chat.
-    fn active(&self) -> usize {
-        self.state.session.min(SESSIONS - 1)
+    /// The slot of the terminal of the thread that the chat shows: of the fork that shows, else of
+    /// the agent session (FORK-20).
+    pub(crate) fn active(&self) -> usize {
+        match sides::fork_id(&self.key()) {
+            // A fork without a terminal has no slot that runs.
+            Some(zid) => self.cli.running_fork(zid).unwrap_or(usize::MAX),
+            None => self.state.session.min(SESSIONS - 1),
+        }
     }
 
     /// `ctrl-o`: show the Claude Code session of the active agent session; start it first if it
@@ -20,7 +25,14 @@ impl App {
         if self.handoff_cli().is_none() {
             return self.flash(format!("{} has no command line with a resume", self.agent_label()));
         }
-        let (n, key) = (self.active(), self.key());
+        let key = self.key();
+        let n = match sides::fork_id(&key) {
+            Some(zid) => match self.cli.fork_slot(zid, self.hold.map(|h| h.n)) {
+                Some(n) => n,
+                None => return self.flash("too many forks run in terminals: end one first"),
+            },
+            None => self.active(),
+        };
         if self.cli.running(n) {
             self.cli.view = Some(n);
             return;
@@ -45,7 +57,7 @@ impl App {
             return;
         }
         let Some(cmd) = self.handoff_cli() else { return };
-        let key = session_key(n);
+        let key = self.key_of_slot(n);
         let id = self.threads.get(&key).and_then(|t| t.session.clone()).or_else(|| self.state.session(&self.cfg.threads_key(), &key));
         let Some(id) = id else {
             return self.flash("no thread yet: ask something first");
@@ -95,14 +107,17 @@ impl App {
     /// so the chat shows what happened in Claude Code (SESSIONS-12, SESSIONS-13).
     pub(crate) fn cli_tick(&mut self) {
         self.cli_messages();
-        for n in self.cli.tick().into_iter().filter(|n| *n < SESSIONS) {
-            let key = session_key(n);
+        for n in self.cli.tick().into_iter().filter(|n| crate::session::agent(*n)) {
+            let key = self.key_of_slot(n);
             self.link.send(Cmd::Forget { key: key.clone() });
             self.threads.remove(&key);
-            if self.threads.shown() && self.active() == n {
-                self.open_session();
+            let shown = self.threads.shown() && self.key() == key;
+            match n < SESSIONS {
+                true if shown => self.open_session(),
+                false if shown => self.open_fork_session(),
+                _ => {}
             }
-            self.flash(format!("{} session {} ended", self.names().cli, n + 1));
+            self.flash(format!("{} of {} ended", self.names().cli, crate::board::ids::show(self.cli.zendo_id(n))));
         }
     }
 
@@ -112,10 +127,11 @@ impl App {
         use crate::session::{Message, plain};
         for (n, m) in self.cli.messages() {
             if let Message::Session { id, clear } = m {
-                self.claude_session_started(n, id, clear);
+                if n < SESSIONS { self.claude_session_started(n, id, clear) } else { self.fork_cli_started(n, id) }
                 continue;
             }
-            let t = self.thread(&session_key(n));
+            let key = self.key_of_slot(n);
+            let t = self.thread(&key);
             match m {
                 Message::Prompt(p) => match t.sent_to_cli.iter().position(|s| *s == plain(&p)) {
                     Some(i) => drop(t.sent_to_cli.remove(i)),
@@ -123,7 +139,7 @@ impl App {
                 },
                 Message::Answer(a) => {
                     t.push(Item::Agent(a));
-                    self.board_turn_ended(n);
+                    self.board_turn_ended(self.cli.zendo_id(n));
                 }
                 Message::Text(a) => t.push(Item::Agent(a)),
                 // The tool calls between two texts are one item, as the tools of the agent (CLIMSG-9).
@@ -173,7 +189,8 @@ impl App {
     /// Other questions of the chat of an agent session whose Claude Code session runs, such as a
     /// split or a question about the delta, do not go (SESSIONS-4). True when it says so.
     pub(crate) fn cli_blocks(&mut self) -> bool {
-        if !self.cli.running(self.active()) {
+        // A side chat asks its fork through ACP, also while the thread runs in a terminal (ASIDE-16).
+        if !self.cli.running(self.active()) || sides::is_side(&self.key()) {
             return false;
         }
         let shows = self.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();

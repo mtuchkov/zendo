@@ -12,10 +12,10 @@ impl App {
         if self.cfg.offline {
             return;
         }
-        for r in 0..SESSIONS {
-            let key = session_key(r);
+        for r in self.zendo_ids() {
+            let key = self.key_of_id(r);
             let busy = self.threads.get(&key).is_some_and(|t| t.busy.is_some() || t.asking().is_some());
-            if busy && !self.cli.running(r) {
+            if busy && self.board_slot(r).is_none() {
                 continue;
             }
             let running = |n: usize| self.board_running(n);
@@ -42,7 +42,7 @@ impl App {
         }
         if !self.board.held_shown {
             self.board.held_shown = true;
-            let key = session_key(r);
+            let key = self.key_of_id(r);
             self.thread(&key).push(Item::Info(format!("the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question")));
             self.turn_ended(r);
         }
@@ -54,9 +54,10 @@ impl App {
     fn board_send(&mut self, r: usize, msgs: &[Msg]) {
         let shown = msgs.iter().map(|m| label(m, &self.session_name(m.from).unwrap_or_default())).collect::<Vec<_>>().join("\n");
         let tags = msgs.iter().map(tagged).collect::<Vec<_>>().join("\n\n");
-        let key = session_key(r);
-        if self.cli.running(r) {
-            return self.board_send_cli(r, &shown, &tags);
+        let key = self.key_of_id(r);
+        // A session or a fork that runs in its terminal gets the messages there (BOARD-8).
+        if let Some(n) = self.board_slot(r) {
+            return self.board_send_cli(n, &key, &shown, &tags);
         }
         self.ensure_agent();
         let mut text = String::new();
@@ -74,12 +75,12 @@ impl App {
     }
 
     /// The messages go to Claude Code, which queues them while it works (BOARD-8).
-    fn board_send_cli(&mut self, r: usize, shown: &str, text: &str) {
-        let bracketed = self.cli.with_screen(r, |s| s.bracketed_paste()).unwrap_or(false);
+    fn board_send_cli(&mut self, n: usize, key: &str, shown: &str, text: &str) {
+        let bracketed = self.cli.with_screen(n, |s| s.bracketed_paste()).unwrap_or(false);
         let body = if bracketed { text.to_string() } else { text.replace('\n', "\x1b\r") };
-        self.cli.write(r, &crate::session::keys::paste(&body, bracketed));
-        self.cli.write(r, b"\r");
-        let t = self.thread(&session_key(r));
+        self.cli.write(n, &crate::session::keys::paste(&body, bracketed));
+        self.cli.write(n, b"\r");
+        let t = self.thread(key);
         t.sent_to_cli.push(crate::session::plain(text));
         t.push(Item::User(shown.to_string()));
     }
@@ -87,12 +88,13 @@ impl App {
     /// The messages that a watch printed show in the chat of their session, once (BOARD-21).
     pub(crate) fn board_watched(&mut self) {
         let repo = self.board.repo.clone();
-        for r in 0..SESSIONS {
+        for r in self.zendo_ids() {
             let new: Vec<Msg> = self.board.state.taken_as(&repo, r, How::Watched).into_iter().filter(|m| !self.board.shown.contains(&m.id)).cloned().collect();
             for m in new {
                 self.board.shown.insert(m.id.clone());
                 let shown = format!("{} · watched", label(&m, &self.session_name(m.from).unwrap_or_default()));
-                self.thread(&session_key(r)).push(Item::User(shown));
+                let key = self.key_of_id(r);
+                self.thread(&key).push(Item::User(shown));
             }
         }
     }
@@ -107,9 +109,13 @@ impl App {
             let request = BOARD_REQUEST + self.board.asked.len() as u64;
             self.board.choices.insert(request, m.id.clone());
             let choices = (0..SESSIONS).filter(|n| *n != m.from).map(|n| (n.to_string(), self.board_choice_title(n))).collect();
-            let q = Question { field: "session".into(), text: format!("Session {} hands off a task. Which session takes it?\n\n{}", m.from, m.text), choices, many: false, other: None };
-            self.thread(&session_key(m.from)).push(Item::Question(Box::new(Ask::new(request, vec![q]))));
-            self.turn_ended(m.from);
+            let q = Question { field: "session".into(), text: format!("Session {} hands off a task. Which session takes it?\n\n{}", crate::board::ids::show(m.from), m.text), choices, many: false, other: None };
+            let key = self.key_of_id(m.from);
+            self.thread(&key).push(Item::Question(Box::new(Ask::new(request, vec![q]))));
+            // The bell and the blink of a fork come with its tab (ASIDE-20), not from its id.
+            if m.from < SESSIONS {
+                self.turn_ended(m.from);
+            }
         }
     }
 

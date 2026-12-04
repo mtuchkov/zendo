@@ -197,6 +197,11 @@ impl Composer {
         std::mem::take(&mut self.attach)
     }
 
+    /// Files and images that the question that goes now takes along, from another input.
+    pub fn give_attach(&mut self, attach: Vec<Attachment>) {
+        self.attach.extend(attach);
+    }
+
     /// An image waits for the next question.
     pub fn sends_image(&self) -> bool {
         self.attach.iter().any(|a| matches!(a, Attachment::Image(_)))

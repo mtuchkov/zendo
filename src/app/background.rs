@@ -163,7 +163,7 @@ impl App {
             .map(session_key)
             .filter_map(|k| self.threads.get(&k).and_then(|t| exec_step(t, started, false)).map(|s| (k, s)))
             .max_by_key(|(_, s)| *s)
-            .map_or_else(|| self.key(), |(k, _)| k)
+            .map_or_else(|| self.thread_key(), |(k, _)| k)
     }
 
     /// Stop one background process and the processes that it started (BG-3).

@@ -99,13 +99,23 @@ pub struct Sessions {
     sizes: Vec<(u16, u16)>,
     /// For the spinners.
     born: Instant,
+    /// The zendo session id of the fork of each fork slot (FORK-20).
+    forks: Vec<Option<usize>>,
+}
+
+/// The slots of the terminals of the forks, after the terminals (FORK-20).
+pub const FORK_SLOTS: usize = 25;
+
+/// Slot `n` holds Claude Code or Codex: of an agent session or of a fork; else a shell.
+pub fn agent(n: usize) -> bool {
+    !(SESSIONS..SESSIONS + TERMINALS).contains(&n)
 }
 
 impl Default for Sessions {
     fn default() -> Self {
-        let all = SESSIONS + TERMINALS;
+        let all = SESSIONS + TERMINALS + FORK_SLOTS;
         let size = (23, 80);
-        Sessions { command: None, view: None, pane: None, pressed: None, quit_asked: None, notify: Arc::default(), shell: None, home: None, env: Default::default(), shell_env: Default::default(), viewed: Vec::new(), slots: (0..all).map(|_| None).collect(), pending: vec![None; all], size, pane_size: size, sizes: vec![size; all], born: Instant::now() }
+        Sessions { command: None, view: None, pane: None, pressed: None, quit_asked: None, notify: Arc::default(), shell: None, home: None, env: Default::default(), shell_env: Default::default(), viewed: Vec::new(), slots: (0..all).map(|_| None).collect(), forks: vec![None; FORK_SLOTS], pending: vec![None; all], size, pane_size: size, sizes: vec![size; all], born: Instant::now() }
     }
 }
 
@@ -130,7 +140,7 @@ impl Sessions {
 
     /// The Claude Code sessions that run, and the terminals that run a command.
     pub fn count(&self) -> usize {
-        self.slots.iter().enumerate().filter(|(n, s)| s.as_ref().is_some_and(|c| *n < SESSIONS || c.busy())).count()
+        self.slots.iter().enumerate().filter(|(n, s)| s.as_ref().is_some_and(|c| agent(*n) || c.busy())).count()
     }
 
     pub fn state(&self, n: usize) -> Option<State> {
@@ -157,7 +167,7 @@ impl Sessions {
             return Ok(());
         }
         let dir = root.join(".zendo").join("sessions");
-        let cli = Cli::spawn((cmd, &self.env), resume, root, &dir, n, self.size, self.notify.clone())?;
+        let cli = Cli::spawn((cmd, &self.env), resume, root, &dir, (n, self.zendo_id(n)), self.size, self.notify.clone())?;
         self.slots[n] = Some(cli);
         self.sizes[n] = self.size;
         Ok(())
@@ -166,7 +176,7 @@ impl Sessions {
     /// Input for session `n`: keys, paste. `enter` in a shell starts a command (TERM-27).
     pub fn write(&self, n: usize, bytes: &[u8]) {
         if let Some(c) = self.cli(n) {
-            if n >= SESSIONS && bytes.contains(&b'\r') {
+            if !agent(n) && bytes.contains(&b'\r') {
                 let line = c.with_screen(|s| s.contents_between(s.cursor_position().0, 0, s.cursor_position().0, s.size().1.get()));
                 c.with_recorder(|r| r.enter(&line));
             }
@@ -233,7 +243,7 @@ impl Sessions {
 
     /// The prompts and answers of each Claude Code session since the last call (CLIMSG-1).
     pub fn messages(&mut self) -> Vec<(usize, Message)> {
-        self.slots[..SESSIONS].iter_mut().enumerate().filter_map(|(n, s)| s.as_mut().map(|c| (n, c))).flat_map(|(n, c)| c.messages().into_iter().map(move |m| (n, m))).collect()
+        self.slots.iter_mut().enumerate().filter(|(n, _)| agent(*n)).filter_map(|(n, s)| s.as_mut().map(|c| (n, c))).flat_map(|(n, c)| c.messages().into_iter().map(move |m| (n, m))).collect()
     }
 
     /// The sessions whose turn or command ended since the last call (ATTN-1).

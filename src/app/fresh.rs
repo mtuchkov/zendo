@@ -13,6 +13,10 @@ impl App {
     /// The thread of `key` ends: the next question starts a new Claude session, and the name of
     /// the old one goes (HISTORY-2, NAMES-4).
     pub(crate) fn fresh_thread(&mut self, key: &str) {
+        // The side chats of a thread end with it (ASIDE-24).
+        if let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) {
+            self.close_sides_of(s);
+        }
         self.link.send(Cmd::Forget { key: key.to_string() });
         if let Some(id) = self.state.take_session(&self.cfg.threads_key(), key) {
             self.state.names.remove(&id);
