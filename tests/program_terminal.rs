@@ -292,6 +292,13 @@ fn zendo_arms_the_guard_of_the_terminal() {
         let at = code.iter().position(|line| line.ends_with(order[0])).unwrap_or_else(|| panic!("{name} takes the terminal"));
         assert!(code[at + 1].ends_with(order[1]) && code[at + 2].ends_with(order[2]), "{name}: {:?}", &code[at..at + 3]);
         assert!(!text.contains(concat!("ZENDO_TEST", "_PANIC")), "{name} reads a variable that makes it panic");
+        // The guard has a name, so it lives until its `drop`, which is the only one.
+        assert!(code[at + 1].starts_with("let restore = "), "{name} keeps the guard: {:?}", code[at + 1]);
+        assert_eq!(code.iter().filter(|line| line.contains("drop(restore)")).count(), 1, "{name} drops the guard once");
     }
+    // In zendo the guard lives until the loop ended: the one `drop` comes after `run`.
+    let main: Vec<&str> = include_str!("../src/main.rs").lines().map(str::trim).collect();
+    let (run, drop) = (main.iter().position(|line| line.contains("zendo::tui::run(") && line.ends_with(".await;")), main.iter().position(|line| *line == "drop(restore);"));
+    assert!(run.is_some() && drop.is_some_and(|drop| Some(drop) > run), "the loop at the line {run:?}, the drop of the guard at {drop:?}");
     assert!(!include_str!("../src/tui/panic.rs").contains("env::var"), "the guard reads no variable of the environment");
 }

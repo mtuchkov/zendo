@@ -2222,3 +2222,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   full-screen terminal renders a window (`fit_hidden`; a real defect), the preview counts the
   rows of its command, the three slow tests take 2.5 s, the wake of the worktree recap, the
   key-path test of W45-8. Concern C23.
+- 2026-12-03 fix review of e131cf65: R2C-18, 19, 20 and the key-path test of W45-8 accepted; the
+  report of W4 part 4 completed; new R2C-21 low (a board command that panics leaves the link
+  busy). Fix: the board gets an answer with no news and the link asks again; a test of a look
+  that panics outside the guard; the source check sees that the guard of the terminal lives
+  until the end of `run`. The disk fell to 78 GB free (92%): the critic clones.

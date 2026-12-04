@@ -123,3 +123,18 @@ fn a_source_starts_and_stops_with_its_subscription() {
     subs.sync(&[], &mut record);
     assert_eq!(record.0, ["start 1", "start 2", "stop 1", "stop 2"]);
 }
+
+// COMMAND-2, FAIL-1 (R2C-20): a look that the core asked for runs under the guard of the
+// commands: a panic in it comes to the core as the failure of the look.
+#[test]
+fn a_look_of_the_core_that_panics_tells_its_failure() {
+    fn panics(_: &Look) -> Seen {
+        panic!("a defect in a look");
+    }
+    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut sources = Sources::new(sink);
+    sources.look = panics;
+    sources.look_now(Look::default());
+    let told = next(&mut inbox, Duration::from_secs(5));
+    assert!(matches!(&told, Some(Msg::CommandFailed { command, error }) if command == "LookAtDisk" && error.contains("a defect in a look")), "{told:?}");
+}

@@ -57,6 +57,8 @@ pub struct Sources {
     ptys: PtySubs,
     disk: Option<Watched<Look>>,
     told: Told,
+    /// The look at the disk; a test gives its own.
+    look: fn(&Look) -> Seen,
     procs: Option<Watched<Vec<u32>>>,
     board: Option<Watched<BoardWatch>>,
     tree: Option<Watched<Scan>>,
@@ -67,15 +69,15 @@ pub struct Sources {
 
 impl Sources {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), procs: None, board: None, tree: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY }
+        Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), look: disk::look, procs: None, board: None, tree: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY }
     }
 
     /// A look at the disk that the core asked for: its fact is in the sequence of the source of
     /// the disk (SUB-3, TICKET-1). It runs on a thread of its own.
     pub fn look_now(&self, look: Look) {
-        let (told, sink) = (Arc::clone(&self.told), self.sink.clone());
+        let (told, sink, does) = (Arc::clone(&self.told), self.sink.clone(), self.look);
         // A panic of the look comes to the core as the failure of its command (FAIL-1).
-        std::thread::spawn(move || super::guard::caught(&sink, &Cmd::LookAtDisk(look.clone()), || tell_disk(&told, &sink, &look, true)));
+        std::thread::spawn(move || super::guard::caught(&sink, &Cmd::LookAtDisk(look.clone()), || tell_disk(&told, &sink, (&look, does), true)));
     }
 
     /// A scan of the tree that the core asked for: its fact is in the sequence of the source of
@@ -91,8 +93,8 @@ impl Sources {
         self.ptys.sync(wanted, ptys);
         let look = wanted.iter().find_map(|sub| if let Sub::Disk(look) = sub { Some(look.clone()) } else { None });
         let groups = wanted.iter().find_map(|sub| if let Sub::Procs(groups) = sub { Some(groups.clone()) } else { None });
-        let told = Arc::clone(&self.told);
-        follow(&mut self.disk, look, &self.sink, move |look, sink| watch_disk(look, sink, &told));
+        let (told, does) = (Arc::clone(&self.told), self.look);
+        follow(&mut self.disk, look, &self.sink, move |look, sink| watch_disk(look, sink, (&told, does)));
         let board = wanted.iter().find_map(|sub| if let Sub::Board(watch) = sub { Some(watch.clone()) } else { None });
         follow(&mut self.procs, groups, &self.sink, watch_procs);
         follow(&mut self.board, board, &self.sink, watch_board);
@@ -134,18 +136,18 @@ fn watched<T: Clone>(watched: &Watched<T>) -> Option<T> {
 /// The disk: a look each second, and a message when what it sees is different from the last
 /// fact that went to the core. Changes made outside zendo come this way: Claude Code, git pull,
 /// another editor.
-fn watch_disk(look: Watched<Look>, sink: UnboundedSender<Msg>, told: &Told) {
+fn watch_disk(look: Watched<Look>, sink: UnboundedSender<Msg>, (told, does): (&Told, fn(&Look) -> Seen)) {
     loop {
         std::thread::sleep(EVERY);
         let Some(look) = watched(&look).filter(|_| !sink.is_closed()) else { return };
-        tell_disk(told, &sink, &look, false);
+        tell_disk(told, &sink, (&look, does), false);
     }
 }
 
 /// One look: its fact goes to the core when `always`, else when it is new.
-fn tell_disk(told: &Told, sink: &UnboundedSender<Msg>, look: &Look, always: bool) {
+fn tell_disk(told: &Told, sink: &UnboundedSender<Msg>, (look, does): (&Look, fn(&Look) -> Seen), always: bool) {
     let mut last = told.lock().unwrap_or_else(|e| e.into_inner());
-    let seen = disk::look(look);
+    let seen = does(look);
     if always || last.as_ref() != Some(&seen) {
         *last = Some(seen.clone());
         let _ = sink.send(Msg::DiskSeen(Box::new(seen)));

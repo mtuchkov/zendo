@@ -83,3 +83,25 @@ fn a_look_and_a_scan_that_panic_send_their_failure() {
     caught(&sink, &Cmd::Ring, || {});
     assert!(answers.try_recv().is_err(), "a work that ends sends nothing");
 }
+
+// COMMAND-2, FAIL-1 (R2C-21): a command of the board that panics gives the link its answer, no
+// news at the place where the link reads: the link is free again and sends its next command.
+#[test]
+fn the_board_asks_again_after_a_command_that_panics() {
+    use crate::core::board_link::{BoardLink, Msg as Link, Out};
+    let mut b = BoardLink::open("/board", "r".into());
+    let asks = |b: &mut BoardLink| {
+        b.update(Link::Stirred(Vec::new()));
+        b.update(Link::Tick { sessions: Vec::new(), offline: false });
+        b.update(Link::Send).into_iter().find_map(|out| if let Out::Command(command) = out { Some(command) } else { None })
+    };
+    let first = asks(&mut b).expect("the first command of the board");
+    assert!(asks(&mut b).is_none(), "one command of the board at a time");
+    let at = first.at;
+    let answers = failed(Cmd::Board(first));
+    let answers: [Msg; 2] = answers.try_into().expect("the answer of the board and the failure");
+    let [Msg::Board(news), Msg::CommandFailed { command, .. }] = answers else { panic!("not the answer of the board") };
+    assert_eq!((command.as_str(), news.offset, news.file, news.reset, news.lines.len()), ("Board", at.0, at.1, false, 0));
+    b.update(Link::News(*news));
+    assert!(asks(&mut b).is_some(), "after the answer of the command that failed the board sends its next command");
+}
