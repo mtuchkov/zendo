@@ -193,7 +193,7 @@ async fn the_tabs_stay_after_a_restart() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-// TABS-11, TABS-15, FAIL-1, FAIL-2: a tab change whose save fails: the tab changes at once, the
+// TABS-11, FAIL-1, FAIL-2: a tab change whose save fails: the tab changes at once, the
 // flash line says that the document is not saved, and the file keeps what it had.
 #[cfg(unix)]
 #[tokio::test]
@@ -239,7 +239,7 @@ async fn a_click_on_the_help_changes_no_tab() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-// TABS-11, TABS-15: a new note with no text has nothing to save: the tab changes.
+// TABS-11: a new note with no text has nothing to save: the tab changes.
 #[tokio::test]
 async fn an_empty_new_note_does_not_hold_the_tab() {
     let d = scratch("empty-new");

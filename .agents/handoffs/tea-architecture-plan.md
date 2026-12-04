@@ -711,6 +711,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     written ("keep the active tab and the text in write mode"): its new text waits for the user.
     Proposed: "If the save of TABS-11 fails, then the system shall say that the document is not
     saved."
+    The user, 2026-12-03: "just remove it": TABS-15 is retired in `tabs.md`.
 
 - [ ] W5 The layout of the transcript in the model (the user, 2026-12-03: "why rendering is not
   part of the core? at least formatting and wordwrapping. keep formatting metadata outside like
