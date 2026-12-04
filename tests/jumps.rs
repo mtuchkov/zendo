@@ -227,3 +227,22 @@ async fn a_link_to_the_open_document_keeps_write_mode() {
     assert_eq!(a.mode, zendo::app::Mode::Write);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// LINK-2: `enter` in the transcript on a link to the open document gives the note the keys.
+#[tokio::test]
+async fn a_link_to_the_open_document_from_the_transcript_focuses_the_note() {
+    let root = scratch("self-transcript");
+    let mut a = on(&root, "docs/a.md");
+    a.open_panel();
+    a.on_agent(zendo::agent::Event::Text { key: zendo::app::session_key(0), text: "see docs/a.md please".into() });
+    a.tick();
+    draw(&mut a, 120, 30);
+    a.focus = Focus::Claude;
+    let row = a.threads.transcript().rows().iter().position(|r| r.contains("docs/a.md please")).unwrap();
+    let col = a.threads.transcript().rows()[row].find("docs/a.md").unwrap() + 2;
+    a.threads.transcript_mut().focus(true);
+    a.threads.transcript_mut().place(row, col);
+    key(&mut a, KeyCode::Enter);
+    assert_eq!(a.focus, Focus::Note);
+    let _ = std::fs::remove_dir_all(&root);
+}

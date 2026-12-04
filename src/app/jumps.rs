@@ -42,7 +42,9 @@ impl App {
 
     /// A click on the back button (JUMP-2). True when it hit the button.
     pub(crate) fn click_back_at(&mut self, x: u16, y: u16) -> bool {
+        // A question or the float over the screen takes the press.
+        let over = self.music.asking || self.writer.asks_external() || self.writer.float().is_some();
         let hit = self.frame.back_button().is_some_and(|r| r.contains(ratatui::layout::Position::new(x, y)));
-        hit && self.jump_back()
+        hit && self.mode == Mode::Read && !over && self.jump_back()
     }
 }

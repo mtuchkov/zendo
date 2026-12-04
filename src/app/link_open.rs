@@ -125,8 +125,8 @@ impl App {
         let Some(o) = texts.iter().find_map(|(t, col)| resolve(&found(t, *col), &b)) else { return false };
         match o {
             Opening::File(p, Some(line)) if self.shows(&p) => self.jump_in_doc(line),
-            // The open document itself: it shows already.
-            Opening::File(p, None) if self.shows(&p) => {}
+            // The open document itself: it shows already; the keys go to it.
+            Opening::File(p, None) if self.shows(&p) => self.focus = Focus::Note,
             Opening::File(p, line) => self.open_in_tab(p, line),
             Opening::Url(u) => {
                 if let Err(e) = (self.opener)(Path::new(&u)) {
