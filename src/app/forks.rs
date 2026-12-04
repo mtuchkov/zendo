@@ -105,8 +105,8 @@ impl App {
 
     /// The edits of fork `id` stay in its worktree; true when one of `diffs` is outside it (FORK-10).
     pub(crate) fn outside_worktree(&self, id: usize, diffs: &[DiffView]) -> bool {
-        let tree = resolved(&self.cfg.root.join(".worktrees").join(ids::show(id)));
-        diffs.iter().any(|d| !resolved(&self.cfg.root.join(&d.path)).starts_with(&tree))
+        let Some(tree) = resolved(&self.cfg.root.join(".worktrees").join(ids::show(id))) else { return true };
+        diffs.iter().any(|d| resolved(&self.cfg.root.join(&d.path)).is_none_or(|p| !p.starts_with(&tree)))
     }
 
     /// Ask the user for an edit of a fork outside its worktree, with the choices of the agent
@@ -192,21 +192,23 @@ impl App {
     }
 }
 
-/// `path` as the file system resolves it: the deepest part that exists as the file system follows
-/// it, links and `..` in their order, and then `.` and `..` of the rest, which does not exist yet, so
-/// that a path cannot leave a worktree through them (FORK-10).
-pub fn resolved(path: &Path) -> PathBuf {
+/// `path` as the file system resolves it: the deepest part that is there as the file system follows
+/// it, links and `..` in their order, and then `.` and `..` of the rest, which is not there yet, so
+/// that a path cannot leave a worktree through them. None when a link on the way leads nowhere: a
+/// write through it could make a file anywhere (FORK-10).
+pub fn resolved(path: &Path) -> Option<PathBuf> {
     use std::path::Component;
-    let base = path.ancestors().find(|a| a.exists() && a.canonicalize().is_ok()).unwrap_or(path);
+    // A link that leads nowhere is there for `symlink_metadata`, and canonicalize fails on it.
+    let base = path.ancestors().find(|a| a.symlink_metadata().is_ok())?;
     let rest = path.strip_prefix(base).map(Path::to_path_buf).unwrap_or_default();
-    rest.components().fold(base.canonicalize().unwrap_or_else(|_| base.to_path_buf()), |mut p, c| {
+    Some(rest.components().fold(base.canonicalize().ok()?, |mut p, c| {
         match c {
             Component::ParentDir => drop(p.pop()),
             Component::CurDir => {}
             c => p.push(c),
         }
         p
-    })
+    }))
 }
 
 #[cfg(test)]

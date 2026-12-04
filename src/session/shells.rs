@@ -90,10 +90,12 @@ impl Sessions {
 
     /// The slot of the terminal of the fork `zid`: its slot, else a free one; none when all are
     /// taken (FORK-20).
-    pub fn fork_slot(&mut self, zid: usize) -> Option<usize> {
+    pub fn fork_slot(&mut self, zid: usize, held: Option<usize>) -> Option<usize> {
         let first = SESSIONS + TERMINALS;
-        // A slot that never had a fork first; a slot of a fork whose terminal ended only when none is left.
-        let k = self.forks.iter().position(|f| *f == Some(zid)).or_else(|| self.forks.iter().position(Option::is_none)).or_else(|| (0..self.forks.len()).find(|k| self.slots[first + k].is_none()))?;
+        // A slot that never had a fork first; a slot of a fork whose terminal ended only when none is
+        // left, and never the slot that waits for the end of a turn (`held`).
+        let ended = |k: &usize| self.slots[first + k].is_none() && Some(first + k) != held;
+        let k = self.forks.iter().position(|f| *f == Some(zid)).or_else(|| self.forks.iter().position(Option::is_none)).or_else(|| (0..self.forks.len()).find(ended))?;
         self.forks[k] = Some(zid);
         Some(first + k)
     }
@@ -109,3 +111,7 @@ impl Sessions {
         Some(SESSIONS + TERMINALS + k).filter(|n| self.running(*n))
     }
 }
+
+#[cfg(test)]
+#[path = "shells_tests.rs"]
+mod tests;

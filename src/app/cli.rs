@@ -27,7 +27,7 @@ impl App {
         }
         let key = self.key();
         let n = match sides::fork_id(&key) {
-            Some(zid) => match self.cli.fork_slot(zid) {
+            Some(zid) => match self.cli.fork_slot(zid, self.hold.map(|h| h.n)) {
                 Some(n) => n,
                 None => return self.flash("too many forks run in terminals: end one first"),
             },
