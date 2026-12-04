@@ -1,10 +1,11 @@
 //! The rows of write mode of the note pane from the blocks of the model (DOC-10, DOC-17, DOC-26,
 //! BUDGET-1): only the blocks of the window, the screen with a margin of a screen above it and
-//! below it, are styled, each through the store of blocks; the block of the cursor line renders
-//! live with that line as source, and the rows after it move by the rows that it gains or loses.
-//! A block that is not current shows its rows of the model as plain text. The words come from the
-//! sums of the blocks. In a code file a block is a line, styled from the state of the highlight at
-//! its start (DOC-8, DOC-16), and a wrapped row starts with no indent.
+//! below it, are shown; the rows of a current block, which the model keeps with their inks, get
+//! the colors of the theme (MODEL-7, VIEW-4); the block of the cursor line renders live with that
+//! line as source, through the store of blocks, and the rows after it move by the rows that it
+//! gains or loses. A block that is not current shows its rows of the model as plain text. The
+//! words come from the sums of the blocks. In a code file a block is a line, with the kinds of its
+//! code (DOC-8, DOC-16), and a wrapped row starts with no indent.
 use super::*;
 use crate::text::markdown::{BlockState, BlockStore, BlockView, Kept, Parse, Rendered};
 use std::ops::Range;
@@ -133,8 +134,8 @@ pub(crate) fn window(w: &WindowOf, store: &mut BlockStore, t: &Theme) -> Option<
                 (out.first, out.line0) = part.start(&v, &live, w.head);
             }
             match part {
-                Part::Live => push_rendered(&mut out, &live.block.0, live.line, code),
-                Part::Styled => push_rendered(&mut out, &store.block(v.src, v.at, None, w.width, t).0, v.line, code),
+                Part::Live => push_rendered(&mut out, (&live.block.0.rows, &live.block.0.starts, live.block.0.lines.clone()), live.line, code),
+                Part::Styled => push_rendered(&mut out, (v.line_rows, v.starts, super::super::ink::lines(v.text, t)), v.line, code),
                 Part::Plain(from, to) => push_plain(&mut out, &v, (from, to), t, code),
             }
         }
@@ -165,16 +166,20 @@ fn indent_of(line: &Line, code: bool) -> usize {
     line.spans.iter().flat_map(|s| s.content.chars()).take_while(|c| *c == ' ').count()
 }
 
-/// The rows of a render of the block from the source line `line` at the end of the window.
-fn push_rendered(out: &mut Window, r: &Rendered, line: usize, code: bool) {
+/// The rows of a block: the row of each of its source lines, the start of each row in the source,
+/// and its rows in the colors of the theme.
+type BlockRows<'a> = (&'a [usize], &'a [Option<(usize, usize)>], Vec<Line<'static>>);
+
+/// The rows of a block from the source line `line` at the end of the window.
+fn push_rendered(out: &mut Window, (rows, starts, lines): BlockRows, line: usize, code: bool) {
     let row0 = out.first + out.body.len();
-    out.line_rows.extend(r.rows.iter().map(|row| row0 + row));
-    for (k, start) in r.starts.iter().enumerate() {
+    out.line_rows.extend(rows.iter().map(|row| row0 + row));
+    for (k, start) in starts.iter().enumerate() {
         let Some((l, c)) = *start else { continue };
-        let indent = if c > 0 { indent_of(&r.lines[k], code) } else { 0 };
+        let indent = if c > 0 { indent_of(&lines[k], code) } else { 0 };
         out.starts.push((row0 + k, (line + l, c), indent));
     }
-    out.body.extend(r.lines.iter().cloned());
+    out.body.extend(lines);
 }
 
 /// The rows `from..to` of the block `v` of the model as plain text: the whole block, or the lines
@@ -183,7 +188,7 @@ fn push_plain(out: &mut Window, v: &BlockView, (from, to): (usize, usize), t: &T
     let row0 = out.first + out.body.len();
     let lines = if v.state == BlockState::Raw { from..to } else { 0..v.lines };
     out.line_rows.extend(lines.map(|l| (row0 + v.line_rows[l]).saturating_sub(from)));
-    let rows: Vec<Line<'static>> = v.text[from..to].iter().map(|s| Line::styled(s.clone(), Style::new().fg(t.fg))).collect();
+    let rows: Vec<Line<'static>> = v.text[from..to].iter().map(|row| Line::styled(row.text.clone(), Style::new().fg(t.fg))).collect();
     for (k, start) in v.starts[from..to].iter().enumerate() {
         let Some((l, c)) = *start else { continue };
         let indent = if c > 0 { indent_of(&rows[k], code) } else { 0 };
@@ -234,3 +239,7 @@ fn model_word_row(w: &WindowOf, live: &Live, limit: usize) -> Option<usize> {
 #[cfg(test)]
 #[path = "write_window_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "window_ink_tests.rs"]
+mod ink_tests;

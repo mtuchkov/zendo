@@ -1105,6 +1105,33 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
 
 ## Stage 7: the file writes (WRITE-1 to WRITE-33, FAIL-2, FAIL-7, ADR 0029)
 
+  Design note (survey of 2026-12-04; places in the journal): the blocks of `Kept` keep only the
+  text of their rows and drop the inks that W5.1 gave; the view styles each block of the window
+  again (`BlockStore`, thread-locals) and syntect runs on the loop (a fence, in `update`) and in
+  the open of a code file (every line: R2C-11); the delta diff runs in `update` and in the draw on
+  each key (R2C-10); DOC-19..24 have no code. Decision (default, by the approved texts DOC-3,
+  DOC-6, TICKET-9, VIEW-7 and plan 4.4/4.3; the user may say otherwise): the geometry and the
+  inks of the rows are in the model (MODEL-7 style); the decoration (the highlight kinds of
+  code, later the annotations' content) is in the cache of the view, keyed by the hash of its
+  input, filled by commands off the loop (`Cmd::Highlight` → the runtime fills the cache → a
+  message asks a draw), with no ticket; the view shows plain code until the cache has it. Steps:
+  (6.4.1) `Block` keeps theme-free rows; the view colors them for current blocks; a property
+  test against `BlockStore` per theme and a golden test of inks; (6.4.2) the live block of write
+  mode moves into the model; `BlockStore`, `BLOCKS`, `themed::cached` and the memo kinds of the
+  windows go; (6.4.3, the riskiest) the highlight leaves the geometry (light fences; front matter
+  wraps by its pieces: keep a rule for it), a command fills the cache with a checkpoint of the
+  syntect state every N lines; the open of a code file highlights nothing; (6.4.4) the delta
+  diff as a command into the cache; (6.4.5) the geometry made in `update`, the whole-render
+  fallbacks leave the view, C5 (`fit::reach` for Top/Bottom makes the first/last screen current
+  first); (6.4.6) annotations (DOC-19..24) as rows with no source in the geometry, with a fake
+  source in tests. About 1,500-2,000 lines.
+  6.4.1 done (under review): `Block.text` holds theme-free `Row`s; the read and write windows
+  color the model's rows for current blocks; `BlockStore` is left for the live block and the
+  whole-text fallback. 468 screens equal to before; time unchanged. Concern: the memory of the
+  model grows (`Row` is 128 bytes against 24 for a `String`): the 1.2 MB note with a limit of 150
+  rows 5.9 → 7.9 MB, all rendered 22.7 → 34.7 MB; DOC-26 counts rows, not bytes. To watch in
+  6.4.2/6.4.3: a lighter row (the inks in one shared vector) if the bound must be in bytes.
+
 - [ ] 7.1 The writer of the runtime: a queue for each path, the write in place with the backup,
   the base hash, the lock (copy of `src/tea_demo/runtime/safe_file.rs`, `saver.rs`).
 - [ ] 7.1b COMMAND-7 (user, 2026-12-01): a question to the agent waits for the end of the write of

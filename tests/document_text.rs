@@ -1241,24 +1241,26 @@ async fn a_move_in_the_window_renders_at_most_two_blocks() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// DOC-26: a code fence opened in write mode, and closed again by the enter after it (TEXT-7),
-// renders no styled block of the screen the second time: the blocks after the fence come back
-// from the store of the view.
+// DOC-26, MODEL-7: a code fence opened in write mode, and closed again by the enter after it
+// (TEXT-7), renders no block of the screen the second time: the blocks after the fence, with the
+// inks of their rows, come back from the blocks of earlier texts of the model, and the view styles
+// none of them.
 #[tokio::test]
 async fn a_fence_opened_and_closed_again_finds_its_styled_blocks() {
     let (root, mut a) = long_note_in_write_mode("doc-text-fence-store");
     draw(&mut a, 80, 50);
-    let before = zendo::core::ui::write_blocks_made();
+    let made = |a: &zendo::runtime::Driver| a.docs.writer().renders() + zendo::core::ui::write_blocks_made();
+    let before = made(&a);
     typ(&mut a, "```");
     draw(&mut a, 80, 50);
-    let opened = zendo::core::ui::write_blocks_made() - before;
-    assert!(opened > 20, "the open fence styles the screen as code: {opened}");
-    let before = zendo::core::ui::write_blocks_made();
+    let opened = made(&a) - before;
+    assert!(opened > 20, "the open fence renders the screen as code: {opened}");
+    let before = made(&a);
     key(&mut a, KeyCode::Enter);
     draw(&mut a, 80, 50);
     let row = a.docs.writer().editor().row;
     assert_eq!(a.docs.writer().editor().lines[row - 1..=row + 1], ["```", "", "```"], "the fence is closed");
-    let made = zendo::core::ui::write_blocks_made() - before;
+    let made = made(&a) - before;
     assert!(made <= 3, "the blocks of the fence, no block of the screen after it: {made}");
     let _ = std::fs::remove_dir_all(&root);
 }

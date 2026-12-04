@@ -30,11 +30,11 @@ pub struct BlockView<'a> {
     /// The state of the parse at its start (DOC-16).
     pub at: &'a Parse,
     pub state: BlockState,
-    /// Its source lines, its rows as plain text, the row of each source line in the block, the
-    /// words of each row, the source line in the block and the char where each row starts, and
-    /// whether each row is code (NOTE-28).
+    /// Its source lines, its rows with their inks and no theme (MODEL-7), the row of each source
+    /// line in the block, the words of each row, the source line in the block and the char where
+    /// each row starts, and whether each row is code (NOTE-28).
     pub src: &'a [(String, Mark)],
-    pub text: &'a [String],
+    pub text: &'a [Row],
     pub line_rows: &'a [usize],
     pub row_words: &'a [usize],
     pub starts: &'a [Option<(usize, usize)>],
@@ -119,12 +119,12 @@ impl Kept {
 
     /// The rows as plain text, with no copy.
     pub fn text_rows(&self) -> impl DoubleEndedIterator<Item = &String> + Clone {
-        self.blocks.iter().flat_map(|b| b.text.iter())
+        self.blocks.iter().flat_map(|b| b.text.iter().map(|row| &row.text))
     }
 
     /// The rows as plain text.
     pub fn text(&self) -> Vec<String> {
-        self.blocks.iter().flat_map(|b| b.text.iter().cloned()).collect()
+        self.blocks.iter().flat_map(|b| b.text.iter().map(|row| row.text.clone())).collect()
     }
 
     /// The row of each source line.

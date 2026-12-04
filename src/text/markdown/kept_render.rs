@@ -27,7 +27,7 @@ impl Kept {
     fn render(&mut self, part: &[(String, Mark)], at: Parse) -> Block {
         self.renders += 1;
         let (r, end) = render_from(part, self.width, at.clone(), None, true);
-        let text = r.lines.into_iter().map(|row| row.text).collect();
+        let text = r.lines;
         let word_sum = r.words.iter().sum();
         let tags = BlockTags::of(part);
         Block { src: Lines::At(part.len()), at, end, fenced: false, fenced_end: false, raw: false, skimmed: false, width: self.width, text, rows: r.rows, words: r.words, word_sum, starts: r.starts, code: r.code, light: None, tags }
@@ -38,3 +38,7 @@ impl Kept {
         self.renders
     }
 }
+
+#[cfg(test)]
+#[path = "kept_render_tests.rs"]
+mod tests;

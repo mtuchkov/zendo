@@ -60,15 +60,13 @@ fn on_screen(rows: Vec<usize>, w: &ReadShown, scroll: usize, height: usize) -> V
     rows.into_iter().filter(|r| *r >= scroll && *r < (scroll + height).min(w.total)).collect()
 }
 
-fn check(store: &mut BlockStore, (before, lines, limit, scroll, height, width, head, word_limit, confusing, say): Case) -> Result<(), TestCaseError> {
+fn check((before, lines, limit, scroll, height, width, head, word_limit, confusing, say): Case) -> Result<(), TestCaseError> {
     let src: Vec<(String, Mark)> = lines.iter().map(|l| (l.clone(), Mark::None)).collect();
     let mut kept = Kept::new(true);
     kept.update(&before.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
     kept.update(&src, width, limit);
     let head = head_of(head);
-    store.start();
-    let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, width, word_limit }, store, &THEMES[0]);
-    store.trim();
+    let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, word_limit }, &THEMES[0]);
     let all = whole(&lines, &head, width);
     let model: Vec<String> = head.iter().map(plain_of).chain(kept.text()).collect();
     let end = w.first + w.lines.len();
@@ -112,9 +110,8 @@ proptest! {
     // is not current.
     #[test]
     fn the_read_window_is_read_mode_of_the_whole(cases in prop::collection::vec(case(), 1..4)) {
-        let mut store = BlockStore::default();
         for c in cases {
-            check(&mut store, c)?;
+            check(c)?;
         }
     }
 
@@ -133,8 +130,7 @@ proptest! {
         let all = ReadRows { lines: all, text, rows, words, code };
         let mut kept = Kept::code(lang);
         kept.update(&lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
-        let mut store = BlockStore::default();
-        let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, width, word_limit: 10 }, &mut store, &THEMES[0]);
+        let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, word_limit: 10 }, &THEMES[0]);
         let end = w.first + w.lines.len();
         prop_assert_eq!(w.total, all.lines.len());
         prop_assert_eq!(&w.lines[..], &all.lines[w.first..end], "the rows and their colors");
@@ -145,22 +141,21 @@ proptest! {
     }
 }
 
-// DOC-10, BUDGET-1: the window of a long note has the screen and a screen above and below it, and
-// styles only the blocks of those rows; a scroll by a screen styles only the blocks that come in.
+// DOC-10, BUDGET-1, MODEL-7: the window of a long note has the screen and a screen above and below
+// it, and colors only the rows of the model there; a scroll by a screen renders no block.
 #[test]
-fn the_read_window_styles_only_the_blocks_of_the_window() {
+fn the_read_window_colors_only_the_rows_of_the_window() {
     let lines: Vec<String> = (0..10_000).map(|k| if k % 2 == 0 { format!("paragraph {k}") } else { String::new() }).collect();
     let src: Vec<(String, Mark)> = lines.iter().map(|l| (l.clone(), Mark::None)).collect();
     let mut kept = Kept::new(true);
     kept.update(&src, 40, None);
-    let mut store = BlockStore::default();
     let head = head_of(3);
-    let of = ReadOf { kept: &kept, head: &head, scroll: 990, height: 20, width: 40, word_limit: 100 };
-    let w = window(&of, &mut store, &THEMES[0]);
+    let renders = kept.renders();
+    let of = ReadOf { kept: &kept, head: &head, scroll: 990, height: 20, word_limit: 100 };
+    let w = window(&of, &THEMES[0]);
     assert!(w.first <= 970 && w.first + w.lines.len() >= 1030 && w.lines.len() <= 60, "a screen above and below: {}..{}", w.first, w.first + w.lines.len());
-    assert!(store.made() <= 32, "the blocks of three screens, two rows each: {}", store.made());
     assert_eq!(w.total, 3 + 10_000);
-    let made = store.made();
-    window(&ReadOf { scroll: 1_010, ..of }, &mut store, &THEMES[0]);
-    assert!(store.made() - made <= 11, "the blocks of the rows that come in: {}", store.made() - made);
+    let w = window(&ReadOf { scroll: 1_010, ..of }, &THEMES[0]);
+    assert!(w.first <= 990 && w.first + w.lines.len() >= 1050 && w.lines.len() <= 60, "a screen above and below: {}..{}", w.first, w.first + w.lines.len());
+    assert_eq!(kept.renders(), renders, "no block renders again");
 }

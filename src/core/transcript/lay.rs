@@ -133,4 +133,4 @@ pub(crate) mod steps;
 
 #[cfg(test)]
 #[path = "lay_look_tests.rs"]
-mod look_tests;
+pub(crate) mod look_tests;

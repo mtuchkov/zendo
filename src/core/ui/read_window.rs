@@ -1,11 +1,11 @@
 //! The rows of read mode of the note pane from the blocks of the model (DOC-2, DOC-10, DOC-17,
 //! DOC-26, BUDGET-1): only the rows of the window, the screen with a margin of a screen above it
-//! and below it, are copied, and only the blocks of the window are styled, each through the store
-//! of blocks from the state of the parse at its start. A block that is not current shows its rows
-//! of the model as plain text. The words come from the sums of the blocks. In a code file a block
-//! is a line, styled from the state of the highlight at its start (DOC-8, DOC-16).
+//! and below it, are copied, and the rows of each current block of the window, which the model
+//! keeps with their inks, get the colors of the theme (MODEL-7, VIEW-4). A block that is not
+//! current shows its rows of the model as plain text. The words come from the sums of the blocks.
+//! In a code file a block is a line, with the kinds of its code (DOC-8, DOC-16).
 use super::*;
-use crate::text::markdown::{BlockState, BlockStore, BlockView, Kept};
+use crate::text::markdown::{BlockState, BlockView, Kept};
 use std::ops::Range;
 
 /// The rows of a window of read mode.
@@ -49,7 +49,6 @@ pub(crate) struct ReadOf<'a> {
     pub head: &'a [Line<'static>],
     pub scroll: usize,
     pub height: usize,
-    pub width: usize,
     pub word_limit: usize,
 }
 
@@ -65,7 +64,7 @@ fn window_rows(scroll: usize, height: usize, total: usize) -> Range<usize> {
 }
 
 /// The rows of read mode of the window, from the blocks of the model.
-pub(crate) fn window(of: &ReadOf, store: &mut BlockStore, t: &Theme) -> ReadShown {
+pub(crate) fn window(of: &ReadOf, t: &Theme) -> ReadShown {
     let (kept, head) = (of.kept, of.head.len());
     let (rows, words) = kept.totals();
     let view = window_rows(of.scroll, of.height, head + rows);
@@ -85,7 +84,7 @@ pub(crate) fn window(of: &ReadOf, store: &mut BlockStore, t: &Theme) -> ReadShow
         out.line_rows.extend(v.line_rows.iter().map(|r| head + v.row + r));
         let part = part_of(&v, &body);
         if !part.is_empty() {
-            push_rows(&mut out, &v, part, (store, of.width, t));
+            push_rows(&mut out, &v, part, t);
         }
     }
     out
@@ -104,21 +103,20 @@ pub(crate) fn model_text(head: &[String], kept: &Kept, rows: Range<usize>) -> Ve
     let body = rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
     let mut out = head.get(rows.start..rows.end.min(head.len())).unwrap_or_default().to_vec();
     for v in kept.blocks_in(body.clone()).filter_map(|i| kept.view(i)) {
-        out.extend(v.text.get(part_of(&v, &body)).unwrap_or_default().iter().cloned());
+        out.extend(v.text.get(part_of(&v, &body)).unwrap_or_default().iter().map(|row| row.text.clone()));
     }
     out
 }
 
-/// The rows `part` of the block `v`: styled from the store when the block is current, else its
-/// rows of the model as plain text (DOC-17).
-fn push_rows(out: &mut ReadShown, v: &BlockView, part: Range<usize>, (store, width, t): (&mut BlockStore, usize, &Theme)) {
-    let styled = (v.state == BlockState::Current).then(|| store.block(v.src, v.at, None, width, t));
-    let rows = styled.as_ref().map(|b| &b.0.lines).filter(|lines| lines.len() == v.rows);
-    match rows {
-        Some(lines) => out.lines.extend(lines[part.clone()].iter().cloned()),
-        None => out.lines.extend(v.text[part.clone()].iter().map(|s| Line::styled(s.clone(), Style::new().fg(t.fg)))),
+/// The rows `part` of the block `v`: the rows of the model in the colors of the theme when the
+/// block is current, else as plain text (DOC-17).
+fn push_rows(out: &mut ReadShown, v: &BlockView, part: Range<usize>, t: &Theme) {
+    let rows = &v.text[part];
+    match v.state {
+        BlockState::Current => out.lines.extend(super::ink::lines(rows, t)),
+        _ => out.lines.extend(rows.iter().map(|row| Line::styled(row.text.clone(), Style::new().fg(t.fg)))),
     }
-    out.text.extend(v.text[part].iter().cloned());
+    out.text.extend(rows.iter().map(|row| row.text.clone()));
 }
 
 /// The row of the view of the word after the first `limit` words, from the words of the blocks.
@@ -140,7 +138,8 @@ fn over_limit_row(kept: &Kept, head: usize, limit: usize) -> Option<usize> {
 pub(crate) fn say_row(kept: &Kept, head: usize, (line, col): (usize, usize)) -> usize {
     let Some(v) = kept.block_of_line(line).or(kept.block_count().checked_sub(1)).and_then(|i| kept.view(i)) else { return 0 };
     let src: Vec<&str> = v.src.iter().map(|(l, _)| l.as_str()).collect();
-    let (row, _) = crate::core::app::cursor_map::source_to_shown_in(v.text, v.line_rows, v.code, &src, (line - v.line, col));
+    let text: Vec<String> = v.text.iter().map(|row| row.text.clone()).collect();
+    let (row, _) = crate::core::app::cursor_map::source_to_shown_in(&text, v.line_rows, v.code, &src, (line - v.line, col));
     head + v.row + row
 }
 

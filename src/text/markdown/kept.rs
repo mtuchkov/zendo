@@ -7,6 +7,7 @@ use super::change::Change;
 use super::spare::{Spare, Spared, hash_of};
 use super::split::{Parse, render_from};
 use super::*;
+use crate::text::ink::Row;
 use lines::Lines;
 use sums::{Pass, Sums};
 use tags::BlockTags;
@@ -56,7 +57,9 @@ struct Block {
     /// skim of a gap gave them (D16-8).
     skimmed: bool,
     width: usize,
-    text: Vec<String>,
+    /// Its rows with the inks of their pieces and the kinds of their code, with no theme (MODEL-7);
+    /// a block that is not rendered has its source lines with no ink.
+    text: Vec<Row>,
     rows: Vec<usize>,
     words: Vec<usize>,
     /// The words of all its rows.
@@ -85,11 +88,11 @@ impl Block {
         self.known() && self.lines(src, line) == part && self.at == *at && self.fenced == fenced
     }
 
-    /// The lines `src` not rendered: a row for each line, its text, with no style, and the words of
+    /// The lines `src` not rendered: a row for each line, its text, with no ink, and the words of
     /// its text (DOC-17).
     fn raw(src: &[(String, Mark)], at: &Parse, width: usize) -> Block {
         let n = src.len();
-        let text = src.iter().map(|(l, _)| l.clone()).collect();
+        let text = src.iter().map(|(l, _)| Row { text: l.clone(), ..Row::default() }).collect();
         let starts = (0..n).map(|i| Some((i, 0))).collect();
         // A code file has no words (DOC-8).
         let words: Vec<usize> = src.iter().map(|(l, _)| if at.is_code() { 0 } else { count_words(l) }).collect();

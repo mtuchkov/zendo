@@ -50,12 +50,12 @@ fn look(row: &Row) -> String {
     format!("|{text}|{fill}\n{runs}")
 }
 
-fn looks(rows: &[Row]) -> String {
+pub(crate) fn looks(rows: &[Row]) -> String {
     rows.iter().map(look).collect()
 }
 
 /// The look against the text of the test, with the first line that differs.
-fn assert_look(got: &str, want: &str) {
+pub(crate) fn assert_look(got: &str, want: &str) {
     let first = got.lines().zip(want.lines()).position(|(g, w)| g != w).map(|i| (i + 1, got.lines().nth(i), want.lines().nth(i)));
     assert!(got == want, "the look changed at {first:?}; the look now:\n{got}");
 }

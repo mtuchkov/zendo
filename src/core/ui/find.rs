@@ -164,7 +164,7 @@ fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::core::
 
 /// The selected file as read mode shows it; a match in the text near the top, marked (FIND-3,
 /// FIND-10). The rows come from the blocks that the command of the preview rendered around the
-/// match: the view styles the blocks of its window and renders no file (BUDGET-1).
+/// match: the view colors the rows of its window and renders no file (MODEL-7, BUDGET-1).
 fn draw_preview(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect) {
     let find = app.docs.files().find();
     let (Some(note), Some((kept, around))) = (find.preview(), find.preview_rows()) else { return };
@@ -177,8 +177,8 @@ fn draw_preview(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect) {
     let top = row.filter(|r| r + 3 > height).map_or(0, |r| r.saturating_sub(2));
     let stamp = memo::stamp((head.iter().map(plain_of).collect::<Vec<_>>(), &note.path, note.text_hash(), (width, around), t, (top, height)));
     let shown = memo::memo_weighed("find-preview", stamp, || {
-        let of = ReadOf { kept, head: &head, scroll: top, height, width, word_limit: 0 };
-        let shown = read_window::window(&of, &mut markdown::BlockStore::default(), t);
+        let of = ReadOf { kept, head: &head, scroll: top, height, word_limit: 0 };
+        let shown = read_window::window(&of, t);
         let weight = shown.text.iter().map(|row| row.len() + 1).sum::<usize>();
         (shown, weight)
     });
