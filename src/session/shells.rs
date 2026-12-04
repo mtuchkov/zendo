@@ -64,7 +64,7 @@ impl Sessions {
     /// A shell without marks whose command went in, printed, and is quiet and free again: the
     /// command ended (TERM-27).
     pub(super) fn free_shells(&mut self) {
-        for c in self.slots[SESSIONS..].iter().flatten() {
+        for c in self.slots[SESSIONS..SESSIONS + TERMINALS].iter().flatten() {
             let (busy, last) = (c.busy(), c.last_output());
             c.with_recorder(|r| r.poll_free(busy, last, std::time::Instant::now()));
         }
@@ -78,7 +78,7 @@ impl Sessions {
 
     /// The result of the last command of slot `n` (TERM-23).
     pub fn result(&self, n: usize) -> Option<super::output::Output> {
-        self.cli(n).filter(|_| n >= SESSIONS).and_then(|c| c.with_recorder(|r| r.result()))
+        self.cli(n).filter(|_| !super::agent(n)).and_then(|c| c.with_recorder(|r| r.result()))
     }
 
     /// The terminals with a result: the one viewed last first, then the others (TERM-24, TERM-28,
@@ -86,5 +86,25 @@ impl Sessions {
     pub fn results(&self) -> Vec<usize> {
         let rest = (SESSIONS..SESSIONS + TERMINALS).filter(|n| !self.viewed.contains(n));
         self.viewed.iter().copied().chain(rest).filter(|n| self.result(*n).is_some()).collect()
+    }
+
+    /// The slot of the terminal of the fork `zid`: its slot, else a free one; none when all are
+    /// taken (FORK-20).
+    pub fn fork_slot(&mut self, zid: usize) -> Option<usize> {
+        let first = SESSIONS + TERMINALS;
+        let k = self.forks.iter().position(|f| *f == Some(zid)).or_else(|| (0..self.forks.len()).find(|k| self.forks[*k].is_none() || self.slots[first + k].is_none()))?;
+        self.forks[k] = Some(zid);
+        Some(first + k)
+    }
+
+    /// The zendo session id of slot `n`: an agent session, or the fork of a fork slot.
+    pub fn zendo_id(&self, n: usize) -> usize {
+        n.checked_sub(SESSIONS + TERMINALS).and_then(|k| self.forks.get(k).copied().flatten()).unwrap_or(n)
+    }
+
+    /// The fork slot of the fork `zid` while its terminal runs.
+    pub fn running_fork(&self, zid: usize) -> Option<usize> {
+        let k = self.forks.iter().position(|f| *f == Some(zid))?;
+        Some(SESSIONS + TERMINALS + k).filter(|n| self.running(*n))
     }
 }

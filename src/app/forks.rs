@@ -157,6 +157,19 @@ impl App {
         }
     }
 
+    /// The key of the thread of slot `n` of the terminals: an agent session or a fork (FORK-20).
+    pub(crate) fn key_of_slot(&self, n: usize) -> String {
+        if n < SESSIONS { session_key(n) } else { fork_key(self.cli.zendo_id(n)) }
+    }
+
+    /// Claude Code of a fork started or changed its session: the fork keeps the new one (FORK-5).
+    pub(crate) fn fork_cli_started(&mut self, n: usize, id: String) {
+        let key = self.key_of_slot(n);
+        self.state.set_session(&self.cfg.threads_key(), &key, id.clone());
+        self.state.save(&self.cfg.root);
+        self.thread(&key).session = Some(id);
+    }
+
     /// The key of the thread of zendo session `id`: an agent session or a fork.
     pub(crate) fn key_of_id(&self, id: usize) -> String {
         if id < SESSIONS { session_key(id) } else { fork_key(id) }

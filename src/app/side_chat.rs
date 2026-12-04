@@ -250,10 +250,13 @@ impl App {
     /// A side chat shows: an action of the thread that it does not have says so (ASIDE-15).
     pub(crate) fn side_refuses(&mut self, action: &str) -> bool {
         let Some(shown) = self.sides.shown(self.side_session()) else { return false };
+        // A fork goes on in a terminal of its own (FORK-20).
+        if !is_side(shown) && action == "handoff" {
+            return false;
+        }
         let what = match (is_side(shown), action) {
             (true, "handoff") => "a side chat stays in zendo: it has no terminal",
             (true, _) => "a side chat has no new thread: close it",
-            (false, "handoff") => "a fork goes on in zendo for now: its terminal comes later",
             (false, _) => "a fork has no new thread: close it and make a new fork",
         };
         self.flash(what);

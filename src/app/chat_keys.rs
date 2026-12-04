@@ -45,7 +45,7 @@ impl App {
             }
             // In a code block, and after the fence that opens it, Enter is a new line (TEXT-10).
             Some("send") if self.composer().in_code() => self.composer_mut().input_mut().enter(true),
-            Some("send" | "send_now") if self.cli.running(self.state.session.min(SESSIONS - 1)) && !sides::is_side(&key) => self.send_to_claude_code(),
+            Some("send" | "send_now") if self.cli.running(self.active()) && !sides::is_side(&key) => self.send_to_claude_code(),
             Some("send" | "send_now") => {
                 self.remember_input();
                 self.send_input();

@@ -66,7 +66,7 @@ impl Cli {
     /// Start `cmd`, then `id`, in `cwd`, on a screen of `size`, with the variables of the agents
     /// `env` (ENV-1). Only Claude Code gets the hooks; a tool without them has its state from the
     /// activity of its terminal (CODEXCLI-2, CODEXCLI-3).
-    pub fn spawn((cmd, env): (&Command, &std::collections::BTreeMap<String, String>), resume: Resume, cwd: &Path, dir: &Path, n: usize, size: (u16, u16), notify: Arc<tokio::sync::Notify>) -> std::io::Result<Cli> {
+    pub fn spawn((cmd, env): (&Command, &std::collections::BTreeMap<String, String>), resume: Resume, cwd: &Path, dir: &Path, (n, zid): (usize, usize), size: (u16, u16), notify: Arc<tokio::sync::Notify>) -> std::io::Result<Cli> {
         std::fs::create_dir_all(dir)?;
         let state_file = dir.join(format!("{}.state", n + 1));
         let _ = std::fs::remove_file(&state_file);
@@ -75,7 +75,7 @@ impl Cli {
         let mut b = CommandBuilder::new(&cmd.program);
         env.iter().for_each(|(k, v)| b.env(k, v));
         if cmd.claude {
-            claude_options(&mut b, dir, n, &state_file, &messages)?;
+            claude_options(&mut b, dir, (n, zid), &state_file, &messages)?;
         }
         b.args(&cmd.args);
         b.arg(resume.id);
@@ -220,13 +220,14 @@ impl Cli {
 
 /// The options and the variables of Claude Code: the MCP server of this zendo session (SESSIONS-21),
 /// and the hooks that report the state and the messages (CLIMSG-2).
-fn claude_options(b: &mut CommandBuilder, dir: &Path, n: usize, state_file: &Path, messages: &Path) -> std::io::Result<()> {
+fn claude_options(b: &mut CommandBuilder, dir: &Path, (n, zid): (usize, usize), state_file: &Path, messages: &Path) -> std::io::Result<()> {
     let settings = dir.join("hooks.json");
     std::fs::write(&settings, hooks::settings())?;
     // `--mcp-config` takes several files, so the option `--settings` must follow it, not a prompt.
     if let Some(exe) = crate::setup::exe::exe() {
         let mcp = dir.join(format!("{}.mcp.json", n + 1));
-        std::fs::write(&mcp, crate::mcp::config_json(&exe, n + 1))?;
+        // The server of the zendo session of the slot, the same as in the chat (SESSIONS-21).
+        std::fs::write(&mcp, crate::mcp::config_json(&exe, zid))?;
         b.arg("--mcp-config");
         b.arg(&mcp);
     }

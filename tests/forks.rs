@@ -335,3 +335,63 @@ async fn closing_a_fork_with_changes_asks_first() {
     assert!(root.join(".worktrees/0-0/README.txt").exists(), "the worktree stays");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn mock_cli() -> zendo::session::Command {
+    zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true }
+}
+
+/// The MCP config that the terminal of slot `n` got.
+fn cli_mcp(root: &Path, n: usize) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(root.join(format!(".zendo/sessions/{}.mcp.json", n + 1))).unwrap()).unwrap()
+}
+
+/// Tick until `done` holds.
+fn wait(a: &mut App, done: impl Fn(&App) -> bool) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !done(a) {
+        assert!(std::time::Instant::now() < end, "timeout");
+        a.tick();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+// FORK-20, SESSIONS-4: `ctrl-o` in a fork continues it in Claude Code in a terminal of its own, with
+// the MCP server of the fork; a question of the chat of the fork goes there while it runs.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fork_goes_on_in_its_own_terminal() {
+    let (root, dir, mut a) = fork_app("fork-cli");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, |a| answered(a, "(fork 0-0)")).await;
+    let id = a.threads.get("(fork 0-0)").unwrap().session.clone().unwrap();
+    a.cli.command = Some(mock_cli());
+    ctrl(&mut a, 'o');
+    let n = a.cli.view.expect("the terminal of the fork shows");
+    assert!(n >= zendo::app::SESSIONS + zendo::session::TERMINALS, "a slot of its own: {n}");
+    wait(&mut a, |a| a.cli.text(n).contains("--resume"));
+    assert!(a.cli.text(n).contains(&format!("--resume {id}")), "{}", a.cli.text(n));
+    assert_eq!(cli_mcp(&root, n)["mcpServers"]["zendo"]["args"], json!(["mcp", "--session", "0-0"]));
+    a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
+    assert_eq!(a.key(), "(fork 0-0)");
+    send(&mut a, "hello");
+    wait(&mut a, |a| a.cli.text(n).contains("got: hello"));
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// SESSIONS-21: Claude Code of agent session 0 gets the MCP server of zendo session 0, as its chat
+// does.
+#[tokio::test(flavor = "multi_thread")]
+async fn claude_code_gets_the_server_of_its_own_session() {
+    let (root, dir, mut a) = fork_app("cli-session-0");
+    a.cli.command = Some(mock_cli());
+    a.thread(CHAT_KEY).session = Some("s1".into());
+    a.open_panel();
+    ctrl(&mut a, 'o');
+    assert_eq!(a.cli.view, Some(0));
+    wait(&mut a, |a| a.cli.text(0).contains("--resume"));
+    assert_eq!(cli_mcp(&root, 0)["mcpServers"]["zendo"]["args"], json!(["mcp", "--session", "0"]));
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&dir);
+}
